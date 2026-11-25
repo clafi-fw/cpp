@@ -34,6 +34,11 @@ namespace MillScene_App
     namespace
     {
         constexpr std::array<std::optional<bool>, 3> k_lightningChoices{ std::nullopt, true, false };
+
+        [[nodiscard]] Text themeDefaultText(const std::wstring_view value)
+        {
+            return Text{ k_weatherEffectNames.front(), L" (", value, L")" };
+        }
     }
 
     FloatRect ScenePanel::contextMenuAnchor() const
@@ -104,24 +109,20 @@ namespace MillScene_App
 
     Text MillSceneForm::weatherEffectText(const PathArt::WeatherEffect effect) const
     {
-        Text text{ k_weatherEffectNames[static_cast<std::size_t>(effect)] };
         if (effect == PathArt::WeatherEffect::ThemeDefault)
         {
             const PathArt::SceneTheme& theme = PathArt::Themes::allThemes[m_pickedTheme];
             const PathArt::WeatherEffect themeEffect = PathArt::activeWeatherEffect(theme);
-            text << L" (" << k_weatherEffectNames[static_cast<std::size_t>(themeEffect)] << L")";
+            return themeDefaultText(k_weatherEffectNames[static_cast<std::size_t>(themeEffect)]);
         }
-        return text;
+        return Text{ k_weatherEffectNames[static_cast<std::size_t>(effect)] };
     }
 
     Text MillSceneForm::lightningText(const std::optional<bool> lightning) const
     {
-        if (lightning.has_value())
-        {
-            return Text{ *lightning ? L"On" : L"Off" };
-        }
-        const bool themeHasLightning = PathArt::Themes::allThemes[m_pickedTheme].hasLightning > 0.0f;
-        return Text{ themeHasLightning ? L"Theme default (On)" : L"Theme default (Off)" };
+        const bool enabled = lightning.value_or(PathArt::Themes::allThemes[m_pickedTheme].hasLightning > 0.0f);
+        const std::wstring_view value = enabled ? L"On" : L"Off";
+        return lightning.has_value() ? Text{ value } : themeDefaultText(value);
     }
 
     void MillSceneForm::refreshWeatherControls()
@@ -133,11 +134,8 @@ namespace MillScene_App
         {
             controls.particles->setItemIndex(particleIndex);
             controls.lightning->setItemIndex(lightningIndex);
-            for (ComboBox* picker : { controls.particles, controls.lightning })
-            {
-                picker->invalidateFormAlign();
-                picker->invalidate();
-            }
+            controls.particles->invalidate();
+            controls.lightning->invalidate();
         }
     }
 
@@ -159,6 +157,11 @@ namespace MillScene_App
                 if (&event.item() == &event.comboBox().items().front())
                 {
                     event.text() = textAt(0);
+                }
+                else if (event.phase() == EventPhase::Calculate)
+                {
+                    // Each choice can be the theme default, so measure its full default caption.
+                    event.text() = themeDefaultText(event.item().text().plainText());
                 }
             });
             picker.onPreviewItem([this, weatherAt](PreviewItemEvent& event) {
