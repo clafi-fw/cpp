@@ -1,5 +1,6 @@
 module SeeDocs_App.Ui.PageView;
 
+import SeeDocs_App.Ui.ArticleEditor;
 import SeeDocs_App.Ui.BasesTree;
 import SeeDocs_App.Ui.Editing;
 import SeeDocs_App.Edits;
@@ -509,6 +510,18 @@ namespace SeeDocs_App::Ui
         addCommands(m_head.titleCommandBar(), m_page.titleCommands);
         addCommands(m_head.commandBar(), m_page.commands);
         render();
+        invalidateFormAlign();
+        m_pageBox.scrollToBegin();
+    }
+
+    void PageView::showArticle(const std::filesystem::path& file, const StyleSheet& styles)
+    {
+        clear();
+        m_page = {};
+        m_page.kind = PageKind::Content;
+        m_styles = &styles;
+        m_head.setVisible(false);
+        m_parts.push_back(&addArticleEditor(m_pageBox.body(), file, styles));
         invalidateFormAlign();
         m_pageBox.scrollToBegin();
     }

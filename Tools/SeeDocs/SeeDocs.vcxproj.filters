@@ -14,6 +14,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\SeeDocs_App.ArticleHtml.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\SeeDocs_App.Articles.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -120,7 +123,13 @@
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.Browser.cppm">
       <Filter>Src\Ui</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Ui\SeeDocs_App.Ui.ArticleEditor.cpp">
+      <Filter>Src\Ui</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.Editing.cpp">
+      <Filter>Src\Ui</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Ui\SeeDocs_App.Ui.ArticleEditor.cppm">
       <Filter>Src\Ui</Filter>
     </ClCompile>
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.Editing.cppm">

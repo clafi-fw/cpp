@@ -178,6 +178,7 @@ namespace SeeDocs_App::Ui
         // Builds the page's controls, their words set in the sheet's styles; the page is kept for
         // as long as they stand, and the sheet outlives them.
         void show(Page, const StyleSheet&);
+        void showArticle(const std::filesystem::path& file, const StyleSheet&);
         // Takes the page built again over the surface as it now reads. Where it has the shape of
         // the page shown - the same sections, rows and footnotes - its words go into the controls
         // standing, which keep their place; false where it has not, and nothing changes.

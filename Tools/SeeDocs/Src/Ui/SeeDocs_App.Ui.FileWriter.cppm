@@ -43,6 +43,8 @@ namespace SeeDocs_App::Ui
         // waiting gives way to this one.
         void write(std::filesystem::path file, FileContent);
         void waitIdle();   // until every write asked for is done
+        // Replaces a file before returning. A concurrent save reports that the file is busy.
+        [[nodiscard]] static std::wstring writeNow(const std::filesystem::path&, const FileContent&);
     private:
         struct Job
         {
@@ -53,7 +55,8 @@ namespace SeeDocs_App::Ui
         using Failures = std::vector<WriteFailure>;
     private:
         void run();
-        [[nodiscard]] static std::wstring writeWhole(const Job&);
+        [[nodiscard]] static std::wstring replaceFrom(const std::filesystem::path& file,
+            const std::filesystem::path& temporary, const FileContent&);
         void deliver();   // the failures the thread left, told on the UI thread
     private:
         static constexpr std::wstring_view k_writingSuffix = L".writing";

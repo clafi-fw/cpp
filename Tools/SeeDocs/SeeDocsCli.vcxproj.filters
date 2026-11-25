@@ -7,6 +7,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Src\SeeDocs_App.ArticleHtml.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\SeeDocs_App.Articles.cpp">
       <Filter>Src</Filter>
     </ClCompile>

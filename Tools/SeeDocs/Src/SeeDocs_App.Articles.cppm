@@ -162,6 +162,12 @@ namespace SeeDocs_App::Articles
     // where there is no such file.
     export [[nodiscard]] std::optional<Article> read(const std::filesystem::path&,
         const StyleSheet&);
+    // A missing file starts a draft. Other read failures and unsupported block kinds throw.
+    export [[nodiscard]] std::optional<Article> readProse(const std::filesystem::path&,
+        const StyleSheet&);
+    export void writeOrThrow(const Article&, const std::filesystem::path&);
+    // A standalone UTF-8 page for an article containing paragraphs and headings.
+    export [[nodiscard]] std::string proseHtml(const Article&, std::wstring_view fallbackTitle);
     // Writes the article to the file, making the folders on the way; false where the file could
     // not be written.
     export [[nodiscard]] bool write(const Article&, const std::filesystem::path&);

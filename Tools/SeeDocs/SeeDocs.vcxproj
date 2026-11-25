@@ -115,6 +115,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Src\SeeDocs_App.ArticleHtml.cpp" />
     <ClCompile Include="Src\SeeDocs_App.Articles.cpp" />
     <ClCompile Include="..\..\Showcase\Shared\ArticleTheme.cppm" />
     <ClCompile Include="..\..\Showcase\Shared\ArticleTheme.cpp" />
@@ -153,7 +154,9 @@
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.BasesTree.cppm" />
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.Browser.cpp" />
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.Browser.cppm" />
+    <ClCompile Include="Src\Ui\SeeDocs_App.Ui.ArticleEditor.cpp" />
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.Editing.cpp" />
+    <ClCompile Include="Src\Ui\SeeDocs_App.Ui.ArticleEditor.cppm" />
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.Editing.cppm" />
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.ExternalEditors.cpp" />
     <ClCompile Include="Src\Ui\SeeDocs_App.Ui.ExternalEditors.cppm" />

@@ -1,5 +1,6 @@
 module SeeDocs_App.Ui.Browser;
 
+import SeeDocs_App.Articles;
 import SeeDocs_App.Ui.Editing;
 import SeeDocs_App.Ui.ExternalEditors;
 import SeeDocs_App.Ui.Icons;
@@ -109,7 +110,6 @@ namespace SeeDocs_App::Ui
         constexpr std::wstring_view k_noProjectLead = L"No project is open.";
         constexpr std::wstring_view k_projectWord = L"project";     // the home's badge
         constexpr std::wstring_view k_categoryWord = L"category";   // a category page's badge
-        constexpr std::wstring_view k_pageWord = L"page";           // a content page's badge
         // What a tab's file keeps its tree's open nodes under, an entry per project.
         constexpr std::wstring_view k_treeNodeName = L"Tree";
         // What a tab's file keeps the trees' bar's width under; zero is a bar never resized.
@@ -1791,7 +1791,7 @@ namespace SeeDocs_App::Ui
                     return apisPageOf(project, *target.item);
                 case SidebarKind::Content:
                 case SidebarKind::Divider:
-                    return contentPageOf(*target.item);
+                    return std::nullopt;
             }
         }
         const PathRoots roots = {
@@ -1932,15 +1932,6 @@ namespace SeeDocs_App::Ui
             page.footnoteHome = std::move(apis.footnoteHome);
     }
 
-    Page SurfaceBrowser::contentPageOf(const SidebarItem& item)
-    {
-        Page page;
-        page.kind = PageKind::Content;
-        page.title = item.name;
-        page.badges.push_back({ .text = std::wstring{ k_pageWord }, .style = RunStyle::Muted });
-        return page;
-    }
-
     // **Create and Open are marked as the application menu marks the same commands**, and the
     // lead says why the projects are missing while none is open.
     Page SurfaceBrowser::rootPage() const
@@ -2042,6 +2033,22 @@ namespace SeeDocs_App::Ui
             view.showText(goneWords(data));
             return;
         }
+        if (target.isItem() && target.item->kind == SidebarKind::Content)
+        {
+            const std::vector<std::wstring_view> segments = segmentsOf(data);
+            SidebarNames names{ segments.begin() + 1, segments.end() };
+            for (const std::wstring& name : names)
+            {
+                const std::wstring refusal = refusalOf(name, {}, nullptr);
+                if (!refusal.empty())
+                {
+                    view.showText(Text{ L"Could not open the article. ", refusal });
+                    return;
+                }
+            }
+            view.showArticle(Articles::pathOf(target.project->open.project, names), stylesOf(target));
+            return;
+        }
         if (std::optional<Page> built = pageOf(target))
             view.show(std::move(*built), stylesOf(target));
     }
@@ -2127,7 +2134,7 @@ namespace SeeDocs_App::Ui
                 rebuildPage(tab);
                 continue;
             }
-            if (target.isOwnPage())
+            if (target.isOwnPage() || (target.isItem() && target.item->kind == SidebarKind::Content))
                 continue;
             SurfacePage& page = static_cast<SurfacePage&>(*standing);
             std::optional<Page> built = pageOf(target);

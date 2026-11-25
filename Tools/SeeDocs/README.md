@@ -471,8 +471,24 @@ ends.
 **An article is a page of the project's own**, the one a Content item of the sidebar shows: a
 title, a lead under it, and blocks. Each is a file under the project's `articles` folder, in a
 folder for each category on the way - the Content item Quick start under the category Guides reads
-`articles/Guides/Quick start.cfg`. The pages show no article yet, and nothing makes one;
-`SeeDocs_App.Articles` reads and writes the files.
+`articles/Guides/Quick start.cfg`.
+
+**Open a Content item to edit its article.** A new article starts with the sidebar item's name
+as its title. Click the title or lead to edit it. Use **Add paragraph** or **Add heading** to
+append a block. Select words in the lead or a block and press Ctrl+B for bold or Ctrl+I for
+italic. Each shortcut toggles the selected formatting. Enter or leaving a field saves its edit.
+Escape cancels the current edit. **Save article** also writes the page, including a new page
+that only has a title. Editing a heading keeps the anchor assigned when it was first saved.
+
+**Export HTML** opens a Save As dialog for a standalone UTF-8 page. The export includes the
+current title, lead, paragraphs and headings, with bold, italic, inline code, heading anchors,
+and links to anchors, web pages and email addresses. The sidebar item's name supplies the title
+when the article title is empty. Project navigation and references to other SeeDocs pages are
+outside this single-page export.
+
+The editor opens articles made of paragraphs and headings. Opening an article with another block
+kind displays a message and leaves the file intact. If another tab or application changes an
+article on disk, a save reports the conflict. Export can still capture the words on screen.
 
 SeeDocs requires the `Do`, `Dont` and `CodeBlock` styles in publisher themes. A theme author
 chooses their base styles.
@@ -654,8 +670,7 @@ kinds.
   tree under the node the item stands in, and on the page that lists the item - the home or a
   category's - with what each folder holds and why there is nothing to document where there is
   none. **In a subgroup** they stand under a node of the item's own, whose page says the same.
-- **Content** is a page of the project's own, with a name and, so far, nothing under its head.
-  Its words are an article - see [Articles](#articles).
+- **Content** opens the article at the item's sidebar path. See [Articles](#articles).
 
 A new project's sidebar holds one All the APIs item, without a subgroup. **The folders stand where
 the sidebar's first All the APIs item puts them** - in its place, or under it in a subgroup - every

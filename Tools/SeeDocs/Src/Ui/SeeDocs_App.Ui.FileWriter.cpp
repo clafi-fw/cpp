@@ -58,6 +58,28 @@ namespace SeeDocs_App::Ui
         });
     }
 
+    std::wstring FileWriter::writeNow(const std::filesystem::path& file, const FileContent& content)
+    {
+        std::filesystem::path staging = file;
+        staging += L".saving";
+        std::error_code error;
+        if (!file.parent_path().empty())
+        {
+            std::filesystem::create_directories(file.parent_path(), error);
+        }
+        if (!error && !std::filesystem::create_directory(staging, error) && !error)
+        {
+            return L"The save folder already exists. Another save may be in progress.";
+        }
+        if (error)
+        {
+            return L"Could not create the save folder. " + errorDescription(error);
+        }
+        const std::wstring reason = replaceFrom(file, staging / L"content", content);
+        std::filesystem::remove(staging, error);
+        return reason;
+    }
+
     // **The end lets the thread go only once the writes asked for are done.** A write's content
     // is let go before the lock is taken again, since letting go of a document takes a while.
     void FileWriter::run()
@@ -74,7 +96,9 @@ namespace SeeDocs_App::Ui
             m_jobs.pop_front();
             m_writing = true;
             lock.unlock();
-            std::wstring reason = writeWhole(job);
+            std::filesystem::path temporary = job.file;
+            temporary += k_writingSuffix;
+            std::wstring reason = replaceFrom(job.file, temporary, job.content);
             const bool failed = !reason.empty();
             job.content = nullptr;
             lock.lock();
@@ -90,18 +114,17 @@ namespace SeeDocs_App::Ui
 
     // **Written beside the file and renamed over it**, so that a write cut short leaves the file
     // as it was.
-    std::wstring FileWriter::writeWhole(const Job& job)
+    std::wstring FileWriter::replaceFrom(const std::filesystem::path& file,
+        const std::filesystem::path& temporary, const FileContent& content)
     {
-        std::filesystem::path beside = job.file;
-        beside += k_writingSuffix;
         std::wstring reason;
         std::wstring_view operation = L"Could not write the temporary file. ";
         try
         {
-            if (job.content(beside))
+            if (content(temporary))
             {
                 operation = L"Could not replace the saved file. ";
-                std::filesystem::rename(beside, job.file);
+                std::filesystem::rename(temporary, file);
                 return {};
             }
             reason = L"Could not write the temporary file.";
@@ -119,8 +142,8 @@ namespace SeeDocs_App::Ui
             reason = operation;
         }
         std::error_code cleanup;
-        if (std::filesystem::is_regular_file(std::filesystem::symlink_status(beside, cleanup)))
-            std::filesystem::remove(beside, cleanup);
+        if (std::filesystem::is_regular_file(std::filesystem::symlink_status(temporary, cleanup)))
+            std::filesystem::remove(temporary, cleanup);
         return reason;
     }
 

@@ -544,7 +544,6 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] static Page apisPageOf(const ShownProject&, const SidebarItem&);
         // What the All the APIs page says, put on the page that lists the item without a subgroup.
         static void addApisContents(Page&, const ShownProject&);
-        [[nodiscard]] static Page contentPageOf(const SidebarItem&);   // its head alone, so far
         // The root's: Create and Open in a row under the title, the open projects, the recent ones.
         [[nodiscard]] Page rootPage() const;
         [[nodiscard]] Section projectsSection() const;   // each linked to its home, with Close

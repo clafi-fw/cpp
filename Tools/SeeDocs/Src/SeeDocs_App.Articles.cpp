@@ -443,6 +443,15 @@ namespace SeeDocs_App::Articles
 
         // --- Places ---
 
+        [[nodiscard]] Article articleOf(const Dom::Section& document)
+        {
+            return {
+                .title = wordsOf(document, Keys::Title),
+                .lead = textOf(document, Keys::Lead),
+                .blocks = blocksOf<Block>((document / Keys::Blocks).as<Sections>())
+            };
+        }
+
         // The folder the names lead to under the project's articles folder: a category's own.
         [[nodiscard]] std::filesystem::path folderOf(const Project& project,
             const SidebarNames& names)
@@ -490,21 +499,55 @@ namespace SeeDocs_App::Articles
         ArticleDocument document{ file, Dom::AutoSave::No, articleLayout() };
         if (!document.load())
             return std::nullopt;
-        return Article{
-            .title = wordsOf(document, Keys::Title),
-            .lead = textOf(document, Keys::Lead),
-            .blocks = blocksOf<Block>((document / Keys::Blocks).as<Sections>())
-        };
+        return articleOf(document);
     }
 
-    bool write(const Article& article, const std::filesystem::path& file)
+    std::optional<Article> readProse(const std::filesystem::path& file, const StyleSheet& styles)
+    {
+        const StyleSheet::ReadingScope scope{ &styles };
+        ArticleDocument document{ file, Dom::AutoSave::No, articleLayout() };
+        std::error_code error;
+        if (!document.format().loadSectionFromFile(document, file, error))
+        {
+            if (error == std::errc::no_such_file_or_directory)
+            {
+                return std::nullopt;
+            }
+            throw std::system_error{ error };
+        }
+        for (const Dom::Section& entry : (document / Keys::Blocks).as<Sections>())
+        {
+            const std::wstring kind = wordsOf(entry, Keys::Kind);
+            if (kind != Kinds::Paragraph && kind != Kinds::Heading)
+            {
+                throw std::runtime_error{ "The article editor supports paragraphs and headings. "
+                    "This article also contains another block kind." };
+            }
+        }
+        return articleOf(document);
+    }
+
+    void writeOrThrow(const Article& article, const std::filesystem::path& file)
     {
         Dom::Section root{ nullptr };
         putWords(root, Keys::Title, article.title);
         putText(root, Keys::Lead, article.lead);
         putEntries(root, Keys::Blocks, entriesOf(article.blocks));
         const Dom::FileFormat::ClaFi format{};
-        return format.saveSectionToFile(root, file);
+        format.saveSectionToFileOrThrow(root, file);
+    }
+
+    bool write(const Article& article, const std::filesystem::path& file)
+    {
+        try
+        {
+            writeOrThrow(article, file);
+            return true;
+        }
+        catch (const std::ios_base::failure&)
+        {
+            return false;
+        }
     }
 
     // **A rename in letter case alone** names the same file where the folder ignores case, so a

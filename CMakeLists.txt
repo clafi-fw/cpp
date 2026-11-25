@@ -531,6 +531,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.AppIcon.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.BasesTree.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Browser.cpp"
+        "${seedocs_dir}/Ui/SeeDocs_App.Ui.ArticleEditor.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Editing.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.ExternalEditors.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.FileWriter.cpp"
@@ -546,6 +547,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.SidebarRows.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.SidebarTree.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Workspace.cpp"
+        "${seedocs_dir}/SeeDocs_App.ArticleHtml.cpp"
         "${seedocs_dir}/SeeDocs_App.Articles.cpp"
         "${seedocs_dir}/SeeDocs_App.Database.cpp"
         "${seedocs_dir}/SeeDocs_App.Edits.cpp"
@@ -566,6 +568,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.AppIcon.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.BasesTree.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Browser.cppm"
+        "${seedocs_dir}/Ui/SeeDocs_App.Ui.ArticleEditor.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Editing.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.ExternalEditors.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.FileWriter.cppm"
@@ -734,6 +737,7 @@ endif()
 set(seedocs_cli_dir "${CMAKE_CURRENT_SOURCE_DIR}/Tools/SeeDocs/Src")
 add_executable(SeeDocsCli
     "${seedocs_cli_dir}/SeeDocsCli_Linux.cpp"
+    "${seedocs_cli_dir}/SeeDocs_App.ArticleHtml.cpp"
     "${seedocs_cli_dir}/SeeDocs_App.Articles.cpp"
     "${seedocs_cli_dir}/SeeDocs_App.Checks.cpp"
     "${seedocs_cli_dir}/SeeDocs_App.Cli.cpp"
