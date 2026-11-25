@@ -28,8 +28,6 @@ namespace SeeDocs_App::Ui
     // What the button that runs the command line for a source says.
     export constexpr std::wstring_view k_openInEditorCaption = L"Open in editor";
     export [[nodiscard]] std::wstring editorSettingsLink(SourceLanguage);
-    // What a notice about opening the file heads its message with: the caption and the file's name.
-    export [[nodiscard]] std::wstring openInEditorTitle(const std::filesystem::path& file);
 
     // The command lines Settings keeps, run one per language, and what each answered. See README
     export class EditorRuns
@@ -48,7 +46,7 @@ namespace SeeDocs_App::Ui
         {
             std::unique_ptr<ClaFi::CommandRun> command{};
             std::wstring program{};   // what the line starts with, as a notice names it
-            std::wstring title{};     // what a notice heads its message with
+            std::filesystem::path file{};
             ClaFi::NoticeHandle notice{};
             ClaFi::ScopedEventConnection edited{};   // a command line edited takes the notice down
         };

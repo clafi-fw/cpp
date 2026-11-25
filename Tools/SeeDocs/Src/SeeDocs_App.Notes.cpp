@@ -77,25 +77,36 @@ namespace SeeDocs_App
 
     const Note* Notes::note(const std::wstring_view stem)
     {
-        const auto found = m_read.find(std::wstring{ stem });
-        if (found != m_read.end())
-            return found->second ? &*found->second : nullptr;
-
-        std::optional<Note>& slot = m_read[std::wstring{ stem }];
+        auto [entry, inserted] = m_read.try_emplace(std::wstring{ stem });
+        ReadNote& slot = entry->second;
+        if (!inserted)
+            return slot.note ? &*slot.note : nullptr;
         const std::filesystem::path file =
             m_folder / (std::wstring{ stem } + std::wstring{ k_noteExtension });
-        const std::optional<std::wstring> text = Documents::readTextFile(file);
+        const std::optional<std::wstring> text = Documents::readTextFile(file,
+            Documents::TextFileFallback::None, slot.error);
         if (!text)
             return nullptr;
-        slot = read(stem, *text);
-        return &*slot;
+        slot.note = read(stem, *text);
+        return &*slot.note;
     }
 
     const NoteSection* Notes::section(const std::wstring_view stem, const std::wstring_view anchor)
     {
+        std::error_code error;
+        return section(stem, anchor, error);
+    }
+
+    const NoteSection* Notes::section(const std::wstring_view stem, const std::wstring_view anchor,
+        std::error_code& error)
+    {
+        error.clear();
         const Note* found = note(stem);
         if (!found)
+        {
+            error = m_read.at(std::wstring{ stem }).error;
             return nullptr;
+        }
         for (const NoteSection& section : found->sections)
         {
             if (section.anchor == anchor)

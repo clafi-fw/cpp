@@ -358,7 +358,11 @@ for an empty file. Both calls return the new filename on success and an empty st
 <p>Use <code>DocumentsFolder::saveDocument</code>, <code>createFile</code>, <code>renameFile</code>,
 and <code>deleteFile</code> for browser commands. These functions enforce a storage's access setting.
 <code>canWriteFile</code> also checks the file's location and rejects symbolic links. The virtual
-<code>writeDocument</code> is the application's format implementation.</p>
+<code>writeDocument</code> is the application's format implementation. Override its overload with a
+<code>std::error_code&amp;</code> to pass a native write failure to the Save and Save As messages.
+The checked overloads of <code>createFile</code>, <code>deleteFile</code>, and <code>saveDocument</code>
+also return the filesystem error to their caller. A storage policy can refuse an operation before
+the filesystem is called, leaving the code clear.</p>
 <p><code>readTextFile</code> reads UTF-8 with or without a byte order mark and folds CRLF line endings
 to LF. On Windows, pass <code>TextFileFallback::WindowsAnsi</code> to use the active ANSI code page
 when an unmarked file contains invalid UTF-8. For files known to use code page 1251, pass

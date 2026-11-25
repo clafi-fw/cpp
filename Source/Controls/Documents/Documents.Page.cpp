@@ -32,6 +32,7 @@ import ClaFi.Core.System.Url;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
+import ClaFi.Core.Context.AppContext;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -109,13 +110,19 @@ namespace ClaFi::Documents
 
     bool DocumentPage::saveEdits(Control& initiator) const
     {
-        if (canWriteBack())
+        std::error_code error;
+        if (canWriteBack(error))
         {
             // The leaving question stays up on a failed write, so the reason stands under the
             // answer that was pressed.
-            if (writeDocument())
+            if (writeDocument(error))
                 return true;
-            ContextMessage::show(initiator, notSavedText());
+            ContextMessage::show(initiator, notSavedText(documentFile(), error));
+            return false;
+        }
+        if (error)
+        {
+            ContextMessage::show(initiator, notSavedText(documentFile(), error));
             return false;
         }
         // Save As writes the copy without navigating because the tab is already leaving this page.
@@ -149,9 +156,9 @@ namespace ClaFi::Documents
         StdActions::redo.invalidateState();
     }
 
-    bool DocumentPage::canWriteBack() const
+    bool DocumentPage::canWriteBack(std::error_code& error) const
     {
-        return canSaveEdits() && storageFolder().canWriteFile(documentFile());
+        return canSaveEdits() && storageFolder().canWriteFile(documentFile(), error);
     }
 
     bool DocumentPage::canSaveAs() const
@@ -160,15 +167,18 @@ namespace ClaFi::Documents
         return !browser.writableStorages().empty();
     }
 
-    bool DocumentPage::writeDocument() const
+    bool DocumentPage::writeDocument(std::error_code& error) const
     {
-        return canWriteBack() && storageFolder().saveDocument(documentNode(), documentFile());
+        return canSaveEdits() && storageFolder().saveDocument(documentNode(), documentFile(), error);
     }
 
-    Text DocumentPage::notSavedText() const
+    Text DocumentPage::notSavedText(const std::filesystem::path& path, const std::error_code& error) const
     {
-        return Icons::messageText(MessageIcon::Error,
-            std::wstring{ L"The " }.append(folder().kind().noun).append(L" could not be saved"));
+        Text message = Icons::messageText(MessageIcon::Error, L"Could not save ");
+        message << appContext().fileLink(path) << L".";
+        if (error)
+            message << L" " << errorDescription(error);
+        return message;
     }
 
     void DocumentPage::saveAs(Control& initiator)
@@ -209,14 +219,16 @@ namespace ClaFi::Documents
         ItemIndexValue initialDestination{};
         for (DocumentsFolder* storage : storages)
         {
-            const std::wstring path = storage->directory().wstring();
+            const Text path = appContext().fileLink(storage->directory());
             if (storage == &storageFolder() || storages.size() == 1)
             {
                 initialDestination = destinations.size();
             }
+            TooltipText hint;
+            hint << path;
             destinations.emplace_back(
                 Text{ storage->name(), k_endLine, ColoredText{ InkGrade::Muted, path } },
-                TooltipText{ path }
+                std::move(hint)
             );
         }
         DocumentsFolder* storage{};
@@ -241,17 +253,24 @@ namespace ClaFi::Documents
 
             DocumentsFolder& selected = *storages[*destination];
             const std::filesystem::path path = selected.fileOf(selected.fileNameOf(stem));
-            if (!selected.canWriteFile(path))
+            std::error_code errorCode;
+            if (!selected.canWriteFile(path, errorCode))
             {
-                event.refuse(L"This file cannot be written.");
+                event.refuse(errorCode ? L"Could not check the file. " + errorDescription(errorCode)
+                    : L"This file cannot be written.");
                 return;
             }
 
             // **A name already taken is a question, not a refusal.** Writing over a document is a
             // thing the user may well have meant, and the one who typed the name is the only one
             // who can say whether they did.
-            std::error_code errorCode;
-            if (std::filesystem::exists(path, errorCode) && !confirmReplacing(event.askedBy, stem))
+            const bool exists = std::filesystem::exists(path, errorCode);
+            if (errorCode)
+            {
+                event.refuse(L"Could not check the destination. " + errorDescription(errorCode));
+                return;
+            }
+            if (exists && !confirmReplacing(event.askedBy, path))
             {
                 event.refuse();
                 return;
@@ -262,20 +281,22 @@ namespace ClaFi::Documents
             return {};
 
         const std::wstring fileName = storage->fileNameOf(dialog.text());
-        if (!storage->saveDocument(documentNode(), storage->fileOf(fileName)))
+        const std::filesystem::path path = storage->fileOf(fileName);
+        std::error_code error;
+        if (!storage->saveDocument(documentNode(), path, error))
         {
-            ContextMessage::show(initiator, notSavedText());
+            ContextMessage::show(initiator, notSavedText(path, error));
             return {};
         }
         return browser.documentPath(*storage, fileName);
     }
 
-    bool DocumentPage::confirmReplacing(Control& initiator, const std::wstring_view stem) const
+    bool DocumentPage::confirmReplacing(Control& initiator, const std::filesystem::path& file) const
     {
         // Owned by the answer that asked for the name to be taken, so it stands on top of the
         // naming question with the name the user typed still on screen behind it.
         Text message{};
-        message << documentInQuestionText(stem) << L" already exists. Replace it?";
+        message << appContext().fileLink(file, file.filename().wstring()) << L" already exists. Replace it?";
 
         // A warning, not a question: the triangle is what says the answer cannot be taken back,
         // and what stands under this name now is about to stop existing.

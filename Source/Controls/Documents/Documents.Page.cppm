@@ -51,11 +51,11 @@ namespace ClaFi::Documents
     protected:
         static constexpr IconSize k_toolButtonIconSize{ 18.0f };
     private:
-        [[nodiscard]] bool canWriteBack() const;
+        [[nodiscard]] bool canWriteBack(std::error_code&) const;
         [[nodiscard]] bool canSaveAs() const;
         // Writes the page's work to its own file, and answers whether it got there.
-        [[nodiscard]] bool writeDocument() const;
-        [[nodiscard]] Text notSavedText() const; // what a write that did not get there says
+        [[nodiscard]] bool writeDocument(std::error_code&) const;
+        [[nodiscard]] Text notSavedText(const std::filesystem::path&, const std::error_code&) const;
         // Writes this page's work to a name the user gives, and takes the tab there. The original
         // is left on the disk as it stands, which is what tells this from Save.
         void saveAs(Control& initiator);
@@ -64,7 +64,7 @@ namespace ClaFi::Documents
         [[nodiscard]] std::wstring saveAsFile(Control& initiator) const;
         // Puts the name the user typed back to them where a file already stands under it, and
         // answers whether they said to write over it.
-        [[nodiscard]] bool confirmReplacing(Control& initiator, std::wstring_view stem) const;
+        [[nodiscard]] bool confirmReplacing(Control& initiator, const std::filesystem::path& file) const;
     private:
         // Save on the face, Save as behind the strip. Both are StdActions, so the page answers for
         // them once and the keys reach the same answer the button does. Mouse only, like every
@@ -135,14 +135,21 @@ namespace ClaFi::Documents
                 ? *event.presenter
                 : m_saveButton;
 
-            if (isSave && canWriteBack())
+            std::error_code error;
+            if (isSave && canWriteBack(error))
             {
                 // A write leaves nothing on screen to say it happened - the page looks exactly as
                 // it did - so the command says so itself, beside the button that ran it.
                 const std::wstring_view noun = folder().kind().noun;
-                ContextMessage::show(shownBy, writeDocument()
+                ContextMessage::show(shownBy, writeDocument(error)
                     ? Icons::messageText(MessageIcon::Ok, capitalized(noun).append(L" saved"))
-                    : notSavedText());
+                    : notSavedText(documentFile(), error));
+                return;
+            }
+
+            if (error)
+            {
+                ContextMessage::show(shownBy, notSavedText(documentFile(), error));
                 return;
             }
 

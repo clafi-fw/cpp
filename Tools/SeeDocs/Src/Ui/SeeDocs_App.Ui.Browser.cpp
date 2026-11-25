@@ -51,6 +51,7 @@ import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Url;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App::Ui
@@ -88,6 +89,21 @@ namespace SeeDocs_App::Ui
             L"Make a new project - a folder of its own, reading the sources it is given";
         constexpr std::wstring_view k_openCaption = L"Open";   // on the root
         constexpr std::wstring_view k_openTooltip = L"Open a project's folder";
+
+        [[nodiscard]] Runs folderRuns(const AppContext& context, const std::filesystem::path& path)
+        {
+            const Text text = context.fileLink(path);
+            const std::wstring& full = text.plainText();
+            const auto link = text.firstLinkSpan();
+            if (!link)
+                return { Run{ .text = full, .style = RunStyle::Muted } };
+            const std::size_t length = link->range.length;
+            Runs runs{ Run{ .text = full.substr(0, length), .style = RunStyle::Muted,
+                .link = std::wstring{ *text.firstLink() } } };
+            if (length < full.size())
+                runs.push_back(Run{ .text = full.substr(length), .style = RunStyle::Muted });
+            return runs;
+        }
         constexpr std::wstring_view k_projectsHeading = L"Projects";   // the root's open ones
         constexpr std::wstring_view k_recentHeading = L"Recent";   // the root's opened before
         constexpr std::wstring_view k_noProjectLead = L"No project is open.";
@@ -541,17 +557,21 @@ namespace SeeDocs_App::Ui
 
     // **A scan is how the pages catch up with the disk**, so Rescan is the answer. The notice goes
     // with the project, which is all the answer could act on.
-    void SurfaceBrowser::ShownProject::noteGone(const SourceFile& file, const bool folderRead)
+    void SurfaceBrowser::ShownProject::noteGone(const std::filesystem::path& path, const std::error_code error)
     {
         Text message{};
-        if (folderRead)
-            message << L"The file is no longer on disk.";
+        if (path.empty())
+            message << L"The project no longer reads this file's source folder.";
         else
-            message << L"The file stands in a folder the project no longer reads.";
+        {
+            message << L"Could not open " << browser.appContext().fileLink(path) << L".";
+            if (error)
+                message << L" " << errorDescription(error);
+        }
         message << L" Rescan the project to bring its pages up to date.";
         goneSource = notices().post(Notice{
             .icon = MessageIcon::Warning,
-            .title = openInEditorTitle(file.path),
+            .title = std::wstring{ k_openInEditorCaption },
             .message = std::move(message),
             .answers = {
                 NoticeAnswer{
@@ -599,16 +619,17 @@ namespace SeeDocs_App::Ui
     {
         FootnoteDraft draft;
         draft.reference = reference;
-        const NoteSection* section = open.notes.section(reference.note, reference.anchor);
+        draft.file = open.notes.folder() / (reference.note + std::wstring{ k_noteExtension });
+        std::error_code error;
+        const NoteSection* section = open.notes.section(reference.note, reference.anchor, error);
         if (!section)
         {
-            draft.refusal = reference.note + std::wstring{ k_noteExtension }
-                + L" no longer holds this section.";
+            draft.refusal = error ? L"Could not read the footnote. " + errorDescription(error)
+                : L"The note no longer holds this section.";
             return draft;
         }
         draft.text = flowedText(section->lines);
-        draft.place = reference.note + std::wstring{ k_noteExtension }
-            + std::wstring{ k_sourceJoin } + section->heading;
+        draft.place = std::wstring{ k_sourceJoin } + section->heading;
         const std::size_t uses = referencesTo(open.surface, reference);
         draft.place += k_separator;
         if (uses == 0)
@@ -624,13 +645,14 @@ namespace SeeDocs_App::Ui
         const FootnoteHome& home)
     {
         FootnoteDraft draft;
+        if (!home.note.empty())
+            draft.file = open.notes.folder() / (home.note + std::wstring{ k_noteExtension });
         std::optional<NewFootnote> placed = placeFootnote(open.notes, site, home.note, home.after,
             home.owner, draft.refusal);
         if (!placed)
             return draft;
         draft.reference = placed->reference;
-        draft.place = placed->reference.note + std::wstring{ k_noteExtension }
-            + std::wstring{ k_sourceJoin } + placed->heading + std::wstring{ k_separator }
+        draft.place = std::wstring{ k_sourceJoin } + placed->heading + std::wstring{ k_separator }
             + L"new, matched by name";
         draft.placed = std::move(placed);
         return draft;
@@ -1022,14 +1044,14 @@ namespace SeeDocs_App::Ui
         const SourceRoots roots = shown->open.project.sourceRoots();
         if (file.root >= roots.size())
         {
-            shown->noteGone(file, false);
+            shown->noteGone({}, {});
             return;
         }
         const std::filesystem::path path = (roots[file.root] / file.path).lexically_normal();
         std::error_code error{};
         if (!std::filesystem::is_regular_file(path, error))
         {
-            shown->noteGone(file, true);
+            shown->noteGone(path, error);
             return;
         }
         m_editors.open(source.language, path, source.place.line);
@@ -1963,9 +1985,7 @@ namespace SeeDocs_App::Ui
                     .link = Url::Build(k_pageLinkScheme, homePath(*shown)).str()
                 }
             });
-            row.cells.push_back({
-                Run{ .text = shown->open.project.folder.wstring(), .style = RunStyle::Muted }
-            });
+            row.cells.push_back(folderRuns(appContext(), shown->open.project.folder));
             row.command = closeCommand(*shown, std::wstring{ k_closeCaption });
             projects.rows.push_back(std::move(row));
         }
@@ -1988,9 +2008,7 @@ namespace SeeDocs_App::Ui
                     .link = std::wstring{ RootTargets::Recent } + project.folder.wstring()
                 }
             });
-            row.cells.push_back({
-                Run{ .text = project.folder.wstring(), .style = RunStyle::Muted }
-            });
+            row.cells.push_back(folderRuns(appContext(), project.folder));
             projects.rows.push_back(std::move(row));
         }
         return projectsTable(k_recentHeading, std::move(projects));
@@ -2199,7 +2217,9 @@ namespace SeeDocs_App::Ui
         {
             page.facts.push_back({
                 .label = std::wstring{ label },
-                .value = { Run{ .text = source.path.wstring(), .style = RunStyle::Path } }
+                .value = { Run{ .text = source.path.wstring(), .style = RunStyle::Path } },
+                .fullValue = source.path.wstring(),
+                .folder = source.path
             });
             label = {};
         }

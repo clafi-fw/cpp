@@ -32,6 +32,7 @@ namespace ClaFi
         DECLARE_EVENT(WebFetchEvent, OnDone, onDone)
     public:
         [[nodiscard]] const std::wstring& url() const { return m_url; }
+        [[nodiscard]] const std::wstring& failure() const { return m_failure; }
         [[nodiscard]] bool done() const { return m_done; } // the answer has reached the UI thread
         [[nodiscard]] int status() const { return m_status; } // the HTTP status, 0 where none came
         [[nodiscard]] const std::string& body() const { return m_body; } // the bytes as they came
@@ -40,7 +41,7 @@ namespace ClaFi
         using ImplPtr = std::unique_ptr<Impl>;
     private:
         // Called by the platform's thread as it ends, with what arrived. Safe from any thread.
-        void reportDone(int status, std::string&& body);
+        void reportDone(int status, std::string&& body, std::wstring failure);
         // Raised by m_doneTimer on the UI thread: takes what the thread left and tells listeners.
         void deliver();
     private:
@@ -53,6 +54,8 @@ namespace ClaFi
         std::mutex m_pendingMutex{};
         int m_pendingStatus{ 0 };
         std::string m_pendingBody{};
+        std::wstring m_pendingFailure{};
+        std::wstring m_failure{};
         bool m_done{ false };
         int m_status{ 0 };
         std::string m_body{};

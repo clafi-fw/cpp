@@ -113,8 +113,25 @@ namespace ClaFi
     bool ThemeFolder::writeDocument(const Dom::DomNodeBase& node,
         const std::filesystem::path& path) const
     {
+        std::error_code error;
+        return writeDocument(node, path, error);
+    }
+
+    bool ThemeFolder::writeDocument(const Dom::DomNodeBase& node,
+        const std::filesystem::path& path, std::error_code& error) const
+    {
         const Dom::FileFormat::ClaFi ff;
-        return ff.saveSectionToFile(node.as<Dom::Section>(), path);
+        error.clear();
+        try
+        {
+            ff.saveSectionToFileOrThrow(node.as<Dom::Section>(), path);
+            return true;
+        }
+        catch (const std::system_error& failure)
+        {
+            error = failure.code();
+            return false;
+        }
     }
 
     bool ThemeFolder::isEdited(const std::filesystem::path& path) const

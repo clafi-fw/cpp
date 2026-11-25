@@ -75,7 +75,7 @@ namespace ClaFi::Tools::WhatsClip
         {
             Text status{};
             if (m_bytes.empty())
-                status << k_noAnswer;
+                status << clipboardReadFailure(offer.readError());
             else
                 status << std::format(L"{} bytes", m_bytes.size());
 

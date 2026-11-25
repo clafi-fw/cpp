@@ -102,8 +102,7 @@ namespace SeeDocs_App::Ui
         enum class Reread
         {
             Sources,   // a scan: what is read has changed
-            Pages,     // the pages built again over the surface as it stands
-            Sidebar    // the trees and the pages built again over the sidebar as it now reads
+            Pages      // the pages built again over the surface as it stands
         };
     private:
         // Shows the project, its database scanned first where it has none or was read otherwise
@@ -118,6 +117,8 @@ namespace SeeDocs_App::Ui
         void orderProjects(std::span<OpenProject* const>);
         // Asks whether to make a project that reads a folder that stands for none.
         [[nodiscard]] bool confirmMaking(const std::filesystem::path& folder);
+        bool saveProperties(const Project&);
+        [[nodiscard]] std::optional<Project> readSavedProperties(const std::filesystem::path&);
         void refuse(std::wstring_view title, const Text& message);
         // Writes the properties as the edit leaves them, and rereads as asked.
         void change(OpenProject&, const std::function<void(Project&)>& edit, Reread);

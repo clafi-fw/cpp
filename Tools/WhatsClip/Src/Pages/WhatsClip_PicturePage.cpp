@@ -136,7 +136,7 @@ namespace ClaFi::Tools::WhatsClip
 
         Text status{};
         if (m_picture.empty())
-            status << k_noAnswer;
+            status << clipboardReadFailure(offer.readError());
         else
             status << std::format(L"{} \u00d7 {} pixels", m_picture.width(), m_picture.height());
 

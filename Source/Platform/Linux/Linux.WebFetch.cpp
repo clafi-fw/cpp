@@ -22,7 +22,7 @@ namespace ClaFi
     private:
         void threadFunc();
         // The status the server answered with and the body read - 0 where no answer came.
-        [[nodiscard]] int fetch(std::string& body) const;
+        [[nodiscard]] int fetch(std::string& body, std::wstring& failure) const;
     private:
         WebFetch& m_owner;
         std::atomic<bool> m_canceled{ false };
@@ -48,6 +48,7 @@ namespace ClaFi
         // The entries, as found in a loaded libcurl.
         struct CurlEntries
         {
+            const char* (*errorText)(CurlCode);
             EasyInitFunc easyInit;
             EasySetoptFunc easySetopt;
             EasyPerformFunc easyPerform;
@@ -78,7 +79,7 @@ namespace ClaFi
         }
 
         // The entries of the first libcurl the system has, under either name it ships as.
-        [[nodiscard]] std::optional<CurlEntries> openCurl();
+        [[nodiscard]] std::optional<CurlEntries> openCurl(std::wstring& failure);
         // Takes what arrived; answering less than it was handed refuses a body past the limit.
         std::size_t writeBody(char* data, std::size_t size, std::size_t count, void* download);
         // A nonzero answer aborts the transfer. libcurl asks at least once a second.
@@ -112,41 +113,57 @@ namespace ClaFi
     void WebFetch::Impl::threadFunc()
     {
         std::string body{};
-        const int status = fetch(body);
+        std::wstring failure;
+        const int status = fetch(body, failure);
         if (m_canceled)
             return;
         if (status == 0)
             body.clear();
-        m_owner.reportDone(status, std::move(body));
+        m_owner.reportDone(status, std::move(body), std::move(failure));
     }
 
-    int WebFetch::Impl::fetch(std::string& body) const
+    int WebFetch::Impl::fetch(std::string& body, std::wstring& failure) const
     {
         if (!m_owner.url().starts_with(k_secureScheme))
+        {
+            failure = L"The update address requires HTTPS.";
             return 0;
-        const std::optional<CurlEntries> curl = openCurl();
+        }
+        const std::optional<CurlEntries> curl = openCurl(failure);
         if (!curl)
             return 0;
         CurlHandle* handle = curl->easyInit();
         if (handle == nullptr)
+        {
+            failure = L"Could not initialize the download with libcurl.";
             return 0;
+        }
         const std::string url = toUtf8(m_owner.url());
         const std::string userAgent = toUtf8(k_userAgent);
         Download download{ body, m_canceled, k_maxBodySize };
-        curl->easySetopt(handle, CurlOption::Url, url.c_str());
-        curl->easySetopt(handle, CurlOption::UserAgent, userAgent.c_str());
+        CurlCode code = k_curlOk;
+        const auto setOption = [&](const int option, const auto value) {
+            if (code == k_curlOk)
+                code = curl->easySetopt(handle, option, value);
+        };
+        setOption(CurlOption::Url, url.c_str());
+        setOption(CurlOption::UserAgent, userAgent.c_str());
         // The fetch is not on the main thread, so libcurl must not time a lookup out with SIGALRM.
-        curl->easySetopt(handle, CurlOption::NoSignal, 1L);
-        curl->easySetopt(handle, CurlOption::ConnectTimeout, k_connectTimeoutSeconds);
-        curl->easySetopt(handle, CurlOption::Timeout, k_transferTimeoutSeconds);
-        curl->easySetopt(handle, CurlOption::WriteFunction, &writeBody);
-        curl->easySetopt(handle, CurlOption::WriteData, &download);
-        curl->easySetopt(handle, CurlOption::ProgressFunction, &reportProgress);
-        curl->easySetopt(handle, CurlOption::ProgressData, &download);
-        curl->easySetopt(handle, CurlOption::NoProgress, 0L);
+        setOption(CurlOption::NoSignal, 1L);
+        setOption(CurlOption::ConnectTimeout, k_connectTimeoutSeconds);
+        setOption(CurlOption::Timeout, k_transferTimeoutSeconds);
+        setOption(CurlOption::WriteFunction, &writeBody);
+        setOption(CurlOption::WriteData, &download);
+        setOption(CurlOption::ProgressFunction, &reportProgress);
+        setOption(CurlOption::ProgressData, &download);
+        setOption(CurlOption::NoProgress, 0L);
         long status = 0;
-        if (curl->easyPerform(handle) == k_curlOk)
-            curl->easyGetinfo(handle, k_responseCodeInfo, &status);
+        if (code == k_curlOk)
+            code = curl->easyPerform(handle);
+        if (code == k_curlOk)
+            code = curl->easyGetinfo(handle, k_responseCodeInfo, &status);
+        if (code != k_curlOk)
+            failure = std::format(L"{} (curl {})", fromUtf8(curl->errorText(code)), code);
         curl->easyCleanup(handle);
         return static_cast<int>(status);
     }
@@ -171,14 +188,20 @@ namespace ClaFi
     {
         // **Never closed**: a transfer aborted while a name resolves leaves libcurl's resolver
         // thread detached, running libcurl's code until the lookup returns. See Platform
-        std::optional<CurlEntries> openCurl()
+        std::optional<CurlEntries> openCurl(std::wstring& failure)
         {
             for (const char* name : k_curlNames)
             {
                 void* library = ::dlopen(name, RTLD_NOW | RTLD_LOCAL);
                 if (library == nullptr)
+                {
+                    if (const char* detail = ::dlerror())
+                        failure = fromUtf8(detail);
                     continue;
+                }
                 const CurlEntries entries{
+                    .errorText = reinterpret_cast<const char* (*)(CurlCode)>(
+                        ::dlsym(library, "curl_easy_strerror")),
                     .easyInit = reinterpret_cast<EasyInitFunc>(
                         ::dlsym(library, "curl_easy_init")),
                     .easySetopt = reinterpret_cast<EasySetoptFunc>(
@@ -190,10 +213,15 @@ namespace ClaFi
                     .easyCleanup = reinterpret_cast<EasyCleanupFunc>(
                         ::dlsym(library, "curl_easy_cleanup"))
                 };
-                const bool complete = entries.easyInit && entries.easySetopt && entries.easyPerform
+                const bool complete = entries.errorText && entries.easyInit && entries.easySetopt && entries.easyPerform
                     && entries.easyGetinfo && entries.easyCleanup;
                 if (complete)
+                {
+                    failure.clear();
                     return entries;
+                }
+                if (const char* detail = ::dlerror())
+                    failure = fromUtf8(detail);
             }
             return std::nullopt;
         }

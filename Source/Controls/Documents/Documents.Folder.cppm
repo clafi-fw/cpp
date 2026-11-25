@@ -84,13 +84,18 @@ namespace ClaFi::Documents
         [[nodiscard]] std::wstring fileNameOf(std::wstring_view stem) const;
         [[nodiscard]] bool canWrite() const;
         [[nodiscard]] bool canWriteFile(const std::filesystem::path&) const;
+        [[nodiscard]] bool canWriteFile(const std::filesystem::path&, std::error_code&) const;
         [[nodiscard]] std::filesystem::path directoryForDeletion() const;
+        [[nodiscard]] std::filesystem::path directoryForDeletion(std::error_code&) const;
         [[nodiscard]] bool saveDocument(const Dom::DomNodeBase&, const std::filesystem::path&);
+        [[nodiscard]] bool saveDocument(const Dom::DomNodeBase&, const std::filesystem::path&, std::error_code&);
         [[nodiscard]] bool deleteFile(const std::filesystem::path&) const;
+        [[nodiscard]] bool deleteFile(const std::filesystem::path&, std::error_code&) const;
         // Makes the folder where there is none yet, and answers whether it had to.
         bool needDirectory();
         // Makes a file numbered past the names taken, from the template where one is given.
         [[nodiscard]] std::wstring createFile(const DocumentTemplate* = nullptr);
+        [[nodiscard]] std::wstring createFile(const DocumentTemplate*, std::error_code&);
         // Renames a file to the stem an editor was left with, or refuses the name and says why.
         // Answers the new name, and nothing where the file did not move.
         [[nodiscard]] std::wstring renameFile(const std::filesystem::path&, AcceptEditEvent&) const;
@@ -103,6 +108,8 @@ namespace ClaFi::Documents
         // Writes the node's document to a file, and answers whether it got there.
         [[nodiscard]] virtual bool writeDocument(const Dom::DomNodeBase&,
             const std::filesystem::path&) const = 0;
+        [[nodiscard]] virtual bool writeDocument(const Dom::DomNodeBase&,
+            const std::filesystem::path&, std::error_code&) const;
         // Whether a file holds work, which is what is asked about before the file is deleted.
         [[nodiscard]] virtual bool isEdited(const std::filesystem::path&) const = 0;
         // A document's mark, in the inks of where it stands: a crumb, a tab, a tile.
@@ -114,7 +121,8 @@ namespace ClaFi::Documents
         [[nodiscard]] bool matchesTemplate(const std::filesystem::path&) const;
         void update();
     private:
-        [[nodiscard]] bool directoryUnchanged() const;
+        [[nodiscard]] bool directoryUnchanged(std::error_code&) const;
+        bool needDirectory(std::error_code&);
         [[nodiscard]] std::filesystem::path newFile(std::wstring_view stem, int counter) const;
         // Puts the watch over a directory that was made after the watch was set up.
         void watchDirectory();

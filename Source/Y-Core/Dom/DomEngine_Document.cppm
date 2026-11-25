@@ -22,6 +22,7 @@ namespace ClaFi::Dom
         bool saveSectionToFile(const Section&, const std::filesystem::path&) const;
         // Throws on failure with the operation and its error code.
         void saveSectionToFileOrThrow(const Section&, const std::filesystem::path&) const;
+        bool loadSectionFromFile(Section&, const std::filesystem::path&, std::error_code&) const;
         // Answers whether there was a file to read.
         bool loadSectionFromFile(Section&, const std::filesystem::path&) const;
     };
@@ -65,6 +66,7 @@ namespace ClaFi::Dom
         // Reads the file, answering whether there was one.
         virtual bool load() = 0;
         virtual void save() = 0;
+        virtual void saveOrThrow() { save(); }
     protected:
         virtual void autoSave() = 0;
         // What the layout alone builds. Null unless the document states only what it changes.
@@ -87,6 +89,7 @@ namespace ClaFi::Dom
         [[nodiscard]] Format& format();
         bool load() override;
         void save() override;
+        void saveOrThrow() override;
     protected:
         void autoSave() override;
     private:
@@ -102,47 +105,6 @@ namespace ClaFi::Dom
 namespace ClaFi::Dom
 {
     // --- DocumentBase ---
-
-    bool FileFormatBase::loadSectionFromFile(Section& section, const std::filesystem::path& path) const
-    {
-        std::ifstream file{ path };
-        if (!file)
-        {
-            return false;
-        }
-        std::string utf8{ std::istreambuf_iterator<char>{ file },
-            std::istreambuf_iterator<char>{} };
-
-        // A file written by another editor may carry a byte order mark. It states the encoding
-        // this reader already knows, so it is dropped rather than read as a character - it
-        // would otherwise arrive as a zero-width space at the head of the first key.
-        constexpr std::string_view k_utf8Bom = "\xEF\xBB\xBF";
-        std::string_view body = utf8;
-        if (body.starts_with(k_utf8Bom))
-        {
-            body.remove_prefix(k_utf8Bom.size());
-        }
-
-        // **A file written on Windows ends its lines with CR LF.** A text stream drops the CR there
-        // and keeps it everywhere else, where it would end every value read; the reader's line
-        // end is LF alone, on every platform.
-        std::string lines;
-        lines.reserve(body.size());
-        for (std::size_t i = 0; i < body.size(); ++i)
-        {
-            const bool lineEnd = body[i] == '\r' && i + 1 < body.size() && body[i + 1] == '\n';
-            if (!lineEnd)
-                lines.push_back(body[i]);
-        }
-
-        std::wstringstream text{ fromUtf8(lines) };
-        readHeader(text);
-        {
-            auto transaction = section.startTransaction();
-            loadSectionFromStream(section, text);
-        }
-        return true;
-    }
 
     // --- SaveEvent ---
 
@@ -207,14 +169,26 @@ namespace ClaFi::Dom
     template <IsFormatType Format>
     void Document<Format>::save()
     {
+        try
+        {
+            saveOrThrow();
+        }
+        catch (const std::ios_base::failure&)
+        {
+        }
+    }
+
+    template <IsFormatType Format>
+    void Document<Format>::saveOrThrow()
+    {
         const Section* layoutDefaults = defaults();
         if (layoutDefaults)
         {
-            m_format.saveSectionToFile(*withoutDefaults(*this, *layoutDefaults), path());
+            m_format.saveSectionToFileOrThrow(*withoutDefaults(*this, *layoutDefaults), path());
         }
         else
         {
-            m_format.saveSectionToFile(*this, path());
+            m_format.saveSectionToFileOrThrow(*this, path());
         }
         SaveEvent event = SaveEvent{ *this };
         emitEvent(event);

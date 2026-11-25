@@ -131,6 +131,7 @@ namespace ClaFi
     {
         if (!available() || m_state == UpdateState::Checking)
             return;
+        m_failure.clear();
         m_fetch = std::make_unique<WebFetch>(tagsAddress());
         m_fetch->onDone([this](WebFetchEvent& event) {
             finish(event.sender());
@@ -167,6 +168,16 @@ namespace ClaFi
             : std::nullopt;
         if (!versions)
         {
+            m_failure = fetch.failure();
+            if (m_failure.empty())
+            {
+                if (fetch.status() == k_statusOk)
+                    m_failure = L"The server returned an invalid list of releases.";
+                else if (fetch.status())
+                    m_failure = std::format(L"The server returned HTTP {}.", fetch.status());
+                else
+                    m_failure = L"The server returned no response.";
+            }
             setState(UpdateState::Failed);
             return;
         }

@@ -391,4 +391,10 @@ namespace ClaFi::Tools::WhatsClip
             ? format.name()
             : std::wstring{};
     }
+
+    Text clipboardReadFailure(const std::error_code& error)
+    {
+        return error ? Text{ L"Could not read the clipboard format. ", errorDescription(error) }
+            : Text{ ColoredText{ InkGrade::Muted, L"The clipboard did not answer for this format." } };
+    }
 }

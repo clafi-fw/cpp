@@ -2,6 +2,7 @@ module;
 #include "Wayland.Headers.h"
 // **For the macros**, which no module can export: SIGPIPE, SIG_IGN and SIG_ERR from the first,
 // F_SETFD and FD_CLOEXEC from the second.
+#include <cerrno>
 #include <csignal>
 #include <fcntl.h>
 
@@ -201,7 +202,7 @@ namespace ClaFi::Transfer
             return true;
         }
 
-        [[nodiscard]] std::string readAll(const int fd)
+        [[nodiscard]] std::string readAll(const int fd, std::error_code& error)
         {
             std::string bytes{};
             char buffer[4096]{};
@@ -210,11 +211,25 @@ namespace ClaFi::Transfer
                 pollfd waiting{};
                 waiting.fd = fd;
                 waiting.events = POLLIN;
-                if (::poll(&waiting, 1, k_pipeTimeoutMs) <= 0)
-                    break;
+                const int ready = ::poll(&waiting, 1, k_pipeTimeoutMs);
+                if (ready < 0 && errno == EINTR)
+                    continue;
+                if (ready <= 0)
+                {
+                    error = ready == 0 ? std::make_error_code(std::errc::timed_out)
+                        : std::error_code{ errno, std::generic_category() };
+                    return {};
+                }
 
                 const ssize_t count = ::read(fd, buffer, sizeof(buffer));
-                if (count <= 0)
+                if (count < 0)
+                {
+                    if (errno == EINTR)
+                        continue;
+                    error = { errno, std::generic_category() };
+                    return {};
+                }
+                if (count == 0)
                     break;
 
                 bytes.append(buffer, static_cast<std::size_t>(count));
@@ -355,6 +370,7 @@ namespace ClaFi::Transfer
 
         Payload CompositorOffer::read(const Format& format)
         {
+            m_readError.clear();
             if (format.kind() != Format::Kind::Standard)
             {
                 const std::string bytes = readBytes(format);
@@ -391,6 +407,7 @@ namespace ClaFi::Transfer
 
         std::string CompositorOffer::readBytes(const Format& format)
         {
+            m_readError.clear();
             DisplayManager& display = m_display;
             if (m_offer.empty() || display.selectionOffer() != m_offer)
                 return {};
@@ -408,16 +425,20 @@ namespace ClaFi::Transfer
             int readEnd = -1;
             int writeEnd = -1;
             if (!makePipe(readEnd, writeEnd))
+            {
+                m_readError = { errno, std::generic_category() };
                 return {};
+            }
 
             display.receiveSelection(m_offer, mimeName->c_str(), writeEnd);
             // **The request reaches the compositor before the read.** Requests are buffered
             // client-side, and a read waiting on a pipe whose other end was never asked for waits
             // out the timeout and comes back empty.
-            ::wl_display_flush(display.display());
+            if (::wl_display_flush(display.display()) < 0 && errno != EAGAIN)
+                m_readError = { errno, std::generic_category() };
             ::close(writeEnd);
 
-            const std::string bytes = readAll(readEnd);
+            const std::string bytes = m_readError ? std::string{} : readAll(readEnd, m_readError);
             ::close(readEnd);
 
             // **No envelope.** A compositor hands over a stream that ends when the writer closes

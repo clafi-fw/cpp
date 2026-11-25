@@ -80,6 +80,7 @@ namespace SeeDocs_App
         std::wstring label;
         Runs value;
         std::wstring fullValue;   // a path value written whole, for the hint and the editor
+        std::filesystem::path file;   // the source file, without its line number
         std::optional<SourcePlace> source;   // what an editor opens for it; none for most facts
         std::optional<std::filesystem::path> folder;   // what the desktop's file manager opens
     };
@@ -242,6 +243,7 @@ namespace SeeDocs_App
         SectionKind kind{ SectionKind::Table };
         Runs heading;   // none for a table standing on the page without an expander
         std::wstring tooltip;   // over the heading: what the section holds, counted; empty for none
+        std::filesystem::path tooltipFile;   // the note named before the heading in its tooltip
         Excerpt excerpt;
         Branches branches;
         bool treeOpen{ false };   // whether the tree's nodes start open

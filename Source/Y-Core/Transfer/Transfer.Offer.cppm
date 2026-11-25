@@ -18,6 +18,10 @@ namespace ClaFi::Transfer
     {
     public:
         virtual ~Offer() = default;
+        [[nodiscard]] std::error_code readError() const { return m_readError; }
+    protected:
+        std::error_code m_readError{};
+    public:
 
         // **The platform's formats, every one under its platform name** - CF_UNICODETEXT beside
         // CF_TEXT, image/png beside image/bmp - so a viewer of the list sees what is on the

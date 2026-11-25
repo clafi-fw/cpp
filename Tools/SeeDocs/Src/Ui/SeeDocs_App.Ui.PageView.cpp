@@ -210,6 +210,7 @@ namespace SeeDocs_App::Ui
         {
             to.heading = std::move(from.heading);
             to.tooltip = std::move(from.tooltip);
+            to.tooltipFile = std::move(from.tooltipFile);
             to.excerpt = std::move(from.excerpt);
             moveWords(to.branches, from.branches);
             to.treeOpen = from.treeOpen;
@@ -773,7 +774,15 @@ namespace SeeDocs_App::Ui
                 if (column == k_factLabel)
                     event.text() << fact.label;
                 else if (column == k_factValue || column == k_factAcross)
-                    writeRuns(event.text(), fact.value);
+                {
+                    if (fact.file.empty() && !fact.folder)
+                        writeRuns(event.text(), fact.value);
+                    else
+                    {
+                        const auto& path = fact.folder ? *fact.folder : fact.file;
+                        event.text() << appContext().fileLink(path, textOf(fact.value, *m_styles));
+                    }
+                }
             });
             if (!fact.fullValue.empty())
                 connectFullValue(row, fact);
@@ -798,7 +807,18 @@ namespace SeeDocs_App::Ui
             std::move(header)
         );
         if (!section.tooltip.empty())
-            expander.header().tooltipText() << section.tooltip;
+        {
+            expander.header().onAdjustTooltip([this, &section](AdjustTooltipEvent& event) {
+                if (section.tooltipFile.empty())
+                {
+                    event.text << section.tooltip;
+                    return;
+                }
+                const std::wstring name = section.tooltipFile.filename().wstring();
+                event.text << appContext().fileLink(section.tooltipFile, name)
+                    << std::wstring_view{ section.tooltip }.substr(name.size());
+            });
+        }
         m_parts.push_back(&expander);
         anchorItem(wordsOf(section.heading), {}, expander.header());
         return expander;
@@ -1443,7 +1463,16 @@ namespace SeeDocs_App::Ui
     {
         row.onGetCellTooltip([this, &fact](Grids::GetCellTooltipEvent& event) {
             if (event.column().tag().value == k_factValue)
-                event.text() = Text{ *m_styles, fact.fullValue };
+            {
+                if (fact.folder)
+                    event.text() = appContext().fileLink(*fact.folder);
+                else
+                {
+                    const std::wstring name = fact.file.wstring();
+                    event.text() = Text{ *m_styles, appContext().fileLink(fact.file),
+                        std::wstring_view{ fact.fullValue }.substr(name.size()) };
+                }
+            }
         });
         row.onGetCellEditorText([this, &fact](Grids::GetCellEditorTextEvent& event) {
             if (event.column().tag().value == k_factValue)

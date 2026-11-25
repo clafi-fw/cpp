@@ -111,7 +111,7 @@ namespace ClaFi::Tools::WhatsClip
         }
         else
         {
-            status << k_noAnswer;
+            status << clipboardReadFailure(offer.readError());
         }
 
         writeStatus(std::move(status));

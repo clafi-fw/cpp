@@ -123,13 +123,14 @@ namespace SeeDocs_App
 
     // Reads the project whose properties the folder holds; nothing where it holds none.
     export [[nodiscard]] std::optional<Project> readProject(const std::filesystem::path& folder);
+    export [[nodiscard]] std::optional<Project> readProject(const std::filesystem::path&, std::error_code&);
     // Makes the folder and the properties in it, the project reading no sources yet and set to
     // read them as any C++ and Delphi, every recognizable comment a hint. Nothing where the
     // folder could not be made.
     export [[nodiscard]] std::optional<Project> createProject(const std::filesystem::path& folder,
-        std::wstring_view name);
+        std::wstring_view name, const std::filesystem::path& source, std::error_code&);
     // Writes the project's properties into its folder.
-    export void writeProject(const Project&);
+    export [[nodiscard]] std::error_code writeProject(const Project&);
     // Reads the project's styles into the sheet, whose named styles become the file's: none where
     // the project has no styles file. See README#styles
     export void readStyles(const Project&, ClaFi::StyleSheet&);

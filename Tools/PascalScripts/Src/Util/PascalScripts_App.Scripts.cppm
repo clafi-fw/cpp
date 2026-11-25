@@ -28,6 +28,8 @@ namespace PascalScripts_App
             Dom::DomNodeBase& into) const override;
         [[nodiscard]] bool writeDocument(const Dom::DomNodeBase&,
             const std::filesystem::path&) const override;
+        [[nodiscard]] bool writeDocument(const Dom::DomNodeBase&,
+            const std::filesystem::path&, std::error_code&) const override;
         [[nodiscard]] bool isEdited(const std::filesystem::path&) const override;
         void drawIcon(std::wstring_view fileName, DrawIconEvent&) override;
     private:

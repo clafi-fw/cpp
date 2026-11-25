@@ -42,6 +42,7 @@ namespace ClaFi
     public:
         DECLARE_EVENT(CommandRunEvent, OnDone, onDone)
     public:
+        [[nodiscard]] std::error_code error() const { return m_error; }
         [[nodiscard]] CommandOutcome outcome() const { return m_outcome; }
         // What the line exited with, once the outcome is known. See UI-Types
         [[nodiscard]] std::uint32_t exitCode() const { return m_exitCode; }
@@ -50,7 +51,7 @@ namespace ClaFi
         using ImplPtr = std::unique_ptr<Impl>;
     private:
         // Called by the platform's thread with what the shell answered. Safe from any thread.
-        void reportDone(CommandOutcome, std::uint32_t exitCode);
+        void reportDone(CommandOutcome, std::uint32_t exitCode, std::error_code = {});
         // Raised by m_doneTimer on the UI thread: takes what the thread left and tells listeners.
         void deliver();
     private:
@@ -58,6 +59,8 @@ namespace ClaFi
         std::mutex m_pendingMutex{};
         CommandOutcome m_pendingOutcome{ CommandOutcome::Running };
         std::uint32_t m_pendingExitCode{ 0 };
+        std::error_code m_pendingError{};
+        std::error_code m_error{};
         CommandOutcome m_outcome{ CommandOutcome::Running };
         std::uint32_t m_exitCode{ 0 };
         // Declared before m_impl, so it stands for as long as the thread that arms it runs.

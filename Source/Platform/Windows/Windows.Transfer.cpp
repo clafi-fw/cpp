@@ -281,7 +281,7 @@ namespace ClaFi::Transfer
         // **This is a reading of the object and not the format's bytes.** CF_BITMAP carries a
         // handle; these bytes were made here, never traveled, and are only ever handed out as a
         // decoded picture - see ClipboardOffer::read.
-        [[nodiscard]] std::string dibOf(const HBITMAP bitmap)
+        [[nodiscard]] std::string dibOf(const HBITMAP bitmap, std::error_code& error)
         {
             BITMAP shape{};
             if (!::GetObjectW(bitmap, sizeof(shape), &shape))
@@ -304,8 +304,11 @@ namespace ClaFi::Transfer
             const HDC screen = ::GetDC(nullptr);
             if (!screen)
                 return {};
+            ::SetLastError(ERROR_SUCCESS);
             const int rows = ::GetDIBits(screen, bitmap, 0, static_cast<UINT>(shape.bmHeight),
                 bytes.data() + sizeof(BITMAPINFOHEADER), &info, DIB_RGB_COLORS);
+            if (!rows)
+                error = { static_cast<int>(::GetLastError()), std::system_category() };
             ::ReleaseDC(nullptr, screen);
             if (rows != shape.bmHeight)
                 return {};
@@ -479,7 +482,7 @@ namespace ClaFi::Transfer
         }
 
         // The whole of a stream, from its start - wherever the source left it standing.
-        [[nodiscard]] std::string readStream(IStream& stream)
+        [[nodiscard]] std::string readStream(IStream& stream, std::error_code& error)
         {
             const LARGE_INTEGER start{};
             [[maybe_unused]] const HRESULT sought = stream.Seek(start, STREAM_SEEK_SET, nullptr);
@@ -490,7 +493,12 @@ namespace ClaFi::Transfer
             {
                 ULONG count = 0;
                 const HRESULT read = stream.Read(buffer, sizeof(buffer), &count);
-                if (FAILED(read) || count == 0)
+                if (FAILED(read))
+                {
+                    error = { static_cast<int>(read), std::system_category() };
+                    return {};
+                }
+                if (count == 0)
                     break;
 
                 bytes.append(buffer, count);
@@ -802,6 +810,7 @@ namespace ClaFi::Transfer
 
         Payload ClipboardOffer::read(const Format& format)
         {
+            m_readError.clear();
             if (format.kind() != Format::Kind::Standard)
             {
                 // **The one platform format this layer decodes for itself.** CF_BITMAP carries a
@@ -848,6 +857,7 @@ namespace ClaFi::Transfer
 
         std::string ClipboardOffer::readBytes(const Format& format)
         {
+            m_readError.clear();
             if (format.kind() == Format::Kind::Standard)
             {
                 const Format* served = platformFormat(format.standard());
@@ -859,6 +869,7 @@ namespace ClaFi::Transfer
 
         std::uint64_t ClipboardOffer::readHandle(const Format& format)
         {
+            m_readError.clear();
             const CLIPFORMAT clipFormat = clipFormatFor(format);
             if (!clipFormat || !m_data || !isHandleFormat(clipFormat))
                 return 0;
@@ -876,6 +887,7 @@ namespace ClaFi::Transfer
             });
             if (FAILED(read))
             {
+                m_readError = { static_cast<int>(read), std::system_category() };
                 reportFailedRead(L"GetData", read, labelOf(format, clipFormat));
                 return 0;
             }
@@ -912,6 +924,7 @@ namespace ClaFi::Transfer
             });
             if (FAILED(read))
             {
+                m_readError = { static_cast<int>(read), std::system_category() };
                 reportFailedRead(L"GetData", read, labelOf(format, clipFormat));
                 return {};
             }
@@ -928,10 +941,12 @@ namespace ClaFi::Transfer
                     bytes.assign(static_cast<const char*>(source), size);
                     ::GlobalUnlock(medium.hGlobal);
                 }
+                else
+                    m_readError = { static_cast<int>(::GetLastError()), std::system_category() };
             }
             else if (medium.tymed == TYMED_ISTREAM && medium.pstm)
             {
-                bytes = readStream(*medium.pstm);
+                bytes = readStream(*medium.pstm, m_readError);
             }
 
             ::ReleaseStgMedium(&medium);
@@ -970,13 +985,14 @@ namespace ClaFi::Transfer
             });
             if (FAILED(read))
             {
+                m_readError = { static_cast<int>(read), std::system_category() };
                 reportFailedRead(L"GetData", read, labelOf(format, CF_BITMAP));
                 return {};
             }
 
             std::string dib{};
             if (medium.tymed == TYMED_GDI && medium.hBitmap)
-                dib = dibOf(medium.hBitmap);
+                dib = dibOf(medium.hBitmap, m_readError);
 
             ::ReleaseStgMedium(&medium);
             if (dib.empty())

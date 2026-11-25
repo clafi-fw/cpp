@@ -52,6 +52,7 @@ import ClaFi.Browser.PageData;
 import ClaFi.Browser.Settings;
 
 import ClaFi.Core.System.Utils;
+import ClaFi.Core.Context.AppContext;
 import ClaFi.StdLib;
 
 namespace Themes_App
@@ -622,20 +623,19 @@ namespace Themes_App
             return;
         }
 
-        std::ofstream stream{ *path, std::ios::binary | std::ios::trunc };
+        std::string bytes;
+        bytes.reserve(source.size());
         for (const char character : source)
         {
             if (character == '\n')
-            {
-                stream.put('\r');
-            }
-            stream.put(character);
+                bytes.push_back('\r');
+            bytes.push_back(character);
         }
-        stream.close();
-        if (!stream)
+        if (const std::error_code error = writeFileBytes(*path, bytes))
         {
-            ContextMessage::show(*event.control,
-                Icons::messageText(MessageIcon::Error, L"The C++ module could not be saved"));
+            Text message = Icons::messageText(MessageIcon::Error, L"Could not export the C++ module to ");
+            message << appContext().fileLink(*path) << L". " << errorDescription(error);
+            ContextMessage::show(*event.control, std::move(message));
         }
     }
 

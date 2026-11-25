@@ -43,6 +43,7 @@ namespace SeeDocs_App::Ui
     export struct FootnoteDraft
     {
         std::wstring text;                   // flowed - a paragraph a line
+        std::filesystem::path file;
         std::wstring place;                  // the note and the section, as the editor's bar says
         Reference reference;
         std::optional<NewFootnote> placed;   // a footnote not written yet: where it goes

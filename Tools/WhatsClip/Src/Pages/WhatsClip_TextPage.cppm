@@ -55,6 +55,7 @@ namespace ClaFi::Tools::WhatsClip
         // again without a second transfer out of the clipboard. Empty after a read that
         // answered nothing.
         std::string m_bytes{};
+        std::error_code m_readError{};
         std::size_t m_byteCount{ 0 };   // the whole format's, for the strip
         // The byte in m_bytes each unit of the box's text starts at - empty while it shows none.
         ByteStarts m_byteStarts{};

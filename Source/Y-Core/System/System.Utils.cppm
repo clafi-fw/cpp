@@ -144,6 +144,12 @@ namespace ClaFi
     //}
 
 
+    export [[nodiscard]] std::wstring errorDescription(const std::error_code&);
+    export [[nodiscard]] std::error_code readFileBytes(const std::filesystem::path&, std::string&);
+    export void writeFileBytesOrThrow(const std::filesystem::path&, std::string_view, std::ios::openmode);
+    export [[nodiscard]] std::error_code writeFileBytes(const std::filesystem::path&,
+        std::string_view, std::ios::openmode mode = std::ios::binary);
+
     export void writeZerosIntoBinaryStream(std::ofstream& outFile, std::size_t count);
     export void writeString(std::wostream& stream, std::wstring_view value);
     export void writeString(std::wostream& stream, wchar_t value);

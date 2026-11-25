@@ -1,8 +1,3 @@
-module;
-#include <cerrno>
-#ifdef _WIN32
-#include <cstdlib>
-#endif
 module ClaFi.Core.DomEngine_Document;
 
 import ClaFi.Core.DomEngine;
@@ -12,34 +7,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Dom
 {
-    namespace
-    {
-        void clearFileError()
-        {
-            errno = 0;
-#ifdef _WIN32
-            ::_set_doserrno(0);
-#endif
-        }
-
-        [[noreturn]] void throwFileError(const char* operation)
-        {
-            const int saved = errno;
-#ifdef _WIN32
-            unsigned long native = 0;
-            ::_get_doserrno(&native);
-            if (native != 0)
-            {
-                throw std::ios_base::failure(operation,
-                    std::error_code{ static_cast<int>(native), std::system_category() });
-            }
-#endif
-            const std::error_code code = saved == 0 ? std::make_error_code(std::errc::io_error)
-                : std::error_code{ saved, std::generic_category() };
-            throw std::ios_base::failure(operation, code);
-        }
-    }
-
     bool FileFormatBase::saveSectionToFile(const Section& section,
         const std::filesystem::path& path) const
     {
@@ -68,17 +35,51 @@ namespace ClaFi::Dom
         const std::string utf8 = toUtf8(text.view());
 
         // Text mode preserves the platform's line endings after encoding the document as UTF-8.
-        clearFileError();
-        std::ofstream file{ path };
-        if (!file)
-            throwFileError("Could not open the file for writing");
-        clearFileError();
-        file.write(utf8.data(), static_cast<std::streamsize>(utf8.size()));
-        if (!file)
-            throwFileError("Could not write the file");
-        clearFileError();
-        file.close();
-        if (!file)
-            throwFileError("Could not finish writing the file");
+        writeFileBytesOrThrow(path, utf8, std::ios::out);
+    }
+
+    bool FileFormatBase::loadSectionFromFile(Section& section, const std::filesystem::path& path) const
+    {
+        std::error_code error;
+        return loadSectionFromFile(section, path, error);
+    }
+
+    bool FileFormatBase::loadSectionFromFile(Section& section, const std::filesystem::path& path,
+        std::error_code& error) const
+    {
+        std::string utf8;
+        error = readFileBytes(path, utf8);
+        if (error)
+            return false;
+
+        // A file written by another editor may carry a byte order mark. It states the encoding
+        // this reader already knows, so it is dropped rather than read as a character - it
+        // would otherwise arrive as a zero-width space at the head of the first key.
+        constexpr std::string_view k_utf8Bom = "\xEF\xBB\xBF";
+        std::string_view body = utf8;
+        if (body.starts_with(k_utf8Bom))
+        {
+            body.remove_prefix(k_utf8Bom.size());
+        }
+
+        // **A file written on Windows ends its lines with CR LF.** A text stream drops the CR there
+        // and keeps it everywhere else, where it would end every value read; the reader's line
+        // end is LF alone, on every platform.
+        std::string lines;
+        lines.reserve(body.size());
+        for (std::size_t i = 0; i < body.size(); ++i)
+        {
+            const bool lineEnd = body[i] == '\r' && i + 1 < body.size() && body[i + 1] == '\n';
+            if (!lineEnd)
+                lines.push_back(body[i]);
+        }
+
+        std::wstringstream text{ fromUtf8(lines) };
+        readHeader(text);
+        {
+            auto transaction = section.startTransaction();
+            loadSectionFromStream(section, text);
+        }
+        return true;
     }
 }

@@ -1094,6 +1094,12 @@ listener = platform.<span class="fn">createMessageWindow</span>();
                 <tr><td>The clipboard</td><td>The OLE apartment, or the display.</td>
                     <td>Declared last in the platform, so it is destroyed first.</td></tr>
             </table>
+            <p>A completed <code>CommandRun</code> exposes a native launch failure through <code>error()</code>
+            and a shell exit status through <code>exitCode()</code>. A <code>WebFetch</code> carries its transport
+            diagnostic to the UI thread in <code>failure()</code>. A clipboard consumer can read
+            <code>Offer::readError()</code> immediately after reading a format. An empty or unsupported
+            format can have a clear error code. Use <code>errorDescription(code)</code> to display a
+            native message with its category and number.</p>
             <div class="warning"><strong>An animation left running after its control is destroyed is the failure
             this order prevents.</strong> The controller ticks through a callback that captures the control; a
             control destroyed without stopping its animations leaves that callback to run on the next tick. Every

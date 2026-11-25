@@ -1,9 +1,128 @@
+module;
+#include <cerrno>
+#include <cstdio>
+#ifdef _WIN32
+#include <cstdlib>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 module ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    namespace
+    {
+        void clearFileError()
+        {
+            errno = 0;
+#ifdef _WIN32
+            ::_set_doserrno(0);
+#endif
+        }
+
+        [[nodiscard]] std::error_code fileError()
+        {
+            const int saved = errno;
+#ifdef _WIN32
+            unsigned long native = 0;
+            ::_get_doserrno(&native);
+            if (native != 0)
+                return { static_cast<int>(native), std::system_category() };
+#endif
+            return saved ? std::error_code{ saved, std::generic_category() }
+                : std::make_error_code(std::errc::io_error);
+        }
+    }
+
+    std::wstring errorDescription(const std::error_code& error)
+    {
+        if (!error)
+            return {};
+        std::wstring words;
+#ifdef _WIN32
+        if (error.category() == std::system_category())
+        {
+            wchar_t* message = nullptr;
+            const DWORD length = ::FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER
+                | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr,
+                static_cast<DWORD>(error.value()), 0, reinterpret_cast<wchar_t*>(&message), 0, nullptr);
+            if (length)
+            {
+                words.assign(message, length);
+                ::LocalFree(message);
+                while (!words.empty() && std::iswspace(words.back()))
+                    words.pop_back();
+            }
+        }
+#endif
+        if (words.empty())
+            words = fromUtf8(error.message());
+        return std::format(L"{} ({} {})", words, fromUtf8(error.category().name()), error.value());
+    }
+
+    std::error_code readFileBytes(const std::filesystem::path& path, std::string& bytes)
+    {
+        clearFileError();
+#ifdef _WIN32
+        std::FILE* opened = ::_wfopen(path.c_str(), L"rb");
+#else
+        std::FILE* opened = std::fopen(path.c_str(), "rb");
+#endif
+        if (!opened)
+            return fileError();
+        const std::unique_ptr<std::FILE, decltype(&std::fclose)> file{ opened, &std::fclose };
+        std::string result;
+        std::array<char, 8192> buffer{};
+        for (;;)
+        {
+            clearFileError();
+            const std::size_t count = std::fread(buffer.data(), 1, buffer.size(), file.get());
+            if (std::ferror(file.get()))
+                return fileError();
+            result.append(buffer.data(), count);
+            if (count < buffer.size())
+                break;
+        }
+        bytes = std::move(result);
+        return {};
+    }
+
+    std::error_code writeFileBytes(const std::filesystem::path& path, const std::string_view bytes,
+        const std::ios::openmode mode)
+    {
+        try
+        {
+            writeFileBytesOrThrow(path, bytes, mode);
+            return {};
+        }
+        catch (const std::ios_base::failure& failure)
+        {
+            return failure.code();
+        }
+    }
+
+    void writeFileBytesOrThrow(const std::filesystem::path& path, const std::string_view bytes,
+        const std::ios::openmode mode)
+    {
+        clearFileError();
+        std::ofstream file{ path, mode | std::ios::trunc };
+        if (!file)
+            throw std::ios_base::failure("Could not open the file for writing", fileError());
+        clearFileError();
+        file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        if (!file)
+            throw std::ios_base::failure("Could not write the file", fileError());
+        clearFileError();
+        file.close();
+        if (!file)
+            throw std::ios_base::failure("Could not finish writing the file", fileError());
+    }
+
     void writeZerosIntoBinaryStream(std::ofstream& outFile, std::size_t count)
     {
         if (!(count && outFile.is_open()))

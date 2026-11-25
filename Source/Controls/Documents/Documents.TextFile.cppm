@@ -24,7 +24,11 @@ namespace ClaFi::Documents
     // Reads UTF-8, strips its signature and folds CRLF to LF.
     export [[nodiscard]] std::optional<std::wstring> readTextFile(const std::filesystem::path&,
         TextFileFallback = TextFileFallback::None);
+    export [[nodiscard]] std::optional<std::wstring> readTextFile(const std::filesystem::path&,
+        TextFileFallback, std::error_code&);
     // Writes UTF-8 with CRLF line endings.
     export bool writeTextFile(const std::filesystem::path&, std::wstring_view text,
         Utf8Bom = Utf8Bom::Omit);
+    export bool writeTextFile(const std::filesystem::path&, std::wstring_view, Utf8Bom,
+        std::error_code&);
 }

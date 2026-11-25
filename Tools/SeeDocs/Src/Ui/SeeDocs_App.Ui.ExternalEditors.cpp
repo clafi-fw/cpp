@@ -366,13 +366,6 @@ namespace SeeDocs_App::Ui
         return link;
     }
 
-    // openInEditorTitle
-
-    std::wstring openInEditorTitle(const std::filesystem::path& file)
-    {
-        return std::format(L"{}: {}", k_openInEditorCaption, file.filename().wstring());
-    }
-
     // EditorRuns
 
     EditorRuns::EditorRuns(AppContext& context)
@@ -403,7 +396,7 @@ namespace SeeDocs_App::Ui
         Run& run = runOf(language);
         run.notice.withdraw();
         run.program = programOf(command);
-        run.title = openInEditorTitle(file);
+        run.file = file;
         run.command = std::make_unique<CommandRun>(command);
         run.command->onDone([this, language](CommandRunEvent& event) {
             answered(language, event.sender());
@@ -424,16 +417,18 @@ namespace SeeDocs_App::Ui
     {
         Run& run = runOf(language);
         const std::wstring_view languageName = editorLanguageName(language);
-        Text message{};
+        Text message{ L"Could not open ", m_context.fileLink(run.file), L" in the editor. " };
+        const std::filesystem::path program{ run.program };
+        const Text label = program.has_parent_path() ? m_context.fileLink(program) : Text{ run.program };
         switch (command.outcome())
         {
             case CommandOutcome::NotFound:
-                message << ColoredText{ InkWell::spotInk(), run.program }
+                message << label
                     << L" was not found. Write its full path in the " << languageName
                     << L" editor's command line, or put its folder on the PATH.";
                 break;
             case CommandOutcome::NotRunnable:
-                message << ColoredText{ InkWell::spotInk(), run.program }
+                message << label
                     << L" was found, and the system would not run it.";
                 break;
             case CommandOutcome::NotStarted:
@@ -445,9 +440,13 @@ namespace SeeDocs_App::Ui
             case CommandOutcome::Failed:
                 return;
         }
+        if (command.error())
+            message << k_endLine << errorDescription(command.error());
+        else if (command.exitCode())
+            message << k_endLine << L"Shell exit code " << std::to_wstring(command.exitCode()) << L".";
         run.notice = notices().post(Notice{
             .icon = MessageIcon::Error,
-            .title = run.title,
+            .title = std::wstring{ k_openInEditorCaption },
             .message = std::move(message),
             .answers = {
                 NoticeAnswer{

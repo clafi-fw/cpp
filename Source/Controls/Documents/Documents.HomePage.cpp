@@ -27,6 +27,8 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -274,12 +276,19 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::createNewFile(const DocumentTemplate* documentTemplate)
     {
-        const std::wstring fileName = storageFolder().createFile(documentTemplate);
+        std::error_code error;
+        const std::wstring fileName = storageFolder().createFile(documentTemplate, error);
         // The folder may have been made along with the file, and Open folder reads whether it is
         // there.
         m_exploreButton.invalidateState();
         if (fileName.empty())
+        {
+            Text message{ L"Could not create the document in ", appContext().fileLink(storageFolder().directory()), L"." };
+            if (error)
+                message << L" " << errorDescription(error);
+            ContextMessage::show(m_newButton, std::move(message));
             return;
+        }
 
         // A document that has just been made is unnamed in every sense but the file system's, so
         // standing on it and opening an editor over it is the rest of creating it.
@@ -318,10 +327,22 @@ namespace ClaFi::Documents
 
         // Taken after the question, so a selection the user kept is left standing as it was.
         m_tiles->selectFileNameAfterRebuild(fileNameAfterDeleting());
+        Text failures;
         for (Control* item : m_tiles->view().selection())
         {
-            static_cast<void>(storageFolder().deleteFile(static_cast<DocumentTile*>(item)->path()));
+            const std::filesystem::path& file = static_cast<DocumentTile*>(item)->path();
+            std::error_code error;
+            if (!storageFolder().deleteFile(file, error))
+            {
+                if (!failures.empty())
+                    failures << k_endLine;
+                failures << L"Could not delete " << appContext().fileLink(file) << L".";
+                if (error)
+                    failures << L" " << errorDescription(error);
+            }
         }
+        if (!failures.empty())
+            ContextMessage::show(initiator, std::move(failures));
     }
 
     std::wstring DocumentsHomePageBase::fileNameAfterDeleting()
@@ -371,7 +392,7 @@ namespace ClaFi::Documents
         Text message{};
         if (soleEdited)
         {
-            message << documentInQuestionText(soleEdited->stem()) << L" has been edited.";
+            message << appContext().fileLink(soleEdited->path(), soleEdited->stem()) << L" has been edited.";
         }
         else
         {

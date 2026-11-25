@@ -111,7 +111,7 @@ namespace SeeDocs_App::Ui
         m_folderCaption{ m_folderGroup.add<Label>(
             Text{ L"The project files will be created in" }
         ) },
-        m_folder{ m_folderGroup.add<Label>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
+        m_folder{ m_folderGroup.add<LabelWithTextLayout>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
         m_refusal{ m_folderGroup.add<Label>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
         m_answerBar{ createBottomBar<Panel>(
             UiElement::ToolBar,
@@ -249,8 +249,8 @@ namespace SeeDocs_App::Ui
     {
         const std::wstring name = typedName();
         const std::filesystem::path place = location();
-        const std::wstring folder = (name.empty() ? place : place / name).wstring();
-        m_folder.text() = Text{ ColoredText{ InkWell::spotInk(), folder } };
+        const std::filesystem::path folder = name.empty() ? place : place / name;
+        m_folder.text() = appContext().fileLink(folder);
         m_refusal.setVisible(false);
         m_folder.invalidateFormAlign();
     }
@@ -291,16 +291,23 @@ namespace SeeDocs_App::Ui
         if (place.empty() || !place.is_absolute())
             return L"Say where to store the project: a folder on this computer.";
         std::error_code error;
+        const auto status = std::filesystem::status(folder, error);
+        if (status.type() == std::filesystem::file_type::not_found
+            && (!error || error == std::errc::no_such_file_or_directory))
+            return {};
+        if (error)
+            return L"Could not inspect the project folder. " + errorDescription(error);
+        if (!std::filesystem::is_directory(status))
+            return L"A file of that name stands there already.";
         if (std::filesystem::is_regular_file(folder / k_projectFileName, error))
             return L"A project is stored there already. The Open page opens it.";
-        if (std::filesystem::exists(folder, error) && !std::filesystem::is_directory(folder, error))
-            return L"A file of that name stands there already.";
-        const bool stands = std::filesystem::is_directory(folder, error);
-        if (stands && !std::filesystem::is_empty(folder, error))
-        {
-            return L"That folder stands there already, with files in it. Name the project "
-                L"otherwise, or store it elsewhere.";
-        }
+        if (error && error != std::errc::no_such_file_or_directory)
+            return L"Could not inspect the project file. " + errorDescription(error);
+        const bool empty = std::filesystem::is_empty(folder, error);
+        if (error)
+            return L"Could not read the project folder. " + errorDescription(error);
+        if (!empty)
+            return L"That folder already contains files. Choose another name or location.";
         return {};
     }
 

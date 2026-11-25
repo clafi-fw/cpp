@@ -16,6 +16,7 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
+import ClaFi.Core.Context.AppContext;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App::Ui
@@ -65,8 +66,11 @@ namespace SeeDocs_App::Ui
                 const std::filesystem::path& folder = project.folder;
                 Text row{ rowIcon(RowIcon::Folder), Space{ k_iconGap }, project.name };
                 row << Space{ k_nameGap } << ColoredText{ InkGrade::Muted, folder.wstring() };
+                TooltipText location;
+                location << page.appContext().fileLink(folder);
                 group.add<ToolButton>(
                     row,
+                    std::move(location),
                     HorizontalTextAnchor::Left,
                     WordWrap::No,
                     MaxSize{ k_pathWidth, k_maxFloat },

@@ -32,6 +32,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App::Ui
@@ -103,7 +104,8 @@ namespace SeeDocs_App::Ui
         {
             std::error_code error;
             if (!std::filesystem::is_directory(folder, error))
-                return L"There is no such folder.";
+                return error ? L"Could not read the source folder. " + errorDescription(error)
+                    : L"The source must be a folder.";
             const bool known = std::ranges::any_of(project.sources,
                 [&project, &folder, replaced](const ProjectSource& entry) {
                     return entry.written != replaced && project.readSource(entry.written) == folder;
@@ -113,28 +115,10 @@ namespace SeeDocs_App::Ui
             return {};
         }
 
-        // A missing target leaves its existing parent clickable.
-        [[nodiscard]] Text linkedPath(AppContext& context, const std::filesystem::path& path)
-        {
-            const std::wstring caption = path.wstring();
-            std::filesystem::path existing = path;
-            std::error_code error;
-            while (!std::filesystem::exists(existing, error))
-            {
-                const std::filesystem::path parent = existing.parent_path();
-                if (parent.empty() || parent == existing)
-                    return Text{ caption };
-                existing = parent;
-            }
-            Text result = context.fileLink(existing);
-            result << std::wstring_view{ caption }.substr(existing.wstring().size());
-            return result;
-        }
-
         void writeFolder(Text& text, AppContext& context, const std::filesystem::path& folder)
         {
             text << VSpace{ 8.0f } << k_endLine;
-            text << TextIndent{ 12.0f } << linkedPath(context, folder);
+            text << TextIndent{ 12.0f } << context.fileLink(folder);
         }
     }
 
@@ -256,11 +240,13 @@ namespace SeeDocs_App::Ui
         std::error_code error;
         if (!std::filesystem::is_directory(folder, error))
         {
-            forget(folder);
-            Text message;
-            message << L"There is no such folder any more:";
+            if (!error || error == std::errc::no_such_file_or_directory)
+                forget(folder);
+            Text message{ L"Could not open the project folder." };
+            if (error)
+                message << L" " << errorDescription(error);
             writeFolder(message, m_form.appContext(), folder);
-            refuse(L"Folder not found", message);
+            refuse(L"Open project", message);
             return false;
         }
 
@@ -271,7 +257,13 @@ namespace SeeDocs_App::Ui
             return true;
         }
 
-        std::optional<Project> project = readProject(folder);
+        std::optional<Project> project = readProject(folder, error);
+        if (!project && error && error != std::errc::no_such_file_or_directory)
+        {
+            refuse(L"Open project", Text{ L"Could not read ", m_form.appContext().fileLink(folder / k_projectFileName),
+                L". ", errorDescription(error) });
+            return false;
+        }
         if (!project)
         {
             if (confirmMaking(folder))
@@ -321,16 +313,10 @@ namespace SeeDocs_App::Ui
             storedLocation(),
             name,
             [this, source](const std::filesystem::path& folder, const std::wstring_view stated) {
-                std::optional<Project> made = createProject(folder, stated);
+                std::error_code error;
+                std::optional<Project> made = createProject(folder, stated, source, error);
                 if (!made)
-                    return std::wstring{ L"The folder could not be made." };
-                if (!source.empty())
-                {
-                    made->sources.push_back({ .written = made->writtenSource(source) });
-                    writeProject(*made);
-                    if (std::optional<Project> read = readProject(made->folder))
-                        made = std::move(read);
-                }
+                    return L"Could not create the project. " + errorDescription(error);
                 m_made = std::move(made);
                 m_madeTimer.start(MilliSeconds{ 0u });
                 return std::wstring{};
@@ -358,8 +344,9 @@ namespace SeeDocs_App::Ui
             return open.project.name;
         Project renamed = open.project;
         renamed.name = stated;
-        writeProject(renamed);
-        if (const std::optional<Project> read = readProject(open.project.folder))
+        if (!saveProperties(renamed))
+            return open.project.name;
+        if (const std::optional<Project> read = readSavedProperties(open.project.folder))
             open.project.name = read->name;
         m_browser.renameProject(open);
         writeTitle();
@@ -489,19 +476,38 @@ namespace SeeDocs_App::Ui
     void Workspace::setSidebar(OpenProject& open, SidebarItems items,
         const std::optional<IndexPath>& renamedItem)
     {
+        Project changed = open.project;
+        changed.sidebar = std::move(items);
+        if (!saveProperties(changed))
+            return;
         if (renamedItem)
         {
             const SidebarItem* before = itemAt(open.project.sidebar, *renamedItem);
-            const SidebarItem* after = itemAt(items, *renamedItem);
+            const SidebarItem* after = itemAt(changed.sidebar, *renamedItem);
             if (before && after && before->kind == after->kind)
             {
-                Articles::followRename(open.project, namesTo(open.project.sidebar, *renamedItem),
-                    namesTo(items, *renamedItem), after->kind);
+                try
+                {
+                    Articles::followRename(open.project, namesTo(open.project.sidebar, *renamedItem),
+                        namesTo(changed.sidebar, *renamedItem), after->kind);
+                }
+                catch (const std::filesystem::filesystem_error& failure)
+                {
+                    Text message{ L"Could not move the sidebar article or folder. ",
+                        errorDescription(failure.code()), k_endLine,
+                        m_form.appContext().fileLink(failure.path1()) };
+                    if (!failure.path2().empty())
+                        message << k_endLine << m_form.appContext().fileLink(failure.path2());
+                    refuse(L"Rename sidebar item", message);
+                    if (saveProperties(open.project))
+                        return;
+                }
             }
         }
-        change(open, [&items](Project& project) {
-            project.sidebar = std::move(items);
-        }, Reread::Sidebar);
+        if (std::optional<Project> read = readSavedProperties(changed.folder))
+            changed = std::move(*read);
+        open.project = std::move(changed);
+        m_browser.rebindSidebar(open);
     }
 
     void Workspace::closeLater(OpenProject& open)
@@ -617,6 +623,30 @@ namespace SeeDocs_App::Ui
         dialog.execute();
     }
 
+    bool Workspace::saveProperties(const Project& project)
+    {
+        const std::error_code error = writeProject(project);
+        if (!error)
+            return true;
+        refuse(L"Save project", Text{ L"Could not write ",
+            m_form.appContext().fileLink(project.folder / k_projectFileName), L". ", errorDescription(error) });
+        return false;
+    }
+
+    std::optional<Project> Workspace::readSavedProperties(const std::filesystem::path& folder)
+    {
+        std::error_code error;
+        std::optional<Project> read = readProject(folder, error);
+        if (!read)
+        {
+            Text message{ L"Could not read ", m_form.appContext().fileLink(folder / k_projectFileName), L"." };
+            if (error)
+                message << L" " << errorDescription(error);
+            refuse(L"Read saved project", message);
+        }
+        return read;
+    }
+
     // **Written before anything is read again**, so a scan that fails leaves the project set as
     // asked all the same; what stands afterwards is what was read back. **A change only the pages
     // read is made in place** instead: a project read back brings a new sidebar, and every tree's
@@ -624,22 +654,22 @@ namespace SeeDocs_App::Ui
     void Workspace::change(OpenProject& open, const std::function<void(Project&)>& edit,
         const Reread reread)
     {
+        Project changed = open.project;
+        edit(changed);
+        if (!saveProperties(changed))
+            return;
         if (reread == Reread::Pages)
         {
-            edit(open.project);
-            writeProject(open.project);
+            open.project.sources = std::move(changed.sources);
+            open.project.edits = changed.edits;
             m_browser.rebuildProjectPages(open);
             return;
         }
-        Project changed = open.project;
-        edit(changed);
-        writeProject(changed);
-        if (std::optional<Project> read = readProject(open.project.folder))
+        if (std::optional<Project> read = readSavedProperties(open.project.folder))
             open.project = std::move(*read);
-        if (reread == Reread::Sources)
-            rescan(open);
         else
-            m_browser.rebindSidebar(open);
+            open.project = std::move(changed);
+        rescan(open);
     }
 
     // **Only the files changed since the last scan are read**, by the cache the last write left.
@@ -681,7 +711,7 @@ namespace SeeDocs_App::Ui
             return;
         OpenProject& open = **found;
         Text message;
-        message << L"Target: " << StyledText{ TextStyles::Code, linkedPath(m_form.appContext(), file) }
+        message << L"Target: " << StyledText{ TextStyles::Code, m_form.appContext().fileLink(file) }
             << L'\n';
         message << L"Error: " << StyledText{ TextStyles::Code, failure.reason } << L'\n';
         message << ItalicText{ L"Your latest scan is still open in memory." };

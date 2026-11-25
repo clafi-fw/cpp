@@ -137,7 +137,7 @@ namespace ClaFi
         [[nodiscard]] const UpdateCheck& updateCheck() const { return m_updateCheck; }
         // A link that opens a file or folder, with the path as its default caption. See Context
         template<typename... Caption>
-        [[nodiscard]] Text fileLink(const std::filesystem::path&, Caption&&...);
+        [[nodiscard]] Text fileLink(const std::filesystem::path&, Caption&&...) const;
         bool registerLinkHandler(std::wstring_view scheme, LinkHandler);
         bool openLink(std::wstring_view target, IForm* source = nullptr, InputStamp stamp = {}) const;
         bool openLink(const Url&, IForm* source = nullptr, InputStamp stamp = {}) const;
@@ -232,6 +232,7 @@ namespace ClaFi
         void ensureConfigFolder();
         // Takes that folder and everything in it away. See Context
         void deleteConfigFolder();
+        void deleteConfigFolder(std::error_code&);
         // The placement kept under this form name, given to the form's window.
         void restoreFormPlacement(std::wstring_view formName, IForm&);
         // The form's placement, written under this name into the Forms section.
@@ -300,7 +301,7 @@ namespace ClaFi
         AppElementNames m_appElements;
         InformationParagraphs m_information{};
         std::map<std::wstring, LinkHandler, std::less<>> m_linkHandlers{};
-        std::set<std::wstring, std::less<>> m_fileLinks{};
+        mutable std::set<std::wstring, std::less<>> m_fileLinks{};
         UpdateCheck m_updateCheck;
         // The GPU backend the application named, if it named one - see gpuAvailable. The CPU
         // backend needs no factory here: the core owns that type.
@@ -451,7 +452,7 @@ namespace ClaFi
     }
 
     template<typename... Caption>
-    Text AppContext::fileLink(const std::filesystem::path& path, Caption&&... caption)
+    Text AppContext::fileLink(const std::filesystem::path& path, Caption&&... caption) const
     {
         Text label{};
         if constexpr (sizeof...(Caption) == 0)
@@ -472,7 +473,25 @@ namespace ClaFi
         {
             return label;
         }
-        const auto entry = m_fileLinks.emplace(target.make_preferred().wstring()).first;
+        target.make_preferred();
+        if (!std::filesystem::exists(target, error))
+        {
+            const std::wstring full = target.wstring();
+            for (;;)
+            {
+                const std::filesystem::path parent = target.parent_path();
+                if (parent.empty() || parent == target)
+                    return Text{ full };
+                target = parent;
+                if (std::filesystem::is_directory(target, error))
+                    break;
+            }
+            const auto entry = m_fileLinks.emplace(target.wstring()).first;
+            Text result{ LinkText{ *entry, *entry } };
+            result << std::wstring_view{ full }.substr(entry->size());
+            return result;
+        }
+        const auto entry = m_fileLinks.emplace(target.wstring()).first;
         return Text{ LinkText{ *entry, label } };
     }
 
@@ -700,22 +719,31 @@ namespace ClaFi
     // nothing about who may still want it.
     void AppContext::deleteConfigFolder()
     {
+        std::error_code error;
+        deleteConfigFolder(error);
+    }
+
+    void AppContext::deleteConfigFolder(std::error_code& error)
+    {
+        error.clear();
         if (!m_configFolderExists)
             return;
         const std::filesystem::path folder = configFolder();
-        std::error_code error{};
         std::filesystem::remove_all(folder, error);
+        if (error)
+            return;
         m_configFolderExists = false;
         m_events.emit<ConfigFolderSwitchEvent>();
 
+        std::error_code cleanup;
         const std::filesystem::path publisher = folder.parent_path();
         if (publisher.empty())
             return;
-        if (std::filesystem::equivalent(publisher, Platform::appDataPath(), error) || error)
+        if (std::filesystem::equivalent(publisher, Platform::appDataPath(), cleanup) || cleanup)
             return;
-        if (!std::filesystem::is_empty(publisher, error) || error)
+        if (!std::filesystem::is_empty(publisher, cleanup) || cleanup)
             return;
-        std::filesystem::remove(publisher, error);
+        std::filesystem::remove(publisher, cleanup);
     }
 
     // **Nothing is asked for without the folder.** A placement is stored in the config, and on a

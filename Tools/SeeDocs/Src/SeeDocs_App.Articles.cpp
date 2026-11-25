@@ -528,13 +528,11 @@ namespace SeeDocs_App::Articles
             case SidebarKind::AllTheApis:
                 return;
         }
-        std::error_code error;
-        if (!std::filesystem::exists(from, error))
+        if (!std::filesystem::exists(from))
             return;
-        const bool taken = std::filesystem::exists(to, error)
-            && !std::filesystem::equivalent(from, to, error);
-        if (!taken)
-            std::filesystem::rename(from, to, error);
+        if (std::filesystem::exists(to) && !std::filesystem::equivalent(from, to))
+            return;
+        std::filesystem::rename(from, to);
     }
 
     std::vector<std::filesystem::path> files(const Project& project)

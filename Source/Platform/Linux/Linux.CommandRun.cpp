@@ -25,7 +25,7 @@ namespace ClaFi
         ~Impl();
     private:
         // Forks the process that runs the shell and waits on it, and answers whether it forked.
-        [[nodiscard]] bool start(const std::string& line);
+        [[nodiscard]] std::error_code start(const std::string& line);
         void threadFunc();
     private:
         CommandRun& m_owner;
@@ -45,8 +45,6 @@ namespace ClaFi
         constexpr int k_notFoundExitCode{ 127 };
         // What sh exits with where the program it found would not run.
         constexpr int k_notRunnableExitCode{ 126 };
-        // What the waiting process writes where it could not fork the shell at all.
-        constexpr int k_noShell{ -1 };
         // Where the waiting process keeps the status pipe; it closes everything above.
         constexpr int k_statusFd{ 3 };
         // What a shell adds a signal's number to for a program the signal killed.
@@ -63,9 +61,11 @@ namespace ClaFi
         :
         m_owner{ owner }
     {
-        if (::pipe2(m_stop.data(), O_CLOEXEC) != 0 || !start(toUtf8(commandLine)))
+        const std::error_code error = ::pipe2(m_stop.data(), O_CLOEXEC) != 0
+            ? std::error_code{ errno, std::generic_category() } : start(toUtf8(commandLine));
+        if (error)
         {
-            m_owner.reportDone(CommandOutcome::NotStarted, 0);
+            m_owner.reportDone(CommandOutcome::NotStarted, 0, error);
             return;
         }
         m_thread = std::thread{ &Impl::threadFunc, this };
@@ -89,18 +89,19 @@ namespace ClaFi
     // **Twice forked**, as Platform::shellExecute is: the outer child forks the waiting process and
     // ends at once, so the waiting process belongs to init and nothing here has a child to reap. An
     // outer child that cannot fork writes NotStarted's answer itself.
-    bool CommandRun::Impl::start(const std::string& line)
+    std::error_code CommandRun::Impl::start(const std::string& line)
     {
         std::array<int, 2> status = { -1, -1 };
         if (::pipe2(status.data(), O_CLOEXEC) != 0)
-            return false;
+            return { errno, std::generic_category() };
 
         const pid_t outer = ::fork();
         if (outer < 0)
         {
+            const std::error_code error{ errno, std::generic_category() };
             ::close(status[0]);
             ::close(status[1]);
-            return false;
+            return error;
         }
         if (outer == 0)
         {
@@ -109,8 +110,8 @@ namespace ClaFi
                 waitOnShell(status[1], line.c_str());
             if (waiting < 0)
             {
-                [[maybe_unused]] const ssize_t written =
-                    ::write(status[1], &k_noShell, sizeof k_noShell);
+                const int failed = -errno;
+                [[maybe_unused]] const ssize_t written = ::write(status[1], &failed, sizeof failed);
             }
             ::_exit(0);
         }
@@ -121,7 +122,7 @@ namespace ClaFi
         pid_t reaped = ::waitpid(outer, &outerStatus, 0);
         while (reaped < 0 && errno == EINTR)
             reaped = ::waitpid(outer, &outerStatus, 0);
-        return true;
+        return {};
     }
 
     // A pipe that closes without a word means the waiting process went down first, and there is
@@ -141,8 +142,10 @@ namespace ClaFi
         int status = 0;
         if (::read(m_statusRead, &status, sizeof status) != static_cast<ssize_t>(sizeof status))
             return;
-        const std::uint32_t exitCode = status == k_noShell ? 0 : static_cast<std::uint32_t>(status);
-        m_owner.reportDone(outcomeOf(status), exitCode);
+        if (status < 0)
+            m_owner.reportDone(CommandOutcome::NotStarted, 0, { -status, std::generic_category() });
+        else
+            m_owner.reportDone(outcomeOf(status), static_cast<std::uint32_t>(status));
     }
 
     namespace
@@ -151,8 +154,6 @@ namespace ClaFi
         {
             switch (status)
             {
-                case k_noShell:
-                    return CommandOutcome::NotStarted;
                 case 0:
                     return CommandOutcome::Ended;
                 case k_notFoundExitCode:
@@ -176,11 +177,13 @@ namespace ClaFi
                 ::_exit(0);
             ::close_range(k_statusFd + 1, ~0u, 0);
 
-            int status = k_noShell;
             const pid_t shell = ::fork();
+            int status = shell < 0 ? -errno : 0;
             if (shell == 0)
             {
                 ::execl("/bin/sh", "sh", "-c", line, nullptr);
+                const int failed = -errno;
+                [[maybe_unused]] const ssize_t written = ::write(k_statusFd, &failed, sizeof failed);
                 ::_exit(k_notFoundExitCode);
             }
             if (shell > 0)
@@ -193,8 +196,8 @@ namespace ClaFi
                     status = WEXITSTATUS(waited);
                 else if (reaped == shell && WIFSIGNALED(waited))
                     status = k_signalledBase + WTERMSIG(waited);
-                else
-                    status = 0;
+                else if (reaped < 0)
+                    status = -errno;
             }
             [[maybe_unused]] const ssize_t written = ::write(k_statusFd, &status, sizeof status);
             ::_exit(0);

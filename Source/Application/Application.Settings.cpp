@@ -156,7 +156,6 @@ namespace ClaFi
         const std::wstring_view systemPart = std::wstring_view{ folder }.substr(0, split);
         const std::wstring_view appPart = std::wstring_view{ folder }.substr(split);
 
-        const bool toCreate = purpose == FolderDisplayPurpose::ToCreate;
         const bool toDelete = purpose == FolderDisplayPurpose::ToDelete;
 
         const Text systemWords{ ColoredText{
@@ -167,14 +166,7 @@ namespace ClaFi
         Text path{ ColoredText{ InkWell::spotInk(), appPart } };
         Text result{};
         result << VSpace{ 8.0f } << L"\n" << TextIndent{ 12.0f };
-        if (toCreate)
-        {
-            result << path << context.fileLink(systemPart, systemWords);
-        }
-        else
-        {
-            result << context.fileLink(folder, path, systemWords);
-        }
+        result << context.fileLink(folder, path, systemWords);
         return result;
     }
 
@@ -236,10 +228,17 @@ namespace ClaFi
         if (dialog.execute() != DialogAnswer::Ok)
             return false;
 
-        context.ensureConfigFolder();
-        // Written at once rather than at the application's exit: the answer was about keeping
-        // settings on this computer, and an empty directory keeps nothing.
-        context.config().save();
+        try
+        {
+            context.ensureConfigFolder();
+            context.config().saveOrThrow();
+        }
+        catch (const std::system_error& failure)
+        {
+            ContextMessage::show(owner, Text{ L"Could not store settings in ",
+                context.fileLink(context.configFolder()), L". ", errorDescription(failure.code()) });
+            return false;
+        }
         return true;
     }
 
@@ -647,7 +646,13 @@ namespace ClaFi
         if (dialog.execute() != DialogAnswer::Yes)
             return;
 
-        appContext().deleteConfigFolder();
+        std::error_code error;
+        appContext().deleteConfigFolder(error);
+        if (error)
+        {
+            ContextMessage::show(m_keepSettings, Text{ L"Could not delete ",
+                appContext().fileLink(appContext().configFolder()), L". ", errorDescription(error) });
+        }
     }
 
     // **What the application is drawn at**, not what the thumb names: a percent outside the band is

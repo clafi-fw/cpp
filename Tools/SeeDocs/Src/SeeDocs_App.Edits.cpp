@@ -54,13 +54,13 @@ namespace SeeDocs_App
             bool utf8{ true };   // the bytes read as UTF-8, so writing them gives them back
         };
 
-        [[nodiscard]] std::optional<FileLines> readLines(const std::filesystem::path& path)
+        [[nodiscard]] std::optional<FileLines> readLines(const std::filesystem::path& path,
+            std::error_code& error)
         {
-            std::ifstream file{ path, std::ios::binary };
-            if (!file)
+            std::string bytes;
+            error = readFileBytes(path, bytes);
+            if (error)
                 return std::nullopt;
-            using ByteIterator = std::istreambuf_iterator<char>;
-            std::string bytes{ ByteIterator{ file }, ByteIterator{} };
             FileLines result;
             if (bytes.starts_with(k_byteOrderMark))
             {
@@ -91,7 +91,7 @@ namespace SeeDocs_App
             return result;
         }
 
-        [[nodiscard]] bool writeLines(const std::filesystem::path& path, const FileLines& file)
+        [[nodiscard]] std::error_code writeLines(const std::filesystem::path& path, const FileLines& file)
         {
             std::wstring text;
             for (std::size_t i = 0; i != file.lines.size(); ++i)
@@ -107,11 +107,7 @@ namespace SeeDocs_App
             std::string bytes = toUtf8(text);
             if (file.byteOrderMark)
                 bytes.insert(0, k_byteOrderMark);
-            std::ofstream out{ path, std::ios::binary | std::ios::trunc };
-            if (!out)
-                return false;
-            out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-            return static_cast<bool>(out);
+            return writeFileBytes(path, bytes);
         }
 
         // A line put in beside another takes that line's end.
@@ -480,19 +476,15 @@ namespace SeeDocs_App
             return notes.folder() / (std::wstring{ note } + std::wstring{ k_noteExtension });
         }
 
-        [[nodiscard]] std::wstring noteFileName(const std::wstring_view note)
-        {
-            return std::wstring{ note } + std::wstring{ k_noteExtension };
-        }
-
         // A note's lines before any section: its title and the blank under it.
         [[nodiscard]] FileLines newNote(Notes& notes, const std::wstring_view note)
         {
             bool carriageReturn = false;
             if (!notes.stems().empty())
             {
+                std::error_code error;
                 const std::optional<FileLines> first = readLines(notePath(notes,
-                    notes.stems().front()));
+                    notes.stems().front()), error);
                 carriageReturn = first && !first->lines.empty()
                     && first->lines.front().carriageReturn;
             }
@@ -2025,10 +2017,9 @@ namespace SeeDocs_App
 
         // The comment is found again by reading the file the way the scan did. A file changed
         // since reads otherwise, and so does a declaration shaped past what the writer follows.
-        [[nodiscard]] Refusal readOtherwise(const std::wstring_view relative)
+        [[nodiscard]] Refusal readOtherwise()
         {
-            return L"SeeDocs can't save this hint into " + std::wstring{ relative }
-                + L" because source code around it is too complex or needs a rescan.";
+            return L"SeeDocs can't save this hint because the surrounding source is too complex or needs a rescan.";
         }
 
         // A comment the declaration borrows from a base is none of its own, so the file shows none.
@@ -2043,21 +2034,21 @@ namespace SeeDocs_App
             const SourceFile& source = surface.files()[site.place.file];
             if (source.root >= roots.size())
             {
-                refusal = L"The project no longer reads the folder " + source.relative
-                    + L" was read from, so nothing was written to it.";
+                refusal = L"The project no longer reads this source folder.";
                 return std::nullopt;
             }
             SiteInFile read;
             read.path = roots[source.root] / source.path;
-            std::optional<FileLines> file = readLines(read.path);
+            std::error_code error;
+            std::optional<FileLines> file = readLines(read.path, error);
             if (!file)
             {
-                refusal = source.relative + L" cannot be read.";
+                refusal = L"Could not read the source. " + errorDescription(error);
                 return std::nullopt;
             }
             if (!file->utf8)
             {
-                refusal = source.relative + L" is not UTF-8, and writing it would change the "
+                refusal = L"The source is not UTF-8, and writing it would change the "
                     L"characters it holds past ASCII, so nothing was written to it.";
                 return std::nullopt;
             }
@@ -2069,7 +2060,7 @@ namespace SeeDocs_App
                 read.language, read.rules);
             if (!found)
             {
-                refusal = readOtherwise(source.relative);
+                refusal = readOtherwise();
                 return std::nullopt;
             }
             read.read = readOf(found->comment, site.name, read.language, read.rules);
@@ -2078,7 +2069,7 @@ namespace SeeDocs_App
                 : site.comment->text;
             if (read.read.text != expected)
             {
-                refusal = readOtherwise(source.relative);
+                refusal = readOtherwise();
                 return std::nullopt;
             }
             read.declaration = std::move(*found);
@@ -2166,8 +2157,8 @@ namespace SeeDocs_App
                 : words.empty();
             if (!givenBack)
                 return L"These words would not read back as written, so nothing was written.";
-            if (!writeLines(read->path, read->file))
-                return surface.files()[site.place.file].relative + L" cannot be written.";
+            if (const std::error_code error = writeLines(read->path, read->file))
+                return L"Could not write the source. " + errorDescription(error);
             for (const Replacement& replacement : *placed)
             {
                 const std::ptrdiff_t delta = static_cast<std::ptrdiff_t>(replacement.lines.size())
@@ -2244,10 +2235,11 @@ namespace SeeDocs_App
     // on the notes as last read, and a file changed under it since would lose the change.
     Refusal writeFootnote(Notes& notes, const Reference& reference, const std::wstring_view flowed)
     {
-        const NoteSection* shown = notes.section(reference.note, reference.anchor);
-        const std::wstring fileName = noteFileName(reference.note);
+        std::error_code error;
+        const NoteSection* shown = notes.section(reference.note, reference.anchor, error);
         if (!shown)
-            return fileName + L" no longer holds this section.";
+            return error ? L"Could not read the footnote. " + errorDescription(error)
+                : L"The note no longer holds this section.";
         const Lines shownLines = shown->lines;
         const std::size_t level = shown->level;
         const Lines body = bodyLines(flowed, shownLines);
@@ -2255,9 +2247,9 @@ namespace SeeDocs_App
             return refusal;
 
         const std::filesystem::path path = notePath(notes, reference.note);
-        std::optional<FileLines> file = readLines(path);
+        std::optional<FileLines> file = readLines(path, error);
         if (!file)
-            return fileName + L" cannot be read.";
+            return L"Could not read the footnote. " + errorDescription(error);
         const std::optional<SectionRange> range = sectionRange(*file, reference.anchor);
         Lines onDisk = range
             ? textsOf(file->lines, range->heading + 1, range->end)
@@ -2266,7 +2258,7 @@ namespace SeeDocs_App
         if (!range || onDisk != shownLines)
         {
             notes.forget(reference.note);
-            return fileName + L" has changed since it was read. It is read again now - open the "
+            return L"The note has changed since it was read. It is read again now - open the "
                 L"footnote again to edit what it holds.";
         }
 
@@ -2295,8 +2287,8 @@ namespace SeeDocs_App
             file->lines.begin() + static_cast<std::ptrdiff_t>(trail));
         file->lines.insert(file->lines.begin() + static_cast<std::ptrdiff_t>(lead),
             lines.begin(), lines.end());
-        if (!writeLines(path, *file))
-            return fileName + L" cannot be written.";
+        if (const std::error_code writeError = writeLines(path, *file))
+            return L"Could not write the footnote. " + errorDescription(writeError);
         notes.forget(reference.note);
         return {};
     }
@@ -2315,7 +2307,7 @@ namespace SeeDocs_App
         const std::wstring anchor = slug(heading);
         if (notes.reaches(note, anchor))
         {
-            refusal = noteFileName(note) + L" already holds a section reached as #" + anchor + L".";
+            refusal = L"The note already holds a section reached as #" + anchor + L".";
             return std::nullopt;
         }
         return NewFootnote{
@@ -2333,21 +2325,22 @@ namespace SeeDocs_App
         if (Refusal refusal = checkBody(body, k_footnoteLevel); !refusal.empty())
             return refusal;
 
-        const std::wstring fileName = noteFileName(placed.reference.note);
         const std::filesystem::path path = notePath(notes, placed.reference.note);
         std::optional<FileLines> file;
         std::error_code error;
         if (std::filesystem::exists(path, error))
         {
-            file = readLines(path);
+            file = readLines(path, error);
             if (!file)
-                return fileName + L" cannot be read.";
+                return L"Could not read the footnote. " + errorDescription(error);
         }
         else
         {
+            if (error)
+                return L"Could not inspect the footnote. " + errorDescription(error);
             std::filesystem::create_directories(notes.folder(), error);
             if (error)
-                return L"The folder of footnotes cannot be made.";
+                return L"Could not create the footnotes folder. " + errorDescription(error);
             file = newNote(notes, placed.reference.note);
         }
         // After the section named, past whatever it holds, and never inside the section of a
@@ -2373,8 +2366,8 @@ namespace SeeDocs_App
             lines.push_back(lineBeside(*file, at, {}));
         file->lines.insert(file->lines.begin() + static_cast<std::ptrdiff_t>(at), lines.begin(),
             lines.end());
-        if (!writeLines(path, *file))
-            return fileName + L" cannot be written.";
+        if (const std::error_code writeError = writeLines(path, *file))
+            return L"Could not write the footnote. " + errorDescription(writeError);
         notes.forget(placed.reference.note);
         return {};
     }

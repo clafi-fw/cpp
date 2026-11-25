@@ -32,6 +32,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
+import ClaFi.Core.Context.AppContext;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App::Ui
@@ -231,8 +232,8 @@ namespace SeeDocs_App::Ui
         );
         name.setBorder(group.styleMetrics(UiElement::Button).border);
         name.showWords(Text{ project.project.name });
-        group.add<Label>(
-            Text{ project.project.folder.wstring() },
+        group.add<LabelWithTextLayout>(
+            page.appContext().fileLink(project.project.folder),
             TextFormat{ InkGrade::Muted },
             WordWrap::No,
             MaxSize{ k_pathWidth, k_maxFloat },
@@ -575,7 +576,7 @@ namespace SeeDocs_App::Ui
             if (isStub())
                 text << ColoredText{ InkGrade::Muted, k_stubText };
             else
-                text << m_list.project().project.readSource(m_source).wstring();
+                text << appContext().fileLink(m_list.project().project.readSource(m_source));
         }
 
         void SourceRow::getCellEditorText(Grids::GetCellEditorTextEvent& event)

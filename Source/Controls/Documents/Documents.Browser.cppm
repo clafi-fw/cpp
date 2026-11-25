@@ -103,7 +103,7 @@ namespace ClaFi::Documents
         void storageChanged(std::wstring_view selection);
         [[nodiscard]] std::wstring storagePathError(std::filesystem::path& path,
             const DocumentsFolder* editedStorage) const;
-        [[nodiscard]] std::filesystem::path storageToDelete(const DocumentsFolder&) const;
+        [[nodiscard]] std::filesystem::path storageToDelete(const DocumentsFolder&, std::error_code&) const;
     private:
         DocumentsFolder& m_folder;
         StorageEntries m_storages{};

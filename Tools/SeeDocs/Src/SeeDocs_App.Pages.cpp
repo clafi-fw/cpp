@@ -853,6 +853,7 @@ namespace SeeDocs_App
             const std::wstring_view atLine, const SourcePlace& source)
         {
             std::wstring fullValue = fullPathOf(roots.folders, file);
+            const std::filesystem::path path{ fullValue };
             if (!fullValue.empty())
                 fullValue += atLine;
             std::wstring value = treePath(roots.project, file.relative);
@@ -861,6 +862,7 @@ namespace SeeDocs_App
                 .label = std::wstring{ k_sourceLabel },
                 .value = { pathRun(std::move(value)) },
                 .fullValue = std::move(fullValue),
+                .file = path,
                 .source = source
             });
         }
@@ -1563,6 +1565,7 @@ namespace SeeDocs_App
                 return;
             Section& section = addSection(page, SectionKind::Note,
                 { plain(std::wstring{ k_typeNoteHeading }) }, excerpt->source);
+            section.tooltipFile = notes.folder() / (excerpt->from.note + std::wstring{ k_noteExtension });
             section.excerpt = std::move(*excerpt);
         }
 

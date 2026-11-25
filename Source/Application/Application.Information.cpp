@@ -194,7 +194,7 @@ namespace ClaFi
                     };
                     break;
                 case UpdateState::Failed:
-                    words << L"Could not check for updates";
+                    words << L"Could not check for updates. " << updates.failure();
                     break;
             }
             return Text{ StyledText{ TextStyles::SubHeading, words } };

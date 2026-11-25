@@ -6,7 +6,8 @@ import ClaFi.StdLib;
 namespace ClaFi::Documents
 {
 #ifdef _WIN32
-    [[nodiscard]] std::optional<std::wstring> fromWindowsAnsi(std::string_view bytes);
+    [[nodiscard]] std::optional<std::wstring> fromWindowsAnsi(std::string_view bytes,
+        std::error_code& error);
 #endif
 
     namespace
@@ -74,12 +75,17 @@ namespace ClaFi::Documents
     std::optional<std::wstring> readTextFile(const std::filesystem::path& path,
         const TextFileFallback fallback)
     {
-        std::ifstream file{ path, std::ios::binary };
-        if (!file)
-            return std::nullopt;
+        std::error_code error;
+        return readTextFile(path, fallback, error);
+    }
 
-        using ByteIterator = std::istreambuf_iterator<char>;
-        const std::string bytes{ ByteIterator{ file }, ByteIterator{} };
+    std::optional<std::wstring> readTextFile(const std::filesystem::path& path,
+        const TextFileFallback fallback, std::error_code& error)
+    {
+        std::string bytes;
+        error = readFileBytes(path, bytes);
+        if (error)
+            return std::nullopt;
         const std::string_view body{ bytes };
         if (body.starts_with(k_utf8Bom))
         {
@@ -91,7 +97,7 @@ namespace ClaFi::Documents
 #ifdef _WIN32
             if (fallback == TextFileFallback::WindowsAnsi)
             {
-                const std::optional<std::wstring> decoded = fromWindowsAnsi(body);
+                const std::optional<std::wstring> decoded = fromWindowsAnsi(body, error);
                 if (!decoded)
                 {
                     return std::nullopt;
@@ -106,16 +112,17 @@ namespace ClaFi::Documents
 
     bool writeTextFile(const std::filesystem::path& path, const std::wstring_view text, const Utf8Bom bom)
     {
-        const std::string bytes = toUtf8(withCarriageReturns(text));
-        std::ofstream file{ path, std::ios::binary | std::ios::trunc };
-        if (!file)
-            return false;
+        std::error_code error;
+        return writeTextFile(path, text, bom, error);
+    }
+
+    bool writeTextFile(const std::filesystem::path& path, const std::wstring_view text,
+        const Utf8Bom bom, std::error_code& error)
+    {
+        std::string bytes = toUtf8(withCarriageReturns(text));
         if (bom == Utf8Bom::Write)
-        {
-            file.write(k_utf8Bom.data(), static_cast<std::streamsize>(k_utf8Bom.size()));
-        }
-        file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        file.close();
-        return static_cast<bool>(file);
+            bytes.insert(0, k_utf8Bom);
+        error = writeFileBytes(path, bytes);
+        return !error;
     }
 }

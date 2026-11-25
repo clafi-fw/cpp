@@ -61,6 +61,7 @@ namespace ClaFi::Tools::WhatsClip
         std::size_t carriedCount = 0;
         TextFormat shownFormat = m_ownFormat;
         Transfer::Payload payload{};
+        std::error_code error;
         if (format == Transfer::ClaFiText::format())
         {
             const std::optional<StyleSheet> carried =
@@ -71,6 +72,7 @@ namespace ClaFi::Tools::WhatsClip
                 carriedStyles().takeStyles(carried.value());
             }
             taken = Transfer::takeText(offer, &carriedStyles());
+            error = offer.readError();
             const std::optional<TextFormat> copiedFormat =
                 Transfer::take<Transfer::ClaFiTextFormat>(offer);
             shownFormat = copiedFormat.value_or(TextFormat{});
@@ -78,6 +80,7 @@ namespace ClaFi::Tools::WhatsClip
         else
         {
             payload = offer.read(format);
+            error = offer.readError();
         }
         const Text* marked = taken.has_value() ? &taken.value() : std::any_cast<Text>(&payload);
         const std::wstring* plain = std::any_cast<std::wstring>(&payload);
@@ -100,7 +103,7 @@ namespace ClaFi::Tools::WhatsClip
         }
         else
         {
-            status << k_noAnswer;
+            status << clipboardReadFailure(error);
         }
 
         writeStatus(std::move(status));

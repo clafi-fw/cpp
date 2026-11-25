@@ -55,6 +55,7 @@ namespace ClaFi
         [[nodiscard]] static Dom::Dt::Section createConfigSchema();
         // Whether there is anything to ask - a major.minor.patch version and a repository.
         [[nodiscard]] bool available() const;
+        [[nodiscard]] const std::wstring& failure() const { return m_failure; }
         [[nodiscard]] UpdateState state() const { return m_state; }
         // The newest published version as its tag spells it - empty unless the state is Newer.
         [[nodiscard]] std::wstring_view newerVersion() const { return m_newerVersion; }
@@ -87,6 +88,7 @@ namespace ClaFi
     private:
         UpdateSource m_source;
         std::wstring_view m_version;
+        std::wstring m_failure{};
         UpdateState m_state{ UpdateState::Unchecked };
         std::wstring m_newerVersion{};
         AnswerTime m_answeredAt{};

@@ -21,7 +21,7 @@ namespace ClaFi
         ~Impl();
     private:
         // Hands the line to the shell, and answers Running or what kept it from running.
-        [[nodiscard]] CommandOutcome start(std::wstring_view commandLine);
+        [[nodiscard]] CommandOutcome start(std::wstring_view commandLine, std::error_code&);
         void threadFunc();
     private:
         CommandRun& m_owner;
@@ -60,13 +60,15 @@ namespace ClaFi
     {
         if (!m_stop)
         {
-            m_owner.reportDone(CommandOutcome::NotStarted, 0);
+            m_owner.reportDone(CommandOutcome::NotStarted, 0,
+                { static_cast<int>(::GetLastError()), std::system_category() });
             return;
         }
-        const CommandOutcome outcome = start(commandLine);
+        std::error_code error;
+        const CommandOutcome outcome = start(commandLine, error);
         if (outcome != CommandOutcome::Running)
         {
-            m_owner.reportDone(outcome, 0);
+            m_owner.reportDone(outcome, 0, error);
             return;
         }
         if (!m_process)
@@ -92,7 +94,7 @@ namespace ClaFi
     // **Through ShellExecuteEx**, so the program is found the way the Run box finds a name - on the
     // PATH or under App Paths, whatever its extension - and a name nothing answers to is the
     // shell's own refusal rather than an exit code. The system shows no message of its own.
-    CommandOutcome CommandRun::Impl::start(const std::wstring_view commandLine)
+    CommandOutcome CommandRun::Impl::start(const std::wstring_view commandLine, std::error_code& error)
     {
         const SplitLine line = splitLine(commandLine);
         if (line.program.empty())
@@ -105,7 +107,11 @@ namespace ClaFi
             .nShow = SW_SHOWNORMAL
         };
         if (!::ShellExecuteExW(&info))
-            return refusalOf(::GetLastError());
+        {
+            const DWORD code = ::GetLastError();
+            error = { static_cast<int>(code), std::system_category() };
+            return refusalOf(code);
+        }
         m_process = info.hProcess;
         return CommandOutcome::Running;
     }

@@ -22,6 +22,7 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.Context.AppContext;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App::Ui
@@ -161,7 +162,8 @@ namespace SeeDocs_App::Ui
         }
         else
         {
-            m_place->text() = Text{ ColoredText{ InkGrade::Muted, m_draft.place } };
+            m_place->text() = Text{ appContext().fileLink(m_draft.file, m_draft.file.filename().wstring()),
+                ColoredText{ InkGrade::Muted, m_draft.place } };
         }
         m_shown.setVisible(false);
         m_editor->setVisible(true);
@@ -205,7 +207,7 @@ namespace SeeDocs_App::Ui
             Padding{ k_editorPadding }
         );
         StackPanel& bar = m_editor->add<StackPanel>(Orientation::Horizontal, Spacing{ k_barSpacing });
-        m_place = &bar.add<Label>(WordWrap::Yes);
+        m_place = &bar.add<LabelWithTextLayout>(WordWrap::Yes);
         bar.add<FlexSpacer>();
         m_cancel = &bar.add<Button>(
             L"Cancel",
@@ -256,6 +258,8 @@ namespace SeeDocs_App::Ui
             InkWell::redInk(InkGrade::Strong),
             Icons::messageText(MessageIcon::Error, reason)
         } };
+        if (!m_draft.file.empty())
+            m_place->text() << k_endLine << appContext().fileLink(m_draft.file);
         invalidateFormAlign();
     }
 }

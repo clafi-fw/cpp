@@ -222,8 +222,13 @@ namespace SeeDocs_App
     // the project named after its folder, and ones that list no sidebar leave it the default.
     std::optional<Project> readProject(const std::filesystem::path& named)
     {
-        const std::filesystem::path folder = cleanFolder(named);
         std::error_code error;
+        return readProject(named, error);
+    }
+
+    std::optional<Project> readProject(const std::filesystem::path& named, std::error_code& error)
+    {
+        const std::filesystem::path folder = cleanFolder(named);
         if (!std::filesystem::is_regular_file(folder / k_projectFileName, error))
             return std::nullopt;
 
@@ -234,41 +239,39 @@ namespace SeeDocs_App
             projectLayout(),
             Dom::WriteDefaults::Yes
         };
-        if (document.load())
+        if (!document.format().loadSectionFromFile(document, document.path(), error))
+            return std::nullopt;
+        const std::wstring stated = (document / Keys::Name).get<std::wstring>();
+        if (!stated.empty())
+            project.name = stated;
+        for (const Dom::Section& entry : (document / Keys::Sources).as<Sections>())
         {
-            const std::wstring stated = (document / Keys::Name).get<std::wstring>();
-            if (!stated.empty())
-                project.name = stated;
-            for (const Dom::Section& entry : (document / Keys::Sources).as<Sections>())
-            {
-                std::wstring written = (entry / Keys::Path).get<std::wstring>();
-                if (written.empty())
-                    continue;
-                project.sources.push_back({
-                    .written = std::move(written),
-                    .subfolders = (entry / Keys::Subfolders).get<bool>()
-                });
-            }
-            project.mode = scanModeOf((document / Keys::ReadAs).get<std::wstring>())
-                .value_or(ScanMode::AnyCppAndDelphi);
-            project.hints.format = hintFormatOf((document / Keys::Hints).get<std::wstring>())
-                .value_or(HintFormat::AnyComment);
-            project.hints.seeLinks = (document / Keys::SeeLinks).get<bool>();
-            if ((document / Keys::EditHints).get<bool>())
-                project.edits = HintEdits::Direct;
-            SidebarItems sidebar = (document / Keys::Sidebar).get<SidebarItems>();
-            if (!sidebar.empty())
-                project.sidebar = std::move(sidebar);
+            std::wstring written = (entry / Keys::Path).get<std::wstring>();
+            if (written.empty())
+                continue;
+            project.sources.push_back({
+                .written = std::move(written),
+                .subfolders = (entry / Keys::Subfolders).get<bool>()
+            });
         }
+        project.mode = scanModeOf((document / Keys::ReadAs).get<std::wstring>())
+            .value_or(ScanMode::AnyCppAndDelphi);
+        project.hints.format = hintFormatOf((document / Keys::Hints).get<std::wstring>())
+            .value_or(HintFormat::AnyComment);
+        project.hints.seeLinks = (document / Keys::SeeLinks).get<bool>();
+        if ((document / Keys::EditHints).get<bool>())
+            project.edits = HintEdits::Direct;
+        SidebarItems sidebar = (document / Keys::Sidebar).get<SidebarItems>();
+        if (!sidebar.empty())
+            project.sidebar = std::move(sidebar);
         return project;
     }
 
     // What was written is what is answered, read back.
     std::optional<Project> createProject(const std::filesystem::path& named,
-        const std::wstring_view name)
+        const std::wstring_view name, const std::filesystem::path& source, std::error_code& error)
     {
         const std::filesystem::path folder = cleanFolder(named);
-        std::error_code error;
         std::filesystem::create_directories(folder, error);
         if (error)
             return std::nullopt;
@@ -277,13 +280,15 @@ namespace SeeDocs_App
             .folder = folder,
             .name = std::wstring{ name }
         };
-        writeProject(project);
-        return readProject(folder);
+        if (!source.empty())
+            project.sources.push_back({ .written = project.writtenSource(source) });
+        error = writeProject(project);
+        return error ? std::nullopt : readProject(folder, error);
     }
 
     // A name that is the folder's own is not written, so that the project goes on following its
     // folder's name.
-    void writeProject(const Project& project)
+    std::error_code writeProject(const Project& project)
     {
         ProjectDocument document{
             project.folder / k_projectFileName,
@@ -305,7 +310,15 @@ namespace SeeDocs_App
         (document / Keys::SeeLinks).set(project.hints.seeLinks);
         (document / Keys::EditHints).set(project.edits == HintEdits::Direct);
         (document / Keys::Sidebar).set(project.sidebar);
-        document.save();
+        try
+        {
+            document.saveOrThrow();
+            return {};
+        }
+        catch (const std::system_error& failure)
+        {
+            return failure.code();
+        }
     }
 
     // **A missing file reads as a sheet listing nothing**, so a file taken away since the last

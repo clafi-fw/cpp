@@ -66,9 +66,16 @@ namespace PascalScripts_App
     bool ScriptsFolder::writeDocument(const Dom::DomNodeBase& node,
         const std::filesystem::path& path) const
     {
+        std::error_code error;
+        return writeDocument(node, path, error);
+    }
+
+    bool ScriptsFolder::writeDocument(const Dom::DomNodeBase& node,
+        const std::filesystem::path& path, std::error_code& error) const
+    {
         const Documents::Utf8Bom bom = isGrandSmetaMacro(path)
             ? Documents::Utf8Bom::Write : Documents::Utf8Bom::Omit;
-        return Documents::writeTextFile(path, node.get<std::wstring>(), bom);
+        return Documents::writeTextFile(path, node.get<std::wstring>(), bom, error);
     }
 
     // A script holds work when it holds anything a template did not put there.

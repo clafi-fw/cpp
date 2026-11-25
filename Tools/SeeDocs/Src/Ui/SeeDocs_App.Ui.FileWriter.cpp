@@ -95,30 +95,28 @@ namespace SeeDocs_App::Ui
         std::filesystem::path beside = job.file;
         beside += k_writingSuffix;
         std::wstring reason;
+        std::wstring_view operation = L"Could not write the temporary file. ";
         try
         {
             if (job.content(beside))
             {
+                operation = L"Could not replace the saved file. ";
                 std::filesystem::rename(beside, job.file);
                 return {};
             }
-            reason = L"Could not write " + beside.filename().wstring() + L".";
+            reason = L"Could not write the temporary file.";
         }
         catch (const std::system_error& error)
         {
-            const std::error_code code = error.code();
-            reason = std::format(L"{} ({} {})", fromUtf8(code.message()),
-                fromUtf8(code.category().name()), code.value());
+            reason = std::wstring{ operation } + errorDescription(error.code());
         }
         catch (const std::exception& error)
         {
-            reason = std::format(L"Saving {}: {}", beside.filename().wstring(),
-                fromUtf8(error.what()));
+            reason = std::wstring{ operation } + fromUtf8(error.what());
         }
         catch (...)
         {
-            reason = L"An unknown error occurred while writing " + beside.filename().wstring()
-                + L".";
+            reason = operation;
         }
         std::error_code cleanup;
         if (std::filesystem::is_regular_file(std::filesystem::symlink_status(beside, cleanup)))

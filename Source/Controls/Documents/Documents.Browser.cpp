@@ -45,6 +45,7 @@ import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.Url;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -329,7 +330,7 @@ namespace ClaFi::Documents
         StorageRemovalDialog::StorageRemovalDialog(Control& owner, const DocumentsFolder& storage,
             const bool canDelete)
             :
-            MessageBoxBase{ owner, L"Remove storage", Text{ storage.directory().wstring() },
+            MessageBoxBase{ owner, L"Remove storage", owner.appContext().fileLink(storage.directory()),
                 drawDeleteFolder }
         {
             StackPanel& choices = messagePanel().createBottomBar<StackPanel>(
@@ -409,6 +410,8 @@ namespace ClaFi::Documents
             void checkNameShape(AcceptEditEvent&, std::wstring_view stem) const override;
             bool readDocument(const std::filesystem::path&, Dom::DomNodeBase&) const override;
             bool writeDocument(const Dom::DomNodeBase&, const std::filesystem::path&) const override;
+            bool writeDocument(const Dom::DomNodeBase&, const std::filesystem::path&,
+                std::error_code&) const override;
             bool isEdited(const std::filesystem::path&) const override;
             void drawIcon(std::wstring_view fileName, DrawIconEvent&) override;
         private:
@@ -438,7 +441,14 @@ namespace ClaFi::Documents
         bool BrowserStorage::writeDocument(const Dom::DomNodeBase& document,
             const std::filesystem::path& path) const
         {
-            return canWriteFile(path) && m_source.writeDocument(document, path);
+            std::error_code error;
+            return writeDocument(document, path, error);
+        }
+
+        bool BrowserStorage::writeDocument(const Dom::DomNodeBase& document,
+            const std::filesystem::path& path, std::error_code& error) const
+        {
+            return canWriteFile(path, error) && m_source.writeDocument(document, path, error);
         }
 
         bool BrowserStorage::isEdited(const std::filesystem::path& path) const
@@ -719,7 +729,8 @@ namespace ClaFi::Documents
         {
             return;
         }
-        StorageRemovalDialog dialog{ owner, storage, !storageToDelete(storage).empty() };
+        std::error_code error;
+        StorageRemovalDialog dialog{ owner, storage, !storageToDelete(storage, error).empty() };
         const StorageRemoval answer = dialog.execute();
         if (answer == StorageRemoval::Cancel)
         {
@@ -727,17 +738,20 @@ namespace ClaFi::Documents
         }
         if (answer == StorageRemoval::DeleteFolder)
         {
-            const std::filesystem::path path = storageToDelete(storage);
+            const std::filesystem::path path = storageToDelete(storage, error);
             if (path.empty())
             {
-                ContextMessage::show(owner, Text{ L"This folder is unavailable for deletion." });
+                Text message{ L"Cannot delete ", owner.appContext().fileLink(storage.directory()), L"." };
+                if (error)
+                    message << L" " << errorDescription(error);
+                ContextMessage::show(owner, std::move(message));
                 return;
             }
-            std::error_code error;
             std::filesystem::remove_all(path, error);
             if (error)
             {
-                ContextMessage::show(owner, Text{ L"Could not delete the folder and all its contents." });
+                ContextMessage::show(owner, Text{ L"Could not delete ", owner.appContext().fileLink(path),
+                    L". ", errorDescription(error) });
                 return;
             }
         }
@@ -843,7 +857,9 @@ namespace ClaFi::Documents
             return true;
 
         Text message{};
-        message << documentInQuestionText(tab.pageData()->displayTitle())
+        const std::filesystem::path file = documentFileOf(*tab.pageData());
+        message << (file.empty() ? documentInQuestionText(tab.pageData()->displayTitle())
+            : initiator.appContext().fileLink(file, tab.pageData()->displayTitle()))
             << L" has changes that are not saved.";
         // Under whatever leaving was asked from - the crumb, the Up button, the tab being closed -
         // so the question stands where the user is looking.
@@ -1184,7 +1200,8 @@ namespace ClaFi::Documents
         const std::filesystem::path selected = std::filesystem::canonical(path, error);
         if (error || !std::filesystem::is_directory(selected, error))
         {
-            return L"Choose an existing folder.";
+            return error ? L"Could not open the storage folder. " + errorDescription(error)
+                : L"Choose an existing folder.";
         }
         for (const StorageEntry& entry : m_storages)
         {
@@ -1197,9 +1214,10 @@ namespace ClaFi::Documents
         return {};
     }
 
-    std::filesystem::path DocumentsBrowserBase::storageToDelete(const DocumentsFolder& storage) const
+    std::filesystem::path DocumentsBrowserBase::storageToDelete(const DocumentsFolder& storage,
+        std::error_code& error) const
     {
-        const std::filesystem::path target = storage.directoryForDeletion();
+        const std::filesystem::path target = storage.directoryForDeletion(error);
         if (target.empty())
         {
             return {};
@@ -1211,7 +1229,6 @@ namespace ClaFi::Documents
             {
                 continue;
             }
-            std::error_code error;
             const std::filesystem::path other =
                 std::filesystem::weakly_canonical(entry.folder->directory(), error);
             if (error || std::mismatch(target.begin(), target.end(), other.begin(), other.end()).first

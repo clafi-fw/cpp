@@ -426,7 +426,7 @@ namespace SeeDocs_App::Ui
             void read();
             void readSidebar();   // where the folders stand, off the sidebar as it now reads
             // Puts up a notice that the source is gone, Rescan its answer. See README
-            void noteGone(const SourceFile&, bool rootRead);
+            void noteGone(const std::filesystem::path&, std::error_code);
             // Whether the hint can be written: the project edits hints directly, and its surface
             // was read by the rules it asks.
             [[nodiscard]] bool writesHint(const CommentSite&) const override;

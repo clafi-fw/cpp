@@ -63,6 +63,8 @@ namespace SeeDocs_App
         [[nodiscard]] const Note* note(std::wstring_view stem);
         // The section a reference reaches, or null where the note or the anchor is missing.
         [[nodiscard]] const NoteSection* section(std::wstring_view stem, std::wstring_view anchor);
+        [[nodiscard]] const NoteSection* section(std::wstring_view stem, std::wstring_view anchor,
+            std::error_code&);
         [[nodiscard]] bool exists(std::wstring_view stem);
         [[nodiscard]] bool reaches(std::wstring_view stem, std::wstring_view anchor);
         // The stems of every note in the folder, in name order.
@@ -77,7 +79,12 @@ namespace SeeDocs_App
         [[nodiscard]] static Note read(std::wstring_view stem, const std::wstring& text);
     private:
         std::filesystem::path m_folder;
-        std::map<std::wstring, std::optional<Note>> m_read;   // nothing where the file is missing
+        struct ReadNote
+        {
+            std::optional<Note> note;
+            std::error_code error;
+        };
+        std::map<std::wstring, ReadNote> m_read;
         std::optional<Stems> m_stems;
     };
 }

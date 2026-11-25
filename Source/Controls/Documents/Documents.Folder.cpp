@@ -6,6 +6,7 @@ import ClaFi.Core.DomEngine;
 import ClaFi.Core.System.DirWatch;
 import ClaFi.Core.TextEngine.Text;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -34,13 +35,13 @@ namespace ClaFi::Documents
             };
         }
 
-        [[nodiscard]] std::filesystem::path resolvedDirectory(const std::filesystem::path& path)
+        [[nodiscard]] std::filesystem::path resolvedDirectory(const std::filesystem::path& path,
+            std::error_code& error)
         {
             if (path.empty())
             {
                 return {};
             }
-            std::error_code error;
             const std::filesystem::path absolute = std::filesystem::absolute(path, error);
             if (error)
             {
@@ -63,9 +64,10 @@ namespace ClaFi::Documents
         const DocumentKind& kind)
         :
         m_directory{ directory },
-        m_resolvedDirectory{ resolvedDirectory(directory) },
         m_kind{ kind }
     {
+        std::error_code error;
+        m_resolvedDirectory = resolvedDirectory(directory, error);
         watchDirectory();
     }
 
@@ -130,25 +132,42 @@ namespace ClaFi::Documents
 
     bool DocumentsFolder::canWriteFile(const std::filesystem::path& path) const
     {
+        std::error_code error;
+        return canWriteFile(path, error);
+    }
+
+    bool DocumentsFolder::canWriteFile(const std::filesystem::path& path, std::error_code& error) const
+    {
+        error.clear();
         if (!canWrite() || path.empty() || path != fileOf(path.filename().wstring())
-            || !directoryUnchanged())
+            || !directoryUnchanged(error))
         {
             return false;
         }
-        std::error_code error;
         const std::filesystem::file_status status = std::filesystem::symlink_status(path, error);
-        return status.type() == std::filesystem::file_type::not_found
-            || (!error && std::filesystem::is_regular_file(status));
+        if (status.type() == std::filesystem::file_type::not_found
+            && (!error || error == std::errc::no_such_file_or_directory))
+        {
+            error.clear();
+            return true;
+        }
+        return !error && std::filesystem::is_regular_file(status);
     }
 
     std::filesystem::path DocumentsFolder::directoryForDeletion() const
     {
-        if (!canWrite() || !m_directory.is_absolute() || !directoryUnchanged()
+        std::error_code error;
+        return directoryForDeletion(error);
+    }
+
+    std::filesystem::path DocumentsFolder::directoryForDeletion(std::error_code& error) const
+    {
+        error.clear();
+        if (!canWrite() || !m_directory.is_absolute() || !directoryUnchanged(error)
             || m_resolvedDirectory == m_resolvedDirectory.root_path())
         {
             return {};
         }
-        std::error_code error;
         std::filesystem::path path = m_directory.lexically_normal();
         if (!path.has_filename())
         {
@@ -162,32 +181,58 @@ namespace ClaFi::Documents
     bool DocumentsFolder::saveDocument(const Dom::DomNodeBase& document,
         const std::filesystem::path& path)
     {
-        if (!canWriteFile(path))
+        std::error_code error;
+        return saveDocument(document, path, error);
+    }
+
+    bool DocumentsFolder::saveDocument(const Dom::DomNodeBase& document,
+        const std::filesystem::path& path, std::error_code& error)
+    {
+        error.clear();
+        if (!canWriteFile(path, error))
         {
             return false;
         }
-        needDirectory();
-        std::error_code error;
-        return std::filesystem::is_directory(m_directory, error)
-            && canWriteFile(path) && writeDocument(document, path);
+        needDirectory(error);
+        return !error && std::filesystem::is_directory(m_directory, error)
+            && canWriteFile(path, error) && writeDocument(document, path, error);
+    }
+
+    bool DocumentsFolder::writeDocument(const Dom::DomNodeBase& node,
+        const std::filesystem::path& path, std::error_code& error) const
+    {
+        error.clear();
+        return writeDocument(node, path);
     }
 
     bool DocumentsFolder::deleteFile(const std::filesystem::path& path) const
     {
-        if (!canWriteFile(path))
+        std::error_code error;
+        return deleteFile(path, error);
+    }
+
+    bool DocumentsFolder::deleteFile(const std::filesystem::path& path, std::error_code& error) const
+    {
+        error.clear();
+        if (!canWriteFile(path, error))
         {
             return false;
         }
-        std::error_code error;
         return std::filesystem::remove(path, error);
     }
 
     bool DocumentsFolder::needDirectory()
     {
-        std::error_code errorCode;
-        if (!canWrite() || !directoryUnchanged() || std::filesystem::exists(m_directory, errorCode))
+        std::error_code error;
+        return needDirectory(error);
+    }
+
+    bool DocumentsFolder::needDirectory(std::error_code& error)
+    {
+        error.clear();
+        if (!canWrite() || !directoryUnchanged(error) || std::filesystem::exists(m_directory, error) || error)
             return false;
-        if (!std::filesystem::create_directories(m_directory, errorCode))
+        if (!std::filesystem::create_directories(m_directory, error))
             return false;
         watchDirectory();
         return true;
@@ -195,41 +240,49 @@ namespace ClaFi::Documents
 
     std::wstring DocumentsFolder::createFile(const DocumentTemplate* documentTemplate)
     {
+        std::error_code error;
+        return createFile(documentTemplate, error);
+    }
+
+    std::wstring DocumentsFolder::createFile(const DocumentTemplate* documentTemplate, std::error_code& error)
+    {
+        error.clear();
         if (!canWrite())
         {
             return {};
         }
-        needDirectory();
+        needDirectory(error);
+        if (error)
+            return {};
 
         const std::wstring_view stem = documentTemplate && !documentTemplate->newStem.empty()
             ? std::wstring_view{ documentTemplate->newStem }
             : m_kind.newStem;
         int counter = 0;
         std::filesystem::path file{};
-        std::error_code errorCode;
         do
         {
             ++counter;
             file = newFile(stem, counter);
         }
-        while (std::filesystem::exists(std::filesystem::symlink_status(file, errorCode)));
+        while (std::filesystem::exists(std::filesystem::symlink_status(file, error)));
 
-        if (!canWriteFile(file))
+        if ((error && error != std::errc::no_such_file_or_directory) || !canWriteFile(file, error))
         {
             return {};
         }
 
         if (documentTemplate && documentTemplate->document)
         {
-            if (!saveDocument(*documentTemplate->document, file))
+            if (!saveDocument(*documentTemplate->document, file, error))
             {
                 return {};
             }
         }
         else
         {
-            const std::ofstream stream{ file, std::ios::binary | std::ios::trunc };
-            if (!stream)
+            error = writeFileBytes(file, {});
+            if (error)
                 return {};
         }
         return file.filename().wstring();
@@ -238,9 +291,11 @@ namespace ClaFi::Documents
     std::wstring DocumentsFolder::renameFile(const std::filesystem::path& oldPath,
         AcceptEditEvent& event) const
     {
-        if (!canWriteFile(oldPath))
+        std::error_code errorCode;
+        if (!canWriteFile(oldPath, errorCode))
         {
-            event.refuse(L"This file is read-only.");
+            event.refuse(errorCode ? L"Could not check the file. " + errorDescription(errorCode)
+                : L"This file is read-only.");
             return {};
         }
         const std::wstring newStem{ event.text.plainText() };
@@ -254,13 +309,13 @@ namespace ClaFi::Documents
         const std::wstring newName = fileNameOf(newStem);
         std::filesystem::path newPath = oldPath;
         newPath.replace_filename(newName);
-        if (!canWriteFile(newPath))
+        if (!canWriteFile(newPath, errorCode))
         {
-            event.refuse(L"This name cannot be used.");
+            event.refuse(errorCode ? L"Could not check the new name. " + errorDescription(errorCode)
+                : L"This name cannot be used.");
             return {};
         }
 
-        std::error_code errorCode;
         // The name that is already taken may be this file's own: the stem comparison above is
         // case sensitive and the file system is not, so `unit1` renamed to `Unit1` reaches here
         // and finds itself. equivalent() asks whether the two paths name one file, which lets a
@@ -268,16 +323,25 @@ namespace ClaFi::Documents
         if (std::filesystem::exists(newPath, errorCode)
             && !std::filesystem::equivalent(oldPath, newPath, errorCode))
         {
+            if (errorCode)
+            {
+                event.refuse(L"Could not compare the files. " + errorDescription(errorCode));
+                return {};
+            }
             event.refuse(std::wstring{ L"Another " }.append(m_kind.noun)
                 .append(L" already has that name."));
             return {};
         }
 
-        errorCode.clear();
+        if (errorCode)
+        {
+            event.refuse(L"Could not check the new name. " + errorDescription(errorCode));
+            return {};
+        }
         std::filesystem::rename(oldPath, newPath, errorCode);
         if (errorCode)
         {
-            event.refuse(L"The file could not be renamed.");
+            event.refuse(L"Could not rename the file. " + errorDescription(errorCode));
             return {};
         }
 
@@ -347,9 +411,10 @@ namespace ClaFi::Documents
         filesRead(m_files);
     }
 
-    bool DocumentsFolder::directoryUnchanged() const
+    bool DocumentsFolder::directoryUnchanged(std::error_code& error) const
     {
-        return !m_resolvedDirectory.empty() && resolvedDirectory(m_directory) == m_resolvedDirectory;
+        const std::filesystem::path current = resolvedDirectory(m_directory, error);
+        return !error && !m_resolvedDirectory.empty() && current == m_resolvedDirectory;
     }
 
     std::filesystem::path DocumentsFolder::newFile(const std::wstring_view stem,

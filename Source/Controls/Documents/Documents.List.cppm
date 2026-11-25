@@ -20,6 +20,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.Context.AppContext;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -84,16 +85,17 @@ namespace ClaFi::Documents
     DocumentTile& addStorageTile(Parent& parent, const StorageTile& storage,
         const DocumentMenuHandler& menu)
     {
-        std::wstring hint = storage.folder->directory().wstring();
+        TooltipText hint;
+        hint << parent.appContext().fileLink(storage.folder->directory());
         if (storage.folder->readOnly())
         {
-            hint.append(L" (read-only)");
+            hint << L" (read-only)";
         }
         DocumentTile& tile = parent.template add<DocumentTile>(
             DocumentTileData{ storage.folder, std::filesystem::path{ storage.id }, true },
             IndicatorStyle::Check,
             Text{ storage.folder->name() },
-            TooltipText{ hint }
+            std::move(hint)
         );
         if (menu)
         {

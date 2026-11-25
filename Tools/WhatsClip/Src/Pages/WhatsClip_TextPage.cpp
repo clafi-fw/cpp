@@ -95,6 +95,7 @@ namespace ClaFi::Tools::WhatsClip
         prepareLocale(offer);
         // Kept up to the limit only, so a screenshot's megabytes go with this scope.
         const std::string bytes = offer.readBytes(format);
+        m_readError = offer.readError();
         m_byteCount = bytes.size();
         m_bytes.assign(bytes, 0, k_textLimit);
         m_binary = m_byteCount > k_askAbove && isBinary(m_bytes, format);
@@ -159,8 +160,8 @@ namespace ClaFi::Tools::WhatsClip
         const std::wstring_view unit)
     {
         Text status{};
-        if (!reading)
-            status << k_noAnswer;
+        if (!reading || m_readError)
+            status << clipboardReadFailure(m_readError);
         else if (wholeSize > k_textLimit)
             status << std::format(L"{} characters, the first {} of {} {}",
                 reading->text.size(), k_textLimit, wholeSize, unit);
