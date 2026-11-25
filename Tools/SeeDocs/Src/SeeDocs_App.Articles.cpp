@@ -12,6 +12,7 @@ import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.TextEngine.Types;
 
 import ClaFi.StdLib;
 
@@ -109,6 +110,7 @@ namespace SeeDocs_App::Articles
         {
             using namespace Dom::Dt;
             return {
+                Value{ Keys::Text, Text{} },
                 Value{ Keys::Title, std::wstring{} },
                 Value{ Keys::Lead, Text{} },
                 Sequence{ Keys::Blocks, blockLayout() }
@@ -452,6 +454,35 @@ namespace SeeDocs_App::Articles
             };
         }
 
+        [[nodiscard]] Text proseOf(const Article& article, const StyleSheet& styles)
+        {
+            Text text{ styles };
+            bool first = true;
+            auto append = [&](const auto& part) {
+                if (!first)
+                    text << k_endLine;
+                text << part;
+                first = false;
+            };
+            if (!article.title.empty())
+                append(StyledText{ TextStyles::Title, article.title });
+            if (!article.lead.empty())
+                append(StyledText{ TextStyles::SubTitle, article.lead });
+            constexpr std::array headings{ TextStyles::Heading, TextStyles::SubHeading, TextStyles::Section };
+            for (const Block& block : article.blocks)
+            {
+                if (const auto* paragraph = std::get_if<Paragraph>(&block))
+                {
+                    append(paragraph->text);
+                    continue;
+                }
+                const Heading& heading = std::get<Heading>(block);
+                const std::size_t level = std::clamp<std::size_t>(heading.level, 1, headings.size());
+                append(AnchorText{ heading.anchor, StyledText{ headings[level - 1], heading.text } });
+            }
+            return text;
+        }
+
         // The folder the names lead to under the project's articles folder: a category's own.
         [[nodiscard]] std::filesystem::path folderOf(const Project& project,
             const SidebarNames& names)
@@ -493,16 +524,19 @@ namespace SeeDocs_App::Articles
     }
 
     // A text is read as it is taken out of its node, so the scope stands over every take.
-    std::optional<Article> read(const std::filesystem::path& file, const StyleSheet& styles)
+    std::optional<std::variant<Text, Article>> read(const std::filesystem::path& file, const StyleSheet& styles)
     {
         const StyleSheet::ReadingScope scope{ &styles };
         ArticleDocument document{ file, Dom::AutoSave::No, articleLayout() };
         if (!document.load())
             return std::nullopt;
-        return articleOf(document);
+        Article article = articleOf(document);
+        if (!article.title.empty() || !article.lead.empty() || !article.blocks.empty())
+            return article;
+        return textOf(document, Keys::Text);
     }
 
-    std::optional<Article> readProse(const std::filesystem::path& file, const StyleSheet& styles)
+    std::optional<Text> readProse(const std::filesystem::path& file, const StyleSheet& styles)
     {
         const StyleSheet::ReadingScope scope{ &styles };
         ArticleDocument document{ file, Dom::AutoSave::No, articleLayout() };
@@ -524,7 +558,18 @@ namespace SeeDocs_App::Articles
                     "This article also contains another block kind." };
             }
         }
-        return articleOf(document);
+        const Article article = articleOf(document);
+        if (!article.title.empty() || !article.lead.empty() || !article.blocks.empty())
+            return proseOf(article, styles);
+        return textOf(document, Keys::Text);
+    }
+
+    void writeOrThrow(const Text& text, const std::filesystem::path& file)
+    {
+        Dom::Section root{ nullptr };
+        put(root, Keys::Text, textEntry(text));
+        const Dom::FileFormat::ClaFi format{};
+        format.saveSectionToFileOrThrow(root, file);
     }
 
     void writeOrThrow(const Article& article, const std::filesystem::path& file)

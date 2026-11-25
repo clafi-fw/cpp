@@ -7,9 +7,8 @@ import ClaFi.Core.TextEngine.Text;
 
 import ClaFi.StdLib;
 
-// **An article is a page of a project's own**, which a Content item of the sidebar shows: a title,
-// a lead and blocks. Its file stands under the project's articles folder, in a folder for each
-// category on the way. See README#articles
+// A Content item's article is one rich Text. Earlier files describe a title, lead and blocks.
+// See README#articles
 namespace SeeDocs_App::Articles
 {
     using ClaFi::StyleSheet;
@@ -160,14 +159,15 @@ namespace SeeDocs_App::Articles
     export [[nodiscard]] std::filesystem::path pathOf(const Project&, const SidebarNames&);
     // Reads the article in the file, its texts over the sheet - the project's styles; nothing
     // where there is no such file.
-    export [[nodiscard]] std::optional<Article> read(const std::filesystem::path&,
+    export [[nodiscard]] std::optional<std::variant<Text, Article>> read(const std::filesystem::path&,
         const StyleSheet&);
     // A missing file starts a draft. Other read failures and unsupported block kinds throw.
-    export [[nodiscard]] std::optional<Article> readProse(const std::filesystem::path&,
+    export [[nodiscard]] std::optional<Text> readProse(const std::filesystem::path&,
         const StyleSheet&);
+    export void writeOrThrow(const Text&, const std::filesystem::path&);
     export void writeOrThrow(const Article&, const std::filesystem::path&);
     // A standalone UTF-8 page for an article containing paragraphs and headings.
-    export [[nodiscard]] std::string proseHtml(const Article&, std::wstring_view fallbackTitle);
+    export [[nodiscard]] std::string proseHtml(const Text&, std::wstring_view fallbackTitle);
     // Writes the article to the file, making the folders on the way; false where the file could
     // not be written.
     export [[nodiscard]] bool write(const Article&, const std::filesystem::path&);

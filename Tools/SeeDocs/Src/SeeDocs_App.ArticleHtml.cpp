@@ -42,11 +42,11 @@ namespace SeeDocs_App::Articles
                 || link.starts_with(L"http://") || link.starts_with(L"mailto:");
         }
 
-        [[nodiscard]] bool usesCodeStyle(const TextStyle& style)
+        [[nodiscard]] bool usesStyle(const TextStyle& style, const std::wstring_view name)
         {
             for (const TextStyle* base = &style; base; base = base->base)
             {
-                if (base->name == TextStyles::Code)
+                if (base->name == name)
                 {
                     return true;
                 }
@@ -65,107 +65,136 @@ namespace SeeDocs_App::Articles
             }
         }
 
-        void writeText(std::wstring& html, const Text& text, std::set<std::wstring>& anchors)
+        [[nodiscard]] std::wstring_view tagOf(const TextStyle& style)
         {
-            text.forEachRun([&](const TextRunView& run) {
-                const FontWeight* weight = run.style.stated(&TextStyle::fontWeight);
-                const FontStyle* face = run.style.stated(&TextStyle::fontStyle);
-                const bool bold = weight && *weight >= FontWeight::SemiBold;
-                const bool italic = face && *face == FontStyle::Italic;
-                const bool code = usesCodeStyle(run.style);
-                const bool linked = isWebLink(run.link);
-                if (!run.anchor.empty())
-                {
-                    html += L"<span";
-                    writeAnchor(html, run.anchor, anchors);
-                    html += L">";
-                }
-                if (linked)
-                {
-                    html += L"<a href=\"";
-                    escapeHtml(html, run.link);
-                    html += L"\">";
-                }
-                if (code)
-                {
-                    html += L"<code>";
-                }
-                if (bold)
-                {
-                    html += L"<strong>";
-                }
-                if (italic)
-                {
-                    html += L"<em>";
-                }
-                escapeHtml(html, std::wstring_view{ text.plainText() }.substr(
-                    run.range.start, run.range.length));
-                if (italic)
-                {
-                    html += L"</em>";
-                }
-                if (bold)
-                {
-                    html += L"</strong>";
-                }
-                if (code)
-                {
-                    html += L"</code>";
-                }
-                if (linked)
-                {
-                    html += L"</a>";
-                }
-                if (!run.anchor.empty())
-                {
-                    html += L"</span>";
-                }
-            });
+            for (const TextStyle* base = &style; base; base = base->base)
+            {
+                if (base->name == TextStyles::SubTitle)
+                    return L"p";
+                if (base->name == TextStyles::Title)
+                    return L"h1";
+                if (base->name == TextStyles::Heading)
+                    return L"h2";
+                if (base->name == TextStyles::SubHeading)
+                    return L"h3";
+                if (base->name == TextStyles::Section)
+                    return L"h4";
+            }
+            return L"p";
+        }
+
+        void writeRun(std::wstring& html, const TextRunView& run, const std::wstring_view words,
+            std::set<std::wstring>& anchors)
+        {
+            const FontWeight* weight = run.style.stated(&TextStyle::fontWeight);
+            const FontStyle* face = run.style.stated(&TextStyle::fontStyle);
+            const bool bold = weight && *weight >= FontWeight::SemiBold;
+            const bool italic = face && *face == FontStyle::Italic;
+            const bool code = usesStyle(run.style, TextStyles::Code);
+            const bool linked = isWebLink(run.link);
+            const bool anchored = !run.anchor.empty() && !anchors.contains(std::wstring{ run.anchor });
+            if (anchored)
+            {
+                html += L"<span";
+                writeAnchor(html, run.anchor, anchors);
+                html += L">";
+            }
+            if (linked)
+            {
+                html += L"<a href=\"";
+                escapeHtml(html, run.link);
+                html += L"\">";
+            }
+            if (code)
+            {
+                html += L"<code>";
+            }
+            if (bold)
+            {
+                html += L"<strong>";
+            }
+            if (italic)
+            {
+                html += L"<em>";
+            }
+            escapeHtml(html, words);
+            if (italic)
+            {
+                html += L"</em>";
+            }
+            if (bold)
+            {
+                html += L"</strong>";
+            }
+            if (code)
+            {
+                html += L"</code>";
+            }
+            if (linked)
+            {
+                html += L"</a>";
+            }
+            if (anchored)
+            {
+                html += L"</span>";
+            }
         }
     }
 
-    std::string proseHtml(const Article& article, const std::wstring_view fallbackTitle)
+    std::string proseHtml(const Text& article, const std::wstring_view fallbackTitle)
     {
-        const std::wstring_view title = article.title.empty() ? fallbackTitle : article.title;
+        const std::wstring_view plain = article.plainText();
+        std::wstring_view title = fallbackTitle;
+        std::wstring body;
+        std::wstring_view tag;
+        std::set<std::wstring> anchors;
+        article.forEachRun([&](const TextRunView& run) {
+            std::wstring_view words = plain.substr(run.range.start, run.range.length);
+            while (!words.empty())
+            {
+                const bool startsLine = tag.empty();
+                if (startsLine)
+                {
+                    tag = tagOf(run.style);
+                    if (body.empty() && tag == L"h1")
+                        title = plain.substr(0, plain.find(k_endLine));
+                    body += L"<";
+                    body += tag;
+                    if (tag == L"p" && usesStyle(run.style, TextStyles::SubTitle))
+                        body += L" class=\"lead\"";
+                    if (tag != L"p")
+                        writeAnchor(body, run.anchor, anchors);
+                    body += L">";
+                }
+                const std::size_t end = words.find(k_endLine);
+                if (end != 0)
+                    writeRun(body, run, words.substr(0, end), anchors);
+                if (end == std::wstring_view::npos)
+                    break;
+                if (startsLine && end == 0)
+                    body += L"<br>";
+                body += L"</";
+                body += tag;
+                body += L">";
+                tag = {};
+                words.remove_prefix(end + 1);
+            }
+        });
+        if (!tag.empty())
+        {
+            body += L"</";
+            body += tag;
+            body += L">";
+        }
+        if (plain.ends_with(k_endLine))
+            body += L"<p><br></p>";
         std::wstring html = L"<!doctype html>\n<html><head><meta charset=\"utf-8\">\n"
             L"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>";
         escapeHtml(html, title);
         html += L"</title>\n<style>body{max-width:68ch;margin:3rem auto;padding:0 1.25rem;"
             L"font:1.1rem/1.55 Georgia,serif}article{white-space:pre-wrap;overflow-wrap:anywhere}"
-            L"h1,h2,h3,h4{line-height:1.2}.lead{font-size:1.2em}</style>\n"
-            L"</head><body><main><article><h1>";
-        escapeHtml(html, title);
-        html += L"</h1>";
-        std::set<std::wstring> anchors;
-        if (!article.lead.empty())
-        {
-            html += L"<p class=\"lead\">";
-            writeText(html, article.lead, anchors);
-            html += L"</p>";
-        }
-        for (const Block& block : article.blocks)
-        {
-            if (const auto* paragraph = std::get_if<Paragraph>(&block))
-            {
-                html += L"<p>";
-                writeText(html, paragraph->text, anchors);
-                html += L"</p>";
-            }
-            else if (const auto* heading = std::get_if<Heading>(&block))
-            {
-                const std::wstring tag = L"h" + std::to_wstring(
-                    1 + std::clamp<std::size_t>(heading->level, 1, 3));
-                html += L"<" + tag;
-                writeAnchor(html, heading->anchor, anchors);
-                html += L">";
-                writeText(html, heading->text, anchors);
-                html += L"</" + tag + L">";
-            }
-            else
-            {
-                throw std::invalid_argument{ "HTML export supports paragraphs and headings." };
-            }
-        }
+            L"h1,h2,h3,h4{line-height:1.2}.lead{font-size:1.2em}</style>\n</head><body><main><article>";
+        html += body;
         html += L"</article></main></body></html>\n";
         return toUtf8(html);
     }

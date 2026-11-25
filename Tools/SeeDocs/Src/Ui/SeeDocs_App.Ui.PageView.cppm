@@ -397,7 +397,8 @@ namespace SeeDocs_App::Ui
 
         std::vector<ScopedEventConnection> m_editorWatches{};   // on the editors' command lines
 
-        PageHead& m_head{ createTopBar<PageHead>() };
+        StackPanel& m_header{ createTopBar<StackPanel>(Orientation::Vertical, Padding{ 0.0f }, Spacing{ 0.0f }) };
+        PageHead& m_head{ m_header.add<PageHead>() };
 
         ScrollBoxWith<SingleSelectionStackView>& m_pageBox{ createBody<ScrollBoxWith<SingleSelectionStackView>>(
             HostProps{

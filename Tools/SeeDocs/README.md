@@ -468,32 +468,33 @@ ends.
 
 ## Articles
 
-**An article is a page of the project's own**, the one a Content item of the sidebar shows: a
-title, a lead under it, and blocks. Each is a file under the project's `articles` folder, in a
-folder for each category on the way - the Content item Quick start under the category Guides reads
-`articles/Guides/Quick start.cfg`.
+Open a **Content** item to edit its article. The whole article is one rich Text. Enter starts a
+new paragraph. Select any stretch of text, including across paragraphs, and use **B**, **I** or
+**Style** to format it. At a bare caret the same buttons set the format for typing. Ctrl+B and
+Ctrl+I also toggle bold and italic. The Style list shows each name in its own style. Hover
+over a choice to preview it on the selection or see a sample at the caret. Pick to apply it, or
+press Escape to dismiss the preview. Only an applied edit enters the article's history.
+**Undo** and **Redo** each take one step. Their dropdown arrows let you choose several steps.
 
-**Open a Content item to edit its article.** A new article starts with the sidebar item's name
-as its title. Click the title or lead to edit it. Use **Add paragraph** or **Add heading** to
-append a block. Select words in the lead or a block and press Ctrl+B for bold or Ctrl+I for
-italic. Each shortcut toggles the selected formatting. Enter or leaving a field saves its edit.
-Escape cancels the current edit. **Save article** also writes the page, including a new page
-that only has a title. Editing a heading keeps the anchor assigned when it was first saved.
+**Save article** writes the Text under the project's `articles` folder. For example, the
+Content item Quick start in Guides uses `articles/Guides/Quick start.cfg`. The file has one
+`Text` entry containing its pieces and any styles of its own. Leaving the editor also saves
+edits. If another tab or application has changed the file, SeeDocs reports the conflict.
 
-**Export HTML** opens a Save As dialog for a standalone UTF-8 page. The export includes the
-current title, lead, paragraphs and headings, with bold, italic, inline code, heading anchors,
-and links to anchors, web pages and email addresses. The sidebar item's name supplies the title
-when the article title is empty. Project navigation and references to other SeeDocs pages are
-outside this single-page export.
+**Export HTML** writes the current text to a standalone UTF-8 page. Title and heading styles
+at the start of a paragraph supply the HTML headings. The export retains bold, italic, inline
+code, anchors, and links to anchors, web pages and email addresses.
 
-The editor opens articles made of paragraphs and headings. Opening an article with another block
-kind displays a message and leaves the file intact. If another tab or application changes an
-article on disk, a save reports the conflict. Export can still capture the words on screen.
+### Earlier article files
+
+The editor reads a title, lead, headings and paragraphs from the earlier block format into one
+Text. Existing heading anchors remain link targets. Saving converts the file. A file containing
+other block kinds shows a message when opened and keeps its original content.
 
 SeeDocs requires the `Do`, `Dont` and `CodeBlock` styles in publisher themes. A theme author
 chooses their base styles.
 
-An article is a list of blocks, each of one kind:
+The earlier format describes each block by its kind.
 
 - **Paragraph** - a paragraph of prose.
 - **Heading** - a heading at level 1 to 3 under the title, with the anchor a link reaches it by.
@@ -565,9 +566,19 @@ a style its articles can name.
 
 ```
 Styles = [
-    =[ Name = Body, FontFamily = Georgia ]
-    =[ Name = Code, FontFamily = Consolas ]
-    =[ Name = Note, Base = SubBody, Ink = spot ]
+    =[
+        Name = Body
+        FontFamily = Georgia
+    ]
+    =[
+        Name = Code
+        FontFamily = Consolas
+    ]
+    =[
+        Name = Note
+        Base = SubBody
+        Ink = spot
+    ]
 ]
 ```
 

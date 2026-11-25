@@ -521,7 +521,9 @@ namespace SeeDocs_App::Ui
         m_page.kind = PageKind::Content;
         m_styles = &styles;
         m_head.setVisible(false);
-        m_parts.push_back(&addArticleEditor(m_pageBox.body(), file, styles));
+        Panel& header = m_header.add<Panel>(Padding{ k_pagePadding, k_headPadding });
+        m_parts.push_back(&header);
+        m_parts.push_back(&addArticleEditor(m_pageBox.body(), header, file, styles));
         invalidateFormAlign();
         m_pageBox.scrollToBegin();
     }
