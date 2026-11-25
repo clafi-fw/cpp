@@ -32,9 +32,7 @@ import ClaFi.Controls.Label;
 import ClaFi.Controls.Slider;
 import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.Button;
-import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.ComboBox;
-import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Menu;
 
 import ClaFi.Icons.DoorIcon;
@@ -211,6 +209,11 @@ namespace MillScene_App
             SingleSelectionStackView* lanes{ nullptr };
             std::vector<Control*> buttons{};
         };
+        struct WeatherControls
+        {
+            ComboBox* particles;
+            ComboBox* lightning;
+        };
     private:
         void paintScene(PaintEvent&);
         void keepShownScene(PaintEvent&);
@@ -230,9 +233,8 @@ namespace MillScene_App
         // One pick for every scene that offers themes, which every theme picker shows.
         void pickSceneTheme(std::size_t index);
         [[nodiscard]] Text weatherEffectText(PathArt::WeatherEffect effect) const;
-        [[nodiscard]] bool lightningEnabled() const;
+        [[nodiscard]] Text lightningText(std::optional<bool> lightning) const;
         void applyWeather(const PathArt::SceneWeather&);
-        void previewWeatherEffect(PathArt::WeatherEffect);
         void pickWeather(const PathArt::SceneWeather&);
         void refreshWeatherControls();
         // A picker's current item and buttons, moved from the item at `previous` to `picked`.
@@ -317,7 +319,7 @@ namespace MillScene_App
         PickerLanes m_pageScenePicker{};
         PickerLanes m_menuScenePicker{}; // the one in the scene's context menu, while it is up
         std::optional<std::size_t> m_menuSceneOptionsPreview{};
-        std::vector<std::pair<ComboBox*, CheckBox*>> m_weatherControls{};
+        std::vector<WeatherControls> m_weatherControls{};
         PickerLanes m_menuThemePicker{}; // the one in the scene's context menu, while it is up
         // The chart draws the benchmark above; it wears the scene's own colors, which is why it
         // is held rather than added and forgotten.
@@ -846,23 +848,6 @@ void MillSceneForm::pickSceneTheme(const std::size_t index)
     showPick(m_menuThemePicker, previous, index);
 }
 
-Text MillSceneForm::weatherEffectText(const PathArt::WeatherEffect effect) const
-{
-    Text text{ k_weatherEffectNames[static_cast<std::size_t>(effect)] };
-    if (effect == PathArt::WeatherEffect::ThemeDefault)
-    {
-        const PathArt::SceneTheme& theme = PathArt::Themes::allThemes[m_pickedTheme];
-        const PathArt::WeatherEffect themeEffect = PathArt::activeWeatherEffect(theme);
-        text << L" (" << k_weatherEffectNames[static_cast<std::size_t>(themeEffect)] << L")";
-    }
-    return text;
-}
-
-bool MillSceneForm::lightningEnabled() const
-{
-    return m_weather.lightning.value_or(PathArt::Themes::allThemes[m_pickedTheme].hasLightning > 0.0f);
-}
-
 void MillSceneForm::applyWeather(const PathArt::SceneWeather& weather)
 {
     for (std::size_t index = 0; index != sceneCount(); ++index)
@@ -876,13 +861,6 @@ void MillSceneForm::applyWeather(const PathArt::SceneWeather& weather)
     m_benchmark.reset();
 }
 
-void MillSceneForm::previewWeatherEffect(const PathArt::WeatherEffect effect)
-{
-    PathArt::SceneWeather weather = m_weather;
-    weather.effect = effect;
-    applyWeather(weather);
-}
-
 void MillSceneForm::pickWeather(const PathArt::SceneWeather& weather)
 {
     applyWeather(weather);
@@ -893,18 +871,6 @@ void MillSceneForm::pickWeather(const PathArt::SceneWeather& weather)
     m_weather = weather;
     storeWeather();
     refreshWeatherControls();
-}
-
-void MillSceneForm::refreshWeatherControls()
-{
-    const std::size_t index = static_cast<std::size_t>(m_weather.effect);
-    for (const auto& [picker, lightning] : m_weatherControls)
-    {
-        picker->setItemIndex(index);
-        picker->invalidateFormAlign();
-        picker->invalidate();
-        lightning->invalidateState();
-    }
 }
 
 void MillSceneForm::showPick(const PickerLanes& picker, const std::size_t previous,
@@ -1133,59 +1099,6 @@ void MillSceneForm::buildThemeLanes(StackPanel& column, PickerLanes& themePicker
     // What a stack stands on is its current item, and that is where a preview returns.
     lanes.setCurrentItem(*themePicker.buttons[m_pickedTheme]);
 
-}
-
-void MillSceneForm::buildWeatherControls(StackPanel& column, const std::size_t sceneIndex)
-{
-    const auto pickWeatherScene = [this, sceneIndex]() {
-        if (m_pickedScene != sceneIndex)
-        {
-            pickScene(sceneIndex);
-        }
-    };
-    StackPanel& row = column.add<StackPanel>(
-        Orientation::Horizontal,
-        HorizontalAlign::Left,
-        Spacing{ k_pickerSpacing }
-    );
-    TextItems items{};
-    for (const std::wstring_view name : k_weatherEffectNames)
-    {
-        items.emplace_back(Text{ name });
-    }
-    ComboBox& picker = row.add<ComboBox>(std::move(items));
-    picker.setItemIndex(static_cast<std::size_t>(m_weather.effect));
-    picker.onAdjustItemText([this](AdjustItemTextEvent& event) {
-        if (&event.item() == &event.comboBox().items().front())
-        {
-            event.text() = weatherEffectText(PathArt::WeatherEffect::ThemeDefault);
-        }
-    });
-    picker.onPreviewItem([this](PreviewItemEvent& event) {
-        previewWeatherEffect(static_cast<PathArt::WeatherEffect>(event.itemIndex()));
-    });
-    picker.onPick([this, pickWeatherScene](ComboBoxPickEvent& event) {
-        PathArt::SceneWeather weather = m_weather;
-        weather.effect = static_cast<PathArt::WeatherEffect>(event.itemIndex());
-        pickWeather(weather);
-        pickWeatherScene();
-    });
-    CheckBox& lightning = row.add<CheckBox>(Text{ L"Lightning" });
-    lightning.onGetState([this](GetStateEvent& event) {
-        event.state.selected = lightningEnabled();
-    });
-    lightning.onClick([this, pickWeatherScene](ClickEvent&) {
-        PathArt::SceneWeather weather = m_weather;
-        weather.lightning = !lightningEnabled();
-        pickWeather(weather);
-        pickWeatherScene();
-    });
-    m_weatherControls.emplace_back(&picker, &lightning);
-    row.onDestroy([this, picker = &picker](DestroyEvent&) {
-        std::erase_if(m_weatherControls, [picker](const auto& controls) {
-            return controls.first == picker;
-        });
-    });
 }
 
 StackPanel& MillSceneForm::addCaptionedColumn(StackPanel& column,
@@ -1660,70 +1573,6 @@ void MillSceneForm::buildThemeList(Menu& list)
             pickSceneTheme(index);
         });
     }
-}
-
-void MillSceneForm::buildWeatherList(Menu& list)
-{
-    list.onClose([this](FormCloseEvent&) {
-        applyWeather(m_weather);
-    });
-    list.body().onHoverLeave([this](HoverLeaveEvent&) {
-        applyWeather(m_weather);
-    });
-    const auto addChoice = [&list](Text text, const IndicatorStyle indicatorStyle,
-        const auto& getState, const auto& pick) -> MenuItem& {
-        MenuItem& item = list.add(
-            std::move(text),
-            IndicatorVisibility::Always,
-            indicatorStyle,
-            MenuItem::OnGetState{ getState },
-            MenuItem::OnClick{ [&list, indicatorStyle, pick](ClickEvent& event) {
-                if (indicatorStyle == IndicatorStyle::Radio && event.control->state().selected)
-                {
-                    event.closeForm();
-                    return;
-                }
-                pickAndKeepMenuOpen(list, event, pick);
-            } }
-        );
-        pickOnRightClick(list, item, pick);
-        return item;
-    };
-    for (std::size_t index = 0; index != k_weatherEffectNames.size(); ++index)
-    {
-        const PathArt::WeatherEffect effect = static_cast<PathArt::WeatherEffect>(index);
-        MenuItem& item = addChoice(
-            weatherEffectText(effect),
-            IndicatorStyle::Radio,
-            [this, effect](GetStateEvent& event) {
-                event.state.selected = m_weather.effect == effect;
-            },
-            [this, effect]() {
-                PathArt::SceneWeather weather = m_weather;
-                weather.effect = effect;
-                pickWeather(weather);
-            }
-        );
-        item.onHoverEnter([this, effect](HoverEnterEvent&) {
-            previewWeatherEffect(effect);
-        });
-    }
-    list.addSeparator();
-    MenuItem& lightning = addChoice(
-        Text{ L"Lightning" },
-        IndicatorStyle::Check,
-        [this](GetStateEvent& event) {
-            event.state.selected = lightningEnabled();
-        },
-        [this]() {
-            PathArt::SceneWeather weather = m_weather;
-            weather.lightning = !lightningEnabled();
-            pickWeather(weather);
-        }
-    );
-    lightning.onHoverEnter([this](HoverEnterEvent&) {
-        applyWeather(m_weather);
-    });
 }
 
 // **A fullscreen window shows no bar to leave it by**, so the menu holds the full-screen toggle
