@@ -119,6 +119,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] SceneFrame uprightPipeFrame(const SceneFrame&, const Pipework&, float size);
         [[nodiscard]] SpiderPose spiderAt(float phase);
         void drawSpider(const SceneFrame&, float stride, float legSpread, float eyeWidening);
+        void drawSpiderSilk(const SceneFrame&, const Matrix3x2& spider, float phase);
         void drawSpiderAtValve(const SceneFrame&, float phase);
     }
 
@@ -570,6 +571,44 @@ namespace ClaFi::PathArt
             }
         }
 
+        void drawSpiderSilk(const SceneFrame& frame, const Matrix3x2& spider, const float phase)
+        {
+            if (phase <= k_spiderLosesGrip || phase >= k_spiderRecovers)
+                return;
+
+            constexpr FloatPoint k_spinneret{ 0.0f, 11.0f };
+            const FloatPoint spinneret = spider.transform(k_spinneret);
+            if (phase < k_silkBreak)
+            {
+                const float silk = smoothStep(k_spiderLosesGrip, k_spiderApex, phase);
+                drawSegment(frame, k_safetyOutlet, spinneret,
+                    SolidColor{ ClockworkColors::Steam.withOpacity(0.55f * silk) }, 1.0f);
+                return;
+            }
+
+            const SpiderPose atBreak = spiderAt(k_silkBreak);
+            const FloatPoint spinneretAtBreak = atBreak.position
+                + rotated(k_spinneret, k_2Pi * atBreak.turns);
+            constexpr int k_segments{ 24 };
+            const FloatPoint segment = (k_safetyOutlet - spinneretAtBreak) * (1.0f / k_segments);
+            const float fall = (phase - k_silkBreak) / (k_spiderLands - k_silkBreak);
+            const float settle = smoothStep(k_spiderLands, k_spiderRecovers, phase);
+            PixelPath silk;
+            FloatPoint point = spinneret;
+            silk.moveTo(point);
+            for (int i = 0; i < k_segments; ++i)
+            {
+                const float along = (static_cast<float>(i) + 0.5f) / k_segments;
+                const float slack = smoothStep(0.0f, 0.22f, fall - 0.12f * (1.0f - along));
+                const float flutter = 0.65f * slack * std::sin(k_2Pi * (along + fall));
+                point += rotated(segment, flutter - k_2Pi * along * settle);
+                point.y = std::min(point.y, k_valveHeight - k_pipeRadius);
+                silk.lineTo(point);
+            }
+            strokeShape(frame, silk, SolidColor{ ClockworkColors::Steam.withOpacity(
+                0.55f * (1.0f - settle)) }, 1.0f);
+        }
+
         void drawSpiderAtValve(const SceneFrame& frame, const float phase)
         {
             const SafetyValveRelease& release = phase < k_topBurst.openingPhase
@@ -592,30 +631,12 @@ namespace ClaFi::PathArt
             const SpiderPose pose = spiderAt(phase);
             const Matrix3x2 spider = Matrix3x2::Translation(pose.position)
                 * Matrix3x2::Rotation(k_2Pi * pose.turns);
-            constexpr FloatPoint k_spinneret{ 0.0f, 11.0f };
-            if (phase > k_spiderLosesGrip && phase < k_silkBreak)
-            {
-                const float silk = smoothStep(k_spiderLosesGrip, k_spiderApex, phase);
-                drawSegment(frame, k_safetyOutlet, spider.transform(k_spinneret),
-                    SolidColor{ ClockworkColors::Steam.withOpacity(0.55f * silk) }, 1.0f);
-            }
-            else if (phase >= k_silkBreak && phase < k_silkBreak + 0.016f)
-            {
-                const SpiderPose atBreak = spiderAt(k_silkBreak);
-                const FloatPoint looseEnd = atBreak.position
-                    + rotated(k_spinneret, k_2Pi * atBreak.turns);
-                const float recoil = (phase - k_silkBreak) / 0.016f;
-                const FloatPoint length = (looseEnd - k_safetyOutlet) * (1.0f - recoil);
-                PixelPath silk;
-                silk.moveTo(k_safetyOutlet);
-                const FloatPoint curl{ 12.0f * std::sin(k_2Pi * recoil), 0.0f };
-                silk.quadTo(k_safetyOutlet + length * 0.5f + curl, k_safetyOutlet + length);
-                strokeShape(frame, silk, SolidColor{ ClockworkColors::Steam.withOpacity(
-                    0.55f * (1.0f - recoil)) }, 1.0f);
-            }
-            const float eyeWidening = smoothStep(0.0f, 0.075f, k_topBurst.ageAt(phase))
+            drawSpiderSilk(frame, spider, phase);
+            const float steamStartle = smoothStep(0.0f, 0.075f, k_topBurst.ageAt(phase))
+                * (1.0f - smoothStep(k_spiderApex, k_silkBreak, phase));
+            const float silkStartle = smoothStep(k_silkBreak, k_silkBreak + 0.0035f, phase)
                 * (1.0f - smoothStep(k_spiderLands, k_spiderRecovers, phase));
-            drawSpider(frame.within(spider), pose.stride, pose.legSpread, eyeWidening);
+            drawSpider(frame.within(spider), pose.stride, pose.legSpread, steamStartle + silkStartle);
         }
     }
 }
