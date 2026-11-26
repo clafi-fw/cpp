@@ -93,21 +93,70 @@ namespace ClaFi::PathArt
             strokeShape(surface, coarse, SolidColor{ 0x11816857 }, 0.72f);
         }
 
-        void drawCliffs(const SceneFrame& frame, const float right)
+        void drawShore(const SceneFrame& frame, const FloatRect& view, const FloatPoint boardCorner)
         {
-            const PixelPath headland = polygon({
-                { 475, 143 }, { 492, 135 }, { 502, 126 }, { 511, 128 }, { 518, 119 },
-                { 532, 121 }, { 540, 111 }, { 552, 112 }, { 565, 104 }, { 579, 102 },
-                { 595, 98 }, { 607, 90 }, { 625, 94 }, { 639, 86 }, { 648, 88 },
-                { 659, 97 }, { 683, 96 }, { 696, 89 }, { 714, 89 }, { 725, 83 },
-                { 751, 86 }, { right, 79 }, { right, 183 }, { 623, 180 }, { 615, 175 },
-                { 538, 173 }, { 515, 166 }, { 511, 161 }, { 541, 157 }, { 515, 151 },
-                { 490, 149 }
+            const auto across = [boardCorner](const float part) { return std::lerp(boardCorner.x, 475.0f, part); };
+            PixelPath land = curve(boardCorner, {
+                { boardCorner + FloatPoint{ 13, 0 }, boardCorner + FloatPoint{ 27, 1.3f },
+                    boardCorner + FloatPoint{ 40, 2.9f } },
+                { { across(0.22f), 168.4f }, { across(0.28f), 170 }, { across(0.40f), 170.6f } },
+                { { across(0.51f), 171.3f }, { across(0.58f), 176.2f }, { across(0.65f), 175.1f } },
+                { { across(0.71f), 175 }, { across(0.74f), 172.3f }, { across(0.80f), 173.3f } },
+                { { across(0.92f), 176.3f }, { 496, 172.2f }, { 530, 173.7f } },
+                { { 550, 173.2f }, { 574, 174.6f }, { 600, 173 } }
             });
-            fillShape(frame, headland, LinearGradient{ { 610, 87 }, { 628, 180 }, {
-                { 0.0f, 0xFF8C6D42 }, { 0.14f, 0xFFF0CD7D }, { 0.58f, 0xFFD7A358 },
-                { 0.89f, 0xFFE8B96D }, { 1.0f, 0xFFB38558 }
+            land.lineTo({ 568, 171 });
+            land.cubicTo({ 558, 171 }, { 548, 167 }, { 538, 168 });
+            land.lineTo({ 525, 166 });
+            land.lineTo({ 516, 161 });
+            land.cubicTo({ 505, 162 }, { 499, 153 }, { 494, 151 });
+            static constexpr FloatPoint k_skyline[]{
+                { 475, 143 }, { 492, 135 }, { 505, 122 }, { 514, 123 }, { 526, 115 },
+                { 535, 115 }, { 539, 109 }, { 550, 109 }, { 566, 103 }, { 579, 102 },
+                { 595, 98 }, { 606, 94 }, { 615, 93 }, { 619, 89 }, { 623, 91 },
+                { 634, 90 }, { 641, 87 }, { 648, 88 }, { 652, 91 }, { 667, 89 },
+                { 683, 94 }, { 695, 94 }, { 700, 89 }, { 714, 86 }, { 725, 83 },
+                { 751, 86 }
+            };
+            for (const FloatPoint point : k_skyline)
+            {
+                land.lineTo(point);
+            }
+            land.lineTo({ view.right, 79 });
+            land.lineTo({ view.right, 236 });
+            land.lineTo({ view.left, 236 });
+            land.lineTo({ view.left, boardCorner.y });
+            land.close();
+            // The sunlit cliff, its reflection and the shore share one painted silhouette.
+            fillShape(frame, land, LinearGradient{ { 0, 85 }, { 0, 235 }, {
+                { 0, 0xFF8C6D42 }, { 0.10f, 0xFFF0CD7D }, { 0.36f, 0xFFDAA853 },
+                { 0.46f, 0xFFE8B654 }, { 0.58f, 0xFFE8B554 }, { 0.61f, 0xFFE9AE4F },
+                { 0.66f, 0xFFD28B43 }, { 0.73f, 0xFFAA6B43 }, { 0.82f, 0xEE9B6744 },
+                { 0.92f, 0x98906242 }, { 1, 0x00855841 }
             } });
+            fillShape(frame, land, RadialGradient{ { 664, 169 }, {}, 108, 23, {
+                { 0, 0x5DF7C968 }, { 0.54f, 0x2CEDBD5B }, { 1, 0x00EDBD5B }
+            } });
+            const PixelPath crest = curve({ view.left, 173 }, {
+                { { across(0.05f), 172.8f }, { across(0.23f), 171.4f }, { across(0.40f), 171.5f } },
+                { { across(0.50f), 171.9f }, { across(0.58f), 176.9f }, { across(0.65f), 175.6f } },
+                { { across(0.72f), 175.1f }, { across(0.75f), 172.5f }, { across(0.80f), 173.7f } },
+                { { across(0.89f), 175.1f }, { across(0.94f), 179.6f }, { 483, 181.5f } },
+                { { 510, 185.2f }, { 558, 183.7f }, { 609, 192 } }
+            });
+            PixelPath ridge = crest;
+            ridge.lineTo({ 609, 207 });
+            ridge.lineTo({ view.left, 207 });
+            ridge.close();
+            fillShape(frame, ridge, RadialGradient{ { across(0.34f), 172 }, {}, 507 - across(0.34f), 32, {
+                { 0, 0xFF594536 }, { 0.48f, 0xF7664934 }, { 0.72f, 0xBF865C3A },
+                { 0.90f, 0x5996613C }, { 1, 0x0096613C }
+            } });
+            fillShape(frame, ridge, RadialGradient{ { across(0.78f), 175 }, {}, 475 - across(0.72f), 12, {
+                { 0, 0xCA775337 }, { 0.46f, 0x967D5638 }, { 1, 0x00896040 }
+            } });
+            strokeShape(frame, crest, LinearGradient::Simple({ across(0.36f), 172 }, { 475, 178 },
+                0xA6E2AD62, 0x00E2AD62), 0.65f);
             fillShape(frame, polygon({ { 479, 144 }, { 516, 131 }, { 530, 130 }, { 550, 117 },
                 { 566, 119 }, { 574, 117 }, { 591, 109 }, { 608, 100 }, { 629, 102 },
                 { 615, 110 }, { 607, 111 }, { 602, 126 }, { 585, 124 },
@@ -124,26 +173,38 @@ namespace ClaFi::PathArt
             fillShape(frame, polygon({ { 483, 149 }, { 542, 150 }, { 572, 145 }, { 559, 152 },
                 { 517, 154 } }), SolidColor{ 0xFFEDD6A4 });
 
-            for (int i = 0; i < 46; ++i)
-            {
-                const float x = 593.0f + (right - 594.0f) * pseudoRandom(i, 3.2f);
-                const float crest = 103.0f - 0.065f * std::min(200.0f, x - 593.0f)
-                    + 3.0f * std::sin(x * 0.09f);
-                const float drop = 4.0f + 64.0f * std::pow(pseudoRandom(i, 1.9f), 3.0f);
-                const float rake = drop * (0.16f + 0.48f * pseudoRandom(i, 6.1f));
-                const float breadth = 1.0f + 0.11f * drop;
-                const FloatPoint lip = { x + breadth, crest - 2 };
-                const FloatPoint foot = { x - rake, crest + drop };
-                const FloatPoint joint = { x - 0.20f * rake, crest + 0.47f * drop };
-                fillShape(frame, polygon({ { x - breadth * 0.6f, crest + 2 }, lip,
-                    { x + 1, crest + 0.26f * drop }, joint, { joint.x - breadth, joint.y + 2 },
-                    { foot.x + 3, foot.y - 5 }, foot, { foot.x + 1, foot.y - 8 },
-                    { joint.x - breadth - 2, joint.y }, { x - breadth, crest + 0.18f * drop } }),
-                    LinearGradient::Simple(lip, foot, 0xFF71563A, 0x909A784F));
-                fillShape(frame, polygon({ lip, { lip.x + 2, lip.y + 2 }, joint, foot,
-                    { joint.x - breadth + 1, joint.y + 1 } }),
-                    LinearGradient::Simple(lip, foot, 0xD7FFE6A2, 0x30FFF1B2));
-            }
+            const PixelPath overhang = curve({ 495, 137 }, {
+                { { 518, 134 }, { 559, 114 }, { 590, 109 } },
+                { { 612, 103 }, { 628, 103 }, { 649, 97 } },
+                { { 638, 105 }, { 630, 102 }, { 624, 110 } },
+                { { 618, 113 }, { 614, 109 }, { 609, 116 } },
+                { { 601, 118 }, { 597, 122 }, { 586, 121 } },
+                { { 574, 121 }, { 560, 136 }, { 550, 131 } },
+                { { 539, 131 }, { 520, 143 }, { 513, 138 } },
+                { { 508, 136 }, { 499, 142 }, { 495, 137 } }
+            });
+            fillShape(frame, overhang, LinearGradient::Simple({ 568, 111 }, { 571, 130 },
+                0xBE957342, 0xFF4C4138));
+            fillShape(frame, polygon({ { 594, 115 }, { 607, 110 }, { 620, 107 }, { 616, 114 },
+                { 608, 118 }, { 605, 126 }, { 599, 128 }, { 587, 148 }, { 588, 138 } }),
+                LinearGradient::Simple({ 599, 111 }, { 607, 139 }, 0xFF564433, 0xFFB29360));
+            fillShape(frame, polygon({ { 626, 104 }, { 636, 102 }, { 631, 110 }, { 631, 116 },
+                { 625, 119 }, { 621, 128 }, { 612, 138 }, { 619, 121 } }),
+                LinearGradient::Simple({ 622, 110 }, { 632, 114 }, 0xFFFCE5B1, 0xFFD99C4D));
+            fillShape(frame, polygon({ { 642, 101 }, { 647, 98 }, { 644, 104 }, { 644, 111 },
+                { 639, 117 }, { 641, 108 } }), SolidColor{ 0xC68E693B });
+            fillShape(frame, polygon({ { 652, 98 }, { 657, 97 }, { 655, 105 }, { 650, 111 } }),
+                LinearGradient::Simple({ 653, 98 }, { 655, 110 }, 0xFF805D39, 0xFFF9D698));
+            const PixelPath cleft = curve({ 703, 89 }, {
+                { { 698, 94 }, { 706, 101 }, { 694, 107 } },
+                { { 689, 110 }, { 698, 110 }, { 694, 113 } },
+                { { 683, 119 }, { 688, 136 }, { 669, 156 } },
+                { { 677, 143 }, { 677, 124 }, { 685, 115 } },
+                { { 689, 109 }, { 682, 112 }, { 688, 105 } },
+                { { 696, 100 }, { 686, 92 }, { 703, 89 } }
+            });
+            fillShape(frame, cleft, LinearGradient::Simple({ 689, 102 }, { 681, 154 },
+                0xFF644832, 0xB99B673A));
             fillShape(frame, polygon({ { 501, 143 }, { 514, 136 }, { 521, 138 }, { 517, 142 },
                 { 531, 139 }, { 527, 144 }, { 518, 145 } }), SolidColor{ 0xFFC8BA96 });
             fillShape(frame, polygon({ { 539, 147 }, { 551, 142 }, { 560, 142 }, { 566, 140 },
@@ -152,10 +213,105 @@ namespace ClaFi::PathArt
                 { 590, 138 }, { 581, 144 } }), SolidColor{ 0xFFB3A17D });
             fillShape(frame, polygon({ { 583, 155 }, { 596, 146 }, { 603, 135 }, { 609, 132 },
                 { 604, 144 }, { 598, 152 }, { 606, 157 } }), SolidColor{ 0xFF8C7A59 });
-            fillShape(frame, polygon({ { 686, 164 }, { 698, 147 }, { 702, 146 }, { 711, 132 },
-                { 707, 148 }, { 713, 149 }, { 708, 156 }, { 719, 165 } }),
-                LinearGradient::Simple({ 701, 136 }, { 708, 165 }, 0xFF706557, 0xFFD6B580));
-            drawSegment(frame, { 510, 175 }, { 596, 175.6f }, SolidColor{ 0xFFF2DEAD }, 1.3f);
+            const PixelPath inlet = polygon({ { 476, 146 }, { 497, 149 }, { 532, 149 },
+                { 550, 152 }, { 578, 151 }, { 587, 156 }, { 611, 156 }, { 625, 152 },
+                { 636, 151 }, { 636, 172 }, { 586, 172 }, { 553, 170 },
+                { 522, 168 }, { 502, 158 } });
+            fillShape(frame, inlet, LinearGradient{ { 502, 149 }, { 613, 157 }, {
+                { 0, 0xFF81949C }, { 0.44f, 0xFFC1B8A0 }, { 0.75f, 0xD4AA976E },
+                { 1, 0x00D1A353 }
+            } });
+            fillShape(frame, curve({ 481, 146.2f }, {
+                { { 493, 148 }, { 501, 151 }, { 511, 150.4f } },
+                { { 526, 152.2f }, { 542, 149.9f }, { 550, 151 } },
+                { { 559, 151.3f }, { 563, 155.2f }, { 569, 153.9f } },
+                { { 575, 154.4f }, { 579, 153.1f }, { 585, 153.8f } },
+                { { 581, 155 }, { 577, 156.5f }, { 582, 157.2f } },
+                { { 585, 159 }, { 594, 157.2f }, { 599, 160 } },
+                { { 592, 160.9f }, { 586, 160.1f }, { 580, 161 } },
+                { { 567, 159.3f }, { 560, 156.6f }, { 550, 156.8f } },
+                { { 533, 155.4f }, { 521, 153.3f }, { 511, 155.6f } },
+                { { 506, 156.3f }, { 506, 153.4f }, { 501, 152.3f } },
+                { { 495, 149.8f }, { 487, 149.1f }, { 481, 146.2f } }
+            }),
+                LinearGradient::Simple({ 542, 149 }, { 540, 167 }, 0xFF343A40, 0xB595886D));
+            fillShape(frame, curve({ 669, 156 }, {
+                { { 672, 156 }, { 677, 152 }, { 680, 149 } },
+                { { 678, 153 }, { 675, 155 }, { 674, 157 } },
+                { { 677, 161 }, { 681, 164 }, { 684, 169 } },
+                { { 678, 166 }, { 672, 161 }, { 669, 156 } }
+            }), LinearGradient::Simple({ 673, 155 }, { 682, 169 }, 0xAE986A39, 0x00986A39));
+            fillShape(frame, curve({ 587, 153 }, {
+                { { 584, 157 }, { 592, 159 }, { 594, 162 } },
+                { { 593, 163 }, { 598, 164 }, { 596, 165 } },
+                { { 599, 168.3f }, { 599, 169.9f }, { 601.4f, 168.1f } },
+                { { 603.8f, 167.7f }, { 604.2f, 171.2f }, { 606, 172.6f } },
+                { { 599, 173 }, { 589, 171 }, { 579, 170 } },
+                { { 566, 168 }, { 551, 167 }, { 541, 163 } },
+                { { 557, 163 }, { 576, 164 }, { 587, 153 } }
+            }), LinearGradient::Simple({ 556, 159 }, { 600, 171 }, 0x227A7768, 0xDD55483B));
+            fillShape(frame, curve({ 496, 149.6f }, {
+                { { 499, 150.3f }, { 505.5f, 149.8f }, { 508, 151.6f } },
+                { { 505.1f, 151.7f }, { 504, 151.6f }, { 504.6f, 153.4f } },
+                { { 507, 156.7f }, { 512, 159.6f }, { 514.2f, 161.7f } },
+                { { 506, 158.7f }, { 503.8f, 157 }, { 501.4f, 154.3f } },
+                { { 500, 152 }, { 498, 151.3f }, { 496, 149.6f } }
+            }), LinearGradient::Simple({ 500, 150 }, { 512, 161 }, 0xDD3F4243, 0x48635C4C));
+            fillShape(frame, curve({ 612, 139 }, {
+                { { 607, 148 }, { 603.2f, 151.3f }, { 602, 154.4f } },
+                { { 604, 157.1f }, { 608, 161.2f }, { 609.5f, 165.4f } },
+                { { 606.5f, 161.7f }, { 603, 160.1f }, { 599.8f, 155.2f } },
+                { { 599.2f, 153 }, { 607, 145.6f }, { 612, 139 } }
+            }), LinearGradient::Simple({ 606, 147 }, { 605, 166 }, 0x827F6037, 0x00A8783C));
+            const PixelPath spur = curve({ 714, 152 }, {
+                { { 721, 149 }, { 723, 144 }, { 726, 141 } },
+                { { 732, 137 }, { 730, 134 }, { 736, 128 } },
+                { { 740, 125 }, { 742, 121 }, { 746, 118 } },
+                { { 745, 128 }, { 749, 143 }, { 747, 154 } },
+                { { 735, 156 }, { 721, 154 }, { 714, 152 } }
+            });
+            fillShape(frame, spur, LinearGradient{ { 715, 147 }, { 744, 148 }, {
+                { 0, 0xA3A48551 }, { 0.35f, 0x80BCA26C }, { 0.61f, 0x59F2CE82 },
+                { 1, 0x00EBC785 }
+            } });
+            fillShape(frame, curve({ 699, 154.4f }, {
+                { { 711, 153.3f }, { 727, 153 }, { 737, 154.3f } },
+                { { 734, 155.5f }, { 729, 156.2f }, { 731, 158.5f } },
+                { { 724, 158.4f }, { 721, 156.2f }, { 716, 156.9f } },
+                { { 709, 157.4f }, { 702, 155.7f }, { 699, 154.4f } }
+            }), LinearGradient::Simple({ 0, 154.4f }, { 0, 158.4f }, 0x9D7B8070, 0x007B8070));
+            const PixelPath shelf = curve({ 698.8f, 154.1f }, {
+                { { 700.6f, 153.4f }, { 702.3f, 151.5f }, { 704.5f, 151.3f } },
+                { { 707, 151.1f }, { 706.7f, 149.1f }, { 709.3f, 148.6f } },
+                { { 712.5f, 148.2f }, { 716.8f, 149.6f }, { 719.2f, 148.7f } },
+                { { 724, 145.2f }, { 730.6f, 147.3f }, { 737.5f, 144.7f } },
+                { { 736.3f, 149 }, { 738.2f, 152.3f }, { 740, 154.2f } },
+                { { 728, 155.6f }, { 720.3f, 154.6f }, { 714, 155.2f } },
+                { { 708, 155.5f }, { 702.1f, 154.7f }, { 698.8f, 154.1f } }
+            });
+            fillShape(frame, shelf, LinearGradient{ { 699, 154 }, { 740, 151 }, {
+                { 0, 0xFF796849 }, { 0.21f, 0xFF888A7D }, { 0.48f, 0xFFA5AEA5 },
+                { 0.75f, 0xBFB9AD89 }, { 1, 0x00CCA461 }
+            } });
+            fillShape(frame, polygon({ { 702.2f, 152.6f }, { 706.3f, 151.1f }, { 709.3f, 148.6f },
+                { 714.2f, 148.7f }, { 719.2f, 148.9f }, { 724.2f, 146.8f }, { 730, 146.5f },
+                { 726.8f, 149 }, { 721.4f, 150.1f }, { 718.7f, 151.6f }, { 709.6f, 151.4f } }),
+                LinearGradient::Simple({ 705, 152 }, { 730, 147 }, 0xCAC7C6B6, 0xD9EDCD91));
+            fillShape(frame, polygon({ { 703.2f, 152.5f }, { 709.6f, 151.4f }, { 713.5f, 151.5f },
+                { 711, 152.6f }, { 709.9f, 154.9f }, { 704.6f, 154.6f } }),
+                LinearGradient::Simple({ 705, 153 }, { 713, 153 }, 0x7C585B50, 0x00585B50));
+            strokeShape(frame, curve({ 481, 146 }, {
+                { { 502, 148 }, { 524, 147 }, { 545, 148 } }
+            }), SolidColor{ 0xC8F6E8BA }, 0.8f);
+            drawSegment(frame, { 530, 160 }, { 557, 160.4f }, SolidColor{ 0xB2D8D8C4 }, 0.65f);
+            fillShape(frame, curve({ 610, 177.4f }, {
+                { { 614, 176.8f }, { 621, 177 }, { 626, 176.9f } },
+                { { 625, 178.7f }, { 620, 178.8f }, { 617, 178.4f } },
+                { { 613, 178.3f }, { 611, 178 }, { 610, 177.4f } }
+            }), LinearGradient::Simple({ 610, 177 }, { 625, 178 }, 0xAA775335, 0xFF513C31));
+            fillOval(frame, { 626, 176.9f }, 2.4f, 1.3f,
+                LinearGradient::Simple({ 624, 177.7f }, { 627, 176.2f }, 0xFFB18D56, 0xFFFFEDBE));
+            fillOval(frame, { 626.7f, 176.5f }, 1.3f, 0.85f, SolidColor{ 0xFFFFEEC6 });
         }
 
         void drawTree(const SceneFrame& frame, const float left)
@@ -173,10 +329,7 @@ namespace ClaFi::PathArt
                 { { 192, 106 }, { 196, 98 }, { 204, 93 } },
                 { { 215, 86 }, { 220, 81 }, { 225, 78 } },
                 { { 217, 91 }, { 197, 98 }, { 198, 113 } },
-                { { 216, 116 }, { 238, 115 }, { 261, 114 } },
-                { { 302, 111 }, { 341, 105 }, { 364, 111 } },
-                { { 345, 114 }, { 319, 111 }, { 299, 118 } },
-                { { 265, 121 }, { 228, 123 }, { 203, 121 } },
+                { { 202, 114 }, { 205, 117 }, { 203, 121 } },
                 { { 180, 125 }, { 144, 150 }, { 111, 161 } },
                 { { 98, 165 }, { 108, 188 }, { 97, 210 } },
                 { { 90, 242 }, { 82, 274 }, { 89, 289 } },
@@ -187,19 +340,31 @@ namespace ClaFi::PathArt
                 { 0, 0xFF302929 }, { 0.27f, 0xFF544D41 }, { 0.48f, 0xFF939079 },
                 { 0.62f, 0xFFD2BC8B }, { 0.78f, 0xFF817860 }, { 1, 0xFF4F4637 }
             } });
+            frame.canvas.pushClip(wood, &frame.toCanvas);
+            const SceneFrame trunk = frame.within(Matrix3x2::Translation(81, 229)
+                * Matrix3x2::Rotation(0.20f));
+            fillOval(trunk, { -6, 0 }, 13, 81, RadialGradient{ {}, {}, 13, 81, {
+                { 0, 0xC3352D30 }, { 0.52f, 0xA13B3234 }, { 1, 0x003B3234 }
+            } });
+            fillOval(trunk, { 7, 5 }, 6.5f, 72, RadialGradient{ {}, {}, 6.5f, 72, {
+                { 0, 0x9AE4DABA }, { 0.57f, 0x61D7CBA9 }, { 1, 0x00D7CBA9 }
+            } });
+            frame.canvas.popClip();
             strokeShape(frame, curve({ 38, 297 }, {
                 { { 48, 287 }, { 64, 293 }, { 68, 278 } },
                 { { 70, 250 }, { 87, 219 }, { 88, 189 } },
                 { { 89, 148 }, { 92, 103 }, { 92, 53 } }
-            }), SolidColor{ 0xB8D8C797 }, 2.2f);
+            }), LinearGradient{ { 0, 55 }, { 0, 296 }, {
+                { 0, 0xA0D8C797 }, { 0.46f, 0x8BCDBE96 }, { 0.69f, 0x33C1B59A },
+                { 0.86f, 0x56CFC5A8 }, { 1, 0xB8D8C797 }
+            } }, 1.7f);
             strokeShape(frame, curve({ 86, 288 }, {
                 { { 74, 283 }, { 88, 240 }, { 93, 215 } },
                 { { 101, 191 }, { 92, 165 }, { 105, 158 } },
                 { { 138, 147 }, { 163, 138 }, { 184, 125 } }
-            }), SolidColor{ 0xD2AC9B73 }, 2);
+            }), LinearGradient::Simple({ 91, 266 }, { 118, 144 }, 0x66B5A789, 0xD2AC9B73), 2);
             strokeShape(frame, curve({ 110, 149 }, {
-                { { 150, 144 }, { 175, 123 }, { 205, 117 } },
-                { { 247, 117 }, { 313, 112 }, { 359, 111 } }
+                { { 150, 144 }, { 175, 123 }, { 198, 117 } }
             }), SolidColor{ 0xFFBCAA82 }, 2);
             fillShape(frame, polygon({ { 84, 46 }, { 89, 41 }, { 102, 39 }, { 104, 46 },
                 { 100, 55 }, { 96, 50 }, { 92, 58 }, { 90, 50 } }), SolidColor{ 0xFF40353A });
@@ -221,10 +386,10 @@ namespace ClaFi::PathArt
         }
 
         void drawCrown(const SceneFrame& frame, const FloatPoint at, const float angle,
-            const float size, const Color metal)
+            const float size, const Color metal, const float heightScale = 1)
         {
             const SceneFrame crown = frame.within(Matrix3x2::Translation(at)
-                * Matrix3x2::Rotation(angle) * Matrix3x2::Scale(size));
+                * Matrix3x2::Rotation(angle) * Matrix3x2::Scale(size, size * heightScale));
             fillBox(crown, { -3, -3, 3, 6 }, SolidColor{ metal });
             const LinearGradient knurl{ { -8, -3 }, { 8, 1 }, {
                 { 0, 0xFF493C31 }, { 0.28f, metal }, { 0.50f, 0xFFFFECB0 },
@@ -256,51 +421,139 @@ namespace ClaFi::PathArt
             PixelPath enamel;
             addEllipse(enamel, { 0, -2 }, 57, 37);
             fillShape(frame, enamel, RadialGradient{ { -16, -17 }, {}, 79, 63, {
-                { 0, 0xFFEE9853 }, { 0.58f, 0xFFD56539 }, { 0.89f, 0xFFBB5130 },
-                { 1, 0xFF903B2C }
+                { 0, 0xFFF39D51 }, { 0.50f, 0xFFE8793E }, { 0.86f, 0xFFBE492E },
+                { 1, 0xFF863529 }
             } });
             strokeShape(frame, enamel, SolidColor{ 0xB2FFD27D }, 1.4f);
             strokeShape(frame, curve({ -48, -18 }, {
                 { { -28, -38 }, { 19, -42 }, { 42, -21 } }
             }), SolidColor{ 0xABFFE0A3 }, 1.8f);
+            strokeShape(frame, curve({ 37, 28 }, {
+                { { 48, 23 }, { 55, 13 }, { 55, 7 } }
+            }), SolidColor{ 0xFFFAAE5D }, 1.65f);
+            fillOval(frame, { 47, 20 }, 2.2f, 1.1f, SolidColor{ 0xFFFFE7B9 });
+        }
+
+        constexpr float ledgeEdgeX(const float y)
+        {
+            return 242 - (y - 267) * 0.48f;
+        }
+
+        PixelPath ledgeOutline(const float left, const float bottom)
+        {
+            return polygon({ { left, 263 }, { 242, 267 }, { 246, 460 },
+                { 246 - (bottom - 460) * 0.53f, bottom }, { left, bottom } });
         }
 
         void drawLedge(const SceneFrame& frame, const float left, const float bottom)
         {
-            const float front = 242.0f - (bottom - 267.0f) * 0.48f;
-            fillShape(frame, polygon({ { left, 263 }, { 242, 267 }, { 246, 460 },
-                { 246 - (bottom - 460) * 0.53f, bottom }, { left, bottom } }),
-                LinearGradient::Simple({ 180, 352 }, { 249, 378 }, 0xFFAF6C3F, 0xFF613F31));
+            const float front = ledgeEdgeX(bottom);
+            fillShape(frame, ledgeOutline(left, bottom),
+                LinearGradient::Simple({ 133, 467 }, { 251, 478 }, 0xFFBD7B3D, 0xFF6D432E));
+            PixelPath endGrain;
+            for (int i = 0; i < 230; ++i)
+            {
+                const float y = 280 + 280 * pseudoRandom(i, 1.7f);
+                const float edge = ledgeEdgeX(y);
+                const float width = std::min((y - 267) * 0.48f, 86.0f);
+                const float x = edge + width * pseudoRandom(i, 3.6f);
+                const float length = 2 + 10 * pseudoRandom(i, 4.9f);
+                endGrain.moveTo(x, y);
+                endGrain.lineTo(x - 0.46f * length, y + length);
+            }
+            strokeShape(frame, endGrain, SolidColor{ 0x28714B31 }, 0.7f);
             const PixelPath top = polygon({ { left, 263 }, { 242, 267 }, { front, bottom },
                 { left, bottom } });
             fillShape(frame, top, LinearGradient{ { -10, 256 }, { 215, 522 }, {
                 { 0, 0xFFC68C52 }, { 0.27f, 0xFFAF6B3F }, { 0.7f, 0xFF925835 },
                 { 1, 0xFFAE703F }
             } });
-            drawSegment(frame, { left, 263 }, { 241, 267 }, SolidColor{ 0xFFE4AD69 }, 1.35f);
+            drawSegment(frame, { left, 263 }, { 241, 267 },
+                LinearGradient::Simple({ 47, 263 }, { 167, 266 }, 0x628D5B41, 0xFFE4AD69), 1.35f);
             drawSegment(frame, { 241, 268 }, { front, bottom }, SolidColor{ 0xC7E3A564 }, 1.4f);
             PixelPath grain;
             for (int i = 0; i < 285; ++i)
             {
                 const float y = 270 + 299 * pseudoRandom(i, 3.2f);
-                const float edge = 242 - (y - 267) * 0.48f;
+                const float edge = ledgeEdgeX(y);
                 const float x = left + (edge - left - 10) * pseudoRandom(i, 7.1f);
                 grain.moveTo(x, y);
                 grain.lineTo(x + 1 + 9 * pseudoRandom(i, 1.4f), y - 0.9f);
             }
             strokeShape(frame, grain, SolidColor{ 0x32E4BA7C }, 0.8f);
+            PixelPath shade = curve({ left, 442 }, {
+                { { -2, 440 }, { 24, 417 }, { 52, 405 } },
+                { { 79, 390 }, { 104, 397 }, { 127, 387 } },
+                { { 150, 376 }, { 181, 376 }, { 189, 377 } }
+            });
+            shade.lineTo(front, bottom);
+            shade.lineTo(left, bottom);
+            shade.close();
+            fillShape(frame, shade, LinearGradient{ { 108, 383 }, { 129, 494 }, {
+                { 0, 0xA65D382D }, { 0.23f, 0xE74B3030 }, { 1, 0xF1372A2B }
+            } });
             drawTree(frame, left);
             drawCopperCase(frame);
         }
 
-        void drawSleeper(const SceneFrame& frame)
+        void drawEyelid(const SceneFrame& frame)
+        {
+            const FloatPoint top{ 362, 365 };
+            PixelPath lid;
+            lid.moveTo(top);
+            PixelPath lashes;
+            for (int i = 0; i <= 34; ++i)
+            {
+                const float along = static_cast<float>(i) / 34.0f;
+                const FloatPoint root{
+                    top.x - 5 * smoothStep(0, 0.32f, along) + 20 * smoothStep(0.34f, 0.71f, along)
+                        - 2.5f * smoothStep(0.74f, 1, along),
+                    top.y + 92 * along
+                };
+                if (i > 0)
+                {
+                    lid.lineTo(root);
+                }
+                const float fan = smoothStep(0, 0.83f, along);
+                const float arch = std::sin(0.5f * k_turn * along);
+                const float length = 0.86f + 0.14f * pseudoRandom(i, 2.1f);
+                const float reach = (14 + 39 * fan + 9 * arch - 18 * smoothStep(0.83f, 1, along)) * length;
+                const float rise = (16 * (1 - along) + 16 * arch - 4 * fan) * length;
+                const FloatPoint tip{ root.x + reach, root.y - rise };
+                const FloatPoint bend{ root.x + reach * (0.12f + 0.16f * fan), root.y - 9 };
+                const FloatPoint curl{ tip.x - reach * 0.28f, tip.y + 3 - 13 * fan };
+                const float thickness = 0.45f + 1.35f * fan;
+                lashes.moveTo(root);
+                lashes.cubicTo(bend, curl, tip);
+                lashes.cubicTo(curl + FloatPoint{ 0, thickness * 0.25f },
+                    bend + FloatPoint{ 0, thickness }, root + FloatPoint{ 0, thickness });
+                lashes.close();
+            }
+            strokeShape(frame, lid, LinearGradient{ top, { 375, 457 }, {
+                { 0, 0x00745A49 }, { 0.30f, 0x996D5140 }, { 0.76f, 0xC06B503E }, { 1, 0x707E604B }
+            } }, 1.9f);
+            lid.cubicTo({ 389, 455 }, { 401, 450 }, { 408, 437 });
+            lid.cubicTo({ 424, 426 }, { 445, 425 }, { 451, 405 });
+            lid.cubicTo({ 449, 387 }, { 422, 361 }, { 395, 355 });
+            lid.cubicTo({ 378, 350 }, { 365, 351 }, top);
+            lid.close();
+            fillShape(frame, lid, RadialGradient{ { 367, 422 }, {}, 64, 77, {
+                { 0, 0xC0B09174 }, { 0.50f, 0x99DCC1A0 }, { 1, 0x00EEDDCA }
+            } });
+            fillShape(frame, lashes, LinearGradient{ { 364, 409 }, { 419, 389 }, {
+                { 0, 0xF064493C }, { 0.42f, 0xDA88664F }, { 1, 0x409E7C5F }
+            } });
+        }
+
+        PixelPath sleeperOutline()
         {
             PixelPath skin = curve({ 646, 319 }, {
                 { { 607, 324 }, { 563, 323 }, { 526, 306 } },
                 { { 500, 295 }, { 491, 281 }, { 471, 293 } },
                 { { 457, 304 }, { 447, 315 }, { 427, 319 } },
-                { { 411, 333 }, { 386, 337 }, { 364, 345 } },
-                { { 348, 358 }, { 320, 363 }, { 313, 384 } },
+                { { 409, 325 }, { 392, 322 }, { 377, 328 } },
+                { { 364, 331 }, { 358, 343 }, { 347, 350 } },
+                { { 334, 360 }, { 319, 366 }, { 313, 384 } },
                 { { 298, 412 }, { 295, 444 }, { 318, 462 } },
                 { { 339, 477 }, { 365, 475 }, { 390, 496 } },
                 { { 407, 509 }, { 407, 488 }, { 400, 476 } },
@@ -315,64 +568,75 @@ namespace ClaFi::PathArt
                 { { 632, 328 }, { 643, 323 }, { 646, 319 } }
             });
             skin.close();
-            fillShape(frame, skin, LinearGradient{ { 346, 362 }, { 528, 443 }, {
-                { 0, 0xFF9B8076 }, { 0.10f, 0xFFE9DCD0 }, { 0.26f, 0xFFF6E9D8 },
-                { 0.46f, 0xFFB4A094 }, { 0.60f, 0xFF89746E }, { 0.76f, 0xFFE4D6C7 },
-                { 0.90f, 0xFF9D887A }, { 1, 0xFF514544 }
+            return skin;
+        }
+
+        void drawSleeper(const SceneFrame& frame, const PixelPath& skin)
+        {
+            fillShape(frame, skin, LinearGradient{ { 301, 401 }, { 651, 371 }, {
+                { 0, 0xFF806B63 }, { 0.12f, 0xFFF0DECE }, { 0.29f, 0xFFF4E8D4 },
+                { 0.43f, 0xFFE1CDBD }, { 0.52f, 0xFFA18577 }, { 0.59f, 0xFFE6D7CB },
+                { 0.74f, 0xFFD3BFA8 }, { 0.90f, 0xFF8A7261 }, { 1, 0x35524541 }
             } });
-            fillShape(frame, curve({ 474, 294 }, {
-                { { 496, 279 }, { 516, 310 }, { 553, 315 } },
-                { { 585, 325 }, { 626, 319 }, { 649, 318 } },
-                { { 613, 340 }, { 554, 348 }, { 523, 339 } },
-                { { 501, 333 }, { 491, 313 }, { 474, 294 } }
-            }), LinearGradient::Simple({ 492, 300 }, { 562, 342 }, 0xAFEEE4DD, 0x00796C67));
+            fillShape(frame, skin, RadialGradient{ { 547, 357 }, {}, 99, 32, {
+                { 0, 0xF34F3F39 }, { 0.39f, 0xC0866C59 }, { 0.77f, 0x40B29C87 },
+                { 1, 0x00D4C3B4 }
+            } });
+            fillShape(frame, skin, RadialGradient{ { 362, 363 }, {}, 57, 92, {
+                { 0, 0xD4F5EBEB }, { 0.56f, 0x8CF6ECDF }, { 1, 0x00E8D4C0 }
+            } });
+            fillShape(frame, skin, RadialGradient{ { 442, 368 }, {}, 32, 28, {
+                { 0, 0xD6675149 }, { 0.48f, 0x82886B5C }, { 1, 0x00A78D7B }
+            } });
+            fillShape(frame, skin, RadialGradient{ { 387, 492 }, {}, 39, 25, {
+                { 0, 0xCF8B7463 }, { 0.60f, 0x77B99D84 }, { 1, 0x00D8C0A7 }
+            } });
             fillShape(frame, curve({ 323, 373 }, {
                 { { 300, 409 }, { 300, 444 }, { 332, 461 } },
                 { { 354, 474 }, { 380, 480 }, { 399, 494 } },
                 { { 380, 471 }, { 358, 468 }, { 338, 456 } },
                 { { 316, 438 }, { 313, 410 }, { 323, 373 } }
-            }), SolidColor{ 0xB08B7C72 });
-            fillShape(frame, curve({ 352, 423 }, {
-                { { 350, 388 }, { 371, 363 }, { 397, 361 } },
-                { { 420, 361 }, { 437, 377 }, { 449, 397 } },
-                { { 436, 415 }, { 405, 422 }, { 379, 456 } },
-                { { 378, 436 }, { 361, 428 }, { 352, 423 } }
-            }), RadialGradient{ { 385, 380 }, {}, 57, 66, {
-                { 0, 0xFFFFF2E0 }, { 0.64f, 0xFFE2CFB5 }, { 1, 0xFFA58B74 }
+            }), RadialGradient{ { 320, 445 }, {}, 88, 61, {
+                { 0, 0xC2786659 }, { 0.64f, 0x7C988071 }, { 1, 0x0097806F }
             } });
-            PixelPath lashes;
-            for (int i = 0; i < 31; ++i)
-            {
-                const float along = static_cast<float>(i) / 30.0f;
-                const float arch = std::sin(3.14159f * along);
-                const float length = 0.72f + 0.23f * pseudoRandom(i, 2.1f);
-                const FloatPoint root = { 379 + 68 * along, 456 - 55 * along - 10 * arch };
-                lashes.moveTo(root);
-                lashes.cubicTo({ root.x - 4 - 25 * arch, root.y + 3 },
-                    { root.x - 16 - 37 * arch, root.y - 20 },
-                    { root.x - (14 + 40 * arch) * length, root.y - (27 + 13 * arch) * length });
-            }
-            strokeShape(frame, lashes, LinearGradient::Simple({ 375, 384 }, { 409, 433 },
-                0x697B614F, 0xF8524239), 1.05f);
-            strokeShape(frame, curve({ 378, 457 }, {
-                { { 381, 429 }, { 428, 424 }, { 448, 400 } }
-            }), SolidColor{ 0xFF504441 }, 2.4f);
-            fillShape(frame, curve({ 397, 465 }, {
+            strokeShape(frame, curve({ 401, 484 }, {
+                { { 398, 476 }, { 394, 462 }, { 403, 457 } }
+            }), LinearGradient::Simple({ 398, 457 }, { 401, 487 }, 0xCFFFF0C9, 0x19CCB59A), 1.9f);
+            strokeShape(frame, curve({ 450, 414 }, {
+                { { 466, 397 }, { 486, 420 }, { 492, 403 } }
+            }), LinearGradient::Simple({ 450, 415 }, { 492, 404 }, 0x73D8BD9C, 0xEAFFF0CE), 1.7f);
+            drawEyelid(frame);
+            const PixelPath tongue = curve({ 397, 465 }, {
                 { { 404, 454 }, { 419, 455 }, { 430, 467 } },
                 { { 437, 471 }, { 444, 465 }, { 446, 469 } },
                 { { 445, 482 }, { 426, 485 }, { 411, 478 } }
-            }), LinearGradient::Simple({ 419, 457 }, { 421, 481 }, 0xFF6B574B, 0xFFC7A675));
-            strokeShape(frame, curve({ 409, 469 }, {
-                { { 416, 476 }, { 433, 477 }, { 441, 472 } }
-            }), SolidColor{ 0xFF715D4F }, 1.6f);
-            for (int i = 0; i < 5; ++i)
-            {
-                const float x = 330.0f + 2.5f * static_cast<float>(i);
-                const float y = 410.0f + 3.1f * static_cast<float>(i);
-                strokeShape(frame, curve({ x, y }, {
-                    { { x - 2, y + 15 }, { x + 4, y + 20 }, { x + 9, y + 23 } }
-                }), SolidColor{ 0x917F6857 }, 0.95f);
-            }
+            });
+            fillShape(frame, tongue, LinearGradient{ { 422, 456 }, { 419, 482 }, {
+                { 0, 0xFF524240 }, { 0.22f, 0xFFA68D67 }, { 0.45f, 0xFF837252 },
+                { 0.62f, 0xFF704B36 }, { 0.81f, 0xFFD0A466 }, { 1, 0xFFA47C51 }
+            } });
+            fillShape(frame, tongue, RadialGradient{ { 419, 470 }, {}, 18, 7, {
+                { 0, 0xCC795044 }, { 1, 0x0093664E }
+            } });
+            strokeShape(frame, curve({ 404, 463 }, {
+                { { 408, 460 }, { 414, 462 }, { 419, 466 } }
+            }), LinearGradient::Simple({ 405, 461 }, { 420, 466 }, 0xA1F0D7A1, 0x16C2AA80), 1.2f);
+            const PixelPath cheekFold = curve({ 330, 404 }, {
+                { { 328, 417 }, { 325, 424 }, { 332, 431 } },
+                { { 341, 438 }, { 334, 443 }, { 347, 452 } },
+                { { 343, 444 }, { 345, 439 }, { 338, 433 } },
+                { { 331, 427 }, { 328, 424 }, { 330, 404 } }
+            });
+            fillShape(frame, cheekFold, LinearGradient{ { 328, 407 }, { 347, 451 }, {
+                { 0, 0x007E6856 }, { 0.45f, 0xBE9A795F }, { 0.73f, 0xDBB48855 }, { 1, 0x407D6352 }
+            } });
+            strokeShape(frame, curve({ 324, 419 }, {
+                { { 322, 437 }, { 331, 433 }, { 333, 446 } },
+                { { 334, 452 }, { 340, 454 }, { 344, 456 } }
+            }), LinearGradient::Simple({ 325, 422 }, { 341, 455 }, 0x46BCA287, 0xC1D7AA71), 1.1f);
+            strokeShape(frame, curve({ 330, 427 }, {
+                { { 334, 435 }, { 340, 433 }, { 341, 444 } }
+            }), SolidColor{ 0xB9F9E7BA }, 0.95f);
         }
 
         void drawAnts(const SceneFrame& ledge, const float phase)
@@ -380,13 +644,16 @@ namespace ClaFi::PathArt
             const SceneFrame caseFrame = copperCaseFrame(ledge);
             PixelPath bodies;
             PixelPath legs;
-            for (int i = 0; i < 21; ++i)
+            PixelPath glints;
+            for (int i = 0; i < 46; ++i)
             {
                 const float route = phase + k_turn * pseudoRandom(i, 1.2f);
                 const float cross = 2 * phase + k_turn * pseudoRandom(i, 4.1f);
-                const float radius = 9 + 34 * pseudoRandom(i, 2.8f);
-                const FloatPoint at = { radius * std::cos(route), 0.49f * radius * std::sin(cross) };
-                const float heading = std::atan2(0.98f * std::cos(cross), -std::sin(route));
+                const float radius = 5 + 44 * pseudoRandom(i, 2.8f);
+                const FloatPoint at = { 2 + radius * std::cos(route),
+                    radius * (0.46f * std::sin(route) + 0.13f * std::sin(cross)) };
+                const float heading = std::atan2(0.46f * std::cos(route) + 0.26f * std::cos(cross),
+                    -std::sin(route));
                 const float size = 0.65f + 0.45f * pseudoRandom(i, 3.8f);
                 const auto onCase = [&](const float x, const float y) {
                     return at + rotated({ x * size, y * size }, heading);
@@ -394,6 +661,7 @@ namespace ClaFi::PathArt
                 addEllipse(bodies, onCase(-1.7f, 0), 1.43f * size, 1.23f * size);
                 addEllipse(bodies, at, 0.78f * size, 0.78f * size);
                 addEllipse(bodies, onCase(1.35f, 0), 0.98f * size, 0.93f * size);
+                addEllipse(glints, onCase(-1.6f, -0.45f), 0.52f * size, 0.31f * size);
                 const float stride = 0.67f * std::sin(phase * 31 + static_cast<float>(i));
                 for (const float side : { -1.0f, 1.0f })
                 {
@@ -406,8 +674,11 @@ namespace ClaFi::PathArt
                     }
                 }
             }
+            const SceneFrame shadow = caseFrame.within(Matrix3x2::Translation(-1.6f, 1.0f));
+            fillShape(shadow, bodies, SolidColor{ 0x805B342A });
             strokeShape(caseFrame, legs, SolidColor{ 0xDE3D2C28 }, 0.54f);
             fillShape(caseFrame, bodies, SolidColor{ 0xFF29262A });
+            fillShape(caseFrame, glints, SolidColor{ 0xDBD4B08B });
         }
 
         using HourPositions = std::array<FloatPoint, 12>;
@@ -423,6 +694,7 @@ namespace ClaFi::PathArt
             bool brass;
             int firstNumeral{ 1 };
             int lastNumeral{ 12 };
+            bool wrapsOverBranch{};
         };
 
         constexpr Watch k_ledgeWatch{
@@ -433,11 +705,11 @@ namespace ClaFi::PathArt
             350, 486, 5.3f, 9.5f, true
         };
         constexpr Watch k_branchWatch{
-            { 276, 143 },
-            {{ { 250, 114 }, { 263, 113 }, { 280, 112 }, { 298, 111 },
+            { 276, 145 },
+            {{ { 250, 118 }, { 263, 116 }, { 280, 114 }, { 298, 113 },
                 { 305, 137 }, { 301, 175 }, { 286, 229 }, { 266, 208 },
                 { 256, 186 }, { 257, 157 }, { 255, 132 }, { 253, 120 } }},
-            119, 229, 3.0f, 6.9f, false, 2, 7
+            125, 229, 3.0f, 6.9f, false, 2, 7, true
         };
         constexpr Watch k_sleepersWatch{
             { 409, 339 },
@@ -447,16 +719,26 @@ namespace ClaFi::PathArt
             332, 368, 3.0f, 5.6f, false
         };
 
+        float overhangWeight(const Watch& watch, const FloatPoint point)
+        {
+            if (watch.brass)
+            {
+                const FloatPoint hem = watch.hours[6];
+                return smoothStep(0, hem.x - ledgeEdgeX(hem.y), point.x - ledgeEdgeX(point.y));
+            }
+            return smoothStep(watch.foldHeight, watch.hemHeight, point.y);
+        }
+
         FloatPoint drooped(const Watch& watch, const FloatPoint point, const float sway)
         {
-            const float weight = smoothStep(watch.foldHeight, watch.hemHeight, point.y);
+            const float weight = overhangWeight(watch, point);
             return point + FloatPoint{ 0.75f * sway * weight, sway * weight };
         }
 
         FloatPoint onDial(const Watch& watch, const FloatPoint edge, const float radius,
             const float sway)
         {
-            const float overhang = smoothStep(watch.foldHeight, watch.hemHeight, edge.y);
+            const float overhang = overhangWeight(watch, edge);
             const float fold = (watch.hemHeight - watch.foldHeight) * overhang * radius * (1 - radius);
             const FloatPoint point = watch.pivot + (edge - watch.pivot) * radius;
             return drooped(watch, { point.x + 0.20f * fold, point.y - 0.55f * fold }, sway);
@@ -480,26 +762,68 @@ namespace ClaFi::PathArt
                 + end * (3 * square - 2 * cube) + endTangent * (cube - square);
         }
 
-        PixelPath watchOutline(const HourPositions& rim)
+        constexpr FloatPoint k_nearCrest{ 236, 107 };
+        constexpr FloatPoint k_farCrest{ 289, 103.5f };
+
+        PixelPath watchBezel(const Watch& watch, const HourPositions& rim, const bool includeReturn)
         {
+            const std::size_t first = watch.wrapsOverBranch ? 4 : 0;
+            const std::size_t last = watch.wrapsOverBranch ? 10 : rim.size();
             PixelPath path;
-            path.moveTo(rim.front());
-            for (std::size_t i = 0; i < rim.size(); ++i)
+            if (watch.wrapsOverBranch)
+            {
+                if (includeReturn)
+                {
+                    path.moveTo({ 274, 124 });
+                    path.cubicTo({ 277, 114 }, { 280, 103.5f }, k_farCrest);
+                }
+                else
+                {
+                    path.moveTo(k_farCrest);
+                }
+                path.cubicTo({ 299, 103.5f }, rim[first] - (rim[5] - rim[3]) * (1.0f / 6.0f), rim[first]);
+            }
+            else
+            {
+                path.moveTo(rim.front());
+            }
+            for (std::size_t i = first; i < last; ++i)
             {
                 const FloatPoint start = rim[i];
                 const FloatPoint end = rim[(i + 1) % 12];
                 path.cubicTo(start + (end - rim[(i + 11) % 12]) * (1.0f / 6.0f),
                     end - (rim[(i + 2) % 12] - start) * (1.0f / 6.0f), end);
             }
-            path.close();
+            if (watch.wrapsOverBranch)
+            {
+                path.cubicTo(rim[last] + (rim[11] - rim[9]) * (1.0f / 6.0f), { 252, 121 }, { 248, 115.5f });
+                path.cubicTo({ 245, 111 }, { 241, 107 }, k_nearCrest);
+                if (includeReturn)
+                {
+                    path.cubicTo({ 233.5f, 107 }, { 231, 108 }, { 229, 110 });
+                    path.cubicTo({ 226, 113 }, { 223, 117 }, { 222, 123 });
+                }
+            }
+            else
+            {
+                path.close();
+            }
             return path;
+        }
+
+        // The enamel reaches the crest between the two edges of the bent bezel.
+        PixelPath faceOverBranch(PixelPath rim)
+        {
+            rim.cubicTo({ 252, 107 }, { 278, 103.5f }, k_farCrest);
+            rim.close();
+            return rim;
         }
 
         void addDigit(PixelPath& ink, const int digit, const FloatPoint center, const FloatPoint em)
         {
             static constexpr FloatPoint k_zero[]{ { 0,-4 }, { 2,-3 }, { 2.4f,0 }, { 2,3 },
                 { 0,4 }, { -2,3 }, { -2.4f,0 }, { -2,-3 }, { 0,-4 } };
-            static constexpr FloatPoint k_one[]{ { -2,-2 }, { 0,-4 }, { 0,4 }, { -2,4 }, { 2,4 } };
+            static constexpr FloatPoint k_one[]{ { -2,-2 }, { 0,-4 }, { 0,4 } };
             static constexpr FloatPoint k_two[]{ { -2,-2 }, { -1,-4 }, { 1,-4 }, { 2.5f,-2 },
                 { 2,0 }, { -2.5f,4 }, { 2.5f,4 } };
             static constexpr FloatPoint k_three[]{ { -2,-3 }, { 0,-4 }, { 2,-3 }, { 2,-1.5f },
@@ -564,15 +888,80 @@ namespace ClaFi::PathArt
                 shoulder - normal }), SolidColor{ 0xFF383D46 });
         }
 
+        void drawDialFly(const SceneFrame& frame, const float cycleTime)
+        {
+            const float time = fractionalPart(5 * cycleTime);
+            const bool hops = cycleTime >= 0.4f && cycleTime < 0.6f;
+            const float walk = smoothStep(0.04f, 0.22f, time);
+            const float crossing = hops ? smoothStep(0.43f, 0.52f, time) : smoothStep(0.35f, 0.52f, time);
+            const float walkBack = smoothStep(0.65f, 0.82f, time);
+            const float lift = hops ? 4 * crossing * (1 - crossing) : 0;
+            const float height = 11 * lift;
+            const FloatPoint start = onDial(k_ledgeWatch, k_ledgeWatch.hours[11], 0.56f, 0);
+            const FloatPoint footprint = start + FloatPoint{ -7 * walk + 13 * crossing - 6 * walkBack,
+                4 * walk - 6 * crossing + 2 * walkBack };
+            const SceneFrame glass = frame.within(Matrix3x2::Translation(footprint));
+            const SceneFrame cast = glass.within(Matrix3x2::Translation(-0.48f * height, 0.17f * height));
+            const PixelPath shadow = curve({ -20, 7 }, {
+                { { -17, 3 }, { -11, 4 }, { -7, 1 } },
+                { { -2, -1 }, { 2, -2 }, { 3, -2 } },
+                { { 1, 1 }, { -6, 5 }, { -10, 5 } },
+                { { -14, 7 }, { -16, 8 }, { -20, 7 } }
+            });
+            fillShape(cast, shadow, LinearGradient::Simple({ -19, 7 }, { 1, 0 },
+                Color{ 0xFF5576A5 }.withOpacity(0.38f - 0.24f * lift),
+                Color{ 0xFF405577 }.withOpacity(0.73f - 0.40f * lift)));
+            const float heading = -0.58f - 2.86f * smoothStep(0.26f, 0.35f, time)
+                + 3.13f * smoothStep(0.57f, 0.65f, time) - 0.27f * smoothStep(0.91f, 1, time);
+            const SceneFrame fly = glass.within(Matrix3x2::Translation(0, -height)
+                * Matrix3x2::Rotation(heading));
+            const float step = (1 - lift) * std::sin(k_turn * (3 * walk + 5 * crossing + 3 * walkBack));
+            const float grooming = smoothStep(0.83f, 0.86f, time) * (1 - smoothStep(0.94f, 0.98f, time))
+                * (0.6f + 0.4f * std::sin(k_turn * 16 * time));
+            PixelPath legs;
+            for (const float side : { -1.0f, 1.0f })
+            {
+                for (int i = -1; i <= 1; ++i)
+                {
+                    const float x = static_cast<float>(i);
+                    legs.moveTo({ x, side });
+                    const float stride = (i == 0 ? -side : side) * step;
+                    legs.lineTo({ 2.5f * x + 0.65f * stride, (2.2f - 0.5f * lift) * side });
+                    const float reach = i == -1 ? 2.45f * grooming : 0;
+                    legs.lineTo({ 3.7f * x - 0.7f + 1.5f * stride + 1.3f * lift, (3.3f - lift - reach) * side });
+                }
+            }
+            strokeShape(fly, legs, SolidColor{ 0xE1403434 }, 0.48f);
+            fillOval(fly, { 1.8f, 0 }, 2.9f, 1.5f, SolidColor{ 0xFF565744 });
+            const float wingbeat = hops ? smoothStep(0.41f, 0.44f, time) * (1 - smoothStep(0.52f, 0.55f, time)) : 0;
+            const float spread = wingbeat * (0.84f + 0.43f * std::sin(k_turn * 52 * time));
+            for (const float side : { -1.0f, 1.0f })
+            {
+                const SceneFrame wingFrame = fly.within(Matrix3x2::Translation(-0.9f, side * 0.5f)
+                    * Matrix3x2::Rotation(side * spread) * Matrix3x2::Translation(0.9f, -side * 0.5f));
+                const PixelPath wing = curve({ -0.9f, side * 0.5f }, {
+                    { { 1.0f, side * 2.2f }, { 5.6f, side * 3.5f }, { 6.6f, side * 2.6f } },
+                    { { 7.0f, side * 1.4f }, { 2.9f, side * 0.3f }, { -0.9f, side * 0.5f } }
+                });
+                fillShape(wingFrame, wing, LinearGradient::Simple({ 0, 0 }, { 6, side * 2 },
+                    0xDB796F57, 0xA9F4E6B9));
+                strokeShape(wingFrame, wing, SolidColor{ 0xB563655B }, 0.38f);
+            }
+            fillOval(fly, { -0.9f, 0 }, 1.8f, 1.65f, SolidColor{ 0xFF434637 });
+            fillDisc(fly, { -3.1f, 0 }, 1.45f, SolidColor{ 0xFF352E34 });
+            fillDisc(fly, { -3.45f, 0.55f }, 0.53f, SolidColor{ 0xFFE4C7A5 });
+        }
+
         void drawWatch(const SceneFrame& frame, const Watch& watch, const float sway,
-            const float minutes, const float hours)
+            const float minutes, const float hours, const PixelPath* support)
         {
             HourPositions rim{};
             for (std::size_t i = 0; i < rim.size(); ++i)
             {
                 rim[i] = drooped(watch, watch.hours[i], sway);
             }
-            const PixelPath outline = watchOutline(rim);
+            const PixelPath bezel = watchBezel(watch, rim, false);
+            const PixelPath outline = watch.wrapsOverBranch ? faceOverBranch(bezel) : bezel;
             const float width = watch.bezelWidth;
             const FloatPoint top = rim[0];
             const FloatPoint hem = rim[6];
@@ -583,22 +972,81 @@ namespace ClaFi::PathArt
                 { 0, glint }, { 0.13f, midtone }, { 0.29f, glint }, { 0.41f, shade },
                 { 0.55f, midtone }, { 0.85f, glint }, { 1, shade }
             } };
-            const SceneFrame shadow = frame.within(Matrix3x2::Translation(-width, width));
-            fillShape(shadow, outline, SolidColor{ 0xAA35282B });
-            strokeShape(shadow, outline, SolidColor{ 0x9535282B }, width + 1.0f);
+            if (support)
+            {
+                frame.canvas.pushClip(*support, &frame.toCanvas);
+                const SceneFrame shadow = frame.within(Matrix3x2::Translation(-width, width * 0.78f));
+                strokeShape(shadow, bezel, SolidColor{ 0x5735282B }, width * 1.9f);
+                fillShape(shadow, outline, SolidColor{ 0xBA35282B });
+                frame.canvas.popClip();
+            }
             const SceneFrame lip = frame.within(Matrix3x2::Translation(-1.4f, 1.9f));
-            strokeShape(lip, outline, SolidColor{ shade }, width + 1.8f);
+            if (watch.wrapsOverBranch)
+            {
+                strokeShape(lip, bezel, LinearGradient::Simple({ 0, 115 }, { 0, 138 },
+                    shade.withOpacity(0), shade), width + 1.8f, StrokeCap::Butt);
+            }
+            else
+            {
+                strokeShape(lip, bezel, SolidColor{ shade }, width + 1.8f);
+            }
 
-            const Color sky = watch.brass ? Color{ 0xFF7D9DB9 } : Color{ 0xFFC3D0D7 };
-            const LinearGradient enamel{ { top.x, top.y - 3 }, { top.x + 5, hem.y }, {
-                { 0, 0xFFE6E5D3 }, { 0.08f, sky }, { 0.22f, 0xFFB8CCD9 },
-                { 0.33f, 0xFFDFE3DD }, { 0.40f, 0xFF8099B2 }, { 0.51f, 0xFFB4C2D2 },
-                { 0.73f, 0xFFD3D7DB }, { 0.94f, 0xFFE1E1D9 }, { 1, 0xFFABABAD }
-            } };
-            fillShape(frame, outline, enamel);
-            strokeShape(frame, outline, SolidColor{ shade }, width + 1.5f);
-            strokeShape(frame, outline, metal, width);
-            strokeShape(frame, outline, SolidColor{ 0x72FFF1CC }, width * 0.21f);
+            if (watch.brass)
+            {
+                fillShape(frame, outline, LinearGradient::Simple(top, hem, 0xFFE6DFCC, 0xFFE8E5D8));
+                fillShape(frame, outline, RadialGradient{ { top.x - 2, top.y + 15 }, {}, 95, 63, {
+                    { 0, 0xFF759BCD }, { 0.58f, 0xF383A9D6 }, { 0.83f, 0xB6ACBFD9 },
+                    { 1, 0x00CCD3DD }
+                } });
+                const FloatPoint edge{ ledgeEdgeX(347), 347 };
+                fillShape(frame, outline, LinearGradient{ edge - FloatPoint{ 19, 9.12f },
+                    edge + FloatPoint{ 19, 9.12f }, {
+                        { 0, 0x008997AA }, { 0.32f, 0x20536D8D }, { 0.51f, 0x7CFAF3DD },
+                        { 0.70f, 0x644B596B }, { 1, 0x007E8797 }
+                    } });
+            }
+            else
+            {
+                fillShape(frame, outline, LinearGradient{ { top.x, top.y - 3 }, { top.x + 5, hem.y }, {
+                    { 0, 0xFFE6E5D3 }, { 0.08f, 0xFFC3D0D7 }, { 0.22f, 0xFFB8CCD9 },
+                    { 0.33f, 0xFFDFE3DD }, { 0.40f, 0xFF8099B2 }, { 0.51f, 0xFFB4C2D2 },
+                    { 0.73f, 0xFFD3D7DB }, { 0.94f, 0xFFE1E1D9 }, { 1, 0xFFABABAD }
+                } });
+            }
+            if (watch.wrapsOverBranch)
+            {
+                fillShape(frame, outline, LinearGradient{ { 252, 105 }, { 254, 128 }, {
+                    { 0, 0xFFC4C9C5 }, { 0.18f, 0xFFE1E5DF }, { 0.41f, 0xDBB5C4CE },
+                    { 0.72f, 0x667E95A8 }, { 1, 0x007E95A8 }
+                } });
+            }
+            // The bough hides the near return and the folded enamel hides the far return.
+            if (watch.wrapsOverBranch)
+            {
+                PixelPath visible = polygon({ { 210, 95 }, { 320, 95 }, { 320, 245 }, { 210, 245 } });
+                visible.setFillRule(FillRule::EvenOdd);
+                visible.moveTo({ 218, 114.6f });
+                visible.cubicTo({ 224, 114.6f }, { 230, 114.3f }, { 236, 114 });
+                visible.lineTo({ 236, 129 });
+                visible.lineTo({ 218, 129 });
+                visible.close();
+                visible.moveTo({ 270, 105 });
+                visible.cubicTo({ 281, 104 }, { 285.8f, 103.5f }, { 288.7f, 104.4f });
+                visible.cubicTo({ 291.5f, 105.3f }, { 293.2f, 106.5f }, { 294.3f, 108.4f });
+                visible.cubicTo({ 295.4f, 110.3f }, { 296.4f, 112.6f }, { 297, 115 });
+                visible.lineTo({ 286, 131 });
+                visible.lineTo({ 270, 131 });
+                visible.close();
+                frame.canvas.pushClip(visible, &frame.toCanvas);
+            }
+            const PixelPath metalEdge = watch.wrapsOverBranch ? watchBezel(watch, rim, true) : bezel;
+            strokeShape(frame, metalEdge, SolidColor{ shade }, width + 1.5f, StrokeCap::Butt);
+            strokeShape(frame, metalEdge, metal, width, StrokeCap::Butt);
+            strokeShape(frame, metalEdge, SolidColor{ 0x72FFF1CC }, width * 0.21f, StrokeCap::Butt);
+            if (watch.wrapsOverBranch)
+            {
+                frame.canvas.popClip();
+            }
 
             PixelPath marks;
             PixelPath numerals;
@@ -607,8 +1055,11 @@ namespace ClaFi::PathArt
                 const float hour = static_cast<float>(i) * 0.2f;
                 const FloatPoint edge = hourOnRim(watch.hours, hour);
                 const bool numbered = i % 5 == 0;
-                marks.moveTo(onDial(watch, edge, 0.917f, sway));
-                marks.lineTo(onDial(watch, edge, numbered ? 0.86f : 0.89f, sway));
+                if (!watch.wrapsOverBranch || (i >= 15 && i <= 50))
+                {
+                    marks.moveTo(onDial(watch, edge, 0.917f, sway));
+                    marks.lineTo(onDial(watch, edge, numbered ? 0.86f : 0.89f, sway));
+                }
                 if (numbered)
                 {
                     const int numeral = i == 0 ? 12 : i / 5;
@@ -617,9 +1068,10 @@ namespace ClaFi::PathArt
                         continue;
                     }
                     const FloatPoint center = onDial(watch, edge, 0.76f, sway);
-                    const float stretch = smoothStep(watch.foldHeight, watch.hemHeight, center.y);
+                    const float stretch = overhangWeight(watch, center);
+                    const float flatHeight = watch.brass ? 0.105f : 0.13f;
                     const FloatPoint em = { watch.numeralHeight * 0.091f,
-                        watch.numeralHeight * (0.13f + 0.065f * stretch) };
+                        watch.numeralHeight * std::lerp(flatHeight, 0.195f, stretch) };
                     if (numeral >= 10)
                     {
                         addDigit(numerals, 1, { center.x - 3 * em.x, center.y }, em);
@@ -646,19 +1098,50 @@ namespace ClaFi::PathArt
         {
             const float sway = 8 * std::sin(phase * 3);
             const float curl = 0.36f * sway;
-            const PixelPath back = curve({ 251, 116 }, {
-                { { 240, 106 }, { 223, 111 }, { 220, 125 } },
-                { { 217, 155 }, { 220 + curl, 199 }, { 239 + curl, 205 } },
-                { { 254 + curl, 211 }, { 261, 184 }, { 264, 160 } },
-                { { 264, 136 }, { 263, 121 }, { 251, 116 } }
+            const PixelPath rearBezel = curve(k_farCrest, {
+                { { 280, 103.5f }, { 277, 114 }, { 274, 124 } },
+                { { 270, 138 }, { 267, 148 }, { 264, 160 } },
+                { { 261, 184 }, { 251 + curl, 211 }, { 239 + curl, 205 } },
+                { { 222 + curl, 195 }, { 218, 148 }, { 222, 123 } },
+                { { 223, 117 }, { 226, 113 }, { 229, 110 } },
+                { { 231, 108 }, { 233.5f, 107 }, k_nearCrest }
             });
-            fillShape(frame, back, LinearGradient{ { 216, 156 }, { 262, 151 }, {
-                { 0, 0xFFCCD2CA }, { 0.12f, 0xFF4C4B4D }, { 0.54f, 0xFF706A61 },
-                { 0.78f, 0xFF39373B }, { 1, 0xFF91A1AB }
+            const PixelPath back = faceOverBranch(rearBezel);
+            drawCrown(frame, { 242 + curl, 205 }, 2.96f, 0.88f, 0xFF9BAAB1);
+            fillShape(frame, back, LinearGradient{ { 222, 156 }, { 259, 152 }, {
+                { 0, 0xFFB8B7AD }, { 0.14f, 0xFF79736A }, { 0.45f, 0xFF595450 },
+                { 0.78f, 0xFF38363A }, { 1, 0xFF77787B }
             } });
-            strokeShape(frame, back, SolidColor{ 0xFFAFAFA9 }, 1.6f);
-            drawCrown(frame, { 244 + curl, 205 }, 2.96f, 0.88f, 0xFF9BAAB1);
-            drawWatch(frame, k_branchWatch, sway, 6.2f - turns * 12, 0.3f - hours);
+            const float width = k_branchWatch.bezelWidth;
+            strokeShape(frame, rearBezel, SolidColor{ 0xFF525763 }, width + 1.5f, StrokeCap::Butt);
+            strokeShape(frame, rearBezel, LinearGradient{ k_nearCrest, { 239, 205 }, {
+                { 0, 0xFFF0EBDA }, { 0.12f, 0xFF8C979D }, { 0.36f, 0xFF6F7478 },
+                { 0.85f, 0xFFA5A8A3 }, { 1, 0xFF797D81 }
+            } }, width, StrokeCap::Butt);
+            strokeShape(frame, rearBezel, SolidColor{ 0x72FFF1CC }, width * 0.21f, StrokeCap::Butt);
+
+            const PixelPath bough = curve({ 198, 113 }, {
+                { { 216, 116 }, { 238, 114 }, { 261, 112 } },
+                { { 302, 110 }, { 341, 105 }, { 364, 111 } },
+                { { 345, 114 }, { 319, 112 }, { 299, 118 } },
+                { { 265, 121 }, { 228, 125 }, { 203, 121 } },
+                { { 197, 121 }, { 192, 120 }, { 192, 117 } },
+                { { 194, 115 }, { 197, 115 }, { 198, 113 } }
+            });
+            fillShape(frame, bough, LinearGradient{ { 243, 110 }, { 244, 124 }, {
+                { 0, 0xFF756B52 }, { 0.38f, 0xFFBBAC84 }, { 0.64f, 0xFF7F7052 }, { 1, 0xFF493E32 }
+            } });
+            fillShape(frame, bough, LinearGradient::Simple({ 199, 117 }, { 232, 117 },
+                0xFF4F4637, 0x004F4637));
+            fillShape(frame, bough, LinearGradient{ { 226, 117 }, { 310, 117 }, {
+                { 0, 0x00322929 }, { 0.16f, 0xC6332928 }, { 0.82f, 0xC6332928 }, { 1, 0x00322929 }
+            } });
+            strokeShape(frame, curve({ 195, 117.5f }, {
+                { { 211, 117 }, { 220, 118 }, { 231, 116 } },
+                { { 237, 115 }, { 240, 116 }, { 245, 114 } }
+            }), LinearGradient::Simple({ 217, 117 }, { 245, 115 }, 0xFFBCAA82, 0x3EAF946E), 1.35f);
+
+            drawWatch(frame, k_branchWatch, sway, 6.2f - turns * 12, 0.3f - hours, nullptr);
         }
     }
 
@@ -683,22 +1166,25 @@ namespace ClaFi::PathArt
         drawHangingWatch(ledge, phase, time.cycleTime, hours);
         drawAnts(ledge, phase);
         drawCrown(ledge, { 96, 329 }, -1.24f, 1.05f, 0xFFDDA751);
+        const PixelPath block = ledgeOutline(-picture.extraWidth * 0.19f, picture.visible.bottom);
         drawWatch(ledge, k_ledgeWatch, 9 * std::sin(phase * 2), 9.2f + time.cycleTime * 12,
-            5.8f + hours);
+            5.8f + hours, &block);
+        drawDialFly(ledge, time.cycleTime);
 
         const float breath = std::sin(phase * 5);
         const SceneFrame sleeper = picture.frame.within(
             Matrix3x2::Translation(picture.extraWidth * 0.55f, 489)
             * Matrix3x2::Scale(1, 1 + 0.025f * breath)
             * Matrix3x2::Translation(0, -489));
-        drawSleeper(sleeper);
+        const PixelPath skin = sleeperOutline();
+        drawSleeper(sleeper, skin);
         const float sway = 2.4f * std::sin(phase * 4);
-        drawCrown(sleeper, drooped(k_sleepersWatch, { 448, 373 }, sway), 2.90f, 0.84f, 0xFFACB8C0);
+        drawCrown(sleeper, drooped(k_sleepersWatch, { 448, 373 }, sway), 2.90f, 0.84f, 0xFFACB8C0, 1.85f);
         const float hesitation = 0.85f * std::sin(phase * 2);
-        constexpr float k_hourHandTurnsPerCycle{ 4.0f };
+        constexpr float k_hourHandTurnsPerCycle{ 1.0f };
         const float hourHand = 3.4f - 12.0f * k_hourHandTurnsPerCycle * time.cycleTime;
         drawWatch(sleeper, k_sleepersWatch, sway, 10.2f + time.cycleTime * 12 + hesitation,
-            hourHand);
+            hourHand, &skin);
     }
 
     void SoftHoursScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
@@ -711,7 +1197,8 @@ namespace ClaFi::PathArt
         const SceneFrame watch = frame.within(Matrix3x2::Translation(frame.width * 0.5f,
             frame.height * 0.5f) * Matrix3x2::Scale(frame.unit) * Matrix3x2::Translation(-157, -395));
         drawCrown(watch, { 96, 329 }, -1.24f, 1.05f, 0xFFDDA751);
-        drawWatch(watch, k_ledgeWatch, 0, 9.2f, 5.8f);
+        drawWatch(watch, k_ledgeWatch, 0, 9.2f, 5.8f, nullptr);
+        drawDialFly(watch, 0);
     }
 
     SceneReadoutColors SoftHoursScene::readoutColors() const
@@ -749,26 +1236,69 @@ namespace ClaFi::PathArt
                 { 1, 0x00FFFFEA }
             } });
         drawGlow(coast, { view.right * 0.54f, 162 }, 43, 0xCCFFFFF0, 0.22f);
-        fillBox(coast, { view.left, 176, view.right, view.bottom },
+        fillBox(coast, { view.left, 192, view.right, view.bottom },
             LinearGradient{ { 0, 178 }, { -8, 534 }, {
                 { 0, 0xFFC49158 }, { 0.064f, 0xFFA07349 }, { 0.14f, 0xFF73513F },
                 { 0.31f, 0xFF493535 }, { 0.57f, 0xFF332A2F }, { 1, 0xFF282328 }
             } });
-        fillBox(coast, { view.left, 176, view.right, view.bottom },
+        fillBox(coast, { view.left, 192, view.right, view.bottom },
             RadialGradient{ { view.right * 0.80f, 175 }, {}, view.right * 0.68f, 168, {
                 { 0, 0xC8DB9A55 }, { 0.27f, 0x76AC7445 }, { 0.69f, 0x10442F31 },
                 { 1, 0x552B222C }
             } });
         const float cliffOffset = picture.extraWidth * 0.77f;
-        drawCliffs(coast.within(Matrix3x2::Translation(cliffOffset, 0)), view.right - cliffOffset);
         const float ledgeOffset = picture.extraWidth * 0.19f;
+        constexpr FloatPoint k_backCorner{ 201, 155 };
+        constexpr FloatPoint k_frontCorner{ 153, 193 };
+        constexpr FloatPoint k_boardDepth{ 0, 6.5f };
+        drawShore(coast.within(Matrix3x2::Translation(cliffOffset, 0)),
+            { view.left - cliffOffset, view.top, view.right - cliffOffset, view.bottom },
+            k_backCorner + k_boardDepth + FloatPoint{ ledgeOffset - cliffOffset, 0 });
         const SceneFrame ledge = coast.within(Matrix3x2::Translation(ledgeOffset, 0));
-        fillShape(ledge, polygon({ { -ledgeOffset, 150 }, { 201, 155 }, { 154, 202 },
-            { -ledgeOffset, 203 } }), SolidColor{ 0xFF4C3B39 });
-        fillShape(ledge, polygon({ { -ledgeOffset, 150 }, { 201, 155 }, { 153, 193 },
-            { -ledgeOffset, 193 } }),
-            LinearGradient::Simple({ 54, 151 }, { 66, 193 }, 0xFF90A8C1, 0xFF536E8D));
-        drawSegment(ledge, { 154, 196 }, { 200, 158 }, SolidColor{ 0xFFDEAD67 }, 2.1f);
+        const FloatPoint frontLeft{ -ledgeOffset, k_frontCorner.y };
+        const FloatPoint backLeft{ -ledgeOffset, 150 };
+        const SceneFrame sunlight = ledge.within(Matrix3x2::Translation(109, 226)
+            * Matrix3x2::Rotation(-0.30f));
+        fillOval(sunlight, {}, 133, 43, RadialGradient{ {}, {}, 133, 43, {
+            { 0, 0xDDD39943 }, { 0.31f, 0xBFC28A3C }, { 0.65f, 0x799F622F }, { 1, 0x009F622F }
+        } });
+        fillShape(ledge, polygon({ frontLeft, { 124, 193 }, { 105, 270 }, { frontLeft.x, 270 } }),
+            LinearGradient{ { 62, 218 }, { 101, 231 }, {
+                { 0, 0xCA3D292B }, { 0.39f, 0xC3422B2B }, { 0.68f, 0x95492F2A },
+                { 0.88f, 0x414E342B }, { 1, 0x004E342B }
+            } });
+        fillOval(ledge, { 88, k_frontCorner.y + k_boardDepth.y }, 82, 7.5f,
+            RadialGradient{ {}, {}, 82, 7.5f, {
+                { 0, 0x9C372724 }, { 0.64f, 0x6B412D28 }, { 1, 0x00412D28 }
+            } });
+        fillShape(ledge, polygon({ backLeft, k_backCorner, k_backCorner + k_boardDepth,
+            k_frontCorner + k_boardDepth, frontLeft + k_boardDepth }),
+            LinearGradient::Simple(frontLeft, frontLeft + k_boardDepth, 0xFF5B4440, 0xFF493632));
+        fillShape(ledge, polygon({ k_backCorner, k_backCorner + k_boardDepth,
+            k_frontCorner + k_boardDepth, k_frontCorner }),
+            LinearGradient::Simple({ 177, 174 }, { 180.2f, 178 }, 0xFFE4B571, 0xFFB78046));
+        const PixelPath mirror = polygon({ backLeft, k_backCorner, k_frontCorner, frontLeft });
+        fillShape(ledge, mirror, LinearGradient{ { 148, 195 }, { 153, 151 }, {
+            { 0, 0xFF7794B2 }, { 0.46f, 0xFF6888A9 }, { 1, 0xFF96B3CF }
+        } });
+        fillShape(ledge, mirror, RadialGradient{ { 195, 150 }, {}, 52, 17, {
+            { 0, 0xA1ECE8D4 }, { 0.48f, 0x68D7DEDA }, { 1, 0x00C5D6DC }
+        } });
+        fillOval(ledge, { 48.5f, 218.2f }, 16, 2.3f, RadialGradient{ {}, {}, 16, 2.3f, {
+            { 0, 0xC02B2327 }, { 0.50f, 0x9B2F2426 }, { 0.80f, 0x60332626 }, { 1, 0x00332626 }
+        } });
+        fillOval(ledge, { 55, 218 }, 8, 1.35f, RadialGradient{ {}, {}, 8, 1.35f, {
+            { 0, 0xE0282224 }, { 1, 0x00282224 }
+        } });
+        fillShape(ledge, curve({ 54, 218 }, {
+            { { 54.7f, 215.2f }, { 57.1f, 212.1f }, { 59.3f, 212.1f } },
+            { { 61, 211.8f }, { 64, 214.2f }, { 64.1f, 216.5f } },
+            { { 64.6f, 218.2f }, { 62.1f, 218.6f }, { 60.8f, 218.5f } },
+            { { 58.1f, 218.7f }, { 55.3f, 218.7f }, { 54, 218 } }
+        }), RadialGradient{ { 62, 212.9f }, {}, 6.4f, 6, {
+            { 0, 0xFFC4C9CA }, { 0.29f, 0xFFA5B3C0 }, { 0.55f, 0xFF697583 },
+            { 0.79f, 0xFF414049 }, { 1, 0xFF3C3031 }
+        } });
         drawLedge(ledge, -ledgeOffset, view.bottom);
         drawGlow(coast, { picture.extraWidth * 0.55f + 384, 460 }, 58, 0x90272029, 0.37f);
         drawGrain(coast, view);
