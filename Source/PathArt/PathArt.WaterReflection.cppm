@@ -19,10 +19,27 @@ namespace ClaFi::PathArt
         float nearReach; // how far it moves the frame's bottom row
         float cycleTime; // the ripples run a whole number of times a cycle
         float opacity; // how much of the water's color the reflection covers
+        float shadingDepth{ 0.18f }; // the share of opacity lost on the darkest ripple rows
     };
 
     // How far the ripples move row `y` of the frame sideways, in its pixels. See PathArt
     export [[nodiscard]] float rippleShiftAt(const Ripples&, const SceneFrame&, float y);
+
+    export void drawWaterSparkle(const SceneFrame&, const Ripples&, FloatPoint center,
+        float halfWidth, float thickness, Color);
+    // The curved water fleck and its optional halo, painted at the scene's size and opacity.
+    export void paintWaterFleck(const SceneFrame&, FloatPoint center, float halfWidth, float thickness,
+        float phase, Color ink, bool glowing, const Ripples* ripples = nullptr);
+    export void drawGlitterPathGlow(const SceneFrame&, FloatPoint far, FloatPoint near, Color glow);
+    export void drawGlitterPath(const SceneFrame&, const Ripples&, FloatPoint far, FloatPoint near,
+        Color glow, Color sparkle);
+    export using WaterSparkleShape = std::function<PixelPath(float halfWidth, float thickness, int index)>;
+    export void drawGlitterPathSource(const SceneFrame&, float cycleTime, FloatPoint far, FloatPoint near,
+        Color glow, Color sparkle, const WaterSparkleShape& shape);
+    // Draws each sparkle at its place along the trail, from the far end (0) to the near end (1).
+    export using WaterSparkleDrawing = std::function<void(FloatPoint center, float along, int index)>;
+    export void drawGlitterPathSource(const SceneFrame&, FloatPoint far, FloatPoint near, Color glow,
+        int sparkleCount, const WaterSparkleDrawing& drawSparkle);
 
     // What a scene shows mirrored in its water, laid into the water in rippling rows. See PathArt
     export class WaterReflection

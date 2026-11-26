@@ -92,7 +92,6 @@ namespace ClaFi::PathArt
         // The glitter path: the Mill's sun path, with the comet's light moving over the sparkles.
         constexpr int k_glitterFieldCount{ 3000 };
 
-        constexpr int k_pathGlowCount{ 7 };
         constexpr float k_glitterOpacity{ 0.5f };
         // The rounded stone's place: centred a little right, its base in the water, squashed.
         constexpr FloatPoint k_stoneAt{ 0.545f, 0.930f };
@@ -314,6 +313,20 @@ namespace ClaFi::PathArt
                 * Matrix3x2::Scale(1.0f, -1.0f));
         }
 
+        struct LakeLight
+        {
+            float x;
+            float shine;
+        };
+
+        LakeLight lakeLightAt(const CometCourse& course, const float passTime)
+        {
+            if (passTime < k_fallDuration)
+                return { pointOnCourse(course, std::pow(passTime / k_fallDuration, 1.35f)).x, 1.0f };
+            const float afterglow = (passTime - k_fallDuration) / (1.0f - k_fallDuration);
+            return { course.end.x, std::pow(1.0f - afterglow, 1.6f) };
+        }
+
         // What one glitter of the lake's field is, before a frame asks anything of it: how far down
         // the path it stands, how far across the water, the share of the water's own light it takes,
         // and the rate and phase it twinkles at. Worked out once; the light moves over it after.
@@ -339,7 +352,7 @@ namespace ClaFi::PathArt
                         .across = fractionalPart(static_cast<float>(i) * 0.618034f + 0.08f * pseudoRandom(i, 52.0f)),
                         .waterShare = pseudoRandom(i, 55.0f) < 0.02f ? 0.35f : 0.0f,
                         .twinkleRate = std::round(14.0f + 12.0f * pseudoRandom(i, 53.0f)),
-                        .twinklePhase = static_cast<float>(i) * 2.1f
+                        .twinklePhase = fractionalPart(static_cast<float>(i) * 2.1f / k_2Pi)
                     };
                 }
                 return field;
@@ -1114,33 +1127,17 @@ namespace ClaFi::PathArt
         }, stoneRipples);
         m_lakeShade.draw(frame);
         
-        // The stone stands in the water before the trail is laid, so the comet's glow lights it.
         drawRoundedBoulder(frame, { width * k_stoneAt.x, height * k_stoneAt.y },
             width * k_stoneWidth, k_stoneSquish);
-        drawGlitterPath(frame, passAt(frame, cycleTime), mirrorRipples, cycleTime);
+        drawGlitterPath(frame, mirrorRipples);
         m_shore.draw(frame);
     }
 
-    // The lake's light: the Mill's sun path, from under the comet at the far shore down to the
-    // near water, with its soft glow and silver sparkles. The sparkles are the water's: they stay
-    // where they are, and the light moving over them fades them in and out.
-    void CometScene::drawGlitterPath(const SceneFrame& frame, const Pass& pass,
-        const Ripples& ripples, const float cycleTime)
+    void CometScene::drawGlitterPath(const SceneFrame& frame, const Ripples& ripples)
     {
         const float unit = frame.unit;
         const float lakeY = frame.height * k_lakeShare;
         const float nearY = 0.98f * frame.height;
-        // While the comet falls it lights the water from its head; after the landing, from the
-        // ridge it fell behind.
-        const float headAlong = pass.afterglow > 0.0f
-            ? 1.0f
-            : std::pow(pass.passTime / k_fallDuration, 1.35f);
-        const FloatPoint light = pointOnCourse(pass.course, headAlong);
-        const float shine = pass.afterglow > 0.0f
-            ? std::pow(1.0f - pass.afterglow, 1.6f)
-            : 1.0f;
-        const FloatPoint far = { light.x, lakeY + 0.008f * frame.height };
-        const FloatPoint near = { light.x, nearY };
 
         // The water is a rectangle across the frame's foot, so it is clipped as one: a geometric
         // clip would rasterize the lake's coverage into a mask on every frame.
@@ -1149,15 +1146,6 @@ namespace ClaFi::PathArt
             frame.height });
         frame.canvas.pushClip(FloatRect{ lakeTopLeft.x, lakeTopLeft.y, lakeBottomRight.x,
             lakeBottomRight.y });
-
-        // The moving area: a soft glow along the path, flat on the water and wider as it comes.
-        for (int i = 0; i != k_pathGlowCount; ++i)
-        {
-            const float along = (static_cast<float>(i) + 0.5f)
-                / static_cast<float>(k_pathGlowCount);
-            drawGlow(frame, FloatPoint::between(far, near, along), (6.0f + 40.0f * along) * unit,
-                CometSceneColors::Glitter.withOpacity(0.04f * shine), 0.8f);
-        }
 
         // The stone and its shadow: no sparkle in the band they make - a little past the stone's
         // own width and down to its reflection, so none leaks along the waterline. Worked out once a
@@ -1168,8 +1156,8 @@ namespace ClaFi::PathArt
         const float stoneX = frame.width * k_stoneAt.x;
         const float stoneTop = frame.height * k_stoneAt.y - shadowDepth;
         const float stoneBottom = frame.height * k_stoneAt.y + shadowDepth * 0.9f;
-        // Each sparkle keeps the place the water gave it. The light over it decides how bright it
-        // is, so the area moving is the glitters fading out and new ones fading in.
+        // A crest keeps the light it caught at birth for the whole bright half of its own wave.
+        const std::array courses{ passAt(frame, 0.0f).course, passAt(frame, 0.5f).course };
         const std::array<Glitter, k_glitterFieldCount>& field = glitterField();
         for (int i = 0; i != k_glitterFieldCount; ++i)
         {
@@ -1180,39 +1168,29 @@ namespace ClaFi::PathArt
             const float y = lakeY + (nearY - lakeY) * along;
             if (std::abs(x - stoneX) <= stoneEdge && y >= stoneTop && y <= stoneBottom)
                 continue;
+            const float clock = ripples.cycleTime * glitter.twinkleRate + glitter.twinklePhase;
+            const float phase = fractionalPart(clock);
+            if (phase >= 0.5f)
+                continue;
+            const float birth = fractionalPart((std::floor(clock) - glitter.twinklePhase) / glitter.twinkleRate);
+            const float passClock = birth * k_passesPerCycle;
+            const LakeLight caught = lakeLightAt(courses[static_cast<std::size_t>(passClock) % courses.size()],
+                fractionalPart(passClock));
             const float trailCoverage = 1.0f - smoothStep(0.60f * spread, spread,
-                std::abs(x - light.x));
+                std::abs(x - caught.x));
             // The lake twinkles either side of the trail too: a share of the field is the water's
             // own sparkle, which the sky lights rather than the comet.
             const float waterSparkle = glitter.waterShare;
             if (trailCoverage <= 0.0f && waterSparkle <= 0.0f)
                 continue;
-            const float twinkle = std::sin(cycleTime * k_2Pi * glitter.twinkleRate
-                + glitter.twinklePhase);
-            if (twinkle <= 0.0f)
-                continue;
-            const bool onTrail = trailCoverage * shine >= waterSparkle;
+            const float twinkle = std::sin(k_2Pi * phase);
+            const bool onTrail = trailCoverage * caught.shine >= waterSparkle;
             const float size = onTrail ? 1.0f : 0.65f;
             const float reach = (1.0f + 7.0f * along) * unit * size;
             const float thickness = (0.4f + 1.1f * along) * unit;
-            const float top = y - thickness * 0.5f;
-            const float bottom = y + thickness * 0.5f;
-            // A slice for each pixel row it covers, moved as the reflection moves that row.
-            PixelPath sparkle;
-            for (float row = std::floor(top); row < bottom; row += 1.0f)
-            {
-                const float sliceTop = std::max(row, top);
-                const float sliceBottom = std::min(row + 1.0f, bottom);
-                const float shift = rippleShiftAt(ripples, frame, row + 0.5f);
-                sparkle.moveTo(x - reach + shift, sliceTop);
-                sparkle.lineTo(x + reach + shift, sliceTop);
-                sparkle.lineTo(x + reach + shift, sliceBottom);
-                sparkle.lineTo(x - reach + shift, sliceBottom);
-                sparkle.close();
-            }
-            fillShape(frame, sparkle, SolidColor{ CometSceneColors::Glitter.withOpacity(
-                k_glitterOpacity * std::min(1.0f, twinkle * 1.4f)
-                * std::max(trailCoverage * shine, waterSparkle)) });
+            const Color ink = CometSceneColors::Glitter.withOpacity(k_glitterOpacity
+                * std::min(1.0f, twinkle * 1.4f) * std::max(trailCoverage * caught.shine, waterSparkle));
+            paintWaterFleck(frame, { x, y }, reach, thickness, 2 * phase, ink, true, &ripples);
         }
         frame.canvas.popClip();
     }

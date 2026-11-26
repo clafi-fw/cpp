@@ -23,7 +23,7 @@ namespace ClaFi::PathArt
         static void drawPlate(const SceneFrame&);
         static void drawPipes(const SceneFrame&);
         static void drawSteamAndNeedle(const SceneFrame&, FloatPoint center, float size,
-            float cycleTime);
+            float cycleTime, float safetyPressureChange);
     private:
         SceneLayer m_plate{ drawPlate };
         SceneLayer m_pipes{ drawPipes };

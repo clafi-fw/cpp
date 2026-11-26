@@ -219,7 +219,7 @@ namespace ClaFi
 
         MessageDialog dialog{
             owner,
-            L"Setup settings storage",
+            L"Set up settings storage",
             message,
             MessageIcon::Question
         };

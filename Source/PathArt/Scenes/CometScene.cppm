@@ -92,8 +92,8 @@ namespace ClaFi::PathArt
         void drawFogBand(const SceneFrame&, SceneTime, const Pass&, const FogBand&,
             Graphics::Bitmap& pixels) const;
         void drawLake(const SceneFrame&, SceneTime);
-        // The comet's light on the water: the Mill's sun path, over the lake's own sparkles.
-        static void drawGlitterPath(const SceneFrame&, const Pass&, const Ripples&, float cycleTime);
+        // The glints on wave crests lit by the passing comet.
+        static void drawGlitterPath(const SceneFrame&, const Ripples&);
         static void drawSky(const SceneFrame&);
         static void drawFarRidge(const SceneFrame&);
         static void drawNearRidge(const SceneFrame&);

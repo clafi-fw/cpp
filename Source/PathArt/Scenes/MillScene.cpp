@@ -474,8 +474,6 @@ namespace ClaFi::PathArt
         [[nodiscard]] LinearGradient landGradient(const SceneFrame&, const SceneTheme&, float top,
             float parallax);
         [[nodiscard]] FloatPoint pointAt(const SceneFrame&, FloatPoint share);
-        // The index-th of count shares spread evenly over 0 to 1, each moved within its stretch.
-        [[nodiscard]] float spreadShare(int index, int count, float seed);
         // The frame upside down about row `groundY`, as still water shows what stands there.
         [[nodiscard]] SceneFrame mirroredAbout(const SceneFrame&, float groundY);
         // A closed curve through the points, appended to the path.
@@ -528,8 +526,7 @@ namespace ClaFi::PathArt
         // The fireflies and the weather of one of k_effectLayers.
         void drawEffectLayer(const SceneFrame&, const SceneTheme&, float cycleTime,
             std::size_t layerIndex);
-        void drawWaterLight(const SceneFrame&, const SceneTheme&, float sunX, float cycleTime,
-            const Ripples&);
+        void drawWaterLight(const SceneFrame&, const SceneTheme&, float sunX, const Ripples&);
         void drawNearBank(const SceneFrame&, const SceneTheme&, float cycleTime);
         // A cattail and its two leaves, `scale` pixels to its unit, swaying by `sway` from -1 to 1.
         void drawCattail(const SceneFrame&, const CattailColors&, FloatPoint foot, float scale,
@@ -616,7 +613,7 @@ namespace ClaFi::PathArt
             drawMovingReflections(mirror, theme(), cycleTime, cow, ducks);
         }, ripples);
         drawBridge(frame, theme());
-        drawWaterLight(frame, theme(), m_sunPos.x, cycleTime, ripples);
+        drawWaterLight(frame, theme(), m_sunPos.x, ripples);
         if (cow.ripplesAge)
         {
             const FloatPoint muzzle = {
@@ -1080,13 +1077,6 @@ namespace ClaFi::PathArt
         FloatPoint pointAt(const SceneFrame& frame, const FloatPoint share)
         {
             return { frame.width * share.x, frame.height * share.y };
-        }
-
-        float spreadShare(const int index, const int count, const float seed)
-        {
-            constexpr float k_jitter{ 0.8f }; // of a stretch: they neither clump nor stand in a row
-            const float nudge = k_jitter * (pseudoRandom(index, seed) - 0.5f);
-            return (static_cast<float>(index) + 0.5f + nudge) / static_cast<float>(count);
         }
 
         SceneFrame mirroredAbout(const SceneFrame& frame, const float groundY)
@@ -1943,59 +1933,16 @@ namespace ClaFi::PathArt
         // The sun's glitter and glow, on a path from under the sun at the near water up to the
         // bridge, smaller as it goes further off, the sparkles' rows moved as the reflection's are.
         void drawWaterLight(const SceneFrame& frame, const SceneTheme& theme, const float sunX,
-            const float cycleTime, const Ripples& ripples)
+            const Ripples& ripples)
         {
-            constexpr int k_glitters{ 150 };
-            constexpr int k_glows{ 7 };
-            constexpr float k_glitterOpacity{ 0.75f };
             Color sparkleColor = theme.sunDisk;
             sparkleColor.alpha = theme.sunGlow.alpha;
-            const float unit = frame.unit;
             const FloatPoint bridgeFoot = pointAt(frame, k_bridgeFootShare);
             const FloatPoint far = { bridgeFoot.x, bridgeFoot.y + 0.008f * frame.height };
             const FloatPoint near = { sunX, 0.98f * frame.height };
             const PixelPath river = riverOutline(frame);
             frame.canvas.pushClip(river, &frame.toCanvas);
-            // A soft glow along the path, flat on the water and wider as it comes nearer.
-            for (int i = 0; i != k_glows; ++i)
-            {
-                const float along = (static_cast<float>(i) + 0.5f) / static_cast<float>(k_glows);
-                drawGlow(frame, FloatPoint::between(far, near, along), (6.0f + 40.0f * along) * unit,
-                    theme.sunGlow.faded(0.3f), 0.45f);
-            }
-            for (int i = 0; i != k_glitters; ++i)
-            {
-                const float along = std::pow(spreadShare(i, k_glitters, 51.0f), 0.7f);
-                const FloatPoint middle = FloatPoint::between(far, near, along);
-                const float spread = (2.0f + 80.0f * along * along) * unit;
-                // Across the path by the golden ratio's turns, so near neighbors along it part.
-                const float across = fractionalPart(static_cast<float>(i) * 0.618034f
-                    + 0.08f * pseudoRandom(i, 52.0f));
-                const float x = middle.x + (across - 0.5f) * 2.0f * spread;
-                const float twinkle = std::sin(cycleTime * k_2Pi * std::round(
-                    14.0f + 12.0f * pseudoRandom(i, 53.0f)) + static_cast<float>(i) * 2.1f);
-                if (twinkle <= 0.0f)
-                    continue;
-                const float reach = (1.0f + 7.0f * along) * unit;
-                const float thickness = (0.4f + 1.1f * along) * unit;
-                const float top = middle.y - thickness * 0.5f;
-                const float bottom = middle.y + thickness * 0.5f;
-                // A slice for each pixel row it covers, moved as the reflection moves that row.
-                PixelPath sparkle;
-                for (float row = std::floor(top); row < bottom; row += 1.0f)
-                {
-                    const float sliceTop = std::max(row, top);
-                    const float sliceBottom = std::min(row + 1.0f, bottom);
-                    const float shift = rippleShiftAt(ripples, frame, row + 0.5f);
-                    sparkle.moveTo(x - reach + shift, sliceTop);
-                    sparkle.lineTo(x + reach + shift, sliceTop);
-                    sparkle.lineTo(x + reach + shift, sliceBottom);
-                    sparkle.lineTo(x - reach + shift, sliceBottom);
-                    sparkle.close();
-                }
-                fillShape(frame, sparkle, SolidColor{ sparkleColor.faded(k_glitterOpacity
-                    * std::min(1.0f, twinkle * 1.4f)) });
-            }
+            drawGlitterPath(frame, ripples, far, near, theme.sunGlow, sparkleColor);
             frame.canvas.popClip();
         }
 

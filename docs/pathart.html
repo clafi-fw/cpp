@@ -123,6 +123,7 @@
         <ul>
             <li><div class="nav-item-wrapper"><a href="#theme">Scene themes</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#weather">Weather overrides</a></div></li>
+            <li><div class="nav-item-wrapper"><a href="#water">Light on water</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#android">Android poses</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#marionette">Marionette strings</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#showcase">MillScene showcase</a></div></li>
@@ -161,6 +162,31 @@
     .lightning = true
 });
 scene.wearTheme(themeIndex);</code></pre>
+
+            <h2 id="water">Light on water</h2>
+            <p>Import <code>ClaFi.PathArt.WaterReflection</code> to draw a glitter path from a
+            distant point on the water toward the viewer. Clip the canvas to the water, then call
+            <code>drawGlitterPath(frame, ripples, far, near, glow, sparkle)</code>. Supply both
+            endpoints in frame pixels. Using the reflection's <code>Ripples</code> makes the
+            sparkles move with the reflected image.</p>
+            <p>For shaped sparkles, call
+            <code>drawGlitterPathSource(mirror, cycleTime, far, near, glow, sparkle, shape)</code>
+            from the moving drawing passed to <code>WaterReflection::draw</code>. The shape
+            callback receives the half-width and thickness in frame pixels and the sparkle's
+            stable index. Return a closed outline about the local origin. The reflection shifts
+            and shades the rendered trail row by row.</p>
+            <p>To set the number of sparkles and animate them yourself, call
+            <code>drawGlitterPathSource(mirror, far, near, glow, sparkleCount, drawSparkle)</code>
+            in the same drawing. For each sparkle, the callback receives its center in frame
+            pixels, its position along the trail from 0 to 1, and its stable index.</p>
+            <p>To ripple a drawing at its own opacity, set <code>Ripples::opacity</code> to 1 and
+            <code>Ripples::shadingDepth</code> to 0. The rows still shift sideways.
+            To shade the glow separately, draw it in the dimmer reflection with
+            <code>drawGlitterPathGlow(frame, far, near, glow)</code> and pass a transparent glow
+            color when drawing the sparkles.</p>
+            <p>For individual highlights, call
+            <code>drawWaterSparkle(frame, ripples, center, halfWidth, thickness, color)</code>.
+            The center and dimensions are in frame pixels.</p>
 
             <h2 id="android">Android poses</h2>
             <p>Import <code>ClaFi.PathArt.AndroidSprite</code> to pose the android.

@@ -22,8 +22,6 @@ namespace ClaFi::PathArt
         constexpr float k_firstWaveTurns{ 13.0f };
         constexpr float k_secondWaveTurns{ 21.0f };
         constexpr float k_shadingTurns{ 9.0f };
-        // The share of the reflection's opacity the shading takes off its darkest rows.
-        constexpr float k_shadingDepth{ 0.18f };
         // The surface's kept images off the CPU: the still part, and each frame's whole mirror.
         constexpr int k_stillImage{ 6 };
         constexpr int k_mirrorImage{ 7 };
@@ -73,6 +71,129 @@ namespace ClaFi::PathArt
     float rippleShiftAt(const Ripples& ripples, const SceneFrame& frame, const float y)
     {
         return rippleAt(ripples, y, ripples.top, frame.height, frame.unit).shift;
+    }
+
+    void drawWaterSparkle(const SceneFrame& frame, const Ripples& ripples, const FloatPoint center,
+        const float halfWidth, const float thickness, const Color color)
+    {
+        const float top = center.y - thickness * 0.5f;
+        const float bottom = center.y + thickness * 0.5f;
+        PixelPath sparkle;
+        for (float row = std::floor(top); row < bottom; row += 1.0f)
+        {
+            const float sliceTop = std::max(row, top);
+            const float sliceBottom = std::min(row + 1.0f, bottom);
+            const float shift = rippleShiftAt(ripples, frame, row + 0.5f);
+            sparkle.moveTo(center.x - halfWidth + shift, sliceTop);
+            sparkle.lineTo(center.x + halfWidth + shift, sliceTop);
+            sparkle.lineTo(center.x + halfWidth + shift, sliceBottom);
+            sparkle.lineTo(center.x - halfWidth + shift, sliceBottom);
+            sparkle.close();
+        }
+        fillShape(frame, sparkle, SolidColor{ color });
+    }
+
+    void paintWaterFleck(const SceneFrame& frame, const FloatPoint center, const float halfWidth,
+        const float thickness, const float phase, const Color ink, const bool glowing, const Ripples* ripples)
+    {
+        if (ink.alpha == 0)
+            return;
+        const float bend = 0.18f * halfWidth * std::sin(k_2Pi * phase);
+        const float upper = bend - thickness;
+        const float lower = bend + thickness;
+        const float shift = ripples ? rippleShiftAt(*ripples, frame, center.y) : 0.0f;
+        // Each quadratic reaches half its control height at the middle of the fleck.
+        const auto control = [&](const float height) -> FloatPoint {
+            const float offset = ripples ? rippleShiftAt(*ripples, frame, center.y + 0.5f * height) - shift : 0.0f;
+            return { 2 * offset, height };
+        };
+        PixelPath fleck;
+        fleck.moveTo(-halfWidth, 0);
+        fleck.quadTo(control(lower), { halfWidth, 0 });
+        fleck.quadTo(control(upper), { -halfWidth, 0 });
+        fleck.close();
+        const Matrix3x2 place = frame.toCanvas * Matrix3x2::Translation(center.x + shift, center.y);
+        if (glowing)
+        {
+            const float reach = (thickness / 0.875f) * 3.4f;
+            const PathDrawLayer halo = PathDrawLayer::OuterGlow(ink.faded(0.40f), reach,
+                StrokeCap::Round, GlowFalloff::Smooth);
+            frame.canvas.drawPath(fleck, { halo, PathDrawLayer::Fill(ink) }, &place);
+        }
+        else
+            frame.canvas.fillPath(fleck, ink, &place);
+    }
+
+    void drawGlitterPathGlow(const SceneFrame& frame, const FloatPoint far, const FloatPoint near,
+        const Color glow)
+    {
+        if (glow.alpha == 0)
+            return;
+        constexpr int k_glowCount{ 7 };
+        for (int i = 0; i != k_glowCount; ++i)
+        {
+            const float along = (static_cast<float>(i) + 0.5f) / k_glowCount;
+            drawGlow(frame, FloatPoint::between(far, near, along), (6.0f + 40.0f * along)
+                * frame.unit, glow.faded(0.3f), 0.45f);
+        }
+    }
+
+    void drawGlitterPathSource(const SceneFrame& frame, const FloatPoint far, const FloatPoint near,
+        const Color glow, const int sparkleCount, const WaterSparkleDrawing& drawSparkle)
+    {
+        drawGlitterPathGlow(frame, far, near, glow);
+        for (int i = 0; i < sparkleCount; ++i)
+        {
+            const float nudge = 0.8f * (pseudoRandom(i, 51.0f) - 0.5f);
+            const float along = std::pow((static_cast<float>(i) + 0.5f + nudge)
+                / static_cast<float>(sparkleCount), 0.7f);
+            const FloatPoint middle = FloatPoint::between(far, near, along);
+            const float spread = (2.0f + 80.0f * along * along) * frame.unit;
+            const float across = fractionalPart(static_cast<float>(i) * 0.618034f
+                + 0.08f * pseudoRandom(i, 52.0f));
+            const float x = middle.x + (across - 0.5f) * 2.0f * spread;
+            drawSparkle({ x, middle.y }, along, i);
+        }
+    }
+
+    namespace
+    {
+        void drawGlitterTrail(const SceneFrame& frame, const float cycleTime, const FloatPoint far,
+            const FloatPoint near, const Color glow, const Color sparkle, const auto& drawSparkle)
+        {
+            constexpr int k_sparkleCount{ 150 };
+            drawGlitterPathSource(frame, far, near, glow, k_sparkleCount,
+                [&](FloatPoint center, float along, int i) {
+                    const float angle = cycleTime * k_2Pi * std::round(
+                        14.0f + 12.0f * pseudoRandom(i, 53.0f)) + static_cast<float>(i) * 2.1f;
+                    const float twinkle = std::sin(angle);
+                    if (twinkle <= 0.0f)
+                        return;
+                    const float halfWidth = (1.0f + 7.0f * along) * frame.unit;
+                    const float thickness = (0.4f + 1.1f * along) * frame.unit;
+                    const Color color = sparkle.faded(0.75f * std::min(1.0f, twinkle * 1.4f));
+                    drawSparkle(center, halfWidth, thickness, i, color, 2 * fractionalPart(angle / k_2Pi));
+                });
+        }
+    }
+
+    void drawGlitterPath(const SceneFrame& frame, const Ripples& ripples, const FloatPoint far,
+        const FloatPoint near, const Color glow, const Color sparkle)
+    {
+        drawGlitterTrail(frame, ripples.cycleTime, far, near, glow, sparkle,
+            [&](FloatPoint center, float halfWidth, float thickness, int, Color color, float phase) {
+                paintWaterFleck(frame, center, halfWidth, thickness, phase, color, true, &ripples);
+            });
+    }
+
+    void drawGlitterPathSource(const SceneFrame& frame, const float cycleTime, const FloatPoint far,
+        const FloatPoint near, const Color glow, const Color sparkle, const WaterSparkleShape& shape)
+    {
+        drawGlitterTrail(frame, cycleTime, far, near, glow, sparkle,
+            [&](FloatPoint center, float halfWidth, float thickness, int index, Color color, float) {
+                fillShape(frame, shape(halfWidth, thickness, index), SolidColor{ color },
+                    Matrix3x2::Translation(center));
+            });
     }
 
     // WaterReflection
@@ -342,7 +463,7 @@ namespace ClaFi::PathArt
             const float wave = std::sin(rowInUnits * 0.81f / (0.4f + nearness)
                 + phase * k_firstWaveTurns)
                 + k_secondWaveShare * std::sin(rowInUnits * 2.34f - phase * k_secondWaveTurns);
-            const float shading = 1.0f - k_shadingDepth * 0.5f * (1.0f + std::sin(
+            const float shading = 1.0f - ripples.shadingDepth * 0.5f * (1.0f + std::sin(
                 rowInUnits * 1.62f / (0.3f + nearness) + phase * k_shadingTurns));
             return {
                 .shift = reachInUnits * unit * wave,

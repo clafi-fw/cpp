@@ -79,10 +79,41 @@ namespace ClaFi::PathArt
             }
         };
 
-        constexpr SafetyValveRelease k_climbPuff{
-            std::midpoint(k_spiderStartsClimbing, k_spiderLosesGrip), 0.55f
-        };
         constexpr SafetyValveRelease k_topBurst{ k_spiderLosesGrip, 1.0f };
+
+        struct SafetyValveState
+        {
+            SafetyValveRelease release{ k_topBurst };
+            float pressureChange{};
+        };
+
+        [[nodiscard]] SafetyValveState safetyValveAt(const SceneTime time)
+        {
+            const float phase = time.cycleTime;
+            SafetyValveState state;
+            state.pressureChange = 0.55f * (phase - smoothStep(0.0f, 0.24f, k_topBurst.ageAt(phase)));
+
+            // Seeking to a frame must give the gauge and the outlet the same release history.
+            std::minstd_rand random{ 9871u + 2654435761u * static_cast<std::uint32_t>(time.cyclesPassed) };
+            const auto randomFraction = [&random]() {
+                return static_cast<float>(random()) / static_cast<float>(std::minstd_rand::max());
+            };
+            const auto nextGap = [&randomFraction]() {
+                return std::lerp(0.033f, 0.215f, randomFraction());
+            };
+            for (float opening = nextGap(); opening < 0.975f; opening += nextGap())
+            {
+                if (std::abs(opening - k_topBurst.openingPhase) < 0.05f)
+                    continue;
+                const SafetyValveRelease puff = { opening, std::lerp(0.31f, 0.46f, randomFraction()) };
+                const float age = puff.ageAt(phase);
+                const float pressureDrop = 0.29f * puff.scale * puff.scale;
+                state.pressureChange += pressureDrop * (phase - smoothStep(0.0f, 0.24f, age));
+                if (age >= 0.0f && age < 0.7f)
+                    state.release = puff;
+            }
+            return state;
+        }
 
         // How large the movement is drawn, and the point its parts are placed about.
         struct Movement
@@ -120,7 +151,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] SpiderPose spiderAt(float phase);
         void drawSpider(const SceneFrame&, float stride, float legSpread, float eyeWidening);
         void drawSpiderSilk(const SceneFrame&, const Matrix3x2& spider, float phase);
-        void drawSpiderAtValve(const SceneFrame&, float phase);
+        void drawSpiderAtValve(const SceneFrame&, float phase, const SafetyValveRelease& release);
     }
 
     void ClockworkScene::prepare(const SceneParams& params)
@@ -182,8 +213,10 @@ namespace ClaFi::PathArt
             ClockworkColors::Shadow.withOpacity(0.5f));
         drawEscapement(frame, escapement);
         m_pipes.draw(frame);
-        drawSteamAndNeedle(frame, center, size, time.cycleTime);
-        drawSpiderAtValve(uprightPipeFrame(frame, pipeworkOf(center, size), size), time.cycleTime);
+        const SafetyValveState safetyValve = safetyValveAt(time);
+        drawSteamAndNeedle(frame, center, size, time.cycleTime, safetyValve.pressureChange);
+        drawSpiderAtValve(uprightPipeFrame(frame, pipeworkOf(center, size), size), time.cycleTime,
+            safetyValve.release);
     }
 
     void ClockworkScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
@@ -353,7 +386,7 @@ namespace ClaFi::PathArt
     // Both are laid over the pipes kept whole, the steam after the gauge as well: it never
     // reaches so far.
     void ClockworkScene::drawSteamAndNeedle(const SceneFrame& frame, const FloatPoint center,
-        const float size, const float cycleTime)
+        const float size, const float cycleTime, const float safetyPressureChange)
     {
         const Pipework pipework = pipeworkOf(center, size);
         // The valve lets off steam four times a cycle, each burst a dozen puffs.
@@ -366,13 +399,10 @@ namespace ClaFi::PathArt
         });
 
         // Over a full cycle, the pressure gained equals the pressure lost through both valves.
-        const auto pressureChange = [](float cycleProgress, float burstAge, float pressureDrop) {
-            return pressureDrop * (cycleProgress - smoothStep(0.0f, 0.24f, burstAge));
-        };
-        const float pressure = 0.60f + pressureChange(lowerBurstAge, lowerBurstAge, 0.26f)
-            + pressureChange(cycleTime, k_climbPuff.ageAt(cycleTime), 0.17f)
-            + pressureChange(cycleTime, k_topBurst.ageAt(cycleTime), 0.55f);
-        const float degrees = std::lerp(k_gaugeLowDegrees, k_gaugeHighDegrees, pressure);
+        const float pressure = 0.60f + safetyPressureChange
+            + 0.26f * (lowerBurstAge - smoothStep(0.0f, 0.24f, lowerBurstAge));
+        const float degrees = std::lerp(k_gaugeLowDegrees, k_gaugeHighDegrees,
+            std::clamp(pressure, 0.0f, 1.0f));
         drawSegment(frame, pipework.gauge,
             onDial(pipework, degrees, pipework.gaugeRadius * 0.82f),
             SolidColor{ ClockworkColors::Needle }, 2.4f * size);
@@ -609,10 +639,9 @@ namespace ClaFi::PathArt
                 0.55f * (1.0f - settle)) }, 1.0f);
         }
 
-        void drawSpiderAtValve(const SceneFrame& frame, const float phase)
+        void drawSpiderAtValve(const SceneFrame& frame, const float phase,
+            const SafetyValveRelease& release)
         {
-            const SafetyValveRelease& release = phase < k_topBurst.openingPhase
-                ? k_climbPuff : k_topBurst;
             const float steamAge = release.ageAt(phase);
             const float lift = smoothStep(0.0f, 0.075f, steamAge)
                 * (1.0f - smoothStep(0.25f, 0.63f, steamAge));
