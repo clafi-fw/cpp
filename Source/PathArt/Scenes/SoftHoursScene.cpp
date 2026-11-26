@@ -945,8 +945,9 @@ namespace ClaFi::PathArt
                 std::array<FloatPoint, k_stopCount> offsets{};
                 for (int i = 1; i < k_stopCount - 1; ++i)
                 {
-                    offsets[i] = { 27 * (pseudoRandom(i, 13.5f) - 0.5f),
-                        19 * (pseudoRandom(i, 9.3f) - 0.5f) };
+                    const int sample = 2 * i + 23;
+                    offsets[i] = { 24 * (pseudoRandom(sample) - 0.5f),
+                        20 * (pseudoRandom(sample + 1) - 0.5f) };
                 }
                 offsets.back() = rotated({ 7, 0 }, -0.58f);
                 return offsets;
@@ -959,8 +960,9 @@ namespace ClaFi::PathArt
             const FloatPoint travel = stops[(index + 1) % k_stopCount] - from;
             const float distance = std::hypot(travel.x, travel.y);
             const bool hops = index == k_stopCount / 2;
-            const float duration = hops ? 0.72f : 0.45f + 0.055f * distance;
             const float arrival = *nextStop;
+            const float available = arrival - k_arrivalSeconds[index];
+            const float duration = hops ? 0.72f : std::min(0.45f + 0.055f * distance, available - 0.40f);
             const float departure = arrival - duration;
             const float turnStart = departure - 0.27f;
             const float turn = smoothStep(turnStart, departure, time);

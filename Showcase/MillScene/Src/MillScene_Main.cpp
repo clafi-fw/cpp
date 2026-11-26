@@ -274,7 +274,7 @@ namespace MillScene_App
         text << TextIndent{ 18.0f } << bullet << BoldText{ L"pix:" }
             << L" Scene resolution (width \u00D7 height)." << k_endLine;
         text << bullet << BoldText{ L"CPU:" }
-            << L" Processor usage by this app relative to a single core "
+            << L" Processor usage by this app relative to a single\u00A0core "
             << L"(can exceed 100% when using multiple threads)." << k_endLine;
         text << bullet << BoldText{ L"ms:" }
             << L" Average time to draw a single frame." << k_endLine;
@@ -282,18 +282,18 @@ namespace MillScene_App
             << L" Maximum potential frame rate based on draw time alone ("
             << StyledText{ TextStyles::Code, L"1000 \u00F7 ms" } << L")." << k_endLine;
         text << bullet << BoldText{ L"FPS:" }
-            << L" Actual frame rate measured by the app." << VSpace{ 18.0f } << k_endLine;
+            << L" Actual frame rate measured by the app." << k_endLine;
 
+        text << VSpace{ Tooltip::k_partSpacing } << k_endLine;
         text << TextIndent{ 0.0f } << StyledText{ TextStyles::Section, L"Note:" } << k_endLine;
         text << TextIndent{ 18.0f } << bullet;
         if (appContext().usingGpu())
         {
-            text << ItalicText{ L"(GPU mode)" } << L" Rendered on your " << BoldText{ L"GPU" } << L".";
+            text << L"Rendered on your " << BoldText{ L"GPU" } << L".";
         }
         else
         {
-            text << ItalicText{ L"(CPU mode)" } << L" Most drawing uses a "
-                << BoldText{ L"single CPU thread" }
+            text << L"Most drawing uses a " << BoldText{ L"single CPU thread" }
                 << L". The Earth globe, Comet fog, and large water reflections can use multiple cores.";
         }
         if (appContext().gpuAvailable())
@@ -302,8 +302,9 @@ namespace MillScene_App
                 << LinkText{ L"millscene://settings#graphics-backend", BoldText{ L"graphics backend" }, L" in Settings" }
                 << L".";
         }
-        text << VSpace{ 18.0f } << k_endLine;
+        text << k_endLine;
 
+        text << VSpace{ Tooltip::k_partSpacing } << k_endLine;
         text << TextIndent{ 0.0f } << StyledText{ TextStyles::Section, L"Reading the Chart (Last 2 Seconds):" }
             << k_endLine;
         text << L"The " << BoldText{ L"filled area" } << L" is your actual " << BoldText{ L"FPS" }
