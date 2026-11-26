@@ -78,13 +78,12 @@ namespace MillScene_App
         });
 
         appContext().addInformation(
-            L"The Earth scene is a piece of art and does not claim to be accurate.");
+            L"The Earth scene is an artistic interpretation and is not meant to be geographically accurate.");
         appContext().addInformation(
-            L"Made with Natural Earth. Free vector and raster map data @ "
-            L"https://naturalearthdata.com.");
+            L"Map data from Natural Earth (https://naturalearthdata.com).");
         appContext().addInformation(
             L"Soft Hours pays tribute to Salvador Dal\u00ED\u2019s The Persistence of Memory (1931). "
-            L"View the original at https://www.moma.org/collection/works/79018.");
+            L"View the original at https://www.moma.org/collection/works/79018");
 
         // **Before anything reads the scene.** The info bar takes its colors from the theme, so
         // the stored one has to be the scene's by now.

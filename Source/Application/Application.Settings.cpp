@@ -213,7 +213,7 @@ namespace ClaFi
         // The name stands as it is spelled.
         Text message{};
         message << context.appName();
-        message << L" will make a folder to store its settings:";
+        message << L" will make a folder to store your settings:";
         message << k_endLine;
         message << folderText(context, FolderDisplayPurpose::ToCreate);
 
@@ -446,7 +446,7 @@ namespace ClaFi
         // above and below is the theme's, which is what holds the row's height.
         m_alwaysOnTop{ m_interfaceGroup.add<CheckBox>(
             L"Always on top",
-            TooltipText{ L"Keep above others" },
+            TooltipText{ L"Keep the ", params.appContext().appName(), L" window above other windows" },
             Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
         ) },
         m_alwaysShowFocus{ m_interfaceGroup.add<CheckBox>(
@@ -470,7 +470,7 @@ namespace ClaFi
             Spacing{ k_pageSpacing }
         ) },
         m_footerDivider{ m_footer.add<Divider>() },
-        m_keepSettings{ m_footer.add<CheckBox>(L"Keep settings on this PC") }
+        m_keepSettings{ m_footer.add<CheckBox>(L"Save settings on this PC") }
     {
         for (ToolButton* button : { &m_autoButton, &m_darkButton, &m_lightButton })
         {
@@ -601,17 +601,14 @@ namespace ClaFi
         m_keepSettings.onAdjustTooltip([this](AdjustTooltipEvent& event) {
             if (appContext().configFolderExists())
             {
-                event.text << L"Keep the settings in";
-                event.text << k_endLine;
+                event.text << L"Settings folder:\n";
                 event.text << folderText(appContext(), FolderDisplayPurpose::ToDisplay);
             }
             else
             {
-                event.text << L"Keep window placement, settings and other";
-                event.text << k_endLine;
-                event.text << L"things between sessions.";
-            }
-        });
+                event.text << L"Saves your settings, window position, and\n";
+                event.text << L"preferences between sessions.";
+            }        });
         // **Another page can make the folder** while this one stands in the menu - see
         // allowSettingsStorage - so the check re-reads whenever the folder comes or goes.
         m_configFolderConnection = ScopedEventConnection{
@@ -629,9 +626,9 @@ namespace ClaFi
         Text message{};
         message << L"Are you sure you want to remove ";
         message << appContext().appName();
-        message << L" settings?";
+        message << L"'s saved settings?";
         message << k_endLine;
-        message << L"This folder will now be deleted:";
+        message << L"This will permanently delete the folder:";
         message << k_endLine;
         message << folderText(appContext(), FolderDisplayPurpose::ToDelete);
 

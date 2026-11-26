@@ -177,7 +177,7 @@ namespace ClaFi
             switch (updates.state())
             {
                 case UpdateState::Unchecked:
-                    words << L"Updates haven't been checked";
+                    words << L"No update check yet";
                     break;
                 case UpdateState::Checking:
                     words << L"Checking for updates\u2026";
@@ -202,12 +202,10 @@ namespace ClaFi
 
         Text lastCheckText(const UpdateCheck& updates, const std::chrono::sys_seconds now)
         {
-            Text words{ L"last check: " };
-            if (const UpdateCheck::AnswerTime answeredAt = updates.answeredAt())
-                words << ageSpelling(answeredAt.value(), now);
-            else
-                words << L"never";
-            return Text{ StyledText{ TextStyles::SubBody, words } };
+            const UpdateCheck::AnswerTime answeredAt = updates.answeredAt();
+            std::wstring age = answeredAt ? ageSpelling(*answeredAt, now) : L"Never";
+            age.front() = static_cast<wchar_t>(std::towupper(age.front()));
+            return Text{ StyledText{ TextStyles::SubBody, L"Last checked: ", age } };
         }
 
         Text aboutText(const AppContext& context)
@@ -233,11 +231,11 @@ namespace ClaFi
                 text << k_endLine;
                 text << k_endLine;
             }
-            text << StyledText{ TextStyles::SubHeading, L"Required theme elements" } << k_endLine;
+            text << StyledText{ TextStyles::SubHeading, L"Theme Compatibility" } << k_endLine;
             const AppElementNames elements = context.appElements();
             if (elements.empty())
             {
-                text << L"Standard ClaFi elements only" << k_endLine;
+                text << L"Uses standard ClaFi elements only." << k_endLine;
             }
             for (const std::wstring_view name : elements)
             {

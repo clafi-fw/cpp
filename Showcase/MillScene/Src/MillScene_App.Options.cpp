@@ -61,7 +61,7 @@ namespace MillScene_App
             .name = Text{ name },
             .publisher = L"ClaFi Framework",
             .description = Text{
-                L"Shows the ClaFi path painter at work in a choice of scenes and themes"
+                L"Demonstrates the ClaFi path painter across a selection of scenes and themes."
             },
             .version = CLAFI_APP_VERSION,
             .updates = UpdateSource{
