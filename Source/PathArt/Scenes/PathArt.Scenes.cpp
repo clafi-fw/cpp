@@ -7,6 +7,10 @@ import ClaFi.PathArt.CometScene;
 import ClaFi.PathArt.EarthScene;
 import ClaFi.PathArt.GhostScene;
 import ClaFi.PathArt.OrreryScene;
+import ClaFi.PathArt.SoftHoursScene;
+import ClaFi.PathArt.LighthouseScene;
+import ClaFi.PathArt.JellyfishScene;
+import ClaFi.PathArt.BalloonsScene;
 import ClaFi.PathArt.Scene;
 import ClaFi.Core.DomEngine_Dt;
 
@@ -24,6 +28,10 @@ namespace ClaFi::PathArt
         scenes.push_back(std::make_unique<CometScene>());
         scenes.push_back(std::make_unique<EarthScene>());
         scenes.push_back(std::make_unique<OrreryScene>());
+        scenes.push_back(std::make_unique<SoftHoursScene>());
+        scenes.push_back(std::make_unique<LighthouseScene>());
+        scenes.push_back(std::make_unique<JellyfishScene>());
+        scenes.push_back(std::make_unique<BalloonsScene>());
         return scenes;
     }
 

@@ -37,6 +37,10 @@ namespace ClaFi::PathArt
         constexpr Color FlangeLight{ 0xFFE5B25A };
         constexpr Color Valve{ 0xFFB8433A };
         constexpr Color Steam{ 0xFFECE6DA };
+        constexpr Color WebSilk{ 0xFFDCCFB9 };
+        constexpr Color SpiderShell{ 0xFF293740 };
+        constexpr Color SpiderShellLight{ 0xFF74868A };
+        constexpr Color SpiderLeg{ 0xFFE0B98D };
         constexpr Color GaugeRimLight{ 0xFFF0C766 };
         constexpr Color GaugeFace{ 0xFFF3EAD6 };
         constexpr Color GaugeInk{ 0xFF3A2A1C };
@@ -52,6 +56,33 @@ namespace ClaFi::PathArt
         constexpr GearMetal k_brassBehind{ Color{ 0xFFC4943F }, Color{ 0xFF5E4015 } };
         constexpr GearMetal k_copper{ Color{ 0xFFE39A6A }, Color{ 0xFF7D3B1C } };
         constexpr GearMetal k_steel{ ClockworkColors::SteelLight, ClockworkColors::SteelShade };
+        constexpr float k_valveHeight{ 510.0f };
+        constexpr float k_pipeRadius{ 9.0f };
+        constexpr FloatPoint k_safetyOutlet{ 13.0f, 0.0f };
+        constexpr float k_spiderStartsClimbing{ 0.025f };
+        constexpr float k_spiderLosesGrip{ 0.755f };
+        constexpr float k_spiderApex{ k_spiderLosesGrip + 0.0125f };
+        constexpr float k_silkBreak{ 0.855f };
+        constexpr float k_spiderLands{ 0.895f };
+        constexpr float k_spiderRecovers{ k_spiderLands + 0.018f };
+        constexpr float k_gaugeLowDegrees{ -215.0f };
+        constexpr float k_gaugeHighDegrees{ 35.0f };
+
+        struct SafetyValveRelease
+        {
+            float openingPhase{};
+            float scale{};
+
+            [[nodiscard]] constexpr float ageAt(const float phase) const
+            {
+                return (phase - openingPhase) / (0.0475f * scale);
+            }
+        };
+
+        constexpr SafetyValveRelease k_climbPuff{
+            std::midpoint(k_spiderStartsClimbing, k_spiderLosesGrip), 0.55f
+        };
+        constexpr SafetyValveRelease k_topBurst{ k_spiderLosesGrip, 1.0f };
 
         // How large the movement is drawn, and the point its parts are placed about.
         struct Movement
@@ -70,12 +101,25 @@ namespace ClaFi::PathArt
             float gaugeRadius{};
         };
 
+        struct SpiderPose
+        {
+            FloatPoint position{};
+            float turns{};
+            float stride{};
+            float legSpread{};
+        };
+
         // A narrow frame draws the movement smaller rather than cut it.
         [[nodiscard]] Movement movementIn(const SceneFrame&);
         // The pipework of a movement drawn at `size` about `center`.
         [[nodiscard]] Pipework pipeworkOf(FloatPoint center, float size);
         // The point `distance` from the middle of the gauge, `degrees` round from three o'clock.
         [[nodiscard]] FloatPoint onDial(const Pipework&, float degrees, float distance);
+        void drawCornerWeb(const SceneFrame&);
+        [[nodiscard]] SceneFrame uprightPipeFrame(const SceneFrame&, const Pipework&, float size);
+        [[nodiscard]] SpiderPose spiderAt(float phase);
+        void drawSpider(const SceneFrame&, float stride, float legSpread, float eyeWidening);
+        void drawSpiderAtValve(const SceneFrame&, float phase);
     }
 
     void ClockworkScene::prepare(const SceneParams& params)
@@ -138,6 +182,7 @@ namespace ClaFi::PathArt
         drawEscapement(frame, escapement);
         m_pipes.draw(frame);
         drawSteamAndNeedle(frame, center, size, time.cycleTime);
+        drawSpiderAtValve(uprightPipeFrame(frame, pipeworkOf(center, size), size), time.cycleTime);
     }
 
     void ClockworkScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
@@ -184,6 +229,7 @@ namespace ClaFi::PathArt
         fillShape(frame, plate, LinearGradient::Simple({ 0.0f, 0.0f }, { width * 0.3f, height },
             ClockworkColors::PlateLight, ClockworkColors::PlateShade));
         strokeShape(frame, plate, SolidColor{ ClockworkColors::PlateRim }, 2.0f * unit);
+        drawCornerWeb(frame.within(Matrix3x2::Translation(inset, inset) * Matrix3x2::Scale(unit)));
 
         ScatteredShapes rivets{ frame, SolidColor{ ClockworkColors::Rivet } };
         const float rivetRadius = 3.4f * unit;
@@ -208,6 +254,7 @@ namespace ClaFi::PathArt
 
     void ClockworkScene::drawPipes(const SceneFrame& frame)
     {
+        const FloatRect valveBody{ -7.0f, -6.0f, 7.0f, 4.0f };
         const Movement movement = movementIn(frame);
         const float size = movement.size;
         const Pipework pipework = pipeworkOf(movement.center, size);
@@ -219,22 +266,43 @@ namespace ClaFi::PathArt
             return LinearGradient::Simple(lit, shaded, ClockworkColors::PipeLight,
                 ClockworkColors::PipeShade);
         };
-        const float pipeHalf = 9.0f * size;
-        drawSegment(frame, { inset, pipeY }, { pipeX, pipeY },
+        const FloatPoint gauge = pipework.gauge;
+        const float gaugeRadius = pipework.gaugeRadius;
+        const float branchHalf = 6.0f * size;
+        drawSegment(frame, gauge + FloatPoint{ gaugeRadius, 0.0f }, { pipeX, gauge.y },
+            pipeMetal({ 0.0f, gauge.y - branchHalf }, { 0.0f, gauge.y + branchHalf }),
+            2.0f * branchHalf, StrokeCap::Butt);
+
+        const float pipeHalf = k_pipeRadius * size;
+        const float rightEnd = frame.width - inset;
+        drawSegment(frame, { inset, pipeY }, { rightEnd, pipeY },
             pipeMetal({ 0.0f, pipeY - pipeHalf }, { 0.0f, pipeY + pipeHalf }), 2.0f * pipeHalf,
             StrokeCap::Butt);
-        drawSegment(frame, { pipeX, pipeY + pipeHalf }, { pipeX, inset },
+        const float pipeTop = pipeY - (k_valveHeight - valveBody.bottom) * size;
+        drawSegment(frame, { pipeX, pipeY + pipeHalf }, { pipeX, pipeTop },
             pipeMetal({ pipeX - pipeHalf, 0.0f }, { pipeX + pipeHalf, 0.0f }), 2.0f * pipeHalf,
             StrokeCap::Butt);
-        const FloatPoint elbow = { pipeX, pipeY };
-        const FloatPoint elbowCorner = { 14.0f * size, 14.0f * size };
-        fillDisc(frame, elbow, 14.0f * size, pipeMetal(elbow - elbowCorner, elbow + elbowCorner));
+        const FloatPoint junction = { pipeX, pipeY };
+        const FloatPoint junctionCorner = { 14.0f * size, 14.0f * size };
+        fillDisc(frame, junction, 14.0f * size,
+            pipeMetal(junction - junctionCorner, junction + junctionCorner));
+        const SceneFrame upright = uprightPipeFrame(frame, pipework, size);
+        const LinearGradient brass = LinearGradient::Simple({ -9.0f, 0.0f }, { 12.0f, 0.0f },
+            ClockworkColors::FlangeLight, ClockworkColors::BobShade);
+        const float ringTop = valveBody.bottom + 6.0f;
+        fillRoundedBox(upright, { -12.0f, ringTop, 12.0f, ringTop + 8.0f }, 2.0f, brass);
+        drawSegment(upright, {}, k_safetyOutlet, brass, 6.0f, StrokeCap::Butt);
+        drawSegment(upright, k_safetyOutlet - FloatPoint{ 0.0f, 3.5f },
+            k_safetyOutlet + FloatPoint{ 0.0f, 3.5f }, SolidColor{ ClockworkColors::FlangeLight },
+            2.5f);
+        fillBox(upright, valveBody, SolidColor{ ClockworkColors::SteelShade });
         const float flangeHalf = 13.0f * size;
         const LinearGradient flangeMetal = LinearGradient::Simple({ 0.0f, pipeY - flangeHalf },
             { 0.0f, pipeY + flangeHalf }, ClockworkColors::FlangeLight, ClockworkColors::BobShade);
-        for (const float flangeAt : { -330.0f, -60.0f, 230.0f })
+        for (const float flangeX : { movement.center.x - 330.0f * size,
+            movement.center.x - 60.0f * size, movement.center.x + 230.0f * size,
+            rightEnd - 4.0f * size })
         {
-            const float flangeX = movement.center.x + flangeAt * size;
             const FloatRect flange = {
                 flangeX - 4.0f * size,
                 pipeY - flangeHalf,
@@ -257,13 +325,6 @@ namespace ClaFi::PathArt
             { valveX + 16.0f * size, pipeY - 30.0f * size },
             SolidColor{ ClockworkColors::Valve }, 5.0f * size);
 
-        // the pressure gauge on its branch of the pipe
-        const FloatPoint gauge = pipework.gauge;
-        const float gaugeRadius = pipework.gaugeRadius;
-        const float branchHalf = 6.0f * size;
-        drawSegment(frame, gauge + FloatPoint{ gaugeRadius, 0.0f }, { pipeX, gauge.y },
-            pipeMetal({ 0.0f, gauge.y - branchHalf }, { 0.0f, gauge.y + branchHalf }),
-            2.0f * branchHalf, StrokeCap::Butt);
         const FloatPoint gaugeCorner = { gaugeRadius, gaugeRadius };
         fillDisc(frame, gauge, gaugeRadius + 6.0f * size,
             LinearGradient::Simple(gauge - gaugeCorner, gauge + gaugeCorner,
@@ -272,7 +333,8 @@ namespace ClaFi::PathArt
         PixelPath ticks;
         for (int i = 0; i <= 10; ++i)
         {
-            const float degrees = -215.0f + static_cast<float>(i) * 25.0f;
+            const float degrees = std::lerp(k_gaugeLowDegrees, k_gaugeHighDegrees,
+                static_cast<float>(i) / 10.0f);
             ticks.moveTo(onDial(pipework, degrees, gaugeRadius * (i % 5 == 0 ? 0.7f : 0.8f)));
             ticks.lineTo(onDial(pipework, degrees, gaugeRadius * 0.9f));
         }
@@ -282,7 +344,7 @@ namespace ClaFi::PathArt
         PixelPath redZone;
         redZone.moveTo(onDial(pipework, 10.0f, redRadius));
         redZone.arcTo({ redRadius, redRadius }, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
-            onDial(pipework, 35.0f, redRadius));
+            onDial(pipework, k_gaugeHighDegrees, redRadius));
         strokeShape(frame, redZone, SolidColor{ ClockworkColors::Pallet }, 4.0f * size,
             StrokeCap::Butt);
     }
@@ -294,18 +356,24 @@ namespace ClaFi::PathArt
     {
         const Pipework pipework = pipeworkOf(center, size);
         // The valve lets off steam four times a cycle, each burst a dozen puffs.
+        const float lowerBurstAge = fractionalPart(cycleTime * 4.0f);
         drawSteam(frame, SteamBurst{
             .vent = { pipework.valveX, pipework.pipeY - 34.0f * size },
             .size = size,
-            .time = fractionalPart(cycleTime * 4.0f),
+            .time = lowerBurstAge,
             .color = ClockworkColors::Steam
         });
 
-        // The needle wanders three times a cycle and trembles as it goes.
-        const float wander = 40.0f * std::sin(k_2Pi * 3.0f * cycleTime);
-        const float tremble = 4.0f * std::sin(k_2Pi * 31.0f * cycleTime);
+        // Over a full cycle, the pressure gained equals the pressure lost through both valves.
+        const auto pressureChange = [](float cycleProgress, float burstAge, float pressureDrop) {
+            return pressureDrop * (cycleProgress - smoothStep(0.0f, 0.24f, burstAge));
+        };
+        const float pressure = 0.60f + pressureChange(lowerBurstAge, lowerBurstAge, 0.26f)
+            + pressureChange(cycleTime, k_climbPuff.ageAt(cycleTime), 0.17f)
+            + pressureChange(cycleTime, k_topBurst.ageAt(cycleTime), 0.55f);
+        const float degrees = std::lerp(k_gaugeLowDegrees, k_gaugeHighDegrees, pressure);
         drawSegment(frame, pipework.gauge,
-            onDial(pipework, -120.0f + wander + tremble, pipework.gaugeRadius * 0.82f),
+            onDial(pipework, degrees, pipework.gaugeRadius * 0.82f),
             SolidColor{ ClockworkColors::Needle }, 2.4f * size);
         fillDisc(frame, pipework.gauge, 4.0f * size, SolidColor{ ClockworkColors::GaugeInk });
     }
@@ -314,7 +382,7 @@ namespace ClaFi::PathArt
     {
         Movement movementIn(const SceneFrame& frame)
         {
-            const float size = frame.unit * std::min(1.0f, (frame.width / frame.unit) / 800.0f);
+            const float size = std::min(frame.unit, frame.width / 920.0f);
             return {
                 size,
                 { frame.width * 0.5f - 20.0f * size, frame.height * 0.5f }
@@ -337,6 +405,217 @@ namespace ClaFi::PathArt
         {
             const float angle = degrees * k_degree;
             return pipework.gauge + FloatPoint{ std::cos(angle), std::sin(angle) } * distance;
+        }
+
+        void drawCornerWeb(const SceneFrame& frame)
+        {
+            constexpr FloatPoint k_hub{ 39.0f, 34.0f };
+            // The first five points carry the free edge between the top and left rivets.
+            constexpr std::array<FloatPoint, 11> k_anchors{ {
+                { 178.0f, 10.0f }, { 116.0f, 36.0f }, { 78.0f, 59.0f }, { 46.0f, 84.0f },
+                { 10.0f, 114.0f }, { 10.0f, 62.0f }, { 0.0f, 34.0f }, { 4.0f, 4.0f },
+                { 22.0f, 10.0f }, { 60.0f, 0.0f }, { 108.0f, 0.0f }
+            } };
+            const auto joinWithSilk = [&](PixelPath& path, FloatPoint from, FloatPoint to) {
+                const FloatPoint middle = (from + to) * 0.5f;
+                path.quadTo(middle + (k_hub - middle) * 0.12f, to);
+            };
+            PixelPath supports;
+            for (const FloatPoint anchor : k_anchors)
+            {
+                supports.moveTo(k_hub);
+                supports.lineTo(anchor);
+            }
+            supports.moveTo(k_anchors.front());
+            for (std::size_t i = 1; i <= 4; ++i)
+                joinWithSilk(supports, k_anchors[i - 1], k_anchors[i]);
+            strokeShape(frame, supports, SolidColor{ ClockworkColors::WebSilk.withOpacity(0.66f) },
+                1.0f);
+
+            constexpr std::size_t k_crossings{ 5 * k_anchors.size() };
+            PixelPath spiral;
+            FloatPoint previous = k_hub + (k_anchors.front() - k_hub) * 0.08f;
+            spiral.moveTo(previous);
+            for (std::size_t i = 1; i <= k_crossings; ++i)
+            {
+                const float progress = static_cast<float>(i) / static_cast<float>(k_crossings);
+                const float radius = 0.08f + progress * (0.49f + 0.28f * progress);
+                const FloatPoint point = k_hub + (k_anchors[i % k_anchors.size()] - k_hub) * radius;
+                joinWithSilk(spiral, previous, point);
+                previous = point;
+            }
+            strokeShape(frame, spiral, SolidColor{ ClockworkColors::WebSilk.withOpacity(0.56f) },
+                0.85f);
+        }
+
+        SceneFrame uprightPipeFrame(const SceneFrame& frame, const Pipework& pipework,
+            const float size)
+        {
+            return frame.within(Matrix3x2::Translation(pipework.pipeX,
+                pipework.pipeY - k_valveHeight * size) * Matrix3x2::Scale(size));
+        }
+
+        SpiderPose spiderAt(const float phase)
+        {
+            constexpr float k_baseX{ 3.0f };
+            constexpr float k_landingY{ k_valveHeight - k_pipeRadius - 14.0f };
+            constexpr FloatPoint k_apex{ 52.0f, -17.0f };
+            constexpr float k_swingWidth{ 10.0f };
+            constexpr FloatPoint k_breakPoint{
+                k_apex.x - k_swingWidth, std::lerp(k_safetyOutlet.y, k_landingY, 1.0f / 3.0f)
+            };
+            if (phase < k_spiderLosesGrip)
+            {
+                const float climb = std::max(0.0f, phase - k_spiderStartsClimbing)
+                    / (k_spiderLosesGrip - k_spiderStartsClimbing);
+                const float stride = std::sin(k_2Pi * 34.0f * climb);
+                const float climbX = std::lerp(k_baseX, k_safetyOutlet.x,
+                    smoothStep(0.95f, 1.0f, climb));
+                return {
+                    .position = { climbX + 0.8f * stride,
+                        std::lerp(k_landingY, k_safetyOutlet.y, climb) },
+                    .turns = 0.008f * stride,
+                    .stride = stride
+                };
+            }
+            if (phase < k_spiderApex)
+            {
+                const float kick = (phase - k_spiderLosesGrip) / (k_spiderApex - k_spiderLosesGrip);
+                const float push = kick * (2.0f - kick);
+                return {
+                    .position = k_safetyOutlet + (k_apex - k_safetyOutlet) * push,
+                    .turns = 0.26f * kick,
+                    .legSpread = kick
+                };
+            }
+            if (phase < k_silkBreak)
+            {
+                const float swing = (phase - k_spiderApex) / (k_silkBreak - k_spiderApex);
+                const float arc = 0.75f * k_2Pi * swing;
+                return {
+                    .position = { k_breakPoint.x + k_swingWidth * std::cos(arc),
+                        std::lerp(k_apex.y, k_breakPoint.y, swing * swing) },
+                    .turns = std::lerp(0.26f, 0.5f, smoothStep(0.0f, 0.5f, swing))
+                        + 0.04f * std::sin(2.0f * arc),
+                    .legSpread = 1.0f
+                };
+            }
+
+            // Carry the swing's velocity into free fall, in units per remaining flight time.
+            constexpr float k_flightRatio{ (k_spiderLands - k_silkBreak)
+                / (k_silkBreak - k_spiderApex) };
+            constexpr FloatPoint k_breakVelocity{
+                0.75f * k_2Pi * k_swingWidth * k_flightRatio,
+                2.0f * (k_breakPoint.y - k_apex.y) * k_flightRatio
+            };
+            if (phase < k_spiderLands)
+            {
+                const float fall = (phase - k_silkBreak) / (k_spiderLands - k_silkBreak);
+                constexpr float k_gravityDrop{ k_landingY - k_breakPoint.y - k_breakVelocity.y };
+                return {
+                    .position = k_breakPoint + k_breakVelocity * fall
+                        + FloatPoint{ 0.0f, k_gravityDrop * fall * fall },
+                    .turns = 0.5f + fall * (0.35f + 0.58f * fall),
+                    .stride = std::sin(3.0f * k_2Pi * fall),
+                    .legSpread = 1.0f
+                };
+            }
+            const float bounce = std::min((phase - k_spiderLands) / 0.01f, 1.0f);
+            const float recover = smoothStep(k_spiderLands, k_spiderRecovers, phase);
+            const float walk = smoothStep(k_spiderLands + 0.025f, 0.99f, phase);
+            return {
+                .position = { std::lerp(k_breakPoint.x + k_breakVelocity.x, k_baseX, walk),
+                    k_landingY - 30.0f * bounce * (1.0f - bounce) },
+                .turns = std::lerp(1.43f, 1.75f, recover)
+                    + 0.25f * smoothStep(0.975f, 1.0f, phase),
+                .stride = std::sin(4.0f * k_2Pi * walk),
+                .legSpread = 1.0f - recover
+            };
+        }
+
+        void drawSpider(const SceneFrame& frame, const float stride, const float legSpread,
+            const float eyeWidening)
+        {
+            PixelPath legs;
+            for (const float side : { -1.0f, 1.0f })
+            {
+                for (int i = 0; i < 4; ++i)
+                {
+                    const float row = static_cast<float>(i);
+                    const float step = (i % 2 == 0 ? side : -side) * stride;
+                    const float reach = 14.5f - std::abs(row - 1.5f) + 2.5f * legSpread;
+                    legs.moveTo(side * 2.5f, -4.0f + row * 2.0f);
+                    legs.lineTo(side * (reach - 4.0f), -12.5f + row * 5.6f + step);
+                    legs.lineTo(side * reach, -14.0f + row * 9.0f + 3.0f * step);
+                }
+            }
+            strokeShape(frame, legs, SolidColor{ ClockworkColors::Shadow }, 2.8f);
+            strokeShape(frame, legs, SolidColor{ ClockworkColors::SpiderLeg }, 1.35f);
+            fillOval(frame, { 0.0f, 4.0f }, 6.5f, 8.0f, LinearGradient::Simple(
+                { -4.0f, -2.0f }, { 4.0f, 8.0f }, ClockworkColors::SpiderShellLight,
+                ClockworkColors::SpiderShell));
+            PixelPath marking;
+            marking.moveTo(-3.5f, 3.0f);
+            marking.quadTo({ 0.0f, 7.5f }, { 3.5f, 3.0f });
+            strokeShape(frame, marking, SolidColor{ ClockworkColors::FlangeLight }, 1.4f);
+            fillOval(frame, { 0.0f, -4.5f }, 5.1f, 4.8f,
+                SolidColor{ ClockworkColors::SpiderShell });
+            const float eyeRadius = std::lerp(1.25f, 3.0f, eyeWidening);
+            const float eyeOffset = std::lerp(2.0f, 3.2f, eyeWidening);
+            for (const float side : { -1.0f, 1.0f })
+            {
+                const FloatPoint eye{ side * eyeOffset, -6.5f - eyeWidening };
+                fillDisc(frame, eye, eyeRadius, SolidColor{ ClockworkColors::GaugeFace });
+                fillDisc(frame, eye, 1.05f * eyeWidening, SolidColor{ ClockworkColors::Needle });
+            }
+        }
+
+        void drawSpiderAtValve(const SceneFrame& frame, const float phase)
+        {
+            const SafetyValveRelease& release = phase < k_topBurst.openingPhase
+                ? k_climbPuff : k_topBurst;
+            const float steamAge = release.ageAt(phase);
+            const float lift = smoothStep(0.0f, 0.075f, steamAge)
+                * (1.0f - smoothStep(0.25f, 0.63f, steamAge));
+            const float capY = -7.0f - 4.5f * release.scale * lift;
+            drawSegment(frame, { 0.0f, capY }, {}, SolidColor{ ClockworkColors::SteelLight }, 3.0f);
+            fillRoundedBox(frame, { -10.0f, capY - 3.0f, 10.0f, capY + 2.0f }, 2.0f,
+                SolidColor{ ClockworkColors::Valve });
+            if (steamAge > 0.0f && steamAge < 0.7f)
+            {
+                const SceneFrame jet = frame.within(Matrix3x2::Translation(k_safetyOutlet)
+                    * Matrix3x2::Rotation(1.16f));
+                drawSteam(jet, { .vent = {}, .size = 0.54f * release.scale, .time = steamAge,
+                    .color = ClockworkColors::Steam });
+            }
+
+            const SpiderPose pose = spiderAt(phase);
+            const Matrix3x2 spider = Matrix3x2::Translation(pose.position)
+                * Matrix3x2::Rotation(k_2Pi * pose.turns);
+            constexpr FloatPoint k_spinneret{ 0.0f, 11.0f };
+            if (phase > k_spiderLosesGrip && phase < k_silkBreak)
+            {
+                const float silk = smoothStep(k_spiderLosesGrip, k_spiderApex, phase);
+                drawSegment(frame, k_safetyOutlet, spider.transform(k_spinneret),
+                    SolidColor{ ClockworkColors::Steam.withOpacity(0.55f * silk) }, 1.0f);
+            }
+            else if (phase >= k_silkBreak && phase < k_silkBreak + 0.016f)
+            {
+                const SpiderPose atBreak = spiderAt(k_silkBreak);
+                const FloatPoint looseEnd = atBreak.position
+                    + rotated(k_spinneret, k_2Pi * atBreak.turns);
+                const float recoil = (phase - k_silkBreak) / 0.016f;
+                const FloatPoint length = (looseEnd - k_safetyOutlet) * (1.0f - recoil);
+                PixelPath silk;
+                silk.moveTo(k_safetyOutlet);
+                const FloatPoint curl{ 12.0f * std::sin(k_2Pi * recoil), 0.0f };
+                silk.quadTo(k_safetyOutlet + length * 0.5f + curl, k_safetyOutlet + length);
+                strokeShape(frame, silk, SolidColor{ ClockworkColors::Steam.withOpacity(
+                    0.55f * (1.0f - recoil)) }, 1.0f);
+            }
+            const float eyeWidening = smoothStep(0.0f, 0.075f, k_topBurst.ageAt(phase))
+                * (1.0f - smoothStep(k_spiderLands, k_spiderRecovers, phase));
+            drawSpider(frame.within(spider), pose.stride, pose.legSpread, eyeWidening);
         }
     }
 }

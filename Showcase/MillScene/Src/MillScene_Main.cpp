@@ -79,6 +79,9 @@ namespace MillScene_App
         appContext().addInformation(
             L"Made with Natural Earth. Free vector and raster map data @ "
             L"https://naturalearthdata.com.");
+        appContext().addInformation(
+            L"Soft Hours pays tribute to Salvador Dal\u00ED\u2019s The Persistence of Memory (1931). "
+            L"View the original at https://www.moma.org/collection/works/79018.");
 
         // **Before anything reads the scene.** The info bar takes its colors from the theme, so
         // the stored one has to be the scene's by now.
