@@ -982,6 +982,10 @@ under Direct2D all empty it. <code>hasImage</code> reports whether the stored im
 whose image was discarded draws the content again.
 </div>
 
+<p>When several callers share an image index, record <code>imageRevision(index)</code> after
+popping the image. A later clear or push gives it a new revision. Revisions are unique across
+canvases, and a missing image has revision zero.</p>
+
 <h3 id="pixels">Pixels</h3>
 
 <p>A <code>Bitmap</code> is a block of pixels the caller owns, and <code>drawBitmap(bitmap,

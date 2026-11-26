@@ -36,6 +36,8 @@ namespace ClaFi::Graphics
         void drawImage(int index, float opacity);
         void drawImagePart(int index, const IntRect& part, IntPoint offset, float opacity);
         [[nodiscard]] bool hasImage(int index) const;
+        // Compare after popping the image. A missing image has revision zero.
+        [[nodiscard]] std::uint64_t imageRevision(int index) const;
         void clearImage(int index);
         FloatRect clipBox() const;
 
@@ -141,6 +143,7 @@ namespace ClaFi::Graphics
         int m_height{ 0 };
         BitmapData m_stagingBuffer;
         std::vector<FloatRect> m_clipStack;
+        mutable std::unordered_map<int, std::uint64_t> m_imageRevisions;
         // Mirrors what the backend was last told, so a transform can be composed onto it and put
         // back. The backend interface only sets, it does not report.
         Matrix3x2 m_transform{ Matrix3x2::Identity() };

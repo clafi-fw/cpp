@@ -20,7 +20,11 @@ namespace ClaFi::PathArt
         [[nodiscard]] SceneReadoutColors readoutColors() const override;
     private:
         static void drawLandscape(const SceneFrame&);
+        void drawBackdrop(const SceneFrame&, const SceneParams&);
     private:
         SceneLayer m_landscape{ drawLandscape };
+        SceneParams m_preparedParams{};
+        SceneParams m_imageParams{};
+        std::uint64_t m_imageRevision{};
     };
 }

@@ -553,11 +553,13 @@ namespace ClaFi::PlatformImplementation::Windows
         m_clipTypeStack.clear();
         m_opacityLayers = 0;
 
-        // --- **Frame-local brush caching** ---
-        // Resolves unbounded D2D cache growth across frames, which happens when elements shift
-        // visually - animated scrolling, for instance - and every frame asks for brushes at new
-        // fractional coordinates.
-        m_brushCache.clear();
+        // Reuse the gradients that recur across frames. An animation with moving gradient
+        // endpoints can produce a new brush on every paint, so bound what a frame leaves behind.
+        constexpr std::size_t k_retainedBrushLimit{ 256 };
+        if (m_brushCache.size() > k_retainedBrushLimit)
+        {
+            m_brushCache.clear();
+        }
 
         // The device under this target is gone. The frame just drawn was discarded whole by
         // EndDraw, so there is nothing here to salvage - drop what the device owned and let the

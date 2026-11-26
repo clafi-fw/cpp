@@ -250,6 +250,7 @@ namespace ClaFi::Graphics
         if (newSize.x <= 0 || newSize.y <= 0)
             return;
 
+        m_imageRevisions.clear();
         m_width = newSize.x;
         m_height = newSize.y;
         m_clipStack.clear();
@@ -438,6 +439,7 @@ namespace ClaFi::Graphics
 
     void Canvas::pushImage(int index)
     {
+        m_imageRevisions.erase(index);
         if (m_backend)
             m_backend->pushImage(index);
     }
@@ -465,8 +467,25 @@ namespace ClaFi::Graphics
         return m_backend && m_backend->hasImage(index);
     }
 
+    std::uint64_t Canvas::imageRevision(int index) const
+    {
+        if (!hasImage(index))
+        {
+            m_imageRevisions.erase(index);
+            return 0;
+        }
+        auto [entry, inserted] = m_imageRevisions.try_emplace(index);
+        if (inserted)
+        {
+            static std::atomic<std::uint64_t> s_nextRevision{ 1 };
+            entry->second = s_nextRevision.fetch_add(1, std::memory_order_relaxed);
+        }
+        return entry->second;
+    }
+
     void Canvas::clearImage(int index)
     {
+        m_imageRevisions.erase(index);
         if (m_backend)
             m_backend->clearImage(index);
     }

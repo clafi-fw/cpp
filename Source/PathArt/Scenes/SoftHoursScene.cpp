@@ -639,13 +639,44 @@ namespace ClaFi::PathArt
             }), SolidColor{ 0xB9F9E7BA }, 0.95f);
         }
 
+        struct AntEllipse
+        {
+            FloatPoint center;
+            float radiusX;
+            float radiusY;
+        };
+
+        void fillAntEllipses(const SceneFrame& frame, const std::span<const AntEllipse> ellipses,
+            Color color)
+        {
+            if (frame.canvas.backend()->type() == BackendType::Direct2D)
+            {
+                const ScopedCanvasTransform transform{ frame.canvas, frame.toCanvas };
+                // Apply the shadow's opacity once where the body segments overlap.
+                const ScopedCanvasOpacity opacity{ frame.canvas, color.alpha / 255.0f };
+                color.alpha = 255;
+                for (const AntEllipse& ellipse : ellipses)
+                {
+                    frame.canvas.fillEllipse(ellipse.center, ellipse.radiusX, ellipse.radiusY, color);
+                }
+                return;
+            }
+            PixelPath path;
+            for (const AntEllipse& ellipse : ellipses)
+            {
+                addEllipse(path, ellipse.center, ellipse.radiusX, ellipse.radiusY);
+            }
+            fillShape(frame, path, SolidColor{ color });
+        }
+
         void drawAnts(const SceneFrame& ledge, const float phase)
         {
             const SceneFrame caseFrame = copperCaseFrame(ledge);
-            PixelPath bodies;
+            constexpr int k_antCount{ 46 };
+            std::array<AntEllipse, 3 * k_antCount> bodies;
+            std::array<AntEllipse, k_antCount> glints;
             PixelPath legs;
-            PixelPath glints;
-            for (int i = 0; i < 46; ++i)
+            for (int i = 0; i < k_antCount; ++i)
             {
                 const float route = phase + k_turn * pseudoRandom(i, 1.2f);
                 const float cross = 2 * phase + k_turn * pseudoRandom(i, 4.1f);
@@ -658,10 +689,10 @@ namespace ClaFi::PathArt
                 const auto onCase = [&](const float x, const float y) {
                     return at + rotated({ x * size, y * size }, heading);
                 };
-                addEllipse(bodies, onCase(-1.7f, 0), 1.43f * size, 1.23f * size);
-                addEllipse(bodies, at, 0.78f * size, 0.78f * size);
-                addEllipse(bodies, onCase(1.35f, 0), 0.98f * size, 0.93f * size);
-                addEllipse(glints, onCase(-1.6f, -0.45f), 0.52f * size, 0.31f * size);
+                bodies[3 * i] = { onCase(-1.7f, 0), 1.43f * size, 1.23f * size };
+                bodies[3 * i + 1] = { at, 0.78f * size, 0.78f * size };
+                bodies[3 * i + 2] = { onCase(1.35f, 0), 0.98f * size, 0.93f * size };
+                glints[i] = { onCase(-1.6f, -0.45f), 0.52f * size, 0.31f * size };
                 const float stride = 0.67f * std::sin(phase * 31 + static_cast<float>(i));
                 for (const float side : { -1.0f, 1.0f })
                 {
@@ -675,10 +706,10 @@ namespace ClaFi::PathArt
                 }
             }
             const SceneFrame shadow = caseFrame.within(Matrix3x2::Translation(-1.6f, 1.0f));
-            fillShape(shadow, bodies, SolidColor{ 0x805B342A });
+            fillAntEllipses(shadow, bodies, 0x805B342A);
             strokeShape(caseFrame, legs, SolidColor{ 0xDE3D2C28 }, 0.54f);
-            fillShape(caseFrame, bodies, SolidColor{ 0xFF29262A });
-            fillShape(caseFrame, glints, SolidColor{ 0xDBD4B08B });
+            fillAntEllipses(caseFrame, bodies, 0xFF29262A);
+            fillAntEllipses(caseFrame, glints, 0xDBD4B08B);
         }
 
         using HourPositions = std::array<FloatPoint, 12>;
@@ -1147,6 +1178,7 @@ namespace ClaFi::PathArt
 
     void SoftHoursScene::prepare(const SceneParams& params)
     {
+        m_preparedParams = params;
         m_landscape.prepare(params);
     }
 
@@ -1157,7 +1189,7 @@ namespace ClaFi::PathArt
             return;
         }
         const SceneFrame frame = SceneFrame::FromBounds(canvas, bounds);
-        m_landscape.draw(frame);
+        drawBackdrop(frame, { bounds, canvas.transform(), canvas.backend()->type() });
         const Composition picture = compositionIn(frame);
         const float phase = time.cycleTime * k_turn;
         const float hours = static_cast<float>(time.cyclesPassed % 12) + time.cycleTime;
@@ -1208,6 +1240,34 @@ namespace ClaFi::PathArt
             .series = 0xFF102F45,
             .ink = 0xFF10141A
         };
+    }
+
+    void SoftHoursScene::drawBackdrop(const SceneFrame& frame, const SceneParams& params)
+    {
+        if (params.backend != BackendType::Direct2D || params != m_preparedParams)
+        {
+            m_landscape.draw(frame);
+            return;
+        }
+        constexpr int k_landscapeImage{ 8 };
+        Canvas& canvas = frame.canvas;
+        if (m_imageRevision == 0 || params != m_imageParams
+            || canvas.imageRevision(k_landscapeImage) != m_imageRevision)
+        {
+            canvas.clearImage(k_landscapeImage);
+            if (!canvas.hasImage(k_landscapeImage))
+            {
+                drawLandscape(frame);
+                return;
+            }
+            {
+                const ScopedCanvasImage target{ canvas, k_landscapeImage };
+                drawLandscape(frame);
+            }
+            m_imageRevision = canvas.imageRevision(k_landscapeImage);
+            m_imageParams = params;
+        }
+        canvas.drawImage(k_landscapeImage, 1.0f);
     }
 
     void SoftHoursScene::drawLandscape(const SceneFrame& frame)
