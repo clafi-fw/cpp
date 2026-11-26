@@ -714,6 +714,12 @@ namespace ClaFi::PathArt
 
         using HourPositions = std::array<FloatPoint, 12>;
 
+        struct FoldAcrossDial
+        {
+            float lowerHour;
+            float upperHour;
+        };
+
         struct Watch
         {
             FloatPoint pivot;
@@ -726,6 +732,7 @@ namespace ClaFi::PathArt
             int firstNumeral{ 1 };
             int lastNumeral{ 12 };
             bool wrapsOverBranch{};
+            std::optional<FoldAcrossDial> crease{};
         };
 
         constexpr Watch k_ledgeWatch{
@@ -747,7 +754,7 @@ namespace ClaFi::PathArt
             {{ { 396, 326 }, { 409, 328 }, { 432, 315 }, { 445, 318 },
                 { 454, 335 }, { 457, 353 }, { 451, 368 }, { 429, 368 },
                 { 405, 350 }, { 383, 341 }, { 358, 344 }, { 366, 327 } }},
-            332, 368, 3.0f, 5.6f, false
+            332, 368, 3.0f, 5.6f, false, 1, 12, false, FoldAcrossDial{ 8.65f, 2.55f }
         };
 
         float overhangWeight(const Watch& watch, const FloatPoint point)
@@ -919,19 +926,69 @@ namespace ClaFi::PathArt
                 shoulder - normal }), SolidColor{ 0xFF383D46 });
         }
 
+        struct FlyPose
+        {
+            FloatPoint offset;
+            float heading;
+            float stride;
+            float grooming;
+            float lift;
+            float wingSpread;
+        };
+
+        FlyPose flyPoseAt(const float cycleTime)
+        {
+            static constexpr std::array k_arrivalSeconds{ 0.0f, 2.5f, 4.7f, 9.6f, 11.4f, 13.4f,
+                19.6f, 20.8f, 23.1f, 25.9f, 31.2f, 33.1f, 35.7f, 40.0f };
+            constexpr int k_stopCount{ static_cast<int>(k_arrivalSeconds.size()) - 1 };
+            static const std::array<FloatPoint, k_stopCount> stops = [] {
+                std::array<FloatPoint, k_stopCount> offsets{};
+                for (int i = 1; i < k_stopCount - 1; ++i)
+                {
+                    offsets[i] = { 27 * (pseudoRandom(i, 13.5f) - 0.5f),
+                        19 * (pseudoRandom(i, 9.3f) - 0.5f) };
+                }
+                offsets.back() = rotated({ 7, 0 }, -0.58f);
+                return offsets;
+            }();
+            const float time = fractionalPart(cycleTime) * k_arrivalSeconds.back();
+            const auto nextStop = std::upper_bound(k_arrivalSeconds.begin(), k_arrivalSeconds.end(), time);
+            const int index = static_cast<int>(nextStop - k_arrivalSeconds.begin()) - 1;
+            const FloatPoint from = stops[index];
+            const FloatPoint incoming = from - stops[(index + k_stopCount - 1) % k_stopCount];
+            const FloatPoint travel = stops[(index + 1) % k_stopCount] - from;
+            const float distance = std::hypot(travel.x, travel.y);
+            const bool hops = index == k_stopCount / 2;
+            const float duration = hops ? 0.72f : 0.45f + 0.055f * distance;
+            const float arrival = *nextStop;
+            const float departure = arrival - duration;
+            const float turnStart = departure - 0.27f;
+            const float turn = smoothStep(turnStart, departure, time);
+            const float progress = smoothStep(departure, arrival, time);
+            const float incomingHeading = std::atan2(-incoming.y, -incoming.x);
+            const float outgoingHeading = std::atan2(-travel.y, -travel.x);
+            const float steps = std::round(distance / 2.7f);
+            const float rest = (time - k_arrivalSeconds[index]) / (turnStart - k_arrivalSeconds[index]);
+            const float grooming = index == 2 ? smoothStep(0.10f, 0.28f, rest)
+                * (1 - smoothStep(0.70f, 0.90f, rest)) * (0.6f + 0.4f * std::sin(k_turn * 3 * rest)) : 0;
+            const float wingbeat = hops ? smoothStep(departure - 0.10f, departure, time)
+                * (1 - smoothStep(arrival - 0.10f, arrival, time)) : 0;
+            return {
+                .offset = from + travel * progress,
+                .heading = incomingHeading + turn * std::remainder(outgoingHeading - incomingHeading, k_turn),
+                .stride = hops ? 0 : std::sin(k_turn * fractionalPart(steps * progress)),
+                .grooming = grooming,
+                .lift = hops ? 4 * progress * (1 - progress) : 0,
+                .wingSpread = wingbeat * (0.84f + 0.43f * std::sin(k_turn * 6.5f * time))
+            };
+        }
+
         void drawDialFly(const SceneFrame& frame, const float cycleTime)
         {
-            const float time = fractionalPart(5 * cycleTime);
-            const bool hops = cycleTime >= 0.4f && cycleTime < 0.6f;
-            const float walk = smoothStep(0.04f, 0.22f, time);
-            const float crossing = hops ? smoothStep(0.43f, 0.52f, time) : smoothStep(0.35f, 0.52f, time);
-            const float walkBack = smoothStep(0.65f, 0.82f, time);
-            const float lift = hops ? 4 * crossing * (1 - crossing) : 0;
-            const float height = 11 * lift;
+            const FlyPose pose = flyPoseAt(cycleTime);
+            const float height = 11 * pose.lift;
             const FloatPoint start = onDial(k_ledgeWatch, k_ledgeWatch.hours[11], 0.56f, 0);
-            const FloatPoint footprint = start + FloatPoint{ -7 * walk + 13 * crossing - 6 * walkBack,
-                4 * walk - 6 * crossing + 2 * walkBack };
-            const SceneFrame glass = frame.within(Matrix3x2::Translation(footprint));
+            const SceneFrame glass = frame.within(Matrix3x2::Translation(start + pose.offset));
             const SceneFrame cast = glass.within(Matrix3x2::Translation(-0.48f * height, 0.17f * height));
             const PixelPath shadow = curve({ -20, 7 }, {
                 { { -17, 3 }, { -11, 4 }, { -7, 1 } },
@@ -940,15 +997,10 @@ namespace ClaFi::PathArt
                 { { -14, 7 }, { -16, 8 }, { -20, 7 } }
             });
             fillShape(cast, shadow, LinearGradient::Simple({ -19, 7 }, { 1, 0 },
-                Color{ 0xFF5576A5 }.withOpacity(0.38f - 0.24f * lift),
-                Color{ 0xFF405577 }.withOpacity(0.73f - 0.40f * lift)));
-            const float heading = -0.58f - 2.86f * smoothStep(0.26f, 0.35f, time)
-                + 3.13f * smoothStep(0.57f, 0.65f, time) - 0.27f * smoothStep(0.91f, 1, time);
+                Color{ 0xFF5576A5 }.withOpacity(0.38f - 0.24f * pose.lift),
+                Color{ 0xFF405577 }.withOpacity(0.73f - 0.40f * pose.lift)));
             const SceneFrame fly = glass.within(Matrix3x2::Translation(0, -height)
-                * Matrix3x2::Rotation(heading));
-            const float step = (1 - lift) * std::sin(k_turn * (3 * walk + 5 * crossing + 3 * walkBack));
-            const float grooming = smoothStep(0.83f, 0.86f, time) * (1 - smoothStep(0.94f, 0.98f, time))
-                * (0.6f + 0.4f * std::sin(k_turn * 16 * time));
+                * Matrix3x2::Rotation(pose.heading));
             PixelPath legs;
             for (const float side : { -1.0f, 1.0f })
             {
@@ -956,20 +1008,19 @@ namespace ClaFi::PathArt
                 {
                     const float x = static_cast<float>(i);
                     legs.moveTo({ x, side });
-                    const float stride = (i == 0 ? -side : side) * step;
-                    legs.lineTo({ 2.5f * x + 0.65f * stride, (2.2f - 0.5f * lift) * side });
-                    const float reach = i == -1 ? 2.45f * grooming : 0;
-                    legs.lineTo({ 3.7f * x - 0.7f + 1.5f * stride + 1.3f * lift, (3.3f - lift - reach) * side });
+                    const float stride = (i == 0 ? -side : side) * pose.stride;
+                    legs.lineTo({ 2.5f * x + 0.65f * stride, (2.2f - 0.5f * pose.lift) * side });
+                    const float reach = i == -1 ? 2.45f * pose.grooming : 0;
+                    legs.lineTo({ 3.7f * x - 0.7f + 1.5f * stride + 1.3f * pose.lift,
+                        (3.3f - pose.lift - reach) * side });
                 }
             }
             strokeShape(fly, legs, SolidColor{ 0xE1403434 }, 0.48f);
             fillOval(fly, { 1.8f, 0 }, 2.9f, 1.5f, SolidColor{ 0xFF565744 });
-            const float wingbeat = hops ? smoothStep(0.41f, 0.44f, time) * (1 - smoothStep(0.52f, 0.55f, time)) : 0;
-            const float spread = wingbeat * (0.84f + 0.43f * std::sin(k_turn * 52 * time));
             for (const float side : { -1.0f, 1.0f })
             {
                 const SceneFrame wingFrame = fly.within(Matrix3x2::Translation(-0.9f, side * 0.5f)
-                    * Matrix3x2::Rotation(side * spread) * Matrix3x2::Translation(0.9f, -side * 0.5f));
+                    * Matrix3x2::Rotation(side * pose.wingSpread) * Matrix3x2::Translation(0.9f, -side * 0.5f));
                 const PixelPath wing = curve({ -0.9f, side * 0.5f }, {
                     { { 1.0f, side * 2.2f }, { 5.6f, side * 3.5f }, { 6.6f, side * 2.6f } },
                     { { 7.0f, side * 1.4f }, { 2.9f, side * 0.3f }, { -0.9f, side * 0.5f } }
@@ -1038,9 +1089,20 @@ namespace ClaFi::PathArt
             }
             else
             {
-                fillShape(frame, outline, LinearGradient{ { top.x, top.y - 3 }, { top.x + 5, hem.y }, {
+                constexpr float k_enamelHighlight{ 0.33f };
+                FloatPoint enamelStart{ top.x, top.y - 3 };
+                FloatPoint enamelEnd{ top.x + 5, hem.y };
+                if (watch.crease)
+                {
+                    const FloatPoint lowerEdge = hourOnRim(rim, watch.crease->lowerHour);
+                    const FloatPoint crease = hourOnRim(rim, watch.crease->upperHour) - lowerEdge;
+                    const FloatPoint acrossFold = FloatPoint{ -crease.y, crease.x } * 1.25f;
+                    enamelStart = lowerEdge - acrossFold * k_enamelHighlight;
+                    enamelEnd = enamelStart + acrossFold;
+                }
+                fillShape(frame, outline, LinearGradient{ enamelStart, enamelEnd, {
                     { 0, 0xFFE6E5D3 }, { 0.08f, 0xFFC3D0D7 }, { 0.22f, 0xFFB8CCD9 },
-                    { 0.33f, 0xFFDFE3DD }, { 0.40f, 0xFF8099B2 }, { 0.51f, 0xFFB4C2D2 },
+                    { k_enamelHighlight, 0xFFDFE3DD }, { 0.40f, 0xFF8099B2 }, { 0.51f, 0xFFB4C2D2 },
                     { 0.73f, 0xFFD3D7DB }, { 0.94f, 0xFFE1E1D9 }, { 1, 0xFFABABAD }
                 } });
             }

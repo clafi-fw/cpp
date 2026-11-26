@@ -119,13 +119,6 @@ namespace MillScene_App
 
     constexpr std::wstring_view k_linkScheme{ L"millscene" };
 
-    // What the metrics tooltip says draws the scene. See writeMetricsTooltip
-    constexpr std::wstring_view k_drawnOnGpu{
-        L"The scene is rendered on the GPU." };
-    constexpr std::wstring_view k_drawnOnCpu{
-        L"The scene is rendered on a single CPU thread, except the Earth scene, whose globe is "
-        L"worked out in bands on several cores." };
-
     // **What the picked scene theme is kept under**, and it is kept by name: an index moves the
     // moment the list gains a theme, and a name is what a config file read by hand should show.
     export constexpr std::wstring_view k_sceneThemeNodeName{ L"SceneTheme" };
@@ -1289,48 +1282,6 @@ MillSceneForm::WindowReadings MillSceneForm::windowReadings() const
     result.drawMs = recent.wholePaintMs;
     result.fps = recent.frames * 1000.0 / static_cast<double>(Diagnostic::FpsBenchmark::k_historySpan.count());
     return result;
-}
-
-void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)
-{
-    event.placement = FormPlacement::BottomLeft;
-    auto drawBullet = [](DrawIconEvent& event) {
-        float radius = event.scaleF(3.0f);
-        event.canvas().fillCircle(event.iconRect().center(), radius, event.textRgb(InkGrade::Strongest));
-        };
-    const InTextIcon bullet{ 18.0f, 18.0f, drawBullet };
-    event.text.clear();
-    event.text << StyledText{ TextStyles::Section, L"Performance Metrics\n" };
-    event.text << Space{ 16.0f } << bullet << L"Resolution (pix): ";
-    event.text << ColoredText{ InkGrade::Muted, L"Dimensions of the current scene.\n" };
-    event.text << Space{ 16.0f } << bullet << L"CPU usage (%): ";
-    event.text << ColoredText{ InkGrade::Muted, L"Single-core utilization by this specific process.\n" };
-    event.text << Space{ 16.0f } << bullet << L"Time (ms): ";
-    event.text << ColoredText{ InkGrade::Muted, L"Measured time to render the scene to a bitmap.\n" };
-    event.text << Space{ 16.0f } << bullet << L"draw: ";
-    event.text << ColoredText{ InkGrade::Muted, L"What that time alone would allow, as 1000/Time.\n" };
-    event.text << Space{ 16.0f } << bullet << L"FPS: ";
-    event.text << ColoredText{
-        InkGrade::Muted,
-        L"The rate frames actually arrived at, measured from one to the next"
-    };
-    event.text << L"." << VSpace{ 18.0f } << k_endLine;
-    event.text << StyledText{ TextStyles::Section, L"Note:\n" };
-    event.text << Space{ 18.0f } << (appContext().usingGpu() ? k_drawnOnGpu : k_drawnOnCpu)
-        << k_endLine;
-    if (appContext().gpuAvailable())
-    {
-        event.text << Space{ 18.0f } << L"Change the "
-            << LinkText{ L"millscene://settings#graphics-backend", L"graphics backend in Settings" }
-            << L"."
-            << k_endLine;
-    }
-    event.text << Space{ 18.0f } << L"The gap between " << SizedText{ 20.0f, L"draw" };
-    event.text << L" and " << SizedText{ 20.0f, L"FPS" } << L" is everything a frame waits on\n";
-    event.text << Space{ 18.0f } << L"that the scene is not: the rest of the form, the copy to the screen,\n";
-    event.text << Space{ 18.0f } << L"and whatever pace the display server keeps.\n";
-    event.text << Space{ 18.0f } << L"The chart shows both - the filled area is FPS, the line over it draw.\n";
-    event.text << Space{ 18.0f } << L"Time, draw and FPS are read over the two seconds the chart spans.";
 }
 
 // **The bars follow the state and not the request**: a compositor may put the window fullscreen

@@ -18,11 +18,14 @@ import ClaFi.Controls.Panel;
 import ClaFi.Icons.DotMark;
 
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.TextEngine.Types;
 
 import ClaFi.StdLib;
 
@@ -254,5 +257,58 @@ namespace MillScene_App
         {
             addChoice(lightningText(lightning), &PathArt::SceneWeather::lightning, lightning);
         }
+    }
+
+    void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)
+    {
+        event.placement = FormPlacement::BottomLeft;
+        const InTextIcon bullet{ 0.0f, 18.0f, [](DrawIconEvent& icon) {
+            FloatPoint center = icon.iconCenter();
+            center.x -= icon.scaleF(10.0f);
+            icon.canvas().fillCircle(center, icon.scaleF(3.0f), icon.textRgb(InkGrade::Strongest));
+        } };
+
+        Text& text = event.text;
+        text.clear();
+        text << StyledText{ TextStyles::Section, L"Performance Metrics" } << k_endLine;
+        text << TextIndent{ 18.0f } << bullet << BoldText{ L"pix:" }
+            << L" Scene resolution (width \u00D7 height)." << k_endLine;
+        text << bullet << BoldText{ L"CPU:" }
+            << L" Processor usage by this app relative to a single core "
+            << L"(can exceed 100% when using multiple threads)." << k_endLine;
+        text << bullet << BoldText{ L"ms:" }
+            << L" Average time to draw a single frame." << k_endLine;
+        text << bullet << BoldText{ L"draw:" }
+            << L" Maximum potential frame rate based on draw time alone ("
+            << StyledText{ TextStyles::Code, L"1000 \u00F7 ms" } << L")." << k_endLine;
+        text << bullet << BoldText{ L"FPS:" }
+            << L" Actual frame rate measured by the app." << VSpace{ 18.0f } << k_endLine;
+
+        text << TextIndent{ 0.0f } << StyledText{ TextStyles::Section, L"Note:" } << k_endLine;
+        text << TextIndent{ 18.0f } << bullet;
+        if (appContext().usingGpu())
+        {
+            text << ItalicText{ L"(GPU mode)" } << L" Rendered on your " << BoldText{ L"GPU" } << L".";
+        }
+        else
+        {
+            text << ItalicText{ L"(CPU mode)" } << L" Most drawing uses a "
+                << BoldText{ L"single CPU thread" }
+                << L". The Earth globe, Comet fog, and large water reflections can use multiple cores.";
+        }
+        if (appContext().gpuAvailable())
+        {
+            text << L" You can switch the "
+                << LinkText{ L"millscene://settings#graphics-backend", BoldText{ L"graphics backend" }, L" in Settings" }
+                << L".";
+        }
+        text << VSpace{ 18.0f } << k_endLine;
+
+        text << TextIndent{ 0.0f } << StyledText{ TextStyles::Section, L"Reading the Chart (Last 2 Seconds):" }
+            << k_endLine;
+        text << L"The " << BoldText{ L"filled area" } << L" is your actual " << BoldText{ L"FPS" }
+            << L", and the " << BoldText{ L"line above it" } << L" is your potential "
+            << BoldText{ L"draw" } << L" rate. A gap can reflect time spent drawing the rest of the UI, "
+            << L"copying the frame to the screen, or matching your monitor's refresh rate.";
     }
 }
