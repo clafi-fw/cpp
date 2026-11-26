@@ -130,7 +130,7 @@ namespace ClaFi
             && !after.has_value();
         m_records.push(Record{
             .kind = kind,
-            .change = {
+            .change = Change{
                 .start = start,
                 .removed = std::move(removed),
                 .inserted = inserted,
@@ -144,6 +144,18 @@ namespace ClaFi
         return landing(*m_records.newestStep());
     }
 
+    void TextHistory::recordSelection(const Text& text, const Text& what,
+        const EditSelection& before, const EditSelection& after)
+    {
+        if (!inSync(text))
+        {
+            clear();
+        }
+        m_textSize = text.plainText().size();
+        m_records.push(Record{ .what = what, .before = before, .after = after }, false);
+        m_takesAutomatic = false;
+    }
+
     std::optional<EditSelection> TextHistory::undo(ControlText& text, const std::size_t steps)
     {
         breakRun();
@@ -152,10 +164,12 @@ namespace ClaFi
         if (steps == 0 || steps > m_records.undoDepth())
             return {};
 
-        for (std::size_t i = 0; i != steps; ++i)
-            revert(text, m_records.undoStep(i));
         const EditSelection result = m_records.undoStep(steps - 1).before;
-        m_records.back(steps);
+        for (std::size_t i = 0; i != steps; ++i)
+        {
+            revert(text, *m_records.newestStep());
+            m_records.back(1);
+        }
         m_textSize = text.plainText().size();
         return result;
     }
@@ -203,7 +217,7 @@ namespace ClaFi
     {
         if (record.after.has_value())
             return record.after.value();
-        const Change& change = record.change;
+        const Change& change = record.change.value();
         const std::size_t caretPos = change.start + change.inserted.plainText().size();
         return {
             .range = { caretPos, 0 },
@@ -215,13 +229,13 @@ namespace ClaFi
     bool TextHistory::joins(const Record& last, const EditKind kind, const std::size_t start,
         const Text& removed, const Text& inserted)
     {
-        if (kind != last.kind)
+        if (kind != last.kind || !last.change)
             return false;
 
         const std::wstring& newRemoved = removed.plainText();
         const std::wstring& newInserted = inserted.plainText();
-        const std::wstring& runRemoved = last.change.removed.plainText();
-        const std::wstring& runInserted = last.change.inserted.plainText();
+        const std::wstring& runRemoved = last.change->removed.plainText();
+        const std::wstring& runInserted = last.change->inserted.plainText();
 
         switch (kind)
         {
@@ -230,7 +244,7 @@ namespace ClaFi
             // a selection written over is a boundary of the user's own.
             if (!newRemoved.empty() || newInserted.empty() || runInserted.empty())
                 return false;
-            if (start != last.change.start + runInserted.size())
+            if (start != last.change->start + runInserted.size())
                 return false;
             return !endsRun(runInserted.back(), newInserted.front());
 
@@ -239,7 +253,7 @@ namespace ClaFi
             // step ends exactly where the run so far begins.
             if (!newInserted.empty() || newRemoved.empty() || runRemoved.empty())
                 return false;
-            if (start + newRemoved.size() != last.change.start)
+            if (start + newRemoved.size() != last.change->start)
                 return false;
             return !endsRun(runRemoved.front(), newRemoved.back());
 
@@ -248,7 +262,7 @@ namespace ClaFi
             // step of the run starts at the same position.
             if (!newInserted.empty() || newRemoved.empty() || runRemoved.empty())
                 return false;
-            if (start != last.change.start)
+            if (start != last.change->start)
                 return false;
             return !endsRun(runRemoved.back(), newRemoved.front());
 
@@ -263,7 +277,7 @@ namespace ClaFi
         switch (record.kind)
         {
         case EditKind::Typing:
-            record.change.inserted << inserted;
+            record.change->inserted << inserted;
             break;
 
         case EditKind::DeletingBack:
@@ -272,14 +286,14 @@ namespace ClaFi
                 // before everything the run has taken so far, so the change's start moves back
                 // with it and what came out goes in front.
                 Text merged = removed;
-                merged << record.change.removed;
-                record.change.removed = std::move(merged);
-                record.change.start = start;
+                merged << record.change->removed;
+                record.change->removed = std::move(merged);
+                record.change->start = start;
                 break;
             }
 
         case EditKind::DeletingForward:
-            record.change.removed << removed;
+            record.change->removed << removed;
             break;
 
         default:
@@ -287,26 +301,45 @@ namespace ClaFi
         }
     }
 
-    // What an edit took out goes back as it was, every run in the look it had.
-    void TextHistory::revert(ControlText& text, const Record& record)
+    void TextHistory::Change::revert(ControlText& text)
     {
-        for (const Change& change : record.automatic | std::views::reverse)
+        const TextRange range{ start, inserted.plainText().size() };
+        // A typing run can acquire formatting from characters earlier in the same step.
+        inserted = text.selectedText(range);
+        text.restoreText(range, removed, startParagraphLook);
+    }
+
+    void TextHistory::Change::reapply(ControlText& text) const
+    {
+        const std::optional<ParagraphLook> look = startParagraphLook
+            ? std::optional{ inserted.paragraphLookAt(0) } : std::nullopt;
+        text.restoreText({ start, removed.plainText().size() }, inserted, look);
+    }
+
+    void TextHistory::revert(ControlText& text, Record& record)
+    {
+        if (!record.change)
         {
-            text.restoreText({ change.start, change.inserted.plainText().size() }, change.removed,
-                change.startParagraphLook);
+            return;
         }
-        const Change& change = record.change;
-        text.restoreText({ change.start, change.inserted.plainText().size() }, change.removed,
-            change.startParagraphLook);
+        for (Change& change : record.automatic | std::views::reverse)
+        {
+            change.revert(text);
+        }
+        record.change->revert(text);
     }
 
     void TextHistory::reapply(ControlText& text, const Record& record)
     {
-        const Change& change = record.change;
-        text.replaceText({ change.start, change.removed.plainText().size() }, change.inserted);
+        if (!record.change)
+        {
+            return;
+        }
+        record.change->reapply(text);
         for (const Change& automatic : record.automatic)
-            text.replaceText({ automatic.start, automatic.removed.plainText().size() },
-                automatic.inserted);
+        {
+            automatic.reapply(text);
+        }
     }
 
     void TextHistory::writeStep(const Record& record, Text& text)
@@ -316,8 +349,13 @@ namespace ClaFi
             text << record.what;
             return;
         }
-        const bool typed = !record.change.inserted.empty();
-        const Text& shown = typed ? record.change.inserted : record.change.removed;
+        if (!record.change)
+        {
+            text << L"Change typing style";
+            return;
+        }
+        const bool typed = !record.change->inserted.empty();
+        const Text& shown = typed ? record.change->inserted : record.change->removed;
         text << (typed ? L"Type " : L"Delete ");
         text << ColoredText{ InkWell::accentInk(), quotedText(shown.plainText(), k_quotedChars) };
     }

@@ -21,6 +21,7 @@ import ClaFi.Core.TextEngine.History;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
+import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -351,11 +352,12 @@ namespace SeeDocs_App::Ui
 
     template<typename Value>
     void ArticleEditor::toggle(std::optional<Value> TextStyle::* field, const Value enabled,
-        const Value normal)
+        const Value normal, const std::wstring_view what)
     {
         const TextRange range = formatRange();
-        const TextStyle* base = text().styles().find(m_typing.style);
-        const Value* pending = m_typing.fields.stated(field);
+        const TextLayer& typing = typingStyle();
+        const TextStyle* base = text().styles().find(typing.style);
+        const Value* pending = typing.fields.stated(field);
         if (!pending && base)
             pending = base->stated(field);
         bool active = false;
@@ -375,23 +377,25 @@ namespace SeeDocs_App::Ui
         }
         TextLayer change;
         change.fields.*field = active ? normal : enabled;
-        format(change);
+        format(change, Text{ what });
     }
 
     void ArticleEditor::toggleBold()
     {
-        toggle(&TextStyle::fontWeight, FontWeight::Bold, FontWeight::Normal);
+        toggle(&TextStyle::fontWeight, FontWeight::Bold, FontWeight::Normal, L"Toggle bold");
     }
 
     void ArticleEditor::toggleItalic()
     {
-        toggle(&TextStyle::fontStyle, FontStyle::Italic, FontStyle::Normal);
+        toggle(&TextStyle::fontStyle, FontStyle::Italic, FontStyle::Normal, L"Toggle italic");
     }
 
     std::wstring ArticleEditor::currentStyle() const
     {
-        if (!m_typing.style.empty())
-            return m_typing.style;
+        if (!typingStyle().style.empty())
+        {
+            return typingStyle().style;
+        }
         const TextRange range = formatRange();
         if (!range.length)
             return std::wstring{ TextStyles::Body };
@@ -422,7 +426,7 @@ namespace SeeDocs_App::Ui
         else
         {
             // The style's name samples the next words at a bare caret.
-            TextLayer typing = m_typing;
+            TextLayer typing = typingStyle();
             typing.style = name;
             const Text sample{ text().styles(), ScopedText<const std::wstring_view&>{ typing, name } };
             m_preview->replaceText(range, sample);
@@ -450,29 +454,39 @@ namespace SeeDocs_App::Ui
 
     void ArticleEditor::applyStyle(const std::wstring_view name)
     {
-        if (text().styles().find(name))
-            format(TextLayer{ .style = std::wstring{ name } });
+        if (text().styles().find(name) && currentStyle() != name)
+        {
+            const Text what{ L"Apply style ", ColoredText{ InkWell::accentInk(), name } };
+            format(TextLayer{ .style = std::wstring{ name } }, what);
+        }
     }
 
-    void ArticleEditor::format(const TextLayer& change)
+    void ArticleEditor::format(const TextLayer& change, const Text& what)
     {
         trySetFocus();
         const TextRange range = selection();
         if (!range.length)
         {
+            TextLayer typing = typingStyle();
             if (!change.style.empty())
-                m_typing.style = change.style;
+            {
+                typing.style = change.style;
+            }
             if (change.fields.fontWeight)
-                m_typing.fields.fontWeight = change.fields.fontWeight;
+            {
+                typing.fields.fontWeight = change.fields.fontWeight;
+            }
             if (change.fields.fontStyle)
-                m_typing.fields.fontStyle = change.fields.fontStyle;
-            m_typingAt = range.start;
+            {
+                typing.fields.fontStyle = change.fields.fontStyle;
+            }
+            setTypingStyle(typing, what);
             return;
         }
         const EditSelection landing{ .range = range, .caretOnLeft = caretPos() == range.start };
         EditKind kind = EditKind::Replace;
         formatRuns(text(), range, change, [&](const TextRange run, const Text& formatted) {
-            applyEdit(run, formatted, kind, {}, landing);
+            applyEdit(run, formatted, kind, what, landing);
             kind = EditKind::Automatic;
         });
     }
@@ -492,35 +506,10 @@ namespace SeeDocs_App::Ui
         TextBox::editModeKeyDown(event);
     }
 
-    void ArticleEditor::caretMoved()
-    {
-        if (m_typingAt && (selection().length || *m_typingAt != caretPos()))
-        {
-            m_typing = {};
-            m_typingAt.reset();
-        }
-        TextBox::caretMoved();
-    }
-
     void ArticleEditor::textEdited()
     {
         clearStylePreview();
-        m_typing = {};
-        m_typingAt.reset();
         TextBox::textEdited();
-    }
-
-    void ArticleEditor::charPress(CharPressEvent& event)
-    {
-        if (!m_typingAt || *m_typingAt != caretPos() || selection().length
-            || (event.character() != Keys::Return && !std::iswprint(event.character())))
-        {
-            TextBox::charPress(event);
-            return;
-        }
-        const wchar_t character = event.character() == Keys::Return ? k_endLine : event.character();
-        const Text inserted{ text().styles(), ScopedText<const wchar_t&>{ m_typing, character } };
-        applyEdit(selection(), inserted, EditKind::Typing);
     }
 
     StackPanel& addArticleEditor(SingleSelectionStackView& parent, Panel& header,

@@ -473,7 +473,9 @@ new paragraph. Select any stretch of text, including across paragraphs, and use 
 **Style** to format it. At a bare caret the same buttons set the format for typing. Ctrl+B and
 Ctrl+I also toggle bold and italic. The Style list shows each name in its own style. Hover
 over a choice to preview it on the selection or see a sample at the caret. Pick to apply it, or
-press Escape to dismiss the preview. Only an applied edit enters the article's history.
+press Escape to dismiss the preview. Applying a style adds one step named for the style,
+including at a bare caret. Undoing that step restores the previous formatting on the selection
+or the previous style for typing.
 **Undo** and **Redo** each take one step. Their dropdown arrows let you choose several steps.
 
 **Save article** writes the Text under the project's `articles` folder. For example, the

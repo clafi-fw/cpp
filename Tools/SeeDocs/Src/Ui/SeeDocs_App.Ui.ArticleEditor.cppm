@@ -28,18 +28,15 @@ namespace SeeDocs_App::Ui
     protected:
         void adjustText(ClaFi::AdjustTextEvent&) const override;
         void editModeKeyDown(ClaFi::KeyDownEvent&) override;
-        void charPress(ClaFi::CharPressEvent&) override;
-        void caretMoved() override;
         void textEdited() override;
     private:
         template<typename Value>
-        void toggle(std::optional<Value> ClaFi::TextStyle::*, Value enabled, Value normal);
+        void toggle(std::optional<Value> ClaFi::TextStyle::*, Value enabled, Value normal,
+            std::wstring_view what);
         [[nodiscard]] ClaFi::TextRange formatRange() const;
-        void format(const ClaFi::TextLayer&);
+        void format(const ClaFi::TextLayer&, const ClaFi::Text& what);
     private:
         std::optional<ClaFi::Text> m_preview{};
-        ClaFi::TextLayer m_typing{};
-        std::optional<std::size_t> m_typingAt{};
     };
 
     export ClaFi::Controls::StackPanel& addArticleEditor(ClaFi::Controls::SingleSelectionStackView&,

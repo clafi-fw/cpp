@@ -471,6 +471,14 @@ both through <code>restorableText</code> and <code>restoreText</code>: a step ke
 removed, and an undo restores it exactly, every run in the style and every paragraph in the look it
 had.</p>
 
+<p>A <code>TextBox</code> subclass can call <code>setTypingStyle(layer, name)</code> at a bare
+caret. The name appears in the undo list. The next character uses the layer, and moving the caret
+to a different position clears it. Undo and redo restore the caret and its typing style together.
+A change to the typing style alone leaves the document untouched. Editors using
+<code>TextHistory</code> directly can record that step with
+<code>recordSelection(text, name, before, after)</code>. Each <code>EditSelection</code> carries
+the editor's typing style index. Zero means the typed text inherits its surroundings.</p>
+
 <p><strong>Inserted words take the style of the position where they go.</strong> The inserted text
 is resolved under that style: any field the inserted text states itself takes precedence, and the style supplies
 the fields it leaves unstated.</p>

@@ -27,6 +27,7 @@ namespace ClaFi
         TextStyle fields{}; // stated over that style, itself named none and based on none
         std::wstring link{};
         std::wstring anchor{};
+        bool operator==(const TextLayer&) const = default;
     };
 
     // Words a wrapper lays a style, a link or an anchor over. See TextEngine-Types#scopedtext

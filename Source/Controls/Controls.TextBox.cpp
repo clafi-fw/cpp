@@ -13,7 +13,9 @@ import ClaFi.Core.Transfer.Clipboard;
 import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.TextEngine;
+import ClaFi.Core.TextEngine.History;
 import ClaFi.Core.TextEngine.Layout;
+import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
@@ -92,24 +94,16 @@ namespace ClaFi::Controls
     {
         if (m_readOnly == ReadOnly::Yes)
             return;
-        const std::optional<EditSelection> selection = m_history.undo(text(), steps);
-        if (!selection.has_value())
-            return;
-        forgetPlaces();
-        applySelection(selection.value());
-        textEdited();
+        const TextStamp before = text().stamp();
+        finishHistoryWalk(m_history.undo(text(), steps), before);
     }
 
     void TextBox::redo(const std::size_t steps)
     {
         if (m_readOnly == ReadOnly::Yes)
             return;
-        const std::optional<EditSelection> selection = m_history.redo(text(), steps);
-        if (!selection.has_value())
-            return;
-        forgetPlaces();
-        applySelection(selection.value());
-        textEdited();
+        const TextStamp before = text().stamp();
+        finishHistoryWalk(m_history.redo(text(), steps), before);
     }
 
     bool TextBox::goToAnchor(std::wstring_view name)
@@ -550,6 +544,36 @@ namespace ClaFi::Controls
         m_textAtEntry = {};
     }
 
+    const TextLayer& TextBox::typingStyle() const
+    {
+        static const TextLayer inherited{};
+        return m_typingStyle ? m_typingStyles[m_typingStyle - 1] : inherited;
+    }
+
+    void TextBox::setTypingStyle(const TextLayer& style, const Text& what)
+    {
+        if (m_readOnly == ReadOnly::Yes || selection().length || style == typingStyle())
+        {
+            return;
+        }
+        const EditSelection before = currentEditSelection();
+        EditSelection after = before;
+        after.range = { caretPos(), 0 };
+        after.typingStyle = 0;
+        if (style != TextLayer{})
+        {
+            const auto found = std::ranges::find(m_typingStyles, style);
+            after.typingStyle = static_cast<std::size_t>(found - m_typingStyles.begin()) + 1;
+            if (found == m_typingStyles.end())
+            {
+                m_typingStyles.push_back(style);
+            }
+        }
+        m_history.recordSelection(text(), what, before, after);
+        applySelection(after);
+        caretMoved();
+    }
+
     void TextBox::connectEditActions()
     {
         // Answered here rather than in nestedKeyDown, so that the shortcut and a menu item carrying
@@ -793,6 +817,31 @@ namespace ClaFi::Controls
     {
         m_backPlaces.clear();
         m_forwardPlaces.clear();
+    }
+
+    EditSelection TextBox::currentEditSelection() const
+    {
+        return { m_editProps.selRange, m_editProps.caretOnLeft, m_editProps.affinityTrailing,
+            m_typingStyle };
+    }
+
+    void TextBox::finishHistoryWalk(const std::optional<EditSelection>& selection,
+        const TextStamp before)
+    {
+        if (!selection)
+        {
+            return;
+        }
+        applySelection(*selection);
+        if (text().stamp() == before)
+        {
+            scrollIntoViewOnAlign();
+            caretMoved();
+            return;
+        }
+        m_pendingEdit.reset();
+        forgetPlaces();
+        textEdited();
     }
 
     void TextBox::invalidateEditActions()

@@ -16,6 +16,7 @@ namespace ClaFi
         TextRange range{};
         bool caretOnLeft{};
         bool affinityTrailing{};
+        std::size_t typingStyle{}; // the editor's typing style index, zero to inherit
     };
 
     // What made an edit, which decides whether it joins the one before it. See TextEngine-Types
@@ -40,6 +41,9 @@ namespace ClaFi
         [[nodiscard]] EditSelection apply(ControlText&, EditKind, const TextRange& range,
             const Text& inserted, const Text& what, const EditSelection& before,
             const std::optional<EditSelection>& after = std::nullopt);
+        // Records a caret change that leaves the document untouched.
+        void recordSelection(const Text&, const Text& what, const EditSelection& before,
+            const EditSelection& after);
         // Puts the text back the way that many steps found it, and answers where the caret stood
         // before the oldest of them. Empty where the history does not reach.
         [[nodiscard]] std::optional<EditSelection> undo(ControlText&, std::size_t steps);
@@ -64,6 +68,8 @@ namespace ClaFi
             Text inserted{};
             // The look the paragraph at start had, where the edit replaced it.
             std::optional<ParagraphLook> startParagraphLook{};
+            void revert(ControlText&);
+            void reapply(ControlText&) const;
         };
 
         using Changes = std::vector<Change>;
@@ -72,7 +78,7 @@ namespace ClaFi
         struct Record
         {
             EditKind kind{ EditKind::Replace };
-            Change change{};
+            std::optional<Change> change{};
             Changes automatic{};   // in the order they were made
             Text what{};           // the step's name, where its caller gave one
             EditSelection before{};
@@ -100,7 +106,7 @@ namespace ClaFi
             const Text& removed, const Text& inserted);
         static void mergeInto(Record&, std::size_t start, const Text& removed,
             const Text& inserted);
-        static void revert(ControlText&, const Record&);
+        static void revert(ControlText&, Record&);
         static void reapply(ControlText&, const Record&);
         // The step's name, or what it did to the text. See TextEngine-Types#step-names
         static void writeStep(const Record&, Text&);

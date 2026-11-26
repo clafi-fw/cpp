@@ -224,6 +224,8 @@ namespace ClaFi::Controls
         // is called after what it did to the text.
         void applyEdit(TextRange range, const Text& inserted, EditKind, const Text& what = {},
             const std::optional<EditSelection>& landing = std::nullopt);
+        [[nodiscard]] const TextLayer& typingStyle() const;
+        void setTypingStyle(const TextLayer&, const Text& what);
         // Where Home takes a caret with Ctrl up: the start of the row it stands on.
         [[nodiscard]] virtual std::size_t rowHome(CaretHit) const;
         // A paste has gone in over that range of the text, as one edit of its own.
@@ -281,8 +283,10 @@ namespace ClaFi::Controls
         void forgetPlaces();
         // setSelection for a key, keeping the column a run of vertical presses remembers.
         void setSelectionKeepingColumn(std::size_t otherPos, std::size_t caretPos);
+        [[nodiscard]] EditSelection currentEditSelection() const;
         // Puts the caret where an undone or redone step left it.
         void applySelection(const EditSelection&);
+        void finishHistoryWalk(const std::optional<EditSelection>&, TextStamp before);
         // Emits CaretMoveEvent. Both of the tails end here: an edit moves the caret as surely
         // as an arrow key does, and a listener has the same question either way.
         void announceCaretMove();
@@ -302,6 +306,9 @@ namespace ClaFi::Controls
         // Deltas, not snapshots - see TextHistory. It holds no reference to the box's text, so
         // it may stand anywhere among these members.
         TextHistory m_history;
+        std::vector<TextLayer> m_typingStyles{}; // history indices survive a reallocation
+        std::size_t m_typingStyle{};
+        std::size_t m_typingStyleAt{};
         UiTimer m_caretTimer;
         // Where the box stood before each jump, newest last, and after each step back.
         Places m_backPlaces;
@@ -627,7 +634,15 @@ namespace ClaFi::Controls
         const EditKind kind = range.length
             ? EditKind::Replace
             : EditKind::Typing;
-        applyEdit(range, Text{ sw }, kind);
+        if (m_typingStyle && !range.length && m_typingStyleAt == range.start)
+        {
+            const Text inserted{ text().styles(), ScopedText<std::wstring_view&>{ typingStyle(), sw } };
+            applyEdit(range, inserted, kind);
+        }
+        else
+        {
+            applyEdit(range, Text{ sw }, kind);
+        }
     }
 
     void TextBox::textEdited()
@@ -647,6 +662,10 @@ namespace ClaFi::Controls
 
     void TextBox::caretMoved()
     {
+        if (m_typingStyle && (selection().length || caretPos() != m_typingStyleAt))
+        {
+            m_typingStyle = 0;
+        }
         m_history.breakRun();
         restartCaretBlink();
         // Ahead of the announcement, so a listener asking the search over the box is answered from
@@ -672,11 +691,7 @@ namespace ClaFi::Controls
         if (m_readOnly == ReadOnly::Yes)
             return;
 
-        const EditSelection before = {
-            m_editProps.selRange,
-            m_editProps.caretOnLeft,
-            m_editProps.affinityTrailing,
-        };
+        const EditSelection before = currentEditSelection();
 
         // What the text is about to have done to it, clamped the way replaceText clamps it, so the
         // layout is told the edit that happened rather than the one that was asked for.
@@ -864,6 +879,8 @@ namespace ClaFi::Controls
         m_editProps.selRange = selection.range;
         m_editProps.caretOnLeft = selection.caretOnLeft;
         m_editProps.affinityTrailing = selection.affinityTrailing;
+        m_typingStyle = selection.typingStyle;
+        m_typingStyleAt = selection.range.start;
     }
 
     void TextBox::announceCaretMove()
