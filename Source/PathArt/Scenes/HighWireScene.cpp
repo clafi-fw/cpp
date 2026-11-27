@@ -19,9 +19,32 @@ namespace ClaFi::PathArt
 
         constexpr float k_cameraMargin{ 1.0f / 32 };
         constexpr float k_viewFraction{ .70f };
+        constexpr float k_viewLeft{ .17f };
+        constexpr float k_sunRadius{ 34 };
+        constexpr float k_groundShadowSampleRadius{ .8f * k_sunRadius };
+        // Paired samples cover the sun's disc from its lower rim to its upper rim.
+        constexpr std::array<FloatPoint, 12> k_sunDiscSamples{ {
+            { .20f, .89f }, { -.54f, .66f }, { .67f, .51f }, { -.13f, .38f },
+            { -.86f, .24f }, { .38f, .10f }, { -.38f, -.10f }, { .86f, -.24f },
+            { .13f, -.38f }, { -.67f, -.51f }, { .54f, -.66f }, { -.20f, -.89f }
+        } };
 
         constexpr std::array<float, 5> k_buildingDepths{ 0.0f, 0.16f, 0.36f, 0.67f, 1.12f };
         constexpr float k_horizonParallax{ 0.36f };
+        constexpr float k_tunnelDepth{ std::midpoint(k_buildingDepths[0], k_buildingDepths[1]) };
+        constexpr float k_roadHalfWidth{ 95 };
+        constexpr float k_atticHeight{ 9 };
+        constexpr Color k_farBankWater{ 0xFFDCB397 };
+        constexpr Color k_nearBankWater{ 0xFFC6A48F };
+        constexpr float k_riverReflection{ .84f };
+        constexpr Color k_wallShadow{ 0xFF3F3A50 };
+        constexpr float k_chimneyHeight{ 17 };
+        constexpr float k_cellTowerHeight{ 75 };
+        constexpr float k_cellTowerSetback{ .36f };
+        constexpr std::size_t k_cellTowerLayer{ 3 };
+        constexpr float k_dormerHalfWidth{ 4 };
+        constexpr float k_dormerRidgeHeight{ 12.2f };
+        constexpr float k_tunnelDarkY{ -36 };
 
         FloatPoint cameraTravel(const FloatPoint size)
         {
@@ -62,24 +85,31 @@ namespace ClaFi::PathArt
         struct Avenue
         {
             SceneFrame frame;
+            FloatRect sceneryBounds;
             float halfWidth;
             float height;
             float horizon;
             float roadHalfWidth;
             float scale;
 
-            [[nodiscard]] FloatPoint wireAnchor(int side) const;
+            [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
+            [[nodiscard]] float tunnelBackDepth() const;
         };
 
-        FloatPoint Avenue::wireAnchor(const int side) const
+        FloatPoint Avenue::anchorAt(const int side, const float centerHeightFraction) const
         {
             const float along = side < 0 ? -0.91f : 0.94f;
-            return { along * halfWidth, height * (0.465f - 0.045f * along * along) };
+            return { along * halfWidth, height * (centerHeightFraction - 0.045f * along * along) };
+        }
+
+        float Avenue::tunnelBackDepth() const
+        {
+            const float portalScale = k_tunnelDepth * roadHalfWidth / k_roadHalfWidth;
+            return k_tunnelDepth + k_tunnelDarkY * portalScale / (height - horizon);
         }
 
         Avenue avenueIn(const SceneFrame& frame)
         {
-            constexpr float k_viewLeft{ 0.17f };
             constexpr float k_viewTop{ 0.08f };
             // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
             const float viewportWidth = frame.width / (1 + 2 * k_cameraMargin);
@@ -87,11 +117,17 @@ namespace ClaFi::PathArt
             const float scale = std::min(viewportWidth / 510, viewportHeight / 670);
             const float width = viewportWidth / scale;
             const float height = viewportHeight / scale;
+            const FloatRect viewport = FloatRect::FromDimensions({ width * (k_viewLeft - .5f), height * k_viewTop },
+                { width * k_viewFraction, height * k_viewFraction });
+            const float sceneScale = scale / k_viewFraction;
+            // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
+            const FloatRect sceneryBounds = cameraBounds(viewport).inflated(1 / sceneScale);
             const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * k_cameraMargin, viewportHeight * k_cameraMargin)
-                * Matrix3x2::Scale(scale / k_viewFraction)
-                * Matrix3x2::Translation(width * (0.5f - k_viewLeft), -height * k_viewTop);
+                * Matrix3x2::Scale(sceneScale)
+                * Matrix3x2::Translation(-viewport.left, -viewport.top);
             return {
-                frame.within(view), width * 0.5f, height, height * 0.645f, std::min(width * 0.205f, 174.0f), scale / k_viewFraction
+                frame.within(view), sceneryBounds, width * 0.5f, height, height * 0.645f,
+                std::min(width * 0.205f, 174.0f), sceneScale
             };
         }
 
@@ -110,88 +146,243 @@ namespace ClaFi::PathArt
             return { 15, avenue.height * .465f - 30 };
         }
 
+        struct ShadowRay
+        {
+            float reachPerHeight;
+            float sideways;
+        };
+
+        ShadowRay shadowRay(const Avenue& avenue, const float casterX, const FloatPoint sunOffset)
+        {
+            const FloatPoint sun = sunPosition(avenue);
+            const float sunHeight = avenue.horizon - sun.y;
+            const float rayHeight = sunHeight - sunOffset.y;
+            return { sunHeight / rayHeight, (sun.x + sunOffset.x - casterX) / rayHeight };
+        }
+
+        struct Building
+        {
+            int side;
+            int index;
+            float back;
+            float front;
+            float curb;
+            float roof;
+            float faceWidth;
+            bool hasCellTower;
+
+            [[nodiscard]] FloatPoint wallPoint(float horizon, float depth, float elevation, float setback) const;
+        };
+
+        FloatPoint Building::wallPoint(const float horizon, const float depth, const float elevation, const float setback) const
+        {
+            return { side * (curb + setback) * depth, horizon + elevation * depth };
+        }
+
+        void forEachBuilding(const Avenue& avenue, const float farDepth, const float nearDepth,
+            const auto& visit)
+        {
+            const float railwayBack = avenue.tunnelBackDepth();
+            constexpr float k_lotSpacing{ 1.045f };
+            constexpr float k_railwayFront{ k_tunnelDepth * k_lotSpacing };
+            for (const int side : { -1, 1 })
+            {
+                const float sideLimit = side < 0 ? -avenue.sceneryBounds.left : avenue.sceneryBounds.right;
+                float back = side < 0 ? 0.06f : 0.07f;
+                const float rowLimit = std::min(sideLimit, avenue.halfWidth);
+                for (int i = 0; back * avenue.roadHalfWidth < rowLimit; ++i)
+                {
+                    const int index = i + (side + 1) * 31;
+                    const float front = back * (1.24f + 0.32f * pseudoRandom(index, 3));
+                    const float wallBack = front <= railwayBack ? back : std::max(back, k_railwayFront);
+                    const float depth = std::midpoint(wallBack, front);
+                    if (depth >= nearDepth)
+                    {
+                        break;
+                    }
+                    if (depth >= farDepth && wallBack < front)
+                    {
+                        const Building building = {
+                            .side = side,
+                            .index = index,
+                            .back = wallBack,
+                            .front = front,
+                            .curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6)),
+                            .roof = 67 - 183 * pseudoRandom(index, 8.7f),
+                            .faceWidth = 125 + 80 * pseudoRandom(index, 11),
+                            .hasCellTower = side < 0 && i == 6
+                        };
+                        // Rooftop fixtures can enter the frame before the walls.
+                        const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight : k_chimneyHeight;
+                        if (wallBack * (building.curb - k_dormerHalfWidth) <= sideLimit
+                            && avenue.horizon + wallBack * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
+                        {
+                            visit(building);
+                        }
+                    }
+                    back = front * k_lotSpacing;
+                }
+            }
+        }
+
+        float skylineY(const Avenue& avenue, const float x)
+        {
+            float y = avenue.horizon - 27;
+            forEachBuilding(avenue, 0, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+                const float distance = x * building.side;
+                if (distance >= building.curb * building.back
+                    && distance <= (building.curb + building.faceWidth) * building.front)
+                {
+                    const float depth = std::min(distance / building.curb, building.front);
+                    y = std::min(y, avenue.horizon + (building.roof - k_atticHeight) * depth);
+                }
+            });
+            return y;
+        }
+
         void drawSkyDetails(const Avenue& avenue)
         {
             const SceneFrame& frame = avenue.frame;
-            const float width = avenue.halfWidth;
-            const float height = avenue.height;
             const FloatPoint sun = sunPosition(avenue);
-            fillDisc(frame, sun, 34, LinearGradient::Simple({ 0, sun.y - 34 }, { 0, sun.y + 34 },
-                0xFFFFF7C8, 0xFFFFE4A1));
-            for (int bank = 0; bank < 9; ++bank)
+            fillDisc(frame, sun, k_sunRadius, LinearGradient::Simple(
+                { 0, sun.y - k_sunRadius }, { 0, sun.y + k_sunRadius }, 0xFFFFF7C8, 0xFFFFE4A1));
+
+            struct CloudBank
             {
-                const float center = width * (2.3f * pseudoRandom(bank, 11) - 1.15f);
-                const float cloudY = height * (0.06f + 0.5f * pseudoRandom(bank, 31));
+                float x;
+                float heightAboveRoof;
+            };
+            constexpr CloudBank k_cloudBanks[] = {
+                { -371, 12 }, { -294, 100 }, { -207, 60 }, { -126, 174 }, { -38, 60 },
+                { 68, 16 }, { 159, 147 }, { 266, 20 }, { 374, 134 }
+            };
+            // The left edge is nearer to the avenue center. Leave room for the wisp tips and camera roll.
+            const float cloudScale = std::min(1.0f, avenue.halfWidth * (1 - 2 * k_viewLeft) / 550);
+            for (int bank = 0; bank < std::ssize(k_cloudBanks); ++bank)
+            {
+                const CloudBank& placement = k_cloudBanks[bank];
+                const float center = placement.x * cloudScale;
+                const float cloudY = skylineY(avenue, center) - placement.heightAboveRoof;
+                const SceneFrame cloud = frame.within(Matrix3x2::Translation(center, cloudY)
+                    * Matrix3x2::Scale(cloudScale));
                 for (int i = 0; i < 15; ++i)
                 {
                     const int seed = bank * 23 + i;
-                    const float offset = 160 * (pseudoRandom(seed, 1) - 0.5f);
-                    const float x = center + offset;
-                    const float y = cloudY - offset * 0.12f + 13 * pseudoRandom(seed, 2);
+                    const float x = 160 * (pseudoRandom(seed, 1) - 0.5f);
+                    const float y = 13 * pseudoRandom(seed, 2);
                     const float length = 11 + 61 * pseudoRandom(seed, 4.9f);
                     const float thickness = 1.0f + 4.3f * pseudoRandom(seed, 9.1f);
                     PixelPath wisp;
-                    wisp.moveTo(x - length, y + thickness);
+                    wisp.moveTo(x - length, y);
                     wisp.quadTo({ x - length * 0.38f, y }, { x - length * 0.15f, y - thickness });
-                    wisp.quadTo({ x, y - thickness * 2.5f }, { x + length * 0.21f, y - thickness * 1.4f });
-                    wisp.quadTo({ x + length * 0.46f, y - thickness * 2.3f }, { x + length, y - thickness * 2 });
-                    wisp.cubicTo({ x + length * 0.32f, y - thickness }, { x, y + thickness },
-                        { x - length, y + thickness });
+                    wisp.quadTo({ x, y - thickness * 2 }, { x + length * 0.21f, y - thickness * 0.6f });
+                    wisp.quadTo({ x + length * 0.46f, y - thickness }, { x + length, y });
+                    wisp.cubicTo({ x + length * 0.32f, y }, { x, y + thickness * 1.5f }, { x - length, y });
                     wisp.close();
-                    fillShape(frame, wisp, LinearGradient::Simple({ 0, y - thickness * 2 }, { 0, y + thickness },
+                    fillShape(cloud, wisp, LinearGradient::Simple({ 0, y - thickness * 2 }, { 0, y + thickness },
                         0x48FFE2B3, 0x1ABC8491));
                 }
             }
         }
 
+        constexpr std::array<float, 2> k_skylineSpacing{ 11, 18 };
+
+        void addDistantRoof(PixelPath& roofs, const int layer, const int lot, const float horizon, const float bottom,
+            const auto& project)
+        {
+            const float spacing = k_skylineSpacing[layer];
+            const int index = lot + 1500 * (layer + 1);
+            const float x = lot * spacing;
+            const float lift = 6 + (17 + 11 * layer) * pseudoRandom(index, 1.8f);
+            const float top = horizon + layer * 6 - lift;
+            const auto at = [&](const float across, const float y) -> FloatPoint {
+                return project(FloatPoint{ x + spacing * across, y });
+            };
+            addQuad(roofs, at(0, top), at(1, top), at(1, bottom), at(0, bottom));
+            if (pseudoRandom(index, 4.0f) > 0.62f)
+            {
+                roofs.moveTo(at(0.19f, top));
+                roofs.lineTo(at(0.33f, top - lift * 0.28f));
+                roofs.lineTo(at(0.48f, top - lift * 0.28f));
+                roofs.lineTo(at(0.52f, top - lift * 0.64f));
+                roofs.lineTo(at(0.57f, top - lift * 0.28f));
+                roofs.lineTo(at(0.76f, top));
+                roofs.close();
+            }
+        }
+
         void drawDistantRoofs(const Avenue& avenue)
         {
-            for (int layer = 0; layer < 2; ++layer)
+            for (int layer = 0; layer < std::ssize(k_skylineSpacing); ++layer)
             {
-                const float spacing = 11.0f + 7 * layer;
+                const float spacing = k_skylineSpacing[layer];
                 const int count = static_cast<int>(std::ceil(avenue.halfWidth / spacing));
+                const int first = std::max(-count, static_cast<int>(std::floor(avenue.sceneryBounds.left / spacing)));
+                const int pastLast = std::min(count + 1, static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
                 const float base = avenue.horizon + layer * 6;
+                const SolidColor masonry{ layer == 0 ? 0xFFDA9D7Fu : 0xFFCA8E74u };
                 PixelPath roofs;
-                for (int i = -count; i <= count; ++i)
+                for (int i = first; i < pastLast; ++i)
                 {
-                    const int index = i + 1500 * (layer + 1);
-                    const float x = i * spacing;
-                    const float lift = 6 + (17 + 11 * layer) * pseudoRandom(index, 1.8f);
-                    const float top = base - lift;
-                    addQuad(roofs, { x, top }, { x + spacing, top }, { x + spacing, base + 9 }, { x, base + 9 });
-                    if (pseudoRandom(index, 4.0f) > 0.62f)
+                    addDistantRoof(roofs, layer, i, avenue.horizon, base + 9, std::identity{});
+                    // Bounded paths keep the skyline within the rasterizer's scanline edge limit on wide views.
+                    if ((i - first + 1) % 96 == 0 || i + 1 == pastLast)
                     {
-                        roofs.moveTo(x + spacing * 0.19f, top);
-                        roofs.lineTo(x + spacing * 0.33f, top - lift * 0.28f);
-                        roofs.lineTo(x + spacing * 0.48f, top - lift * 0.28f);
-                        roofs.lineTo(x + spacing * 0.52f, top - lift * 0.64f);
-                        roofs.lineTo(x + spacing * 0.57f, top - lift * 0.28f);
-                        roofs.lineTo(x + spacing * 0.76f, top);
-                        roofs.close();
+                        fillShape(avenue.frame, roofs, masonry);
+                        roofs.clear();
                     }
                 }
-                fillShape(avenue.frame, roofs, SolidColor{ layer == 0 ? 0xFFDA9D7Fu : 0xFFCA8E74u });
             }
-            for (const float x : { -55.0f, 73.0f })
+            for (const float x : { -90.0f, 73.0f })
             {
-                const float base = avenue.horizon;
-                const float top = base - (x < 0 ? 56.0f : 42.0f);
+                const SceneFrame tower = avenue.frame.within(Matrix3x2::Translation(x, avenue.horizon)
+                    * Matrix3x2::Scale(.70f));
+                const float top = x < 0 ? -56.0f : -42.0f;
                 const SolidColor masonry{ x < 0 ? 0xFFC58C77u : 0xFFBC8575u };
-                fillBox(avenue.frame, { x - 8, top, x + 8, base }, masonry);
-                fillBox(avenue.frame, { x - 11, top, x + 11, top + 3 }, masonry);
+                fillBox(tower, { -8, top, 8, 0 }, masonry);
+                fillBox(tower, { -11, top, 11, top + 3 }, masonry);
                 PixelPath cupola;
-                cupola.moveTo(x - 9, top);
-                cupola.quadTo({ x - 9, top - 7 }, { x - 3, top - 11 });
-                cupola.lineTo(x, top - 21);
-                cupola.lineTo(x + 3, top - 11);
-                cupola.quadTo({ x + 9, top - 7 }, { x + 9, top });
+                cupola.moveTo(-9, top);
+                cupola.quadTo({ -9, top - 7 }, { -3, top - 11 });
+                cupola.lineTo(0, top - 21);
+                cupola.lineTo(3, top - 11);
+                cupola.quadTo({ 9, top - 7 }, { 9, top });
                 cupola.close();
-                fillShape(avenue.frame, cupola, masonry);
+                fillShape(tower, cupola, masonry);
                 for (int arch = -1; arch <= 1; ++arch)
                 {
-                    fillRoundedBox(avenue.frame, { x + arch * 4 - 1, top + 4, x + arch * 4 + 1, top + 11 },
+                    fillRoundedBox(tower, { arch * 4.0f - 1, top + 4, arch * 4.0f + 1, top + 11 },
                         1, SolidColor{ 0xFFC09380 });
                 }
+            }
+        }
+
+        LinearGradient riverGradient(const float farBankY, const float nearBankY)
+        {
+            return LinearGradient::Simple({ 0, farBankY }, { 0, nearBankY }, k_farBankWater, k_nearBankWater);
+        }
+
+        void drawRiverTowerShadow(const SceneFrame& river, const Avenue& avenue, const float riverDepth)
+        {
+            constexpr int k_towerLayer{ 1 };
+            constexpr int k_towerLot{ 0 };
+            constexpr float k_leftSlope{ -1.0f / 8 };
+            constexpr float k_rightSlope{ 2.0f / 7 };
+            const FloatPoint sun = sunPosition(avenue);
+            const float rayOriginX = sun.x + k_leftSlope * (avenue.horizon - sun.y);
+            const LinearGradient shade = LinearGradient::Simple({ 0, 0 }, { 0, riverDepth },
+                0x087F6A70, 0x048C7880);
+            for (const FloatPoint sample : k_sunDiscSamples)
+            {
+                const ShadowRay ray = shadowRay(avenue, rayOriginX, sample * k_groundShadowSampleRadius);
+                PixelPath shadow;
+                addDistantRoof(shadow, k_towerLayer, k_towerLot, 0, 0, [&](const FloatPoint point) -> FloatPoint {
+                    const float reach = -point.y * ray.reachPerHeight;
+                    const float across = point.x / k_skylineSpacing[k_towerLayer] - k_towerLot;
+                    const float spread = across * (k_rightSlope - k_leftSlope);
+                    return { point.x + reach * (spread - ray.sideways), reach };
+                });
+                fillShape(river, shadow, shade);
             }
         }
 
@@ -206,8 +397,21 @@ namespace ClaFi::PathArt
             const float halfAsphalt = bottomDepth * (road + padding.x + road * padding.y / (height - base));
             fillBox(avenue.frame, { -avenue.halfWidth - padding.x, base, avenue.halfWidth + padding.x, bottom },
                 LinearGradient::Simple({ 0, base }, { 0, height }, 0xFFE5A77F, 0xFF9B766E));
+            const float backDepth = avenue.tunnelBackDepth();
+            const float bankY = std::lerp(base, height, backDepth);
+            fillBox(avenue.frame, { -avenue.halfWidth - padding.x, base, avenue.halfWidth + padding.x, bankY },
+                riverGradient(base, bankY));
+            const SceneFrame river = avenue.frame.within(Matrix3x2::Translation(0, base));
+            const float riverDepth = bankY - base;
+            PixelPath water;
+            addQuad(water, { avenue.sceneryBounds.left, 0 }, { avenue.sceneryBounds.right, 0 },
+                { avenue.sceneryBounds.right, riverDepth }, { avenue.sceneryBounds.left, riverDepth });
+            river.canvas.pushClip(water, &river.toCanvas);
+            drawRiverTowerShadow(river, avenue, riverDepth);
+            river.canvas.popClip();
             PixelPath asphalt;
-            addQuad(asphalt, { -2, base }, { 2, base }, { halfAsphalt, bottom }, { -halfAsphalt, bottom });
+            addQuad(asphalt, { -road * backDepth, bankY }, { road * backDepth, bankY },
+                { halfAsphalt, bottom }, { -halfAsphalt, bottom });
             fillShape(avenue.frame, asphalt, LinearGradient{ { 0, base }, { 0, height }, {
                 { 0, 0xFFE3AB80 }, { 0.35f, 0xFFCB9377 }, { 1, 0xFF8D706C }
             } });
@@ -229,10 +433,15 @@ namespace ClaFi::PathArt
             const float base = avenue.horizon;
             const float height = avenue.height;
             const float road = avenue.roadHalfWidth;
+            const float backDepth = avenue.tunnelBackDepth();
             PixelPath sunlitPaving;
             for (int i = 0; i < 380; ++i)
             {
                 const float depth = pseudoRandom(i, 44);
+                if (depth < k_tunnelDepth)
+                {
+                    continue;
+                }
                 const float x = (0.16f + 1.5f * (pseudoRandom(i, 13) - 0.5f)) * road * depth;
                 const float y = base + (height - base) * depth;
                 const float length = (0.6f + 11 * pseudoRandom(i, 4)) * depth;
@@ -247,9 +456,14 @@ namespace ClaFi::PathArt
                 for (float depth = 0.06f; depth < 1.12f; depth *= 1.19f)
                 {
                     const float nearDepth = lane == 0 ? depth * 1.19f : depth * 1.07f;
-                    const float farY = base + (height - base) * depth;
+                    if (nearDepth <= backDepth)
+                    {
+                        continue;
+                    }
+                    const float markDepth = std::max(depth, backDepth);
+                    const float farY = base + (height - base) * markDepth;
                     const float nearY = base + (height - base) * nearDepth;
-                    addQuad(markings, { edge * depth, farY }, { (edge + 1.6f) * depth, farY },
+                    addQuad(markings, { edge * markDepth, farY }, { (edge + 1.6f) * markDepth, farY },
                         { (edge + 1.6f) * nearDepth, nearY }, { edge * nearDepth, nearY });
                 }
             }
@@ -268,41 +482,534 @@ namespace ClaFi::PathArt
             fillShape(ground, markings, SolidColor{ 0x98F8CE9C });
         }
 
-        void drawBuilding(const Avenue& avenue, const int side, const int index,
-            const float back, const float front)
+        void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
         {
-            const float curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6));
-            const float ground = avenue.height - avenue.horizon;
-            const float roof = 67 - 183 * pseudoRandom(index, 8.7f);
-            const auto wall = [&](const float depth, const float elevation, const float setback = 0.0f) {
-                return FloatPoint{ side * (curb + setback) * depth, avenue.horizon + elevation * depth };
+            const float road = avenue.roadHalfWidth;
+            const float curbHeight = .014f * road;
+            const float curbBack = 1.025f * road;
+            const float sidewalkBack = 1.45f * road;
+            PixelPath sidewalks;
+            PixelPath faces;
+            PixelPath caps;
+            PixelPath joints;
+            for (const int side : { -1, 1 })
+            {
+                const auto point = [&](const float depth, const float offset, const float elevation) {
+                    return FloatPoint{ side * offset * depth,
+                        avenue.horizon + (avenue.height - avenue.horizon - elevation) * depth };
+                };
+                const auto addStrip = [&](PixelPath& path, const float innerOffset, const float innerHeight,
+                    const float outerOffset, const float outerHeight) {
+                    addQuad(path, point(k_tunnelDepth, innerOffset, innerHeight), point(1, innerOffset, innerHeight),
+                        point(1, outerOffset, outerHeight), point(k_tunnelDepth, outerOffset, outerHeight));
+                };
+                addStrip(sidewalks, road, curbHeight, sidewalkBack, curbHeight);
+                addStrip(faces, road, 0, road, curbHeight);
+                addStrip(caps, road, curbHeight, curbBack, curbHeight);
+                for (float distance = 1.0f; distance < 1 / k_tunnelDepth; distance += .24f)
+                {
+                    const float depth = 1 / distance;
+                    const float farEdge = 1 / (distance + .008f);
+                    addQuad(joints, point(farEdge, road, curbHeight), point(depth, road, curbHeight),
+                        point(depth, sidewalkBack, curbHeight), point(farEdge, sidewalkBack, curbHeight));
+                }
+            }
+            const FloatPoint farEnd = { 0, std::lerp(avenue.horizon, avenue.height, k_tunnelDepth) };
+            const FloatPoint nearEnd = { 0, avenue.height };
+            fillShape(ground, sidewalks, LinearGradient::Simple(farEnd, nearEnd, 0xFFDCAC91, 0xFFC2A79A));
+            fillShape(ground, faces, LinearGradient::Simple(farEnd, nearEnd, 0xFFBB927E, 0xFF7D6766));
+            fillShape(ground, caps, LinearGradient::Simple(farEnd, nearEnd, 0xFFE1B69A, 0xFFE9C5A5));
+            fillShape(ground, joints, SolidColor{ 0x506D5A5B });
+        }
+
+        void drawIronBalcony(const SceneFrame& frame, const FloatPoint farEnd, const FloatPoint nearEnd,
+            const float depth, const Color sillStone, const Color iron)
+        {
+            const float scale = .30f * depth;
+            const FloatPoint span = nearEnd - farEnd;
+            const float width = std::abs(span.x) / scale;
+            const SceneFrame balcony = frame.within(Matrix3x2{
+                .a = span.x / width, .b = span.y / width, .d = scale, .e = farEnd.x, .f = farEnd.y
+            });
+            fillBox(balcony, { -2, 0, width + 2, 7 }, SolidColor{ sillStone });
+            PixelPath railing;
+            railing.moveTo(0, -17);
+            railing.lineTo(width, -17);
+            for (const float fraction : { .03f, .30f, .70f, .97f })
+            {
+                railing.moveTo(width * fraction, -17);
+                railing.lineTo(width * fraction, 0);
+            }
+            addEllipse(railing, { width * .5f, -8.5f }, std::min(width * .14f, 4.5f), 8.5f);
+            strokeShape(balcony, railing, SolidColor{ iron }, 1.6f);
+        }
+
+        void drawStorefront(const SceneFrame& frame, const Building& building, const auto& wall,
+            const float ground, const float story, const int shopFloors, const Color paint, const Color streetGlass,
+            const Color endGlass, const Color light)
+        {
+            const auto depthAt = [&](const float along) {
+                return std::lerp(building.back, building.front, along);
             };
-            const float faceWidth = 125 + 80 * pseudoRandom(index, 11);
+            const auto drawFace = [&](const auto& point, const Color glass, const Color displayGlass, const Color highlight) {
+                const auto addPanel = [&](PixelPath& path, const float start, const float end,
+                    const float sill, const float head, const float rise = 0.0f) {
+                    const float top = ground - head * story;
+                    const float bottom = ground - sill * story;
+                    const float riseHeight = rise * story;
+                    addQuad(path, point(start, top), point(end, top - riseHeight),
+                        point(end, bottom - riseHeight), point(start, bottom));
+                };
+                PixelPath surround;
+                addPanel(surround, .025f, .975f, 0, shopFloors - .03f);
+                fillShape(frame, surround, SolidColor{ paint });
+                PixelPath displayWindows;
+                const float windowHead = shopFloors - .28f;
+                addPanel(displayWindows, .05f, .36f, .15f, windowHead);
+                addPanel(displayWindows, .57f, .95f, .15f, windowHead);
+                if (shopFloors == 2)
+                {
+                    addPanel(displayWindows, .39f, .54f, .78f, windowHead);
+                }
+                fillShape(frame, displayWindows, SolidColor{ displayGlass });
+                PixelPath doorway;
+                addPanel(doorway, .39f, .54f, 0, .72f);
+                fillShape(frame, doorway, SolidColor{ glass });
+                PixelPath reflections;
+                addPanel(reflections, .05f, .36f, windowHead - .12f, windowHead);
+                addPanel(reflections, .40f, .53f, .32f, .70f);
+                addPanel(reflections, .57f, .95f, windowHead - .12f, windowHead);
+                if (shopFloors == 2)
+                {
+                    addPanel(reflections, .05f, .36f, .78f, .95f, .40f);
+                    addPanel(reflections, .57f, .95f, .58f, .75f, .49f);
+                }
+                fillShape(frame, reflections, SolidColor{ Color::between(displayGlass, highlight, .60f) });
+            };
+            const float windowLight = building.index % 2 == 0 ? .48f : .16f;
+            drawFace([&](float along, float elevation) {
+                return wall(depthAt(along), elevation);
+            }, streetGlass, Color::between(streetGlass, light, windowLight * .65f), k_farBankWater);
+            drawFace([&](float along, float elevation) {
+                return wall(building.front, elevation, building.faceWidth * along);
+            }, endGlass, Color::between(endGlass, light, windowLight), light);
+
+            if (shopFloors == 1 && building.index % 4 != 0)
+            {
+                const auto addAwning = [&](PixelPath& path, const float start, const float end) {
+                    const float farEdge = depthAt(start);
+                    const float nearEdge = depthAt(end);
+                    const float top = ground - .78f * story;
+                    const float lip = ground - .62f * story;
+                    addQuad(path, wall(farEdge, top), wall(nearEdge, top),
+                        wall(nearEdge, lip, -4), wall(farEdge, lip, -4));
+                };
+                PixelPath awning;
+                addAwning(awning, .025f, .975f);
+                fillShape(frame, awning, SolidColor{ paint });
+                PixelPath stripes;
+                for (int stripe = 0; stripe < 7; stripe += 2)
+                {
+                    addAwning(stripes, .025f + .95f * stripe / 7, .025f + .95f * (stripe + 1) / 7);
+                }
+                fillShape(frame, stripes, SolidColor{ light });
+            }
+        }
+
+        void drawCellTower(const SceneFrame& tower, const Color steel, const Color panel)
+        {
+            constexpr float k_baseHalfWidth = 17.5f;
+            constexpr float k_topHalfWidth = 2.5f;
+            constexpr std::array<float, 5> k_braceHeights = { 0, 20, 36, 48, 56 };
+            const SolidColor frameColor{ steel };
+            const SolidColor shadedMetal{ Color::between(steel, panel, .36f) };
+            drawSegment(tower, { 3, 0 }, { 0, -k_cellTowerHeight }, shadedMetal, .95f);
+            PixelPath braces;
+            float lowerWidth = k_baseHalfWidth;
+            for (std::size_t i = 1; i < k_braceHeights.size(); ++i)
+            {
+                const float bottom = -k_braceHeights[i - 1];
+                const float top = -k_braceHeights[i];
+                const float upperWidth = std::lerp(k_baseHalfWidth, k_topHalfWidth, k_braceHeights[i] / k_braceHeights.back());
+                braces.moveTo(-lowerWidth, bottom);
+                braces.lineTo(upperWidth, top);
+                braces.lineTo(-upperWidth, top);
+                braces.lineTo(lowerWidth, bottom);
+                lowerWidth = upperWidth;
+            }
+            strokeShape(tower, braces, shadedMetal, .78f);
+            for (const float side : { -1.0f, 1.0f })
+            {
+                const float foot = side * k_baseHalfWidth;
+                drawSegment(tower, { foot, 0 }, { side * k_topHalfWidth, -k_braceHeights.back() }, frameColor, 1.35f);
+                fillBox(tower, { foot - 2.1f, -1.2f, foot + 2.1f, 1 }, frameColor);
+            }
+            for (const float y : { -54.0f, -63.0f })
+            {
+                drawSegment(tower, { -6, y + 1 }, { 5.7f, y }, frameColor, 1.1f);
+            }
+            fillRoundedBox(tower, { -8.2f, -66, -4.7f, -50 }, .8f, shadedMetal);
+            fillRoundedBox(tower, { -7.7f, -66, -5.6f, -50.4f }, .6f, SolidColor{ panel });
+            fillRoundedBox(tower, { 4.4f, -68, 8.6f, -51.5f }, .8f, shadedMetal);
+            fillRoundedBox(tower, { 5.1f, -68, 8.6f, -52 }, .6f, SolidColor{ panel });
+        }
+
+        void drawCatHead(const SceneFrame& head, const Color coat, const bool drawFeatures = true)
+        {
+            PixelPath face;
+            face.moveTo(-1.3f, -6.95f);
+            face.quadTo({ -2.75f, -7.55f }, { -2.3f, -9.3f });
+            face.quadTo({ -2.65f, -10.65f }, { -2.45f, -11.85f });
+            face.quadTo({ -1.4f, -11.5f }, { -.65f, -10.35f });
+            face.quadTo({ -.1f, -10.55f }, { .45f, -10.5f });
+            face.lineTo(1.65f, -11.65f);
+            face.quadTo({ 1.85f, -10.9f }, { 1.65f, -10.15f });
+            face.quadTo({ 2.25f, -9.8f }, { 2.3f, -9.15f });
+            face.quadTo({ 2.35f, -8.9f }, { 2.8f, -8.65f });
+            face.cubicTo({ 2.9f, -7.95f }, { 2.55f, -7.45f }, { 1.95f, -7.35f });
+            face.quadTo({ .4f, -6.55f }, { -1.3f, -6.95f });
+            face.close();
+            fillShape(head, face, SolidColor{ coat });
+            if (!drawFeatures) return;
+
+            const SolidColor darkFur{ Color::between(coat, 0xFF352C38, .72f) };
+            PixelPath ear;
+            ear.moveTo(-2.22f, -11.24f);
+            ear.quadTo({ -1.58f, -10.97f }, { -1.12f, -10.15f });
+            ear.lineTo(-2.06f, -9.78f);
+            ear.close();
+            fillShape(head, ear, darkFur);
+            PixelPath nose;
+            nose.moveTo(2.12f, -8.65f);
+            nose.quadTo({ 2.5f, -8.8f }, { 2.8f, -8.65f });
+            nose.quadTo({ 2.82f, -8.35f }, { 2.52f, -8.18f });
+            nose.close();
+            fillShape(head, nose, darkFur);
+            fillOval(head, { 1.24f, -9.18f }, .52f, .35f, SolidColor{ 0xFFE8C38A });
+            fillDisc(head, { 1.43f, -9.24f }, .23f, darkFur);
+            PixelPath whiskers;
+            whiskers.moveTo(1.98f, -8.04f);
+            whiskers.quadTo({ .45f, -8.23f }, { -.8f, -7.85f });
+            whiskers.moveTo(1.92f, -7.9f);
+            whiskers.quadTo({ .68f, -7.69f }, { -.34f, -7.07f });
+            strokeShape(head, whiskers, SolidColor{ Color::between(coat, 0xFFE5D6C5, .50f) }, .14f);
+        }
+
+        void drawRooftopCat(const SceneFrame& cat, const Color coat, const bool crouching)
+        {
+            const SolidColor fur{ coat };
+            PixelPath tail;
+            tail.moveTo(-2, -1.2f);
+            tail.cubicTo({ -5, -.4f }, { -7.1f, -.7f }, { -7.8f, -2.5f });
+            tail.cubicTo({ -8.4f, -4.2f }, { -7.5f, -5.2f }, { -8.3f, -5.9f });
+            tail.cubicTo({ -9.8f, -6.1f }, { -9.6f, -3.4f }, { -9, -2 });
+            tail.quadTo({ -7.5f, .8f }, { -2, 0 });
+            tail.close();
+            fillShape(cat, tail, fur);
+
+            PixelPath body;
+            body.moveTo(-3.8f, .2f);
+            if (crouching)
+            {
+                body.cubicTo({ -6.3f, -1.3f }, { -5.6f, -4.4f }, { -2.2f, -4.7f });
+                body.quadTo({ .7f, -4.5f }, { 2.3f, -5.7f });
+                body.lineTo(4.35f, -5.95f);
+                body.cubicTo({ 4.23f, -4.6f }, { 3.48f, -2.2f }, { 2.1f, -1.2f });
+                body.quadTo({ 6.2f, -1.5f }, { 6, .2f });
+            }
+            else
+            {
+                body.cubicTo({ -6.1f, -.8f }, { -5, -3.8f }, { -3.3f, -4.9f });
+                body.quadTo({ -1.8f, -6 }, { -.9f, -7.9f });
+                body.lineTo(1.85f, -7.8f);
+                body.quadTo({ 2.1f, -5.7f }, { 1.9f, -3.9f });
+                body.lineTo(2.1f, -.9f);
+                body.quadTo({ 3.7f, -.6f }, { 3.2f, .2f });
+            }
+            body.close();
+            fillShape(cat, body, fur);
+
+            const SceneFrame head = cat.within(crouching ? Matrix3x2::Translation(2.4f, 2) : Matrix3x2{});
+            drawCatHead(head, coat);
+        }
+
+        void drawCatAtEave(const SceneFrame& cat, const Color coat, const Color tailTip)
+        {
+            const SolidColor fur{ coat };
+            PixelPath farLeg;
+            farLeg.moveTo(1, -7.8f);
+            farLeg.quadTo({ 2.9f, -7.7f }, { 3, -5.1f });
+            farLeg.quadTo({ 3, -2.7f }, { 3.5f, -1 });
+            farLeg.quadTo({ 4.65f, -.8f }, { 4.25f, -.25f });
+            farLeg.quadTo({ 3.5f, .1f }, { 2.8f, -.4f });
+            farLeg.lineTo(.7f, -5.5f);
+            farLeg.close();
+            fillShape(cat, farLeg, fur);
+
+            PixelPath body;
+            body.moveTo(-4.7f, -.2f);
+            body.cubicTo({ -6.3f, -1.1f }, { -5.65f, -4.2f }, { -4.5f, -6.3f });
+            body.cubicTo({ -3.5f, -8.15f }, { -1.25f, -8.25f }, { -.45f, -10.3f });
+            body.lineTo(2.75f, -9.3f);
+            body.quadTo({ 3, -7.75f }, { 2.25f, -6.1f });
+            body.cubicTo({ 1.7f, -4.25f }, { 1.9f, -2.2f }, { 2.35f, -.8f });
+            body.quadTo({ 3.5f, -.5f }, { 3.0f, .1f });
+            body.quadTo({ 2.1f, .45f }, { 1.5f, -.12f });
+            body.lineTo(.8f, -1.5f);
+            body.quadTo({ -.6f, .3f }, { -4.7f, -.2f });
+            body.close();
+            fillShape(cat, body, fur);
+
+            PixelPath haunch;
+            haunch.moveTo(-4.85f, -3.55f);
+            haunch.cubicTo({ -3.15f, -5.5f }, { -.7f, -4.65f }, { -.8f, -2.6f });
+            haunch.quadTo({ -.9f, -1.55f }, { -1.6f, -1 });
+            haunch.quadTo({ .4f, -1.15f }, { .65f, -.35f });
+            haunch.quadTo({ -1.05f, .2f }, { -3.85f, -.2f });
+            haunch.quadTo({ -5.6f, -.8f }, { -4.85f, -3.55f });
+            haunch.close();
+            fillShape(cat, haunch, fur);
+
+            PixelPath tail;
+            tail.moveTo(-4.75f, -1.9f);
+            tail.cubicTo({ -5.7f, -.45f }, { -4.8f, .6f }, { -3.25f, .95f });
+            tail.cubicTo({ -.6f, 1.5f }, { 1.5f, 2.1f }, { 1.45f, 4.15f });
+            tail.quadTo({ 1.35f, 4.85f }, { .75f, 4.7f });
+            tail.cubicTo({ .25f, 4.55f }, { .65f, 3.5f }, { -.45f, 3.05f });
+            tail.cubicTo({ -1.95f, 2.35f }, { -4.7f, 2.15f }, { -5.65f, .8f });
+            tail.quadTo({ -6.6f, -.8f }, { -5.35f, -2.3f });
+            tail.close();
+            fillShape(cat, tail, LinearGradient::Simple({ 0, 3.4f }, { 0, 3.55f }, coat, tailTip));
+            const SceneFrame head = cat.within(Matrix3x2::Translation(.9f, -9.55f)
+                * Matrix3x2::RotationDeg(-12) * Matrix3x2::Translation(0, 8));
+            drawCatHead(head, coat, false);
+        }
+
+        void drawPerchedBird(const SceneFrame& bird, const Color plumage)
+        {
+            const SolidColor feathers{ plumage };
+            PixelPath legs;
+            legs.moveTo(-.5f, -1.4f);
+            legs.lineTo(-.7f, .1f);
+            legs.lineTo(-.1f, .1f);
+            legs.moveTo(.6f, -1.5f);
+            legs.lineTo(.8f, 0);
+            legs.lineTo(1.5f, 0);
+            strokeShape(bird, legs, feathers, .32f);
+            PixelPath body;
+            body.moveTo(-4.4f, -1.6f);
+            body.lineTo(-3.9f, -2.3f);
+            body.quadTo({ -1.9f, -2.5f }, { -.5f, -3.7f });
+            body.quadTo({ .3f, -4.3f }, { .5f, -4.9f });
+            body.cubicTo({ .9f, -6.1f }, { 2.5f, -6 }, { 2.8f, -5 });
+            body.lineTo(4, -5.1f);
+            body.lineTo(2.8f, -4.4f);
+            body.cubicTo({ 2.6f, -2.1f }, { 1.4f, -1.1f }, { -.5f, -1.2f });
+            body.quadTo({ -1.5f, -1.3f }, { -2.1f, -1.9f });
+            body.close();
+            fillShape(bird, body, feathers);
+            PixelPath wing;
+            wing.moveTo(-2.3f, -2.2f);
+            wing.quadTo({ -.6f, -4 }, { 1, -3.9f });
+            wing.quadTo({ .7f, -2.6f }, { -2.3f, -2.2f });
+            wing.close();
+            fillShape(bird, wing, SolidColor{ Color::between(plumage, 0xFFDAC0A1, .44f) });
+        }
+
+        void drawRooftopAnimals(const Avenue& avenue, const SceneFrame& frame, const Building& building,
+            const auto& inAir, const Color plumage)
+        {
+            const auto perch = [&](const float depth, const float height, const float setback, const float size) {
+                const FloatPoint feet = building.wallPoint(avenue.horizon, depth, building.roof - height, setback);
+                return frame.within(Matrix3x2::Translation(feet)
+                    * Matrix3x2::Scale(-building.side * depth * size, depth * size));
+            };
+            const auto drawDormerBird = [&](const int bay) {
+                const float depth = std::lerp(building.back, building.front, (bay + .5f) / 3);
+                drawPerchedBird(perch(depth, k_dormerRidgeHeight - .5f, 1, .93f), plumage);
+            };
+            constexpr int k_grayCatBuilding{ 69 };
+            if (building.hasCellTower)
+            {
+                const float seatedCatSetback = std::lerp(5.0f, building.faceWidth - 5, .83f);
+                drawCatAtEave(perch(building.front, k_atticHeight, seatedCatSetback, .90f),
+                    inAir(0xFF3E3946), inAir(0xFFA09A99));
+                drawRooftopCat(perch(building.front, k_atticHeight, 34, 1), inAir(0xFF754B44), false);
+                drawPerchedBird(perch(building.front, k_chimneyHeight, 19.5f, .85f), plumage);
+            }
+            else if (building.index == k_grayCatBuilding - 1)
+            {
+                drawDormerBird(2);
+            }
+            else if (building.index == k_grayCatBuilding)
+            {
+                const SceneFrame forepaws = perch(building.back, k_atticHeight, 5, 1);
+                drawRooftopCat(forepaws.within(Matrix3x2::Translation(-6, 0)), inAir(0xFF443C45), true);
+                drawDormerBird(1);
+            }
+        }
+
+        void drawDormers(const SceneFrame& frame, const Building& building, const float horizon, const Color wall,
+                         const Color sideWall, const Color slate, const Color sunlitSlate, const Color atticInterior)
+        {
+            constexpr float k_faceHalfWidth{ .82f };
+            constexpr float k_capThickness{ .45f };
+            constexpr float k_baseHeight{ k_atticHeight / 5 };
+            constexpr float k_wallTop{ std::lerp(k_dormerRidgeHeight, k_atticHeight, k_faceHalfWidth) };
+            for (int bay = 0; bay < 3; ++bay)
+            {
+                const float depth = std::lerp(building.back, building.front, (bay + .5f) / 3);
+                const float halfDepth = std::min(k_dormerHalfWidth * depth / (building.curb + 1),
+                    .12f * (building.front - building.back));
+                const auto at = [&](float along, float height, float setback = 1.0f) {
+                    return building.wallPoint(horizon, depth + along * halfDepth, building.roof - height, setback);
+                };
+                const FloatPoint ridge = at(0, k_dormerRidgeHeight);
+                const FloatPoint backRidge = at(0, k_dormerRidgeHeight, 5);
+                const FloatPoint farEave = at(-1, k_atticHeight);
+                const FloatPoint nearEave = at(1, k_atticHeight);
+                const FloatPoint backFarEave = at(-1, k_atticHeight, 5);
+                const FloatPoint backNearEave = at(1, k_atticHeight, 5);
+                PixelPath soffit;
+                addQuad(soffit, farEave, nearEave, backNearEave, backFarEave);
+                fillShape(frame, soffit, SolidColor{ sideWall });
+                PixelPath farPitch;
+                addQuad(farPitch, farEave, ridge, backRidge, backFarEave);
+                fillShape(frame, farPitch, SolidColor{ sunlitSlate });
+                PixelPath nearPitch;
+                addQuad(nearPitch, ridge, nearEave, backNearEave, backRidge);
+                fillShape(frame, nearPitch, SolidColor{ slate });
+
+                PixelPath cheek;
+                addQuad(cheek, at(k_faceHalfWidth, k_baseHeight), at(k_faceHalfWidth, k_wallTop),
+                    at(k_faceHalfWidth, k_wallTop, 5), at(k_faceHalfWidth, k_atticHeight, 5));
+                fillShape(frame, cheek, SolidColor{ sideWall });
+                PixelPath gable;
+                gable.moveTo(at(-k_faceHalfWidth, k_baseHeight));
+                gable.lineTo(at(-k_faceHalfWidth, k_wallTop));
+                gable.lineTo(ridge);
+                gable.lineTo(at(k_faceHalfWidth, k_wallTop));
+                gable.lineTo(at(k_faceHalfWidth, k_baseHeight));
+                gable.close();
+                fillShape(frame, gable, SolidColor{ wall });
+                PixelPath fascia;
+                fascia.moveTo(farEave);
+                fascia.lineTo(ridge);
+                fascia.lineTo(nearEave);
+                fascia.lineTo(at(1, k_atticHeight - k_capThickness));
+                fascia.lineTo(at(0, k_dormerRidgeHeight - k_capThickness));
+                fascia.lineTo(at(-1, k_atticHeight - k_capThickness));
+                fascia.close();
+                fillShape(frame, fascia, SolidColor{ slate });
+                constexpr float k_openingBase{ k_baseHeight + .9f };
+                PixelPath opening;
+                addQuad(opening, at(-.47f, 8.1f), at(.47f, 8.1f), at(.47f, k_openingBase), at(-.47f, k_openingBase));
+                fillShape(frame, opening, SolidColor{ atticInterior });
+                PixelPath jamb;
+                addQuad(jamb, at(-.47f, 8.1f), at(-.35f, 7.9f), at(-.35f, k_openingBase), at(-.47f, k_openingBase));
+                fillShape(frame, jamb, SolidColor{ Color::between(atticInterior, sideWall, .45f) });
+            }
+        }
+
+        Color softenNearBuildingColor(const Color color, const float frontDepth)
+        {
+            return Color::between(color, 0xFFB89180, .23f * smoothStep(.62f, 1.08f, frontDepth));
+        }
+
+        void drawStreetWindowReflection(const SceneFrame& frame, const Avenue& avenue, const Building& building,
+                                        const PixelPath& panes, const float lowestSill, const Color glass)
+        {
+            const float riverDepth = (avenue.height - avenue.horizon) * avenue.tunnelBackDepth();
+            const float lot = k_skylineSpacing[1];
+            const FloatPoint farEave = building.wallPoint(avenue.horizon, building.back, building.roof, 0);
+            const FloatPoint nearEave = building.wallPoint(avenue.horizon, building.front, building.roof, 0);
+            // One view of the water spans the receding facade, so the tower shadow continues between panes.
+            const FloatPoint along = (farEave - nearEave) * (1 / (3 * lot));
+            const FloatPoint origin = nearEave + along * lot;
+            const SceneFrame reflection = frame.within(Matrix3x2{
+                .a = along.x, .b = along.y, .d = building.front * (lowestSill - building.roof) / riverDepth,
+                .e = origin.x, .f = origin.y
+            });
+            frame.canvas.pushClip(panes, &frame.toCanvas);
+            fillBox(reflection, { -lot, 0, 2 * lot, riverDepth }, riverGradient(0, riverDepth));
+            drawRiverTowerShadow(reflection, avenue, riverDepth);
+            frame.canvas.popClip();
+            fillShape(frame, panes, SolidColor{ glass.withOpacity(1 - k_riverReflection) });
+        }
+
+        void drawLitEndWindow(const SceneFrame& frame, const FloatPoint innerHead, const FloatPoint outerSill,
+            const Color light, const Color glow)
+        {
+            const FloatRect pane = {
+                std::min(innerHead.x, outerSill.x), innerHead.y, std::max(innerHead.x, outerSill.x), outerSill.y
+            };
+            PixelPath opening;
+            addQuad(opening, pane.topLeft(), pane.topRight(), pane.bottomRight(), pane.bottomLeft());
+            const float reach = .16f * std::min(pane.width(), pane.height());
+            const PathDrawLayer spill = PathDrawLayer::OuterGlow(glow.withOpacity(.36f), reach,
+                StrokeCap::Round, GlowFalloff::Smooth);
+            const PathDrawLayer interior = PathDrawLayer::Fill(Color::between(light, glow, .5f));
+            frame.canvas.drawPath(opening, { spill, interior }, &frame.toCanvas);
+        }
+
+        void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
+        {
+            const auto& [side, index, back, front, curb, roof, faceWidth, hasCellTower] = building;
+            const float ground = avenue.height - avenue.horizon;
+            const auto wall = [&](const float depth, const float elevation, const float setback = 0.0f) {
+                return building.wallPoint(avenue.horizon, depth, elevation, setback);
+            };
             const float shade = std::min(front * 0.92f, 1.0f);
             const Color stone = Color::between(0xFF8E6568, 0xFFD8A17D, pseudoRandom(index, 2.5f));
-            const auto inAir = [shade](const Color color) {
-                return Color::between(0xFFDB9C7C, color, shade);
+            const auto inAir = [shade, front](const Color color) {
+                return softenNearBuildingColor(Color::between(0xFFDB9C7C, color, shade), front);
             };
-            const Color faceColor = inAir(stone);
-            const Color sideColor = inAir(Color::between(stone, 0xFF3F3A50, side < 0 ? 0.37f : 0.58f));
-            const Color ledgeColor = inAir(side < 0 ? 0xFFCE956F : 0xFFB58372);
-            const Color glass = inAir(0xFF443B4C);
+            // The sun straddles the vanishing point. Each street wall catches the part of the disc across from it.
+            const float sunAcrossStreet = std::clamp(sunPosition(avenue).x / k_sunRadius, -1.0f, 1.0f);
+            const float streetShade = .29f + .25f * side * sunAcrossStreet;
+            constexpr float k_endShade{ .77f };
+            const Color shadow = inAir(k_wallShadow);
+            const Color masonry = inAir(stone);
+            const Color ledgeColor = inAir(0xFFCE956F);
+            const Color streetLedgeColor = Color::between(ledgeColor, shadow, streetShade);
+            const Color endLedgeColor = Color::between(ledgeColor, shadow, k_endShade);
+            const Color charcoal = inAir(0xFF443B4C);
+            const Color endGlass = inAir(0xFF2F2735);
+            const Color streetGlass = Color::between(endGlass, k_nearBankWater, k_riverReflection);
             const Color light = inAir(0xFFE6B07F);
+            const Color lampGlow = inAir(0xFFFFE5A9);
+            const Color sillStone = Color::between(streetLedgeColor, light, .42f);
             const float eaves = roof + 3.5f;
             PixelPath sideWall;
             addQuad(sideWall, wall(back, roof), wall(front, roof), wall(front, ground), wall(back, ground));
-            fillShape(avenue.frame, sideWall, SolidColor{ sideColor });
+            fillShape(frame, sideWall, SolidColor{ masonry });
             PixelPath frontWall;
             addQuad(frontWall, wall(front, roof), wall(front, roof, faceWidth),
                 wall(front, ground, faceWidth), wall(front, ground));
-            fillShape(avenue.frame, frontWall, SolidColor{ faceColor });
-            PixelPath ledges;
-            PixelPath windows;
-            PixelPath glints;
+            fillShape(frame, frontWall, SolidColor{ masonry });
+            PixelPath streetLedges;
+            PixelPath endLedges;
+            PixelPath floorBands;
+            PixelPath streetWindows;
+            PixelPath litStreetWindows;
+            PixelPath endWindows;
+            PixelPath endGlints;
+            PixelPath windowSills;
             PixelPath rails;
+            PixelPath railHighlights;
             const int floors = std::max(4, static_cast<int>((ground - roof) / 25));
             const float story = (ground - roof) / floors;
-            for (int floor = 0; floor < floors; ++floor)
+            const int shopFloors = index % 3 == 1 ? 2 : 1;
+            const int upperFloors = floors - shopFloors;
+            const int balconyFloor = side < 0 ? 1 : (index % 3 == 0 ? 0 : 2);
+            const bool hasIronBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
+            const int balconyBay = side < 0 ? 2 : 1 + index % 3;
+            constexpr std::array<Color, 4> k_shopPaint = { 0xFF3D6260, 0xFF944F47, 0xFF455366, 0xFFA66E42 };
+            const Color shopPaint = inAir(k_shopPaint[index % k_shopPaint.size()]);
+            drawStorefront(frame, building, wall, ground, story, shopFloors, shopPaint, streetGlass, endGlass, light);
+            fillShape(frame, sideWall, SolidColor{ shadow.withOpacity(streetShade) });
+            fillShape(frame, frontWall, SolidColor{ shadow.withOpacity(k_endShade) });
+            for (int floor = 0; floor < upperFloors; ++floor)
             {
                 const float sill = roof + (floor + 0.80f) * story;
                 const float lintel = sill - 0.51f * story;
@@ -312,65 +1019,122 @@ namespace ClaFi::PathArt
                     const float nearEdge = std::lerp(back, front, (bay + 0.72f) / 5);
                     const float left = faceWidth * (bay + 0.23f) / 5;
                     const float right = faceWidth * (bay + 0.69f) / 5;
-                    PixelPath& pane = (index + bay + floor * 3) % 11 == 0 ? glints : windows;
-                    addQuad(pane, wall(farEdge, lintel), wall(nearEdge, lintel),
-                        wall(nearEdge, sill), wall(farEdge, sill));
-                    addQuad(windows, wall(front, lintel, left), wall(front, lintel, right),
-                        wall(front, sill, right), wall(front, sill, left));
+                    const auto addStreetWindow = [&](PixelPath& windows) {
+                        addQuad(windows, wall(farEdge, lintel), wall(nearEdge, lintel),
+                            wall(nearEdge, sill), wall(farEdge, sill));
+                    };
+                    addStreetWindow(streetWindows);
+                    if ((index + bay + floor * 3) % 11 == 0)
+                    {
+                        addStreetWindow(litStreetWindows);
+                    }
+                    const bool endRoomLit = (index + bay * 2 + floor * 5) % 13 == 1
+                        || pseudoRandom(index, static_cast<float>(floor * 5 + bay)) < .24f;
+                    if (endRoomLit)
+                    {
+                        drawLitEndWindow(frame, wall(front, lintel, left), wall(front, sill, right), light, lampGlow);
+                    }
+                    else
+                    {
+                        addQuad(endWindows, wall(front, lintel, left), wall(front, lintel, right),
+                            wall(front, sill, right), wall(front, sill, left));
+                        if ((floor + bay) % 3 == 0)
+                        {
+                            addQuad(endGlints, wall(front, lintel, left), wall(front, lintel, left + 2),
+                                wall(front, sill, left + 2), wall(front, sill, left));
+                        }
+                    }
                     const float mullion = std::lerp(farEdge, nearEdge, 0.5f);
-                    addQuad(ledges, wall(mullion, lintel), wall(mullion + (nearEdge - farEdge) * 0.075f, lintel),
+                    addQuad(streetLedges, wall(mullion, lintel), wall(mullion + (nearEdge - farEdge) * 0.075f, lintel),
                         wall(mullion + (nearEdge - farEdge) * 0.075f, sill), wall(mullion, sill));
-                    if (floor % 3 == 1)
+                    if (floor % 3 == 1 && !(hasIronBalcony && floor == balconyFloor && bay == balconyBay))
                     {
                         addQuad(rails, wall(farEdge, sill - 3, -1.5f), wall(nearEdge, sill - 3, -1.5f),
                             wall(nearEdge, sill - 2, -1.5f), wall(farEdge, sill - 2, -1.5f));
-                        addQuad(ledges, wall(farEdge, sill, -2), wall(nearEdge, sill, -2),
+                        addQuad(railHighlights, wall(farEdge, sill - 3, -1.5f), wall(nearEdge, sill - 3, -1.5f),
+                            wall(nearEdge, sill - 2.6f, -1.5f), wall(farEdge, sill - 2.6f, -1.5f));
+                        addQuad(windowSills, wall(farEdge, sill, -2), wall(nearEdge, sill, -2),
                             wall(nearEdge, sill + 2.4f, -2), wall(farEdge, sill + 2.4f, -2));
-                    }
-                    if ((floor + bay) % 3 == 0)
-                    {
-                        addQuad(glints, wall(front, lintel, left), wall(front, lintel, left + 2),
-                            wall(front, sill, left + 2), wall(front, sill, left));
                     }
                 }
                 if (floor % 3 == 0)
                 {
-                    addQuad(ledges, wall(back, sill + 2), wall(front, sill + 2),
+                    addQuad(floorBands, wall(back, sill + 2), wall(front, sill + 2),
                         wall(front, sill + 3.5f), wall(back, sill + 3.5f));
-                    addQuad(ledges, wall(front, sill + 2), wall(front, sill + 2, faceWidth),
+                    addQuad(floorBands, wall(front, sill + 2), wall(front, sill + 2, faceWidth),
                         wall(front, sill + 3.5f, faceWidth), wall(front, sill + 3.5f));
                 }
             }
-            fillShape(avenue.frame, windows, SolidColor{ glass });
-            fillShape(avenue.frame, glints, SolidColor{ light });
-            addQuad(ledges, wall(back, roof, -2), wall(front, roof, -2),
+            drawStreetWindowReflection(frame, avenue, building, streetWindows, ground - shopFloors * story, endGlass);
+            fillShape(frame, litStreetWindows, SolidColor{ light.withOpacity(.32f) });
+            fillShape(frame, endWindows, SolidColor{ endGlass });
+            fillShape(frame, endGlints, SolidColor{ Color::between(light, shadow, k_endShade) });
+            addQuad(streetLedges, wall(back, roof, -2), wall(front, roof, -2),
                 wall(front, eaves, -2), wall(back, eaves, -2));
-            addQuad(ledges, wall(front, roof, -2), wall(front, roof, faceWidth),
+            addQuad(endLedges, wall(front, roof, -2), wall(front, roof, faceWidth),
                 wall(front, eaves, faceWidth), wall(front, eaves, -2));
-            fillShape(avenue.frame, ledges, SolidColor{ ledgeColor });
-            PixelPath attic;
-            addQuad(attic, wall(back, roof), wall(front, roof), wall(front, roof - 9, 5), wall(back, roof - 9, 5));
-            addQuad(attic, wall(front, roof), wall(front, roof, faceWidth), wall(front, roof - 9, faceWidth - 5),
-                wall(front, roof - 9, 5));
-            addQuad(attic, wall(front, roof - 8, 17), wall(front, roof - 8, 22),
-                wall(front, roof - 17, 22), wall(front, roof - 17, 17));
-            fillShape(avenue.frame, attic, SolidColor{ inAir(0xFF544655) });
-            fillShape(avenue.frame, rails, SolidColor{ glass });
-            for (int bay = 0; bay < 3; ++bay)
+            fillShape(frame, streetLedges, SolidColor{ streetLedgeColor });
+            fillShape(frame, endLedges, SolidColor{ endLedgeColor });
+            fillShape(frame, floorBands, SolidColor{ endGlass.withOpacity(.59f) });
+            fillShape(frame, windowSills, SolidColor{ sillStone });
+            if (shade < 1)
             {
-                const float depth = std::lerp(back, front, (bay + 0.5f) / 3);
-                const FloatPoint at = wall(depth, roof - 4, 1);
-                const SceneFrame dormer = avenue.frame.within(Matrix3x2::Translation(at)
-                    * Matrix3x2::Scale(depth));
-                fillBox(dormer, { -2.8f, -5, 2.8f, 0 }, SolidColor{ faceColor });
-                fillBox(dormer, { -1.5f, -4, 1.5f, 0 }, SolidColor{ glass });
-                PixelPath cap;
-                cap.moveTo(-4, -5);
-                cap.lineTo(0, -8.2f);
-                cap.lineTo(4, -5);
-                cap.close();
-                fillShape(dormer, cap, SolidColor{ ledgeColor });
+                fillShape(frame, frontWall, SolidColor{ k_wallShadow.withOpacity(.16f * (1 - shade)) });
             }
+            if (hasCellTower)
+            {
+                const FloatPoint base = wall(front, roof - k_atticHeight, faceWidth * k_cellTowerSetback);
+                const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(front));
+                drawCellTower(tower, inAir(0xFF554B53), inAir(0xFFABA09A));
+            }
+            PixelPath attic;
+            addQuad(attic, wall(back, roof), wall(front, roof), wall(front, roof - k_atticHeight, 5),
+                wall(back, roof - k_atticHeight, 5));
+            addQuad(attic, wall(front, roof), wall(front, roof, faceWidth), wall(front, roof - k_atticHeight, faceWidth - 5),
+                wall(front, roof - k_atticHeight, 5));
+            addQuad(attic, wall(front, roof - 8, 17), wall(front, roof - 8, 22),
+                wall(front, roof - k_chimneyHeight, 22), wall(front, roof - k_chimneyHeight, 17));
+            const Color slate = inAir(0xFF544655);
+            fillShape(frame, attic, SolidColor{ slate });
+            drawRooftopAnimals(avenue, frame, building, inAir, charcoal);
+            fillShape(frame, rails, SolidColor{ charcoal });
+            fillShape(frame, railHighlights, SolidColor{ Color::between(streetLedgeColor, light, .6f) });
+            if (hasIronBalcony)
+            {
+                const float sill = roof + (balconyFloor + .80f) * story;
+                const float farEnd = std::lerp(back, front, (balconyBay + .12f) / 5);
+                const float nearEnd = std::lerp(back, front, (balconyBay + .82f) / 5);
+                const Color sideColor = Color::between(masonry, shadow, streetShade);
+                drawIronBalcony(frame, wall(farEnd, sill, -2), wall(nearEnd, sill, -2),
+                    std::midpoint(farEnd, nearEnd), sillStone, Color::between(sideColor, charcoal, .65f));
+            }
+            drawDormers(frame, building, avenue.horizon, Color::between(masonry, shadow, streetShade),
+                Color::between(masonry, shadow, k_endShade), Color::between(slate, ledgeColor, .14f),
+                Color::between(slate, ledgeColor, .36f), endGlass);
+        }
+
+        void drawCellTowerWires(const Avenue& avenue, const FloatPoint sway, const Building& mast, const Building& nearer)
+        {
+            const float mastDepth = k_buildingDepths[k_cellTowerLayer];
+            const FloatPoint shift = sway * (1 / avenue.scale);
+            const SceneFrame frame = avenue.frame.within(Matrix3x2::Translation(shift * (k_horizonParallax + mastDepth)));
+            const FloatPoint base = mast.wallPoint(avenue.horizon, mast.front, mast.roof - k_atticHeight,
+                mast.faceWidth * k_cellTowerSetback);
+            const FloatPoint chimney = nearer.wallPoint(avenue.horizon, nearer.front, nearer.roof - 8, 19.5f)
+                + shift * (k_buildingDepths[k_cellTowerLayer + 1] - mastDepth);
+            const FloatPoint dormer = mast.wallPoint(avenue.horizon, std::midpoint(mast.back, mast.front),
+                mast.roof - k_atticHeight, 3.5f);
+            PixelPath wires;
+            const auto addWire = [&](const FloatPoint joint, const FloatPoint anchor, const float firstDrop, const float secondDrop) {
+                const FloatPoint start = base + joint * mast.front;
+                wires.moveTo(start);
+                wires.cubicTo({ std::lerp(start.x, anchor.x, 1.0f / 3), std::lerp(start.y, anchor.y, firstDrop) },
+                    { std::lerp(start.x, anchor.x, 2.0f / 3), std::lerp(start.y, anchor.y, secondDrop) }, anchor);
+            };
+            addWire({ -3.2f, -53.5f }, chimney, .67f, .74f);
+            addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
+            const Color wire = softenNearBuildingColor(0xFF463C45, mast.front);
+            strokeShape(frame, wires, SolidColor{ wire.withOpacity(.85f) }, .32f * mast.front);
         }
 
         void drawCar(const SceneFrame& car, const Color paint, const bool bus, const bool approaching,
@@ -413,6 +1177,7 @@ namespace ClaFi::PathArt
         {
             constexpr std::array<Color, 7> k_paint{ 0xFFAE5C50, 0xFFDCA566, 0xFF665E6A,
                 0xFFE0B19B, 0xFF89909A, 0xFFAA726B, 0xFFCF8A59 };
+            const float backDepth = avenue.tunnelBackDepth();
             for (int lane = 0; lane < 6; ++lane)
             {
                 const bool approaching = lane < 3;
@@ -430,9 +1195,13 @@ namespace ClaFi::PathArt
                     const float distance = (slot + fractionalPart(progress) + 0.67f * pseudoRandom(index, 3))
                         / k_carsPerLane;
                     const float depth = 1 / (0.48f + 7.8f * distance + 28 * distance * distance * distance);
+                    if (depth < backDepth)
+                    {
+                        continue;
+                    }
                     const float y = avenue.horizon + (avenue.height - avenue.horizon) * depth;
                     const float x = (laneX + 5 * (pseudoRandom(index, 6) - 0.5f)) * depth;
-                    const float scale = depth * avenue.roadHalfWidth / 95;
+                    const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
                     const SceneFrame car = ground.within(Matrix3x2::Translation(x, y)
                         * Matrix3x2::Scale(scale) * lanePerspective);
                     const bool bus = (lane == 0 || lane == 5) && vehicle % 6 == 1;
@@ -441,26 +1210,233 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawBalcony(const Avenue& avenue, const int side)
+        constexpr float k_bridgeHalfSpan{ 157 };
+        constexpr float k_deckY{ -69 };
+        constexpr float k_trackTopY{ -6 };
+        constexpr float k_coachRoofY{ -26 };
+        constexpr int k_coachCount{ 3 };
+        constexpr float k_coachSpacing{ 76 };
+        constexpr float k_coachWidth{ 73 };
+
+        constexpr float k_railHeight{ -k_deckY - k_trackTopY };
+        constexpr float k_trainHeight{ -k_deckY - k_coachRoofY };
+        // Each sample contributes a little shade. Together they leave the outdoor shadow in skylight.
+        constexpr Color k_castShadow{ 0x087F6A70 };
+
+        struct BridgeShadow
         {
-            const FloatPoint anchor = avenue.wireAnchor(side);
-            const SceneFrame stone = avenue.frame.within(Matrix3x2::Translation(anchor)
-                * Matrix3x2::Scale(static_cast<float>(side), 1));
-            const float width = avenue.halfWidth * 0.12f + 12;
-            fillBox(stone, { 0, 0, width, avenue.height - anchor.y }, SolidColor{ 0xFF544352 });
-            fillBox(stone, { 4, 18, 9, avenue.height - anchor.y }, SolidColor{ 0xFF926855 });
-            fillBox(stone, { 11, 18, 17, avenue.height - anchor.y }, SolidColor{ 0xFF604955 });
-            fillBox(stone, { -3, -2, width, 5 }, SolidColor{ 0xFFDAA378 });
-            fillBox(stone, { -5, 2, width, 8 }, SolidColor{ 0xFF78565A });
-            fillBox(stone, { -2, 8, width, 13 }, SolidColor{ 0xFFAD795F });
-            for (float post = 1; post < width; post += 12)
+            explicit BridgeShadow(const Avenue& avenue, float sampleRadius = k_sunRadius);
+
+            float scale;
+            float distanceToHorizon;
+            std::array<ShadowRay, k_sunDiscSamples.size()> rays;
+
+            [[nodiscard]] bool reachesBuilding(const Building& building) const;
+            [[nodiscard]] float castX(float x, float reach, const ShadowRay& ray) const;
+        };
+
+        BridgeShadow::BridgeShadow(const Avenue& avenue, const float sampleRadius)
+            :
+            scale{ k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth },
+            distanceToHorizon{ (avenue.height - avenue.horizon) * k_tunnelDepth / scale }
+        {
+            for (std::size_t i = 0; i < rays.size(); ++i)
             {
-                fillBox(stone, { post, -22, post + 2, -2 }, SolidColor{ 0xFF5B4750 });
-                fillOval(stone, { post + 1, -13 }, 2.1f, 4.6f, SolidColor{ 0xFF73544F });
-                fillBox(stone, { post, 13, post + 6, 17 }, SolidColor{ 0xFF825E58 });
+                rays[i] = shadowRay(avenue, 0, k_sunDiscSamples[i] * sampleRadius);
             }
-            fillBox(stone, { -2, -24, width, -21 }, SolidColor{ 0xFF654C51 });
-            fillBox(stone, { -2, -24.5f, width, -23.6f }, SolidColor{ 0xFFF1C08B });
+        }
+
+        bool BridgeShadow::reachesBuilding(const Building& building) const
+        {
+            const float nearDepth = k_tunnelDepth * (1 + k_railHeight * rays.front().reachPerHeight / distanceToHorizon);
+            return building.back >= k_tunnelDepth && building.back < nearDepth;
+        }
+
+        float BridgeShadow::castX(const float x, const float reach, const ShadowRay& ray) const
+        {
+            return x * (1 + reach / distanceToHorizon) - reach * ray.sideways;
+        }
+
+        void forEachCoachOnBridge(const float trainX, const auto& visit)
+        {
+            for (int coach = 0; coach < k_coachCount; ++coach)
+            {
+                const float coachX = trainX + k_coachSpacing * coach;
+                const float left = std::max(-k_bridgeHalfSpan, coachX);
+                const float right = std::min(k_bridgeHalfSpan, coachX + k_coachWidth);
+                if (left < right)
+                {
+                    visit(left, right);
+                }
+            }
+        }
+
+        void drawRoadShadow(const Avenue& avenue, const SceneFrame& bridge, const float trainX)
+        {
+            const BridgeShadow projection{ avenue, k_groundShadowSampleRadius };
+            const float backScale = avenue.tunnelBackDepth() / k_tunnelDepth;
+            for (const ShadowRay& ray : projection.rays)
+            {
+                const auto cast = [&](const float x, const float height) {
+                    const float reach = height * ray.reachPerHeight;
+                    return FloatPoint{ projection.castX(x, reach, ray), reach };
+                };
+                PixelPath shadow;
+                shadow.moveTo(-k_bridgeHalfSpan * backScale, k_tunnelDarkY);
+                shadow.lineTo(-k_bridgeHalfSpan, 0);
+                shadow.lineTo(cast(-k_bridgeHalfSpan, k_railHeight));
+                forEachCoachOnBridge(trainX, [&](const float left, const float right) {
+                    shadow.lineTo(cast(left, k_railHeight));
+                    shadow.lineTo(cast(left, k_trainHeight));
+                    shadow.lineTo(cast(right, k_trainHeight));
+                    shadow.lineTo(cast(right, k_railHeight));
+                });
+                shadow.lineTo(cast(k_bridgeHalfSpan, k_railHeight));
+                shadow.lineTo(k_bridgeHalfSpan, 0);
+                shadow.lineTo(k_bridgeHalfSpan * backScale, k_tunnelDarkY);
+                shadow.close();
+                fillShape(bridge, shadow, SolidColor{ k_castShadow });
+            }
+        }
+
+        void clipWallShadow(std::vector<FloatPoint>& polygon, std::vector<FloatPoint>& clipped, const auto& distance)
+        {
+            if (polygon.empty())
+            {
+                return;
+            }
+            clipped.clear();
+            FloatPoint previous = polygon.back();
+            float previousDistance = distance(previous);
+            for (const FloatPoint point : polygon)
+            {
+                const float currentDistance = distance(point);
+                if ((currentDistance >= 0) != (previousDistance >= 0))
+                {
+                    const float fraction = previousDistance / (previousDistance - currentDistance);
+                    clipped.push_back(previous + (point - previous) * fraction);
+                }
+                if (currentDistance >= 0)
+                {
+                    clipped.push_back(point);
+                }
+                previous = point;
+                previousDistance = currentDistance;
+            }
+            polygon.swap(clipped);
+        }
+
+        void drawBuildingShadow(const Avenue& avenue, const SceneFrame& bridge, const BridgeShadow& projection,
+            const Building& building)
+        {
+            // In bridge coordinates the road is y = reach. A ray drops reach / reachPerHeight below its caster.
+            const auto foot = [&](const float depth, const float setback) {
+                return FloatPoint{ building.side * (building.curb + setback) * depth / projection.scale,
+                    (depth / k_tunnelDepth - 1) * projection.distanceToHorizon };
+            };
+            const float wallHeight = (avenue.height - avenue.horizon - building.roof) / projection.scale;
+            const FloatPoint back = foot(building.back, 0);
+            const FloatPoint corner = foot(building.front, 0);
+            const FloatPoint end = foot(building.front, building.faceWidth);
+            std::vector<FloatPoint> polygon;
+            std::vector<FloatPoint> clipped;
+            polygon.reserve(8);
+            clipped.reserve(8);
+            for (const ShadowRay& ray : projection.rays)
+            {
+                PixelPath shadow;
+                const auto addFace = [&](const FloatPoint a, const FloatPoint b, const float heightA, const float heightB) {
+                    const auto reachAt = [&](const FloatPoint point) {
+                        return std::lerp(a.y, b.y, (point.x - a.x) / (b.x - a.x));
+                    };
+                    polygon = { a, b, { b.x, b.y - heightB }, { a.x, a.y - heightA } };
+                    clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
+                        return p.x - projection.castX(-k_bridgeHalfSpan, reachAt(p), ray);
+                    });
+                    clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
+                        return projection.castX(k_bridgeHalfSpan, reachAt(p), ray) - p.x;
+                    });
+                    clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
+                        const float reach = reachAt(p);
+                        return p.y - reach - reach / ray.reachPerHeight + k_railHeight;
+                    });
+                    if (polygon.size() >= 3)
+                    {
+                        shadow.moveTo(polygon.front());
+                        for (std::size_t i = 1; i < polygon.size(); ++i)
+                        {
+                            shadow.lineTo(polygon[i]);
+                        }
+                        shadow.close();
+                    }
+                };
+                addFace(back, corner, wallHeight * building.back, wallHeight * building.front);
+                addFace(corner, end, wallHeight * building.front, wallHeight * building.front);
+                fillShape(bridge, shadow, SolidColor{ k_castShadow });
+            }
+        }
+
+        void drawRailwayBridge(const SceneFrame& bridge, const float trainX)
+        {
+            fillBox(bridge, { -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
+                { 0, 0xFF8E6E69 }, { .36f, 0xF594736D }, { .72f, 0xBA9F7D74 }, { 1, 0x009F7D74 }
+            } });
+
+            const auto archFace = [&](const float halfOpening, const float crownY) {
+                PixelPath face;
+                face.moveTo(-k_bridgeHalfSpan, k_deckY);
+                face.lineTo(k_bridgeHalfSpan, k_deckY);
+                face.lineTo(k_bridgeHalfSpan, 0);
+                face.lineTo(halfOpening, 0);
+                face.lineTo(halfOpening, -9);
+                face.cubicTo({ halfOpening, -32 }, { halfOpening * .56f, crownY }, { 0, crownY });
+                face.cubicTo({ -halfOpening * .56f, crownY }, { -halfOpening, -32 }, { -halfOpening, -9 });
+                face.lineTo(-halfOpening, 0);
+                face.lineTo(-k_bridgeHalfSpan, 0);
+                face.close();
+                return face;
+            };
+            fillShape(bridge, archFace(96, -50), SolidColor{ 0xFF8F706B });
+            fillShape(bridge, archFace(101, -54), SolidColor{ 0xFFA68477 });
+            fillShape(bridge, archFace(107, -60), SolidColor{ 0xFFA38074 });
+            PixelPath joints;
+            for (int stone = 1; stone < 12; ++stone)
+            {
+                const float angle = k_turn * stone / 24;
+                const float x = std::cos(angle);
+                const float y = std::sin(angle);
+                joints.moveTo(101 * x, -9 - 45 * y);
+                joints.lineTo(107 * x, -9 - 51 * y);
+            }
+            strokeShape(bridge, joints, SolidColor{ 0xFF92736D }, 1.4f);
+            PixelPath keystone;
+            addQuad(keystone, { -5, -62 }, { 5, -62 }, { 3.5f, -53 }, { -3.5f, -53 });
+            fillShape(bridge, keystone, SolidColor{ 0xFFA58479 });
+
+            const SceneFrame track = bridge.within(Matrix3x2::Translation(0, k_deckY));
+            fillBox(track, { -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, SolidColor{ 0xFFA17E73 });
+            fillBox(track, { -k_bridgeHalfSpan, k_trackTopY, k_bridgeHalfSpan, -4.5f }, SolidColor{ 0xFF967871 });
+            track.canvas.pushClip(track.toCanvas.mapRect({ -k_bridgeHalfSpan, -27, k_bridgeHalfSpan, 0 }));
+            for (int coach = 0; coach < k_coachCount; ++coach)
+            {
+                const float left = trainX + k_coachSpacing * coach;
+                const float right = left + k_coachWidth;
+                fillBox(track, { left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, SolidColor{ 0xFF896B68 });
+                for (const float wheel : { left + 11, left + 18, right - 18, right - 11 })
+                {
+                    fillDisc(track, { wheel, -5 }, 3.5f, SolidColor{ 0xFF796464 });
+                }
+                fillRoundedBox(track, { left, -25, right, -6 }, 3, SolidColor{ 0xFFAD7367 });
+                fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, SolidColor{ 0xFFD3A186 });
+                for (int window = 0; window < 7; ++window)
+                {
+                    const float pane = left + 4 + 9.5f * window;
+                    fillBox(track, { pane, -18, pane + 6.5f, -10 }, SolidColor{ 0xFF82696B });
+                }
+            }
+            track.canvas.popClip();
+            fillBox(track, { -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, SolidColor{ 0xFF856967 });
+            fillBox(track, { -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, SolidColor{ 0xFFA68477 });
         }
 
         constexpr float k_strideLength{ 88 };
@@ -516,6 +1492,7 @@ namespace ClaFi::PathArt
             float chestYaw{};
             float hipYaw{};
             float opening{};
+            float strideArmSway{};
             float lean{};
             float standing{};
         };
@@ -789,6 +1766,7 @@ namespace ClaFi::PathArt
                         .farFoot = foot(.5f, -.08f * sway),
                         .nearFoot = foot(0, .08f * sway),
                         .bodyX = distanceAt(stride),
+                        .strideArmSway = 4.2f * std::sin(k_turn * stride),
                         .lean = (1 - standing) * (1.6f + 2.4f * std::sin(2 * k_turn * stride)) + 2.4f * sway,
                         .standing = standing,
                     };
@@ -1187,24 +2165,29 @@ namespace ClaFi::PathArt
             const auto atSide = [&](float x, float y) {
                 return FloatPoint{ side * x, y };
             };
+            const float handSlope = .4f * (wristY - elbowY) / (wristX - elbowX) + .12f;
+            const auto atWrist = [&](float x, float y) {
+                return atSide(wristX + x, wristY + x * handSlope + y);
+            };
             PixelPath arm;
             arm.moveTo(atSide(shoulderX - 4.8f, -109.7f));
             arm.quadTo(atSide(shoulderX, -110.8f), atSide(shoulderX + 5.2f, -106.2f));
             arm.quadTo(atSide(elbowX - 4, elbowY - 2.7f), atSide(elbowX, elbowY - 1.7f));
-            arm.cubicTo(atSide(elbowX + 3.8f, elbowY - 0.7f), atSide(wristX - 4.5f, wristY - .8f), atSide(wristX, wristY - 1.7f));
-            arm.quadTo(atSide(wristX + 3, wristY - 2.7f), atSide(wristX + 7.4f, wristY + 1.1f));
-            arm.quadTo(atSide(wristX + 8, wristY + 2.1f), atSide(wristX + 2.8f, wristY + .2f));
-            arm.lineTo(atSide(wristX + 5.6f, wristY + 3.6f));
-            arm.quadTo(atSide(wristX + 5.3f, wristY + 4.6f), atSide(wristX + .2f, wristY + 1.7f));
-            arm.cubicTo(atSide(wristX - 4, wristY + 1.1f), atSide(elbowX + 6, elbowY + 4.1f), atSide(elbowX - .8f, elbowY + 2.8f));
+            arm.cubicTo(atSide(elbowX + 3.8f, elbowY - .7f), atWrist(-4.5f, -1.5f), atWrist(0, -1.5f));
+            arm.cubicTo(atWrist(2, -1.5f), atWrist(3.5f, -2.1f), atWrist(5, -1.5f));
+            arm.cubicTo(atWrist(6.5f, -.9f), atWrist(9.1f, .2f), atWrist(8.4f, .9f));
+            arm.cubicTo(atWrist(7.8f, 1.5f), atWrist(5.7f, .6f), atWrist(4.6f, 1));
+            arm.cubicTo(atWrist(3.3f, 1.5f), atWrist(2, 2), atWrist(0, 1.6f));
+            arm.cubicTo(atWrist(-4, .8f), atSide(elbowX + 6, elbowY + 4.1f), atSide(elbowX - .8f, elbowY + 2.8f));
             arm.quadTo(atSide(shoulderX + .5f, -99.5f), atSide(shoulderX - 5.2f, -104.8f));
             arm.close();
-            fillShape(frame, arm, SolidColor{ Color(Color(0xFF553A3B), Color(0xFF714840), lead) });
+            fillShape(frame, arm, SolidColor{ 0xFF63413E });
         }
 
         void drawLeg(const SceneFrame& world, const WalkerFoot& foot, const FloatPoint worldHip,
-                     const float floorAtBall, const float worldGrade, const float standing, const Color skin)
+                     const float floorAtBall, const float worldGrade, const float standing)
         {
+            const SolidColor skin{ 0xFF7E5343 };
             const float heading = std::cos(foot.yaw);
             const float front = std::abs(std::sin(foot.yaw));
             const float side = heading >= 0 ? 1.0f : -1.0f;
@@ -1230,7 +2213,7 @@ namespace ClaFi::PathArt
             leg.quadTo({ knee.x + 2.1f + 5 * slope, knee.y + 5 }, { knee.x + 3.8f, knee.y });
             leg.quadTo({ hip.x + 7 + 14 * slope, hip.y + 14 }, { hip.x + 5.8f, hip.y });
             leg.close();
-            fillShape(frame, leg, SolidColor{ skin });
+            fillShape(frame, leg, skin);
             const float heelY = ground - foot.lift - foot.rock;
             const float toeY = floorAtBall - 0.38f * foot.lift;
             const float left = std::min(heelX - 2.1f, -1.5f - 1.15f * front);
@@ -1248,7 +2231,7 @@ namespace ClaFi::PathArt
             sole.quadTo({ right + .2f, soleAt(right) }, { right, soleAt(right) - 1.1f });
             sole.quadTo({ std::lerp(heelX, right, .6f), soleAt(right) - 2.1f }, { heelX + 1.6f, ankle.y - 2 });
             sole.close();
-            fillShape(frame, sole, SolidColor{ skin });
+            fillShape(frame, sole, skin);
         }
 
         void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
@@ -1300,20 +2283,18 @@ namespace ClaFi::PathArt
                 bodyHeight = std::lerp(bodyHeight, pelvis.y + k_hipHeight, pose.standing);
                 bodyX = std::lerp(bodyX, pelvis.x, pose.standing);
             }
-            const Color dark(0xFF65443E);
-            const Color light(0xFF966247);
-            const float depth = (1 + std::abs(std::cos(pose.hipYaw))) * .5f;
-            const auto drawFootAndLeg = [&](const WalkerFoot& foot, float x, Color skin) {
+            const auto drawFootAndLeg = [&](const WalkerFoot& foot, float x) {
                 const float grade = (height(foot.ballX + 1) - height(foot.ballX - 1)) * .5f;
-                drawLeg(figure, foot, { x, bodyHeight - 68 }, height(foot.ballX), grade, pose.standing, skin);
+                drawLeg(figure, foot, { x, bodyHeight - 68 }, height(foot.ballX), grade, pose.standing);
             };
-            drawFootAndLeg(pose.farFoot, bodyX + hipAcross, Color(dark, light, depth));
-            drawFootAndLeg(pose.nearFoot, bodyX - hipAcross, Color(light, dark, depth));
+            drawFootAndLeg(pose.farFoot, bodyX + hipAcross);
+            drawFootAndLeg(pose.nearFoot, bodyX - hipAcross);
             const SceneFrame torso = figure.within(Matrix3x2::Translation(bodyX, bodyHeight));
             const Matrix3x2 lean = Matrix3x2::Translation(0, k_waistY) * Matrix3x2::RotationDeg(pose.lean) *
                                    Matrix3x2::Translation(0, -k_waistY);
             const SceneFrame upper = torso.within(lean);
-            const float sway = (std::sin(3 * angle) + pose.standing * .55f * std::sin(5 * angle)) * std::cos(pose.chestYaw);
+            const float sway = (pose.strideArmSway + std::sin(3 * angle) + pose.standing * .55f * std::sin(5 * angle))
+                * std::cos(pose.chestYaw);
             drawArm(upper, -1, pose.chestYaw, pose.opening, sway);
             drawArm(upper, 1, pose.chestYaw, pose.opening, sway);
             const Neckline neckline = necklineAt(pose.chestYaw);
@@ -1370,17 +2351,49 @@ namespace ClaFi::PathArt
         const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)));
         canvas.pushClip(bounds);
         m_sky.draw(frame);
-        for (std::size_t layer = 0; layer < m_buildings.size(); ++layer)
-            m_buildings[layer].draw(frame, citySway * (k_horizonParallax + k_buildingDepths[layer]));
+        m_buildings.front().draw(frame, citySway * k_horizonParallax);
         const SceneFrame ground = roadFrame(street, citySway);
         drawRoadMarks(street, ground);
+        drawCurbs(street, ground);
         drawTraffic(street, ground, cycle);
-        drawBalcony(avenue, -1);
-        drawBalcony(avenue, 1);
+        const BridgeShadow projection{ street };
+        const float bridgeBase = std::lerp(street.horizon, street.height, k_tunnelDepth);
+        const SceneFrame bridge = ground.within(Matrix3x2::Translation(0, bridgeBase)
+            * Matrix3x2::Scale(projection.scale));
+        const float trainX = std::lerp(-k_bridgeHalfSpan - k_coachCount * k_coachSpacing, k_bridgeHalfSpan,
+            fractionalPart(2 * cycle + .44f));
+        drawRoadShadow(street, bridge, trainX);
+        drawRailwayBridge(bridge, trainX);
+        std::optional<Building> cellTower;
+        std::optional<Building> nearerRoof;
+        forEachBuilding(street, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+            if (building.hasCellTower)
+            {
+                cellTower = building;
+            }
+            else if (cellTower && building.side == cellTower->side && building.index == cellTower->index + 1)
+            {
+                nearerRoof = building;
+            }
+            if (projection.reachesBuilding(building))
+            {
+                drawBuilding(street, ground, building);
+                drawBuildingShadow(street, bridge, projection, building);
+            }
+        });
+        for (std::size_t layer = 1; layer < m_buildings.size(); ++layer)
+        {
+            m_buildings[layer].draw(frame, citySway * (k_horizonParallax + k_buildingDepths[layer]));
+            if (layer == k_cellTowerLayer && cellTower && nearerRoof)
+            {
+                drawCellTowerWires(street, citySway, *cellTower, *nearerRoof);
+            }
+        }
         const float figureScale = std::min(avenue.height * 0.00074f, 0.75f);
-        const FloatPoint leftAnchor = avenue.wireAnchor(-1);
-        const FloatPoint rightAnchor = avenue.wireAnchor(1);
-        const FloatPoint origin = { .5f * (leftAnchor.x + rightAnchor.x), avenue.height * .465f };
+        constexpr float k_wireCenterHeightFraction{ .395f };
+        const FloatPoint leftAnchor = avenue.anchorAt(-1, k_wireCenterHeightFraction);
+        const FloatPoint rightAnchor = avenue.anchorAt(1, k_wireCenterHeightFraction);
+        const FloatPoint origin = { .5f * (leftAnchor.x + rightAnchor.x), avenue.height * k_wireCenterHeightFraction };
         const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(origin)
             * Matrix3x2::Scale(figureScale));
         const float thickness = 1.35f / figureScale;
@@ -1436,20 +2449,12 @@ namespace ClaFi::PathArt
         const float farDepth = layer == 0 ? 0 : std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
         const float nearDepth = layer + 1 == k_buildingDepths.size() ? std::numeric_limits<float>::infinity()
             : std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]);
-        for (const int side : { -1, 1 })
-        {
-            float back = side < 0 ? 0.06f : 0.07f;
-            for (int i = 0; back * avenue.roadHalfWidth < avenue.halfWidth; ++i)
+        const BridgeShadow projection{ avenue };
+        forEachBuilding(avenue, farDepth, nearDepth, [&](const Building& building) {
+            if (!projection.reachesBuilding(building))
             {
-                const int index = i + (side + 1) * 31;
-                const float front = back * (1.24f + 0.32f * pseudoRandom(index, 3));
-                const float depth = std::midpoint(back, front);
-                if (depth >= nearDepth)
-                    break;
-                if (depth >= farDepth)
-                    drawBuilding(avenue, side, index, back, front);
-                back = front * 1.045f;
+                drawBuilding(avenue, avenue.frame, building);
             }
-        }
+        });
     }
 }
