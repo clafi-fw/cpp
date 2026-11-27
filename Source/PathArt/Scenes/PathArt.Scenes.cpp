@@ -11,6 +11,7 @@ import ClaFi.PathArt.SoftHoursScene;
 import ClaFi.PathArt.LighthouseScene;
 import ClaFi.PathArt.JellyfishScene;
 import ClaFi.PathArt.BalloonsScene;
+import ClaFi.PathArt.HighWireScene;
 import ClaFi.PathArt.Scene;
 import ClaFi.Core.DomEngine_Dt;
 
@@ -32,6 +33,7 @@ namespace ClaFi::PathArt
         scenes.push_back(std::make_unique<LighthouseScene>());
         scenes.push_back(std::make_unique<JellyfishScene>());
         scenes.push_back(std::make_unique<BalloonsScene>());
+        scenes.push_back(std::make_unique<HighWireScene>());
         return scenes;
     }
 

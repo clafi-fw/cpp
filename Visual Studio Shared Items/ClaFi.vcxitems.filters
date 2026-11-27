@@ -973,6 +973,12 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\BalloonsScene.cppm">
       <Filter>PathArt\Scenes</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWireScene.cpp">
+      <Filter>PathArt\Scenes</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWireScene.cppm">
+      <Filter>PathArt\Scenes</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\PathArt.Scene.cppm">
       <Filter>PathArt\Scenes</Filter>
     </ClCompile>
