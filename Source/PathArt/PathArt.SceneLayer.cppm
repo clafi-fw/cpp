@@ -16,13 +16,16 @@ namespace ClaFi::PathArt
         // Draws the part into the scene's frame, from nothing but the frame.
         using Drawing = void (*)(const SceneFrame&);
     public:
-        explicit SceneLayer(Drawing);
+        enum class Sampling { Nearest, Bilinear };
+        explicit SceneLayer(Drawing, Sampling = Sampling::Nearest);
     public:
         // Keeps the part's pixels for the params, unless they are kept for them already.
         void prepare(const SceneParams&);
         // The kept pixels where they fit the frame, moved by `shift`; else drawn live. See PathArt
         void draw(const SceneFrame&, FloatPoint shift = {}) const;
     private:
+        [[nodiscard]] bool drawRotated(const SceneFrame&, const Graphics::Matrix3x2& frameToPixels,
+            FloatPoint shift) const;
         // A band of rows of the kept pixels, from the first column drawn in it to the last.
         struct Band
         {
@@ -31,6 +34,7 @@ namespace ClaFi::PathArt
         };
     private:
         Drawing m_drawing;
+        Sampling m_sampling;
         std::vector<Band> m_bands{};
         Graphics::Matrix3x2 m_sceneToPixels{}; // the mapping the pixels were drawn through
         FloatPoint m_frameSize{}; // the width and height of the frame they were drawn for

@@ -7,6 +7,7 @@ import ClaFi.Core.Graphics.Cpu_Rasterizer;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -38,13 +39,16 @@ namespace ClaFi::PathArt
         [[nodiscard]] IntRect drawnArea(const Bitmap&, int top, int bottom);
         // The pixels of `area` copied out of the bitmap.
         [[nodiscard]] Bitmap copied(const Bitmap&, const IntRect& area);
+        void filterBand(const Bitmap& source, const PixelView& target, int leftWeight, int topWeight);
+        void rotateBand(const Bitmap& source, FloatPoint at, const PixelView& target, const Matrix3x2& inverse);
     }
 
     // SceneLayer
 
-    SceneLayer::SceneLayer(const Drawing drawing)
+    SceneLayer::SceneLayer(const Drawing drawing, const Sampling sampling)
         :
-        m_drawing{ drawing }
+        m_drawing{ drawing },
+        m_sampling{ sampling }
     {
     }
 
@@ -87,22 +91,29 @@ namespace ClaFi::PathArt
         canvas.endPaint(nullptr, whole, drawn);
 
         m_bands.clear();
-        for (int top = 0; top < scene.height(); top += k_bandRows)
+        const bool filtered = m_sampling == Sampling::Bilinear;
+        const int border = filtered ? 1 : 0;
+        for (int top = 0; top < scene.height() + border; top += k_bandRows)
         {
-            const IntRect area = drawnArea(*drawn, top, std::min(top + k_bandRows, scene.height()));
+            const int bottom = std::min(top + k_bandRows, scene.height() + border);
+            IntRect area = drawnArea(*drawn, std::max(0, top - border), std::min(bottom, scene.height()));
             if (area.empty())
                 continue;
-            m_bands.push_back({
-                copied(*drawn, area),
-                sceneCorner + area.topLeft().toFloat()
-            });
+            if (filtered)
+            {
+                // The preceding row and column supply the other three samples at a fractional shift.
+                area.right += 1;
+                area.bottom = std::min(bottom, area.bottom + 1);
+                area.top = std::max(top, area.top);
+            }
+            const IntRect source{ area.left - border, area.top - border, area.right, area.bottom };
+            m_bands.push_back({ copied(*drawn, source), sceneCorner + area.topLeft().toFloat() });
         }
         m_sceneToPixels = sceneToPixels;
         m_frameSize = frameSize;
         m_kept = true;
     }
 
-    // The kept pixels move by whole pixels, so a shift lays them in as sharp as they were kept.
     void SceneLayer::draw(const SceneFrame& frame, const FloatPoint shift) const
     {
         const Matrix3x2 frameToPixels = frame.canvas.transform() * frame.toCanvas;
@@ -111,30 +122,116 @@ namespace ClaFi::PathArt
             frameToPixels.e - m_sceneToPixels.e,
             frameToPixels.f - m_sceneToPixels.f
         };
-        const bool fits = m_kept
+        const bool sameFrame = m_kept
             && frame.canvas.backend()->type() == BackendType::Cpu
+            && FloatPoint{ frame.width, frame.height } == m_frameSize;
+        const bool fits = sameFrame
             && frameToPixels.a == m_sceneToPixels.a && frameToPixels.b == m_sceneToPixels.b
             && frameToPixels.c == m_sceneToPixels.c && frameToPixels.d == m_sceneToPixels.d
-            && offset.x == std::round(offset.x) && offset.y == std::round(offset.y)
-            && FloatPoint{ frame.width, frame.height } == m_frameSize;
+            && (m_sampling == Sampling::Bilinear || (offset.x == std::round(offset.x) && offset.y == std::round(offset.y)));
         if (!fits)
         {
+            if (sameFrame && m_sampling == Sampling::Bilinear && drawRotated(frame, frameToPixels, shift))
+                return;
             const bool shifted = shift.x != 0.0f || shift.y != 0.0f;
             m_drawing(shifted ? frame.within(Matrix3x2::Translation(shift)) : frame);
             return;
         }
         const FloatPoint pixelShift = frameToPixels.transformVector(shift);
-        const FloatPoint wholeShift = {
-            std::round(pixelShift.x) + offset.x,
-            std::round(pixelShift.y) + offset.y
-        };
         // The bands stand in rows of their own, which the CPU backend lays in on several cores.
         std::vector<PixelView> views;
         views.reserve(m_bands.size());
         const FloatRect canvasClip = frame.canvas.clipBox();
-        for (const Band& band : m_bands)
-            views.push_back(band.pixels.pixelView(band.at + wholeShift, canvasClip));
+        if (m_sampling == Sampling::Nearest)
+        {
+            const FloatPoint at = offset + FloatPoint{ std::round(pixelShift.x), std::round(pixelShift.y) };
+            for (const Band& band : m_bands)
+                views.push_back(band.pixels.pixelView(band.at + at, canvasClip));
+        }
+        else
+        {
+            const FloatPoint displacement = pixelShift + offset;
+            const FloatPoint whole{ std::floor(displacement.x), std::floor(displacement.y) };
+            const FloatPoint fraction = displacement - whole;
+            const int leftWeight = static_cast<int>(std::round(fraction.x * 256));
+            const int topWeight = static_cast<int>(std::round(fraction.y * 256));
+            // All views live through the blit. Each drawing thread reuses its own storage across layers.
+            thread_local BitmapData scratch;
+            std::size_t count = 0;
+            for (const Band& band : m_bands)
+                count += static_cast<std::size_t>(band.pixels.width() - 1) * (band.pixels.height() - 1);
+            scratch.growTo(count);
+            std::size_t first = 0;
+            for (const Band& band : m_bands)
+            {
+                const IntSize size{ band.pixels.width() - 1, band.pixels.height() - 1 };
+                const FloatRect bounds = FloatRect::FromDimensions(band.at + whole, size.toFloat());
+                views.emplace_back(bounds, canvasClip, ScanLines{ scratch.data() + first, size.x, size.x, size.y });
+                first += static_cast<std::size_t>(size.x) * size.y;
+            }
+            spreadOverCores(static_cast<int>(views.size()), [&](const int i) {
+                filterBand(m_bands[i].pixels, views[i], leftWeight, topWeight);
+            });
+        }
         frame.canvas.drawPixelViews(views);
+    }
+
+    bool SceneLayer::drawRotated(const SceneFrame& frame, const Matrix3x2& moved, const FloatPoint shift) const
+    {
+        const Matrix3x2& kept = m_sceneToPixels;
+        const float lengthSquared = kept.a * kept.a + kept.b * kept.b;
+        if (lengthSquared == 0)
+            return false;
+        const float cosine = (moved.a * kept.a + moved.b * kept.b) / lengthSquared;
+        const float sine = (moved.b * kept.a - moved.a * kept.b) / lengthSquared;
+        // A small rigid rotation keeps each band narrow. Other transforms draw the original paths.
+        constexpr float tolerance{ 0.000002f };
+        if (cosine < .995f || std::abs(cosine * cosine + sine * sine - 1) > tolerance
+            || std::abs(cosine * kept.c - sine * kept.d - moved.c) > tolerance
+            || std::abs(sine * kept.c + cosine * kept.d - moved.d) > tolerance)
+            return false;
+
+        Matrix3x2 rotation{ cosine, sine, -sine, cosine };
+        const FloatPoint translation = moved.transform(shift) - rotation.transform({ kept.e, kept.f });
+        rotation.e = translation.x;
+        rotation.f = translation.y;
+        const Matrix3x2 inverse = Matrix3x2{ cosine, -sine, sine, cosine }
+            * Matrix3x2::Translation(-translation.x, -translation.y);
+        const FloatRect clip = frame.canvas.clipBox();
+        std::vector<IntRect> areas;
+        areas.reserve(m_bands.size());
+        std::size_t count = 0;
+        for (const Band& band : m_bands)
+        {
+            const FloatPoint half{ .5f * (band.pixels.width() - 1), .5f * (band.pixels.height() - 1) };
+            const FloatPoint center = rotation.transform(band.at + half - FloatPoint{ .5f, .5f });
+            const FloatPoint extent{ cosine * half.x + std::abs(sine) * half.y,
+                std::abs(sine) * half.x + cosine * half.y };
+            IntRect area = FloatRect::intersection({ center.x - extent.x, center.y - extent.y,
+                center.x + extent.x, center.y + extent.y }, clip).roundedOut();
+            if (area.empty())
+                area = {};
+            count += static_cast<std::size_t>(area.width()) * area.height();
+            areas.push_back(area);
+        }
+        if (count == 0)
+            return true;
+        thread_local BitmapData scratch;
+        scratch.growTo(count);
+        std::vector<PixelView> views;
+        views.reserve(areas.size());
+        std::size_t first = 0;
+        for (const IntRect& area : areas)
+        {
+            views.emplace_back(area.toFloat(), clip, ScanLines{ scratch.data() + first,
+                area.width(), area.width(), area.height() });
+            first += static_cast<std::size_t>(area.width()) * area.height();
+        }
+        spreadOverCores(static_cast<int>(views.size()), [&](const int i) {
+            rotateBand(m_bands[i].pixels, m_bands[i].at, views[i], inverse);
+        });
+        frame.canvas.drawPixelViews(views);
+        return true;
     }
 
     namespace
@@ -178,16 +275,84 @@ namespace ClaFi::PathArt
         Bitmap copied(const Bitmap& bitmap, const IntRect& area)
         {
             Bitmap result{ IntSize{ area.width(), area.height() } };
-            const std::size_t rowBytes = static_cast<std::size_t>(area.width()) * sizeof(Color);
-            for (int y = area.top; y != area.bottom; ++y)
+            IntRect inside = area;
+            if (!inside.intersectWith({ 0, 0, bitmap.width(), bitmap.height() }))
+                return {};
+            if (inside != area)
+                result.pixelView().fill(Color{});
+            const std::size_t rowBytes = static_cast<std::size_t>(inside.width()) * sizeof(Color);
+            for (int y = inside.top; y != inside.bottom; ++y)
             {
-                const Color* from = bitmap.data()
-                    + static_cast<std::ptrdiff_t>(y) * bitmap.stride() + area.left;
-                Color* to = result.data()
-                    + static_cast<std::ptrdiff_t>(y - area.top) * result.stride();
-                std::memcpy(to, from, rowBytes);
+                const Color* from = bitmap.data() + static_cast<std::ptrdiff_t>(y) * bitmap.stride() + inside.left;
+                std::memcpy(result.pixel(inside.left - area.left, y - area.top), from, rowBytes);
             }
             return result;
+        }
+
+        void filterBand(const Bitmap& source, const PixelView& target, const int leftWeight, const int topWeight)
+        {
+            const unsigned topLeft = (leftWeight * topWeight + 128) >> 8;
+            const unsigned topRight = topWeight - topLeft;
+            const unsigned bottomLeft = leftWeight - topLeft;
+            const unsigned bottomRight = 256 - topRight - leftWeight;
+            for (int y = 0; y < target.rows(); ++y)
+            {
+                const auto* top = reinterpret_cast<const unsigned char*>(source.data() + y * source.stride());
+                const auto* bottom = top + source.stride() * sizeof(Color);
+                auto* out = reinterpret_cast<unsigned char*>(target.scanLineRel(y));
+                for (std::size_t i = 0; i < static_cast<std::size_t>(target.columns()) * sizeof(Color); ++i)
+                {
+                    const unsigned mix = top[i] * topLeft + top[i + sizeof(Color)] * topRight
+                        + bottom[i] * bottomLeft + bottom[i + sizeof(Color)] * bottomRight;
+                    out[i] = static_cast<unsigned char>((mix + 128) >> 8);
+                }
+            }
+        }
+
+        void rotateBand(const Bitmap& source, const FloatPoint at, const PixelView& target, const Matrix3x2& inverse)
+        {
+            // Adjacent bands use the same inverse map of device pixel centers, including at their shared edge.
+            constexpr std::int64_t unit{ 1LL << 24 };
+            const auto stepX = std::llround(static_cast<double>(inverse.a) * unit);
+            const auto stepY = std::llround(static_cast<double>(inverse.b) * unit);
+            const auto xOffset = static_cast<std::int64_t>(target.left()) * stepX - static_cast<std::int64_t>(at.x) * unit;
+            const auto yOffset = static_cast<std::int64_t>(target.left()) * stepY - static_cast<std::int64_t>(at.y) * unit;
+            const auto limitX = static_cast<std::uint64_t>(source.width() - 1) * unit;
+            const auto limitY = static_cast<std::uint64_t>(source.height() - 1) * unit;
+            for (int y = 0; y < target.rows(); ++y)
+            {
+                const double py = static_cast<double>(target.top()) + y + .5;
+                auto u = xOffset + std::llround((.5 * inverse.a + py * inverse.c + inverse.e + .5) * unit);
+                auto v = yOffset + std::llround((.5 * inverse.b + py * inverse.d + inverse.f + .5) * unit);
+                Color* out = target.scanLineRel(y);
+                for (int x = 0; x < target.columns(); ++x, u += stepX, v += stepY)
+                {
+                    if (static_cast<std::uint64_t>(u) >= limitX || static_cast<std::uint64_t>(v) >= limitY)
+                    {
+                        out[x] = {};
+                        continue;
+                    }
+                    const Color* upper = source.data() + (v >> 24) * source.stride() + (u >> 24);
+                    const Color* lower = upper + source.stride();
+                    const unsigned right = (u >> 16) & 255;
+                    const unsigned bottom = (v >> 16) & 255;
+                    const unsigned br = (right * bottom + 128) >> 8;
+                    const unsigned tr = right - br;
+                    const unsigned bl = bottom - br;
+                    const unsigned tl = 256 - right - bl;
+                    const auto p = std::bit_cast<std::uint32_t>(upper[0]);
+                    const auto q = std::bit_cast<std::uint32_t>(upper[1]);
+                    const auto r = std::bit_cast<std::uint32_t>(lower[0]);
+                    const auto s = std::bit_cast<std::uint32_t>(lower[1]);
+                    const auto channels = [&](const unsigned shift) {
+                        constexpr unsigned mask{ 0x00FF00FFu };
+                        const unsigned mix = ((p >> shift) & mask) * tl + ((q >> shift) & mask) * tr
+                            + ((r >> shift) & mask) * bl + ((s >> shift) & mask) * br;
+                        return ((mix + 0x00800080u) >> 8) & mask;
+                    };
+                    out[x] = std::bit_cast<Color>(channels(0) | (channels(8) << 8));
+                }
+            }
         }
     }
 }

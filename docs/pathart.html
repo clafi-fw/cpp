@@ -138,6 +138,13 @@
             <p>PathArt draws animated scenes into a ClaFi canvas. MillScene and ChaseScene use a
             shared collection of palettes with default weather effects.</p>
 
+            <p>A <code>SceneLayer</code> can cache stationary artwork on the CPU and move it by
+            the offset passed to <code>draw()</code>. Its default sampling rounds to the nearest
+            pixel. Pass <code>SceneLayer::Sampling::Bilinear</code> to the constructor for a slow
+            pan, a gentle roll, or transparent layers that move at different depths. Extend the
+            artwork far enough to cover the viewport corners throughout the motion. Direct2D draws
+            the original shapes at the requested position and angle.</p>
+
             <h2 id="theme">Scene themes</h2>
             <p><code>Scene::offersThemes()</code> reports whether a scene uses
             <code>Themes::allThemes</code>. Pass an index from that collection to

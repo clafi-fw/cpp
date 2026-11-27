@@ -17,6 +17,48 @@ namespace ClaFi::PathArt
     {
         constexpr float k_turn{ 2 * std::numbers::pi_v<float> };
 
+        constexpr float k_cameraMargin{ 1.0f / 32 };
+        constexpr float k_viewFraction{ .70f };
+
+        constexpr std::array<float, 5> k_buildingDepths{ 0.0f, 0.16f, 0.36f, 0.67f, 1.12f };
+        constexpr float k_horizonParallax{ 0.36f };
+
+        FloatPoint cameraTravel(const FloatPoint size)
+        {
+            return { std::min(.009f * size.x, .018f * size.y), .006f * std::min(size.x, size.y) };
+        }
+
+        FloatRect cameraBounds(const FloatRect& viewport)
+        {
+            return viewport.inflated(viewport.width() * k_cameraMargin, viewport.height() * k_cameraMargin);
+        }
+
+        struct CameraPose
+        {
+            FloatPoint aim;
+            FloatPoint travel;
+            float roll;
+        };
+
+        CameraPose cameraPose(const FloatRect& viewport, const float cycle)
+        {
+            const float phase = k_turn * cycle;
+            const float width = viewport.width();
+            const float height = viewport.height();
+            const float shorter = std::min(width, height);
+            const float focalLength = 1.25f * shorter;
+            const float yaw = .009f * (.72f * std::sin(3 * phase + .25f) + .28f * std::sin(phase - .55f));
+            const float pitch = .005f * (.72f * std::sin(2 * phase - .55f) + .28f * std::sin(3 * phase + .8f));
+            const float maxRoll = std::min(.005f, .015f * shorter / std::max(width, height));
+            const FloatPoint travel = cameraTravel({ width, height }) * .65f;
+            return {
+                { focalLength * std::tan(yaw), focalLength * std::tan(pitch) },
+                { travel.x * (.76f * std::sin(3 * phase) + .24f * std::sin(5 * phase)),
+                  travel.y * (.74f * std::sin(2 * phase - .6f) + .26f * std::sin(4 * phase + .4f)) },
+                maxRoll * (.72f * std::sin(2 * phase + .18f) + .28f * std::sin(5 * phase - .65f))
+            };
+        }
+
         struct Avenue
         {
             SceneFrame frame;
@@ -24,6 +66,7 @@ namespace ClaFi::PathArt
             float height;
             float horizon;
             float roadHalfWidth;
+            float scale;
 
             [[nodiscard]] FloatPoint wireAnchor(int side) const;
         };
@@ -38,14 +81,17 @@ namespace ClaFi::PathArt
         {
             constexpr float k_viewLeft{ 0.17f };
             constexpr float k_viewTop{ 0.08f };
-            constexpr float k_viewFraction{ 0.70f };
-            const float scale = std::min(frame.width / 510, frame.height / 670);
-            const float width = frame.width / scale;
-            const float height = frame.height / scale;
-            const Matrix3x2 view = Matrix3x2::Scale(scale / k_viewFraction)
+            // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
+            const float viewportWidth = frame.width / (1 + 2 * k_cameraMargin);
+            const float viewportHeight = frame.height / (1 + 2 * k_cameraMargin);
+            const float scale = std::min(viewportWidth / 510, viewportHeight / 670);
+            const float width = viewportWidth / scale;
+            const float height = viewportHeight / scale;
+            const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * k_cameraMargin, viewportHeight * k_cameraMargin)
+                * Matrix3x2::Scale(scale / k_viewFraction)
                 * Matrix3x2::Translation(width * (0.5f - k_viewLeft), -height * k_viewTop);
             return {
-                frame.within(view), width * 0.5f, height, height * 0.645f, std::min(width * 0.205f, 174.0f)
+                frame.within(view), width * 0.5f, height, height * 0.645f, std::min(width * 0.205f, 174.0f), scale / k_viewFraction
             };
         }
 
@@ -59,18 +105,17 @@ namespace ClaFi::PathArt
             path.close();
         }
 
-        void drawSky(const Avenue& avenue)
+        FloatPoint sunPosition(const Avenue& avenue)
+        {
+            return { 15, avenue.height * .465f - 30 };
+        }
+
+        void drawSkyDetails(const Avenue& avenue)
         {
             const SceneFrame& frame = avenue.frame;
             const float width = avenue.halfWidth;
             const float height = avenue.height;
-            fillBox(frame, { -width, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
-                { 0, 0xFF966F80 }, { 0.19f, 0xFFEAA289 }, { 0.405f, 0xFFFFCA88 },
-                { 0.55f, 0xFFF8A665 }, { 0.70f, 0xFFC98A79 }, { 1, 0xFF665261 }
-            } });
-            const FloatPoint sun = { 15, height * 0.465f - 30 };
-            drawGlow(frame, sun, 205, 0xBDFFDE89, 0.78f);
-            drawGlow(frame, sun, 96, 0xD8FFEBAB);
+            const FloatPoint sun = sunPosition(avenue);
             fillDisc(frame, sun, 34, LinearGradient::Simple({ 0, sun.y - 34 }, { 0, sun.y + 34 },
                 0xFFFFF7C8, 0xFFFFE4A1));
             for (int bank = 0; bank < 9; ++bank)
@@ -150,18 +195,40 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawRoad(const Avenue& avenue)
+        void drawRoadSurface(const Avenue& avenue)
         {
             const float base = avenue.horizon;
             const float height = avenue.height;
             const float road = avenue.roadHalfWidth;
-            fillBox(avenue.frame, { -avenue.halfWidth, base, avenue.halfWidth, height },
+            const FloatPoint padding = cameraTravel({ 2 * avenue.halfWidth, height }) * k_viewFraction;
+            const float bottom = height + padding.y;
+            const float bottomDepth = (bottom - base) / (height - base);
+            const float halfAsphalt = bottomDepth * (road + padding.x + road * padding.y / (height - base));
+            fillBox(avenue.frame, { -avenue.halfWidth - padding.x, base, avenue.halfWidth + padding.x, bottom },
                 LinearGradient::Simple({ 0, base }, { 0, height }, 0xFFE5A77F, 0xFF9B766E));
             PixelPath asphalt;
-            addQuad(asphalt, { -2, base }, { 2, base }, { road, height }, { -road, height });
+            addQuad(asphalt, { -2, base }, { 2, base }, { halfAsphalt, bottom }, { -halfAsphalt, bottom });
             fillShape(avenue.frame, asphalt, LinearGradient{ { 0, base }, { 0, height }, {
                 { 0, 0xFFE3AB80 }, { 0.35f, 0xFFCB9377 }, { 1, 0xFF8D706C }
             } });
+        }
+
+        // Ground depth grows linearly from the horizon. The same shear carries each lane and its traffic.
+        SceneFrame roadFrame(const Avenue& avenue, const FloatPoint sway)
+        {
+            const FloatPoint shift = sway * (1 / avenue.scale);
+            const float length = avenue.height - avenue.horizon;
+            const Matrix3x2 perspective{ .c = shift.x / length, .d = 1 + shift.y / length };
+            return avenue.frame.within(Matrix3x2::Translation(shift * k_horizonParallax)
+                * Matrix3x2::Translation(0, avenue.horizon) * perspective
+                * Matrix3x2::Translation(0, -avenue.horizon));
+        }
+
+        void drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
+        {
+            const float base = avenue.horizon;
+            const float height = avenue.height;
+            const float road = avenue.roadHalfWidth;
             PixelPath sunlitPaving;
             for (int i = 0; i < 380; ++i)
             {
@@ -172,7 +239,7 @@ namespace ClaFi::PathArt
                 addQuad(sunlitPaving, { x - length, y }, { x, y - depth * 0.49f }, { x + length, y },
                     { x - length * 0.4f, y + depth * 0.6f });
             }
-            fillShape(avenue.frame, sunlitPaving, SolidColor{ 0x49FFE0A9 });
+            fillShape(ground, sunlitPaving, SolidColor{ 0x49FFE0A9 });
             PixelPath markings;
             for (int lane = -2; lane <= 2; ++lane)
             {
@@ -198,7 +265,7 @@ namespace ClaFi::PathArt
                         { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
                 }
             }
-            fillShape(avenue.frame, markings, SolidColor{ 0x98F8CE9C });
+            fillShape(ground, markings, SolidColor{ 0x98F8CE9C });
         }
 
         void drawBuilding(const Avenue& avenue, const int side, const int index,
@@ -306,58 +373,6 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawSidewalk(const Avenue& avenue, const int side)
-        {
-            for (int i = 0; i < 65; ++i)
-            {
-                const float depth = 1 / (11.0f - i * 0.158f);
-                const int index = i + (side + 1) * 79;
-                const float x = side * avenue.roadHalfWidth * depth
-                    * (1.025f + 0.14f * pseudoRandom(index, 8));
-                const float y = avenue.horizon + (avenue.height - avenue.horizon) * depth;
-                const SceneFrame pavement = avenue.frame.within(Matrix3x2::Translation(x, y)
-                    * Matrix3x2::Scale(depth));
-                const Color ink = Color::between(0xFFCB947B, 0xFF493C48, std::min(1.0f, depth));
-                const float stature = 5 + 2 * pseudoRandom(index, 3);
-                drawSegment(pavement, { 0, -stature }, { -0.3f, -1 }, SolidColor{ ink }, 1.9f);
-                fillDisc(pavement, { 0, -stature - 1.5f }, 1.25f, SolidColor{ ink });
-            }
-            for (float depth = 0.12f; depth < 1.2f; depth *= 1.57f)
-            {
-                const float x = side * avenue.roadHalfWidth * depth * 1.06f;
-                const float y = avenue.horizon + (avenue.height - avenue.horizon) * depth;
-                const SceneFrame lamp = avenue.frame.within(Matrix3x2::Translation(x, y)
-                    * Matrix3x2::Scale(depth));
-                PixelPath post;
-                post.moveTo(0, 0);
-                post.lineTo(0, -22);
-                post.quadTo({ 0, -29 }, { -side * 7.0f, -26 });
-                strokeShape(lamp, post, SolidColor{ 0xFF69545A }, 1.25f);
-                fillOval(lamp, { -side * 7.0f, -26 }, 2.8f, 1.1f, SolidColor{ 0xFFFFD89C });
-            }
-            for (int i = 0; i < 24; ++i)
-            {
-                const float depth = 1 / (6.9f - i * 0.26f + side * 0.04f);
-                const float x = side * avenue.roadHalfWidth * 1.16f * depth;
-                const float y = avenue.horizon + (avenue.height - avenue.horizon) * depth;
-                const SceneFrame tree = avenue.frame.within(Matrix3x2::Translation(x, y)
-                    * Matrix3x2::Scale(depth));
-                const float air = std::min(depth * 1.45f, 1.0f);
-                const Color bark = Color::between(0xFFC29577, 0xFF6A5054, air);
-                const Color green = Color::between(0xFFC89B77, 0xFF6F6654, air);
-                const float crown = -17 - 7 * pseudoRandom(i, 21);
-                drawSegment(tree, { 0, 0 }, { -1, crown }, SolidColor{ bark }, 1.7f);
-                for (int branch = 0; branch < 7; ++branch)
-                {
-                    const int seed = i * 7 + branch;
-                    const float dx = 13 * (pseudoRandom(seed, 5) - 0.5f);
-                    const float dy = crown - 9 * pseudoRandom(seed, 9);
-                    const Color leaf = Color::between(green, 0xFFCAA16B, pseudoRandom(seed, 7) * 0.46f);
-                    fillOval(tree, { dx, dy }, 4.5f, 5.2f, SolidColor{ leaf });
-                }
-            }
-        }
-
         void drawCar(const SceneFrame& car, const Color paint, const bool bus, const bool approaching,
             const float depth)
         {
@@ -394,7 +409,7 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawTraffic(const Avenue& avenue, const float cycleTime)
+        void drawTraffic(const Avenue& avenue, const SceneFrame& ground, const float cycleTime)
         {
             constexpr std::array<Color, 7> k_paint{ 0xFFAE5C50, 0xFFDCA566, 0xFF665E6A,
                 0xFFE0B19B, 0xFF89909A, 0xFFAA726B, 0xFFCF8A59 };
@@ -418,7 +433,7 @@ namespace ClaFi::PathArt
                     const float y = avenue.horizon + (avenue.height - avenue.horizon) * depth;
                     const float x = (laneX + 5 * (pseudoRandom(index, 6) - 0.5f)) * depth;
                     const float scale = depth * avenue.roadHalfWidth / 95;
-                    const SceneFrame car = avenue.frame.within(Matrix3x2::Translation(x, y)
+                    const SceneFrame car = ground.within(Matrix3x2::Translation(x, y)
                         * Matrix3x2::Scale(scale) * lanePerspective);
                     const bool bus = (lane == 0 || lane == 5) && vehicle % 6 == 1;
                     drawCar(car, k_paint[index % k_paint.size()], bus, approaching, depth);
@@ -1331,7 +1346,11 @@ namespace ClaFi::PathArt
 
     void HighWireScene::prepare(const SceneParams& params)
     {
-        m_city.prepare(params);
+        SceneParams cityParams = params;
+        cityParams.bounds = cameraBounds(params.bounds);
+        m_sky.prepare(cityParams);
+        for (SceneLayer& buildings : m_buildings)
+            buildings.prepare(cityParams);
     }
 
     void HighWireScene::draw(Graphics::Canvas& canvas, const FloatRect& bounds, const SceneTime time)
@@ -1340,12 +1359,24 @@ namespace ClaFi::PathArt
         {
             return;
         }
-        const SceneFrame frame = SceneFrame::FromBounds(canvas, bounds);
-        const Avenue avenue = avenueIn(frame);
-        m_city.draw(frame);
-        canvas.pushClip(bounds);
         const float cycle = fractionalPart(time.cycleTime);
-        drawTraffic(avenue, cycle);
+        const SceneFrame view = SceneFrame::FromBounds(canvas, cameraBounds(bounds));
+        const CameraPose camera = cameraPose(bounds, cycle);
+        const FloatPoint center{ view.width * .5f, view.height * .5f };
+        const SceneFrame frame = view.within(Matrix3x2::Translation(center + camera.aim)
+            * Matrix3x2::Rotation(camera.roll) * Matrix3x2::Translation(-center.x, -center.y));
+        const FloatPoint citySway = camera.travel * .5f;
+        const Avenue street = avenueIn(frame);
+        const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)));
+        canvas.pushClip(bounds);
+        m_sky.draw(frame);
+        for (std::size_t layer = 0; layer < m_buildings.size(); ++layer)
+            m_buildings[layer].draw(frame, citySway * (k_horizonParallax + k_buildingDepths[layer]));
+        const SceneFrame ground = roadFrame(street, citySway);
+        drawRoadMarks(street, ground);
+        drawTraffic(street, ground, cycle);
+        drawBalcony(avenue, -1);
+        drawBalcony(avenue, 1);
         const float figureScale = std::min(avenue.height * 0.00074f, 0.75f);
         const FloatPoint leftAnchor = avenue.wireAnchor(-1);
         const FloatPoint rightAnchor = avenue.wireAnchor(1);
@@ -1378,13 +1409,33 @@ namespace ClaFi::PathArt
         canvas.popClip();
     }
 
-    void HighWireScene::drawCity(const SceneFrame& frame)
+    void HighWireScene::drawSky(const SceneFrame& frame)
     {
         const Avenue avenue = avenueIn(frame);
-        frame.canvas.pushClip(frame.toCanvas.mapRect({ 0, 0, frame.width, frame.height }));
-        drawSky(avenue);
-        drawDistantRoofs(avenue);
-        drawRoad(avenue);
+        const SceneFrame& sky = avenue.frame;
+        const float width = avenue.halfWidth;
+        const float height = avenue.height;
+        fillBox(sky, { -width, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
+            { 0, 0xFF966F80 }, { 0.19f, 0xFFEAA289 }, { 0.405f, 0xFFFFCA88 },
+            { 0.55f, 0xFFF8A665 }, { 0.70f, 0xFFC98A79 }, { 1, 0xFF665261 }
+        } });
+        const FloatPoint sun = sunPosition(avenue);
+        drawGlow(sky, sun, 205, 0xBDFFDE89, 0.78f);
+        drawGlow(sky, sun, 96, 0xD8FFEBAB);
+        drawSkyDetails(avenue);
+    }
+
+    void HighWireScene::drawBuildings(const SceneFrame& frame, const std::size_t layer)
+    {
+        const Avenue avenue = avenueIn(frame);
+        if (layer == 0)
+        {
+            drawDistantRoofs(avenue);
+            drawRoadSurface(avenue);
+        }
+        const float farDepth = layer == 0 ? 0 : std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
+        const float nearDepth = layer + 1 == k_buildingDepths.size() ? std::numeric_limits<float>::infinity()
+            : std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]);
         for (const int side : { -1, 1 })
         {
             float back = side < 0 ? 0.06f : 0.07f;
@@ -1392,13 +1443,13 @@ namespace ClaFi::PathArt
             {
                 const int index = i + (side + 1) * 31;
                 const float front = back * (1.24f + 0.32f * pseudoRandom(index, 3));
-                drawBuilding(avenue, side, index, back, front);
+                const float depth = std::midpoint(back, front);
+                if (depth >= nearDepth)
+                    break;
+                if (depth >= farDepth)
+                    drawBuilding(avenue, side, index, back, front);
                 back = front * 1.045f;
             }
-            drawSidewalk(avenue, side);
         }
-        drawBalcony(avenue, -1);
-        drawBalcony(avenue, 1);
-        frame.canvas.popClip();
     }
 }
