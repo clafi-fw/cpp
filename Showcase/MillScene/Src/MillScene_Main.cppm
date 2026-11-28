@@ -1491,7 +1491,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
     const std::span<const std::wstring_view> switchNames = scene.switches();
     for (std::size_t switchIndex = 0; switchIndex != switchNames.size(); ++switchIndex)
     {
-        addOption(
+        MenuItem& item = addOption(
             Text{ switchNames[switchIndex] },
             IndicatorStyle::Check,
             [&scene, switchIndex](GetStateEvent& event) {
@@ -1501,6 +1501,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
                 toggleSceneSwitch(scene, switchIndex);
             }
         );
+        item.tooltipText() = TooltipText{ scene.switchTooltip(switchIndex) };
     }
 
     m_menuSceneOptionsPreview = sceneIndex;

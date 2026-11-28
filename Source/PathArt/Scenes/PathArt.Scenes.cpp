@@ -45,6 +45,7 @@ namespace ClaFi::PathArt
         views.children.push_back(std::make_unique<Dom::Dt::Section>(CometScene::viewSchema()));
         views.children.push_back(std::make_unique<Dom::Dt::Section>(EarthScene::viewSchema()));
         views.children.push_back(std::make_unique<Dom::Dt::Section>(OrreryScene::viewSchema()));
+        views.children.push_back(std::make_unique<Dom::Dt::Section>(HighWireScene::viewSchema()));
         return views;
     }
 }

@@ -235,7 +235,10 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>--scene Jellyfish</code> shows translucent bells pulsing above a reef.
             <code>--scene Balloons</code> follows hot-air balloons over a valley at daybreak.</p>
             <p><code>--scene "High Wire"</code> opens a city avenue at sunset. A tightrope walker
-            balances above the moving traffic.</p>
+            balances above the moving traffic. Turn off <strong>Camera sway</strong> in the scene
+            options for a steady view.</p>
+            <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
+            and return the text for that entry in <code>switches()</code>.</p>
             <p>The weather settings apply to both the Mill and the Chase. In Weather effects,
             Particles and Lightning each have a Theme default entry that shows the selected theme's
             value. For a thunderstorm at night, choose the Calm Night theme, set Particles to Rain,

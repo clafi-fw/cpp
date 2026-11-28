@@ -122,6 +122,8 @@ namespace ClaFi::PathArt
         virtual void chooseOption(std::size_t, std::size_t) {}
         // The on-off settings the scene offers by name, none unless it states them. See PathArt
         [[nodiscard]] virtual std::span<const std::wstring_view> switches() const { return {}; }
+        // The tooltip for the switch at this index, empty when the scene supplies none.
+        [[nodiscard]] virtual std::wstring_view switchTooltip(std::size_t) const { return {}; }
         // Whether a switch, at its index, is on.
         [[nodiscard]] virtual bool isSwitchOn(std::size_t) const { return false; }
         // Turns a switch, at its index, on or off.
