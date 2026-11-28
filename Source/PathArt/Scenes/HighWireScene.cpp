@@ -70,7 +70,7 @@ namespace ClaFi::PathArt
         constexpr int k_sceneCyclesPerSignal{ 2 };
         constexpr float k_sceneSeconds{ 40 };
         constexpr float k_signalCycleSeconds{ k_sceneSeconds * k_sceneCyclesPerSignal };
-        constexpr float k_greenStart{ 42 / k_signalCycleSeconds };
+        constexpr float k_earliestVehicleGreen{ 42 / k_signalCycleSeconds };
         constexpr float k_amberStart{ 76 / k_signalCycleSeconds };
         constexpr float k_walkStart{ 14 / k_signalCycleSeconds };
         constexpr float k_walkEnd{ 40 / k_signalCycleSeconds };
@@ -1608,7 +1608,11 @@ namespace ClaFi::PathArt
         constexpr int k_everyNthPasser{ 3 };
         constexpr float k_pedestrianRedSeconds = (1 - k_walkEnd + k_walkStart) * k_signalCycleSeconds;
         constexpr int k_shoppersPerBlock{ 8 };
-        using StreetCrowd = std::vector<Pedestrian>;
+        struct StreetCrowd
+        {
+            std::vector<Pedestrian> people;
+            float vehicleGreenStart{ k_earliestVehicleGreen };
+        };
 
         struct ShopDoor
         {
@@ -1663,7 +1667,7 @@ namespace ClaFi::PathArt
             };
         }
 
-        void addShoppers(StreetCrowd& crowd, const ShopDoor& farDoor, const ShopDoor& nearDoor, const float cycle)
+        void addShoppers(std::vector<Pedestrian>& crowd, const ShopDoor& farDoor, const ShopDoor& nearDoor, const float cycle)
         {
             const float midDepth = 2 / (1 / farDoor.depth + 1 / nearDoor.depth);
             const float outerLimit = std::min(outerWalkingLimit(farDoor), outerWalkingLimit(nearDoor));
@@ -1706,20 +1710,20 @@ namespace ClaFi::PathArt
             return person;
         }
 
-        void addCrosswalkPassers(StreetCrowd& crowd, const std::array<CornerDoors, 2>& doors,
+        float addCrosswalkPassers(std::vector<Pedestrian>& crowd, const std::array<CornerDoors, 2>& doors,
             const int bank, const int trip, const float cycle, const float seconds)
         {
             const int side = bank == 0 ? -1 : 1;
             const float cornerLimit = cornerWalkingLimit(doors[bank]);
             const float oppositeLimit = cornerWalkingLimit(doors[1 - bank]);
+            float lastCurbArrival = 0;
             for (int passer = 0; passer < k_passersPerSide; ++passer)
             {
                 const int index = (2 * (trip % 2) + bank) * k_passersPerSide + (passer + trip / 2) % k_passersPerSide;
                 const float arrival = (passer + .12f + .76f * pseudoRandom(index, 4)) * k_signalCycleSeconds / k_passersPerSide;
                 constexpr float k_runnerEntry = k_signalCycleSeconds - .25f;
                 const bool runner = bank == trip % 2 && passer == k_passersPerSide - 2;
-                const float roadSeconds = runner ? (k_greenStart - k_walkEnd) * k_signalCycleSeconds + .05f
-                    : std::lerp(7.25f, 17.0f, pseudoRandom(index, 13));
+                const float roadSeconds = runner ? 2.05f : std::lerp(7.25f, 17.0f, pseudoRandom(index, 13));
                 const bool red = arrival < k_pedestrianRedSeconds;
                 const bool canCross = red || arrival + k_turnSeconds + roadSeconds < k_runnerEntry;
                 const bool crosses = runner || ((passer + 1) % k_everyNthPasser == 0 && canCross);
@@ -1776,6 +1780,7 @@ namespace ClaFi::PathArt
                 const float walk = k_pedestrianRedSeconds + .10f + .65f * pseudoRandom(index, 2) + .04f * rank;
                 const float departure = runner ? k_runnerEntry - curbSeconds : (red ? walk : arrival);
                 const float roadEntry = departure + curbSeconds;
+                lastCurbArrival = std::max(lastCurbArrival, roadEntry + roadSeconds + lateralSeconds);
                 const float sinceEntry = seconds - roadEntry;
                 if (sinceEntry >= roadSeconds + curbSeconds + toShop)
                 {
@@ -1806,6 +1811,7 @@ namespace ClaFi::PathArt
                         sinceEntry - roadSeconds - curbSeconds, toShop, speed));
                 }
             }
+            return lastCurbArrival;
         }
 
         SceneTime signalTimeAt(const SceneTime time)
@@ -1822,7 +1828,7 @@ namespace ClaFi::PathArt
         {
             std::array<std::vector<ShopDoor>, 2> doors;
             StreetCrowd crowd;
-            crowd.reserve(2 * k_passersPerSide);
+            crowd.people.reserve(2 * k_passersPerSide);
             forEachBuilding(avenue, k_tunnelDepth, 1, [&](const Building& building) {
                 std::vector<ShopDoor>& row = doors[building.side > 0];
                 const float depth = std::midpoint(building.back, building.front);
@@ -1840,7 +1846,7 @@ namespace ClaFi::PathArt
                 };
                 if (!row.empty() && (row.back().depth >= k_crosswalkMiddle || door.depth < k_crosswalkMiddle))
                 {
-                    addShoppers(crowd, row.back(), door, cycle);
+                    addShoppers(crowd.people, row.back(), door, cycle);
                 }
                 row.push_back(door);
             });
@@ -1851,7 +1857,7 @@ namespace ClaFi::PathArt
                 const auto near = std::ranges::lower_bound(row, k_crosswalkMiddle, {}, &ShopDoor::depth);
                 if (near == row.begin() || near == row.end())
                 {
-                    std::ranges::sort(crowd, {}, &Pedestrian::depth);
+                    std::ranges::sort(crowd.people, {}, &Pedestrian::depth);
                     return crowd;
                 }
                 corners[bank] = { near - row.begin() >= 2 ? near[-2] : near[-1], near[-1],
@@ -1865,10 +1871,16 @@ namespace ClaFi::PathArt
                 const int trip = (static_cast<int>(cyclesPassed % k_trips) + k_trips - previous) % k_trips;
                 for (int bank = 0; bank < 2; ++bank)
                 {
-                    addCrosswalkPassers(crowd, corners, bank, trip, cycle, seconds);
+                    const float lastCurbArrival = addCrosswalkPassers(crowd.people, corners, bank, trip, cycle, seconds);
+                    if (previous == 1)
+                    {
+                        // This group gathered at the curb during the preceding signal cycle.
+                        const float clearPhase = k_walkEnd - 1 + lastCurbArrival / k_signalCycleSeconds;
+                        crowd.vehicleGreenStart = std::max(crowd.vehicleGreenStart, clearPhase);
+                    }
                 }
             }
-            std::ranges::sort(crowd, {}, &Pedestrian::depth);
+            std::ranges::sort(crowd.people, {}, &Pedestrian::depth);
             return crowd;
         }
 
@@ -1965,7 +1977,7 @@ namespace ClaFi::PathArt
                 { .index = 4, .roadOffset = .85f, .depth = k_signalCrossingDepth, .stride = -.82f, .crossingDirection = -1 });
         }
 
-        void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, const StreetCrowd& crowd,
+        void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, const std::vector<Pedestrian>& crowd,
             const float farDepth, const float nearDepth, const std::size_t doorwayLayer = 0)
         {
             for (const Pedestrian& person : crowd)
@@ -2025,7 +2037,7 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawVehicleSignal(const SceneFrame& head, const float phase)
+        void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart)
         {
             fillRoundedBox(head, { -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ 0xFF755C4B });
             fillRoundedBox(head, { -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ 0xFF292631 });
@@ -2039,9 +2051,9 @@ namespace ClaFi::PathArt
                         SolidColor{ Color::between(color, 0xFFFFE9BD, .55f) });
                 }
             };
-            drawLamp(4, 0xFFFF5543, phase < k_greenStart);
+            drawLamp(4, 0xFFFF5543, phase < greenStart);
             drawLamp(12.6f, 0xFFFFBF43, phase >= k_amberStart);
-            drawLamp(21.2f, 0xFF67D6A3, phase >= k_greenStart && phase < k_amberStart);
+            drawLamp(21.2f, 0xFF67D6A3, phase >= greenStart && phase < k_amberStart);
         }
 
         void drawCrosswalkSign(const SceneFrame& sign)
@@ -2071,7 +2083,7 @@ namespace ClaFi::PathArt
             strokeShape(sign, figure, ink, .72f);
         }
 
-        void drawCrosswalkGantry(const Avenue& avenue, const SceneFrame& ground, const float phase)
+        void drawCrosswalkGantry(const Avenue& avenue, const SceneFrame& ground, const float phase, const float greenStart)
         {
             constexpr float k_halfSpan = 1.08f * k_roadHalfWidth;
             constexpr float k_top{ -46 };
@@ -2112,7 +2124,7 @@ namespace ClaFi::PathArt
                 const float lampX = side * k_crosswalkLampOffset * k_roadHalfWidth;
                 drawSegment(gantry, { signalX, k_bottom }, { signalX, k_bottom + 2.5f }, steel, 1.05f);
                 const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_bottom + 2.5f) * Matrix3x2::Scale(.4f));
-                drawVehicleSignal(head, phase);
+                drawVehicleSignal(head, phase, greenStart);
                 drawCrosswalkSign(gantry.within(Matrix3x2::Translation(signX, std::midpoint(k_top, k_bottom))));
                 drawLuminaire(gantry.within(Matrix3x2::Translation(lampX, k_bottom + 1.5f)), 3.7f, k_crosswalkLight);
             }
@@ -2154,7 +2166,7 @@ namespace ClaFi::PathArt
             const bool busLane = lane == 0 || lane == 5;
             const bool fastLane = lane == 2 || lane == 3;
             float stopSeconds = -2.60f + 2.35f * pseudoRandom(lane, 17);
-            float releaseSeconds = k_greenStart * k_signalCycleSeconds + .22f + 1.05f * pseudoRandom(lane, 11);
+            float releaseSeconds = k_earliestVehicleGreen * k_signalCycleSeconds + .22f + 1.05f * pseudoRandom(lane, 11);
             std::vector<LaneCar> cars;
             cars.reserve(carCount);
             for (int place = 0; place < carCount; ++place)
@@ -2205,24 +2217,30 @@ namespace ClaFi::PathArt
             return std::abs(roadDistanceAtDepth(behind, distance) - distance);
         }
 
-        void forEachLaneCar(const int lane, const float phase, const float bodyScale, const auto& visit)
+        void forEachLaneCar(const int lane, const float phase, const float greenStart, const float bodyScale,
+            const auto& visit)
         {
             static const std::array k_lanes{ makeTrafficLane(0), makeTrafficLane(1), makeTrafficLane(2),
                 makeTrafficLane(3), makeTrafficLane(4), makeTrafficLane(5) };
             const std::vector<LaneCar>& cars = k_lanes[lane];
             const float direction = lane < 3 ? -1.0f : 1.0f;
-            constexpr float k_stopGap{ 3.0f };
+            // Leave room above the walkers' heads in the lower camera's view.
+            constexpr float k_stopGap{ 16.0f };
             const float nearEdge = roadDistanceAtDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan),
                 k_signalCrossingDistance);
             const float stopLine = direction < 0
                 ? -roadDistanceAtDepth(k_signalCrossingDepth * (1 - k_stopGap * bodyScale), k_signalCrossingDistance)
                 : nearEdge - bumperSpacing(nearEdge, direction, cars.front().bus, k_stopGap, bodyScale);
+            // Keep the queue at the line until green, then ease back onto its timetable by amber.
+            const float departureDelay = (greenStart - k_earliestVehicleGreen) * k_signalCycleSeconds
+                * (1 - smoothStep(greenStart, k_amberStart, phase));
             float leader = std::numeric_limits<float>::infinity();
             bool busAhead = cars.back().bus;
             // The previous green's last car can still be ahead of the next queue.
             for (const int cycleOffset : { 1, 0, -1 })
             {
                 const float seconds = (phase + cycleOffset) * k_signalCycleSeconds;
+                const float departureSeconds = seconds - (cycleOffset == 0 ? departureDelay : 0);
                 float stop = stopLine;
                 for (std::size_t place = 0; place < cars.size(); ++place)
                 {
@@ -2232,7 +2250,7 @@ namespace ClaFi::PathArt
                     {
                         stop -= bumperSpacing(direction * stop, direction, nearerBus, car.bumperGap, bodyScale);
                     }
-                    const float travel = rampedTravelTime(seconds - car.releaseSeconds, car.rampTime)
+                    const float travel = rampedTravelTime(departureSeconds - car.releaseSeconds, car.rampTime)
                         - rampedTravelTime(car.stopSeconds - seconds, car.rampTime);
                     // Integrate the change in cruising speed from the driver's own stopping position.
                     const float paceChange = (std::sin(car.pacePhase + car.paceFrequency * travel) - std::sin(car.pacePhase))
@@ -2254,7 +2272,7 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawTraffic(const Avenue& avenue, const SceneFrame& ground, const float cycleTime,
+        void drawTraffic(const Avenue& avenue, const SceneFrame& ground, const float cycleTime, const float greenStart,
             const float farDepth, const float nearDepth, std::vector<CarLamps>* deferredLamps = nullptr)
         {
             constexpr std::array<Color, 7> k_paint{ 0xFF804744, 0xFF9F7853, 0xFF4F4856,
@@ -2268,7 +2286,7 @@ namespace ClaFi::PathArt
                 const float laneX = (lane - 2.5f) * avenue.roadHalfWidth / 3;
                 const Matrix3x2 lanePerspective{ .c = .65f * laneX / rooftopGroundHeight,
                     .d = groundHeight / rooftopGroundHeight };
-                forEachLaneCar(lane, cycleTime, bodyScale, [&](const int index, const bool bus, const float depth) {
+                forEachLaneCar(lane, cycleTime, greenStart, bodyScale, [&](const int index, const bool bus, const float depth) {
                     if (depth < farDepth || depth >= nearDepth)
                     {
                         return;
@@ -3649,8 +3667,8 @@ namespace ClaFi::PathArt
         const StreetCrowd crowd = streetCrowd(city.position == CameraPosition::Rooftops
             ? street : avenueIn(frame, CameraPosition::Rooftops), signal.cycleTime, signal.cyclesPassed);
         std::vector<CarLamps> distantLamps;
-        drawTraffic(street, ground, signal.cycleTime, street.tunnelBackDepth(), k_signalDepth, &distantLamps);
-        drawPedestrians(street, ground, crowd, street.tunnelBackDepth(), k_signalDepth);
+        drawTraffic(street, ground, signal.cycleTime, crowd.vehicleGreenStart, street.tunnelBackDepth(), k_signalDepth, &distantLamps);
+        drawPedestrians(street, ground, crowd.people, street.tunnelBackDepth(), k_signalDepth);
         const BridgeShadow projection{ street };
         const float bridgeBase = std::lerp(street.horizon, street.height, k_tunnelDepth);
         const SceneFrame bridge = ground.within(Matrix3x2::Translation(0, bridgeBase)
@@ -3721,12 +3739,12 @@ namespace ClaFi::PathArt
                 }
             }
             drawStreetLamps(street, ground, layer);
-            drawPedestrians(street, ground, crowd, k_tunnelDepth, 1, layer);
+            drawPedestrians(street, ground, crowd.people, k_tunnelDepth, 1, layer);
             if (layer == k_signalBuildingLayer)
             {
-                drawCrosswalkGantry(street, ground, signal.cycleTime);
-                drawPedestrians(street, ground, crowd, k_signalDepth, 1);
-                drawTraffic(street, ground, signal.cycleTime, k_signalDepth, std::numeric_limits<float>::infinity());
+                drawCrosswalkGantry(street, ground, signal.cycleTime, crowd.vehicleGreenStart);
+                drawPedestrians(street, ground, crowd.people, k_signalDepth, 1);
+                drawTraffic(street, ground, signal.cycleTime, crowd.vehicleGreenStart, k_signalDepth, std::numeric_limits<float>::infinity());
             }
             if (layer == k_cellTowerLayer && cellTower && nearerRoof)
             {
