@@ -1687,17 +1687,14 @@ namespace ClaFi::PathArt
                 const float gap = 1.1f + 4.4f * clearance * clearance;
                 if (place > 0)
                 {
-                    stopSeconds += (fastLane ? .68f : 1.0f) * (1.15f + 2.2f * pseudoRandom(index, 3));
-                    releaseSeconds += (place % 3 == 0 ? .82f : .27f) + .48f * pseudoRandom(index, 9);
+                    stopSeconds += (fastLane ? .68f : 1.0f) * (1.65f + 1.2f * pseudoRandom(index, 3));
+                    releaseSeconds += (fastLane ? .55f : .94f) + .26f * pseudoRandom(index, 9);
                 }
-                const int pack = 4 + lane * 32 + place / 3;
-                const float cruise = speed * (std::lerp(1.0f, 1.30f, pseudoRandom(pack, 18))
-                    + .14f * (pseudoRandom(index, 27) - .5f));
+                const float cruise = speed * (1.055f + .20f * clearance);
                 const float ramp = (bus ? 1.5f : .75f) + 1.15f * pseudoRandom(index, 13);
-                const float frequency = k_turn / (6.8f * (1 + .15f * pseudoRandom(pack, 21)));
-                const float phase = (pack % 2) * .5f * k_turn + 1.35f * (pseudoRandom(pack, 24) - .5f);
-                // The tail gains as the front eases off, then falls back when the front picks up again.
-                const float swing = .60f * (1 - place % 3) + .09f * (pseudoRandom(index, 26) - .5f);
+                const float frequency = k_turn / (7.0f + 2.0f * pseudoRandom(index, 21));
+                const float phase = k_turn * pseudoRandom(index, 24);
+                const float swing = .17f + .14f * pseudoRandom(index, 26);
                 cars.push_back({ index, bus, stopSeconds, releaseSeconds, cruise, ramp, gap, frequency, phase, swing });
             }
             return cars;
