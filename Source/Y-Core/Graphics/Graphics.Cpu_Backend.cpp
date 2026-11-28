@@ -420,6 +420,13 @@ namespace ClaFi::Graphics::Cpu
     }
 #endif
 
+    PixelView CpuBackend::stagingView(const FloatRect& requestedRect)
+    {
+        // The requested origin can precede a dirty clip. Keep the full allocation as the
+        // address base and carry the active clip separately, including on an opacity layer.
+        return m_target->pixelView({}, getActiveView().clippedBounds()).subView(requestedRect);
+    }
+
     // **A pixel is laid in from every view over it, in their order**, by the one thread that holds
     // its rows, so the result is what drawPixelView gives view by view and no two threads write a
     // pixel.

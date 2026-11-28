@@ -67,6 +67,82 @@ namespace ClaFi::Graphics::Cpu
         return _mm256_blendv_epi8(resultRb, resultGa, gaMask);
     }
 
+    template<typename Pixel>
+    inline void compositePixel(Pixel& destination, const Pixel& pixel, const std::uint32_t scale)
+    {
+        const auto faded = [scale](const std::uint8_t channel) {
+            return (static_cast<std::uint32_t>(channel) * scale) >> 8;
+        };
+        // Premultiplied source over keeps the fraction of the destination left uncovered.
+        const auto over = [](const std::uint32_t source, const std::uint8_t destination,
+            const std::uint32_t uncovered) {
+            const std::uint32_t kept = (destination * uncovered + 127) / 255;
+            return static_cast<std::uint8_t>(source + kept < 255 ? source + kept : 255);
+        };
+        const std::uint32_t alpha = faded(pixel.alpha);
+        if (alpha == 0)
+            return;
+        if (alpha == 255)
+        {
+            destination = pixel;
+            return;
+        }
+        const std::uint32_t uncovered = 255 - alpha;
+        destination.red = over(faded(pixel.red), destination.red, uncovered);
+        destination.green = over(faded(pixel.green), destination.green, uncovered);
+        destination.blue = over(faded(pixel.blue), destination.blue, uncovered);
+        destination.alpha = over(alpha, destination.alpha, uncovered);
+    }
+
+    // Eight clear pixels skip the destination. Eight opaque pixels at full opacity replace it.
+    // For mixed coverage, multiplying by 0x8081 and shifting by 23 divides the rounded
+    // destination contribution by 255 exactly across the range of an 8-bit channel.
+    inline void compositeEight(void* destination, const __m256i pixels, const std::uint32_t scale)
+    {
+        const __m256i alphaBits = _mm256_set1_epi32(static_cast<int>(0xFF000000u));
+        if (_mm256_testz_si256(pixels, alphaBits))
+            return;
+        __m256i* const target = reinterpret_cast<__m256i*>(destination);
+        if (scale == 256)
+        {
+            const __m256i alphas = _mm256_and_si256(pixels, alphaBits);
+            if (_mm256_movemask_epi8(_mm256_cmpeq_epi32(alphas, alphaBits)) == -1)
+            {
+                _mm256_storeu_si256(target, pixels);
+                return;
+            }
+        }
+
+        const __m256i under = _mm256_loadu_si256(target);
+        const __m256i zero = _mm256_setzero_si256();
+        const __m256i scale16 = _mm256_set1_epi16(static_cast<short>(scale));
+        const __m256i full16 = _mm256_set1_epi16(255);
+        const __m256i rounding16 = _mm256_set1_epi16(127);
+        const __m256i reciprocal16 =
+            _mm256_set1_epi16(static_cast<short>(0x8081u));
+        const auto over = [&](const __m256i source16, const __m256i under16) {
+            const __m256i faded = _mm256_srli_epi16(_mm256_mullo_epi16(source16, scale16), 8);
+            const __m256i fadedAlpha = _mm256_shufflehi_epi16(
+                _mm256_shufflelo_epi16(faded, 0xFF), 0xFF);
+            const __m256i uncovered = _mm256_sub_epi16(full16, fadedAlpha);
+            const __m256i product = _mm256_add_epi16(_mm256_mullo_epi16(under16, uncovered),
+                rounding16);
+            const __m256i kept = _mm256_srli_epi16(
+                _mm256_mulhi_epu16(product, reciprocal16), 7);
+            return _mm256_min_epu16(_mm256_add_epi16(faded, kept), full16);
+        };
+        const __m256i blended = _mm256_packus_epi16(
+            over(_mm256_unpacklo_epi8(pixels, zero), _mm256_unpacklo_epi8(under, zero)),
+            over(_mm256_unpackhi_epi8(pixels, zero), _mm256_unpackhi_epi8(under, zero)));
+
+        // A pixel whose alpha fades to nothing is left as it was, whatever its color holds.
+        const __m256i scale32 = _mm256_set1_epi32(static_cast<int>(scale));
+        const __m256i fadedAlpha = _mm256_srli_epi32(
+            _mm256_mullo_epi32(_mm256_srli_epi32(pixels, 24), scale32), 8);
+        const __m256i untouched = _mm256_cmpeq_epi32(fadedAlpha, zero);
+        _mm256_storeu_si256(target, _mm256_blendv_epi8(blended, under, untouched));
+    }
+
     inline __m256 mm256_abs_ps(__m256 v)
     {
         // 0x7FFFFFFF mask clears the sign bit of a 32-bit float

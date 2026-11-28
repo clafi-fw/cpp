@@ -89,8 +89,8 @@ namespace ClaFi::Graphics::Cpu
         // The view is a live window onto the back buffer, not a cleared scratch buffer as it is
         // under Direct2D. Painters here write through to the surface, which is why the commit below
         // has nothing to do - and why FadeTextRenderer can take a view straight off the backend and
-        // never commit it. It is the only reader.
-        PixelView stagingView(const FloatRect& requestedRect) override { return getActiveView().subView(requestedRect); }
+        // never commit it.
+        PixelView stagingView(const FloatRect& requestedRect) override;
         void commitStagingView(const PixelView&) override {}
         void drawPixelView(const PixelView& view, float opacity) override
         {
