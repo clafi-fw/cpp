@@ -59,14 +59,6 @@ namespace ClaFi::PathArt
     private:
         struct WireWalk;
 
-        struct StreetLayers
-        {
-            explicit StreetLayers(CameraPosition);
-
-            SceneLayer pavement;
-            SceneLayer bridgeFacades;
-        };
-
         struct CityLayers
         {
             explicit CityLayers(CameraPosition);
@@ -74,7 +66,8 @@ namespace ClaFi::PathArt
             CameraPosition position;
             SceneLayer sky;
             std::array<SceneLayer, 5> buildings;
-            std::optional<StreetLayers> gpuStreet{};
+            SceneLayer bridgeFacades;
+            std::optional<SceneLayer> gpuPavement{};
         };
     private:
         template<typename Visit>

@@ -25,7 +25,7 @@ namespace ClaFi::PathArt
         void draw(const SceneFrame&, FloatPoint shift = {}) const;
     private:
         [[nodiscard]] bool drawGpu(const SceneFrame&, FloatPoint shift) const;
-        [[nodiscard]] bool drawRotated(const SceneFrame&, const Graphics::Matrix3x2& frameToPixels,
+        [[nodiscard]] bool drawTransformed(const SceneFrame&, const Graphics::Matrix3x2& frameToPixels,
             FloatPoint shift) const;
         // A band of rows of the kept pixels, from the first column drawn in it to the last.
         struct Band

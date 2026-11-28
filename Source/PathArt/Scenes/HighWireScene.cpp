@@ -80,6 +80,8 @@ namespace ClaFi::PathArt
         constexpr float k_riverReflection{ .84f };
         constexpr Color k_wallShadow{ 0xFF3F3A50 };
         constexpr Color k_cityShadow{ 0xFF1D192A };
+        constexpr Color k_bridgeGroundShade{ 0x9652434E };
+        constexpr Color k_bridgeWallShade{ 0x5164535C };
         constexpr float k_chimneyHeight{ 17 };
         constexpr float k_tvAntennaHeight{ 28 };
         constexpr float k_tvAntennaHalfSpan{ 15 };
@@ -471,21 +473,19 @@ namespace ClaFi::PathArt
             return LinearGradient::Simple({ 0, farBankY }, { 0, nearBankY }, k_farBankWater, k_nearBankWater);
         }
 
-        struct CastShadowPaint
+        struct RiverShadowPaint
         {
-            float bridgeOpacity;
-            Color bridgeSample;
-            float riverOpacity;
+            float opacity;
             Color farBankSample;
             Color nearBankSample;
         };
 
-        const CastShadowPaint& castShadowPaint(const SceneFrame& frame)
+        const RiverShadowPaint& riverShadowPaint(const SceneFrame& frame)
         {
-            static constexpr CastShadowPaint k_cpu{ 1, 0x0864535C, 1, 0x0864535C, 0x046D5D68 };
+            static constexpr RiverShadowPaint k_cpu{ 1, 0x0864535C, 0x046D5D68 };
             // Direct2D rounds each faint sample to a premultiplied byte. Accumulate stronger samples
             // in a translucent layer and keep river sample alpha constant across the gradient.
-            static constexpr CastShadowPaint k_direct2D{ .5f, 0x1554444E, .4f, 0x38685359, 0x38786459 };
+            static constexpr RiverShadowPaint k_direct2D{ .4f, 0x38685359, 0x38786459 };
             return frame.canvas.backend()->type() == BackendType::Direct2D ? k_direct2D : k_cpu;
         }
 
@@ -497,8 +497,8 @@ namespace ClaFi::PathArt
             constexpr float k_rightSlope{ 2.0f / 7 };
             const FloatPoint sun = sunPosition(avenue);
             const float rayOriginX = sun.x + k_leftSlope * (avenue.horizon - sun.y);
-            const CastShadowPaint& paint = castShadowPaint(river);
-            const ScopedCanvasOpacity shadowLayer{ river.canvas, paint.riverOpacity };
+            const RiverShadowPaint& paint = riverShadowPaint(river);
+            const ScopedCanvasOpacity shadowLayer{ river.canvas, paint.opacity };
             const LinearGradient shade = LinearGradient::Simple({ 0, 0 }, { 0, riverDepth },
                 paint.farBankSample, paint.nearBankSample);
             for (const FloatPoint sample : k_sunDiscSamples)
@@ -607,18 +607,13 @@ namespace ClaFi::PathArt
             fillShape(ground, litCrosswalk, SolidColor{ k_crosswalkPaint });
         }
 
-        void drawCurbs(const Avenue& avenue, const SceneFrame& ground, const LinearGradient& bridgeShade)
+        void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
         {
             const float road = avenue.roadHalfWidth;
             const float curbHeight = k_curbHeightFraction * road;
             const float curbBack = 1.025f * road;
             const float sidewalkBack = 1.45f * road;
-            const float shadeDepth = (bridgeShade.endPoint.y - avenue.horizon) / (avenue.height - curbHeight - avenue.horizon);
-            PixelPath shadedPavement;
-            PixelPath sidewalks;
-            PixelPath faces;
-            PixelPath caps;
-            PixelPath joints;
+            // Each curb has its own paths so their raster bounds stop at that side of the road.
             for (const int side : { -1, 1 })
             {
                 const auto point = [&](const float depth, const float offset, const float elevation) {
@@ -626,15 +621,17 @@ namespace ClaFi::PathArt
                         avenue.horizon + (avenue.height - avenue.horizon - elevation) * depth };
                 };
                 const auto addStrip = [&](PixelPath& path, const float innerOffset, const float innerHeight,
-                    const float outerOffset, const float outerHeight, const float endDepth = 1) {
-                    addQuad(path, point(k_tunnelDepth, innerOffset, innerHeight), point(endDepth, innerOffset, innerHeight),
-                        point(endDepth, outerOffset, outerHeight), point(k_tunnelDepth, outerOffset, outerHeight));
+                    const float outerOffset, const float outerHeight) {
+                    addQuad(path, point(k_tunnelDepth, innerOffset, innerHeight), point(1, innerOffset, innerHeight),
+                        point(1, outerOffset, outerHeight), point(k_tunnelDepth, outerOffset, outerHeight));
                 };
-                addStrip(sidewalks, road, curbHeight, sidewalkBack, curbHeight);
-                addStrip(faces, road, 0, road, curbHeight);
-                addStrip(caps, road, curbHeight, curbBack, curbHeight);
-                addStrip(shadedPavement, road, 0, road, curbHeight, shadeDepth);
-                addStrip(shadedPavement, road, curbHeight, sidewalkBack, curbHeight, shadeDepth);
+                PixelPath sidewalk;
+                PixelPath face;
+                PixelPath cap;
+                PixelPath joints;
+                addStrip(sidewalk, road, curbHeight, sidewalkBack, curbHeight);
+                addStrip(face, road, 0, road, curbHeight);
+                addStrip(cap, road, curbHeight, curbBack, curbHeight);
                 for (float distance = 1.0f; distance < 1 / k_tunnelDepth; distance += .24f)
                 {
                     const float depth = 1 / distance;
@@ -642,12 +639,11 @@ namespace ClaFi::PathArt
                     addQuad(joints, point(farEdge, road, curbHeight), point(depth, road, curbHeight),
                         point(depth, sidewalkBack, curbHeight), point(farEdge, sidewalkBack, curbHeight));
                 }
+                fillShape(ground, sidewalk, avenue.pavementGradient(0xFFBE9B84, 0xFF211F2C));
+                fillShape(ground, face, avenue.pavementGradient(0xFF9B7867, 0xFF12111E));
+                fillShape(ground, cap, avenue.pavementGradient(0xFFCEAB91, 0xFF383138));
+                fillShape(ground, joints, SolidColor{ 0x50201C26 });
             }
-            fillShape(ground, sidewalks, avenue.pavementGradient(0xFFBE9B84, 0xFF211F2C));
-            fillShape(ground, faces, avenue.pavementGradient(0xFF9B7867, 0xFF12111E));
-            fillShape(ground, caps, avenue.pavementGradient(0xFFCEAB91, 0xFF383138));
-            fillShape(ground, joints, SolidColor{ 0x50201C26 });
-            fillShape(ground, shadedPavement, bridgeShade);
         }
 
         void drawStreetDetails(const Avenue& avenue, const SceneFrame& ground)
@@ -655,26 +651,8 @@ namespace ClaFi::PathArt
             const float base = avenue.horizon;
             const float height = avenue.height;
             const float road = avenue.roadHalfWidth;
-            const float backDepth = avenue.tunnelBackDepth();
-
-            // The fixed deck spans the road and both sidewalks. Its shadow softens between the two rims of the sun.
-            const float railHeight = k_railHeight * k_tunnelDepth * road / k_roadHalfWidth;
-            const float bridgeY = std::lerp(base, height, k_tunnelDepth);
-            const auto shadowEnd = [&](const FloatPoint sample) {
-                return bridgeY + railHeight * shadowRay(avenue, 0, sample * k_groundShadowSampleRadius).reachPerHeight;
-            };
-            const float fullShadeY = shadowEnd(k_sunDiscSamples.back());
-            const float sunlitY = shadowEnd(k_sunDiscSamples.front());
-            const float endWidth = road * (sunlitY - base) / (height - base);
-            const float backY = std::lerp(base, height, backDepth);
-            PixelPath shadedAsphalt;
-            addQuad(shadedAsphalt, { -road * backDepth, backY }, { road * backDepth, backY },
-                { endWidth, sunlitY }, { -endWidth, sunlitY });
-            const LinearGradient shade = LinearGradient::Simple({ 0, fullShadeY }, { 0, sunlitY },
-                0x653C303D, 0x003C303D);
-            fillShape(ground, shadedAsphalt, shade);
             drawRoadMarks(avenue, ground);
-            drawCurbs(avenue, ground, shade);
+            drawCurbs(avenue, ground);
             const auto lightPavement = [&](const float depth, const float offset, const float width, const float length, const Color light) {
                 const float radiusX = width * road * depth;
                 const float radiusY = length * (height - base) * depth;
@@ -2311,36 +2289,33 @@ namespace ClaFi::PathArt
 
         struct BridgeShadow
         {
-            explicit BridgeShadow(const Avenue& avenue, float sampleRadius = k_sunRadius);
+            explicit BridgeShadow(const Avenue& avenue);
 
             float scale;
             float distanceToHorizon;
-            std::array<ShadowRay, k_sunDiscSamples.size()> rays;
+            float sideways;
 
             [[nodiscard]] bool reachesBuilding(const Building& building) const;
-            [[nodiscard]] float castX(float x, float reach, const ShadowRay& ray) const;
+            [[nodiscard]] float castX(float x, float reach) const;
         };
 
-        BridgeShadow::BridgeShadow(const Avenue& avenue, const float sampleRadius)
+        BridgeShadow::BridgeShadow(const Avenue& avenue)
             :
             scale{ k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth },
-            distanceToHorizon{ (avenue.height - avenue.horizon) * k_tunnelDepth / scale }
+            distanceToHorizon{ (avenue.height - avenue.horizon) * k_tunnelDepth / scale },
+            sideways{ shadowRay(avenue, 0, {}).sideways }
         {
-            for (std::size_t i = 0; i < rays.size(); ++i)
-            {
-                rays[i] = shadowRay(avenue, 0, k_sunDiscSamples[i] * sampleRadius);
-            }
         }
 
         bool BridgeShadow::reachesBuilding(const Building& building) const
         {
-            const float nearDepth = k_tunnelDepth * (1 + k_railHeight * rays.front().reachPerHeight / distanceToHorizon);
+            const float nearDepth = k_tunnelDepth * (1 + k_railHeight / distanceToHorizon);
             return building.back >= k_tunnelDepth && building.back < nearDepth;
         }
 
-        float BridgeShadow::castX(const float x, const float reach, const ShadowRay& ray) const
+        float BridgeShadow::castX(const float x, const float reach) const
         {
-            return x * (1 + reach / distanceToHorizon) - reach * ray.sideways;
+            return x * (1 + reach / distanceToHorizon) - reach * sideways;
         }
 
         void forEachCoachOnBridge(const float trainX, const auto& visit)
@@ -2357,35 +2332,27 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawRoadShadow(const Avenue& avenue, const SceneFrame& bridge, const float trainX)
+        void drawRoadShadow(const Avenue& avenue, const SceneFrame& bridge, const BridgeShadow& projection, const float trainX)
         {
-            const BridgeShadow projection{ avenue, k_groundShadowSampleRadius };
             const float backScale = avenue.tunnelBackDepth() / k_tunnelDepth;
-            const CastShadowPaint& paint = castShadowPaint(bridge);
-            const ScopedCanvasOpacity shadowLayer{ bridge.canvas, paint.bridgeOpacity };
-            const SolidColor sample{ paint.bridgeSample };
-            for (const ShadowRay& ray : projection.rays)
-            {
-                const auto cast = [&](const float x, const float height) {
-                    const float reach = height * ray.reachPerHeight;
-                    return FloatPoint{ projection.castX(x, reach, ray), reach };
-                };
-                PixelPath shadow;
-                shadow.moveTo(-k_bridgeHalfSpan * backScale, k_tunnelDarkY);
-                shadow.lineTo(-k_bridgeHalfSpan, 0);
-                shadow.lineTo(cast(-k_bridgeHalfSpan, k_railHeight));
-                forEachCoachOnBridge(trainX, [&](const float left, const float right) {
-                    shadow.lineTo(cast(left, k_railHeight));
-                    shadow.lineTo(cast(left, k_trainHeight));
-                    shadow.lineTo(cast(right, k_trainHeight));
-                    shadow.lineTo(cast(right, k_railHeight));
-                });
-                shadow.lineTo(cast(k_bridgeHalfSpan, k_railHeight));
-                shadow.lineTo(k_bridgeHalfSpan, 0);
-                shadow.lineTo(k_bridgeHalfSpan * backScale, k_tunnelDarkY);
-                shadow.close();
-                fillShape(bridge, shadow, sample);
-            }
+            const auto cast = [&](const float x, const float height) {
+                return FloatPoint{ projection.castX(x, height), height };
+            };
+            PixelPath shadow;
+            shadow.moveTo(-k_bridgeHalfSpan * backScale, k_tunnelDarkY);
+            shadow.lineTo(-k_bridgeHalfSpan, 0);
+            shadow.lineTo(cast(-k_bridgeHalfSpan, k_railHeight));
+            forEachCoachOnBridge(trainX, [&](const float left, const float right) {
+                shadow.lineTo(cast(left, k_railHeight));
+                shadow.lineTo(cast(left, k_trainHeight));
+                shadow.lineTo(cast(right, k_trainHeight));
+                shadow.lineTo(cast(right, k_railHeight));
+            });
+            shadow.lineTo(cast(k_bridgeHalfSpan, k_railHeight));
+            shadow.lineTo(k_bridgeHalfSpan, 0);
+            shadow.lineTo(k_bridgeHalfSpan * backScale, k_tunnelDarkY);
+            shadow.close();
+            fillShape(bridge, shadow, SolidColor{ k_bridgeGroundShade });
         }
 
         void clipWallShadow(std::vector<FloatPoint>& polygon, std::vector<FloatPoint>& clipped, const auto& distance)
@@ -2418,7 +2385,7 @@ namespace ClaFi::PathArt
         void drawBuildingShadow(const Avenue& avenue, const SceneFrame& bridge, const BridgeShadow& projection,
             const Building& building)
         {
-            // In bridge coordinates the road is y = reach. A ray drops reach / reachPerHeight below its caster.
+            // In bridge coordinates a ray through the sun's center drops one unit per unit of ground reach.
             const auto foot = [&](const float depth, const float setback) {
                 return FloatPoint{ building.side * (building.curb + setback) * depth / projection.scale,
                     (depth / k_tunnelDepth - 1) * projection.distanceToHorizon };
@@ -2431,41 +2398,34 @@ namespace ClaFi::PathArt
             std::vector<FloatPoint> clipped;
             polygon.reserve(8);
             clipped.reserve(8);
-            const CastShadowPaint& paint = castShadowPaint(bridge);
-            const ScopedCanvasOpacity shadowLayer{ bridge.canvas, paint.bridgeOpacity };
-            const SolidColor sample{ paint.bridgeSample };
-            for (const ShadowRay& ray : projection.rays)
-            {
-                PixelPath shadow;
-                const auto addFace = [&](const FloatPoint a, const FloatPoint b, const float heightA, const float heightB) {
-                    const auto reachAt = [&](const FloatPoint point) {
-                        return std::lerp(a.y, b.y, (point.x - a.x) / (b.x - a.x));
-                    };
-                    polygon = { a, b, { b.x, b.y - heightB }, { a.x, a.y - heightA } };
-                    clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
-                        return p.x - projection.castX(-k_bridgeHalfSpan, reachAt(p), ray);
-                    });
-                    clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
-                        return projection.castX(k_bridgeHalfSpan, reachAt(p), ray) - p.x;
-                    });
-                    clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
-                        const float reach = reachAt(p);
-                        return p.y - reach - reach / ray.reachPerHeight + k_railHeight;
-                    });
-                    if (polygon.size() >= 3)
-                    {
-                        shadow.moveTo(polygon.front());
-                        for (std::size_t i = 1; i < polygon.size(); ++i)
-                        {
-                            shadow.lineTo(polygon[i]);
-                        }
-                        shadow.close();
-                    }
+            PixelPath shadow;
+            const auto addFace = [&](const FloatPoint a, const FloatPoint b, const float heightA, const float heightB) {
+                const auto reachAt = [&](const FloatPoint point) {
+                    return std::lerp(a.y, b.y, (point.x - a.x) / (b.x - a.x));
                 };
-                addFace(back, corner, wallHeight * building.back, wallHeight * building.front);
-                addFace(corner, end, wallHeight * building.front, wallHeight * building.front);
-                fillShape(bridge, shadow, sample);
-            }
+                polygon = { a, b, { b.x, b.y - heightB }, { a.x, a.y - heightA } };
+                clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
+                    return p.x - projection.castX(-k_bridgeHalfSpan, reachAt(p));
+                });
+                clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
+                    return projection.castX(k_bridgeHalfSpan, reachAt(p)) - p.x;
+                });
+                clipWallShadow(polygon, clipped, [&](const FloatPoint p) {
+                    return p.y - 2 * reachAt(p) + k_railHeight;
+                });
+                if (polygon.size() >= 3)
+                {
+                    shadow.moveTo(polygon.front());
+                    for (std::size_t i = 1; i < polygon.size(); ++i)
+                    {
+                        shadow.lineTo(polygon[i]);
+                    }
+                    shadow.close();
+                }
+            };
+            addFace(back, corner, wallHeight * building.back, wallHeight * building.front);
+            addFace(corner, end, wallHeight * building.front, wallHeight * building.front);
+            fillShape(bridge, shadow, SolidColor{ k_bridgeWallShade });
         }
 
         void drawTunnelShade(const SceneFrame& bridge)
@@ -3498,13 +3458,6 @@ namespace ClaFi::PathArt
         }
     }
 
-    HighWireScene::StreetLayers::StreetLayers(const CameraPosition position)
-        :
-        pavement{ cityLayer<drawPavement>(position) },
-        bridgeFacades{ cityLayer<drawBridgeFacades>(position) }
-    {
-    }
-
     HighWireScene::CityLayers::CityLayers(const CameraPosition cameraPosition)
         :
         position{ cameraPosition },
@@ -3513,7 +3466,8 @@ namespace ClaFi::PathArt
             cityLayer<drawBuildings<0>>(position), cityLayer<drawBuildings<1>>(position),
             cityLayer<drawBuildings<2>>(position), cityLayer<drawBuildings<3>>(position),
             cityLayer<drawBuildings<4>>(position)
-        }
+        },
+        bridgeFacades{ cityLayer<drawBridgeFacades>(position) }
     {
     }
 
@@ -3615,18 +3569,18 @@ namespace ClaFi::PathArt
             {
                 buildings.prepare(cityParams);
             }
+            city.bridgeFacades.prepare(cityParams);
             if (params.backend == BackendType::Direct2D)
             {
-                if (!city.gpuStreet)
+                if (!city.gpuPavement)
                 {
-                    city.gpuStreet.emplace(city.position);
+                    city.gpuPavement.emplace(cityLayer<drawPavement>(city.position));
                 }
-                city.gpuStreet->pavement.prepare(cityParams);
-                city.gpuStreet->bridgeFacades.prepare(cityParams);
+                city.gpuPavement->prepare(cityParams);
             }
             else
             {
-                city.gpuStreet.reset();
+                city.gpuPavement.reset();
             }
         });
     }
@@ -3652,11 +3606,10 @@ namespace ClaFi::PathArt
         city.sky.draw(frame);
         city.buildings.front().draw(frame, citySway * k_horizonParallax);
         const SceneFrame ground = roadFrame(street, citySway);
-        const bool useStreetLayers = city.gpuStreet && canvas.backend()->type() == BackendType::Direct2D;
-        const SceneFrame pavement = useStreetLayers ? streetLayerFrame(ground, city.position) : ground;
-        if (useStreetLayers)
+        const SceneFrame streetLayer = streetLayerFrame(ground, city.position);
+        if (city.gpuPavement && canvas.backend()->type() == BackendType::Direct2D)
         {
-            city.gpuStreet->pavement.draw(pavement);
+            city.gpuPavement->draw(streetLayer);
         }
         else
         {
@@ -3675,7 +3628,7 @@ namespace ClaFi::PathArt
             * Matrix3x2::Scale(projection.scale));
         const float trainX = std::lerp(-k_bridgeHalfSpan - k_coachCount * k_coachSpacing, k_bridgeHalfSpan,
             fractionalPart(2 * cycle + .44f));
-        drawRoadShadow(street, bridge, trainX);
+        drawRoadShadow(street, bridge, projection, trainX);
         drawTunnelShade(bridge);
         // The deck and tunnel shade the traffic. Their masonry still occludes its emitted light.
         for (const CarLamps& lamps : distantLamps)
@@ -3683,10 +3636,7 @@ namespace ClaFi::PathArt
             lamps.draw();
         }
         drawRailwayBridge(bridge, trainX);
-        if (useStreetLayers)
-        {
-            city.gpuStreet->bridgeFacades.draw(pavement);
-        }
+        city.bridgeFacades.draw(streetLayer);
         std::optional<Building> cellTower;
         std::optional<Building> nearerRoof;
         std::optional<Building> antennaBirdRoof;
@@ -3707,11 +3657,6 @@ namespace ClaFi::PathArt
             else if (building.index == k_grayCatBuilding)
             {
                 grayCatRoof = building;
-            }
-            if (!useStreetLayers && projection.reachesBuilding(building))
-            {
-                drawBuilding(street, ground, building);
-                drawBuildingShadow(street, bridge, projection, building);
             }
         });
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)

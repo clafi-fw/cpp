@@ -141,8 +141,10 @@
             <p>A <code>SceneLayer</code> can cache stationary artwork on the CPU and move it by
             the offset passed to <code>draw()</code>. Its default sampling rounds to the nearest
             pixel. Pass <code>SceneLayer::Sampling::Bilinear</code> to the constructor for a slow
-            pan, a gentle roll, or transparent layers that move at different depths. Extend the
-            artwork far enough to cover the viewport corners throughout the motion. On Direct2D,
+            pan, a gentle roll, or transparent layers that move at different depths. The CPU can
+            also shift and stretch the rows of a cached layer slightly as a camera moves along
+            the ground. Extend the artwork far enough to cover the viewport corners throughout
+            the motion. On Direct2D,
             a bilinear layer keeps its first prepared drawing in a device bitmap. Later frames
             place that bitmap with the layer's transform. A change of size, prepared pixel mapping,
             or device causes the layer to rebuild.</p>

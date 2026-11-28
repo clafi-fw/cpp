@@ -42,7 +42,7 @@ namespace ClaFi::PathArt
         // The pixels of `area` copied out of the bitmap.
         [[nodiscard]] Bitmap copied(const Bitmap&, const IntRect& area);
         void filterBand(const Bitmap& source, const PixelView& target, int leftWeight, int topWeight);
-        void rotateBand(const Bitmap& source, FloatPoint at, const PixelView& target, const Matrix3x2& inverse);
+        void transformBand(const Bitmap& source, FloatPoint at, const PixelView& target, const Matrix3x2& inverse);
     }
 
     // SceneLayer
@@ -149,7 +149,7 @@ namespace ClaFi::PathArt
             && (m_sampling == Sampling::Bilinear || (offset.x == std::round(offset.x) && offset.y == std::round(offset.y)));
         if (!fits)
         {
-            if (sameFrame && m_sampling == Sampling::Bilinear && drawRotated(frame, frameToPixels, shift))
+            if (sameFrame && m_sampling == Sampling::Bilinear && drawTransformed(frame, frameToPixels, shift))
                 return;
             const bool shifted = shift.x != 0.0f || shift.y != 0.0f;
             m_drawing(shifted ? frame.within(Matrix3x2::Translation(shift)) : frame);
@@ -243,26 +243,25 @@ namespace ClaFi::PathArt
         return m_gpuDrawing && m_gpuDrawing(backend, placement);
     }
 
-    bool SceneLayer::drawRotated(const SceneFrame& frame, const Matrix3x2& moved, const FloatPoint shift) const
+    bool SceneLayer::drawTransformed(const SceneFrame& frame, const Matrix3x2& moved, const FloatPoint shift) const
     {
         const Matrix3x2& kept = m_sceneToPixels;
-        const float lengthSquared = kept.a * kept.a + kept.b * kept.b;
-        if (lengthSquared == 0)
+        const float keptArea = kept.a * kept.d - kept.b * kept.c;
+        if (keptArea == 0)
             return false;
-        const float cosine = (moved.a * kept.a + moved.b * kept.b) / lengthSquared;
-        const float sine = (moved.b * kept.a - moved.a * kept.b) / lengthSquared;
-        // A small rigid rotation keeps each band narrow. Other transforms draw the original paths.
-        constexpr float tolerance{ 0.000002f };
-        if (cosine < .995f || std::abs(cosine * cosine + sine * sine - 1) > tolerance
-            || std::abs(cosine * kept.c - sine * kept.d - moved.c) > tolerance
-            || std::abs(sine * kept.c + cosine * kept.d - moved.d) > tolerance)
+        const Matrix3x2 pixelToScene{ kept.d / keptArea, -kept.b / keptArea, -kept.c / keptArea, kept.a / keptArea };
+        Matrix3x2 placement = moved * pixelToScene;
+        // Camera roll keeps a row at its prepared scale. Street parallax also shifts and stretches successive rows.
+        if (placement.a < .995f || std::abs(placement.a * placement.a + placement.b * placement.b - 1) > .000002f
+            || std::abs(placement.c + placement.b) > .05f || std::abs(placement.d - placement.a) > .05f)
             return false;
 
-        Matrix3x2 rotation{ cosine, sine, -sine, cosine };
-        const FloatPoint translation = moved.transform(shift) - rotation.transform({ kept.e, kept.f });
-        rotation.e = translation.x;
-        rotation.f = translation.y;
-        const Matrix3x2 inverse = Matrix3x2{ cosine, -sine, sine, cosine }
+        const FloatPoint translation = moved.transform(shift) - placement.transformVector({ kept.e, kept.f });
+        placement.e = translation.x;
+        placement.f = translation.y;
+        const float areaScale = placement.a * placement.d - placement.b * placement.c;
+        const Matrix3x2 inverse = Matrix3x2{ placement.d / areaScale, -placement.b / areaScale,
+            -placement.c / areaScale, placement.a / areaScale }
             * Matrix3x2::Translation(-translation.x, -translation.y);
         const FloatRect clip = FloatRect::FromDimensions({}, frame.canvas.backend()->size().toFloat());
         std::vector<IntRect> areas;
@@ -271,9 +270,9 @@ namespace ClaFi::PathArt
         for (const Band& band : m_bands)
         {
             const FloatPoint half{ .5f * (band.pixels.width() - 1), .5f * (band.pixels.height() - 1) };
-            const FloatPoint center = rotation.transform(band.at + half - FloatPoint{ .5f, .5f });
-            const FloatPoint extent{ cosine * half.x + std::abs(sine) * half.y,
-                std::abs(sine) * half.x + cosine * half.y };
+            const FloatPoint center = placement.transform(band.at + half - FloatPoint{ .5f, .5f });
+            const FloatPoint extent{ placement.a * half.x + std::abs(placement.c) * half.y,
+                std::abs(placement.b) * half.x + placement.d * half.y };
             IntRect area = FloatRect::intersection({ center.x - extent.x, center.y - extent.y,
                 center.x + extent.x, center.y + extent.y }, clip).roundedOut();
             if (area.empty())
@@ -295,7 +294,7 @@ namespace ClaFi::PathArt
             first += static_cast<std::size_t>(area.width()) * area.height();
         }
         spreadOverCores(static_cast<int>(views.size()), [&](const int i) {
-            rotateBand(m_bands[i].pixels, m_bands[i].at, views[i], inverse);
+            transformBand(m_bands[i].pixels, m_bands[i].at, views[i], inverse);
         });
         frame.canvas.drawPixelViews(views);
         return true;
@@ -402,7 +401,7 @@ namespace ClaFi::PathArt
             _mm256_storeu_si256(reinterpret_cast<__m256i*>(out), result);
         }
 
-        void rotateBand(const Bitmap& source, const FloatPoint at, const PixelView& target, const Matrix3x2& inverse)
+        void transformBand(const Bitmap& source, const FloatPoint at, const PixelView& target, const Matrix3x2& inverse)
         {
             // Adjacent bands use the same inverse map of device pixel centers, including at their shared edge.
             constexpr std::int64_t unit{ 1LL << 24 };
