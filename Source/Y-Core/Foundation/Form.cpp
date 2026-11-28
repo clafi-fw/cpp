@@ -1007,36 +1007,32 @@ namespace ClaFi
         Input::mouseActed(m_appContext);
         mouseTick(pt);
 
-        if (SearchControlResult searhResult = controlAt(m_mousePos))
+        Control* const hit = controlAt(m_mousePos).control;
+        // Each press has one release, even when a double click consumes the next press.
+        Control* const downItem = std::exchange(m_downItem, nullptr);
+        if (!downItem || hit != downItem)
+            return;
+
+        if (m_activePopup && m_activePopup->m_popupTarget == &downItem->popupOwner())
         {
-            if (searhResult.control == m_downItem)
+            // The second press on the popup's owner, on any part of it, closes the popup
+            // and does nothing else.
+            closeActivePopup();
+            return;
+        }
+
+        // A mouse button release brings the **interactive** control into view;
+        // a press on decoration, a label, or on a container's own surface does nothing.
+        if (!handled.propagationStopped && scrollIntoView && downItem->clickTarget() == ClickTarget::Self)
+            downItem->scrollIntoView();
+
+        if (!handled.preventClick)
+        {
+            Control& target = downItem->clickReceiver();
+            if (target.canClick())
             {
-                if (m_activePopup && m_activePopup->m_popupTarget == &m_downItem->popupOwner())
-                {
-                    // The second press on the popup's owner, on any part of it, closes the popup
-                    // and does nothing else.
-                    closeActivePopup();
-                    return;
-                }
-
-                if (!handled.propagationStopped)
-                {
-                    // A mouse button release brings the **interactive** control into view;
-                    // a press on decoration, a label, or on a container's own surface does nothing.
-                    if (m_downItem && scrollIntoView
-                        && m_downItem->clickTarget() == ClickTarget::Self)
-                        m_downItem->scrollIntoView();
-                }
-
-                if (!handled.preventClick)
-                {
-                    Control& target = searhResult.control->clickReceiver();
-                    if (target.canClick())
-                    {
-                        ClickEvent clickParams{ target, *this };
-                        target.doClick(clickParams);
-                    }
-                }
+                ClickEvent clickParams{ target, *this };
+                target.doClick(clickParams);
             }
         }
         // do not place any code here because this may be killed in the nestedClick()

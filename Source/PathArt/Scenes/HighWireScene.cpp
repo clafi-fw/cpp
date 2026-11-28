@@ -27,7 +27,7 @@ namespace ClaFi::PathArt
         constexpr auto k_cameraSwayOptions = enumNames(CameraSway{});
         constexpr auto k_cameraPositions = enumNames(CameraPosition{});
         constexpr std::array<std::wstring_view, 2> k_cameraPositionTooltips{
-            L"Watch the tightrope walker from the rooftops.", L"Watch the crosswalk from street level."
+            L"Watch the girl from the rooftops", L"Watch the people from the street"
         };
         constexpr std::array k_cameraPositionIcons{ drawRooftopsIcon, drawStreetIcon };
         constexpr std::size_t k_cameraSwayChoice{ 0 };
@@ -38,6 +38,9 @@ namespace ClaFi::PathArt
             SceneChoice{ .name = L"Camera position", .options = k_cameraPositions,
                 .optionTooltips = k_cameraPositionTooltips, .showOnCanvas = true, .optionIcons = k_cameraPositionIcons }
         };
+        constexpr std::array<std::wstring_view, 1> k_switches{ L"Split view" };
+        constexpr std::size_t k_splitViewSwitch{ 0 };
+        constexpr std::wstring_view k_splitViewNode{ L"SplitView" };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
         constexpr std::wstring_view k_cameraPositionNode{ L"CameraPosition" };
         constexpr float k_cameraMargin{ 1.0f / 32 };
@@ -1928,13 +1931,15 @@ namespace ClaFi::PathArt
                 SolidColor{ surfaceColor(k_heads[person.index % k_heads.size()], .44f) });
         }
 
-        void drawStreetIcon(Canvas& canvas, const FloatRect& bounds)
+        SceneFrame crosswalkIconFrame(Canvas& canvas, const FloatRect& bounds)
         {
-            if (bounds.empty())
-                return;
             const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 13);
-            const SceneFrame group = frame.within(Matrix3x2::Translation(frame.width * .5f, frame.height * .5f)
+            return frame.within(Matrix3x2::Translation(frame.width * .5f, frame.height * .5f)
                 * Matrix3x2::Scale(frame.unit));
+        }
+
+        void drawIconCrosswalk(const SceneFrame& group)
+        {
             PixelPath stripes;
             for (int stripe = -2; stripe <= 2; ++stripe)
             {
@@ -1946,6 +1951,14 @@ namespace ClaFi::PathArt
             drawGlow(group, { 0, 4.1f }, 2.3f, k_crosswalkLight.withOpacity(.42f), .36f);
             strokeShape(group, stripes, SolidColor{ k_crosswalkLight.withOpacity(.30f) }, .5f);
             fillShape(group, stripes, LinearGradient::Simple({ 0, 2.5f }, { 0, 5.7f }, k_crosswalkPaint, k_crosswalkLight));
+        }
+
+        void drawStreetIcon(Canvas& canvas, const FloatRect& bounds)
+        {
+            if (bounds.empty())
+                return;
+            const SceneFrame group = crosswalkIconFrame(canvas, bounds);
+            drawIconCrosswalk(group);
             drawPedestrian(group.within(Matrix3x2::Translation(-2.7f, 2.9f) * Matrix3x2::Scale(.92f)),
                 { .index = 1, .roadOffset = -.90f, .depth = k_signalCrossingDepth, .stride = .78f, .crossingDirection = 1 });
             drawPedestrian(group.within(Matrix3x2::Translation(2.3f, 4.1f)),
@@ -3289,36 +3302,10 @@ namespace ClaFi::PathArt
             fillShape(frame, sole, skin);
         }
 
-        void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
-                        const float seconds, const float angle, const float direction)
+        template<typename GroundHeight>
+        void drawWalkerFigure(const SceneFrame& figure, const WirePass& pass, const WalkerPose& pose,
+            const float seconds, const float angle, const GroundHeight& height)
         {
-            const float span = wire.rightAnchor.x - wire.leftAnchor.x;
-            const auto worldHeight = [&](float x) {
-                const float u = (x - wire.leftAnchor.x) / span;
-                const auto deflect = [&](const WalkerFoot& foot) {
-                    return foot.load * pointLoadSag(u, (direction * foot.ballX - wire.leftAnchor.x) / span);
-                };
-                return std::lerp(wire.leftAnchor.y, wire.rightAnchor.y, u) +
-                       4 * wire.sag * std::lerp(deflect(pose.farFoot) + deflect(pose.nearFoot), u * (1 - u), .12f);
-            };
-            FloatPoint spanStart = wire.leftAnchor;
-            PixelPath cable;
-            cable.moveTo(spanStart);
-            const auto addSpan = [&](float x, float wiggle) {
-                FloatPoint spanEnd{ x, worldHeight(x) };
-                float midX = (spanStart.x + x) * .5f;
-                cable.quadTo({ midX, 2 * (worldHeight(midX) + wiggle) - .5f * (spanStart.y + spanEnd.y) }, spanEnd);
-                spanStart = spanEnd;
-            };
-            addSpan(std::min(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), wire.leftDeflection);
-            addSpan(std::max(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), 0);
-            addSpan(wire.rightAnchor.x, wire.rightDeflection);
-            strokeShape(world, cable, SolidColor{ 0xFF544044 }, wire.thickness);
-
-            const SceneFrame figure = world.within(Matrix3x2::Scale(direction, 1));
-            const auto height = [&](float x) {
-                return worldHeight(direction * x);
-            };
             float bodyHeight = height(pose.bodyX) + 1.4f - .56f * std::max(pose.farFoot.lift, pose.nearFoot.lift);
             float bodyX = pose.bodyX;
             const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
@@ -3355,6 +3342,57 @@ namespace ClaFi::PathArt
             const Neckline neckline = necklineAt(pose.chestYaw);
             drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle));
             drawDress(torso, angle, lean, pose, neckline, pass, seconds);
+        }
+
+        void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
+                        const float seconds, const float angle, const float direction)
+        {
+            const float span = wire.rightAnchor.x - wire.leftAnchor.x;
+            const auto worldHeight = [&](float x) {
+                const float u = (x - wire.leftAnchor.x) / span;
+                const auto deflect = [&](const WalkerFoot& foot) {
+                    return foot.load * pointLoadSag(u, (direction * foot.ballX - wire.leftAnchor.x) / span);
+                };
+                return std::lerp(wire.leftAnchor.y, wire.rightAnchor.y, u) +
+                       4 * wire.sag * std::lerp(deflect(pose.farFoot) + deflect(pose.nearFoot), u * (1 - u), .12f);
+            };
+            FloatPoint spanStart = wire.leftAnchor;
+            PixelPath cable;
+            cable.moveTo(spanStart);
+            const auto addSpan = [&](float x, float wiggle) {
+                FloatPoint spanEnd{ x, worldHeight(x) };
+                float midX = (spanStart.x + x) * .5f;
+                cable.quadTo({ midX, 2 * (worldHeight(midX) + wiggle) - .5f * (spanStart.y + spanEnd.y) }, spanEnd);
+                spanStart = spanEnd;
+            };
+            addSpan(std::min(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), wire.leftDeflection);
+            addSpan(std::max(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), 0);
+            addSpan(wire.rightAnchor.x, wire.rightDeflection);
+            strokeShape(world, cable, SolidColor{ 0xFF544044 }, wire.thickness);
+
+            drawWalkerFigure(world.within(Matrix3x2::Scale(direction, 1)), pass, pose, seconds, angle,
+                [&](const float x) { return worldHeight(direction * x); });
+        }
+
+        void drawSplitIcon(Canvas& canvas, const FloatRect& bounds, const SceneTime time)
+        {
+            if (bounds.empty())
+                return;
+            const SceneFrame crossing = crosswalkIconFrame(canvas, bounds);
+            drawIconCrosswalk(crossing);
+
+            // Repeat the middle stride so the skirt has a full stride of motion to follow at the wrap.
+            constexpr float strideSeconds{ 2 };
+            static const WirePass walk{
+                .endX = 3 * k_strideLength, .walkSeconds = 3 * strideSeconds, .strides = 3,
+                .beats = { { 0, 2, strideSeconds }, { 2, 4, strideSeconds }, { 4, 6, strideSeconds } }
+            };
+            const float phase = fractionalPart(time.cycleTime * (k_sceneSeconds / strideSeconds));
+            const float seconds = strideSeconds * (1 + phase);
+            const WalkerPose pose = walk.poseAt(seconds);
+            const SceneFrame figure = crossing.within(Matrix3x2::Translation(0, 4.2f)
+                * Matrix3x2::Scale(.072f) * Matrix3x2::Translation(-pose.bodyX, 0));
+            drawWalkerFigure(figure, walk, pose, seconds, k_turn * phase, [](float) { return 0.0f; });
         }
 
         void drawRooftopsIcon(Canvas& canvas, const FloatRect& bounds)
@@ -3526,43 +3564,64 @@ namespace ClaFi::PathArt
 
     SceneReadoutColors HighWireScene::readoutColors() const
     {
-        if (m_city.position == CameraPosition::TheAvenue)
+        if (!m_otherCamera && m_city.position == CameraPosition::TheAvenue)
         {
             return { .field = 0xFF352932, .series = 0xFFFFD9AC, .ink = 0xFFFFF6E8 };
         }
         return { .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 };
     }
 
-    void HighWireScene::prepare(const SceneParams& params)
-    {
-        SceneParams cityParams = params;
-        cityParams.bounds = cameraBounds(params.bounds);
-        m_city.sky.prepare(cityParams);
-        for (SceneLayer& buildings : m_city.buildings)
-        {
-            buildings.prepare(cityParams);
-        }
-        if (params.backend == BackendType::Direct2D)
-        {
-            if (!m_city.gpuStreet)
-            {
-                m_city.gpuStreet.emplace(m_city.position);
-            }
-            m_city.gpuStreet->pavement.prepare(cityParams);
-            m_city.gpuStreet->bridgeFacades.prepare(cityParams);
-        }
-        else
-        {
-            m_city.gpuStreet.reset();
-        }
-    }
-
-    void HighWireScene::draw(Graphics::Canvas& canvas, const FloatRect& bounds, const SceneTime time)
+    template<typename Visit>
+    void HighWireScene::forEachCamera(const FloatRect& bounds, Visit&& visit)
     {
         if (bounds.empty())
+            return;
+        if (!m_otherCamera)
         {
+            visit(m_city, bounds);
             return;
         }
+        const float middle = std::midpoint(bounds.top, bounds.bottom);
+        const bool rooftopsSelected = m_city.position == CameraPosition::Rooftops;
+        visit(rooftopsSelected ? m_city : *m_otherCamera, FloatRect{ bounds.left, bounds.top, bounds.right, middle });
+        visit(rooftopsSelected ? *m_otherCamera : m_city, FloatRect{ bounds.left, middle, bounds.right, bounds.bottom });
+    }
+
+    void HighWireScene::prepare(const SceneParams& params)
+    {
+        forEachCamera(params.bounds, [&](CityLayers& city, const FloatRect& viewport) {
+            SceneParams cityParams = params;
+            cityParams.bounds = cameraBounds(viewport);
+            city.sky.prepare(cityParams);
+            for (SceneLayer& buildings : city.buildings)
+            {
+                buildings.prepare(cityParams);
+            }
+            if (params.backend == BackendType::Direct2D)
+            {
+                if (!city.gpuStreet)
+                {
+                    city.gpuStreet.emplace(city.position);
+                }
+                city.gpuStreet->pavement.prepare(cityParams);
+                city.gpuStreet->bridgeFacades.prepare(cityParams);
+            }
+            else
+            {
+                city.gpuStreet.reset();
+            }
+        });
+    }
+
+    void HighWireScene::draw(Canvas& canvas, const FloatRect& bounds, const SceneTime time)
+    {
+        forEachCamera(bounds, [&](CityLayers& city, const FloatRect& viewport) {
+            drawCamera(city, canvas, viewport, time);
+        });
+    }
+
+    void HighWireScene::drawCamera(CityLayers& city, Canvas& canvas, const FloatRect& bounds, const SceneTime time)
+    {
         const float cycle = fractionalPart(time.cycleTime);
         const SceneFrame view = SceneFrame::FromBounds(canvas, cameraBounds(bounds));
         const CameraPose camera = cameraPose(bounds, cycle, m_cameraSway);
@@ -3570,16 +3629,16 @@ namespace ClaFi::PathArt
         const SceneFrame frame = view.within(Matrix3x2::Translation(center + camera.aim)
             * Matrix3x2::Rotation(camera.roll) * Matrix3x2::Translation(-center.x, -center.y));
         const FloatPoint citySway = camera.travel * .5f;
-        const Avenue street = avenueIn(frame, m_city.position);
+        const Avenue street = avenueIn(frame, city.position);
         canvas.pushClip(bounds);
-        m_city.sky.draw(frame);
-        m_city.buildings.front().draw(frame, citySway * k_horizonParallax);
+        city.sky.draw(frame);
+        city.buildings.front().draw(frame, citySway * k_horizonParallax);
         const SceneFrame ground = roadFrame(street, citySway);
-        const bool useStreetLayers = m_city.gpuStreet && canvas.backend()->type() == BackendType::Direct2D;
-        const SceneFrame pavement = useStreetLayers ? streetLayerFrame(ground, m_city.position) : ground;
+        const bool useStreetLayers = city.gpuStreet && canvas.backend()->type() == BackendType::Direct2D;
+        const SceneFrame pavement = useStreetLayers ? streetLayerFrame(ground, city.position) : ground;
         if (useStreetLayers)
         {
-            m_city.gpuStreet->pavement.draw(pavement);
+            city.gpuStreet->pavement.draw(pavement);
         }
         else
         {
@@ -3587,7 +3646,7 @@ namespace ClaFi::PathArt
         }
         const SceneTime signal = signalTimeAt(time);
         // Keep the same shop doors and walking routes when the camera crops a sidewalk.
-        const StreetCrowd crowd = streetCrowd(m_city.position == CameraPosition::Rooftops
+        const StreetCrowd crowd = streetCrowd(city.position == CameraPosition::Rooftops
             ? street : avenueIn(frame, CameraPosition::Rooftops), signal.cycleTime, signal.cyclesPassed);
         std::vector<CarLamps> distantLamps;
         drawTraffic(street, ground, signal.cycleTime, street.tunnelBackDepth(), k_signalDepth, &distantLamps);
@@ -3608,7 +3667,7 @@ namespace ClaFi::PathArt
         drawRailwayBridge(bridge, trainX);
         if (useStreetLayers)
         {
-            m_city.gpuStreet->bridgeFacades.draw(pavement);
+            city.gpuStreet->bridgeFacades.draw(pavement);
         }
         std::optional<Building> cellTower;
         std::optional<Building> nearerRoof;
@@ -3637,10 +3696,10 @@ namespace ClaFi::PathArt
                 drawBuildingShadow(street, bridge, projection, building);
             }
         });
-        for (std::size_t layer = 1; layer < m_city.buildings.size(); ++layer)
+        for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
             const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
-            m_city.buildings[layer].draw(frame, layerShift);
+            city.buildings[layer].draw(frame, layerShift);
             if (layer == k_cellTowerLayer + 1)
             {
                 constexpr float k_blinkDelaySeconds{ 4 };
@@ -3674,7 +3733,7 @@ namespace ClaFi::PathArt
                 drawCellTowerWires(street, citySway, *cellTower, *nearerRoof);
             }
         }
-        if (m_city.position == CameraPosition::TheAvenue)
+        if (city.position == CameraPosition::TheAvenue)
         {
             canvas.popClip();
             return;
@@ -3717,6 +3776,17 @@ namespace ClaFi::PathArt
         return k_choices;
     }
 
+    void HighWireScene::drawCanvasChoiceIcon(Canvas& canvas, const FloatRect& bounds, const std::size_t choiceIndex,
+        const std::size_t option, const SceneTime time) const
+    {
+        if (m_otherCamera && choiceIndex == k_cameraPositionChoice && option < k_cameraPositions.size())
+        {
+            drawSplitIcon(canvas, bounds, time);
+            return;
+        }
+        Scene::drawCanvasChoiceIcon(canvas, bounds, choiceIndex, option, time);
+    }
+
     std::size_t HighWireScene::chosenOption(const std::size_t choiceIndex) const
     {
         if (choiceIndex >= k_choices.size())
@@ -3745,7 +3815,47 @@ namespace ClaFi::PathArt
     {
         if (m_city.position != position)
         {
-            m_city = CityLayers{ position };
+            m_city = m_otherCamera ? std::move(*m_otherCamera) : CityLayers{ position };
+        }
+        m_otherCamera.reset();
+    }
+
+    std::span<const std::wstring_view> HighWireScene::switches() const
+    {
+        return k_switches;
+    }
+
+    std::wstring_view HighWireScene::switchTooltip(const std::size_t index) const
+    {
+        if (index != k_splitViewSwitch)
+            noReach("HighWireScene offers no such switch");
+        return L"She above them";
+    }
+
+    bool HighWireScene::showsSwitchOnCanvas(const std::size_t index) const
+    {
+        return index == k_splitViewSwitch;
+    }
+
+    bool HighWireScene::isSwitchOn(const std::size_t index) const
+    {
+        if (index != k_splitViewSwitch)
+            noReach("HighWireScene offers no such switch");
+        return m_otherCamera.has_value();
+    }
+
+    void HighWireScene::setSwitch(const std::size_t index, const bool on)
+    {
+        if (index != k_splitViewSwitch)
+            noReach("HighWireScene offers no such switch");
+        if (on && !m_otherCamera)
+        {
+            m_otherCamera.emplace(m_city.position == CameraPosition::Rooftops
+                ? CameraPosition::TheAvenue : CameraPosition::Rooftops);
+        }
+        else if (!on)
+        {
+            m_otherCamera.reset();
         }
     }
 
@@ -3753,12 +3863,14 @@ namespace ClaFi::PathArt
     {
         (view / k_cameraSwayNode).set(m_cameraSway);
         (view / k_cameraPositionNode).set(m_city.position);
+        (view / k_splitViewNode).set(m_otherCamera.has_value());
     }
 
     void HighWireScene::restoreView(const Dom::Section& view)
     {
         m_cameraSway = (view / k_cameraSwayNode).get<CameraSway>();
         setCameraPosition((view / k_cameraPositionNode).get<CameraPosition>());
+        setSwitch(k_splitViewSwitch, (view / k_splitViewNode).get<bool>());
     }
 
     Dom::Dt::Section HighWireScene::viewSchema()
@@ -3766,7 +3878,8 @@ namespace ClaFi::PathArt
         return Dom::Dt::Section{
             k_name,
             Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway },
-            Dom::Dt::Value{ k_cameraPositionNode, CameraPosition::Rooftops }
+            Dom::Dt::Value{ k_cameraPositionNode, CameraPosition::Rooftops },
+            Dom::Dt::Value{ k_splitViewNode, false }
         };
     }
 }

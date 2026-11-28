@@ -9,6 +9,7 @@ import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 import ClaFi.Diagnostic.Benchmark;
 import ClaFi.Controls.Button;
+import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.TextItems;
@@ -93,6 +94,22 @@ namespace MillScene_App
             const FloatPoint center = event.center();
             const float stroke = event.scaleF(1.5f);
             const float radius = .5f * std::min(event.width(), event.height());
+            if constexpr (std::is_same_v<Base, CheckBox>)
+            {
+                const float selected = this->selectedFactor();
+                FloatRect box = event.controlBounds();
+                box.inflate(-stroke);
+                event.canvas().fillRoundedRectangle(box, stroke, stroke, m_colors.field.withOpacity(.38f + .48f * selected));
+                event.canvas().drawRoundedRectangle(box, stroke, stroke, m_colors.ink, stroke);
+                if (selected > 0)
+                {
+                    const Color ink = m_colors.ink.withOpacity(selected);
+                    const FloatPoint bend = center + FloatPoint{ -.13f, .30f } * radius;
+                    event.canvas().drawLine(center + FloatPoint{ -.49f, -.06f } * radius, bend, ink, stroke);
+                    event.canvas().drawLine(bend, center + FloatPoint{ .49f, -.38f } * radius, ink, stroke);
+                }
+                return;
+            }
             event.canvas().fillCircle(center, radius, m_colors.field.withOpacity(.18f + .30f * this->hotFactor()));
             const float ringRadius = radius - .5f * stroke;
             event.canvas().drawCircle(center, ringRadius, m_colors.field, stroke + event.scaleF(1.5f));
@@ -223,11 +240,14 @@ namespace MillScene_App
                 const auto destination = [&scene, index]() -> std::size_t {
                     return scene.chosenOption(index) == 0 ? 1 : 0;
                 };
-                button.onDrawIcon([choice, destination](DrawIconEvent& event) {
-                    choice.optionIcons[destination()](event.canvas(), event.iconRect());
+                button.onDrawIcon([this, &scene, index, destination](DrawIconEvent& event) {
+                    scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, destination(), m_sceneTime);
                 });
                 button.onClick([this, sceneIndex = m_shownScene, index, destination](ClickEvent&) {
                     pickOption(sceneIndex, index, destination());
+                });
+                button.onNestedDoubleClick([](NestedDoubleClickEvent& event) {
+                    event.stopPropagation();
                 });
                 m_refreshCanvasChoices.emplace_back([this, &button, choice, destination]() {
                     const std::size_t option = destination();
@@ -253,6 +273,28 @@ namespace MillScene_App
                     pickOption(sceneIndex, index, option);
                 });
             }
+        }
+        const auto switches = scene.switches();
+        for (std::size_t index = 0; index != switches.size(); ++index)
+        {
+            if (!scene.showsSwitchOnCanvas(index))
+                continue;
+            auto& box = m_canvasChoices.add<CanvasChoiceButton<CheckBox>>(
+                Text{ switches[index] }, FixedSize{ 112.0f, 28.0f }, Spacing{ 6.0f }, IndicatorStyle::Custom);
+            box.tooltipText() = TooltipText{ scene.switchTooltip(index) };
+            box.onGetState([&scene, index](GetStateEvent& event) {
+                event.state.selected = scene.isSwitchOn(index);
+            });
+            box.onClick([this, &scene, index](ClickEvent&) {
+                toggleSceneSwitch(scene, index);
+            });
+            box.onNestedDoubleClick([](NestedDoubleClickEvent& event) {
+                event.stopPropagation();
+            });
+            m_refreshCanvasChoices.emplace_back([this, &box]() {
+                box.setColors(m_readoutColors);
+                box.invalidateState();
+            });
         }
         m_canvasChoices.setVisible(!m_canvasChoices.controls().empty());
     }

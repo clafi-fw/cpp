@@ -127,6 +127,18 @@ namespace ClaFi::PathArt
         virtual void animationTick() {}
         // The choices the scene offers beside its look, none unless it states them. See PathArt
         [[nodiscard]] virtual std::span<const SceneChoice> choices() const { return {}; }
+        // Draws the canvas button for a choice at the current scene time. See PathArt#scenechoice
+        virtual void drawCanvasChoiceIcon(Graphics::Canvas& canvas, const FloatRect& bounds,
+            std::size_t choiceIndex, std::size_t option, SceneTime) const
+        {
+            const auto offered = choices();
+            if (choiceIndex < offered.size())
+            {
+                const auto icons = offered[choiceIndex].optionIcons;
+                if (option < icons.size() && icons[option])
+                    icons[option](canvas, bounds);
+            }
+        }
         // The option taken in a choice, both at their indices.
         [[nodiscard]] virtual std::size_t chosenOption(std::size_t) const { return 0; }
         // Takes an option in a choice, both at their indices.
@@ -135,6 +147,8 @@ namespace ClaFi::PathArt
         [[nodiscard]] virtual std::span<const std::wstring_view> switches() const { return {}; }
         // The tooltip for the switch at this index, empty when the scene supplies none.
         [[nodiscard]] virtual std::wstring_view switchTooltip(std::size_t) const { return {}; }
+        // Whether the host also offers this switch as a checkbox on the canvas. See PathArt#scene-switches
+        [[nodiscard]] virtual bool showsSwitchOnCanvas(std::size_t) const { return false; }
         // Whether a switch, at its index, is on.
         [[nodiscard]] virtual bool isSwitchOn(std::size_t) const { return false; }
         // Turns a switch, at its index, on or off.

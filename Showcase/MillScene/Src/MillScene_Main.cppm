@@ -928,7 +928,13 @@ void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t c
 void MillSceneForm::toggleSceneSwitch(PathArt::Scene& scene, const std::size_t switchIndex)
 {
     scene.setSwitch(switchIndex, !scene.isSwitchOn(switchIndex));
+    if (&scene == &sceneAt(m_shownScene) && scene.showsSwitchOnCanvas(switchIndex))
+    {
+        applySceneColors();
+        m_scenePanel.invalidate();
+    }
     m_benchmark.reset();
+    storeSceneView(scene);
 }
 
 bool MillSceneForm::sceneOffersOptions(const std::size_t index)
