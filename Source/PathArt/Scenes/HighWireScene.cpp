@@ -57,10 +57,11 @@ namespace ClaFi::PathArt
         constexpr float k_walkStart{ 14 / k_signalCycleSeconds };
         constexpr float k_walkEnd{ 40 / k_signalCycleSeconds };
         constexpr float k_atticHeight{ 9 };
-        constexpr Color k_farBankWater{ 0xFFDCB397 };
-        constexpr Color k_nearBankWater{ 0xFFC6A48F };
+        constexpr Color k_farBankWater{ 0xFFBC9583 };
+        constexpr Color k_nearBankWater{ 0xFF988479 };
         constexpr float k_riverReflection{ .84f };
         constexpr Color k_wallShadow{ 0xFF3F3A50 };
+        constexpr Color k_cityShadow{ 0xFF1D192A };
         constexpr float k_chimneyHeight{ 17 };
         constexpr float k_tvAntennaHeight{ 28 };
         constexpr float k_tvAntennaHalfSpan{ 15 };
@@ -73,6 +74,9 @@ namespace ClaFi::PathArt
         constexpr float k_dormerHalfWidth{ 4 };
         constexpr float k_dormerRidgeHeight{ 12.2f };
         constexpr float k_tunnelDarkY{ -36 };
+        constexpr float k_deckY{ -69 };
+        constexpr float k_trackTopY{ -6 };
+        constexpr float k_railHeight{ -k_deckY - k_trackTopY };
 
         constexpr float roadDepthAtDistance(const float distance)
         {
@@ -82,6 +86,11 @@ namespace ClaFi::PathArt
         constexpr float k_signalCrossingDepth{ roadDepthAtDistance(k_signalCrossingDistance) };
         constexpr float k_signalDepth{ k_signalCrossingDepth - .01f };
         constexpr std::size_t k_signalBuildingLayer{ 1 };
+
+        constexpr float avenueShadeAtDepth(const float depth, const float distantShade = 0.0f)
+        {
+            return std::lerp(distantShade, .57f, smoothStep(.16f, .50f, depth));
+        }
 
         FloatPoint cameraTravel(const FloatPoint size)
         {
@@ -136,6 +145,7 @@ namespace ClaFi::PathArt
 
             [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
             [[nodiscard]] float tunnelBackDepth() const;
+            [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
         };
 
         FloatPoint Avenue::anchorAt(const int side, const float centerHeightFraction) const
@@ -148,6 +158,12 @@ namespace ClaFi::PathArt
         {
             const float portalScale = k_tunnelDepth * roadHalfWidth / k_roadHalfWidth;
             return k_tunnelDepth + k_tunnelDarkY * portalScale / (height - horizon);
+        }
+
+        LinearGradient Avenue::pavementGradient(const Color farColor, const Color nearColor) const
+        {
+            return LinearGradient::Simple({ 0, std::lerp(horizon, height, k_tunnelDepth) },
+                { 0, sceneryBounds.bottom }, farColor, nearColor);
         }
 
         Avenue avenueIn(const SceneFrame& frame)
@@ -366,7 +382,7 @@ namespace ClaFi::PathArt
                 const int first = std::max(-count, static_cast<int>(std::floor(avenue.sceneryBounds.left / spacing)));
                 const int pastLast = std::min(count + 1, static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
                 const float base = avenue.horizon + layer * 6;
-                const SolidColor masonry{ layer == 0 ? 0xFFDA9D7Fu : 0xFFCA8E74u };
+                const SolidColor masonry{ layer == 0 ? 0xFFB88570u : 0xFFAB7967u };
                 PixelPath roofs;
                 for (int i = first; i < pastLast; ++i)
                 {
@@ -384,7 +400,7 @@ namespace ClaFi::PathArt
                 const SceneFrame tower = avenue.frame.within(Matrix3x2::Translation(x, avenue.horizon)
                     * Matrix3x2::Scale(.70f));
                 const float top = x < 0 ? -56.0f : -42.0f;
-                const SolidColor masonry{ x < 0 ? 0xFFC58C77u : 0xFFBC8575u };
+                const SolidColor masonry{ x < 0 ? 0xFFA77769u : 0xFF9F7268u };
                 fillBox(tower, { -8, top, 8, 0 }, masonry);
                 fillBox(tower, { -11, top, 11, top + 3 }, masonry);
                 PixelPath cupola;
@@ -398,7 +414,7 @@ namespace ClaFi::PathArt
                 for (int arch = -1; arch <= 1; ++arch)
                 {
                     fillRoundedBox(tower, { arch * 4.0f - 1, top + 4, arch * 4.0f + 1, top + 11 },
-                        1, SolidColor{ 0xFFC09380 });
+                        1, SolidColor{ 0xFFA37D71 });
                 }
             }
         }
@@ -406,6 +422,24 @@ namespace ClaFi::PathArt
         LinearGradient riverGradient(const float farBankY, const float nearBankY)
         {
             return LinearGradient::Simple({ 0, farBankY }, { 0, nearBankY }, k_farBankWater, k_nearBankWater);
+        }
+
+        struct CastShadowPaint
+        {
+            float bridgeOpacity;
+            Color bridgeSample;
+            float riverOpacity;
+            Color farBankSample;
+            Color nearBankSample;
+        };
+
+        const CastShadowPaint& castShadowPaint(const SceneFrame& frame)
+        {
+            static constexpr CastShadowPaint k_cpu{ 1, 0x0864535C, 1, 0x0864535C, 0x046D5D68 };
+            // Direct2D rounds each faint sample to a premultiplied byte. Accumulate stronger samples
+            // in a translucent layer and keep river sample alpha constant across the gradient.
+            static constexpr CastShadowPaint k_direct2D{ .5f, 0x1554444E, .4f, 0x38685359, 0x38786459 };
+            return frame.canvas.backend()->type() == BackendType::Direct2D ? k_direct2D : k_cpu;
         }
 
         void drawRiverTowerShadow(const SceneFrame& river, const Avenue& avenue, const float riverDepth)
@@ -416,8 +450,10 @@ namespace ClaFi::PathArt
             constexpr float k_rightSlope{ 2.0f / 7 };
             const FloatPoint sun = sunPosition(avenue);
             const float rayOriginX = sun.x + k_leftSlope * (avenue.horizon - sun.y);
+            const CastShadowPaint& paint = castShadowPaint(river);
+            const ScopedCanvasOpacity shadowLayer{ river.canvas, paint.riverOpacity };
             const LinearGradient shade = LinearGradient::Simple({ 0, 0 }, { 0, riverDepth },
-                0x087F6A70, 0x048C7880);
+                paint.farBankSample, paint.nearBankSample);
             for (const FloatPoint sample : k_sunDiscSamples)
             {
                 const ShadowRay ray = shadowRay(avenue, rayOriginX, sample * k_groundShadowSampleRadius);
@@ -442,7 +478,7 @@ namespace ClaFi::PathArt
             const float bottomDepth = (bottom - base) / (height - base);
             const float halfAsphalt = bottomDepth * (road + padding.x + road * padding.y / (height - base));
             fillBox(avenue.frame, { -avenue.halfWidth - padding.x, base, avenue.halfWidth + padding.x, bottom },
-                LinearGradient::Simple({ 0, base }, { 0, height }, 0xFFE5A77F, 0xFF9B766E));
+                avenue.pavementGradient(0xFFB98B76, 0xFF201D2A));
             const float backDepth = avenue.tunnelBackDepth();
             const float bankY = std::lerp(base, height, backDepth);
             fillBox(avenue.frame, { -avenue.halfWidth - padding.x, base, avenue.halfWidth + padding.x, bankY },
@@ -458,9 +494,7 @@ namespace ClaFi::PathArt
             PixelPath asphalt;
             addQuad(asphalt, { -road * backDepth, bankY }, { road * backDepth, bankY },
                 { halfAsphalt, bottom }, { -halfAsphalt, bottom });
-            fillShape(avenue.frame, asphalt, LinearGradient{ { 0, base }, { 0, height }, {
-                { 0, 0xFFE3AB80 }, { 0.35f, 0xFFCB9377 }, { 1, 0xFF8D706C }
-            } });
+            fillShape(avenue.frame, asphalt, avenue.pavementGradient(0xFFBA8E78, 0xFF0E0E18));
         }
 
         // Ground depth grows linearly from the horizon. The same shear carries each lane and its traffic.
@@ -504,7 +538,7 @@ namespace ClaFi::PathArt
                 addQuad(sunlitPaving, { x - length, y }, { x, y - depth * 0.49f }, { x + length, y },
                     { x - length * 0.4f, y + depth * 0.6f });
             }
-            fillShape(ground, sunlitPaving, SolidColor{ 0x49FFE0A9 });
+            fillShape(ground, sunlitPaving, avenue.pavementGradient(0xFFCBA285, 0xFF5C535D));
             PixelPath markings;
             for (int lane = -2; lane <= 2; ++lane)
             {
@@ -535,15 +569,17 @@ namespace ClaFi::PathArt
                         { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
                 }
             }
-            fillShape(ground, markings, SolidColor{ 0x98F8CE9C });
+            fillShape(ground, markings, avenue.pavementGradient(0xFFCEA88C, 0xFF786E74));
         }
 
-        void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
+        void drawCurbs(const Avenue& avenue, const SceneFrame& ground, const LinearGradient& bridgeShade)
         {
             const float road = avenue.roadHalfWidth;
             const float curbHeight = k_curbHeightFraction * road;
             const float curbBack = 1.025f * road;
             const float sidewalkBack = 1.45f * road;
+            const float shadeDepth = (bridgeShade.endPoint.y - avenue.horizon) / (avenue.height - curbHeight - avenue.horizon);
+            PixelPath shadedPavement;
             PixelPath sidewalks;
             PixelPath faces;
             PixelPath caps;
@@ -555,13 +591,15 @@ namespace ClaFi::PathArt
                         avenue.horizon + (avenue.height - avenue.horizon - elevation) * depth };
                 };
                 const auto addStrip = [&](PixelPath& path, const float innerOffset, const float innerHeight,
-                    const float outerOffset, const float outerHeight) {
-                    addQuad(path, point(k_tunnelDepth, innerOffset, innerHeight), point(1, innerOffset, innerHeight),
-                        point(1, outerOffset, outerHeight), point(k_tunnelDepth, outerOffset, outerHeight));
+                    const float outerOffset, const float outerHeight, const float endDepth = 1) {
+                    addQuad(path, point(k_tunnelDepth, innerOffset, innerHeight), point(endDepth, innerOffset, innerHeight),
+                        point(endDepth, outerOffset, outerHeight), point(k_tunnelDepth, outerOffset, outerHeight));
                 };
                 addStrip(sidewalks, road, curbHeight, sidewalkBack, curbHeight);
                 addStrip(faces, road, 0, road, curbHeight);
                 addStrip(caps, road, curbHeight, curbBack, curbHeight);
+                addStrip(shadedPavement, road, 0, road, curbHeight, shadeDepth);
+                addStrip(shadedPavement, road, curbHeight, sidewalkBack, curbHeight, shadeDepth);
                 for (float distance = 1.0f; distance < 1 / k_tunnelDepth; distance += .24f)
                 {
                     const float depth = 1 / distance;
@@ -570,12 +608,38 @@ namespace ClaFi::PathArt
                         point(depth, sidewalkBack, curbHeight), point(farEdge, sidewalkBack, curbHeight));
                 }
             }
-            const FloatPoint farEnd = { 0, std::lerp(avenue.horizon, avenue.height, k_tunnelDepth) };
-            const FloatPoint nearEnd = { 0, avenue.height };
-            fillShape(ground, sidewalks, LinearGradient::Simple(farEnd, nearEnd, 0xFFDCAC91, 0xFFC2A79A));
-            fillShape(ground, faces, LinearGradient::Simple(farEnd, nearEnd, 0xFFBB927E, 0xFF7D6766));
-            fillShape(ground, caps, LinearGradient::Simple(farEnd, nearEnd, 0xFFE1B69A, 0xFFE9C5A5));
-            fillShape(ground, joints, SolidColor{ 0x506D5A5B });
+            fillShape(ground, sidewalks, avenue.pavementGradient(0xFFBE9B84, 0xFF211F2C));
+            fillShape(ground, faces, avenue.pavementGradient(0xFF9B7867, 0xFF12111E));
+            fillShape(ground, caps, avenue.pavementGradient(0xFFCEAB91, 0xFF383138));
+            fillShape(ground, joints, SolidColor{ 0x50201C26 });
+            fillShape(ground, shadedPavement, bridgeShade);
+        }
+
+        void drawStreetDetails(const Avenue& avenue, const SceneFrame& ground)
+        {
+            const float base = avenue.horizon;
+            const float height = avenue.height;
+            const float road = avenue.roadHalfWidth;
+            const float backDepth = avenue.tunnelBackDepth();
+
+            // The fixed deck spans the road and both sidewalks. Its shadow softens between the two rims of the sun.
+            const float railHeight = k_railHeight * k_tunnelDepth * road / k_roadHalfWidth;
+            const float bridgeY = std::lerp(base, height, k_tunnelDepth);
+            const auto shadowEnd = [&](const FloatPoint sample) {
+                return bridgeY + railHeight * shadowRay(avenue, 0, sample * k_groundShadowSampleRadius).reachPerHeight;
+            };
+            const float fullShadeY = shadowEnd(k_sunDiscSamples.back());
+            const float sunlitY = shadowEnd(k_sunDiscSamples.front());
+            const float endWidth = road * (sunlitY - base) / (height - base);
+            const float backY = std::lerp(base, height, backDepth);
+            PixelPath shadedAsphalt;
+            addQuad(shadedAsphalt, { -road * backDepth, backY }, { road * backDepth, backY },
+                { endWidth, sunlitY }, { -endWidth, sunlitY });
+            const LinearGradient shade = LinearGradient::Simple({ 0, fullShadeY }, { 0, sunlitY },
+                0x653C303D, 0x003C303D);
+            fillShape(ground, shadedAsphalt, shade);
+            drawRoadMarks(avenue, ground);
+            drawCurbs(avenue, ground, shade);
         }
 
         void drawIronBalcony(const SceneFrame& frame, const FloatPoint farEnd, const FloatPoint nearEnd,
@@ -607,7 +671,7 @@ namespace ClaFi::PathArt
             const auto depthAt = [&](const float along) {
                 return std::lerp(building.back, building.front, along);
             };
-            const Color interior = Color::between(endGlass, 0xFF322A31, std::min(.36f + .45f * building.front, .80f));
+            const Color interior = Color::between(endGlass, 0xFF2D262F, std::min(.36f + .45f * building.front, .80f));
             const auto drawFace = [&](const auto& point, const Color glass, const Color displayGlass, const Color highlight) {
                 const auto addPanel = [&](PixelPath& path, const float start, const float end,
                     const float sill, const float head, const float rise = 0.0f) {
@@ -782,7 +846,7 @@ namespace ClaFi::PathArt
             fillShape(head, face, SolidColor{ coat });
             if (!drawFeatures) return;
 
-            const SolidColor darkFur{ Color::between(coat, 0xFF352C38, .72f) };
+            const SolidColor darkFur{ Color::between(coat, 0xFF2F2734, .72f) };
             PixelPath ear;
             ear.moveTo(-2.22f, -11.24f);
             ear.quadTo({ -1.58f, -10.97f }, { -1.12f, -10.15f });
@@ -795,14 +859,14 @@ namespace ClaFi::PathArt
             nose.quadTo({ 2.82f, -8.35f }, { 2.52f, -8.18f });
             nose.close();
             fillShape(head, nose, darkFur);
-            fillOval(head, { 1.24f, -9.18f }, .52f, .35f, SolidColor{ 0xFFE8C38A });
+            fillOval(head, { 1.24f, -9.18f }, .52f, .35f, SolidColor{ 0xFFB59872 });
             fillDisc(head, { 1.43f, -9.24f }, .23f, darkFur);
             PixelPath whiskers;
             whiskers.moveTo(1.98f, -8.04f);
             whiskers.quadTo({ .45f, -8.23f }, { -.8f, -7.85f });
             whiskers.moveTo(1.92f, -7.9f);
             whiskers.quadTo({ .68f, -7.69f }, { -.34f, -7.07f });
-            strokeShape(head, whiskers, SolidColor{ Color::between(coat, 0xFFE5D6C5, .50f) }, .14f);
+            strokeShape(head, whiskers, SolidColor{ Color::between(coat, 0xFFB3A79E, .50f) }, .14f);
         }
 
         void drawRooftopCat(const SceneFrame& cat, const Color coat, const bool crouching)
@@ -923,7 +987,7 @@ namespace ClaFi::PathArt
             wing.quadTo({ -.6f, -4 }, { 1, -3.9f });
             wing.quadTo({ .7f, -2.6f }, { -2.3f, -2.2f });
             wing.close();
-            fillShape(bird, wing, SolidColor{ Color::between(plumage, 0xFFDAC0A1, .44f) });
+            fillShape(bird, wing, SolidColor{ Color::between(plumage, 0xFFA59180, .44f) });
         }
 
         float dormerDepth(const Building& building, const int bay)
@@ -1101,21 +1165,30 @@ namespace ClaFi::PathArt
             const auto inAir = [shade, front](const Color color) {
                 return softenNearBuildingColor(Color::between(0xFFDB9C7C, color, shade), front);
             };
+            const float ambientShade = std::lerp(.16f, .38f, shade);
+            const float facadeShade = avenueShadeAtDepth(front, .30f);
+            const float buildingShade = std::lerp(ambientShade, 1.0f, facadeShade);
+            const auto shadedMaterial = [&](const Color color) {
+                return Color::between(inAir(color), k_cityShadow, buildingShade);
+            };
             // The sun straddles the vanishing point. Each street wall catches the part of the disc across from it.
             const float sunAcrossStreet = std::clamp(sunPosition(avenue).x / k_sunRadius, -1.0f, 1.0f);
             const float streetShade = .29f + .25f * side * sunAcrossStreet;
             constexpr float k_endShade{ .77f };
-            const Color shadow = inAir(k_wallShadow);
-            const Color masonry = inAir(stone);
-            const Color ledgeColor = inAir(0xFFCE956F);
+            const Color shadow = shadedMaterial(k_wallShadow);
+            const Color masonry = shadedMaterial(stone);
+            const Color ledgeColor = shadedMaterial(0xFFCE956F);
             const Color streetLedgeColor = Color::between(ledgeColor, shadow, streetShade);
             const Color endLedgeColor = Color::between(ledgeColor, shadow, k_endShade);
-            const Color charcoal = inAir(0xFF443B4C);
-            const Color endGlass = inAir(0xFF2F2735);
-            const Color streetGlass = Color::between(endGlass, k_nearBankWater, k_riverReflection);
+            const Color charcoal = shadedMaterial(0xFF443B4C);
+            const Color windowTint = Color::between(inAir(0xFF2F2735), k_cityShadow, ambientShade);
+            const Color endGlass = Color::between(windowTint, k_cityShadow, facadeShade);
+            const Color reflectedWater = Color::between(windowTint, k_nearBankWater, k_riverReflection);
+            const Color streetGlass = Color::between(reflectedWater, k_cityShadow, facadeShade);
             const Color light = inAir(0xFFE6B07F);
             const Color lampGlow = inAir(0xFFFFE5A9);
-            const Color sillStone = Color::between(streetLedgeColor, light, .42f);
+            const Color trimHighlight = Color::between(light, k_cityShadow, buildingShade);
+            const Color sillStone = Color::between(streetLedgeColor, trimHighlight, .42f);
             const float eaves = roof + 3.5f;
             PixelPath sideWall;
             addQuad(sideWall, wall(back, roof), wall(front, roof), wall(front, ground), wall(back, ground));
@@ -1128,6 +1201,7 @@ namespace ClaFi::PathArt
             PixelPath endLedges;
             PixelPath floorBands;
             PixelPath streetWindows;
+            PixelPath unlitStreetWindows;
             PixelPath litStreetWindows;
             PixelPath endWindows;
             PixelPath litEndWindows;
@@ -1145,8 +1219,8 @@ namespace ClaFi::PathArt
             const bool hasIronBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
             const int balconyBay = side < 0 ? 2 : 1 + index % 3;
             constexpr std::array<Color, 4> k_shopPaint = { 0xFF3D6260, 0xFF944F47, 0xFF455366, 0xFFA66E42 };
-            const Color shopPaint = inAir(k_shopPaint[index % k_shopPaint.size()]);
-            drawStorefront(frame, building, wall, ground, story, shopFloors, shopPaint, streetGlass, endGlass, light);
+            const Color shopPaint = shadedMaterial(k_shopPaint[index % k_shopPaint.size()]);
+            drawStorefront(frame, building, wall, ground, story, shopFloors, shopPaint, streetGlass, endGlass, trimHighlight);
             fillShape(frame, sideWall, SolidColor{ shadow.withOpacity(streetShade) });
             fillShape(frame, frontWall, SolidColor{ shadow.withOpacity(k_endShade) });
             for (int floor = 0; floor < upperFloors; ++floor)
@@ -1167,6 +1241,10 @@ namespace ClaFi::PathArt
                     if ((index + bay + floor * 3) % 11 == 0)
                     {
                         addStreetWindow(litStreetWindows);
+                    }
+                    else
+                    {
+                        addStreetWindow(unlitStreetWindows);
                     }
                     const bool endRoomLit = (index + bay * 2 + floor * 5) % 13 == 1
                         || pseudoRandom(index, static_cast<float>(floor * 5 + bay)) < .24f;
@@ -1225,10 +1303,14 @@ namespace ClaFi::PathArt
             {
                 drawLitEndWindows(frame, litEndWindows, windowGlowReach, light, lampGlow);
             }
-            drawStreetWindowReflection(frame, avenue, building, streetWindows, ground - shopFloors * story, endGlass);
+            drawStreetWindowReflection(frame, avenue, building, streetWindows, ground - shopFloors * story, windowTint);
+            if (!unlitStreetWindows.isEmpty())
+            {
+                fillShape(frame, unlitStreetWindows, SolidColor{ k_cityShadow.withOpacity(facadeShade) });
+            }
             fillShape(frame, litStreetWindows, SolidColor{ light.withOpacity(.32f) });
             fillShape(frame, endWindows, SolidColor{ endGlass });
-            fillShape(frame, endGlints, SolidColor{ Color::between(light, shadow, k_endShade) });
+            fillShape(frame, endGlints, SolidColor{ Color::between(trimHighlight, shadow, k_endShade) });
             addQuad(streetLedges, wall(back, roof, -2), wall(front, roof, -2),
                 wall(front, eaves, -2), wall(back, eaves, -2));
             addQuad(endLedges, wall(front, roof, -2), wall(front, roof, faceWidth),
@@ -1245,7 +1327,7 @@ namespace ClaFi::PathArt
             {
                 const FloatPoint base = wall(front, roof - k_atticHeight, faceWidth * k_cellTowerSetback);
                 const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(front));
-                drawCellTower(tower, inAir(0xFF554B53), inAir(0xFFABA09A));
+                drawCellTower(tower, shadedMaterial(0xFF554B53), shadedMaterial(0xFFABA09A));
                 for (const FloatPoint panelTop : { k_cellTowerLeftPanel.topCenter(), k_cellTowerRightPanel.topCenter() })
                 {
                     const SceneFrame perch = tower.within(Matrix3x2::Translation(panelTop) * Matrix3x2::Scale(.85f));
@@ -1263,11 +1345,11 @@ namespace ClaFi::PathArt
                 wall(front, roof - k_atticHeight, 5));
             addQuad(attic, wall(front, roof - 8, 17), wall(front, roof - 8, 22),
                 wall(front, roof - k_chimneyHeight, 22), wall(front, roof - k_chimneyHeight, 17));
-            const Color slate = inAir(0xFF544655);
+            const Color slate = shadedMaterial(0xFF544655);
             fillShape(frame, attic, SolidColor{ slate });
-            drawRooftopAnimals(avenue, frame, building, inAir, charcoal);
+            drawRooftopAnimals(avenue, frame, building, shadedMaterial, charcoal);
             fillShape(frame, rails, SolidColor{ charcoal });
-            fillShape(frame, railHighlights, SolidColor{ Color::between(streetLedgeColor, light, .6f) });
+            fillShape(frame, railHighlights, SolidColor{ Color::between(streetLedgeColor, trimHighlight, .6f) });
             if (hasIronBalcony)
             {
                 const float sill = roof + (balconyFloor + .80f) * story;
@@ -1302,8 +1384,9 @@ namespace ClaFi::PathArt
             };
             addWire({ -3.2f, -53.5f }, chimney, .67f, .74f);
             addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
-            const Color wire = softenNearBuildingColor(0xFF463C45, mast.front);
-            strokeShape(frame, wires, SolidColor{ wire.withOpacity(.85f) }, .32f * mast.front);
+            const Color wire = softenNearBuildingColor(0xFF362F3B, mast.front);
+            const Color shadedWire = Color::between(wire, k_cityShadow, avenueShadeAtDepth(mast.front));
+            strokeShape(frame, wires, SolidColor{ shadedWire.withOpacity(.85f) }, .32f * mast.front);
         }
 
         float carLength(const bool bus, const float depth)
@@ -1318,10 +1401,14 @@ namespace ClaFi::PathArt
             const float length = carLength(bus, depth);
             const float glassTop = -length * (bus ? 0.36f : 0.58f);
             const float glassBottom = -length * (bus ? 0.16f : (approaching ? 0.30f : 0.19f));
-            const Color body = Color::between(0xFFDAAB89, paint, std::min(0.55f + depth, 1.0f));
-            const Color glass = Color::between(body, 0xFF3F4251, 0.80f);
-            const Color roof = Color::between(body, 0xFFFFE1AC, bus ? 0.65f : 0.43f);
-            fillOval(car, { 1.1f, -1 }, halfWidth + 1, 2.4f, SolidColor{ 0x65604C57 });
+            const float shade = avenueShadeAtDepth(depth);
+            const auto inShade = [shade](const Color color) {
+                return Color::between(color, k_cityShadow, shade);
+            };
+            const Color body = inShade(Color::between(0xFF9E7C6B, paint, std::min(0.55f + depth, 1.0f)));
+            const Color glass = Color::between(body, inShade(0xFF343545), 0.80f);
+            const Color roof = Color::between(body, inShade(0xFFB7A182), bus ? 0.65f : 0.43f);
+            fillOval(car, { 1.1f, -1 }, halfWidth + 1, 2.4f, SolidColor{ inShade(0xFF4B3C49).withOpacity(.40f) });
             fillRoundedBox(car, { -halfWidth, -length, halfWidth, 0 }, 1.9f, SolidColor{ body });
             fillRoundedBox(car, { 0.65f - halfWidth, -length, halfWidth - 0.65f, glassTop + 0.4f },
                 1.5f, SolidColor{ roof });
@@ -1352,7 +1439,7 @@ namespace ClaFi::PathArt
             const SceneFrame face = pole.within(Matrix3x2{
                 .a = .78f * side, .b = .16f, .d = 1, .e = -3.5f * side, .f = -18
             });
-            fillRoundedBox(face, { -3.8f, -4.2f, 3.8f, 4.2f }, 1, SolidColor{ 0xFF413B40 });
+            fillRoundedBox(face, { -3.8f, -4.2f, 3.8f, 4.2f }, 1, SolidColor{ 0xFF2A2630 });
             fillDisc(face, { 0, 0 }, 2.5f, SolidColor{ walk ? Color{ 0xFF79DCAC } : Color{ 0xFFF56853 } });
         }
 
@@ -1623,9 +1710,9 @@ namespace ClaFi::PathArt
         void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, const StreetCrowd& crowd,
             const float farDepth, const float nearDepth, const std::size_t doorwayLayer = 0)
         {
-            constexpr std::array<Color, 8> k_coats{ 0xFF416568, 0xFFB35F4D, 0xFF575268, 0xFFC08B53,
-                0xFF62748A, 0xFF874C57, 0xFF68715D, 0xFFE2B994 };
-            constexpr std::array<Color, 4> k_heads{ 0xFF514044, 0xFF8D6553, 0xFF493C3D, 0xFFB88A67 };
+            constexpr std::array<Color, 8> k_coats{ 0xFF375057, 0xFF894B43, 0xFF474257, 0xFF926B48,
+                0xFF4F5B6F, 0xFF693E4A, 0xFF53584F, 0xFFAB8C76 };
+            constexpr std::array<Color, 4> k_heads{ 0xFF42353D, 0xFF6E5048, 0xFF3D3238, 0xFF8D6A56 };
             for (const Pedestrian& person : crowd)
             {
                 if (person.doorwayLayer != doorwayLayer || person.opacity == 0
@@ -1641,11 +1728,13 @@ namespace ClaFi::PathArt
                     * (.60f + .03f * (person.index % 5));
                 const SceneFrame figure = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
                 const float contrast = std::min(.47f + 1.45f * person.depth, 1.0f);
+                const float shade = avenueShadeAtDepth(person.depth);
                 const auto inHaze = [&](const Color color) {
-                    return SolidColor{ Color::between(0xFFCA9F89, color, contrast).withOpacity(person.opacity) };
+                    const Color hazedColor = Color::between(0xFF9A796E, color, contrast);
+                    return SolidColor{ Color::between(hazedColor, k_cityShadow, shade).withOpacity(person.opacity) };
                 };
                 fillOval(figure, { .7f * person.roadOffset, 1.2f }, 1.8f, 2.6f,
-                    SolidColor{ Color{ 0xFF6B5657 }.withOpacity(.28f * person.opacity) });
+                    SolidColor{ Color{ 0xFF55454A }.withOpacity(.28f * person.opacity) });
                 const bool inProfile = person.crossingDirection != 0;
                 const float stepX = person.stride * (inProfile ? 1.85f : .35f);
                 const float stepY = person.stride * (inProfile ? .25f : .85f);
@@ -1654,7 +1743,7 @@ namespace ClaFi::PathArt
                 legs.lineTo(-.6f, -3.8f);
                 legs.moveTo(.6f, -3.8f);
                 legs.lineTo(.6f + stepX, stepY);
-                strokeShape(figure, legs, inHaze(0xFF4F4850), 1.05f);
+                strokeShape(figure, legs, inHaze(0xFF413B45), 1.05f);
                 const float bob = .28f * std::abs(person.stride);
                 const float shoulder = inProfile ? 1.20f : 1.55f;
                 const Color coat = k_coats[person.index % k_coats.size()];
@@ -1665,7 +1754,7 @@ namespace ClaFi::PathArt
                     sleeves.moveTo(side * .65f * shoulder, -6.05f + bob);
                     sleeves.lineTo(side * (shoulder - .8f * stepX), -3.95f + bob - side * .4f * stepY);
                 }
-                strokeShape(figure, sleeves, inHaze(Color::between(coat, 0xFF4A4046, .23f)), 1.0f);
+                strokeShape(figure, sleeves, inHaze(Color::between(coat, 0xFF3D353E, .23f)), 1.0f);
                 fillOval(figure, { .46f * person.crossingDirection, -7.8f + bob }, 1.18f, 1.35f,
                     inHaze(k_heads[person.index % k_heads.size()]));
             }
@@ -1677,8 +1766,8 @@ namespace ClaFi::PathArt
             const float x = side * 1.08f * avenue.roadHalfWidth * k_signalDepth;
             const float y = std::lerp(avenue.horizon, avenue.height, k_signalDepth) - 1.33f * scale;
             const SceneFrame pole = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(.70f * scale));
-            const SolidColor iron{ 0xFF998477 };
-            fillOval(pole, { .8f, 0 }, 3.1f, 1.1f, SolidColor{ 0x426C5A55 });
+            const SolidColor iron{ 0xFF55494B };
+            fillOval(pole, { .8f, 0 }, 3.1f, 1.1f, SolidColor{ 0x423E3339 });
             fillRoundedBox(pole, { -1.1f, -50, 1.1f, 0 }, .7f, iron);
             fillRoundedBox(pole, { -2, -3, 2, 0 }, .7f, iron);
             PixelPath arm;
@@ -1692,12 +1781,12 @@ namespace ClaFi::PathArt
             fillShape(pole, arm, iron, Matrix3x2::Scale(static_cast<float>(side), 1));
 
             const SceneFrame head = pole.within(Matrix3x2::Translation(-39.0f * side, -50) * Matrix3x2::Scale(.5f));
-            fillRoundedBox(head, { -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ 0xFFD5A36F });
-            fillRoundedBox(head, { -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ 0xFF423B43 });
+            fillRoundedBox(head, { -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ 0xFF755C4B });
+            fillRoundedBox(head, { -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ 0xFF292631 });
             const auto drawLamp = [&](const float lampY, const Color color, const bool lit) {
-                fillOval(head, { 0, lampY - .8f }, 4.3f, 3.4f, SolidColor{ 0xFF322F38 });
+                fillOval(head, { 0, lampY - .8f }, 4.3f, 3.4f, SolidColor{ 0xFF25232E });
                 fillDisc(head, { 0, lampY }, 3.4f,
-                    SolidColor{ lit ? color : Color::between(0xFF38343C, color, .16f) });
+                    SolidColor{ lit ? color : Color::between(0xFF25232E, color, .16f) });
                 if (lit)
                 {
                     fillDisc(head, { -.6f, lampY - .6f }, 1.5f,
@@ -1849,8 +1938,8 @@ namespace ClaFi::PathArt
         void drawTraffic(const Avenue& avenue, const SceneFrame& ground, const float cycleTime,
             const float farDepth, const float nearDepth)
         {
-            constexpr std::array<Color, 7> k_paint{ 0xFFAE5C50, 0xFFDCA566, 0xFF665E6A,
-                0xFFE0B19B, 0xFF89909A, 0xFFAA726B, 0xFFCF8A59 };
+            constexpr std::array<Color, 7> k_paint{ 0xFF804744, 0xFF9F7853, 0xFF4F4856,
+                0xFFA28077, 0xFF666A76, 0xFF7D5656, 0xFF96664A };
             const float bodyScale = avenue.roadHalfWidth / (k_roadHalfWidth * (avenue.height - avenue.horizon));
             for (int lane = 0; lane < 6; ++lane)
             {
@@ -1873,17 +1962,12 @@ namespace ClaFi::PathArt
         }
 
         constexpr float k_bridgeHalfSpan{ 157 };
-        constexpr float k_deckY{ -69 };
-        constexpr float k_trackTopY{ -6 };
         constexpr float k_coachRoofY{ -26 };
         constexpr int k_coachCount{ 3 };
         constexpr float k_coachSpacing{ 76 };
         constexpr float k_coachWidth{ 73 };
 
-        constexpr float k_railHeight{ -k_deckY - k_trackTopY };
         constexpr float k_trainHeight{ -k_deckY - k_coachRoofY };
-        // Each sample contributes a little shade. Together they leave the outdoor shadow in skylight.
-        constexpr Color k_castShadow{ 0x087F6A70 };
 
         struct BridgeShadow
         {
@@ -1937,6 +2021,9 @@ namespace ClaFi::PathArt
         {
             const BridgeShadow projection{ avenue, k_groundShadowSampleRadius };
             const float backScale = avenue.tunnelBackDepth() / k_tunnelDepth;
+            const CastShadowPaint& paint = castShadowPaint(bridge);
+            const ScopedCanvasOpacity shadowLayer{ bridge.canvas, paint.bridgeOpacity };
+            const SolidColor sample{ paint.bridgeSample };
             for (const ShadowRay& ray : projection.rays)
             {
                 const auto cast = [&](const float x, const float height) {
@@ -1957,7 +2044,7 @@ namespace ClaFi::PathArt
                 shadow.lineTo(k_bridgeHalfSpan, 0);
                 shadow.lineTo(k_bridgeHalfSpan * backScale, k_tunnelDarkY);
                 shadow.close();
-                fillShape(bridge, shadow, SolidColor{ k_castShadow });
+                fillShape(bridge, shadow, sample);
             }
         }
 
@@ -2004,6 +2091,9 @@ namespace ClaFi::PathArt
             std::vector<FloatPoint> clipped;
             polygon.reserve(8);
             clipped.reserve(8);
+            const CastShadowPaint& paint = castShadowPaint(bridge);
+            const ScopedCanvasOpacity shadowLayer{ bridge.canvas, paint.bridgeOpacity };
+            const SolidColor sample{ paint.bridgeSample };
             for (const ShadowRay& ray : projection.rays)
             {
                 PixelPath shadow;
@@ -2034,14 +2124,14 @@ namespace ClaFi::PathArt
                 };
                 addFace(back, corner, wallHeight * building.back, wallHeight * building.front);
                 addFace(corner, end, wallHeight * building.front, wallHeight * building.front);
-                fillShape(bridge, shadow, SolidColor{ k_castShadow });
+                fillShape(bridge, shadow, sample);
             }
         }
 
         void drawRailwayBridge(const SceneFrame& bridge, const float trainX)
         {
             fillBox(bridge, { -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
-                { 0, 0xFF8E6E69 }, { .36f, 0xF594736D }, { .72f, 0xBA9F7D74 }, { 1, 0x009F7D74 }
+                { 0, 0xFF3E333B }, { .36f, 0xF84C3B42 }, { .72f, 0xC3614C50 }, { 1, 0x00614C50 }
             } });
 
             const auto archFace = [&](const float halfOpening, const float crownY) {
@@ -2058,9 +2148,9 @@ namespace ClaFi::PathArt
                 face.close();
                 return face;
             };
-            fillShape(bridge, archFace(96, -50), SolidColor{ 0xFF8F706B });
-            fillShape(bridge, archFace(101, -54), SolidColor{ 0xFFA68477 });
-            fillShape(bridge, archFace(107, -60), SolidColor{ 0xFFA38074 });
+            fillShape(bridge, archFace(96, -50), SolidColor{ 0xFF514148 });
+            fillShape(bridge, archFace(101, -54), SolidColor{ 0xFF70564F });
+            fillShape(bridge, archFace(107, -60), SolidColor{ 0xFF654D4B });
             PixelPath joints;
             for (int stone = 1; stone < 12; ++stone)
             {
@@ -2070,35 +2160,49 @@ namespace ClaFi::PathArt
                 joints.moveTo(101 * x, -9 - 45 * y);
                 joints.lineTo(107 * x, -9 - 51 * y);
             }
-            strokeShape(bridge, joints, SolidColor{ 0xFF92736D }, 1.4f);
+            strokeShape(bridge, joints, SolidColor{ 0xFF514043 }, 1.4f);
             PixelPath keystone;
             addQuad(keystone, { -5, -62 }, { 5, -62 }, { 3.5f, -53 }, { -3.5f, -53 });
-            fillShape(bridge, keystone, SolidColor{ 0xFFA58479 });
+            fillShape(bridge, keystone, SolidColor{ 0xFF785D55 });
 
             const SceneFrame track = bridge.within(Matrix3x2::Translation(0, k_deckY));
-            fillBox(track, { -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, SolidColor{ 0xFFA17E73 });
-            fillBox(track, { -k_bridgeHalfSpan, k_trackTopY, k_bridgeHalfSpan, -4.5f }, SolidColor{ 0xFF967871 });
+            fillBox(track, { -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, SolidColor{ 0xFF654F4C });
+            fillBox(track, { -k_bridgeHalfSpan, k_trackTopY, k_bridgeHalfSpan, -4.5f }, SolidColor{ 0xFF5C4A4B });
+            struct CabinLight
+            {
+                Color ceiling;
+                Color sill;
+                Color glow;
+            };
+            static constexpr std::array<CabinLight, k_coachCount> k_cabinLights{ {
+                { 0xFFF3C987, 0xFFD5925B, 0x40F3AF67 },
+                { 0xFFF9EAC4, 0xFFD9B88F, 0x4EEFCC9C },
+                { 0xFFFFE2A2, 0xFFE9A467, 0x49FBBE73 }
+            } };
             track.canvas.pushClip(track.toCanvas.mapRect({ -k_bridgeHalfSpan, -27, k_bridgeHalfSpan, 0 }));
             for (int coach = 0; coach < k_coachCount; ++coach)
             {
                 const float left = trainX + k_coachSpacing * coach;
                 const float right = left + k_coachWidth;
-                fillBox(track, { left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, SolidColor{ 0xFF896B68 });
+                fillBox(track, { left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, SolidColor{ 0xFF514044 });
                 for (const float wheel : { left + 11, left + 18, right - 18, right - 11 })
                 {
-                    fillDisc(track, { wheel, -5 }, 3.5f, SolidColor{ 0xFF796464 });
+                    fillDisc(track, { wheel, -5 }, 3.5f, SolidColor{ 0xFF433840 });
                 }
-                fillRoundedBox(track, { left, -25, right, -6 }, 3, SolidColor{ 0xFFAD7367 });
-                fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, SolidColor{ 0xFFD3A186 });
+                fillRoundedBox(track, { left, -25, right, -6 }, 3, SolidColor{ 0xFF694441 });
+                fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, SolidColor{ 0xFF876557 });
+                const CabinLight& light = k_cabinLights[coach];
+                const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 }, light.ceiling, light.sill);
                 for (int window = 0; window < 7; ++window)
                 {
                     const float pane = left + 4 + 9.5f * window;
-                    fillBox(track, { pane, -18, pane + 6.5f, -10 }, SolidColor{ 0xFF82696B });
+                    fillBox(track, { pane - .75f, -18.75f, pane + 7.25f, -9.25f }, SolidColor{ light.glow });
+                    fillBox(track, { pane, -18, pane + 6.5f, -10 }, cabinLight);
                 }
             }
             track.canvas.popClip();
-            fillBox(track, { -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, SolidColor{ 0xFF856967 });
-            fillBox(track, { -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, SolidColor{ 0xFFA68477 });
+            fillBox(track, { -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, SolidColor{ 0xFF4F3F45 });
+            fillBox(track, { -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, SolidColor{ 0xFF70564F });
         }
 
         constexpr float k_strideLength{ 88 };
@@ -3038,8 +3142,7 @@ namespace ClaFi::PathArt
         }
         else
         {
-            drawRoadMarks(street, ground);
-            drawCurbs(street, ground);
+            drawStreetDetails(street, ground);
         }
         const SceneTime signal = signalTimeAt(time);
         const StreetCrowd crowd = streetCrowd(street, signal.cycleTime, signal.cyclesPassed);
@@ -3223,8 +3326,7 @@ namespace ClaFi::PathArt
     void HighWireScene::drawPavement(const SceneFrame& frame)
     {
         const Avenue avenue = avenueIn(frame);
-        drawRoadMarks(avenue, avenue.frame);
-        drawCurbs(avenue, avenue.frame);
+        drawStreetDetails(avenue, avenue.frame);
     }
 
     void HighWireScene::drawBridgeFacades(const SceneFrame& frame)

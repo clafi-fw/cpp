@@ -159,7 +159,8 @@ namespace ClaFi::PathArt
         // The bands stand in rows of their own, which the CPU backend lays in on several cores.
         std::vector<PixelView> views;
         views.reserve(m_bands.size());
-        const FloatRect canvasClip = frame.canvas.clipBox();
+        // Bands occupy device pixels. The backend clips their final blit to the active paint area.
+        const FloatRect canvasClip = FloatRect::FromDimensions({}, frame.canvas.backend()->size().toFloat());
         if (m_sampling == Sampling::Nearest)
         {
             const FloatPoint at = offset + FloatPoint{ std::round(pixelShift.x), std::round(pixelShift.y) };
@@ -263,7 +264,7 @@ namespace ClaFi::PathArt
         rotation.f = translation.y;
         const Matrix3x2 inverse = Matrix3x2{ cosine, -sine, sine, cosine }
             * Matrix3x2::Translation(-translation.x, -translation.y);
-        const FloatRect clip = frame.canvas.clipBox();
+        const FloatRect clip = FloatRect::FromDimensions({}, frame.canvas.backend()->size().toFloat());
         std::vector<IntRect> areas;
         areas.reserve(m_bands.size());
         std::size_t count = 0;
