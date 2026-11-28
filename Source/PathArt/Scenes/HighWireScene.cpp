@@ -73,6 +73,7 @@ namespace ClaFi::PathArt
         const FloatRect k_cellTowerRightPanel{ 4.4f, -68, 8.6f, -51.5f };
         constexpr std::size_t k_cellTowerLayer{ 3 };
         constexpr int k_antennaBirdBuilding{ 68 };
+        constexpr int k_grayCatBuilding{ 69 };
         constexpr float k_dormerHalfWidth{ 4 };
         constexpr float k_dormerRidgeHeight{ 12.2f };
         constexpr float k_tunnelDarkY{ -36 };
@@ -929,7 +930,7 @@ namespace ClaFi::PathArt
                 .6f, SolidColor{ panel });
         }
 
-        void drawCatHead(const SceneFrame& head, const Color coat, const bool drawFeatures = true)
+        void drawCatHead(const SceneFrame& head, const Color coat)
         {
             PixelPath face;
             face.moveTo(-1.3f, -6.95f);
@@ -945,29 +946,15 @@ namespace ClaFi::PathArt
             face.quadTo({ .4f, -6.55f }, { -1.3f, -6.95f });
             face.close();
             fillShape(head, face, SolidColor{ coat });
-            if (!drawFeatures) return;
+            constexpr Color k_detailGray{ 0xFF737178 };
+            fillOval(head, { 1.24f, -9.18f }, .52f, .35f, SolidColor{ Color::between(coat, k_detailGray, .58f) });
 
-            const SolidColor darkFur{ Color::between(coat, 0xFF2F2734, .72f) };
-            PixelPath ear;
-            ear.moveTo(-2.22f, -11.24f);
-            ear.quadTo({ -1.58f, -10.97f }, { -1.12f, -10.15f });
-            ear.lineTo(-2.06f, -9.78f);
-            ear.close();
-            fillShape(head, ear, darkFur);
-            PixelPath nose;
-            nose.moveTo(2.12f, -8.65f);
-            nose.quadTo({ 2.5f, -8.8f }, { 2.8f, -8.65f });
-            nose.quadTo({ 2.82f, -8.35f }, { 2.52f, -8.18f });
-            nose.close();
-            fillShape(head, nose, darkFur);
-            fillOval(head, { 1.24f, -9.18f }, .52f, .35f, SolidColor{ 0xFFB59872 });
-            fillDisc(head, { 1.43f, -9.24f }, .23f, darkFur);
             PixelPath whiskers;
             whiskers.moveTo(1.98f, -8.04f);
             whiskers.quadTo({ .45f, -8.23f }, { -.8f, -7.85f });
             whiskers.moveTo(1.92f, -7.9f);
             whiskers.quadTo({ .68f, -7.69f }, { -.34f, -7.07f });
-            strokeShape(head, whiskers, SolidColor{ Color::between(coat, 0xFFB3A79E, .50f) }, .14f);
+            strokeShape(head, whiskers, SolidColor{ Color::between(coat, k_detailGray, .25f) }, .14f);
         }
 
         void drawRooftopCat(const SceneFrame& cat, const Color coat, const bool crouching)
@@ -1010,40 +997,22 @@ namespace ClaFi::PathArt
 
         void drawCatAtEave(const SceneFrame& cat, const Color coat, const Color tailTip)
         {
-            const SolidColor fur{ coat };
-            PixelPath farLeg;
-            farLeg.moveTo(1, -7.8f);
-            farLeg.quadTo({ 2.9f, -7.7f }, { 3, -5.1f });
-            farLeg.quadTo({ 3, -2.7f }, { 3.5f, -1 });
-            farLeg.quadTo({ 4.65f, -.8f }, { 4.25f, -.25f });
-            farLeg.quadTo({ 3.5f, .1f }, { 2.8f, -.4f });
-            farLeg.lineTo(.7f, -5.5f);
-            farLeg.close();
-            fillShape(cat, farLeg, fur);
-
             PixelPath body;
             body.moveTo(-4.7f, -.2f);
             body.cubicTo({ -6.3f, -1.1f }, { -5.65f, -4.2f }, { -4.5f, -6.3f });
             body.cubicTo({ -3.5f, -8.15f }, { -1.25f, -8.25f }, { -.45f, -10.3f });
             body.lineTo(2.75f, -9.3f);
-            body.quadTo({ 3, -7.75f }, { 2.25f, -6.1f });
-            body.cubicTo({ 1.7f, -4.25f }, { 1.9f, -2.2f }, { 2.35f, -.8f });
+            body.cubicTo({ 2.55f, -6.6f }, { 2.95f, -2.4f }, { 3.5f, -1 });
+            body.quadTo({ 4.65f, -.8f }, { 4.25f, -.25f });
+            body.quadTo({ 3.5f, .1f }, { 2.8f, -.4f });
+            body.lineTo(1.95f, -3.25f);
+            body.quadTo({ 1.95f, -1.9f }, { 2.35f, -.8f });
             body.quadTo({ 3.5f, -.5f }, { 3.0f, .1f });
             body.quadTo({ 2.1f, .45f }, { 1.5f, -.12f });
             body.lineTo(.8f, -1.5f);
             body.quadTo({ -.6f, .3f }, { -4.7f, -.2f });
             body.close();
-            fillShape(cat, body, fur);
-
-            PixelPath haunch;
-            haunch.moveTo(-4.85f, -3.55f);
-            haunch.cubicTo({ -3.15f, -5.5f }, { -.7f, -4.65f }, { -.8f, -2.6f });
-            haunch.quadTo({ -.9f, -1.55f }, { -1.6f, -1 });
-            haunch.quadTo({ .4f, -1.15f }, { .65f, -.35f });
-            haunch.quadTo({ -1.05f, .2f }, { -3.85f, -.2f });
-            haunch.quadTo({ -5.6f, -.8f }, { -4.85f, -3.55f });
-            haunch.close();
-            fillShape(cat, haunch, fur);
+            fillShape(cat, body, SolidColor{ coat });
 
             PixelPath tail;
             tail.moveTo(-4.75f, -1.9f);
@@ -1057,7 +1026,7 @@ namespace ClaFi::PathArt
             fillShape(cat, tail, LinearGradient::Simple({ 0, 3.4f }, { 0, 3.55f }, coat, tailTip));
             const SceneFrame head = cat.within(Matrix3x2::Translation(.9f, -9.55f)
                 * Matrix3x2::RotationDeg(-12) * Matrix3x2::Translation(0, 8));
-            drawCatHead(head, coat, false);
+            drawCatHead(head, coat);
         }
 
         void drawPerchedBird(const SceneFrame& bird, const Color plumage)
@@ -1108,7 +1077,6 @@ namespace ClaFi::PathArt
                 const float depth = dormerDepth(building, bay);
                 drawPerchedBird(perch(depth, k_dormerRidgeHeight - .5f, 1, .93f), plumage);
             };
-            constexpr int k_grayCatBuilding{ 69 };
             if (building.hasCellTower)
             {
                 const float seatedCatSetback = std::lerp(5.0f, building.faceWidth - 5, .83f);
@@ -1204,10 +1172,14 @@ namespace ClaFi::PathArt
             return 1;
         }
 
-        void drawDormerEyes(const Avenue& avenue, const Building& building, const FloatPoint layerShift,
-            const float opening)
+        void drawDormerEyes(const Avenue& avenue, const Building& building, const int bay,
+            const FloatPoint layerShift, const float opening)
         {
-            const float depth = dormerDepth(building, 1);
+            if (opening <= 0)
+            {
+                return;
+            }
+            const float depth = dormerDepth(building, bay);
             const FloatPoint center = building.wallPoint(avenue.horizon, depth, building.roof - 5.8f, 1);
             const SceneFrame eyes = avenue.frame.within(Matrix3x2::Translation(center + layerShift * (1 / avenue.scale))
                 * Matrix3x2::Scale(depth));
@@ -3479,6 +3451,7 @@ namespace ClaFi::PathArt
         std::optional<Building> cellTower;
         std::optional<Building> nearerRoof;
         std::optional<Building> antennaBirdRoof;
+        std::optional<Building> grayCatRoof;
         forEachBuilding(street, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
             if (building.hasCellTower)
             {
@@ -3492,26 +3465,38 @@ namespace ClaFi::PathArt
             {
                 antennaBirdRoof = building;
             }
+            else if (building.index == k_grayCatBuilding)
+            {
+                grayCatRoof = building;
+            }
             if (!useStreetLayers && projection.reachesBuilding(building))
             {
                 drawBuilding(street, ground, building);
                 drawBuildingShadow(street, bridge, projection, building);
             }
         });
-        const float eyeOpening = dormerEyeOpening(cycle * k_sceneSeconds);
         for (std::size_t layer = 1; layer < m_buildings.size(); ++layer)
         {
             const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
             m_buildings[layer].draw(frame, layerShift);
-            if (layer == k_cellTowerLayer + 1 && eyeOpening > 0)
+            if (layer == k_cellTowerLayer + 1)
             {
+                constexpr float k_blinkDelaySeconds{ 4 };
+                const float eyeOpening = dormerEyeOpening(cycle * k_sceneSeconds);
+                const float delayedOpening = dormerEyeOpening(fractionalPart(cycle - k_blinkDelaySeconds / k_sceneSeconds)
+                    * k_sceneSeconds);
                 if (nearerRoof)
                 {
-                    drawDormerEyes(street, *nearerRoof, layerShift, eyeOpening);
+                    drawDormerEyes(street, *nearerRoof, 1, layerShift, eyeOpening);
+                    drawDormerEyes(street, *nearerRoof, 0, layerShift, delayedOpening);
                 }
                 if (antennaBirdRoof)
                 {
-                    drawDormerEyes(street, *antennaBirdRoof, layerShift, eyeOpening);
+                    drawDormerEyes(street, *antennaBirdRoof, 1, layerShift, eyeOpening);
+                }
+                if (grayCatRoof)
+                {
+                    drawDormerEyes(street, *grayCatRoof, 0, layerShift, delayedOpening);
                 }
             }
             drawStreetLamps(street, ground, layer);
