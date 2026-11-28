@@ -56,8 +56,17 @@ namespace ClaFi::PathArt
         } };
 
         constexpr std::array<float, 5> k_buildingDepths{ 0.0f, 0.16f, 0.36f, 0.67f, 1.12f };
+        constexpr auto k_buildingLayerEdges = [] {
+            std::array<float, k_buildingDepths.size() + 1> edges{};
+            for (std::size_t layer = 1; layer < k_buildingDepths.size(); ++layer)
+            {
+                edges[layer] = std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
+            }
+            edges.back() = std::numeric_limits<float>::infinity();
+            return edges;
+        }();
         constexpr float k_horizonParallax{ 0.36f };
-        constexpr float k_tunnelDepth{ std::midpoint(k_buildingDepths[0], k_buildingDepths[1]) };
+        constexpr float k_tunnelDepth{ k_buildingLayerEdges[1] };
         constexpr float k_roadHalfWidth{ 95 };
         constexpr float k_curbHeightFraction{ .014f };
         constexpr float k_shopDoorStart{ .39f };
@@ -108,7 +117,6 @@ namespace ClaFi::PathArt
 
         constexpr float k_signalCrossingDepth{ roadDepthAtDistance(k_signalCrossingDistance) };
         constexpr float k_signalDepth{ k_signalCrossingDepth - .01f };
-        constexpr std::size_t k_signalBuildingLayer{ 1 };
         constexpr std::array<float, 8> k_streetLampDepths{ .101f, .126f, .158f, .201f, .345f, .47f, .67f, .96f };
         constexpr Color k_streetLampLight{ 0xFFFFD59A };
         constexpr Color k_crosswalkPaint{ 0xFFD4CCBE };
@@ -1605,7 +1613,6 @@ namespace ClaFi::PathArt
             float stride{};
             int crossingDirection{};
             float opacity{ 1 };
-            std::size_t doorwayLayer{};
         };
 
         constexpr float sidewalkCadence(const int index)
@@ -1634,7 +1641,6 @@ namespace ClaFi::PathArt
             float roadOffset{};
             float depth{};
             int buildingIndex{};
-            std::size_t layer{};
         };
 
         constexpr float k_doorwayPart{ .20f };
@@ -1677,8 +1683,7 @@ namespace ClaFi::PathArt
                 .roadOffset = offset,
                 .depth = 1 / std::lerp(1 / door.depth, 1 / targetDepth, along),
                 .stride = stride,
-                .opacity = smoothStep(0, .037f, std::abs(inside - offset)),
-                .doorwayLayer = out < 1 ? door.layer : 0
+                .opacity = smoothStep(0, .037f, std::abs(inside - offset))
             };
         }
 
@@ -1846,18 +1851,10 @@ namespace ClaFi::PathArt
             crowd.people.reserve(2 * k_passersPerSide);
             forEachBuilding(avenue, k_tunnelDepth, 1, [&](const Building& building) {
                 std::vector<ShopDoor>& row = doors[building.side > 0];
-                const float depth = std::midpoint(building.back, building.front);
-                std::size_t layer = 1;
-                while (layer + 1 < k_buildingDepths.size()
-                    && depth >= std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]))
-                {
-                    ++layer;
-                }
                 const ShopDoor door = {
                     building.side * building.curb / avenue.roadHalfWidth,
                     std::lerp(building.back, building.front, k_shopDoorCenter),
-                    building.index,
-                    layer
+                    building.index
                 };
                 if (!row.empty() && (row.back().depth >= k_crosswalkMiddle || door.depth < k_crosswalkMiddle))
                 {
@@ -1992,13 +1989,14 @@ namespace ClaFi::PathArt
                 { .index = 4, .roadOffset = .85f, .depth = k_signalCrossingDepth, .stride = -.82f, .crossingDirection = -1 });
         }
 
-        void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, const std::vector<Pedestrian>& crowd,
-            const float farDepth, const float nearDepth, const std::size_t doorwayLayer = 0)
+        void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
+            const float nearDepth)
         {
-            for (const Pedestrian& person : crowd)
+            while (!remainingPeople.empty() && remainingPeople.front().depth < nearDepth)
             {
-                if (person.doorwayLayer != doorwayLayer || person.opacity == 0
-                    || person.depth < farDepth || person.depth >= nearDepth)
+                const Pedestrian& person = remainingPeople.front();
+                remainingPeople = remainingPeople.subspan(1);
+                if (person.opacity == 0)
                 {
                     continue;
                 }
@@ -2010,8 +2008,6 @@ namespace ClaFi::PathArt
                 const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth
                     * (.60f + .03f * (person.index % 5));
                 const SceneFrame figure = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
-                fillOval(figure, { .7f * person.roadOffset, 1.2f }, 1.8f, 2.6f,
-                    SolidColor{ Color{ 0xFF55454A }.withOpacity(.28f * person.opacity) });
                 drawPedestrian(figure, person);
             }
         }
@@ -2023,17 +2019,16 @@ namespace ClaFi::PathArt
             fillOval(fixture, { 0, .35f }, halfWidth - .4f, .65f, SolidColor{ light });
         }
 
-        void drawStreetLamps(const Avenue& avenue, const SceneFrame& ground, const std::size_t layer)
+        void drawPedestriansAndLamps(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
+            const float farDepth, const float nearDepth)
         {
-            const float farDepth = std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
-            const float nearDepth = layer + 1 < k_buildingDepths.size()
-                ? std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]) : std::numeric_limits<float>::infinity();
             for (const float lampDepth : k_streetLampDepths)
             {
                 if (lampDepth < farDepth || lampDepth >= nearDepth)
                 {
                     continue;
                 }
+                drawPedestrians(avenue, ground, remainingPeople, lampDepth);
                 const float depth = avenue.camera.projectDepth(lampDepth);
                 const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
                 const float y = std::lerp(avenue.horizon, avenue.height - k_curbHeightFraction * avenue.roadHalfWidth, depth);
@@ -2052,6 +2047,7 @@ namespace ClaFi::PathArt
                     drawLuminaire(post.within(Matrix3x2::Translation(-13.0f * side, -35)), 3.3f, k_streetLampLight);
                 }
             }
+            drawPedestrians(avenue, ground, remainingPeople, nearDepth);
         }
 
         void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart)
@@ -3463,11 +3459,8 @@ namespace ClaFi::PathArt
                 drawDistantRoofs(avenue);
                 drawRoadSurface(avenue);
             }
-            const float farDepth = layer == 0 ? 0 : std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
-            const float nearDepth = layer + 1 == k_buildingDepths.size() ? std::numeric_limits<float>::infinity()
-                : std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]);
             const BridgeShadow projection{ avenue };
-            forEachBuilding(avenue, farDepth, nearDepth, [&](const Building& building) {
+            forEachBuilding(avenue, k_buildingLayerEdges[layer], k_buildingLayerEdges[layer + 1], [&](const Building& building) {
                 if (!projection.reachesBuilding(avenue.camera.projectDepth(building.back)))
                 {
                     drawBuilding(avenue, avenue.frame, building);
@@ -3672,7 +3665,8 @@ namespace ClaFi::PathArt
             ? street : avenueIn(frame, CameraPosition::Rooftops), signal.cycleTime, signal.cyclesPassed);
         std::vector<CarLamps> distantLamps;
         drawTraffic(street, ground, signal.cycleTime, crowd.vehicleGreenStart, street.tunnelBackDepth(), k_signalDepth, &distantLamps);
-        drawPedestrians(street, ground, crowd.people, street.tunnelBackDepth(), k_signalDepth);
+        std::span<const Pedestrian> remainingPeople = crowd.people;
+        drawPedestrians(street, ground, remainingPeople, k_tunnelDepth);
         const BridgeShadow projection{ street };
         const float bridgeBase = std::lerp(street.horizon, street.height, k_tunnelDepth);
         const SceneFrame bridge = ground.within(Matrix3x2::Translation(0, bridgeBase)
@@ -3692,7 +3686,13 @@ namespace ClaFi::PathArt
         std::optional<Building> nearerRoof;
         std::optional<Building> antennaBirdRoof;
         std::optional<Building> grayCatRoof;
+        std::array sidewalkDepths = k_buildingLayerEdges;
         forEachBuilding(street, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+            // The midpoint selects the facade's layer. Its sidewalk starts at the far end of the wall.
+            const float middle = std::midpoint(building.back, building.front);
+            const auto nearEdge = std::ranges::upper_bound(k_buildingLayerEdges, middle);
+            const std::size_t layer = static_cast<std::size_t>(nearEdge - k_buildingLayerEdges.begin() - 1);
+            sidewalkDepths[layer] = std::min(sidewalkDepths[layer], building.back);
             if (building.hasCellTower)
             {
                 cellTower = building;
@@ -3734,13 +3734,18 @@ namespace ClaFi::PathArt
                     drawDormerEyes(street, *grayCatRoof, 0, layerShift, delayedOpening);
                 }
             }
-            drawStreetLamps(street, ground, layer);
-            drawPedestrians(street, ground, crowd.people, k_tunnelDepth, 1, layer);
-            if (layer == k_signalBuildingLayer)
+            const float farDepth = sidewalkDepths[layer];
+            const float nearDepth = sidewalkDepths[layer + 1];
+            if (farDepth <= k_signalDepth && k_signalDepth < nearDepth)
             {
+                drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, k_signalDepth);
                 drawCrosswalkGantry(street, ground, signal.cycleTime, crowd.vehicleGreenStart);
-                drawPedestrians(street, ground, crowd.people, k_signalDepth, 1);
+                drawPedestriansAndLamps(street, ground, remainingPeople, k_signalDepth, nearDepth);
                 drawTraffic(street, ground, signal.cycleTime, crowd.vehicleGreenStart, k_signalDepth, std::numeric_limits<float>::infinity());
+            }
+            else
+            {
+                drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, nearDepth);
             }
             if (layer == k_cellTowerLayer && cellTower && nearerRoof)
             {
