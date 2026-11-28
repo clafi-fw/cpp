@@ -72,6 +72,8 @@ namespace ClaFi::PathArt
         const FloatRect k_cellTowerLeftPanel{ -8.2f, -66, -4.7f, -50 };
         const FloatRect k_cellTowerRightPanel{ 4.4f, -68, 8.6f, -51.5f };
         constexpr std::size_t k_cellTowerLayer{ 3 };
+        constexpr int k_cellTowerBuilding{ 6 };
+        constexpr int k_lowRoofBuilding{ k_cellTowerBuilding + 1 };
         constexpr int k_antennaBirdBuilding{ 68 };
         constexpr int k_grayCatBuilding{ 69 };
         constexpr float k_dormerHalfWidth{ 4 };
@@ -280,8 +282,9 @@ namespace ClaFi::PathArt
                             .curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6)),
                             .roof = 67 - 183 * pseudoRandom(index, 8.7f),
                             .faceWidth = 125 + 80 * pseudoRandom(index, 11),
-                            .hasCellTower = side < 0 && i == 6,
-                            .hasTvAntenna = pseudoRandom(index, 150) < .40f
+                            .hasCellTower = index == k_cellTowerBuilding,
+                            .hasTvAntenna = index == k_cellTowerBuilding
+                                || (index != k_lowRoofBuilding && pseudoRandom(index, 150) < .40f)
                         };
                         // Projecting signs and rooftop fixtures can enter the frame before the walls.
                         const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight
@@ -375,12 +378,15 @@ namespace ClaFi::PathArt
             addQuad(roofs, at(0, top), at(1, top), at(1, bottom), at(0, bottom));
             if (pseudoRandom(index, 4.0f) > 0.62f)
             {
-                roofs.moveTo(at(0.19f, top));
-                roofs.lineTo(at(0.33f, top - lift * 0.28f));
-                roofs.lineTo(at(0.48f, top - lift * 0.28f));
-                roofs.lineTo(at(0.52f, top - lift * 0.64f));
-                roofs.lineTo(at(0.57f, top - lift * 0.28f));
-                roofs.lineTo(at(0.76f, top));
+                constexpr float k_roofCenter{ 0.475f };
+                const float shoulderY = top - lift * 0.28f;
+                roofs.moveTo(at(k_roofCenter - 0.285f, top));
+                roofs.lineTo(at(k_roofCenter - 0.12f, shoulderY));
+                roofs.lineTo(at(k_roofCenter - 0.045f, shoulderY));
+                roofs.lineTo(at(k_roofCenter, top - lift * 0.64f));
+                roofs.lineTo(at(k_roofCenter + 0.045f, shoulderY));
+                roofs.lineTo(at(k_roofCenter + 0.12f, shoulderY));
+                roofs.lineTo(at(k_roofCenter + 0.285f, top));
                 roofs.close();
             }
         }
@@ -846,8 +852,9 @@ namespace ClaFi::PathArt
             const float ridge = building.roof - k_atticHeight;
             const FloatPoint base = building.wallPoint(horizon, depth, ridge, 5);
             const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(depth));
-            const float mastHeight = k_tvAntennaHeight - 6 - 5 * pseudoRandom(building.index, 13);
-            const float heading = k_turn * pseudoRandom(building.index, 25);
+            const int antennaSeed = building.hasCellTower ? k_lowRoofBuilding : building.index;
+            const float mastHeight = k_tvAntennaHeight - 6 - 5 * pseudoRandom(antennaSeed, 13);
+            const float heading = k_turn * pseudoRandom(antennaSeed, 25);
             const float across = std::cos(heading);
             const float away = std::sin(heading);
             constexpr float k_depthForeshortening = .42f;
@@ -857,9 +864,9 @@ namespace ClaFi::PathArt
                 return FloatPoint{ 0, -mastHeight } + boomDirection * distance;
             };
 
-            const float cableRoute = pseudoRandom(building.index, 26);
+            const float cableRoute = pseudoRandom(antennaSeed, 26);
             const float entryDepth = std::lerp(building.back, building.front,
-                std::lerp(.10f, .94f, pseudoRandom(building.index, 19)));
+                std::lerp(.10f, .94f, pseudoRandom(antennaSeed, 19)));
             const FloatPoint roofEntry = cableRoute > .67f
                 ? building.wallPoint(horizon, building.front, building.roof - k_chimneyHeight + 1, 19.5f)
                 : building.wallPoint(horizon, entryDepth, ridge, 5);
@@ -873,7 +880,7 @@ namespace ClaFi::PathArt
                 lead.quadTo({ cableStart.x, mastClip.y + 2 }, mastClip);
                 cableStart = mastClip;
             }
-            const float slack = std::lerp(3.0f, 15.0f, pseudoRandom(building.index, 21));
+            const float slack = std::lerp(3.0f, 15.0f, pseudoRandom(antennaSeed, 21));
             lead.quadTo(FloatPoint::between(cableStart, entry, .5f) + FloatPoint{ 0, slack }, entry);
 
             const SolidColor steel = { metal };
@@ -946,15 +953,14 @@ namespace ClaFi::PathArt
             face.quadTo({ .4f, -6.55f }, { -1.3f, -6.95f });
             face.close();
             fillShape(head, face, SolidColor{ coat });
-            constexpr Color k_detailGray{ 0xFF737178 };
-            fillOval(head, { 1.24f, -9.18f }, .52f, .35f, SolidColor{ Color::between(coat, k_detailGray, .58f) });
+            fillOval(head, { 1.24f, -9.18f }, .52f, .35f, SolidColor{ 0xFFB59872 });
 
             PixelPath whiskers;
             whiskers.moveTo(1.98f, -8.04f);
             whiskers.quadTo({ .45f, -8.23f }, { -.8f, -7.85f });
             whiskers.moveTo(1.92f, -7.9f);
             whiskers.quadTo({ .68f, -7.69f }, { -.34f, -7.07f });
-            strokeShape(head, whiskers, SolidColor{ Color::between(coat, k_detailGray, .25f) }, .14f);
+            strokeShape(head, whiskers, SolidColor{ Color::between(coat, 0xFF737178, .25f) }, .14f);
         }
 
         void drawRooftopCat(const SceneFrame& cat, const Color coat, const bool crouching)
@@ -1411,7 +1417,7 @@ namespace ClaFi::PathArt
                     drawPerchedBird(perch, charcoal);
                 }
             }
-            else if (hasTvAntenna)
+            if (hasTvAntenna)
             {
                 drawTvAntenna(frame, building, avenue.horizon, charcoal);
             }
