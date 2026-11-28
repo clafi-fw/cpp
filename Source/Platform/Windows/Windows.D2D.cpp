@@ -768,61 +768,78 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::drawPixelView(const PixelView& view, const float opacity)
     {
-        if (!m_isPainting || !m_renderTarget || !m_d2dBitmap)
+        const IntRect area = uploadPixels(view);
+        if (!area.empty())
+        {
+            drawUploadedPixels(area, opacity);
+        }
+    }
+
+    void Direct2DBackend::drawPixelViews(const std::span<const PixelView> views, const float opacity)
+    {
+        if (!m_renderTarget || views.empty())
         {
             return;
         }
-
-        FloatRect drawRectF = view.clippedBounds();
-        if (drawRectF.empty())
+        D2D1::Matrix3x2F transform;
+        m_renderTarget->GetTransform(&transform);
+        if (views.size() == 1 || !transform.IsIdentity())
         {
+            IBackend::drawPixelViews(views, opacity);
             return;
         }
-
-        IntRect drawRect = drawRectF.roundedOut();
-
-        D2D1_SIZE_F targetSize = m_renderTarget->GetSize();
-        drawRect.intersectWith({ 0, 0, static_cast<int>(targetSize.width), static_cast<int>(targetSize.height) });
-        if (drawRect.empty())
+        int previousBottom = std::numeric_limits<int>::min();
+        for (const PixelView& view : views)
         {
-            return;
+            const IntRect area = view.clippedBounds().roundedOut();
+            if (area.top < previousBottom)
+            {
+                IBackend::drawPixelViews(views, opacity);
+                return;
+            }
+            previousBottom = area.bottom;
         }
 
-        const FloatRect& bounds = view.bounds();
-
-        int minX = static_cast<int>(std::floor(bounds.left));
-        int maxX = minX + static_cast<int>(view.stride());
-        int minY = static_cast<int>(std::floor(bounds.top));
-        // Bounded by the allocation, the way the x side is bounded by the stride. Deriving this
-        // from the bounds instead - as ceil(bottom) - floor(top) - is right only for a buffer
-        // allocated from the rounded out rect. A bitmap of whole pixels drawn at a fractional y
-        // spans one row more than it owns, and CopyFromMemory then reads a full stride past the
-        // end of the buffer.
-        int maxY = minY + view.rows();
-
-        drawRect.left = std::max(drawRect.left, minX);
-        drawRect.top = std::max(drawRect.top, minY);
-        drawRect.right = std::min(drawRect.right, maxX);
-        drawRect.bottom = std::min(drawRect.bottom, maxY);
-
-        if (drawRect.left >= drawRect.right || drawRect.top >= drawRect.bottom)
+        // Disjoint rows can share the upload bitmap through every draw in the batch.
+        std::vector<IntRect> uploaded;
+        uploaded.reserve(views.size());
+        for (const PixelView& view : views)
         {
-            return;
+            const IntRect area = uploadPixels(view);
+            if (!area.empty())
+            {
+                uploaded.push_back(area);
+            }
         }
-
-        D2D1_RECT_U destU = D2D1::RectU(drawRect.left, drawRect.top, drawRect.right, drawRect.bottom);
-        UINT32 pitch = static_cast<UINT32>(view.stride() * sizeof(Color));
-
-        int offsetX = drawRect.left - minX;
-        int offsetY = drawRect.top - minY;
-        const Color* uploadStart = view.data() + (offsetY * view.stride()) + offsetX;
-
-        HRESULT hr = m_d2dBitmap->CopyFromMemory(&destU, uploadStart, pitch);
-        if (FAILED(hr))
+        for (const IntRect& area : uploaded)
         {
-            return;
+            drawUploadedPixels(area, opacity);
         }
+    }
 
+    IntRect Direct2DBackend::uploadPixels(const PixelView& view)
+    {
+        if (!m_isPainting || !m_renderTarget || !m_d2dBitmap || view.clippedBounds().empty())
+        {
+            return {};
+        }
+        const D2D1_SIZE_F targetSize = m_renderTarget->GetSize();
+        IntRect area = view.clippedBounds().roundedOut();
+        const IntRect target{ 0, 0, static_cast<int>(targetSize.width),
+            static_cast<int>(targetSize.height) };
+        if (!area.intersectWith(view.ownedPixels()) || !area.intersectWith(target))
+        {
+            return {};
+        }
+        const D2D1_RECT_U destination = D2D1::RectU(area.left, area.top, area.right, area.bottom);
+        const UINT32 pitch = static_cast<UINT32>(view.stride() * sizeof(Color));
+        const Color* pixels = view.scanLineAbs(static_cast<float>(area.left),
+            static_cast<float>(area.top));
+        return SUCCEEDED(m_d2dBitmap->CopyFromMemory(&destination, pixels, pitch)) ? area : IntRect{};
+    }
+
+    void Direct2DBackend::drawUploadedPixels(const IntRect& area, const float opacity)
+    {
         // Both rectangles are the integer region just uploaded. These pixels were rasterized at
         // device pixel positions and copied to exactly those texels, so this is a texel for texel
         // blit with nothing to interpolate.
@@ -835,10 +852,10 @@ namespace ClaFi::PlatformImplementation::Windows
         //
         // Scaling a caller asks for still happens, through the render target transform.
         D2D1_RECT_F blitRect = D2D1::RectF(
-            static_cast<float>(drawRect.left),
-            static_cast<float>(drawRect.top),
-            static_cast<float>(drawRect.right),
-            static_cast<float>(drawRect.bottom)
+            static_cast<float>(area.left),
+            static_cast<float>(area.top),
+            static_cast<float>(area.right),
+            static_cast<float>(area.bottom)
         );
         m_renderTarget->DrawBitmap(
             m_d2dBitmap.Get(), &blitRect, opacity,

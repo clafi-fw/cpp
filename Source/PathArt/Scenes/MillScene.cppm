@@ -40,6 +40,7 @@ namespace ClaFi::PathArt
     private:
         // Draws m_sky and m_land for the bounds' size in the worn theme.
         void keepStillLayers(const FloatRect& bounds);
+        void drawStillLayer(Canvas&, const Bitmap&, int image, std::uint64_t& revision) const;
 
         // Render Helpers (Dynamic elements render directly via Canvas&)
         void drawCloud(Canvas& canvas, const Matrix3x2& place, Color color);
@@ -48,6 +49,8 @@ namespace ClaFi::PathArt
         WaterReflection m_reflection{}; // what the pond mirrors
         Bitmap m_sky{}; // the sky and the sun or the moon
         Bitmap m_land{}; // the mountains, the valley, the river and what stands still on them
+        std::uint64_t m_skyImageRevision{};
+        std::uint64_t m_landImageRevision{};
         ScaledSize m_stillLayersSize{};
         std::uint64_t m_stillLayersThemeVersion{}; // the worn theme the layers were drawn in
         FloatPoint m_sunPos{};

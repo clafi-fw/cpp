@@ -1367,8 +1367,7 @@ namespace ClaFi::Graphics::Cpu
             clipBaseRow = buffers.activeClipMaskPtr;
         }
 
-        for (int y = startY; y < endY; ++y)
-        {
+        const auto compositeRow = [&](const int y) {
             float py = static_cast<float>(y) + 0.5f;
             float dyVal = std::abs(py - p.lightPos.y);
             float dyNormVal = dyVal / p.lightSpread;
@@ -1377,7 +1376,7 @@ namespace ClaFi::Graphics::Cpu
             // Rows outside the vertical radius contribute nothing.
             if (dyNormVal >= 1.0f)
             {
-                continue;
+                return;
             }
 
             __m256 vDyNorm = _mm256_set1_ps(dyNormVal);
@@ -1389,7 +1388,7 @@ namespace ClaFi::Graphics::Cpu
                 : MaskRun{ startX, endX };
             if (covered.left >= covered.right)
             {
-                continue;
+                return;
             }
             Color* pixelRow = view.scanLineAbs(static_cast<float>(covered.left),
                 static_cast<float>(y));
@@ -1445,7 +1444,27 @@ namespace ClaFi::Graphics::Cpu
                     maskRow += 8;
                 }
             }
+        };
+
+        constexpr int k_stripeRows{ 32 };
+        constexpr std::int64_t k_parallelPixels{ 512 * 1024 };
+        const int rows = endY - startY;
+        if (static_cast<std::int64_t>(endX - startX) * rows < k_parallelPixels)
+        {
+            for (int y = startY; y < endY; ++y)
+            {
+                compositeRow(y);
+            }
+            return;
         }
+        spreadOverCores((rows + k_stripeRows - 1) / k_stripeRows, [&](const int stripe) {
+            const int first = startY + stripe * k_stripeRows;
+            const int end = std::min(first + k_stripeRows, endY);
+            for (int y = first; y < end; ++y)
+            {
+                compositeRow(y);
+            }
+        });
     }
 
     FloatRect RasterBuffers::calculateEdgeBounds(const RenderEdge& edge, float radius, FloatRect bounds)

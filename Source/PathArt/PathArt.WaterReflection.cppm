@@ -80,6 +80,8 @@ namespace ClaFi::PathArt
         Bitmap m_rippled{}; // the frame's reflection as it is laid into the water
         std::vector<ColumnSpan> m_waterSpans{}; // one for each row
         std::vector<std::uint8_t> m_waterCoverage{}; // the water's share of each pixel, 0 to 255
+        IntRect m_waterBounds{};
+        std::size_t m_coveredPixels{};
         IntSize m_keptSize{};
         float m_keptTop{};
         bool m_kept{ false };

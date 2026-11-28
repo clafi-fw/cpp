@@ -74,6 +74,7 @@ namespace ClaFi::PlatformImplementation::Windows
         void commitStagingView(const PixelView& view) override;
 
         void drawPixelView(const PixelView& view, float opacity) override;
+        void drawPixelViews(std::span<const PixelView> views, float opacity) override;
         void drawLine(FloatPoint pt1, FloatPoint pt2, const Brush& brush, float strokeWidth) override;
         void drawRectangle(const FloatRect& rect, const Brush& brush, float strokeWidth) override;
         void fillRectangle(const FloatRect& rect, const Brush& brush) override;
@@ -135,6 +136,8 @@ namespace ClaFi::PlatformImplementation::Windows
         };
 
     private:
+        [[nodiscard]] IntRect uploadPixels(const PixelView&);
+        void drawUploadedPixels(const IntRect& area, float opacity);
         void drawPathWithBrush(const PixelPath& path, const Brush& brush, float strokeWidth, StrokeCap,
             const Matrix3x2* transform = nullptr);
 

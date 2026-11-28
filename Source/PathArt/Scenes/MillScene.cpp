@@ -543,7 +543,12 @@ namespace ClaFi::PathArt
     void MillScene::draw(Canvas& canvas, const FloatRect& bounds, const SceneTime time)
     {
         const SceneFrame frame = SceneFrame::FromBounds(canvas, bounds);
-        m_offset = bounds.topLeft(); // Anchored to widget's logical position
+        if (m_offset != bounds.topLeft())
+        {
+            m_offset = bounds.topLeft();
+            m_skyImageRevision = 0;
+            m_landImageRevision = 0;
+        }
         const float w = bounds.width();
         const float h = bounds.height();
         m_objectsScale = std::min(h, w) / 600.0f;
@@ -556,7 +561,9 @@ namespace ClaFi::PathArt
             keepStillLayers(bounds);
         }
 
-        canvas.drawBitmap(m_sky, m_offset);
+        constexpr int k_skyImage{ 8 };
+        constexpr int k_landImage{ 9 };
+        drawStillLayer(canvas, m_sky, k_skyImage, m_skyImageRevision);
         // The stars and the clouds stand behind the land, which hides their foot.
         drawStars(frame, cycleTime, StarField{
             .count = 240,
@@ -593,7 +600,7 @@ namespace ClaFi::PathArt
             .color = theme().sunDisk
         });
 
-        canvas.drawBitmap(m_land, m_offset);
+        drawStillLayer(canvas, m_land, k_landImage, m_landImageRevision);
         const float story = storyAt(time);
         drawFlock(frame, theme(), story);
         drawEffectLayer(frame, theme(), cycleTime, 0);
@@ -754,6 +761,8 @@ namespace ClaFi::PathArt
     {
         m_stillLayersSize = bounds.dimensions();
         m_stillLayersThemeVersion = m_themes.wornVersion();
+        m_skyImageRevision = 0;
+        m_landImageRevision = 0;
         const IntSize size = m_stillLayersSize.roundOut();
         const IntRect whole = { 0, 0, size.x, size.y };
         const FloatRect local = { 0.0f, 0.0f, bounds.width(), bounds.height() };
@@ -799,6 +808,47 @@ namespace ClaFi::PathArt
         g_rasterBuffers.activeClipMaskPtr = heldClipMask;
         g_rasterBuffers.clipBox = heldClipBox;
         g_rasterBuffers.m_clipStride = heldClipStride;
+    }
+
+    void MillScene::drawStillLayer(Canvas& canvas, const Bitmap& bitmap, const int image,
+        std::uint64_t& revision) const
+    {
+        if (!canvas.backend())
+        {
+            return;
+        }
+        const PixelView view = bitmap.pixelView(m_offset, canvas.clipBox());
+        if (canvas.backend()->type() == BackendType::Cpu)
+        {
+            canvas.drawPixelViews(std::array{ view });
+            return;
+        }
+        if (canvas.transform() != Matrix3x2::Identity())
+        {
+            canvas.drawPixelView(view);
+            return;
+        }
+        // Keep the whole visible layer at its position on the surface, including on a partial paint.
+        if (revision == 0 || revision != canvas.imageRevision(image))
+        {
+            canvas.clearImage(image);
+            if (!canvas.hasImage(image))
+            {
+                canvas.drawPixelView(view);
+                return;
+            }
+            {
+                const ScopedCanvasImage target{ canvas, image };
+                const FloatRect surface = FloatRect::FromDimensions({}, canvas.backend()->size().toFloat());
+                canvas.drawPixelView(bitmap.pixelView(m_offset, surface));
+            }
+            revision = canvas.imageRevision(image);
+        }
+        IntRect visible = view.clippedBounds().roundedOut();
+        if (visible.intersectWith(view.ownedPixels()))
+        {
+            canvas.drawImagePart(image, visible, {}, 1.0f);
+        }
     }
 
     void MillScene::drawCloud(Canvas& canvas, const Matrix3x2& place, const Color color)

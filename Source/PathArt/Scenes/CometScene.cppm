@@ -115,7 +115,7 @@ namespace ClaFi::PathArt
         SceneLayer m_lakeShade{ drawLakeShade };
         SceneLayer m_shore{ drawShore };
         SceneLayer m_mirroredShore{ drawMirroredShore };
-        SceneLayer m_foreground{ drawForeground };
+        SceneLayer m_foreground{ drawForeground, SceneLayer::Sampling::Bilinear };
         WaterReflection m_reflection{}; // what the lake mirrors
         WaterReflection m_stoneReflection{}; // the rounded stone's own mirror, at its own opacity
         // By pointer, as MSVC's std::future builds what it carries with no arguments first.

@@ -122,6 +122,7 @@ namespace ClaFi::PathArt
         constexpr float k_cloudHazeDepth{ 0.12f };
         // The rows of a picture worked out together on one core, and laid in as one.
         constexpr int k_bandRows{ 32 };
+        constexpr int k_glowPointStep{ 4 };
         // The most pixels between a layer's points; a band starts a whole number of them down.
         constexpr int k_coarsestPointStep{ 8 };
         static_assert(k_bandRows % k_coarsestPointStep == 0);
@@ -313,6 +314,23 @@ namespace ClaFi::PathArt
             FloatPoint sunAcross; // the Sun across and up the screen
             float sunToward; // and toward the viewer
         };
+
+        // Bound each term of the surface normal's dot product with the Sun over the whole band.
+        [[nodiscard]] bool entirelyInDaylight(const NightView& night, const IntRect& area)
+        {
+            const float west = (static_cast<float>(area.left) - night.center.x) * night.inverseRadii.x;
+            const float east = (static_cast<float>(area.right) - night.center.x) * night.inverseRadii.x;
+            const float north = (night.center.y - static_cast<float>(area.top)) * night.inverseRadii.y;
+            const float south = (night.center.y - static_cast<float>(area.bottom)) * night.inverseRadii.y;
+            const float farX = std::max(std::abs(west), std::abs(east));
+            const float farY = std::max(std::abs(north), std::abs(south));
+            const float leastDepth = std::sqrt(std::max(0.0f,
+                std::fma(-farX, farX, 1.0f - farY * farY)));
+            const float leastSunlight = std::min(west * night.sunAcross.x, east * night.sunAcross.x)
+                + std::min(north * night.sunAcross.y, south * night.sunAcross.y)
+                + std::min(leastDepth * night.sunToward, night.sunToward);
+            return leastSunlight > k_duskSunlight + 0.00001f;
+        }
 
         // What every band of the clouds' picture is worked out from, this frame.
         struct CloudPicture
@@ -3069,7 +3087,6 @@ namespace ClaFi::PathArt
             const std::span<const std::uint8_t> landCover, const int stride, const int top,
             const int left, Bitmap& band)
         {
-            constexpr int k_glowPointStep{ 4 };
             const int width = band.width();
             const std::size_t length = static_cast<std::size_t>(stride);
             const auto groundRowOf = [](std::size_t points) {
@@ -3126,7 +3143,16 @@ namespace ClaFi::PathArt
                     one);
                 return _mm256_sub_ps(one, _mm256_div_ps(one, series));
             };
-            const __m256 glowStepShare = _mm256_set1_ps(1.0f / k_glowPointStep);
+            // Eight consecutive pixels share four adjacent glow samples. Their weights repeat
+            // every eight pixels because the glow grid divides the group evenly.
+            static_assert(k_glowPointStep == 4);
+            const __m256 glowPlace = _mm256_mul_ps(_mm256_add_ps(
+                _mm256_set1_ps(static_cast<float>(left - firstGlowColumn)), laneOffsets()),
+                _mm256_set1_ps(1.0f / k_glowPointStep));
+            const __m256 glowFloor = _mm256_floor_ps(glowPlace);
+            const __m256i before = _mm256_cvttps_epi32(glowFloor);
+            const __m256i after = _mm256_add_epi32(before, _mm256_set1_epi32(1));
+            const __m256 acrossShare = _mm256_sub_ps(glowPlace, glowFloor);
             for (int y = 0; y != band.height(); ++y)
             {
                 const int pixelRow = top + y;
@@ -3152,18 +3178,12 @@ namespace ClaFi::PathArt
                 for (int x = 0; x < width; x += 8)
                 {
                     const std::size_t at = static_cast<std::size_t>(x);
-                    // How far each pixel stands past the glow's first point, in points.
-                    const __m256 glowPlace = _mm256_mul_ps(_mm256_add_ps(_mm256_set1_ps(
-                        static_cast<float>(left + x - firstGlowColumn)), laneOffsets()),
-                        glowStepShare);
-                    const __m256 glowFloor = _mm256_floor_ps(glowPlace);
-                    const __m256i before = _mm256_cvttps_epi32(glowFloor);
-                    const __m256i after = _mm256_add_epi32(before, _mm256_set1_epi32(1));
-                    const __m256 acrossShare = _mm256_sub_ps(glowPlace, glowFloor);
                     const auto spreadOf = [&](const std::vector<float>& points) {
-                        const __m256 first = _mm256_i32gather_ps(points.data(), before, 4);
-                        return _mm256_fmadd_ps(_mm256_sub_ps(_mm256_i32gather_ps(points.data(),
-                            after, 4), first), acrossShare, first);
+                        const __m256 samples = _mm256_broadcast_ps(
+                            reinterpret_cast<const __m128*>(points.data() + x / k_glowPointStep));
+                        const __m256 first = _mm256_permutevar_ps(samples, before);
+                        const __m256 next = _mm256_permutevar_ps(samples, after);
+                        return _mm256_fmadd_ps(_mm256_sub_ps(next, first), acrossShare, first);
                     };
                     const __m256 upper = spreadOf(upperGlow);
                     const __m256 glow = _mm256_fmadd_ps(_mm256_sub_ps(spreadOf(lowerGlow), upper),
@@ -4760,7 +4780,12 @@ namespace ClaFi::PathArt
         }
         // The lights read 8 pixels past a row's end.
         const int coverStride = static_cast<int>(groupedLength(right - left));
-        if (picture.lights)
+        // The interpolated city glow also samples the grid points just outside the band.
+        const IntRect lightSamples = { left - k_glowPointStep, top - k_glowPointStep,
+            right + k_glowPointStep, bottom + k_glowPointStep };
+        const bool daylight = picture.night && entirelyInDaylight(picture.night->night, lightSamples);
+        const bool drawLights = picture.lights && !daylight;
+        if (drawLights)
         {
             landCover.assign(static_cast<std::size_t>(coverStride)
                 * static_cast<std::size_t>(bottom - top), 0);
@@ -4770,12 +4795,14 @@ namespace ClaFi::PathArt
             layOver(picture.land->top, picture.land->bottom, [&](int firstRow, int rowCount) {
                 const FloatPoint at = rasterizeLandBand(*picture.land, picture.landPalette,
                     itemsInBand(picture.coast, band), firstRow, rowCount, layerPixels);
-                if (picture.lights)
+                if (drawLights)
+                {
                     keepLandCover(layerPixels, at, top, left, coverStride, landCover);
+                }
                 return at;
             });
         }
-        if (picture.night)
+        if (picture.night && !daylight)
         {
             layOver(picture.night->top, picture.night->bottom, [&](int firstRow, int rowCount) {
                 return rasterizeNightBand(*picture.night, firstRow, rowCount, drawn.pixels,
@@ -4784,8 +4811,10 @@ namespace ClaFi::PathArt
         }
         if (picture.glint)
             layGlow(*picture.glint, picture.earth, top, left, drawn.pixels);
-        if (picture.lights)
+        if (drawLights)
+        {
             layNightLights(*picture.lights, landCover, coverStride, top, left, drawn.pixels);
+        }
         if (picture.clouds)
         {
             layOver(picture.clouds->top, picture.clouds->bottom, [&](int firstRow, int rowCount) {

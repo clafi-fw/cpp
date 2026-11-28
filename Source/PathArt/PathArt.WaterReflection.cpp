@@ -234,15 +234,20 @@ namespace ClaFi::PathArt
         if (!m_kept || size != m_keptSize || top != m_keptTop)
             keep(frame, water, still, top);
 
+        // Ripples sample other columns, always within the same row.
+        const IntRect mirrorRows = { 0, m_waterBounds.top, size.x, m_waterBounds.bottom };
         Bitmap* mirrored = nullptr;
         {
             const HeldRasterClip heldClip{};
-            const IntRect whole = { 0, 0, size.x, size.y };
-            m_mirrorCanvas->beginPaint(nullptr, whole);
+            m_mirrorCanvas->beginPaint(nullptr, mirrorRows);
             if (still)
                 m_mirrorCanvas->drawBitmap(m_still, {});
             moving(bandFrame(*m_mirrorCanvas, frame, top));
-            m_mirrorCanvas->endPaint(nullptr, whole, mirrored);
+            m_mirrorCanvas->endPaint(nullptr, mirrorRows, mirrored);
+        }
+        if (m_waterBounds.empty())
+        {
+            return;
         }
 
         const float bottom = top + static_cast<float>(size.y);
@@ -251,17 +256,15 @@ namespace ClaFi::PathArt
         // **The rows are the surface's own, and each writes only itself**, so a band wide enough to
         // be worth the waking is worked in stripes across the cores. A band over little water is
         // worked through on this thread, where the helpers' waking would cost more than the rows.
-        std::size_t coveredPixels = 0;
-        for (const ColumnSpan& span : m_waterSpans)
-            coveredPixels += static_cast<std::size_t>(std::max(0, span.last - span.first + 1));
         constexpr std::size_t k_spreadFromPixels{ 1000000 };
         constexpr int k_stripeRows{ 64 };
         // One stripe over the whole band runs on this thread alone.
-        const int stripeRows = coveredPixels >= k_spreadFromPixels ? k_stripeRows : size.y;
-        const int stripeCount = (size.y + stripeRows - 1) / stripeRows;
+        const int stripeRows = m_coveredPixels >= k_spreadFromPixels
+            ? k_stripeRows : m_waterBounds.height();
+        const int stripeCount = (m_waterBounds.height() + stripeRows - 1) / stripeRows;
         spreadOverCores(stripeCount, [&](const int stripe) {
-            const int firstRow = stripe * stripeRows;
-            const int endRow = std::min(firstRow + stripeRows, size.y);
+            const int firstRow = m_waterBounds.top + stripe * stripeRows;
+            const int endRow = std::min(firstRow + stripeRows, m_waterBounds.bottom);
             std::array<std::uint32_t, 256> scaleOfCoverage{}; // in 256ths, once a row
             for (int row = firstRow; row != endRow; ++row)
             {
@@ -279,7 +282,8 @@ namespace ClaFi::PathArt
                 const std::size_t rowStart = static_cast<std::size_t>(row)
                     * static_cast<std::size_t>(size.x);
                 const Color* sourceRow = source + rowStart;
-                Color* targetRow = target + rowStart;
+                Color* targetRow = target + static_cast<std::ptrdiff_t>(row - m_waterBounds.top)
+                    * m_rippled.stride();
                 const std::uint8_t* coverageRow = m_waterCoverage.data() + rowStart;
                 // Premultiplied, so all four channels scale alike: blue with red, green with
                 // alpha.
@@ -296,14 +300,24 @@ namespace ClaFi::PathArt
                 const int firstInside = std::max(span.first, shift);
                 const int lastInside = std::min(span.last, size.x - 1 + shift);
                 for (int x = span.first; x <= span.last && x < firstInside; ++x)
-                    targetRow[x] = scaled(sourceRow[0], coverageRow[x]);
+                {
+                    targetRow[x - m_waterBounds.left] = scaled(sourceRow[0], coverageRow[x]);
+                }
                 for (int x = firstInside; x <= lastInside; ++x)
-                    targetRow[x] = scaled(sourceRow[x - shift], coverageRow[x]);
+                {
+                    targetRow[x - m_waterBounds.left] = scaled(sourceRow[x - shift], coverageRow[x]);
+                }
                 for (int x = std::max(span.first, lastInside + 1); x <= span.last; ++x)
-                    targetRow[x] = scaled(sourceRow[size.x - 1], coverageRow[x]);
+                {
+                    targetRow[x - m_waterBounds.left] = scaled(sourceRow[size.x - 1], coverageRow[x]);
+                }
             }
         });
-        canvas.drawBitmap(m_rippled, frame.toCanvas.transform({ 0.0f, top }));
+        const FloatPoint at = frame.toCanvas.transform({ 0.0f, top });
+        const FloatPoint waterAt = FloatPoint{ std::floor(at.x), std::floor(at.y) }
+            + m_waterBounds.topLeft().toFloat();
+        const PixelView waterView = m_rippled.pixelView(waterAt, canvas.clipBox());
+        canvas.drawPixelViews(std::array{ waterView });
     }
 
 
@@ -398,6 +412,8 @@ namespace ClaFi::PathArt
             * static_cast<std::size_t>(size.y);
         m_waterCoverage.assign(pixelCount, 0);
         m_waterSpans.assign(static_cast<std::size_t>(size.y), ColumnSpan{ 0, -1 });
+        m_waterBounds = { size.x, size.y, 0, 0 };
+        m_coveredPixels = 0;
         for (int row = 0; row != size.y; ++row)
         {
             ColumnSpan& span = m_waterSpans[static_cast<std::size_t>(row)];
@@ -414,15 +430,32 @@ namespace ClaFi::PathArt
                     span.first = x;
                 span.last = x;
             }
+            if (span.first <= span.last)
+            {
+                m_waterBounds.left = std::min(m_waterBounds.left, span.first);
+                m_waterBounds.right = std::max(m_waterBounds.right, span.last + 1);
+                m_waterBounds.top = std::min(m_waterBounds.top, row);
+                m_waterBounds.bottom = row + 1;
+                m_coveredPixels += static_cast<std::size_t>(span.last - span.first + 1);
+            }
         }
-
-        m_mirrorCanvas->beginPaint(nullptr, whole);
+        if (m_waterBounds.empty())
+        {
+            m_waterBounds = {};
+        }
         if (still)
+        {
+            m_mirrorCanvas->beginPaint(nullptr, whole);
             still(band);
-        m_mirrorCanvas->endPaint(nullptr, whole, drawn);
-        m_still = *drawn;
-        m_rippled = Bitmap{ size };
-        std::fill_n(m_rippled.data(), pixelCount, Color{ 0x00000000 });
+            m_mirrorCanvas->endPaint(nullptr, whole, drawn);
+            m_still = *drawn;
+        }
+        else
+        {
+            m_still = {};
+        }
+        m_rippled = Bitmap{ m_waterBounds.dimensions() };
+        m_rippled.pixelView().fill(Color{});
 
         m_keptSize = size;
         m_keptTop = top;
