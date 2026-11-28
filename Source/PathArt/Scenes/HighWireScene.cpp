@@ -33,6 +33,13 @@ namespace ClaFi::PathArt
         constexpr float k_horizonParallax{ 0.36f };
         constexpr float k_tunnelDepth{ std::midpoint(k_buildingDepths[0], k_buildingDepths[1]) };
         constexpr float k_roadHalfWidth{ 95 };
+        constexpr float k_signalCrossingDistance{ .3171f };
+        constexpr float k_greenStart{ 12.0f / 40 };
+        constexpr float k_amberStart{ 36.0f / 40 };
+        constexpr float k_walkStart{ 2.0f / 40 };
+        constexpr float k_walkEnd{ 10.0f / 40 };
+        constexpr float k_firstCarRelease{ 1 - k_amberStart + k_greenStart + .35f / 40 };
+        constexpr float k_queueStartSpread{ 6.0f / 40 };
         constexpr float k_atticHeight{ 9 };
         constexpr Color k_farBankWater{ 0xFFDCB397 };
         constexpr Color k_nearBankWater{ 0xFFC6A48F };
@@ -45,6 +52,15 @@ namespace ClaFi::PathArt
         constexpr float k_dormerHalfWidth{ 4 };
         constexpr float k_dormerRidgeHeight{ 12.2f };
         constexpr float k_tunnelDarkY{ -36 };
+
+        constexpr float roadDepthAtDistance(const float distance)
+        {
+            return 1 / (.48f + 7.8f * distance + 28 * distance * distance * distance);
+        }
+
+        constexpr float k_signalCrossingDepth{ roadDepthAtDistance(k_signalCrossingDistance) };
+        constexpr float k_signalDepth{ k_signalCrossingDepth - .01f };
+        constexpr std::size_t k_signalBuildingLayer{ 1 };
 
         FloatPoint cameraTravel(const FloatPoint size)
         {
@@ -467,7 +483,7 @@ namespace ClaFi::PathArt
                         { (edge + 1.6f) * nearDepth, nearY }, { edge * nearDepth, nearY });
                 }
             }
-            for (const float depth : { 0.26f, 0.52f, 0.89f })
+            for (const float depth : { k_signalCrossingDepth, 0.52f, 0.89f })
             {
                 for (int stripe = -8; stripe < 8; ++stripe)
                 {
@@ -1173,11 +1189,87 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawTraffic(const Avenue& avenue, const SceneFrame& ground, const float cycleTime)
+        void drawPedestrianSignal(const SceneFrame& pole, const int side, const bool walk)
+        {
+            const SceneFrame face = pole.within(Matrix3x2{
+                .a = .78f * side, .b = .16f, .d = 1, .e = -3.5f * side, .f = -18
+            });
+            fillRoundedBox(face, { -3.8f, -4.2f, 3.8f, 4.2f }, 1, SolidColor{ 0xFF413B40 });
+            fillDisc(face, { 0, 0 }, 2.5f, SolidColor{ walk ? Color{ 0xFF79DCAC } : Color{ 0xFFF56853 } });
+        }
+
+        void drawTrafficLight(const Avenue& avenue, const SceneFrame& ground, const int side, const float phase)
+        {
+            const float scale = k_signalDepth * avenue.roadHalfWidth / k_roadHalfWidth;
+            const float x = side * 1.08f * avenue.roadHalfWidth * k_signalDepth;
+            const float y = std::lerp(avenue.horizon, avenue.height, k_signalDepth) - 1.33f * scale;
+            const SceneFrame pole = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(.70f * scale));
+            const SolidColor iron{ 0xFF998477 };
+            fillOval(pole, { .8f, 0 }, 3.1f, 1.1f, SolidColor{ 0x426C5A55 });
+            fillRoundedBox(pole, { -1.1f, -50, 1.1f, 0 }, .7f, iron);
+            fillRoundedBox(pole, { -2, -3, 2, 0 }, .7f, iron);
+            PixelPath arm;
+            arm.moveTo(0, -42);
+            arm.quadTo({ -2, -50 }, { -12, -50 });
+            arm.lineTo(-39, -50);
+            arm.lineTo(-39, -52);
+            arm.lineTo(-12, -52);
+            arm.quadTo({ -4, -52 }, { 0, -50 });
+            arm.close();
+            fillShape(pole, arm, iron, Matrix3x2::Scale(static_cast<float>(side), 1));
+
+            const SceneFrame head = pole.within(Matrix3x2::Translation(-39.0f * side, -50) * Matrix3x2::Scale(.5f));
+            fillRoundedBox(head, { -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ 0xFFD5A36F });
+            fillRoundedBox(head, { -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ 0xFF423B43 });
+            const auto drawLamp = [&](const float lampY, const Color color, const bool lit) {
+                fillOval(head, { 0, lampY - .8f }, 4.3f, 3.4f, SolidColor{ 0xFF322F38 });
+                fillDisc(head, { 0, lampY }, 3.4f,
+                    SolidColor{ lit ? color : Color::between(0xFF38343C, color, .16f) });
+                if (lit)
+                {
+                    fillDisc(head, { -.6f, lampY - .6f }, 1.5f,
+                        SolidColor{ Color::between(color, 0xFFFFE9BD, .55f) });
+                }
+            };
+            drawLamp(4, 0xFFFF5543, phase < k_greenStart);
+            drawLamp(12.6f, 0xFFFFBF43, phase >= k_amberStart);
+            drawLamp(21.2f, 0xFF67D6A3, phase >= k_greenStart && phase < k_amberStart);
+            drawPedestrianSignal(pole, side, phase >= k_walkStart && phase < k_walkEnd);
+        }
+
+        // The integral of a linear speed ramp rounds off both braking and pulling away.
+        float rampedTravelTime(const float time)
+        {
+            constexpr float k_rampTime{ .018f };
+            const float ramp = std::clamp(time, 0.0f, k_rampTime);
+            return .5f * ramp * ramp / k_rampTime + std::max(0.0f, time - k_rampTime);
+        }
+
+        float distanceAtSignal(const float distance, const float laneSpeed, const float phase)
+        {
+            // Lane distance increases toward the tunnel. Each direction stops short of the stripes.
+            const float stopDistance = k_signalCrossingDistance + (laneSpeed > 0 ? -.04f : .027f);
+            const float timePastLine = (distance - stopDistance) / laneSpeed;
+            const float arrival = fractionalPart(phase - k_amberStart - timePastLine);
+            const float time = arrival + timePastLine;
+            const float brakeStart = .55f * arrival;
+            // Drivers farther back can see several cars ahead begin to move.
+            const float queueDistance = arrival * std::abs(laneSpeed);
+            const float reactionDelay = k_queueStartSpread * queueDistance / (.27f + queueDistance);
+            const float release = k_firstCarRelease + reactionDelay;
+            if (brakeStart >= release)
+            {
+                return distance;
+            }
+            const float delay = rampedTravelTime(time - brakeStart) - rampedTravelTime(time - release);
+            return distance - laneSpeed * delay;
+        }
+
+        void drawTraffic(const Avenue& avenue, const SceneFrame& ground, const float cycleTime,
+            const float farDepth, const float nearDepth)
         {
             constexpr std::array<Color, 7> k_paint{ 0xFFAE5C50, 0xFFDCA566, 0xFF665E6A,
                 0xFFE0B19B, 0xFF89909A, 0xFFAA726B, 0xFFCF8A59 };
-            const float backDepth = avenue.tunnelBackDepth();
             for (int lane = 0; lane < 6; ++lane)
             {
                 const bool approaching = lane < 3;
@@ -1185,17 +1277,27 @@ namespace ClaFi::PathArt
                 const float laneX = (lane - 2.5f) * avenue.roadHalfWidth / 3;
                 const Matrix3x2 lanePerspective{ .c = 0.65f * laneX / (avenue.height - avenue.horizon) };
                 constexpr int k_carsPerLane{ 27 };
-                const float progress = lane * 0.39f + direction * cycleTime * k_carsPerLane
-                    * (lane == 2 || lane == 3 ? 2 : 1);
+                const float laneSpeed = direction * (lane == 2 || lane == 3 ? 2 : 1);
+                const float progress = lane * 0.39f + laneSpeed * cycleTime * k_carsPerLane;
                 const int passed = static_cast<int>(std::floor(progress));
-                for (int slot = k_carsPerLane - 1; slot >= 0; --slot)
+                // A waiting car can still be in view after its free-flow slot has left the avenue.
+                const float maxDelay = k_firstCarRelease + k_queueStartSpread;
+                const int delayedSlots = static_cast<int>(std::ceil(maxDelay * std::abs(laneSpeed) * k_carsPerLane));
+                const int nearSlot = approaching ? -delayedSlots : 0;
+                const int farSlot = k_carsPerLane - 1 + (approaching ? 0 : delayedSlots);
+                for (int slot = farSlot; slot >= nearSlot; --slot)
                 {
                     const int vehicle = (slot - passed + k_carsPerLane * 3) % k_carsPerLane;
                     const int index = lane * k_carsPerLane + vehicle;
-                    const float distance = (slot + fractionalPart(progress) + 0.67f * pseudoRandom(index, 3))
+                    const float freeDistance = (slot + fractionalPart(progress) + 0.35f * pseudoRandom(index, 3))
                         / k_carsPerLane;
-                    const float depth = 1 / (0.48f + 7.8f * distance + 28 * distance * distance * distance);
-                    if (depth < backDepth)
+                    const float distance = distanceAtSignal(freeDistance, laneSpeed, cycleTime);
+                    if (distance < 0 || distance >= 1)
+                    {
+                        continue;
+                    }
+                    const float depth = roadDepthAtDistance(distance);
+                    if (depth < farDepth || depth >= nearDepth)
                     {
                         continue;
                     }
@@ -2355,7 +2457,7 @@ namespace ClaFi::PathArt
         const SceneFrame ground = roadFrame(street, citySway);
         drawRoadMarks(street, ground);
         drawCurbs(street, ground);
-        drawTraffic(street, ground, cycle);
+        drawTraffic(street, ground, cycle, street.tunnelBackDepth(), k_signalDepth);
         const BridgeShadow projection{ street };
         const float bridgeBase = std::lerp(street.horizon, street.height, k_tunnelDepth);
         const SceneFrame bridge = ground.within(Matrix3x2::Translation(0, bridgeBase)
@@ -2384,6 +2486,14 @@ namespace ClaFi::PathArt
         for (std::size_t layer = 1; layer < m_buildings.size(); ++layer)
         {
             m_buildings[layer].draw(frame, citySway * (k_horizonParallax + k_buildingDepths[layer]));
+            if (layer == k_signalBuildingLayer)
+            {
+                for (const int side : { -1, 1 })
+                {
+                    drawTrafficLight(street, ground, side, cycle);
+                }
+                drawTraffic(street, ground, cycle, k_signalDepth, std::numeric_limits<float>::infinity());
+            }
             if (layer == k_cellTowerLayer && cellTower && nearerRoof)
             {
                 drawCellTowerWires(street, citySway, *cellTower, *nearerRoof);
