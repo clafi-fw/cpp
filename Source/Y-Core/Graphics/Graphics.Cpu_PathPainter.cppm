@@ -412,8 +412,7 @@ namespace ClaFi::Graphics::Cpu
 
         for (const auto& layer : layers)
         {
-            // A fill whose color is settled before its rows are walked blends as it goes, and
-            // never builds the mask; the composite below is then passed over.
+            // A fill may blend as it walks or composite its own bands.
             bool drawn = false;
             if (layer.geometry.mode == PathRenderMode::Fill)
             {

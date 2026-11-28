@@ -680,13 +680,81 @@ namespace ClaFi::Graphics::Cpu
         }, brush);
     }
 
-    // **A fill blends what it covers as the rows are walked**, rather than recording the coverage
-    // in the mask and reading it back. A frame-wide shape pays a mask the size of its box twice -
-    // once written and once read - and those two passes are most of what a mountain costs.
-    //
-    // Only the brushes whose color is settled before the walk take it: a solid color, and a
-    // linear gradient whose axis runs straight down. A clip, a radial gradient or a glow needs the
-    // mask, and says so by answering false.
+    // A diagonal strip can occupy only a few columns of a wide box at any one height.
+    // Keep the original edges for coverage and the original gradient across all the bands.
+    bool RasterBuffers::fillGradientBands(const PixelView& target, const FloatRect& bounds,
+        const FillRule rule, const FloatPoint startPoint, const FloatPoint endPoint,
+        const std::span<const GradientStop> stops)
+    {
+        constexpr int k_bandHeight{ 32 };
+        constexpr int k_minExtent{ 128 };
+        if (m_edgeCache.size() != 4 || bounds.width() < k_minExtent || bounds.height() < k_minExtent)
+        {
+            return false;
+        }
+
+        const IntRect box = bounds.roundedOut();
+        // The smaller masks must save at least a third of the box to pay for band setup.
+        double pixelBudget = (2.0 / 3.0) * box.width() * box.height();
+        std::vector<IntRect> bands;
+        for (int top = box.top; top < box.bottom;)
+        {
+            const int bottom = top + std::min(k_bandHeight, box.bottom - top);
+            double left = box.right;
+            double right = box.left;
+            // Include the antialiased fringe even where an edge crosses a band boundary.
+            constexpr double k_fringe{ 2.0 };
+            for (const RenderEdge& edge : m_edgeCache)
+            {
+                if (edge.minY > bottom + k_fringe || edge.maxY < top - k_fringe)
+                {
+                    continue;
+                }
+                double fromX = edge.p1.x;
+                double toX = edge.p2.x;
+                if (edge.invDy != 0.0f)
+                {
+                    const auto xAt = [&](const double y) {
+                        const double along = std::clamp((y - edge.p1.y) / edge.dy, 0.0, 1.0);
+                        return std::lerp(static_cast<double>(edge.p1.x), static_cast<double>(edge.p2.x), along);
+                    };
+                    fromX = xAt(top - k_fringe);
+                    toX = xAt(bottom + k_fringe);
+                }
+                // Far-offscreen endpoints can lose more than a pixel in the float crossing calculation.
+                const double padding = k_fringe + 8.0 * std::numeric_limits<float>::epsilon() * std::abs(edge.dx);
+                left = std::min(left, std::min(fromX, toX) - padding);
+                right = std::max(right, std::max(fromX, toX) + padding);
+            }
+            const IntRect band{
+                static_cast<int>(std::floor(std::max(left, static_cast<double>(box.left)))), top,
+                static_cast<int>(std::ceil(std::min(right, static_cast<double>(box.right)))), bottom
+            };
+            if (!band.empty())
+            {
+                pixelBudget -= static_cast<double>(band.width()) * band.height();
+                if (pixelBudget < 0)
+                {
+                    return false;
+                }
+                bands.push_back(band);
+            }
+            top = bottom;
+        }
+
+        for (const IntRect& band : bands)
+        {
+            const FloatRect clipped = FloatRect::intersection(band.toFloat(), bounds);
+            prepareForEffect(band.width(), band.height(), false);
+            prepareEdgeBuckets(clipped, 0.5f);
+            rasterizeFill(clipped, 0.0f, rule);
+            compositeLinearGradient(target.subView(clipped), startPoint, endPoint, stops, mask.data(), m_maskStride);
+        }
+        return true;
+    }
+
+    // Solid colors and vertical gradients blend as the rows are walked. A tilted linear
+    // gradient can use a smaller coverage mask for each band of a four-edged fill.
     bool RasterBuffers::fillPath(const PixelView& target, const Brush& brush,
         const Matrix3x2* brushTransform, const FillRule rule, const FloatRect& bounds)
     {
@@ -745,7 +813,7 @@ namespace ClaFi::Graphics::Cpu
                 };
                 if (axis.x != 0.0f)
                 {
-                    return false;
+                    return fillGradientBands(target, bounds, rule, startPoint, endPoint, brushArg.stops);
                 }
 
                 const float lenSq = axis.x * axis.x + axis.y * axis.y;

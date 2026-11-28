@@ -56,7 +56,7 @@ namespace ClaFi::Graphics::Cpu
             float glowSpreadScale = 1.0f,
             bool useOwnMask = true
         );
-        // Fills what a path covers as its rows are walked, rather than through a mask.
+        // Draws a fill directly or in narrow bands when its brush and edges allow it.
         [[nodiscard]] bool fillPath(
             const PixelView& target,
             const Brush& brush,
@@ -80,6 +80,8 @@ namespace ClaFi::Graphics::Cpu
         std::vector<BakedPathPoint> m_bakedPointsCache;
     private:
         void compositeSolid(const PixelView&, Color color);
+        [[nodiscard]] bool fillGradientBands(const PixelView& target, const FloatRect& bounds,
+            FillRule rule, FloatPoint startPoint, FloatPoint endPoint, std::span<const GradientStop> stops);
         static void buildGradientRamp(std::span<const GradientStop> stops, ColorAsUint* ramp);
 
         // The coverage of a fill row by row, eight pixels at a time, handed to the sink.

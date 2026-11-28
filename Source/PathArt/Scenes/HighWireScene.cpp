@@ -165,6 +165,26 @@ namespace ClaFi::PathArt
             };
         }
 
+        struct AvenueCamera
+        {
+            float advance;
+
+            [[nodiscard]] float projectDepth(float depth) const;
+        };
+
+        float AvenueCamera::projectDepth(const float depth) const
+        {
+            if (advance == 0 || depth <= k_tunnelDepth)
+            {
+                return depth;
+            }
+            // Depth is inverse distance. Match the fixed bridge backdrop at the tunnel mouth.
+            // The near plane bounds geometry that already extends beyond the viewport.
+            constexpr float k_nearPlaneDistance{ .20f };
+            const float distance = std::max(1 / depth - advance, k_nearPlaneDistance);
+            return (1 - advance * k_tunnelDepth) / distance;
+        }
+
         struct Avenue
         {
             SceneFrame frame;
@@ -173,6 +193,7 @@ namespace ClaFi::PathArt
             float height;
             float horizon;
             float cameraDrop;
+            AvenueCamera camera;
             float roadHalfWidth;
             float scale;
 
@@ -209,19 +230,23 @@ namespace ClaFi::PathArt
             const float width = viewportWidth / scale;
             const float height = viewportHeight / scale;
             const float roadHalfWidth = std::min(width * .205f, 174.0f);
-            const float cameraDrop = position == CameraPosition::TheAvenue ? .13f * height : 0;
-            const float horizon = height * .645f + cameraDrop;
+            const bool streetView = position == CameraPosition::TheAvenue;
+            const float rooftopHorizon = height * .645f;
+            const float horizon = streetView ? height - .55f * roadHalfWidth : rooftopHorizon;
+            const float cameraDrop = horizon - rooftopHorizon;
+            const AvenueCamera camera{ streetView ? .54f / k_crosswalkMiddle : 0.0f };
             FloatRect viewport = FloatRect::FromDimensions({ width * (k_viewLeft - .5f), height * k_viewTop },
                 { width * k_viewFraction, height * k_viewFraction });
             float sceneScale = scale / k_viewFraction;
-            if (position == CameraPosition::TheAvenue)
+            if (streetView)
             {
-                const float crossingHalfWidth = roadHalfWidth * k_crosswalkMiddle;
-                sceneScale = std::min(viewportWidth / (3.15f * crossingHalfWidth),
-                    viewportHeight / (1.85f * crossingHalfWidth));
+                const float crossingDepth = camera.projectDepth(k_crosswalkMiddle);
+                const float crossingHalfWidth = roadHalfWidth * crossingDepth;
+                sceneScale = std::min(viewportWidth / (2.58f * crossingHalfWidth),
+                    viewportHeight / (1.48f * crossingHalfWidth));
                 const FloatPoint viewSize = { viewportWidth / sceneScale, viewportHeight / sceneScale };
-                const float crossingY = std::lerp(horizon, height, k_crosswalkMiddle);
-                viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);
+                const float crossingY = std::lerp(horizon, height, crossingDepth);
+                viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .73f * viewSize.y }, viewSize);
             }
             // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
             const FloatRect sceneryBounds = cameraBounds(viewport).inflated(1 / sceneScale);
@@ -229,7 +254,7 @@ namespace ClaFi::PathArt
                 * Matrix3x2::Scale(sceneScale)
                 * Matrix3x2::Translation(-viewport.left, -viewport.top);
             return {
-                frame.within(view), sceneryBounds, width * 0.5f, height, horizon, cameraDrop, roadHalfWidth, sceneScale
+                frame.within(view), sceneryBounds, width * 0.5f, height, horizon, cameraDrop, camera, roadHalfWidth, sceneScale
             };
         }
 
@@ -274,12 +299,13 @@ namespace ClaFi::PathArt
             bool hasCellTower;
             bool hasTvAntenna;
 
-            [[nodiscard]] FloatPoint wallPoint(float horizon, float depth, float elevation, float setback) const;
+            [[nodiscard]] FloatPoint wallPoint(const Avenue&, float depth, float elevation, float setback) const;
         };
 
-        FloatPoint Building::wallPoint(const float horizon, const float depth, const float elevation, const float setback) const
+        FloatPoint Building::wallPoint(const Avenue& avenue, const float depth, const float elevation, const float setback) const
         {
-            return { side * (curb + setback) * depth, horizon + elevation * depth };
+            const float scale = avenue.camera.projectDepth(depth);
+            return { side * (curb + setback) * scale, avenue.horizon + elevation * scale };
         }
 
         void forEachBuilding(const Avenue& avenue, const float farDepth, const float nearDepth,
@@ -322,8 +348,9 @@ namespace ClaFi::PathArt
                             : building.hasTvAntenna ? k_atticHeight + k_tvAntennaHeight : k_chimneyHeight;
                         const float overhang = std::max(k_shopSignProjection + 12,
                             building.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
-                        if (wallBack * (building.curb - overhang) <= sideLimit
-                            && avenue.horizon + wallBack * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
+                        const float backScale = avenue.camera.projectDepth(wallBack);
+                        if (backScale * (building.curb - overhang) <= sideLimit
+                            && avenue.horizon + backScale * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
                         {
                             visit(building);
                         }
@@ -338,10 +365,12 @@ namespace ClaFi::PathArt
             float y = avenue.horizon - 27;
             forEachBuilding(avenue, 0, std::numeric_limits<float>::infinity(), [&](const Building& building) {
                 const float distance = x * building.side;
-                if (distance >= building.curb * building.back
-                    && distance <= (building.curb + building.faceWidth) * building.front)
+                const float backScale = avenue.camera.projectDepth(building.back);
+                const float frontScale = avenue.camera.projectDepth(building.front);
+                if (distance >= building.curb * backScale
+                    && distance <= (building.curb + building.faceWidth) * frontScale)
                 {
-                    const float depth = std::min(distance / building.curb, building.front);
+                    const float depth = std::min(distance / building.curb, frontScale);
                     y = std::min(y, avenue.horizon + (building.roof - k_atticHeight) * depth);
                 }
             });
@@ -521,7 +550,7 @@ namespace ClaFi::PathArt
             const float height = avenue.height;
             const float road = avenue.roadHalfWidth;
             const float padding = maxCameraTravel({ 2 * avenue.halfWidth, height }) * k_viewFraction;
-            const float bottom = height + padding;
+            const float bottom = std::max(height, avenue.sceneryBounds.bottom) + padding;
             const float bottomDepth = (bottom - base) / (height - base);
             const float halfAsphalt = bottomDepth * (road + padding + road * padding / (height - base));
             fillBox(avenue.frame, { -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bottom },
@@ -571,40 +600,43 @@ namespace ClaFi::PathArt
             const float height = avenue.height;
             const float road = avenue.roadHalfWidth;
             const float backDepth = avenue.tunnelBackDepth();
-            PixelPath markings;
+            const Brush roadPaint = avenue.pavementGradient(0xFFCEA88C, 0xFF786E74);
+            PixelPath dash;
             for (int lane = -2; lane <= 2; ++lane)
             {
                 const float edge = road * lane / 3;
                 for (float depth = 0.06f; depth < 1.12f; depth *= 1.19f)
                 {
-                    const float nearDepth = lane == 0 ? depth * 1.19f : depth * 1.07f;
+                    const float nearDepth = avenue.camera.projectDepth(lane == 0 ? depth * 1.19f : depth * 1.07f);
                     if (nearDepth <= backDepth)
                     {
                         continue;
                     }
-                    const float markDepth = std::max(depth, backDepth);
+                    const float markDepth = std::max(avenue.camera.projectDepth(depth), backDepth);
                     const float farY = base + (height - base) * markDepth;
                     const float nearY = base + (height - base) * nearDepth;
-                    addQuad(markings, { edge * markDepth, farY }, { (edge + 1.6f) * markDepth, farY },
+                    dash.clear();
+                    addQuad(dash, { edge * markDepth, farY }, { (edge + 1.6f) * markDepth, farY },
                         { (edge + 1.6f) * nearDepth, nearY }, { edge * nearDepth, nearY });
+                    fillShape(ground, dash, roadPaint);
                 }
             }
-            PixelPath litCrosswalk;
+            const Brush crossingPaint = SolidColor{ k_crosswalkPaint };
             for (const float depth : { k_signalCrossingDepth, 0.52f, 0.89f })
             {
-                PixelPath& stripes = depth == k_signalCrossingDepth ? litCrosswalk : markings;
+                const float farDepth = avenue.camera.projectDepth(depth);
+                const float nearDepth = avenue.camera.projectDepth(depth * (1 + k_crosswalkDepthSpan));
+                const float farY = base + (height - base) * farDepth;
+                const float nearY = base + (height - base) * nearDepth;
+                PixelPath stripes;
                 for (int stripe = -8; stripe < 8; ++stripe)
                 {
                     const float x = road * stripe / 8;
-                    const float farY = base + (height - base) * depth;
-                    const float nearDepth = depth * (1 + k_crosswalkDepthSpan);
-                    const float nearY = base + (height - base) * nearDepth;
-                    addQuad(stripes, { x * depth, farY }, { (x + road / 17) * depth, farY },
+                    addQuad(stripes, { x * farDepth, farY }, { (x + road / 17) * farDepth, farY },
                         { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
                 }
+                fillShape(ground, stripes, depth == k_signalCrossingDepth ? crossingPaint : roadPaint);
             }
-            fillShape(ground, markings, avenue.pavementGradient(0xFFCEA88C, 0xFF786E74));
-            fillShape(ground, litCrosswalk, SolidColor{ k_crosswalkPaint });
         }
 
         void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
@@ -617,8 +649,9 @@ namespace ClaFi::PathArt
             for (const int side : { -1, 1 })
             {
                 const auto point = [&](const float depth, const float offset, const float elevation) {
-                    return FloatPoint{ side * offset * depth,
-                        avenue.horizon + (avenue.height - avenue.horizon - elevation) * depth };
+                    const float scale = avenue.camera.projectDepth(depth);
+                    return FloatPoint{ side * offset * scale,
+                        avenue.horizon + (avenue.height - avenue.horizon - elevation) * scale };
                 };
                 const auto addStrip = [&](PixelPath& path, const float innerOffset, const float innerHeight,
                     const float outerOffset, const float outerHeight) {
@@ -653,7 +686,8 @@ namespace ClaFi::PathArt
             const float road = avenue.roadHalfWidth;
             drawRoadMarks(avenue, ground);
             drawCurbs(avenue, ground);
-            const auto lightPavement = [&](const float depth, const float offset, const float width, const float length, const Color light) {
+            const auto lightPavement = [&](const float roadDepth, const float offset, const float width, const float length, const Color light) {
+                const float depth = avenue.camera.projectDepth(roadDepth);
                 const float radiusX = width * road * depth;
                 const float radiusY = length * (height - base) * depth;
                 const float y = std::lerp(base, height, depth);
@@ -785,7 +819,7 @@ namespace ClaFi::PathArt
             lightTube(accent, 0xFFFFCA7B);
         }
 
-        void drawStorefront(const SceneFrame& frame, const Building& building, const auto& wall,
+        void drawStorefront(const Avenue& avenue, const SceneFrame& frame, const Building& building, const auto& wall,
             const float ground, const float story, const int shopFloors, const Color streetPaint, const Color endPaint,
             const Color endGlass, const Color displayLight, const Color awningStripe)
         {
@@ -849,16 +883,17 @@ namespace ClaFi::PathArt
                 fillShape(frame, stripes, SolidColor{ awningStripe });
             }
             const float signDepth = depthAt(.84f);
-            drawNeonShopSign(frame, building, signDepth,
+            drawNeonShopSign(frame, building, avenue.camera.projectDepth(signDepth),
                 wall(signDepth, ground - (shopFloors - .13f) * story, -k_shopSignProjection));
         }
 
-        void drawTvAntenna(const SceneFrame& frame, const Building& building, const float horizon, const Color metal)
+        void drawTvAntenna(const SceneFrame& frame, const Building& building, const Avenue& avenue, const Color metal)
         {
             const float depth = std::lerp(building.back, building.front, .60f);
             const float ridge = building.roof - k_atticHeight;
-            const FloatPoint base = building.wallPoint(horizon, depth, ridge, 5);
-            const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(depth));
+            const FloatPoint base = building.wallPoint(avenue, depth, ridge, 5);
+            const float scale = avenue.camera.projectDepth(depth);
+            const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale));
             const int antennaSeed = building.hasCellTower ? k_lowRoofBuilding : building.index;
             const float mastHeight = k_tvAntennaHeight - 6 - 5 * pseudoRandom(antennaSeed, 13);
             const float heading = k_turn * pseudoRandom(antennaSeed, 25);
@@ -875,9 +910,9 @@ namespace ClaFi::PathArt
             const float entryDepth = std::lerp(building.back, building.front,
                 std::lerp(.10f, .94f, pseudoRandom(antennaSeed, 19)));
             const FloatPoint roofEntry = cableRoute > .67f
-                ? building.wallPoint(horizon, building.front, building.roof - k_chimneyHeight + 1, 19.5f)
-                : building.wallPoint(horizon, entryDepth, ridge, 5);
-            const FloatPoint entry = (roofEntry - base) * (1 / depth);
+                ? building.wallPoint(avenue, building.front, building.roof - k_chimneyHeight + 1, 19.5f)
+                : building.wallPoint(avenue, entryDepth, ridge, 5);
+            const FloatPoint entry = (roofEntry - base) * (1 / scale);
             FloatPoint cableStart = boomAt(-5);
             PixelPath lead;
             lead.moveTo(cableStart);
@@ -1082,9 +1117,10 @@ namespace ClaFi::PathArt
             const auto& inAir, const Color plumage)
         {
             const auto perch = [&](const float depth, const float height, const float setback, const float size) {
-                const FloatPoint feet = building.wallPoint(avenue.horizon, depth, building.roof - height, setback);
+                const FloatPoint feet = building.wallPoint(avenue, depth, building.roof - height, setback);
+                const float scale = avenue.camera.projectDepth(depth);
                 return frame.within(Matrix3x2::Translation(feet)
-                    * Matrix3x2::Scale(-building.side * depth * size, depth * size));
+                    * Matrix3x2::Scale(-building.side * scale * size, scale * size));
             };
             const auto drawDormerBird = [&](const int bay) {
                 const float depth = dormerDepth(building, bay);
@@ -1110,7 +1146,7 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawDormers(const SceneFrame& frame, const Building& building, const float horizon, const Color wall,
+        void drawDormers(const SceneFrame& frame, const Building& building, const Avenue& avenue, const Color wall,
                          const Color sideWall, const Color slate, const Color sunlitSlate, const Color atticInterior)
         {
             constexpr float k_faceHalfWidth{ .82f };
@@ -1123,7 +1159,7 @@ namespace ClaFi::PathArt
                 const float halfDepth = std::min(k_dormerHalfWidth * depth / (building.curb + 1),
                     .12f * (building.front - building.back));
                 const auto at = [&](float along, float height, float setback = 1.0f) {
-                    return building.wallPoint(horizon, depth + along * halfDepth, building.roof - height, setback);
+                    return building.wallPoint(avenue, depth + along * halfDepth, building.roof - height, setback);
                 };
                 const FloatPoint ridge = at(0, k_dormerRidgeHeight);
                 const FloatPoint backRidge = at(0, k_dormerRidgeHeight, 5);
@@ -1193,9 +1229,9 @@ namespace ClaFi::PathArt
                 return;
             }
             const float depth = dormerDepth(building, bay);
-            const FloatPoint center = building.wallPoint(avenue.horizon, depth, building.roof - 5.8f, 1);
+            const FloatPoint center = building.wallPoint(avenue, depth, building.roof - 5.8f, 1);
             const SceneFrame eyes = avenue.frame.within(Matrix3x2::Translation(center + layerShift * (1 / avenue.scale))
-                * Matrix3x2::Scale(depth));
+                * Matrix3x2::Scale(avenue.camera.projectDepth(depth)));
             for (const float side : { -1.0f, 1.0f })
             {
                 const FloatPoint eye = { side * .78f + building.side * .16f, 0 };
@@ -1214,13 +1250,13 @@ namespace ClaFi::PathArt
         {
             const float riverDepth = (avenue.height - avenue.horizon) * avenue.tunnelBackDepth();
             const float lot = k_skylineSpacing[1];
-            const FloatPoint farEave = building.wallPoint(avenue.horizon, building.back, building.roof, 0);
-            const FloatPoint nearEave = building.wallPoint(avenue.horizon, building.front, building.roof, 0);
+            const FloatPoint farEave = building.wallPoint(avenue, building.back, building.roof, 0);
+            const FloatPoint nearEave = building.wallPoint(avenue, building.front, building.roof, 0);
             // One view of the water spans the receding facade, so the tower shadow continues between panes.
             const FloatPoint along = (farEave - nearEave) * (1 / (3 * lot));
             const FloatPoint origin = nearEave + along * lot;
             const SceneFrame reflection = frame.within(Matrix3x2{
-                .a = along.x, .b = along.y, .d = building.front * (lowestSill - building.roof) / riverDepth,
+                .a = along.x, .b = along.y, .d = avenue.camera.projectDepth(building.front) * (lowestSill - building.roof) / riverDepth,
                 .e = origin.x, .f = origin.y
             });
             frame.canvas.pushClip(panes, &frame.toCanvas);
@@ -1244,7 +1280,7 @@ namespace ClaFi::PathArt
             const auto& [side, index, back, front, curb, roof, faceWidth, hasCellTower, hasTvAntenna] = building;
             const float ground = avenue.height - avenue.horizon;
             const auto wall = [&](const float depth, const float elevation, const float setback = 0.0f) {
-                return building.wallPoint(avenue.horizon, depth, elevation, setback);
+                return building.wallPoint(avenue, depth, elevation, setback);
             };
             const float shade = std::min(front * 0.92f, 1.0f);
             const Color stone = Color::between(0xFF8E6568, 0xFFD8A17D, pseudoRandom(index, 2.5f));
@@ -1311,7 +1347,7 @@ namespace ClaFi::PathArt
             const Color displayLight = Color::between(shopLight, inAir(shopLight), .50f);
             fillShape(frame, sideWall, SolidColor{ shadow.withOpacity(streetShade) });
             fillShape(frame, frontWall, SolidColor{ shadow.withOpacity(k_endShade) });
-            drawStorefront(frame, building, wall, ground, story, shopFloors, Color::between(shopPaint, shadow, streetShade),
+            drawStorefront(avenue, frame, building, wall, ground, story, shopFloors, Color::between(shopPaint, shadow, streetShade),
                 Color::between(shopPaint, shadow, k_endShade), endGlass, displayLight, Color::between(trimHighlight, shadow, streetShade));
             for (int floor = 0; floor < upperFloors; ++floor)
             {
@@ -1416,7 +1452,7 @@ namespace ClaFi::PathArt
             if (hasCellTower)
             {
                 const FloatPoint base = wall(front, roof - k_atticHeight, faceWidth * k_cellTowerSetback);
-                const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(front));
+                const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(avenue.camera.projectDepth(front)));
                 drawCellTower(tower, shadedMaterial(0xFF554B53), shadedMaterial(0xFFABA09A));
                 for (const FloatPoint panelTop : { k_cellTowerLeftPanel.topCenter(), k_cellTowerRightPanel.topCenter() })
                 {
@@ -1426,7 +1462,7 @@ namespace ClaFi::PathArt
             }
             if (hasTvAntenna)
             {
-                drawTvAntenna(frame, building, avenue.horizon, charcoal);
+                drawTvAntenna(frame, building, avenue, charcoal);
             }
             PixelPath attic;
             addQuad(attic, wall(back, roof), wall(front, roof), wall(front, roof - k_atticHeight, 5),
@@ -1447,27 +1483,28 @@ namespace ClaFi::PathArt
                 const float nearEnd = std::lerp(back, front, (balconyBay + .82f) / 5);
                 const Color sideColor = Color::between(masonry, shadow, streetShade);
                 drawIronBalcony(frame, wall(farEnd, sill, -2), wall(nearEnd, sill, -2),
-                    std::midpoint(farEnd, nearEnd), sillStone, Color::between(sideColor, charcoal, .65f));
+                    avenue.camera.projectDepth(std::midpoint(farEnd, nearEnd)), sillStone, Color::between(sideColor, charcoal, .65f));
             }
-            drawDormers(frame, building, avenue.horizon, Color::between(masonry, shadow, streetShade),
+            drawDormers(frame, building, avenue, Color::between(masonry, shadow, streetShade),
                 Color::between(masonry, shadow, k_endShade), Color::between(slate, ledgeColor, .14f),
                 Color::between(slate, ledgeColor, .36f), endGlass);
         }
 
         void drawCellTowerWires(const Avenue& avenue, const FloatPoint sway, const Building& mast, const Building& nearer)
         {
-            const float mastDepth = k_buildingDepths[k_cellTowerLayer];
+            const float mastDepth = avenue.camera.projectDepth(k_buildingDepths[k_cellTowerLayer]);
+            const float nearRoofDepth = avenue.camera.projectDepth(k_buildingDepths[k_cellTowerLayer + 1]);
             const FloatPoint shift = sway * (1 / avenue.scale);
             const SceneFrame frame = avenue.frame.within(Matrix3x2::Translation(shift * (k_horizonParallax + mastDepth)));
-            const FloatPoint base = mast.wallPoint(avenue.horizon, mast.front, mast.roof - k_atticHeight,
+            const FloatPoint base = mast.wallPoint(avenue, mast.front, mast.roof - k_atticHeight,
                 mast.faceWidth * k_cellTowerSetback);
-            const FloatPoint chimney = nearer.wallPoint(avenue.horizon, nearer.front, nearer.roof - 8, 19.5f)
-                + shift * (k_buildingDepths[k_cellTowerLayer + 1] - mastDepth);
-            const FloatPoint dormer = mast.wallPoint(avenue.horizon, std::midpoint(mast.back, mast.front),
+            const FloatPoint chimney = nearer.wallPoint(avenue, nearer.front, nearer.roof - 8, 19.5f)
+                + shift * (nearRoofDepth - mastDepth);
+            const FloatPoint dormer = mast.wallPoint(avenue, std::midpoint(mast.back, mast.front),
                 mast.roof - k_atticHeight, 3.5f);
             PixelPath wires;
             const auto addWire = [&](const FloatPoint joint, const FloatPoint anchor, const float firstDrop, const float secondDrop) {
-                const FloatPoint start = base + joint * mast.front;
+                const FloatPoint start = base + joint * avenue.camera.projectDepth(mast.front);
                 wires.moveTo(start);
                 wires.cubicTo({ std::lerp(start.x, anchor.x, 1.0f / 3), std::lerp(start.y, anchor.y, firstDrop) },
                     { std::lerp(start.x, anchor.x, 2.0f / 3), std::lerp(start.y, anchor.y, secondDrop) }, anchor);
@@ -1476,7 +1513,7 @@ namespace ClaFi::PathArt
             addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
             const Color wire = softenNearBuildingColor(0xFF362F3B, mast.front);
             const Color shadedWire = Color::between(wire, k_cityShadow, avenueShadeAtDepth(mast.front));
-            strokeShape(frame, wires, SolidColor{ shadedWire.withOpacity(.85f) }, .32f * mast.front);
+            strokeShape(frame, wires, SolidColor{ shadedWire.withOpacity(.85f) }, .32f * avenue.camera.projectDepth(mast.front));
         }
 
         float carLength(const bool bus, const float depth)
@@ -1967,9 +2004,10 @@ namespace ClaFi::PathArt
                 }
                 const float onCurb = std::clamp((std::abs(person.roadOffset) - 1) * 40, 0.0f, 1.0f);
                 const float curbHeight = onCurb * k_curbHeightFraction * avenue.roadHalfWidth;
-                const float x = person.roadOffset * avenue.roadHalfWidth * person.depth;
-                const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, person.depth);
-                const float scale = person.depth * avenue.roadHalfWidth / k_roadHalfWidth
+                const float depth = avenue.camera.projectDepth(person.depth);
+                const float x = person.roadOffset * avenue.roadHalfWidth * depth;
+                const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, depth);
+                const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth
                     * (.60f + .03f * (person.index % 5));
                 const SceneFrame figure = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
                 fillOval(figure, { .7f * person.roadOffset, 1.2f }, 1.8f, 2.6f,
@@ -1990,12 +2028,13 @@ namespace ClaFi::PathArt
             const float farDepth = std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
             const float nearDepth = layer + 1 < k_buildingDepths.size()
                 ? std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]) : std::numeric_limits<float>::infinity();
-            for (const float depth : k_streetLampDepths)
+            for (const float lampDepth : k_streetLampDepths)
             {
-                if (depth < farDepth || depth >= nearDepth)
+                if (lampDepth < farDepth || lampDepth >= nearDepth)
                 {
                     continue;
                 }
+                const float depth = avenue.camera.projectDepth(lampDepth);
                 const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
                 const float y = std::lerp(avenue.horizon, avenue.height - k_curbHeightFraction * avenue.roadHalfWidth, depth);
                 for (const int side : { -1, 1 })
@@ -2067,9 +2106,10 @@ namespace ClaFi::PathArt
             constexpr float k_top{ -46 };
             constexpr float k_bottom{ -40.5f };
             constexpr int k_braceCount{ 24 };
-            const float scale = k_signalDepth * avenue.roadHalfWidth / k_roadHalfWidth;
+            const float depth = avenue.camera.projectDepth(k_signalDepth);
+            const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
             const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
-            const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, k_signalDepth);
+            const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, depth);
             const SceneFrame gantry = ground.within(Matrix3x2::Translation(0, y) * Matrix3x2::Scale(scale));
             const SolidColor steel{ 0xFF544B50 };
             const SolidColor rim{ 0xFF827270 };
@@ -2269,11 +2309,20 @@ namespace ClaFi::PathArt
                     {
                         return;
                     }
-                    const float y = avenue.horizon + (avenue.height - avenue.horizon) * depth;
-                    const float x = (laneX + 9 * (pseudoRandom(index, 6) - 0.5f)) * depth;
-                    const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
+                    const float projectedDepth = avenue.camera.projectDepth(depth);
+                    const float y = avenue.horizon + (avenue.height - avenue.horizon) * projectedDepth;
+                    const float x = (laneX + 9 * (pseudoRandom(index, 6) - 0.5f)) * projectedDepth;
+                    const float scale = projectedDepth * avenue.roadHalfWidth / k_roadHalfWidth;
+                    const float lengthFraction = carLength(bus, depth) * bodyScale;
+                    const float farBumper = depth * (1 - lengthFraction);
+                    const float lengthScale = avenue.camera.advance == 0 ? 1.0f
+                        : (projectedDepth - avenue.camera.projectDepth(farBumper)) / (projectedDepth * lengthFraction);
+                    if (lengthScale <= 0)
+                    {
+                        return;
+                    }
                     const SceneFrame car = ground.within(Matrix3x2::Translation(x, y)
-                        * Matrix3x2::Scale(scale) * lanePerspective);
+                        * Matrix3x2::Scale(scale) * lanePerspective * Matrix3x2::Scale(1, lengthScale));
                     drawCar(car, k_paint[index % k_paint.size()], bus, approaching, depth, deferredLamps);
                 });
             }
@@ -2295,7 +2344,7 @@ namespace ClaFi::PathArt
             float distanceToHorizon;
             float sideways;
 
-            [[nodiscard]] bool reachesBuilding(const Building& building) const;
+            [[nodiscard]] bool reachesBuilding(float backDepth) const;
             [[nodiscard]] float castX(float x, float reach) const;
         };
 
@@ -2307,10 +2356,10 @@ namespace ClaFi::PathArt
         {
         }
 
-        bool BridgeShadow::reachesBuilding(const Building& building) const
+        bool BridgeShadow::reachesBuilding(const float backDepth) const
         {
             const float nearDepth = k_tunnelDepth * (1 + k_railHeight / distanceToHorizon);
-            return building.back >= k_tunnelDepth && building.back < nearDepth;
+            return backDepth >= k_tunnelDepth && backDepth < nearDepth;
         }
 
         float BridgeShadow::castX(const float x, const float reach) const
@@ -2391,9 +2440,11 @@ namespace ClaFi::PathArt
                     (depth / k_tunnelDepth - 1) * projection.distanceToHorizon };
             };
             const float wallHeight = (avenue.height - avenue.horizon - building.roof) / projection.scale;
-            const FloatPoint back = foot(building.back, 0);
-            const FloatPoint corner = foot(building.front, 0);
-            const FloatPoint end = foot(building.front, building.faceWidth);
+            const float backDepth = avenue.camera.projectDepth(building.back);
+            const float frontDepth = avenue.camera.projectDepth(building.front);
+            const FloatPoint back = foot(backDepth, 0);
+            const FloatPoint corner = foot(frontDepth, 0);
+            const FloatPoint end = foot(frontDepth, building.faceWidth);
             std::vector<FloatPoint> polygon;
             std::vector<FloatPoint> clipped;
             polygon.reserve(8);
@@ -2423,8 +2474,8 @@ namespace ClaFi::PathArt
                     shadow.close();
                 }
             };
-            addFace(back, corner, wallHeight * building.back, wallHeight * building.front);
-            addFace(corner, end, wallHeight * building.front, wallHeight * building.front);
+            addFace(back, corner, wallHeight * backDepth, wallHeight * frontDepth);
+            addFace(corner, end, wallHeight * frontDepth, wallHeight * frontDepth);
             fillShape(bridge, shadow, SolidColor{ k_bridgeWallShade });
         }
 
@@ -3417,7 +3468,7 @@ namespace ClaFi::PathArt
                 : std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]);
             const BridgeShadow projection{ avenue };
             forEachBuilding(avenue, farDepth, nearDepth, [&](const Building& building) {
-                if (!projection.reachesBuilding(building))
+                if (!projection.reachesBuilding(avenue.camera.projectDepth(building.back)))
                 {
                     drawBuilding(avenue, avenue.frame, building);
                 }
@@ -3436,7 +3487,7 @@ namespace ClaFi::PathArt
             const SceneFrame bridge = avenue.frame.within(Matrix3x2::Translation(0, base)
                 * Matrix3x2::Scale(projection.scale));
             forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
-                if (projection.reachesBuilding(building))
+                if (projection.reachesBuilding(avenue.camera.projectDepth(building.back)))
                 {
                     drawBuilding(avenue, avenue.frame, building);
                     drawBuildingShadow(avenue, bridge, projection, building);
@@ -3661,7 +3712,7 @@ namespace ClaFi::PathArt
         });
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
-            const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
+            const FloatPoint layerShift = citySway * (k_horizonParallax + street.camera.projectDepth(k_buildingDepths[layer]));
             city.buildings[layer].draw(frame, layerShift);
             if (layer == k_cellTowerLayer + 1)
             {
