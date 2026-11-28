@@ -55,11 +55,14 @@ namespace ClaFi::PathArt
     // A choice a scene offers beside its look: its name and its options' names. See PathArt
     export struct SceneChoice
     {
+        using DrawIcon = void(*)(Graphics::Canvas&, const FloatRect&);
+
         std::wstring_view name;
         std::span<const std::wstring_view> options;
         std::wstring_view tooltip{};
         std::span<const std::wstring_view> optionTooltips{};
         bool showOnCanvas{};
+        std::span<const DrawIcon> optionIcons{};
 
         [[nodiscard]] constexpr std::wstring_view tooltipFor(const std::size_t option) const
         {

@@ -21,18 +21,22 @@ namespace ClaFi::PathArt
     {
         constexpr float k_turn{ 2 * std::numbers::pi_v<float> };
 
+        void drawRooftopsIcon(Canvas&, const FloatRect&);
+        void drawStreetIcon(Canvas&, const FloatRect&);
+
         constexpr auto k_cameraSwayOptions = enumNames(CameraSway{});
         constexpr auto k_cameraPositions = enumNames(CameraPosition{});
         constexpr std::array<std::wstring_view, 2> k_cameraPositionTooltips{
             L"Watch the tightrope walker from the rooftops.", L"Watch the crosswalk from street level."
         };
+        constexpr std::array k_cameraPositionIcons{ drawRooftopsIcon, drawStreetIcon };
         constexpr std::size_t k_cameraSwayChoice{ 0 };
         constexpr std::size_t k_cameraPositionChoice{ 1 };
         constexpr std::array k_choices{
             SceneChoice{ L"Camera sway", k_cameraSwayOptions,
                 L"Adds subtle camera motion. Turn it off if you experience motion sickness." },
             SceneChoice{ .name = L"Camera position", .options = k_cameraPositions,
-                .optionTooltips = k_cameraPositionTooltips, .showOnCanvas = true }
+                .optionTooltips = k_cameraPositionTooltips, .showOnCanvas = true, .optionIcons = k_cameraPositionIcons }
         };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
         constexpr std::wstring_view k_cameraPositionNode{ L"CameraPosition" };
@@ -102,6 +106,7 @@ namespace ClaFi::PathArt
         constexpr std::size_t k_signalBuildingLayer{ 1 };
         constexpr std::array<float, 8> k_streetLampDepths{ .101f, .126f, .158f, .201f, .345f, .47f, .67f, .96f };
         constexpr Color k_streetLampLight{ 0xFFFFD59A };
+        constexpr Color k_crosswalkPaint{ 0xFFD4CCBE };
         constexpr Color k_crosswalkLight{ 0xFFEAF4FF };
         constexpr float k_crosswalkLampOffset{ .48f }; // in road half-widths
         constexpr float k_crosswalkLightHalfWidth{ .76f }; // in road half-widths
@@ -596,7 +601,7 @@ namespace ClaFi::PathArt
                 }
             }
             fillShape(ground, markings, avenue.pavementGradient(0xFFCEA88C, 0xFF786E74));
-            fillShape(ground, litCrosswalk, SolidColor{ 0xFFD4CCBE });
+            fillShape(ground, litCrosswalk, SolidColor{ k_crosswalkPaint });
         }
 
         void drawCurbs(const Avenue& avenue, const SceneFrame& ground, const LinearGradient& bridgeShade)
@@ -1880,12 +1885,76 @@ namespace ClaFi::PathArt
             return std::min(1.0f, lightFrom(-k_crosswalkLampOffset) + lightFrom(k_crosswalkLampOffset));
         }
 
-        void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, const StreetCrowd& crowd,
-            const float farDepth, const float nearDepth, const std::size_t doorwayLayer = 0)
+        void drawPedestrian(const SceneFrame& figure, const Pedestrian& person)
         {
             constexpr std::array<Color, 8> k_coats{ 0xFF375057, 0xFF894B43, 0xFF474257, 0xFF926B48,
                 0xFF4F5B6F, 0xFF693E4A, 0xFF53584F, 0xFFAB8C76 };
             constexpr std::array<Color, 4> k_heads{ 0xFF42353D, 0xFF6E5048, 0xFF3D3238, 0xFF8D6A56 };
+            const float contrast = std::min(.47f + 1.45f * person.depth, 1.0f);
+            const float illumination = crosswalkIllumination(person);
+            const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
+            const auto surfaceColor = [&](const Color color, const float exposure) {
+                const Color hazedColor = Color::between(0xFF9A796E, color, contrast);
+                const Color shaded = Color::between(hazedColor, k_cityShadow, shade);
+                return Color::between(shaded, k_crosswalkLight, exposure * illumination).withOpacity(person.opacity);
+            };
+            const bool inProfile = person.crossingDirection != 0;
+            const float stepX = person.stride * (inProfile ? 1.85f : .35f);
+            const float stepY = person.stride * (inProfile ? .25f : .85f);
+            PixelPath legs;
+            legs.moveTo(-.6f - stepX, -stepY);
+            legs.lineTo(-.6f, -3.8f);
+            legs.moveTo(.6f, -3.8f);
+            legs.lineTo(.6f + stepX, stepY);
+            strokeShape(figure, legs, SolidColor{ surfaceColor(0xFF413B45, .07f) }, 1.05f);
+            const float bob = .28f * std::abs(person.stride);
+            const float shoulder = inProfile ? 1.20f : 1.55f;
+            const Color coat = k_coats[person.index % k_coats.size()];
+            const Color hem = surfaceColor(coat, .12f);
+            Brush coatBrush = SolidColor{ hem };
+            if (illumination > 0)
+            {
+                coatBrush = LinearGradient::Simple({ 0, -7.0f + bob }, { 0, -2.9f + bob }, surfaceColor(coat, .48f), hem);
+            }
+            fillRoundedBox(figure, { -shoulder, -7.0f + bob, shoulder, -2.9f + bob }, 1.15f, coatBrush);
+            PixelPath sleeves;
+            for (const int side : { -1, 1 })
+            {
+                sleeves.moveTo(side * .65f * shoulder, -6.05f + bob);
+                sleeves.lineTo(side * (shoulder - .8f * stepX), -3.95f + bob - side * .4f * stepY);
+            }
+            strokeShape(figure, sleeves, SolidColor{ surfaceColor(Color::between(coat, 0xFF3D353E, .23f), .24f) }, 1.0f);
+            fillOval(figure, { .46f * person.crossingDirection, -7.8f + bob }, 1.18f, 1.35f,
+                SolidColor{ surfaceColor(k_heads[person.index % k_heads.size()], .44f) });
+        }
+
+        void drawStreetIcon(Canvas& canvas, const FloatRect& bounds)
+        {
+            if (bounds.empty())
+                return;
+            const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 13);
+            const SceneFrame group = frame.within(Matrix3x2::Translation(frame.width * .5f, frame.height * .5f)
+                * Matrix3x2::Scale(frame.unit));
+            PixelPath stripes;
+            for (int stripe = -2; stripe <= 2; ++stripe)
+            {
+                const float farX = 1.9f * stripe + .4f;
+                const float nearX = 2.4f * stripe - .4f;
+                addQuad(stripes, { farX - .45f, 2.5f }, { farX + .45f, 2.5f },
+                    { nearX + .64f, 5.7f }, { nearX - .64f, 5.7f });
+            }
+            drawGlow(group, { 0, 4.1f }, 2.3f, k_crosswalkLight.withOpacity(.42f), .36f);
+            strokeShape(group, stripes, SolidColor{ k_crosswalkLight.withOpacity(.30f) }, .5f);
+            fillShape(group, stripes, LinearGradient::Simple({ 0, 2.5f }, { 0, 5.7f }, k_crosswalkPaint, k_crosswalkLight));
+            drawPedestrian(group.within(Matrix3x2::Translation(-2.7f, 2.9f) * Matrix3x2::Scale(.92f)),
+                { .index = 1, .roadOffset = -.90f, .depth = k_signalCrossingDepth, .stride = .78f, .crossingDirection = 1 });
+            drawPedestrian(group.within(Matrix3x2::Translation(2.3f, 4.1f)),
+                { .index = 4, .roadOffset = .85f, .depth = k_signalCrossingDepth, .stride = -.82f, .crossingDirection = -1 });
+        }
+
+        void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, const StreetCrowd& crowd,
+            const float farDepth, const float nearDepth, const std::size_t doorwayLayer = 0)
+        {
             for (const Pedestrian& person : crowd)
             {
                 if (person.doorwayLayer != doorwayLayer || person.opacity == 0
@@ -1900,44 +1969,9 @@ namespace ClaFi::PathArt
                 const float scale = person.depth * avenue.roadHalfWidth / k_roadHalfWidth
                     * (.60f + .03f * (person.index % 5));
                 const SceneFrame figure = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
-                const float contrast = std::min(.47f + 1.45f * person.depth, 1.0f);
-                const float illumination = crosswalkIllumination(person);
-                const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
-                const auto surfaceColor = [&](const Color color, const float exposure) {
-                    const Color hazedColor = Color::between(0xFF9A796E, color, contrast);
-                    const Color shaded = Color::between(hazedColor, k_cityShadow, shade);
-                    return Color::between(shaded, k_crosswalkLight, exposure * illumination).withOpacity(person.opacity);
-                };
                 fillOval(figure, { .7f * person.roadOffset, 1.2f }, 1.8f, 2.6f,
                     SolidColor{ Color{ 0xFF55454A }.withOpacity(.28f * person.opacity) });
-                const bool inProfile = person.crossingDirection != 0;
-                const float stepX = person.stride * (inProfile ? 1.85f : .35f);
-                const float stepY = person.stride * (inProfile ? .25f : .85f);
-                PixelPath legs;
-                legs.moveTo(-.6f - stepX, -stepY);
-                legs.lineTo(-.6f, -3.8f);
-                legs.moveTo(.6f, -3.8f);
-                legs.lineTo(.6f + stepX, stepY);
-                strokeShape(figure, legs, SolidColor{ surfaceColor(0xFF413B45, .07f) }, 1.05f);
-                const float bob = .28f * std::abs(person.stride);
-                const float shoulder = inProfile ? 1.20f : 1.55f;
-                const Color coat = k_coats[person.index % k_coats.size()];
-                const Color hem = surfaceColor(coat, .12f);
-                Brush coatBrush = SolidColor{ hem };
-                if (illumination > 0)
-                {
-                    coatBrush = LinearGradient::Simple({ 0, -7.0f + bob }, { 0, -2.9f + bob }, surfaceColor(coat, .48f), hem);
-                }
-                fillRoundedBox(figure, { -shoulder, -7.0f + bob, shoulder, -2.9f + bob }, 1.15f, coatBrush);
-                PixelPath sleeves;
-                for (const int side : { -1, 1 })
-                {
-                    sleeves.moveTo(side * .65f * shoulder, -6.05f + bob);
-                    sleeves.lineTo(side * (shoulder - .8f * stepX), -3.95f + bob - side * .4f * stepY);
-                }
-                strokeShape(figure, sleeves, SolidColor{ surfaceColor(Color::between(coat, 0xFF3D353E, .23f), .24f) }, 1.0f);
-                fillOval(figure, { .46f * person.crossingDirection, -7.8f + bob }, 1.18f, 1.35f,
-                    SolidColor{ surfaceColor(k_heads[person.index % k_heads.size()], .44f) });
+                drawPedestrian(figure, person);
             }
         }
 
@@ -3323,6 +3357,22 @@ namespace ClaFi::PathArt
             drawDress(torso, angle, lean, pose, neckline, pass, seconds);
         }
 
+        void drawRooftopsIcon(Canvas& canvas, const FloatRect& bounds)
+        {
+            if (bounds.empty())
+            {
+                return;
+            }
+            const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 164);
+            const SceneFrame figure = frame.within(Matrix3x2::Translation(frame.width * 0.5f,
+                frame.height * 0.5f + frame.unit * 68) * Matrix3x2::Scale(frame.unit));
+            fillDisc(figure, { 0, -64 }, 65, SolidColor{ 0xFFFFCC8D });
+            const WirePass pass;
+            WalkerPose pose = pass.poseAt(0);
+            pose.standing = 1;
+            drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1);
+        }
+
         void drawSky(const Avenue& avenue)
         {
             const SceneFrame& sky = avenue.frame;
@@ -3471,23 +3521,16 @@ namespace ClaFi::PathArt
 
     void HighWireScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
-        if (bounds.empty())
-        {
-            return;
-        }
-        const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 164);
-        const SceneFrame figure = frame.within(Matrix3x2::Translation(frame.width * 0.5f,
-            frame.height * 0.5f + frame.unit * 68) * Matrix3x2::Scale(frame.unit));
-        fillDisc(figure, { 0, -64 }, 65, SolidColor{ 0xFFFFCC8D });
-        const WirePass pass;
-        WalkerPose pose = pass.poseAt(0);
-        pose.standing = 1;
-        drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1);
+        drawRooftopsIcon(canvas, bounds);
     }
 
     SceneReadoutColors HighWireScene::readoutColors() const
     {
-        return { .field = 0xFF7C5260, .series = 0xFF533B50, .ink = 0xFF382C39 };
+        if (m_city.position == CameraPosition::TheAvenue)
+        {
+            return { .field = 0xFF352932, .series = 0xFFFFD9AC, .ink = 0xFFFFF6E8 };
+        }
+        return { .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 };
     }
 
     void HighWireScene::prepare(const SceneParams& params)

@@ -8,6 +8,7 @@ import ClaFi.PathArt.ThemeBlend;
 import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 import ClaFi.Diagnostic.Benchmark;
+import ClaFi.Controls.Button;
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.TextItems;
@@ -38,6 +39,82 @@ namespace MillScene_App
     namespace
     {
         constexpr std::array<std::optional<bool>, 3> k_lightningChoices{ std::nullopt, true, false };
+
+        constexpr FixedSize k_canvasRadioSize{ 96.0f, 28.0f };
+
+        template<typename Base>
+        class CanvasChoiceButton : public Base
+        {
+        public:
+            using Base::Base;
+        public:
+            void setColors(const PathArt::SceneReadoutColors&);
+        protected:
+            void paintSurface(PaintEvent& event) override { this->paintIconLayer(event); }
+            void paintFrame(PaintEvent&) override;
+            void paintChildFrame(PaintEvent&) override;
+            DrawTextResult drawText(PaintEvent&, const FloatRect& bounds, const Text& caption) override;
+        private:
+            PathArt::SceneReadoutColors m_colors{};
+            Text m_outlineText{};
+        };
+
+        template<typename Base>
+        void CanvasChoiceButton<Base>::setColors(const PathArt::SceneReadoutColors& colors)
+        {
+            m_colors = colors;
+            const TextAlign align = this->viewMode() == ButtonViewMode::TopCenterIcon ? TextAlign::Center : TextAlign::Left;
+            this->setTextFormat(TextFormat{ align, colors.ink });
+            m_outlineText = Text{ ColoredText{ colors.field.withOpacity(.80f), this->text().plainText() } };
+            this->invalidate();
+        }
+
+        template<typename Base>
+        void CanvasChoiceButton<Base>::paintFrame(PaintEvent& event)
+        {
+            const float width = event.borderWidth();
+            if (width <= 0.0f)
+                return;
+            FloatRect bounds = event.surfaceBounds();
+            bounds.inflate(-.5f * width);
+            const float emphasis = std::max(event.hotFactor(), event.focusedFactor());
+            const Color color = m_colors.series.withOpacity(std::lerp(.36f, 1.0f, emphasis));
+            event.canvas().drawRoundedRectangle(bounds, event.radius(), event.radius(), color, width);
+        }
+
+        template<typename Base>
+        void CanvasChoiceButton<Base>::paintChildFrame(PaintEvent& event)
+        {
+            if (&event.control() != this->indicator())
+            {
+                Base::paintChildFrame(event);
+                return;
+            }
+            const FloatPoint center = event.center();
+            const float stroke = event.scaleF(1.5f);
+            const float radius = .5f * std::min(event.width(), event.height());
+            event.canvas().fillCircle(center, radius, m_colors.field.withOpacity(.18f + .30f * this->hotFactor()));
+            const float ringRadius = radius - .5f * stroke;
+            event.canvas().drawCircle(center, ringRadius, m_colors.field, stroke + event.scaleF(1.5f));
+            event.canvas().drawCircle(center, ringRadius, m_colors.series, stroke);
+            if (const float selected = this->selectedFactor())
+            {
+                event.canvas().fillCircle(center, .5f * radius * selected, m_colors.ink);
+            }
+        }
+
+        template<typename Base>
+        DrawTextResult CanvasChoiceButton<Base>::drawText(PaintEvent& event, const FloatRect& bounds, const Text& caption)
+        {
+            const float edge = event.scaleF(.65f);
+            for (const FloatPoint offset : { FloatPoint{ -edge, 0 }, { edge, 0 }, { 0, -edge }, { 0, edge } })
+            {
+                FloatRect outlineBounds = bounds;
+                outlineBounds.offset(offset);
+                Base::drawText(event, outlineBounds, m_outlineText);
+            }
+            return Base::drawText(event, bounds, caption);
+        }
 
         [[nodiscard]] Text themeDefaultText(const std::wstring_view value)
         {
@@ -114,8 +191,19 @@ namespace MillScene_App
         m_paintTimer.start();
     }
 
+    void MillSceneForm::applySceneColors()
+    {
+        m_readoutColors = sceneAt(m_shownScene).readoutColors();
+        m_fpsChart.setColors(m_readoutColors.field, m_readoutColors.series, mutedReadoutInk());
+        for (const auto& refresh : m_refreshCanvasChoices)
+        {
+            refresh();
+        }
+    }
+
     void MillSceneForm::buildCanvasChoices()
     {
+        m_refreshCanvasChoices.clear();
         m_canvasChoices.clearControls();
         PathArt::Scene& scene = sceneAt(m_shownScene);
         const std::span<const PathArt::SceneChoice> choices = scene.choices();
@@ -126,9 +214,37 @@ namespace MillScene_App
             {
                 continue;
             }
+            if (choice.options.size() == 2 && choice.optionIcons.size() == 2
+                && choice.optionIcons[0] && choice.optionIcons[1])
+            {
+                auto& button = m_canvasChoices.add<CanvasChoiceButton<Button>>(
+                    ButtonViewMode::TopCenterIcon, IconSize{ 52.0f, 52.0f }, FixedSize{ 112.0f, 82.0f },
+                    Padding{ 3.0f }, Spacing{ 3.0f }, HorizontalTextAnchor::Center, WordWrap::No);
+                const auto destination = [&scene, index]() -> std::size_t {
+                    return scene.chosenOption(index) == 0 ? 1 : 0;
+                };
+                button.onDrawIcon([choice, destination](DrawIconEvent& event) {
+                    choice.optionIcons[destination()](event.canvas(), event.iconRect());
+                });
+                button.onClick([this, sceneIndex = m_shownScene, index, destination](ClickEvent&) {
+                    pickOption(sceneIndex, index, destination());
+                });
+                m_refreshCanvasChoices.emplace_back([this, &button, choice, destination]() {
+                    const std::size_t option = destination();
+                    button.text() = Text{ choice.options[option] };
+                    button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
+                    button.setColors(m_readoutColors);
+                });
+                continue;
+            }
             for (std::size_t option = 0; option != choice.options.size(); ++option)
             {
-                RadioButton& button = m_canvasChoices.add<RadioButton>(Text{ choice.options[option] });
+                auto& button = m_canvasChoices.add<CanvasChoiceButton<RadioButton>>(
+                    Text{ choice.options[option] }, k_canvasRadioSize, Spacing{ 8.0f }, IndicatorStyle::Custom);
+                m_refreshCanvasChoices.emplace_back([this, &button]() {
+                    button.setColors(m_readoutColors);
+                    button.invalidateState();
+                });
                 button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
                 button.onGetState([&scene, index, option](GetStateEvent& event) {
                     event.state.selected = scene.chosenOption(index) == option;

@@ -348,8 +348,9 @@ namespace MillScene_App
         EventRepeater m_paintTimer;
 
         StackPanel& m_canvasChoices{ m_scenePanel.createBody<StackPanel>(
-            Orientation::Vertical, HorizontalAlign::Left, VerticalAlign::Top, UiElement::Section
+            Orientation::Vertical, HorizontalAlign::Left, VerticalAlign::Top
         ) };
+        std::vector<std::function<void()>> m_refreshCanvasChoices;
         StackPanel& m_infoBar{ m_scenePanel.createRightBar<StackPanel>(
             Orientation::Vertical
             ) };
@@ -804,13 +805,6 @@ void MillSceneForm::pickScene(const std::size_t index)
     showPick(m_menuScenePicker, previous, index);
 }
 
-// Asked again when another scene is shown, and when a theme is picked or tried on.
-void MillSceneForm::applySceneColors()
-{
-    m_readoutColors = sceneAt(m_shownScene).readoutColors();
-    m_fpsChart.setColors(m_readoutColors.field, m_readoutColors.series, mutedReadoutInk());
-}
-
 Color MillSceneForm::mutedReadoutInk() const
 {
     return m_readoutColors.ink.withOpacity(k_mutedInkOpacity);
@@ -924,10 +918,7 @@ void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t c
     scene.chooseOption(choiceIndex, option);
     if (sceneIndex == m_shownScene && scene.choices()[choiceIndex].showOnCanvas)
     {
-        for (const ControlPtr& button : m_canvasChoices.controls())
-        {
-            button->invalidateState();
-        }
+        applySceneColors();
         m_scenePanel.invalidate();
     }
     m_benchmark.reset();

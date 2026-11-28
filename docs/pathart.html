@@ -242,11 +242,16 @@ scene.wearTheme(themeIndex);</code></pre>
             <p><code>--scene "High Wire"</code> opens a city avenue at sunset. <strong>She</strong>, the
             default camera position, shows the tightrope walker above the traffic. <strong>They</strong>
             gives a closer view of pedestrians and traffic at the crosswalk. Switch cameras in the scene
-            options or with the radio buttons at the upper left of the canvas. Under <strong>Camera sway</strong> in the scene
+            options or with the button at the upper left of the canvas. On the rooftops it shows
+            <strong>They</strong> beneath two pedestrians on glowing crosswalk stripes. At street level it
+            shows <strong>She</strong> beneath the tightrope walker.
+            Under <strong>Camera sway</strong> in the scene
             options, choose Off for a steady view or Low, Medium, or High for increasing camera
             motion. The default is Medium.</p>
             <p>Set <code>SceneChoice::tooltip</code> to show a shared hint, or supply individual hints in <code>optionTooltips</code>.
-            Set <code>SceneChoice::showOnCanvas</code> to offer its options on the canvas as well.</p>
+            Set <code>SceneChoice::showOnCanvas</code> to offer its options on the canvas as well.
+            A choice with two options can supply a drawing for each in <code>optionIcons</code>.
+            MillScene then shows one button with the icon and tooltip of the destination.</p>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>.</p>
             <p>The weather settings apply to both the Mill and the Chase. In Weather effects,
