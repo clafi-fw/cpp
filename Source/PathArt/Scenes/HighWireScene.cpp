@@ -53,6 +53,8 @@ namespace ClaFi::PathArt
         constexpr float k_riverReflection{ .84f };
         constexpr Color k_wallShadow{ 0xFF3F3A50 };
         constexpr float k_chimneyHeight{ 17 };
+        constexpr float k_tvAntennaHeight{ 28 };
+        constexpr float k_tvAntennaHalfSpan{ 15 };
         constexpr float k_cellTowerHeight{ 75 };
         constexpr float k_cellTowerSetback{ .36f };
         constexpr std::size_t k_cellTowerLayer{ 3 };
@@ -193,6 +195,7 @@ namespace ClaFi::PathArt
             float roof;
             float faceWidth;
             bool hasCellTower;
+            bool hasTvAntenna;
 
             [[nodiscard]] FloatPoint wallPoint(float horizon, float depth, float elevation, float setback) const;
         };
@@ -233,11 +236,14 @@ namespace ClaFi::PathArt
                             .curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6)),
                             .roof = 67 - 183 * pseudoRandom(index, 8.7f),
                             .faceWidth = 125 + 80 * pseudoRandom(index, 11),
-                            .hasCellTower = side < 0 && i == 6
+                            .hasCellTower = side < 0 && i == 6,
+                            .hasTvAntenna = pseudoRandom(index, 150) < .40f
                         };
                         // Rooftop fixtures can enter the frame before the walls.
-                        const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight : k_chimneyHeight;
-                        if (wallBack * (building.curb - k_dormerHalfWidth) <= sideLimit
+                        const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight
+                            : building.hasTvAntenna ? k_atticHeight + k_tvAntennaHeight : k_chimneyHeight;
+                        const float overhang = building.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth;
+                        if (wallBack * (building.curb - overhang) <= sideLimit
                             && avenue.horizon + wallBack * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
                         {
                             visit(building);
@@ -639,6 +645,57 @@ namespace ClaFi::PathArt
             }
         }
 
+        void drawTvAntenna(const SceneFrame& frame, const Building& building, const float horizon, const Color metal)
+        {
+            const float depth = std::lerp(building.back, building.front, .60f);
+            const float ridge = building.roof - k_atticHeight;
+            const FloatPoint base = building.wallPoint(horizon, depth, ridge, 5);
+            const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(depth));
+            const float mastHeight = k_tvAntennaHeight - 6 - 5 * pseudoRandom(building.index, 13);
+            const float heading = k_turn * pseudoRandom(building.index, 25);
+            const float across = std::cos(heading);
+            const float away = std::sin(heading);
+            constexpr float k_depthForeshortening = .42f;
+            const FloatPoint boomDirection = { across, -k_depthForeshortening * away };
+            const FloatPoint rodDirection = { -away, -k_depthForeshortening * across };
+            const auto boomAt = [&](const float distance) {
+                return FloatPoint{ 0, -mastHeight } + boomDirection * distance;
+            };
+
+            const float cableRoute = pseudoRandom(building.index, 26);
+            const float entryDepth = std::lerp(building.back, building.front,
+                std::lerp(.10f, .94f, pseudoRandom(building.index, 19)));
+            const FloatPoint roofEntry = cableRoute > .67f
+                ? building.wallPoint(horizon, building.front, building.roof - k_chimneyHeight + 1, 19.5f)
+                : building.wallPoint(horizon, entryDepth, ridge, 5);
+            const FloatPoint entry = (roofEntry - base) * (1 / depth);
+            FloatPoint cableStart = boomAt(-5);
+            PixelPath lead;
+            lead.moveTo(cableStart);
+            if (cableRoute < .33f)
+            {
+                const FloatPoint mastClip = { 0, -.48f * mastHeight };
+                lead.quadTo({ cableStart.x, mastClip.y + 2 }, mastClip);
+                cableStart = mastClip;
+            }
+            const float slack = std::lerp(3.0f, 15.0f, pseudoRandom(building.index, 21));
+            lead.quadTo(FloatPoint::between(cableStart, entry, .5f) + FloatPoint{ 0, slack }, entry);
+
+            const SolidColor steel = { metal };
+            strokeShape(antenna, lead, steel, .43f);
+            drawSegment(antenna, { 0, 0 }, boomAt(0), steel, 1.15f);
+            drawSegment(antenna, boomAt(-11), boomAt(12), steel, .85f);
+            PixelPath elements;
+            for (int rod = 0; rod < 5; ++rod)
+            {
+                const FloatPoint center = boomAt(-10.5f + rod * 5.5f);
+                const FloatPoint tip = rodDirection * (8.0f - rod * 1.04f);
+                elements.moveTo(center - tip);
+                elements.lineTo(center + tip);
+            }
+            strokeShape(antenna, elements, steel, .70f);
+        }
+
         void drawCellTower(const SceneFrame& tower, const Color steel, const Color panel)
         {
             constexpr float k_baseHalfWidth = 17.5f;
@@ -977,7 +1034,7 @@ namespace ClaFi::PathArt
 
         void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
         {
-            const auto& [side, index, back, front, curb, roof, faceWidth, hasCellTower] = building;
+            const auto& [side, index, back, front, curb, roof, faceWidth, hasCellTower, hasTvAntenna] = building;
             const float ground = avenue.height - avenue.horizon;
             const auto wall = [&](const float depth, const float elevation, const float setback = 0.0f) {
                 return building.wallPoint(avenue.horizon, depth, elevation, setback);
@@ -1109,6 +1166,10 @@ namespace ClaFi::PathArt
                 const FloatPoint base = wall(front, roof - k_atticHeight, faceWidth * k_cellTowerSetback);
                 const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(front));
                 drawCellTower(tower, inAir(0xFF554B53), inAir(0xFFABA09A));
+            }
+            else if (hasTvAntenna)
+            {
+                drawTvAntenna(frame, building, avenue.horizon, charcoal);
             }
             PixelPath attic;
             addQuad(attic, wall(back, roof), wall(front, roof), wall(front, roof - k_atticHeight, 5),
