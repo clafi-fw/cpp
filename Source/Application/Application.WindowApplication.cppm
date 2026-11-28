@@ -370,16 +370,16 @@ namespace ClaFi
         Text message{};
         message << L"Version ";
         message << updates.newerVersion();
-        message << L" is available - you have ";
+        message << L" is available (you have ";
         message << m_context.version();
-        message << L".";
+        message << L").";
         m_updateNotice = notices().post(Notice{
             .icon = MessageIcon::Information,
             .title = L"Update available",
             .message = std::move(message),
             .answers = {
                 NoticeAnswer{
-                    .caption = L"Visit",
+                    .caption = L"View update",
                     .run = [address](ClickEvent& event) {
                         event.appContext().openLink(address, &event.form, event.stamp);
                     },

@@ -1372,12 +1372,12 @@ void MillSceneForm::addBackendLines(Menu& list)
                     event.placement = TooltipPlacement::Right;
                     if (useGpu)
                     {
-                        event.text << L"Render on the GPU." << k_endLine;
-                        event.text << L"Subpixel text antialiasing is available.";
+                        event.text << L"Use hardware-accelerated rendering on your graphics card." << k_endLine;
+                        event.text << L"Supports subpixel text antialiasing.";
                     }
                     else
                     {
-                        event.text << L"Render on the CPU." << k_endLine;
+                        event.text << L"Use software rendering on your processor." << k_endLine;
                         event.text << L"Subpixel text antialiasing is not supported.";
                     }
                 }

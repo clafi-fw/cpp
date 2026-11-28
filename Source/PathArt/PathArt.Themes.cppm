@@ -7,14 +7,14 @@ export import :SummerSunset;
 export import :PaperSketch;
 export import :GoldenHour;
 export import :SaharaHeat;
-export import :WarmOrangeFall;
+export import :WarmAutumn;
 export import :WinterFrost;
 export import :ArcticDawn;
 export import :VintageNoir;
 export import :ToxicWaste;
 export import :SteampunkAdventure;
 export import :MagicForest;
-export import :NeonCityNight;
+export import :NeonMetropolis;
 export import :CyberpunkNight;
 export import :UnderwaterRealm;
 export import :LunarEclipse;
@@ -42,7 +42,7 @@ namespace ClaFi::PathArt::Themes {
         PaperSketch{},
         GoldenHour{},
         SaharaHeat{},
-        WarmOrangeFall{},
+        WarmAutumn{},
 
         WinterFrost{},
         ArcticDawn{},
@@ -50,7 +50,7 @@ namespace ClaFi::PathArt::Themes {
         ToxicWaste{},
         SteampunkAdventure{},
         MagicForest{},
-        NeonCityNight{},
+        NeonMetropolis{},
         CyberpunkNight{},
 
         UnderwaterRealm{},

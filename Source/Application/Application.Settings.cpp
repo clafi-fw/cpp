@@ -156,16 +156,34 @@ namespace ClaFi
         const std::wstring_view systemPart = std::wstring_view{ folder }.substr(0, split);
         const std::wstring_view appPart = std::wstring_view{ folder }.substr(split);
 
-        const bool toDelete = purpose == FolderDisplayPurpose::ToDelete;
+        Text result{};
+        result << VSpace{ 8.0f } << L"\n" << TextIndent{ 12.0f };
+        if (purpose == FolderDisplayPurpose::ToCreate)
+        {
+            const auto linkedPathInInk = [&context](const std::filesystem::path& path, const Ink ink) {
+                TextPieces pieces = context.fileLink(path).pieces();
+                for (TextPiece& piece : pieces)
+                    piece.style.ink = ink;
+                return Text{ std::move(pieces) };
+            };
+            const Text linkedFolder = linkedPathInInk(folder, InkWell::spotInk());
+            const std::size_t appStart = linkedFolder.plainText().size() - appPart.size();
+            result << linkedFolder.selectedText({ appStart, appPart.size() });
+            if (!systemPart.empty())
+            {
+                result << ColoredText{ InkGrade::Muted, L"\nin " };
+                result << linkedPathInInk(systemPart, InkWell::textInk(InkGrade::Muted));
+            }
+            return result;
+        }
 
+        const bool toDelete = purpose == FolderDisplayPurpose::ToDelete;
         const Text systemWords{ ColoredText{
             InkGrade::Muted,
             toDelete ? L"\nfrom " : L"\nin ",
             systemPart
         } };
         Text path{ ColoredText{ InkWell::spotInk(), appPart } };
-        Text result{};
-        result << VSpace{ 8.0f } << L"\n" << TextIndent{ 12.0f };
         result << context.fileLink(folder, path, systemWords);
         return result;
     }
@@ -213,7 +231,7 @@ namespace ClaFi
         // The name stands as it is spelled.
         Text message{};
         message << context.appName();
-        message << L" will make a folder to store your settings:";
+        message << L" will create a folder to store your settings:";
         message << k_endLine;
         message << folderText(context, FolderDisplayPurpose::ToCreate);
 
@@ -374,7 +392,7 @@ namespace ClaFi
         ) },
         m_autoButton{ m_themeRow.add<ToolButton>(
             L"Auto",
-            TooltipText{ L"Follow the system's color mode" },
+            TooltipText{ L"Match your system's light or dark theme." },
             ButtonViewMode::IconOnly,
             k_themeIconSize,
             OnDrawIcon{ Icons::SunMoonIcon::draw },
@@ -417,7 +435,10 @@ namespace ClaFi
             MinSize{ k_sliderWidth, 0.0f },
             MaxSize{ k_sliderWidth, k_maxFloat },
             ScrollButtons::No,
-            TooltipText{ L"Scale the UI on top of the system scale" }
+            OnEvent{ [](AdjustTooltipEvent& event) {
+                event.header.caption = Text{ L"Interface scale" };
+                event.text << L"Adjust UI size on top of your system's display scaling.";
+            } }
         ) },
 #if CLAFI_TEXT_MOVING
         m_zAnimationRow{ m_interfaceGroup.add<StackPanel>(
@@ -446,12 +467,12 @@ namespace ClaFi
         // above and below is the theme's, which is what holds the row's height.
         m_alwaysOnTop{ m_interfaceGroup.add<CheckBox>(
             L"Always on top",
-            TooltipText{ L"Keep the ", params.appContext().appName(), L" window above other windows" },
+            TooltipText{ L"Keep the ", params.appContext().appName(), L" window above all other open windows." },
             Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
         ) },
         m_alwaysShowFocus{ m_interfaceGroup.add<CheckBox>(
             L"Always show focus",
-            TooltipText{ L"Show the focus ring on the control under the mouse too" },
+            TooltipText{ L"Show the focus ring even when using the mouse, instead of only during keyboard navigation." },
             Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
         ) },
         m_performanceSection{ m_options.addSection(L"Graphics backend") },
@@ -564,11 +585,11 @@ namespace ClaFi
         // **The two draw text differently**, and the choice is visible in it: the card antialiases
         // a glyph's edge across the color of the pixel, the CPU across its brightness alone.
         m_gpuBackend.onAdjustTooltip([](AdjustTooltipEvent& event) {
-            event.text << L"Render on the GPU." << k_endLine;
-            event.text << L"Subpixel text antialiasing is available.";
+            event.text << L"Use hardware-accelerated rendering on your graphics card." << k_endLine;
+            event.text << L"Supports subpixel text antialiasing.";
         });
         m_cpuBackend.onAdjustTooltip([](AdjustTooltipEvent& event) {
-            event.text << L"Render on the CPU." << k_endLine;
+            event.text << L"Use software rendering on your processor." << k_endLine;
             event.text << L"Subpixel text antialiasing is not supported.";
         });
         // **The section goes, not a choice disabled in it**: an application that named no GPU
@@ -606,9 +627,9 @@ namespace ClaFi
             }
             else
             {
-                event.text << L"Saves your settings, window position, and\n";
-                event.text << L"preferences between sessions.";
-            }        });
+                event.text << L"Save your settings, window position, and preferences between sessions.";
+            }
+        });
         // **Another page can make the folder** while this one stands in the menu - see
         // allowSettingsStorage - so the check re-reads whenever the folder comes or goes.
         m_configFolderConnection = ScopedEventConnection{
@@ -638,7 +659,7 @@ namespace ClaFi
             message,
             Icons::DeleteIcon::drawSettingsDelete
         };
-        dialog.add(DialogAnswer::Yes);
+        dialog.add(DialogAnswer::Yes).text() = Text{ L"Delete" };
         dialog.add(DialogAnswer::Cancel);
         if (dialog.execute() != DialogAnswer::Yes)
             return;

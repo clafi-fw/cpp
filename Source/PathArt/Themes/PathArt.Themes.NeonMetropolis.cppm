@@ -1,12 +1,12 @@
-export module ClaFi.PathArt.Themes :NeonCityNight;
+export module ClaFi.PathArt.Themes :NeonMetropolis;
 
 import ClaFi.PathArt.Types;
 
 namespace ClaFi::PathArt::Themes
 {
-    export struct NeonCityNight : SceneTheme {
-        constexpr NeonCityNight() : SceneTheme{
-            .name = L"Neon City Night",
+    export struct NeonMetropolis : SceneTheme {
+        constexpr NeonMetropolis() : SceneTheme{
+            .name = L"Neon Metropolis",
             .skyTop = 0xFF191970,           // Dark blue top sky (metropolis night sky)
             .skyBottom = 0xFF4B0082,        // Purple horizon (city glow)
             .sunDisk = 0xFFFF00FF,          // "Sun" core — magenta (neon sign)

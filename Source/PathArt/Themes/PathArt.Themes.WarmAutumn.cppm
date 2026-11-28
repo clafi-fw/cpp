@@ -1,12 +1,12 @@
-export module ClaFi.PathArt.Themes :WarmOrangeFall;
+export module ClaFi.PathArt.Themes :WarmAutumn;
 
 import ClaFi.PathArt.Types;
 
 namespace ClaFi::PathArt::Themes
 {
-    export struct WarmOrangeFall : SceneTheme {
-        constexpr WarmOrangeFall() : SceneTheme{
-            .name = L"Warm Orange Fall",
+    export struct WarmAutumn : SceneTheme {
+        constexpr WarmAutumn() : SceneTheme{
+            .name = L"Warm Autumn",
             .skyTop = 0xFFAFC4CE,
             .skyBottom = 0xFFF0C484,
             .sunDisk = 0xFFFFF4D8,

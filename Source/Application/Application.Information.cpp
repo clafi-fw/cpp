@@ -102,7 +102,7 @@ namespace ClaFi
         lastCheckRow.add<FlexSpacer>();
         m_checkAutomaticallyBox = &lastCheckRow.add<CheckBox>(
             L"Check automatically",
-            TooltipText{ L"Check for updates on start, at most once in 24 hours" },
+            TooltipText{ L"Check for updates on startup, at most once every 24 hours." },
             k_updateControlMinSize,
             VerticalAlign::Center
         );
@@ -118,7 +118,7 @@ namespace ClaFi
             event.state.selected = appContext().updateCheck().automatic();
         });
         // **The answer is kept in the config**, so turning it on where no settings folder exists
-        // asks for one first - the question Keep settings on this PC asks.
+        // asks for one first - the question Save settings on this PC asks.
         m_checkAutomaticallyBox->onClick([this](ClickEvent&) {
             UpdateCheck& updates = appContext().updateCheck();
             const bool turningOn = !updates.automatic();
@@ -231,7 +231,7 @@ namespace ClaFi
                 text << k_endLine;
                 text << k_endLine;
             }
-            text << StyledText{ TextStyles::SubHeading, L"Theme Compatibility" } << k_endLine;
+            text << StyledText{ TextStyles::SubHeading, L"Theme compatibility" } << k_endLine;
             const AppElementNames elements = context.appElements();
             if (elements.empty())
             {

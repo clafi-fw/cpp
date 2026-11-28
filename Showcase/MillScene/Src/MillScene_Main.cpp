@@ -80,7 +80,7 @@ namespace MillScene_App
         appContext().addInformation(
             L"The Earth scene is an artistic interpretation and is not meant to be geographically accurate.");
         appContext().addInformation(
-            L"Map data from Natural Earth (https://naturalearthdata.com).");
+            L"Map data from Natural Earth (https://naturalearthdata.com)");
         appContext().addInformation(
             L"Soft Hours pays tribute to Salvador Dal\u00ED\u2019s The Persistence of Memory (1931). "
             L"View the original at https://www.moma.org/collection/works/79018");
