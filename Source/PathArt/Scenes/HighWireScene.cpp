@@ -66,7 +66,10 @@ namespace ClaFi::PathArt
         constexpr float k_tvAntennaHalfSpan{ 15 };
         constexpr float k_cellTowerHeight{ 75 };
         constexpr float k_cellTowerSetback{ .36f };
+        const FloatRect k_cellTowerLeftPanel{ -8.2f, -66, -4.7f, -50 };
+        const FloatRect k_cellTowerRightPanel{ 4.4f, -68, 8.6f, -51.5f };
         constexpr std::size_t k_cellTowerLayer{ 3 };
+        constexpr int k_antennaBirdBuilding{ 68 };
         constexpr float k_dormerHalfWidth{ 4 };
         constexpr float k_dormerRidgeHeight{ 12.2f };
         constexpr float k_tunnelDarkY{ -36 };
@@ -754,10 +757,11 @@ namespace ClaFi::PathArt
             {
                 drawSegment(tower, { -6, y + 1 }, { 5.7f, y }, frameColor, 1.1f);
             }
-            fillRoundedBox(tower, { -8.2f, -66, -4.7f, -50 }, .8f, shadedMetal);
-            fillRoundedBox(tower, { -7.7f, -66, -5.6f, -50.4f }, .6f, SolidColor{ panel });
-            fillRoundedBox(tower, { 4.4f, -68, 8.6f, -51.5f }, .8f, shadedMetal);
-            fillRoundedBox(tower, { 5.1f, -68, 8.6f, -52 }, .6f, SolidColor{ panel });
+            fillRoundedBox(tower, k_cellTowerLeftPanel, .8f, shadedMetal);
+            fillRoundedBox(tower, { -7.7f, k_cellTowerLeftPanel.top, -5.6f, -50.4f }, .6f, SolidColor{ panel });
+            fillRoundedBox(tower, k_cellTowerRightPanel, .8f, shadedMetal);
+            fillRoundedBox(tower, { 5.1f, k_cellTowerRightPanel.top, k_cellTowerRightPanel.right, -52 },
+                .6f, SolidColor{ panel });
         }
 
         void drawCatHead(const SceneFrame& head, const Color coat, const bool drawFeatures = true)
@@ -922,6 +926,11 @@ namespace ClaFi::PathArt
             fillShape(bird, wing, SolidColor{ Color::between(plumage, 0xFFDAC0A1, .44f) });
         }
 
+        float dormerDepth(const Building& building, const int bay)
+        {
+            return std::lerp(building.back, building.front, (bay + .5f) / 3);
+        }
+
         void drawRooftopAnimals(const Avenue& avenue, const SceneFrame& frame, const Building& building,
             const auto& inAir, const Color plumage)
         {
@@ -931,7 +940,7 @@ namespace ClaFi::PathArt
                     * Matrix3x2::Scale(-building.side * depth * size, depth * size));
             };
             const auto drawDormerBird = [&](const int bay) {
-                const float depth = std::lerp(building.back, building.front, (bay + .5f) / 3);
+                const float depth = dormerDepth(building, bay);
                 drawPerchedBird(perch(depth, k_dormerRidgeHeight - .5f, 1, .93f), plumage);
             };
             constexpr int k_grayCatBuilding{ 69 };
@@ -943,7 +952,7 @@ namespace ClaFi::PathArt
                 drawRooftopCat(perch(building.front, k_atticHeight, 34, 1), inAir(0xFF754B44), false);
                 drawPerchedBird(perch(building.front, k_chimneyHeight, 19.5f, .85f), plumage);
             }
-            else if (building.index == k_grayCatBuilding - 1)
+            else if (building.index == k_antennaBirdBuilding)
             {
                 drawDormerBird(2);
             }
@@ -964,7 +973,7 @@ namespace ClaFi::PathArt
             constexpr float k_wallTop{ std::lerp(k_dormerRidgeHeight, k_atticHeight, k_faceHalfWidth) };
             for (int bay = 0; bay < 3; ++bay)
             {
-                const float depth = std::lerp(building.back, building.front, (bay + .5f) / 3);
+                const float depth = dormerDepth(building, bay);
                 const float halfDepth = std::min(k_dormerHalfWidth * depth / (building.curb + 1),
                     .12f * (building.front - building.back));
                 const auto at = [&](float along, float height, float setback = 1.0f) {
@@ -1014,6 +1023,34 @@ namespace ClaFi::PathArt
                 PixelPath jamb;
                 addQuad(jamb, at(-.47f, 8.1f), at(-.35f, 7.9f), at(-.35f, k_openingBase), at(-.47f, k_openingBase));
                 fillShape(frame, jamb, SolidColor{ Color::between(atticInterior, sideWall, .45f) });
+            }
+        }
+
+        float dormerEyeOpening(const float seconds)
+        {
+            for (const float start : { 15.1f, 15.55f, 33.7f })
+            {
+                const float elapsed = seconds - start;
+                if (elapsed >= 0 && elapsed < .28f)
+                {
+                    return 1 - smoothStep(0, .08f, elapsed) + smoothStep(.14f, .28f, elapsed);
+                }
+            }
+            return 1;
+        }
+
+        void drawDormerEyes(const Avenue& avenue, const Building& building, const FloatPoint layerShift,
+            const float opening)
+        {
+            const float depth = dormerDepth(building, 1);
+            const FloatPoint center = building.wallPoint(avenue.horizon, depth, building.roof - 5.8f, 1);
+            const SceneFrame eyes = avenue.frame.within(Matrix3x2::Translation(center + layerShift * (1 / avenue.scale))
+                * Matrix3x2::Scale(depth));
+            for (const float side : { -1.0f, 1.0f })
+            {
+                const FloatPoint eye = { side * .78f + building.side * .16f, 0 };
+                drawGlow(eyes, eye, .81f, Color(0xFFFFC451).withOpacity(.64f * opening));
+                fillOval(eyes, eye, .46f, .27f * opening, SolidColor{ 0xFFFFEBA2 }, -side * .16f * opening);
             }
         }
 
@@ -1209,6 +1246,11 @@ namespace ClaFi::PathArt
                 const FloatPoint base = wall(front, roof - k_atticHeight, faceWidth * k_cellTowerSetback);
                 const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(front));
                 drawCellTower(tower, inAir(0xFF554B53), inAir(0xFFABA09A));
+                for (const FloatPoint panelTop : { k_cellTowerLeftPanel.topCenter(), k_cellTowerRightPanel.topCenter() })
+                {
+                    const SceneFrame perch = tower.within(Matrix3x2::Translation(panelTop) * Matrix3x2::Scale(.85f));
+                    drawPerchedBird(perch, charcoal);
+                }
             }
             else if (hasTvAntenna)
             {
@@ -3017,6 +3059,7 @@ namespace ClaFi::PathArt
         }
         std::optional<Building> cellTower;
         std::optional<Building> nearerRoof;
+        std::optional<Building> antennaBirdRoof;
         forEachBuilding(street, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
             if (building.hasCellTower)
             {
@@ -3026,15 +3069,32 @@ namespace ClaFi::PathArt
             {
                 nearerRoof = building;
             }
+            else if (building.index == k_antennaBirdBuilding)
+            {
+                antennaBirdRoof = building;
+            }
             if (!useStreetLayers && projection.reachesBuilding(building))
             {
                 drawBuilding(street, ground, building);
                 drawBuildingShadow(street, bridge, projection, building);
             }
         });
+        const float eyeOpening = dormerEyeOpening(cycle * (2 * k_passSeconds));
         for (std::size_t layer = 1; layer < m_buildings.size(); ++layer)
         {
-            m_buildings[layer].draw(frame, citySway * (k_horizonParallax + k_buildingDepths[layer]));
+            const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
+            m_buildings[layer].draw(frame, layerShift);
+            if (layer == k_cellTowerLayer + 1 && eyeOpening > 0)
+            {
+                if (nearerRoof)
+                {
+                    drawDormerEyes(street, *nearerRoof, layerShift, eyeOpening);
+                }
+                if (antennaBirdRoof)
+                {
+                    drawDormerEyes(street, *antennaBirdRoof, layerShift, eyeOpening);
+                }
+            }
             drawPedestrians(street, ground, crowd, k_tunnelDepth, 1, layer);
             if (layer == k_signalBuildingLayer)
             {
