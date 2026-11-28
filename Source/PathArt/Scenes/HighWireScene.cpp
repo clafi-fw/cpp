@@ -101,9 +101,9 @@ namespace ClaFi::PathArt
             return std::lerp(distantShade, .57f, smoothStep(.16f, .50f, depth));
         }
 
-        FloatPoint cameraTravel(const FloatPoint size)
+        float maxCameraTravel(const FloatPoint size)
         {
-            return { std::min(.009f * size.x, .018f * size.y), .006f * std::min(size.x, size.y) };
+            return std::midpoint(std::min(.009f * size.x, .018f * size.y), .006f * std::min(size.x, size.y));
         }
 
         FloatRect cameraBounds(const FloatRect& viewport)
@@ -130,14 +130,15 @@ namespace ClaFi::PathArt
             const float height = viewport.height();
             const float shorter = std::min(width, height);
             const float focalLength = 1.25f * shorter * strength;
-            const float yaw = .009f * (.72f * std::sin(3 * phase + .25f) + .28f * std::sin(phase - .55f));
-            const float pitch = .005f * (.72f * std::sin(2 * phase - .55f) + .28f * std::sin(3 * phase + .8f));
+            constexpr float k_aimAmplitude{ .007f };
+            const float yaw = k_aimAmplitude * (.72f * std::sin(3 * phase + .25f) + .28f * std::sin(phase - .55f));
+            const float pitch = k_aimAmplitude * (.72f * std::sin(2 * phase - .55f) + .28f * std::sin(3 * phase + .8f));
             const float maxRoll = std::min(.005f, .015f * shorter / std::max(width, height)) * strength;
-            const FloatPoint travel = cameraTravel({ width, height }) * (.65f * strength);
+            const float travel = maxCameraTravel({ width, height }) * (.65f * strength);
             return {
                 { focalLength * std::tan(yaw), focalLength * std::tan(pitch) },
-                { travel.x * (.76f * std::sin(3 * phase) + .24f * std::sin(5 * phase)),
-                  travel.y * (.74f * std::sin(2 * phase - .6f) + .26f * std::sin(4 * phase + .4f)) },
+                { travel * (.75f * std::sin(3 * phase) + .25f * std::sin(5 * phase)),
+                  travel * (.75f * std::sin(2 * phase - .6f) + .25f * std::sin(4 * phase + .4f)) },
                 maxRoll * (.72f * std::sin(2 * phase + .18f) + .28f * std::sin(5 * phase - .65f))
             };
         }
@@ -483,15 +484,15 @@ namespace ClaFi::PathArt
             const float base = avenue.horizon;
             const float height = avenue.height;
             const float road = avenue.roadHalfWidth;
-            const FloatPoint padding = cameraTravel({ 2 * avenue.halfWidth, height }) * k_viewFraction;
-            const float bottom = height + padding.y;
+            const float padding = maxCameraTravel({ 2 * avenue.halfWidth, height }) * k_viewFraction;
+            const float bottom = height + padding;
             const float bottomDepth = (bottom - base) / (height - base);
-            const float halfAsphalt = bottomDepth * (road + padding.x + road * padding.y / (height - base));
-            fillBox(avenue.frame, { -avenue.halfWidth - padding.x, base, avenue.halfWidth + padding.x, bottom },
+            const float halfAsphalt = bottomDepth * (road + padding + road * padding / (height - base));
+            fillBox(avenue.frame, { -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bottom },
                 avenue.pavementGradient(0xFFB98B76, 0xFF201D2A));
             const float backDepth = avenue.tunnelBackDepth();
             const float bankY = std::lerp(base, height, backDepth);
-            fillBox(avenue.frame, { -avenue.halfWidth - padding.x, base, avenue.halfWidth + padding.x, bankY },
+            fillBox(avenue.frame, { -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bankY },
                 riverGradient(base, bankY));
             const SceneFrame river = avenue.frame.within(Matrix3x2::Translation(0, base));
             const float riverDepth = bankY - base;
