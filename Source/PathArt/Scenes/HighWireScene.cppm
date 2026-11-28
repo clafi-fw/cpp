@@ -45,6 +45,8 @@ namespace ClaFi::PathArt
         static void drawPavement(const SceneFrame&);
         static void drawBridgeFacades(const SceneFrame&);
     private:
+        struct WireWalk;
+
         struct StreetLayers
         {
             SceneLayer pavement{ drawPavement, SceneLayer::Sampling::Bilinear };
@@ -63,5 +65,6 @@ namespace ClaFi::PathArt
             SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 4); }, SceneLayer::Sampling::Bilinear }
         };
         std::optional<StreetLayers> m_gpuStreet{};
+        std::shared_ptr<const WireWalk> m_wireWalk{};
     };
 }
