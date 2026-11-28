@@ -21,8 +21,11 @@ namespace ClaFi::PathArt
     {
         constexpr float k_turn{ 2 * std::numbers::pi_v<float> };
 
-        constexpr std::array<std::wstring_view, 1> k_switches{ L"Camera sway" };
-        constexpr std::size_t k_cameraSwaySwitch{ 0 };
+        constexpr auto k_cameraSwayOptions = enumNames(CameraSway{});
+        constexpr std::array k_choices{
+            SceneChoice{ L"Camera sway", k_cameraSwayOptions,
+                L"Adds subtle camera motion. Turn it off if you experience motion sickness." }
+        };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
         constexpr float k_cameraMargin{ 1.0f / 32 };
         constexpr float k_viewFraction{ .70f };
@@ -88,17 +91,22 @@ namespace ClaFi::PathArt
             float roll;
         };
 
-        CameraPose cameraPose(const FloatRect& viewport, const float cycle)
+        CameraPose cameraPose(const FloatRect& viewport, const float cycle, const CameraSway sway)
         {
+            if (sway == CameraSway::Off)
+            {
+                return {};
+            }
+            const float strength = static_cast<float>(sway) / static_cast<float>(CameraSway::High);
             const float phase = k_turn * cycle;
             const float width = viewport.width();
             const float height = viewport.height();
             const float shorter = std::min(width, height);
-            const float focalLength = 1.25f * shorter;
+            const float focalLength = 1.25f * shorter * strength;
             const float yaw = .009f * (.72f * std::sin(3 * phase + .25f) + .28f * std::sin(phase - .55f));
             const float pitch = .005f * (.72f * std::sin(2 * phase - .55f) + .28f * std::sin(3 * phase + .8f));
-            const float maxRoll = std::min(.005f, .015f * shorter / std::max(width, height));
-            const FloatPoint travel = cameraTravel({ width, height }) * .65f;
+            const float maxRoll = std::min(.005f, .015f * shorter / std::max(width, height)) * strength;
+            const FloatPoint travel = cameraTravel({ width, height }) * (.65f * strength);
             return {
                 { focalLength * std::tan(yaw), focalLength * std::tan(pitch) },
                 { travel.x * (.76f * std::sin(3 * phase) + .24f * std::sin(5 * phase)),
@@ -2512,7 +2520,7 @@ namespace ClaFi::PathArt
         }
         const float cycle = fractionalPart(time.cycleTime);
         const SceneFrame view = SceneFrame::FromBounds(canvas, cameraBounds(bounds));
-        const CameraPose camera = m_cameraSway ? cameraPose(bounds, cycle) : CameraPose{};
+        const CameraPose camera = cameraPose(bounds, cycle, m_cameraSway);
         const FloatPoint center{ view.width * .5f, view.height * .5f };
         const SceneFrame frame = view.within(Matrix3x2::Translation(center + camera.aim)
             * Matrix3x2::Rotation(camera.roll) * Matrix3x2::Translation(-center.x, -center.y));
@@ -2600,36 +2608,27 @@ namespace ClaFi::PathArt
         canvas.popClip();
     }
 
-    std::span<const std::wstring_view> HighWireScene::switches() const
+    std::span<const SceneChoice> HighWireScene::choices() const
     {
-        return k_switches;
+        return k_choices;
     }
 
-    std::wstring_view HighWireScene::switchTooltip(const std::size_t index) const
+    std::size_t HighWireScene::chosenOption(const std::size_t choiceIndex) const
     {
-        if (index == k_cameraSwaySwitch)
+        if (choiceIndex >= k_choices.size())
         {
-            return L"Adds subtle camera motion. Turn it off if you experience motion sickness.";
+            noReach("HighWireScene offers no such choice");
         }
-        return {};
+        return static_cast<std::size_t>(m_cameraSway);
     }
 
-    bool HighWireScene::isSwitchOn(const std::size_t index) const
+    void HighWireScene::chooseOption(const std::size_t choiceIndex, const std::size_t option)
     {
-        if (index != k_cameraSwaySwitch)
+        if (choiceIndex >= k_choices.size() || option >= k_cameraSwayOptions.size())
         {
-            noReach("HighWireScene offers no such switch");
+            noReach("HighWireScene offers no such option");
         }
-        return m_cameraSway;
-    }
-
-    void HighWireScene::setSwitch(const std::size_t index, const bool on)
-    {
-        if (index != k_cameraSwaySwitch)
-        {
-            noReach("HighWireScene offers no such switch");
-        }
-        m_cameraSway = on;
+        m_cameraSway = static_cast<CameraSway>(option);
     }
 
     void HighWireScene::storeView(Dom::Section& view) const
@@ -2639,14 +2638,14 @@ namespace ClaFi::PathArt
 
     void HighWireScene::restoreView(const Dom::Section& view)
     {
-        m_cameraSway = (view / k_cameraSwayNode).get<bool>();
+        m_cameraSway = (view / k_cameraSwayNode).get<CameraSway>();
     }
 
     Dom::Dt::Section HighWireScene::viewSchema()
     {
         return Dom::Dt::Section{
             k_name,
-            Dom::Dt::Value{ k_cameraSwayNode, true }
+            Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway }
         };
     }
 

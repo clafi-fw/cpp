@@ -12,6 +12,19 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
+    enum class CameraSway
+    {
+        Off,
+        Low,
+        Medium,
+        High
+    };
+
+    constexpr auto enumNames(CameraSway)
+    {
+        return std::array<std::wstring_view, 4>{ L"Off", L"Low", L"Medium", L"High" };
+    }
+
     export class HighWireScene : public Scene
     {
     public:
@@ -20,10 +33,9 @@ namespace ClaFi::PathArt
         [[nodiscard]] SceneReadoutColors readoutColors() const override;
         void prepare(const SceneParams&) override;
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
-        [[nodiscard]] std::span<const std::wstring_view> switches() const override;
-        [[nodiscard]] std::wstring_view switchTooltip(std::size_t index) const override;
-        [[nodiscard]] bool isSwitchOn(std::size_t index) const override;
-        void setSwitch(std::size_t index, bool on) override;
+        [[nodiscard]] std::span<const SceneChoice> choices() const override;
+        [[nodiscard]] std::size_t chosenOption(std::size_t choiceIndex) const override;
+        void chooseOption(std::size_t choiceIndex, std::size_t option) override;
         void storeView(Dom::Section& view) const override;
         void restoreView(const Dom::Section& view) override;
         [[nodiscard]] static Dom::Dt::Section viewSchema();
@@ -32,7 +44,8 @@ namespace ClaFi::PathArt
         static void drawBuildings(const SceneFrame&, std::size_t layer);
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
-        bool m_cameraSway{ true };
+        static constexpr CameraSway k_defaultCameraSway{ CameraSway::Medium };
+        CameraSway m_cameraSway{ k_defaultCameraSway };
         SceneLayer m_sky{ drawSky, SceneLayer::Sampling::Bilinear };
         std::array<SceneLayer, 5> m_buildings{
             SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 0); }, SceneLayer::Sampling::Bilinear },

@@ -57,6 +57,7 @@ namespace ClaFi::PathArt
     {
         std::wstring_view name;
         std::span<const std::wstring_view> options;
+        std::wstring_view tooltip{};
     };
 
     // What a host's readout over a scene is drawn in: its chart and its text. See PathArt

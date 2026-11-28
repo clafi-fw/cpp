@@ -915,7 +915,10 @@ void MillSceneForm::pickLook(const std::size_t index)
 void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t choiceIndex,
     const std::size_t option)
 {
-    sceneAt(sceneIndex).chooseOption(choiceIndex, option);
+    PathArt::Scene& scene = sceneAt(sceneIndex);
+    scene.chooseOption(choiceIndex, option);
+    m_benchmark.reset();
+    storeSceneView(scene);
 }
 
 void MillSceneForm::toggleSceneSwitch(PathArt::Scene& scene, const std::size_t switchIndex)
@@ -1475,7 +1478,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
         options.addControl<Label>(Text{ choice.name }, TextFormat{ InkGrade::Strong });
         for (std::size_t option = 0; option != choice.options.size(); ++option)
         {
-            addOption(
+            MenuItem& item = addOption(
                 Text{ choice.options[option] },
                 IndicatorStyle::Radio,
                 [&scene, choiceIndex, option](GetStateEvent& event) {
@@ -1485,6 +1488,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
                     pickOption(sceneIndex, choiceIndex, option);
                 }
             );
+            item.tooltipText() = TooltipText{ choice.tooltip };
         }
         options.addSeparator();
     }
