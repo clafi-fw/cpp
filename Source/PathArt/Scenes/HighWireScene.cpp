@@ -1032,19 +1032,13 @@ namespace ClaFi::PathArt
             fillShape(frame, panes, SolidColor{ glass.withOpacity(1 - k_riverReflection) });
         }
 
-        void drawLitEndWindow(const SceneFrame& frame, const FloatPoint innerHead, const FloatPoint outerSill,
+        void drawLitEndWindows(const SceneFrame& frame, const PixelPath& openings, const float reach,
             const Color light, const Color glow)
         {
-            const FloatRect pane = {
-                std::min(innerHead.x, outerSill.x), innerHead.y, std::max(innerHead.x, outerSill.x), outerSill.y
-            };
-            PixelPath opening;
-            addQuad(opening, pane.topLeft(), pane.topRight(), pane.bottomRight(), pane.bottomLeft());
-            const float reach = .16f * std::min(pane.width(), pane.height());
             const PathDrawLayer spill = PathDrawLayer::OuterGlow(glow.withOpacity(.36f), reach,
                 StrokeCap::Round, GlowFalloff::Smooth);
             const PathDrawLayer interior = PathDrawLayer::Fill(Color::between(light, glow, .5f));
-            frame.canvas.drawPath(opening, { spill, interior }, &frame.toCanvas);
+            frame.canvas.drawPath(openings, { spill, interior }, &frame.toCanvas);
         }
 
         void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
@@ -1088,12 +1082,15 @@ namespace ClaFi::PathArt
             PixelPath streetWindows;
             PixelPath litStreetWindows;
             PixelPath endWindows;
+            PixelPath litEndWindows;
             PixelPath endGlints;
             PixelPath windowSills;
             PixelPath rails;
             PixelPath railHighlights;
             const int floors = std::max(4, static_cast<int>((ground - roof) / 25));
             const float story = (ground - roof) / floors;
+            const bool groupWindowGlows = frame.canvas.backend()->type() == BackendType::Direct2D;
+            float windowGlowReach = 0;
             const int shopFloors = index % 3 == 1 ? 2 : 1;
             const int upperFloors = floors - shopFloors;
             const int balconyFloor = side < 0 ? 1 : (index % 3 == 0 ? 0 : 2);
@@ -1127,7 +1124,17 @@ namespace ClaFi::PathArt
                         || pseudoRandom(index, static_cast<float>(floor * 5 + bay)) < .24f;
                     if (endRoomLit)
                     {
-                        drawLitEndWindow(frame, wall(front, lintel, left), wall(front, sill, right), light, lampGlow);
+                        const FloatPoint innerHead = wall(front, lintel, left);
+                        const FloatPoint outerSill = wall(front, sill, right);
+                        const FloatRect pane = { std::min(innerHead.x, outerSill.x), innerHead.y,
+                            std::max(innerHead.x, outerSill.x), outerSill.y };
+                        addQuad(litEndWindows, pane.topLeft(), pane.topRight(), pane.bottomRight(), pane.bottomLeft());
+                        windowGlowReach = .16f * std::min(pane.width(), pane.height());
+                        if (!groupWindowGlows)
+                        {
+                            drawLitEndWindows(frame, litEndWindows, windowGlowReach, light, lampGlow);
+                            litEndWindows.clear();
+                        }
                     }
                     else
                     {
@@ -1159,6 +1166,11 @@ namespace ClaFi::PathArt
                     addQuad(floorBands, wall(front, sill + 2), wall(front, sill + 2, faceWidth),
                         wall(front, sill + 3.5f, faceWidth), wall(front, sill + 3.5f));
                 }
+            }
+            // The evenly spaced panes on one end wall share a glow radius and a Direct2D blur.
+            if (!litEndWindows.isEmpty())
+            {
+                drawLitEndWindows(frame, litEndWindows, windowGlowReach, light, lampGlow);
             }
             drawStreetWindowReflection(frame, avenue, building, streetWindows, ground - shopFloors * story, endGlass);
             fillShape(frame, litStreetWindows, SolidColor{ light.withOpacity(.32f) });
@@ -2637,23 +2649,25 @@ namespace ClaFi::PathArt
             }
             // A sliver of lining shows on the side lifted by the turn, then disappears as the skirt settles.
             const float flare = std::abs(hem.spin);
-            const auto lining = [&](float u) {
-                const float side = (2 * u - 1) * hem.spin;
-                const float width = (.046f * flare + .041f * side) * std::sin(std::numbers::pi_v<float> * u);
-                return surface(u, 1 - width);
-            };
-            PixelPath underside;
-            underside.moveTo(surface(0, 1));
-            for (int i = 1; i <= edgeSteps; ++i)
+            const Color liningColor = Color{ 0xFF75483D }.withOpacity(.51f * flare);
+            if (liningColor.alpha != 0)
             {
-                underside.lineTo(surface(static_cast<float>(i) / edgeSteps, 1));
+                PixelPath underside;
+                underside.moveTo(surface(0, 1));
+                for (int i = 1; i <= edgeSteps; ++i)
+                {
+                    underside.lineTo(surface(static_cast<float>(i) / edgeSteps, 1));
+                }
+                for (int i = edgeSteps; i >= 0; --i)
+                {
+                    const float u = static_cast<float>(i) / edgeSteps;
+                    const float side = (2 * u - 1) * hem.spin;
+                    const float width = (.046f * flare + .041f * side) * std::sin(std::numbers::pi_v<float> * u);
+                    underside.lineTo(surface(u, 1 - width));
+                }
+                underside.close();
+                fillShape(torso, underside, SolidColor{ liningColor });
             }
-            for (int i = edgeSteps; i >= 0; --i)
-            {
-                underside.lineTo(lining(static_cast<float>(i) / edgeSteps));
-            }
-            underside.close();
-            fillShape(torso, underside, SolidColor{ Color(0xFF75483D).withOpacity(.51f * flare) });
 
             PixelPath light;
             light.moveTo(bodiceAt(5 * std::cos(yaw), -112));

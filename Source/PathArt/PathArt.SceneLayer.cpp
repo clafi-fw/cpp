@@ -1,3 +1,5 @@
+module;
+#include <immintrin.h>
 module ClaFi.PathArt.SceneLayer;
 
 import ClaFi.PathArt.Scene;
@@ -155,6 +157,18 @@ namespace ClaFi::PathArt
             const FloatPoint fraction = displacement - whole;
             const int leftWeight = static_cast<int>(std::round(fraction.x * 256));
             const int topWeight = static_cast<int>(std::round(fraction.y * 256));
+            if (leftWeight == 0 && topWeight == 0)
+            {
+                for (const Band& band : m_bands)
+                {
+                    // The first row and column are the preceding samples for fractional shifts.
+                    const FloatPoint at = band.at + whole;
+                    const PixelView padded = band.pixels.pixelView(at - FloatPoint{ 1, 1 }, canvasClip);
+                    views.push_back(padded.subView({ at.x, at.y, padded.right(), padded.bottom() }));
+                }
+                frame.canvas.drawPixelViews(views);
+                return;
+            }
             // All views live through the blit. Each drawing thread reuses its own storage across layers.
             thread_local BitmapData scratch;
             std::size_t count = 0;
@@ -309,6 +323,32 @@ namespace ClaFi::PathArt
             }
         }
 
+        // Eight consecutive samples from the same two rows, with bilinear weights in 256ths.
+        void filterEight(const Color* upper, const Color* lower, Color* out, const __m256i right, const __m256i bottom)
+        {
+            const __m256i rounding = _mm256_set1_epi32(128);
+            const __m256i bottomRight = _mm256_srli_epi32(_mm256_add_epi32(_mm256_mullo_epi32(right, bottom), rounding), 8);
+            const __m256i bottomLeft = _mm256_sub_epi32(bottom, bottomRight);
+            const __m256i topRight = _mm256_sub_epi32(right, bottomRight);
+            const __m256i topLeft = _mm256_sub_epi32(_mm256_set1_epi32(256), _mm256_add_epi32(right, bottomLeft));
+
+            const __m256i mask = _mm256_set1_epi16(255);
+            const auto weighted = [&](const Color* pixels, const __m256i weight, __m256i& blueRed, __m256i& greenAlpha) {
+                const __m256i colors = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(pixels));
+                const __m256i weights = _mm256_or_si256(weight, _mm256_slli_epi32(weight, 16));
+                blueRed = _mm256_add_epi16(blueRed, _mm256_mullo_epi16(_mm256_and_si256(colors, mask), weights));
+                greenAlpha = _mm256_add_epi16(greenAlpha, _mm256_mullo_epi16(_mm256_srli_epi16(colors, 8), weights));
+            };
+            __m256i blueRed = _mm256_set1_epi16(128);
+            __m256i greenAlpha = _mm256_set1_epi16(128);
+            weighted(upper, topLeft, blueRed, greenAlpha);
+            weighted(upper + 1, topRight, blueRed, greenAlpha);
+            weighted(lower, bottomLeft, blueRed, greenAlpha);
+            weighted(lower + 1, bottomRight, blueRed, greenAlpha);
+            const __m256i result = _mm256_or_si256(_mm256_srli_epi16(blueRed, 8), _mm256_andnot_si256(mask, greenAlpha));
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(out), result);
+        }
+
         void rotateBand(const Bitmap& source, const FloatPoint at, const PixelView& target, const Matrix3x2& inverse)
         {
             // Adjacent bands use the same inverse map of device pixel centers, including at their shared edge.
@@ -319,6 +359,13 @@ namespace ClaFi::PathArt
             const auto yOffset = static_cast<std::int64_t>(target.left()) * stepY - static_cast<std::int64_t>(at.y) * unit;
             const auto limitX = static_cast<std::uint64_t>(source.width() - 1) * unit;
             const auto limitY = static_cast<std::uint64_t>(source.height() - 1) * unit;
+            const __m256i lanes = _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7);
+            const __m256i across = _mm256_mullo_epi32(lanes, _mm256_set1_epi32(static_cast<int>(stepX - unit)));
+            const __m256i down = _mm256_mullo_epi32(lanes, _mm256_set1_epi32(static_cast<int>(stepY)));
+            const auto weights = [](const std::int64_t start, const __m256i increments) {
+                const __m256i positions = _mm256_add_epi32(_mm256_set1_epi32(static_cast<int>(start & (unit - 1))), increments);
+                return _mm256_and_si256(_mm256_srli_epi32(positions, 16), _mm256_set1_epi32(255));
+            };
             for (int y = 0; y < target.rows(); ++y)
             {
                 const double py = static_cast<double>(target.top()) + y + .5;
@@ -334,6 +381,18 @@ namespace ClaFi::PathArt
                     }
                     const Color* upper = source.data() + (v >> 24) * source.stride() + (u >> 24);
                     const Color* lower = upper + source.stride();
+                    // With a slight roll, most groups advance one column per pixel and stay on one row.
+                    const auto lastU = u + 7 * stepX;
+                    const auto lastV = v + 7 * stepY;
+                    if (x + 8 <= target.columns() && static_cast<std::uint64_t>(lastU) < limitX
+                        && (lastU >> 24) == (u >> 24) + 7 && (lastV >> 24) == (v >> 24))
+                    {
+                        filterEight(upper, lower, out + x, weights(u, across), weights(v, down));
+                        x += 7;
+                        u = lastU;
+                        v = lastV;
+                        continue;
+                    }
                     const unsigned right = (u >> 16) & 255;
                     const unsigned bottom = (v >> 16) & 255;
                     const unsigned br = (right * bottom + 128) >> 8;
