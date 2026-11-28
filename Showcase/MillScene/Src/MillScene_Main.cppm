@@ -237,6 +237,7 @@ namespace MillScene_App
         // Draws the scene that offers looks in the look at `index` of k_lookChoices.
         void previewLook(std::size_t index);
         void pickLook(std::size_t index);
+        void buildCanvasChoices();
         void pickOption(std::size_t sceneIndex, std::size_t choiceIndex, std::size_t option);
         void toggleSceneSwitch(PathArt::Scene&, std::size_t switchIndex);
         // Whether a scene offers an option: themes, a look, a choice, a switch.
@@ -346,6 +347,9 @@ namespace MillScene_App
         ) };
         EventRepeater m_paintTimer;
 
+        StackPanel& m_canvasChoices{ m_scenePanel.createBody<StackPanel>(
+            Orientation::Vertical, HorizontalAlign::Left, VerticalAlign::Top, UiElement::Section
+        ) };
         StackPanel& m_infoBar{ m_scenePanel.createRightBar<StackPanel>(
             Orientation::Vertical
             ) };
@@ -664,6 +668,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     {
         keepShownScene(event);
         m_shownScene = m_sceneToShow;
+        buildCanvasChoices();
         applySceneColors();
     }
     advanceSceneFade();
@@ -917,6 +922,14 @@ void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t c
 {
     PathArt::Scene& scene = sceneAt(sceneIndex);
     scene.chooseOption(choiceIndex, option);
+    if (sceneIndex == m_shownScene && scene.choices()[choiceIndex].showOnCanvas)
+    {
+        for (const ControlPtr& button : m_canvasChoices.controls())
+        {
+            button->invalidateState();
+        }
+        m_scenePanel.invalidate();
+    }
     m_benchmark.reset();
     storeSceneView(scene);
 }
@@ -1488,7 +1501,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
                     pickOption(sceneIndex, choiceIndex, option);
                 }
             );
-            item.tooltipText() = TooltipText{ choice.tooltip };
+            item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
         }
         options.addSeparator();
     }

@@ -22,11 +22,20 @@ namespace ClaFi::PathArt
         constexpr float k_turn{ 2 * std::numbers::pi_v<float> };
 
         constexpr auto k_cameraSwayOptions = enumNames(CameraSway{});
+        constexpr auto k_cameraPositions = enumNames(CameraPosition{});
+        constexpr std::array<std::wstring_view, 2> k_cameraPositionTooltips{
+            L"Watch the tightrope walker from the rooftops.", L"Watch the crosswalk from street level."
+        };
+        constexpr std::size_t k_cameraSwayChoice{ 0 };
+        constexpr std::size_t k_cameraPositionChoice{ 1 };
         constexpr std::array k_choices{
             SceneChoice{ L"Camera sway", k_cameraSwayOptions,
-                L"Adds subtle camera motion. Turn it off if you experience motion sickness." }
+                L"Adds subtle camera motion. Turn it off if you experience motion sickness." },
+            SceneChoice{ .name = L"Camera position", .options = k_cameraPositions,
+                .optionTooltips = k_cameraPositionTooltips, .showOnCanvas = true }
         };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
+        constexpr std::wstring_view k_cameraPositionNode{ L"CameraPosition" };
         constexpr float k_cameraMargin{ 1.0f / 32 };
         constexpr float k_viewFraction{ .70f };
         constexpr float k_viewLeft{ .17f };
@@ -153,6 +162,7 @@ namespace ClaFi::PathArt
             float halfWidth;
             float height;
             float horizon;
+            float cameraDrop;
             float roadHalfWidth;
             float scale;
 
@@ -179,7 +189,7 @@ namespace ClaFi::PathArt
                 { 0, sceneryBounds.bottom }, farColor, nearColor);
         }
 
-        Avenue avenueIn(const SceneFrame& frame)
+        Avenue avenueIn(const SceneFrame& frame, const CameraPosition position)
         {
             constexpr float k_viewTop{ 0.08f };
             // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
@@ -188,17 +198,28 @@ namespace ClaFi::PathArt
             const float scale = std::min(viewportWidth / 510, viewportHeight / 670);
             const float width = viewportWidth / scale;
             const float height = viewportHeight / scale;
-            const FloatRect viewport = FloatRect::FromDimensions({ width * (k_viewLeft - .5f), height * k_viewTop },
+            const float roadHalfWidth = std::min(width * .205f, 174.0f);
+            const float cameraDrop = position == CameraPosition::TheAvenue ? .13f * height : 0;
+            const float horizon = height * .645f + cameraDrop;
+            FloatRect viewport = FloatRect::FromDimensions({ width * (k_viewLeft - .5f), height * k_viewTop },
                 { width * k_viewFraction, height * k_viewFraction });
-            const float sceneScale = scale / k_viewFraction;
+            float sceneScale = scale / k_viewFraction;
+            if (position == CameraPosition::TheAvenue)
+            {
+                const float crossingHalfWidth = roadHalfWidth * k_crosswalkMiddle;
+                sceneScale = std::min(viewportWidth / (3.15f * crossingHalfWidth),
+                    viewportHeight / (1.85f * crossingHalfWidth));
+                const FloatPoint viewSize = { viewportWidth / sceneScale, viewportHeight / sceneScale };
+                const float crossingY = std::lerp(horizon, height, k_crosswalkMiddle);
+                viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);
+            }
             // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
             const FloatRect sceneryBounds = cameraBounds(viewport).inflated(1 / sceneScale);
             const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * k_cameraMargin, viewportHeight * k_cameraMargin)
                 * Matrix3x2::Scale(sceneScale)
                 * Matrix3x2::Translation(-viewport.left, -viewport.top);
             return {
-                frame.within(view), sceneryBounds, width * 0.5f, height, height * 0.645f,
-                std::min(width * 0.205f, 174.0f), sceneScale
+                frame.within(view), sceneryBounds, width * 0.5f, height, horizon, cameraDrop, roadHalfWidth, sceneScale
             };
         }
 
@@ -280,7 +301,7 @@ namespace ClaFi::PathArt
                             .back = wallBack,
                             .front = front,
                             .curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6)),
-                            .roof = 67 - 183 * pseudoRandom(index, 8.7f),
+                            .roof = 67 - 183 * pseudoRandom(index, 8.7f) - avenue.cameraDrop,
                             .faceWidth = 125 + 80 * pseudoRandom(index, 11),
                             .hasCellTower = index == k_cellTowerBuilding,
                             .hasTvAntenna = index == k_cellTowerBuilding
@@ -526,12 +547,12 @@ namespace ClaFi::PathArt
                 * Matrix3x2::Translation(0, -avenue.horizon));
         }
 
-        SceneFrame streetLayerFrame(const SceneFrame& ground)
+        SceneFrame streetLayerFrame(const SceneFrame& ground, const CameraPosition position)
         {
             // The cached street already includes the avenue's neutral scale and origin.
             SceneFrame local = ground;
             local.toCanvas = Matrix3x2::Identity();
-            const Matrix3x2 avenueToLayer = avenueIn(local).frame.toCanvas;
+            const Matrix3x2 avenueToLayer = avenueIn(local, position).frame.toCanvas;
             return ground.within(Matrix3x2::Scale(1 / avenueToLayer.a)
                 * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
         }
@@ -2191,12 +2212,15 @@ namespace ClaFi::PathArt
         {
             constexpr std::array<Color, 7> k_paint{ 0xFF804744, 0xFF9F7853, 0xFF4F4856,
                 0xFFA28077, 0xFF666A76, 0xFF7D5656, 0xFF96664A };
-            const float bodyScale = avenue.roadHalfWidth / (k_roadHalfWidth * (avenue.height - avenue.horizon));
+            const float groundHeight = avenue.height - avenue.horizon;
+            const float rooftopGroundHeight = groundHeight + avenue.cameraDrop;
+            const float bodyScale = avenue.roadHalfWidth / (k_roadHalfWidth * rooftopGroundHeight);
             for (int lane = 0; lane < 6; ++lane)
             {
                 const bool approaching = lane < 3;
                 const float laneX = (lane - 2.5f) * avenue.roadHalfWidth / 3;
-                const Matrix3x2 lanePerspective{ .c = 0.65f * laneX / (avenue.height - avenue.horizon) };
+                const Matrix3x2 lanePerspective{ .c = .65f * laneX / rooftopGroundHeight,
+                    .d = groundHeight / rooftopGroundHeight };
                 forEachLaneCar(lane, cycleTime, bodyScale, [&](const int index, const bool bus, const float depth) {
                     if (depth < farDepth || depth >= nearDepth)
                     {
@@ -3299,6 +3323,92 @@ namespace ClaFi::PathArt
             drawDress(torso, angle, lean, pose, neckline, pass, seconds);
         }
 
+        void drawSky(const Avenue& avenue)
+        {
+            const SceneFrame& sky = avenue.frame;
+            const float width = avenue.halfWidth;
+            const float height = avenue.height;
+            fillBox(sky, { -width, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
+                { 0, 0xFF966F80 }, { 0.19f, 0xFFEAA289 }, { 0.405f, 0xFFFFCA88 },
+                { 0.55f, 0xFFF8A665 }, { 0.70f, 0xFFC98A79 }, { 1, 0xFF665261 }
+            } });
+            const FloatPoint sun = sunPosition(avenue);
+            drawGlow(sky, sun, 205, 0xBDFFDE89, 0.78f);
+            drawGlow(sky, sun, 96, 0xD8FFEBAB);
+            drawSkyDetails(avenue);
+        }
+
+        template<std::size_t layer>
+        void drawBuildings(const Avenue& avenue)
+        {
+            if (layer == 0)
+            {
+                drawDistantRoofs(avenue);
+                drawRoadSurface(avenue);
+            }
+            const float farDepth = layer == 0 ? 0 : std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
+            const float nearDepth = layer + 1 == k_buildingDepths.size() ? std::numeric_limits<float>::infinity()
+                : std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]);
+            const BridgeShadow projection{ avenue };
+            forEachBuilding(avenue, farDepth, nearDepth, [&](const Building& building) {
+                if (!projection.reachesBuilding(building))
+                {
+                    drawBuilding(avenue, avenue.frame, building);
+                }
+            });
+        }
+
+        void drawPavement(const Avenue& avenue)
+        {
+            drawStreetDetails(avenue, avenue.frame);
+        }
+
+        void drawBridgeFacades(const Avenue& avenue)
+        {
+            const BridgeShadow projection{ avenue };
+            const float base = std::lerp(avenue.horizon, avenue.height, k_tunnelDepth);
+            const SceneFrame bridge = avenue.frame.within(Matrix3x2::Translation(0, base)
+                * Matrix3x2::Scale(projection.scale));
+            forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+                if (projection.reachesBuilding(building))
+                {
+                    drawBuilding(avenue, avenue.frame, building);
+                    drawBuildingShadow(avenue, bridge, projection, building);
+                }
+            });
+        }
+
+        template<void (*draw)(const Avenue&)>
+        SceneLayer cityLayer(const CameraPosition position)
+        {
+            const SceneLayer::Drawing drawing = position == CameraPosition::Rooftops
+                ? +[](const SceneFrame& frame) {
+                    draw(avenueIn(frame, CameraPosition::Rooftops));
+                }
+                : +[](const SceneFrame& frame) {
+                    draw(avenueIn(frame, CameraPosition::TheAvenue));
+                };
+            return SceneLayer{ drawing, SceneLayer::Sampling::Bilinear };
+        }
+    }
+
+    HighWireScene::StreetLayers::StreetLayers(const CameraPosition position)
+        :
+        pavement{ cityLayer<drawPavement>(position) },
+        bridgeFacades{ cityLayer<drawBridgeFacades>(position) }
+    {
+    }
+
+    HighWireScene::CityLayers::CityLayers(const CameraPosition cameraPosition)
+        :
+        position{ cameraPosition },
+        sky{ cityLayer<drawSky>(position) },
+        buildings{
+            cityLayer<drawBuildings<0>>(position), cityLayer<drawBuildings<1>>(position),
+            cityLayer<drawBuildings<2>>(position), cityLayer<drawBuildings<3>>(position),
+            cityLayer<drawBuildings<4>>(position)
+        }
+    {
     }
 
     struct HighWireScene::WireWalk
@@ -3384,21 +3494,23 @@ namespace ClaFi::PathArt
     {
         SceneParams cityParams = params;
         cityParams.bounds = cameraBounds(params.bounds);
-        m_sky.prepare(cityParams);
-        for (SceneLayer& buildings : m_buildings)
+        m_city.sky.prepare(cityParams);
+        for (SceneLayer& buildings : m_city.buildings)
+        {
             buildings.prepare(cityParams);
+        }
         if (params.backend == BackendType::Direct2D)
         {
-            if (!m_gpuStreet)
+            if (!m_city.gpuStreet)
             {
-                m_gpuStreet.emplace();
+                m_city.gpuStreet.emplace(m_city.position);
             }
-            m_gpuStreet->pavement.prepare(cityParams);
-            m_gpuStreet->bridgeFacades.prepare(cityParams);
+            m_city.gpuStreet->pavement.prepare(cityParams);
+            m_city.gpuStreet->bridgeFacades.prepare(cityParams);
         }
         else
         {
-            m_gpuStreet.reset();
+            m_city.gpuStreet.reset();
         }
     }
 
@@ -3415,24 +3527,25 @@ namespace ClaFi::PathArt
         const SceneFrame frame = view.within(Matrix3x2::Translation(center + camera.aim)
             * Matrix3x2::Rotation(camera.roll) * Matrix3x2::Translation(-center.x, -center.y));
         const FloatPoint citySway = camera.travel * .5f;
-        const Avenue street = avenueIn(frame);
-        const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)));
+        const Avenue street = avenueIn(frame, m_city.position);
         canvas.pushClip(bounds);
-        m_sky.draw(frame);
-        m_buildings.front().draw(frame, citySway * k_horizonParallax);
+        m_city.sky.draw(frame);
+        m_city.buildings.front().draw(frame, citySway * k_horizonParallax);
         const SceneFrame ground = roadFrame(street, citySway);
-        const bool useStreetLayers = m_gpuStreet && canvas.backend()->type() == BackendType::Direct2D;
-        const SceneFrame pavement = useStreetLayers ? streetLayerFrame(ground) : ground;
+        const bool useStreetLayers = m_city.gpuStreet && canvas.backend()->type() == BackendType::Direct2D;
+        const SceneFrame pavement = useStreetLayers ? streetLayerFrame(ground, m_city.position) : ground;
         if (useStreetLayers)
         {
-            m_gpuStreet->pavement.draw(pavement);
+            m_city.gpuStreet->pavement.draw(pavement);
         }
         else
         {
             drawStreetDetails(street, ground);
         }
         const SceneTime signal = signalTimeAt(time);
-        const StreetCrowd crowd = streetCrowd(street, signal.cycleTime, signal.cyclesPassed);
+        // Keep the same shop doors and walking routes when the camera crops a sidewalk.
+        const StreetCrowd crowd = streetCrowd(m_city.position == CameraPosition::Rooftops
+            ? street : avenueIn(frame, CameraPosition::Rooftops), signal.cycleTime, signal.cyclesPassed);
         std::vector<CarLamps> distantLamps;
         drawTraffic(street, ground, signal.cycleTime, street.tunnelBackDepth(), k_signalDepth, &distantLamps);
         drawPedestrians(street, ground, crowd, street.tunnelBackDepth(), k_signalDepth);
@@ -3452,7 +3565,7 @@ namespace ClaFi::PathArt
         drawRailwayBridge(bridge, trainX);
         if (useStreetLayers)
         {
-            m_gpuStreet->bridgeFacades.draw(pavement);
+            m_city.gpuStreet->bridgeFacades.draw(pavement);
         }
         std::optional<Building> cellTower;
         std::optional<Building> nearerRoof;
@@ -3481,10 +3594,10 @@ namespace ClaFi::PathArt
                 drawBuildingShadow(street, bridge, projection, building);
             }
         });
-        for (std::size_t layer = 1; layer < m_buildings.size(); ++layer)
+        for (std::size_t layer = 1; layer < m_city.buildings.size(); ++layer)
         {
             const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
-            m_buildings[layer].draw(frame, layerShift);
+            m_city.buildings[layer].draw(frame, layerShift);
             if (layer == k_cellTowerLayer + 1)
             {
                 constexpr float k_blinkDelaySeconds{ 4 };
@@ -3518,6 +3631,12 @@ namespace ClaFi::PathArt
                 drawCellTowerWires(street, citySway, *cellTower, *nearerRoof);
             }
         }
+        if (m_city.position == CameraPosition::TheAvenue)
+        {
+            canvas.popClip();
+            return;
+        }
+        const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)), CameraPosition::Rooftops);
         const float figureScale = std::min(avenue.height * 0.00074f, 0.75f);
         constexpr float k_wireCenterHeightFraction{ .395f };
         const FloatPoint leftAnchor = avenue.anchorAt(-1, k_wireCenterHeightFraction);
@@ -3561,91 +3680,50 @@ namespace ClaFi::PathArt
         {
             noReach("HighWireScene offers no such choice");
         }
-        return static_cast<std::size_t>(m_cameraSway);
+        return choiceIndex == k_cameraSwayChoice ? static_cast<std::size_t>(m_cameraSway)
+            : static_cast<std::size_t>(m_city.position);
     }
 
     void HighWireScene::chooseOption(const std::size_t choiceIndex, const std::size_t option)
     {
-        if (choiceIndex >= k_choices.size() || option >= k_cameraSwayOptions.size())
+        if (choiceIndex >= k_choices.size() || option >= k_choices[choiceIndex].options.size())
         {
             noReach("HighWireScene offers no such option");
         }
+        if (choiceIndex == k_cameraPositionChoice)
+        {
+            setCameraPosition(static_cast<CameraPosition>(option));
+            return;
+        }
         m_cameraSway = static_cast<CameraSway>(option);
+    }
+
+    void HighWireScene::setCameraPosition(const CameraPosition position)
+    {
+        if (m_city.position != position)
+        {
+            m_city = CityLayers{ position };
+        }
     }
 
     void HighWireScene::storeView(Dom::Section& view) const
     {
         (view / k_cameraSwayNode).set(m_cameraSway);
+        (view / k_cameraPositionNode).set(m_city.position);
     }
 
     void HighWireScene::restoreView(const Dom::Section& view)
     {
         m_cameraSway = (view / k_cameraSwayNode).get<CameraSway>();
+        setCameraPosition((view / k_cameraPositionNode).get<CameraPosition>());
     }
 
     Dom::Dt::Section HighWireScene::viewSchema()
     {
         return Dom::Dt::Section{
             k_name,
-            Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway }
+            Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway },
+            Dom::Dt::Value{ k_cameraPositionNode, CameraPosition::Rooftops }
         };
-    }
-
-    void HighWireScene::drawSky(const SceneFrame& frame)
-    {
-        const Avenue avenue = avenueIn(frame);
-        const SceneFrame& sky = avenue.frame;
-        const float width = avenue.halfWidth;
-        const float height = avenue.height;
-        fillBox(sky, { -width, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
-            { 0, 0xFF966F80 }, { 0.19f, 0xFFEAA289 }, { 0.405f, 0xFFFFCA88 },
-            { 0.55f, 0xFFF8A665 }, { 0.70f, 0xFFC98A79 }, { 1, 0xFF665261 }
-        } });
-        const FloatPoint sun = sunPosition(avenue);
-        drawGlow(sky, sun, 205, 0xBDFFDE89, 0.78f);
-        drawGlow(sky, sun, 96, 0xD8FFEBAB);
-        drawSkyDetails(avenue);
-    }
-
-    void HighWireScene::drawBuildings(const SceneFrame& frame, const std::size_t layer)
-    {
-        const Avenue avenue = avenueIn(frame);
-        if (layer == 0)
-        {
-            drawDistantRoofs(avenue);
-            drawRoadSurface(avenue);
-        }
-        const float farDepth = layer == 0 ? 0 : std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
-        const float nearDepth = layer + 1 == k_buildingDepths.size() ? std::numeric_limits<float>::infinity()
-            : std::midpoint(k_buildingDepths[layer], k_buildingDepths[layer + 1]);
-        const BridgeShadow projection{ avenue };
-        forEachBuilding(avenue, farDepth, nearDepth, [&](const Building& building) {
-            if (!projection.reachesBuilding(building))
-            {
-                drawBuilding(avenue, avenue.frame, building);
-            }
-        });
-    }
-
-    void HighWireScene::drawPavement(const SceneFrame& frame)
-    {
-        const Avenue avenue = avenueIn(frame);
-        drawStreetDetails(avenue, avenue.frame);
-    }
-
-    void HighWireScene::drawBridgeFacades(const SceneFrame& frame)
-    {
-        const Avenue avenue = avenueIn(frame);
-        const BridgeShadow projection{ avenue };
-        const float base = std::lerp(avenue.horizon, avenue.height, k_tunnelDepth);
-        const SceneFrame bridge = avenue.frame.within(Matrix3x2::Translation(0, base)
-            * Matrix3x2::Scale(projection.scale));
-        forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
-            if (projection.reachesBuilding(building))
-            {
-                drawBuilding(avenue, avenue.frame, building);
-                drawBuildingShadow(avenue, bridge, projection, building);
-            }
-        });
     }
 }

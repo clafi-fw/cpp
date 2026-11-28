@@ -9,6 +9,7 @@ import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 import ClaFi.Diagnostic.Benchmark;
 import ClaFi.Controls.ComboBox;
+import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Menu;
@@ -91,6 +92,7 @@ namespace MillScene_App
         restoreScene();
         m_sceneTime = sceneTimeAt(m_launch.at, sceneAt(m_shownScene).cycleDuration());
         restoreSceneViews();
+        buildCanvasChoices();
         restoreLook();
         // Written as the window closes, while every scene still stands.
         form().onClose([this](FormCloseEvent&) {
@@ -110,6 +112,33 @@ namespace MillScene_App
         // The readout has its lines before the first layout, so the first frame moves nothing.
         writeMetrics();
         m_paintTimer.start();
+    }
+
+    void MillSceneForm::buildCanvasChoices()
+    {
+        m_canvasChoices.clearControls();
+        PathArt::Scene& scene = sceneAt(m_shownScene);
+        const std::span<const PathArt::SceneChoice> choices = scene.choices();
+        for (std::size_t index = 0; index != choices.size(); ++index)
+        {
+            const PathArt::SceneChoice& choice = choices[index];
+            if (!choice.showOnCanvas)
+            {
+                continue;
+            }
+            for (std::size_t option = 0; option != choice.options.size(); ++option)
+            {
+                RadioButton& button = m_canvasChoices.add<RadioButton>(Text{ choice.options[option] });
+                button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
+                button.onGetState([&scene, index, option](GetStateEvent& event) {
+                    event.state.selected = scene.chosenOption(index) == option;
+                });
+                button.onClick([this, sceneIndex = m_shownScene, index, option](ClickEvent&) {
+                    pickOption(sceneIndex, index, option);
+                });
+            }
+        }
+        m_canvasChoices.setVisible(!m_canvasChoices.controls().empty());
     }
 
     Text MillSceneForm::weatherEffectText(const PathArt::WeatherEffect effect) const

@@ -58,6 +58,13 @@ namespace ClaFi::PathArt
         std::wstring_view name;
         std::span<const std::wstring_view> options;
         std::wstring_view tooltip{};
+        std::span<const std::wstring_view> optionTooltips{};
+        bool showOnCanvas{};
+
+        [[nodiscard]] constexpr std::wstring_view tooltipFor(const std::size_t option) const
+        {
+            return option < optionTooltips.size() && !optionTooltips[option].empty() ? optionTooltips[option] : tooltip;
+        }
     };
 
     // What a host's readout over a scene is drawn in: its chart and its text. See PathArt

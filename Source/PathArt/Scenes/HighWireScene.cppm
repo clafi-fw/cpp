@@ -1,7 +1,6 @@
 export module ClaFi.PathArt.HighWireScene;
 
 import ClaFi.PathArt.SceneLayer;
-import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.Scene;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.DomEngine;
@@ -25,6 +24,17 @@ namespace ClaFi::PathArt
         return std::array<std::wstring_view, 4>{ L"Off", L"Low", L"Medium", L"High" };
     }
 
+    enum class CameraPosition
+    {
+        Rooftops,
+        TheAvenue
+    };
+
+    constexpr auto enumNames(CameraPosition)
+    {
+        return std::array<std::wstring_view, 2>{ L"She", L"They" };
+    }
+
     export class HighWireScene : public Scene
     {
     public:
@@ -40,31 +50,32 @@ namespace ClaFi::PathArt
         void restoreView(const Dom::Section& view) override;
         [[nodiscard]] static Dom::Dt::Section viewSchema();
     private:
-        static void drawSky(const SceneFrame&);
-        static void drawBuildings(const SceneFrame&, std::size_t layer);
-        static void drawPavement(const SceneFrame&);
-        static void drawBridgeFacades(const SceneFrame&);
-    private:
         struct WireWalk;
 
         struct StreetLayers
         {
-            SceneLayer pavement{ drawPavement, SceneLayer::Sampling::Bilinear };
-            SceneLayer bridgeFacades{ drawBridgeFacades, SceneLayer::Sampling::Bilinear };
+            explicit StreetLayers(CameraPosition);
+
+            SceneLayer pavement;
+            SceneLayer bridgeFacades;
         };
+
+        struct CityLayers
+        {
+            explicit CityLayers(CameraPosition);
+
+            CameraPosition position;
+            SceneLayer sky;
+            std::array<SceneLayer, 5> buildings;
+            std::optional<StreetLayers> gpuStreet{};
+        };
+    private:
+        void setCameraPosition(CameraPosition);
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr CameraSway k_defaultCameraSway{ CameraSway::Medium };
         CameraSway m_cameraSway{ k_defaultCameraSway };
-        SceneLayer m_sky{ drawSky, SceneLayer::Sampling::Bilinear };
-        std::array<SceneLayer, 5> m_buildings{
-            SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 0); }, SceneLayer::Sampling::Bilinear },
-            SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 1); }, SceneLayer::Sampling::Bilinear },
-            SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 2); }, SceneLayer::Sampling::Bilinear },
-            SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 3); }, SceneLayer::Sampling::Bilinear },
-            SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 4); }, SceneLayer::Sampling::Bilinear }
-        };
-        std::optional<StreetLayers> m_gpuStreet{};
+        CityLayers m_city{ CameraPosition::Rooftops };
         std::shared_ptr<const WireWalk> m_wireWalk{};
     };
 }

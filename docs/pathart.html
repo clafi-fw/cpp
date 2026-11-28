@@ -239,11 +239,14 @@ scene.wearTheme(themeIndex);</code></pre>
             <p><code>--scene Lighthouse</code> follows a beacon sweeping across a moonlit sea.
             <code>--scene Jellyfish</code> shows translucent bells pulsing above a reef.
             <code>--scene Balloons</code> follows hot-air balloons over a valley at daybreak.</p>
-            <p><code>--scene "High Wire"</code> opens a city avenue at sunset. A tightrope walker
-            balances above the moving traffic. Under <strong>Camera sway</strong> in the scene
+            <p><code>--scene "High Wire"</code> opens a city avenue at sunset. <strong>She</strong>, the
+            default camera position, shows the tightrope walker above the traffic. <strong>They</strong>
+            gives a closer view of pedestrians and traffic at the crosswalk. Switch cameras in the scene
+            options or with the radio buttons at the upper left of the canvas. Under <strong>Camera sway</strong> in the scene
             options, choose Off for a steady view or Low, Medium, or High for increasing camera
             motion. The default is Medium.</p>
-            <p>Set <code>SceneChoice::tooltip</code> to show a hint on each option in a choice.</p>
+            <p>Set <code>SceneChoice::tooltip</code> to show a shared hint, or supply individual hints in <code>optionTooltips</code>.
+            Set <code>SceneChoice::showOnCanvas</code> to offer its options on the canvas as well.</p>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>.</p>
             <p>The weather settings apply to both the Mill and the Chase. In Weather effects,
