@@ -986,6 +986,15 @@ whose image was discarded draws the content again.
 popping the image. A later clear or push gives it a new revision. Revisions are unique across
 canvases, and a missing image has revision zero.</p>
 
+<p>For stationary vector artwork that moves with a transform, a backend can provide
+<code>IBackend::cacheDrawing</code>. Pass the desired pixel dimensions and a callback that wraps
+the supplied backend in a <code>Canvas</code> and draws once. The paint is already open on a
+transparent target with an identity transform. Keep the returned <code>CachedDrawing</code>
+and call it during a paint with the destination backend and a matrix from cached pixels to canvas
+coordinates. Direct2D keeps the bitmap on its device and samples it with bilinear filtering.
+If the handle is empty or replay returns false, draw the artwork directly or rebuild the cache
+on the current device.</p>
+
 <h3 id="pixels">Pixels</h3>
 
 <p>A <code>Bitmap</code> is a block of pixels the caller owns, and <code>drawBitmap(bitmap,

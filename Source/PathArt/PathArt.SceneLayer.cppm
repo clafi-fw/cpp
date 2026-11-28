@@ -9,7 +9,7 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
-    // A part of a scene that stays still, kept as pixels on the CPU backend. See PathArt
+    // Stationary artwork kept as pixels for later frames. See PathArt
     export class SceneLayer
     {
     public:
@@ -24,6 +24,7 @@ namespace ClaFi::PathArt
         // The kept pixels where they fit the frame, moved by `shift`; else drawn live. See PathArt
         void draw(const SceneFrame&, FloatPoint shift = {}) const;
     private:
+        [[nodiscard]] bool drawGpu(const SceneFrame&, FloatPoint shift) const;
         [[nodiscard]] bool drawRotated(const SceneFrame&, const Graphics::Matrix3x2& frameToPixels,
             FloatPoint shift) const;
         // A band of rows of the kept pixels, from the first column drawn in it to the last.
@@ -39,5 +40,7 @@ namespace ClaFi::PathArt
         Graphics::Matrix3x2 m_sceneToPixels{}; // the mapping the pixels were drawn through
         FloatPoint m_frameSize{}; // the width and height of the frame they were drawn for
         bool m_kept{ false };
+        mutable Graphics::IBackend::CachedDrawing m_gpuDrawing{};
+        bool m_gpuPrepared{ false };
     };
 }

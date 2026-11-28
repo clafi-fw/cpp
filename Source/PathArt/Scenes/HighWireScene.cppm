@@ -42,6 +42,14 @@ namespace ClaFi::PathArt
     private:
         static void drawSky(const SceneFrame&);
         static void drawBuildings(const SceneFrame&, std::size_t layer);
+        static void drawPavement(const SceneFrame&);
+        static void drawBridgeFacades(const SceneFrame&);
+    private:
+        struct StreetLayers
+        {
+            SceneLayer pavement{ drawPavement, SceneLayer::Sampling::Bilinear };
+            SceneLayer bridgeFacades{ drawBridgeFacades, SceneLayer::Sampling::Bilinear };
+        };
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr CameraSway k_defaultCameraSway{ CameraSway::Medium };
@@ -54,5 +62,6 @@ namespace ClaFi::PathArt
             SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 3); }, SceneLayer::Sampling::Bilinear },
             SceneLayer{ [](const SceneFrame& frame) { drawBuildings(frame, 4); }, SceneLayer::Sampling::Bilinear }
         };
+        std::optional<StreetLayers> m_gpuStreet{};
     };
 }

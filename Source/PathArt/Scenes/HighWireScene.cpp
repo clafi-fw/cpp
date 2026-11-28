@@ -47,6 +47,7 @@ namespace ClaFi::PathArt
         constexpr float k_shopDoorStart{ .39f };
         constexpr float k_shopDoorEnd{ .54f };
         constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
+        constexpr float k_shopWindowHeadInset{ .28f };
         constexpr float k_signalCrossingDistance{ .3171f };
         constexpr float k_crosswalkDepthSpan{ .035f };
         constexpr int k_sceneCyclesPerSignal{ 2 };
@@ -470,6 +471,16 @@ namespace ClaFi::PathArt
                 * Matrix3x2::Translation(0, -avenue.horizon));
         }
 
+        SceneFrame streetLayerFrame(const SceneFrame& ground)
+        {
+            // The cached street already includes the avenue's neutral scale and origin.
+            SceneFrame local = ground;
+            local.toCanvas = Matrix3x2::Identity();
+            const Matrix3x2 avenueToLayer = avenueIn(local).frame.toCanvas;
+            return ground.within(Matrix3x2::Scale(1 / avenueToLayer.a)
+                * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
+        }
+
         void drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
         {
             const float base = avenue.horizon;
@@ -607,7 +618,7 @@ namespace ClaFi::PathArt
                 addPanel(surround, .025f, .975f, 0, shopFloors - .03f);
                 fillShape(frame, surround, SolidColor{ paint });
                 PixelPath displayWindows;
-                const float windowHead = shopFloors - .28f;
+                const float windowHead = shopFloors - k_shopWindowHeadInset;
                 addPanel(displayWindows, .05f, .36f, .15f, windowHead);
                 addPanel(displayWindows, .57f, .95f, .15f, windowHead);
                 if (shopFloors == 2)
@@ -1161,10 +1172,15 @@ namespace ClaFi::PathArt
                 }
                 if (floor % 3 == 0)
                 {
-                    addQuad(floorBands, wall(back, sill + 2), wall(front, sill + 2),
-                        wall(front, sill + 3.5f), wall(back, sill + 3.5f));
-                    addQuad(floorBands, wall(front, sill + 2), wall(front, sill + 2, faceWidth),
-                        wall(front, sill + 3.5f, faceWidth), wall(front, sill + 3.5f));
+                    const float nextLintel = floor + 1 < upperFloors ? lintel + story
+                        : ground - (shopFloors - k_shopWindowHeadInset) * story;
+                    const float bandCenter = std::midpoint(sill, nextLintel);
+                    const float bandTop = bandCenter - .75f;
+                    const float bandBottom = bandCenter + .75f;
+                    addQuad(floorBands, wall(back, bandTop), wall(front, bandTop),
+                        wall(front, bandBottom), wall(back, bandBottom));
+                    addQuad(floorBands, wall(front, bandTop), wall(front, bandTop, faceWidth),
+                        wall(front, bandBottom, faceWidth), wall(front, bandBottom));
                 }
             }
             // The evenly spaced panes on one end wall share a glow radius and a Direct2D blur.
@@ -2938,6 +2954,19 @@ namespace ClaFi::PathArt
         m_sky.prepare(cityParams);
         for (SceneLayer& buildings : m_buildings)
             buildings.prepare(cityParams);
+        if (params.backend == BackendType::Direct2D)
+        {
+            if (!m_gpuStreet)
+            {
+                m_gpuStreet.emplace();
+            }
+            m_gpuStreet->pavement.prepare(cityParams);
+            m_gpuStreet->bridgeFacades.prepare(cityParams);
+        }
+        else
+        {
+            m_gpuStreet.reset();
+        }
     }
 
     void HighWireScene::draw(Graphics::Canvas& canvas, const FloatRect& bounds, const SceneTime time)
@@ -2959,8 +2988,17 @@ namespace ClaFi::PathArt
         m_sky.draw(frame);
         m_buildings.front().draw(frame, citySway * k_horizonParallax);
         const SceneFrame ground = roadFrame(street, citySway);
-        drawRoadMarks(street, ground);
-        drawCurbs(street, ground);
+        const bool useStreetLayers = m_gpuStreet && canvas.backend()->type() == BackendType::Direct2D;
+        const SceneFrame pavement = useStreetLayers ? streetLayerFrame(ground) : ground;
+        if (useStreetLayers)
+        {
+            m_gpuStreet->pavement.draw(pavement);
+        }
+        else
+        {
+            drawRoadMarks(street, ground);
+            drawCurbs(street, ground);
+        }
         const SceneTime signal = signalTimeAt(time);
         const StreetCrowd crowd = streetCrowd(street, signal.cycleTime, signal.cyclesPassed);
         drawTraffic(street, ground, signal.cycleTime, street.tunnelBackDepth(), k_signalDepth);
@@ -2973,6 +3011,10 @@ namespace ClaFi::PathArt
             fractionalPart(2 * cycle + .44f));
         drawRoadShadow(street, bridge, trainX);
         drawRailwayBridge(bridge, trainX);
+        if (useStreetLayers)
+        {
+            m_gpuStreet->bridgeFacades.draw(pavement);
+        }
         std::optional<Building> cellTower;
         std::optional<Building> nearerRoof;
         forEachBuilding(street, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
@@ -2984,7 +3026,7 @@ namespace ClaFi::PathArt
             {
                 nearerRoof = building;
             }
-            if (projection.reachesBuilding(building))
+            if (!useStreetLayers && projection.reachesBuilding(building))
             {
                 drawBuilding(street, ground, building);
                 drawBuildingShadow(street, bridge, projection, building);
@@ -3114,6 +3156,29 @@ namespace ClaFi::PathArt
             if (!projection.reachesBuilding(building))
             {
                 drawBuilding(avenue, avenue.frame, building);
+            }
+        });
+    }
+
+    void HighWireScene::drawPavement(const SceneFrame& frame)
+    {
+        const Avenue avenue = avenueIn(frame);
+        drawRoadMarks(avenue, avenue.frame);
+        drawCurbs(avenue, avenue.frame);
+    }
+
+    void HighWireScene::drawBridgeFacades(const SceneFrame& frame)
+    {
+        const Avenue avenue = avenueIn(frame);
+        const BridgeShadow projection{ avenue };
+        const float base = std::lerp(avenue.horizon, avenue.height, k_tunnelDepth);
+        const SceneFrame bridge = avenue.frame.within(Matrix3x2::Translation(0, base)
+            * Matrix3x2::Scale(projection.scale));
+        forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+            if (projection.reachesBuilding(building))
+            {
+                drawBuilding(avenue, avenue.frame, building);
+                drawBuildingShadow(avenue, bridge, projection, building);
             }
         });
     }

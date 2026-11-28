@@ -472,6 +472,94 @@ namespace ClaFi::PlatformImplementation::Windows
         }
     }
 
+    IBackend::CachedDrawing Direct2DBackend::cacheDrawing(const IntSize size, const DrawToTarget& draw)
+    {
+        if (!m_isPainting || !m_d2dDevice || size.x <= 0 || size.y <= 0)
+        {
+            return {};
+        }
+        ComPtr<ID2D1DeviceContext> context;
+        ComPtr<ID2D1CommandList> commands;
+        if (FAILED(m_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, context.GetAddressOf()))
+            || FAILED(context->CreateCommandList(commands.GetAddressOf())))
+        {
+            return {};
+        }
+        // A separate context records the whole drawing even when the window has a small dirty clip.
+        auto recorder = std::make_unique<Direct2DBackend>(*m_window, size);
+        recorder->m_d2dDevice = m_d2dDevice;
+        recorder->m_deviceContext = context;
+        recorder->m_renderTarget = context;
+        recorder->m_isPainting = true;
+        context->SetTarget(commands.Get());
+        context->BeginDraw();
+        draw(std::move(recorder));
+        if (FAILED(context->EndDraw()) || FAILED(commands->Close()))
+        {
+            return {};
+        }
+
+        D2D1_RECT_F ink{};
+        if (FAILED(context->GetImageLocalBounds(commands.Get(), &ink)))
+        {
+            return {};
+        }
+        // Include the antialiasing fringe around the ink, within the requested pixel dimensions.
+        const FloatRect extent = { 0, 0, static_cast<float>(size.x), static_cast<float>(size.y) };
+        const FloatRect content = { ink.left, ink.top, ink.right, ink.bottom };
+        const FloatRect clipped = FloatRect::intersection(content.inflated(1), extent);
+        if (content.empty() || clipped.empty())
+        {
+            return [](IBackend&, const Matrix3x2&) {
+                return true;
+            };
+        }
+        const IntRect area = clipped.roundedOut();
+        ComPtr<ID2D1Bitmap1> bitmap;
+        const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        if (FAILED(context->CreateBitmap(D2D1::SizeU(area.width(), area.height()), nullptr, 0,
+            &properties, bitmap.GetAddressOf())))
+        {
+            return {};
+        }
+        const FloatPoint origin = area.topLeft().toFloat();
+        context->SetTarget(bitmap.Get());
+        context->SetTransform(D2D1::Matrix3x2F::Translation(-origin.x, -origin.y));
+        context->BeginDraw();
+        context->Clear(D2D1::ColorF(0, 0.0f));
+        context->DrawImage(commands.Get());
+        if (FAILED(context->EndDraw()))
+        {
+            return {};
+        }
+        context->SetTarget(nullptr);
+        return [bitmap, device = m_d2dDevice, origin](IBackend& destination, const Matrix3x2& pixelsToCanvas) {
+            if (destination.type() != BackendType::Direct2D)
+            {
+                return false;
+            }
+            auto* target = static_cast<ID2D1RenderTarget*>(destination.getNativeRenderTarget());
+            ComPtr<ID2D1DeviceContext> targetContext;
+            if (!target || FAILED(target->QueryInterface(IID_PPV_ARGS(targetContext.GetAddressOf()))))
+            {
+                return false;
+            }
+            ComPtr<ID2D1Device> targetDevice;
+            targetContext->GetDevice(targetDevice.GetAddressOf());
+            if (targetDevice.Get() != device.Get())
+            {
+                return false;
+            }
+            D2D1_MATRIX_3X2_F transform;
+            target->GetTransform(&transform);
+            target->SetTransform(nestTransform(pixelsToCanvas * Matrix3x2::Translation(origin), transform));
+            target->DrawBitmap(bitmap.Get(), nullptr, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            target->SetTransform(transform);
+            return true;
+        };
+    }
+
     Bitmap Direct2DBackend::capturePixels(const IntRect& rect) const
     {
         if (!m_targetBitmap || m_isPainting || rect.empty() || rect.left < 0 || rect.top < 0)

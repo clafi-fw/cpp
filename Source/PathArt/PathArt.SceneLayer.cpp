@@ -58,16 +58,27 @@ namespace ClaFi::PathArt
     // a paint, so the clip that paint stated is held across the drawing.
     void SceneLayer::prepare(const SceneParams& params)
     {
+        const Matrix3x2 sceneToPixels = params.transform
+            * Matrix3x2::Translation(params.bounds.topLeft());
+        const FloatPoint frameSize = { params.bounds.width(), params.bounds.height() };
+        const bool gpu = params.backend == BackendType::Direct2D && m_sampling == Sampling::Bilinear
+            && !params.bounds.empty() && sceneToPixels.a > 0 && sceneToPixels.d > 0
+            && sceneToPixels.b == 0 && sceneToPixels.c == 0;
+        if (gpu && m_gpuPrepared && sceneToPixels == m_sceneToPixels && frameSize == m_frameSize)
+        {
+            return;
+        }
+        m_gpuDrawing = {};
+        m_gpuPrepared = gpu;
         if (params.backend != BackendType::Cpu)
         {
+            m_sceneToPixels = sceneToPixels;
+            m_frameSize = frameSize;
             m_kept = false;
             m_bands.clear();
             return;
         }
 
-        const Matrix3x2 sceneToPixels = params.transform
-            * Matrix3x2::Translation(params.bounds.topLeft());
-        const FloatPoint frameSize = { params.bounds.width(), params.bounds.height() };
         if (m_kept && sceneToPixels == m_sceneToPixels && frameSize == m_frameSize)
             return;
 
@@ -118,6 +129,11 @@ namespace ClaFi::PathArt
 
     void SceneLayer::draw(const SceneFrame& frame, const FloatPoint shift) const
     {
+        if (m_gpuPrepared && frame.canvas.backend()->type() == BackendType::Direct2D
+            && FloatPoint{ frame.width, frame.height } == m_frameSize && drawGpu(frame, shift))
+        {
+            return;
+        }
         const Matrix3x2 frameToPixels = frame.canvas.transform() * frame.toCanvas;
         // The frame may stand whole pixels away from the one kept, on this canvas or another.
         const FloatPoint offset = {
@@ -188,6 +204,42 @@ namespace ClaFi::PathArt
             });
         }
         frame.canvas.drawPixelViews(views);
+    }
+
+    bool SceneLayer::drawGpu(const SceneFrame& frame, const FloatPoint shift) const
+    {
+        const Matrix3x2& transform = frame.canvas.transform();
+        if (transform.a != m_sceneToPixels.a || transform.d != m_sceneToPixels.d
+            || transform.b != 0 || transform.c != 0)
+        {
+            return false;
+        }
+        IBackend& backend = *frame.canvas.backend();
+        // Align the neutral pose to the original device pixel grid, including fractional window origins.
+        const FloatPoint offset = { m_sceneToPixels.e - std::floor(m_sceneToPixels.e),
+            m_sceneToPixels.f - std::floor(m_sceneToPixels.f) };
+        const Matrix3x2 scale = Matrix3x2::Scale(m_sceneToPixels.a, m_sceneToPixels.d);
+        const Matrix3x2 placement = frame.toCanvas * Matrix3x2::Translation(shift)
+            * Matrix3x2::Scale(1 / scale.a, 1 / scale.d) * Matrix3x2::Translation(-offset.x, -offset.y);
+        if (m_gpuDrawing && m_gpuDrawing(backend, placement))
+        {
+            return true;
+        }
+        m_gpuDrawing = {};
+        const FloatPoint end = scale.transform(m_frameSize) + offset;
+        constexpr float k_sizeLimit = static_cast<float>(std::numeric_limits<int>::max());
+        if (!(end.x < k_sizeLimit && end.y < k_sizeLimit))
+        {
+            return false;
+        }
+        const IntSize size = { static_cast<int>(std::ceil(end.x)), static_cast<int>(std::ceil(end.y)) };
+        m_gpuDrawing = backend.cacheDrawing(size, [&](std::unique_ptr<IBackend> target) {
+            Canvas canvas{ std::move(target) };
+            const SceneFrame recording = { canvas, frame.width, frame.height, frame.unit,
+                Matrix3x2::Translation(offset) * scale };
+            m_drawing(recording);
+        });
+        return m_gpuDrawing && m_gpuDrawing(backend, placement);
     }
 
     bool SceneLayer::drawRotated(const SceneFrame& frame, const Matrix3x2& moved, const FloatPoint shift) const

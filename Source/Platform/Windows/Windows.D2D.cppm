@@ -46,6 +46,7 @@ namespace ClaFi::PlatformImplementation::Windows
         void beginPaint(void* nativeContext, const IntRect* dirtyRect) override;
         void endPaint(void* nativeContext, const IntRect* dirtyRect, Bitmap*&) override;
         [[nodiscard]] Bitmap capturePixels(const IntRect&) const override;
+        [[nodiscard]] CachedDrawing cacheDrawing(IntSize, const DrawToTarget&) override;
         void* getNativeRenderTarget() const override { return m_renderTarget.Get(); }
 
         void* getNativeBrush(const Brush& brush) override;

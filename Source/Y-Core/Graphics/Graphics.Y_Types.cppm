@@ -460,12 +460,19 @@ namespace ClaFi::Graphics
     export class IBackend
     {
     public:
+        // Places cached pixels on a compatible backend under its current transform. See Graphics-Types
+        using CachedDrawing = std::function<bool(IBackend&, const Matrix3x2& pixelsToCanvas)>;
+        // Receives an independent target with a paint open and an identity transform.
+        using DrawToTarget = std::function<void(std::unique_ptr<IBackend>)>;
+    public:
         virtual ~IBackend() = default;
         virtual BackendType type() const = 0;
         virtual void resize(IntPoint) = 0;
         virtual IntSize size() const = 0;
         // Premultiplied pixels from the last frame. An unavailable rectangle returns an empty bitmap.
         [[nodiscard]] virtual Bitmap capturePixels(const IntRect&) const { return {}; }
+        // Renders once into transparent device pixels. An unavailable cache returns an empty function. See Graphics-Types
+        [[nodiscard]] virtual CachedDrawing cacheDrawing(IntSize, const DrawToTarget&) { return {}; }
         virtual void pushClip(const FloatRect& exactClipRect) = 0;
         virtual void pushClip(const PixelPath& path, const Matrix3x2* transform = nullptr) = 0;
         virtual void popClip() = 0;
