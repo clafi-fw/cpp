@@ -81,7 +81,7 @@ namespace ClaFi::PathArt
         constexpr float k_signalCycleSeconds{ k_sceneSeconds * k_sceneCyclesPerSignal };
         constexpr float k_earliestVehicleGreen{ 42 / k_signalCycleSeconds };
         constexpr float k_amberStart{ 76 / k_signalCycleSeconds };
-        constexpr float k_walkStart{ 14 / k_signalCycleSeconds };
+        constexpr float k_walkStart{ 1 / k_signalCycleSeconds };
         constexpr float k_walkEnd{ 40 / k_signalCycleSeconds };
         constexpr float k_atticHeight{ 9 };
         constexpr Color k_farBankWater{ 0xFFBC9583 };
@@ -1595,13 +1595,28 @@ namespace ClaFi::PathArt
             }
         }
 
-        void drawPedestrianSignal(const SceneFrame& pole, const int side, const bool walk)
+        Color pedestrianSignalColor(const float phase)
+        {
+            if (phase < k_walkStart || phase >= k_walkEnd)
+            {
+                return Color{ 0xFFF56853 };
+            }
+            constexpr float k_flashStartSeconds = k_walkEnd * k_signalCycleSeconds - 3;
+            const float signalSeconds = phase * k_signalCycleSeconds;
+            if (signalSeconds >= k_flashStartSeconds && fractionalPart(signalSeconds) < .5f)
+            {
+                return Color{ 0xFF32413D };
+            }
+            return Color{ 0xFF79DCAC };
+        }
+
+        void drawPedestrianSignal(const SceneFrame& pole, const int side, const Color lampColor)
         {
             const SceneFrame face = pole.within(Matrix3x2{
                 .a = .78f * side, .b = .16f, .d = 1, .e = -3.5f * side, .f = -18
             });
             fillRoundedBox(face, { -3.8f, -4.2f, 3.8f, 4.2f }, 1, SolidColor{ 0xFF2A2630 });
-            fillDisc(face, { 0, 0 }, 2.5f, SolidColor{ walk ? Color{ 0xFF79DCAC } : Color{ 0xFFF56853 } });
+            fillDisc(face, { 0, 0 }, 2.5f, SolidColor{ lampColor });
         }
 
         struct Pedestrian
@@ -1742,7 +1757,7 @@ namespace ClaFi::PathArt
                 const float arrival = (passer + .12f + .76f * pseudoRandom(index, 4)) * k_signalCycleSeconds / k_passersPerSide;
                 constexpr float k_runnerEntry = k_signalCycleSeconds - .25f;
                 const bool runner = bank == trip % 2 && passer == k_passersPerSide - 2;
-                const float roadSeconds = runner ? 2.05f : std::lerp(7.25f, 17.0f, pseudoRandom(index, 13));
+                const float roadSeconds = runner ? 3.0f : std::lerp(7.25f, 17.0f, pseudoRandom(index, 13));
                 const bool red = arrival < k_pedestrianRedSeconds;
                 const bool canCross = red || arrival + k_turnSeconds + roadSeconds < k_runnerEntry;
                 const bool crosses = runner || ((passer + 1) % k_everyNthPasser == 0 && canCross);
@@ -2108,7 +2123,7 @@ namespace ClaFi::PathArt
             const SceneFrame gantry = ground.within(Matrix3x2::Translation(0, y) * Matrix3x2::Scale(scale));
             const SolidColor steel{ 0xFF544B50 };
             const SolidColor rim{ 0xFF827270 };
-            const bool walk = phase >= k_walkStart && phase < k_walkEnd;
+            const Color pedestrianLight = pedestrianSignalColor(phase);
             for (const int side : { -1, 1 })
             {
                 const float postX = side * k_halfSpan;
@@ -2118,7 +2133,7 @@ namespace ClaFi::PathArt
                 fillBox(post, { -.25f, k_top, .25f, 0 }, rim);
                 fillRoundedBox(post, { -1.7f, -2.8f, 1.7f, 0 }, .45f, steel);
                 drawSegment(post, { 0, k_bottom + 6 }, { -7.5f * side, k_bottom }, steel, 1.15f);
-                drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, walk);
+                drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, pedestrianLight);
             }
             PixelPath braces;
             braces.moveTo(-k_halfSpan, k_bottom);
