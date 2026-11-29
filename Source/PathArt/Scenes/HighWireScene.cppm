@@ -44,8 +44,7 @@ namespace ClaFi::PathArt
         void prepare(const SceneParams&) override;
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
         [[nodiscard]] std::span<const SceneChoice> choices() const override;
-        void drawCanvasChoiceIcon(Graphics::Canvas&, const FloatRect& bounds, std::size_t choiceIndex,
-            std::size_t option, SceneTime) const override;
+        [[nodiscard]] std::span<const SceneReadoutColors> canvasChoicePanes(std::size_t choiceIndex) const override;
         [[nodiscard]] std::size_t chosenOption(std::size_t choiceIndex) const override;
         void chooseOption(std::size_t choiceIndex, std::size_t option) override;
         [[nodiscard]] std::span<const std::wstring_view> switches() const override;

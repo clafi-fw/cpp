@@ -250,8 +250,9 @@ scene.wearTheme(themeIndex);</code></pre>
             <strong>They</strong> beneath two pedestrians on glowing crosswalk stripes. At street level it
             shows <strong>She</strong> beneath the tightrope walker. Double-clicking the camera button switches views once.
             Check <strong>Both</strong> beneath the button to watch the walker above the street at the same
-            instant. In split view the large camera button shows the walker stepping across glowing stripes.
-            Clear the checkbox to return to your previous camera, or pick a camera to open it full size.
+            instant. Each view has a button in its upper-left corner. <strong>She</strong> shows the
+            tightrope walker and <strong>They</strong> shows the pedestrians on the crosswalk.
+            Click either button to open that view full size, or clear the checkbox to return to your previous camera.
             Under <strong>Camera sway</strong> in the scene
             options, choose Off for a steady view or Low, Medium, or High for increasing camera
             motion. The default is Medium.</p>
@@ -259,7 +260,9 @@ scene.wearTheme(themeIndex);</code></pre>
             Set <code>SceneChoice::showOnCanvas</code> to offer its options on the canvas as well.
             A choice with two options can supply a drawing for each in <code>optionIcons</code>.
             MillScene then shows one button with the destination's caption and tooltip. It draws the option's
-            icon by default. Override <code>Scene::drawCanvasChoiceIcon</code> to draw it from scene state and time.</p>
+            icon by default. Override <code>Scene::drawCanvasChoiceIcon</code> to draw it from scene state and time.
+            When both options are visible in stacked panes, return their readout colors in option order from
+            <code>Scene::canvasChoicePanes</code> to give each pane its own button.</p>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>. Override <code>Scene::showsSwitchOnCanvas(index)</code>
             to offer the switch as a checkbox beneath the canvas choices.</p>

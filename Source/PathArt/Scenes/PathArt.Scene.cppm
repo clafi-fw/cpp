@@ -127,6 +127,8 @@ namespace ClaFi::PathArt
         virtual void animationTick() {}
         // The choices the scene offers beside its look, none unless it states them. See PathArt
         [[nodiscard]] virtual std::span<const SceneChoice> choices() const { return {}; }
+        // The two panes' colors, top first, or empty for a single view. See PathArt#scenechoice
+        [[nodiscard]] virtual std::span<const SceneReadoutColors> canvasChoicePanes(std::size_t) const { return {}; }
         // Draws the canvas button for a choice at the current scene time. See PathArt#scenechoice
         virtual void drawCanvasChoiceIcon(Graphics::Canvas& canvas, const FloatRect& bounds,
             std::size_t choiceIndex, std::size_t option, SceneTime) const

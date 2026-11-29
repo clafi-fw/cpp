@@ -166,6 +166,18 @@ namespace MillScene_App
             sceneAt(m_shownScene).animationTick();
         });
         m_scenePanel.onPaint([this](PaintEvent& event) {
+            // Leave room for the checkbox and both insets in the upper half of a short window.
+            const float paneHeight = std::floor(event.unScale(event.height()) * .5f);
+            const float buttonHeight = std::clamp(paneHeight - 2 * k_scenePadding - k_canvasSwitchHeight,
+                48.0f, k_cameraButtonHeight);
+            if (m_paneButtonHeight != buttonHeight)
+            {
+                m_paneButtonHeight = buttonHeight;
+                for (const auto& refresh : m_refreshCanvasChoices)
+                {
+                    refresh();
+                }
+            }
             paintScene(event);
         });
         m_readoutBlock.onAdjustTooltip([this](AdjustTooltipEvent& event) {
@@ -223,6 +235,8 @@ namespace MillScene_App
         m_refreshCanvasChoices.clear();
         m_canvasChoices.clearControls();
         PathArt::Scene& scene = sceneAt(m_shownScene);
+        StackPanel& upperChoices = m_canvasChoices.add<StackPanel>(Orientation::Vertical, VerticalAlign::Top);
+        StackPanel& lowerChoices = m_canvasChoices.add<StackPanel>(Orientation::Vertical, VerticalAlign::Top);
         const std::span<const PathArt::SceneChoice> choices = scene.choices();
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
@@ -234,32 +248,40 @@ namespace MillScene_App
             if (choice.options.size() == 2 && choice.optionIcons.size() == 2
                 && choice.optionIcons[0] && choice.optionIcons[1])
             {
-                auto& button = m_canvasChoices.add<CanvasChoiceButton<Button>>(
-                    ButtonViewMode::TopCenterIcon, IconSize{ 52.0f, 52.0f }, FixedSize{ 112.0f, 82.0f },
-                    Padding{ 3.0f }, Spacing{ 3.0f }, HorizontalTextAnchor::Center, WordWrap::No);
-                const auto destination = [&scene, index]() -> std::size_t {
-                    return scene.chosenOption(index) == 0 ? 1 : 0;
-                };
-                button.onDrawIcon([this, &scene, index, destination](DrawIconEvent& event) {
-                    scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, destination(), m_sceneTime);
-                });
-                button.onClick([this, sceneIndex = m_shownScene, index, destination](ClickEvent&) {
-                    pickOption(sceneIndex, index, destination());
-                });
-                button.onNestedDoubleClick([](NestedDoubleClickEvent& event) {
-                    event.stopPropagation();
-                });
-                m_refreshCanvasChoices.emplace_back([this, &button, choice, destination]() {
-                    const std::size_t option = destination();
-                    button.text() = Text{ choice.options[option] };
-                    button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-                    button.setColors(m_readoutColors);
-                });
+                for (std::size_t pane = 0; pane != 2; ++pane)
+                {
+                    StackPanel& controls = pane == 0 ? upperChoices : lowerChoices;
+                    auto& button = controls.add<CanvasChoiceButton<Button>>(
+                        ButtonViewMode::TopCenterIcon, FixedSize{ 112.0f, k_cameraButtonHeight },
+                        Padding{ 3.0f }, Spacing{ 3.0f }, HorizontalTextAnchor::Center, WordWrap::No);
+                    button.onDrawIcon([this, &scene, index, &button](DrawIconEvent& event) {
+                        scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, button.tag().value, m_sceneTime);
+                    });
+                    button.onClick([this, sceneIndex = m_shownScene, index, &button](ClickEvent&) {
+                        pickOption(sceneIndex, index, button.tag().value);
+                    });
+                    button.onNestedDoubleClick([](NestedDoubleClickEvent& event) {
+                        event.stopPropagation();
+                    });
+                    m_refreshCanvasChoices.emplace_back([this, &scene, &button, choice, index, pane]() {
+                        const std::span<const PathArt::SceneReadoutColors> panes = scene.canvasChoicePanes(index);
+                        const bool split = panes.size() == 2;
+                        button.setVisible(pane == 0 || split);
+                        const float height = split ? m_paneButtonHeight : k_cameraButtonHeight;
+                        button.setFixedHeight(height);
+                        button.setIconSize(IconSize{ k_cameraIconSize - (k_cameraButtonHeight - height) });
+                        const std::size_t option = split ? pane : 1 - scene.chosenOption(index);
+                        button.setTag(Tag{ option });
+                        button.text() = Text{ choice.options[option] };
+                        button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
+                        button.setColors(split ? panes[pane] : m_readoutColors);
+                    });
+                }
                 continue;
             }
             for (std::size_t option = 0; option != choice.options.size(); ++option)
             {
-                auto& button = m_canvasChoices.add<CanvasChoiceButton<RadioButton>>(
+                auto& button = upperChoices.add<CanvasChoiceButton<RadioButton>>(
                     Text{ choice.options[option] }, k_canvasRadioSize, Spacing{ 8.0f }, IndicatorStyle::Custom);
                 m_refreshCanvasChoices.emplace_back([this, &button]() {
                     button.setColors(m_readoutColors);
@@ -279,8 +301,8 @@ namespace MillScene_App
         {
             if (!scene.showsSwitchOnCanvas(index))
                 continue;
-            auto& box = m_canvasChoices.add<CanvasChoiceButton<CheckBox>>(
-                Text{ switches[index] }, FixedSize{ 112.0f, 28.0f }, Spacing{ 6.0f }, IndicatorStyle::Custom);
+            auto& box = upperChoices.add<CanvasChoiceButton<CheckBox>>(
+                Text{ switches[index] }, FixedSize{ 112.0f, k_canvasSwitchHeight }, Spacing{ 6.0f }, IndicatorStyle::Custom);
             box.tooltipText() = TooltipText{ scene.switchTooltip(index) };
             box.onGetState([&scene, index](GetStateEvent& event) {
                 event.state.selected = scene.isSwitchOn(index);
@@ -296,7 +318,12 @@ namespace MillScene_App
                 box.invalidateState();
             });
         }
-        m_canvasChoices.setVisible(!m_canvasChoices.controls().empty());
+        m_refreshCanvasChoices.emplace_back([this, &lowerChoices]() {
+            const bool split = std::ranges::any_of(lowerChoices.controls(), &Control::visible);
+            lowerChoices.setVisible(split);
+            m_canvasChoices.setVerticalAlign(split ? VerticalAlign::Fill : VerticalAlign::Top);
+        });
+        m_canvasChoices.setVisible(!upperChoices.controls().empty());
     }
 
     Text MillSceneForm::weatherEffectText(const PathArt::WeatherEffect effect) const

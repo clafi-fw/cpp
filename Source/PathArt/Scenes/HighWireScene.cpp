@@ -30,6 +30,10 @@ namespace ClaFi::PathArt
             L"Watch the girl from the rooftops", L"Watch the people from the street"
         };
         constexpr std::array k_cameraPositionIcons{ drawRooftopsIcon, drawStreetIcon };
+        constexpr std::array k_cameraColors{
+            SceneReadoutColors{ .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 },
+            SceneReadoutColors{ .field = 0xFF352932, .series = 0xFFFFD9AC, .ink = 0xFFFFF6E8 }
+        };
         constexpr std::size_t k_cameraSwayChoice{ 0 };
         constexpr std::size_t k_cameraPositionChoice{ 1 };
         constexpr std::array k_choices{
@@ -75,6 +79,10 @@ namespace ClaFi::PathArt
         constexpr int k_shopFacadeFloors{ 2 };
         constexpr float k_shopWindowHeadInset{ .28f };
         constexpr float k_shopSignProjection{ 13 };
+        constexpr float k_shopSignCenterInStories{ 3.5f };
+        constexpr int k_windowBays{ 5 };
+        constexpr float k_windowBayStart{ .21f };
+        constexpr float k_windowBayEnd{ .72f };
         constexpr float k_signalCrossingDistance{ .3171f };
         constexpr float k_crosswalkDepthSpan{ .035f };
         constexpr int k_sceneCyclesPerSignal{ 2 };
@@ -1258,9 +1266,6 @@ namespace ClaFi::PathArt
                     wall(depthAt(.975f), hemBottom, overhang), wall(depthAt(.025f), hemBottom, overhang));
                 fillShape(frame, hem, SolidColor{ Color::between(streetPaint, accent, .36f) });
             }
-            const float signDepth = depthAt(.84f);
-            drawNeonShopSign(frame, shop, building.side, avenue.camera.projectDepth(signDepth),
-                wall(signDepth, ground - (shopFloors - .13f) * story, -k_shopSignProjection));
         }
 
         struct RooftopNeonFace
@@ -1926,17 +1931,20 @@ namespace ClaFi::PathArt
             fillShape(frame, frontWall, SolidColor{ shadow.withOpacity(k_endShade) });
             drawStorefront(avenue, frame, building, wall, ground, story, shopFloors, shop, Color::between(shopPaint, shadow, streetShade),
                 Color::between(shopPaint, shadow, k_endShade), endGlass, displayLight);
+            const auto bayDepth = [&](const int bay, const float offset) {
+                return std::lerp(back, front, (bay + offset) / k_windowBays);
+            };
             for (int floor = 0; floor < upperFloors; ++floor)
             {
                 const bool usesShopLight = floors - floor <= k_shopFacadeFloors;
                 const float sill = roof + (floor + 0.80f) * story;
                 const float lintel = sill - 0.51f * story;
-                for (int bay = 0; bay < 5; ++bay)
+                for (int bay = 0; bay < k_windowBays; ++bay)
                 {
-                    const float farEdge = std::lerp(back, front, (bay + 0.21f) / 5);
-                    const float nearEdge = std::lerp(back, front, (bay + 0.72f) / 5);
-                    const float left = faceWidth * (bay + 0.23f) / 5;
-                    const float right = faceWidth * (bay + 0.69f) / 5;
+                    const float farEdge = bayDepth(bay, k_windowBayStart);
+                    const float nearEdge = bayDepth(bay, k_windowBayEnd);
+                    const float left = faceWidth * (bay + 0.23f) / k_windowBays;
+                    const float right = faceWidth * (bay + 0.69f) / k_windowBays;
                     const auto addStreetWindow = [&](PixelPath& windows) {
                         addQuad(windows, wall(farEdge, lintel), wall(nearEdge, lintel),
                             wall(nearEdge, sill), wall(farEdge, sill));
@@ -2077,8 +2085,8 @@ namespace ClaFi::PathArt
             if (hasIronBalcony)
             {
                 const float sill = roof + (balconyFloor + .80f) * story;
-                const float farEnd = std::lerp(back, front, (balconyBay + .12f) / 5);
-                const float nearEnd = std::lerp(back, front, (balconyBay + .82f) / 5);
+                const float farEnd = bayDepth(balconyBay, .12f);
+                const float nearEnd = bayDepth(balconyBay, .82f);
                 const Color sideColor = Color::between(masonry, shadow, streetShade);
                 drawIronBalcony(frame, wall(farEnd, sill, -2), wall(nearEnd, sill, -2),
                     avenue.camera.projectDepth(std::midpoint(farEnd, nearEnd)), sillStone, Color::between(sideColor, charcoal, .65f));
@@ -2086,6 +2094,10 @@ namespace ClaFi::PathArt
             drawDormers(frame, building, avenue, Color::between(masonry, shadow, streetShade),
                 Color::between(masonry, shadow, k_endShade), Color::between(slate, ledgeColor, .14f),
                 Color::between(slate, ledgeColor, .36f), endGlass);
+            const float bracketDepth = std::midpoint(bayDepth(k_windowBays - 2, k_windowBayEnd),
+                bayDepth(k_windowBays - 1, k_windowBayStart));
+            drawNeonShopSign(frame, shop, side, avenue.camera.projectDepth(bracketDepth),
+                wall(bracketDepth, ground - k_shopSignCenterInStories * story, -k_shopSignProjection));
         }
 
         void drawCellTowerWires(const Avenue& avenue, const FloatPoint sway, const Building& mast, const Building& nearer)
@@ -2357,6 +2369,9 @@ namespace ClaFi::PathArt
         float addCrosswalkPassers(std::vector<Pedestrian>& crowd, const std::array<CornerDoors, 2>& doors,
             const int bank, const int trip, const float cycle, const float seconds)
         {
+            constexpr float k_runnerEntry = k_signalCycleSeconds - .25f;
+            constexpr float k_runnerRoadSeconds{ 3 };
+            constexpr float k_shortestWalkSeconds{ 7.25f };
             const int side = bank == 0 ? -1 : 1;
             const float cornerLimit = cornerWalkingLimit(doors[bank]);
             const float oppositeLimit = cornerWalkingLimit(doors[1 - bank]);
@@ -2365,11 +2380,11 @@ namespace ClaFi::PathArt
             {
                 const int index = (2 * (trip % 2) + bank) * k_passersPerSide + (passer + trip / 2) % k_passersPerSide;
                 const float arrival = (passer + .12f + .76f * pseudoRandom(index, 4)) * k_signalCycleSeconds / k_passersPerSide;
-                constexpr float k_runnerEntry = k_signalCycleSeconds - .25f;
                 const bool runner = bank == trip % 2 && passer == k_passersPerSide - 2;
-                const float usualRoadSeconds = runner ? 3.0f : std::lerp(7.25f, 17.0f, pseudoRandom(index, 13));
                 const bool arrivesOnRed = arrival < k_pedestrianRedSeconds;
-                const bool canCross = arrivesOnRed || arrival + k_turnSeconds + usualRoadSeconds < k_runnerEntry;
+                // Late walkers can share the stripes with the runner until the runner reaches the far curb.
+                const float secondsToClear = k_runnerEntry + k_runnerRoadSeconds - (arrival + k_turnSeconds);
+                const bool canCross = arrivesOnRed || secondsToClear >= k_shortestWalkSeconds;
                 const bool crosses = runner || ((passer + 1) % k_everyNthPasser == 0 && canCross);
                 const int door = 2 * ((passer + bank + trip) % 2) + static_cast<int>(pseudoRandom(index, 11) > .5f);
                 const ShopDoor& origin = doors[bank][door];
@@ -2436,6 +2451,8 @@ namespace ClaFi::PathArt
                 // Each walker takes a moment to notice the flashing green, then holds a brisker pace to the curb.
                 constexpr float k_flashEntrySeconds = (1 - k_walkEnd + k_walkFlashStart) * k_signalCycleSeconds;
                 const float reaction = std::lerp(.4f, 2.8f, pseudoRandom(index, 29));
+                const float usualRoadSeconds = runner ? k_runnerRoadSeconds
+                    : std::min(secondsToClear, std::lerp(k_shortestWalkSeconds, 17.0f, pseudoRandom(index, 13)));
                 const float usualSeconds = runner ? usualRoadSeconds
                     : std::min(usualRoadSeconds, std::max(0.0f, k_flashEntrySeconds - roadEntry) + reaction);
                 const float briskPace = std::lerp(1.3f, 1.6f, pseudoRandom(index, 30));
@@ -4127,27 +4144,6 @@ namespace ClaFi::PathArt
                 [&](const float x) { return worldHeight(direction * x); });
         }
 
-        void drawSplitIcon(Canvas& canvas, const FloatRect& bounds, const SceneTime time)
-        {
-            if (bounds.empty())
-                return;
-            const SceneFrame crossing = crosswalkIconFrame(canvas, bounds);
-            drawIconCrosswalk(crossing);
-
-            // Repeat the middle stride so the skirt has a full stride of motion to follow at the wrap.
-            constexpr float strideSeconds{ 2 };
-            static const WirePass walk{
-                .endX = 3 * k_strideLength, .walkSeconds = 3 * strideSeconds, .strides = 3,
-                .beats = { { 0, 2, strideSeconds }, { 2, 4, strideSeconds }, { 4, 6, strideSeconds } }
-            };
-            const float phase = fractionalPart(time.cycleTime * (k_sceneSeconds / strideSeconds));
-            const float seconds = strideSeconds * (1 + phase);
-            const WalkerPose pose = walk.poseAt(seconds);
-            const SceneFrame figure = crossing.within(Matrix3x2::Translation(0, 4.2f)
-                * Matrix3x2::Scale(.072f) * Matrix3x2::Translation(-pose.bodyX, 0));
-            drawWalkerFigure(figure, walk, pose, seconds, k_turn * phase, [](float) { return 0.0f; });
-        }
-
         void drawRooftopsIcon(Canvas& canvas, const FloatRect& bounds)
         {
             if (bounds.empty())
@@ -4308,11 +4304,7 @@ namespace ClaFi::PathArt
 
     SceneReadoutColors HighWireScene::readoutColors() const
     {
-        if (!m_splitView && m_cameraPosition == CameraPosition::TheAvenue)
-        {
-            return { .field = 0xFF352932, .series = 0xFFFFD9AC, .ink = 0xFFFFF6E8 };
-        }
-        return { .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 };
+        return k_cameraColors[m_splitView ? 0 : static_cast<std::size_t>(m_cameraPosition)];
     }
 
     template<typename Visit>
@@ -4591,15 +4583,13 @@ namespace ClaFi::PathArt
         return k_choices;
     }
 
-    void HighWireScene::drawCanvasChoiceIcon(Canvas& canvas, const FloatRect& bounds, const std::size_t choiceIndex,
-        const std::size_t option, const SceneTime time) const
+    std::span<const SceneReadoutColors> HighWireScene::canvasChoicePanes(const std::size_t choiceIndex) const
     {
-        if (m_splitView && choiceIndex == k_cameraPositionChoice && option < k_cameraPositions.size())
+        if (m_splitView && choiceIndex == k_cameraPositionChoice)
         {
-            drawSplitIcon(canvas, bounds, time);
-            return;
+            return k_cameraColors;
         }
-        Scene::drawCanvasChoiceIcon(canvas, bounds, choiceIndex, option, time);
+        return {};
     }
 
     std::size_t HighWireScene::chosenOption(const std::size_t choiceIndex) const
