@@ -21,6 +21,7 @@ namespace ClaFi::PathArt
     {
         // Rows kept as one band, each band cut to its own drawn columns and laid in with one blit.
         constexpr int k_bandRows{ 32 };
+        constexpr float k_maxCachedZoom{ 1.25f };
 
         // The CPU rasterizer's clip as it stands, put back when this goes.
         class HeldRasterClip
@@ -43,6 +44,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] Bitmap copied(const Bitmap&, const IntRect& area);
         // Clip in device coordinates before converting a possibly off-screen band to integers.
         [[nodiscard]] IntRect visiblePixels(FloatRect band, const IntRect& reach);
+        [[nodiscard]] FloatRect visibleLayerBounds(const Matrix3x2& layerToPixels, IntSize surface);
         void compositeShiftedBand(const Bitmap& source, IntPoint at, const PixelView& target,
             const IntRect& area, int leftWeight, int topWeight);
         void compositeTransformedBand(const Bitmap& source, FloatPoint at, const PixelView& target,
@@ -73,6 +75,7 @@ namespace ClaFi::PathArt
             return;
         }
         m_gpuDrawing = {};
+        m_gpuCloseup = {};
         m_gpuPrepared = gpu;
         if (params.backend != BackendType::Cpu)
         {
@@ -224,30 +227,54 @@ namespace ClaFi::PathArt
         }
         IBackend& backend = *frame.canvas.backend();
         // Align the neutral pose to the original device pixel grid, including fractional window origins.
-        const FloatPoint offset = { m_sceneToPixels.e - std::floor(m_sceneToPixels.e),
+        FloatPoint offset = { m_sceneToPixels.e - std::floor(m_sceneToPixels.e),
             m_sceneToPixels.f - std::floor(m_sceneToPixels.f) };
-        const Matrix3x2 scale = Matrix3x2::Scale(m_sceneToPixels.a, m_sceneToPixels.d);
-        const Matrix3x2 placement = frame.toCanvas * Matrix3x2::Translation(shift)
-            * Matrix3x2::Scale(1 / scale.a, 1 / scale.d) * Matrix3x2::Translation(-offset.x, -offset.y);
-        if (m_gpuDrawing && m_gpuDrawing(backend, placement))
+        Matrix3x2 scale = Matrix3x2::Scale(m_sceneToPixels.a, m_sceneToPixels.d);
+        FloatPoint end = scale.transform(m_frameSize) + offset;
+        const Matrix3x2 layerToCanvas = frame.toCanvas * Matrix3x2::Translation(shift);
+        const bool closeup = layerToCanvas.getScaleFactor() > 1.6f;
+        IBackend::CachedDrawing& drawing = closeup ? m_gpuCloseup : m_gpuDrawing;
+        if (closeup)
+        {
+            // Keep the magnified part at higher resolution. Spare pixels cover camera sway between frames.
+            constexpr float k_detailScale{ 2.75f };
+            scale = scale * Matrix3x2::Scale(k_detailScale);
+            const FloatRect layer = FloatRect::FromDimensions({}, m_frameSize);
+            const FloatRect visible = FloatRect::intersection(layer,
+                visibleLayerBounds(transform * layerToCanvas, backend.size()));
+            if (visible.empty())
+            {
+                return true;
+            }
+            if (!drawing || FloatRect::intersection(visible, m_closeupBounds) != visible)
+            {
+                const FloatRect padded = visible.inflated(visible.width() * .06f, visible.height() * .06f);
+                m_closeupBounds = FloatRect::intersection(padded, layer);
+                drawing = {};
+            }
+            offset = scale.transformVector(m_closeupBounds.topLeft()) * -1.0f;
+            end = scale.transformVector(m_closeupBounds.dimensions());
+        }
+        const Matrix3x2 placement = layerToCanvas * Matrix3x2::Scale(1 / scale.a, 1 / scale.d)
+            * Matrix3x2::Translation(-offset.x, -offset.y);
+        if (drawing && drawing(backend, placement))
         {
             return true;
         }
-        m_gpuDrawing = {};
-        const FloatPoint end = scale.transform(m_frameSize) + offset;
+        drawing = {};
         constexpr float k_sizeLimit = static_cast<float>(std::numeric_limits<int>::max());
         if (!(end.x < k_sizeLimit && end.y < k_sizeLimit))
         {
             return false;
         }
         const IntSize size = { static_cast<int>(std::ceil(end.x)), static_cast<int>(std::ceil(end.y)) };
-        m_gpuDrawing = backend.cacheDrawing(size, [&](std::unique_ptr<IBackend> target) {
+        drawing = backend.cacheDrawing(size, [&](std::unique_ptr<IBackend> target) {
             Canvas canvas{ std::move(target) };
             const SceneFrame recording = { canvas, frame.width, frame.height, frame.unit,
                 Matrix3x2::Translation(offset) * scale };
             m_drawing(recording);
         });
-        return m_gpuDrawing && m_gpuDrawing(backend, placement);
+        return drawing && drawing(backend, placement);
     }
 
     bool SceneLayer::drawTransformed(const SceneFrame& frame, const Matrix3x2& moved, const FloatPoint shift) const
@@ -258,10 +285,15 @@ namespace ClaFi::PathArt
             return false;
         const Matrix3x2 pixelToScene{ kept.d / keptArea, -kept.b / keptArea, -kept.c / keptArea, kept.a / keptArea };
         Matrix3x2 placement = moved * pixelToScene;
-        // Camera roll keeps a row at its prepared scale. Street parallax also shifts and stretches successive rows.
-        if (placement.a < .995f || std::abs(placement.a * placement.a + placement.b * placement.b - 1) > .000002f
-            || std::abs(placement.c + placement.b) > .05f || std::abs(placement.d - placement.a) > .05f)
+        // Sample the kept pixels for a modest camera zoom. Redraw larger magnifications at their full detail.
+        const float scaleSquared = placement.a * placement.a + placement.b * placement.b;
+        if (placement.a < .995f || scaleSquared < .999998f || scaleSquared > k_maxCachedZoom * k_maxCachedZoom
+            || std::abs(placement.b) > .1f * placement.a
+            || std::abs(placement.c + placement.b) > .05f * placement.a
+            || std::abs(placement.d - placement.a) > .05f * placement.a)
+        {
             return false;
+        }
 
         const FloatPoint translation = moved.transform(shift) - placement.transformVector({ kept.e, kept.f });
         placement.e = translation.x;
@@ -374,6 +406,26 @@ namespace ClaFi::PathArt
         IntRect visiblePixels(FloatRect band, const IntRect& reach)
         {
             return band.intersectWith(reach.toFloat()) ? band.roundedOut() : IntRect{};
+        }
+
+        FloatRect visibleLayerBounds(const Matrix3x2& layerToPixels, const IntSize surface)
+        {
+            const float determinant = layerToPixels.a * layerToPixels.d - layerToPixels.b * layerToPixels.c;
+            if (determinant == 0)
+            {
+                return {};
+            }
+            const Matrix3x2 inverseLinear = {
+                layerToPixels.d / determinant, -layerToPixels.b / determinant,
+                -layerToPixels.c / determinant, layerToPixels.a / determinant
+            };
+            const FloatPoint half = surface.toFloat() * .5f;
+            const FloatPoint center = inverseLinear.transformVector(half - FloatPoint{ layerToPixels.e, layerToPixels.f });
+            const FloatPoint extent = {
+                std::abs(inverseLinear.a) * half.x + std::abs(inverseLinear.c) * half.y,
+                std::abs(inverseLinear.b) * half.x + std::abs(inverseLinear.d) * half.y
+            };
+            return { center.x - extent.x, center.y - extent.y, center.x + extent.x, center.y + extent.y };
         }
 
         Color samplePixel(const Color* upper, const Color* lower, const unsigned tl, const unsigned tr,

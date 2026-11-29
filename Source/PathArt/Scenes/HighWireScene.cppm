@@ -72,14 +72,22 @@ namespace ClaFi::PathArt
     private:
         template<typename Visit>
         void forEachCamera(const FloatRect& bounds, Visit&&);
-        void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, SceneTime);
+        void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, SceneTime, float cropProgress);
+        void advanceCameraBlend(float seconds);
         void setCameraPosition(CameraPosition);
+        void settleCameraBlend();
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr CameraSway k_defaultCameraSway{ CameraSway::Medium };
         CameraSway m_cameraSway{ k_defaultCameraSway };
-        CityLayers m_city{ CameraPosition::Rooftops };
-        std::optional<CityLayers> m_otherCamera{}; // present while both cameras are visible
+        CityLayers m_rooftops{ CameraPosition::Rooftops };
+        CityLayers m_street{ CameraPosition::TheAvenue };
+        CameraPosition m_cameraPosition{ CameraPosition::Rooftops };
+        bool m_splitView{};
+        float m_cameraProgress{};
+        float m_blendVelocity{};
+        bool m_warmCameraLayers{};
+        std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
         std::shared_ptr<const WireWalk> m_wireWalk{};
     };
 }

@@ -41,6 +41,8 @@ namespace ClaFi::PathArt
         FloatPoint m_frameSize{}; // the width and height of the frame they were drawn for
         bool m_kept{ false };
         mutable Graphics::IBackend::CachedDrawing m_gpuDrawing{};
+        mutable Graphics::IBackend::CachedDrawing m_gpuCloseup{};
+        mutable FloatRect m_closeupBounds{};
         bool m_gpuPrepared{ false };
     };
 }
