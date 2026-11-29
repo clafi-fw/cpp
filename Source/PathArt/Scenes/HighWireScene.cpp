@@ -2156,7 +2156,15 @@ namespace ClaFi::PathArt
                 fillShape(frame, unlitStreetWindows, SolidColor{ k_cityShadow.withOpacity(facadeShade) });
             }
             fillShape(frame, litStreetWindows, SolidColor{ light.withOpacity(.32f) });
-            fillShape(frame, endWindows, SolidColor{ endGlass });
+            if (!endWindows.isEmpty())
+            {
+                const FloatPoint endRoof = wall(front, roof);
+                const FloatPoint endSill = wall(front, ground - shopFloors * story);
+                fillShape(frame, endWindows, riverGradient(endRoof.y, endSill.y));
+                fillShape(frame, endWindows,
+                    SolidColor{ windowTint.withOpacity(1 - k_riverReflection) });
+                fillShape(frame, endWindows, SolidColor{ k_cityShadow.withOpacity(facadeShade) });
+            }
             if (!dimEndWindows.isEmpty())
             {
                 fillShape(frame, dimEndWindows, SolidColor{ Color::between(endGlass, light, .25f) });
@@ -2894,7 +2902,7 @@ namespace ClaFi::PathArt
                     const float screenScale = std::hypot(post.toCanvas.a, post.toCanvas.b);
                     const float mastWidth = std::max(k_mastWidth, k_minMastPixels / screenScale);
                     PixelPath mast;
-                    mast.moveTo(0, 0);
+                    mast.moveTo(0, -1.5f);
                     mast.lineTo(0, -28);
                     mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
                     mast.lineTo(-13.0f * side, -35.5f);
