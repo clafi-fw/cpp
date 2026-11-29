@@ -868,13 +868,14 @@ void MillSceneForm::pickWeather(const PathArt::SceneWeather& weather)
 void MillSceneForm::showPick(const PickerLanes& picker, const std::size_t previous,
     const std::size_t picked)
 {
-    if (picker.lanes)
-        picker.lanes->setCurrentItem(*picker.buttons[picked]);
-    if (!picker.buttons.empty())
-    {
-        picker.buttons[previous]->invalidateState();
-        picker.buttons[picked]->invalidateState();
-    }
+    if (!picker.lanes)
+        return;
+    Control* selected = picker.buttons[picked];
+    picker.lanes->setCurrentItem(selected);
+    if (Control* old = picker.buttons[previous])
+        old->invalidateState();
+    if (selected)
+        selected->invalidateState();
 }
 
 std::optional<std::size_t> MillSceneForm::sceneWithLooks()
@@ -978,6 +979,11 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, PickerLanes& scenePicker
     scenePicker.buttons.reserve(sceneCount());
     for (std::size_t index = 0; index != sceneCount(); ++index)
     {
+        if (sceneAt(index).name() == L"Balloons")
+        {
+            scenePicker.buttons.push_back(nullptr);
+            continue;
+        }
         const auto addTile = [&]<typename ButtonType>() -> ButtonType& {
             return lanes.add<ButtonType>(
                 Text{ sceneAt(index).name() },
@@ -1024,7 +1030,7 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, PickerLanes& scenePicker
         }
         scenePicker.buttons.push_back(item);
     }
-    lanes.setCurrentItem(*scenePicker.buttons[m_pickedScene]);
+    lanes.setCurrentItem(scenePicker.buttons[m_pickedScene]);
 }
 
 void MillSceneForm::buildThemeLanes(StackPanel& column, PickerLanes& themePicker, Menu* sceneOptions)

@@ -38,7 +38,7 @@ namespace ClaFi::PathArt
             SceneChoice{ .name = L"Camera position", .options = k_cameraPositions,
                 .optionTooltips = k_cameraPositionTooltips, .showOnCanvas = true, .optionIcons = k_cameraPositionIcons }
         };
-        constexpr std::array<std::wstring_view, 1> k_switches{ L"Split view" };
+        constexpr std::array<std::wstring_view, 1> k_switches{ L"Both" };
         constexpr std::size_t k_splitViewSwitch{ 0 };
         constexpr std::wstring_view k_splitViewNode{ L"SplitView" };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
