@@ -240,21 +240,20 @@ namespace ClaFi::PathArt
             const float roadHalfWidth = std::min(width * .205f, 174.0f);
             const bool streetView = position == CameraPosition::TheAvenue;
             const float rooftopHorizon = height * .645f;
-            const float horizon = streetView ? height - .55f * roadHalfWidth : rooftopHorizon;
+            const float horizon = streetView ? height - .85f * roadHalfWidth : rooftopHorizon;
             const float cameraDrop = horizon - rooftopHorizon;
-            const AvenueCamera camera{ streetView ? .54f / k_crosswalkMiddle : 0.0f };
+            const AvenueCamera camera{ streetView ? .36f / k_crosswalkMiddle : 0.0f };
             FloatRect viewport = FloatRect::FromDimensions({ width * (k_viewLeft - .5f), height * k_viewTop },
                 { width * k_viewFraction, height * k_viewFraction });
             float sceneScale = scale / k_viewFraction;
             if (streetView)
             {
                 const float crossingDepth = camera.projectDepth(k_crosswalkMiddle);
-                const float crossingHalfWidth = roadHalfWidth * crossingDepth;
-                sceneScale = std::min(viewportWidth / (2.58f * crossingHalfWidth),
-                    viewportHeight / (1.48f * crossingHalfWidth));
+                sceneScale = std::min(viewportWidth / (1.24f * roadHalfWidth),
+                    viewportHeight / (.71f * roadHalfWidth));
                 const FloatPoint viewSize = { viewportWidth / sceneScale, viewportHeight / sceneScale };
                 const float crossingY = std::lerp(horizon, height, crossingDepth);
-                viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .73f * viewSize.y }, viewSize);
+                viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);
             }
             // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
             const FloatRect sceneryBounds = cameraBounds(viewport).inflated(1 / sceneScale);
