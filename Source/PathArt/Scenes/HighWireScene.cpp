@@ -72,6 +72,12 @@ namespace ClaFi::PathArt
         constexpr float k_horizonParallax{ 0.36f };
         constexpr float k_tunnelDepth{ k_buildingLayerEdges[1] };
         constexpr float k_roadHalfWidth{ 95 };
+        // The street camera's ground band, from the frame's bottom edge to its horizon, in road
+        // half-widths.
+        constexpr float k_streetGroundBand{ .85f };
+        // How far a caster's height throws the shadow in the street camera, which keeps the coach
+        // roof's shadow above the gantry there. Every camera keeps that share of its own band.
+        constexpr float k_streetShadowReach{ .40f };
         constexpr float k_curbHeightFraction{ .014f };
         constexpr float k_shopDoorStart{ .39f };
         constexpr float k_shopDoorEnd{ .54f };
@@ -85,14 +91,14 @@ namespace ClaFi::PathArt
         constexpr float k_windowBayEnd{ .72f };
         constexpr float k_signalCrossingDistance{ .3171f };
         constexpr float k_crosswalkDepthSpan{ .035f };
-        constexpr int k_sceneCyclesPerSignal{ 2 };
-        constexpr float k_sceneSeconds{ 40 };
-        constexpr float k_signalCycleSeconds{ k_sceneSeconds * k_sceneCyclesPerSignal };
-        constexpr float k_walkStart{ 1 / k_signalCycleSeconds };
-        constexpr float k_walkFlashStart{ 10 / k_signalCycleSeconds };
-        constexpr float k_walkEnd{ 24 / k_signalCycleSeconds };
-        constexpr float k_earliestVehicleGreen{ k_walkEnd + 2 / k_signalCycleSeconds };
-        constexpr float k_amberStart{ 76 / k_signalCycleSeconds };
+        constexpr int k_sceneSeconds{ 40 };
+        constexpr int k_signalCycleSeconds{ 60 };
+        constexpr int k_sidewalkCycleSeconds{ 2 * k_sceneSeconds };
+        constexpr float k_walkStart{ 1.0f / k_signalCycleSeconds };
+        constexpr float k_walkHurryStart{ 10.0f / k_signalCycleSeconds };
+        constexpr float k_walkEnd{ 24.0f / k_signalCycleSeconds };
+        constexpr float k_earliestVehicleGreen{ k_walkEnd + 2.0f / k_signalCycleSeconds };
+        constexpr float k_amberStart{ 1 - 4.0f / k_signalCycleSeconds };
         constexpr float k_atticHeight{ 9 };
         constexpr Color k_farBankWater{ 0xFFBC9583 };
         constexpr Color k_nearBankWater{ 0xFF988479 };
@@ -113,6 +119,7 @@ namespace ClaFi::PathArt
         constexpr int k_lowRoofBuilding{ k_cellTowerBuilding + 1 };
         constexpr int k_cafeRooftopBuilding{ 4 };
         constexpr int k_opticianRooftopBuilding{ 63 };
+        constexpr int k_iceCreamRooftopBuilding{ 66 };
         constexpr int k_musicRooftopBuilding{ 65 };
         constexpr float k_rooftopSignHeight{ 50 };
         constexpr int k_antennaBirdBuilding{ 68 };
@@ -120,6 +127,8 @@ namespace ClaFi::PathArt
         constexpr float k_dormerHalfWidth{ 4 };
         constexpr float k_dormerRidgeHeight{ 12.2f };
         constexpr float k_tunnelDarkY{ -36 };
+        // Where the tunnel's shade stops being solid, as a share of the tunnel's depth.
+        constexpr float k_tunnelShadeSolidShare{ .36f };
         constexpr float k_deckY{ -69 };
         constexpr float k_trackTopY{ -6 };
         constexpr float k_railHeight{ -k_deckY - k_trackTopY };
@@ -133,6 +142,13 @@ namespace ClaFi::PathArt
         constexpr float k_signalDepth{ k_signalCrossingDepth - .01f };
         constexpr std::array<float, 8> k_streetLampDepths{ .101f, .126f, .158f, .201f, .345f, .47f, .67f, .96f };
         constexpr Color k_streetLampLight{ 0xFFFFD59A };
+        // The width a mast keeps on the canvas, in pixels, so a far post does not flicker with
+        // the sway.
+        constexpr float k_minMastPixels{ 1.5f };
+        // The mast's widths, in pixels, over which its round shading gives way to one flat color.
+        constexpr float k_flatMastPixels{ 1.5f };
+        constexpr float k_shadedMastPixels{ 4.0f };
+        constexpr Color k_flatMast{ 0xFF6E5F66 };
         constexpr Color k_crosswalkPaint{ 0xFFD4CCBE };
         constexpr Color k_crosswalkLight{ 0xFFEAF4FF };
         constexpr float k_crosswalkLampOffset{ .48f }; // in road half-widths
@@ -254,7 +270,8 @@ namespace ClaFi::PathArt
             const float roadHalfWidth = std::min(width * .205f, 174.0f);
             const bool streetView = position == CameraPosition::TheAvenue;
             const float rooftopHorizon = height * .645f;
-            const float horizon = streetView ? height - .85f * roadHalfWidth : rooftopHorizon;
+            const float streetBand = k_streetGroundBand * roadHalfWidth;
+            const float horizon = streetView ? height - streetBand : rooftopHorizon;
             const float cameraDrop = horizon - rooftopHorizon;
             const AvenueCamera camera{ streetView ? .36f / k_crosswalkMiddle : 0.0f };
             FloatRect viewport = FloatRect::FromDimensions({ width * (k_viewLeft - .5f), height * k_viewTop },
@@ -331,7 +348,8 @@ namespace ClaFi::PathArt
 
         constexpr bool hasRooftopNeon(const int index)
         {
-            return index == k_cafeRooftopBuilding || index == k_opticianRooftopBuilding || index == k_musicRooftopBuilding;
+            return index == k_cafeRooftopBuilding || index == k_opticianRooftopBuilding
+                || index == k_iceCreamRooftopBuilding || index == k_musicRooftopBuilding;
         }
 
         void forEachBuilding(const Avenue& avenue, const float farDepth, const float nearDepth,
@@ -1413,6 +1431,94 @@ namespace ClaFi::PathArt
             letters.cubicTo(face.point(84, 21), face.point(93, 16), face.point(99, 22.5f));
         }
 
+        void addIceCreamNeon(const RooftopNeonFace& face, PixelPath& cone, PixelPath& scoops,
+            PixelPath& topLetters, PixelPath& bottomLetters)
+        {
+            // Lean the cone sixty degrees toward the avenue, its tip at the street.
+            constexpr float k_coneTiltRadians{ 1.047f };
+            constexpr FloatPoint k_conePivot{ 16, 34 };
+            const float tiltCos = std::cos(k_coneTiltRadians);
+            const float tiltSin = std::sin(k_coneTiltRadians);
+            const auto conePoint = [&](const float x, const float y) {
+                const float dx = x - k_conePivot.x;
+                const float dy = y - k_conePivot.y;
+                return face.point(k_conePivot.x + dx * tiltCos + dy * tiltSin,
+                    k_conePivot.y - dx * tiltSin + dy * tiltCos);
+            };
+
+            cone.moveTo(conePoint(7, 32));
+            cone.lineTo(conePoint(25, 32));
+            cone.lineTo(conePoint(16, 16));
+            cone.close();
+            cone.moveTo(conePoint(9, 29));
+            cone.lineTo(conePoint(17, 22));
+            cone.moveTo(conePoint(14, 31));
+            cone.lineTo(conePoint(21, 24));
+
+            const auto addScoop = [&](const float centerX, const float centerY,
+                const float radiusX, const float radiusY) {
+                constexpr int k_steps{ 14 };
+                for (int step = 0; step < k_steps; ++step)
+                {
+                    const float angle = k_turn * step / k_steps;
+                    const FloatPoint point = conePoint(centerX + radiusX * std::cos(angle),
+                        centerY + radiusY * std::sin(angle));
+                    if (step == 0)
+                    {
+                        scoops.moveTo(point);
+                    }
+                    else
+                    {
+                        scoops.lineTo(point);
+                    }
+                }
+                scoops.close();
+            };
+            addScoop(16, 38, 9.0f, 6.0f);
+            addScoop(16, 46, 5.5f, 4.5f);
+
+            topLetters.moveTo(face.point(38, 35));
+            topLetters.lineTo(face.point(38, 50));
+            topLetters.moveTo(face.point(64, 48));
+            topLetters.cubicTo(face.point(56, 51), face.point(47, 45), face.point(47, 42.5f));
+            topLetters.cubicTo(face.point(47, 37), face.point(56, 32), face.point(64, 35));
+            topLetters.moveTo(face.point(72, 35));
+            topLetters.lineTo(face.point(72, 50));
+            topLetters.lineTo(face.point(90, 50));
+            topLetters.moveTo(face.point(72, 42.5f));
+            topLetters.lineTo(face.point(87, 42.5f));
+            topLetters.moveTo(face.point(72, 35));
+            topLetters.lineTo(face.point(90, 35));
+
+            bottomLetters.moveTo(face.point(46, 28.5f));
+            bottomLetters.cubicTo(face.point(40, 31), face.point(34, 27), face.point(34, 23.5f));
+            bottomLetters.cubicTo(face.point(34, 20), face.point(40, 16), face.point(46, 18.5f));
+            bottomLetters.moveTo(face.point(50, 17));
+            bottomLetters.lineTo(face.point(50, 30));
+            bottomLetters.lineTo(face.point(56, 30));
+            bottomLetters.cubicTo(face.point(59.5f, 30), face.point(59.5f, 24), face.point(56, 23));
+            bottomLetters.lineTo(face.point(50, 23));
+            bottomLetters.moveTo(face.point(54, 23));
+            bottomLetters.lineTo(face.point(59, 17));
+            bottomLetters.moveTo(face.point(63, 17));
+            bottomLetters.lineTo(face.point(63, 30));
+            bottomLetters.lineTo(face.point(73, 30));
+            bottomLetters.moveTo(face.point(63, 23.5f));
+            bottomLetters.lineTo(face.point(71, 23.5f));
+            bottomLetters.moveTo(face.point(63, 17));
+            bottomLetters.lineTo(face.point(73, 17));
+            bottomLetters.moveTo(face.point(76, 17));
+            bottomLetters.lineTo(face.point(81, 30));
+            bottomLetters.lineTo(face.point(86, 17));
+            bottomLetters.moveTo(face.point(78.2f, 23.5f));
+            bottomLetters.lineTo(face.point(83.8f, 23.5f));
+            bottomLetters.moveTo(face.point(88, 17));
+            bottomLetters.lineTo(face.point(88, 30));
+            bottomLetters.lineTo(face.point(93.5f, 22.5f));
+            bottomLetters.lineTo(face.point(99, 30));
+            bottomLetters.lineTo(face.point(99, 17));
+        }
+
         void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal, const int buildingIndex)
         {
             const float scale = std::midpoint(face.leftScale, face.rightScale);
@@ -1437,6 +1543,24 @@ namespace ClaFi::PathArt
                 }, &frame.toCanvas);
             };
             PixelPath letters;
+            if (buildingIndex == k_iceCreamRooftopBuilding)
+            {
+                PixelPath cone;
+                PixelPath scoops;
+                PixelPath topLetters;
+                PixelPath bottomLetters;
+                addIceCreamNeon(face, cone, scoops, topLetters, bottomLetters);
+                const SolidColor backing{ 0xFF5C4A51 };
+                strokeShape(frame, cone, backing, 3.2f * scale);
+                strokeShape(frame, scoops, backing, 3.2f * scale);
+                strokeShape(frame, topLetters, backing, 3.2f * scale);
+                strokeShape(frame, bottomLetters, backing, 3.2f * scale);
+                lightTubes(cone, 0xFFB08F70, .42f);
+                lightTubes(scoops, 0xFFB07E8C, .42f);
+                lightTubes(topLetters, 0xFF6F8C80, .35f);
+                lightTubes(bottomLetters, 0xFF6F8C80, .35f);
+                return;
+            }
             if (buildingIndex == k_musicRooftopBuilding)
             {
                 addMusicNeon(face, letters);
@@ -2137,6 +2261,8 @@ namespace ClaFi::PathArt
             float offset;
             float depth;
             bool approaching;
+            // How much of a lamp shows where the tunnel's shade hides the car.
+            float presence{ 1.0f };
 
             void draw() const;
         };
@@ -2145,18 +2271,26 @@ namespace ClaFi::PathArt
         {
             const float distance = 1 - smoothStep(.06f, .45f, depth);
             const Color emission = approaching ? Color{ 0xFFFFFBF1 } : Color{ 0xFFFF382D };
-            const SolidColor light{ Color::between(emission, 0xFFA48A7A, .06f * distance) };
-            // A distant lens covers a fraction of a pixel. Its bloom keeps the two lamps visible.
+            const SolidColor light{ Color::between(emission, 0xFFA48A7A, .06f * distance)
+                .withOpacity(presence) };
+            // Widen distant lenses where each one covers a fraction of a pixel.
+            constexpr float k_lensY{ -1.875f };
             const float halfWidth = 1.15f + .35f * distance;
             const float halfHeight = .575f + .28f * distance;
+            // The lens follows the car's perspective. Its halo spreads around the projected center.
+            SceneFrame haloFrame = car;
+            haloFrame.toCanvas = Matrix3x2::Identity();
+            const float haloRadius = (approaching ? 4.2f : 3.6f) * halfWidth * std::hypot(car.toCanvas.a, car.toCanvas.b);
+            const Color haloColor = emission.withOpacity((approaching ? .48f : .43f) * presence);
             for (const float x : { -offset, offset })
             {
-                fillBox(car, { x - halfWidth, -1.875f - halfHeight, x + halfWidth, -1.875f + halfHeight }, light);
+                drawGlow(haloFrame, car.toCanvas.transform({ x, k_lensY }), haloRadius, haloColor);
+                fillBox(car, { x - halfWidth, k_lensY - halfHeight, x + halfWidth, k_lensY + halfHeight }, light);
             }
         }
 
         void drawCar(const SceneFrame& car, const Color paint, const bool bus, const bool approaching,
-            const float depth, std::vector<CarLamps>* deferredLamps)
+            const float depth, std::vector<CarLamps>* deferredLamps, const float lampPresence)
         {
             const float halfWidth = bus ? 7.2f : 5.9f;
             const float length = carLength(bus, depth);
@@ -2187,7 +2321,7 @@ namespace ClaFi::PathArt
                 fillRoundedBox(car, { 1.6f - halfWidth, -length + 1, halfWidth - 1.6f, -length * 0.83f },
                     0.8f, SolidColor{ Color::between(glass, roof, 0.28f) });
             }
-            const CarLamps lamps{ car, halfWidth - 1.8f, depth, approaching };
+            const CarLamps lamps{ car, halfWidth - 1.8f, depth, approaching, lampPresence };
             if (deferredLamps)
             {
                 deferredLamps->push_back(lamps);
@@ -2198,25 +2332,11 @@ namespace ClaFi::PathArt
             }
         }
 
-        std::optional<Color> pedestrianSignalLight(const float phase)
+        Color pedestrianSignalLight(const float phase)
         {
-            if (phase < k_walkStart || phase >= k_walkEnd)
-            {
-                return Color{ 0xFFF56853 };
-            }
-            if (phase >= k_walkFlashStart)
-            {
-                constexpr float k_firstFlashHz{ .75f };
-                const float progress = (phase - k_walkFlashStart) / (k_walkEnd - k_walkFlashStart);
-                const float flashHz = std::lerp(k_firstFlashHz, 2.25f, progress);
-                const float elapsed = (phase - k_walkFlashStart) * k_signalCycleSeconds;
-                const float flashes = elapsed * std::midpoint(k_firstFlashHz, flashHz);
-                if (fractionalPart(flashes) < .5f)
-                {
-                    return std::nullopt;
-                }
-            }
-            return Color{ 0xFF79DCAC };
+            return phase >= k_walkStart && phase < k_walkEnd
+                ? Color{ 0xFF79DCAC }
+                : Color{ 0xFFF56853 };
         }
 
         void drawSignalHalo(const SceneFrame& frame, const FloatPoint center, const float lensRadius, const Color light)
@@ -2224,19 +2344,79 @@ namespace ClaFi::PathArt
             drawGlow(frame, center, 3.8f * lensRadius, light.withOpacity(.62f));
         }
 
-        void drawPedestrianSignal(const SceneFrame& pole, const int side, const std::optional<Color> light)
+        void drawPedestrianFigure(const SceneFrame& face, const bool walking, const float gait,
+            const Color ink)
         {
-            constexpr float k_lensRadius{ 2.5f };
-            const FloatPoint center = { -3.5f * side, -18 };
+            const SolidColor body{ ink };
+            constexpr float k_headRadius{ .7f };
+            if (!walking)
+            {
+                fillDisc(face, { 0, 2.5f }, k_headRadius, body);
+                drawSegment(face, { 0, 1.95f }, { 0, -.5f }, body, .9f);
+                drawSegment(face, { 0, 1.45f }, { -1.0f, -.25f }, body, .65f);
+                drawSegment(face, { 0, 1.45f }, { 1.0f, -.25f }, body, .65f);
+                drawSegment(face, { 0, -.5f }, { -.55f, -2.9f }, body, .78f);
+                drawSegment(face, { 0, -.5f }, { .55f, -2.9f }, body, .78f);
+                return;
+            }
+            constexpr float k_legLength{ 2.6f };
+            constexpr float k_armLength{ 2.0f };
+            const float bob = .06f * std::abs(std::cos(gait));
+            const float legSwing = .4f + .25f * std::sin(gait);
+            const float armSwing = .3f + .2f * std::sin(gait + k_turn / 2);
+            const FloatPoint hip = { 0, -.5f + bob };
+            const FloatPoint leftShoulder = { -.2f, 1.45f + bob };
+            const FloatPoint rightShoulder = { .2f, 1.45f + bob };
+            fillDisc(face, { 0, 2.5f + bob }, k_headRadius, body);
+            drawSegment(face, { 0, 1.95f + bob }, hip, body, .95f);
+            drawSegment(face, hip, { hip.x + std::sin(-legSwing) * k_legLength,
+                hip.y - std::cos(legSwing) * k_legLength }, body, .82f);
+            drawSegment(face, hip, { hip.x + std::sin(legSwing) * k_legLength,
+                hip.y - std::cos(legSwing) * k_legLength }, body, .82f);
+            const auto armEnd = [&](const FloatPoint shoulder, const float swing) {
+                return FloatPoint{ shoulder.x + std::sin(swing) * k_armLength,
+                    shoulder.y - std::cos(swing) * k_armLength };
+            };
+            drawSegment(face, leftShoulder, armEnd(leftShoulder, -armSwing), body, .62f);
+            drawSegment(face, rightShoulder, armEnd(rightShoulder, armSwing), body, .62f);
+        }
+
+        void drawPedestrianSignal(const SceneFrame& pole, const int side, const Color light,
+            const float phase)
+        {
+            constexpr float k_lensRadius{ 3.05f };
+            constexpr float k_bodyHalfWidth{ 4.25f };
+            constexpr float k_bodyHalfHeight{ 4.75f };
+            constexpr float k_figureScale{ .92f };
+            const FloatPoint center = { -4.2f * side, -32 };
             const SceneFrame face = pole.within(Matrix3x2{
                 .a = .78f * side, .b = .16f, .d = 1, .e = center.x, .f = center.y
             });
-            fillRoundedBox(face, { -3.8f, -4.2f, 3.8f, 4.2f }, 1, SolidColor{ 0xFF2A2630 });
-            if (light)
+            fillRoundedBox(face,
+                { -k_bodyHalfWidth, -k_bodyHalfHeight, k_bodyHalfWidth, k_bodyHalfHeight },
+                1.0f, SolidColor{ 0xFF2A2630 });
+            fillDisc(face, {}, k_lensRadius, SolidColor{ light });
+            // The face's y grows down the canvas; the figure is drawn with its head up.
+            const SceneFrame figure = face.within(Matrix3x2::Scale(k_figureScale, -k_figureScale));
+            const bool walking = phase >= k_walkStart && phase < k_walkEnd;
+            if (!walking)
             {
-                drawSignalHalo(pole, center, k_lensRadius, *light);
+                drawPedestrianFigure(figure, false, 0, 0xFF1E2226);
             }
-            fillDisc(face, {}, k_lensRadius, SolidColor{ light.value_or(0xFF32413D) });
+            else
+            {
+                constexpr float k_walkGaitHz{ 1.45f };
+                constexpr float k_hurryGaitHz{ 2.70f };
+                const float walkSeconds = (phase - k_walkStart) * k_signalCycleSeconds;
+                const float hurrySeconds = std::max(0.0f, phase - k_walkHurryStart)
+                    * k_signalCycleSeconds;
+                const float gaitSeconds = phase < k_walkHurryStart
+                    ? walkSeconds
+                    : (k_walkHurryStart - k_walkStart) * k_signalCycleSeconds
+                        + hurrySeconds * (k_hurryGaitHz / k_walkGaitHz);
+                drawPedestrianFigure(figure, true, k_turn * gaitSeconds * k_walkGaitHz, 0xFF1E2226);
+            }
+            drawSignalHalo(pole, center, k_lensRadius, light);
         }
 
         struct Pedestrian
@@ -2251,12 +2431,12 @@ namespace ClaFi::PathArt
 
         constexpr float sidewalkCadence(const int index)
         {
-            return (43 + index % 9) / k_signalCycleSeconds;
+            return (43.0f + index % 9) / k_sidewalkCycleSeconds;
         }
 
         float pedestrianStride(const int index, const float cycle, const float extraStrides = 0)
         {
-            const float strides = cycle * k_signalCycleSeconds * sidewalkCadence(index) + extraStrides;
+            const float strides = cycle * k_sidewalkCycleSeconds * sidewalkCadence(index) + extraStrides;
             return std::sin(k_turn * (strides + pseudoRandom(index, 17)));
         }
 
@@ -2335,7 +2515,7 @@ namespace ClaFi::PathArt
                 const float speed = sidewalkSpeed(index);
                 const float halfTrip = std::max({ 18.0f + 1.3f * pseudoRandom(index, 3),
                     sidewalkTripSeconds(farDoor, offset, midDepth, speed), sidewalkTripSeconds(nearDoor, offset, midDepth, speed) });
-                const float progress = fractionalPart(trip) * k_signalCycleSeconds / (4 * halfTrip);
+                const float progress = fractionalPart(trip) * k_sidewalkCycleSeconds / (4 * halfTrip);
                 if (progress >= 1)
                 {
                     continue;
@@ -2448,13 +2628,13 @@ namespace ClaFi::PathArt
                     constexpr float k_vehicleRedSeconds = (1 - k_walkEnd) * k_signalCycleSeconds;
                     roadEntry = k_vehicleRedSeconds + curbLaneBrakingTime(bank, std::lerp(.35f, .75f, pseudoRandom(index, 28)));
                 }
-                // Each walker takes a moment to notice the flashing green, then holds a brisker pace to the curb.
-                constexpr float k_flashEntrySeconds = (1 - k_walkEnd + k_walkFlashStart) * k_signalCycleSeconds;
+                // Each walker takes a moment to notice the quicker walk figure, then holds a brisker pace to the curb.
+                constexpr float k_hurryEntrySeconds = (1 - k_walkEnd + k_walkHurryStart) * k_signalCycleSeconds;
                 const float reaction = std::lerp(.4f, 2.8f, pseudoRandom(index, 29));
                 const float usualRoadSeconds = runner ? k_runnerRoadSeconds
                     : std::min(secondsToClear, std::lerp(k_shortestWalkSeconds, 17.0f, pseudoRandom(index, 13)));
                 const float usualSeconds = runner ? usualRoadSeconds
-                    : std::min(usualRoadSeconds, std::max(0.0f, k_flashEntrySeconds - roadEntry) + reaction);
+                    : std::min(usualRoadSeconds, std::max(0.0f, k_hurryEntrySeconds - roadEntry) + reaction);
                 const float briskPace = std::lerp(1.3f, 1.6f, pseudoRandom(index, 30));
                 const float roadSeconds = usualSeconds + (usualRoadSeconds - usualSeconds) / briskPace;
                 lastCurbArrival = std::max(lastCurbArrival, roadEntry + roadSeconds + lateralSeconds);
@@ -2492,17 +2672,22 @@ namespace ClaFi::PathArt
             return lastCurbArrival;
         }
 
-        SceneTime signalTimeAt(const SceneTime time)
+        SceneTime streetTimeAt(const SceneTime time, const int cycleSeconds)
         {
-            const int half = static_cast<int>(time.cyclesPassed % k_sceneCyclesPerSignal + k_sceneCyclesPerSignal)
-                % k_sceneCyclesPerSignal;
+            // Scene and street clocks meet again after a whole number of cycles on both clocks.
+            const int blockSeconds = std::lcm(k_sceneSeconds, cycleSeconds);
+            const int scenesPerBlock = blockSeconds / k_sceneSeconds;
+            const std::int64_t block = time.cyclesPassed / scenesPerBlock;
+            const double scenes = static_cast<double>(time.cyclesPassed % scenesPerBlock) + time.cycleTime;
+            const double cycles = scenes * k_sceneSeconds / cycleSeconds;
+            const auto wholeCycles = static_cast<std::int64_t>(std::floor(cycles));
             return {
-                (half + time.cycleTime) / k_sceneCyclesPerSignal,
-                (time.cyclesPassed - half) / k_sceneCyclesPerSignal
+                static_cast<float>(cycles - wholeCycles),
+                block * (blockSeconds / cycleSeconds) + wholeCycles
             };
         }
 
-        StreetCrowd streetCrowd(const Avenue& avenue, const float cycle, const std::int64_t cyclesPassed)
+        StreetCrowd streetCrowd(const Avenue& avenue, const SceneTime signal, const float sidewalkCycle)
         {
             std::array<std::vector<ShopDoor>, 2> doors;
             StreetCrowd crowd;
@@ -2516,7 +2701,7 @@ namespace ClaFi::PathArt
                 };
                 if (!row.empty() && (row.back().depth >= k_crosswalkMiddle || door.depth < k_crosswalkMiddle))
                 {
-                    addShoppers(crowd.people, row.back(), door, cycle);
+                    addShoppers(crowd.people, row.back(), door, sidewalkCycle);
                 }
                 row.push_back(door);
             });
@@ -2537,11 +2722,11 @@ namespace ClaFi::PathArt
             constexpr int k_trips{ 2 * k_passersPerSide };
             for (const int previous : { 1, 0 })
             {
-                const float seconds = (cycle - k_walkEnd + previous) * k_signalCycleSeconds;
-                const int trip = (static_cast<int>(cyclesPassed % k_trips) + k_trips - previous) % k_trips;
+                const float seconds = (signal.cycleTime - k_walkEnd + previous) * k_signalCycleSeconds;
+                const int trip = (static_cast<int>(signal.cyclesPassed % k_trips) + k_trips - previous) % k_trips;
                 for (int bank = 0; bank < 2; ++bank)
                 {
-                    const float lastCurbArrival = addCrosswalkPassers(crowd.people, corners, bank, trip, cycle, seconds);
+                    const float lastCurbArrival = addCrosswalkPassers(crowd.people, corners, bank, trip, sidewalkCycle, seconds);
                     if (previous == 1)
                     {
                         // This group gathered at the curb during the preceding signal cycle.
@@ -2704,12 +2889,25 @@ namespace ClaFi::PathArt
                     const SceneFrame post = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
                     constexpr float k_mastWidth{ 1.15f };
                     constexpr float k_baseHalfWidth{ 1.12f };
+                    // A mast narrower than a pixel takes its darkness from where it lands on the
+                    // canvas, and the sway makes a far post flicker between dark and light.
+                    const float screenScale = std::hypot(post.toCanvas.a, post.toCanvas.b);
+                    const float mastWidth = std::max(k_mastWidth, k_minMastPixels / screenScale);
                     PixelPath mast;
                     mast.moveTo(0, 0);
                     mast.lineTo(0, -28);
                     mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
                     mast.lineTo(-13.0f * side, -35.5f);
-                    strokeShape(post, mast, streetPoleGradient(.5f * k_mastWidth, side), k_mastWidth);
+                    // Too thin for a round pole, the gradient's dark edge and light band swap
+                    // under the sway, so the shading flattens to one tone as the mast narrows.
+                    LinearGradient pole = streetPoleGradient(.5f * mastWidth, side);
+                    const float shading = smoothStep(k_flatMastPixels, k_shadedMastPixels,
+                        mastWidth * screenScale);
+                    for (GradientStop& stop : pole.stops)
+                    {
+                        stop.color = Color::between(k_flatMast, stop.color, shading);
+                    }
+                    strokeShape(post, mast, pole, mastWidth);
                     fillRoundedBox(post, { -k_baseHalfWidth, -3.4f, k_baseHalfWidth, 0 }, .4f,
                         streetPoleGradient(k_baseHalfWidth, side));
                     drawLuminaire(post.within(Matrix3x2::Translation(-13.0f * side, -35)), 3.3f, k_streetLampLight);
@@ -2816,17 +3014,13 @@ namespace ClaFi::PathArt
             const SceneFrame gantry = ground.within(Matrix3x2::Translation(0, y) * Matrix3x2::Scale(scale));
             const SolidColor steel{ 0xFF544B50 };
             const SolidColor rim{ 0xFF827270 };
-            const std::optional<Color> pedestrianLight = pedestrianSignalLight(phase);
+            const Color pedestrianLight = pedestrianSignalLight(phase);
+            // Draw the braces before the posts so each pole hides where they meet it.
             for (const int side : { -1, 1 })
             {
                 const float postX = side * k_halfSpan;
                 const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
-                fillOval(post, { .6f, 0 }, 2.45f, .85f, SolidColor{ 0x423E3339 });
-                fillBox(post, { -k_postHalfWidth, k_top, k_postHalfWidth, 0 }, streetPoleGradient(k_postHalfWidth, side));
-                fillRoundedBox(post, { -k_baseHalfWidth, -2.8f, k_baseHalfWidth, 0 }, .45f,
-                    streetPoleGradient(k_baseHalfWidth, side));
                 drawSegment(post, { 0, k_bottom + 6 }, { -7.5f * side, k_bottom }, steel, 1.15f);
-                drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, pedestrianLight);
             }
             PixelPath braces;
             braces.moveTo(-k_halfSpan, k_bottom);
@@ -2836,8 +3030,19 @@ namespace ClaFi::PathArt
                 braces.lineTo(x, brace % 2 == 0 ? k_bottom : k_top);
             }
             strokeShape(gantry, braces, steel, .83f);
-            drawSegment(gantry, { -k_halfSpan, k_top }, { k_halfSpan, k_top }, rim, 1.45f);
             drawSegment(gantry, { -k_halfSpan, k_bottom }, { k_halfSpan, k_bottom }, steel, 1.65f);
+            for (const int side : { -1, 1 })
+            {
+                const float postX = side * k_halfSpan;
+                const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
+                fillOval(post, { .6f, 0 }, 2.45f, .85f, SolidColor{ 0x423E3339 });
+                fillBox(post, { -k_postHalfWidth, k_top, k_postHalfWidth, 0 }, streetPoleGradient(k_postHalfWidth, side));
+                fillRoundedBox(post, { -k_baseHalfWidth, -2.8f, k_baseHalfWidth, 0 }, .45f,
+                    streetPoleGradient(k_baseHalfWidth, side));
+                drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, pedestrianLight, phase);
+            }
+            // The top rail draws over the posts; the rest of the frame sits behind them.
+            drawSegment(gantry, { -k_halfSpan, k_top }, { k_halfSpan, k_top }, rim, 1.45f);
             drawTwoWayTrafficSign(gantry.within(Matrix3x2::Translation(0, std::midpoint(k_top, k_bottom))));
             for (const int side : { -1, 1 })
             {
@@ -2881,8 +3086,8 @@ namespace ClaFi::PathArt
                 float speed;
             };
             constexpr std::array<Lane, 6> k_lanes{ {
-                { 15, .028f }, { 18, .032f }, { 27, .049f },
-                { 26, .054f }, { 18, .030f }, { 16, .029f }
+                { 20, .028f }, { 23, .032f }, { 32, .049f },
+                { 31, .054f }, { 23, .030f }, { 21, .029f }
             } };
             const auto [carCount, speed] = k_lanes[lane];
             const bool busLane = lane == 0 || lane == 5;
@@ -2907,11 +3112,11 @@ namespace ClaFi::PathArt
                 }
                 else
                 {
-                    releaseSeconds += fastLane ? std::lerp(.30f, 1.10f, reaction) : std::lerp(.45f, 1.65f, reaction);
+                    releaseSeconds += fastLane ? std::lerp(.25f, .85f, reaction) : std::lerp(.35f, 1.25f, reaction);
                 }
                 const float arrivalOffset = place == 0 ? 0.0f : .32f * (pseudoRandom(index, 3) - .5f);
                 const float arrival = firstArrival + headway * (place + arrivalOffset);
-                const float cruise = speed * (1.055f + .20f * clearance);
+                const float cruise = speed * (4.0f / 3) * (1.055f + .20f * clearance);
                 const float ramp = (bus ? 1.5f : .75f) + 1.15f * pseudoRandom(index, 13);
                 const float frequency = k_turn / (7.0f + 2.0f * pseudoRandom(index, 21));
                 const float phase = k_turn * pseudoRandom(index, 24);
@@ -3059,7 +3264,13 @@ namespace ClaFi::PathArt
                     }
                     const SceneFrame car = ground.within(Matrix3x2::Translation(x, y)
                         * Matrix3x2::Scale(scale) * lanePerspective * Matrix3x2::Scale(1, lengthScale));
-                    drawCar(car, k_paint[index % k_paint.size()], bus, approaching, depth, deferredLamps);
+                    // Lamps drawn after the tunnel's shade fade in across its solid share.
+                    const float lampPresence = deferredLamps
+                        ? smoothStep(farDepth,
+                            farDepth + (k_tunnelDepth - farDepth) * k_tunnelShadeSolidShare, depth)
+                        : 1.0f;
+                    drawCar(car, k_paint[index % k_paint.size()], bus, approaching, depth,
+                        deferredLamps, lampPresence);
                 });
             }
         }
@@ -3090,8 +3301,10 @@ namespace ClaFi::PathArt
             scale{ k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth },
             distanceToHorizon{ (avenue.height - avenue.horizon) * k_tunnelDepth / scale },
             sideways{ shadowRay(avenue, 0, {}).sideways },
-            // Keep the coach roof's shadow above the gantry in the street view.
-            reachPerHeight{ avenue.camera.advance == 0 ? 1.0f : .40f }
+            // The shadow covers the same share of the ground band in every camera, so both views
+            // darken the same buildings.
+            reachPerHeight{ k_streetShadowReach * distanceToHorizon
+                / (k_streetGroundBand * k_roadHalfWidth) }
         {
         }
 
@@ -3223,7 +3436,7 @@ namespace ClaFi::PathArt
         void drawTunnelShade(const SceneFrame& bridge)
         {
             fillBox(bridge, { -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
-                { 0, 0xFF3E333B }, { .36f, 0xF84C3B42 }, { .72f, 0xC3614C50 }, { 1, 0x00614C50 }
+                { 0, 0xFF3E333B }, { k_tunnelShadeSolidShare, 0xF84C3B42 }, { .72f, 0xC3614C50 }, { 1, 0x00614C50 }
             } });
         }
 
@@ -4447,10 +4660,11 @@ namespace ClaFi::PathArt
         {
             drawStreetDetails(street, ground);
         }
-        const SceneTime signal = signalTimeAt(time);
+        const SceneTime signal = streetTimeAt(time, k_signalCycleSeconds);
+        const float sidewalkCycle = streetTimeAt(time, k_sidewalkCycleSeconds).cycleTime;
         // Keep the same shop doors and walking routes when the camera crops a sidewalk.
         const StreetCrowd crowd = streetCrowd(city.position == CameraPosition::Rooftops
-            ? street : avenueIn(frame, CameraPosition::Rooftops), signal.cycleTime, signal.cyclesPassed);
+            ? street : avenueIn(frame, CameraPosition::Rooftops), signal, sidewalkCycle);
         std::vector<CarLamps> distantLamps;
         drawTraffic(street, ground, signal.cycleTime, crowd.vehicleGreenStart, street.tunnelBackDepth(), k_signalDepth, &distantLamps);
         std::span<const Pedestrian> remainingPeople = crowd.people;
