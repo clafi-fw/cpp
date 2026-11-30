@@ -46,17 +46,20 @@ namespace ClaFi::PathArt
         [[nodiscard]] IntRect visiblePixels(FloatRect band, const IntRect& reach);
         [[nodiscard]] FloatRect visibleLayerBounds(const Matrix3x2& layerToPixels, IntSize surface);
         void compositeShiftedBand(const Bitmap& source, IntPoint at, const PixelView& target,
-            const IntRect& area, int leftWeight, int topWeight);
+            const IntRect& area, int leftWeight, int topWeight, float scale);
+        void compositeScaledBand(const Bitmap& source, FloatPoint at, const PixelView& target,
+            const IntRect& area, float scale);
         void compositeTransformedBand(const Bitmap& source, FloatPoint at, const PixelView& target,
             const IntRect& area, const Matrix3x2& inverse);
     }
 
     // SceneLayer
 
-    SceneLayer::SceneLayer(const Drawing drawing, const Sampling sampling)
+    SceneLayer::SceneLayer(const Drawing drawing, const Sampling sampling, const float resolution)
         :
         m_drawing{ drawing },
-        m_sampling{ sampling }
+        m_sampling{ sampling },
+        m_resolution{ std::clamp(resolution, 0.05f, 1.0f) }
     {
     }
 
@@ -98,13 +101,19 @@ namespace ClaFi::PathArt
         }
 
         const HeldRasterClip heldClip{};
-        auto backend = std::make_unique<Cpu::CpuBackend>(IntSize{ scene.width(), scene.height() });
+        const float resolution = m_resolution;
+        const IntSize layerSize = {
+            std::max(1, static_cast<int>(std::round(scene.width() * resolution))),
+            std::max(1, static_cast<int>(std::round(scene.height() * resolution)))
+        };
+        auto backend = std::make_unique<Cpu::CpuBackend>(layerSize);
         backend->setTransparentBase(true);
         Canvas canvas{ std::move(backend) };
-        const IntRect whole = { 0, 0, scene.width(), scene.height() };
+        const IntRect whole = { 0, 0, layerSize.x, layerSize.y };
         canvas.beginPaint(nullptr, whole);
         const FloatPoint sceneCorner = scene.topLeft().toFloat();
-        canvas.setTransform(Matrix3x2::Translation(-sceneCorner.x, -sceneCorner.y)
+        canvas.setTransform(Matrix3x2::Scale(resolution)
+            * Matrix3x2::Translation(-sceneCorner.x, -sceneCorner.y)
             * params.transform);
         m_drawing(SceneFrame::FromBounds(canvas, params.bounds));
         Bitmap* drawn = nullptr;
@@ -113,10 +122,10 @@ namespace ClaFi::PathArt
         m_bands.clear();
         const bool filtered = m_sampling == Sampling::Bilinear;
         const int border = filtered ? 1 : 0;
-        for (int top = 0; top < scene.height() + border; top += k_bandRows)
+        for (int top = 0; top < layerSize.y + border; top += k_bandRows)
         {
-            const int bottom = std::min(top + k_bandRows, scene.height() + border);
-            IntRect area = drawnArea(*drawn, std::max(0, top - border), std::min(bottom, scene.height()));
+            const int bottom = std::min(top + k_bandRows, layerSize.y + border);
+            IntRect area = drawnArea(*drawn, std::max(0, top - border), std::min(bottom, layerSize.y));
             if (area.empty())
                 continue;
             if (filtered)
@@ -127,7 +136,9 @@ namespace ClaFi::PathArt
                 area.top = std::max(top, area.top);
             }
             const IntRect source{ area.left - border, area.top - border, area.right, area.bottom };
-            m_bands.push_back({ copied(*drawn, source), sceneCorner + area.topLeft().toFloat() });
+            const FloatPoint cell = area.topLeft().toFloat();
+            m_bands.push_back({ copied(*drawn, source),
+                sceneCorner + FloatPoint{ cell.x / resolution, cell.y / resolution } });
         }
         m_sceneToPixels = sceneToPixels;
         m_frameSize = frameSize;
@@ -174,23 +185,26 @@ namespace ClaFi::PathArt
             const FloatPoint fraction = displacement - whole;
             const int leftWeight = static_cast<int>(std::round(fraction.x * 256));
             const int topWeight = static_cast<int>(std::round(fraction.y * 256));
-            if (leftWeight != 0 || topWeight != 0)
+            if (leftWeight != 0 || topWeight != 0 || m_resolution < 1.0f)
             {
                 const PixelView target = backend.stagingView(surface);
                 const FloatRect clip = target.clippedBounds();
                 if (clip.empty())
                     return;
                 const IntRect reach = IntRect::intersection(target.ownedPixels(), clip.roundedOut());
+                const float scale = 1.0f / m_resolution;
+                const int resolutionScale = static_cast<int>(std::round(scale));
                 // A common translation keeps each band's rows disjoint.
                 spreadOverCores(static_cast<int>(m_bands.size()), [&](const int i) {
                     const Band& band = m_bands[i];
                     const FloatPoint start = band.at + whole;
-                    const IntSize size{ band.pixels.width() - 1, band.pixels.height() - 1 };
+                    const IntSize size{ (band.pixels.width() - 1) * resolutionScale,
+                        (band.pixels.height() - 1) * resolutionScale };
                     const IntRect area = visiblePixels(FloatRect::FromDimensions(start, size.toFloat()), reach);
                     if (!area.empty())
                     {
                         const IntPoint at{ static_cast<int>(start.x), static_cast<int>(start.y) };
-                        compositeShiftedBand(band.pixels, at, target, area, leftWeight, topWeight);
+                        compositeShiftedBand(band.pixels, at, target, area, leftWeight, topWeight, scale);
                     }
                 });
                 backend.commitStagingView(target);
@@ -199,6 +213,28 @@ namespace ClaFi::PathArt
         }
         else
             whole = offset + FloatPoint{ std::round(pixelShift.x), std::round(pixelShift.y) };
+
+        if (m_resolution < 1.0f)
+        {
+            const PixelView target = backend.stagingView(surface);
+            const FloatRect clip = target.clippedBounds();
+            if (clip.empty())
+                return;
+            const IntRect reach = IntRect::intersection(target.ownedPixels(), clip.roundedOut());
+            const float scale = 1.0f / m_resolution;
+            const int resolutionScale = static_cast<int>(std::round(scale));
+            spreadOverCores(static_cast<int>(m_bands.size()), [&](const int i) {
+                const Band& band = m_bands[i];
+                const FloatPoint start = band.at + whole;
+                const IntSize size{ (band.pixels.width() - 1) * resolutionScale,
+                    (band.pixels.height() - 1) * resolutionScale };
+                const IntRect area = visiblePixels(FloatRect::FromDimensions(start, size.toFloat()), reach);
+                if (!area.empty())
+                    compositeScaledBand(band.pixels, start, target, area, scale);
+            });
+            backend.commitStagingView(target);
+            return;
+        }
 
         std::vector<PixelView> views;
         views.reserve(m_bands.size());
@@ -225,6 +261,7 @@ namespace ClaFi::PathArt
         {
             return false;
         }
+        const float resolution = m_resolution;
         IBackend& backend = *frame.canvas.backend();
         // Align the neutral pose to the original device pixel grid, including fractional window origins.
         FloatPoint offset = { m_sceneToPixels.e - std::floor(m_sceneToPixels.e),
@@ -255,8 +292,12 @@ namespace ClaFi::PathArt
             offset = scale.transformVector(m_closeupBounds.topLeft()) * -1.0f;
             end = scale.transformVector(m_closeupBounds.dimensions());
         }
+        // A smooth layer keeps fewer pixels than the frame; the composite stretches them back.
+        end.x *= resolution;
+        end.y *= resolution;
         const Matrix3x2 placement = layerToCanvas * Matrix3x2::Scale(1 / scale.a, 1 / scale.d)
-            * Matrix3x2::Translation(-offset.x, -offset.y);
+            * Matrix3x2::Translation(-offset.x, -offset.y)
+            * Matrix3x2::Scale(1 / resolution, 1 / resolution);
         if (drawing && drawing(backend, placement))
         {
             return true;
@@ -270,8 +311,9 @@ namespace ClaFi::PathArt
         const IntSize size = { static_cast<int>(std::ceil(end.x)), static_cast<int>(std::ceil(end.y)) };
         drawing = backend.cacheDrawing(size, [&](std::unique_ptr<IBackend> target) {
             Canvas canvas{ std::move(target) };
-            const SceneFrame recording = { canvas, frame.width, frame.height, frame.unit,
-                Matrix3x2::Translation(offset) * scale };
+            const SceneFrame recording = { canvas, frame.width, frame.height,
+                frame.unit * resolution,
+                Matrix3x2::Scale(resolution) * Matrix3x2::Translation(offset) * scale };
             m_drawing(recording);
         });
         return drawing && drawing(backend, placement);
@@ -284,7 +326,8 @@ namespace ClaFi::PathArt
         if (keptArea == 0)
             return false;
         const Matrix3x2 pixelToScene{ kept.d / keptArea, -kept.b / keptArea, -kept.c / keptArea, kept.a / keptArea };
-        Matrix3x2 placement = moved * pixelToScene;
+        Matrix3x2 placement = moved * pixelToScene
+            * Matrix3x2::Scale(1.0f / m_resolution, 1.0f / m_resolution);
         // Sample the kept pixels for a modest camera zoom. Redraw larger magnifications at their full detail.
         const float scaleSquared = placement.a * placement.a + placement.b * placement.b;
         if (placement.a < .995f || scaleSquared < .999998f || scaleSquared > k_maxCachedZoom * k_maxCachedZoom
@@ -465,7 +508,7 @@ namespace ClaFi::PathArt
         }
 
         void compositeShiftedBand(const Bitmap& source, const IntPoint at, const PixelView& target,
-            const IntRect& area, const int leftWeight, const int topWeight)
+            const IntRect& area, const int leftWeight, const int topWeight, const float scale)
         {
             const int tl = (leftWeight * topWeight + 128) >> 8;
             const int tr = topWeight - tl;
@@ -478,17 +521,65 @@ namespace ClaFi::PathArt
             const int width = area.width();
             for (int y = area.top; y < area.bottom; ++y)
             {
-                const Color* upper = source.data() + (y - at.y) * source.stride() + (area.left - at.x);
+                const int sy = static_cast<int>((static_cast<float>(y) - at.y) / scale);
+                const Color* upper = source.data() + static_cast<std::ptrdiff_t>(sy) * source.stride();
                 const Color* lower = upper + source.stride();
                 Color* out = target.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
                 int x = 0;
                 for (; x + 8 <= width; x += 8)
                 {
-                    const __m256i samples = sampleEight(upper + x, lower + x, topLeft, topRight, bottomLeft, bottomRight);
+                    const int sx = static_cast<int>(
+                        (static_cast<float>(area.left + x) - at.x) / scale);
+                    const __m256i samples = sampleEight(upper + sx, lower + sx,
+                        topLeft, topRight, bottomLeft, bottomRight);
                     Cpu::compositeEight(out + x, samples, 256);
                 }
                 for (; x < width; ++x)
-                    Cpu::compositePixel(out[x], samplePixel(upper + x, lower + x, tl, tr, bl, br), 256);
+                {
+                    const int sx = static_cast<int>(
+                        (static_cast<float>(area.left + x) - at.x) / scale);
+                    Cpu::compositePixel(out[x], samplePixel(upper + sx, lower + sx, tl, tr, bl, br), 256);
+                }
+            }
+        }
+
+        // The kept band at a lower resolution, stretched across its destination. A doubled band, the
+        // common 50% share, duplicates eight source pixels into sixteen with one load and two stores.
+        void compositeScaledBand(const Bitmap& source, const FloatPoint at, const PixelView& target,
+            const IntRect& area, const float scale)
+        {
+            const bool doubled = std::abs(scale - 2.0f) < 0.01f;
+            const __m256i first = _mm256_setr_epi32(0, 0, 1, 1, 2, 2, 3, 3);
+            const __m256i second = _mm256_setr_epi32(4, 4, 5, 5, 6, 6, 7, 7);
+            for (int y = area.top; y < area.bottom; ++y)
+            {
+                const int sy = std::clamp(
+                    static_cast<int>((static_cast<float>(y) - at.y) / scale), 0, source.height() - 1);
+                const Color* row = source.data() + static_cast<std::ptrdiff_t>(sy) * source.stride();
+                Color* out = target.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
+                int x = 0;
+                if (doubled)
+                {
+                    for (; x + 16 <= area.width(); x += 16)
+                    {
+                        const int sx = std::clamp(
+                            static_cast<int>((static_cast<float>(area.left + x) - at.x) / scale), 0,
+                            source.width() - 8);
+                        const __m256i colors = _mm256_loadu_si256(
+                            reinterpret_cast<const __m256i*>(row + sx));
+                        Cpu::compositeEight(out + x,
+                            _mm256_permutevar8x32_epi32(colors, first), 256);
+                        Cpu::compositeEight(out + x + 8,
+                            _mm256_permutevar8x32_epi32(colors, second), 256);
+                    }
+                }
+                for (; x < area.width(); ++x)
+                {
+                    const int sx = std::clamp(
+                        static_cast<int>((static_cast<float>(area.left + x) - at.x) / scale), 0,
+                        source.width() - 1);
+                    Cpu::compositePixel(out[x], row[sx], 256);
+                }
             }
         }
 

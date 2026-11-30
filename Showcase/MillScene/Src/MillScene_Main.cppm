@@ -306,7 +306,7 @@ namespace MillScene_App
         [[nodiscard]] Action& connectFullscreen();
         // The two backends as radio lines of the scene's menu, with what each says of the text it
         // draws. See showSceneMenu
-        void addBackendLines(Menu& list);
+        void addBackendLines(Menu& list, std::vector<Control*>& renderScaleControls);
         // The shares as radio lines of the scene's menu, where the CPU backend draws. See Context
         void addRenderScaleLines(Menu& list, std::vector<Control*>& controls);
         // Shows the title bar and the strip under the scene in a window, and neither fullscreen.
@@ -1703,9 +1703,9 @@ void MillSceneForm::followFullscreen()
 // **The two backends as radio lines**, each saying what it draws and what that does to text. The
 // answer is written to the same node the Settings page writes, so the two ways of saying it are
 // one, and a window already open moves over on the next paint - see AppContext::stateBackend.
-void MillSceneForm::addBackendLines(Menu& list)
+void MillSceneForm::addBackendLines(Menu& list, std::vector<Control*>& renderScaleControls)
 {
-    const auto addLine = [this, &list](const std::wstring_view caption, const bool useGpu) {
+    const auto addLine = [this, &list, &renderScaleControls](const std::wstring_view caption, const bool useGpu) {
         const auto pick = [this, useGpu]() {
             appContext().backendChoice()->set(useGpu ? BackendChoice::Gpu : BackendChoice::Cpu);
         };
@@ -1719,11 +1719,18 @@ void MillSceneForm::addBackendLines(Menu& list)
                 [this, useGpu](GetStateEvent& event) {
                     event.state.selected = appContext().usingGpu() == useGpu;
                 },
-                [this, &list, useGpu, pick](ClickEvent& event) {
+                [this, &list, &renderScaleControls, useGpu, pick](ClickEvent& event) {
                     if (appContext().usingGpu() == useGpu)
                     {
                         event.closeForm();
                         return;
+                    }
+                    // The share's controls stand in this very list, so it is told before the
+                    // answer moves; the group is rebuilt for the new backend when it reopens.
+                    const bool shown = !useGpu;
+                    for (Control* control : renderScaleControls)
+                    {
+                        control->setVisible(shown);
                     }
                     pickAndKeepMenuOpen(list, event, pick);
                 },
@@ -1975,15 +1982,17 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
     }
     // **The backend and the share stand in one group**, as they do in the Settings section. The
     // share is built hidden on the GPU, so either backend picked from inside the menu shows or
-    // hides it without the menu being opened again.
+    // hides it without the menu being opened again. The group builder runs again when the group
+    // is reopened, so the share's controls are re-collected for the live visibility switch.
     std::vector<Control*> renderScaleControls{};
     if (appContext().gpuAvailable() || appContext().renderScale())
     {
         menu.addGroup(
             [this, &renderScaleControls](Menu& list) {
+                renderScaleControls.clear();
                 if (appContext().gpuAvailable())
                 {
-                    addBackendLines(list);
+                    addBackendLines(list, renderScaleControls);
                 }
                 if (appContext().renderScale())
                 {
@@ -2001,16 +2010,8 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
             Text{ L"Graphics backend" }
         );
     }
-    // **A backend switched from inside this menu takes the share with it**, as the Settings row
-    // does, so the menu never stands over a GPU with a share that backend does not keep.
-    ScopedEventConnection hideOnGpu{ appContext().events().connect<BackendSwitchEvent>(
-        [this, &renderScaleControls](BackendSwitchEvent&) {
-            const bool shown = !appContext().usingGpu();
-            for (Control* control : renderScaleControls)
-            {
-                control->setVisible(shown);
-            }
-        }) };
+    // **A backend switched from inside this menu takes the share with it** - the click updates
+    // the share's controls before the answer moves, and the next open builds the right group.
     menu.addSeparator();
     menu.add(
         fullscreenToggle,

@@ -5153,11 +5153,14 @@ a config naming anything else is brought to the nearest and written back. The Se
 buttons share one fixed box and the Theme row's spacing, and the options page's height reserves
 the row, so the save footer and the row fit together.
 
-**Only the CPU backend offers it.** The Direct2D backend renders into the window's target and has
-no offscreen surface the framework can name, so a lower target would mean drawing the scene on the
-CPU and uploading it, which gives up the backend the user picked. The row and the menu group are
-hidden while the GPU backend draws. The framework holds the answer; MillScene's draw path does the
-work.
+**The CPU backend is the one that offers it.** The scaled path is a persistent CPU canvas at
+`panel * share`, repainted only over the dirty rect, then a CPU box upscale. The GPU's drawing is
+the window's target, and the framework's GPU offscreen - `IBackend::cacheDrawing` - is a one-shot
+cache of a completed drawing: enough for a static `SceneLayer`, not a persistent per-frame target
+for an animated scene, and its upscale is Direct2D's linear sampling. A GPU share would need a
+persistent D2D target and would pay a full 4K blit; on the reference UHD 630 the CPU backend is
+faster, so the setting stays on the CPU. The row and the menu group are hidden while the GPU
+backend draws. The framework holds the answer; MillScene's draw path does the work.
 
 **How the frame is made.** `MillSceneForm::drawShownScene` keeps a `Graphics::Canvas` over a
 `Graphics::Cpu::CpuBackend` at `panel pixels * share`. The scene draws into it at bounds
@@ -5208,8 +5211,9 @@ measurable cost. The 9.99 ms at 2100x1595 above is a different window and run, n
 **Rejected.** Drawing the whole form at a lower resolution and scaling the window's frame would
 blur every control's text for a scene that is the only expensive part. Keeping the panel's bounds
 and scaling the canvas transform would leave MillScene's still layers at the panel's size, and its
-`drawPixelViews` ignores the transform. A GPU offscreen surface is the missing piece for a GPU
-share; the setting stays on the CPU until the backend has one.
+`drawPixelViews` ignores the transform. A persistent GPU offscreen target, rather than the one-shot
+`cacheDrawing` cache, is the missing piece for a GPU share; with the CPU faster on the reference
+PC, the setting stays on the CPU.
 
 **Fedora at 4K, the bilinear pass, 2026-11-30.** fedya's desktop was locked, so the app ran headless
 in a private `kwin_wayland --virtual` output at 3840x2160; the scene panel was 3840x2106, the

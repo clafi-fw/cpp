@@ -17,7 +17,9 @@ namespace ClaFi::PathArt
         using Drawing = void (*)(const SceneFrame&);
     public:
         enum class Sampling { Nearest, Bilinear };
-        explicit SceneLayer(Drawing, Sampling = Sampling::Nearest);
+        // The resolution is the GPU's kept pixels as a fraction of the frame's, a smooth layer's
+        // way of trading detail no one sees for fill; the CPU keeps its own pixels whole.
+        explicit SceneLayer(Drawing, Sampling = Sampling::Nearest, float resolution = 1.0f);
     public:
         // Keeps the part's pixels for the params, unless they are kept for them already.
         void prepare(const SceneParams&);
@@ -36,6 +38,7 @@ namespace ClaFi::PathArt
     private:
         Drawing m_drawing;
         Sampling m_sampling;
+        float m_resolution{ 1.0f };
         std::vector<Band> m_bands{};
         Graphics::Matrix3x2 m_sceneToPixels{}; // the mapping the pixels were drawn through
         FloatPoint m_frameSize{}; // the width and height of the frame they were drawn for

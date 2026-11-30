@@ -4434,7 +4434,7 @@ namespace ClaFi::PathArt
         }
 
         template<void (*draw)(const Avenue&)>
-        SceneLayer cityLayer(const CameraPosition position)
+        SceneLayer cityLayer(const CameraPosition position, const float resolution = 1.0f)
         {
             const SceneLayer::Drawing drawing = position == CameraPosition::Rooftops
                 ? +[](const SceneFrame& frame) {
@@ -4443,14 +4443,16 @@ namespace ClaFi::PathArt
                 : +[](const SceneFrame& frame) {
                     draw(avenueIn(frame, CameraPosition::TheAvenue));
                 };
-            return SceneLayer{ drawing, SceneLayer::Sampling::Bilinear };
+            return SceneLayer{ drawing, SceneLayer::Sampling::Bilinear, resolution };
         }
     }
 
     HighWireScene::CityLayers::CityLayers(const CameraPosition cameraPosition)
         :
         position{ cameraPosition },
-        sky{ cityLayer<drawSky>(position) },
+        // **The sky and the pavement are smooth light**, and half their pixels are enough: the
+        // gradient, the clouds, the sun's glow, the road, curbs, pavement and street shadows.
+        sky{ cityLayer<drawSky>(position, 0.5f) },
         buildings{
             cityLayer<drawBuildings<0>>(position), cityLayer<drawBuildings<1>>(position),
             cityLayer<drawBuildings<2>>(position), cityLayer<drawBuildings<3>>(position),
@@ -4565,7 +4567,7 @@ namespace ClaFi::PathArt
             {
                 if (!city.gpuPavement)
                 {
-                    city.gpuPavement.emplace(cityLayer<drawPavement>(city.position));
+                    city.gpuPavement.emplace(cityLayer<drawPavement>(city.position, 0.5f));
                 }
                 city.gpuPavement->prepare(cityParams);
             }
