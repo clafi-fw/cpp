@@ -188,6 +188,14 @@
     <ClCompile Include="Src\MillScene_App.Cli.cppm" />
     <ClCompile Include="Src\MillSceneCli_Win32.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\PathArt\Themes\PathArt.Themes.FreshMorning.cppm">
+      <FileType>Document</FileType>
+    </ClCompile>
+    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\PathArt\Themes\PathArt.Themes.Steampunk.cppm">
+      <FileType>Document</FileType>
+    </ClCompile>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

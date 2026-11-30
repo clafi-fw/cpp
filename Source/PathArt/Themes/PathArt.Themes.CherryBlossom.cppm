@@ -12,8 +12,10 @@ namespace ClaFi::PathArt::Themes
             .sunDisk = 0xFFFFD700,       // Bright yellow (sun center)
             .sunGlow = 0xFFFFFAFA,       // White glow around sun
             .cloud = 0xCCFAFAFA,         // Off-white clouds
-            .mountainTop = 0xFFCDCACB,
-            .mountainFoot = 0xFF9E9B9C,
+            .mountainTop = 0xFF928D8B,
+            .mountainFoot = 0xFF64605E,
+            //.mountainTop = 0xFFCDCACB,
+            //.mountainFoot = 0xFF9E9B9C,
             .hillTop = 0xFFADC69A,
             .hillBottom = 0xFF729269,
             .riverTop = 0xFF2E559E,      // Deep blue (river top)
@@ -25,7 +27,6 @@ namespace ClaFi::PathArt::Themes
             .crownMiddle = 0xFFFFC5D1,
             .bark = 0xFF7E512E,
             .barkShade = 0xFF50321C,
-            .bough = 0xFF603C22,
             .trail = 0xE6CDCED0,
             .grassBlade = {
                 .light = 0xFF48644D,
@@ -66,12 +67,12 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFC7651E,
             .fish = 0xFF959EAE,
             .hedge = 0xFF909188,
+            .timber = 0xFF603C22,
             .mill = {
                 .bodyTop = 0xFFD8CABD,   // pale stone (top mill body)
                 .bodyBottom = 0xFFA0928A, // gray stone (bottom mill body)
                 .roofTop = 0xFFC08A88,   // dusty rose (lit roof side)
                 .roofBottom = 0xFF845655, // deep dusty rose (shaded roof side)
-                .timber = 0xFF603C22,
                 .wingFabric = 0xCCF3F1F4, // white canvas (fabric of wing)
                 .wheel = 0xFF7A6E66      // gray weathered wood (mill wheel)
             },

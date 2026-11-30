@@ -1,6 +1,6 @@
 export module ClaFi.PathArt.Themes;
 
-export import :ClearDay;
+export import :FreshMorning;
 export import :CherryBlossom;
 export import :HighNoon;
 export import :SummerSunset;
@@ -12,10 +12,8 @@ export import :WinterFrost;
 export import :ArcticDawn;
 export import :VintageNoir;
 export import :ToxicWaste;
-export import :SteampunkAdventure;
-export import :MagicForest;
+export import :Steampunk;
 export import :NeonMetropolis;
-export import :CyberpunkNight;
 export import :UnderwaterRealm;
 export import :LunarEclipse;
 export import :Twilight;
@@ -27,16 +25,15 @@ export import :CalmNight;
 export import :PastelDream;
 export import :NeonJungle;
 export import :DesertDusk;
-export import :Retro80s;
 
 import ClaFi.PathArt.Types;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt::Themes {
 
-    export constexpr std::array<SceneTheme, 23> allThemes = {
-        ClearDay{},
-        CherryBlossom{},
+    export constexpr std::array<SceneTheme, 22> allThemes = {
+
+        FreshMorning{},
         HighNoon{},
         SummerSunset{},
         PaperSketch{},
@@ -46,12 +43,12 @@ namespace ClaFi::PathArt::Themes {
 
         WinterFrost{},
         ArcticDawn{},
+        PastelDream{},
+        CherryBlossom{},
         VintageNoir{},
         ToxicWaste{},
-        SteampunkAdventure{},
-        MagicForest{},
+        Steampunk{},
         NeonMetropolis{},
-        CyberpunkNight{},
 
         UnderwaterRealm{},
         LunarEclipse{},
@@ -60,11 +57,6 @@ namespace ClaFi::PathArt::Themes {
         MidnightFantasy{},
         Midnight{},
         CalmNight{},
-
-        //PastelDream{},
-        //NeonJungle{},
-        //DesertDusk{},
-        //Retro80s{}
     };
 
     export const SceneTheme& getTheme(std::size_t index)

@@ -352,6 +352,12 @@
     <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Controls\Y-Base\WithTextLayout.cppm">
       <FileType>Document</FileType>
     </ClCompile>
+    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\PathArt\Themes\PathArt.Themes.FreshMorning.cppm">
+      <FileType>Document</FileType>
+    </ClCompile>
+    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\PathArt\Themes\PathArt.Themes.Steampunk.cppm">
+      <FileType>Document</FileType>
+    </ClCompile>
     <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Y-Core\Foundation\Foundation-WithTextLayout.cppm">
       <FileType>Document</FileType>
     </ClCompile>

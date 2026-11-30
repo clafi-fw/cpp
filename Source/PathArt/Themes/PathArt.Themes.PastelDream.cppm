@@ -25,7 +25,6 @@ namespace ClaFi::PathArt::Themes
             .crownMiddle = 0xFFB2E1A8,
             .bark = 0xFF895A36,
             .barkShade = 0xFF5B3A21,
-            .bough = 0xFF6B4427,
             .trail = 0xE6D5D38E,
             .grassBlade = {
                 .light = 0xFF58A351,
@@ -41,7 +40,7 @@ namespace ClaFi::PathArt::Themes
             .stoneLight = 0xFFB8B1A7,
             .stoneDark = 0xFF79746B,
             .stoneCrack = 0xFF5F5A52,
-            .shadow = 0x47B0BEC5,
+            .shadow = 0x33000000,
             .cowBody = 0xFFACAB9E,       // Cream
             .cowSpots = 0xFF1B3642,      // Gray instead of black
             .cowSnout = 0xFFAB7D6E,      // Peach
@@ -66,12 +65,12 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFD4793D,
             .fish = 0xFF76847F,
             .hedge = 0xFF8A9A8A,
+            .timber = 0xFF8A7A70,
             .mill = {
                 .bodyTop = 0xFFB7ACA8,   // Beige
                 .bodyBottom = 0xFF9D8B86, // Light brown
                 .roofTop = 0xFFCD7B7C,   // Pastel red
                 .roofBottom = 0xFFD69CB0, // Pastel pink
-                .timber = 0xFF6B4427,
                 .wingFabric = 0xFF9BBEDA, // Pastel blue
                 .wheel = 0xFF44606D      // Gray stone
             },

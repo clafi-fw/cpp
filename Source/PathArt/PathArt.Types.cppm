@@ -98,7 +98,6 @@ namespace ClaFi::PathArt
         Color bodyBottom{};
         Color roofTop{};
         Color roofBottom{};
-        Color timber{}; // the frames, the wings' stocks and hub, the trough and the wheel's axle
         Color windowLight{}; // the lamp behind the windows, as strong as its opacity
         Color wingFabric{};
         Color wheel{};
@@ -121,26 +120,26 @@ namespace ClaFi::PathArt
         Color riverTop, riverBottom, riverWave, foam; // 10
         Color treeLeavesBase, crownLight, crownMiddle; // 14, the crowns are the far hills' trees
         Color bark, barkShade; // 17, every trunk, and the mill's door
-        Color bough; // 19, the signpost and the Mill's footbridge, in wood
-        Color trail; // 20
-        GrassBladeColors grassBlade; // 21, blades and tufts, and the flowers' stems and leaves
-        GrassPatchColors grassPatch; // 23, the lit patch on the trail, and the Mill cow's tuft
-        Color reedStem, reedHead; // 26
-        Color stoneLight, stoneDark, stoneCrack; // 28, the boulder, the mill's plinth and chimney
-        Color shadow; // 31, what the figures and props cast
-        Color cowBody, cowSpots, cowSnout, cowDetail; // 32
-        Color wolfBody, wolfEye; // 36
+        Color trail; // 19
+        GrassBladeColors grassBlade; // blades and tufts, and the flowers' stems and leaves
+        GrassPatchColors grassPatch; // the lit patch on the trail, and the Mill cow's tuft
+        Color reedStem, reedHead; // 25
+        Color stoneLight, stoneDark, stoneCrack; // 27, the boulder, the mill's plinth and chimney
+        Color shadow; // 30, what the figures and props cast
+        Color cowBody, cowSpots, cowSnout, cowDetail; // 31
+        Color wolfBody, wolfEye; // 35
 
-        Color effectColor1{ 255, 255, 255 }; // 38
-        Color effectColor2{ 255, 255, 255 }; // 39
-        Color petal1, petal2, petal3; // 40, a flower wears one, falling petals the first two
-        Color flowerHeart; // 43, a daisy's, and the meadow's flowers'
-        Color wing, wingEdge; // 44, the butterfly's
-        Color flock; // 46, the birds flying over the mill
-        Color motherDuckBody, motherDuckWing, motherDuckEye; // 47, the duck leading the ducklings
-        Color duckLight, duckShade, duckBeak, duckBeakShade; // 50, ducklings and the rubber duck
-        Color fish; // 54, the fish leaping from the pond
-        Color hedge; // 55, the hedge rows, hazed by each layer's distance
+        Color effectColor1{ 255, 255, 255 }; // 37
+        Color effectColor2{ 255, 255, 255 }; // 38
+        Color petal1, petal2, petal3; // 39, a flower wears one, falling petals the first two
+        Color flowerHeart; // 42, a daisy's, and the meadow's flowers'
+        Color wing, wingEdge; // 43, the butterfly's
+        Color flock; // 45, the birds flying over the mill
+        Color motherDuckBody, motherDuckWing, motherDuckEye; // 46, the duck leading the ducklings
+        Color duckLight, duckShade, duckBeak, duckBeakShade; // 49, ducklings and the rubber duck
+        Color fish; // 53, the fish leaping from the pond
+        Color hedge; // 54, the hedge rows, hazed by each layer's distance
+        Color timber{}; // the frames, the wings' stocks and hub, the trough and the wheel's axle
         MillTheme mill{};
         ChaseTheme chase{};
         Color cowTips{}; // the tint over the cow's horns, hooves and tail brush
@@ -168,7 +167,7 @@ namespace ClaFi::PathArt
         const void* colorsEnd() const { return &hasRain; }
         static constexpr std::size_t colorsNum()
         {
-            return 57 + MillTheme::colorsNum() + ChaseTheme::colorsNum();
+            return 56 + MillTheme::colorsNum() + ChaseTheme::colorsNum();
         }
         float* effectsArray() { return &hasRain; }
         const float* effectsArray() const { return &hasRain; }

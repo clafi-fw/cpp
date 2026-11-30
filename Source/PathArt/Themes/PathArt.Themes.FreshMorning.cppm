@@ -1,12 +1,12 @@
-export module ClaFi.PathArt.Themes :ClearDay;
+export module ClaFi.PathArt.Themes :FreshMorning;
 
 import ClaFi.PathArt.Types;
 
 namespace ClaFi::PathArt::Themes
 {
-    export struct ClearDay : SceneTheme {
-        constexpr ClearDay() : SceneTheme{
-            .name = L"Clear Day",
+    export struct FreshMorning : SceneTheme {
+        constexpr FreshMorning() : SceneTheme{
+            .name = L"Fresh Morning",
             .skyTop = 0xFF0B92F8,
             .skyBottom = 0xFFC1E0F0,
             .sunDisk = 0xFFFFDCA8,
@@ -25,7 +25,6 @@ namespace ClaFi::PathArt::Themes
             .crownMiddle = 0xFF569156,
             .bark = 0xFF855B37,
             .barkShade = 0xFF573B24,
-            .bough = 0xFF67452A,
             .trail = 0xE6A89F9C,
             .grassBlade = {
                 .light = 0xFF1C531C,
@@ -66,12 +65,12 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFC6661E,
             .fish = 0xFF2C4044,
             .hedge = 0xFF377138,
+            .timber = 0xFF67452A,
             .mill = {
                 .bodyTop = 0xFFC39A72,
                 .bodyBottom = 0xFF8C6849,
                 .roofTop = 0xFFA45C4B,
                 .roofBottom = 0xFF7A3E32,
-                .timber = 0xFF67452A,
                 .wingFabric = 0xCCEAE3D4,
                 .wheel = 0xFF6E5A48
             },

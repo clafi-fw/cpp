@@ -25,7 +25,6 @@ namespace ClaFi::PathArt::Themes
             .crownMiddle = 0xFF627483,
             .bark = 0xFF6C5761,
             .barkShade = 0xFF473940,
-            .bough = 0xFF5B403B,
             .trail = 0xE6978C72,
             .grassBlade = {
                 .light = 0xFF93AA8B,
@@ -66,12 +65,12 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFC86329,
             .fish = 0xFF9393A7,
             .hedge = 0xFF4A5E77,
+            .timber = 0xFF5B403B,
             .mill = {
                 .bodyTop = 0xFF695361,
                 .bodyBottom = 0xFF43323D,
                 .roofTop = 0xFF432D40,
                 .roofBottom = 0xFF2A1828,
-                .timber = 0xFF5B403B,
                 .windowLight = 0x99FFDCB4,
                 .wingFabric = 0xFFB2A9C5,
                 .wheel = 0xFF402D53

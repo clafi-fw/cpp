@@ -3629,12 +3629,12 @@ namespace ClaFi::PathArt
             const float edgeOn = 1.0f - std::abs(facing);
             const SolidColor shade{ chase.boardShade.withOpacity(0.7f * edgeOn) };
             fillShape(boardFrame, board, shade);
-            strokeShape(boardFrame, board, SolidColor{ theme.bough }, 1.0f);
+            strokeShape(boardFrame, board, SolidColor{ theme.timber }, 1.0f);
             // the writing is on the face that looks out at the path
             const float writing = smoothStep(0.3f, 0.6f, facing);
             if (writing > 0.0f)
             {
-                const SolidColor ink{ theme.bough.withOpacity(writing) };
+                const SolidColor ink{ theme.timber.withOpacity(writing) };
                 drawSegment(boardFrame, { -8.0f, -36.5f }, { 9.0f, -36.5f }, ink, 1.2f);
                 drawSegment(boardFrame, { -8.0f, -33.5f }, { 4.0f, -33.5f }, ink, 1.2f);
             }

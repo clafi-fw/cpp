@@ -25,7 +25,6 @@ namespace ClaFi::PathArt::Themes
             .crownMiddle = 0xFF23BBAB,
             .bark = 0xFF345D67,
             .barkShade = 0xFF1C393F,
-            .bough = 0xFF24454D,
             .trail = 0xE68DAC84,
             .grassBlade = {
                 .light = 0xFF00322A,
@@ -66,12 +65,12 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFC46730,
             .fish = 0xFF64C0D3,
             .hedge = 0xFF0A6E6C,
+            .timber = 0xFF24454D,
             .mill = {
                 .bodyTop = 0xFF7F6747,      // Top part of mill body — brown (submerged wood)
                 .bodyBottom = 0xFF593816,   // Lower part of body — dark brown (rot)
                 .roofTop = 0xFF539294,      // Top part of roof — turquoise (algae covered roof)
                 .roofBottom = 0xFF3A76A7,   // Lower part of roof — steel blue (rust)
-                .timber = 0xFF24454D,
                 .windowLight = 0xFFFFD700,
                 .wingFabric = 0xFF539294,   // Fabric on blades — turquoise (algae)
                 .wheel = 0xFF244444         // Mill wheel — dark gray (rust underwater)

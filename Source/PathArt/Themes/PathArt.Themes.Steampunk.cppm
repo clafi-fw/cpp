@@ -1,11 +1,11 @@
-export module ClaFi.PathArt.Themes :SteampunkAdventure;
+export module ClaFi.PathArt.Themes :Steampunk;
 
 import ClaFi.PathArt.Types;
 
 namespace ClaFi::PathArt::Themes
 {
-    export struct SteampunkAdventure : SceneTheme {
-        constexpr SteampunkAdventure() : SceneTheme{
+    export struct Steampunk : SceneTheme {
+        constexpr Steampunk() : SceneTheme{
             .name = L"Steampunk",
             .skyTop = 0xFF797979,           // Gray sky (smoky industrial landscape)
             .skyBottom = 0xFFD3D3D3,        // Light gray horizon (smog)
@@ -25,7 +25,6 @@ namespace ClaFi::PathArt::Themes
             .crownMiddle = 0xFF668A7E,
             .bark = 0xFF483013,
             .barkShade = 0xFF2A1904,
-            .bough = 0xFFA07A50,
             .trail = 0xE67D6D5D,
             .grassBlade = {
                 .light = 0xFF41321F,
@@ -66,12 +65,12 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFF9A6C51,
             .fish = 0xFF97979E,
             .hedge = 0xFF4B3A34,
+            .timber = 0xFF9A8262,      // the stocks, the frames, the trough
             .mill = {
                 .bodyTop = 0xFFF2F0E9,     // the lit wall
                 .bodyBottom = 0xFFDCD6CA,  // the wall in its own shade
                 .roofTop = 0xFFBC4C3E,     // brick, where the light falls
                 .roofBottom = 0xFF8F3428,  // brick under the eave
-                .timber = 0xFF9A8262,      // the stocks, the frames, the trough
                 .windowLight = 0xFFF3C68B, // the lamp behind the windows
                 .wingFabric = 0x6E9C95CC,  // the sail, thin over what stands behind it
                 .wheel = 0xFF8FB3BE        // the wheel, wet

@@ -22,18 +22,18 @@ namespace ClaFi::PathArt
     SceneList createScenes()
     {
         SceneList scenes;
-        scenes.push_back(std::make_unique<ChaseScene>());
-        scenes.push_back(std::make_unique<BotTalentScene>());
-        scenes.push_back(std::make_unique<GhostScene>());
-        scenes.push_back(std::make_unique<ClockworkScene>());
-        scenes.push_back(std::make_unique<CometScene>());
-        scenes.push_back(std::make_unique<EarthScene>());
-        scenes.push_back(std::make_unique<OrreryScene>());
-        scenes.push_back(std::make_unique<SoftHoursScene>());
-        scenes.push_back(std::make_unique<LighthouseScene>());
-        scenes.push_back(std::make_unique<JellyfishScene>());
-        scenes.push_back(std::make_unique<BalloonsScene>());
-        scenes.push_back(std::make_unique<HighWireScene>());
+        scenes.emplace_back(std::make_unique<ChaseScene>());
+        scenes.emplace_back(std::make_unique<BotTalentScene>());
+        scenes.emplace_back(std::make_unique<GhostScene>());
+        scenes.emplace_back(std::make_unique<ClockworkScene>());
+        scenes.emplace_back(std::make_unique<CometScene>());
+        scenes.emplace_back(std::make_unique<EarthScene>());
+        scenes.emplace_back(std::make_unique<OrreryScene>());
+        scenes.emplace_back(std::make_unique<SoftHoursScene>());
+        scenes.emplace_back(std::make_unique<LighthouseScene>());
+        scenes.emplace_back(std::make_unique<JellyfishScene>());
+        scenes.emplace_back(std::make_unique<BalloonsScene>());
+        scenes.emplace_back(std::make_unique<HighWireScene>());
         return scenes;
     }
 

@@ -727,7 +727,7 @@ namespace ClaFi::PathArt
     void MillScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         constexpr float k_figureSpan{ 480.0f };
-        constexpr Themes::ClearDay k_iconTheme{};
+        constexpr Themes::FreshMorning k_iconTheme{};
         const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, k_figureSpan);
         const float unit = frame.unit;
         // The figure runs from the wheel's far rim to the wings' tips, 249 by 243 units.
@@ -869,7 +869,7 @@ namespace ClaFi::PathArt
                 .bodyBottom = theme.mill.bodyBottom,
                 .roofTop = theme.mill.roofTop,
                 .roofBottom = theme.mill.roofBottom,
-                .timber = theme.mill.timber,
+                .timber = theme.timber,
                 .bark = theme.bark,
                 .barkShade = theme.barkShade,
                 .stoneLight = theme.stoneLight,
@@ -1678,7 +1678,7 @@ namespace ClaFi::PathArt
             const float size = k_bridgeSize * sizeAt(frame, foot.y);
             const Matrix3x2 place = Matrix3x2::Translation(foot) * Matrix3x2::Scale(size);
             const float parallax = parallaxAt(frame, foot.y);
-            const Color clearWood = theme.bough;
+            const Color clearWood = theme.timber;
             const Color wood = theme.hazed(clearWood, parallax);
             const Color woodShade = theme.hazed(Color::between(clearWood, Color{ 0xFF000000 }, 0.35f), parallax);
             const Color railLight = theme.hazed(Color::between(clearWood, theme.sunDisk, 0.12f),
