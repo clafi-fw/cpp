@@ -178,6 +178,7 @@ namespace ClaFi
             properties.elements,
             initializeConfigPath(properties),
             createBackend,
+            properties.offersRenderScale,
             Section{
                 Section{
                     AppContext::k_formsSectionName,

@@ -1280,6 +1280,14 @@ backend in its type:</p>
 under <strong>Graphics backend</strong> in Settings. The config stores the choice as <code>BackEnd</code>, with
 <code>GPU</code> as the default. Each window switches at the top of its next frame.</p>
 
+<p><strong>A render scale</strong> lets an application that draws a scene draw it at a share of the
+window's pixels and scale it to the window, so the CPU rasterizer's cost falls with the share. An
+application opts in with <code>ApplicationProperties::offersRenderScale</code>, reads
+<code>AppContext::renderScalePercent()</code>, and draws at that share. Settings offers 25, 33, 50, 75
+and 100 percent under <strong>Render scale</strong>, in the Graphics backend section, and stores the
+answer as <code>RenderScale</code>. The row is hidden where the GPU backend is the one drawing,
+since that backend draws at the window's pixels.</p>
+
 <p><code>canvas.backend()-&gt;type()</code> returns <code>BackendType::Cpu</code> or
 <code>BackendType::Direct2D</code>. The value is for platform code: the text engine reads it to reach
 DirectWrite's own glyph drawing. A control that draws one way on one backend and another way on the

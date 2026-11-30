@@ -508,11 +508,24 @@ namespace MillScene_App
         {
             text << L"Most drawing uses a " << BoldText{ L"single CPU thread" }
                 << L". The Earth globe, Comet fog, and large water reflections can use multiple cores.";
+            const int renderScale = appContext().renderScalePercent();
+            if (renderScale < AppContext::k_defaultRenderScalePercent)
+            {
+                text << L" The scene is drawn at " << BoldText{ std::format(L"{}%", renderScale) }
+                    << L" of the panel's pixels and scaled up to it, which can use multiple cores.";
+            }
         }
         if (appContext().gpuAvailable())
         {
             text << L" You can switch the "
                 << LinkText{ L"millscene://settings#graphics-backend", BoldText{ L"graphics backend" }, L" in Settings" }
+                << L".";
+        }
+        const int renderScale = appContext().renderScalePercent();
+        if (!appContext().usingGpu() && renderScale < AppContext::k_defaultRenderScalePercent)
+        {
+            text << L" The share is set under "
+                << LinkText{ L"millscene://settings#render-scale", BoldText{ L"render scale" }, L" in Settings" }
                 << L".";
         }
         text << k_endLine;

@@ -5137,3 +5137,127 @@ machine, the PNG encoding included in both.
 **Refused: buildings.** The proposal that offered a far farm - a windmill, a farmhouse, a church
 spire, sheep and fence lines - was turned down for the natural countryside alone, so the horizon
 holds no roof.
+
+## Render scale
+
+**The setting, 2026-11-30.** Oj asked for resolution or upscaling settings in MillScene. The scene
+draws at the panel's pixels today, so the only lever is the size it is drawn at. The chosen shape:
+a framework setting - `ApplicationProperties::offersRenderScale`, the `RenderScale` node of the
+`Performance` section, and `AppContext::renderScalePercent` - with the row in Settings' Graphics
+backend section, and one Graphics backend group on the scene's context menu holding the backend
+lines and, on the CPU, a Render scale caption with the same percentages. **The share is hidden on
+the GPU** in both places, not disabled: the Settings row hides through the backend switch, and the
+menu drops the caption and its lines when the GPU is picked from inside the open group, so the two
+never stand over a backend that does not keep them. The shares grow 25, 33, 50, 75 and 100 percent;
+a config naming anything else is brought to the nearest and written back. The Settings row's five
+buttons share one fixed box and the Theme row's spacing, and the options page's height reserves
+the row, so the save footer and the row fit together.
+
+**Only the CPU backend offers it.** The Direct2D backend renders into the window's target and has
+no offscreen surface the framework can name, so a lower target would mean drawing the scene on the
+CPU and uploading it, which gives up the backend the user picked. The row and the menu group are
+hidden while the GPU backend draws. The framework holds the answer; MillScene's draw path does the
+work.
+
+**How the frame is made.** `MillSceneForm::drawShownScene` keeps a `Graphics::Canvas` over a
+`Graphics::Cpu::CpuBackend` at `panel pixels * share`. The scene draws into it at bounds
+`{ 0, 0, renderWidth, renderHeight }` with an identity transform, so scenes that keep layers from
+`SceneParams.bounds` - MillScene's sky and land, every `SceneLayer` - keep them at the smaller size.
+The pixels are then laid over the panel with a box in `drawScaledPixels`: two source pixels per
+panel pixel is an AVX2 block copy, and any other ratio a weighted area average of the source
+pixels a panel pixel covers. Its rows spread over the cores. The panel's own paint clip becomes
+the render canvas's dirty rect, so a partial repaint still redraws only what it covers; the rect
+is grown a pixel for the sampling reach.
+
+**The scene's own coordinates are the render size.** `ScenePanel` holds both the panel's bounds and
+the render bounds, and converts the pointer, the drag and the let-go speed from one to the other.
+Earth's globe turns by the same visual amount at 50% as at 100% because the pointer's 200 pixels
+become 100 in the scene's frame. The readout's `pix` line and the chart's dimensions are the render
+size, and the benchmark wraps the upscale with the scene's drawing, so `ms` is the whole frame's
+scene work.
+
+**The bilinear pass measured** on this machine, window 2140 x 1740, CPU backend, Clear Day, first
+frames dropped:
+
+| scene | share | pix | draw | FPS |
+|---|---|---|---|---|
+| Mill | 100% | 2100x1595 | 9.99 ms | 48 |
+| Mill | 50% | 1050x798 | 6.65 ms | 64 |
+| Earth | 50% | 1050x798 | 6.10 ms | 64 |
+
+The 50% Mill was a third faster, not four times: the upscale was a full panel pass, and a good
+part of the frame is work that is not per-pixel. Its CPU reading rose from 140 to 521 percent
+because the upscale spreads over the cores, which the metrics tooltip now says. The picture was
+visibly softer - the grass, the mill's edges and the cow - while the readout and the menus stayed
+sharp. That pass is gone; see the box below.
+
+**The box upscale, 2026-11-30.** The scalar bilinear pass was the cost at 4K, so it became a box:
+a two-source-pixel-per-panel-pixel ratio is an AVX2 block copy, and any other ratio a weighted area
+average. On the same 2140 x 1740 window (Mill, Clear Day): 100% 9.66 ms, 50% 4.86 ms, 33% 3.38 ms;
+the 100% path is the native draw and did not change. The 50% picture is sharp, the 33% visibly
+blockier at the mill's edges and the cow, and the readout and menus stay sharp. The CPU reading
+fell from 521 to 254 percent at 50% and from 404 to 134 at 33%.
+
+**A matched 100% A/B.** The 100% case was first read on the changed build only, so a clean worktree
+at HEAD was built beside it and the two were alternated four times at 1600x895 (Mill, Clear Day,
+CPU, `CLAFI_FPS_TRACE`, 12 samples a run after 4 warm-up seconds): before 4.64, 4.65, 4.68 and
+4.66 ms of draw, after 4.65, 4.66, 4.69 and 4.67; frame 15.62 ms in every run, pix 1600x895 in every
+run. The +0.01 ms median is inside the 0.04 ms run-to-run spread, so the native path carries no
+measurable cost. The 9.99 ms at 2100x1595 above is a different window and run, not a before figure.
+
+**Rejected.** Drawing the whole form at a lower resolution and scaling the window's frame would
+blur every control's text for a scene that is the only expensive part. Keeping the panel's bounds
+and scaling the canvas transform would leave MillScene's still layers at the panel's size, and its
+`drawPixelViews` ignores the transform. A GPU offscreen surface is the missing piece for a GPU
+share; the setting stays on the CPU until the backend has one.
+
+**Fedora at 4K, the bilinear pass, 2026-11-30.** fedya's desktop was locked, so the app ran headless
+in a private `kwin_wayland --virtual` output at 3840x2160; the scene panel was 3840x2106, the
+Interface Scale 129, the scenes Mill and High Wire in the They camera (CameraSway Low, SplitView
+false), the theme Neon Metropolis. The before binary was a clean HEAD worktree built beside the
+change on the box. Draw and frame are medians of 18 to 29 one-second samples after six warm-up
+seconds:
+
+| scene | share | pix | draw | frame | FPS |
+|---|---|---|---|---|---|
+| Mill | 100 before | 3840x2106 | 30.6 | 47.6 | 21.0 |
+| Mill | 100 after | 3840x2106 | 29.8 | 47.6-48.8 | ~21 |
+| Mill | 75 | 2880x1580 | 36.8 | 54.1 | 18.5 |
+| Mill | 50 | 1920x1053 | 26.2 | 43.0 | 23.3 |
+| Mill | 33 | 1267x695 | 21.2 | 41.7 | 24.0 |
+| High Wire | 100 before | 3840x2106 | 34.3 | 52.6 | 19.0 |
+| High Wire | 100 after | 3840x2106 | 34.1 | 52.6 | 19.0 |
+| High Wire | 75 | 2880x1580 | 39.3 | 57.1 | 17.5 |
+| High Wire | 50 | 1920x1053 | 27.2 | 44.4 | 22.5 |
+| High Wire | 33 | 1267x695 | 22.5 | 39.2 | 25.5 |
+
+**The native path carries no cost on Fedora either**: Mill is 30.6 ms before against 29.8 after,
+High Wire 34.3 against 34.1, and the frame times are the same. **With the bilinear pass, 75% was
+slower than 100%** on both scenes: that pass was a nearly constant 19 ms at 4K - 36.8 less 0.56 of
+30.6 is 19.6, 26.2 less 0.25 of 30.6 is 18.6, 21.2 less 0.11 of 30.6 is 17.8 - while the 75% scene
+saves only 13 to 15 ms. At 50% and 33% the scene saving paid for the pass and the draw fell 13 to
+34 percent, but the frame only 10 to 25 percent, and the CPU rose from 240-297 percent to 440-483.
+
+**The box A/B at 4K.** The bilinear binary and the box binary ran back to back on the same virtual
+output, one run each:
+
+| scene | share | bilinear draw | box draw | bilinear frame | box frame |
+|---|---|---|---|---|---|
+| Mill | 100 | 30.93 | 30.39 | 47.62 | 47.62 |
+| Mill | 75 | 34.86 | 27.04 | 55.56 | 44.44 |
+| Mill | 50 | 26.28 | 12.49 | 43.48 | 28.99 |
+| Mill | 33 | 21.64 | 12.14 | 38.46 | 28.57 |
+| High Wire | 100 | 34.29 | 34.98 | 51.28 | 52.63 |
+| High Wire | 75 | 38.83 | 28.94 | 57.14 | 46.51 |
+| High Wire | 50 | 27.04 | 13.59 | 44.44 | 30.30 |
+| High Wire | 33 | 23.20 | 13.21 | 40.00 | 29.85 |
+
+**The box takes half the 50% draw** (26.28 to 12.49, 27.04 to 13.59) and 44 percent of the 33%
+(21.64 to 12.14, 23.20 to 13.21); the frame rises from 21-26 to 33-35 FPS. **75% now wins**: 27.04
+against 30.39 and 28.94 against 34.98, with the frame at 22.5 and 21.5 FPS against 18.0 and 17.5
+with the bilinear pass. The CPU at the scaled shares falls from 417-489 to 179-347 percent. The
+100% rows are the native draw and agree within the run spread.
+
+**Next.** The 50% and 33% are the shares worth taking, and 75% now wins rather than losing. The
+general box's column sums are still scalar; a SIMD pass there is the next lever, and a filter
+choice (smooth against pixelated) would show what the box trades away.

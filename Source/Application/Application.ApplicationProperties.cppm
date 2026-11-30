@@ -46,5 +46,7 @@ namespace ClaFi
         std::wstring_view linkScheme{}; // the scheme the framework registers for this application
         LinkHandler linkHandler{}; // handles application links outside the framework's routes
         bool usePublisherThemes{ false };
+        // Whether Settings offers the scene's render scale. See Application#applicationproperties
+        bool offersRenderScale{ false };
     };
 }

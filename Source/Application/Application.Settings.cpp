@@ -101,8 +101,9 @@ namespace ClaFi
     // are the one thing here that grows with what the user has made.
     constexpr float k_themesWidth{ 360.0f };
 
-    // The tallest the options may make the page - past it they scroll. See Application
-    constexpr float k_optionsHeight{ 440.0f };
+    // The tallest the options may make the page - past it they scroll. The Graphics backend section
+    // ends on the Render scale row, so the height covers that row too. See Application
+    constexpr float k_optionsHeight{ 500.0f };
 
     // **What each row of the interface section is called**, in a box the rows share, so what they
     // name starts at one left edge whichever word is the longer.
@@ -110,6 +111,9 @@ namespace ClaFi
     // The box the percent is written in - wide enough for the widest of them, so the slot's left
     // edge holds still while the number under the pointer changes.
     constexpr float k_readoutWidth{ 44.0f };
+    // **The box each share's button is stated in**, wide enough for the widest of them, so the four
+    // read as a row of equal choices however the number under the pointer is written.
+    constexpr float k_renderScaleButtonWidth{ 56.0f };
     // **The slot is stated, not filled.** A lane hands every item the width it measured and only a
     // FlexSpacer takes what is over - see Control::fillsLane - so this is what the row comes to,
     // and it is stated to leave the row about as wide as the themes above it are capped at.
@@ -485,6 +489,17 @@ namespace ClaFi
             L"CPU",
             Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
         ) },
+        // **A caption and a button for each offered share**, in one row under the backend choice.
+        // The group is hidden where the GPU backend draws - see updateRenderScaleVisibility.
+        m_renderScaleCaption{ m_performanceGroup.add<Label>(
+            Text{ L"Render scale" },
+            TextFormat{ InkGrade::Strong },
+            Padding{ 0.0f, 8.0f }
+        ) },
+        m_renderScaleRow{ m_performanceGroup.add<StackPanel>(
+            Orientation::Horizontal,
+            Spacing{ k_captionSpacing }
+        ) },
         m_footer{ createBottomBar<StackPanel>(
             Orientation::Vertical,
             Padding{ k_pagePadding },
@@ -592,13 +607,78 @@ namespace ClaFi
             event.text << L"Use software rendering on your processor." << k_endLine;
             event.text << L"Subpixel text antialiasing is not supported.";
         });
+
+        // **A button for each offered share**, the picked one wearing the surface. The answer is
+        // written to the node the context reads, so the next frame is drawn at it - the window
+        // already open needs no restart.
+        if (appContext().renderScale())
+        {
+            for (std::size_t index = 0; index != AppContext::k_renderScalePercents.size(); ++index)
+            {
+                const int percent = AppContext::k_renderScalePercents[index];
+                Button& button = m_renderScaleRow.add<Button>(
+                    Text{ std::format(L"{}%", percent) },
+                    Tag{ percent },
+                    MinSize{ k_renderScaleButtonWidth, 0.0f },
+                    MaxSize{ k_renderScaleButtonWidth, k_maxFloat },
+                    ShowSelectionOnSurface::Yes,
+                    VerticalAlign::Center
+                );
+                button.onGetState([this](GetStateEvent& event) {
+                    event.state.selected =
+                        event.control.tag<int>() == appContext().renderScalePercent();
+                });
+                button.onClick([this](ClickEvent& event) {
+                    if (event.control->tag<int>() == appContext().renderScalePercent())
+                    {
+                        return;
+                    }
+                    appContext().renderScale()->set(event.control->tag<int>());
+                    for (Button* each : m_renderScaleButtons)
+                    {
+                        each->invalidateState();
+                    }
+                });
+                button.onAdjustTooltip([percent](AdjustTooltipEvent& event) {
+                    event.header.caption = Text{ L"Render scale" };
+                    if (percent >= 100)
+                    {
+                        event.text << L"Draw the scene at the window's pixels.";
+                    }
+                    else
+                    {
+                        event.text << L"Draw the scene at " << percent
+                            << L"% of the window's pixels, then scale it to the window.";
+                    }
+                });
+                m_renderScaleButtons[index] = &button;
+            }
+            m_options.anchorOption(L"render-scale", m_renderScaleRow);
+        }
+
         // **The section goes, not a choice disabled in it**: an application that named no GPU
         // backend has one way to draw, and the section is what draws the caption and its line.
+        // Where an application offers a render scale, the section stands for that alone.
         if (!appContext().gpuAvailable())
-            m_performanceSection.setVisible(false);
+        {
+            m_gpuBackend.setVisible(false);
+            m_cpuBackend.setVisible(false);
+            if (!appContext().renderScale())
+            {
+                m_performanceSection.setVisible(false);
+            }
+        }
         else
+        {
             m_options.anchorOption(L"graphics-backend",
                 appContext().usingGpu() ? m_gpuBackend : m_cpuBackend);
+        }
+        updateRenderScaleVisibility();
+        m_backendSwitchConnection = ScopedEventConnection{
+            appContext().events().connect<BackendSwitchEvent>(
+                [this](BackendSwitchEvent&) {
+                    updateRenderScaleVisibility();
+                }) };
 
         // Under the common options, so those stand in one place in every application.
         for (const AppMenuPageBuilder& build : mutableAppSettings())
@@ -682,6 +762,15 @@ namespace ClaFi
         reading << appContext().scalePercent() << L'%';
         m_scaleReadout.text() = std::move(reading);
         m_scaleReadout.invalidate();
+    }
+
+    // **The row belongs to the CPU backend.** The GPU backend draws at the window's pixels, so a
+    // share stated while it is the one drawing would be a promise nothing keeps.
+    void SettingsPage::updateRenderScaleVisibility()
+    {
+        const bool shown = appContext().renderScale() != nullptr && !appContext().usingGpu();
+        m_renderScaleCaption.setVisible(shown);
+        m_renderScaleRow.setVisible(shown);
     }
 
 #if CLAFI_TEXT_MOVING

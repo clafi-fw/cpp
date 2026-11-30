@@ -1,5 +1,9 @@
 module;
 #include <cstdio>
+#include <cstring>
+#if defined(__AVX2__)
+#include <immintrin.h>
+#endif
 export module MillScene_App.Main;
 
 import ClaFiApps.StarterTheme;
@@ -144,8 +148,9 @@ namespace MillScene_App
     public:
         using Panel::Panel;
     public:
-        // The scene drawn this frame and its bounds; another scene stops what moves the last one.
-        void showScene(PathArt::Scene&, const FloatRect& bounds);
+        // The scene drawn this frame, where it stands and the bounds it draws in; another scene
+        // stops what moves the last one.
+        void showScene(PathArt::Scene&, const FloatRect& bounds, const FloatRect& renderBounds);
         // Carries a drag let go on and brings the wheel's notches in, over the time since the last.
         void advanceView();
         [[nodiscard]] CursorShape cursor() const override;
@@ -168,6 +173,9 @@ namespace MillScene_App
     private:
         [[nodiscard]] bool movesView() const;
         [[nodiscard]] bool dragMovesViewFrom(PointInForm) const;
+        // The point, or the movement, in the bounds the scene is drawn in, from the panel's.
+        [[nodiscard]] FloatPoint scenePoint(PointInForm) const;
+        [[nodiscard]] FloatPoint sceneMovement(FloatPoint) const;
     private:
         // The moves before a drag is let go that the speed it glides on at is taken from.
         static constexpr std::chrono::milliseconds k_glideWindow{ 80 };
@@ -178,7 +186,9 @@ namespace MillScene_App
         // How long the wheel's notches take to come about two thirds of the way in, in seconds.
         static constexpr float k_notchEasing{ 0.08f };
         PathArt::Scene* m_scene{ nullptr };
-        FloatRect m_sceneBounds{};
+        FloatRect m_sceneBounds{}; // where the scene stands on the form
+        FloatRect m_sceneRenderBounds{}; // the bounds the scene is drawn in
+        float m_sceneScale{ 1.0f }; // the render bounds' pixels to the panel's
         bool m_pointerShowsHand{}; // where a drag from the pointer would move the view
         // Where the pointer stood at the last move of a drag that moves the view.
         std::optional<PointInForm> m_dragPos{};
@@ -214,6 +224,22 @@ namespace MillScene_App
     private:
         void paintScene(PaintEvent&);
         void keepShownScene(PaintEvent&);
+        // Whether the scene is drawn at a share below the panel's own pixels this frame.
+        [[nodiscard]] bool sceneDrawsScaled(const Graphics::Canvas&) const;
+        // Draws the shown scene into `bounds`, through its own smaller canvas where the render
+        // scale names a share below the whole. See Context
+        void drawShownScene(Graphics::Canvas&, const FloatRect& bounds, Color background,
+            PathArt::SceneTime);
+        // The pixels the scene is drawn at, the panel's own where the setting names all of it.
+        [[nodiscard]] IntSize sceneRenderSize(const FloatRect& bounds) const;
+        // The bounds the scene draws in for that size, at the canvas's origin.
+        [[nodiscard]] static FloatRect sceneRenderBounds(IntSize);
+        // Lays `pixels` over `bounds`, each panel pixel the box average of the sources it covers.
+        void drawScaledPixels(Graphics::Canvas&, const Graphics::Bitmap& pixels,
+            const FloatRect& bounds);
+        // The params the scene is prepared with: its own smaller bounds, or the panel's own.
+        [[nodiscard]] PathArt::SceneParams sceneParamsFor(const Graphics::Canvas&,
+            const FloatRect& bounds) const;
         void advanceSceneFade();
         void advanceCycleTime();
         // The picker's scenes: the mill at 0, then the others in their order.
@@ -281,6 +307,8 @@ namespace MillScene_App
         // The two backends as radio lines of the scene's menu, with what each says of the text it
         // draws. See showSceneMenu
         void addBackendLines(Menu& list);
+        // The shares as radio lines of the scene's menu, where the CPU backend draws. See Context
+        void addRenderScaleLines(Menu& list, std::vector<Control*>& controls);
         // Shows the title bar and the strip under the scene in a window, and neither fullscreen.
         void followFullscreen();
         // The list of the Scene line on the scene's context menu: a scene picker.
@@ -332,6 +360,12 @@ namespace MillScene_App
         PathArt::SceneTime m_sceneTime{};
         // What the last frame was drawn with; the scene is prepared once two frames running agree.
         PathArt::SceneParams m_lastSceneParams{};
+        // The canvas the scene is drawn into when the render scale names a share below the whole,
+        // and the size it stands at. See drawShownScene
+        std::unique_ptr<Graphics::Canvas> m_sceneRenderCanvas{};
+        IntSize m_sceneRenderCanvasSize{};
+        // The share the last frame was drawn at, so a change starts the readings again.
+        int m_renderScalePercent{ AppContext::k_defaultRenderScalePercent };
         // How much of the frame is the shown scene; the kept picture of the one before is the rest.
         float m_shownSceneShare{ 1.0f };
         // When the shown scene began to fade in; empty once it covers the frame.
@@ -482,12 +516,13 @@ void pickOnRightClick(Menu& menu, Control& item, Pick pick)
     });
 }
 
-void ScenePanel::showScene(PathArt::Scene& scene, const FloatRect& bounds)
+void ScenePanel::showScene(PathArt::Scene& scene, const FloatRect& bounds,
+    const FloatRect& renderBounds)
 {
     if (m_scene != &scene)
     {
         if (m_scene && m_dragPos)
-            m_scene->letGoView({ 0.0f, 0.0f }, m_sceneBounds);
+            m_scene->letGoView({ 0.0f, 0.0f }, m_sceneRenderBounds);
         m_pointerShowsHand = false;
         m_dragPos.reset();
         m_pressBecameDrag = false;
@@ -497,6 +532,8 @@ void ScenePanel::showScene(PathArt::Scene& scene, const FloatRect& bounds)
     }
     m_scene = &scene;
     m_sceneBounds = bounds;
+    m_sceneRenderBounds = renderBounds;
+    m_sceneScale = bounds.width() > 0.0f ? renderBounds.width() / bounds.width() : 1.0f;
 }
 
 // A frame that comes late, after the window was hidden, moves the view as one of a tenth of a
@@ -511,7 +548,7 @@ void ScenePanel::advanceView()
         return;
     if (!m_dragPos && (m_glideSpeed.x != 0.0f || m_glideSpeed.y != 0.0f))
     {
-        m_scene->dragView(m_glideSpeed * seconds, m_sceneBounds);
+        m_scene->dragView(sceneMovement(m_glideSpeed * seconds), m_sceneRenderBounds);
         m_glideSpeed = m_glideSpeed * std::exp(-seconds / k_glideSlowing);
         if (std::hypot(m_glideSpeed.x, m_glideSpeed.y) < k_glideStop)
             m_glideSpeed = {};
@@ -572,7 +609,7 @@ void ScenePanel::nestedDrag(DragEvent& event)
     m_dragPos = current;
     if (by.x != 0.0f || by.y != 0.0f)
     {
-        m_scene->dragView(by, m_sceneBounds);
+        m_scene->dragView(sceneMovement(by), m_sceneRenderBounds);
         m_dragSteps.push_back({ .at = Diagnostic::Clock::now(), .by = by });
     }
     event.lockHoveredControl();
@@ -591,7 +628,7 @@ void ScenePanel::nestedPressUp(PressUpEvent& event)
     if (!m_pressBecameDrag)
     {
         m_dragSteps.clear();
-        m_scene->clickView(m_sceneBounds);
+        m_scene->clickView(m_sceneRenderBounds);
         return;
     }
     const Diagnostic::TimePoint now = Diagnostic::Clock::now();
@@ -614,7 +651,7 @@ void ScenePanel::nestedPressUp(PressUpEvent& event)
     }
     if (std::hypot(m_glideSpeed.x, m_glideSpeed.y) < k_glideStop)
         m_glideSpeed = {};
-    m_scene->letGoView(m_glideSpeed, m_sceneBounds);
+    m_scene->letGoView(sceneMovement(m_glideSpeed), m_sceneRenderBounds);
 }
 
 // **A double click on the panel where a drag moves the view is the scene's first**, after its
@@ -625,7 +662,8 @@ void ScenePanel::nestedDoubleClick(NestedDoubleClickEvent& event)
 {
     Panel::nestedDoubleClick(event);
     const bool onPanel = &event.clickedControl == this;
-    if (onPanel && dragMovesViewFrom(event.clickPos()) && m_scene->doubleClickView(m_sceneBounds))
+    if (onPanel && dragMovesViewFrom(event.clickPos())
+        && m_scene->doubleClickView(m_sceneRenderBounds))
         return;
     toggleFullscreen(form());
     event.stopPropagation();
@@ -649,14 +687,40 @@ bool ScenePanel::movesView() const
 
 bool ScenePanel::dragMovesViewFrom(const PointInForm point) const
 {
-    return movesView() && m_scene->dragMovesViewFrom(point, m_sceneBounds);
+    return movesView() && m_scene->dragMovesViewFrom(scenePoint(point), m_sceneRenderBounds);
+}
+
+FloatPoint ScenePanel::scenePoint(const PointInForm point) const
+{
+    const FloatPoint local = { point.x - m_sceneBounds.left, point.y - m_sceneBounds.top };
+    return m_sceneRenderBounds.topLeft() + local * m_sceneScale;
+}
+
+FloatPoint ScenePanel::sceneMovement(const FloatPoint movement) const
+{
+    return movement * m_sceneScale;
 }
 
 void MillSceneForm::paintScene(PaintEvent& event)
 {
     Graphics::Canvas& canvas = event.canvas();
     const FloatRect& sceneRect = event.controlBounds();
-    m_benchmark.setDimensions(sceneRect.dimensions());
+    const bool scaled = sceneDrawsScaled(canvas);
+    const IntSize renderSize = scaled ? sceneRenderSize(sceneRect)
+        : IntSize{ static_cast<int>(std::round(sceneRect.width())),
+            static_cast<int>(std::round(sceneRect.height())) };
+    m_benchmark.setDimensions(scaled
+        ? FloatPoint{ static_cast<float>(renderSize.x), static_cast<float>(renderSize.y) }
+        : sceneRect.dimensions());
+
+    // **A change of the share is a change of load**, so the readings start again, as they do for a
+    // scene or a theme.
+    const int renderScalePercent = appContext().renderScalePercent();
+    if (renderScalePercent != m_renderScalePercent)
+    {
+        m_renderScalePercent = renderScalePercent;
+        m_benchmark.reset();
+    }
 
     // A paint covering at least 80% of the scene is a full one, and only a full one is
     // measured: a repaint of the combo box or the slider covers a fraction of the scene and
@@ -680,17 +744,14 @@ void MillSceneForm::paintScene(PaintEvent& event)
     advanceSceneFade();
 
     advanceCycleTime();
-    m_scenePanel.showScene(sceneAt(m_shownScene), sceneRect);
+    m_scenePanel.showScene(sceneAt(m_shownScene), sceneRect,
+        scaled ? sceneRenderBounds(renderSize) : sceneRect);
     m_scenePanel.advanceView();
 
     // **A scene keeps its layers for the size it settles on.** While a resize changes the size
     // from one frame to the next the scene draws everything live, and the first frame drawn at an
     // unchanged size prepares it.
-    const PathArt::SceneParams sceneParams = {
-        .bounds = sceneRect,
-        .transform = canvas.transform(),
-        .backend = canvas.backend()->type()
-    };
+    const PathArt::SceneParams sceneParams = sceneParamsFor(canvas, sceneRect);
     if (sceneParams == m_lastSceneParams)
         sceneAt(m_shownScene).prepare(sceneParams);
     m_lastSceneParams = sceneParams;
@@ -706,16 +767,17 @@ void MillSceneForm::paintScene(PaintEvent& event)
         return;
     }
 
+    const Color background = event.parentEvent()->surfaceRgb();
     if (isSignificantPaint)
     {
-        m_benchmark.run([this, &event]() {
-            sceneAt(m_shownScene).draw(event.canvas(), event.controlBounds(), m_sceneTime);
+        m_benchmark.run([this, &event, background]() {
+            drawShownScene(event.canvas(), event.controlBounds(), background, m_sceneTime);
             });
         traceMetrics();
     }
     else
     {
-        sceneAt(m_shownScene).draw(canvas, sceneRect, m_sceneTime);
+        drawShownScene(canvas, sceneRect, background, m_sceneTime);
     }
     if (m_shownSceneShare < 1.0f)
         canvas.drawImage(k_outgoingSceneImage, 1.0f - m_shownSceneShare);
@@ -732,8 +794,289 @@ void MillSceneForm::keepShownScene(PaintEvent& event)
         canvas.hasImage(k_outgoingSceneImage) ? m_shownSceneShare : 1.0f;
     const Graphics::ScopedCanvasImage picture{ canvas, k_outgoingSceneImage };
     const Graphics::ScopedCanvasOpacity layer{ canvas, shownSceneShare };
-    canvas.fillRectangle(event.controlBounds(), event.parentEvent()->surfaceRgb());
-    sceneAt(m_shownScene).draw(canvas, event.controlBounds(), m_sceneTime);
+    const Color background = event.parentEvent()->surfaceRgb();
+    canvas.fillRectangle(event.controlBounds(), background);
+    drawShownScene(canvas, event.controlBounds(), background, m_sceneTime);
+}
+
+bool MillSceneForm::sceneDrawsScaled(const Graphics::Canvas& canvas) const
+{
+    return appContext().renderScalePercent() < AppContext::k_defaultRenderScalePercent
+        && canvas.backend()->type() == Graphics::BackendType::Cpu;
+}
+
+IntSize MillSceneForm::sceneRenderSize(const FloatRect& bounds) const
+{
+    const float share = static_cast<float>(appContext().renderScalePercent()) / 100.0f;
+    return {
+        std::max(1, static_cast<int>(std::round(bounds.width() * share))),
+        std::max(1, static_cast<int>(std::round(bounds.height() * share)))
+    };
+}
+
+FloatRect MillSceneForm::sceneRenderBounds(const IntSize size)
+{
+    return FloatRect::FromDimensions({}, size.toFloat());
+}
+
+void MillSceneForm::drawShownScene(Graphics::Canvas& canvas, const FloatRect& bounds,
+    const Color background, const PathArt::SceneTime time)
+{
+    PathArt::Scene& scene = sceneAt(m_shownScene);
+    if (!sceneDrawsScaled(canvas))
+    {
+        scene.draw(canvas, bounds, time);
+        return;
+    }
+
+    const IntSize renderSize = sceneRenderSize(bounds);
+    if (!m_sceneRenderCanvas || m_sceneRenderCanvasSize != renderSize)
+    {
+        m_sceneRenderCanvas = std::make_unique<Graphics::Canvas>(
+            std::make_unique<Graphics::Cpu::CpuBackend>(renderSize));
+        m_sceneRenderCanvasSize = renderSize;
+    }
+
+    // **What this paint covers, in the render canvas's own pixels.** A partial paint stays a
+    // partial paint: only the rows the panel asked for are drawn again and laid in.
+    const FloatRect painted = FloatRect::intersection(bounds, canvas.clipBox());
+    if (painted.empty())
+        return;
+    const float shareX = static_cast<float>(renderSize.x) / bounds.width();
+    const float shareY = static_cast<float>(renderSize.y) / bounds.height();
+    IntRect dirty = {
+        static_cast<int>(std::floor((painted.left - bounds.left) * shareX)) - 1,
+        static_cast<int>(std::floor((painted.top - bounds.top) * shareY)) - 1,
+        static_cast<int>(std::ceil((painted.right - bounds.left) * shareX)) + 1,
+        static_cast<int>(std::ceil((painted.bottom - bounds.top) * shareY)) + 1,
+    };
+    if (!dirty.intersectWith({ 0, 0, renderSize.x, renderSize.y }))
+        return;
+
+    const FloatRect renderBounds = sceneRenderBounds(renderSize);
+    Graphics::Bitmap* pixels = nullptr;
+    m_sceneRenderCanvas->beginPaint(nullptr, dirty);
+    m_sceneRenderCanvas->fillRectangle(dirty.toFloat(), background);
+    scene.draw(*m_sceneRenderCanvas, renderBounds, time);
+    m_sceneRenderCanvas->endPaint(nullptr, dirty, pixels);
+    if (!pixels)
+    {
+        // A backend that hands back no pixels has no smaller frame to lay in; the panel's own
+        // pixels still draw the scene whole.
+        scene.draw(canvas, bounds, time);
+        return;
+    }
+    drawScaledPixels(canvas, *pixels, bounds);
+}
+
+namespace
+{
+    // A destination pixel's box support in one axis: at most two source pixels and their shares
+    // in 256ths. See drawScaledPixels
+    struct BoxSupport
+    {
+        int first;
+        int second;
+        int firstWeight;
+        int secondWeight;
+    };
+
+    // The source pixels a destination pixel's source interval covers, and their shares.
+    BoxSupport boxSupportOf(const float sourceStart, const float sourceStep,
+        const int sourceExtent)
+    {
+        const int first = std::clamp(static_cast<int>(std::floor(sourceStart)), 0,
+            sourceExtent - 1);
+        const float sourceEnd = sourceStart + sourceStep;
+        const int last = std::clamp(static_cast<int>(std::floor(sourceEnd - 1.0e-4f)), 0,
+            sourceExtent - 1);
+        if (last <= first)
+        {
+            return { first, first, 256, 0 };
+        }
+        const float firstOverlap = std::max(0.0f,
+            std::min(static_cast<float>(first + 1), sourceEnd)
+            - std::max(sourceStart, static_cast<float>(first)));
+        const float secondOverlap = std::max(0.0f, sourceEnd - static_cast<float>(first + 1));
+        const float total = std::max(firstOverlap + secondOverlap, 0.0001f);
+        const int firstWeight = std::clamp(
+            static_cast<int>(std::round(firstOverlap / total * 256.0f)), 0, 256);
+        return { first, last, firstWeight, 256 - firstWeight };
+    }
+
+    // Four channels summed in 256ths, a column of the box under one destination row.
+    struct BoxColumn
+    {
+        int red;
+        int green;
+        int blue;
+        int alpha;
+    };
+
+    // Doubles each source pixel of a row into `expanded`, which holds `sourceWidth * 2` colors.
+    void expandDoubledRow(const Color* source, const int sourceWidth, Color* expanded)
+    {
+#if defined(__AVX2__)
+        const __m256i firstIndices = _mm256_setr_epi32(0, 0, 1, 1, 2, 2, 3, 3);
+        const __m256i secondIndices = _mm256_setr_epi32(4, 4, 5, 5, 6, 6, 7, 7);
+        int u = 0;
+        for (; u + 8 <= sourceWidth; u += 8)
+        {
+            const __m256i colors = _mm256_loadu_si256(
+                reinterpret_cast<const __m256i*>(source + u));
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(expanded + 2 * u),
+                _mm256_permutevar8x32_epi32(colors, firstIndices));
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(expanded + 2 * u + 8),
+                _mm256_permutevar8x32_epi32(colors, secondIndices));
+        }
+        for (; u < sourceWidth; ++u)
+        {
+            expanded[2 * u] = source[u];
+            expanded[2 * u + 1] = source[u];
+        }
+#else
+        for (int u = 0; u != sourceWidth; ++u)
+        {
+            expanded[2 * u] = source[u];
+            expanded[2 * u + 1] = source[u];
+        }
+#endif
+    }
+}
+
+void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
+    const Graphics::Bitmap& pixels, const FloatRect& bounds)
+{
+    const FloatRect painted = FloatRect::intersection(bounds, canvas.clipBox());
+    if (painted.empty() || pixels.empty() || bounds.width() <= 0.0f || bounds.height() <= 0.0f)
+    {
+        return;
+    }
+
+    const int sourceWidth = pixels.width();
+    const int sourceHeight = pixels.height();
+    const int panelWidth = static_cast<int>(std::round(bounds.width()));
+    const int panelHeight = static_cast<int>(std::round(bounds.height()));
+    const int leftIndex = static_cast<int>(std::floor(bounds.left));
+    const int topIndex = static_cast<int>(std::floor(bounds.top));
+    const float shareX = static_cast<float>(sourceWidth) / bounds.width();
+    const float shareY = static_cast<float>(sourceHeight) / bounds.height();
+    // **Two source pixels for every panel pixel is a block copy**, the box's answer at that
+    // ratio, and the one fast enough to keep the 50% share worth taking.
+    const bool doubled = panelWidth == 2 * sourceWidth && panelHeight == 2 * sourceHeight
+        && bounds.left == static_cast<float>(leftIndex)
+        && bounds.top == static_cast<float>(topIndex);
+    constexpr int k_stripeRows{ 32 };
+
+    canvas.stagingDraw(painted, [&](const Graphics::PixelView view,
+        const Graphics::Matrix3x2&) {
+        // The view is the panel's pixels; its data begins at the view's own first whole pixel.
+        const IntRect owned = view.ownedPixels();
+        const IntRect area = IntRect::intersection(owned, view.clippedBounds().roundedOut());
+        if (area.empty())
+        {
+            return;
+        }
+        const int stripeCount = (area.height() + k_stripeRows - 1) / k_stripeRows;
+        if (doubled)
+        {
+            spreadOverCores(stripeCount, [&](const int stripe) {
+                const int top = area.top + stripe * k_stripeRows;
+                const int bottom = std::min(top + k_stripeRows, area.bottom);
+                const std::intptr_t stride = pixels.stride();
+                std::vector<Color> expanded(panelWidth);
+                int expandedSourceRow = -1;
+                for (int y = top; y != bottom; ++y)
+                {
+                    const int sourceRow = (y - topIndex) / 2;
+                    if (sourceRow != expandedSourceRow)
+                    {
+                        expandDoubledRow(
+                            pixels.data() + static_cast<std::ptrdiff_t>(sourceRow) * stride,
+                            sourceWidth, expanded.data());
+                        expandedSourceRow = sourceRow;
+                    }
+                    Color* row = view.scanLineRel(y - owned.top);
+                    std::memcpy(row + (area.left - owned.left),
+                        expanded.data() + (area.left - leftIndex),
+                        static_cast<std::size_t>(area.width()) * sizeof(Color));
+                }
+            });
+            return;
+        }
+
+        // The column's shares are the same at every destination row, so they are worked out once.
+        std::vector<BoxSupport> horizontal(panelWidth + 1);
+        for (int i = 0; i != panelWidth + 1; ++i)
+        {
+            const float dx = static_cast<float>(leftIndex + i) - bounds.left;
+            horizontal[i] = boxSupportOf(dx * shareX, shareX, sourceWidth);
+        }
+        spreadOverCores(stripeCount, [&](const int stripe) {
+            const int top = area.top + stripe * k_stripeRows;
+            const int bottom = std::min(top + k_stripeRows, area.bottom);
+            const std::intptr_t stride = pixels.stride();
+            std::vector<BoxColumn> columns(sourceWidth);
+            for (int y = top; y != bottom; ++y)
+            {
+                const float dy = static_cast<float>(y) - bounds.top;
+                const BoxSupport vertical = boxSupportOf(dy * shareY, shareY, sourceHeight);
+                const Color* firstRow =
+                    pixels.data() + static_cast<std::ptrdiff_t>(vertical.first) * stride;
+                const Color* secondRow = vertical.second != vertical.first
+                    ? pixels.data() + static_cast<std::ptrdiff_t>(vertical.second) * stride
+                    : firstRow;
+                std::fill(columns.begin(), columns.end(), BoxColumn{});
+                for (int u = 0; u != sourceWidth; ++u)
+                {
+                    columns[u].red = firstRow[u].red * vertical.firstWeight
+                        + secondRow[u].red * vertical.secondWeight;
+                    columns[u].green = firstRow[u].green * vertical.firstWeight
+                        + secondRow[u].green * vertical.secondWeight;
+                    columns[u].blue = firstRow[u].blue * vertical.firstWeight
+                        + secondRow[u].blue * vertical.secondWeight;
+                    columns[u].alpha = firstRow[u].alpha * vertical.firstWeight
+                        + secondRow[u].alpha * vertical.secondWeight;
+                }
+                Color* row = view.scanLineRel(y - owned.top);
+                for (int x = area.left; x != area.right; ++x)
+                {
+                    const BoxSupport& span = horizontal[x - leftIndex];
+                    const BoxColumn& first = columns[span.first];
+                    const BoxColumn& second = columns[span.second];
+                    const int red = (first.red * span.firstWeight
+                        + second.red * span.secondWeight + 32768) >> 16;
+                    const int green = (first.green * span.firstWeight
+                        + second.green * span.secondWeight + 32768) >> 16;
+                    const int blue = (first.blue * span.firstWeight
+                        + second.blue * span.secondWeight + 32768) >> 16;
+                    const int alpha = (first.alpha * span.firstWeight
+                        + second.alpha * span.secondWeight + 32768) >> 16;
+                    row[x - owned.left] = Color{ static_cast<ColorByte>(red),
+                        static_cast<ColorByte>(green), static_cast<ColorByte>(blue),
+                        static_cast<ColorByte>(alpha) };
+                }
+            }
+        });
+    });
+}
+
+PathArt::SceneParams MillSceneForm::sceneParamsFor(const Graphics::Canvas& canvas,
+    const FloatRect& bounds) const
+{
+    if (!sceneDrawsScaled(canvas))
+    {
+        return {
+            .bounds = bounds,
+            .transform = canvas.transform(),
+            .backend = canvas.backend()->type()
+        };
+    }
+    return {
+        .bounds = sceneRenderBounds(sceneRenderSize(bounds)),
+        .transform = Graphics::Matrix3x2::Identity(),
+        .backend = Graphics::BackendType::Cpu
+    };
 }
 
 void MillSceneForm::advanceSceneFade()
@@ -1410,6 +1753,51 @@ void MillSceneForm::addBackendLines(Menu& list)
     addLine(L"CPU", false);
 }
 
+// **The shares as radio lines**, each stating the scene's pixels in the window's. The answer is
+// written to the same node the Settings row writes, so the two ways of saying it are one.
+void MillSceneForm::addRenderScaleLines(Menu& list, std::vector<Control*>& controls)
+{
+    for (const int percent : AppContext::k_renderScalePercents)
+    {
+        const auto pick = [this, percent]() {
+            appContext().renderScale()->set(percent);
+        };
+        MenuItem& item = list.add(
+            Text{ std::format(L"{}%", percent) },
+            IndicatorVisibility::Always,
+            IndicatorStyle::Radio,
+            ShowSelectionOnSurface::Yes,
+            Events{
+                [this, percent](GetStateEvent& event) {
+                    event.state.selected = appContext().renderScalePercent() == percent;
+                },
+                [this, &list, percent, pick](ClickEvent& event) {
+                    if (appContext().renderScalePercent() == percent)
+                    {
+                        event.closeForm();
+                        return;
+                    }
+                    pickAndKeepMenuOpen(list, event, pick);
+                },
+                [percent](AdjustTooltipEvent& event) {
+                    event.header.caption = Text{ L"Render scale" };
+                    if (percent >= AppContext::k_defaultRenderScalePercent)
+                    {
+                        event.text << L"Draw the scene at the window's pixels.";
+                    }
+                    else
+                    {
+                        event.text << L"Draw the scene at " << percent
+                            << L"% of the window's pixels, then scale it to the window.";
+                    }
+                }
+            }
+        );
+        controls.push_back(&item);
+        pickOnRightClick(list, item, pick);
+    }
+}
+
 void MillSceneForm::buildSceneList(Menu& list)
 {
     StackPanel& column = list.addControl<StackPanel>(Orientation::Vertical);
@@ -1585,16 +1973,44 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
             Text{ L"Weather effects" }
         );
     }
-    // The same switch the Settings page offers, for a window already open.
-    if (appContext().gpuAvailable())
+    // **The backend and the share stand in one group**, as they do in the Settings section. The
+    // share is built hidden on the GPU, so either backend picked from inside the menu shows or
+    // hides it without the menu being opened again.
+    std::vector<Control*> renderScaleControls{};
+    if (appContext().gpuAvailable() || appContext().renderScale())
     {
         menu.addGroup(
-            [this](Menu& list) {
-                addBackendLines(list);
+            [this, &renderScaleControls](Menu& list) {
+                if (appContext().gpuAvailable())
+                {
+                    addBackendLines(list);
+                }
+                if (appContext().renderScale())
+                {
+                    Label& caption = list.addControl<Label>(Text{ L"Render scale" },
+                        TextFormat{ InkGrade::Strong });
+                    renderScaleControls.push_back(&caption);
+                    addRenderScaleLines(list, renderScaleControls);
+                    const bool shown = !appContext().usingGpu();
+                    for (Control* control : renderScaleControls)
+                    {
+                        control->setVisible(shown);
+                    }
+                }
             },
             Text{ L"Graphics backend" }
         );
     }
+    // **A backend switched from inside this menu takes the share with it**, as the Settings row
+    // does, so the menu never stands over a GPU with a share that backend does not keep.
+    ScopedEventConnection hideOnGpu{ appContext().events().connect<BackendSwitchEvent>(
+        [this, &renderScaleControls](BackendSwitchEvent&) {
+            const bool shown = !appContext().usingGpu();
+            for (Control* control : renderScaleControls)
+            {
+                control->setVisible(shown);
+            }
+        }) };
     menu.addSeparator();
     menu.add(
         fullscreenToggle,
@@ -1623,6 +2039,7 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
         properties.legacyThemeFileDefaults = &ClaFiApps::starterTheme();
         properties.linkScheme = k_linkScheme;
         properties.usePublisherThemes = true;
+        properties.offersRenderScale = true;
         return properties;
     }
 

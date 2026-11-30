@@ -17,6 +17,7 @@ import ClaFi.Controls.Slider;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Divider;
 
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
@@ -87,6 +88,8 @@ namespace ClaFi
     private:
         void withdrawStorage(); // asks, and takes the folder away where the answer allows it
         void writeScaleReadout(); // writes the percent the application is drawn at into the readout
+        // Hides the render scale group where the GPU backend draws or the application offers none.
+        void updateRenderScaleVisibility();
 #if CLAFI_TEXT_MOVING
         // Writes the Z animation amount the application moves at into the readout.
         void writeZAnimationReadout();
@@ -127,6 +130,12 @@ namespace ClaFi
         // The two backends a window may be drawn through, one of them picked. See Application
         RadioButton& m_gpuBackend;
         RadioButton& m_cpuBackend;
+        // **A button for each offered share**, in a row under the backend choice. The group is
+        // hidden where the GPU backend draws - see updateRenderScaleVisibility.
+        Label& m_renderScaleCaption;
+        StackPanel& m_renderScaleRow;
+        std::array<Button*, AppContext::k_renderScalePercents.size()> m_renderScaleButtons{};
+        ScopedEventConnection m_backendSwitchConnection{};
         // The foot of the page, outside the box: the answer here is about the page as a whole,
         // so it stands where it can be seen rather than traveling with the options.
         StackPanel& m_footer;

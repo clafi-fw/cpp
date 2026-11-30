@@ -110,11 +110,13 @@ namespace ClaFi
         AppContext(Platform&, const Text& appName, std::wstring_view publisher,
             const Text& description, std::wstring_view version, std::wstring_view site,
             const UpdateSource& updates, AppElementNames appElements,
-            const std::filesystem::path& configPath, BackendFactory, Dom::Dt::Section&&);
+            const std::filesystem::path& configPath, BackendFactory, bool offersRenderScale,
+            Dom::Dt::Section&&);
         AppContext(Platform&, const Text& appName, std::wstring_view publisher,
             const Text& description, std::wstring_view version, std::wstring_view site,
             const UpdateSource& updates, AppElementNames appElements,
-            const std::filesystem::path& configPath, BackendFactory, const Dom::Dt::Section&);
+            const std::filesystem::path& configPath, BackendFactory, bool offersRenderScale,
+            const Dom::Dt::Section&);
         ~AppContext();
         // The name as it is shown. Its plain text is what the platform and the config folder know.
         [[nodiscard]] const Text& appName() const { return m_appName; }
@@ -187,6 +189,7 @@ namespace ClaFi
         using ThemePathNode = Dom::Value<std::wstring>;
         using ColorModeNode = Dom::Value<ColorModeSetting>;
         using BackendChoiceNode = Dom::Value<BackendChoice>;
+        using RenderScaleNode = Dom::Value<int>;
         using ScaleNode = Dom::Value<int>;
         using AlwaysShowFocusNode = Dom::Value<bool>;
 #if CLAFI_TEXT_MOVING
@@ -201,6 +204,13 @@ namespace ClaFi
         [[nodiscard]] ColorModeNode& colorMode() const { return m_colorMode; }
         // The config node for the selected backend, when a GPU backend is available. See Context
         [[nodiscard]] BackendChoiceNode* backendChoice() const { return m_backendChoice; }
+        // The config node for the scene's render scale, where the application offers one. See Context
+        [[nodiscard]] RenderScaleNode* renderScale() const { return m_renderScale; }
+        // The share of the window's pixels the scene is drawn at, 100 where none is offered.
+        [[nodiscard]] int renderScalePercent() const { return m_renderScalePercent; }
+        // The shares the Settings page offers, growing from the smallest. See Context
+        static constexpr std::array<int, 5> k_renderScalePercents{ 25, 33, 50, 75, 100 };
+        static constexpr int k_defaultRenderScalePercent{ 100 };
         // **Where the user's answer about the size is kept**, and what the Settings slider writes:
         // the node's own change is what reaches stateScale. The node is the config's state
         // rather than this context's, so a const context hands it out.
@@ -257,13 +267,21 @@ namespace ClaFi
     private:
         // The core's own section of an application's config - see the definition.
         [[nodiscard]] static Dom::Dt::Section coreConfigSchema(bool withGpuBackend,
-            bool withUpdateCheck);
+            bool withRenderScale, bool withUpdateCheck);
         // The backend choice node in the Performance section.
         [[nodiscard]] static BackendChoiceNode* backendChoiceIn(Dom::Section& config);
         // Takes the wish the config holds and stands on the node for what follows.
         void connectBackendChoice();
         // The application is on this kind from now on, and every window is told.
         void stateBackend(bool useGpu);
+        // The render scale node in the Performance section.
+        [[nodiscard]] static RenderScaleNode* renderScaleIn(Dom::Section& config);
+        // The offered share nearest `percent`, so a config edited by hand is still one of them.
+        [[nodiscard]] static int renderScaleNear(int percent);
+        // Takes the share the config holds and stands on the node for what follows.
+        void connectRenderScale();
+        // The scene is drawn at this share from now on.
+        void stateRenderScale(int percent);
         // Takes the size the config holds and stands on the node for what follows.
         void connectScale();
         // The application is drawn at this percent from now on, and every window is told.
@@ -291,6 +309,7 @@ namespace ClaFi
 #endif
         static constexpr std::wstring_view k_performanceSectionName = L"Performance";
         static constexpr std::wstring_view k_backendChoiceNodeName = L"BackEnd";
+        static constexpr std::wstring_view k_renderScaleNodeName = L"RenderScale";
         static constexpr std::wstring_view k_updateCheckSectionName = L"UpdateCheck";
         Platform& m_platform;
         Text m_appName;
@@ -346,6 +365,14 @@ namespace ClaFi
         // something switched to once it is up.
         bool m_usingGpu{ false };
         ScopedEventConnection m_backendChoiceConnection{};
+        // Null where the schema carries no such node - see coreConfigSchema, which is the one
+        // place the node's presence is decided.
+        RenderScaleNode* m_renderScale{ renderScaleIn(m_config) };
+        // **The share the scene is drawn at.** Taken from the node above while the context is
+        // built, so a stored share is what the first frame is drawn at rather than one it is
+        // moved to once it is up.
+        int m_renderScalePercent{ k_defaultRenderScalePercent };
+        ScopedEventConnection m_renderScaleConnection{};
         ScaleNode& m_scale{
             *(static_cast<ScaleNode*>(m_interface.child(k_scaleNodeName))) };
         // **The percent every window is drawn at.** Taken from the node above while the context is
@@ -380,7 +407,7 @@ namespace ClaFi
         const Text& description, const std::wstring_view version, const std::wstring_view site,
         const UpdateSource& updates, const AppElementNames appElements,
         const std::filesystem::path& configPath, BackendFactory createGpuBackend,
-        Dom::Dt::Section&& schema)
+        const bool offersRenderScale, Dom::Dt::Section&& schema)
         :
         m_platform{ platform },
         m_appName{ appName },
@@ -395,13 +422,15 @@ namespace ClaFi
         m_config{ configPath, Dom::AutoSave::No,
             Dom::Dt::Section{
                 std::move(schema),
-                coreConfigSchema(createGpuBackend != nullptr, m_updateCheck.available())
+                coreConfigSchema(createGpuBackend != nullptr, offersRenderScale,
+                    m_updateCheck.available())
             },
             Dom::WriteDefaults::No
         }
     {
         connectStandardLinks();
         connectBackendChoice();
+        connectRenderScale();
         connectScale();
         connectUpdateCheck();
         connectAlwaysShowFocus();
@@ -414,7 +443,7 @@ namespace ClaFi
         const Text& description, const std::wstring_view version, const std::wstring_view site,
         const UpdateSource& updates, const AppElementNames appElements,
         const std::filesystem::path& configPath, BackendFactory createGpuBackend,
-        const Dom::Dt::Section& schema)
+        const bool offersRenderScale, const Dom::Dt::Section& schema)
         :
         m_platform{ platform },
         m_appName{ appName },
@@ -429,13 +458,15 @@ namespace ClaFi
         m_config{ configPath, Dom::AutoSave::No,
             Dom::Dt::Section{
                 schema,
-                coreConfigSchema(createGpuBackend != nullptr, m_updateCheck.available())
+                coreConfigSchema(createGpuBackend != nullptr, offersRenderScale,
+                    m_updateCheck.available())
             },
             Dom::WriteDefaults::No
         }
     {
         connectStandardLinks();
         connectBackendChoice();
+        connectRenderScale();
         connectScale();
         connectUpdateCheck();
         connectAlwaysShowFocus();
@@ -544,10 +575,11 @@ namespace ClaFi
         });
     }
 
-    // The Performance section requires a GPU backend. The UpdateCheck section requires an update
-    // source.
+    // **The Performance section stands where either choice lives.** The backend node requires a
+    // GPU backend; the render scale node requires an application that offers one. The UpdateCheck
+    // section requires an update source.
     Dom::Dt::Section AppContext::coreConfigSchema(const bool withGpuBackend,
-        const bool withUpdateCheck)
+        const bool withRenderScale, const bool withUpdateCheck)
     {
         Dom::Dt::Section section = {};
         auto interfaceSection = std::make_unique<Dom::Dt::Section>(
@@ -561,11 +593,21 @@ namespace ClaFi
             Dom::Dt::Value{ k_zAnimationNodeName, k_defaultZAnimationAmount } });
 #endif
         section.children.push_back(std::move(interfaceSection));
-        if (withGpuBackend)
+        if (withGpuBackend || withRenderScale)
         {
-            section.children.push_back(std::make_unique<Dom::Dt::Section>(
-                k_performanceSectionName,
-                Dom::Dt::Value{ k_backendChoiceNodeName, BackendChoice::Gpu }));
+            auto performanceSection = std::make_unique<Dom::Dt::Section>(k_performanceSectionName);
+            if (withGpuBackend)
+            {
+                performanceSection->children.push_back(
+                    std::make_unique<Dom::Dt::Value<BackendChoice>>(
+                        k_backendChoiceNodeName, BackendChoice::Gpu));
+            }
+            if (withRenderScale)
+            {
+                performanceSection->children.push_back(std::make_unique<Dom::Dt::Value<int>>(
+                    k_renderScaleNodeName, k_defaultRenderScalePercent));
+            }
+            section.children.push_back(std::move(performanceSection));
         }
         if (withUpdateCheck)
         {
@@ -619,6 +661,67 @@ namespace ClaFi
             return;
         m_usingGpu = wanted;
         m_events.emit<BackendSwitchEvent>();
+    }
+
+    // **The render scale is one of the offered shares or it is not a scale at all**: a config is
+    // text the user is free to edit, and the Settings page has a button for each of them.
+    AppContext::RenderScaleNode* AppContext::renderScaleIn(Dom::Section& config)
+    {
+        if (!config.child(k_performanceSectionName))
+            return nullptr;
+        Dom::Section& performance = config.childSection(k_performanceSectionName);
+        return static_cast<RenderScaleNode*>(performance.child(k_renderScaleNodeName));
+    }
+
+    int AppContext::renderScaleNear(const int percent)
+    {
+        int nearest = k_renderScalePercents.front();
+        int distance = std::abs(percent - nearest);
+        for (const int offered : k_renderScalePercents)
+        {
+            const int offeredDistance = std::abs(percent - offered);
+            if (offeredDistance < distance)
+            {
+                nearest = offered;
+                distance = offeredDistance;
+            }
+        }
+        return nearest;
+    }
+
+    // The connection is destroyed before the config node it observes.
+    void AppContext::connectRenderScale()
+    {
+        if (!m_renderScale)
+        {
+            return;
+        }
+        const int stored = m_renderScale->get();
+        m_renderScalePercent = renderScaleNear(stored);
+        if (m_renderScalePercent != stored)
+        {
+            m_renderScale->set(m_renderScalePercent);
+        }
+        m_renderScaleConnection = ScopedEventConnection{ m_renderScale->connectEvent(
+            [this](Dom::ChangeEvent&) {
+                stateRenderScale(m_renderScale->get());
+            }) };
+    }
+
+    // **The answer is kept where the next frame reads it**, and a value between two offered shares
+    // is brought to the nearer one and written back, so the button row and the frame agree.
+    void AppContext::stateRenderScale(const int percent)
+    {
+        const int wanted = renderScaleNear(percent);
+        if (wanted == m_renderScalePercent)
+        {
+            return;
+        }
+        m_renderScalePercent = wanted;
+        if (m_renderScale->get() != wanted)
+        {
+            m_renderScale->set(wanted);
+        }
     }
 
     // **The node is what the answer travels on**, the same as the backend's: the Settings slider
