@@ -7,6 +7,8 @@ import ClaFi.Core.System.UiTypes;
 namespace MillScene_App
 {
     export void drawFullscreenIcon(ClaFi::DrawIconEvent&);
+    // The scene, as a picture: a frame around hills and a sun, beside the other line icons.
+    export void drawSceneIcon(ClaFi::DrawIconEvent&);
 }
 
 namespace MillScene_App::AppIcon

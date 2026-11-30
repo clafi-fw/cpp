@@ -19,7 +19,6 @@ import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.Expander;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
-import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Slider;
 import ClaFi.Controls.Stack;
@@ -101,19 +100,19 @@ namespace ClaFi
     // are the one thing here that grows with what the user has made.
     constexpr float k_themesWidth{ 360.0f };
 
-    // The tallest the options may make the page - past it they scroll. The Graphics backend section
-    // ends on the Render scale row, so the height covers that row too. See Application
+    // The tallest the options may make the page - past it they scroll. The Graphics section ends
+    // on the Render scale row, so the height covers that row too. See Application
     constexpr float k_optionsHeight{ 500.0f };
 
-    // **What each row of the interface section is called**, in a box the rows share, so what they
-    // name starts at one left edge whichever word is the longer.
-    constexpr float k_rowCaptionWidth{ 64.0f };
+    // **What each row is called**, in a box the rows share, so what they name starts at one left
+    // edge whichever word is the longer.
+    constexpr float k_rowCaptionWidth{ 88.0f };
     // The box the percent is written in - wide enough for the widest of them, so the slot's left
     // edge holds still while the number under the pointer changes.
     constexpr float k_readoutWidth{ 44.0f };
-    // **The box each share's button is stated in**, wide enough for the widest of them, so the four
-    // read as a row of equal choices however the number under the pointer is written.
-    constexpr float k_renderScaleButtonWidth{ 56.0f };
+    // **The box each option's button is stated in**, wide enough for the radio mark, its gap and
+    // the longest word or number, so a row reads as a run of equal choices.
+    constexpr float k_optionButtonWidth{ 70.0f };
     // **The slot is stated, not filled.** A lane hands every item the width it measured and only a
     // FlexSpacer takes what is over - see Control::fillsLane - so this is what the row comes to,
     // and it is stated to leave the row about as wide as the themes above it are capped at.
@@ -428,13 +427,6 @@ namespace ClaFi
             Spacing{ k_captionSpacing }
         ) },
         m_scaleCaption{ m_scaleRow.add<RowCaption>(L"Scale:") },
-        m_scaleReadout{ m_scaleRow.add<PercentReadout>(
-            MinSize{ k_readoutWidth, 0.0f },
-            MaxSize{ k_readoutWidth, k_maxFloat },
-            WordWrap::No,
-            HorizontalTextAnchor::Right,
-            VerticalTextAnchor::Center
-        ) },
         m_scaleSlider{ m_scaleRow.add<ScaleSlider>(
             MinSize{ k_sliderWidth, 0.0f },
             MaxSize{ k_sliderWidth, k_maxFloat },
@@ -444,25 +436,32 @@ namespace ClaFi
                 event.text << L"Adjust UI size on top of your system's display scaling.";
             } }
         ) },
-#if CLAFI_TEXT_MOVING
-        m_zAnimationRow{ m_interfaceGroup.add<StackPanel>(
-            Orientation::Horizontal,
-            Spacing{ k_captionSpacing }
-        ) },
-        m_zAnimationCaption{ m_zAnimationRow.add<RowCaption>(L"Z-Hover:") },
-        m_zAnimationReadout{ m_zAnimationRow.add<PercentReadout>(
+        m_scaleReadout{ m_scaleRow.add<PercentReadout>(
             MinSize{ k_readoutWidth, 0.0f },
             MaxSize{ k_readoutWidth, k_maxFloat },
             WordWrap::No,
             HorizontalTextAnchor::Right,
             VerticalTextAnchor::Center
         ) },
+#if CLAFI_TEXT_MOVING
+        m_zAnimationRow{ m_interfaceGroup.add<StackPanel>(
+            Orientation::Horizontal,
+            Spacing{ k_captionSpacing }
+        ) },
+        m_zAnimationCaption{ m_zAnimationRow.add<RowCaption>(L"Z-Hover:") },
         m_zAnimationSlider{ m_zAnimationRow.add<Slider>(
             MinSize{ k_sliderWidth, 0.0f },
             MaxSize{ k_sliderWidth, k_maxFloat },
             ScrollButtons::No,
             FineAdjust::No,
             TooltipText{ L"Set how far controls move in depth under the pointer" }
+        ) },
+        m_zAnimationReadout{ m_zAnimationRow.add<PercentReadout>(
+            MinSize{ k_readoutWidth, 0.0f },
+            MaxSize{ k_readoutWidth, k_maxFloat },
+            WordWrap::No,
+            HorizontalTextAnchor::Right,
+            VerticalTextAnchor::Center
         ) },
 #endif
         // **No room at the sides**, so the box stands where a label's text stands. A check box is
@@ -479,27 +478,41 @@ namespace ClaFi
             TooltipText{ L"Show the focus ring even when using the mouse, instead of only during keyboard navigation." },
             Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
         ) },
-        m_performanceSection{ m_options.addSection(L"Graphics backend") },
+        m_performanceSection{ m_options.addSection(L"Graphics") },
         m_performanceGroup{ m_performanceSection.body() },
-        m_gpuBackend{ m_performanceGroup.add<RadioButton>(
-            L"GPU",
-            Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
+        // **A caption and a button for each backend**, as the rows above state theirs.
+        m_backendRow{ m_performanceGroup.add<StackPanel>(
+            Orientation::Horizontal,
+            Spacing{ k_captionSpacing }
         ) },
-        m_cpuBackend{ m_performanceGroup.add<RadioButton>(
-            L"CPU",
-            Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
+        m_backendCaption{ m_backendRow.add<RowCaption>(L"Backend:") },
+        m_gpuBackend{ m_backendRow.add<Button>(
+            Text{ L"GPU" },
+            MinSize{ k_optionButtonWidth, 0.0f },
+            MaxSize{ k_optionButtonWidth, k_maxFloat },
+            IndicatorVisibility::Always,
+            IndicatorStyle::Radio,
+            ShowSelectionOnSurface::Yes,
+            VerticalAlign::Center,
+            HorizontalTextAnchor::Center
         ) },
-        // **A caption and a button for each offered share**, in one row under the backend choice.
-        // The group is hidden where the GPU backend draws - see updateRenderScaleVisibility.
-        m_renderScaleCaption{ m_performanceGroup.add<Label>(
-            Text{ L"Render scale" },
-            TextFormat{ InkGrade::Strong },
-            Padding{ 0.0f, 8.0f }
+        m_cpuBackend{ m_backendRow.add<Button>(
+            Text{ L"CPU" },
+            MinSize{ k_optionButtonWidth, 0.0f },
+            MaxSize{ k_optionButtonWidth, k_maxFloat },
+            IndicatorVisibility::Always,
+            IndicatorStyle::Radio,
+            ShowSelectionOnSurface::Yes,
+            VerticalAlign::Center,
+            HorizontalTextAnchor::Center
         ) },
+        // **A caption and a button for each offered share**, in a row of its own. The row is
+        // hidden where the GPU backend draws - see updateRenderScaleVisibility.
         m_renderScaleRow{ m_performanceGroup.add<StackPanel>(
             Orientation::Horizontal,
             Spacing{ k_captionSpacing }
         ) },
+        m_renderScaleCaption{ m_renderScaleRow.add<RowCaption>(L"Render scale:") },
         m_footer{ createBottomBar<StackPanel>(
             Orientation::Vertical,
             Padding{ k_pagePadding },
@@ -600,10 +613,12 @@ namespace ClaFi
         // **The two draw text differently**, and the choice is visible in it: the card antialiases
         // a glyph's edge across the color of the pixel, the CPU across its brightness alone.
         m_gpuBackend.onAdjustTooltip([](AdjustTooltipEvent& event) {
+            event.header.caption = Text{ L"Backend" };
             event.text << L"Use hardware-accelerated rendering on your graphics card." << k_endLine;
             event.text << L"Supports subpixel text antialiasing.";
         });
         m_cpuBackend.onAdjustTooltip([](AdjustTooltipEvent& event) {
+            event.header.caption = Text{ L"Backend" };
             event.text << L"Use software rendering on your processor." << k_endLine;
             event.text << L"Subpixel text antialiasing is not supported.";
         });
@@ -619,10 +634,13 @@ namespace ClaFi
                 Button& button = m_renderScaleRow.add<Button>(
                     Text{ std::format(L"{}%", percent) },
                     Tag{ percent },
-                    MinSize{ k_renderScaleButtonWidth, 0.0f },
-                    MaxSize{ k_renderScaleButtonWidth, k_maxFloat },
+                    MinSize{ k_optionButtonWidth, 0.0f },
+                    MaxSize{ k_optionButtonWidth, k_maxFloat },
+                    IndicatorVisibility::Always,
+                    IndicatorStyle::Radio,
                     ShowSelectionOnSurface::Yes,
-                    VerticalAlign::Center
+                    VerticalAlign::Center,
+                    HorizontalTextAnchor::Center
                 );
                 button.onGetState([this](GetStateEvent& event) {
                     event.state.selected =
@@ -657,13 +675,16 @@ namespace ClaFi
         }
 
         // **The section goes, not a choice disabled in it**: an application that named no GPU
-        // backend has one way to draw, and the section is what draws the caption and its line.
-        // Where an application offers a render scale, the section stands for that alone.
+        // backend has one way to draw, so the backend row goes and the section stands for the
+        // render scale alone. With neither row to show, the section goes too.
         if (!appContext().gpuAvailable())
         {
-            m_gpuBackend.setVisible(false);
-            m_cpuBackend.setVisible(false);
-            if (!appContext().renderScale())
+            m_backendRow.setVisible(false);
+            if (appContext().renderScale())
+            {
+                m_options.anchorOption(L"graphics-backend", m_renderScaleRow);
+            }
+            else
             {
                 m_performanceSection.setVisible(false);
             }
@@ -769,7 +790,6 @@ namespace ClaFi
     void SettingsPage::updateRenderScaleVisibility()
     {
         const bool shown = appContext().renderScale() != nullptr && !appContext().usingGpu();
-        m_renderScaleCaption.setVisible(shown);
         m_renderScaleRow.setVisible(shown);
     }
 
@@ -784,3 +804,4 @@ namespace ClaFi
     }
 #endif
 }
+

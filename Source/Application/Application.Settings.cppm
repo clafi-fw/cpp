@@ -79,7 +79,7 @@ namespace ClaFi
     private:
         // A percent as it stands, in a box of its own.
         using PercentReadout = WithTextLayout<Label>;
-        // What a row of the interface section is called, in the box the rows share.
+        // What a row is called, in the box every row shares.
         class RowCaption : public Label
         {
         public:
@@ -108,32 +108,34 @@ namespace ClaFi
         ToolButton& m_autoButton;
         ToolButton& m_darkButton;
         ToolButton& m_lightButton;
-        // The size everything is drawn at, as one row: what it is, what it stands at, and the
-        // slot that moves it.
+        // The size everything is drawn at, as one row: what it is, the slot that moves it, and
+        // what it stands at.
         StackPanel& m_scaleRow;
         RowCaption& m_scaleCaption;
-        // Stated, and the same on both rows: what each row names stands at one left edge.
-        PercentReadout& m_scaleReadout;
         ScaleSlider& m_scaleSlider;
+        // Stated after the slot, so the row's first control keeps the theme picker's left edge.
+        PercentReadout& m_scaleReadout;
 #if CLAFI_TEXT_MOVING
         // How far controls move in depth, as a row laid out the way the scale's is.
         StackPanel& m_zAnimationRow;
         RowCaption& m_zAnimationCaption;
-        PercentReadout& m_zAnimationReadout;
         Slider& m_zAnimationSlider;
+        PercentReadout& m_zAnimationReadout;
 #endif
         CheckBox& m_alwaysOnTop;
         CheckBox& m_alwaysShowFocus;
         // Held whole: all of it goes where the application named no GPU backend.
         AppMenuPage::Section& m_performanceSection;
         StackPanel& m_performanceGroup;
-        // The two backends a window may be drawn through, one of them picked. See Application
-        RadioButton& m_gpuBackend;
-        RadioButton& m_cpuBackend;
-        // **A button for each offered share**, in a row under the backend choice. The group is
-        // hidden where the GPU backend draws - see updateRenderScaleVisibility.
-        Label& m_renderScaleCaption;
+        // What the window is drawn through, as a caption and a button per backend.
+        StackPanel& m_backendRow;
+        RowCaption& m_backendCaption;
+        Button& m_gpuBackend;
+        Button& m_cpuBackend;
+        // **A button for each offered share**, in a row of its own. The share is hidden where
+        // the GPU backend draws - see updateRenderScaleVisibility.
         StackPanel& m_renderScaleRow;
+        RowCaption& m_renderScaleCaption;
         std::array<Button*, AppContext::k_renderScalePercents.size()> m_renderScaleButtons{};
         ScopedEventConnection m_backendSwitchConnection{};
         // The foot of the page, outside the box: the answer here is about the page as a whole,

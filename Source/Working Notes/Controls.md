@@ -119,6 +119,28 @@ saw the key, which was right for a column of lines and wrong for the picker's la
 moves to the lane before. It now runs the navigator and closes the list only where the focus
 stayed put.
 
+## Menu addColumn
+
+**A page of many short commands stands them side by side** (2026-11-30, for the MillScene
+showcase's Weather effects page: eleven radio lines in one column made a menu taller than the
+screen it hung from). The lines stay lines of the menu - they are placed through the same place(),
+share the menu's metric columns, and are timed for the pointer as any line is. The alternative was
+a caller-built StackPanel of controls standing in the menu as the scene picker does, and that would
+have lost the indicator, icon and caption columns the menu measures.
+
+**The columns row goes through place()**, so a separator waiting on it lands above it and the item
+count sees it. The row is what stands in the body; the columns are plain StackPanels inside it.
+That is the whole reason invalidateChildrenStates on the body stopped reaching the lines, and why
+the menu answers with invalidateLineStates.
+
+## Menu invalidateLineStates
+
+**Two radio marks came up selected at once** (2026-11-30, on the Weather effects page). A pick that
+keeps the menu up called body().invalidateChildrenStates(), which by then reached the row of
+columns and no line inside it: the line picked redrew itself on the hover that preceded the click,
+and the line it left kept its old surface. The method invalidates the body's children and each
+column's.
+
 ## CompletionList
 
 The reading is compared with the last before any row is rebuilt, so typing in a routine's body

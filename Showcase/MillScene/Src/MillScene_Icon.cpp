@@ -33,6 +33,39 @@ namespace MillScene_App
         event.canvas().drawPath(path, { ClaFi::Graphics::PathDrawLayer::Stroke(
             event.textRgb(ClaFi::InkGrade::Strong), event.scaledStrokeWidth(ClaFi::Thickness::Thin)) });
     }
+
+    // A picture frame with two hills and a sun in it, drawn in the same hairline the fullscreen
+    // corners and the gear are, so the strip's icons read as one set.
+    void drawSceneIcon(ClaFi::DrawIconEvent& event)
+    {
+        using namespace ClaFi;
+        using namespace ClaFi::Graphics;
+
+        const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
+        const FloatRect& iconRect = event.iconRect();
+        const float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
+        const FloatRect box = iconRect.centerRect(size);
+        Canvas& canvas = event.canvas();
+        const Color ink = event.textRgb(InkGrade::Strong);
+
+        const FloatRect frame = {
+            box.left + size * 0.08f,
+            box.top + size * 0.08f,
+            box.left + size * 0.92f,
+            box.top + size * 0.92f,
+        };
+        canvas.drawRoundedRectangle(frame, size * 0.12f, size * 0.12f, ink, strokeWidth);
+
+        PixelPath hills;
+        hills.moveTo({ box.left + size * 0.20f, box.top + size * 0.82f });
+        hills.lineTo({ box.left + size * 0.40f, box.top + size * 0.52f });
+        hills.lineTo({ box.left + size * 0.54f, box.top + size * 0.68f });
+        hills.lineTo({ box.left + size * 0.66f, box.top + size * 0.44f });
+        hills.lineTo({ box.left + size * 0.82f, box.top + size * 0.82f });
+        canvas.drawPath(hills, { PathDrawLayer::Stroke(ink, strokeWidth) });
+
+        canvas.fillCircle({ box.left + size * 0.29f, box.top + size * 0.29f }, size * 0.05f, ink);
+    }
 }
 
 namespace MillScene_App::AppIcon

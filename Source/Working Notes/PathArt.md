@@ -5144,10 +5144,10 @@ holds no roof.
 draws at the panel's pixels today, so the only lever is the size it is drawn at. The chosen shape:
 a framework setting - `ApplicationProperties::offersRenderScale`, the `RenderScale` node of the
 `Performance` section, and `AppContext::renderScalePercent` - with the row in Settings' Graphics
-backend section, and one Graphics backend group on the scene's context menu holding the backend
-lines and, on the CPU, a Render scale caption with the same percentages. **The share is hidden on
-the GPU** in both places, not disabled: the Settings row hides through the backend switch, and the
-menu drops the caption and its lines when the GPU is picked from inside the open group, so the two
+section, and one Graphics group on the scene's context menu holding the backend lines and, on the
+CPU, a Render scale column with the same percentages. **The share is hidden on the
+GPU** in both places, not disabled: the Settings row hides through the backend switch, and the
+menu drops the column when the GPU is picked from inside the open group, so the two
 never stand over a backend that does not keep them. The shares grow 25, 33, 50, 75 and 100 percent;
 a config naming anything else is brought to the nearest and written back. The Settings row's five
 buttons share one fixed box and the Theme row's spacing, and the options page's height reserves

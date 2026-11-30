@@ -40,7 +40,6 @@ import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.Menu;
 
 import ClaFi.Icons.DoorIcon;
-import ClaFi.Icons.DotMark;
 
 import ClaFi.Core.Context.DrawIconEvent;
 
@@ -501,7 +500,7 @@ void pickAndKeepMenuOpen(Menu& menu, ClickEventBase& event, const Pick& pick)
 {
     event.stopPropagation();
     pick();
-    menu.body().invalidateChildrenStates();
+    menu.invalidateLineStates();
 }
 
 template<typename Pick>
@@ -1685,7 +1684,7 @@ Action& MillSceneForm::connectFullscreen()
         } }
     );
 
-    connectAppCommand(L"Enter full screen", Icons::DotMark::draw, EndIcon::None,
+    connectAppCommand(L"Enter full screen", drawFullscreenIcon, EndIcon::None,
         [](ClickEvent& event) {
             event.closeForm();
             event.form.rootForm().setFullscreen(true);
@@ -1980,10 +1979,11 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
             Text{ L"Weather effects" }
         );
     }
-    // **The backend and the share stand in one group**, as they do in the Settings section. The
-    // share is built hidden on the GPU, so either backend picked from inside the menu shows or
-    // hides it without the menu being opened again. The group builder runs again when the group
-    // is reopened, so the share's controls are re-collected for the live visibility switch.
+    // **The backend and the share stand in one group, as two columns**, as they do in the
+    // Settings section. The share's column is built hidden on the GPU, so either backend picked
+    // from inside the menu shows or hides it without the menu being opened again. The group
+    // builder runs again when the group is reopened, so the column is re-collected for the live
+    // visibility switch.
     std::vector<Control*> renderScaleControls{};
     if (appContext().gpuAvailable() || appContext().renderScale())
     {
@@ -1992,22 +1992,28 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
                 renderScaleControls.clear();
                 if (appContext().gpuAvailable())
                 {
-                    addBackendLines(list, renderScaleControls);
+                    list.addColumn([this, &renderScaleControls](Menu& column) {
+                        column.addControl<Label>(Text{ L"Backend" },
+                            TextFormat{ InkGrade::Strong });
+                        addBackendLines(column, renderScaleControls);
+                    });
                 }
                 if (appContext().renderScale())
                 {
-                    Label& caption = list.addControl<Label>(Text{ L"Render scale" },
-                        TextFormat{ InkGrade::Strong });
-                    renderScaleControls.push_back(&caption);
-                    addRenderScaleLines(list, renderScaleControls);
-                    const bool shown = !appContext().usingGpu();
-                    for (Control* control : renderScaleControls)
-                    {
-                        control->setVisible(shown);
-                    }
+                    list.addColumn([this, &renderScaleControls](Menu& column) {
+                        Label& caption = column.addControl<Label>(Text{ L"Render scale" },
+                            TextFormat{ InkGrade::Strong });
+                        addRenderScaleLines(column, renderScaleControls);
+                        // **The column is what the switch shows or hides**, not its lines: a
+                        // column emptied line by line would keep its gap beside the backend's.
+                        renderScaleControls.clear();
+                        Control* renderScaleColumn = caption.parent();
+                        renderScaleControls.push_back(renderScaleColumn);
+                        renderScaleColumn->setVisible(!appContext().usingGpu());
+                    });
                 }
             },
-            Text{ L"Graphics backend" }
+            Text{ L"Graphics" }
         );
     }
     // **A backend switched from inside this menu takes the share with it** - the click updates
@@ -2041,6 +2047,11 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
         properties.linkScheme = k_linkScheme;
         properties.usePublisherThemes = true;
         properties.offersRenderScale = true;
+        properties.defaults = AppDefaults{
+            .colorMode = ColorModeSetting::Dark,
+            .backend = BackendChoice::Cpu,
+            .renderScalePercent = 50
+        };
         return properties;
     }
 

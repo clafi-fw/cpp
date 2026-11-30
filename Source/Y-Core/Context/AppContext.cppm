@@ -69,6 +69,17 @@ namespace ClaFi
         return std::array{ L"CPU", L"GPU" };
     }
 
+    // What a config holds until the user names other answers. See Application
+    export struct AppDefaults
+    {
+        // The theme's side until the user picks one; Auto follows the system.
+        ColorModeSetting colorMode{ ColorModeSetting::Auto };
+        // Which backend draws, where the application named a GPU one.
+        BackendChoice backend{ BackendChoice::Gpu };
+        // The share of the window a scene draws at, the whole of it where 100.
+        int renderScalePercent{ 100 };
+    };
+
     // **The application has changed which backend its windows draw through.** See Context
     export struct BackendSwitchEvent : public Event
     {
@@ -111,12 +122,12 @@ namespace ClaFi
             const Text& description, std::wstring_view version, std::wstring_view site,
             const UpdateSource& updates, AppElementNames appElements,
             const std::filesystem::path& configPath, BackendFactory, bool offersRenderScale,
-            Dom::Dt::Section&&);
+            const AppDefaults&, Dom::Dt::Section&&);
         AppContext(Platform&, const Text& appName, std::wstring_view publisher,
             const Text& description, std::wstring_view version, std::wstring_view site,
             const UpdateSource& updates, AppElementNames appElements,
             const std::filesystem::path& configPath, BackendFactory, bool offersRenderScale,
-            const Dom::Dt::Section&);
+            const AppDefaults&, const Dom::Dt::Section&);
         ~AppContext();
         // The name as it is shown. Its plain text is what the platform and the config folder know.
         [[nodiscard]] const Text& appName() const { return m_appName; }
@@ -267,7 +278,7 @@ namespace ClaFi
     private:
         // The core's own section of an application's config - see the definition.
         [[nodiscard]] static Dom::Dt::Section coreConfigSchema(bool withGpuBackend,
-            bool withRenderScale, bool withUpdateCheck);
+            bool withRenderScale, bool withUpdateCheck, const AppDefaults&);
         // The backend choice node in the Performance section.
         [[nodiscard]] static BackendChoiceNode* backendChoiceIn(Dom::Section& config);
         // Takes the wish the config holds and stands on the node for what follows.
@@ -407,7 +418,7 @@ namespace ClaFi
         const Text& description, const std::wstring_view version, const std::wstring_view site,
         const UpdateSource& updates, const AppElementNames appElements,
         const std::filesystem::path& configPath, BackendFactory createGpuBackend,
-        const bool offersRenderScale, Dom::Dt::Section&& schema)
+        const bool offersRenderScale, const AppDefaults& defaults, Dom::Dt::Section&& schema)
         :
         m_platform{ platform },
         m_appName{ appName },
@@ -423,7 +434,7 @@ namespace ClaFi
             Dom::Dt::Section{
                 std::move(schema),
                 coreConfigSchema(createGpuBackend != nullptr, offersRenderScale,
-                    m_updateCheck.available())
+                    m_updateCheck.available(), defaults)
             },
             Dom::WriteDefaults::No
         }
@@ -443,7 +454,7 @@ namespace ClaFi
         const Text& description, const std::wstring_view version, const std::wstring_view site,
         const UpdateSource& updates, const AppElementNames appElements,
         const std::filesystem::path& configPath, BackendFactory createGpuBackend,
-        const bool offersRenderScale, const Dom::Dt::Section& schema)
+        const bool offersRenderScale, const AppDefaults& defaults, const Dom::Dt::Section& schema)
         :
         m_platform{ platform },
         m_appName{ appName },
@@ -459,7 +470,7 @@ namespace ClaFi
             Dom::Dt::Section{
                 schema,
                 coreConfigSchema(createGpuBackend != nullptr, offersRenderScale,
-                    m_updateCheck.available())
+                    m_updateCheck.available(), defaults)
             },
             Dom::WriteDefaults::No
         }
@@ -577,15 +588,16 @@ namespace ClaFi
 
     // **The Performance section stands where either choice lives.** The backend node requires a
     // GPU backend; the render scale node requires an application that offers one. The UpdateCheck
-    // section requires an update source.
+    // section requires an update source. Every node starts on the answer the application states in
+    // its AppDefaults - see ApplicationProperties.
     Dom::Dt::Section AppContext::coreConfigSchema(const bool withGpuBackend,
-        const bool withRenderScale, const bool withUpdateCheck)
+        const bool withRenderScale, const bool withUpdateCheck, const AppDefaults& defaults)
     {
         Dom::Dt::Section section = {};
         auto interfaceSection = std::make_unique<Dom::Dt::Section>(
             k_interfaceSectionName,
             Dom::Dt::Value{ k_themeNodeName, std::wstring{ k_defaultThemePath } },
-            Dom::Dt::Value{ k_colorModeNodeName, ColorModeSetting::Auto },
+            Dom::Dt::Value{ k_colorModeNodeName, defaults.colorMode },
             Dom::Dt::Value{ k_scaleNodeName, k_defaultScalePercent },
             Dom::Dt::Value{ k_alwaysShowFocusNodeName, false });
 #if CLAFI_TEXT_MOVING
@@ -600,12 +612,12 @@ namespace ClaFi
             {
                 performanceSection->children.push_back(
                     std::make_unique<Dom::Dt::Value<BackendChoice>>(
-                        k_backendChoiceNodeName, BackendChoice::Gpu));
+                        k_backendChoiceNodeName, defaults.backend));
             }
             if (withRenderScale)
             {
                 performanceSection->children.push_back(std::make_unique<Dom::Dt::Value<int>>(
-                    k_renderScaleNodeName, k_defaultRenderScalePercent));
+                    k_renderScaleNodeName, defaults.renderScalePercent));
             }
             section.children.push_back(std::move(performanceSection));
         }

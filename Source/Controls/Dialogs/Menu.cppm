@@ -39,6 +39,9 @@ namespace ClaFi::Controls
         // how far the eye carries along a line, the same distance on a small screen and on a large
         // one - the message box states its own reading width for the same reason.
         constexpr float k_maxItemWidth = 360.0f;
+
+        // The gap between two columns of lines, beyond the padding each line carries of its own.
+        constexpr float k_columnGap = 16.0f;
     }
 
     export class MenuItemBase: public Button
@@ -184,6 +187,10 @@ namespace ClaFi::Controls
         // A control of the caller's own, standing in the menu as a line does. See Controls
         template<typename ControlType, typename... Args>
         ControlType& addControl(Args&&...);
+        // A column of lines beside the ones added before, built by the builder. See Controls
+        void addColumn(MenuListBuilder);
+        // Every line reads its state again, the columns' lines included. See Controls
+        void invalidateLineStates();
     private:
         // One place for what every line shares: the separator waiting on it, the count that says
         // the menu has something in it, and the rest the pointer is timed on.
@@ -197,6 +204,8 @@ namespace ClaFi::Controls
         // list up beside the group it left.
         void hoverSettled();
         [[nodiscard]] MenuGroupItem* groupOf(const Control&) const;
+        // The lines standing in the panel, which share the menu's columns.
+        static void collectLines(StackPanel&, std::vector<MenuItem*>&);
     private:
         // How long the pointer rests on a line before the list under it opens, or the list up
         // beside another line closes: long enough to cross a line on the way somewhere else. A
@@ -209,6 +218,12 @@ namespace ClaFi::Controls
         // Held by address, which is how an action is recognized everywhere else.
         std::vector<const Action*> m_commandBarActions;
         std::vector<MenuGroupItem*> m_groups;
+        // The panel standing the menu's columns side by side, made by the first addColumn.
+        StackPanel* m_columnsPanel{ nullptr };
+        // The columns the menu placed lines in, whose lines share its columns.
+        std::vector<StackPanel*> m_lineColumns;
+        // The column the lines being added stand in; empty outside addColumn.
+        StackPanel* m_placingColumn{ nullptr };
         MenuItem::Columns m_columns{};
         std::size_t m_itemCount{ 0 };
         // A separator waits for an item to follow it, so one asked for at the end never lands.
@@ -478,16 +493,40 @@ namespace ClaFi::Controls
         return place<ControlType>(std::forward<Args>(args)...);
     }
 
+    // **The first column opens the row the columns stand in**, and that row stands as a line does:
+    // the separator waiting on it lands above it, and the menu counts it among what it has to show.
+    // Every column after the first stands beside the ones already in the row.
+    void Menu::addColumn(MenuListBuilder buildColumn)
+    {
+        if (!m_columnsPanel)
+        {
+            m_columnsPanel = &place<StackPanel>(
+                Orientation::Horizontal,
+                Spacing{ k_columnGap },
+                HorizontalAlign::Left,
+                VerticalAlign::Top
+            );
+        }
+        m_placingColumn = &m_columnsPanel->add<StackPanel>(
+            Orientation::Vertical,
+            VerticalAlign::Top
+        );
+        m_lineColumns.push_back(m_placingColumn);
+        buildColumn(*this);
+        m_placingColumn = nullptr;
+    }
+
     template<typename Item, typename... Args>
     Item& Menu::place(Args&&... args)
     {
+        StackPanel& panel = m_placingColumn ? *m_placingColumn : body();
         if (m_separatorPending)
         {
-            body().add<Controls::Divider>(Padding{ 0.0f, 4.0f });
+            panel.add<Controls::Divider>(Padding{ 0.0f, 4.0f });
             m_separatorPending = false;
         }
         ++m_itemCount;
-        Item& item = body().add<Item>(std::forward<Args>(args)...);
+        Item& item = panel.add<Item>(std::forward<Args>(args)...);
         item.onHoverEnter([this](HoverEnterEvent&) {
             m_hoverTimer.start(k_listDelay);
         });

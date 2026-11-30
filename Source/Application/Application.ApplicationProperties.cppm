@@ -48,5 +48,7 @@ namespace ClaFi
         bool usePublisherThemes{ false };
         // Whether Settings offers the scene's render scale. See Application#applicationproperties
         bool offersRenderScale{ false };
+        // The answers the config starts on, until the user names others. See Application
+        AppDefaults defaults{};
     };
 }

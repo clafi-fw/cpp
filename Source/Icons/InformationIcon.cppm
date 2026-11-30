@@ -18,6 +18,9 @@ namespace ClaFi::Icons::InformationIcon
     // is the whole of what tells them apart, so neither may be reduced to its color.
     export void draw(DrawIconEvent&);
 
+    // The same i in a hairline ring, for a place where the icons beside it are drawn as lines.
+    export void drawRing(DrawIconEvent&);
+
 
     //-------------------------------------------------------------------------
 
@@ -35,6 +38,27 @@ namespace ClaFi::Icons::InformationIcon
         path.moveTo(glyph.at(0.5f, 0.420f));
         path.lineTo(glyph.at(0.5f, 0.745f));
         event.canvas().drawPath(path, { PathDrawLayer::Stroke(glyph.color, glyph.strokeWidth) });
+    }
+
+    void drawRing(DrawIconEvent& event)
+    {
+        const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
+        const FloatRect& iconRect = event.iconRect();
+        const float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
+        const FloatRect box = iconRect.centerRect(size);
+        const Color ink = event.textRgb(InkGrade::Strong);
+        Canvas& canvas = event.canvas();
+
+        canvas.drawCircle(event.iconCenter(), size * 0.5f, ink, strokeWidth);
+
+        // The glyph is the disc's, set inside the ring: the tittle, then the stem below it.
+        const FloatPoint center = box.center();
+        canvas.fillCircle({ center.x, box.top + size * 0.310f }, size * 0.045f, ink);
+        canvas.drawLine(
+            { center.x, box.top + size * 0.430f },
+            { center.x, box.top + size * 0.730f },
+            ink,
+            strokeWidth);
     }
 
 }

@@ -26,6 +26,18 @@ and goes down on one, and a UiTimer stopped by a dying member finds the timer ma
 up. Nothing that owns a UiTimer outlives the platform - the animation controller is
 AppContext's - so a timer hook finding no manager standing is a broken order and says so.
 
+## AppDefaults
+
+**A config's defaults are the framework's nodes with the answers the application states.** AppDefaults
+carries those answers into the schema the context builds, so the nodes the config holds start on
+them; an answer the application leaves unstated keeps the framework's own - Auto, GPU, and the whole
+window on the render scale. The render scale default is normalized while the context is built, as a
+stored share is: a value the row does not offer is brought to the nearest one and written back.
+
+**MillScene opens on the CPU at half the pixels, in the dark**, so the showcase starts on the
+backend that draws its scenes and on the side of the theme its settings are about. The answers are
+stated in `millSceneApplicationProperties()`.
+
 ## configSharePath
 
 **The nesting is what keeps a shared folder out of the applications' reach.** An application's
@@ -46,6 +58,15 @@ again around its pages would move under the pointer, a section opened or closed 
 page taking the edge the pointer stands on somewhere else. The floor - k_height, the Settings page
 with every section open - holds the pages instead, so the placement never cuts the menu below that.
 
+**The Render scale row counts in that page while the CPU draws.** A backend picked inside the open
+menu shows or hides the row without the menu being placed again, so the floor covers the page with
+the row shown: otherwise the window keeps the height it was placed at and cuts the row the switch
+brings in.
+
+**A rule stands above the framework's pages.** The FlexSpacer takes the room above it, so the rule
+is what marks where the application's entries end and the framework's begin, and the room above it
+reads as that boundary rather than as a gap with nothing to say.
+
 ## OptionsPage
 
 Every section states `VerticalAlign::Top`, for the reason ThemesList states it: a wrapping panel
@@ -61,11 +82,21 @@ they measured and keeps nothing back, only a filling item takes what a lane has 
 Control::fillsLane), so a box standing in one is never given the room that is left nor cut to
 it. PanelBase's slots are the arrangement for a flexible middle between bars that hold still.
 
+**Every row reads as one line**, a caption and the options it names side by side. The captions
+stand in one box wide enough for the longest of them, so the options start at one left edge down
+the page. The backend and the share are rows of that shape, a button per choice, each button wearing
+a radio mark and the picked one the surface too: the two rows read alike, and the mark and the
+surface state the same answer.
+
+**The Graphics section holds the backend row and, where the application offers one, the share
+row.** The backend row goes where the application named no GPU backend, and the share row goes
+where the GPU draws; the section goes where neither row has anything to say.
+
 **The slot is stated, not filled.** A lane hands every item the width it measured and only a
 FlexSpacer takes what is over - see Control::fillsLane - so the slider carries a width of its own,
-stated to leave the row about as wide as the themes above it are capped at. The percent stands in
-a box wide enough for the widest of them, so the slot's left edge holds still while the number
-under the pointer changes.
+stated to leave the row about as wide as the themes above it are capped at. **The percent follows
+the slot**, in a box wide enough for the widest of them: the slot starts on the same edge the theme
+picker does, and the number gaining a digit moves nothing to the left of it.
 
 **The slots carry no stepping buttons.** A percent is stepped by an arrow key, and an end button on
 a slot that resizes the form it sits in walks out from under the pointer holding it.

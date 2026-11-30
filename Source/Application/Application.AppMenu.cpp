@@ -258,14 +258,16 @@ namespace ClaFi
             Text{ StyledText{ TextStyles::SubHeading, L"Exit ", params.appContext().appName() } },
             Icons::DoorIcon::draw, EndIcon::None, closeApplication);
 
-        // The settings sit at the foot of the strip, whatever the commands above them come to.
+        // **The settings sit at the foot of the strip**, whatever the commands above them come to.
         strip().add<FlexSpacer>();
-        // strip().add<Divider>(Thickness::Heavy, Padding{ 8.0f, 4.0f });
+        // **A rule where the framework's pages begin**, so the room the spacer takes above it reads
+        // as the boundary it is rather than as a gap left by accident.
+        strip().add<Divider>(Padding{ 8.0f, 6.0f });
 
         // The strip takes a button beside its tabs the way a title bar's does.
         ScrollBox& information = pageControl().add<ScrollBox>(ScrollBars::Auto);
         information.createBody<InformationPage>();
-        addPageTab(L"Information", information, Icons::InformationIcon::draw);
+        addPageTab(L"Information", information, Icons::InformationIcon::drawRing);
         addPageTab(k_settingsPageCaption, pageControl().add<SettingsPage>(themes, settingsAnchor),
             Icons::GearIcon::draw);
 

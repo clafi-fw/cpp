@@ -220,34 +220,62 @@ namespace ClaFi::Controls
         const FormContext& context = form.context();
         const float indicatorWidth = context.scale(
             context.styleMetrics(UiElement::SelectionIndicator).minSize.x);
-        for (const ControlPtr& control : body().controls())
+        std::vector<MenuItem*> lines;
+        collectLines(body(), lines);
+        for (StackPanel* column : m_lineColumns)
         {
-            if (!control->visible())
-                continue;
-
-            MenuItem::GetMenuItemEvent event;
-            control->emitEvent(event);
-            if (MenuItem* item = event.item)
+            collectLines(*column, lines);
+        }
+        for (MenuItem* item : lines)
+        {
+            item->m_menuColumns = &m_columns;
+            item->measureTrailingContent(context);
+            const ControlMetrics metrics = item->designMetrics();
+            columns.trailingWidth = std::max(columns.trailingWidth, item->m_trailingWidth);
+            columns.padding = std::max(columns.padding, context.scale(metrics.padding.x));
+            if (item->leadingColumns())
             {
-                item->m_menuColumns = &m_columns;
-                item->measureTrailingContent(context);
-                const ControlMetrics metrics = item->designMetrics();
-                columns.trailingWidth = std::max(columns.trailingWidth, item->m_trailingWidth);
-                columns.padding = std::max(columns.padding, context.scale(metrics.padding.x));
-                if (item->leadingColumns())
+                columns.spacing = std::max(columns.spacing, context.scale(metrics.spacing.x));
+                if (item->indicatorVisibility() != IndicatorVisibility::None
+                    && item->indicatorPlacement() != IndicatorPlacement::TopLeftIn)
                 {
-                    columns.spacing = std::max(columns.spacing, context.scale(metrics.spacing.x));
-                    if (item->indicatorVisibility() != IndicatorVisibility::None
-                        && item->indicatorPlacement() != IndicatorPlacement::TopLeftIn)
-                    {
-                        columns.indicatorWidth = indicatorWidth;
-                    }
-                    if (item->viewMode() == ButtonViewMode::LeftIcon)
-                        columns.iconWidth = std::max(columns.iconWidth, context.scale(item->iconSize().x));
+                    columns.indicatorWidth = indicatorWidth;
                 }
+                if (item->viewMode() == ButtonViewMode::LeftIcon)
+                    columns.iconWidth = std::max(columns.iconWidth, context.scale(item->iconSize().x));
             }
         }
         m_columns = columns;
         BaseMenuForm::calculateChildren(form);
+    }
+
+    // **A pick that keeps the menu up changes what its lines say**, and a line reads its state
+    // again only when it is told: invalidating the body reaches the controls standing directly in
+    // it, which is the columns row rather than the lines inside the columns.
+    void Menu::invalidateLineStates()
+    {
+        body().invalidateChildrenStates();
+        for (StackPanel* column : m_lineColumns)
+        {
+            column->invalidateChildrenStates();
+        }
+    }
+
+    // **A line standing in a column is a line like any other**, so the columns a menu shares reach
+    // it as they reach the lines standing in the body itself: every line takes its caption's place
+    // from the same metrics, read from its own leading edge.
+    void Menu::collectLines(StackPanel& panel, std::vector<MenuItem*>& lines)
+    {
+        for (const ControlPtr& child : panel.controls())
+        {
+            if (!child->visible())
+                continue;
+            MenuItem::GetMenuItemEvent event;
+            child->emitEvent(event);
+            if (MenuItem* item = event.item)
+            {
+                lines.push_back(item);
+            }
+        }
     }
 }

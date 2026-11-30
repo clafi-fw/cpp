@@ -362,7 +362,9 @@ its config beside the theme's path, and every theme is applied in that mode.
 <table>
 <tr><th>Setting</th><th>What the application wears</th></tr>
 <tr><td><code>ColorModeSetting::Auto</code></td><td>The mode the desktop requests, followed while the
-    application runs. This is the default: a config that states no value holds it.</td></tr>
+    application runs. This is the framework's default: a config that states no value holds the
+    answer the application states in <code>ApplicationProperties::defaults</code>, and Auto where
+    it states none.</td></tr>
 <tr><td><code>ColorModeSetting::Dark</code></td><td>Dark, regardless of what the desktop requests.</td></tr>
 <tr><td><code>ColorModeSetting::Light</code></td><td>Light, regardless of what the desktop requests.</td></tr>
 </table>

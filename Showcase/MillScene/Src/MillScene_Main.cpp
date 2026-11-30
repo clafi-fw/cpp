@@ -18,7 +18,7 @@ import ClaFi.Controls.Menu;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Panel;
 
-import ClaFi.Icons.DotMark;
+import MillScene_App.Icon;
 
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
@@ -205,7 +205,7 @@ namespace MillScene_App
             storeSceneViews();
         });
 
-        connectAppPage(L"Scene", Icons::DotMark::draw, [this](AppMenuPage& page) {
+        connectAppPage(L"Scene", drawSceneIcon, [this](AppMenuPage& page) {
             buildScenePicker(page);
         });
         Action& fullscreenToggle = connectFullscreen();
@@ -427,7 +427,8 @@ namespace MillScene_App
         list.body().onHoverLeave([this](HoverLeaveEvent&) {
             applyWeather(m_weather);
         });
-        const auto addChoice = [this, &list](Text text, const auto member, const auto value) {
+        const auto addChoice = [this, &list](Menu& column, Text text, const auto member,
+            const auto value) {
             const auto weatherForChoice = [this, member, value]() {
                 PathArt::SceneWeather weather = m_weather;
                 weather.*member = value;
@@ -436,7 +437,7 @@ namespace MillScene_App
             const auto pick = [this, weatherForChoice]() {
                 pickWeather(weatherForChoice());
             };
-            MenuItem& item = list.add(
+            MenuItem& item = column.add(
                 std::move(text),
                 IndicatorVisibility::Always,
                 IndicatorStyle::Radio,
@@ -452,24 +453,30 @@ namespace MillScene_App
                     pickAndKeepMenuOpen(list, event, pick);
                 } }
             );
+            // **The handlers stand on the menu and not on the column**: the column's reference ends
+            // with the builder, while the menu outlives every line it holds.
             pickOnRightClick(list, item, pick);
             item.onHoverEnter([this, weatherForChoice](HoverEnterEvent&) {
                 applyWeather(weatherForChoice());
             });
         };
 
-        list.addControl<Label>(Text{ L"Particles" }, TextFormat{ InkGrade::Strong });
-        for (std::size_t index = 0; index != k_weatherEffectNames.size(); ++index)
-        {
-            const PathArt::WeatherEffect effect = static_cast<PathArt::WeatherEffect>(index);
-            addChoice(weatherEffectText(effect), &PathArt::SceneWeather::effect, effect);
-        }
-        list.addSeparator();
-        list.addControl<Label>(Text{ L"Lightning" }, TextFormat{ InkGrade::Strong });
-        for (const std::optional<bool> lightning : k_lightningChoices)
-        {
-            addChoice(lightningText(lightning), &PathArt::SceneWeather::lightning, lightning);
-        }
+        list.addColumn([this, &addChoice](Menu& column) {
+            column.addControl<Label>(Text{ L"Particles" }, TextFormat{ InkGrade::Strong });
+            for (std::size_t index = 0; index != k_weatherEffectNames.size(); ++index)
+            {
+                const PathArt::WeatherEffect effect = static_cast<PathArt::WeatherEffect>(index);
+                addChoice(column, weatherEffectText(effect), &PathArt::SceneWeather::effect, effect);
+            }
+        });
+        list.addColumn([this, &addChoice](Menu& column) {
+            column.addControl<Label>(Text{ L"Lightning" }, TextFormat{ InkGrade::Strong });
+            for (const std::optional<bool> lightning : k_lightningChoices)
+            {
+                addChoice(column, lightningText(lightning), &PathArt::SceneWeather::lightning,
+                    lightning);
+            }
+        });
     }
 
     void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)
