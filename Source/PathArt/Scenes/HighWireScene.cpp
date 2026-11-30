@@ -3595,7 +3595,10 @@ namespace ClaFi::PathArt
         constexpr float k_strideLength{ 88 };
         constexpr float k_standingHeelGap{ 31.5f };
         constexpr float k_hipHeight{ 68 };
-        constexpr float k_waistY{ -87 };
+        // One switch for the A-line and waist: false restores the longer bodice and wider skirt.
+        constexpr bool k_narrowerSilhouette{ true };
+        constexpr float k_waistY{ k_narrowerSilhouette ? -89.5f : -87.0f };
+        constexpr float k_chestY{ -101 };
         constexpr float k_ankleHeight{ 3 };
         constexpr float k_legSegmentLength{ 35 };
         constexpr float k_footClearance{ 6 };
@@ -3927,16 +3930,20 @@ namespace ClaFi::PathArt
                      { (4 - profile) * width, -113.5f - .5f * profile } };
         }
 
-        void drawDress(const SceneFrame& torso, const float angle, const Matrix3x2& waistBend, const WalkerPose& pose,
+        void drawDress(const SceneFrame& torso, const float angle, const Matrix3x2& waistBend,
+                       const Matrix3x2& chestBend, const WalkerPose& pose,
                        const Neckline& neckline, const WirePass& pass, const float seconds)
         {
             const float yaw = pose.chestYaw;
+            const Matrix3x2 upperBend = waistBend * chestBend;
             const auto bodiceAt = [&](const float x, const float y) {
                 const float shoulder = smoothStep(0, 22, k_waistY - y);
                 const float front = std::abs(std::sin(yaw));
                 const FloatPoint point = { x * (1 + 0.43f * front * shoulder), y };
                 const float bendShare = smoothStep(0, 9, k_waistY - y);
-                return FloatPoint::between(point, waistBend.transform(point), bendShare);
+                const FloatPoint waistPoint = FloatPoint::between(point, waistBend.transform(point), bendShare);
+                const float chestShare = smoothStep(-94, -110, y);
+                return FloatPoint::between(waistPoint, upperBend.transform(point), chestShare);
             };
             struct Ring
             {
@@ -3971,10 +3978,10 @@ namespace ClaFi::PathArt
             const auto cubic = [&](FloatPoint a, FloatPoint b, FloatPoint c, FloatPoint d, float t) {
                 return mix(quad(a, b, c, t), quad(b, c, d, t), t);
             };
-            const auto leftEdge = [&](float v) {
+            const auto leftEdgeBase = [&](float v) {
                 if (v < .24f)
                 {
-                    return quad({ -6, -87 }, { -11, -79 }, { -14, -70 }, v / .24f);
+                    return quad({ -6, k_waistY }, { -11, -79 }, { -14, -70 }, v / .24f);
                 }
                 if (v < .67f)
                 {
@@ -3986,10 +3993,21 @@ namespace ClaFi::PathArt
                 }
                 return quad({ -47, -37 }, { -50, -30 }, { -56, -28 }, (v - .86f) / .14f);
             };
+            // The travelling phase stays; only the bulge's amplitude breathes.
+            const auto leftEdge = [&](float v) {
+                const FloatPoint base = leftEdgeBase(v);
+                const float breath = smoothStep(.15f, .85f, .5f - .5f * std::cos(1.0f * angle));
+                const float gustEnvelope = .5f + .5f * std::sin(.5f * angle + 1.7f);
+                const float amplitude = -.5f + 1.5f * breath;
+                const float wave = amplitude * (4.2f + 2.0f * gustEnvelope) *
+                    std::sin(std::numbers::pi_v<float> * v) *
+                    std::sin(2.0f * std::numbers::pi_v<float> * v - 1.75f * angle + .6f);
+                return base + FloatPoint{ .2f * wave, -wave };
+            };
             const auto rightEdge = [&](float v) {
                 if (v < .57f)
                 {
-                    return cubic({ 7, -87 }, { 9, -78 }, { 10, -67 }, { 13, -56 }, v / .57f);
+                    return cubic({ 7, k_waistY }, { 9, -78 }, { 10, -67 }, { 13, -56 }, v / .57f);
                 }
                 return quad({ 13, -56 }, { 16, -43 }, { 21, -32 }, (v - .57f) / .43f);
             };
@@ -4009,8 +4027,11 @@ namespace ClaFi::PathArt
                 return cubic({ 2, -29 }, { 9, -28 }, { 14, -36 }, { 21, -32 }, (u - .75f) / .25f);
             };
             const auto drape = [&](float u, float v) {
-                return mix(leftEdge(v), rightEdge(v), u) +
+                FloatPoint p = mix(leftEdge(v), rightEdge(v), u) +
                        (hemEdge(u) - mix({ -56, -28 }, { 21, -32 }, u)) * smoothStep(0, 1, v);
+                // Slightly narrower A-line toward the hem.
+                p.x *= 1 - (k_narrowerSilhouette ? .10f : 0.0f) * smoothStep(0, 1, v);
+                return p;
             };
             // The belt follows the hips. Lower rings retain the previous heading and translation longer.
             const auto freeSurface = [&](float u, float v) {
@@ -4086,8 +4107,8 @@ namespace ClaFi::PathArt
                 return bodiceAt(std::lerp(x, leftX, leftProfile), std::lerp(y, leftY, leftProfile));
             };
             PixelPath dress;
-            dress.moveTo(waistBend.transform(neckline.left));
-            dress.quadTo(bodiceAt(0, -110), waistBend.transform(neckline.right));
+            dress.moveTo(upperBend.transform(neckline.left));
+            dress.quadTo(bodiceAt(0, -110), upperBend.transform(neckline.right));
             dress.cubicTo(edge(7, -110, 8.6f, -111), edge(12, -105, 10, -106), edge(10, -100, 10, -103));
             dress.quadTo(edge(7, -92, 7, -96), surface(1, 0));
             constexpr int sideSteps = 30;
@@ -4107,7 +4128,7 @@ namespace ClaFi::PathArt
 
             dress.quadTo(edge(-7, -96, -7, -92), edge(-10, -103, -10, -100));
             dress.cubicTo(edge(-10, -106, -12, -105), edge(-8.6f, -111, -7, -110),
-                          waistBend.transform(neckline.left));
+                          upperBend.transform(neckline.left));
             dress.close();
             const float heading = std::cos(yaw);
             fillShape(torso, dress,
@@ -4192,21 +4213,19 @@ namespace ClaFi::PathArt
                 underside.close();
                 fillShape(torso, underside, SolidColor{ liningColor });
             }
-
-            PixelPath light;
-            light.moveTo(bodiceAt(5 * std::cos(yaw), -112));
-            light.quadTo(bodiceAt(13 * std::cos(yaw), -105), bodiceAt(9.8f * std::cos(yaw), -99));
-            strokeShape(torso, light, SolidColor{ 0xB7F7BA77 }, .75f);
         }
 
-        void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze)
+        void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
+                      const float tilt)
         {
             const float c = std::cos(yaw);
             const float side = c >= 0 ? 1.0f : -1.0f;
             const float profile = smoothStep(0, 1, std::abs(c));
             const float center = .5f * (neckline.left.x + neckline.right.x);
             const float shift = center - 1.8f * c;
-            const SceneFrame f = upper.within(Matrix3x2::Translation(shift, 0));
+            const Matrix3x2 headTilt = Matrix3x2::Translation(0, -113.5f) * Matrix3x2::RotationDeg(tilt) *
+                                       Matrix3x2::Translation(0, 113.5f);
+            const SceneFrame f = upper.within(Matrix3x2::Translation(shift, 0) * headTilt);
             const FloatPoint offset{ shift, 0 };
             const FloatPoint nape = (side > 0 ? neckline.left : neckline.right) - offset;
             const FloatPoint throat = (side > 0 ? neckline.right : neckline.left) - offset;
@@ -4214,18 +4233,23 @@ namespace ClaFi::PathArt
                 return FloatPoint{ side * std::lerp(fx, sx, profile), std::lerp(fy, sy, profile) };
             };
             const float back = std::max(0.0f, -std::sin(yaw));
-            const float bunX = -12.8f * c;
-            const float bunY = -134.0f + 7.8f * profile + 7 * back;
-            for (int i = 0; i < 3; ++i)
+            const float bunX = -12.6f * c;
+            const float bunY = -132.2f + 6.4f * profile + 6.5f * back;
+            // Three soft locks leave the chignon at staggered lengths and settle below the bun.
+            if (std::abs(c) > .2f)
             {
-                PixelPath strand;
-                const float y = bunY - 2 + 1.6f * i;
-                strand.moveTo(bunX + c, y);
-                strand.cubicTo({ bunX - 6 * c, y + 4 }, { bunX - 8 * c, y - 5 + breeze },
-                               { bunX + (-16 + i * 1.5f) * c, y - 1 + breeze });
-                strokeShape(f, strand, SolidColor{ 0xFF68423E }, 0.72f);
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float y = bunY - 1.6f + 1.2f * i;
+                    const float length = 15.2f - 2.0f * i;
+                    PixelPath strand;
+                    strand.moveTo(bunX - .4f * c, y);
+                    strand.cubicTo({ bunX - 5.0f * c, y - 1.7f }, { bunX - 10.0f * c, y + .7f + .8f * i },
+                                   { bunX - length * c, y + 1.9f + .6f * i + breeze * .2f });
+                    strokeShape(f, strand, SolidColor{ 0xFF5A3E41 }, .62f - .06f * i);
+                }
             }
-            fillOval(f, { bunX, bunY }, 5.9f, 5.6f, SolidColor{ 0xFF44313A });
+            fillOval(f, { bunX, bunY }, 6.0f, 5.3f, SolidColor{ 0xFF44313A });
             PixelPath face;
             face.moveTo(nape);
             face.quadTo(point(-1, -116, -3, -116), point(-5, -123, -4.5f, -119));
@@ -4255,7 +4279,7 @@ namespace ClaFi::PathArt
             fillShape(f, hair, SolidColor{ 0xFF382C35 });
             if (back > 0)
             {
-                fillOval(f, { bunX, bunY }, 5.9f, 5.6f,
+                fillOval(f, { bunX, bunY }, 6.0f, 5.3f,
                     SolidColor{ Color(0xFF44313A).withOpacity(smoothStep(0, .75f, back)) });
             }
             const float reveal = back > 0 ? 0 : 1 - profile;
@@ -4295,7 +4319,7 @@ namespace ClaFi::PathArt
             const auto atSide = [&](float x, float y) {
                 return FloatPoint{ side * x, y };
             };
-            const float handSlope = .4f * (wristY - elbowY) / (wristX - elbowX) + .12f;
+            const float handSlope = .4f * (wristY - elbowY) / (wristX - elbowX) + .22f;
             const auto atWrist = [&](float x, float y) {
                 return atSide(wristX + x, wristY + x * handSlope + y);
             };
@@ -4304,10 +4328,13 @@ namespace ClaFi::PathArt
             arm.quadTo(atSide(shoulderX, -110.8f), atSide(shoulderX + 5.2f, -106.2f));
             arm.quadTo(atSide(elbowX - 4, elbowY - 2.7f), atSide(elbowX, elbowY - 1.7f));
             arm.cubicTo(atSide(elbowX + 3.8f, elbowY - .7f), atWrist(-4.5f, -1.5f), atWrist(0, -1.5f));
-            arm.cubicTo(atWrist(2, -1.5f), atWrist(3.5f, -2.1f), atWrist(5, -1.5f));
-            arm.cubicTo(atWrist(6.5f, -.9f), atWrist(9.1f, .2f), atWrist(8.4f, .9f));
-            arm.cubicTo(atWrist(7.8f, 1.5f), atWrist(5.7f, .6f), atWrist(4.6f, 1));
-            arm.cubicTo(atWrist(3.3f, 1.5f), atWrist(2, 2), atWrist(0, 1.6f));
+            // A relaxed hand with a broad palm and a thumb, so it still reads at a small size.
+            arm.cubicTo(atWrist(1.8f, -1.7f), atWrist(5.4f, -1.85f), atWrist(7.4f, -1.3f));
+            arm.cubicTo(atWrist(8.8f, -.9f), atWrist(9.9f, -.35f), atWrist(10.2f, -.05f));
+            arm.cubicTo(atWrist(9.5f, .55f), atWrist(8.4f, 1.0f), atWrist(7.0f, 1.25f));
+            arm.cubicTo(atWrist(5.9f, 1.45f), atWrist(4.9f, 1.5f), atWrist(4.2f, 1.9f));
+            arm.cubicTo(atWrist(3.5f, 2.35f), atWrist(2.7f, 2.3f), atWrist(2.2f, 1.8f));
+            arm.quadTo(atWrist(1.2f, 1.55f), atWrist(0, 1.55f));
             arm.cubicTo(atWrist(-4, .8f), atSide(elbowX + 6, elbowY + 4.1f), atSide(elbowX - .8f, elbowY + 2.8f));
             arm.quadTo(atSide(shoulderX + .5f, -99.5f), atSide(shoulderX - 5.2f, -104.8f));
             arm.close();
@@ -4326,7 +4353,10 @@ namespace ClaFi::PathArt
             const float profile = std::abs(heading);
             const float heelX = -k_soleLength * profile;
             const float ground = floorAtBall + heelX * worldGrade * side;
-            const FloatPoint ankle = { heelX, ground - 3 - foot.lift - foot.rock };
+            const float swing = std::clamp(foot.lift / k_footClearance, 0.0f, 1.0f);
+            const float behind = smoothStep(1.5f, 9.0f, (worldHip.x - foot.ballX) * side);
+            const float heelOff = 3.2f * behind * (1 - swing) * profile;
+            const FloatPoint ankle = { heelX, ground - 3 - foot.lift - foot.rock - heelOff };
             const float dx = ankle.x - hip.x;
             const float dy = ankle.y - hip.y;
             const float dist = std::hypot(dx, dy);
@@ -4344,22 +4374,26 @@ namespace ClaFi::PathArt
             leg.quadTo({ hip.x + 7 + 14 * slope, hip.y + 14 }, { hip.x + 5.8f, hip.y });
             leg.close();
             fillShape(frame, leg, skin);
-            const float heelY = ground - foot.lift - foot.rock;
-            const float toeY = floorAtBall - 0.38f * foot.lift;
-            const float left = std::min(heelX - 2.1f, -1.5f - 1.15f * front);
-            const float right = std::max(heelX + 2.1f, 1.5f + 1.15f * front);
+            const float heelY = ground - foot.lift - foot.rock - heelOff;
+            const float toeY = floorAtBall - 0.55f * foot.lift;
+            const float left = std::min(heelX - 1.7f, -1.3f - .95f * front);
+            const float right = std::max(heelX + 1.7f, 1.35f + .95f * front);
+            const float toeX = right + .18f * profile;
             const auto soleAt = [&](float x) {
                 const float u = (heelX - x) * heelX / std::max(2.0f, heelX * heelX);
                 const float sideSole = std::lerp(heelY, toeY, std::clamp(u, 0.0f, 1.0f));
-                return std::lerp(toeY, sideSole, smoothStep(0.08f, 0.28f, std::abs(profile)));
+                const float along = std::clamp((x - heelX) / std::max(1.0f, toeX - heelX), 0.0f, 1.0f);
+                const float arch = .9f * std::sin(std::numbers::pi_v<float> * along) * swing * profile;
+                return std::lerp(toeY, sideSole, smoothStep(0.08f, 0.28f, std::abs(profile))) - arch;
             };
             PixelPath sole;
-            sole.moveTo(heelX - 1.6f, ankle.y - 2);
-            sole.quadTo({ std::lerp(heelX, left, .65f), soleAt(left) - 2.7f }, { left, soleAt(left) - 1.0f });
-            sole.quadTo({ left - .15f, soleAt(left) }, { left + 1.2f, soleAt(left) });
-            sole.lineTo(right - 1.2f, soleAt(right));
-            sole.quadTo({ right + .2f, soleAt(right) }, { right, soleAt(right) - 1.1f });
-            sole.quadTo({ std::lerp(heelX, right, .6f), soleAt(right) - 2.1f }, { heelX + 1.6f, ankle.y - 2 });
+            sole.moveTo(heelX - 1.45f, ankle.y - 1.85f);
+            sole.quadTo({ std::lerp(heelX, left, .65f), soleAt(left) - 2.0f }, { left, soleAt(left) - .8f });
+            sole.quadTo({ left - .1f, soleAt(left) }, { left + .9f, soleAt(left) });
+            sole.lineTo(right - .8f, soleAt(right));
+            sole.quadTo({ right + .08f, soleAt(right) + .05f }, { toeX, soleAt(right) + .05f });
+            sole.quadTo({ toeX - .1f, soleAt(right) - .7f }, { right - .2f, soleAt(right) - .9f });
+            sole.quadTo({ std::lerp(heelX, right, .6f), soleAt(right) - 2.2f }, { heelX + 1.45f, ankle.y - 1.85f });
             sole.close();
             fillShape(frame, sole, skin);
         }
@@ -4396,14 +4430,18 @@ namespace ClaFi::PathArt
             const SceneFrame torso = figure.within(Matrix3x2::Translation(bodyX, bodyHeight));
             const Matrix3x2 lean = Matrix3x2::Translation(0, k_waistY) * Matrix3x2::RotationDeg(pose.lean) *
                                    Matrix3x2::Translation(0, -k_waistY);
-            const SceneFrame upper = torso.within(lean);
-            const float sway = (pose.strideArmSway + std::sin(3 * angle) + pose.standing * .55f * std::sin(5 * angle))
-                * std::cos(pose.chestYaw);
+            const float chestAngle = -.6f * pose.lean;
+            const Matrix3x2 chestBend = Matrix3x2::Translation(0, k_chestY) * Matrix3x2::RotationDeg(chestAngle) *
+                                        Matrix3x2::Translation(0, -k_chestY);
+            const Matrix3x2 upperBend = lean * chestBend;
+            const SceneFrame upper = torso.within(upperBend);
+            const float sway = (pose.strideArmSway + std::sin(3 * angle - .4f) +
+                pose.standing * .55f * std::sin(5 * angle - .4f)) * std::cos(pose.chestYaw);
             drawArm(upper, -1, pose.chestYaw, pose.opening, sway);
             drawArm(upper, 1, pose.chestYaw, pose.opening, sway);
             const Neckline neckline = necklineAt(pose.chestYaw);
-            drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle));
-            drawDress(torso, angle, lean, pose, neckline, pass, seconds);
+            drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle), -1.2f);
+            drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds);
         }
 
         void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
