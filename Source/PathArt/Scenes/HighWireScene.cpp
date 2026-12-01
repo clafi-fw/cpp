@@ -49,7 +49,6 @@ namespace ClaFi::PathArt
         constexpr std::wstring_view k_cameraPositionNode{ L"CameraPosition" };
         constexpr float k_cameraMargin{ 1.0f / 32 };
         constexpr float k_viewFraction{ .70f };
-        constexpr float k_viewLeft{ .17f };
         constexpr float k_sunRadius{ 34 };
         constexpr float k_groundShadowSampleRadius{ .8f * k_sunRadius };
         // Paired samples cover the sun's disc from its lower rim to its upper rim.
@@ -101,6 +100,7 @@ namespace ClaFi::PathArt
         constexpr float k_displayGlowShare{ .04f };
         constexpr float k_signalCrossingDistance{ .3171f };
         constexpr float k_crosswalkDepthSpan{ .035f };
+        constexpr float k_vehicleStopGap{ 16.0f };
         constexpr int k_sceneSeconds{ 40 };
         constexpr int k_signalCycleSeconds{ 60 };
         constexpr int k_sidewalkCycleSeconds{ 2 * k_sceneSeconds };
@@ -118,7 +118,6 @@ namespace ClaFi::PathArt
         constexpr Color k_bridgeGroundShade{ 0x9652434E };
         constexpr Color k_bridgeWallShade{ 0x5164535C };
         constexpr float k_chimneyHeight{ 17 };
-        constexpr float k_tvAntennaHeight{ 28 };
         constexpr float k_tvAntennaHalfSpan{ 15 };
         constexpr float k_cellTowerHeight{ 75 };
         constexpr float k_cellTowerSetback{ .36f };
@@ -270,7 +269,7 @@ namespace ClaFi::PathArt
 
         Avenue avenueIn(const SceneFrame& frame, const CameraPosition position)
         {
-            constexpr float k_viewTop{ 0.08f };
+            constexpr float k_rooftopViewTop{ .115f };
             // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
             const float viewportWidth = frame.width / (1 + 2 * k_cameraMargin);
             const float viewportHeight = frame.height / (1 + 2 * k_cameraMargin);
@@ -284,8 +283,9 @@ namespace ClaFi::PathArt
             const float horizon = streetView ? height - streetBand : rooftopHorizon;
             const float cameraDrop = horizon - rooftopHorizon;
             const AvenueCamera camera{ streetView ? .36f / k_crosswalkMiddle : 0.0f };
-            FloatRect viewport = FloatRect::FromDimensions({ width * (k_viewLeft - .5f), height * k_viewTop },
-                { width * k_viewFraction, height * k_viewFraction });
+            const float rooftopViewWidth = width * k_viewFraction;
+            FloatRect viewport = FloatRect::FromDimensions({ -.5f * rooftopViewWidth, height * k_rooftopViewTop },
+                { rooftopViewWidth, height * k_viewFraction });
             float sceneScale = scale / k_viewFraction;
             if (streetView)
             {
@@ -362,6 +362,27 @@ namespace ClaFi::PathArt
                 || index == k_iceCreamRooftopBuilding || index == k_musicRooftopBuilding;
         }
 
+        float buildingRoofElevation(const int index)
+        {
+            // The low roof between the taller blocks silhouettes the two dormer birds against different backgrounds.
+            switch (index)
+            {
+                case k_antennaBirdBuilding - 1:
+                    return -84.28f;
+                case k_antennaBirdBuilding:
+                    return -37.00f;
+                case k_grayCatBuilding:
+                    return -110.71f;
+                default:
+                    return 67 - 183 * pseudoRandom(index, 8.7f);
+            }
+        }
+
+        constexpr float tvAntennaHeight(const int buildingIndex)
+        {
+            return buildingIndex == k_antennaBirdBuilding ? 48.0f : 28.0f;
+        }
+
         void forEachBuilding(const Avenue& avenue, const float farDepth, const float nearDepth,
             const auto& visit)
         {
@@ -391,16 +412,16 @@ namespace ClaFi::PathArt
                             .back = wallBack,
                             .front = front,
                             .curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6)),
-                            .roof = 67 - 183 * pseudoRandom(index, 8.7f) - avenue.cameraDrop,
+                            .roof = buildingRoofElevation(index) - avenue.cameraDrop,
                             .faceWidth = 125 + 80 * pseudoRandom(index, 11),
                             .hasCellTower = index == k_cellTowerBuilding,
-                            .hasTvAntenna = index == k_cellTowerBuilding
+                            .hasTvAntenna = index == k_cellTowerBuilding || index == k_grayCatBuilding
                                 || (index != k_lowRoofBuilding && pseudoRandom(index, 150) < .40f)
                         };
                         // Projecting signs and rooftop fixtures can enter the frame before the walls.
                         const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight
                             : hasRooftopNeon(index) ? k_rooftopSignHeight
-                            : building.hasTvAntenna ? k_atticHeight + k_tvAntennaHeight : k_chimneyHeight;
+                            : building.hasTvAntenna ? k_atticHeight + tvAntennaHeight(index) : k_chimneyHeight;
                         const float overhang = std::max(k_shopSignProjection + 12,
                             building.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
                         const float backScale = avenue.camera.projectDepth(wallBack);
@@ -448,8 +469,8 @@ namespace ClaFi::PathArt
                 { -371, 12 }, { -294, 100 }, { -207, 60 }, { -126, 174 }, { -38, 60 },
                 { 68, 16 }, { 159, 147 }, { 266, 20 }, { 374, 134 }
             };
-            // The left edge is nearer to the avenue center. Leave room for the wisp tips and camera roll.
-            const float cloudScale = std::min(1.0f, avenue.halfWidth * (1 - 2 * k_viewLeft) / 550);
+            // Leave room for the wisp tips and camera roll in narrow views.
+            const float cloudScale = std::min(1.0f, avenue.halfWidth * .66f / 550);
             for (int bank = 0; bank < std::ssize(k_cloudBanks); ++bank)
             {
                 const CloudBank& placement = k_cloudBanks[bank];
@@ -911,7 +932,7 @@ namespace ClaFi::PathArt
         };
 
         constexpr std::array k_shops{
-            Shop{ ShopKind::Coffee, 0xFF844A43, 0xFFFFD69B, 0xFFFF7395 },
+            Shop{ ShopKind::Coffee, 0xFF55343A, 0xFFB95D50, 0xFFFF7395 },
             Shop{ ShopKind::Records, 0xFF316768, 0xFFBCE1D3, 0xFF72E9EA },
             Shop{ ShopKind::IceCream, 0xFFA96368, 0xFFFFDBC2, 0xFFFF95D7 },
             Shop{ ShopKind::Glasses, 0xFF505578, 0xFFE1D4E5, 0xFFC09CFF }
@@ -1158,6 +1179,21 @@ namespace ClaFi::PathArt
             }
         }
 
+        void addArchedWindow(PixelPath& path, const auto& point, const float left, const float right,
+            const float sill, const float spring, const float crown)
+        {
+            constexpr float k_quarterEllipseControl{ .5523f };
+            const float middle = std::midpoint(left, right);
+            const float controlWidth = (middle - left) * k_quarterEllipseControl;
+            const float controlHeight = std::lerp(spring, crown, k_quarterEllipseControl);
+            path.moveTo(point(left, sill));
+            path.lineTo(point(left, spring));
+            path.cubicTo(point(left, controlHeight), point(middle - controlWidth, crown), point(middle, crown));
+            path.cubicTo(point(middle + controlWidth, crown), point(right, controlHeight), point(right, spring));
+            path.lineTo(point(right, sill));
+            path.close();
+        }
+
         void drawStorefront(const Avenue& avenue, const SceneFrame& frame, const Building& building, const auto& wall,
             const float ground, const float story, const int shopFloors, const Shop& shop, const Color streetPaint,
             const Color endPaint, const Color endGlass, const Color displayLight)
@@ -1167,7 +1203,11 @@ namespace ClaFi::PathArt
             };
             const Color accent = Color::between(displayLight, shop.lacquer, .60f);
             const Color ivory = Color::between(displayLight, 0xFFFFEED0, .66f);
+            const bool cafe = shop.kind == ShopKind::Coffee;
+            const bool archedStorefront = cafe || shopFloors == k_shopFacadeFloors;
+            constexpr float k_doorHeight{ .72f };
             const float windowHead = shopFloors - k_shopWindowHeadInset;
+            const float archCrown = shopFloors - .17f;
             const float transom = windowHead - (shopFloors == 2 ? .34f : .12f);
             const auto drawFace = [&](const auto& point, const Color paint) {
                 const auto atHeight = [&](const float along, const float height) {
@@ -1193,13 +1233,23 @@ namespace ClaFi::PathArt
                 fillShape(frame, molding, SolidColor{ joinery });
 
                 PixelPath displayWindows;
-                addPanel(displayWindows, .05f, .36f, .15f, windowHead);
-                addPanel(displayWindows, .57f, .95f, .15f, windowHead);
-                if (shopFloors == 2)
+                const auto addWindow = [&](const float start, const float end, const float sill) {
+                    if (!archedStorefront)
+                    {
+                        addPanel(displayWindows, start, end, sill, windowHead);
+                        return;
+                    }
+                    const float spring = std::max(transom + .028f, sill);
+                    addArchedWindow(displayWindows, atHeight, start, end, sill, spring, archCrown);
+                };
+                addWindow(.05f, .36f, .15f);
+                addWindow(.57f, .95f, .15f);
+                if (shopFloors == 2 || cafe)
                 {
-                    addPanel(displayWindows, k_shopDoorStart, k_shopDoorEnd, .78f, windowHead);
+                    addWindow(k_shopDoorStart, k_shopDoorEnd, shopFloors == 2 ? .78f : k_doorHeight);
                 }
-                const FloatPoint top = atHeight(.5f, windowHead);
+
+                const FloatPoint top = atHeight(.5f, archedStorefront ? archCrown : windowHead);
                 const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / std::hypot(across.x, across.y));
                 const FloatPoint bottom = top + normal * ((atHeight(.5f, .15f).y - top.y) * normal.y);
                 frame.canvas.drawPath(displayWindows, { PathDrawLayer::OuterGlow(
@@ -1207,9 +1257,25 @@ namespace ClaFi::PathArt
                     k_displayGlowShare * std::abs(top.y - bottom.y), StrokeCap::Round, GlowFalloff::Smooth) },
                     &frame.toCanvas);
                 fillShape(frame, displayWindows, LinearGradient{ top, bottom, {
-                    { 0, Color::between(displayLight, paint, .51f) }, { .64f, displayLight },
+                    { 0, Color::between(displayLight, paint, cafe ? .23f : .51f) }, { .64f, displayLight },
                     { 1, Color::between(displayLight, accent, .58f) }
                 } });
+
+                constexpr float k_doorGlassHead{ k_doorHeight - .035f };
+                PixelPath doorway;
+                addPanel(doorway, k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight);
+                fillShape(frame, doorway, SolidColor{ Color::between(paint, endGlass, .5f) });
+                const auto addDoorGlass = [&](PixelPath& path) {
+                    addPanel(path, k_shopDoorStart + .013f, k_shopDoorEnd - .013f, .16f, k_doorGlassHead);
+                };
+                PixelPath doorGlass;
+                addDoorGlass(doorGlass);
+                fillShape(frame, doorGlass, LinearGradient::Simple(atHeight(k_shopDoorCenter, k_doorHeight),
+                    atHeight(k_shopDoorCenter, .16f), Color::between(displayLight, paint, .38f), ink));
+                if (cafe && shopFloors == 1)
+                {
+                    addDoorGlass(displayWindows);
+                }
 
                 constexpr float k_counterHeight{ .25f };
                 const FloatPoint farCounter = atHeight(.57f, k_counterHeight);
@@ -1219,13 +1285,52 @@ namespace ClaFi::PathArt
                 const SceneFrame shelf = frame.within({ .a = shelfAxis.x, .b = shelfAxis.y, .d = upright,
                     .e = farCounter.x, .f = farCounter.y });
                 frame.canvas.pushClip(displayWindows, &frame.toCanvas);
+
+                PixelPath fittings;
+                PixelPath brass;
+                const auto addPendant = [&](const float x, const float lampHeight, const float cordTop) {
+                    addPanel(fittings, x - .002f, x + .002f, lampHeight, cordTop);
+                    addQuad(fittings, atHeight(x - .012f, lampHeight), atHeight(x + .012f, lampHeight),
+                        atHeight(x + .038f, lampHeight - .075f), atHeight(x - .038f, lampHeight - .075f));
+                    addPanel(brass, x - .033f, x + .033f, lampHeight - .087f, lampHeight - .075f);
+                    if (cafe)
+                    {
+                        const float lightHeight = lampHeight - .33f;
+                        const FloatPoint center = atHeight(x, lightHeight);
+                        const FloatPoint acrossLight = atHeight(x + .10f, lightHeight) - center;
+                        const float reach = atHeight(x, lightHeight - .42f).y - center.y;
+                        const SceneFrame pendant = frame.within({ .a = acrossLight.x, .b = acrossLight.y,
+                            .d = reach, .e = center.x, .f = center.y });
+                        fillBox(pendant, { -1, -1, 1, 1 }, RadialGradient{
+                            .offset = { 0, -.55f }, .radiusX = 1, .radiusY = 1,
+                            .stops = { { 0, 0xE0FFD1A2 }, { .48f, 0x78F39770 }, { 1, 0x00E88563 } }
+                        });
+                    }
+                };
+                if (cafe)
+                {
+                    const float lampHeight = transom - (shopFloors == 2 ? .20f : .06f);
+                    const float entranceHead = shopFloors == 2 ? archCrown : k_doorGlassHead;
+                    for (int offset = -2; offset <= 2; ++offset)
+                    {
+                        addPendant(k_shopDoorCenter + offset * .18f, lampHeight, offset == 0 ? entranceHead : transom);
+                    }
+                }
+                else if (shop.kind != ShopKind::Records)
+                {
+                    const float lampHeight = transom - (shopFloors == 2 ? .30f : .10f);
+                    for (const float x : { .14f, .27f })
+                    {
+                        addPendant(x, lampHeight, transom);
+                    }
+                }
                 drawShopMerchandise(shelf, shop.kind, { ink }, { accent }, { ivory });
 
                 const FloatPoint counterCenter = atHeight(.205f, k_counterHeight);
                 const float counterUpright = (atHeight(.205f, 0).y - atHeight(.205f, 1).y) / 25;
                 const float counterWidth = std::min(std::abs(atHeight(.30f, 0).x - atHeight(.11f, 0).x), 23 * counterUpright);
                 FloatPoint counterAxis{ counterWidth / 23, 0 };
-                if (shop.kind == ShopKind::Coffee)
+                if (cafe)
                 {
                     // Tilt the whole café silhouette along the street-facing windowsill.
                     const FloatPoint alongStreet = counterCenter - FloatPoint{ 0, avenue.horizon };
@@ -1240,19 +1345,6 @@ namespace ClaFi::PathArt
                 drawCounterDisplay(counter, shop.kind, { ink }, { accent }, { ivory });
                 frame.canvas.popClip();
 
-                PixelPath fittings;
-                PixelPath brass;
-                const float lampHeight = transom - (shopFloors == 2 ? .30f : .10f);
-                if (shop.kind != ShopKind::Records)
-                {
-                    for (const float x : { .14f, .27f })
-                    {
-                        addPanel(fittings, x - .002f, x + .002f, lampHeight, transom);
-                        addQuad(fittings, atHeight(x - .012f, lampHeight), atHeight(x + .012f, lampHeight),
-                            atHeight(x + .038f, lampHeight - .075f), atHeight(x - .038f, lampHeight - .075f));
-                        addPanel(brass, x - .033f, x + .033f, lampHeight - .087f, lampHeight - .075f);
-                    }
-                }
                 addPanel(fittings, .05f, .36f, .15f, k_counterHeight);
                 addPanel(fittings, .57f, .95f, .15f, k_counterHeight);
                 if (shop.kind != ShopKind::Records || shopFloors == 2)
@@ -1262,14 +1354,6 @@ namespace ClaFi::PathArt
                 }
                 fillShape(frame, fittings, SolidColor{ ink });
 
-                PixelPath doorway;
-                constexpr float k_doorHeight{ .72f };
-                addPanel(doorway, k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight);
-                fillShape(frame, doorway, SolidColor{ Color::between(paint, endGlass, .5f) });
-                PixelPath doorGlass;
-                addPanel(doorGlass, k_shopDoorStart + .013f, k_shopDoorEnd - .013f, .16f, k_doorHeight - .035f);
-                fillShape(frame, doorGlass, LinearGradient::Simple(atHeight(k_shopDoorCenter, k_doorHeight),
-                    atHeight(k_shopDoorCenter, .16f), Color::between(displayLight, paint, .38f), ink));
                 addPanel(brass, k_shopDoorEnd - .032f, k_shopDoorEnd - .022f, .25f, .40f);
                 fillShape(frame, brass, SolidColor{ ivory });
             };
@@ -1616,7 +1700,7 @@ namespace ClaFi::PathArt
             const float scale = avenue.camera.projectDepth(depth);
             const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale));
             const int antennaSeed = building.hasCellTower ? k_lowRoofBuilding : building.index;
-            const float mastHeight = k_tvAntennaHeight - 6 - 5 * pseudoRandom(antennaSeed, 13);
+            const float mastHeight = tvAntennaHeight(building.index) - 6 - 5 * pseudoRandom(antennaSeed, 13);
             const float heading = k_turn * pseudoRandom(antennaSeed, 25);
             const float across = std::cos(heading);
             const float away = std::sin(heading);
@@ -2117,8 +2201,20 @@ namespace ClaFi::PathArt
                     };
                     if (usesShopLight)
                     {
-                        addStreetWindow(shopUpperStreetWindows[bay]);
-                        addEndWindow(shopUpperEndWindows);
+                        if (shop.kind == ShopKind::Coffee)
+                        {
+                            addStreetWindow(shopUpperStreetWindows[bay]);
+                            addEndWindow(shopUpperEndWindows);
+                        }
+                        else
+                        {
+                            const float spring = std::lerp(lintel, sill, .43f);
+                            addArchedWindow(shopUpperStreetWindows[bay], wall, farEdge, nearEdge, sill, spring, lintel);
+                            const auto endWall = [&](const float across, const float elevation) {
+                                return wall(front, elevation, across);
+                            };
+                            addArchedWindow(shopUpperEndWindows, endWall, left, right, sill, spring, lintel);
+                        }
                         shopUpperStreetGlowReaches[bay] = k_windowGlowShare * (sill - lintel)
                             * avenue.camera.projectDepth(std::midpoint(farEdge, nearEdge));
                         shopUpperEndGlowReach = k_windowGlowShare * (sill - lintel)
@@ -2625,8 +2721,65 @@ namespace ClaFi::PathArt
             return person;
         }
 
+        struct CrossingRoute
+        {
+            float entryDepth;
+            float centerDepth;
+            float exitDepth;
+            float firstHalfLength{ 1 }; // in road half-widths
+            float secondHalfLength{ 1 };
+
+            [[nodiscard]] float length() const { return firstHalfLength + secondHalfLength; }
+
+            [[nodiscard]] FloatPoint position(float progress, int side) const;
+        };
+
+        FloatPoint CrossingRoute::position(const float progress, const int side) const
+        {
+            if (entryDepth == exitDepth)
+            {
+                return { side * (1 - 2 * progress), entryDepth };
+            }
+            const float distance = std::clamp(progress, 0.0f, 1.0f) * length();
+            if (distance <= firstHalfLength)
+            {
+                const float along = distance / firstHalfLength;
+                return { side * (1 - along), 1 / std::lerp(1 / entryDepth, 1 / centerDepth, along) };
+            }
+            const float along = (distance - firstHalfLength) / secondHalfLength;
+            return { -side * along, 1 / std::lerp(1 / centerDepth, 1 / exitDepth, along) };
+        }
+
+        CrossingRoute crossingRoute(const int index, const int side, const float stripeDepth,
+            const ShopDoor& origin, const ShopDoor& destination, const float stopGapFraction, const float speed,
+            const bool canTakeShortcut)
+        {
+            if (!canTakeShortcut)
+            {
+                return { stripeDepth, stripeDepth, stripeDepth };
+            }
+            const bool diagonalFirst = pseudoRandom(index, 41) >= .55f;
+            const int queueSide = diagonalFirst ? -side : side;
+            const float doorDepth = diagonalFirst ? origin.depth : destination.depth;
+            if (queueSide * (doorDepth / stripeDepth - 1) < .10f)
+            {
+                return { stripeDepth, stripeDepth, stripeDepth };
+            }
+            // The straight half passes the stopped queue. The diagonal meets the curb on the open side.
+            const float stripeEdge = queueSide < 0 ? k_signalCrossingDepth : k_signalCrossingDepth * (1 + k_crosswalkDepthSpan);
+            const float center = stripeEdge * (1 + queueSide * stopGapFraction * std::lerp(.18f, .34f, pseudoRandom(index, 42)));
+            const float along = std::min(std::abs(center / doorDepth - 1), std::lerp(.14f, .24f, pseudoRandom(index, 43)));
+            const float curb = center / (1 - queueSide * along);
+            const float diagonalLength = std::hypot(1.0f, along * speed / k_sidewalkDepthRate);
+            if (diagonalFirst)
+            {
+                return { curb, center, center, diagonalLength, 1 };
+            }
+            return { center, center, curb, 1, diagonalLength };
+        }
+
         float addCrosswalkPassers(std::vector<Pedestrian>& crowd, const std::array<CornerDoors, 2>& doors,
-            const int bank, const int trip, const float cycle, const float seconds)
+            const int bank, const int trip, const float cycle, const float seconds, const float stopGapFraction)
         {
             constexpr float k_runnerEntry = k_signalCycleSeconds - .25f;
             constexpr float k_runnerRoadSeconds{ 3 };
@@ -2663,6 +2816,14 @@ namespace ClaFi::PathArt
                     waitingDepth += k_signalCrossingDepth * .048f * radius * std::sin(angle);
                 }
                 const float speed = sidewalkSpeed(index);
+                const float stripe = (bank == 0 ? .04f : .52f) + .43f * pseudoRandom(index, 8);
+                const float stripeDepth = runner ? k_crosswalkMiddle : k_signalCrossingDepth * (1 + k_crosswalkDepthSpan * stripe);
+                const CrossingRoute route = crossingRoute(index, side, stripeDepth, origin, destination, stopGapFraction, speed,
+                    crosses && arrivesOnRed && rank >= 5);
+                if (route.entryDepth != route.centerDepth)
+                {
+                    waitingDepth = route.entryDepth;
+                }
                 const float approach = std::max(13 + 4 * pseudoRandom(index, 9),
                     sidewalkTripSeconds(origin, alongSidewalk, waitingDepth, speed));
                 if (seconds < arrival - approach)
@@ -2678,8 +2839,10 @@ namespace ClaFi::PathArt
                 }
                 const float leavingOffset = sidewalkWalkingOffset(widthFraction,
                     std::min(crosses ? oppositeLimit : cornerLimit, outerWalkingLimit(destination)));
+
+                const float leavingDepth = route.entryDepth == route.exitDepth ? waitingDepth : route.exitDepth;
                 const float toShop = std::max(13 + 4 * pseudoRandom(index, 3),
-                    sidewalkTripSeconds(destination, leavingOffset, waitingDepth, speed));
+                    sidewalkTripSeconds(destination, leavingOffset, leavingDepth, speed));
                 if (!crosses)
                 {
                     if (seconds < arrival + toShop)
@@ -2689,11 +2852,9 @@ namespace ClaFi::PathArt
                     }
                     continue;
                 }
-                const float stripe = (bank == 0 ? .04f : .52f) + .43f * pseudoRandom(index, 8);
-                const float crossingDepth = runner ? k_crosswalkMiddle : k_signalCrossingDepth * (1 + k_crosswalkDepthSpan * stripe);
                 const float lateralSeconds = (atCurb - 1) / speed;
-                const float depthSeconds = 1.5f * std::abs(waitingDepth - crossingDepth)
-                    / (std::min(waitingDepth, crossingDepth) * k_sidewalkDepthRate);
+                const float depthSeconds = 1.5f * std::abs(waitingDepth - route.entryDepth)
+                    / (std::min(waitingDepth, route.entryDepth) * k_sidewalkDepthRate);
                 const float curbSeconds = runner ? lateralSeconds : std::max({ k_turnSeconds, lateralSeconds, depthSeconds });
                 const float walk = k_pedestrianRedSeconds + .10f + .65f * pseudoRandom(index, 2) + .04f * rank;
                 float roadEntry = (arrivesOnRed ? walk : arrival) + curbSeconds;
@@ -2710,8 +2871,9 @@ namespace ClaFi::PathArt
                 // Each walker takes a moment to notice the quicker walk figure, then holds a brisker pace to the curb.
                 constexpr float k_hurryEntrySeconds = (1 - k_walkEnd + k_walkHurryStart) * k_signalCycleSeconds;
                 const float reaction = std::lerp(.4f, 2.8f, pseudoRandom(index, 29));
+                const float roadLength = route.length();
                 const float usualRoadSeconds = runner ? k_runnerRoadSeconds
-                    : std::min(secondsToClear, std::lerp(k_shortestWalkSeconds, 17.0f, pseudoRandom(index, 13)));
+                    : std::min(secondsToClear, .5f * roadLength * std::lerp(k_shortestWalkSeconds, 17.0f, pseudoRandom(index, 13)));
                 const float usualSeconds = runner ? usualRoadSeconds
                     : std::min(usualRoadSeconds, std::max(0.0f, k_hurryEntrySeconds - roadEntry) + reaction);
                 const float briskPace = std::lerp(1.3f, 1.6f, pseudoRandom(index, 30));
@@ -2730,21 +2892,23 @@ namespace ClaFi::PathArt
                 const float timeOnRoad = std::clamp(sinceEntry, 0.0f, roadSeconds);
                 const float walkingProgress = (timeOnRoad + std::max(0.0f, timeOnRoad - usualSeconds) * (briskPace - 1)) / usualRoadSeconds;
                 const float cadence = sidewalkCadence(index);
-                const float crossingStrides = runner ? 1.24f * usualRoadSeconds + 2.2f : cadence * 2 / speed;
+                const float crossingStrides = runner ? 1.24f * usualRoadSeconds + 2.2f : cadence * roadLength / speed;
                 const float movingStride = pedestrianStride(index, cycle, walkingProgress * crossingStrides - timeOnRoad * cadence);
                 if (sinceEntry < roadSeconds + curbSeconds)
                 {
                     const float fromCurb = std::abs(sinceEntry - timeOnRoad);
                     const float offset = 1 + speed * std::min(fromCurb, lateralSeconds);
-                    const float depth = std::lerp(crossingDepth, waitingDepth, smoothStep(0, curbSeconds, fromCurb));
+                    const FloatPoint roadPosition = route.position(walkingProgress, side);
+                    const float sidewalkDepth = sinceEntry < 0 ? waitingDepth : leavingDepth;
+                    const float depth = std::lerp(roadPosition.y, sidewalkDepth, smoothStep(0, curbSeconds, fromCurb));
                     const int direction = fromCurb < lateralSeconds ? -side : 0;
                     const float sprint = runner ? smoothStep(0, .12f, std::min(sinceEntry, roadSeconds - sinceEntry)) : 0;
-                    crowd.push_back({ index, side * (1 - 2 * walkingProgress) * offset, depth,
+                    crowd.push_back({ index, roadPosition.x * offset, depth,
                         movingStride * (1 + .4f * sprint), direction });
                 }
                 else
                 {
-                    crowd.push_back(walkByCrosswalk(index, movingStride, destination, leavingOffset, atCurb, waitingDepth,
+                    crowd.push_back(walkByCrosswalk(index, movingStride, destination, leavingOffset, atCurb, leavingDepth,
                         sinceEntry - roadSeconds - curbSeconds, toShop, speed));
                 }
             }
@@ -2799,13 +2963,15 @@ namespace ClaFi::PathArt
             }
             // The last runner can still be crossing when the next red starts gathering its crowd.
             constexpr int k_trips{ 2 * k_passersPerSide };
+            const float stopGapFraction = k_vehicleStopGap * avenue.roadHalfWidth / (k_roadHalfWidth * (avenue.height - avenue.horizon));
             for (const int previous : { 1, 0 })
             {
                 const float seconds = (signal.cycleTime - k_walkEnd + previous) * k_signalCycleSeconds;
                 const int trip = (static_cast<int>(signal.cyclesPassed % k_trips) + k_trips - previous) % k_trips;
                 for (int bank = 0; bank < 2; ++bank)
                 {
-                    const float lastCurbArrival = addCrosswalkPassers(crowd.people, corners, bank, trip, sidewalkCycle, seconds);
+                    const float lastCurbArrival = addCrosswalkPassers(crowd.people, corners, bank, trip, sidewalkCycle, seconds,
+                        stopGapFraction);
                     if (previous == 1)
                     {
                         // This group gathered at the curb during the preceding signal cycle.
@@ -3251,12 +3417,11 @@ namespace ClaFi::PathArt
             const std::vector<LaneCar>& cars = trafficLane(lane);
             const float direction = lane < 3 ? -1.0f : 1.0f;
             // Leave room above the walkers' heads in the lower camera's view.
-            constexpr float k_stopGap{ 16.0f };
             const float nearEdge = roadDistanceAtDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan),
                 k_signalCrossingDistance);
             const float stopLine = direction < 0
-                ? -roadDistanceAtDepth(k_signalCrossingDepth * (1 - k_stopGap * bodyScale), k_signalCrossingDistance)
-                : nearEdge - bumperSpacing(nearEdge, direction, cars.front().bus, k_stopGap, bodyScale);
+                ? -roadDistanceAtDepth(k_signalCrossingDepth * (1 - k_vehicleStopGap * bodyScale), k_signalCrossingDistance)
+                : nearEdge - bumperSpacing(nearEdge, direction, cars.front().bus, k_vehicleStopGap, bodyScale);
             // Shift the drivers' reactions with the actual green, then ease back onto the timetable by amber.
             const float departureDelay = (greenStart - k_earliestVehicleGreen) * k_signalCycleSeconds
                 * (1 - smoothStep(greenStart, k_amberStart, phase));
@@ -4640,10 +4805,8 @@ namespace ClaFi::PathArt
             const std::uint32_t blockNumber = 0, const std::int64_t blockCycles = 0)
             : avenueSize{ avenue.halfWidth, avenue.height }, block{ blockNumber }, cyclesPerBlock{ blockCycles }
         {
-            const float viewLeft = (2 * k_viewLeft - 1) * avenue.halfWidth;
-            const float viewWidth = 2 * k_viewFraction * avenue.halfWidth;
-            const float leftLimit = (viewLeft + .20f * viewWidth - originX) / figureScale;
-            const float rightLimit = (viewLeft + .80f * viewWidth - originX) / figureScale;
+            const float leftLimit = (-.38f * avenue.halfWidth - originX) / figureScale;
+            const float rightLimit = (.46f * avenue.halfWidth - originX) / figureScale;
             const float sunX = (sunPosition(avenue).x - originX) / figureScale;
             const float shortOfSun = k_sunRadius / figureScale + .5f * k_strideLength;
             const auto passCount = static_cast<std::uint32_t>(passes.size());
@@ -4814,7 +4977,7 @@ namespace ClaFi::PathArt
             const float crossingY = std::lerp(rooftops.horizon, rooftops.height, k_crosswalkMiddle);
             const FloatPoint crosswalk = rooftops.frame.toCanvas.transform({ 0, crossingY });
             const FloatPoint cropCrosswalk = {
-                bounds.left + .485f * bounds.width(),
+                bounds.centerX(),
                 bounds.top + .80f * bounds.height()
             };
             constexpr float k_crosswalkZoom{ 3.18f };
