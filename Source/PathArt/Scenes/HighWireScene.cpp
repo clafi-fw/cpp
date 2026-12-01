@@ -4244,7 +4244,7 @@ namespace ClaFi::PathArt
         }
 
         void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
-                      const float tilt, const float stabilize)
+                      const float tilt, const float stabilize, const float blink)
         {
             const float c = std::cos(yaw);
             const float side = c >= 0 ? 1.0f : -1.0f;
@@ -4340,6 +4340,31 @@ namespace ClaFi::PathArt
                 mouth.moveTo(mid - 1.6f, -121.75f);
                 mouth.quadTo({ mid, -121.05f }, { mid + 1.65f, -121.65f });
                 strokeShape(f, mouth, SolidColor{ Color(0xFF442F35).withOpacity(.62f * reveal) }, .48f);
+            }
+
+            // The eyes of the cats watching from the dormers: a warm amber glow.
+            const float backGate = 1 - smoothStep(.25f, .8f, back);
+            const float pulse = .82f + .18f * (breeze / 2.25f);
+            const auto catEye = [&](const FloatPoint& p, const float s, const float alpha) {
+                if (alpha <= .01f)
+                {
+                    return;
+                }
+                drawGlow(f, p, 2.6f * s, Color(0xFFFFC451).withOpacity(.64f * alpha * blink));
+                fillOval(f, p, 1.35f * s, .78f * s * blink, SolidColor{ 0xFFFFEBA2 }, -.16f * s);
+            };
+            const float glow = backGate * pulse;
+            if (reveal > .5f)
+            {
+                for (const float eye : { -1.0f, 1.0f })
+                {
+                    const float x = 4.5f * c + eye * (3.7f + .4f * reveal);
+                    catEye({ x, -128.25f }, .9f, glow * reveal);
+                }
+            }
+            else
+            {
+                catEye({ side * 9.9f, -129.35f }, 1.0f, glow * profile);
             }
         }
 
@@ -4477,8 +4502,10 @@ namespace ClaFi::PathArt
             drawArm(upper, -1, pose.chestYaw, pose.opening, sway);
             drawArm(upper, 1, pose.chestYaw, pose.opening, sway);
             const Neckline neckline = necklineAt(pose.chestYaw);
+            const float blink = dormerEyeOpening(fractionalPart(angle / (4 * k_turn) - 4.0f / k_sceneSeconds) *
+                k_sceneSeconds);
             drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle),
-                -1.2f, -.4f * pose.lean);
+                -1.2f, -.4f * pose.lean, blink);
             drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds);
         }
 
