@@ -22,6 +22,10 @@ namespace ClaFi::PathArt
         // The share of the way to black his shade goes where the light reaches him least.
         constexpr float k_unlitShare{ 0.25f };
 
+        constexpr float k_legSegmentLength{ 22.0f };
+        constexpr float k_thighRadius{ 4.5f };
+        constexpr float k_shinRadius{ 3.5f };
+
         // A tooth on the edge of a jaw, in units of the wolf; `along` runs from the back of the
         // mouth to the front.
         struct Tooth
@@ -62,15 +66,16 @@ namespace ClaFi::PathArt
         const SceneFrame wolf = frame.within(Matrix3x2::Translation(pose.center)
             * Matrix3x2::Rotation(pose.turn) * Matrix3x2::Scale(pose.size));
         const Color unlit = Color::between(coat.shade, Color{ 0xFF000000 }, k_unlitShare);
-        // The near legs are drawn in it too, so a leg leaves the body in the body's own color.
         const Brush bodyGradient = LinearGradient::Simple({ 0.0f, -24.0f }, { 0.0f, 20.0f },
             coat.light, unlit);
         // The far legs stand a step below the near ones, the step that takes coat to far.
-        const Brush farLegGradient = LinearGradient::Simple({ 0.0f, -24.0f }, { 0.0f, 20.0f },
-            relit(coat.light, coat.coat, coat.far), relit(unlit, coat.coat, coat.far));
+        const Color farLight = relit(coat.light, coat.coat, coat.far);
+        const Color farUnlit = relit(unlit, coat.coat, coat.far);
         // A near paw stands that step below the tips, and a far paw that step below a near one.
         const Color nearPad = relit(coat.tips, coat.coat, coat.far);
         const Color farPad = relit(nearPad, coat.coat, coat.far);
+        const Color nearStud = Color::between(coat.light, Color{ 0xFFFFFFFF }, 0.4f);
+        const Color farStud = relit(nearStud, coat.coat, coat.far);
 
         struct Leg
         {
@@ -103,15 +108,20 @@ namespace ClaFi::PathArt
             // Hanging, each leg falls straight down from its hip, fore and hind a little apart.
             upper = std::lerp(upper, leg.hind ? -0.12f : 0.12f, pose.dangle);
             lower = std::lerp(lower, leg.hind ? -0.05f : 0.05f, pose.dangle);
-            const FloatPoint thigh = FloatPoint{ std::sin(upper), std::cos(upper) } * 22.0f;
-            const FloatPoint shin = FloatPoint{ std::sin(lower), std::cos(lower) } * 22.0f;
-            const FloatPoint knee = leg.hip + thigh;
-            const FloatPoint paw = knee + shin;
-            const Brush& fur = leg.far ? farLegGradient : bodyGradient;
-            drawSegment(wolf, leg.hip, knee, fur, 9.0f);
-            drawSegment(wolf, knee, paw, fur, 7.0f);
+            const FloatPoint thighDirection = { std::sin(upper), std::cos(upper) };
+            const FloatPoint shinDirection = { std::sin(lower), std::cos(lower) };
+            const FloatPoint knee = leg.hip + thighDirection * k_legSegmentLength;
+            const FloatPoint paw = knee + shinDirection * k_legSegmentLength;
+            const FloatPoint shinStart = knee + shinDirection * k_shinRadius;
+            const Brush legGradient = LinearGradient::Simple(leg.hip, paw,
+                leg.far ? farLight : coat.light, leg.far ? farUnlit : unlit);
+            drawSegment(wolf, shinStart, paw, legGradient, 2.0f * k_shinRadius);
+            drawSegment(wolf, leg.hip, knee, legGradient, 2.0f * k_thighRadius);
             const SolidColor pad{ leg.far ? farPad : nearPad };
             fillOval(wolf, paw + FloatPoint{ 2.0f, 1.0f }, 6.5f, 3.6f, pad, -lower * 0.3f);
+            const SolidColor studFace{ leg.far ? farStud : nearStud };
+            fillDisc(wolf, leg.hip, 1.6f, pad);
+            fillDisc(wolf, leg.hip + FloatPoint{ -0.15f, -0.2f }, 1.1f, studFace);
         };
         drawLeg(k_legs[0]);
         drawLeg(k_legs[1]);

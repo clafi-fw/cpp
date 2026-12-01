@@ -48,7 +48,10 @@ namespace ClaFi::PathArt
             * Matrix3x2::Scale(pose.stretch, 1.0f / pose.stretch));
         fillOval(body, {}, 26.0f, 15.0f, litFromAbove(-15.0f, 15.0f, coat.light, unlit));
         fillOval(body, { 8.0f, 8.0f }, 14.0f, 6.0f, SolidColor{ coat.belly });
-        const FloatPoint tail = { -29.0f + pose.sitting * 8.0f, -26.0f - pose.sitting * 4.0f };
+        const FloatPoint tail = {
+            -29.0f + pose.sitting * 8.0f + pose.tailOffset.x,
+            -26.0f - pose.sitting * 4.0f + pose.tailOffset.y
+        };
         fillDisc(hare, tail, 7.0f, LinearGradient::Simple(tail + FloatPoint{ 0.0f, -7.0f },
             tail + FloatPoint{ 0.0f, 7.0f }, coat.tail, Color::between(coat.tail, coat.shade, 0.5f)));
 

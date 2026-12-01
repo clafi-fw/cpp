@@ -930,7 +930,6 @@ namespace ClaFi::PathArt
 
         // In the branch run she hops back to the fallen apple until her forepaws are over it,
         // picks it up and eats it in bites, crumbs flying, while the wolf lies dazed.
-        float appleHop = 0.0f;
         float holding = 0.0f;
         float appleLeft = 1.0f;
         FloatPoint appleOnGround = {};
@@ -947,9 +946,6 @@ namespace ClaFi::PathArt
                 trunkOnScreen + restingMiddle.x * unit,
                 groundY + restingMiddle.y * unit
             };
-            const float hopping = std::clamp((episodeTime - HareApple::HopStart)
-                / (HareApple::HopEnd - HareApple::HopStart), 0.0f, 1.0f);
-            appleHop = std::sin(std::numbers::pi_v<float> * hopping);
             const float lastBite = HareApple::FirstBite
                 + HareApple::BiteGap * static_cast<float>(HareApple::BiteCount - 1);
             holding = smoothStep(HareApple::HopEnd, HareApple::Grabbed, episodeTime)
@@ -973,18 +969,18 @@ namespace ClaFi::PathArt
                 hareTeeth = std::max(hareTeeth, bump(episodeTime, biteAt, 0.004f));
             }
         }
-        // The hare at `t` of the episode, with the camera having covered `travelThen`: running
-        // ahead, clearing the obstacle, sitting up to taunt, and off again. `over` is 1 for the
-        // hare bounding over the other couple's, -1 for the one ducking under her.
         struct HareMoment
         {
             float x; // units from the middle of the frame
+            float lift; // hare units above the trail
             HarePose pose;
         };
         const float hareSize = unit;
+        const float hopDistance = periodNear(1.0f, 180.0f);
         const bool otherCouple = branchRun && leapEnd == LeapEnd::OtherWolf;
-        const auto hareAt = [&](float t, float travelThen, float over, float appleHopThen,
-            float holdingThen, float teethThen) {
+        const float crossingTime = otherCouple ? haresCrossAt(closeness, treeRun) : 0.0f;
+        // `over` is 1 for the hare bounding over the other couple's, -1 for the one ducking.
+        const auto hareBodyAt = [&](float t, float over, bool hopsToApple) {
             // Over the trail her ears go flat as the wolf closes in; in the branch run she bolts as
             // he comes close and eases off as he drops back.
             float alarm = 0.0f;
@@ -1000,12 +996,20 @@ namespace ClaFi::PathArt
                     * (1.0f - smoothStep(trip, trip + 0.03f, t));
             }
             const float hareX = hareXAt(episode, t, closeness, treeRun);
+            float appleHopThen = 0.0f;
+            if (hopsToApple && t > HareApple::HopStart && t < HareApple::HopEnd)
+            {
+                const float hopping = (t - HareApple::HopStart)
+                    / (HareApple::HopEnd - HareApple::HopStart);
+                appleHopThen = std::sin(std::numbers::pi_v<float> * hopping);
+            }
             const float sitting = smoothStep(0.62f, 0.66f, t)
                 * (1.0f - smoothStep(0.83f, 0.86f, t)) * (1.0f - appleHopThen);
             const float turnedRound = smoothStep(0.66f, 0.69f, t)
                 * (1.0f - smoothStep(0.82f, 0.85f, t));
             const float facing = 1.0f - 2.0f * turnedRound;
-            const float hop = k_2Pi * (travelThen + hareX) / periodNear(1.0f, 180.0f);
+            const float travelThen = travel + cameraTravel(episodeTime, t);
+            const float hop = k_2Pi * (travelThen + hareX) / hopDistance;
             // over the trail she clears the obstacle high, and in the first run jumps at his snap
             const float startled = episode == 0 ? bump(t, k_firstRunSnap + 0.004f, 0.008f) : 0.0f;
             const float hopScale = branchRun
@@ -1015,13 +1019,13 @@ namespace ClaFi::PathArt
                 ? appleHopThen
                 : std::max(0.0f, std::sin(hop)) * (1.0f - sitting);
             const float squash = std::max(0.0f, -std::sin(hop)) * (1.0f - sitting);
-            const float hareLift = air * 30.0f * hopScale * hareSize;
+            const float hareLift = air * 30.0f * hopScale;
             // Where another couple runs the other way, the two hares cross as the wolves leap; one
             // bounds high over the other, which ducks with its ears laid back.
             float bounding = 0.0f;
             if (otherCouple)
             {
-                const float passing = (t - haresCrossAt(closeness, treeRun)) / k_haresPassing;
+                const float passing = (t - crossingTime) / k_haresPassing;
                 bounding = std::abs(passing) < 1.0f
                     ? std::cos(0.5f * std::numbers::pi_v<float> * passing)
                     : 0.0f;
@@ -1030,11 +1034,12 @@ namespace ClaFi::PathArt
             const float ducking = std::max(0.0f, -over) * bounding;
             const float poseAir = std::max(air * (1.0f - ducking), leaping);
             const float footLift = hareLift * (1.0f - leaping) * (1.0f - ducking)
-                + 70.0f * leaping * hareSize;
+                + 70.0f * leaping;
             return HareMoment{
                 .x = hareX,
+                .lift = footLift,
                 .pose = HarePose{
-                    .foot = { toScreen(hareX), footY - footLift },
+                    .foot = { toScreen(hareX), footY - footLift * hareSize },
                     .size = hareSize,
                     .facing = std::abs(facing) < 0.08f ? (facing < 0.0f ? -0.08f : 0.08f) : facing,
                     .air = poseAir,
@@ -1045,15 +1050,31 @@ namespace ClaFi::PathArt
                     .earTurn = std::lerp(-1.3f + 0.25f * poseAir - 0.35f * alarm, -0.15f, sitting)
                         - 0.4f * ducking,
                     .earWiggle = sitting * 0.22f * std::sin(k_2Pi * 24.0f * t),
-                    .footLift = sitting * 7.0f * std::max(0.0f, std::sin(k_2Pi * 36.0f * t)),
-                    .holding = holdingThen,
-                    .teeth = teethThen
+                    .footLift = sitting * 7.0f * std::max(0.0f, std::sin(k_2Pi * 36.0f * t))
                 }
             };
         };
+        const auto hareAt = [&](float t, float over, bool hopsToApple) {
+            constexpr float k_tailDelaySeconds{ 0.035f };
+            constexpr float k_tailFollowShare{ 0.25f };
+            constexpr float k_tailReach{ 3.5f };
+            const float earlier = t - k_tailDelaySeconds / k_episodeSeconds;
+            HareMoment hare = hareBodyAt(t, over, hopsToApple);
+            const HareMoment previous = hareBodyAt(earlier, over, hopsToApple);
+            // While the camera follows her, the ground she covers also contributes to the lag.
+            const float alongTrail = (previous.x - hare.x - cameraTravel(earlier, t)) * closeness;
+            hare.pose.tailOffset = {
+                std::clamp(k_tailFollowShare * alongTrail, -k_tailReach, k_tailReach)
+                    * std::copysign(1.0f, hare.pose.facing),
+                std::clamp(k_tailFollowShare * (hare.lift - previous.lift),
+                    -k_tailReach, k_tailReach)
+            };
+            return hare;
+        };
         const float ourOver = treeRun.ourHareLeaps ? 1.0f : -1.0f;
-        const HareMoment ourHare = hareAt(episodeTime, travel, ourOver, appleHop, holding,
-            hareTeeth);
+        HareMoment ourHare = hareAt(episodeTime, ourOver, appleRun);
+        ourHare.pose.holding = holding;
+        ourHare.pose.teeth = hareTeeth;
         const float hareX = ourHare.x;
         const HarePose& harePose = ourHare.pose;
         const float hareOnScreen = harePose.foot.x;
@@ -1163,8 +1184,7 @@ namespace ClaFi::PathArt
             + k_theirHareAhead * smoothStep(0.59f, 0.61f, episodeTime);
         const float theirWolfTime = episodeTime
             - k_theirWolfBehind * smoothStep(0.64f, 0.70f, episodeTime);
-        HarePose theirHare = hareAt(theirHareTime,
-            travel + cameraTravel(episodeTime, theirHareTime), -ourOver, 0.0f, 0.0f, 0.0f).pose;
+        HarePose theirHare = hareAt(theirHareTime, -ourOver, false).pose;
         theirHare.foot.x = theirX(theirHare.foot.x);
         theirHare.facing = -theirHare.facing;
         const WolfMoment theirWolf = wolfAt(theirWolfTime,

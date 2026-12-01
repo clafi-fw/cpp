@@ -20,6 +20,7 @@ namespace ClaFi::PathArt
         float footLift;
         float holding; // 0 forepaws down, 1 raised to hold something at its chest
         float teeth; // 0 mouth shut, 1 its two front teeth bared full length
+        FloatPoint tailOffset{}; // from its resting position in hare units, forward and down
     };
 
     // The colors of a hare: its fur and tail, its ears inside, its nose and its mouth.
