@@ -83,6 +83,8 @@ namespace ClaFi::PathArt
     }
     // A bell, 1 at `center`, falling to a third at `width` either side.
     export [[nodiscard]] float bump(float value, float center, float width);
+    // The Mill wolf's eyes close from 10.5 to 14.5 seconds in each 20-second period.
+    export [[nodiscard]] bool peekingEyesOpen(double elapsedSeconds);
     export [[nodiscard]] FloatPoint rotated(FloatPoint, float angle);
     // MillScene's spin in turns, which comes round with a shape's symmetry each cycle. See PathArt
     export [[nodiscard]] float calculateSyncRotation(float cycleTime, int index,

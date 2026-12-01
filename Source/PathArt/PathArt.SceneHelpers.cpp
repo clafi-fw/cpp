@@ -118,6 +118,12 @@ namespace ClaFi::PathArt
         return value - std::floor(value);
     }
 
+    bool peekingEyesOpen(const double elapsedSeconds)
+    {
+        const double second = elapsedSeconds - 20.0 * std::floor(elapsedSeconds / 20.0);
+        return second < 10.5 || second >= 14.5;
+    }
+
     float bump(const float value, const float center, const float width)
     {
         const float distance = (value - center) / width;

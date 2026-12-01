@@ -386,9 +386,6 @@ namespace ClaFi::PathArt
             { 14.0f, { 0.53f, 0.88f } },
             { 58.0f, { 0.46f, 0.85f } }
         } };
-        // Every 20 s the wolf's eyes shut for 4; every 5 s his left ear flicks up for 0.5 s.
-        constexpr float k_wolfBlinkSeconds{ 20.0f };
-        constexpr Stretch k_wolfEyesShut{ 10.5f, 14.5f }; // within each of k_wolfBlinkSeconds
         constexpr float k_wolfEarFlickSeconds{ 5.0f };
         constexpr float k_wolfEarFlicked{ 0.5f }; // seconds at the start of each flick
         constexpr float k_wolfEarFlick{ 0.2f }; // turns the flick takes his ear up by
@@ -650,9 +647,6 @@ namespace ClaFi::PathArt
             .body = theme().wolfBody,
             .eye = theme().wolfEye
         });
-        const float blinkSecond = std::fmod(story, k_wolfBlinkSeconds);
-        const bool wolfEyesShut = blinkSecond >= k_wolfEyesShut.from
-            && blinkSecond < k_wolfEyesShut.until;
         const bool wolfEarFlicked = std::fmod(story, k_wolfEarFlickSeconds) < k_wolfEarFlicked;
         // The wolf creeps in his fir's shadow: the top of his head is behind its lowest branches,
         // his left ear sticks out past their end, his right one shows under them toward the
@@ -663,7 +657,7 @@ namespace ClaFi::PathArt
             .hip = { wolfFirFoot.x + 4.0f * firUnit, wolfFirFoot.y - 16.0f * firUnit },
             .size = k_wolfSize * wolfFirUnit,
             .cycleTime = cycleTime,
-            .eyesOpen = !wolfEyesShut,
+            .eyesOpen = peekingEyesOpen(story),
             .earTurn = k_wolfEarLift + (wolfEarFlicked ? k_wolfEarFlick : 0.0f),
             .opacity = 1.0f - theme().isAfrica
         }, PeekingWolfColors{

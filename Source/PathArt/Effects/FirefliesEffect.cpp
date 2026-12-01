@@ -22,19 +22,35 @@ namespace ClaFi::PathArt
         const float unit = frame.unit * fireflies.size;
         for (int i = 0; i < fireflies.count; ++i)
         {
-            const float phase = static_cast<float>(i) + fireflies.seed;
-            const float xBase = area.left + pseudoRandom(i, fireflies.seed) * area.width();
-            const float yBase = area.top + pseudoRandom(i, fireflies.seed + 5.0f) * area.height();
-            const float dx = std::sin(t * k_2Pi * 1.0f + phase) * 50.0f * unit;
-            const float dy = std::cos(t * k_2Pi * 1.0f + phase * 0.7f) * 30.0f * unit;
-            const float flicker = (std::sin(t * k_2Pi * 2.0f + phase) + 1.0f) * 0.5f;
-            if (flicker > 0.4f)
+            float phase = static_cast<float>(i) + fireflies.seed;
+            float sway = phase * 0.7f;
+            FloatPoint pos;
+            if (fireflies.driftSteps != 0 && area.width() > 0)
             {
-                const FloatPoint pos = { xBase + dx, yBase + dy };
-                drawGlow(frame, pos, 15.0f * unit, fireflies.glow.faded(0.5f * opacity));
-                fillDisc(frame, pos, 3.5f * unit,
-                    SolidColor{ fireflies.light.faded(opacity) });
+                // The lights trade places after a whole number of steps. Their height and sway
+                // follow their place in the stream so the exchange closes the loop.
+                const float along = fractionalPart((i + t * fireflies.driftSteps
+                    + pseudoRandom(0, fireflies.seed)) / fireflies.count);
+                const float place = along * fireflies.count;
+                const int from = static_cast<int>(place) % fireflies.count;
+                const int to = (from + 1) % fireflies.count;
+                const float height = std::lerp(pseudoRandom(from, fireflies.seed + 5.0f),
+                    pseudoRandom(to, fireflies.seed + 5.0f), smoothStep(0, 1, fractionalPart(place)));
+                pos = { area.left + along * area.width(), area.top + height * area.height() };
+                phase = along * k_2Pi + fireflies.seed;
+                sway = phase;
             }
+            else
+            {
+                pos = { area.left + pseudoRandom(i, fireflies.seed) * area.width()
+                        + std::sin(t * k_2Pi + phase) * 50.0f * unit,
+                    area.top + pseudoRandom(i, fireflies.seed + 5.0f) * area.height() };
+            }
+            if (fireflies.blink && (std::sin(t * k_2Pi * 2.0f + phase) + 1.0f) * 0.5f <= 0.4f)
+                continue;
+            pos.y += std::cos(t * k_2Pi + sway) * 30.0f * unit;
+            drawGlow(frame, pos, 15.0f * unit, fireflies.glow.faded(0.5f * opacity));
+            fillDisc(frame, pos, 3.5f * unit, SolidColor{ fireflies.light.faded(opacity) });
         }
     }
 }
