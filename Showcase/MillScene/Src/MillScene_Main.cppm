@@ -315,6 +315,8 @@ namespace MillScene_App
         void showSceneOptionsMenu(SplitButton& button, std::size_t sceneIndex);
         // The list of the Theme line on the scene's context menu: a theme picker.
         void buildThemeList(Menu& list);
+        void addLocalThemeLines(Menu& list, std::size_t sceneIndex, std::size_t choiceIndex,
+            bool closeOnPick);
         void buildWeatherList(Menu& list);
         // The scenes, the themes where the scene offers them, and the full-screen toggle.
         void showSceneMenu(ContextPopupEvent&, Action& fullscreenToggle);
@@ -1264,7 +1266,7 @@ void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t c
 {
     PathArt::Scene& scene = sceneAt(sceneIndex);
     scene.chooseOption(choiceIndex, option);
-    if (sceneIndex == m_shownScene && scene.choices()[choiceIndex].showOnCanvas)
+    if (sceneIndex == m_shownScene)
     {
         applySceneColors();
         m_scenePanel.invalidate();
@@ -1510,7 +1512,8 @@ void MillSceneForm::restoreSceneTheme()
         m_weather.lightning = lightning == L"On";
     }
 
-    const std::wstring name = m_launch.theme.empty()
+    const bool localTheme = !m_launch.theme.empty() && sceneAt(m_shownScene).wearLocalTheme(m_launch.theme);
+    const std::wstring name = m_launch.theme.empty() || localTheme
         ? (appContext().config() / k_sceneThemeNodeName).get<std::wstring>() : m_launch.theme;
     if (const std::optional<std::size_t> theme = themeNamed(name))
     {
@@ -1906,27 +1909,35 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
         }
     };
     const std::span<const PathArt::SceneChoice> choices = scene.choices();
+    const auto canvasChoice = std::ranges::find(choices, true, &PathArt::SceneChoice::showOnCanvas);
     for (std::size_t choiceIndex = 0; choiceIndex != choices.size(); ++choiceIndex)
     {
         options.addColumn([&, choiceIndex](Menu& column) {
             const PathArt::SceneChoice& choice = choices[choiceIndex];
             column.addControl<Label>(Text{ choice.name }, TextFormat{ InkGrade::Strong });
-            for (std::size_t option = 0; option != choice.options.size(); ++option)
+            if (choice.isLocalTheme)
             {
-                MenuItem& item = addOption(
-                    column,
-                    Text{ choice.options[option] },
-                    IndicatorStyle::Radio,
-                    [&scene, choiceIndex, option](GetStateEvent& event) {
-                        event.state.selected = scene.chosenOption(choiceIndex) == option;
-                    },
-                    [this, sceneIndex, choiceIndex, option]() {
-                        pickOption(sceneIndex, choiceIndex, option);
-                    }
-                );
-                item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
+                addLocalThemeLines(column, sceneIndex, choiceIndex, false);
             }
-            if (choiceIndex + 1 == choices.size())
+            else
+            {
+                for (std::size_t option = 0; option != choice.options.size(); ++option)
+                {
+                    MenuItem& item = addOption(
+                        column,
+                        Text{ choice.options[option] },
+                        IndicatorStyle::Radio,
+                        [&scene, choiceIndex, option](GetStateEvent& event) {
+                            event.state.selected = scene.chosenOption(choiceIndex) == option;
+                        },
+                        [this, sceneIndex, choiceIndex, option]() {
+                            pickOption(sceneIndex, choiceIndex, option);
+                        }
+                    );
+                    item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
+                }
+            }
+            if (canvasChoice == choices.end() ? choiceIndex + 1 == choices.size() : &choice == &*canvasChoice)
             {
                 column.addSeparator();
                 addSwitches(column);
@@ -1976,7 +1987,8 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
             sceneAt(m_pickedScene).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
         } }
     );
-    if (sceneAt(m_shownScene).offersThemes())
+    const PathArt::Scene& scene = sceneAt(m_shownScene);
+    if (scene.offersThemes())
     {
         menu.addGroup(
             [this](Menu& list) {
@@ -1992,6 +2004,17 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
                 buildWeatherList(list);
             },
             Text{ L"Weather effects" }
+        );
+    }
+    const auto choices = scene.choices();
+    const auto theme = std::ranges::find(choices, true, &PathArt::SceneChoice::isLocalTheme);
+    if (theme != choices.end())
+    {
+        menu.addGroup(
+            [this, sceneIndex = m_shownScene, choiceIndex = static_cast<std::size_t>(theme - choices.begin())](Menu& list) {
+                addLocalThemeLines(list, sceneIndex, choiceIndex, true);
+            },
+            Text{ theme->name }
         );
     }
     // **The backend and the share stand in one group, as two columns**, as they do in the

@@ -93,9 +93,9 @@ namespace MillScene_App
             // A render has no timer to land a crossfade with, so the theme is worn at once.
             scene->wearTheme(themeIndex);
         }
-        else if (!options.theme.empty())
+        else if (!options.theme.empty() && !scene->wearLocalTheme(options.theme))
         {
-            reportRenderFailure(options, std::wstring{ scene->name() } + L" offers no themes");
+            reportRenderFailure(options, std::wstring{ scene->name() } + L" offers no theme named " + options.theme);
             return 1;
         }
 

@@ -63,6 +63,7 @@ namespace ClaFi::PathArt
         std::span<const std::wstring_view> optionTooltips{};
         bool showOnCanvas{};
         std::span<const DrawIcon> optionIcons{};
+        bool isLocalTheme{}; // The options name the themes this scene accepts in wearLocalTheme().
 
         [[nodiscard]] constexpr std::wstring_view tooltipFor(const std::size_t option) const
         {
@@ -121,6 +122,8 @@ namespace ClaFi::PathArt
         virtual void setTheme(std::size_t) {}
         // Wears the theme at an index at once, where the scene offers themes: no crossfade, no timer.
         virtual void wearTheme(std::size_t) {}
+        // Applies a scene-specific theme for this session. Returns false if the name is unknown.
+        [[nodiscard]] virtual bool wearLocalTheme(std::wstring_view) { return false; }
         // Sets weather overrides for a scene that offers themes. See PathArt#scene-setweather
         virtual void setWeather(const SceneWeather&) {}
         // Moves a crossfade on between the timer's ticks, where the scene runs one.

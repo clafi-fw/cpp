@@ -20,7 +20,7 @@ namespace MillScene_App
     export struct LaunchOptions
     {
         std::wstring scene; // the scene to open on, by the name it is offered under
-        std::wstring theme; // the theme to open on, by its name in allThemes
+        std::wstring theme; // the theme to open on, by name
         float at{ 0.0f }; // the story's second the first frame falls on
     };
 
@@ -28,7 +28,7 @@ namespace MillScene_App
     export struct RenderOptions
     {
         std::wstring scene; // the scene to draw, the mill where none is named
-        std::wstring theme; // the theme to draw it in, by its name in allThemes
+        std::wstring theme; // the theme to draw it in, by name
         std::wstring render; // the PNG to write, in place of opening a window
         float at{ 0.0f }; // the story's second the first frame falls on
         int frames{ 1 }; // how many frames are written

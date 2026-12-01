@@ -194,10 +194,10 @@ namespace MillScene_App
 
         // **Before anything reads the scene.** The info bar takes its colors from the theme, so
         // the stored one has to be the scene's by now.
-        restoreSceneTheme();
         restoreScene();
         m_sceneTime = sceneTimeAt(m_launch.at, sceneAt(m_shownScene).cycleDuration());
         restoreSceneViews();
+        restoreSceneTheme();
         buildCanvasChoices();
         restoreLook();
         // Written as the window closes, while every scene still stands.
@@ -417,6 +417,61 @@ namespace MillScene_App
                 return controls.particles == particles;
             });
         });
+    }
+
+    void MillSceneForm::addLocalThemeLines(Menu& list, const std::size_t sceneIndex,
+        const std::size_t choiceIndex, const bool closeOnPick)
+    {
+        PathArt::Scene& scene = sceneAt(sceneIndex);
+        const PathArt::SceneChoice& choice = scene.choices()[choiceIndex];
+        // A launch can supply a session theme. Restore the theme worn when the menu opened.
+        const auto picked = std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));
+        const auto preview = [this, &scene, &choice, sceneIndex, choiceIndex](const std::size_t option) {
+            if (scene.chosenOption(choiceIndex) == option || !scene.wearLocalTheme(choice.options[option]))
+            {
+                return;
+            }
+            if (sceneIndex == m_shownScene)
+            {
+                applySceneColors();
+                m_scenePanel.invalidate();
+            }
+        };
+        list.onClose([picked, preview](FormCloseEvent&) {
+            preview(*picked);
+        });
+        for (std::size_t option = 0; option != choice.options.size(); ++option)
+        {
+            const auto pick = [this, picked, sceneIndex, choiceIndex, option]() {
+                *picked = option;
+                pickOption(sceneIndex, choiceIndex, option);
+            };
+            MenuItem& item = list.add(
+                Text{ choice.options[option] },
+                IndicatorVisibility::Always,
+                IndicatorStyle::Radio,
+                MenuItem::OnGetState{ [picked, option](GetStateEvent& event) {
+                    event.state.selected = *picked == option;
+                } },
+                MenuItem::OnClick{ [&list, closeOnPick, pick](ClickEvent& event) {
+                    if (closeOnPick || event.control->state().selected)
+                    {
+                        pick();
+                        list.closeOnCommand(event);
+                        return;
+                    }
+                    pickAndKeepMenuOpen(list, event, pick);
+                } }
+            );
+            item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
+            item.onHoverEnter([preview, option](HoverEnterEvent&) {
+                preview(option);
+            });
+            item.onHoverLeave([picked, preview](HoverLeaveEvent&) {
+                preview(*picked);
+            });
+            pickOnRightClick(list, item, pick);
+        }
     }
 
     void MillSceneForm::buildWeatherList(Menu& list)

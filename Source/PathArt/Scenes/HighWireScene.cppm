@@ -35,12 +35,24 @@ namespace ClaFi::PathArt
         return std::array<std::wstring_view, 2>{ L"She", L"They" };
     }
 
+    enum class HighWireTheme
+    {
+        Sunset,
+        Night
+    };
+
+    constexpr auto enumNames(HighWireTheme)
+    {
+        return std::array<std::wstring_view, 2>{ L"Sunset", L"Night" };
+    }
+
     export class HighWireScene : public Scene
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return k_name; }
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;
         [[nodiscard]] SceneReadoutColors readoutColors() const override;
+        [[nodiscard]] bool wearLocalTheme(std::wstring_view name) override;
         void prepare(const SceneParams&) override;
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
         [[nodiscard]] std::span<const SceneChoice> choices() const override;
@@ -60,7 +72,7 @@ namespace ClaFi::PathArt
 
         struct CityLayers
         {
-            explicit CityLayers(CameraPosition);
+            CityLayers(CameraPosition, HighWireTheme);
 
             CameraPosition position;
             SceneLayer sky;
@@ -72,6 +84,7 @@ namespace ClaFi::PathArt
         template<typename Visit>
         void forEachCamera(const FloatRect& bounds, Visit&&);
         void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, SceneTime, float cropProgress);
+        void setCityTheme(HighWireTheme);
         void advanceCameraBlend(float seconds);
         void setCameraPosition(CameraPosition);
         void settleCameraBlend();
@@ -79,8 +92,10 @@ namespace ClaFi::PathArt
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr CameraSway k_defaultCameraSway{ CameraSway::Medium };
         CameraSway m_cameraSway{ k_defaultCameraSway };
-        CityLayers m_rooftops{ CameraPosition::Rooftops };
-        CityLayers m_street{ CameraPosition::TheAvenue };
+        HighWireTheme m_theme{ HighWireTheme::Sunset };
+        HighWireTheme m_savedTheme{ HighWireTheme::Sunset };
+        CityLayers m_rooftops{ CameraPosition::Rooftops, m_theme };
+        CityLayers m_street{ CameraPosition::TheAvenue, m_theme };
         CameraPosition m_cameraPosition{ CameraPosition::Rooftops };
         bool m_splitView{};
         float m_cameraProgress{};

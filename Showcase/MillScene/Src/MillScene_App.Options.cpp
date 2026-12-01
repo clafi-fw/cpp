@@ -120,16 +120,17 @@ namespace MillScene_App
         {
             PathArt::MillScene mill{};
             PathArt::SceneList others{ PathArt::createScenes() };
-            if (!options.scene.empty() && !sceneNamed(options.scene, mill, others))
+            PathArt::Scene* scene = options.scene.empty() ? &mill : sceneNamed(options.scene, mill, others);
+            if (!scene)
             {
                 error = L"no scene is offered under " + options.scene;
                 return std::nullopt;
             }
-        }
-        if (!options.theme.empty() && !themeNamed(options.theme))
-        {
-            error = L"no theme is offered under " + options.theme;
-            return std::nullopt;
+            if (!options.theme.empty() && !themeNamed(options.theme) && !scene->wearLocalTheme(options.theme))
+            {
+                error = L"no theme is offered under " + options.theme;
+                return std::nullopt;
+            }
         }
         return options;
     }
