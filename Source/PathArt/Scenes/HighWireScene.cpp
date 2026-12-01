@@ -4262,7 +4262,8 @@ namespace ClaFi::PathArt
             const auto point = [&](float sx, float sy, float fx, float fy) {
                 return FloatPoint{ side * std::lerp(fx, sx, profile), std::lerp(fy, sy, profile) };
             };
-            const float back = std::max(0.0f, -std::sin(yaw));
+            const float facingViewer = std::sin(yaw);
+            const float back = std::max(0.0f, -facingViewer);
             const float bunX = -12.6f * c;
             const float bunY = -132.2f + 6.4f * profile + 6.5f * back;
             // Two long S-curves and one short nape wisp make the chignon.
@@ -4322,14 +4323,6 @@ namespace ClaFi::PathArt
             const float reveal = back > 0 ? 0 : 1 - profile;
             if (reveal > 0.02f)
             {
-                for (const float eye : { -1.0f, 1.0f })
-                {
-                    const float x = 4.5f * c + eye * (3.7f + 0.4f * reveal);
-                    PixelPath lid;
-                    lid.moveTo(x - 1.65f, -128);
-                    lid.quadTo({ x, -128.7f }, { x + 1.4f, -128.15f });
-                    strokeShape(f, lid, SolidColor{ Color(0xFF382C35).withOpacity(0.68f * reveal) }, 0.52f);
-                }
                 const float mid = 5.2f * c;
                 PixelPath nose;
                 nose.moveTo(mid + .25f, -127.7f);
@@ -4342,29 +4335,29 @@ namespace ClaFi::PathArt
                 strokeShape(f, mouth, SolidColor{ Color(0xFF442F35).withOpacity(.62f * reveal) }, .48f);
             }
 
-            // The eyes of the cats watching from the dormers: a warm amber glow.
-            const float backGate = 1 - smoothStep(.25f, .8f, back);
+            constexpr float k_eyeForward{ 9.9f };
+            constexpr float k_eyeOffset{ 4.1f };
+            const float eyeScale = std::lerp(.9f, 1.0f, profile);
             const float pulse = .82f + .18f * (breeze / 2.25f);
-            const auto catEye = [&](const FloatPoint& p, const float s, const float alpha) {
-                if (alpha <= .01f)
-                {
-                    return;
-                }
-                drawGlow(f, p, 2.6f * s, Color(0xFFFFC451).withOpacity(.64f * alpha * blink));
-                fillOval(f, p, 1.35f * s, .78f * s * blink, SolidColor{ 0xFFFFEBA2 }, -.16f * s);
-            };
-            const float glow = backGate * pulse;
-            if (reveal > .5f)
+            for (const float offsetAcrossFace : { -k_eyeOffset, k_eyeOffset })
             {
-                for (const float eye : { -1.0f, 1.0f })
+                const float depth = k_eyeForward * facingViewer - offsetAcrossFace * c;
+                if (depth <= 0)
                 {
-                    const float x = 4.5f * c + eye * (3.7f + .4f * reveal);
-                    catEye({ x, -128.25f }, .9f, glow * reveal);
+                    continue;
                 }
-            }
-            else
-            {
-                catEye({ side * 9.9f, -129.35f }, 1.0f, glow * profile);
+                const float visibility = smoothStep(0, k_eyeOffset, depth);
+                const FloatPoint eye = {
+                    k_eyeForward * c + offsetAcrossFace * facingViewer,
+                    std::lerp(-128.25f, -129.35f, profile),
+                };
+                PixelPath lid;
+                lid.moveTo(eye.x - 1.65f, eye.y + .25f);
+                lid.quadTo({ eye.x, eye.y - .45f }, { eye.x + 1.4f, eye.y + .1f });
+                strokeShape(f, lid, SolidColor{ Color(0xFF382C35).withOpacity(.68f * reveal * visibility) }, .52f);
+                drawGlow(f, eye, 2.6f * eyeScale, Color(0xFFFFC451).withOpacity(.64f * pulse * blink * visibility));
+                fillOval(f, eye, 1.35f * eyeScale, .78f * eyeScale * blink,
+                    SolidColor{ Color(0xFFFFEBA2).withOpacity(visibility) }, -.16f * eyeScale);
             }
         }
 

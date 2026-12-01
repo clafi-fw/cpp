@@ -1822,9 +1822,9 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
         event.stopPropagation();
         pickScene(sceneIndex);
     };
-    const auto addOption = [this, &options, sceneIndex](Text text, const IndicatorStyle indicatorStyle,
+    const auto addOption = [this, &options, sceneIndex](Menu& list, Text text, const IndicatorStyle indicatorStyle,
         const auto& getState, const auto& pick) -> MenuItem& {
-        MenuItem& item = options.add(
+        MenuItem& item = list.add(
             std::move(text),
             IndicatorVisibility::Always,
             indicatorStyle,
@@ -1871,6 +1871,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
         for (std::size_t lookIndex = 0; lookIndex != k_lookChoices.size(); ++lookIndex)
         {
             MenuItem& item = addOption(
+                options,
                 Text{ k_lookChoices[lookIndex].name },
                 IndicatorStyle::Radio,
                 [this, lookIndex](GetStateEvent& event) {
@@ -1886,41 +1887,55 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
         }
         options.addSeparator();
     }
+    const auto addSwitches = [this, &scene, &addOption](Menu& list) {
+        const std::span<const std::wstring_view> switchNames = scene.switches();
+        for (std::size_t switchIndex = 0; switchIndex != switchNames.size(); ++switchIndex)
+        {
+            MenuItem& item = addOption(
+                list,
+                Text{ switchNames[switchIndex] },
+                IndicatorStyle::Check,
+                [&scene, switchIndex](GetStateEvent& event) {
+                    event.state.selected = scene.isSwitchOn(switchIndex);
+                },
+                [this, &scene, switchIndex]() {
+                    toggleSceneSwitch(scene, switchIndex);
+                }
+            );
+            item.tooltipText() = TooltipText{ scene.switchTooltip(switchIndex) };
+        }
+    };
     const std::span<const PathArt::SceneChoice> choices = scene.choices();
     for (std::size_t choiceIndex = 0; choiceIndex != choices.size(); ++choiceIndex)
     {
-        const PathArt::SceneChoice& choice = choices[choiceIndex];
-        options.addControl<Label>(Text{ choice.name }, TextFormat{ InkGrade::Strong });
-        for (std::size_t option = 0; option != choice.options.size(); ++option)
-        {
-            MenuItem& item = addOption(
-                Text{ choice.options[option] },
-                IndicatorStyle::Radio,
-                [&scene, choiceIndex, option](GetStateEvent& event) {
-                    event.state.selected = scene.chosenOption(choiceIndex) == option;
-                },
-                [this, sceneIndex, choiceIndex, option]() {
-                    pickOption(sceneIndex, choiceIndex, option);
-                }
-            );
-            item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-        }
-        options.addSeparator();
-    }
-    const std::span<const std::wstring_view> switchNames = scene.switches();
-    for (std::size_t switchIndex = 0; switchIndex != switchNames.size(); ++switchIndex)
-    {
-        MenuItem& item = addOption(
-            Text{ switchNames[switchIndex] },
-            IndicatorStyle::Check,
-            [&scene, switchIndex](GetStateEvent& event) {
-                event.state.selected = scene.isSwitchOn(switchIndex);
-            },
-            [this, &scene, switchIndex]() {
-                toggleSceneSwitch(scene, switchIndex);
+        options.addColumn([&, choiceIndex](Menu& column) {
+            const PathArt::SceneChoice& choice = choices[choiceIndex];
+            column.addControl<Label>(Text{ choice.name }, TextFormat{ InkGrade::Strong });
+            for (std::size_t option = 0; option != choice.options.size(); ++option)
+            {
+                MenuItem& item = addOption(
+                    column,
+                    Text{ choice.options[option] },
+                    IndicatorStyle::Radio,
+                    [&scene, choiceIndex, option](GetStateEvent& event) {
+                        event.state.selected = scene.chosenOption(choiceIndex) == option;
+                    },
+                    [this, sceneIndex, choiceIndex, option]() {
+                        pickOption(sceneIndex, choiceIndex, option);
+                    }
+                );
+                item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
             }
-        );
-        item.tooltipText() = TooltipText{ scene.switchTooltip(switchIndex) };
+            if (choiceIndex + 1 == choices.size())
+            {
+                column.addSeparator();
+                addSwitches(column);
+            }
+        });
+    }
+    if (choices.empty())
+    {
+        addSwitches(options);
     }
 
     m_menuSceneOptionsPreview = sceneIndex;
