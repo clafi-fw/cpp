@@ -3651,16 +3651,18 @@ namespace ClaFi::PathArt
             float strideArmSway{};
             float lean{};
             float standing{};
+            float acknowledge{};
         };
 
-        constexpr float k_pivotSeconds{ 3.6f };
+        constexpr float k_pivotSeconds{ 4.2f };
 
         enum class WalkAction
         {
             Walk,
             Pose,
             Spin,
-            TurnStepTurn
+            TurnStepTurn,
+            Acknowledge
         };
 
         struct WalkBeat
@@ -3707,13 +3709,14 @@ namespace ClaFi::PathArt
                 return low + static_cast<int>(random() % static_cast<unsigned>(high - low + 1));
             };
             int step = 0;
+            int poses = 0;
             const auto addBeat = [&](int toStep, float duration, WalkAction action) {
                 pass.beats.push_back({ step, toStep, duration, action });
                 pass.walkSeconds += duration;
                 step = toStep;
             };
             const auto walkTo = [&](int target) {
-                const float stepSeconds = 1.0f + .08f * pick(0, 4);
+                const float stepSeconds = 1.15f + .07f * pick(0, 4);
                 addBeat(target, std::abs(target - step) * stepSeconds, WalkAction::Walk);
             };
             while (step < steps)
@@ -3742,7 +3745,15 @@ namespace ClaFi::PathArt
                 }
                 else
                 {
-                    addBeat(step, 1.8f + .4f * pick(0, 5), WalkAction::Pose);
+                    const float poseSeconds = 2.4f + .5f * pick(0, 4);
+                    if ((poses++ & 1) == 0)
+                    {
+                        addBeat(step, 4.4f, WalkAction::Acknowledge);
+                    }
+                    else
+                    {
+                        addBeat(step, poseSeconds, WalkAction::Pose);
+                    }
                 }
             }
             return pass;
@@ -3873,12 +3884,16 @@ namespace ClaFi::PathArt
                         ? smoothStep(k_turnedStepStart, k_turnedStepEnd, phase) : smoothStep(0, 1, phase);
                     const float stride = .5f * std::lerp(static_cast<float>(beat.fromStep),
                         static_cast<float>(beat.toStep), stepPhase);
-                    const float standing =
-                        beat.action == WalkAction::Pose
-                            ? smoothStep(0, .65f, localTime) * smoothStep(0, .65f, beat.duration - localTime)
-                            : 0;
+                    const bool posing = beat.action == WalkAction::Pose || beat.action == WalkAction::Acknowledge;
+                    const float standing = posing
+                        ? smoothStep(0, .65f, localTime) * smoothStep(0, .65f, beat.duration - localTime)
+                        : 0;
+                    const float acknowledge = beat.action == WalkAction::Acknowledge
+                        ? smoothStep(0, 1.0f, localTime) *
+                          (1 - smoothStep(beat.duration - 1.4f, beat.duration, localTime))
+                        : 0;
                     const float sway =
-                        standing * (0.78f * std::sin(1.9f * seconds) + 0.22f * std::sin(3.1f * seconds));
+                        standing * (0.50f * std::sin(1.4f * seconds) + 0.15f * std::sin(2.3f * seconds));
                     const auto foot = [&](float offset, float weightShift) {
                         constexpr float transfer{ .04f };
                         const float cycle = stride + offset + .5f * transfer;
@@ -3897,9 +3912,10 @@ namespace ClaFi::PathArt
                         .farFoot = foot(.5f, -.08f * sway),
                         .nearFoot = foot(0, .08f * sway),
                         .bodyX = distanceAt(stride),
-                        .strideArmSway = 4.2f * std::sin(k_turn * stride),
-                        .lean = (1 - standing) * (1.6f + 2.4f * std::sin(2 * k_turn * stride)) + 2.4f * sway,
+                        .strideArmSway = 3.4f * std::sin(k_turn * stride),
+                        .lean = (1 - standing) * (1.6f + 2.4f * std::sin(2 * k_turn * stride)) + 2.4f * sway + 3.5f * acknowledge,
                         .standing = standing,
+                        .acknowledge = acknowledge,
                     };
                     if (beat.action == WalkAction::Spin)
                     {
@@ -4440,7 +4456,8 @@ namespace ClaFi::PathArt
             drawArm(upper, -1, pose.chestYaw, pose.opening, sway);
             drawArm(upper, 1, pose.chestYaw, pose.opening, sway);
             const Neckline neckline = necklineAt(pose.chestYaw);
-            drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle), -1.2f);
+            drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle),
+                -1.2f - 8.0f * pose.acknowledge);
             drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds);
         }
 
