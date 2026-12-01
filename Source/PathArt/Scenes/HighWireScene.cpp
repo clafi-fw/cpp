@@ -3704,12 +3704,18 @@ namespace ClaFi::PathArt
             pass.endX = endX;
             pass.strides = std::max(1, static_cast<int>(std::round((endX - startX) / k_strideLength)));
             const int steps = 2 * pass.strides;
-            std::minstd_rand random{ 4101u + 2246822519u * passNumber };
+            std::uint32_t noise = passNumber * 0x9e3779b9u + 0x85ebca6bu;
             const auto pick = [&](int low, int high) {
-                return low + static_cast<int>(random() % static_cast<unsigned>(high - low + 1));
+                noise += 0x9e3779b9u;
+                std::uint32_t z = noise;
+                z ^= z >> 16;
+                z *= 0x7feb352du;
+                z ^= z >> 15;
+                z *= 0x846ca68bu;
+                z ^= z >> 16;
+                return low + static_cast<int>(z % static_cast<unsigned>(high - low + 1));
             };
             int step = 0;
-            int poses = 0;
             const auto addBeat = [&](int toStep, float duration, WalkAction action) {
                 pass.beats.push_back({ step, toStep, duration, action });
                 pass.walkSeconds += duration;
@@ -3746,9 +3752,9 @@ namespace ClaFi::PathArt
                 else
                 {
                     const float poseSeconds = 2.4f + .5f * pick(0, 4);
-                    if ((poses++ & 1) == 0)
+                    if (pick(0, 9) < 4)
                     {
-                        addBeat(step, 4.4f, WalkAction::Acknowledge);
+                        addBeat(step, 4.6f, WalkAction::Acknowledge);
                     }
                     else
                     {
@@ -3886,11 +3892,11 @@ namespace ClaFi::PathArt
                         static_cast<float>(beat.toStep), stepPhase);
                     const bool posing = beat.action == WalkAction::Pose || beat.action == WalkAction::Acknowledge;
                     const float standing = posing
-                        ? smoothStep(0, .65f, localTime) * smoothStep(0, .65f, beat.duration - localTime)
+                        ? smoothStep(0, 1.2f, localTime) * smoothStep(0, 1.2f, beat.duration - localTime)
                         : 0;
                     const float acknowledge = beat.action == WalkAction::Acknowledge
-                        ? smoothStep(0, 1.0f, localTime) *
-                          (1 - smoothStep(beat.duration - 1.4f, beat.duration, localTime))
+                        ? smoothStep(0, 1.2f, localTime) *
+                          (1 - smoothStep(beat.duration - 1.6f, beat.duration, localTime))
                         : 0;
                     const float sway =
                         standing * (0.50f * std::sin(1.4f * seconds) + 0.15f * std::sin(2.3f * seconds));
@@ -3913,7 +3919,7 @@ namespace ClaFi::PathArt
                         .nearFoot = foot(0, .08f * sway),
                         .bodyX = distanceAt(stride),
                         .strideArmSway = 3.4f * std::sin(k_turn * stride),
-                        .lean = (1 - standing) * (1.6f + 2.4f * std::sin(2 * k_turn * stride)) + 2.4f * sway + 3.5f * acknowledge,
+                        .lean = (1.6f + 2.4f * std::sin(2 * k_turn * stride)) + 2.4f * sway,
                         .standing = standing,
                         .acknowledge = acknowledge,
                     };
@@ -4229,10 +4235,16 @@ namespace ClaFi::PathArt
                 underside.close();
                 fillShape(torso, underside, SolidColor{ liningColor });
             }
+
+            // The pale stroke across the bodice.
+            PixelPath light;
+            light.moveTo(bodiceAt(5 * std::cos(yaw), -112));
+            light.quadTo(bodiceAt(13 * std::cos(yaw), -105), bodiceAt(9.8f * std::cos(yaw), -99));
+            strokeShape(torso, light, SolidColor{ 0xB7F7BA77 }, .75f);
         }
 
         void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
-                      const float tilt)
+                      const float tilt, const float stabilize)
         {
             const float c = std::cos(yaw);
             const float side = c >= 0 ? 1.0f : -1.0f;
@@ -4241,7 +4253,9 @@ namespace ClaFi::PathArt
             const float shift = center - 1.8f * c;
             const Matrix3x2 headTilt = Matrix3x2::Translation(0, -113.5f) * Matrix3x2::RotationDeg(tilt) *
                                        Matrix3x2::Translation(0, 113.5f);
-            const SceneFrame f = upper.within(Matrix3x2::Translation(shift, 0) * headTilt);
+            const Matrix3x2 steady = Matrix3x2::Translation(0, -113.5f) * Matrix3x2::RotationDeg(stabilize) *
+                                     Matrix3x2::Translation(0, 113.5f);
+            const SceneFrame f = upper.within(Matrix3x2::Translation(shift, 0) * headTilt * steady);
             const FloatPoint offset{ shift, 0 };
             const FloatPoint nape = (side > 0 ? neckline.left : neckline.right) - offset;
             const FloatPoint throat = (side > 0 ? neckline.right : neckline.left) - offset;
@@ -4251,19 +4265,26 @@ namespace ClaFi::PathArt
             const float back = std::max(0.0f, -std::sin(yaw));
             const float bunX = -12.6f * c;
             const float bunY = -132.2f + 6.4f * profile + 6.5f * back;
-            // Three soft locks leave the chignon at staggered lengths and settle below the bun.
+            // Two long S-curves and one short nape wisp make the chignon.
             if (std::abs(c) > .2f)
             {
-                for (int i = 0; i < 3; ++i)
+                for (int i = 0; i < 2; ++i)
                 {
-                    const float y = bunY - 1.6f + 1.2f * i;
-                    const float length = 15.2f - 2.0f * i;
+                    const float length = i == 0 ? 16.4f : 13.2f;
+                    const float lift = 4.4f + .7f * i;
+                    const float drop = 1.9f + .5f * i;
                     PixelPath strand;
-                    strand.moveTo(bunX - .4f * c, y);
-                    strand.cubicTo({ bunX - 5.0f * c, y - 1.7f }, { bunX - 10.0f * c, y + .7f + .8f * i },
-                                   { bunX - length * c, y + 1.9f + .6f * i + breeze * .2f });
-                    strokeShape(f, strand, SolidColor{ 0xFF5A3E41 }, .62f - .06f * i);
+                    strand.moveTo(bunX - .8f * c, bunY - 1.2f + 1.4f * i);
+                    strand.cubicTo({ bunX - 4.6f * c, bunY - lift + 1.4f * i },
+                                   { bunX - 9.6f * c, bunY + drop + 1.4f * i },
+                                   { bunX - length * c, bunY - .4f + 1.7f * i + breeze * .25f });
+                    strokeShape(f, strand, SolidColor{ 0xFF5A3E41 }, .72f - .08f * i);
                 }
+                PixelPath napeWisp;
+                napeWisp.moveTo(bunX - 3.2f * c, bunY + 2.0f);
+                napeWisp.quadTo({ bunX - 5.2f * c, bunY + 5.0f },
+                                { bunX - 4.4f * c, bunY + 7.8f + breeze * .15f });
+                strokeShape(f, napeWisp, SolidColor{ 0xFF4A343C }, .5f);
             }
             fillOval(f, { bunX, bunY }, 6.0f, 5.3f, SolidColor{ 0xFF44313A });
             PixelPath face;
@@ -4418,7 +4439,7 @@ namespace ClaFi::PathArt
         void drawWalkerFigure(const SceneFrame& figure, const WirePass& pass, const WalkerPose& pose,
             const float seconds, const float angle, const GroundHeight& height)
         {
-            float bodyHeight = height(pose.bodyX) + 1.4f - .56f * std::max(pose.farFoot.lift, pose.nearFoot.lift);
+            float bodyHeight = height(pose.bodyX) + 1.4f - .56f * (pose.farFoot.lift + pose.nearFoot.lift);
             float bodyX = pose.bodyX;
             const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
             if (pose.standing > 0)
@@ -4457,7 +4478,7 @@ namespace ClaFi::PathArt
             drawArm(upper, 1, pose.chestYaw, pose.opening, sway);
             const Neckline neckline = necklineAt(pose.chestYaw);
             drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle),
-                -1.2f - 8.0f * pose.acknowledge);
+                -1.2f, -.4f * pose.lean);
             drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds);
         }
 
