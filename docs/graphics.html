@@ -1291,6 +1291,12 @@ answer as <code>RenderScale</code>. A new config starts on the application's
 <code>ApplicationProperties::defaults</code>, 100 percent where it states none. The row is hidden
 where the GPU backend is the one drawing, since that backend draws at the window's pixels.</p>
 
+<p><code>GraphicsSettings</code> from <code>ClaFi.App.Settings</code> provides the Backend and
+Render scale rows for a settings page or menu. Each row highlights the active tool button.
+Clicking the active button keeps the menu open. Pass an <code>AppMenuPage</code> pointer to
+register the <code>graphics-backend</code> and <code>render-scale</code> Settings anchors
+for the available rows.</p>
+
 <p><code>canvas.backend()-&gt;type()</code> returns <code>BackendType::Cpu</code> or
 <code>BackendType::Direct2D</code>. The value is for platform code: the text engine reads it to reach
 DirectWrite's own glyph drawing. A control that draws one way on one backend and another way on the

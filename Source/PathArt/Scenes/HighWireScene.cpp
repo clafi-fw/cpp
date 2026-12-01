@@ -24,6 +24,8 @@ namespace ClaFi::PathArt
 
         void drawRooftopsIcon(Canvas&, const FloatRect&);
         void drawStreetIcon(Canvas&, const FloatRect&);
+        template<HighWireTheme theme>
+        void drawCityThemeIcon(Canvas&, const FloatRect&);
 
         constexpr auto k_cameraSwayOptions = enumNames(CameraSway{});
         constexpr auto k_cameraPositions = enumNames(CameraPosition{});
@@ -40,21 +42,24 @@ namespace ClaFi::PathArt
             SceneReadoutColors{ .field = 0xFF1E243C, .series = 0xFFF9D1A0, .ink = 0xFFF5EFE6 }
         };
         constexpr auto k_themes = enumNames(HighWireTheme{});
+        constexpr std::array k_themeIcons{ drawCityThemeIcon<HighWireTheme::Sunset>, drawCityThemeIcon<HighWireTheme::Night> };
         constexpr std::array<std::wstring_view, 2> k_themeTooltips{
             L"Watch the city at sunset", L"Watch the city by moonlight"
         };
         constexpr std::size_t k_themeChoice{ 0 };
         constexpr std::size_t k_cameraPositionChoice{ 1 };
         constexpr std::size_t k_cameraSwayChoice{ 2 };
+        constexpr std::size_t k_splitViewSwitch{ 0 };
         constexpr std::array k_choices{
-            SceneChoice{ .name = L"Theme", .options = k_themes, .optionTooltips = k_themeTooltips, .isLocalTheme = true },
+            SceneChoice{ .name = L"Theme", .options = k_themes, .optionTooltips = k_themeTooltips,
+                .optionIcons = k_themeIcons, .isLocalTheme = true },
             SceneChoice{ .name = L"Camera", .options = k_cameraPositions,
-                .optionTooltips = k_cameraPositionTooltips, .showOnCanvas = true, .optionIcons = k_cameraPositionIcons },
+                .optionTooltips = k_cameraPositionTooltips, .showOnCanvas = true, .optionIcons = k_cameraPositionIcons,
+                .combinedViewSwitch = k_splitViewSwitch },
             SceneChoice{ L"Camera sway", k_cameraSwayOptions,
                 L"Adds subtle camera motion. Turn it off if you experience motion sickness." }
         };
         constexpr std::array<std::wstring_view, 1> k_switches{ L"Both" };
-        constexpr std::size_t k_splitViewSwitch{ 0 };
         constexpr std::wstring_view k_splitViewNode{ L"SplitView" };
         constexpr std::wstring_view k_themeNode{ L"Theme" };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
@@ -992,10 +997,10 @@ namespace ClaFi::PathArt
         };
 
         constexpr std::array k_shops{
-            Shop{ ShopKind::Coffee, 0xFF55343A, 0xFFB95D50, 0xFFFF7395 },
-            Shop{ ShopKind::Records, 0xFF316768, 0xFFBCE1D3, 0xFF72E9EA },
-            Shop{ ShopKind::IceCream, 0xFFA96368, 0xFFFFDBC2, 0xFFFF95D7 },
-            Shop{ ShopKind::Glasses, 0xFF505578, 0xFFE1D4E5, 0xFFC09CFF }
+            Shop{ ShopKind::Coffee, 0xFF695538, 0xFFDCBF96, 0xFFE8B870 },
+            Shop{ ShopKind::Records, 0xFF3B6254, 0xFF9BD2BD, 0xFF75D7B5 },
+            Shop{ ShopKind::IceCream, 0xFF6F4D5B, 0xFFE6B4C8, 0xFFF6A4C8 },
+            Shop{ ShopKind::Glasses, 0xFF455A74, 0xFFA7C7ED, 0xFF8FC5FF }
         };
 
         void drawNeonShopSign(const SceneFrame& frame, const Shop& shop, const int side, const float depth, const FloatPoint center)
@@ -1317,7 +1322,7 @@ namespace ClaFi::PathArt
                     k_displayGlowShare * std::abs(top.y - bottom.y), StrokeCap::Round, GlowFalloff::Smooth) },
                     &frame.toCanvas);
                 fillShape(frame, displayWindows, LinearGradient{ top, bottom, {
-                    { 0, Color::between(displayLight, paint, cafe ? .23f : .51f) }, { .64f, displayLight },
+                    { 0, Color::between(displayLight, paint, .51f) }, { .64f, displayLight },
                     { 1, Color::between(displayLight, accent, .58f) }
                 } });
 
@@ -1363,7 +1368,8 @@ namespace ClaFi::PathArt
                             .d = reach, .e = center.x, .f = center.y });
                         fillBox(pendant, { -1, -1, 1, 1 }, RadialGradient{
                             .offset = { 0, -.55f }, .radiusX = 1, .radiusY = 1,
-                            .stops = { { 0, 0xE0FFD1A2 }, { .48f, 0x78F39770 }, { 1, 0x00E88563 } }
+                            .stops = { { 0, ivory.withOpacity(.72f) }, { .48f, displayLight.withOpacity(.32f) },
+                                { 1, displayLight.withOpacity(0) } }
                         });
                     }
                 };
@@ -4797,6 +4803,42 @@ namespace ClaFi::PathArt
             WalkerPose pose = pass.poseAt(0);
             pose.standing = 1;
             drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1, HighWireTheme::Sunset);
+        }
+
+        template<HighWireTheme theme>
+        void drawCityThemeIcon(Canvas& canvas, const FloatRect& bounds)
+        {
+            const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 40);
+            const SceneFrame icon = frame.within(Matrix3x2::Translation(frame.width * .5f, frame.height * .5f)
+                * Matrix3x2::Scale(frame.unit));
+            constexpr bool night = theme == HighWireTheme::Night;
+            fillRoundedBox(icon, { -19, -16, 19, 16 }, 4, LinearGradient::Simple({ 0, -16 }, { 0, 16 },
+                night ? 0xFF202C55 : 0xFFBC817C, night ? 0xFF606D94 : 0xFFFFCF93));
+            if constexpr (night)
+            {
+                fillDisc(icon, { 6, -7 }, 4.5f, SolidColor{ 0xFFFFE9BF });
+                fillDisc(icon, { 4.8f, -7.7f }, 1.4f, SolidColor{ 0xFFD8CBB4 });
+                for (const FloatPoint star : { FloatPoint{ -13, -9 }, { -7, -5 }, { -2, -12 }, { 14, -2 } })
+                {
+                    fillDisc(icon, star, .75f, SolidColor{ 0xFFDCE7FC });
+                }
+            }
+            else
+            {
+                fillDisc(icon, { 0, 4 }, 8, SolidColor{ 0xFFFFE2A3 });
+            }
+            PixelPath roofs;
+            roofs.moveTo(-19, 3);
+            for (const FloatPoint corner : { FloatPoint{ -12, 3 }, { -12, -1 }, { -7, -1 }, { -7, 7 },
+                { 3, 7 }, { 3, 4 }, { 10, 4 }, { 10, 1 }, { 15, 1 }, { 15, 5 }, { 19, 5 }, { 19, 12 } })
+            {
+                roofs.lineTo(corner);
+            }
+            roofs.quadTo({ 19, 16 }, { 15, 16 });
+            roofs.lineTo(-15, 16);
+            roofs.quadTo({ -19, 16 }, { -19, 12 });
+            roofs.close();
+            fillShape(icon, roofs, SolidColor{ night ? 0xFF263049 : 0xFF785458 });
         }
 
         void drawNightSky(const Avenue& avenue, const float cycleTime)

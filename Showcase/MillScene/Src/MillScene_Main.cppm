@@ -303,20 +303,16 @@ namespace MillScene_App
 
         // The ways in and out of full screen, the bars following; answers the full-screen toggle.
         [[nodiscard]] Action& connectFullscreen();
-        // The two backends as radio lines of the scene's menu, with what each says of the text it
-        // draws. See showSceneMenu
-        void addBackendLines(Menu& list, std::vector<Control*>& renderScaleControls);
-        // The shares as radio lines of the scene's menu, where the CPU backend draws. See Context
-        void addRenderScaleLines(Menu& list, std::vector<Control*>& controls);
         // Shows the title bar and the strip under the scene in a window, and neither fullscreen.
         void followFullscreen();
         // The list of the Scene line on the scene's context menu: a scene picker.
         void buildSceneList(Menu& list);
         void showSceneOptionsMenu(SplitButton& button, std::size_t sceneIndex);
+        void buildSceneOptions(Menu&, std::size_t sceneIndex);
         // The list of the Theme line on the scene's context menu: a theme picker.
         void buildThemeList(Menu& list);
-        void addLocalThemeLines(Menu& list, std::size_t sceneIndex, std::size_t choiceIndex,
-            bool closeOnPick);
+        void buildSceneChoiceButtons(Menu&, std::size_t sceneIndex);
+        void addLocalThemeOptions(Menu&, std::size_t sceneIndex, std::size_t choiceIndex, StackPanel& buttonRow);
         void buildWeatherList(Menu& list);
         // The scenes, the themes where the scene offers them, and the full-screen toggle.
         void showSceneMenu(ContextPopupEvent&, Action& fullscreenToggle);
@@ -345,6 +341,7 @@ namespace MillScene_App
         // button it left as well as the one it took, and the stack is what the preview returns to.
         PickerLanes m_pageScenePicker{};
         PickerLanes m_menuScenePicker{}; // the one in the scene's context menu, while it is up
+        std::function<void()> m_refreshSceneMenu{};
         std::optional<std::size_t> m_menuSceneOptionsPreview{};
         std::vector<WeatherControls> m_weatherControls{};
         PickerLanes m_menuThemePicker{}; // the one in the scene's context menu, while it is up
@@ -1152,6 +1149,10 @@ void MillSceneForm::pickScene(const std::size_t index)
 
     showPick(m_pageScenePicker, previous, index);
     showPick(m_menuScenePicker, previous, index);
+    if (previous != index && m_refreshSceneMenu)
+    {
+        m_refreshSceneMenu();
+    }
 }
 
 Color MillSceneForm::mutedReadoutInk() const
@@ -1439,7 +1440,7 @@ void MillSceneForm::buildThemeLanes(StackPanel& column, PickerLanes& themePicker
         item.onClick([this, index, pick](ClickEvent& event) {
             if (m_pickedTheme == index)
             {
-                event.closeForm();
+                event.stopPropagation();
                 return;
             }
             pick();
@@ -1702,110 +1703,6 @@ void MillSceneForm::followFullscreen()
     m_bottomSpacer.setVisible(inWindow);
 }
 
-// **The two backends as radio lines**, each saying what it draws and what that does to text. The
-// answer is written to the same node the Settings page writes, so the two ways of saying it are
-// one, and a window already open moves over on the next paint - see AppContext::stateBackend.
-void MillSceneForm::addBackendLines(Menu& list, std::vector<Control*>& renderScaleControls)
-{
-    const auto addLine = [this, &list, &renderScaleControls](const std::wstring_view caption, const bool useGpu) {
-        const auto pick = [this, useGpu]() {
-            appContext().backendChoice()->set(useGpu ? BackendChoice::Gpu : BackendChoice::Cpu);
-        };
-        MenuItem& item = list.add(
-            Text{ caption },
-            // The line wears a radio mark, as the Settings page's choice does.
-            IndicatorVisibility::Always,
-            IndicatorStyle::Radio,
-            ShowSelectionOnSurface::Yes,
-            Events{
-                [this, useGpu](GetStateEvent& event) {
-                    event.state.selected = appContext().usingGpu() == useGpu;
-                },
-                [this, &list, &renderScaleControls, useGpu, pick](ClickEvent& event) {
-                    if (appContext().usingGpu() == useGpu)
-                    {
-                        event.closeForm();
-                        return;
-                    }
-                    // The share's controls stand in this very list, so it is told before the
-                    // answer moves; the group is rebuilt for the new backend when it reopens.
-                    const bool shown = !useGpu;
-                    for (Control* control : renderScaleControls)
-                    {
-                        control->setVisible(shown);
-                    }
-                    pickAndKeepMenuOpen(list, event, pick);
-                },
-                [&list, useGpu](AdjustTooltipEvent& event) {
-                    constexpr float k_tooltipGap{ 6.0f };
-                    const FloatRect menuBounds = list.boundsInForm();
-                    const float gap = event.scale(k_tooltipGap);
-                    event.anchorRect.left = menuBounds.left - gap;
-                    event.anchorRect.right = menuBounds.right + gap;
-                    event.placement = TooltipPlacement::Right;
-                    if (useGpu)
-                    {
-                        event.text << L"Use hardware-accelerated rendering on your graphics card." << k_endLine;
-                        event.text << L"Supports subpixel text antialiasing.";
-                    }
-                    else
-                    {
-                        event.text << L"Use software rendering on your processor." << k_endLine;
-                        event.text << L"Subpixel text antialiasing is not supported.";
-                    }
-                }
-            }
-        );
-        pickOnRightClick(list, item, pick);
-    };
-    addLine(L"GPU", true);
-    addLine(L"CPU", false);
-}
-
-// **The shares as radio lines**, each stating the scene's pixels in the window's. The answer is
-// written to the same node the Settings row writes, so the two ways of saying it are one.
-void MillSceneForm::addRenderScaleLines(Menu& list, std::vector<Control*>& controls)
-{
-    for (const int percent : AppContext::k_renderScalePercents)
-    {
-        const auto pick = [this, percent]() {
-            appContext().renderScale()->set(percent);
-        };
-        MenuItem& item = list.add(
-            Text{ std::format(L"{}%", percent) },
-            IndicatorVisibility::Always,
-            IndicatorStyle::Radio,
-            ShowSelectionOnSurface::Yes,
-            Events{
-                [this, percent](GetStateEvent& event) {
-                    event.state.selected = appContext().renderScalePercent() == percent;
-                },
-                [this, &list, percent, pick](ClickEvent& event) {
-                    if (appContext().renderScalePercent() == percent)
-                    {
-                        event.closeForm();
-                        return;
-                    }
-                    pickAndKeepMenuOpen(list, event, pick);
-                },
-                [percent](AdjustTooltipEvent& event) {
-                    event.header.caption = Text{ L"Render scale" };
-                    if (percent >= AppContext::k_defaultRenderScalePercent)
-                    {
-                        event.text << L"Draw the scene at the window's pixels.";
-                    }
-                    else
-                    {
-                        event.text << L"Draw the scene at " << percent
-                            << L"% of the window's pixels, then scale it to the window.";
-                    }
-                }
-            }
-        );
-        controls.push_back(&item);
-        pickOnRightClick(list, item, pick);
-    }
-}
 
 void MillSceneForm::buildSceneList(Menu& list)
 {
@@ -1825,29 +1722,6 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
         event.stopPropagation();
         pickScene(sceneIndex);
     };
-    const auto addOption = [this, &options, sceneIndex](Menu& list, Text text, const IndicatorStyle indicatorStyle,
-        const auto& getState, const auto& pick) -> MenuItem& {
-        MenuItem& item = list.add(
-            std::move(text),
-            IndicatorVisibility::Always,
-            indicatorStyle,
-            MenuItem::OnGetState{ getState },
-            MenuItem::OnClick{ [this, &options, sceneIndex, indicatorStyle, pick](ClickEvent& event) {
-                if (indicatorStyle == IndicatorStyle::Radio && event.control->state().selected)
-                {
-                    event.closeForm();
-                    return;
-                }
-                pickAndKeepMenuOpen(options, event, [&]() {
-                    pick();
-                    pickScene(sceneIndex);
-                });
-            } }
-        );
-        pickOnRightClick(options, item, pick);
-        return item;
-    };
-
     if (scene.offersThemes())
     {
         options.setPadding(k_sceneOptionsPadding);
@@ -1863,6 +1737,41 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
         buildWeatherControls(addCaptionedColumn(column, L"Weather effects"), sceneIndex);
         options.addSeparator();
     }
+    buildSceneOptions(options, sceneIndex);
+
+    m_menuSceneOptionsPreview = sceneIndex;
+    previewScene(sceneIndex);
+    options.executeUnder(button);
+    m_menuSceneOptionsPreview.reset();
+    previewScene(m_pickedScene);
+}
+
+void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneIndex)
+{
+    PathArt::Scene& scene = sceneAt(sceneIndex);
+    const auto addOption = [this, &options, sceneIndex](Menu& list, Text text, const IndicatorStyle indicatorStyle,
+        const auto& getState, const auto& pick) -> MenuItem& {
+        MenuItem& item = list.add(
+            std::move(text),
+            IndicatorVisibility::Always,
+            indicatorStyle,
+            MenuItem::OnGetState{ getState },
+            MenuItem::OnClick{ [this, &options, sceneIndex, indicatorStyle, pick](ClickEvent& event) {
+                if (indicatorStyle == IndicatorStyle::Radio && event.control->state().selected)
+                {
+                    event.stopPropagation();
+                    return;
+                }
+                pickAndKeepMenuOpen(options, event, [&]() {
+                    pick();
+                    pickScene(sceneIndex);
+                });
+            } }
+        );
+        pickOnRightClick(options, item, pick);
+        return item;
+    };
+
     if (sceneWithLooks() == sceneIndex)
     {
         options.onClose([this](FormCloseEvent&) {
@@ -1890,70 +1799,27 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
         }
         options.addSeparator();
     }
-    const auto addSwitches = [this, &scene, &addOption](Menu& list) {
-        const std::span<const std::wstring_view> switchNames = scene.switches();
-        for (std::size_t switchIndex = 0; switchIndex != switchNames.size(); ++switchIndex)
+    buildSceneChoiceButtons(options, sceneIndex);
+    const auto choices = scene.choices();
+    const auto switches = scene.switches();
+    options.addSeparator();
+    for (std::size_t index = 0; index != switches.size(); ++index)
+    {
+        if (std::ranges::any_of(choices, [index](const PathArt::SceneChoice& choice) {
+            return choice.combinedViewSwitch == index;
+        }))
         {
-            MenuItem& item = addOption(
-                list,
-                Text{ switchNames[switchIndex] },
-                IndicatorStyle::Check,
-                [&scene, switchIndex](GetStateEvent& event) {
-                    event.state.selected = scene.isSwitchOn(switchIndex);
-                },
-                [this, &scene, switchIndex]() {
-                    toggleSceneSwitch(scene, switchIndex);
-                }
-            );
-            item.tooltipText() = TooltipText{ scene.switchTooltip(switchIndex) };
+            continue;
         }
-    };
-    const std::span<const PathArt::SceneChoice> choices = scene.choices();
-    const auto canvasChoice = std::ranges::find(choices, true, &PathArt::SceneChoice::showOnCanvas);
-    for (std::size_t choiceIndex = 0; choiceIndex != choices.size(); ++choiceIndex)
-    {
-        options.addColumn([&, choiceIndex](Menu& column) {
-            const PathArt::SceneChoice& choice = choices[choiceIndex];
-            column.addControl<Label>(Text{ choice.name }, TextFormat{ InkGrade::Strong });
-            if (choice.isLocalTheme)
-            {
-                addLocalThemeLines(column, sceneIndex, choiceIndex, false);
-            }
-            else
-            {
-                for (std::size_t option = 0; option != choice.options.size(); ++option)
-                {
-                    MenuItem& item = addOption(
-                        column,
-                        Text{ choice.options[option] },
-                        IndicatorStyle::Radio,
-                        [&scene, choiceIndex, option](GetStateEvent& event) {
-                            event.state.selected = scene.chosenOption(choiceIndex) == option;
-                        },
-                        [this, sceneIndex, choiceIndex, option]() {
-                            pickOption(sceneIndex, choiceIndex, option);
-                        }
-                    );
-                    item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-                }
-            }
-            if (canvasChoice == choices.end() ? choiceIndex + 1 == choices.size() : &choice == &*canvasChoice)
-            {
-                column.addSeparator();
-                addSwitches(column);
-            }
-        });
+        MenuItem& item = addOption(options, Text{ switches[index] }, IndicatorStyle::Check,
+            [&scene, index](GetStateEvent& event) {
+                event.state.selected = scene.isSwitchOn(index);
+            },
+            [this, &scene, index]() {
+                toggleSceneSwitch(scene, index);
+            });
+        item.tooltipText() = TooltipText{ scene.switchTooltip(index) };
     }
-    if (choices.empty())
-    {
-        addSwitches(options);
-    }
-
-    m_menuSceneOptionsPreview = sceneIndex;
-    previewScene(sceneIndex);
-    options.executeUnder(button);
-    m_menuSceneOptionsPreview.reset();
-    previewScene(m_pickedScene);
 }
 
 // A new theme pick closes the scene menu stack.
@@ -1983,79 +1849,38 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
             buildSceneList(list);
         },
         Text{ L"Scene" },
+        MenuItem::OnDrawIcon{ drawSceneIcon }
+    );
+    MenuGroupItem& sceneOptions = menu.addGroup(
+        [this](Menu& list) {
+            buildSceneOptions(list, m_pickedScene);
+        },
         OnEvent{ [this](DrawIconEvent& iconEvent) {
             sceneAt(m_pickedScene).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
         } }
     );
-    const PathArt::Scene& scene = sceneAt(m_shownScene);
-    if (scene.offersThemes())
-    {
-        menu.addGroup(
-            [this](Menu& list) {
-                buildThemeList(list);
-            },
-            Text{ L"Theme" },
-            OnEvent{ [this](DrawIconEvent& iconEvent) {
-                drawThemeIcon(iconEvent, m_pickedTheme);
-            } }
-        );
-        menu.addGroup(
-            [this](Menu& list) {
-                buildWeatherList(list);
-            },
-            Text{ L"Weather effects" }
-        );
-    }
-    const auto choices = scene.choices();
-    const auto theme = std::ranges::find(choices, true, &PathArt::SceneChoice::isLocalTheme);
-    if (theme != choices.end())
-    {
-        menu.addGroup(
-            [this, sceneIndex = m_shownScene, choiceIndex = static_cast<std::size_t>(theme - choices.begin())](Menu& list) {
-                addLocalThemeLines(list, sceneIndex, choiceIndex, true);
-            },
-            Text{ theme->name }
-        );
-    }
-    // **The backend and the share stand in one group, as two columns**, as they do in the
-    // Settings section. The share's column is built hidden on the GPU, so either backend picked
-    // from inside the menu shows or hides it without the menu being opened again. The group
-    // builder runs again when the group is reopened, so the column is re-collected for the live
-    // visibility switch.
-    std::vector<Control*> renderScaleControls{};
+    MenuGroupItem& theme = menu.addGroup([this](Menu& list) {
+        buildThemeList(list);
+    }, Text{ L"Theme" });
+    MenuGroupItem& weather = menu.addGroup([this](Menu& list) {
+        buildWeatherList(list);
+    }, Text{ L"Weather effects" });
+    const ScopedPushPop<std::function<void()>> refreshWhileOpen{ m_refreshSceneMenu, [this, &sceneOptions, &theme, &weather]() {
+        const PathArt::Scene& scene = sceneAt(m_pickedScene);
+        const bool sharedThemes = scene.offersThemes();
+        theme.setVisible(sharedThemes);
+        weather.setVisible(sharedThemes);
+        sceneOptions.text() = Text{ scene.name(), L" options" };
+        sceneOptions.setVisible(!sharedThemes && sceneOffersOptions(m_pickedScene));
+        sceneOptions.invalidateFormAlign();
+    } };
+    m_refreshSceneMenu();
     if (appContext().gpuAvailable() || appContext().renderScale())
     {
-        menu.addGroup(
-            [this, &renderScaleControls](Menu& list) {
-                renderScaleControls.clear();
-                if (appContext().gpuAvailable())
-                {
-                    list.addColumn([this, &renderScaleControls](Menu& column) {
-                        column.addControl<Label>(Text{ L"Backend" },
-                            TextFormat{ InkGrade::Strong });
-                        addBackendLines(column, renderScaleControls);
-                    });
-                }
-                if (appContext().renderScale())
-                {
-                    list.addColumn([this, &renderScaleControls](Menu& column) {
-                        Label& caption = column.addControl<Label>(Text{ L"Render scale" },
-                            TextFormat{ InkGrade::Strong });
-                        addRenderScaleLines(column, renderScaleControls);
-                        // **The column is what the switch shows or hides**, not its lines: a
-                        // column emptied line by line would keep its gap beside the backend's.
-                        renderScaleControls.clear();
-                        Control* renderScaleColumn = caption.parent();
-                        renderScaleControls.push_back(renderScaleColumn);
-                        renderScaleColumn->setVisible(!appContext().usingGpu());
-                    });
-                }
-            },
-            Text{ L"Graphics" }
-        );
+        menu.addGroup([](Menu& list) {
+            list.addControl<GraphicsSettings>();
+        }, Text{ L"Graphics" });
     }
-    // **A backend switched from inside this menu takes the share with it** - the click updates
-    // the share's controls before the answer moves, and the next open builds the right group.
     menu.addSeparator();
     menu.add(
         fullscreenToggle,

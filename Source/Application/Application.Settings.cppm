@@ -69,6 +69,16 @@ namespace ClaFi
         void nestedPressUp(PressUpEvent&) override;
     };
 
+    // The backend and CPU render scale rows shared by Settings and graphics menus. See Application
+    export class GraphicsSettings : public StackPanel
+    {
+    public:
+        explicit GraphicsSettings(const CreateParams&, AppMenuPage* anchors = nullptr);
+    private:
+        ScopedEventConnection m_backendSwitchConnection{};
+        ScopedEventConnection m_renderScaleConnection{};
+    };
+
     // The backstage's page of the options every application has. See Application
     export class SettingsPage : public Controls::Panel
     {
@@ -79,17 +89,9 @@ namespace ClaFi
     private:
         // A percent as it stands, in a box of its own.
         using PercentReadout = WithTextLayout<Label>;
-        // What a row is called, in the box every row shares.
-        class RowCaption : public Label
-        {
-        public:
-            RowCaption(const CreateParams&, std::wstring_view caption);
-        };
     private:
         void withdrawStorage(); // asks, and takes the folder away where the answer allows it
         void writeScaleReadout(); // writes the percent the application is drawn at into the readout
-        // Hides the render scale group where the GPU backend draws or the application offers none.
-        void updateRenderScaleVisibility();
 #if CLAFI_TEXT_MOVING
         // Writes the Z animation amount the application moves at into the readout.
         void writeZAnimationReadout();
@@ -103,7 +105,7 @@ namespace ClaFi
         StackPanel& m_interfaceGroup;
         // The theme and the mode it is worn in, as one row.
         StackPanel& m_themeRow;
-        RowCaption& m_themeCaption;
+        Label& m_themeCaption;
         ThemePick& m_themePick;
         ToolButton& m_autoButton;
         ToolButton& m_darkButton;
@@ -111,33 +113,19 @@ namespace ClaFi
         // The size everything is drawn at, as one row: what it is, the slot that moves it, and
         // what it stands at.
         StackPanel& m_scaleRow;
-        RowCaption& m_scaleCaption;
+        Label& m_scaleCaption;
         ScaleSlider& m_scaleSlider;
         // Stated after the slot, so the row's first control keeps the theme picker's left edge.
         PercentReadout& m_scaleReadout;
 #if CLAFI_TEXT_MOVING
         // How far controls move in depth, as a row laid out the way the scale's is.
         StackPanel& m_zAnimationRow;
-        RowCaption& m_zAnimationCaption;
+        Label& m_zAnimationCaption;
         Slider& m_zAnimationSlider;
         PercentReadout& m_zAnimationReadout;
 #endif
         CheckBox& m_alwaysOnTop;
         CheckBox& m_alwaysShowFocus;
-        // Held whole: all of it goes where the application named no GPU backend.
-        AppMenuPage::Section& m_performanceSection;
-        StackPanel& m_performanceGroup;
-        // What the window is drawn through, as a caption and a button per backend.
-        StackPanel& m_backendRow;
-        RowCaption& m_backendCaption;
-        Button& m_gpuBackend;
-        Button& m_cpuBackend;
-        // **A button for each offered share**, in a row of its own. The share is hidden where
-        // the GPU backend draws - see updateRenderScaleVisibility.
-        StackPanel& m_renderScaleRow;
-        RowCaption& m_renderScaleCaption;
-        std::array<Button*, AppContext::k_renderScalePercents.size()> m_renderScaleButtons{};
-        ScopedEventConnection m_backendSwitchConnection{};
         // The foot of the page, outside the box: the answer here is about the page as a whole,
         // so it stands where it can be seen rather than traveling with the options.
         StackPanel& m_footer;

@@ -84,9 +84,8 @@ it. PanelBase's slots are the arrangement for a flexible middle between bars tha
 
 **Every row reads as one line**, a caption and the options it names side by side. The captions
 stand in one box wide enough for the longest of them, so the options start at one left edge down
-the page. The backend and the share are rows of that shape, a button per choice, each button wearing
-a radio mark and the picked one the surface too: the two rows read alike, and the mark and the
-surface state the same answer.
+the page. GraphicsSettings uses this layout for the backend and render scale in both Settings
+and the scene menu. The selected tool button in each row is highlighted.
 
 **The Graphics section holds the backend row and, where the application offers one, the share
 row.** The backend row goes where the application named no GPU backend, and the share row goes

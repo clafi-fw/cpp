@@ -11,6 +11,7 @@ import ClaFi.Diagnostic.Benchmark;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.ComboBox;
+import ClaFi.Controls.Divider;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Label;
@@ -42,6 +43,28 @@ namespace MillScene_App
         constexpr std::array<std::optional<bool>, 3> k_lightningChoices{ std::nullopt, true, false };
 
         constexpr FixedSize k_canvasRadioSize{ 96.0f, 28.0f };
+
+        Button& addChoiceButton(StackPanel& row, const std::wstring_view caption, const bool illustrated)
+        {
+            return row.add<ToolButton>(Text{ caption }, HorizontalTextAnchor::Center, WordWrap::No,
+                illustrated ? VerticalTextAnchor::Top : VerticalTextAnchor::Center,
+                illustrated ? ButtonViewMode::TopCenterIcon : ButtonViewMode::TextLabel,
+                illustrated ? MinSize{ 80.0f, 70.0f } : MinSize{ 54.0f, 28.0f },
+                IconSize{ 36.0f }, Spacing{ 2.0f }, Padding{ 5.0f, 3.0f }, ShowSelectionOnSurface::Yes);
+        }
+
+        template<typename Pick>
+        void connectChoiceButton(Menu& menu, Button& button, StackPanel& row, Pick pick)
+        {
+            const auto select = [&row, pick]() {
+                pick();
+                row.invalidateChildrenStates();
+            };
+            button.onClick([&menu, select](ClickEvent& event) {
+                pickAndKeepMenuOpen(menu, event, select);
+            });
+            pickOnRightClick(menu, button, select);
+        }
 
         template<typename Base>
         class CanvasChoiceButton : public Base
@@ -419,8 +442,108 @@ namespace MillScene_App
         });
     }
 
-    void MillSceneForm::addLocalThemeLines(Menu& list, const std::size_t sceneIndex,
-        const std::size_t choiceIndex, const bool closeOnPick)
+    void MillSceneForm::buildSceneChoiceButtons(Menu& menu, const std::size_t sceneIndex)
+    {
+        PathArt::Scene& scene = sceneAt(sceneIndex);
+        const auto choices = scene.choices();
+        if (choices.empty())
+        {
+            return;
+        }
+        menu.setPadding(k_sceneOptionsPadding);
+        StackPanel* iconGroups = nullptr;
+        const auto addIconRow = [&](const std::wstring_view caption) -> StackPanel& {
+            if (!iconGroups)
+            {
+                iconGroups = &menu.addControl<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
+            }
+            else
+            {
+                iconGroups->add<Divider>(VerticalAlign::Fill);
+            }
+            StackPanel& group = iconGroups->add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
+            group.add<Label>(Text{ caption, L":" }, TextFormat{ InkGrade::Strong });
+            return group.add<StackPanel>(Orientation::Horizontal, Spacing{ 3.0f });
+        };
+        const auto addOptions = [&](StackPanel& row, const std::size_t index) {
+            const PathArt::SceneChoice& choice = choices[index];
+            const auto combined = choice.combinedViewSwitch;
+            const bool illustrated = !choice.optionIcons.empty();
+            for (std::size_t option = 0; option != choice.options.size(); ++option)
+            {
+                Button& item = addChoiceButton(row, choice.options[option], illustrated);
+                item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
+                if (illustrated)
+                {
+                    item.onDrawIcon([this, &scene, index, option](DrawIconEvent& event) {
+                        scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, option, m_sceneTime);
+                    });
+                }
+                item.onGetState([&scene, index, option, combined](GetStateEvent& event) {
+                    event.state.selected = (!combined || !scene.isSwitchOn(*combined)) && scene.chosenOption(index) == option;
+                });
+                connectChoiceButton(menu, item, row, [this, sceneIndex, index, option]() {
+                    pickOption(sceneIndex, index, option);
+                });
+            }
+            if (combined)
+            {
+                const std::size_t split = *combined;
+                Button& item = addChoiceButton(row, scene.switches()[split], illustrated);
+                item.tooltipText() = TooltipText{ scene.switchTooltip(split) };
+                item.onGetState([&scene, split](GetStateEvent& event) {
+                    event.state.selected = scene.isSwitchOn(split);
+                });
+                if (illustrated)
+                {
+                    item.onDrawIcon([this, &scene, index](DrawIconEvent& event) {
+                        const FloatRect bounds = event.iconRect();
+                        const float middle = bounds.center().y;
+                        scene.drawCanvasChoiceIcon(event.canvas(), { bounds.left, bounds.top, bounds.right, middle },
+                            index, 0, m_sceneTime);
+                        scene.drawCanvasChoiceIcon(event.canvas(), { bounds.left, middle, bounds.right, bounds.bottom },
+                            index, 1, m_sceneTime);
+                    });
+                }
+                connectChoiceButton(menu, item, row, [this, &scene, split]() {
+                    if (!scene.isSwitchOn(split))
+                    {
+                        toggleSceneSwitch(scene, split);
+                    }
+                });
+            }
+        };
+        for (std::size_t index = 0; index != choices.size(); ++index)
+        {
+            if (!choices[index].isLocalTheme && !choices[index].optionIcons.empty())
+            {
+                addOptions(addIconRow(choices[index].name), index);
+            }
+        }
+        for (std::size_t index = 0; index != choices.size(); ++index)
+        {
+            if (choices[index].isLocalTheme)
+            {
+                addLocalThemeOptions(menu, sceneIndex, index, addIconRow(choices[index].name));
+            }
+        }
+        if (iconGroups)
+        {
+            menu.addSeparator();
+        }
+        for (std::size_t index = 0; index != choices.size(); ++index)
+        {
+            if (!choices[index].isLocalTheme && choices[index].optionIcons.empty())
+            {
+                StackPanel& row = menu.addControl<StackPanel>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
+                row.add<Label>(Text{ choices[index].name, L":" }, TextFormat{ InkGrade::Strong }, VerticalAlign::Center);
+                addOptions(row, index);
+            }
+        }
+    }
+
+    void MillSceneForm::addLocalThemeOptions(Menu& list, const std::size_t sceneIndex,
+        const std::size_t choiceIndex, StackPanel& buttonRow)
     {
         PathArt::Scene& scene = sceneAt(sceneIndex);
         const PathArt::SceneChoice& choice = scene.choices()[choiceIndex];
@@ -446,23 +569,16 @@ namespace MillScene_App
                 *picked = option;
                 pickOption(sceneIndex, choiceIndex, option);
             };
-            MenuItem& item = list.add(
-                Text{ choice.options[option] },
-                IndicatorVisibility::Always,
-                IndicatorStyle::Radio,
-                MenuItem::OnGetState{ [picked, option](GetStateEvent& event) {
-                    event.state.selected = *picked == option;
-                } },
-                MenuItem::OnClick{ [&list, closeOnPick, pick](ClickEvent& event) {
-                    if (closeOnPick || event.control->state().selected)
-                    {
-                        pick();
-                        list.closeOnCommand(event);
-                        return;
-                    }
-                    pickAndKeepMenuOpen(list, event, pick);
-                } }
-            );
+            Button& item = addChoiceButton(buttonRow, choice.options[option], !choice.optionIcons.empty());
+            if (option < choice.optionIcons.size() && choice.optionIcons[option])
+            {
+                item.onDrawIcon([icon = choice.optionIcons[option]](DrawIconEvent& event) {
+                    icon(event.canvas(), event.iconRect());
+                });
+            }
+            item.onGetState([picked, option](GetStateEvent& event) {
+                event.state.selected = *picked == option;
+            });
             item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
             item.onHoverEnter([preview, option](HoverEnterEvent&) {
                 preview(option);
@@ -470,7 +586,7 @@ namespace MillScene_App
             item.onHoverLeave([picked, preview](HoverLeaveEvent&) {
                 preview(*picked);
             });
-            pickOnRightClick(list, item, pick);
+            connectChoiceButton(list, item, buttonRow, pick);
         }
     }
 
@@ -502,7 +618,7 @@ namespace MillScene_App
                 MenuItem::OnClick{ [&list, pick](ClickEvent& event) {
                     if (event.control->state().selected)
                     {
-                        event.closeForm();
+                        event.stopPropagation();
                         return;
                     }
                     pickAndKeepMenuOpen(list, event, pick);

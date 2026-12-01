@@ -252,34 +252,43 @@ scene.wearTheme(themeIndex);</code></pre>
             the shell they exchange flashes, then swim home to the others' greeting. The family
             drifts together before the story begins again.
             <code>--scene Balloons</code> follows hot-air balloons over a valley at daybreak.</p>
-            <p><code>--scene "High Wire"</code> opens a city avenue at sunset. Find <strong>Theme</strong>
-            in the scene options or the canvas context menu. Hover over <strong>Sunset</strong> or
+            <p>Right-click the canvas to open the current scene's options. For example,
+            <strong>Earth options</strong> opens the globe's looks. Mill and Chase have separate
+            <strong>Theme</strong> and <strong>Weather effects</strong> submenus.</p>
+            <p><code>--scene "High Wire"</code> opens a city avenue at sunset. Open
+            <strong>High Wire options</strong> in the canvas context menu or the dropdown on the scene tile.
+            Under <strong>Theme</strong>, hover over <strong>Sunset</strong> or
             <strong>Night</strong> to preview it on both cameras. Click to save the theme, or move away
             to return to the current pick. To open or render the night view from the command line,
             add <code>--theme Night</code>. <strong>She</strong>, the
             default camera position, shows the tightrope walker above the traffic. <strong>They</strong>
-            gives a closer view of pedestrians and traffic at the crosswalk. Switch cameras in the scene
-            options or with the button at the upper left of the canvas. The rooftop view zooms toward
+            gives a closer view of pedestrians and traffic at the crosswalk. The top row of the scene
+            options has three camera buttons, <strong>She</strong>, <strong>They</strong>, and
+            <strong>Both</strong>, beside the two theme buttons, <strong>Sunset</strong> and <strong>Night</strong>.
+            You can also switch cameras with the button at the upper left of the canvas. The rooftop view zooms toward
             the crosswalk as the street camera fades in. Switching back reverses both effects together.
             On the rooftops the button shows
             <strong>They</strong> beneath two pedestrians on glowing crosswalk stripes. At street level it
             shows <strong>She</strong> beneath the tightrope walker. Double-clicking the camera button switches views once.
-            Check <strong>Both</strong> beneath the button to watch the walker above the street at the same
+            Select <strong>Both</strong> in the menu or check it beneath the canvas button to watch the walker above the street at the same
             instant. Each view has a button in its upper-left corner. <strong>She</strong> shows the
             tightrope walker and <strong>They</strong> shows the pedestrians on the crosswalk.
             Click either button to open that view full size, or clear the checkbox to return to your previous camera.
-            Under <strong>Camera sway</strong> in the scene
-            options, choose Off for a steady view or Low, Medium, or High for increasing camera
+            In the <strong>Camera sway</strong> row below the divider, choose Off for a steady view
+            or Low, Medium, or High for increasing camera
             motion. The default is Medium.</p>
             <p>Set <code>SceneChoice::tooltip</code> to show a shared hint, or supply individual hints in <code>optionTooltips</code>.
             Set <code>SceneChoice::isLocalTheme</code> on the choice whose options name the themes accepted by
-            <code>wearLocalTheme()</code>. MillScene also offers this choice in the canvas context menu.
+            <code>wearLocalTheme()</code>. MillScene includes this choice in the scene's options submenu.
             Set <code>SceneChoice::showOnCanvas</code> to offer its options on the canvas as well.
             A choice with two options can supply a drawing for each in <code>optionIcons</code>.
             MillScene then shows one button with the destination's caption and tooltip. It draws the option's
             icon by default. Override <code>Scene::drawCanvasChoiceIcon</code> to draw it from scene state and time.
             When both options are visible in stacked panes, return their readout colors in option order from
-            <code>Scene::canvasChoicePanes</code> to give each pane its own button.</p>
+            <code>Scene::canvasChoicePanes</code> to give each pane its own button.
+            Set <code>SceneChoice::combinedViewSwitch</code> to the index in <code>Scene::switches()</code>
+            that shows both views. MillScene adds it as the last tool button in the group. Selecting
+            either single view must turn that switch off in <code>chooseOption()</code>.</p>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>. Override <code>Scene::showsSwitchOnCanvas(index)</code>
             to offer the switch as a checkbox beneath the canvas choices.</p>
@@ -291,7 +300,8 @@ scene.wearTheme(themeIndex);</code></pre>
             percent of the panel's pixels and scales the result to the panel. The
             <strong>pix</strong> reading shows the resolution the scene is drawn at. The setting is
             shown on the CPU backend alone, since the GPU backend draws at the window's pixels. The
-            same percentages stand on the scene's context menu.</p>
+            <strong>Graphics</strong> submenu in the scene's context menu uses the same rows of
+            tool buttons as Settings. Clicking the active choice keeps the menu open.</p>
         </main>
         <div class="page-end">
             <a class="manuals-link" href="index.html">All manuals</a>

@@ -72,6 +72,12 @@ namespace ClaFi
 
     namespace
     {
+        class RowCaption : public Label
+        {
+        public:
+            RowCaption(const CreateParams&, std::wstring_view caption);
+        };
+
         enum class FolderDisplayPurpose
         {
             ToDisplay,
@@ -110,9 +116,7 @@ namespace ClaFi
     // The box the percent is written in - wide enough for the widest of them, so the slot's left
     // edge holds still while the number under the pointer changes.
     constexpr float k_readoutWidth{ 44.0f };
-    // **The box each option's button is stated in**, wide enough for the radio mark, its gap and
-    // the longest word or number, so a row reads as a run of equal choices.
-    constexpr float k_optionButtonWidth{ 70.0f };
+    constexpr float k_graphicsButtonWidth{ 54.0f };
     // **The slot is stated, not filled.** A lane hands every item the width it measured and only a
     // FlexSpacer takes what is over - see Control::fillsLane - so this is what the row comes to,
     // and it is stated to leave the row about as wide as the themes above it are capped at.
@@ -350,7 +354,7 @@ namespace ClaFi
         form().followScale();
     }
 
-    SettingsPage::RowCaption::RowCaption(const CreateParams& params,
+    RowCaption::RowCaption(const CreateParams& params,
         const std::wstring_view caption)
         :
         Label{
@@ -363,6 +367,129 @@ namespace ClaFi
             VerticalTextAnchor::Center
         }
     {
+    }
+
+    GraphicsSettings::GraphicsSettings(const CreateParams& params, AppMenuPage* anchors)
+        : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing }, Padding{ 0.0f } }
+    {
+        AppContext& context = appContext();
+        const auto addButton = [anchors](StackPanel& row, Text text, auto selected, auto pick) -> ToolButton& {
+            ToolButton& button = row.add<ToolButton>(
+                std::move(text), ButtonViewMode::TextLabel, ShowSelectionOnSurface::Yes,
+                MinSize{ k_graphicsButtonWidth, 0.0f }, MaxSize{ k_graphicsButtonWidth, k_maxFloat },
+                HorizontalTextAnchor::Center, VerticalTextAnchor::Center, VerticalAlign::Center
+            );
+            button.onGetState([selected](GetStateEvent& event) {
+                event.state.selected = selected();
+            });
+            const auto select = [selected, pick](ClickEventBase& event) {
+                event.stopPropagation();
+                if (!selected())
+                {
+                    pick();
+                }
+            };
+            button.onClick([select](ClickEvent& event) {
+                select(event);
+            });
+            if (!anchors)
+            {
+                button.onContextPopup([select](ContextPopupEvent& event) {
+                    if (event.mousePos)
+                    {
+                        select(event);
+                    }
+                });
+            }
+            return button;
+        };
+
+        StackPanel& backend = add<StackPanel>(Orientation::Horizontal, Spacing{ k_captionSpacing });
+        StackPanel& scale = add<StackPanel>(Orientation::Horizontal, Spacing{ k_captionSpacing });
+        backend.setVisible(context.gpuAvailable());
+        scale.setVisible(context.renderScale() && !context.usingGpu());
+        if (context.gpuAvailable())
+        {
+            backend.add<RowCaption>(L"Backend:");
+            for (const BackendChoice choice : { BackendChoice::Gpu, BackendChoice::Cpu })
+            {
+                const bool gpu = choice == BackendChoice::Gpu;
+                ToolButton& button = addButton(backend, Text{ gpu ? L"GPU" : L"CPU" },
+                    [&context, gpu]() {
+                        return context.usingGpu() == gpu;
+                    },
+                    [&context, choice]() {
+                        context.backendChoice()->set(choice);
+                    });
+                button.onAdjustTooltip([this, anchors, gpu](AdjustTooltipEvent& event) {
+                    if (!anchors)
+                    {
+                        const FloatRect bounds = boundsInForm();
+                        const float gap = event.scale(6.0f);
+                        event.anchorRect.left = bounds.left - gap;
+                        event.anchorRect.right = bounds.right + gap;
+                        event.placement = TooltipPlacement::Right;
+                    }
+                    event.header.caption = Text{ L"Backend" };
+                    if (gpu)
+                    {
+                        event.text << L"Use hardware-accelerated rendering on your graphics card." << k_endLine;
+                        event.text << L"Supports subpixel text antialiasing.";
+                    }
+                    else
+                    {
+                        event.text << L"Use software rendering on your processor." << k_endLine;
+                        event.text << L"Subpixel text antialiasing is not supported.";
+                    }
+                });
+                if (anchors && gpu == context.usingGpu())
+                {
+                    anchors->anchorOption(L"graphics-backend", button);
+                }
+            }
+            m_backendSwitchConnection = ScopedEventConnection{ context.events().connect<BackendSwitchEvent>(
+                [&context, &backend, &scale](BackendSwitchEvent&) {
+                    backend.invalidateChildrenStates();
+                    scale.setVisible(context.renderScale() && !context.usingGpu());
+                }) };
+        }
+        if (auto* renderScale = context.renderScale())
+        {
+            scale.add<RowCaption>(L"Render scale:");
+            for (const int percent : AppContext::k_renderScalePercents)
+            {
+                ToolButton& button = addButton(scale, Text{ std::format(L"{}%", percent) },
+                    [&context, percent]() {
+                        return context.renderScalePercent() == percent;
+                    },
+                    [renderScale, percent]() {
+                        renderScale->set(percent);
+                    });
+                button.onAdjustTooltip([percent](AdjustTooltipEvent& event) {
+                    event.header.caption = Text{ L"Render scale" };
+                    if (percent == 100)
+                    {
+                        event.text << L"Draw the scene at the window's pixels.";
+                    }
+                    else
+                    {
+                        event.text << L"Draw the scene at " << percent
+                            << L"% of the window's pixels, then scale it to the window.";
+                    }
+                });
+            }
+            m_renderScaleConnection = ScopedEventConnection{ renderScale->connectEvent([&scale](Dom::ChangeEvent&) {
+                scale.invalidateChildrenStates();
+            }) };
+            if (anchors)
+            {
+                anchors->anchorOption(L"render-scale", scale);
+                if (!context.gpuAvailable())
+                {
+                    anchors->anchorOption(L"graphics-backend", scale);
+                }
+            }
+        }
     }
 
     SettingsPage::SettingsPage(const CreateParams& params, ThemesManager& themes,
@@ -478,41 +605,6 @@ namespace ClaFi
             TooltipText{ L"Show the focus ring even when using the mouse, instead of only during keyboard navigation." },
             Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
         ) },
-        m_performanceSection{ m_options.addSection(L"Graphics") },
-        m_performanceGroup{ m_performanceSection.body() },
-        // **A caption and a button for each backend**, as the rows above state theirs.
-        m_backendRow{ m_performanceGroup.add<StackPanel>(
-            Orientation::Horizontal,
-            Spacing{ k_captionSpacing }
-        ) },
-        m_backendCaption{ m_backendRow.add<RowCaption>(L"Backend:") },
-        m_gpuBackend{ m_backendRow.add<Button>(
-            Text{ L"GPU" },
-            MinSize{ k_optionButtonWidth, 0.0f },
-            MaxSize{ k_optionButtonWidth, k_maxFloat },
-            IndicatorVisibility::Always,
-            IndicatorStyle::Radio,
-            ShowSelectionOnSurface::Yes,
-            VerticalAlign::Center,
-            HorizontalTextAnchor::Center
-        ) },
-        m_cpuBackend{ m_backendRow.add<Button>(
-            Text{ L"CPU" },
-            MinSize{ k_optionButtonWidth, 0.0f },
-            MaxSize{ k_optionButtonWidth, k_maxFloat },
-            IndicatorVisibility::Always,
-            IndicatorStyle::Radio,
-            ShowSelectionOnSurface::Yes,
-            VerticalAlign::Center,
-            HorizontalTextAnchor::Center
-        ) },
-        // **A caption and a button for each offered share**, in a row of its own. The row is
-        // hidden where the GPU backend draws - see updateRenderScaleVisibility.
-        m_renderScaleRow{ m_performanceGroup.add<StackPanel>(
-            Orientation::Horizontal,
-            Spacing{ k_captionSpacing }
-        ) },
-        m_renderScaleCaption{ m_renderScaleRow.add<RowCaption>(L"Render scale:") },
         m_footer{ createBottomBar<StackPanel>(
             Orientation::Vertical,
             Padding{ k_pagePadding },
@@ -581,125 +673,10 @@ namespace ClaFi
             m_alwaysShowFocus.invalidateState();
         });
 
-        // **The answer is written, not acted on here.** The node carries it to the context, which
-        // states the backend and tells every window - see AppContext::stateBackend - the same
-        // path a color mode travels.
-        m_gpuBackend.onGetState([this](GetStateEvent& event) {
-            event.state.selected = appContext().usingGpu();
-        });
-        m_gpuBackend.onClick([this](ClickEvent& event) {
-            if (appContext().usingGpu())
-            {
-                event.closeForm();
-                return;
-            }
-            appContext().backendChoice()->set(BackendChoice::Gpu);
-            m_gpuBackend.invalidateState();
-            m_cpuBackend.invalidateState();
-        });
-        m_cpuBackend.onGetState([this](GetStateEvent& event) {
-            event.state.selected = !appContext().usingGpu();
-        });
-        m_cpuBackend.onClick([this](ClickEvent& event) {
-            if (!appContext().usingGpu())
-            {
-                event.closeForm();
-                return;
-            }
-            appContext().backendChoice()->set(BackendChoice::Cpu);
-            m_gpuBackend.invalidateState();
-            m_cpuBackend.invalidateState();
-        });
-        // **The two draw text differently**, and the choice is visible in it: the card antialiases
-        // a glyph's edge across the color of the pixel, the CPU across its brightness alone.
-        m_gpuBackend.onAdjustTooltip([](AdjustTooltipEvent& event) {
-            event.header.caption = Text{ L"Backend" };
-            event.text << L"Use hardware-accelerated rendering on your graphics card." << k_endLine;
-            event.text << L"Supports subpixel text antialiasing.";
-        });
-        m_cpuBackend.onAdjustTooltip([](AdjustTooltipEvent& event) {
-            event.header.caption = Text{ L"Backend" };
-            event.text << L"Use software rendering on your processor." << k_endLine;
-            event.text << L"Subpixel text antialiasing is not supported.";
-        });
-
-        // **A button for each offered share**, the picked one wearing the surface. The answer is
-        // written to the node the context reads, so the next frame is drawn at it - the window
-        // already open needs no restart.
-        if (appContext().renderScale())
+        if (appContext().gpuAvailable() || appContext().renderScale())
         {
-            for (std::size_t index = 0; index != AppContext::k_renderScalePercents.size(); ++index)
-            {
-                const int percent = AppContext::k_renderScalePercents[index];
-                Button& button = m_renderScaleRow.add<Button>(
-                    Text{ std::format(L"{}%", percent) },
-                    Tag{ percent },
-                    MinSize{ k_optionButtonWidth, 0.0f },
-                    MaxSize{ k_optionButtonWidth, k_maxFloat },
-                    IndicatorVisibility::Always,
-                    IndicatorStyle::Radio,
-                    ShowSelectionOnSurface::Yes,
-                    VerticalAlign::Center,
-                    HorizontalTextAnchor::Center
-                );
-                button.onGetState([this](GetStateEvent& event) {
-                    event.state.selected =
-                        event.control.tag<int>() == appContext().renderScalePercent();
-                });
-                button.onClick([this](ClickEvent& event) {
-                    if (event.control->tag<int>() == appContext().renderScalePercent())
-                    {
-                        return;
-                    }
-                    appContext().renderScale()->set(event.control->tag<int>());
-                    for (Button* each : m_renderScaleButtons)
-                    {
-                        each->invalidateState();
-                    }
-                });
-                button.onAdjustTooltip([percent](AdjustTooltipEvent& event) {
-                    event.header.caption = Text{ L"Render scale" };
-                    if (percent >= 100)
-                    {
-                        event.text << L"Draw the scene at the window's pixels.";
-                    }
-                    else
-                    {
-                        event.text << L"Draw the scene at " << percent
-                            << L"% of the window's pixels, then scale it to the window.";
-                    }
-                });
-                m_renderScaleButtons[index] = &button;
-            }
-            m_options.anchorOption(L"render-scale", m_renderScaleRow);
+            m_options.addGroup(L"Graphics").add<GraphicsSettings>(&m_options);
         }
-
-        // **The section goes, not a choice disabled in it**: an application that named no GPU
-        // backend has one way to draw, so the backend row goes and the section stands for the
-        // render scale alone. With neither row to show, the section goes too.
-        if (!appContext().gpuAvailable())
-        {
-            m_backendRow.setVisible(false);
-            if (appContext().renderScale())
-            {
-                m_options.anchorOption(L"graphics-backend", m_renderScaleRow);
-            }
-            else
-            {
-                m_performanceSection.setVisible(false);
-            }
-        }
-        else
-        {
-            m_options.anchorOption(L"graphics-backend",
-                appContext().usingGpu() ? m_gpuBackend : m_cpuBackend);
-        }
-        updateRenderScaleVisibility();
-        m_backendSwitchConnection = ScopedEventConnection{
-            appContext().events().connect<BackendSwitchEvent>(
-                [this](BackendSwitchEvent&) {
-                    updateRenderScaleVisibility();
-                }) };
 
         // Under the common options, so those stand in one place in every application.
         for (const AppMenuPageBuilder& build : mutableAppSettings())
@@ -783,14 +760,6 @@ namespace ClaFi
         reading << appContext().scalePercent() << L'%';
         m_scaleReadout.text() = std::move(reading);
         m_scaleReadout.invalidate();
-    }
-
-    // **The row belongs to the CPU backend.** The GPU backend draws at the window's pixels, so a
-    // share stated while it is the one drawing would be a promise nothing keeps.
-    void SettingsPage::updateRenderScaleVisibility()
-    {
-        const bool shown = appContext().renderScale() != nullptr && !appContext().usingGpu();
-        m_renderScaleRow.setVisible(shown);
     }
 
 #if CLAFI_TEXT_MOVING
