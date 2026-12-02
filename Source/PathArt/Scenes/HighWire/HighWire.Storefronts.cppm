@@ -32,7 +32,7 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export inline constexpr std::array k_shops{
-        Shop{ ShopKind::Coffee, 0xFF695538, 0xFFDCBF96, 0xFFE8B870 },
+        Shop{ ShopKind::Coffee, 0xFF695538, 0xFFE1A299, 0xFFE8B870 },
         Shop{ ShopKind::Records, 0xFF3B6254, 0xFF9BD2BD, 0xFF75D7B5 },
         Shop{ ShopKind::IceCream, 0xFF6F4D5B, 0xFFE6B4C8, 0xFFF6A4C8 },
         Shop{ ShopKind::Glasses, 0xFF455A74, 0xFFA7C7ED, 0xFF8FC5FF }
