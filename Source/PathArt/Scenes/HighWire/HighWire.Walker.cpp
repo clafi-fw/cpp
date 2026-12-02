@@ -718,12 +718,12 @@ namespace ClaFi::PathArt::HighWire
         addSpan(std::min(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), wire.leftDeflection);
         addSpan(std::max(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), 0);
         addSpan(wire.rightAnchor.x, wire.rightDeflection);
-        strokeShape(world, cable, SolidColor{ theme == HighWireTheme::Night ? 0xFF9BAAC7 : 0xFF544044 }, wire.thickness);
+        strokeShape(world, cable, SolidColor{ theme == HighWireTheme::Night ? 0xFF11162D : 0xFF544044 }, wire.thickness);
 
-        drawWalkerFigure(world.within(Matrix3x2::Scale(direction, 1)), pass, pose, seconds, angle, theme,
-            [&](const float x) {
-                return worldHeight(direction * x);
-            });
+        const auto topOfWire = [&](const float x) {
+            return worldHeight(direction * x) - .5f * wire.thickness;
+        };
+        drawWalkerFigure(world.within(Matrix3x2::Scale(direction, 1)), pass, pose, seconds, angle, theme, topOfWire);
     }
 
     void drawRooftopsIcon(Canvas& canvas, const FloatRect& bounds)
