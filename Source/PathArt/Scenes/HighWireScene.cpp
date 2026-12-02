@@ -4238,6 +4238,9 @@ namespace ClaFi::PathArt
             const auto cubic = [&](FloatPoint a, FloatPoint b, FloatPoint c, FloatPoint d, float t) {
                 return mix(quad(a, b, c, t), quad(b, c, d, t), t);
             };
+            const float billow = smoothStep(.15f, .85f, .5f - .5f * std::cos(angle));
+            const float gustEnvelope = .5f + .5f * std::sin(.5f * angle + 1.7f);
+            const float waveAmplitude = billow * (4.2f + 2.0f * gustEnvelope);
             const auto leftEdgeBase = [&](float v) {
                 if (v < .24f)
                 {
@@ -4247,19 +4250,15 @@ namespace ClaFi::PathArt
                 {
                     return quad({ -14, -70 }, { -21, -52 }, { -31, -41 }, (v - .24f) / .43f);
                 }
-                if (v < .86f)
-                {
-                    return cubic({ -31, -41 }, { -38, -35 }, { -38, -39 }, { -47, -37 }, (v - .67f) / .19f);
-                }
-                return quad({ -47, -37 }, { -50, -30 }, { -56, -28 }, (v - .86f) / .14f);
+                const FloatPoint relaxed = quad({ -31, -41 }, { -39, -32.2f }, { -56, -28 }, (v - .67f) / .33f);
+                const FloatPoint raised = v < .86f
+                    ? cubic({ -31, -41 }, { -38, -35 }, { -38, -39 }, { -47, -37 }, (v - .67f) / .19f)
+                    : quad({ -47, -37 }, { -50, -30 }, { -56, -28 }, (v - .86f) / .14f);
+                return mix(relaxed, raised, billow);
             };
-            // The travelling phase stays; only the bulge's amplitude breathes.
             const auto leftEdge = [&](float v) {
                 const FloatPoint base = leftEdgeBase(v);
-                const float breath = smoothStep(.15f, .85f, .5f - .5f * std::cos(1.0f * angle));
-                const float gustEnvelope = .5f + .5f * std::sin(.5f * angle + 1.7f);
-                const float amplitude = -.5f + 1.5f * breath;
-                const float wave = amplitude * (4.2f + 2.0f * gustEnvelope) *
+                const float wave = waveAmplitude *
                     std::sin(std::numbers::pi_v<float> * v) *
                     std::sin(2.0f * std::numbers::pi_v<float> * v - 1.75f * angle + .6f);
                 return base + FloatPoint{ .2f * wave, -wave };
