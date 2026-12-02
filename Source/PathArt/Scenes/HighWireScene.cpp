@@ -4489,11 +4489,16 @@ namespace ClaFi::PathArt
                 fillShape(torso, underside, SolidColor{ liningColor });
             }
 
-            // The pale stroke across the bodice.
-            PixelPath light;
-            light.moveTo(bodiceAt(5 * std::cos(yaw), -112));
-            light.quadTo(bodiceAt(13 * std::cos(yaw), -105), bodiceAt(9.8f * std::cos(yaw), -99));
-            strokeShape(torso, light, SolidColor{ fabric.stitching }, .75f);
+            // The front stitching slips out of sight just past either profile.
+            const float facingViewer = std::sin(yaw);
+            const Color stitching = fabric.stitching.faded(smoothStep(-.2f, 0, facingViewer));
+            if (stitching.alpha != 0)
+            {
+                PixelPath stripe;
+                stripe.moveTo(bodiceAt(5 * heading, -112));
+                stripe.quadTo(bodiceAt(13 * heading, -105), bodiceAt(9.8f * heading, -99));
+                strokeShape(torso, stripe, SolidColor{ stitching }, .75f);
+            }
         }
 
         void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
