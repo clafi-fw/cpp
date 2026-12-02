@@ -1,6 +1,3 @@
-module;
-#include "../../Y-Core/System/Switches.h"
-
 module ClaFi.Controls.Menu;
 
 import ClaFi.Controls.Base.ButtonBase;
@@ -82,9 +79,6 @@ namespace ClaFi::Controls
                 m_shortcutText,
                 { verticalTextAnchor(), HorizontalTextAnchor::Right },
                 nullptr,
-#if CLAFI_TEXT_MOVING
-                textRenderMode(),
-#endif
                 false,
                 textFormat()
             );

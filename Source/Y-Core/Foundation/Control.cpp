@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 module ClaFi.Core.Foundation;
 
 import :Form;
@@ -2000,37 +1997,6 @@ namespace ClaFi
         emitEvent(event);
     }
 
-#if CLAFI_TEXT_MOVING
-    TextRenderMode Control::textRenderMode() const
-    {
-        // Keyed on whether the control moves, not on whether it is interactive. Taking input was
-        // the wrong question: a check box responds to the pointer without its label ever leaving
-        // the pixel it was laid out on, and asking it to give up snapping, grid fit and subpixel
-        // antialiasing bought nothing and cost it every bit of crispness.
-        if (!allowZAnimation())
-            return TextRenderMode::Static;
-
-        // Movable at rest rather than Static, so the antialiasing mode is a property of the control
-        // and not of the moment. Text that fell back to subpixel while still would show its color
-        // fringes appear and vanish as the pointer crossed it - a change with no meaning behind it,
-        // at rest, where no movement covers it.
-        //
-        // Moving is the expensive answer - outlines rebuilt from beziers, no glyph cache - so it is
-        // held to the one control actually engaged. Given for the whole of a hover rather than only
-        // while the scale is in flight: full hover is the far end of the movement, not a state
-        // outside it, and a control sits there for as long as the pointer does. Dropping it there
-        // would put a rasterizer change at the one moment nothing else is moving to cover it, which
-        // is the artefact this whole path exists to avoid.
-        //
-        // What that leaves is two handovers per hover, both at zero, where the movement is just
-        // starting or has just ended. Everything a glyph's raster could depend on beyond the
-        // rasterizer itself - snapping, grid fit, antialiasing - is already the same on both sides
-        // of them.
-        return (hotFactor() > 0.0f || pressedFactor() > 0.0f)
-            ? TextRenderMode::Moving
-            : TextRenderMode::Movable;
-    }
-#endif
 
     FloatRect Control::textBounds(const FormContext& formContext, const FloatRect& itemRect) const
     {
@@ -2106,9 +2072,6 @@ namespace ClaFi
             text,
             textAnchor(),
             editProps(),
-#if CLAFI_TEXT_MOVING
-            textRenderMode(),
-#endif
             wordWrap(),
             textFormat()
         );
@@ -2749,11 +2712,6 @@ namespace ClaFi
         AdjustTextEvent event{ formContext, *this, text, phase };
         adjustText(event);
         return event.result();
-    }
-
-    FloatPoint Control::pressOrigin(const PaintEvent& event) const
-    {
-        return event.center();
     }
 
     void Control::announceControlsDeleted(Control& container, Control* ancestors)

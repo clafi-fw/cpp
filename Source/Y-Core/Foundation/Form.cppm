@@ -1,6 +1,5 @@
 module;
 #include "../System/EventBindings.h"
-#include "../System/Switches.h"
 
 export module ClaFi.Core.Foundation :Form;
 
@@ -527,9 +526,6 @@ namespace ClaFi
         // The focused control's chain re-reads its state, to the root form, where that control
         // stands in this form.
         void invalidateFocusedState();
-#if CLAFI_TEXT_MOVING
-        void zAnimationSwitched(ZAnimationSwitchEvent&);
-#endif
         // The control tree, painted in whatever the application is wearing - over the image it is
         // crossing from while it is between two themes. See the definition.
         void paintContent(const FloatRect& dirtyRect, const Graphics::PixelPath* contentClip);
@@ -665,9 +661,6 @@ namespace ClaFi
         ScopedEventConnection m_inputSwitchConnection;
         ScopedEventConnection m_focusVisibilitySwitchConnection;
         ScopedEventConnection m_stylesEditConnection;
-#if CLAFI_TEXT_MOVING
-        ScopedEventConnection m_zAnimationSwitchConnection;
-#endif
         // The application has moved to another backend and this form has not taken it yet.
         bool m_backendPending{ false };
 

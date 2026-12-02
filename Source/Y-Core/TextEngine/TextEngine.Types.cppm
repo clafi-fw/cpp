@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 export module ClaFi.Core.TextEngine.Types;
 
 import ClaFi.Core.Context.DrawIconEvent;
@@ -253,15 +250,6 @@ namespace ClaFi
     // How wide the fade of a line running that far past the edge is.
     export [[nodiscard]] constexpr float lineFadeSpan(float overrun, float fadeWidth);
 
-#if CLAFI_TEXT_MOVING
-    // What a control's text has to survive, stated as three cases. See TextEngine-Types
-    export enum class TextRenderMode
-    {
-        Static,
-        Movable,
-        Moving
-    };
-#endif
 
     template<typename Value>
     constexpr const Value* TextStyle::stated(std::optional<Value> TextStyle::* field) const

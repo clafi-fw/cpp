@@ -1087,10 +1087,7 @@ namespace ClaFi::Graphics
 
     void Canvas::stagingDraw(const FloatRect& requestedRect, const StagingDrawFunc& drawFunc)
     {
-        // The buffer has to cover both the rect that was asked for and the rect the transform maps
-        // it to. Covering only the latter would clip a caller that has not been taught to map its
-        // own coordinates yet, and the union costs nothing while the animation only ever shrinks -
-        // the mapped rect is then inside the requested one and the union is the requested one.
+        // Staging callers can draw in either canvas or transformed coordinates.
         FloatRect stagedRect = requestedRect;
         stagedRect.unionWith(m_transform.mapRect(requestedRect));
 

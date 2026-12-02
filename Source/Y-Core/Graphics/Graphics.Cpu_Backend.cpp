@@ -1,6 +1,5 @@
 module;
 #include <immintrin.h>
-#include "../System/Switches.h"
 module ClaFi.Core.Graphics.Cpu.Canvas;
 
 import ClaFi.Core.Graphics.Cpu_Painter_Circle;
@@ -412,13 +411,6 @@ namespace ClaFi::Graphics::Cpu
         }
     }
 
-#if CLAFI_TEXT_MOVING
-    TextAntialiasToken CpuBackend::beginTextRaster(const TextRasterizationParams& params)
-    {
-        m_snapTextOrigins = params.snapOrigins;
-        return {};
-    }
-#endif
 
     PixelView CpuBackend::stagingView(const FloatRect& requestedRect)
     {

@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 export module ClaFi.Core.Graphics.Types;
 
 export import :PixelView;
@@ -25,42 +22,6 @@ namespace ClaFi::Graphics
         Direct2D
     };
 
-#if CLAFI_TEXT_MOVING
-    // How a glyph's coverage is computed. See Graphics-Types
-    export enum class TextRasterizationMode
-    {
-        Cached,
-        Outline
-    };
-
-    // Whether coverage is computed per color channel or once for the pixel.
-    export enum class TextAntialiasingMode
-    {
-        Subpixel,
-        Grayscale
-    };
-
-    // Everything about rasterizing a run of text that a backend has to be told. See Graphics-Types
-    export struct TextRasterizationParams
-    {
-        TextAntialiasingMode antialias{ TextAntialiasingMode::Subpixel };
-        // Fit the glyph outlines to the pixel grid. Crisper, at the cost of the shape depending on
-        // sub pixel position.
-        bool gridFit{ true };
-        // Put each run's baseline origin on a whole device pixel.
-        bool snapOrigins{ true };
-        // The platform's contrast boost, which thickens light glyphs on a dark ground. Off makes a
-        // cached run weigh the same as an outlined one.
-        bool enhancedContrast{ true };
-        TextRasterizationMode rasterizationMode{ TextRasterizationMode::Cached };
-
-        bool operator==(const TextRasterizationParams&) const = default;
-    };
-
-    // Opaque stand-in for a backend's own text antialiasing mode. Only the backend that produced
-    // one may interpret it.
-    export using TextAntialiasToken = std::uint32_t;
-#endif
 
     // How a stroke ends.
     export enum class StrokeCap {
@@ -301,10 +262,7 @@ namespace ClaFi::Graphics
                 b * o.e + d * o.f + f
             };
         }
-        // Maps a rect by its two opposite corners. That is exact while the matrix has no rotation
-        // and no shear - true of a scale about an origin, which is all the press animation produces.
-        // Under a rotation this yields the bounding box rather than the rotated shape, so anything
-        // that has to survive a rotation belongs in a path, not a rect.
+        // Maps an axis-aligned rectangle under translation and scaling.
         [[nodiscard]] FloatRect mapRect(const FloatRect& rect) const
         {
             FloatPoint topLeft = transform({ rect.left, rect.top });
@@ -522,17 +480,6 @@ namespace ClaFi::Graphics
         virtual void* getNativeRenderTarget() const = 0;
         virtual void* getNativeBrush(const Brush& brush) = 0;
 
-#if CLAFI_TEXT_MOVING
-        // Rasterize text this way until the scope is closed. Returns what the antialiasing mode was
-        // so the caller can hand it straight back. The token is the backend's own value rather than
-        // anything this header names, so restoring cannot flatten a mode the shared code has no
-        // word for. Use ScopedTextRaster rather than pairing these by hand.
-        [[nodiscard]] virtual TextAntialiasToken beginTextRaster(const TextRasterizationParams&) = 0;
-        virtual void endTextRaster(TextAntialiasToken) = 0;
-        // The snapOrigins of the params currently in force. Read per glyph run, deep inside the
-        // platform's own draw callback, which is too far from the caller to be passed a flag.
-        [[nodiscard]] virtual bool snapTextOrigins() const = 0;
-#endif
 
         // Transforms
         virtual void setTransform(const Matrix3x2& matrix) = 0;
@@ -572,28 +519,5 @@ namespace ClaFi::Graphics
         virtual void drawPath(const PixelPath& path, std::span<const PathDrawLayer> layers, const Matrix3x2* transform = nullptr) = 0;
     };
 
-#if CLAFI_TEXT_MOVING
-    // Names the raster params one text run wants. See Graphics-Types
-    export class ScopedTextRaster
-    {
-    public:
-        // Both bodies stay in the interface: one guard is built per text run, so with a screen
-        // full of labels this runs hundreds of times a frame.
-        ScopedTextRaster(IBackend& backend, const TextRasterizationParams& params)
-            : m_backend{ &backend }
-            , m_restoreTo{ backend.beginTextRaster(params) }
-        {
-        }
-        ~ScopedTextRaster()
-        {
-            m_backend->endTextRaster(m_restoreTo);
-        }
-        ScopedTextRaster(const ScopedTextRaster&) = delete;
-        ScopedTextRaster& operator=(const ScopedTextRaster&) = delete;
-    private:
-        IBackend* m_backend;
-        TextAntialiasToken m_restoreTo;
-    };
-#endif
 
 }

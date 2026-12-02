@@ -1,6 +1,3 @@
-module;
-#include "../Y-Core/System/Switches.h"
-
 module ClaFi.App.Settings;
 
 import ClaFi.App.ThemePick;
@@ -64,11 +61,6 @@ namespace ClaFi
     // The two ways between a percent and a point along the scale slot. See the definitions
     [[nodiscard]] static int percentAt(float position);
     [[nodiscard]] static float positionOf(int percent);
-#if CLAFI_TEXT_MOVING
-    // The two ways between a Z animation amount and a point along its slot.
-    [[nodiscard]] static float amountAt(float position);
-    [[nodiscard]] static float positionOfAmount(float amount);
-#endif
 
     namespace
     {
@@ -122,10 +114,6 @@ namespace ClaFi
     // and it is stated to leave the row about as wide as the themes above it are capped at.
     constexpr float k_sliderWidth{ 250.0f };
 
-#if CLAFI_TEXT_MOVING
-    // One unit of the Z-Hover slot is a hundredth of the amount.
-    constexpr float k_zAnimationSteps{ 100.0f };
-#endif
 
     // SettingsPage
 
@@ -141,17 +129,6 @@ namespace ClaFi
         return static_cast<float>(percent - AppContext::k_minScalePercent);
     }
 
-#if CLAFI_TEXT_MOVING
-    float amountAt(const float position)
-    {
-        return std::round(position) / k_zAnimationSteps;
-    }
-
-    float positionOfAmount(const float amount)
-    {
-        return amount * k_zAnimationSteps;
-    }
-#endif
 
     // **The system's part is the platform's application data root**, the floor deleteConfigFolder
     // stops at. Each ink is given inside the link, which keeps the link's own ink off it.
@@ -570,27 +547,6 @@ namespace ClaFi
             HorizontalTextAnchor::Right,
             VerticalTextAnchor::Center
         ) },
-#if CLAFI_TEXT_MOVING
-        m_zAnimationRow{ m_interfaceGroup.add<StackPanel>(
-            Orientation::Horizontal,
-            Spacing{ k_captionSpacing }
-        ) },
-        m_zAnimationCaption{ m_zAnimationRow.add<RowCaption>(L"Z-Hover:") },
-        m_zAnimationSlider{ m_zAnimationRow.add<Slider>(
-            MinSize{ k_sliderWidth, 0.0f },
-            MaxSize{ k_sliderWidth, k_maxFloat },
-            ScrollButtons::No,
-            FineAdjust::No,
-            TooltipText{ L"Set how far controls move in depth under the pointer" }
-        ) },
-        m_zAnimationReadout{ m_zAnimationRow.add<PercentReadout>(
-            MinSize{ k_readoutWidth, 0.0f },
-            MaxSize{ k_readoutWidth, k_maxFloat },
-            WordWrap::No,
-            HorizontalTextAnchor::Right,
-            VerticalTextAnchor::Center
-        ) },
-#endif
         // **No room at the sides**, so the box stands where a label's text stands. A check box is
         // built on the theme's listItem metrics and a Label states none, so the indicator is
         // inset by that padding and the two start at different edges down one group. The room
@@ -638,15 +594,6 @@ namespace ClaFi
             appContext().scale().set(percentAt(event.newPosition));
             writeScaleReadout();
         });
-#if CLAFI_TEXT_MOVING
-        m_zAnimationSlider.setMaxPosition(k_zAnimationSteps);
-        m_zAnimationSlider.setPosition(positionOfAmount(appContext().zAnimationAmount()), false);
-        writeZAnimationReadout();
-        m_zAnimationSlider.onChange([this](SliderChangeEvent& event) {
-            appContext().zAnimation().set(amountAt(event.newPosition));
-            writeZAnimationReadout();
-        });
-#endif
         // The window the menu stands on, not the menu: a popup is held above its owner already,
         // and what the user means by this is where the application sits among other applications.
         m_alwaysOnTop.onGetState([this](GetStateEvent& event) {
@@ -762,15 +709,5 @@ namespace ClaFi
         m_scaleReadout.invalidate();
     }
 
-#if CLAFI_TEXT_MOVING
-    void SettingsPage::writeZAnimationReadout()
-    {
-        const int percent = static_cast<int>(std::round(appContext().zAnimationAmount() * 100.0f));
-        Text reading{};
-        reading << percent << L'%';
-        m_zAnimationReadout.text() = std::move(reading);
-        m_zAnimationReadout.invalidate();
-    }
-#endif
 }
 

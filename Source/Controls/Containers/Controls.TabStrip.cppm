@@ -69,8 +69,6 @@ namespace ClaFi::Controls
         RichControl* page() const { return m_page; }
         TabStripBase& parent() const;
         Tab& select();
-        // A tool button takes the depth a press gives it. A tab stays on the line it stands on.
-        [[nodiscard]] bool allowZAnimation() const override;
     protected:
         virtual RichControl* visualPage(RichControl* page);
         // Pressing a tab makes it the strip's current one, and a part on the tab is there to do
@@ -269,11 +267,6 @@ namespace ClaFi::Controls
     {
         parent().recordCurrentItem(this);
         return *this;
-    }
-
-    bool Tab::allowZAnimation() const
-    {
-        return drawnAsToolButton();
     }
 
     RichControl* Tab::visualPage(RichControl* page)

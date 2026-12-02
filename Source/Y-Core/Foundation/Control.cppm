@@ -1,6 +1,5 @@
 module;
 #include "../System/EventBindings.h"
-#include "../System/Switches.h"
 
 export module ClaFi.Core.Foundation :Control;
 
@@ -852,24 +851,6 @@ namespace ClaFi
         [[nodiscard]] bool isInteractive() const; // anything but a label or a plain container
         // Whether Tab or an arrow can land on this control or on something inside it.
         [[nodiscard]] bool holdsNavigationStop() const;
-        // Whether this control moves in Z - towards the viewer as the pointer arrives, away from it
-        // while held. It is one answer with two consequences, and they must not be given separately:
-        // whether the press scale is applied at all, and whether the control's text is rasterized in
-        // a way that survives being moved. A control that moves while its text is placed as though
-        // it were still is the stutter; a control that does not move but pays for movable text is
-        // soft for nothing.
-        //
-        // Off by default. Depth is a statement that a control is a thing to push, so it is opted
-        // into by the controls that are - a button, and the indicator inside one - rather than
-        // being inherited by everything with a pointer over it.
-        [[nodiscard]] virtual bool allowZAnimation() const { return false; }
-        // How much of the parent's state that depth answers to is not asked here - it is the host's
-        // to say, through AdjustPaintEvent::setParentZAmount, because the same child class serves
-        // hosts that answer differently. An indicator in a check box stands for its host entirely;
-        // the same indicator on a list item is clickable in its own right and keeps a share of the
-        // movement for its own hover.
-
-
         // Moves the focus to this control, which must be able to take it. See Control-Foundation
         void setFocus();
         // setFocus where this control can take the focus; answers whether it did.
@@ -1369,23 +1350,6 @@ namespace ClaFi
         // carries the scaler with it, so an override states its inset in design units.
         virtual void adjustChildInset(AdjustChildInsetEvent&) const {}
         virtual void adjustTextRect(AdjustTextRectEvent&) const {}
-#if CLAFI_TEXT_MOVING
-        // How this control's text should be rasterized, asked each time the text is drawn so a
-        // control can answer differently as its state changes. Nothing is stored and there is no
-        // setter: a control states its case by overriding this, which keeps the answer next to the
-        // reason.
-        //
-        // Static for anything whose text stays where it was laid out, which then reads as crisply
-        // as the platform can manage. Movable for a control that allows the Z animation, since that
-        // is what moves text; the answer holds for the control's whole life, so nothing about its
-        // rasterization changes under the pointer. Moving only while a hover or press is actually
-        // in play, because that is the only part that is worth its cost.
-        //
-        // The base answer follows allowZAnimation() and needs no overriding to stay in step with
-        // it. Override only for a control that allows the depth and still wants its text left
-        // alone, which means accepting that the text will be moved while placed as if still.
-        [[nodiscard]] virtual TextRenderMode textRenderMode() const;
-#endif
         FloatRect textBounds(const FormContext&, const FloatRect&) const;
         FloatRect textBounds(PaintEvent&) const;
 
@@ -1534,12 +1498,6 @@ namespace ClaFi
         // AdjustTextEventBase::contribute.
         [[nodiscard]] const Text& adjustedText(const FormContext&, Text&, EventPhase) const;
     private:
-        // The point the press animation scales about, in form coordinates. Everything the control
-        // draws converges on it, so it is the one thing that does not move. The center of the
-        // control is the neutral answer; a control with a fixed landmark in it should name that
-        // landmark instead, because a ratio of a wide control moves its far edge a long way, and
-        // the eye reads whatever sits still as the anchor.
-        [[nodiscard]] FloatPoint pressOrigin(const PaintEvent&) const;
         ControlFlags flags() const { return m_flags; }
         // A pass of its own, so that every handler it runs sees a whole tree. A handler reads the
         // tree - hiding an item, asking a control for its form - and a detach interleaved with

@@ -468,8 +468,7 @@ namespace ClaFiApps
                     .border = Thickness::Hairline,
                     .radius = 4.0f,
                     .padding = Padding{ 5.0f, 3.0f },
-                    .spacing = Spacing{ 4.0f, 4.0f },
-                    .depth = 1.0f
+                    .spacing = Spacing{ 4.0f, 4.0f }
                 }
             },
             ControlStyle{
@@ -506,7 +505,8 @@ namespace ClaFiApps
                     .padding = Padding{ 8.0f, 4.0f },
                     .spacing = Spacing{ 4.0f, 4.0f },
                     .minSize = MinSize{ 40.0f, 24.0f },
-                    .depth = 1.0f
+                    .restInset = FloatPoint{ 1.0f, 1.0f },
+                    .pressInset = FloatPoint{ 2.0f, 2.0f }
                 }
             },
             ControlStyle{
@@ -553,8 +553,7 @@ namespace ClaFiApps
                     .border = Thickness::Thin,
                     .radius = 4.0f,
                     .padding = Padding{ 5.0f, 3.0f },
-                    .spacing = Spacing{ 4.0f, 4.0f },
-                    .depth = 1.0f
+                    .spacing = Spacing{ 4.0f, 4.0f }
                 }
             },
             ControlStyle{
@@ -650,7 +649,8 @@ namespace ClaFiApps
                     .radius = 3.0f,
                     .padding = Padding{ 2.33f, 2.33f },
                     .minSize = MinSize{ 16.0f, 16.0f },
-                    .depth = 3.0f
+                    .restInset = FloatPoint{ 0.5f, 0.5f },
+                    .pressInset = FloatPoint{ 1.0f, 1.0f }
                 }
             },
             ControlStyle{
@@ -703,7 +703,9 @@ namespace ClaFiApps
                 },
                 .metrics = {
                     .radius = 3.0f,
-                    .minSize = MinSize{ 17.0f, 17.0f }
+                    .minSize = MinSize{ 17.0f, 17.0f },
+                    .restInset = FloatPoint{ 0.5f, 0.5f },
+                    .pressInset = FloatPoint{ 1.0f, 1.0f }
                 }
             },
             ControlStyle{

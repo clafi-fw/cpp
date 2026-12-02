@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 export module ClaFi.Core.Context.AppContext;
 
 import ClaFi.Dom.Formats.ClaFi;
@@ -105,12 +102,6 @@ namespace ClaFi
     {
     };
 
-#if CLAFI_TEXT_MOVING
-    // The Z animation amount has moved, and every window repaints. See Context
-    export struct ZAnimationSwitchEvent : public Event
-    {
-    };
-#endif
 
     export using InformationParagraphs = std::vector<std::wstring>;
     export using LinkHandler = std::function<bool(const Url&, IForm*, InputStamp)>;
@@ -203,9 +194,6 @@ namespace ClaFi
         using RenderScaleNode = Dom::Value<int>;
         using ScaleNode = Dom::Value<int>;
         using AlwaysShowFocusNode = Dom::Value<bool>;
-#if CLAFI_TEXT_MOVING
-        using ZAnimationNode = Dom::Value<float>;
-#endif
         Dom::DocumentBase& config() { return m_config; }
         // The theme the application wears, as a path under a root - see AppTheme. The node holds
         // the path and nothing else: what a path names is answered where the themes are, which is
@@ -237,13 +225,6 @@ namespace ClaFi
         [[nodiscard]] AlwaysShowFocusNode& alwaysShowFocus() const { return m_alwaysShowFocus; }
         // Whether the focused control wears its ring under the mouse too, not only under the keys.
         [[nodiscard]] bool focusAlwaysShown() const { return m_focusAlwaysShown; }
-#if CLAFI_TEXT_MOVING
-        // Where the Z animation amount is kept - the Settings slider writes it. See Context
-        [[nodiscard]] ZAnimationNode& zAnimation() const { return m_zAnimation; }
-        // How much of the theme's Z animation every control takes: 0 none, 1 all of it.
-        [[nodiscard]] float zAnimationAmount() const { return m_zAnimationAmount; }
-        static constexpr float k_defaultZAnimationAmount{ 0.5f };
-#endif
         // Whether the user has allowed storing - the config folder is that answer. See Context
         [[nodiscard]] bool configFolderExists() const { return m_configFolderExists; }
         void setConfigFolderExists(bool value) { m_configFolderExists = value; }
@@ -303,21 +284,12 @@ namespace ClaFi
         void connectAlwaysShowFocus();
         // The focus is shown this way from now on, and the focused control is told.
         void stateAlwaysShowFocus(bool always);
-#if CLAFI_TEXT_MOVING
-        // Takes the amount the config holds and stands on the node for what follows.
-        void connectZAnimation();
-        // The application moves at this amount from now on, and every window is told.
-        void stateZAnimation(float amount);
-#endif
     private:
         static constexpr std::wstring_view k_interfaceSectionName = L"Interface";
         static constexpr std::wstring_view k_themeNodeName = L"Theme";
         static constexpr std::wstring_view k_colorModeNodeName = L"ColorMode";
         static constexpr std::wstring_view k_scaleNodeName = L"Scale";
         static constexpr std::wstring_view k_alwaysShowFocusNodeName = L"AlwaysShowFocus";
-#if CLAFI_TEXT_MOVING
-        static constexpr std::wstring_view k_zAnimationNodeName = L"ZAnimation";
-#endif
         static constexpr std::wstring_view k_performanceSectionName = L"Performance";
         static constexpr std::wstring_view k_backendChoiceNodeName = L"BackEnd";
         static constexpr std::wstring_view k_renderScaleNodeName = L"RenderScale";
@@ -395,12 +367,6 @@ namespace ClaFi
             *(static_cast<AlwaysShowFocusNode*>(m_interface.child(k_alwaysShowFocusNodeName))) };
         bool m_focusAlwaysShown{ false };
         ScopedEventConnection m_alwaysShowFocusConnection{};
-#if CLAFI_TEXT_MOVING
-        ZAnimationNode& m_zAnimation{
-            *(static_cast<ZAnimationNode*>(m_interface.child(k_zAnimationNodeName))) };
-        float m_zAnimationAmount{ k_defaultZAnimationAmount };
-        ScopedEventConnection m_zAnimationConnection{};
-#endif
         EventDispatcher m_events{};
     };
 
@@ -445,9 +411,6 @@ namespace ClaFi
         connectScale();
         connectUpdateCheck();
         connectAlwaysShowFocus();
-#if CLAFI_TEXT_MOVING
-        connectZAnimation();
-#endif
     }
 
     AppContext::AppContext(Platform& platform, const Text& appName, const std::wstring_view publisher,
@@ -481,9 +444,6 @@ namespace ClaFi
         connectScale();
         connectUpdateCheck();
         connectAlwaysShowFocus();
-#if CLAFI_TEXT_MOVING
-        connectZAnimation();
-#endif
     }
 
     AppContext::~AppContext()
@@ -600,10 +560,6 @@ namespace ClaFi
             Dom::Dt::Value{ k_colorModeNodeName, defaults.colorMode },
             Dom::Dt::Value{ k_scaleNodeName, k_defaultScalePercent },
             Dom::Dt::Value{ k_alwaysShowFocusNodeName, false });
-#if CLAFI_TEXT_MOVING
-        interfaceSection->append(Dom::Dt::Section{
-            Dom::Dt::Value{ k_zAnimationNodeName, k_defaultZAnimationAmount } });
-#endif
         section.children.push_back(std::move(interfaceSection));
         if (withGpuBackend || withRenderScale)
         {
@@ -784,25 +740,6 @@ namespace ClaFi
         m_events.emit<FocusVisibilitySwitchEvent>();
     }
 
-#if CLAFI_TEXT_MOVING
-    void AppContext::connectZAnimation()
-    {
-        m_zAnimationAmount = std::clamp(m_zAnimation.get(), 0.0f, 1.0f);
-        m_zAnimationConnection = ScopedEventConnection{ m_zAnimation.connectEvent(
-            [this](Dom::ChangeEvent&) {
-                stateZAnimation(m_zAnimation.get());
-            }) };
-    }
-
-    void AppContext::stateZAnimation(const float amount)
-    {
-        const float wanted = std::clamp(amount, 0.0f, 1.0f);
-        if (wanted == m_zAnimationAmount)
-            return;
-        m_zAnimationAmount = wanted;
-        m_events.emit<ZAnimationSwitchEvent>();
-    }
-#endif
 
     std::filesystem::path AppContext::configFolder() const
     {

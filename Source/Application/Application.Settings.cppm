@@ -1,6 +1,3 @@
-module;
-#include "../Y-Core/System/Switches.h"
-
 export module ClaFi.App.Settings;
 
 import ClaFi.App.ThemePick;
@@ -92,10 +89,6 @@ namespace ClaFi
     private:
         void withdrawStorage(); // asks, and takes the folder away where the answer allows it
         void writeScaleReadout(); // writes the percent the application is drawn at into the readout
-#if CLAFI_TEXT_MOVING
-        // Writes the Z animation amount the application moves at into the readout.
-        void writeZAnimationReadout();
-#endif
     private:
         // **Every option the page holds, on one box that scrolls.** The sections are expanders on
         // this column and nothing inside it scrolls on its own, so a group opened past the foot
@@ -117,13 +110,6 @@ namespace ClaFi
         ScaleSlider& m_scaleSlider;
         // Stated after the slot, so the row's first control keeps the theme picker's left edge.
         PercentReadout& m_scaleReadout;
-#if CLAFI_TEXT_MOVING
-        // How far controls move in depth, as a row laid out the way the scale's is.
-        StackPanel& m_zAnimationRow;
-        Label& m_zAnimationCaption;
-        Slider& m_zAnimationSlider;
-        PercentReadout& m_zAnimationReadout;
-#endif
         CheckBox& m_alwaysOnTop;
         CheckBox& m_alwaysShowFocus;
         // The foot of the page, outside the box: the answer here is about the page as a whole,

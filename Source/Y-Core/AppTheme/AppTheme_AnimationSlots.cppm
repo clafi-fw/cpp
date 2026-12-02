@@ -8,10 +8,6 @@ namespace ClaFi::AnimationSlots
 {
     using namespace std::chrono_literals;
 
-    // The rise has to outlast the movement it carries, not just the color change. A control's text
-    // travels a whole device pixel under the press scale, and one pixel spread over 55ms is two
-    // frames at 30Hz - a step, whatever the easing says. At 175ms it is ten, which is enough for
-    // the intermediate coverage to read as a glide.
     export constexpr AnimationSlot Hot{
         .duration{.rise = 77ms, .fall = 330ms },
         .easingFactor{ EasingFactor::EaseOut, EasingFactor::EaseInOut },

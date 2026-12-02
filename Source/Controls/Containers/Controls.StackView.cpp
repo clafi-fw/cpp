@@ -269,9 +269,7 @@ namespace ClaFi::Controls
             s_initialSelectionBuffer = m_selection.m_set;
 
         FloatRect bandRect = event.selectionRect();
-        // The region the band held, then the region it holds now. The second call comes after the
-        // walk, because the walk is what names the items the band reaches and those are part of
-        // the region.
+        // Repaint both positions of the band. Selection changes invalidate their own items.
         invalidateSelectionOverlay();
         m_selectionOverlayRect = bandRect;
         selectItemsInRect(bandRect, modifiers);
@@ -294,7 +292,6 @@ namespace ClaFi::Controls
         {
             invalidateSelectionOverlay();
             m_selectionOverlayRect.reset();
-            m_selectionOverlayItemsRect.clear();
             // The band is the whole gesture. A pointer that wandered back to the control it
             // pressed on would otherwise raise a click there, and the click pass is where a
             // modifier is read - so a Shift band would end by replacing itself with a range.
@@ -382,11 +379,6 @@ namespace ClaFi::Controls
         else
             s_tempSelectionBuffer.clear();
 
-        // The items the band reaches are collected beside the selection, off this one walk: it
-        // already visits exactly them, and a second walk for the invalidation would be that cost
-        // again on every pointer move.
-        m_selectionOverlayItemsRect.clear();
-
         FloatRect expandedClipRect = selectionRect;
         //expandedClipRect.inflate(form().scaler().scaled16);
         //expandedClipRect.offset(boundsInForm().topLeft());
@@ -398,10 +390,6 @@ namespace ClaFi::Controls
                 if (containsNested(control, CheckSelf::Yes))
                     if (canSelectItem(&control))
                     {
-                        // Taken where an item is recognized rather than where one is selected:
-                        // the band paints over an item Ctrl takes back out of the set as much as
-                        // over one it puts in, so both have to be repainted.
-                        m_selectionOverlayItemsRect.unionWith(context.controlBounds());
                         if (modifiers.ctrl)
                         {
                             if (s_tempSelectionBuffer.contains(&control))
@@ -560,22 +548,7 @@ namespace ClaFi::Controls
         if (!m_selectionOverlayRect.has_value())
             return;
 
-        // **Whole items, never a strip across one.** An item is painted through its Z scale, about
-        // its own center, so what it puts on the screen is not the rect it occupies: a child
-        // sitting near a corner is drawn a pixel or so in from where it was laid out. A strip
-        // crossing part of an item repaints content the strip was not measured against, and the
-        // rows that content vacated keep whatever the last frame left in them - which accumulates,
-        // because the surface retains its contents between frames.
-        //
-        // An item asked for whole covers everything it can paint, because every press scale is a
-        // contraction: pressRestScale and pressHeldScale are both below 1 and hover interpolates
-        // to exactly 1. A scale above 1 would put paint outside the bounds and break this.
-        //
-        // The band's own rect is the whole of what the band draws - a stroke lies inside the rect
-        // it is given.
-        FloatRect tmpRect = m_selectionOverlayRect.value();
-        tmpRect.unionWith(m_selectionOverlayItemsRect);
-        form().invalidateRect(tmpRect);
+        form().invalidateRect(*m_selectionOverlayRect);
     }
 
 }

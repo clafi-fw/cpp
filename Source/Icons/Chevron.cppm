@@ -13,11 +13,6 @@ namespace ClaFi
     export class ChevronPainter
     {
     public:
-        // No press argument: the control that owns the mark is scaled as a whole by
-        // PaintEvent::pressScale(), and a second shrink here would compound with it. Drawn through
-        // the canvas rather than into a pixel view, so that whole-control scale is applied by the
-        // backend - and so a GPU backend fills an outline instead of taking a CPU rasterization and
-        // a texture upload for every mark on screen.
         static void draw(Graphics::Canvas&, FloatPoint chevronPos, Color color, float turn,
             ScaleFactor scaleFactor);
     };

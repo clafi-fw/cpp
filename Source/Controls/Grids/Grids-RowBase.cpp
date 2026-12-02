@@ -1,6 +1,3 @@
-module;
-#include "../Y-Core/System/Switches.h"
-
 module ClaFi.Controls.Grids;
 
 import :Cell;
@@ -357,19 +354,10 @@ namespace ClaFi::Controls::Grids
             shapeAlone(layout, paintEvent.formContext(), text, format, textBounds.dimensions(),
                 EventPhase::Paint);
             layout.setHoveredLink(underlinedLink);
-#if CLAFI_TEXT_MOVING
-            layout.draw(
-                paintEvent.controlContext(),
-                anchoredOrigin(textBounds, layout.calculatedDimensions(), anchor),
-                nullptr,
-                textRenderMode()
-            );
-#else
             layout.draw(
                 paintEvent.controlContext(),
                 anchoredOrigin(textBounds, layout.calculatedDimensions(), anchor)
             );
-#endif
             return;
         }
         textEngine().drawText(
@@ -378,9 +366,6 @@ namespace ClaFi::Controls::Grids
             text,
             anchor,
             nullptr,
-#if CLAFI_TEXT_MOVING
-            textRenderMode(),
-#endif
             true,
             &format,
             underlinedLink

@@ -1,6 +1,3 @@
-module;
-#include "../Y-Core/System/Switches.h"
-
 module ClaFi.Controls.TextBox;
 
 import ClaFi.Controls.Menu;
@@ -190,13 +187,8 @@ namespace ClaFi::Controls
         if (text.plainText().empty() && !m_placeHolderText.empty())
         {
             const Text shown{ ColoredText{ InkGrade::Muted, m_placeHolderText } };
-#if CLAFI_TEXT_MOVING
-            textEngine().drawText(event.controlContext(), textBounds, shown, textAnchor(), nullptr,
-                textRenderMode(), wordWrap(), textFormat());
-#else
             textEngine().drawText(event.controlContext(), textBounds, shown, textAnchor(), nullptr,
                 wordWrap(), textFormat());
-#endif
         }
         return TextBoxBase::drawText(event, textBounds, text);
     }

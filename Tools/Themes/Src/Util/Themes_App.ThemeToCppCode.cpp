@@ -450,10 +450,15 @@ namespace Themes_App
             openSize();
             statedSize(L"preferredSize", L"PreferredSize", *metrics.preferredSize);
         }
-        if (metrics.depth)
+        if (metrics.restInset)
         {
             openSize();
-            statedSize(L"depth", *metrics.depth);
+            statedSize(L"restInset", L"FloatPoint", *metrics.restInset);
+        }
+        if (metrics.pressInset)
+        {
+            openSize();
+            statedSize(L"pressInset", L"FloatPoint", *metrics.pressInset);
         }
         if (metrics.growIn)
         {

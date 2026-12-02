@@ -928,6 +928,15 @@ appears is geometry, and geometry is a size. <code>ControlMetrics::surfaceGrowIn
 size it grows in from, as a fraction of the size it settles at: 0.83 in the <code>ToolButton</code>
 style, and 1 - a surface that fades in at full size - everywhere else.</p>
 
+<p><code>RestInset</code> and <code>PressInset</code> set the horizontal and vertical distance from
+the element's edges to its fill and frame, in design units per side. Pointer hover or keyboard focus
+brings the resting inset to zero as the element becomes hot. A press blends from the current inset to
+<code>PressInset</code>. Icons and captions keep their layout throughout.</p>
+
+<p>Set <code>restInset</code> and <code>pressInset</code> on a style's <code>StatedMetrics</code>
+as <code>FloatPoint</code> pairs. Each inherits independently and defaults to zero. Selection and
+hover indicators use their own style and follow the button's state.</p>
+
 <h2 id="do-dont">Do and Don't</h2>
 
 <div class="rules-grid">

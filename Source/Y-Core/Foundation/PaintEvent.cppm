@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 export module ClaFi.Core.Foundation :PaintEvent;
 
 import :Traversal;
@@ -81,14 +78,6 @@ namespace ClaFi
         // Where this control's children start, which is what their own coordinates are relative to.
         FloatPoint contentPosition() const { return m_context.contentPosition(); }
         ScaledSpacing spacing() const { return m_spacing; }
-        // The single factor everything this control draws is scaled by, about the control's own
-        // center. Surface, text, icon, indicator and any child all inherit it from one
-        // transform, so no element animates its size on its own account.
-        [[nodiscard]] float pressScale() const;
-        // The hot and press that drive the depth, this control's own blended with its parent's by
-        // the amount the parent asked for. See AdjustPaintEvent::setParentZAmount.
-        [[nodiscard]] float zHotFactor() const;
-        [[nodiscard]] float zPressedFactor() const;
         // The lightness this control stands at: the theme's own at the form root, and inherited
         // by every control from the one above it. A control that knows better states it outright
         // through AdjustPaintEvent::setLightness.
@@ -96,7 +85,6 @@ namespace ClaFi
         // It is an input to the rules and never a result of them: what the theme says about an
         // element cannot move the direction that element is read in.
         [[nodiscard]] Lightness lightness() const { return m_lightness; }
-        [[nodiscard]] bool pressScaleApplied() const { return m_pressScaleApplied; }
         void resetTheme();
         Hsl surfaceHsl() const { return m_controlContext.surfaceHsl; }
         // The ink this control carries, before any of the derived tones in textColor(). It is
@@ -177,7 +165,6 @@ namespace ClaFi
         // the sides that are its own edges, at the grow-in scale.
         using SurfaceShape = RoundedRectangleParts;
     private:
-        [[nodiscard]] float zAnimationFactor(VisualStateIndex) const;
         // The parent this control may take state from, which is not always the one above it.
         // Control::isHovered walks up from whatever the pointer is on, so every ancestor reports
         // hovered - a scroll box is hovered by its own body, a form by anything at all. A control
@@ -238,27 +225,13 @@ namespace ClaFi
         float m_parentPressedAmount{ 0.0f };
         float m_windowSelectedAmount{ 0.0f };
         float m_ringReplaced{ 0.0f }; // what replaceRing takes off the ring
-        // Zero by default: a control's depth answers to its own state unless its host says
-        // otherwise, so nothing starts out moving on someone else's behalf.
-        float m_parentZAmount{ 0.0f };
         float m_disablingStrength{ 0.77f };
         float m_enabledFactor{ 1.0f };
         float m_windowFocusedFactor{ 1.0f };
         bool m_showSelectionOnSurface{ true };
         float m_surfaceVisibility{ 0.0f };
         float m_surfaceGrowInScale{ 1.0f }; // the size the surface arrives from
-        // Set for the control that owns the press animation, and inherited by everything it
-        // contains, so a child does not scale a second time about its own center.
-        bool m_pressScaleApplied{ false };
-#if !CLAFI_TEXT_MOVING
-        // The canvas transform outside the press animation, which text is drawn under.
-        Graphics::Matrix3x2 m_unpressedTransform{ Graphics::Matrix3x2::Identity() };
-#endif
-        // Metrics
-        float m_zDepthFactor{ 0.0f };
-#if CLAFI_TEXT_MOVING
-        float m_zAnimationAmount{ 1.0f }; // the application's, inherited from the root
-#endif
+        FloatPoint m_surfaceInset{};
         // The ring's weight, the current less m_ringReplaced. A ring stands out of the grow-in.
         float m_focusRingFactor{ 0.0f };
         float m_borderWidth;
@@ -318,15 +291,6 @@ namespace ClaFi
         void setParentHotAmount(float value) { m_target.m_parentHotAmount = value; }
         void setParentSelectedAmount(float value) { m_target.m_parentSelectedAmount = value; }
         void setParentPressedAmount(float value) { m_target.m_parentPressedAmount = value; }
-        // How much of the parent's hot and press drive this child's depth. Separate from the three
-        // above, which weight color: a mark can be lit partly on its parent's account and still
-        // have to move entirely on its own, or the other way about.
-        //
-        // 1 is a child that stands for its parent - a check box mark, where the pointer is over the
-        // row and the click is forwarded on, so the child's own factors barely move. Anything less
-        // is a child that is also clickable in its own right, which has its own hover to show and
-        // should keep a share of the movement for it.
-        void setParentZAmount(float value) { m_target.m_parentZAmount = value; }
         // How much of the selected factor is the window's focus rather than the control's own.
         void setWindowSelectedAmount(float value) { m_target.m_windowSelectedAmount = value; }
         // The window focus this control and its children paint at. See Control-Foundation

@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 export module ClaFi.Core.Graphics.Cpu.Canvas;
 
 import ClaFi.Core.Graphics.Types;
@@ -65,17 +62,6 @@ namespace ClaFi::Graphics::Cpu
         void* getNativeRenderTarget() const override { return nullptr; }
         void* getNativeBrush(const Brush&) override { return nullptr; }
 
-#if CLAFI_TEXT_MOVING
-        // Only snapOrigins is honored. This path averages DirectWrite's 3x1 ClearType texture down
-        // to a single coverage value per pixel whatever is asked of it, so it is grayscale already
-        // and an antialias of Subpixel costs it nothing to ignore - drawing subpixel here would mean
-        // keeping the three channels apart and compositing them separately, which the rasterizer's
-        // blend loop does not do yet. Grid fit, contrast and the rasterizer belong to DirectWrite's
-        // own rasterization, which this path replaces rather than configures.
-        [[nodiscard]] TextAntialiasToken beginTextRaster(const TextRasterizationParams& params) override;
-        void endTextRaster(TextAntialiasToken) override { m_snapTextOrigins = true; }
-        [[nodiscard]] bool snapTextOrigins() const override { return m_snapTextOrigins; }
-#endif
 
         void setTransform(const Matrix3x2& matrix) override { m_transform = matrix; }
         void resetTransform() override { m_transform = Matrix3x2::Identity(); }
@@ -177,9 +163,6 @@ namespace ClaFi::Graphics::Cpu
         // buffer while one is open. Every painter reaches its pixels through getActiveView, so
         // this is the whole of the redirection.
         Bitmap* m_target{ &m_backBuffer };
-#if CLAFI_TEXT_MOVING
-        bool m_snapTextOrigins{ true };
-#endif
         Matrix3x2 m_transform{ Matrix3x2::Identity() };
         std::vector<SavedClip> m_clipStack;
         PixelPath m_scratchPath;

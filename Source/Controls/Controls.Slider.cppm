@@ -399,13 +399,7 @@ namespace ClaFi::Controls
             return;
         }
 
-        // The glass moved out to Icons::Magnifier, where it is drawn through the canvas instead of
-        // being staged into a pixel buffer - which is what it took for it to follow the canvas
-        // transform. It also stops ignoring the size the base class works out, which is where the
-        // parent's hover already reaches the scroll bar's mark.
-        //
-        // Packed the same way ScrollBar packs one for its own mark. size is the lens radius, and
-        // the icon rect has to be big enough to hold the tail below it.
+        // The icon rect includes the tail below the lens.
         DrawIconEvent iconEvent{
             event.controlContext(),
             Icons::Magnifier::rectForLensRadius(event.center(), size),

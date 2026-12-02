@@ -11,10 +11,6 @@ namespace ClaFi::Icons::ExpanderMark
 {
     using namespace Graphics;
 
-    // No press argument: the control that owns the mark is scaled as a whole by
-    // PaintEvent::pressScale(), and a second shrink here would compound with it.
-    //
-    // The expanded factor cannot come off the event, so it is an argument. Everything else does.
     export void draw(DrawIconEvent&, float expandedFactor);
 
 

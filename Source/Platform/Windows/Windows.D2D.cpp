@@ -3,7 +3,6 @@ module;
 #include <d3d11.h>
 #include <d2d1effects.h>
 #pragma comment(lib, "dxguid.lib")
-#include "../../Y-Core/System/Switches.h"
 module ClaFi.Platform.Windows.D2D;
 
 import ClaFi.Platform.Windows.Diagnostic;
@@ -62,17 +61,6 @@ namespace ClaFi::PlatformImplementation::Windows
         return reinterpret_cast<const D2D1_MATRIX_3X2_F&>(local) * ambient;
     }
 
-#if CLAFI_TEXT_MOVING
-    // The fields renderingParams() actually reads. Antialiasing is a separate setting on the
-    // target, and origin snapping never reaches the target at all - lumping the three together
-    // would rebuild rendering params for a run that only wanted a different antialiasing mode.
-    static bool sameRenderingParams(const TextRasterizationParams& first, const TextRasterizationParams& second)
-    {
-        return first.gridFit == second.gridFit
-            && first.enhancedContrast == second.enhancedContrast
-            && first.rasterizationMode == second.rasterizationMode;
-    }
-#endif
 
     std::size_t BrushHash::operator()(const Brush& brush) const
     {
@@ -264,12 +252,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // and put back by the pop - a target keeps what it was last told between one BeginDraw and
         // the next, so an image reused on a later frame would otherwise still be carrying the
         // transform the last frame left on it.
-#if CLAFI_TEXT_MOVING
-        // The text raster state is carried the same way.
-        ImagePush push{ .previousTarget = m_renderTarget, .installedRaster = m_installedRaster };
-#else
         ImagePush push{ .previousTarget = m_renderTarget };
-#endif
         D2D1_MATRIX_3X2_F transform;
         m_renderTarget->GetTransform(&transform);
 
@@ -283,14 +266,6 @@ namespace ClaFi::PlatformImplementation::Windows
             // assumed: an image is a target of its own, made at the default mode and **reused**
             // between frames.
             m_renderTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-#if CLAFI_TEXT_MOVING
-            // The rendering params as well, so the image stands at the state m_createdRaster
-            // names. Without them a run asking for the created state finds m_installedRaster
-            // already naming it, installs nothing, and draws through the params the previous
-            // frame left on the image.
-            m_renderTarget->SetTextRenderingParams(nullptr);
-            m_installedRaster = m_createdRaster;
-#endif
         }
 
         m_imageStack.push_back(std::move(push));
@@ -316,9 +291,6 @@ namespace ClaFi::PlatformImplementation::Windows
         }
 
         m_renderTarget = push.previousTarget;
-#if CLAFI_TEXT_MOVING
-        m_installedRaster = push.installedRaster;
-#endif
     }
 
     void Direct2DBackend::drawImage(int index, float opacity)
@@ -616,19 +588,6 @@ namespace ClaFi::PlatformImplementation::Windows
             popImage();
         }
 
-#if CLAFI_TEXT_MOVING
-        // Text raster state outlives the run that asked for it, so the frame puts it back once
-        // rather than every run putting it back for itself.
-        if (m_installedRaster.antialias != m_createdRaster.antialias)
-        {
-            m_renderTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-        }
-        if (!sameRenderingParams(m_installedRaster, m_createdRaster))
-        {
-            m_renderTarget->SetTextRenderingParams(nullptr);
-        }
-        m_installedRaster = m_createdRaster;
-#endif
 
         if (m_baseClip)
         {
@@ -674,61 +633,6 @@ namespace ClaFi::PlatformImplementation::Windows
         return rawBrush;
     }
 
-#if CLAFI_TEXT_MOVING
-    TextAntialiasToken Direct2DBackend::beginTextRaster(const TextRasterizationParams& params)
-    {
-        // Read back per glyph run by the renderer, so it is recorded whether or not anything else
-        // changes, and even without a render target.
-        m_snapTextOrigins = params.snapOrigins;
-
-        if (!m_renderTarget)
-        {
-            return {};
-        }
-
-        if (params.antialias != m_installedRaster.antialias)
-        {
-            m_renderTarget->SetTextAntialiasMode(params.antialias == TextAntialiasingMode::Grayscale
-                ? D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE
-                : D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-            m_installedRaster.antialias = params.antialias;
-        }
-
-        if (sameRenderingParams(params, m_installedRaster))
-        {
-            return {};
-        }
-
-        // Built before anything is touched, so a run whose params cannot be made leaves the target
-        // as it stands rather than half way to what it asked for. Null hands DirectWrite's own back,
-        // which is what the created state means.
-        ComPtr<IDWriteRenderingParams> rendering;
-        if (!sameRenderingParams(params, m_createdRaster))
-        {
-            rendering = renderingParams(params);
-            if (!rendering)
-            {
-                return {};
-            }
-        }
-
-        m_renderTarget->SetTextRenderingParams(rendering.Get());
-        m_installedRaster.gridFit = params.gridFit;
-        m_installedRaster.enhancedContrast = params.enhancedContrast;
-        m_installedRaster.rasterizationMode = params.rasterizationMode;
-
-        return {};
-    }
-
-    void Direct2DBackend::endTextRaster(TextAntialiasToken)
-    {
-        // The raster state stays installed. The next run either wants it and pays nothing, or says
-        // so and pays for one change - where restoring here would charge every run twice for a
-        // setting the following one usually asks straight back. endPaint returns the target to the
-        // state it was created in, so nothing leaks past the frame.
-        m_snapTextOrigins = true;
-    }
-#endif
 
     void Direct2DBackend::setTransform(const Matrix3x2& matrix)
     {
@@ -1401,10 +1305,6 @@ namespace ClaFi::PlatformImplementation::Windows
             // Left at the system's own rendering params, which is what a target that is asked for
             // nothing in particular should draw with.
             m_deviceContext->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-#if CLAFI_TEXT_MOVING
-            // The state m_createdRaster stands for, and the one endPaint returns to.
-            m_installedRaster = m_createdRaster;
-#endif
         }
         // Nothing is open at the top of a frame, so the target being drawn into is the window's.
         m_renderTarget = m_deviceContext;
@@ -1902,91 +1802,4 @@ namespace ClaFi::PlatformImplementation::Windows
         return style->Get();
     }
 
-#if CLAFI_TEXT_MOVING
-    // Translates one set of raster params into DirectWrite's own, and keeps the result.
-    //
-    // Each flag maps to a setting that decides how much of a glyph's raster depends on where it
-    // happens to sit. Grid fitting pulls the outlines onto the pixel grid for whatever scale the
-    // run is at, so runs animating at their own rates each cross their own threshold at their own
-    // moment. Enhanced contrast boosts coverage non linearly, which turns any change in coverage
-    // into a larger change in ink. The rasterizer is the deepest of the three: the cached path
-    // rebuilds the glyph at every sub pixel position it is asked for, while **outline** fills the
-    // beziers as geometry with plain antialiasing that varies smoothly with position.
-    //
-    // **Outline** is not cheap. It bypasses the glyph cache, so every glyph is rebuilt from beziers
-    // every frame - measured at roughly 11ms of a 14ms frame on a list of cards, against 3ms with
-    // text skipped entirely, back when every interactive control was given it whether or not it was
-    // moving. Which runs are worth that is not decided here.
-    //
-    // Gamma and pixel geometry are still the user's. If any of this is unavailable the caller is
-    // handed nothing and the target is left exactly as it was.
-    ComPtr<IDWriteRenderingParams> Direct2DBackend::renderingParams(const TextRasterizationParams& params)
-    {
-        for (const CachedRenderingParams& cached : m_renderingParamsCache)
-        {
-            if (cached.key == params)
-            {
-                return cached.value;
-            }
-        }
-
-        ComPtr<IDWriteRenderingParams> value = makeRenderingParams(
-            params.rasterizationMode == TextRasterizationMode::Outline
-                ? DWRITE_RENDERING_MODE1_OUTLINE
-                : DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC,
-            params.gridFit ? DWRITE_GRID_FIT_MODE_DEFAULT : DWRITE_GRID_FIT_MODE_DISABLED,
-            !params.enhancedContrast);
-
-        m_renderingParamsCache.push_back({ .key = params, .value = value });
-        return value;
-    }
-
-    ComPtr<IDWriteRenderingParams> Direct2DBackend::makeRenderingParams(
-        DWRITE_RENDERING_MODE1 renderingMode, DWRITE_GRID_FIT_MODE gridFit, bool zeroContrast)
-    {
-        ComPtr<IDWriteFactory3> factory;
-        if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory3),
-            reinterpret_cast<IUnknown**>(factory.GetAddressOf()))))
-        {
-            return nullptr;
-        }
-
-        ComPtr<IDWriteRenderingParams> defaults;
-        if (FAILED(factory->CreateRenderingParams(defaults.GetAddressOf())))
-        {
-            return nullptr;
-        }
-
-        float contrast = defaults->GetEnhancedContrast();
-        float grayscaleContrast = contrast;
-
-        ComPtr<IDWriteRenderingParams2> defaults2;
-        if (SUCCEEDED(defaults.As(&defaults2)))
-        {
-            grayscaleContrast = defaults2->GetGrayscaleEnhancedContrast();
-        }
-
-        if (zeroContrast)
-        {
-            contrast = 0.0f;
-            grayscaleContrast = 0.0f;
-        }
-
-        ComPtr<IDWriteRenderingParams3> params;
-        if (FAILED(factory->CreateCustomRenderingParams(
-            defaults->GetGamma(),
-            contrast,
-            grayscaleContrast,
-            defaults->GetClearTypeLevel(),
-            defaults->GetPixelGeometry(),
-            renderingMode,
-            gridFit,
-            params.GetAddressOf())))
-        {
-            return nullptr;
-        }
-
-        return params;
-    }
-#endif
 }

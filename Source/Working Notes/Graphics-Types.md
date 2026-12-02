@@ -45,12 +45,6 @@ separate blends over one pixel do not equal one blend at the combined coverage -
 give 75%, not 100% - and glyphs do overlap under italics, tight kerning and diacritics, so
 per glyph blending would leave seams.
 
-## TextRasterizationParams
-
-snapOrigins, gridFit and subpixel antialiasing are one group rather than three independent
-settings - each ties a glyph's raster to where the run sits - and they are the reason the struct
-is passed whole.
-
 ## RectPainter
 
 A rect filled through RectPainter and the same rect filled as a path came out differently in

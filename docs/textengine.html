@@ -749,18 +749,6 @@ against a box the text does not occupy. The position each anchor produces is des
 <a href="#own-layout">holds its own layout</a> sets its horizontal anchor with
 <code>TextLayout::setHorizontalAnchor</code>.</p>
 
-<p>With <code>CLAFI_TEXT_MOVING</code> set to 1 in <code>Source/Y-Core/System/Switches.h</code>,
-<code>drawText</code> and <code>TextLayout::draw</code> take a <code>TextRenderMode</code> after the
-<code>EditProps</code>, and the backends rasterize each run in the requested mode. The switch is 0,
-and every run is drawn as <code>Static</code>. The mode describes movement, not quality:</p>
-
-<table>
-<tr><th>Mode</th><th>For</th></tr>
-<tr><td><code>Static</code></td><td>Text that cannot move. It gets every setting that makes a glyph crisp, because its position never changes.</td></tr>
-<tr><td><code>Movable</code></td><td>Text that can move, while it is not moving. It gives up crispness permanently rather than at the moment movement starts: every setting that improves crispness ties the raster to a sub-pixel position, so switching the setting around a movement makes the text visibly change at both ends, at rest.</td></tr>
-<tr><td><code>Moving</code></td><td>While the position is actually changing: outlines filled as geometry instead of a glyph rasterized afresh each frame. This is the expensive mode, so a control that can move but is not moving does not use it.</td></tr>
-</table>
-
 <p>Passing an <code>EditProps</code> makes the layout editable; editability is a property of the
 text, not a convenience. An editable text keeps the empty paragraph that a trailing newline opens,
 because the caret must be able to sit on it. Measured as not editable, that row is missing from

@@ -207,8 +207,7 @@ a nearest set. Combobox dropdowns, scroll bars are getting their own styles. 2. 
   block against the old sets before the sets went.
 - **The Themes app shows a style's sizes under its rules**, one grid per page, with the stating
   style in a From column and a muted value for an inherited size; Clear puts a size back to its
-  base's. `ThemeMetrics` is a namespace of the constants no style states: the border weights, the
-  viewer distance and the press depths.
+  base's. `ThemeMetrics` holds the shared border weights and the default tooltip padding.
 
 `StyleMetrics` is resolved once per theme switch, one block per element in `UiElement` order and
 then the application's, and `AppContext::takeTheme` raises `StyleMetricsSwitchEvent` only when the

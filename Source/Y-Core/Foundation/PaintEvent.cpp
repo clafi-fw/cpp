@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 module ClaFi.Core.Foundation;
 
 import :PaintEvent;
@@ -9,9 +6,6 @@ import :Form;
 import :Control;
 import :Traversal;
 
-#if CLAFI_TEXT_MOVING
-import ClaFi.Core.Context.AppContext;
-#endif
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
@@ -72,10 +66,6 @@ namespace ClaFi
         {
             m_overlayHost = m_parentEvent->m_overlayHost;
             m_overlayStage = m_parentEvent->m_overlayStage;
-            m_pressScaleApplied = m_parentEvent->m_pressScaleApplied;
-#if !CLAFI_TEXT_MOVING
-            m_unpressedTransform = m_parentEvent->m_unpressedTransform;
-#endif
         }
 
         context.setVisitorData(this);
@@ -90,16 +80,10 @@ namespace ClaFi
         if (m_parentEvent)
         {
             m_windowFocusedFactor = m_parentEvent->m_windowFocusedFactor;
-#if CLAFI_TEXT_MOVING
-            m_zAnimationAmount = m_parentEvent->m_zAnimationAmount;
-#endif
         }
         else if (const FormBase* form = control.getForm())
         {
             m_windowFocusedFactor = form->windowFocusedFactor();
-#if CLAFI_TEXT_MOVING
-            m_zAnimationAmount = form->appContext().zAnimationAmount();
-#endif
         }
 
         // **A search is handed down**: a control keeping none is painted with its host's.
@@ -108,26 +92,14 @@ namespace ClaFi
             m_searchResult = m_parentEvent->m_searchResult;
         m_controlContext.searcher = m_searchResult ? &m_searchResult->searcher() : nullptr;
 
-        // Metrics
+        ControlMetrics metrics;
         {
-            ControlMetrics metrics;
             AdjustMetricsEvent event{ formContext(), control, metrics };
             control.doAdjustMetrics(event);
             m_borderWidth = scaler().scaledStrokeWidth(metrics.border);
             m_bandWidth = scaler().scaleBorder(metrics.band);
             m_radius = scaleF(metrics.radius);
             m_spacing = scale(metrics.spacing);
-            // Metrics say how much depth this control would take; the control says whether it takes
-            // any. Read here rather than in pressScale(), so that everything downstream of the
-            // scale - the transform, and the text raster mode where it is compiled in - sees one
-            // answer.
-#if CLAFI_TEXT_MOVING
-            m_zDepthFactor = control.allowZAnimation()
-                ? metrics.zDepthFactor * m_zAnimationAmount
-                : 0.0f;
-#else
-            m_zDepthFactor = control.allowZAnimation() ? metrics.zDepthFactor : 0.0f;
-#endif
             m_surfaceGrowInScale = metrics.surfaceGrowInScale;
         }
 
@@ -196,6 +168,9 @@ namespace ClaFi
             const float selectedEffectiveFactor = m_showSelectionOnSurface ? selectedFactor : 0.0f;
             const float effectivePressedFactor = calcEffectiveFactor(VisualStateIndex::Pressed,
                 m_parentPressedAmount);
+
+            const float restWeight = (1.0f - hotEffectiveFactor) * (1.0f - effectivePressedFactor);
+            m_surfaceInset = scaleF(metrics.restInset * restWeight + metrics.pressInset * effectivePressedFactor);
 
             // **What the control stands on.** The host's answer where it gave one, because the
             // parent chain cannot: a grid cell is filled by the row, so a control hosted in a
@@ -356,28 +331,6 @@ namespace ClaFi
     float PaintEvent::focusedFactor() const
     {
         return m_context.control().focusedFactor();
-    }
-
-    float PaintEvent::pressScale() const
-    {
-        if (!m_zDepthFactor)
-            return 1.0f;
-        // Rest to full size on arrival, then in again while held. Hot is the arrival by either
-        // device, so a key press travels as far as a mouse click. Taking the steps in that order
-        // keeps a press on a control nothing has arrived at from growing it on its way down.
-        float result = std::lerp(ThemeMetrics::PressRestScale, 1.0f, zHotFactor());
-        result = std::lerp(result, ThemeMetrics::PressHeldScale, zPressedFactor());
-        return std::lerp(1.0f, result, m_zDepthFactor);
-    }
-
-    float PaintEvent::zHotFactor() const
-    {
-        return zAnimationFactor(VisualStateIndex::Hot);
-    }
-
-    float PaintEvent::zPressedFactor() const
-    {
-        return zAnimationFactor(VisualStateIndex::Pressed);
     }
 
     // A control showing another theme starts that theme afresh, so the surface, the ink and the
@@ -545,25 +498,6 @@ namespace ClaFi
             control().form().shadowPainter(design).draw(canvas(), silhouette.bounds, strength);
         }
         canvas().fillPartialRoundedRectangle(silhouette, surfaceRgb().withOpacity(1.0f));
-    }
-
-    // Blended against the parent's own factors, not against the amounts adjustChildPaint weights
-    // color by. Those are chosen to keep a child legible against a parent that is merely lit, which
-    // is a different question from how far it should travel.
-    float PaintEvent::zAnimationFactor(VisualStateIndex index) const
-    {
-        const StateFactors& own = factors();
-        float result = own[index] * m_enabledFactor;
-        if (m_parentZAmount)
-        {
-            if (const Control* lender = lendingParent())
-            {
-                const StateFactors& parentFactors = lender->factors();
-                float parentValue = parentFactors[index] * parentFactors.enabled();
-                result = std::lerp(result, parentValue, m_parentZAmount);
-            }
-        }
-        return result;
     }
 
     const Control* PaintEvent::lendingParent() const
@@ -820,112 +754,70 @@ namespace ClaFi
         if (shouldClip)
             canvas().pushClip(surfaceClip);
 
+        if (m_paintsSelf)
         {
-            // The one place the press animation is applied. It goes on after the clip, so the
-            // control stays clipped to the bounds it actually occupies, and it wraps the
-            // surface and the children - which is what makes the whole button move as one piece
-            // about a single origin. The text moves with them while CLAFI_TEXT_MOVING is 1 and
-            // stands where it was laid out while it is 0 - see the paintOwnText call below. A
-            // control inside one that is already scaled leaves it alone, so the origin is always
-            // the outermost animating control.
-            Graphics::Matrix3x2 pressTransform = Graphics::Matrix3x2::Identity();
-            if (!m_pressScaleApplied)
-            {
-                if (float scale = pressScale(); scale != 1.0f)
-                {
-                    FloatPoint origin = control.pressOrigin(*this);
-                    pressTransform = Graphics::Matrix3x2::Translation(origin)
-                        * Graphics::Matrix3x2::Scale(scale)
-                        * Graphics::Matrix3x2::Translation(-origin.x, -origin.y);
-                    m_pressScaleApplied = true;
-#if !CLAFI_TEXT_MOVING
-                    m_unpressedTransform = canvas().transform();
-#endif
-                }
-            }
-            Graphics::ScopedCanvasTransform pressScaleTransform{ canvas(), pressTransform };
-
-            if (m_paintsSelf)
-            {
-                control.doPaintSurface(*this);
-                if (!m_frameOverContent)
-                    control.doPaintFrame(*this);
-            }
-            if (!clip.empty())
-            {
-                const bool clipsContent = shouldClip && !(clip == surfaceClip);
-                if (clipsContent)
-                    canvas().pushClip(clip);
-                if (m_contentClip)
-                    canvas().pushClip(*m_contentClip);
-                {
-                    // --- **Robust stage engine** ---
-                    // If this control has overlays and we are not currently inside an active
-                    // overlay stage, manage the standard and overlay loops directly in the paint
-                    // loop.
-                    bool hasOverlays = control.hasOverlayControls();
-
-
-                    const Control* savedHost = m_overlayHost;
-                    bool savedStage = m_overlayStage;
-
-                    if (hasOverlays && !m_overlayStage)
-                    {
-                        // 1. Run Standard Pass
-                        m_overlayHost = &control;
-                        m_overlayStage = false;
-                        control.paintChildren(*this);
-                        // 2. Run Overlay Pass
-                        m_overlayStage = true;
-                    }
-                    else
-                    {
-                        if (isOverlayControl && m_overlayStage)
-                        {
-                            m_overlayHost = nullptr;
-                            m_overlayStage = false;
-                        }
-                    }
-                    control.paintChildren(*this);
-                    if (m_paintsSelf)
-                    {
-                        m_overlayHost = &control;
-                        m_overlayStage = true;
-                        control.paintOverlay(*this);
-                    }
-                    m_overlayHost = savedHost;
-                    m_overlayStage = savedStage;
-                }
-                if (m_contentClip)
-                    canvas().popClip();
-                if (m_paintsSelf)
-                {
-                    control.doPaintTextInitialization();
-#if CLAFI_TEXT_MOVING
-                    control.paintOwnText(*this);
-#else
-                    // Text stands where it was laid out: the press animation scales the surface and
-                    // the children around it, and the text is drawn without it, so it never moves.
-                    if (m_pressScaleApplied)
-                    {
-                        const Graphics::Matrix3x2 pressed = canvas().transform();
-                        canvas().setTransform(m_unpressedTransform);
-                        control.paintOwnText(*this);
-                        canvas().setTransform(pressed);
-                    }
-                    else
-                    {
-                        control.paintOwnText(*this);
-                    }
-#endif
-                    control.doPainted(*this);
-                }
-                if (clipsContent)
-                    canvas().popClip();
-            }
-            if (m_paintsSelf && m_frameOverContent)
+            control.doPaintSurface(*this);
+            if (!m_frameOverContent)
                 control.doPaintFrame(*this);
         }
+        if (!clip.empty())
+        {
+            const bool clipsContent = shouldClip && !(clip == surfaceClip);
+            if (clipsContent)
+                canvas().pushClip(clip);
+            if (m_contentClip)
+                canvas().pushClip(*m_contentClip);
+            {
+                // --- **Robust stage engine** ---
+                // If this control has overlays and we are not currently inside an active
+                // overlay stage, manage the standard and overlay loops directly in the paint
+                // loop.
+                bool hasOverlays = control.hasOverlayControls();
+
+
+                const Control* savedHost = m_overlayHost;
+                bool savedStage = m_overlayStage;
+
+                if (hasOverlays && !m_overlayStage)
+                {
+                    // 1. Run Standard Pass
+                    m_overlayHost = &control;
+                    m_overlayStage = false;
+                    control.paintChildren(*this);
+                    // 2. Run Overlay Pass
+                    m_overlayStage = true;
+                }
+                else
+                {
+                    if (isOverlayControl && m_overlayStage)
+                    {
+                        m_overlayHost = nullptr;
+                        m_overlayStage = false;
+                    }
+                }
+                control.paintChildren(*this);
+                if (m_paintsSelf)
+                {
+                    m_overlayHost = &control;
+                    m_overlayStage = true;
+                    control.paintOverlay(*this);
+                }
+                m_overlayHost = savedHost;
+                m_overlayStage = savedStage;
+            }
+            if (m_contentClip)
+                canvas().popClip();
+            if (m_paintsSelf)
+            {
+                control.doPaintTextInitialization();
+                control.paintOwnText(*this);
+                control.doPainted(*this);
+            }
+            if (clipsContent)
+                canvas().popClip();
+        }
+        if (m_paintsSelf && m_frameOverContent)
+            control.doPaintFrame(*this);
 
         if (shouldClip)
             canvas().popClip();
@@ -938,6 +830,7 @@ namespace ClaFi
 
         FloatRect bounds = surfaceBounds();
         bounds.inset(scaleF(inset));
+        bounds.inflate(-std::max(0.0f, m_surfaceInset.x), -std::max(0.0f, m_surfaceInset.y));
         SurfaceShape result{
             .bounds = FloatRect::intersection(bounds, surfaceViewport()),
             };
@@ -955,30 +848,14 @@ namespace ClaFi
         };
         result.radii = m_cornerRadii;
 
-        // Only the fill and its stroke grow in - the icon and the caption are drawn elsewhere and
-        // stay where they are, so this reads as a surface arriving behind the content rather
-        // than as the control itself resizing. That is also why it is here and not in pressScale():
-        // the press animation deliberately moves the whole control as one piece.
-        //
-        // Driven by m_surfaceVisibility rather than by this control's own factors, because a
-        // child with no surface at rest can be lit entirely by its parent: an indicator set to
-        // appear on hover is shown by the button's hover, never by its own, and reading its raw
-        // factors would leave it stuck at rest size for as long as it was on screen.
         if (m_surfaceGrowInScale != 1.0f)
         {
             float scale = std::lerp(m_surfaceGrowInScale, 1.0f, m_surfaceVisibility);
-            // The focus ring is drawn with this same rect, and it marks the control's frame
-            // rather than its surface, so it pulls the shape back out to full size. A current
-            // item that is not hovered has next to no surface to grow in, and without this the
-            // ring lands at the rest scale - shrunken, and gathered toward whatever pressOrigin()
-            // anchors on instead of sitting on the bounds. The fill follows along, which shows
-            // nowhere: at rest it has no alpha, and once it does the grow-in has finished anyway.
+            // A focus ring stays visible even when the surface has faded out.
             scale = std::lerp(scale, 1.0f, m_focusRingFactor);
             if (scale != 1.0f)
             {
-                // The same origin the press animation uses, so a control that anchors on its icon
-                // has its surface come out of that icon rather than out of its own middle.
-                FloatPoint origin = m_context.control().pressOrigin(*this);
+                const FloatPoint origin = center();
                 result.bounds = {
                     std::lerp(origin.x, result.bounds.left, scale),
                     std::lerp(origin.y, result.bounds.top, scale),

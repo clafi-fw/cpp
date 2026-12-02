@@ -130,10 +130,6 @@ namespace ClaFi::Controls
         inline static ItemsViewSelection::UnorderedSet s_previousSelectionBuffer{};
         //
         std::optional<FloatRect> m_selectionOverlayRect;
-        // The bounds of the items the band reaches, rebuilt by selectItemsInRect on every move
-        // and empty while no band is up. This is what a band invalidates, rather than its own
-        // rect - see invalidateSelectionOverlay for why an item is asked for whole.
-        FloatRect m_selectionOverlayItemsRect{};
         ItemsViewSelection m_selection{ *this };
         // Per view rather than shared the way the scratch buffers above are: an anchor stands
         // between one gesture and the next, so a second view setting its own would take this

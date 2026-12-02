@@ -9,6 +9,7 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -25,11 +26,6 @@ namespace ClaFi::Controls
     public:
         using Control::Control;
         ClickTarget clickTarget() const override { return ClickTarget::Self; }
-        // The indicator takes the depth its host does not. A check box or radio button is a row of
-        // text that happens to be clickable, and pushing the whole row moves a label that has no
-        // business moving; the mark is the part that reads as a thing being pressed. It carries no
-        // text of its own, so the depth costs nothing in rasterization.
-        [[nodiscard]] bool allowZAnimation() const override { return true; }
     };
 
     // ButtonBase
@@ -121,6 +117,9 @@ namespace ClaFi::Controls
         // surface does.
         if (m_indicatorVisibility == IndicatorVisibility::Hover)
         {
+            const ControlMetrics& hoverMetrics = event.styleMetrics(UiElement::HoverIndicator);
+            event.metrics.restInset = hoverMetrics.restInset;
+            event.metrics.pressInset = hoverMetrics.pressInset;
             event.metrics.surfaceGrowInScale =
                 event.styleMetrics(UiElement::ToolButton).surfaceGrowInScale;
         }
@@ -151,23 +150,7 @@ namespace ClaFi::Controls
         event.setParentSelectedAmount(1.0f);
         event.setParentPressedAmount(1.0f);
 
-        //
         event.setParentHotAmount(1.0f);
-
-        // The whole of the parent's, unlike the hover amount above. On a check box or radio button
-        // the mark is pressed as part of the row - the pointer is over the row and nestedClick
-        // raises the click on the host - so its own factors barely move, and a share of them
-        // would leave the depth almost never seen. Color is half inherited because a mark has to
-        // stay legible against a row that is only lit; movement has no such reason to hold back.
-        //
-        // A host whose indicator is separately clickable - a list item, where the mark toggles
-        // selection on its own account - overrides this to a share, so the mark still answers to
-        // being hovered by itself.
-        event.setParentZAmount(1.0f);
-
-        // The indicator takes no focus. Taking it gates focus painting, which an indicator never
-        // has, and a press is expressed by scaling the whole control about one
-        // origin - see PaintEvent::pressScale() - rather than per element.
     }
 
     void ButtonBase::paintChildSurface(PaintEvent& event)
@@ -224,8 +207,6 @@ namespace ClaFi::Controls
                 if (const float selK = selectedFactor())
                 {
                     // hole in the "donut"
-                    // The radius follows selection alone. A press is expressed by scaling the
-                    // whole control, so it must not take a pixel off this as well.
                     event.canvas().fillCircle(
                         event.center(),
                         selK * event.scaleF(4.0f),
@@ -258,8 +239,6 @@ namespace ClaFi::Controls
         if (!showsIcon())
             return;
 
-        // No press inset or fade here: the whole control, icon included, is scaled as one piece by
-        // PaintEvent::pressScale(), about the origin pressOrigin() picks.
         FloatRect rect = iconRect(event);
         DrawIconEvent event2{
             event.controlContext(),

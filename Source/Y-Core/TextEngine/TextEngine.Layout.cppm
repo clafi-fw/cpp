@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 export module ClaFi.Core.TextEngine.Layout;
 
 import ClaFi.Core.AppTheme_Colors;
@@ -255,11 +252,7 @@ namespace ClaFi
         [[nodiscard]] std::size_t paragraphVisibilityRevision() const { return m_visibilityRevision; }
         [[nodiscard]] TextRange hoveredLink() const { return m_hoveredLink; }
 
-#if CLAFI_TEXT_MOVING
-        DrawTextResult draw(ControlPaintContext&, FloatPoint, const EditProps* = nullptr, TextRenderMode = TextRenderMode::Static);
-#else
         DrawTextResult draw(ControlPaintContext&, FloatPoint, const EditProps* = nullptr);
-#endif
         ScaledSize calculatedDimensions();
         // The height of the text's last line, from the shaping alone - the box is not asked.
         [[nodiscard]] float lastLineHeight();

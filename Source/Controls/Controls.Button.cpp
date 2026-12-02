@@ -1,6 +1,3 @@
-module;
-#include "../Y-Core/System/Switches.h"
-
 module ClaFi.Controls.Button;
 
 import ClaFi.Core.Foundation;
@@ -29,9 +26,6 @@ namespace ClaFi::Controls
             text,
             textAnchor(),
             editProps(),
-#if CLAFI_TEXT_MOVING
-            textRenderMode(),
-#endif
             wordWrap(),
             textFormat(),
             underline

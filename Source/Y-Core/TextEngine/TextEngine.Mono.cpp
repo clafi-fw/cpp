@@ -1,6 +1,3 @@
-module;
-#include "../System/Switches.h"
-
 module ClaFi.Core.TextEngine.Mono;
 
 import ClaFi.Core.Context.ControlContext;
@@ -366,16 +363,7 @@ namespace ClaFi
                 fillRange(hit.overlap(params.selection), both);
         }
 
-        // Snapping puts the baseline on a whole device pixel, which is what keeps still text
-        // crisp. Under a scale it quantizes, and with text moving compiled in the backend says
-        // whether that trade is made.
-        float baselineY = origin.y + m_baseline;
-#if CLAFI_TEXT_MOVING
-        if (backend->snapTextOrigins())
-            baselineY = std::round(baselineY);
-#else
-        baselineY = std::round(baselineY);
-#endif
+        const float baselineY = std::round(origin.y + m_baseline);
 
         const Color defaultColor = context.textRgb(InkGrade::Strongest);
         const float fadeSpan = lineFadeSpan(params.overrun, context.scaleF(k_lineFadeWidth));

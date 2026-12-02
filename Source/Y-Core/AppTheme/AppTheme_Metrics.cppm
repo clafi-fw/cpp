@@ -18,7 +18,8 @@ namespace ClaFi
         MinSize,
         PreferredSize,
         MaxSize,
-        Depth,
+        RestInset,
+        PressInset,
         GrowIn,
         ShadowBlur,
         ShadowOffset,
@@ -96,15 +97,8 @@ namespace ClaFi
         // and is still resizable, a pane that starts at a third of the split.
         PreferredSize preferredSize{};
         MaxSize maxSize{ k_maxFloat, k_maxFloat };
-        // How deep into the surface this style of control sits, as a multiple of the depths in
-        // ThemeMetrics. It governs the whole of the Z movement and not one end of it: the resting
-        // depth a control rises out of under the pointer, and the further depth it sinks to while
-        // held, are one push seen at two distances, and this scales both. Flush is the fixed point
-        // and stays flush at any value.
-        //
-        // 1 is the theme's depth. 0 opts the style out. Above 1 overstates, which is worth doing
-        // only where the projection has left a control too small for its travel to be seen.
-        float zDepthFactor{};
+        FloatPoint restInset{};
+        FloatPoint pressInset{};
         // The size the surface arrives from as it appears, a fraction of the size it settles at.
         float surfaceGrowInScale{ 1.0f };
         // The shadow the control's window casts, where the control is a window's root. See AppTheme
@@ -148,7 +142,8 @@ namespace ClaFi
         OptionalSpacing spacing{};
         OptionalMinSize minSize{};
         OptionalPreferredSize preferredSize{};
-        OptionalFloat depth{};  // ControlMetrics zDepthFactor
+        OptionalFloatPoint restInset{};
+        OptionalFloatPoint pressInset{};
         OptionalFloat growIn{}; // ControlMetrics surfaceGrowInScale
         OptionalFloat shadowBlur{};
         OptionalFloatPoint shadowOffset{};
@@ -166,32 +161,6 @@ namespace ClaFi
         constexpr Thickness FocusedBorder = Thickness::Regular;
         // The room a tooltip keeps around its caption and body, where its style states none.
         constexpr Padding TooltipPadding{ 8.0f, 6.0f };
-        // The Z animation stated as depth. A control rests PressRestDepth into the surface, rises
-        // flush with it under the pointer or the keyboard's focus and sinks to PressHeldDepth
-        // while held - the same distances for every control, so nothing on a surface travels
-        // further into it than anything else does.
-        //
-        // Hover is exactly flush on purpose: nothing ever paints outside its own bounds, so no
-        // control needs an inflated invalidate rect or an escape from its parent's clip. It is also
-        // why the two depths cannot be scaled apart - flush is where both meet, so anything scaling
-        // one of them from there scales the other. ControlMetrics::zDepthFactor is that scale, and
-        // Control::allowZAnimation is what decides whether a control has any of this at all.
-        //
-        // ViewerDistance is where the eye is, in the same points. It is a stylistic choice and not
-        // a measured one: a real viewer sits some two thousand points from the screen, and at that
-        // distance a two point press projects to under a twentieth of a pixel on anything. This is
-        // a far closer, far wider angle than reality, picked so the movement registers at all.
-        constexpr float ViewerDistance = 98.0f;
-        constexpr float PressRestDepth = 2.0f;
-        constexpr float PressHeldDepth = 3.0f;
-
-        // Perspective projection, and the reason a small control moves less than a large one for
-        // the same push. The ratio carries no size term - one depth gives one ratio to everything -
-        // so what differs between controls is not how far they travel but how much of that travel
-        // reaches the screen, which is proportional to how big they are. Deriving the ratio rather
-        // than authoring it is what keeps the depths comparable to each other and to a real one.
-        constexpr float PressRestScale = ViewerDistance / (ViewerDistance + PressRestDepth);
-        constexpr float PressHeldScale = ViewerDistance / (ViewerDistance + PressHeldDepth);
     }
 
 
@@ -218,8 +187,14 @@ namespace ClaFi
             preferredSize = source.preferredSize;
         if (fields.has(MetricsField::MaxSize))
             maxSize = source.maxSize;
-        if (fields.has(MetricsField::Depth))
-            zDepthFactor = source.zDepthFactor;
+        if (fields.has(MetricsField::RestInset))
+        {
+            restInset = source.restInset;
+        }
+        if (fields.has(MetricsField::PressInset))
+        {
+            pressInset = source.pressInset;
+        }
         if (fields.has(MetricsField::GrowIn))
             surfaceGrowInScale = source.surfaceGrowInScale;
         if (fields.has(MetricsField::ShadowBlur))
@@ -263,8 +238,14 @@ namespace ClaFi
             metrics.minSize = *minSize;
         if (preferredSize)
             metrics.preferredSize = *preferredSize;
-        if (depth)
-            metrics.zDepthFactor = *depth;
+        if (restInset)
+        {
+            metrics.restInset = *restInset;
+        }
+        if (pressInset)
+        {
+            metrics.pressInset = *pressInset;
+        }
         if (growIn)
             metrics.surfaceGrowInScale = *growIn;
         if (shadowBlur)
@@ -287,7 +268,8 @@ namespace ClaFi
             spacing.has_value(),
             minSize.has_value(),
             preferredSize.has_value(),
-            depth.has_value(),
+            restInset.has_value(),
+            pressInset.has_value(),
             growIn.has_value(),
             shadowBlur.has_value(),
             shadowOffset.has_value(),

@@ -117,15 +117,7 @@ namespace ClaFi::Graphics
             Color, Color tipColor, float lengthFactor = 1.0f);
 
         // --- Software Rendering & Bitmap Drawing ---
-        // Handing out a raw pixel buffer is an escape hatch from the canvas, so whatever the caller
-        // draws into it is outside the canvas transform by construction - it will not animate with
-        // its control unless it asks to. The matrix passed alongside is that transform, in the same
-        // coordinates the caller already works in.
-        //
-        // A caller that builds geometry in its own local space composes onto it rather than
-        // replacing it, which is a one token change to the matrix it already builds:
-        //     Matrix3x2 transform = canvasTransform * Matrix3x2::Translation(iconRect.topLeft());
-        // A caller that works in canvas coordinates maps its points through it directly.
+        // The callback maps its geometry through the supplied canvas transform.
         void stagingDraw(const FloatRect& requestedRect, const StagingDrawFunc&);
         // Lays the view over what is there, read premultiplied and scaled by opacity.
         void drawPixelView(const PixelView& view, float opacity = 1.0f) const;

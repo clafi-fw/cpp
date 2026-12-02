@@ -368,18 +368,11 @@ namespace ClaFi::Controls
 
     void SliderBase::paintButton(ScrollButton& btn, PaintEvent& event)
     {
-        // The button's own parent, reached through the paint event, which is the only route that
-        // cannot climb past it. parent() here is the slider's parent, not the button's - this is a
-        // slider method, and the button is the slider's child - so a scroll bar sitting in a scroll
-        // box grew its marks whenever the pointer was anywhere over the box's body.
-        const PaintEvent& sliderEvent = *event.parentEvent();
-        float phf = sliderEvent.hotFactor() * sliderEvent.enabledFactor();
-
         event.defaultPaintSurface(buttonInset());
-        float size = 6.0f - pressedFactor() + phf * 2.0f;
-        size = event.scaleF(size);
         if (enabledFactor() || event.disabledBlendAmount() < 1.0f)
-            paintButtonMark(event, size, btn.direction());
+        {
+            paintButtonMark(event, event.scaleF(6.0f), btn.direction());
+        }
     }
 
     void SliderBase::changed(SliderChangeEvent& event)

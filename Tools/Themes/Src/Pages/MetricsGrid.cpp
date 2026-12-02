@@ -115,7 +115,8 @@ namespace Themes_App
         addRow(m_grid, SizeRow::MinSize);
         if (!hasSingleSize())
             addRow(m_grid, SizeRow::PreferredSize);
-        addRow(m_grid, SizeRow::Depth);
+        addRow(m_grid, SizeRow::RestInset);
+        addRow(m_grid, SizeRow::PressInset);
         addRow(m_grid, SizeRow::GrowIn);
         if (castsShadow())
         {
@@ -316,6 +317,12 @@ namespace Themes_App
                 case SizeRow::PreferredSize:
                     stated.preferredSize = PreferredSize{ pair };
                     break;
+                case SizeRow::RestInset:
+                    stated.restInset = pair;
+                    break;
+                case SizeRow::PressInset:
+                    stated.pressInset = pair;
+                    break;
                 case SizeRow::ShadowOffset:
                     stated.shadowOffset = pair;
                     break;
@@ -335,9 +342,6 @@ namespace Themes_App
                 break;
             case SizeRow::MinSize:
                 stated.minSize = MinSize{ value, value }; // a square's, the height following
-                break;
-            case SizeRow::Depth:
-                stated.depth = value;
                 break;
             case SizeRow::GrowIn:
                 stated.growIn = value;
@@ -422,8 +426,6 @@ namespace Themes_App
                 return resolved.radius;
             case SizeRow::MinSize:
                 return resolved.minSize.x; // a square's, its height following - see settle
-            case SizeRow::Depth:
-                return resolved.zDepthFactor;
             case SizeRow::GrowIn:
                 return resolved.surfaceGrowInScale;
             case SizeRow::ShadowBlur:
@@ -436,6 +438,8 @@ namespace Themes_App
             case SizeRow::Padding:
             case SizeRow::Spacing:
             case SizeRow::PreferredSize:
+            case SizeRow::RestInset:
+            case SizeRow::PressInset:
             case SizeRow::ShadowOffset:
                 break;
         }
@@ -454,12 +458,15 @@ namespace Themes_App
                 return resolved.minSize;
             case SizeRow::PreferredSize:
                 return resolved.preferredSize;
+            case SizeRow::RestInset:
+                return resolved.restInset;
+            case SizeRow::PressInset:
+                return resolved.pressInset;
             case SizeRow::ShadowOffset:
                 return resolved.shadow.offset;
             case SizeRow::Border:
             case SizeRow::Band:
             case SizeRow::Radius:
-            case SizeRow::Depth:
             case SizeRow::GrowIn:
             case SizeRow::ShadowBlur:
             case SizeRow::ShadowSpread:
@@ -499,8 +506,10 @@ namespace Themes_App
                 return metrics.minSize.has_value();
             case SizeRow::PreferredSize:
                 return metrics.preferredSize.has_value();
-            case SizeRow::Depth:
-                return metrics.depth.has_value();
+            case SizeRow::RestInset:
+                return metrics.restInset.has_value();
+            case SizeRow::PressInset:
+                return metrics.pressInset.has_value();
             case SizeRow::GrowIn:
                 return metrics.growIn.has_value();
             case SizeRow::ShadowBlur:
@@ -540,8 +549,11 @@ namespace Themes_App
             case SizeRow::PreferredSize:
                 metrics.preferredSize.reset();
                 break;
-            case SizeRow::Depth:
-                metrics.depth.reset();
+            case SizeRow::RestInset:
+                metrics.restInset.reset();
+                break;
+            case SizeRow::PressInset:
+                metrics.pressInset.reset();
                 break;
             case SizeRow::GrowIn:
                 metrics.growIn.reset();
@@ -579,8 +591,10 @@ namespace Themes_App
                 return hasSingleSize() ? L"Size" : L"Minimum size";
             case SizeRow::PreferredSize:
                 return L"Preferred size";
-            case SizeRow::Depth:
-                return L"Depth";
+            case SizeRow::RestInset:
+                return L"Rest inset";
+            case SizeRow::PressInset:
+                return L"Press inset";
             case SizeRow::GrowIn:
                 return L"Grow-in";
             case SizeRow::ShadowBlur:
@@ -627,6 +641,8 @@ namespace Themes_App
         return size == SizeRow::Padding
             || size == SizeRow::Spacing
             || size == SizeRow::PreferredSize
+            || size == SizeRow::RestInset
+            || size == SizeRow::PressInset
             || size == SizeRow::ShadowOffset;
     }
 
@@ -640,9 +656,8 @@ namespace Themes_App
         return isPair(size);
     }
 
-    // Depth is a share of the theme's depth, and grow-in and opacity are fractions.
     bool MetricsGrid::isLength(const SizeRow size)
     {
-        return size != SizeRow::Depth && size != SizeRow::GrowIn && size != SizeRow::ShadowOpacity;
+        return size != SizeRow::GrowIn && size != SizeRow::ShadowOpacity;
     }
 }

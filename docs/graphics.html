@@ -792,10 +792,7 @@ one when it is destroyed:</p>
     * <span class="tp">Matrix3x2</span>::<span class="fn">Translation</span>(-origin.x, -origin.y);
 <span class="kw">const</span> <span class="tp">ScopedCanvasTransform</span> scaled{ canvas, grow };</code></pre>
 
-<p>The framework uses the same guard to scale a pressed control about its press origin, so a paint
-handler sometimes draws under a transform and must draw the same way in both cases. The local matrix
-is applied first and the one in force after it, so a scaled control inside another lands where both
-put it.</p>
+<p>Nested guards apply the innermost matrix first, followed by each enclosing transform.</p>
 
 <p><strong>A uniform scale and a translation draw the same on both backends.</strong> A rotation, a
 shear or a scale that differs between the axes agrees on both backends only as a path: the CPU
@@ -1643,8 +1640,8 @@ sixteen steps of the falloff.</p>
   <text class="cs-t" x="520" y="247">drawn aliased, none overlapping</text>
 </svg>
 
-<p>Staged pixels are uploaded into one bitmap the size of the surface and drawn back texel for texel,
-untransformed - they were rasterized at the animated size when the callback ran. Native brushes are
+<p>Staged pixels are uploaded into one bitmap the size of the surface and drawn back texel for texel
+at the positions written by the callback. Native brushes are
 cached for a frame and released at its end. A lost device is reported by the frame's end; the
 backend drops what the device owned, builds again on the next frame and requests a whole
 repaint.</p>
