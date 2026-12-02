@@ -703,12 +703,12 @@ namespace ClaFi::PathArt::HighWire
     WireWalk::WireWalk(const Avenue& avenue, const float originX, const float figureScale,
         const std::uint32_t blockNumber, const std::int64_t blockCycles)
         :
-        avenueSize{ avenue.halfWidth, avenue.height },
+        avenueSize{ avenue.walkHalfWidth, avenue.height },
         block{ blockNumber },
         cyclesPerBlock{ blockCycles }
     {
-        const float leftLimit = (-.38f * avenue.halfWidth - originX) / figureScale;
-        const float rightLimit = (.46f * avenue.halfWidth - originX) / figureScale;
+        const float leftLimit = (-.38f * avenue.walkHalfWidth - originX) / figureScale;
+        const float rightLimit = (.46f * avenue.walkHalfWidth - originX) / figureScale;
         const float sunX = (sunPosition(avenue).x - originX) / figureScale;
         const float shortOfSun = k_sunRadius / figureScale + .5f * k_strideLength;
         const auto passCount = static_cast<std::uint32_t>(passes.size());
@@ -769,7 +769,7 @@ namespace ClaFi::PathArt::HighWire
             thickness * windTremor(cycle, 147),
             thickness * windTremor(cycle - 0.008f, 169)
         };
-        if (!walk || walk->avenueSize != FloatPoint{ avenue.halfWidth, avenue.height })
+        if (!walk || walk->avenueSize != FloatPoint{ avenue.walkHalfWidth, avenue.height })
         {
             walk = std::make_shared<const WireWalk>(avenue, origin.x, figureScale);
         }

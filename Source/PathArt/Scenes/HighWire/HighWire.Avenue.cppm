@@ -149,13 +149,15 @@ namespace ClaFi::PathArt::HighWire
         AvenueCamera camera;
         float roadHalfWidth;
         float scale;
+        float walkHalfWidth{ halfWidth };
 
         [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
         [[nodiscard]] float tunnelBackDepth() const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
     };
 
-    export Avenue avenueIn(const SceneFrame& frame, CameraPosition position, HighWireTheme theme);
+    export Avenue avenueIn(const SceneFrame& frame, CameraPosition position, HighWireTheme theme,
+        float horizontalCoverage = 1.0f);
 
     export void addQuad(PixelPath& path, FloatPoint a, FloatPoint b, FloatPoint c,
         FloatPoint d);

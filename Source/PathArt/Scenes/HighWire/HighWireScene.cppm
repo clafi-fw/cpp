@@ -46,15 +46,19 @@ namespace ClaFi::PathArt
             std::array<SceneLayer, 5> buildings;
             SceneLayer bridgeFacades;
             std::optional<SceneLayer> gpuPavement{};
+
+            template<typename Visit>
+            void forEachLayer(Visit&&);
         };
     private:
         template<typename Visit>
-        void forEachCamera(const FloatRect& bounds, Visit&&);
-        void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, AnimationFrame&, float cropProgress);
+        void forEachCamera(Visit&&);
+        void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, const FloatRect& pane, AnimationFrame&);
         void setCityTheme(HighWire::HighWireTheme);
-        void advanceCameraBlend(float seconds);
-        void setCameraPosition(HighWire::CameraPosition);
-        void settleCameraBlend();
+        [[nodiscard]] float cameraSlideTarget() const;
+        void advanceCameraSlide(float seconds);
+        void setCameraView(HighWire::CameraPosition, bool split);
+        void settleCameraSlide();
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
@@ -66,7 +70,7 @@ namespace ClaFi::PathArt
         HighWire::CameraPosition m_cameraPosition{ HighWire::CameraPosition::Rooftops };
         bool m_splitView{};
         float m_cameraProgress{};
-        float m_blendVelocity{};
+        float m_slideVelocity{};
         bool m_warmCameraLayers{};
         std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
         std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};

@@ -149,6 +149,10 @@
             a bilinear layer keeps its first prepared drawing in a device bitmap. Later frames
             place that bitmap with the layer's transform. A change of size, prepared pixel mapping,
             or device causes the layer to rebuild.</p>
+            <p>For a temporary zoom, pass <code>SceneLayer::ZoomDetail::Prepared</code> as the
+            third argument to <code>draw()</code> on a bilinear layer. It scales the prepared
+            pixels when the transform permits, including down to half size.
+            The default, <code>ZoomDetail::Automatic</code>, draws more detail at larger scales.</p>
 
             <h2 id="theme">Scene themes</h2>
             <p><code>Scene::offersThemes()</code> reports whether a scene uses
@@ -274,13 +278,15 @@ scene.wearTheme(themeIndex);</code></pre>
             gives a closer view of pedestrians and traffic at the crosswalk. The top row of the scene
             options has three camera buttons, <strong>She</strong>, <strong>They</strong>, and
             <strong>Both</strong>, beside the two theme buttons, <strong>Sunset</strong> and <strong>Night</strong>.
-            You can also switch cameras with the button at the upper left of the canvas. The rooftop view zooms toward
-            the crosswalk as the street camera fades in. Switching back reverses both effects together.
+            You can also switch cameras with the button at the upper left of the canvas. The street view
+            slides up from below the rooftops. Switching back slides the rooftops down into view.
             On the rooftops the button shows
             <strong>They</strong> beneath two pedestrians on glowing crosswalk stripes. At street level it
             shows <strong>She</strong> beneath the tightrope walker. Double-clicking the camera button switches views once.
-            Select <strong>Both</strong> in the menu or check it beneath the canvas button to watch the walker above the street at the same
-            instant. Each view has a button in its upper-left corner. <strong>She</strong> shows the
+            Select <strong>Both</strong> in the menu or check it beneath the canvas button to stop the slide
+            halfway. Each half shows its camera's full vertical view and twice the width of the
+            single-camera shot. Opening either camera zooms into the center of its wide image as the pane grows.
+            Each view has a button in its upper-left corner. <strong>She</strong> shows the
             tightrope walker and <strong>They</strong> shows the pedestrians on the crosswalk.
             Click either button to open that view full size, or clear the checkbox to return to your previous camera.
             In the <strong>Camera sway</strong> row below the divider, choose Off for a steady view

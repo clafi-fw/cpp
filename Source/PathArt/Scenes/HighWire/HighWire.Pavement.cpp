@@ -22,12 +22,13 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Translation(0, -avenue.horizon));
     }
 
-    SceneFrame streetLayerFrame(const SceneFrame& ground, const CameraPosition position, const HighWireTheme theme)
+    SceneFrame streetLayerFrame(const SceneFrame& ground, const CameraPosition position, const HighWireTheme theme,
+        const float horizontalCoverage)
     {
         // The cached street already includes the avenue's neutral scale and origin.
         SceneFrame local = ground;
         local.toCanvas = Matrix3x2::Identity();
-        const Matrix3x2 avenueToLayer = avenueIn(local, position, theme).frame.toCanvas;
+        const Matrix3x2 avenueToLayer = avenueIn(local, position, theme, horizontalCoverage).frame.toCanvas;
         return ground.within(Matrix3x2::Scale(1 / avenueToLayer.a)
             * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
     }

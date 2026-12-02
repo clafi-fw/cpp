@@ -52,7 +52,8 @@ namespace ClaFi::PathArt::HighWire
     FloatPoint Avenue::anchorAt(const int side, const float centerHeightFraction) const
     {
         const float along = side < 0 ? -0.91f : 0.94f;
-        return { along * halfWidth, height * (centerHeightFraction - 0.045f * along * along) };
+        const float extension = halfWidth - walkHalfWidth;
+        return { along * walkHalfWidth + side * extension, height * (centerHeightFraction - 0.045f * along * along) };
     }
 
     float Avenue::tunnelBackDepth() const
@@ -67,16 +68,20 @@ namespace ClaFi::PathArt::HighWire
             { 0, sceneryBounds.bottom }, ambientColor(theme, farColor), ambientColor(theme, nearColor));
     }
 
-    Avenue avenueIn(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme)
+    Avenue avenueIn(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
+        const float horizontalCoverage)
     {
         constexpr float k_rooftopViewTop{ .115f };
         // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
         const float viewportWidth = frame.width / (1 + 2 * k_cameraMargin);
         const float viewportHeight = frame.height / (1 + 2 * k_cameraMargin);
-        const float scale = std::min(viewportWidth / 510, viewportHeight / 670);
+        // Extra scenery on the sides shares the lens and street layout of the single-camera view.
+        const float singleWidth = viewportWidth / std::max(horizontalCoverage, 1.0f);
+        const float scale = std::min(singleWidth / 510, viewportHeight / 670);
         const float width = viewportWidth / scale;
         const float height = viewportHeight / scale;
-        const float roadHalfWidth = std::min(width * .205f, 174.0f);
+        const float layoutWidth = singleWidth / scale;
+        const float roadHalfWidth = std::min(layoutWidth * .205f, 174.0f);
         const bool streetView = position == CameraPosition::TheAvenue;
         const float rooftopHorizon = height * .645f;
         const float streetBand = k_streetGroundBand * roadHalfWidth;
@@ -90,7 +95,7 @@ namespace ClaFi::PathArt::HighWire
         if (streetView)
         {
             const float crossingDepth = camera.projectDepth(k_crosswalkMiddle);
-            sceneScale = std::min(viewportWidth / (1.24f * roadHalfWidth),
+            sceneScale = std::min(singleWidth / (1.24f * roadHalfWidth),
                 viewportHeight / (.71f * roadHalfWidth));
             const FloatPoint viewSize = { viewportWidth / sceneScale, viewportHeight / sceneScale };
             const float crossingY = std::lerp(horizon, height, crossingDepth);
@@ -102,7 +107,8 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Scale(sceneScale)
             * Matrix3x2::Translation(-viewport.left, -viewport.top);
         return {
-            frame.within(view), theme, sceneryBounds, width * 0.5f, height, horizon, cameraDrop, camera, roadHalfWidth, sceneScale
+            frame.within(view), theme, sceneryBounds, width * 0.5f, height, horizon, cameraDrop, camera,
+            roadHalfWidth, sceneScale, layoutWidth * .5f
         };
     }
 
