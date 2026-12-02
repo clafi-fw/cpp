@@ -45,7 +45,7 @@ namespace MillScene_App
 
         constexpr FixedSize k_canvasRadioSize{ 96.0f, 28.0f };
 
-        class SceneThemeList : public SingleSelectionStackView
+        class SceneOptionList : public SingleSelectionStackView
         {
         public:
             using SingleSelectionStackView::SingleSelectionStackView;
@@ -53,9 +53,10 @@ namespace MillScene_App
             void focusChanged() override;
         };
 
-        Button& addChoiceButton(StackPanel& row, const std::wstring_view caption, const bool illustrated)
+        template<typename Row>
+        Button& addChoiceButton(Row& row, const std::wstring_view caption, const bool illustrated)
         {
-            return row.add<ToolButton>(Text{ caption }, HorizontalTextAnchor::Center, WordWrap::No,
+            return row.template add<ToolButton>(Text{ caption }, HorizontalTextAnchor::Center, WordWrap::No,
                 illustrated ? VerticalTextAnchor::Top : VerticalTextAnchor::Center,
                 illustrated ? ButtonViewMode::TopCenterIcon : ButtonViewMode::TextLabel,
                 illustrated ? MinSize{ 80.0f, 70.0f } : MinSize{ 54.0f, 28.0f },
@@ -171,7 +172,7 @@ namespace MillScene_App
         }
     }
 
-    void SceneThemeList::focusChanged()
+    void SceneOptionList::focusChanged()
     {
         SingleSelectionStackView::focusChanged();
         if (!isFocused())
@@ -392,6 +393,46 @@ namespace MillScene_App
         return lightning.has_value() ? Text{ value } : themeDefaultText(value);
     }
 
+    void MillSceneForm::buildLookOptions(Menu& menu, const std::size_t sceneIndex)
+    {
+        SceneOptionList& looks = menu.addControl<SceneOptionList>(Orientation::Vertical, PreviewMode::Hover);
+        looks.onPreview([this](PreviewEvent& event) {
+            previewLook(event.item.tag().value);
+        });
+        menu.onClose([this](FormCloseEvent&) {
+            previewLook(m_pickedLook);
+        });
+        for (std::size_t index = 0; index != k_lookChoices.size(); ++index)
+        {
+            MenuItem& item = looks.add<MenuItem>(Text{ k_lookChoices[index].name }, Tag{ index },
+                IndicatorVisibility::Always, IndicatorStyle::Radio);
+            item.onGetState([this, index](GetStateEvent& event) {
+                event.state.selected = m_pickedLook == index;
+            });
+            const auto pick = [this, &item, &looks, index]() {
+                item.makeCurrentItem();
+                pickLook(index);
+                looks.invalidateChildrenStates();
+            };
+            item.onClick([this, &menu, sceneIndex, index, pick](ClickEvent& event) {
+                if (m_pickedLook == index)
+                {
+                    event.stopPropagation();
+                    return;
+                }
+                pickAndKeepMenuOpen(menu, event, [&]() {
+                    pick();
+                    pickScene(sceneIndex);
+                });
+            });
+            pickOnRightClick(menu, item, pick);
+            if (index == m_pickedLook)
+            {
+                looks.setCurrentItem(item);
+            }
+        }
+    }
+
     void MillSceneForm::buildThemeAndWeatherOptions(Menu& menu)
     {
         menu.setPadding(k_sceneOptionsPadding);
@@ -401,7 +442,7 @@ namespace MillScene_App
             section.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption } });
             return section;
         };
-        SceneThemeList& themes = addSection(L"Theme:").add<SceneThemeList>(Orientation::VerticalWrap,
+        SceneOptionList& themes = addSection(L"Theme:").add<SceneOptionList>(Orientation::VerticalWrap,
             LaneSize{ k_themeLaneSize }, VerticalAlign::Top, PreviewMode::Hover);
         StackPanel& weatherRow = addSection(L"Weather effects:").add<StackPanel>(
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
@@ -499,7 +540,7 @@ namespace MillScene_App
         }
         menu.setPadding(k_sceneOptionsPadding);
         StackPanel* iconGroups = nullptr;
-        const auto addIconRow = [&](const std::wstring_view caption) -> StackPanel& {
+        const auto addIconGroup = [&](const std::wstring_view caption) -> StackPanel& {
             if (!iconGroups)
             {
                 iconGroups = &menu.addControl<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
@@ -510,7 +551,7 @@ namespace MillScene_App
             }
             StackPanel& group = iconGroups->add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
             group.add<Label>(Text{ caption, L":" }, TextFormat{ InkGrade::Strong });
-            return group.add<StackPanel>(Orientation::Horizontal, Spacing{ 3.0f });
+            return group;
         };
         const auto addOptions = [&](StackPanel& row, const std::size_t index) {
             const PathArt::SceneChoice& choice = choices[index];
@@ -564,14 +605,15 @@ namespace MillScene_App
         {
             if (!choices[index].isLocalTheme && !choices[index].optionIcons.empty())
             {
-                addOptions(addIconRow(choices[index].name), index);
+                StackPanel& group = addIconGroup(choices[index].name);
+                addOptions(group.add<StackPanel>(Orientation::Horizontal, Spacing{ 3.0f }), index);
             }
         }
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
             if (choices[index].isLocalTheme)
             {
-                addLocalThemeOptions(menu, sceneIndex, index, addIconRow(choices[index].name));
+                addLocalThemeOptions(menu, sceneIndex, index, addIconGroup(choices[index].name));
             }
         }
         if (iconGroups)
@@ -590,10 +632,11 @@ namespace MillScene_App
     }
 
     void MillSceneForm::addLocalThemeOptions(Menu& list, const std::size_t sceneIndex,
-        const std::size_t choiceIndex, StackPanel& buttonRow)
+        const std::size_t choiceIndex, StackPanel& group)
     {
         PathArt::Scene& scene = sceneAt(sceneIndex);
         const PathArt::SceneChoice& choice = scene.choices()[choiceIndex];
+        SceneOptionList& themes = group.add<SceneOptionList>(Orientation::Horizontal, Spacing{ 3.0f }, PreviewMode::Hover);
         // A launch can supply a session theme. Restore the theme worn when the menu opened.
         const auto picked = std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));
         const auto preview = [this, &scene, &choice, sceneIndex, choiceIndex](const std::size_t option) {
@@ -607,16 +650,17 @@ namespace MillScene_App
                 m_scenePanel.invalidate();
             }
         };
+        themes.onPreview([preview](PreviewEvent& event) {
+            preview(event.item.tag().value);
+        });
         list.onClose([picked, preview](FormCloseEvent&) {
             preview(*picked);
         });
         for (std::size_t option = 0; option != choice.options.size(); ++option)
         {
-            const auto pick = [this, picked, sceneIndex, choiceIndex, option]() {
-                *picked = option;
-                pickOption(sceneIndex, choiceIndex, option);
-            };
-            Button& item = addChoiceButton(buttonRow, choice.options[option], !choice.optionIcons.empty());
+            Button& item = addChoiceButton(themes, choice.options[option], !choice.optionIcons.empty());
+            item.setMouseFocus(MouseFocus::Self);
+            item.setTag(Tag{ option });
             if (option < choice.optionIcons.size() && choice.optionIcons[option])
             {
                 item.onDrawIcon([icon = choice.optionIcons[option]](DrawIconEvent& event) {
@@ -627,13 +671,15 @@ namespace MillScene_App
                 event.state.selected = *picked == option;
             });
             item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-            item.onHoverEnter([preview, option](HoverEnterEvent&) {
-                preview(option);
+            connectChoiceButton(list, item, themes, [this, &item, picked, sceneIndex, choiceIndex, option]() {
+                *picked = option;
+                item.makeCurrentItem();
+                pickOption(sceneIndex, choiceIndex, option);
             });
-            item.onHoverLeave([picked, preview](HoverLeaveEvent&) {
-                preview(*picked);
-            });
-            connectChoiceButton(list, item, buttonRow, pick);
+            if (option == *picked)
+            {
+                themes.setCurrentItem(item);
+            }
         }
     }
 

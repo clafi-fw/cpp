@@ -295,10 +295,11 @@ namespace MillScene_App
         void buildSceneList(Menu& list);
         void showSceneOptionsMenu(SplitButton& button, std::size_t sceneIndex);
         void buildSceneOptions(Menu&, std::size_t sceneIndex);
+        void buildLookOptions(Menu&, std::size_t sceneIndex);
         void buildThemeAndWeatherOptions(Menu&);
         void buildWeatherControls(StackPanel& row);
         void buildSceneChoiceButtons(Menu&, std::size_t sceneIndex);
-        void addLocalThemeOptions(Menu&, std::size_t sceneIndex, std::size_t choiceIndex, StackPanel& buttonRow);
+        void addLocalThemeOptions(Menu&, std::size_t sceneIndex, std::size_t choiceIndex, StackPanel& group);
         void showSceneMenu(ContextPopupEvent&, Action& fullscreenToggle);
 
     private:
@@ -1219,7 +1220,7 @@ std::optional<std::size_t> MillSceneForm::sceneWithLooks()
 void MillSceneForm::previewLook(const std::size_t index)
 {
     const std::optional<std::size_t> scene = sceneWithLooks();
-    if (!scene)
+    if (!scene || sceneAt(*scene).look() == k_lookChoices[index].look)
         return;
     sceneAt(*scene).setLook(k_lookChoices[index].look);
     m_benchmark.reset();
@@ -1620,54 +1621,9 @@ void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneInde
         buildThemeAndWeatherOptions(options);
         options.addSeparator();
     }
-    const auto addOption = [this, &options, sceneIndex](Menu& list, Text text, const IndicatorStyle indicatorStyle,
-        const auto& getState, const auto& pick) -> MenuItem& {
-        MenuItem& item = list.add(
-            std::move(text),
-            IndicatorVisibility::Always,
-            indicatorStyle,
-            MenuItem::OnGetState{ getState },
-            MenuItem::OnClick{ [this, &options, sceneIndex, indicatorStyle, pick](ClickEvent& event) {
-                if (indicatorStyle == IndicatorStyle::Radio && event.control->state().selected)
-                {
-                    event.stopPropagation();
-                    return;
-                }
-                pickAndKeepMenuOpen(options, event, [&]() {
-                    pick();
-                    pickScene(sceneIndex);
-                });
-            } }
-        );
-        pickOnRightClick(options, item, pick);
-        return item;
-    };
-
     if (sceneWithLooks() == sceneIndex)
     {
-        options.onClose([this](FormCloseEvent&) {
-            previewLook(m_pickedLook);
-        });
-        options.body().onHoverLeave([this](HoverLeaveEvent&) {
-            previewLook(m_pickedLook);
-        });
-        for (std::size_t lookIndex = 0; lookIndex != k_lookChoices.size(); ++lookIndex)
-        {
-            MenuItem& item = addOption(
-                options,
-                Text{ k_lookChoices[lookIndex].name },
-                IndicatorStyle::Radio,
-                [this, lookIndex](GetStateEvent& event) {
-                    event.state.selected = m_pickedLook == lookIndex;
-                },
-                [this, lookIndex]() {
-                    pickLook(lookIndex);
-                }
-            );
-            item.onHoverEnter([this, lookIndex](HoverEnterEvent&) {
-                previewLook(lookIndex);
-            });
-        }
+        buildLookOptions(options, sceneIndex);
         options.addSeparator();
     }
     buildSceneChoiceButtons(options, sceneIndex);
@@ -1682,13 +1638,20 @@ void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneInde
         {
             continue;
         }
-        MenuItem& item = addOption(options, Text{ switches[index] }, IndicatorStyle::Check,
-            [&scene, index](GetStateEvent& event) {
+        const auto toggle = [this, &scene, index]() {
+            toggleSceneSwitch(scene, index);
+        };
+        MenuItem& item = options.add(Text{ switches[index] }, IndicatorVisibility::Always, IndicatorStyle::Check,
+            MenuItem::OnGetState{ [&scene, index](GetStateEvent& event) {
                 event.state.selected = scene.isSwitchOn(index);
-            },
-            [this, &scene, index]() {
-                toggleSceneSwitch(scene, index);
-            });
+            } },
+            MenuItem::OnClick{ [this, &options, sceneIndex, toggle](ClickEvent& event) {
+                pickAndKeepMenuOpen(options, event, [&]() {
+                    toggle();
+                    pickScene(sceneIndex);
+                });
+            } });
+        pickOnRightClick(options, item, toggle);
         item.tooltipText() = TooltipText{ scene.switchTooltip(index) };
     }
 }
