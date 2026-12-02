@@ -179,6 +179,14 @@
     .lightning = true
 });
 scene.wearTheme(themeIndex);</code></pre>
+            <p>Import <code>ClaFi.PathArt.BlowingDustEffect</code> to draw particles that drift in
+            gusts and rise and fall in eddies. <code>drawBlowingDust(frame, cycleTime, dust)</code>
+            draws streaks along their direction of travel. To supply your own shape, call
+            <code>drawBlowingDust(frame, cycleTime, count, seed, travelPerCycle, drawParticle)</code>.
+            Set the travel in frame pixels per cycle, positive to the right or negative to the left.
+            The callback receives the particle's center, its age from 0 to 1, and its stable index.
+            Fade or shrink the shape at both ends of its life so it can reappear elsewhere.
+            Jellyfish uses this form for fine grains in the distance and soft ovals in the foreground.</p>
 
             <h2 id="water">Light on water</h2>
             <p>Import <code>ClaFi.PathArt.WaterReflection</code> to draw a glitter path from a
@@ -248,6 +256,7 @@ scene.wearTheme(themeIndex);</code></pre>
             their supports. Their hands follow the folds of the dials.</p>
             <p><code>--scene Lighthouse</code> follows a beacon sweeping across a moonlit sea.
             In <code>--scene Jellyfish</code>, the youngest slips away to study a knobbed whelk shell.
+            His blue flashes light the shell opening now and then as he explores.
             His siblings flash to alert their mother. He keeps exploring through her call. Beside
             the shell they exchange flashes, then swim home to the others' greeting. The family
             drifts together before the story begins again.

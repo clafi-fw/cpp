@@ -3,6 +3,8 @@ export module ClaFi.PathArt.BlowingDustEffect;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.StdLib;
+
 namespace ClaFi::PathArt
 {
     // Streaks of dust blown leftward in gusts and eddies, two to five widths a cycle at pace 1.
@@ -17,4 +19,9 @@ namespace ClaFi::PathArt
     };
 
     export void drawBlowingDust(const SceneFrame&, float cycleTime, const BlowingDust&);
+
+    export using DustParticleDrawing = std::function<void(FloatPoint center, float age, int index)>;
+    // Travel is in frame pixels per cycle, positive to the right. Age runs from 0 to 1.
+    export void drawBlowingDust(const SceneFrame&, float cycleTime, int count, float seed,
+        float travelPerCycle, const DustParticleDrawing& drawParticle);
 }

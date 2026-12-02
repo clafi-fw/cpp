@@ -1,6 +1,6 @@
 module ClaFi.PathArt.JellyfishScene;
 
-import ClaFi.PathArt.FirefliesEffect;
+import ClaFi.PathArt.BlowingDustEffect;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.SceneLayer;
@@ -450,7 +450,13 @@ namespace ClaFi::PathArt
             const float call = signalLight(familySeconds, 32.5f);
             const float motherSpeaks = signalLight(familySeconds, 45.0f);
             const float sonAnswers = signalLight(familySeconds, 46.2f);
-            const float inspection = bump(seconds, 29.3f, 0.72f);
+            const float inspection = std::max({
+                bump(seconds, 29.3f, 0.72f),
+                0.74f * bump(seconds, 39.8f, 0.85f),
+                0.88f * bump(seconds, 47.2f, 0.62f),
+                0.68f * bump(seconds, 59.6f, 0.90f),
+                0.82f * bump(seconds, 70.8f, 0.70f)
+            });
             return { home, mother, youngest, std::max(call, motherSpeaks), std::max(inspection, sonAnswers), inspection };
         }
 
@@ -1024,49 +1030,46 @@ namespace ClaFi::PathArt
             float parallax;
             int count;
             float radius;
-            float drift;
             float seed;
             float opacity;
             bool softFocus;
         };
 
-        constexpr ParticleLayer k_farParticles{ 0.14f, 85, 0.92f, 24, 1.7f, 0.65f, false };
-        constexpr ParticleLayer k_midParticles{ 0.49f, 47, 1.55f, 58, 4.2f, 0.46f, false };
-        constexpr ParticleLayer k_nearParticles{ 1.0f, 19, 3.7f, 112, 7.6f, 0.36f, true };
+        constexpr ParticleLayer k_farParticles{ 0.14f, 85, 0.92f, 1.7f, 0.65f, false };
+        constexpr ParticleLayer k_midParticles{ 0.49f, 47, 1.55f, 4.2f, 0.46f, false };
+        constexpr ParticleLayer k_nearParticles{ 1.0f, 19, 3.7f, 7.6f, 0.36f, true };
 
         void drawParticles(const SceneFrame& water, const float width, const float height,
             const float cycleTime, const ParticleLayer& layer)
         {
             const Color tint = k_waterTheme.hazed(0xFFC6E7D8, layer.parallax).withOpacity(layer.opacity);
-            ScatteredShapes grains{ water, SolidColor{ tint } };
             const float marginX = currentMargin(width);
-            const float marginY = layer.drift * 0.5f + 36;
-            const float span = width + 2 * marginX;
-            const float widthsPerCycle = currentTravel(width, layer.parallax) / span;
-            for (int i = 0; i < layer.count; ++i)
-            {
-                const float seed = pseudoRandom(i, layer.seed);
-                const float age = fractionalPart(cycleTime + seed);
-                const float phase = k_turn * (cycleTime + pseudoRandom(i, layer.seed + 3));
-                const float x = span * fractionalPart(pseudoRandom(i, layer.seed + 1) + age * widthsPerCycle) - marginX;
-                const float y = std::lerp(-marginY, height + marginY, pseudoRandom(i, layer.seed + 2))
-                    + layer.drift * (0.60f * (age - 0.5f) + 0.17f * std::cos(phase));
-                const float fade = smoothStep(0, 0.09f, age) * smoothStep(1, 0.88f, age);
-                const float radius = layer.radius * (0.50f + 0.85f * pseudoRandom(i, layer.seed + 4)) * fade;
-                if (radius < 0.12f)
-                    continue;
-                if (layer.softFocus)
-                {
-                    fillOval(water, { x, y }, radius, radius * 0.86f, RadialGradient{
-                        .center = {}, .radiusX = radius, .radiusY = radius * 0.86f,
-                        .stops = { { 0, tint }, { 0.44f, tint.faded(0.62f) }, { 1, tint.withOpacity(0) } }
-                    });
-                }
-                else
-                {
-                    addEllipse(grains.next(), { x, y }, radius, radius * (0.74f + 0.18f * std::sin(phase)));
-                }
-            }
+            constexpr float k_verticalMargin{ 48 }; // room for the eddies and the camera sway
+            SceneFrame current = water.within(Matrix3x2::Translation(-marginX, -k_verticalMargin));
+            current.width = width + 2 * marginX;
+            current.height = height + 2 * k_verticalMargin;
+            current.unit = 0.5f * layer.radius;
+            ScatteredShapes grains{ current, SolidColor{ tint } };
+            const float travel = currentTravel(width, layer.parallax);
+            drawBlowingDust(current, cycleTime, layer.count, layer.seed, travel,
+                [&](const FloatPoint center, const float age, const int i) {
+                    const float fade = smoothStep(0, 0.09f, age) * smoothStep(1, 0.88f, age);
+                    const float radius = layer.radius * (0.50f + 0.85f * pseudoRandom(i, layer.seed + 4)) * fade;
+                    if (radius < 0.12f)
+                        return;
+                    if (layer.softFocus)
+                    {
+                        fillOval(current, center, radius, radius * 0.86f, RadialGradient{
+                            .center = {}, .radiusX = radius, .radiusY = radius * 0.86f,
+                            .stops = { { 0, tint }, { 0.44f, tint.faded(0.62f) }, { 1, tint.withOpacity(0) } }
+                        });
+                    }
+                    else
+                    {
+                        const float radiusY = radius * (0.74f + 0.18f * std::sin(k_turn * age));
+                        addEllipse(grains.next(), center, radius, radiusY);
+                    }
+                });
             grains.draw();
         }
     }
@@ -1116,17 +1119,19 @@ namespace ClaFi::PathArt
             return water.within(Matrix3x2::Translation(sway * parallax));
         };
         const auto drawBedLights = [&](const PlantBed& bed, const float top, const float bottom,
-            const int driftSteps, const float size, const float seed) {
-            const SceneFrame layer = frame.within(Matrix3x2::Translation(sway * (bed.parallax * frame.unit)));
+            const int count, const float size, const float seed) {
             constexpr Color k_glow{ 0xFFC9FFEA };
-            const float margin = currentMargin(width) * frame.unit;
-            const float spacing = currentTravel(width, bed.parallax) * frame.unit / driftSteps;
-            const int count = static_cast<int>(std::ceil((frame.width + 2 * margin) / spacing));
-            drawFireflies(layer, cycleTime, {
-                .light = 0x00000000, .glow = Color::between(k_waterTheme.hazed(k_glow, bed.parallax), k_glow, 0.55f),
-                .count = count, .area = { -margin, frame.height * top, count * spacing - margin, frame.height * bottom },
-                .size = size, .seed = seed, .blink = false, .driftSteps = driftSteps
-            });
+            const Color tint = Color::between(k_waterTheme.hazed(k_glow, bed.parallax), k_glow, 0.55f);
+            const float margin = currentMargin(width);
+            SceneFrame layer = waterAt(bed.parallax).within(Matrix3x2::Translation(-margin, height * top));
+            layer.width = width + 2 * margin;
+            layer.height = height * (bottom - top);
+            layer.unit = size;
+            drawBlowingDust(layer, cycleTime, count, seed, currentTravel(width, bed.parallax),
+                [&](const FloatPoint center, const float age, const int) {
+                    const float fade = smoothStep(0, 0.06f, age) * smoothStep(1, 0.94f, age);
+                    drawGlow(layer, center, 15 * size, tint.faded(0.5f * fade));
+                });
         };
         const float wreckX = width * 0.68f;
         const FloatPoint keel = { wreckX, reefFloor(k_farBed, wreckX, height) - 12 };
@@ -1135,11 +1140,11 @@ namespace ClaFi::PathArt
         const double elapsedSeconds = static_cast<double>(time.cyclesPassed) * k_cycle.count() + seconds;
         drawWreck(waterAt(0.035f).within(Matrix3x2::Translation(keel) * Matrix3x2::Scale(wreckScale)
             * Matrix3x2::Rotation(0.10f)), peekingEyesOpen(elapsedSeconds));
-        drawBedLights(k_farBed, 0.14f, 0.64f, 1, 0.83f, 3.8f);
+        drawBedLights(k_farBed, 0.14f, 0.64f, 4, 0.83f, 3.8f);
         drawPlantBed(waterAt(k_farBed.parallax), width, height, cycleTime, k_farBed);
         drawParticles(waterAt(k_farParticles.parallax), width, height, cycleTime, k_farParticles);
         drawPassingShoal(waterAt(k_shoalParallax), width, height, cycleTime);
-        drawBedLights(k_fanBed, 0.24f, 0.74f, 2, 1.14f, 7.1f);
+        drawBedLights(k_fanBed, 0.24f, 0.74f, 3, 1.14f, 7.1f);
         const SceneFrame fanBed = waterAt(k_fanBed.parallax);
         drawPlantBed(fanBed, width, height, cycleTime, k_fanBed);
         const SceneFrame family = waterAt(k_familyParallax);
@@ -1176,7 +1181,7 @@ namespace ClaFi::PathArt
         drawSwimmer(waterAt(motherParallax), pose.mother, motherScale, phase * 32 + 0.7f, motherColors, pose.motherLight);
         const float extraStrokes = k_turn * 3 * smoothStep(12, 24, seconds);
         drawSwimmer(family, pose.youngest, k_youngestScale, phase * 34 + extraStrokes, k_littleBlue, pose.youngestLight);
-        drawBedLights(k_nearBed, 0.50f, 0.87f, 3, 1.52f, 1.4f);
+        drawBedLights(k_nearBed, 0.50f, 0.87f, 2, 1.52f, 1.4f);
         const SceneFrame nearBed = waterAt(k_nearBed.parallax);
         drawPlantBed(nearBed, width, height, cycleTime, k_nearBed);
         const float kelpX = std::min(0.061f * width, 86.0f);
