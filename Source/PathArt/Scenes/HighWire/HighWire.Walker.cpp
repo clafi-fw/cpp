@@ -376,6 +376,81 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void drawFaceDetails(const SceneFrame& frame, const float heading, const float facingViewer,
+        const float breeze, const float blink, const Color skin)
+    {
+        const auto project = [&](float across, float forward, float y) {
+            return FloatPoint{ across * facingViewer + forward * heading, y };
+        };
+        const Color shadow = Color::between(skin, 0xFF382632, .55f);
+        const float front = smoothStep(.16f, .82f, facingViewer);
+        if (front > 0)
+        {
+            PixelPath nose;
+            nose.moveTo(project(-.45f, 9.0f, -128.4f));
+            nose.quadTo(project(-.40f, 10.1f, -126.7f), project(-1.25f, 11.6f, -125.25f));
+            nose.quadTo(project(-1.5f, 12.0f, -124.6f), project(-.35f, 13.6f, -124.55f));
+            nose.quadTo(project(.62f, 12.7f, -124.4f), project(1.05f, 10.8f, -125.0f));
+            nose.quadTo(project(-.10f, 12.2f, -124.85f), project(-.38f, 11.45f, -125.27f));
+            nose.close();
+            fillShape(frame, nose, SolidColor{ shadow.withOpacity(.84f * front) });
+        }
+
+        const float lipVisibility = smoothStep(-.18f, .28f, facingViewer);
+        if (lipVisibility > 0)
+        {
+            const FloatPoint center = project(0, 11.65f, -122.20f);
+            const auto corner = [&](float side) {
+                const float visible = smoothStep(-.1f, .65f, facingViewer - .48f * side * heading);
+                return FloatPoint::between(center, project(2.45f * side, 9.7f, -122.28f), visible);
+            };
+            const FloatPoint left = corner(-1);
+            const FloatPoint right = corner(1);
+            PixelPath lips;
+            lips.moveTo(left);
+            lips.quadTo(FloatPoint::between(left, center, .64f) + FloatPoint{ 0, -.2f }, center);
+            lips.quadTo(FloatPoint::between(right, center, .64f) + FloatPoint{ 0, -.2f }, right);
+            lips.quadTo(center + FloatPoint{ 0, .86f }, left);
+            lips.close();
+            fillShape(frame, lips, SolidColor{ Color(0xFF382632).withOpacity(.79f * lipVisibility) });
+        }
+
+        const float pulse = .82f + .18f * (breeze / 2.25f);
+        const float eyeY = -128.55f - .8f * heading * heading;
+        for (const float side : { -1.0f, 1.0f })
+        {
+            const float depth = 8.3f * facingViewer - side * 4.65f * heading;
+            if (depth <= 0)
+            {
+                continue;
+            }
+            const float visibility = smoothStep(0, 4.65f, depth);
+            const FloatPoint inner = project(2.55f * side, 9.45f, eyeY + .15f);
+            const FloatPoint outer = project(6.75f * side, 7.1f, eyeY - .15f);
+            const FloatPoint middle = FloatPoint::between(inner, outer, .5f);
+            const FloatPoint upperLid = middle + FloatPoint{ 0, -1.96f * blink };
+            const FloatPoint lowerLid = middle + FloatPoint{ 0, 1.52f * blink };
+            if (blink > 0)
+            {
+                drawGlow(frame, middle, 2.68f, Color(0xFFFFC451).withOpacity(.58f * pulse * blink * visibility));
+                PixelPath eye;
+                eye.moveTo(inner);
+                eye.quadTo(upperLid, outer);
+                eye.quadTo(lowerLid, inner);
+                eye.close();
+                fillShape(frame, eye, SolidColor{ Color(0xFFFFE6A0).withOpacity(visibility) });
+            }
+            PixelPath lid;
+            lid.moveTo(inner);
+            lid.quadTo(upperLid, outer);
+            strokeShape(frame, lid, SolidColor{ Color(0xFF493239).withOpacity(.88f * visibility) }, .43f);
+            PixelPath brow;
+            brow.moveTo(project(2.65f * side, 9.25f, eyeY - 1.84f));
+            brow.quadTo(project(4.55f * side, 8.65f, eyeY - 2.70f), project(6.95f * side, 6.9f, eyeY - 2.20f));
+            strokeShape(frame, brow, SolidColor{ Color(0xFF493239).withOpacity(.80f * visibility) }, .55f);
+        }
+    }
+
     void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
                   const float tilt, const float stabilize, const float blink, const Color skin)
     {
@@ -421,76 +496,56 @@ namespace ClaFi::PathArt::HighWire
             strokeShape(f, napeWisp, SolidColor{ 0xFF4A343C }, .5f);
         }
         fillOval(f, { bunX, bunY }, 6.0f, 5.3f, SolidColor{ 0xFF44313A });
+        PixelPath neck;
+        neck.moveTo(nape);
+        neck.quadTo(point(-.1f, -116.6f, -3.5f, -116.3f), point(-4.6f, -123.3f, -4.85f, -123.3f));
+        neck.lineTo(point(6.2f, -123.3f, 4.85f, -123.3f));
+        neck.quadTo(point(3.35f, -116.0f, 3.5f, -116.3f), throat);
+        neck.lineTo(throat + FloatPoint{ 0, 5 });
+        neck.lineTo(nape + FloatPoint{ 0, 5 });
+        neck.close();
+        fillShape(f, neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
+            Color::between(skin, 0xFF49343D, .40f), skin));
+
         PixelPath face;
-        face.moveTo(nape);
-        face.quadTo(point(-1, -116, -3, -116), point(-5, -123, -4.5f, -119));
-        face.cubicTo(point(-13, -137, -11.4f, -123), point(-1, -147, -15, -140), point(9, -138, 0, -141));
-        face.quadTo(point(13, -136, 11.5f, -141), point(12, -131.5f, 11.3f, -131));
-        face.quadTo(point(12, -129, 11.2f, -128), point(14.3f, -126.8f, 10.3f, -125.2f));
-        face.quadTo(point(15, -125.8f, 10, -124), point(12.6f, -125.4f, 9.1f, -122.9f));
-        face.lineTo(point(12.2f, -123.5f, 8.1f, -121.4f));
-        face.quadTo(point(13.1f, -122.2f, 7.1f, -120), point(11.5f, -122, 6.5f, -119.6f));
-        face.quadTo(point(11.2f, -118, 5.5f, -118.5f), point(7.5f, -119.3f, 4.5f, -119));
-        face.quadTo(point(4, -121, 3.7f, -116.6f), point(5, -116, 4.1f, -115.2f));
-        face.quadTo(point(4.8f, -114.8f, 4.2f, -114.8f), throat);
-        // Continue beneath the curved neckline so its entire opening shows skin.
-        face.lineTo(throat + FloatPoint{ 0, 5 });
-        face.lineTo(nape + FloatPoint{ 0, 5 });
+        face.moveTo(point(-7.3f, -132.4f, -11.3f, -131));
+        face.cubicTo(point(-6, -136, -10.7f, -136), point(10.6f, -138, 10.7f, -136),
+            point(12, -131.5f, 11.3f, -131));
+        face.quadTo(point(11.65f, -129.2f, 11.2f, -128), point(14.2f, -126.65f, 10.3f, -125.2f));
+        face.quadTo(point(14.7f, -125.7f, 10, -124.4f), point(12.35f, -125.25f, 9.3f, -123.55f));
+        face.quadTo(point(11.9f, -124.55f, 8.8f, -122.9f), point(12.4f, -123.3f, 8.1f, -122.2f));
+        face.quadTo(point(12.85f, -122.65f, 7.65f, -121.7f), point(12.05f, -122.25f, 7, -121.2f));
+        face.quadTo(point(12.35f, -121.35f, 6, -120.3f), point(11.48f, -121.0f, 4.8f, -119.55f));
+        face.cubicTo(point(10.95f, -120.2f, 2.6f, -117.85f), point(11.7f, -118.45f, 1.5f, -117.65f),
+            point(9.25f, -118.55f, 0, -117.65f));
+        face.cubicTo(point(6.6f, -118.55f, -1.5f, -117.65f), point(1.0f, -120.0f, -2.6f, -117.85f),
+            point(-2.95f, -123.5f, -4.8f, -119.55f));
+        face.quadTo(point(-6.9f, -126.8f, -11.3f, -124.05f), point(-7.3f, -132.4f, -11.3f, -131));
         face.close();
         fillShape(f, face, SolidColor{ skin });
+        drawFaceDetails(f, c, facingViewer, breeze, blink, skin);
+        const float front = std::max(0.0f, facingViewer);
+        const auto fringe = [&](float x, float y, float frontX, float frontY, float sweep) {
+            const float drop = side * frontX > 0 ? sweep * front : 0;
+            return point(x, y, frontX, frontY + drop);
+        };
         PixelPath hair;
         hair.moveTo(point(12, -134, 11.5f, -128.7f));
         hair.cubicTo(point(6, -146, 12, -147.2f), point(-5, -143, -12, -147.2f),
                      point(-8.5f, -136, -11.5f, -128.7f));
-        hair.quadTo(point(-12, -132, -10.7f, -131.6f + 7 * back), point(-13, -126, -8.2f, -133 + 10 * back));
-        hair.quadTo(point(-11, -120, -5, -134 + 12 * back), point(-5.2f, -122, 0, -132.1f + 13 * back));
-        hair.quadTo(point(0, -125, 5, -134 + 12 * back), point(1, -132, 8.2f, -133 + 10 * back));
-        hair.quadTo(point(7, -131.6f, 10.7f, -131.6f + 7 * back), point(12, -134, 11.5f, -128.7f));
+        hair.quadTo(fringe(-12, -132, -10.7f, -131.6f + 7 * back, 4.2f),
+            fringe(-13, -126, -8.2f, -133 + 10 * back, 5.9f));
+        hair.quadTo(fringe(-11, -120, -5, -133.4f + 12 * back, 5.3f),
+            point(-5.2f, -122, -1.8f * side * front, -133.2f + 14.1f * back));
+        hair.quadTo(fringe(0, -125, 5, -133.4f + 12 * back, 5.3f),
+            fringe(1, -132, 8.2f, -133 + 10 * back, 5.9f));
+        hair.quadTo(fringe(7, -131.6f, 10.7f, -131.6f + 7 * back, 4.2f), point(12, -134, 11.5f, -128.7f));
         hair.close();
         fillShape(f, hair, SolidColor{ 0xFF382C35 });
         if (back > 0)
         {
             fillOval(f, { bunX, bunY }, 6.0f, 5.3f,
                 SolidColor{ Color(0xFF44313A).withOpacity(smoothStep(0, .75f, back)) });
-        }
-        const float reveal = back > 0 ? 0 : 1 - profile;
-        if (reveal > 0.02f)
-        {
-            const float mid = 5.2f * c;
-            PixelPath nose;
-            nose.moveTo(mid + .25f, -127.7f);
-            nose.quadTo({ mid + .35f, -125.4f }, { mid + 1.02f, -124.5f });
-            nose.quadTo({ mid + .55f, -124.05f }, { mid - .55f, -124.25f });
-            strokeShape(f, nose, SolidColor{ Color(0xFF805347).withOpacity(.70f * reveal) }, .48f);
-            PixelPath mouth;
-            mouth.moveTo(mid - 1.6f, -121.75f);
-            mouth.quadTo({ mid, -121.05f }, { mid + 1.65f, -121.65f });
-            strokeShape(f, mouth, SolidColor{ Color(0xFF442F35).withOpacity(.62f * reveal) }, .48f);
-        }
-
-        constexpr float k_eyeForward{ 9.9f };
-        constexpr float k_eyeOffset{ 4.1f };
-        const float eyeScale = std::lerp(.9f, 1.0f, profile);
-        const float pulse = .82f + .18f * (breeze / 2.25f);
-        for (const float offsetAcrossFace : { -k_eyeOffset, k_eyeOffset })
-        {
-            const float depth = k_eyeForward * facingViewer - offsetAcrossFace * c;
-            if (depth <= 0)
-            {
-                continue;
-            }
-            const float visibility = smoothStep(0, k_eyeOffset, depth);
-            const FloatPoint eye = {
-                k_eyeForward * c + offsetAcrossFace * facingViewer,
-                std::lerp(-128.25f, -129.35f, profile),
-            };
-            PixelPath lid;
-            lid.moveTo(eye.x - 1.65f, eye.y + .25f);
-            lid.quadTo({ eye.x, eye.y - .45f }, { eye.x + 1.4f, eye.y + .1f });
-            strokeShape(f, lid, SolidColor{ Color(0xFF382C35).withOpacity(.68f * reveal * visibility) }, .52f);
-            drawGlow(f, eye, 2.6f * eyeScale, Color(0xFFFFC451).withOpacity(.64f * pulse * blink * visibility));
-            fillOval(f, eye, 1.35f * eyeScale, .78f * eyeScale * blink,
-                SolidColor{ Color(0xFFFFEBA2).withOpacity(visibility) }, -.16f * eyeScale);
         }
     }
 
