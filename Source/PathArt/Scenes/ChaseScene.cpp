@@ -923,7 +923,6 @@ namespace ClaFi::PathArt
         const WolfMoment ourWolf = wolfAt(episodeTime, travel);
         const float wolfX = ourWolf.x;
         const float lift = ourWolf.lift;
-        const float dazed = ourWolf.dazed;
         const float branchWeight = ourWolf.branchWeight;
         const WolfPose& wolfPose = ourWolf.pose;
         const FloatPoint wolf = wolfPose.center;
@@ -983,7 +982,7 @@ namespace ClaFi::PathArt
         const auto hareBodyAt = [&](float t, float over, bool hopsToApple) {
             // Over the trail her ears go flat as the wolf closes in; in the branch run she bolts as
             // he comes close and eases off as he drops back.
-            float alarm = 0.0f;
+            float alarm;
             if (branchRun)
             {
                 alarm = std::max(smoothStep(0.23f, 0.27f, t)
@@ -1662,14 +1661,13 @@ namespace ClaFi::PathArt
         const double journey, const float groundY)
     {
         const float unit = frame.unit;
-        const float ridgePeriod = k_foothillRidgePeriod;
-        const float shift = stripShift(k_foothillParallax, journey, ridgePeriod);
+        const float shift = stripShift(k_foothillParallax, journey, k_foothillRidgePeriod);
         const float baseY = frame.height * k_foothillBaseShare;
         // The ridge takes the theme's air at its own distance, and nothing else: a second blend
         // by hand would be a haze the theme does not state. See ChaseScene drawFoothills
         const Color band = theme.hazed(theme.hillTop, k_foothillParallax);
         const auto ridgeAt = [&](const float x) {
-            return baseY - ridgeHeight(ridgePeriod, x / unit + shift, k_foothillWaves) * unit;
+            return baseY - ridgeHeight(k_foothillRidgePeriod, x / unit + shift, k_foothillWaves) * unit;
         };
         PixelPath ridge;
         ridge.moveTo(0.0f, groundY);
@@ -1713,8 +1711,8 @@ namespace ClaFi::PathArt
                     * pseudoRandom(seed * 7 + hump, 247.0f)), to - from - along);
                 const float peak = (5.0f + 3.0f
                     * pseudoRandom(seed * 11 + hump, 248.0f)) * unit;
-                const float middle = from + along + humpWidth * 0.5f;
-                hedge.quadTo({ middle, baseAt(middle) - peak },
+                const float humpMiddle = from + along + humpWidth * 0.5f;
+                hedge.quadTo({ humpMiddle, baseAt(humpMiddle) - peak },
                     { from + along + humpWidth, baseAt(from + along + humpWidth) - join });
                 along += humpWidth;
                 ++hump;
