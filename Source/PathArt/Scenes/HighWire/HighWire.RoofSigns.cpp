@@ -1,0 +1,303 @@
+module ClaFi.PathArt.HighWire.RoofSigns;
+
+import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.Graphics.Types;
+import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
+
+import ClaFi.StdLib;
+
+namespace ClaFi::PathArt::HighWire
+{
+    using namespace ::ClaFi::Graphics;
+
+    RooftopNeonFace rooftopNeonFace(const Avenue& avenue, const Building& building)
+    {
+        const float far = std::lerp(building.back, building.front, .03f);
+        const float near = std::lerp(building.back, building.front, .97f);
+        const float left = building.side < 0 ? near : far;
+        const float right = building.side < 0 ? far : near;
+        return { building.wallPoint(avenue, left, building.roof, 5), building.wallPoint(avenue, right, building.roof, 5),
+            avenue.camera.projectDepth(left), avenue.camera.projectDepth(right) };
+    }
+
+    FloatPoint RooftopNeonFace::point(const float along, const float height) const
+    {
+        const float fraction = along / 100;
+        const FloatPoint eave = FloatPoint::between(leftEave, rightEave, fraction);
+        return { eave.x, eave.y - height * std::lerp(leftScale, rightScale, fraction) };
+    }
+
+    bool RooftopNeonFace::overlaps(const FloatRect& pane) const
+    {
+        const float left = std::max(leftEave.x, pane.left);
+        const float right = std::min(rightEave.x, pane.right);
+        if (left >= right)
+        {
+            return false;
+        }
+        const float along = 100 / (rightEave.x - leftEave.x);
+        const float start = (left - leftEave.x) * along;
+        const float end = (right - leftEave.x) * along;
+        const float top = std::min(point(start, k_rooftopSignHeight).y, point(end, k_rooftopSignHeight).y);
+        const float bottom = std::max(point(start, 17).y, point(end, 17).y);
+        return top < pane.bottom && bottom > pane.top;
+    }
+
+    void addCafeNeon(const RooftopNeonFace& face, PixelPath& cup, PixelPath& letters)
+    {
+        cup.moveTo(face.point(3, 34));
+        cup.lineTo(face.point(22, 34));
+        cup.cubicTo(face.point(21, 18), face.point(5, 18), face.point(3, 34));
+        cup.close();
+        cup.moveTo(face.point(22, 32));
+        cup.cubicTo(face.point(31, 38), face.point(30, 25), face.point(20, 26));
+        cup.moveTo(face.point(2, 20));
+        cup.quadTo(face.point(13, 18), face.point(25, 20));
+        cup.moveTo(face.point(12, 37));
+        cup.cubicTo(face.point(18, 42), face.point(8, 42), face.point(15, 48));
+
+        letters.moveTo(face.point(52, 40));
+        letters.cubicTo(face.point(56, 48), face.point(46, 50), face.point(40, 44));
+        letters.cubicTo(face.point(32, 37), face.point(27, 22), face.point(36, 20));
+        letters.cubicTo(face.point(41, 18), face.point(47, 21), face.point(50, 25));
+        letters.moveTo(face.point(66, 32));
+        letters.cubicTo(face.point(62, 37), face.point(55, 32), face.point(53, 26));
+        letters.cubicTo(face.point(50, 16), face.point(59, 18), face.point(64, 27));
+        letters.lineTo(face.point(67, 34));
+        letters.lineTo(face.point(64, 22));
+        letters.quadTo(face.point(63, 16), face.point(70, 24));
+        letters.moveTo(face.point(70, 17));
+        letters.lineTo(face.point(75, 37));
+        letters.cubicTo(face.point(79, 53), face.point(88, 49), face.point(82, 41));
+        letters.quadTo(face.point(79, 37), face.point(75, 35));
+        letters.moveTo(face.point(69, 31));
+        letters.lineTo(face.point(81, 31));
+        letters.moveTo(face.point(83, 27));
+        letters.cubicTo(face.point(92, 28), face.point(98, 37), face.point(91, 35));
+        letters.cubicTo(face.point(84, 34), face.point(79, 22), face.point(86, 20));
+        letters.quadTo(face.point(91, 17), face.point(99, 25));
+        letters.moveTo(face.point(89, 40));
+        letters.lineTo(face.point(95, 46));
+    }
+
+    void addOpticianNeon(const RooftopNeonFace& face, PixelPath& glasses, PixelPath& letters)
+    {
+        for (const float lens : { 7.0f, 22.0f })
+        {
+            glasses.moveTo(face.point(lens - 5.8f, 36));
+            glasses.quadTo(face.point(lens - 6.5f, 39), face.point(lens, 39));
+            glasses.quadTo(face.point(lens + 6.5f, 39), face.point(lens + 5.8f, 36));
+            glasses.cubicTo(face.point(lens + 5, 25), face.point(lens - 5, 25), face.point(lens - 5.8f, 36));
+            glasses.close();
+        }
+        glasses.moveTo(face.point(12.8f, 36));
+        glasses.quadTo(face.point(14.5f, 39), face.point(16.2f, 36));
+        glasses.moveTo(face.point(1.2f, 36));
+        glasses.lineTo(face.point(-1, 40));
+        glasses.moveTo(face.point(27.8f, 36));
+        glasses.lineTo(face.point(30, 40));
+
+        letters.moveTo(face.point(34, 39));
+        letters.cubicTo(face.point(34, 50), face.point(47, 50), face.point(47, 39));
+        letters.lineTo(face.point(47, 28));
+        letters.cubicTo(face.point(47, 17), face.point(34, 17), face.point(34, 28));
+        letters.close();
+        letters.moveTo(face.point(53, 20));
+        letters.lineTo(face.point(53, 47));
+        letters.lineTo(face.point(58, 47));
+        letters.cubicTo(face.point(67, 47), face.point(67, 33), face.point(58, 33));
+        letters.lineTo(face.point(53, 33));
+        letters.moveTo(face.point(68, 47));
+        letters.lineTo(face.point(80, 47));
+        letters.moveTo(face.point(74, 47));
+        letters.lineTo(face.point(74, 20));
+        letters.moveTo(face.point(85, 47));
+        letters.lineTo(face.point(85, 20));
+        letters.moveTo(face.point(100, 44));
+        letters.cubicTo(face.point(96, 50), face.point(90, 47), face.point(90, 39));
+        letters.lineTo(face.point(90, 28));
+        letters.cubicTo(face.point(90, 19), face.point(97, 17), face.point(100, 23));
+    }
+
+    void addMusicNeon(const RooftopNeonFace& face, PixelPath& letters)
+    {
+        letters.moveTo(face.point(2, 20));
+        letters.lineTo(face.point(2, 47));
+        letters.lineTo(face.point(14, 32));
+        letters.lineTo(face.point(26, 47));
+        letters.lineTo(face.point(26, 20));
+        letters.moveTo(face.point(33, 37));
+        letters.lineTo(face.point(33, 26));
+        letters.cubicTo(face.point(33, 17), face.point(49, 18), face.point(49, 27));
+        letters.moveTo(face.point(49, 37));
+        letters.lineTo(face.point(49, 20));
+        letters.moveTo(face.point(70, 35));
+        letters.cubicTo(face.point(64, 40), face.point(54, 37), face.point(55, 32));
+        letters.cubicTo(face.point(56, 27), face.point(70, 31), face.point(70, 25));
+        letters.cubicTo(face.point(70, 19), face.point(61, 18), face.point(55, 22));
+        letters.moveTo(face.point(77, 20));
+        letters.lineTo(face.point(77, 37));
+        letters.moveTo(face.point(77, 42));
+        letters.lineTo(face.point(77, 44));
+        letters.moveTo(face.point(99, 34.5f));
+        letters.cubicTo(face.point(93, 41), face.point(84, 36), face.point(84, 28.5f));
+        letters.cubicTo(face.point(84, 21), face.point(93, 16), face.point(99, 22.5f));
+    }
+
+    void addIceCreamNeon(const RooftopNeonFace& face, PixelPath& cone, PixelPath& scoops,
+        PixelPath& topLetters, PixelPath& bottomLetters)
+    {
+        // Lean the cone sixty degrees toward the avenue, its tip at the street.
+        constexpr float k_coneTiltRadians{ 1.047f };
+        constexpr FloatPoint k_conePivot{ 16, 34 };
+        const float tiltCos = std::cos(k_coneTiltRadians);
+        const float tiltSin = std::sin(k_coneTiltRadians);
+        const auto conePoint = [&](const float x, const float y) {
+            const float dx = x - k_conePivot.x;
+            const float dy = y - k_conePivot.y;
+            return face.point(k_conePivot.x + dx * tiltCos + dy * tiltSin,
+                k_conePivot.y - dx * tiltSin + dy * tiltCos);
+        };
+
+        cone.moveTo(conePoint(7, 32));
+        cone.lineTo(conePoint(25, 32));
+        cone.lineTo(conePoint(16, 16));
+        cone.close();
+        cone.moveTo(conePoint(9, 29));
+        cone.lineTo(conePoint(17, 22));
+        cone.moveTo(conePoint(14, 31));
+        cone.lineTo(conePoint(21, 24));
+
+        const auto addScoop = [&](const float centerX, const float centerY,
+            const float radiusX, const float radiusY) {
+            constexpr int k_steps{ 14 };
+            for (int step = 0; step < k_steps; ++step)
+            {
+                const float angle = k_2Pi * step / k_steps;
+                const FloatPoint point = conePoint(centerX + radiusX * std::cos(angle),
+                    centerY + radiusY * std::sin(angle));
+                if (step == 0)
+                {
+                    scoops.moveTo(point);
+                }
+                else
+                {
+                    scoops.lineTo(point);
+                }
+            }
+            scoops.close();
+        };
+        addScoop(16, 38, 9.0f, 6.0f);
+        addScoop(16, 46, 5.5f, 4.5f);
+
+        topLetters.moveTo(face.point(38, 35));
+        topLetters.lineTo(face.point(38, 50));
+        topLetters.moveTo(face.point(64, 48));
+        topLetters.cubicTo(face.point(56, 51), face.point(47, 45), face.point(47, 42.5f));
+        topLetters.cubicTo(face.point(47, 37), face.point(56, 32), face.point(64, 35));
+        topLetters.moveTo(face.point(72, 35));
+        topLetters.lineTo(face.point(72, 50));
+        topLetters.lineTo(face.point(90, 50));
+        topLetters.moveTo(face.point(72, 42.5f));
+        topLetters.lineTo(face.point(87, 42.5f));
+        topLetters.moveTo(face.point(72, 35));
+        topLetters.lineTo(face.point(90, 35));
+
+        bottomLetters.moveTo(face.point(46, 28.5f));
+        bottomLetters.cubicTo(face.point(40, 31), face.point(34, 27), face.point(34, 23.5f));
+        bottomLetters.cubicTo(face.point(34, 20), face.point(40, 16), face.point(46, 18.5f));
+        bottomLetters.moveTo(face.point(50, 17));
+        bottomLetters.lineTo(face.point(50, 30));
+        bottomLetters.lineTo(face.point(56, 30));
+        bottomLetters.cubicTo(face.point(59.5f, 30), face.point(59.5f, 24), face.point(56, 23));
+        bottomLetters.lineTo(face.point(50, 23));
+        bottomLetters.moveTo(face.point(54, 23));
+        bottomLetters.lineTo(face.point(59, 17));
+        bottomLetters.moveTo(face.point(63, 17));
+        bottomLetters.lineTo(face.point(63, 30));
+        bottomLetters.lineTo(face.point(73, 30));
+        bottomLetters.moveTo(face.point(63, 23.5f));
+        bottomLetters.lineTo(face.point(71, 23.5f));
+        bottomLetters.moveTo(face.point(63, 17));
+        bottomLetters.lineTo(face.point(73, 17));
+        bottomLetters.moveTo(face.point(76, 17));
+        bottomLetters.lineTo(face.point(81, 30));
+        bottomLetters.lineTo(face.point(86, 17));
+        bottomLetters.moveTo(face.point(78.2f, 23.5f));
+        bottomLetters.lineTo(face.point(83.8f, 23.5f));
+        bottomLetters.moveTo(face.point(88, 17));
+        bottomLetters.lineTo(face.point(88, 30));
+        bottomLetters.lineTo(face.point(93.5f, 22.5f));
+        bottomLetters.lineTo(face.point(99, 30));
+        bottomLetters.lineTo(face.point(99, 17));
+    }
+
+    void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal, const int buildingIndex)
+    {
+        const float scale = std::midpoint(face.leftScale, face.rightScale);
+        PixelPath rack;
+        for (const float post : { 6.0f, 49.0f, 94.0f })
+        {
+            rack.moveTo(face.point(post, k_atticHeight - 1));
+            rack.lineTo(face.point(post, 39));
+        }
+        for (const float rail : { 19.0f, 39.0f })
+        {
+            rack.moveTo(face.point(1, rail));
+            rack.lineTo(face.point(99, rail));
+        }
+        strokeShape(frame, rack, SolidColor{ metal }, .85f * scale);
+
+        const auto lightTubes = [&](const PixelPath& tubes, const Color glass, const float brightness = 1.0f) {
+            frame.canvas.drawPath(tubes, {
+                PathDrawLayer::OuterGlow(glass.withOpacity(.58f * brightness), 3.6f * scale, StrokeCap::Round, GlowFalloff::Smooth),
+                PathDrawLayer::Stroke(glass, 1.9f * scale),
+                PathDrawLayer::Stroke(Color::between(glass, 0xFFFFF4DC, .75f * brightness), .72f * scale)
+            }, &frame.toCanvas);
+        };
+        PixelPath letters;
+        if (buildingIndex == k_iceCreamRooftopBuilding)
+        {
+            PixelPath cone;
+            PixelPath scoops;
+            PixelPath topLetters;
+            PixelPath bottomLetters;
+            addIceCreamNeon(face, cone, scoops, topLetters, bottomLetters);
+            const SolidColor backing{ 0xFF5C4A51 };
+            strokeShape(frame, cone, backing, 3.2f * scale);
+            strokeShape(frame, scoops, backing, 3.2f * scale);
+            strokeShape(frame, topLetters, backing, 3.2f * scale);
+            strokeShape(frame, bottomLetters, backing, 3.2f * scale);
+            lightTubes(cone, 0xFFB08F70, .42f);
+            lightTubes(scoops, 0xFFB07E8C, .42f);
+            lightTubes(topLetters, 0xFF6F8C80, .35f);
+            lightTubes(bottomLetters, 0xFF6F8C80, .35f);
+            return;
+        }
+        if (buildingIndex == k_musicRooftopBuilding)
+        {
+            addMusicNeon(face, letters);
+            strokeShape(frame, letters, SolidColor{ 0xFF666C65 }, 3.4f * scale);
+            lightTubes(letters, 0xFF93B3A7, .38f);
+            return;
+        }
+        PixelPath emblem;
+        const bool cafe = buildingIndex == k_cafeRooftopBuilding;
+        if (cafe)
+        {
+            addCafeNeon(face, emblem, letters);
+            const SolidColor copper{ 0xFF965951 };
+            strokeShape(frame, emblem, copper, 3.2f * scale);
+            strokeShape(frame, letters, copper, 3.2f * scale);
+        }
+        else
+        {
+            addOpticianNeon(face, emblem, letters);
+        }
+        lightTubes(emblem, cafe ? 0xFFFFB574 : 0xFFFFC578);
+        lightTubes(letters, cafe ? 0xFFFF8B75 : 0xFFFF799F);
+    }
+}

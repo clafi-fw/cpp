@@ -40,6 +40,9 @@
     <Filter Include="PathArt\Scenes\BotTalent">
       <UniqueIdentifier>{437aec35-862f-4113-85cd-6663228a9823}</UniqueIdentifier>
     </Filter>
+    <Filter Include="PathArt\Scenes\HighWire">
+      <UniqueIdentifier>{e3c33473-8d75-41d7-b16d-29f31f40e273}</UniqueIdentifier>
+    </Filter>
     <Filter Include="PathArt\Sprites">
       <UniqueIdentifier>{f785db18-12b3-4e2f-b722-575e914c99fe}</UniqueIdentifier>
     </Filter>
@@ -973,11 +976,86 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\BalloonsScene.cppm">
       <Filter>PathArt\Scenes</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWireScene.cpp">
-      <Filter>PathArt\Scenes</Filter>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Avenue.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWireScene.cppm">
-      <Filter>PathArt\Scenes</Filter>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Avenue.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Buildings.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Buildings.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Choreography.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Choreography.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Pavement.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Pavement.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Pedestrians.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Pedestrians.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Railway.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Railway.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.RoofSigns.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.RoofSigns.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Skyline.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Skyline.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Storefronts.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Storefronts.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.StreetLayout.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.StreetLights.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.StreetLights.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Traffic.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Traffic.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Walker.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWire.Walker.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWireScene.cpp">
+      <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWireScene.cppm">
+      <Filter>PathArt\Scenes\HighWire</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\PathArt.Scene.cppm">
       <Filter>PathArt\Scenes</Filter>

@@ -1,0 +1,786 @@
+module ClaFi.PathArt.HighWire.Walker;
+
+import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.Buildings;
+import ClaFi.PathArt.HighWire.Choreography;
+import ClaFi.PathArt.HighWire.StreetLayout;
+import ClaFi.PathArt.Scene;
+import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.Graphics.Types;
+import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
+
+import ClaFi.StdLib;
+
+namespace ClaFi::PathArt::HighWire
+{
+    using namespace ::ClaFi::Graphics;
+
+    constexpr float k_hipHeight{ 68 };
+
+    // One switch for the A-line and waist: false restores the longer bodice and wider skirt.
+    constexpr bool k_narrowerSilhouette{ true };
+    constexpr float k_waistY{ k_narrowerSilhouette ? -89.5f : -87.0f };
+    constexpr float k_chestY{ -101 };
+    constexpr float k_ankleHeight{ 3 };
+    constexpr float k_legSegmentLength{ 35 };
+
+    struct WireSpan
+    {
+        FloatPoint leftAnchor;
+        FloatPoint rightAnchor;
+        float sag;
+        float thickness;
+        float leftDeflection{};
+        float rightDeflection{};
+    };
+
+    float windTremor(const float cycle, const int vibrationsPerCycle)
+    {
+        const float gustAge = fractionalPart(7 * cycle);
+        const float remaining = 1 - gustAge;
+        const float gust = smoothStep(0, 0.07f, gustAge) * remaining * remaining;
+        const float angle = k_2Pi * cycle;
+        const float amplitude = 0.3f + gust * (1.35f + 0.3f * std::sin(2 * angle));
+        return amplitude * std::sin(vibrationsPerCycle * angle + 0.55f * std::sin(3 * angle));
+    }
+
+    // A point load changes the wire's slope at the contact and leaves both anchors fixed.
+    float pointLoadSag(const float along, const float contact)
+    {
+        return std::min(along, contact) * (1 - std::max(along, contact));
+    }
+
+    struct Neckline
+    {
+        FloatPoint left;
+        FloatPoint right;
+    };
+
+    Neckline necklineAt(const float chestYaw)
+    {
+        const float profile = std::cos(chestYaw);
+        const float width = 1 + .43f * std::abs(std::sin(chestYaw));
+        return { { (-4 - profile) * width, -113.5f + .5f * profile },
+                 { (4 - profile) * width, -113.5f - .5f * profile } };
+    }
+
+    void drawDress(const SceneFrame& torso, const float angle, const Matrix3x2& waistBend,
+                   const Matrix3x2& chestBend, const WalkerPose& pose,
+                   const Neckline& neckline, const WirePass& pass, const float seconds, const HighWireTheme theme)
+    {
+        const float yaw = pose.chestYaw;
+        const Matrix3x2 upperBend = waistBend * chestBend;
+        const auto bodiceAt = [&](const float x, const float y) {
+            const float shoulder = smoothStep(0, 22, k_waistY - y);
+            const float front = std::abs(std::sin(yaw));
+            const FloatPoint point = { x * (1 + 0.43f * front * shoulder), y };
+            const float bendShare = smoothStep(0, 9, k_waistY - y);
+            const FloatPoint waistPoint = FloatPoint::between(point, waistBend.transform(point), bendShare);
+            const float chestShare = smoothStep(-94, -110, y);
+            return FloatPoint::between(waistPoint, upperBend.transform(point), chestShare);
+        };
+        struct Ring
+        {
+            float yaw;
+            float spin;
+            float drift;
+        };
+        const auto history = [&](float age) {
+            return pass.poseAt(seconds - age);
+        };
+        const auto ring = [&](float age) {
+            const WalkerPose cloth = history(age);
+            return Ring{ cloth.hipYaw, std::remainder(cloth.hipYaw - history(age + .52f).hipYaw, k_2Pi) / 1.11f,
+                          .50f * (cloth.bodyX - pose.bodyX) };
+        };
+        const Ring hip = ring(0);
+        const Ring knee = ring(.26f);
+        const Ring hem = ring(.57f);
+        const auto atDepth = [&](float v) {
+            const Ring& a = v < .5f ? hip : knee;
+            const Ring& b = v < .5f ? knee : hem;
+            const float t = v < .5f ? 2 * v : 2 * v - 1;
+            return Ring{ a.yaw + t * std::remainder(b.yaw - a.yaw, k_2Pi), std::lerp(a.spin, b.spin, t),
+                          std::lerp(a.drift, b.drift, t) };
+        };
+        const auto mix = [](FloatPoint a, FloatPoint b, float t) {
+            return FloatPoint::between(a, b, t);
+        };
+        const auto quad = [&](FloatPoint a, FloatPoint b, FloatPoint c, float t) {
+            return mix(mix(a, b, t), mix(b, c, t), t);
+        };
+        const auto cubic = [&](FloatPoint a, FloatPoint b, FloatPoint c, FloatPoint d, float t) {
+            return mix(quad(a, b, c, t), quad(b, c, d, t), t);
+        };
+        const float billow = smoothStep(.15f, .85f, .5f - .5f * std::cos(angle));
+        const float gustEnvelope = .5f + .5f * std::sin(.5f * angle + 1.7f);
+        const float waveAmplitude = billow * (4.2f + 2.0f * gustEnvelope);
+        const auto leftEdgeBase = [&](float v) {
+            if (v < .24f)
+            {
+                return quad({ -6, k_waistY }, { -11, -79 }, { -14, -70 }, v / .24f);
+            }
+            if (v < .67f)
+            {
+                return quad({ -14, -70 }, { -21, -52 }, { -31, -41 }, (v - .24f) / .43f);
+            }
+            const FloatPoint relaxed = quad({ -31, -41 }, { -39, -32.2f }, { -56, -28 }, (v - .67f) / .33f);
+            const FloatPoint raised = v < .86f
+                ? cubic({ -31, -41 }, { -38, -35 }, { -38, -39 }, { -47, -37 }, (v - .67f) / .19f)
+                : quad({ -47, -37 }, { -50, -30 }, { -56, -28 }, (v - .86f) / .14f);
+            return mix(relaxed, raised, billow);
+        };
+        const auto leftEdge = [&](float v) {
+            const FloatPoint base = leftEdgeBase(v);
+            const float wave = waveAmplitude *
+                std::sin(std::numbers::pi_v<float> * v) *
+                std::sin(2.0f * std::numbers::pi_v<float> * v - 1.75f * angle + .6f);
+            return base + FloatPoint{ .2f * wave, -wave };
+        };
+        const auto rightEdge = [&](float v) {
+            if (v < .57f)
+            {
+                return cubic({ 7, k_waistY }, { 9, -78 }, { 10, -67 }, { 13, -56 }, v / .57f);
+            }
+            return quad({ 13, -56 }, { 16, -43 }, { 21, -32 }, (v - .57f) / .43f);
+        };
+        const auto hemEdge = [&](float u) {
+            if (u < .21f)
+            {
+                return cubic({ -56, -28 }, { -49, -25 }, { -46, -17 }, { -40, -18 }, u / .21f);
+            }
+            if (u < .44f)
+            {
+                return quad({ -40, -18 }, { -32, -23 }, { -22, -20 }, (u - .21f) / .23f);
+            }
+            if (u < .75f)
+            {
+                return cubic({ -22, -20 }, { -13, -20 }, { -10, -28 }, { 2, -29 }, (u - .44f) / .31f);
+            }
+            return cubic({ 2, -29 }, { 9, -28 }, { 14, -36 }, { 21, -32 }, (u - .75f) / .25f);
+        };
+        const auto drape = [&](float u, float v) {
+            FloatPoint p = mix(leftEdge(v), rightEdge(v), u) +
+                   (hemEdge(u) - mix({ -56, -28 }, { 21, -32 }, u)) * smoothStep(0, 1, v);
+            // Slightly narrower A-line toward the hem.
+            p.x *= 1 - (k_narrowerSilhouette ? .10f : 0.0f) * smoothStep(0, 1, v);
+            return p;
+        };
+        // The belt follows the hips. Lower rings retain the previous heading and translation longer.
+        const auto freeSurface = [&](float u, float v) {
+            const Ring cloth = atDepth(v);
+            const float drop = smoothStep(0, 1, v);
+            const float loose = smoothStep(.30f, 1, v);
+            const float heading = std::cos(cloth.yaw);
+            const float turned = .5f * (1 - heading);
+            const FloatPoint base = drape(u, v);
+            const FloatPoint other = drape(1 - u, v);
+            const FloatPoint p = mix(base, { -other.x, other.y }, turned);
+            const float downwind = std::clamp((18 - std::lerp(base.x, other.x, turned)) / 74, 0.0f, 1.0f);
+            const float fullness = smoothStep(-86, -22, p.y) * (.26f + .74f * downwind);
+            const float delay = .9f * drop + 1.75f * downwind;
+            const float gust = std::sin(3 * angle - delay);
+            const float ripple = std::sin(6 * angle - 2.7f * delay);
+            const float flare = std::abs(cloth.spin);
+            const float span = (u - .5f) * 2;
+            const float sweep = 5 * cloth.spin + cloth.drift;
+            const float liftedEdge = .55f * flare + .45f * span * cloth.spin;
+            return FloatPoint {
+                p.x + loose * (sweep + 5 * span * flare) +
+                    4.6f * std::sin(std::numbers::pi_v<float> * v) * span * std::abs(std::sin(pose.hipYaw)) -
+                    heading * fullness * (4.4f * gust + ripple),
+                p.y - 10 * loose * liftedEdge - 1.8f * loose * flare * std::sin(cloth.yaw + 4 * u) -
+                    fullness * (6.4f * gust + 2.2f * ripple)
+            };
+        };
+        struct LegLine
+        {
+            FloatPoint hip;
+            FloatPoint knee;
+            FloatPoint ankle;
+        };
+        const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
+        const float rootHeight = 1.4f - .56f * std::max(pose.farFoot.lift, pose.nearFoot.lift);
+        const auto legLine = [&](const WalkerFoot& foot, float hipX) {
+            const float c = std::cos(foot.yaw);
+            const FloatPoint h{ hipX, -68 };
+            const FloatPoint a{ foot.ballX - pose.bodyX - 8.6f * c, -rootHeight - 3 - foot.lift - foot.rock };
+            const FloatPoint delta = a - h;
+            const float length = std::hypot(delta.x, delta.y);
+            const float bend = std::sqrt(std::max(0.0f, 35 * 35 - length * length * .25f)) *
+                               (.32f + .12f * foot.lift / 7) * c * (1 - pose.standing);
+            return LegLine{ h, mix(h, a, .5f) + FloatPoint{ delta.y, -delta.x } * (bend / length), a };
+        };
+        const LegLine legs[] = { legLine(pose.farFoot, hipAcross), legLine(pose.nearFoot, -hipAcross) };
+        const auto clearance = [&](const FloatPoint edge, float side) {
+            float push = 0;
+            for (const LegLine& leg : legs)
+            {
+                const bool thigh = edge.y < leg.knee.y;
+                const FloatPoint a = thigh ? leg.hip : leg.knee;
+                const FloatPoint b = thigh ? leg.knee : leg.ankle;
+                const float t = std::clamp((edge.y - a.y) / (b.y - a.y), 0.0f, 1.0f);
+                const float radius = thigh ? std::lerp(7.1f, 4.6f, t) : std::lerp(4.6f, 2.3f, t);
+                const float penetration = side * (std::lerp(a.x, b.x, t) - edge.x) + radius;
+                push = std::max(push, penetration);
+            }
+            return side * push * smoothStep(-79, -68, edge.y);
+        };
+        // Fold the cloth over the advancing thigh before allowing its free edge to swing away.
+        const auto surface = [&](float u, float v) {
+            FloatPoint p = freeSurface(u, v);
+            const float left = clearance(freeSurface(0, v), -1);
+            const float right = clearance(freeSurface(1, v), 1);
+            p.x += left * (1 - u) * (1 - u) + right * u * u;
+            return p;
+        };
+
+        const float leftProfile = (1 - std::cos(yaw)) * .5f;
+        const auto edge = [&](float x, float y, float leftX, float leftY) {
+            return bodiceAt(std::lerp(x, leftX, leftProfile), std::lerp(y, leftY, leftProfile));
+        };
+        PixelPath dress;
+        dress.moveTo(upperBend.transform(neckline.left));
+        dress.quadTo(bodiceAt(0, -110), upperBend.transform(neckline.right));
+        dress.cubicTo(edge(7, -110, 8.6f, -111), edge(12, -105, 10, -106), edge(10, -100, 10, -103));
+        dress.quadTo(edge(7, -92, 7, -96), surface(1, 0));
+        constexpr int sideSteps = 30;
+        constexpr int edgeSteps = 56;
+        for (int i = 1; i <= sideSteps; ++i)
+        {
+            dress.lineTo(surface(1, static_cast<float>(i) / sideSteps));
+        }
+        for (int i = 1; i <= edgeSteps; ++i)
+        {
+            dress.lineTo(surface(1 - static_cast<float>(i) / edgeSteps, 1));
+        }
+        for (int i = 1; i <= sideSteps; ++i)
+        {
+            dress.lineTo(surface(0, 1 - static_cast<float>(i) / sideSteps));
+        }
+
+        dress.quadTo(edge(-7, -96, -7, -92), edge(-10, -103, -10, -100));
+        dress.cubicTo(edge(-10, -106, -12, -105), edge(-8.6f, -111, -7, -110),
+                      upperBend.transform(neckline.left));
+        dress.close();
+        const float heading = std::cos(yaw);
+        struct Fabric
+        {
+            Color bodice, waist, skirt, hem;
+            Color upperPleat, middlePleat, lowerPleat;
+            Color lining, stitching;
+        };
+        static constexpr Fabric k_sunsetFabric{
+            0xFF4D353A, 0xFF80503F, 0xEABA6B45, 0xB9D58252,
+            0x19644340, 0x5669423B, 0x786E443B, 0xFF75483D, 0xB7F7BA77
+        };
+        static constexpr Fabric k_nightFabric{
+            0xFF483D58, 0xFF826D98, 0xEAB19DC9, 0xD3DFD2E8,
+            0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70, 0xC8F6E9FF
+        };
+        const Fabric& fabric = theme == HighWireTheme::Night ? k_nightFabric : k_sunsetFabric;
+        fillShape(torso, dress,
+                  LinearGradient {
+                      { -10 * heading, -112 },
+                      { 2 * heading, -20 },
+                      { { 0, fabric.bodice }, { .43f, fabric.waist }, { .78f, fabric.skirt }, { 1, fabric.hem } } });
+        // Project the same fabric pleats around each ring; they narrow as they pass around its side.
+        constexpr int pleats = 6;
+        constexpr int rows = 24;
+        for (int pleat = 0; pleat < pleats; ++pleat)
+        {
+            const float longitude = k_2Pi * (static_cast<float>(pleat) + .5f) / pleats;
+            const auto direction = [&](float v) {
+                const Ring cloth = atDepth(v);
+                return longitude + cloth.yaw +
+                       std::cos(longitude) * (.16f * std::sin(3 * v) * v + .08f * std::sin(3 * angle) * v * v);
+            };
+            const auto foldAt = [&](float v, float side) {
+                const float phase = direction(v);
+                const float front = std::max(0.0f, std::cos(phase)) * smoothStep(.07f, .32f, std::cos(phase));
+                const float u = .5f + .485f * std::sin(phase) +
+                                side * (.014f + .046f * v) * front * (1 + .18f * std::sin(longitude));
+                return surface(u, v);
+            };
+            int first = -1;
+            const auto depth = [&](int i) {
+                return .035f + .95f * i / rows;
+            };
+            for (int i = 0; i <= rows + 1; ++i)
+            {
+                if (i <= rows && std::cos(direction(depth(i))) > .07f)
+                {
+                    if (first < 0)
+                    {
+                        first = i;
+                    }
+                }
+                else if (first >= 0)
+                {
+                    if (i - first > 1)
+                    {
+                        PixelPath fold;
+                        fold.moveTo(foldAt(depth(first), -.75f));
+                        for (int j = first + 1; j < i; ++j)
+                        {
+                            fold.lineTo(foldAt(depth(j), -.75f));
+                        }
+                        for (int j = i - 1; j >= first; --j)
+                        {
+                            fold.lineTo(foldAt(depth(j), .75f));
+                        }
+                        fold.close();
+                        fillShape(
+                            torso, fold,
+                            LinearGradient{ { 0, -86 },
+                                             { 0, -20 },
+                                             { { 0, fabric.upperPleat }, { .48f, fabric.middlePleat }, { 1, fabric.lowerPleat } } });
+                    }
+                    first = -1;
+                }
+            }
+        }
+        // A sliver of lining shows on the side lifted by the turn, then disappears as the skirt settles.
+        const float flare = std::abs(hem.spin);
+        const Color liningColor = fabric.lining.withOpacity(.51f * flare);
+        if (liningColor.alpha != 0)
+        {
+            PixelPath underside;
+            underside.moveTo(surface(0, 1));
+            for (int i = 1; i <= edgeSteps; ++i)
+            {
+                underside.lineTo(surface(static_cast<float>(i) / edgeSteps, 1));
+            }
+            for (int i = edgeSteps; i >= 0; --i)
+            {
+                const float u = static_cast<float>(i) / edgeSteps;
+                const float side = (2 * u - 1) * hem.spin;
+                const float width = (.046f * flare + .041f * side) * std::sin(std::numbers::pi_v<float> * u);
+                underside.lineTo(surface(u, 1 - width));
+            }
+            underside.close();
+            fillShape(torso, underside, SolidColor{ liningColor });
+        }
+
+        // The front stitching slips out of sight just past either profile.
+        const float facingViewer = std::sin(yaw);
+        const Color stitching = fabric.stitching.faded(smoothStep(-.2f, 0, facingViewer));
+        if (stitching.alpha != 0)
+        {
+            PixelPath stripe;
+            stripe.moveTo(bodiceAt(5 * heading, -112));
+            stripe.quadTo(bodiceAt(13 * heading, -105), bodiceAt(9.8f * heading, -99));
+            strokeShape(torso, stripe, SolidColor{ stitching }, .75f);
+        }
+    }
+
+    void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
+                  const float tilt, const float stabilize, const float blink, const Color skin)
+    {
+        const float c = std::cos(yaw);
+        const float side = c >= 0 ? 1.0f : -1.0f;
+        const float profile = smoothStep(0, 1, std::abs(c));
+        const float center = .5f * (neckline.left.x + neckline.right.x);
+        const float shift = center - 1.8f * c;
+        const Matrix3x2 headTilt = Matrix3x2::Translation(0, -113.5f) * Matrix3x2::RotationDeg(tilt) *
+                                   Matrix3x2::Translation(0, 113.5f);
+        const Matrix3x2 steady = Matrix3x2::Translation(0, -113.5f) * Matrix3x2::RotationDeg(stabilize) *
+                                 Matrix3x2::Translation(0, 113.5f);
+        const SceneFrame f = upper.within(Matrix3x2::Translation(shift, 0) * headTilt * steady);
+        const FloatPoint offset{ shift, 0 };
+        const FloatPoint nape = (side > 0 ? neckline.left : neckline.right) - offset;
+        const FloatPoint throat = (side > 0 ? neckline.right : neckline.left) - offset;
+        const auto point = [&](float sx, float sy, float fx, float fy) {
+            return FloatPoint{ side * std::lerp(fx, sx, profile), std::lerp(fy, sy, profile) };
+        };
+        const float facingViewer = std::sin(yaw);
+        const float back = std::max(0.0f, -facingViewer);
+        const float bunX = -12.6f * c;
+        const float bunY = -132.2f + 6.4f * profile + 6.5f * back;
+        // Two long S-curves and one short nape wisp make the chignon.
+        if (std::abs(c) > .2f)
+        {
+            for (int i = 0; i < 2; ++i)
+            {
+                const float length = i == 0 ? 16.4f : 13.2f;
+                const float lift = 4.4f + .7f * i;
+                const float drop = 1.9f + .5f * i;
+                PixelPath strand;
+                strand.moveTo(bunX - .8f * c, bunY - 1.2f + 1.4f * i);
+                strand.cubicTo({ bunX - 4.6f * c, bunY - lift + 1.4f * i },
+                               { bunX - 9.6f * c, bunY + drop + 1.4f * i },
+                               { bunX - length * c, bunY - .4f + 1.7f * i + breeze * .25f });
+                strokeShape(f, strand, SolidColor{ 0xFF5A3E41 }, .72f - .08f * i);
+            }
+            PixelPath napeWisp;
+            napeWisp.moveTo(bunX - 3.2f * c, bunY + 2.0f);
+            napeWisp.quadTo({ bunX - 5.2f * c, bunY + 5.0f },
+                            { bunX - 4.4f * c, bunY + 7.8f + breeze * .15f });
+            strokeShape(f, napeWisp, SolidColor{ 0xFF4A343C }, .5f);
+        }
+        fillOval(f, { bunX, bunY }, 6.0f, 5.3f, SolidColor{ 0xFF44313A });
+        PixelPath face;
+        face.moveTo(nape);
+        face.quadTo(point(-1, -116, -3, -116), point(-5, -123, -4.5f, -119));
+        face.cubicTo(point(-13, -137, -11.4f, -123), point(-1, -147, -15, -140), point(9, -138, 0, -141));
+        face.quadTo(point(13, -136, 11.5f, -141), point(12, -131.5f, 11.3f, -131));
+        face.quadTo(point(12, -129, 11.2f, -128), point(14.3f, -126.8f, 10.3f, -125.2f));
+        face.quadTo(point(15, -125.8f, 10, -124), point(12.6f, -125.4f, 9.1f, -122.9f));
+        face.lineTo(point(12.2f, -123.5f, 8.1f, -121.4f));
+        face.quadTo(point(13.1f, -122.2f, 7.1f, -120), point(11.5f, -122, 6.5f, -119.6f));
+        face.quadTo(point(11.2f, -118, 5.5f, -118.5f), point(7.5f, -119.3f, 4.5f, -119));
+        face.quadTo(point(4, -121, 3.7f, -116.6f), point(5, -116, 4.1f, -115.2f));
+        face.quadTo(point(4.8f, -114.8f, 4.2f, -114.8f), throat);
+        // Continue beneath the curved neckline so its entire opening shows skin.
+        face.lineTo(throat + FloatPoint{ 0, 5 });
+        face.lineTo(nape + FloatPoint{ 0, 5 });
+        face.close();
+        fillShape(f, face, SolidColor{ skin });
+        PixelPath hair;
+        hair.moveTo(point(12, -134, 11.5f, -128.7f));
+        hair.cubicTo(point(6, -146, 12, -147.2f), point(-5, -143, -12, -147.2f),
+                     point(-8.5f, -136, -11.5f, -128.7f));
+        hair.quadTo(point(-12, -132, -10.7f, -131.6f + 7 * back), point(-13, -126, -8.2f, -133 + 10 * back));
+        hair.quadTo(point(-11, -120, -5, -134 + 12 * back), point(-5.2f, -122, 0, -132.1f + 13 * back));
+        hair.quadTo(point(0, -125, 5, -134 + 12 * back), point(1, -132, 8.2f, -133 + 10 * back));
+        hair.quadTo(point(7, -131.6f, 10.7f, -131.6f + 7 * back), point(12, -134, 11.5f, -128.7f));
+        hair.close();
+        fillShape(f, hair, SolidColor{ 0xFF382C35 });
+        if (back > 0)
+        {
+            fillOval(f, { bunX, bunY }, 6.0f, 5.3f,
+                SolidColor{ Color(0xFF44313A).withOpacity(smoothStep(0, .75f, back)) });
+        }
+        const float reveal = back > 0 ? 0 : 1 - profile;
+        if (reveal > 0.02f)
+        {
+            const float mid = 5.2f * c;
+            PixelPath nose;
+            nose.moveTo(mid + .25f, -127.7f);
+            nose.quadTo({ mid + .35f, -125.4f }, { mid + 1.02f, -124.5f });
+            nose.quadTo({ mid + .55f, -124.05f }, { mid - .55f, -124.25f });
+            strokeShape(f, nose, SolidColor{ Color(0xFF805347).withOpacity(.70f * reveal) }, .48f);
+            PixelPath mouth;
+            mouth.moveTo(mid - 1.6f, -121.75f);
+            mouth.quadTo({ mid, -121.05f }, { mid + 1.65f, -121.65f });
+            strokeShape(f, mouth, SolidColor{ Color(0xFF442F35).withOpacity(.62f * reveal) }, .48f);
+        }
+
+        constexpr float k_eyeForward{ 9.9f };
+        constexpr float k_eyeOffset{ 4.1f };
+        const float eyeScale = std::lerp(.9f, 1.0f, profile);
+        const float pulse = .82f + .18f * (breeze / 2.25f);
+        for (const float offsetAcrossFace : { -k_eyeOffset, k_eyeOffset })
+        {
+            const float depth = k_eyeForward * facingViewer - offsetAcrossFace * c;
+            if (depth <= 0)
+            {
+                continue;
+            }
+            const float visibility = smoothStep(0, k_eyeOffset, depth);
+            const FloatPoint eye = {
+                k_eyeForward * c + offsetAcrossFace * facingViewer,
+                std::lerp(-128.25f, -129.35f, profile),
+            };
+            PixelPath lid;
+            lid.moveTo(eye.x - 1.65f, eye.y + .25f);
+            lid.quadTo({ eye.x, eye.y - .45f }, { eye.x + 1.4f, eye.y + .1f });
+            strokeShape(f, lid, SolidColor{ Color(0xFF382C35).withOpacity(.68f * reveal * visibility) }, .52f);
+            drawGlow(f, eye, 2.6f * eyeScale, Color(0xFFFFC451).withOpacity(.64f * pulse * blink * visibility));
+            fillOval(f, eye, 1.35f * eyeScale, .78f * eyeScale * blink,
+                SolidColor{ Color(0xFFFFEBA2).withOpacity(visibility) }, -.16f * eyeScale);
+        }
+    }
+
+    void drawArm(const SceneFrame& frame, const float side, const float yaw, const float opening, const float sway,
+        const Color skin)
+    {
+        const float c = std::cos(yaw);
+        const float front = std::abs(std::sin(yaw));
+        const float lead = (1 + side * c) * 0.5f;
+        const float shoulderX = std::lerp(4.2f, 11.5f, front);
+        const float elbowX = 22 + 8 * front + 2.5f * opening;
+        const float wristX = 40 + 13 * front + 4 * opening;
+        const float elbowY = std::lerp(-89.5f, -96.3f, lead) - 4.0f * opening + 0.5f * side * sway;
+        const float wristY = std::lerp(-77.5f, -107.5f, lead) - 8 * opening + 1.3f * side * sway;
+        const auto atSide = [&](float x, float y) {
+            return FloatPoint{ side * x, y };
+        };
+        const float handSlope = .4f * (wristY - elbowY) / (wristX - elbowX) + .22f;
+        const auto atWrist = [&](float x, float y) {
+            return atSide(wristX + x, wristY + x * handSlope + y);
+        };
+        PixelPath arm;
+        arm.moveTo(atSide(shoulderX - 4.8f, -109.7f));
+        arm.quadTo(atSide(shoulderX, -110.8f), atSide(shoulderX + 5.2f, -106.2f));
+        arm.quadTo(atSide(elbowX - 4, elbowY - 2.7f), atSide(elbowX, elbowY - 1.7f));
+        arm.cubicTo(atSide(elbowX + 3.8f, elbowY - .7f), atWrist(-4.5f, -1.5f), atWrist(0, -1.5f));
+        // A relaxed hand with a broad palm and a thumb, so it still reads at a small size.
+        arm.cubicTo(atWrist(1.8f, -1.7f), atWrist(5.4f, -1.85f), atWrist(7.4f, -1.3f));
+        arm.cubicTo(atWrist(8.8f, -.9f), atWrist(9.9f, -.35f), atWrist(10.2f, -.05f));
+        arm.cubicTo(atWrist(9.5f, .55f), atWrist(8.4f, 1.0f), atWrist(7.0f, 1.25f));
+        arm.cubicTo(atWrist(5.9f, 1.45f), atWrist(4.9f, 1.5f), atWrist(4.2f, 1.9f));
+        arm.cubicTo(atWrist(3.5f, 2.35f), atWrist(2.7f, 2.3f), atWrist(2.2f, 1.8f));
+        arm.quadTo(atWrist(1.2f, 1.55f), atWrist(0, 1.55f));
+        arm.cubicTo(atWrist(-4, .8f), atSide(elbowX + 6, elbowY + 4.1f), atSide(elbowX - .8f, elbowY + 2.8f));
+        arm.quadTo(atSide(shoulderX + .5f, -99.5f), atSide(shoulderX - 5.2f, -104.8f));
+        arm.close();
+        fillShape(frame, arm, SolidColor{ skin });
+    }
+
+    void drawLeg(const SceneFrame& world, const WalkerFoot& foot, const FloatPoint worldHip,
+                 const float floorAtBall, const float worldGrade, const float standing, const Color skinColor)
+    {
+        const SolidColor skin{ skinColor };
+        const float heading = std::cos(foot.yaw);
+        const float front = std::abs(std::sin(foot.yaw));
+        const float side = heading >= 0 ? 1.0f : -1.0f;
+        const SceneFrame frame = world.within(Matrix3x2::Translation(foot.ballX, 0) * Matrix3x2::Scale(side, 1));
+        const FloatPoint hip{ (worldHip.x - foot.ballX) * side, worldHip.y };
+        const float profile = std::abs(heading);
+        const float heelX = -k_soleLength * profile;
+        const float ground = floorAtBall + heelX * worldGrade * side;
+        const float swing = std::clamp(foot.lift / k_footClearance, 0.0f, 1.0f);
+        const float behind = smoothStep(1.5f, 9.0f, (worldHip.x - foot.ballX) * side);
+        const float heelOff = 3.2f * behind * (1 - swing) * profile;
+        const FloatPoint ankle = { heelX, ground - 3 - foot.lift - foot.rock - heelOff };
+        const float dx = ankle.x - hip.x;
+        const float dy = ankle.y - hip.y;
+        const float dist = std::hypot(dx, dy);
+        const float bend = std::sqrt(std::max(0.0f, 35 * 35 - dist * dist * 0.25f)) *
+                           (0.32f + 0.12f * foot.lift / 7) * profile * (1 - standing);
+        const FloatPoint knee = FloatPoint::between(hip, ankle, 0.5f) + FloatPoint{ dy, -dx } * (bend / dist);
+        const float slope = dx / dy;
+        PixelPath leg;
+        leg.moveTo(hip.x - 5.8f, hip.y);
+        leg.quadTo({ hip.x - 5.1f + 12 * slope, hip.y + 12 }, { knee.x - 3.6f, knee.y });
+        leg.cubicTo({ knee.x - 4.6f + 7 * slope, knee.y + 7 }, { ankle.x - 1.8f - 7 * slope, ankle.y - 7 },
+                    { ankle.x - 1.6f, ankle.y + 1.6f });
+        leg.quadTo({ ankle.x, ankle.y + 2 }, { ankle.x + 1.7f, ankle.y + 1.55f });
+        leg.quadTo({ knee.x + 2.1f + 5 * slope, knee.y + 5 }, { knee.x + 3.8f, knee.y });
+        leg.quadTo({ hip.x + 7 + 14 * slope, hip.y + 14 }, { hip.x + 5.8f, hip.y });
+        leg.close();
+        fillShape(frame, leg, skin);
+        const float heelY = ground - foot.lift - foot.rock - heelOff;
+        const float toeY = floorAtBall - 0.55f * foot.lift;
+        const float left = std::min(heelX - 1.7f, -1.3f - .95f * front);
+        const float right = std::max(heelX + 1.7f, 1.35f + .95f * front);
+        const float toeX = right + .18f * profile;
+        const auto soleAt = [&](float x) {
+            const float u = (heelX - x) * heelX / std::max(2.0f, heelX * heelX);
+            const float sideSole = std::lerp(heelY, toeY, std::clamp(u, 0.0f, 1.0f));
+            const float along = std::clamp((x - heelX) / std::max(1.0f, toeX - heelX), 0.0f, 1.0f);
+            const float arch = .9f * std::sin(std::numbers::pi_v<float> * along) * swing * profile;
+            return std::lerp(toeY, sideSole, smoothStep(0.08f, 0.28f, std::abs(profile))) - arch;
+        };
+        PixelPath sole;
+        sole.moveTo(heelX - 1.45f, ankle.y - 1.85f);
+        sole.quadTo({ std::lerp(heelX, left, .65f), soleAt(left) - 2.0f }, { left, soleAt(left) - .8f });
+        sole.quadTo({ left - .1f, soleAt(left) }, { left + .9f, soleAt(left) });
+        sole.lineTo(right - .8f, soleAt(right));
+        sole.quadTo({ right + .08f, soleAt(right) + .05f }, { toeX, soleAt(right) + .05f });
+        sole.quadTo({ toeX - .1f, soleAt(right) - .7f }, { right - .2f, soleAt(right) - .9f });
+        sole.quadTo({ std::lerp(heelX, right, .6f), soleAt(right) - 2.2f }, { heelX + 1.45f, ankle.y - 1.85f });
+        sole.close();
+        fillShape(frame, sole, skin);
+    }
+
+    template<typename GroundHeight>
+    void drawWalkerFigure(const SceneFrame& figure, const WirePass& pass, const WalkerPose& pose,
+        const float seconds, const float angle, const HighWireTheme theme, const GroundHeight& height)
+    {
+        float bodyHeight = height(pose.bodyX) + 1.4f - .56f * (pose.farFoot.lift + pose.nearFoot.lift);
+        float bodyX = pose.bodyX;
+        const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
+        if (pose.standing > 0)
+        {
+            const float farHeel = pose.farFoot.ballX - k_soleLength;
+            const float nearHeel = pose.nearFoot.ballX - k_soleLength;
+            const FloatPoint far = { farHeel - hipAcross, height(farHeel) - k_ankleHeight };
+            const FloatPoint near = { nearHeel + hipAcross, height(nearHeel) - k_ankleHeight };
+            const FloatPoint stance = near - far;
+            const float width = std::hypot(stance.x, stance.y);
+            const float rise =
+                std::sqrt(std::max(0.0f, 4 * k_legSegmentLength * k_legSegmentLength - .25f * width * width));
+            const FloatPoint pelvis =
+                FloatPoint::between(far, near, .5f) +
+                FloatPoint{ stance.y, -stance.x } * (std::copysign(rise, stance.x) / width);
+            bodyHeight = std::lerp(bodyHeight, pelvis.y + k_hipHeight, pose.standing);
+            bodyX = std::lerp(bodyX, pelvis.x, pose.standing);
+        }
+        const bool night = theme == HighWireTheme::Night;
+        const auto drawFootAndLeg = [&](const WalkerFoot& foot, float x) {
+            const float grade = (height(foot.ballX + 1) - height(foot.ballX - 1)) * .5f;
+            drawLeg(figure, foot, { x, bodyHeight - 68 }, height(foot.ballX), grade, pose.standing,
+                night ? 0xFFAA8582 : 0xFF7E5343);
+        };
+        drawFootAndLeg(pose.farFoot, bodyX + hipAcross);
+        drawFootAndLeg(pose.nearFoot, bodyX - hipAcross);
+        const SceneFrame torso = figure.within(Matrix3x2::Translation(bodyX, bodyHeight));
+        const Matrix3x2 lean = Matrix3x2::Translation(0, k_waistY) * Matrix3x2::RotationDeg(pose.lean) *
+                               Matrix3x2::Translation(0, -k_waistY);
+        const float chestAngle = -.6f * pose.lean;
+        const Matrix3x2 chestBend = Matrix3x2::Translation(0, k_chestY) * Matrix3x2::RotationDeg(chestAngle) *
+                                    Matrix3x2::Translation(0, -k_chestY);
+        const Matrix3x2 upperBend = lean * chestBend;
+        const SceneFrame upper = torso.within(upperBend);
+        const float sway = (pose.strideArmSway + std::sin(3 * angle - .4f) +
+            pose.standing * .55f * std::sin(5 * angle - .4f)) * std::cos(pose.chestYaw);
+        const Color armColor = night ? 0xFFAA8787 : 0xFF63413E;
+        drawArm(upper, -1, pose.chestYaw, pose.opening, sway, armColor);
+        drawArm(upper, 1, pose.chestYaw, pose.opening, sway, armColor);
+        const Neckline neckline = necklineAt(pose.chestYaw);
+        const float blink = dormerEyeOpening(fractionalPart(angle / (4 * k_2Pi) - 4.0f / k_sceneSeconds) *
+            k_sceneSeconds);
+        drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle),
+            -1.2f, -.4f * pose.lean, blink, night ? 0xFFA38386 : 0xFF5C3B38);
+        drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds, theme);
+    }
+
+    void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
+                    const float seconds, const float angle, const float direction, const HighWireTheme theme)
+    {
+        const float span = wire.rightAnchor.x - wire.leftAnchor.x;
+        const auto worldHeight = [&](float x) {
+            const float u = (x - wire.leftAnchor.x) / span;
+            const auto deflect = [&](const WalkerFoot& foot) {
+                return foot.load * pointLoadSag(u, (direction * foot.ballX - wire.leftAnchor.x) / span);
+            };
+            return std::lerp(wire.leftAnchor.y, wire.rightAnchor.y, u) +
+                   4 * wire.sag * std::lerp(deflect(pose.farFoot) + deflect(pose.nearFoot), u * (1 - u), .12f);
+        };
+        FloatPoint spanStart = wire.leftAnchor;
+        PixelPath cable;
+        cable.moveTo(spanStart);
+        const auto addSpan = [&](float x, float wiggle) {
+            FloatPoint spanEnd{ x, worldHeight(x) };
+            float midX = (spanStart.x + x) * .5f;
+            cable.quadTo({ midX, 2 * (worldHeight(midX) + wiggle) - .5f * (spanStart.y + spanEnd.y) }, spanEnd);
+            spanStart = spanEnd;
+        };
+        addSpan(std::min(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), wire.leftDeflection);
+        addSpan(std::max(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), 0);
+        addSpan(wire.rightAnchor.x, wire.rightDeflection);
+        strokeShape(world, cable, SolidColor{ theme == HighWireTheme::Night ? 0xFF9BAAC7 : 0xFF544044 }, wire.thickness);
+
+        drawWalkerFigure(world.within(Matrix3x2::Scale(direction, 1)), pass, pose, seconds, angle, theme,
+            [&](const float x) {
+                return worldHeight(direction * x);
+            });
+    }
+
+    void drawRooftopsIcon(Canvas& canvas, const FloatRect& bounds)
+    {
+        if (bounds.empty())
+        {
+            return;
+        }
+        const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 164);
+        const SceneFrame figure = frame.within(Matrix3x2::Translation(frame.width * 0.5f,
+            frame.height * 0.5f + frame.unit * 68) * Matrix3x2::Scale(frame.unit));
+        fillDisc(figure, { 0, -64 }, 65, SolidColor{ 0xFFFFCC8D });
+        const WirePass pass;
+        WalkerPose pose = pass.poseAt(0);
+        pose.standing = 1;
+        drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1, HighWireTheme::Sunset);
+    }
+
+    struct WireWalk
+    {
+        WireWalk(const Avenue&, float originX, float figureScale,
+            std::uint32_t blockNumber = 0, std::int64_t blockCycles = 0);
+
+        FloatPoint avenueSize;
+        std::uint32_t block;
+        std::int64_t cyclesPerBlock;
+        std::array<WirePass, 96> passes;
+
+        void draw(const SceneFrame& figure, const WireSpan& wire, double cycleInBlock, float angle, HighWireTheme theme) const;
+    };
+
+    WireWalk::WireWalk(const Avenue& avenue, const float originX, const float figureScale,
+        const std::uint32_t blockNumber, const std::int64_t blockCycles)
+        :
+        avenueSize{ avenue.halfWidth, avenue.height },
+        block{ blockNumber },
+        cyclesPerBlock{ blockCycles }
+    {
+        const float leftLimit = (-.38f * avenue.halfWidth - originX) / figureScale;
+        const float rightLimit = (.46f * avenue.halfWidth - originX) / figureScale;
+        const float sunX = (sunPosition(avenue).x - originX) / figureScale;
+        const float shortOfSun = k_sunRadius / figureScale + .5f * k_strideLength;
+        const auto passCount = static_cast<std::uint32_t>(passes.size());
+        const std::uint32_t firstPass = block * passCount;
+        const auto startingPoint = [&](std::uint32_t number) {
+            return std::lerp(leftLimit, std::max(leftLimit, sunX - shortOfSun - k_strideLength),
+                passVariation(number + 42u));
+        };
+        float position = startingPoint(firstPass);
+        double elapsed = 0;
+        for (std::size_t index = 0; index < passes.size(); ++index)
+        {
+            const bool rightward = (index & 1u) == 0;
+            const float direction = rightward ? 1.0f : -1.0f;
+            // She can turn before reaching the sun, provided she has room to take a full stride.
+            const float near = std::max(direction * position + k_strideLength, direction * sunX - shortOfSun);
+            const float far = rightward ? rightLimit : -leftLimit;
+            const std::uint32_t number = firstPass + static_cast<std::uint32_t>(index);
+            const float target = index + 1 == passes.size() ? -startingPoint(firstPass + passCount)
+                : std::lerp(near, far, passVariation(number + 43u));
+            WirePass& pass = passes[index];
+            pass = walkingPass(number, direction * position, target);
+            elapsed += pass.walkSeconds + k_pivotSeconds;
+            pass.endTime = elapsed;
+            position = direction * target;
+        }
+        // Whole scene cycles let the clock seek directly to a fresh set of passes in either direction.
+        if (cyclesPerBlock == 0)
+        {
+            cyclesPerBlock = std::llround(elapsed / k_sceneSeconds);
+        }
+    }
+
+    void WireWalk::draw(const SceneFrame& figure, const WireSpan& wire, const double cycleInBlock, const float angle, const HighWireTheme theme) const
+    {
+        const double elapsed = cycleInBlock / static_cast<double>(cyclesPerBlock) * passes.back().endTime;
+        const auto pass = std::ranges::upper_bound(passes, elapsed, {}, &WirePass::endTime);
+        const float seconds = static_cast<float>(elapsed - (pass == passes.begin() ? 0 : std::prev(pass)->endTime));
+        const float direction = (std::distance(passes.begin(), pass) & 1) == 0 ? 1.0f : -1.0f;
+        drawWalker(figure, wire, *pass, pass->poseAt(seconds), seconds, angle, direction, theme);
+    }
+
+    void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
+    {
+        const float figureScale = std::min(avenue.height * 0.00074f, 0.75f);
+        constexpr float k_wireCenterHeightFraction{ .395f };
+        const FloatPoint leftAnchor = avenue.anchorAt(-1, k_wireCenterHeightFraction);
+        const FloatPoint rightAnchor = avenue.anchorAt(1, k_wireCenterHeightFraction);
+        const FloatPoint origin = { .5f * (leftAnchor.x + rightAnchor.x), avenue.height * k_wireCenterHeightFraction };
+        const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(origin)
+            * Matrix3x2::Scale(figureScale));
+        const float thickness = 1.35f / figureScale;
+        const WireSpan wire = {
+            (leftAnchor - origin) * (1 / figureScale),
+            (rightAnchor - origin) * (1 / figureScale),
+            avenue.height * 0.045f / figureScale,
+            thickness,
+            thickness * windTremor(cycle, 147),
+            thickness * windTremor(cycle - 0.008f, 169)
+        };
+        if (!walk || walk->avenueSize != FloatPoint{ avenue.halfWidth, avenue.height })
+        {
+            walk = std::make_shared<const WireWalk>(avenue, origin.x, figureScale);
+        }
+        const std::int64_t blockCycles = walk->cyclesPerBlock;
+        const std::int64_t remainder = time.cyclesPassed % blockCycles;
+        const auto block = static_cast<std::uint32_t>(time.cyclesPassed / blockCycles - (remainder < 0 ? 1 : 0));
+        if (walk->block != block)
+        {
+            walk = std::make_shared<const WireWalk>(avenue, origin.x, figureScale, block, blockCycles);
+        }
+        const double cycleInBlock = static_cast<double>(remainder < 0 ? remainder + blockCycles : remainder) + cycle;
+        walk->draw(figure, wire, cycleInBlock, 4 * k_2Pi * cycle, avenue.theme);
+    }
+}

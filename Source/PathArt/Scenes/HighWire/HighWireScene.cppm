@@ -1,5 +1,7 @@
 export module ClaFi.PathArt.HighWireScene;
 
+import ClaFi.PathArt.HighWire.Walker;
+import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.Scene;
 import ClaFi.Core.DomEngine_Dt;
@@ -11,41 +13,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
-    enum class CameraSway
-    {
-        Off,
-        Low,
-        Medium,
-        High
-    };
-
-    constexpr auto enumNames(CameraSway)
-    {
-        return std::array<std::wstring_view, 4>{ L"Off", L"Low", L"Medium", L"High" };
-    }
-
-    enum class CameraPosition
-    {
-        Rooftops,
-        TheAvenue
-    };
-
-    constexpr auto enumNames(CameraPosition)
-    {
-        return std::array<std::wstring_view, 2>{ L"She", L"They" };
-    }
-
-    enum class HighWireTheme
-    {
-        Sunset,
-        Night
-    };
-
-    constexpr auto enumNames(HighWireTheme)
-    {
-        return std::array<std::wstring_view, 2>{ L"Sunset", L"Night" };
-    }
-
     export class HighWireScene : public Scene
     {
     public:
@@ -68,13 +35,13 @@ namespace ClaFi::PathArt
         void restoreView(const Dom::Section& view) override;
         [[nodiscard]] static Dom::Dt::Section viewSchema();
     private:
-        struct WireWalk;
+        struct AnimationFrame;
 
         struct CityLayers
         {
-            CityLayers(CameraPosition, HighWireTheme);
+            CityLayers(HighWire::CameraPosition, HighWire::HighWireTheme);
 
-            CameraPosition position;
+            HighWire::CameraPosition position;
             SceneLayer sky;
             std::array<SceneLayer, 5> buildings;
             SceneLayer bridgeFacades;
@@ -83,25 +50,25 @@ namespace ClaFi::PathArt
     private:
         template<typename Visit>
         void forEachCamera(const FloatRect& bounds, Visit&&);
-        void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, SceneTime, float cropProgress);
-        void setCityTheme(HighWireTheme);
+        void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, AnimationFrame&, float cropProgress);
+        void setCityTheme(HighWire::HighWireTheme);
         void advanceCameraBlend(float seconds);
-        void setCameraPosition(CameraPosition);
+        void setCameraPosition(HighWire::CameraPosition);
         void settleCameraBlend();
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
-        static constexpr CameraSway k_defaultCameraSway{ CameraSway::Medium };
-        CameraSway m_cameraSway{ k_defaultCameraSway };
-        HighWireTheme m_theme{ HighWireTheme::Sunset };
-        HighWireTheme m_savedTheme{ HighWireTheme::Sunset };
-        CityLayers m_rooftops{ CameraPosition::Rooftops, m_theme };
-        CityLayers m_street{ CameraPosition::TheAvenue, m_theme };
-        CameraPosition m_cameraPosition{ CameraPosition::Rooftops };
+        static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
+        HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
+        HighWire::HighWireTheme m_theme{ HighWire::HighWireTheme::Sunset };
+        HighWire::HighWireTheme m_savedTheme{ HighWire::HighWireTheme::Sunset };
+        CityLayers m_rooftops{ HighWire::CameraPosition::Rooftops, m_theme };
+        CityLayers m_street{ HighWire::CameraPosition::TheAvenue, m_theme };
+        HighWire::CameraPosition m_cameraPosition{ HighWire::CameraPosition::Rooftops };
         bool m_splitView{};
         float m_cameraProgress{};
         float m_blendVelocity{};
         bool m_warmCameraLayers{};
         std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
-        std::shared_ptr<const WireWalk> m_wireWalk{};
+        std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};
     };
 }
