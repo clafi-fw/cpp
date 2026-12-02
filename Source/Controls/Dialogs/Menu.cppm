@@ -421,6 +421,11 @@ namespace ClaFi::Controls
             m_pendingGroup = nullptr;
             Menu list{ *next };
             next->buildList(list);
+            if (list.nothingToShow())
+            {
+                return;
+            }
+            next->setFocus();
             list.executeBeside(*next);
             if (list.m_commandRan)
             {

@@ -11,12 +11,13 @@ import ClaFi.Diagnostic.Benchmark;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.ComboBox;
+import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.RadioButton;
-import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Menu;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Panel;
 
 import MillScene_App.Icon;
@@ -44,6 +45,14 @@ namespace MillScene_App
 
         constexpr FixedSize k_canvasRadioSize{ 96.0f, 28.0f };
 
+        class SceneThemeList : public SingleSelectionStackView
+        {
+        public:
+            using SingleSelectionStackView::SingleSelectionStackView;
+        protected:
+            void focusChanged() override;
+        };
+
         Button& addChoiceButton(StackPanel& row, const std::wstring_view caption, const bool illustrated)
         {
             return row.add<ToolButton>(Text{ caption }, HorizontalTextAnchor::Center, WordWrap::No,
@@ -54,7 +63,7 @@ namespace MillScene_App
         }
 
         template<typename Pick>
-        void connectChoiceButton(Menu& menu, Button& button, StackPanel& row, Pick pick)
+        void connectChoiceButton(Menu& menu, Button& button, Control& row, Pick pick)
         {
             const auto select = [&row, pick]() {
                 pick();
@@ -159,6 +168,22 @@ namespace MillScene_App
         [[nodiscard]] Text themeDefaultText(const std::wstring_view value)
         {
             return Text{ k_weatherEffectNames.front(), L" (", value, L")" };
+        }
+    }
+
+    void SceneThemeList::focusChanged()
+    {
+        SingleSelectionStackView::focusChanged();
+        if (!isFocused())
+        {
+            for (const ControlPtr& item : controls())
+            {
+                if (item->state().selected)
+                {
+                    recordCurrentItem(*item);
+                    break;
+                }
+            }
         }
     }
 
@@ -367,26 +392,58 @@ namespace MillScene_App
         return lightning.has_value() ? Text{ value } : themeDefaultText(value);
     }
 
-    void MillSceneForm::refreshWeatherControls()
+    void MillSceneForm::buildThemeAndWeatherOptions(Menu& menu)
     {
-        const std::size_t particleIndex = static_cast<std::size_t>(m_weather.effect);
-        const auto lightningChoice = std::ranges::find(k_lightningChoices, m_weather.lightning);
-        const std::size_t lightningIndex = static_cast<std::size_t>(lightningChoice - k_lightningChoices.begin());
-        for (const WeatherControls& controls : m_weatherControls)
+        menu.setPadding(k_sceneOptionsPadding);
+        StackPanel& column = menu.addControl<StackPanel>(Orientation::Vertical, Spacing{ k_sceneOptionsGroupSpacing });
+        const auto addSection = [&column](const std::wstring_view caption) -> StackPanel& {
+            StackPanel& section = column.add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
+            section.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption } });
+            return section;
+        };
+        SceneThemeList& themes = addSection(L"Theme:").add<SceneThemeList>(Orientation::VerticalWrap,
+            LaneSize{ k_themeLaneSize }, VerticalAlign::Top, PreviewMode::Hover);
+        StackPanel& weatherRow = addSection(L"Weather effects:").add<StackPanel>(
+            Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
+        buildWeatherControls(weatherRow);
+        themes.onPreview([this](PreviewEvent& event) {
+            previewSceneTheme(event.item.tag().value);
+        });
+        menu.onClose([this](FormCloseEvent&) {
+            previewSceneTheme(m_pickedTheme);
+            applyWeather(m_weather);
+        });
+
+        for (std::size_t index = 0; index != PathArt::Themes::allThemes.size(); ++index)
         {
-            controls.particles->setItemIndex(particleIndex);
-            controls.lightning->setItemIndex(lightningIndex);
-            controls.particles->invalidate();
-            controls.lightning->invalidate();
+            ToolButton& button = themes.add<ToolButton>(Text{ PathArt::Themes::allThemes[index].name },
+                Tag{ index }, MouseFocus::Self, ButtonViewMode::LeftIcon, IconSize{ k_themeIconSize },
+                ShowSelectionOnSurface::Yes);
+            button.onDrawIcon([](DrawIconEvent& event) {
+                drawThemeIcon(event, event.tag().value);
+            });
+            button.onGetState([this, index](GetStateEvent& event) {
+                event.state.selected = m_pickedTheme == index;
+            });
+            connectChoiceButton(menu, button, themes, [this, &button, index, &weatherRow]() {
+                button.makeCurrentItem();
+                if (index != m_pickedTheme)
+                {
+                    pickSceneTheme(index);
+                    weatherRow.invalidate();
+                }
+            });
+            if (index == m_pickedTheme)
+            {
+                themes.setCurrentItem(button);
+            }
         }
     }
 
-    void MillSceneForm::buildWeatherControls(StackPanel& column, const std::size_t sceneIndex)
+    void MillSceneForm::buildWeatherControls(StackPanel& row)
     {
-        StackPanel& row = column.add<StackPanel>(
-            Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_pickerSpacing });
-        const auto addPicker = [this, &row, sceneIndex](const std::wstring_view caption,
-            const std::size_t count, const auto textAt, const auto weatherAt) -> ComboBox& {
+        const auto addPicker = [this, &row](const std::wstring_view caption, const std::size_t count,
+            const ItemIndex selection, const auto textAt, const auto weatherAt) {
             StackPanel& field = row.add<StackPanel>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
             field.add<Label>(Text{ caption }, VerticalAlign::Center);
             TextItems items{};
@@ -394,7 +451,7 @@ namespace MillScene_App
             {
                 items.emplace_back(textAt(index));
             }
-            ComboBox& picker = field.add<ComboBox>(std::move(items));
+            ComboBox& picker = field.add<ComboBox>(std::move(items), selection);
             picker.onAdjustItemText([textAt](AdjustItemTextEvent& event) {
                 if (&event.item() == &event.comboBox().items().front())
                 {
@@ -402,44 +459,34 @@ namespace MillScene_App
                 }
                 else if (event.phase() == EventPhase::Calculate)
                 {
-                    // Each choice can be the theme default, so measure its full default caption.
+                    // Reserve room for any effect the selected theme can supply.
                     event.text() = themeDefaultText(event.item().text().plainText());
                 }
             });
             picker.onPreviewItem([this, weatherAt](PreviewItemEvent& event) {
                 applyWeather(weatherAt(event.itemIndex()));
             });
-            picker.onPick([this, sceneIndex, weatherAt](ComboBoxPickEvent& event) {
+            picker.onPick([this, weatherAt](ComboBoxPickEvent& event) {
                 pickWeather(weatherAt(event.itemIndex()));
-                if (m_pickedScene != sceneIndex)
-                {
-                    pickScene(sceneIndex);
-                }
             });
-            return picker;
         };
 
-        ComboBox& particles = addPicker(L"Particles:", k_weatherEffectNames.size(),
+        addPicker(L"Particles:", k_weatherEffectNames.size(), ItemIndex{ static_cast<std::size_t>(m_weather.effect) },
             [this](const std::size_t index) {
                 return weatherEffectText(static_cast<PathArt::WeatherEffect>(index));
             },
             [this](const std::size_t index) {
                 return PathArt::SceneWeather{ static_cast<PathArt::WeatherEffect>(index), m_weather.lightning };
             });
-        ComboBox& lightning = addPicker(L"Lightning:", k_lightningChoices.size(),
+        const auto lightningChoice = std::ranges::find(k_lightningChoices, m_weather.lightning);
+        const auto lightningIndex = static_cast<std::size_t>(lightningChoice - k_lightningChoices.begin());
+        addPicker(L"Lightning:", k_lightningChoices.size(), ItemIndex{ lightningIndex },
             [this](const std::size_t index) {
                 return lightningText(k_lightningChoices[index]);
             },
             [this](const std::size_t index) {
                 return PathArt::SceneWeather{ m_weather.effect, k_lightningChoices[index] };
             });
-        m_weatherControls.push_back({ &particles, &lightning });
-        refreshWeatherControls();
-        row.onDestroy([this, particles = &particles](DestroyEvent&) {
-            std::erase_if(m_weatherControls, [particles](const WeatherControls& controls) {
-                return controls.particles == particles;
-            });
-        });
     }
 
     void MillSceneForm::buildSceneChoiceButtons(Menu& menu, const std::size_t sceneIndex)
@@ -588,66 +635,6 @@ namespace MillScene_App
             });
             connectChoiceButton(list, item, buttonRow, pick);
         }
-    }
-
-    void MillSceneForm::buildWeatherList(Menu& list)
-    {
-        list.onClose([this](FormCloseEvent&) {
-            applyWeather(m_weather);
-        });
-        list.body().onHoverLeave([this](HoverLeaveEvent&) {
-            applyWeather(m_weather);
-        });
-        const auto addChoice = [this, &list](Menu& column, Text text, const auto member,
-            const auto value) {
-            const auto weatherForChoice = [this, member, value]() {
-                PathArt::SceneWeather weather = m_weather;
-                weather.*member = value;
-                return weather;
-            };
-            const auto pick = [this, weatherForChoice]() {
-                pickWeather(weatherForChoice());
-            };
-            MenuItem& item = column.add(
-                std::move(text),
-                IndicatorVisibility::Always,
-                IndicatorStyle::Radio,
-                MenuItem::OnGetState{ [this, member, value](GetStateEvent& event) {
-                    event.state.selected = m_weather.*member == value;
-                } },
-                MenuItem::OnClick{ [&list, pick](ClickEvent& event) {
-                    if (event.control->state().selected)
-                    {
-                        event.stopPropagation();
-                        return;
-                    }
-                    pickAndKeepMenuOpen(list, event, pick);
-                } }
-            );
-            // **The handlers stand on the menu and not on the column**: the column's reference ends
-            // with the builder, while the menu outlives every line it holds.
-            pickOnRightClick(list, item, pick);
-            item.onHoverEnter([this, weatherForChoice](HoverEnterEvent&) {
-                applyWeather(weatherForChoice());
-            });
-        };
-
-        list.addColumn([this, &addChoice](Menu& column) {
-            column.addControl<Label>(Text{ L"Particles" }, TextFormat{ InkGrade::Strong });
-            for (std::size_t index = 0; index != k_weatherEffectNames.size(); ++index)
-            {
-                const PathArt::WeatherEffect effect = static_cast<PathArt::WeatherEffect>(index);
-                addChoice(column, weatherEffectText(effect), &PathArt::SceneWeather::effect, effect);
-            }
-        });
-        list.addColumn([this, &addChoice](Menu& column) {
-            column.addControl<Label>(Text{ L"Lightning" }, TextFormat{ InkGrade::Strong });
-            for (const std::optional<bool> lightning : k_lightningChoices)
-            {
-                addChoice(column, lightningText(lightning), &PathArt::SceneWeather::lightning,
-                    lightning);
-            }
-        });
     }
 
     void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)

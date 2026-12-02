@@ -261,11 +261,11 @@ scene.wearTheme(themeIndex);</code></pre>
             the shell they exchange flashes, then swim home to the others' greeting. The family
             drifts together before the story begins again.
             <code>--scene Balloons</code> follows hot-air balloons over a valley at daybreak.</p>
-            <p>Right-click the canvas to open the current scene's options. For example,
-            <strong>Earth options</strong> opens the globe's looks. Mill and Chase have separate
-            <strong>Theme</strong> and <strong>Weather effects</strong> submenus.</p>
+            <p>Right-click the canvas and open <strong>Scene options</strong>. For Earth, this opens
+            the globe's looks. For Mill and Chase, the theme swatches appear above the
+            <strong>Particles</strong> and <strong>Lightning</strong> combo boxes. The line is disabled for scenes without options.</p>
             <p><code>--scene "High Wire"</code> opens a city avenue at sunset. Open
-            <strong>High Wire options</strong> in the canvas context menu or the dropdown on the scene tile.
+            <strong>Scene options</strong> in the canvas context menu or the dropdown on the High Wire tile.
             Under <strong>Theme</strong>, hover over <strong>Sunset</strong> or
             <strong>Night</strong> to preview it on both cameras. Click to save the theme, or move away
             to return to the current pick. To open or render the night view from the command line,
@@ -301,7 +301,7 @@ scene.wearTheme(themeIndex);</code></pre>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>. Override <code>Scene::showsSwitchOnCanvas(index)</code>
             to offer the switch as a checkbox beneath the canvas choices.</p>
-            <p>The weather settings apply to both the Mill and the Chase. In Weather effects,
+            <p>The weather settings apply to both Mill and Chase. In <strong>Scene options</strong>,
             Particles and Lightning each have a Theme default entry that shows the selected theme's
             value. For a thunderstorm at night, choose the Calm Night theme, set Particles to Rain,
             and set Lightning to On.</p>
