@@ -20,5 +20,8 @@ namespace ClaFi::PathArt::HighWire
     // The camera target in avenue coordinates, with room in the direction of travel.
     export float walkerCameraTargetXAt(std::shared_ptr<const WireWalk>& walk, const Avenue&,
         SceneTime, float cycle, float leadDistance);
+    // The projected crown and soles, in canvas coordinates.
+    export std::pair<float, float> walkerVerticalSpanOnCanvas(std::shared_ptr<const WireWalk>& walk,
+        const Avenue&, SceneTime, float cycle);
     export void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
 }

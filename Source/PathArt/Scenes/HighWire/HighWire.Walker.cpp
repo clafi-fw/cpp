@@ -643,12 +643,10 @@ namespace ClaFi::PathArt::HighWire
     }
 
     template<typename GroundHeight>
-    void drawWalkerFigure(const SceneFrame& figure, const WirePass& pass, const WalkerPose& pose,
-        const float seconds, const float angle, const HighWireTheme theme, const GroundHeight& height)
+    FloatPoint walkerBodyOrigin(const WalkerPose& pose, const float hipAcross, const GroundHeight& height)
     {
         float bodyHeight = height(pose.bodyX) + 1.4f - .56f * (pose.farFoot.lift + pose.nearFoot.lift);
         float bodyX = pose.bodyX;
-        const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
         if (pose.standing > 0)
         {
             const float farHeel = pose.farFoot.ballX - k_soleLength;
@@ -665,6 +663,15 @@ namespace ClaFi::PathArt::HighWire
             bodyHeight = std::lerp(bodyHeight, pelvis.y + k_hipHeight, pose.standing);
             bodyX = std::lerp(bodyX, pelvis.x, pose.standing);
         }
+        return { bodyX, bodyHeight };
+    }
+
+    template<typename GroundHeight>
+    void drawWalkerFigure(const SceneFrame& figure, const WirePass& pass, const WalkerPose& pose,
+        const float seconds, const float angle, const HighWireTheme theme, const GroundHeight& height)
+    {
+        const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
+        const auto [bodyX, bodyHeight] = walkerBodyOrigin(pose, hipAcross, height);
         const bool night = theme == HighWireTheme::Night;
         const auto drawFootAndLeg = [&](const WalkerFoot& foot, float x) {
             const float grade = (height(foot.ballX + 1) - height(foot.ballX - 1)) * .5f;
@@ -694,17 +701,22 @@ namespace ClaFi::PathArt::HighWire
         drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds, theme);
     }
 
+    float loadedWireHeight(const WireSpan& wire, const WalkerPose& pose, const float direction, const float x)
+    {
+        const float span = wire.rightAnchor.x - wire.leftAnchor.x;
+        const float u = (x - wire.leftAnchor.x) / span;
+        const auto deflect = [&](const WalkerFoot& foot) {
+            return foot.load * pointLoadSag(u, (direction * foot.ballX - wire.leftAnchor.x) / span);
+        };
+        return std::lerp(wire.leftAnchor.y, wire.rightAnchor.y, u) +
+            4 * wire.sag * std::lerp(deflect(pose.farFoot) + deflect(pose.nearFoot), u * (1 - u), .12f);
+    }
+
     void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
                     const float seconds, const float angle, const float direction, const HighWireTheme theme)
     {
-        const float span = wire.rightAnchor.x - wire.leftAnchor.x;
         const auto worldHeight = [&](float x) {
-            const float u = (x - wire.leftAnchor.x) / span;
-            const auto deflect = [&](const WalkerFoot& foot) {
-                return foot.load * pointLoadSag(u, (direction * foot.ballX - wire.leftAnchor.x) / span);
-            };
-            return std::lerp(wire.leftAnchor.y, wire.rightAnchor.y, u) +
-                   4 * wire.sag * std::lerp(deflect(pose.farFoot) + deflect(pose.nearFoot), u * (1 - u), .12f);
+            return loadedWireHeight(wire, pose, direction, x);
         };
         FloatPoint spanStart = wire.leftAnchor;
         PixelPath cable;
@@ -870,13 +882,10 @@ namespace ClaFi::PathArt::HighWire
         return crossing.origin.x + crossing.direction * (bodyX + lead);
     }
 
-    void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
+    static WireSpan wireForCrossing(const Crossing& crossing, const Avenue& avenue, const float cycle)
     {
-        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
-        const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(crossing.origin)
-            * Matrix3x2::Scale(crossing.scale));
         const float thickness = 1.35f / crossing.scale;
-        const WireSpan wire = {
+        return {
             (crossing.leftAnchor - crossing.origin) * (1 / crossing.scale),
             (crossing.rightAnchor - crossing.origin) * (1 / crossing.scale),
             avenue.height * 0.045f / crossing.scale,
@@ -884,6 +893,35 @@ namespace ClaFi::PathArt::HighWire
             thickness * windTremor(cycle, 147),
             thickness * windTremor(cycle - 0.008f, 169)
         };
+    }
+
+    std::pair<float, float> walkerVerticalSpanOnCanvas(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
+        const SceneTime time, const float cycle)
+    {
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
+        const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
+        const WireSpan wire = wireForCrossing(crossing, avenue, cycle);
+        const auto topOfWire = [&](const float x) {
+            return loadedWireHeight(wire, pose, crossing.direction, crossing.direction * x) - .5f * wire.thickness;
+        };
+        const Matrix3x2 figure = avenue.frame.toCanvas * Matrix3x2::Translation(crossing.origin) *
+            Matrix3x2::Scale(crossing.direction * crossing.scale, crossing.scale);
+        const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
+        const FloatPoint body = walkerBodyOrigin(pose, hipAcross, topOfWire);
+        constexpr float k_crownHeight{ 143.0f };
+        const float crown = figure.transform(body + FloatPoint{ 0, -k_crownHeight }).y;
+        const auto sole = [&](const WalkerFoot& foot) {
+            return figure.transform({ foot.ballX, topOfWire(foot.ballX) - .55f * foot.lift }).y;
+        };
+        return { crown, std::max(sole(pose.farFoot), sole(pose.nearFoot)) };
+    }
+
+    void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
+    {
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
+        const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(crossing.origin)
+            * Matrix3x2::Scale(crossing.scale));
+        const WireSpan wire = wireForCrossing(crossing, avenue, cycle);
         drawWalker(figure, wire, crossing.pass, crossing.pass.poseAt(crossing.seconds), crossing.seconds,
             4 * k_2Pi * cycle, crossing.direction, avenue.theme);
     }
