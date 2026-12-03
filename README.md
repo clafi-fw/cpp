@@ -6,7 +6,7 @@ I am the fastest and cleanest framework out there. I am also one of the few fram
 
 **Stage:** still figuring things out.
 
-**Version:** not there yet.
+The framework version is in [version.txt](version.txt). Each framework release has a matching `ClaFi-v<version>` tag.
 
 **Supported platforms:** Windows 11, Windows 10 and some Linuxes. Well, not every one of them, but they will catch up eventually.
 

@@ -189,172 +189,172 @@
     <ClCompile Include="Src\MillSceneCli_Win32.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.BrowseBackIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.BrowseBackIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.BrowseForwardIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.BrowseForwardIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.BrowseUpIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.BrowseUpIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.ChannelTile.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.ChannelTile.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.CheckMark.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.CheckMark.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.Chevron.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.Chevron.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.ColorChannelSweep.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.ColorChannelSweep.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.CopyIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.CopyIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.CutIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.CutIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.DeleteIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.DeleteIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.DialogIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.DialogIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.DoorIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.DoorIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.DotMark.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.DotMark.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.ErrorIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.ErrorIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.ExpanderMark.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.ExpanderMark.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.Eye.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.Eye.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.FolderIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.FolderIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.GaugeIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.GaugeIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.GearIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.GearIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.Gears.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.Gears.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.HomeIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.HomeIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.HueIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.HueIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.InformationIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.InformationIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.LuminosityIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.LuminosityIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.Magnifier.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.Magnifier.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.MessageBadge.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.MessageBadge.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.MessageIcons.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.MessageIcons.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.MoonIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.MoonIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.OjIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.OjIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.OkIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.OkIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.OpenChevron.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.OpenChevron.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.OpenInExplorerIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.OpenInExplorerIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.PasteIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.PasteIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.PlusMark.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.PlusMark.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.PropertiesIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.PropertiesIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.QuestionIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.QuestionIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.RedoIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.RedoIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.RefreshIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.RefreshIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.RenameIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.RenameIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.ResetIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.ResetIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.RestartIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.RestartIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.RowIcons.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.RowIcons.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.SaturationIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.SaturationIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.SaveIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.SaveIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.ScrollMark.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.ScrollMark.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.SelectAllIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.SelectAllIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.SideBar.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.SideBar.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.SlidersIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.SlidersIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.SunIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.SunIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.SunMoonIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.SunMoonIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.UndoIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.UndoIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.WarningIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.WarningIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.WipeIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.WipeIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\Icons\Icons.XMark.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.XMark.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\PathArt\Themes\PathArt.Themes.FreshMorning.cppm">
+    <ClCompile Update="..\..\Source\PathArt\Themes\PathArt.Themes.FreshMorning.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="A:\My Code\Lib\ClaFi\Visual Studio Shared Items\..\Source\PathArt\Themes\PathArt.Themes.Steampunk.cppm">
+    <ClCompile Update="..\..\Source\PathArt\Themes\PathArt.Themes.Steampunk.cppm">
       <FileType>Document</FileType>
     </ClCompile>
   </ItemGroup>

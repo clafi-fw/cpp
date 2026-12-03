@@ -55,7 +55,7 @@ namespace SeeDocs_App::Ui
         // spaced as its rows are.
         constexpr Padding k_headPadding{ 12.0f, 0.0f };
         constexpr float k_headSpacing = 6.0f;
-        constexpr std::wstring_view k_stubText = L"e.g. C:\\My Code";   // what the stub's cell reads
+        constexpr std::wstring_view k_stubText = L"Choose a source folder";
         constexpr std::wstring_view k_browseText = L"\u2026"; // Tree dots
         constexpr std::wstring_view k_browseTooltip = L"Browse";
         constexpr std::wstring_view k_pickTitle = L"Pick a folder of sources";
