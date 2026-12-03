@@ -75,6 +75,7 @@ namespace ClaFi
         BackendChoice backend{ BackendChoice::Gpu };
         // The share of the window a scene draws at, the whole of it where 100.
         int renderScalePercent{ 100 };
+        std::optional<int> frameLimit{};
     };
 
     // **The application has changed which backend its windows draw through.** See Context
@@ -203,6 +204,7 @@ namespace ClaFi
         [[nodiscard]] ColorModeNode& colorMode() const { return m_colorMode; }
         // The config node for the selected backend, when a GPU backend is available. See Context
         [[nodiscard]] BackendChoiceNode* backendChoice() const { return m_backendChoice; }
+        [[nodiscard]] Dom::Value<int>* frameLimit();
         // The config node for the scene's render scale, where the application offers one. See Context
         [[nodiscard]] RenderScaleNode* renderScale() const { return m_renderScale; }
         // The share of the window's pixels the scene is drawn at, 100 where none is offered.
@@ -561,7 +563,7 @@ namespace ClaFi
             Dom::Dt::Value{ k_scaleNodeName, k_defaultScalePercent },
             Dom::Dt::Value{ k_alwaysShowFocusNodeName, false });
         section.children.push_back(std::move(interfaceSection));
-        if (withGpuBackend || withRenderScale)
+        if (withGpuBackend || withRenderScale || defaults.frameLimit)
         {
             auto performanceSection = std::make_unique<Dom::Dt::Section>(k_performanceSectionName);
             if (withGpuBackend)
@@ -574,6 +576,11 @@ namespace ClaFi
             {
                 performanceSection->children.push_back(std::make_unique<Dom::Dt::Value<int>>(
                     k_renderScaleNodeName, defaults.renderScalePercent));
+            }
+            if (defaults.frameLimit)
+            {
+                performanceSection->children.push_back(std::make_unique<Dom::Dt::Value<int>>(
+                    L"FrameLimit", *defaults.frameLimit));
             }
             section.children.push_back(std::move(performanceSection));
         }
@@ -639,6 +646,14 @@ namespace ClaFi
             return nullptr;
         Dom::Section& performance = config.childSection(k_performanceSectionName);
         return static_cast<RenderScaleNode*>(performance.child(k_renderScaleNodeName));
+    }
+
+    Dom::Value<int>* AppContext::frameLimit()
+    {
+        if (!m_config.child(k_performanceSectionName))
+            return nullptr;
+
+        return static_cast<Dom::Value<int>*>(m_config.childSection(k_performanceSectionName).child(L"FrameLimit"));
     }
 
     int AppContext::renderScaleNear(const int percent)

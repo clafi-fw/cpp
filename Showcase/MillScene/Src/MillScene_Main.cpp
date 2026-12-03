@@ -4,15 +4,10 @@ import MillScene_App.Options;
 
 import ClaFi.App.Settings;
 import ClaFi.PathArt.Scene;
-import ClaFi.PathArt.ThemeBlend;
-import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 import ClaFi.Diagnostic.Benchmark;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
-import ClaFi.Controls.ComboBox;
-import ClaFi.Controls.TextItems;
-import ClaFi.Controls.Divider;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Menu;
@@ -26,6 +21,8 @@ import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.DomEngine;
+import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.UiTypes;
@@ -41,40 +38,8 @@ namespace MillScene_App
 
     namespace
     {
-        constexpr std::array<std::optional<bool>, 3> k_lightningChoices{ std::nullopt, true, false };
 
         constexpr FixedSize k_canvasRadioSize{ 96.0f, 28.0f };
-
-        class SceneOptionList : public SingleSelectionStackView
-        {
-        public:
-            using SingleSelectionStackView::SingleSelectionStackView;
-        protected:
-            void focusChanged() override;
-        };
-
-        template<typename Row>
-        Button& addChoiceButton(Row& row, const std::wstring_view caption, const bool illustrated)
-        {
-            return row.template add<ToolButton>(Text{ caption }, HorizontalTextAnchor::Center, WordWrap::No,
-                illustrated ? VerticalTextAnchor::Top : VerticalTextAnchor::Center,
-                illustrated ? ButtonViewMode::TopCenterIcon : ButtonViewMode::TextLabel,
-                illustrated ? MinSize{ 80.0f, 70.0f } : MinSize{ 54.0f, 28.0f },
-                IconSize{ 36.0f }, Spacing{ 2.0f }, Padding{ 5.0f, 3.0f }, ShowSelectionOnSurface::Yes);
-        }
-
-        template<typename Pick>
-        void connectChoiceButton(Menu& menu, Button& button, Control& row, Pick pick)
-        {
-            const auto select = [&row, pick]() {
-                pick();
-                row.invalidateChildrenStates();
-            };
-            button.onClick([&menu, select](ClickEvent& event) {
-                pickAndKeepMenuOpen(menu, event, select);
-            });
-            pickOnRightClick(menu, button, select);
-        }
 
         template<typename Base>
         class CanvasChoiceButton : public Base
@@ -166,26 +131,6 @@ namespace MillScene_App
             return Base::drawText(event, bounds, caption);
         }
 
-        [[nodiscard]] Text themeDefaultText(const std::wstring_view value)
-        {
-            return Text{ k_weatherEffectNames.front(), L" (", value, L")" };
-        }
-    }
-
-    void SceneOptionList::focusChanged()
-    {
-        SingleSelectionStackView::focusChanged();
-        if (!isFocused())
-        {
-            for (const ControlPtr& item : controls())
-            {
-                if (item->state().selected)
-                {
-                    recordCurrentItem(*item);
-                    break;
-                }
-            }
-        }
     }
 
     FloatRect ScenePanel::contextMenuAnchor() const
@@ -266,6 +211,13 @@ namespace MillScene_App
 
         // The readout has its lines before the first layout, so the first frame moves nothing.
         writeMetrics();
+        Dom::Value<int>& limit = *appContext().frameLimit();
+        const auto applyLimit = [this, &limit] {
+            const MilliSeconds interval{ frameIntervalMs(limit.get()) };
+            m_paintTimer.setIntervals(interval, interval);
+        };
+        m_frameLimitChange = ScopedEventConnection{ limit.connectEvent([applyLimit](Dom::ChangeEvent&) { applyLimit(); }) };
+        applyLimit();
         m_paintTimer.start();
     }
 
@@ -373,314 +325,6 @@ namespace MillScene_App
             m_canvasChoices.setVerticalAlign(split ? VerticalAlign::Fill : VerticalAlign::Top);
         });
         m_canvasChoices.setVisible(!upperChoices.controls().empty());
-    }
-
-    Text MillSceneForm::weatherEffectText(const PathArt::WeatherEffect effect) const
-    {
-        if (effect == PathArt::WeatherEffect::ThemeDefault)
-        {
-            const PathArt::SceneTheme& theme = PathArt::Themes::allThemes[m_pickedTheme];
-            const PathArt::WeatherEffect themeEffect = PathArt::activeWeatherEffect(theme);
-            return themeDefaultText(k_weatherEffectNames[static_cast<std::size_t>(themeEffect)]);
-        }
-        return Text{ k_weatherEffectNames[static_cast<std::size_t>(effect)] };
-    }
-
-    Text MillSceneForm::lightningText(const std::optional<bool> lightning) const
-    {
-        const bool enabled = lightning.value_or(PathArt::Themes::allThemes[m_pickedTheme].hasLightning > 0.0f);
-        const std::wstring_view value = enabled ? L"On" : L"Off";
-        return lightning.has_value() ? Text{ value } : themeDefaultText(value);
-    }
-
-    void MillSceneForm::buildLookOptions(Menu& menu, const std::size_t sceneIndex)
-    {
-        SceneOptionList& looks = menu.addControl<SceneOptionList>(Orientation::Vertical, PreviewMode::Hover);
-        looks.onPreview([this](PreviewEvent& event) {
-            previewLook(event.item.tag().value);
-        });
-        menu.onClose([this](FormCloseEvent&) {
-            previewLook(m_pickedLook);
-        });
-        for (std::size_t index = 0; index != k_lookChoices.size(); ++index)
-        {
-            MenuItem& item = looks.add<MenuItem>(Text{ k_lookChoices[index].name }, Tag{ index },
-                IndicatorVisibility::Always, IndicatorStyle::Radio);
-            item.onGetState([this, index](GetStateEvent& event) {
-                event.state.selected = m_pickedLook == index;
-            });
-            const auto pick = [this, &item, &looks, index]() {
-                item.makeCurrentItem();
-                pickLook(index);
-                looks.invalidateChildrenStates();
-            };
-            item.onClick([this, &menu, sceneIndex, index, pick](ClickEvent& event) {
-                if (m_pickedLook == index)
-                {
-                    event.stopPropagation();
-                    return;
-                }
-                pickAndKeepMenuOpen(menu, event, [&]() {
-                    pick();
-                    pickScene(sceneIndex);
-                });
-            });
-            pickOnRightClick(menu, item, pick);
-            if (index == m_pickedLook)
-            {
-                looks.setCurrentItem(item);
-            }
-        }
-    }
-
-    void MillSceneForm::buildThemeAndWeatherOptions(Menu& menu)
-    {
-        menu.setPadding(k_sceneOptionsPadding);
-        StackPanel& column = menu.addControl<StackPanel>(Orientation::Vertical, Spacing{ k_sceneOptionsGroupSpacing });
-        const auto addSection = [&column](const std::wstring_view caption) -> StackPanel& {
-            StackPanel& section = column.add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
-            section.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption } });
-            return section;
-        };
-        SceneOptionList& themes = addSection(L"Theme:").add<SceneOptionList>(Orientation::VerticalWrap,
-            LaneSize{ k_themeLaneSize }, VerticalAlign::Top, PreviewMode::Hover);
-        StackPanel& weatherRow = addSection(L"Weather effects:").add<StackPanel>(
-            Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
-        buildWeatherControls(weatherRow);
-        themes.onPreview([this](PreviewEvent& event) {
-            previewSceneTheme(event.item.tag().value);
-        });
-        menu.onClose([this](FormCloseEvent&) {
-            previewSceneTheme(m_pickedTheme);
-            applyWeather(m_weather);
-        });
-
-        for (std::size_t index = 0; index != PathArt::Themes::allThemes.size(); ++index)
-        {
-            ToolButton& button = themes.add<ToolButton>(Text{ PathArt::Themes::allThemes[index].name },
-                Tag{ index }, MouseFocus::Self, ButtonViewMode::LeftIcon, IconSize{ k_themeIconSize },
-                ShowSelectionOnSurface::Yes);
-            button.onDrawIcon([](DrawIconEvent& event) {
-                drawThemeIcon(event, event.tag().value);
-            });
-            button.onGetState([this, index](GetStateEvent& event) {
-                event.state.selected = m_pickedTheme == index;
-            });
-            connectChoiceButton(menu, button, themes, [this, &button, index, &weatherRow]() {
-                button.makeCurrentItem();
-                if (index != m_pickedTheme)
-                {
-                    pickSceneTheme(index);
-                    weatherRow.invalidate();
-                }
-            });
-            if (index == m_pickedTheme)
-            {
-                themes.setCurrentItem(button);
-            }
-        }
-    }
-
-    void MillSceneForm::buildWeatherControls(StackPanel& row)
-    {
-        const auto addPicker = [this, &row](const std::wstring_view caption, const std::size_t count,
-            const ItemIndex selection, const auto textAt, const auto weatherAt) {
-            StackPanel& field = row.add<StackPanel>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
-            field.add<Label>(Text{ caption }, VerticalAlign::Center);
-            TextItems items{};
-            for (std::size_t index = 0; index != count; ++index)
-            {
-                items.emplace_back(textAt(index));
-            }
-            ComboBox& picker = field.add<ComboBox>(std::move(items), selection);
-            picker.onAdjustItemText([textAt](AdjustItemTextEvent& event) {
-                if (&event.item() == &event.comboBox().items().front())
-                {
-                    event.text() = textAt(0);
-                }
-                else if (event.phase() == EventPhase::Calculate)
-                {
-                    // Reserve room for any effect the selected theme can supply.
-                    event.text() = themeDefaultText(event.item().text().plainText());
-                }
-            });
-            picker.onPreviewItem([this, weatherAt](PreviewItemEvent& event) {
-                applyWeather(weatherAt(event.itemIndex()));
-            });
-            picker.onPick([this, weatherAt](ComboBoxPickEvent& event) {
-                pickWeather(weatherAt(event.itemIndex()));
-            });
-        };
-
-        addPicker(L"Particles:", k_weatherEffectNames.size(), ItemIndex{ static_cast<std::size_t>(m_weather.effect) },
-            [this](const std::size_t index) {
-                return weatherEffectText(static_cast<PathArt::WeatherEffect>(index));
-            },
-            [this](const std::size_t index) {
-                return PathArt::SceneWeather{ static_cast<PathArt::WeatherEffect>(index), m_weather.lightning };
-            });
-        const auto lightningChoice = std::ranges::find(k_lightningChoices, m_weather.lightning);
-        const auto lightningIndex = static_cast<std::size_t>(lightningChoice - k_lightningChoices.begin());
-        addPicker(L"Lightning:", k_lightningChoices.size(), ItemIndex{ lightningIndex },
-            [this](const std::size_t index) {
-                return lightningText(k_lightningChoices[index]);
-            },
-            [this](const std::size_t index) {
-                return PathArt::SceneWeather{ m_weather.effect, k_lightningChoices[index] };
-            });
-    }
-
-    void MillSceneForm::buildSceneChoiceButtons(Menu& menu, const std::size_t sceneIndex)
-    {
-        PathArt::Scene& scene = sceneAt(sceneIndex);
-        const auto choices = scene.choices();
-        if (choices.empty())
-        {
-            return;
-        }
-        menu.setPadding(k_sceneOptionsPadding);
-        StackPanel* iconGroups = nullptr;
-        const auto addIconGroup = [&](const std::wstring_view caption) -> StackPanel& {
-            if (!iconGroups)
-            {
-                iconGroups = &menu.addControl<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
-            }
-            else
-            {
-                iconGroups->add<Divider>(VerticalAlign::Fill);
-            }
-            StackPanel& group = iconGroups->add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
-            group.add<Label>(Text{ caption, L":" }, TextFormat{ InkGrade::Strong });
-            return group;
-        };
-        const auto addOptions = [&](StackPanel& row, const std::size_t index) {
-            const PathArt::SceneChoice& choice = choices[index];
-            const auto combined = choice.combinedViewSwitch;
-            const bool illustrated = !choice.optionIcons.empty();
-            for (std::size_t option = 0; option != choice.options.size(); ++option)
-            {
-                Button& item = addChoiceButton(row, choice.options[option], illustrated);
-                item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-                if (illustrated)
-                {
-                    item.onDrawIcon([this, &scene, index, option](DrawIconEvent& event) {
-                        scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, option, m_sceneTime);
-                    });
-                }
-                item.onGetState([&scene, index, option, combined](GetStateEvent& event) {
-                    event.state.selected = (!combined || !scene.isSwitchOn(*combined)) && scene.chosenOption(index) == option;
-                });
-                connectChoiceButton(menu, item, row, [this, sceneIndex, index, option]() {
-                    pickOption(sceneIndex, index, option);
-                });
-            }
-            if (combined)
-            {
-                const std::size_t split = *combined;
-                Button& item = addChoiceButton(row, scene.switches()[split], illustrated);
-                item.tooltipText() = TooltipText{ scene.switchTooltip(split) };
-                item.onGetState([&scene, split](GetStateEvent& event) {
-                    event.state.selected = scene.isSwitchOn(split);
-                });
-                if (illustrated)
-                {
-                    item.onDrawIcon([this, &scene, index](DrawIconEvent& event) {
-                        const FloatRect bounds = event.iconRect();
-                        const float middle = bounds.center().y;
-                        scene.drawCanvasChoiceIcon(event.canvas(), { bounds.left, bounds.top, bounds.right, middle },
-                            index, 0, m_sceneTime);
-                        scene.drawCanvasChoiceIcon(event.canvas(), { bounds.left, middle, bounds.right, bounds.bottom },
-                            index, 1, m_sceneTime);
-                    });
-                }
-                connectChoiceButton(menu, item, row, [this, &scene, split]() {
-                    if (!scene.isSwitchOn(split))
-                    {
-                        toggleSceneSwitch(scene, split);
-                    }
-                });
-            }
-        };
-        for (std::size_t index = 0; index != choices.size(); ++index)
-        {
-            if (!choices[index].isLocalTheme && !choices[index].optionIcons.empty())
-            {
-                StackPanel& group = addIconGroup(choices[index].name);
-                addOptions(group.add<StackPanel>(Orientation::Horizontal, Spacing{ 3.0f }), index);
-            }
-        }
-        for (std::size_t index = 0; index != choices.size(); ++index)
-        {
-            if (choices[index].isLocalTheme)
-            {
-                addLocalThemeOptions(menu, sceneIndex, index, addIconGroup(choices[index].name));
-            }
-        }
-        if (iconGroups)
-        {
-            menu.addSeparator();
-        }
-        for (std::size_t index = 0; index != choices.size(); ++index)
-        {
-            if (!choices[index].isLocalTheme && choices[index].optionIcons.empty())
-            {
-                StackPanel& row = menu.addControl<StackPanel>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
-                row.add<Label>(Text{ choices[index].name, L":" }, TextFormat{ InkGrade::Strong }, VerticalAlign::Center);
-                addOptions(row, index);
-            }
-        }
-    }
-
-    void MillSceneForm::addLocalThemeOptions(Menu& list, const std::size_t sceneIndex,
-        const std::size_t choiceIndex, StackPanel& group)
-    {
-        PathArt::Scene& scene = sceneAt(sceneIndex);
-        const PathArt::SceneChoice& choice = scene.choices()[choiceIndex];
-        SceneOptionList& themes = group.add<SceneOptionList>(Orientation::Horizontal, Spacing{ 3.0f }, PreviewMode::Hover);
-        // A launch can supply a session theme. Restore the theme worn when the menu opened.
-        const auto picked = std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));
-        const auto preview = [this, &scene, &choice, sceneIndex, choiceIndex](const std::size_t option) {
-            if (scene.chosenOption(choiceIndex) == option || !scene.wearLocalTheme(choice.options[option]))
-            {
-                return;
-            }
-            if (sceneIndex == m_shownScene)
-            {
-                applySceneColors();
-                m_scenePanel.invalidate();
-            }
-        };
-        themes.onPreview([preview](PreviewEvent& event) {
-            preview(event.item.tag().value);
-        });
-        list.onClose([picked, preview](FormCloseEvent&) {
-            preview(*picked);
-        });
-        for (std::size_t option = 0; option != choice.options.size(); ++option)
-        {
-            Button& item = addChoiceButton(themes, choice.options[option], !choice.optionIcons.empty());
-            item.setMouseFocus(MouseFocus::Self);
-            item.setTag(Tag{ option });
-            if (option < choice.optionIcons.size() && choice.optionIcons[option])
-            {
-                item.onDrawIcon([icon = choice.optionIcons[option]](DrawIconEvent& event) {
-                    icon(event.canvas(), event.iconRect());
-                });
-            }
-            item.onGetState([picked, option](GetStateEvent& event) {
-                event.state.selected = *picked == option;
-            });
-            item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-            connectChoiceButton(list, item, themes, [this, &item, picked, sceneIndex, choiceIndex, option]() {
-                *picked = option;
-                item.makeCurrentItem();
-                pickOption(sceneIndex, choiceIndex, option);
-            });
-            if (option == *picked)
-            {
-                themes.setCurrentItem(item);
-            }
-        }
     }
 
     void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)

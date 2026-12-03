@@ -6,12 +6,15 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Events;
 
 import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    export [[nodiscard]] Text builtWithClaFi();
+
     // The backstage page naming the application, what it does and its framework. See Application
     export class InformationPage : public Controls::StackPanel
     {

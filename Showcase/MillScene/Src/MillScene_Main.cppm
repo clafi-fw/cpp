@@ -33,7 +33,7 @@ import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.AppButton;
 import ClaFi.Controls.Label;
-import ClaFi.Controls.Slider;
+import ClaFi.Controls.SceneOptions;
 import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Menu;
@@ -85,9 +85,6 @@ namespace MillScene_App
     constexpr float k_canvasSwitchHeight{ 28.0f };
     // The units and the chart's readings are written at this share of the readout's ink.
     constexpr float k_mutedInkOpacity{ 0.67f };
-    constexpr float k_sceneOptionsPadding{ 8.0f };
-    constexpr float k_sceneOptionsGroupSpacing{ 12.0f };
-    constexpr float k_pickerCaptionSpacing{ 4.0f }; // between a picker's caption and its options
     // A scene taken up fades in over the one before it, as long as a theme's crossfade.
     constexpr float k_sceneFadeSeconds{ 0.555f };
     // A theme is worn through a crossfade timed on the clock, so a render waits this long and
@@ -109,19 +106,6 @@ namespace MillScene_App
     constexpr std::size_t k_defaultLook{ 1 };
     static_assert(k_lookChoices[k_defaultLook].look == PathArt::SceneLook::Realistic);
 
-    constexpr std::array<std::wstring_view, 8> k_weatherEffectNames{
-        L"Theme default", L"None", L"Rain", L"Snow", L"Falling petals", L"Blowing dust",
-        L"Fireflies", L"Falling leaves"
-    };
-    static_assert(k_weatherEffectNames.size()
-        == static_cast<std::size_t>(PathArt::WeatherEffect::FallingLeaves) + 1);
-
-    constexpr std::size_t k_themeLaneSize{ 8 };
-    constexpr float k_themeIconSize{ 24.0f };
-    // The corner the swatch was drawn with, as a fraction of it rather than the 4 design pixels
-    // it was: what paints the icon here is handed a rect and no scaler.
-    constexpr float k_themeIconRadiusRatio{ 4.0f / k_themeIconSize };
-
     constexpr std::wstring_view k_linkScheme{ L"millscene" };
 
     // **What the picked scene theme is kept under**, and it is kept by name: an index moves the
@@ -136,8 +120,6 @@ namespace MillScene_App
 
     // Enters fullscreen from a window, and leaves it for the placement the window had.
     void toggleFullscreen(FormBase&);
-    // The swatch of the theme at `themeIndex` of allThemes, drawn into the icon's rect.
-    void drawThemeIcon(DrawIconEvent&, std::size_t themeIndex);
 
     // The panel the scene covers whole; it hands the wheel and a drag on to the scene's view.
     class ScenePanel : public Panel
@@ -248,8 +230,6 @@ namespace MillScene_App
         void previewSceneTheme(std::size_t index);
         // One pick for every scene that offers themes, which every theme picker shows.
         void pickSceneTheme(std::size_t index);
-        [[nodiscard]] Text weatherEffectText(PathArt::WeatherEffect effect) const;
-        [[nodiscard]] Text lightningText(std::optional<bool> lightning) const;
         void applyWeather(const PathArt::SceneWeather&);
         void pickWeather(const PathArt::SceneWeather&);
         // A picker's current item and buttons, moved from the item at `previous` to `picked`.
@@ -296,11 +276,7 @@ namespace MillScene_App
         void buildSceneList(Menu& list);
         void showSceneOptionsMenu(SplitButton& button, std::size_t sceneIndex);
         void buildSceneOptions(Menu&, std::size_t sceneIndex);
-        void buildLookOptions(Menu&, std::size_t sceneIndex);
-        void buildThemeAndWeatherOptions(Menu&);
-        void buildWeatherControls(StackPanel& row);
-        void buildSceneChoiceButtons(Menu&, std::size_t sceneIndex);
-        void addLocalThemeOptions(Menu&, std::size_t sceneIndex, std::size_t choiceIndex, StackPanel& group);
+
         void showSceneMenu(ContextPopupEvent&, Action& fullscreenToggle);
 
     private:
@@ -353,8 +329,6 @@ namespace MillScene_App
         // When the shown scene began to fade in; empty once it covers the frame.
         std::optional<Diagnostic::TimePoint> m_sceneFadeStart{};
         Diagnostic::TimePoint m_prevRun{Diagnostic::Clock::now() };
-        // The scene runs at the speed this slider names. While there is no slider it runs at 1.
-        Slider* m_speedSlider{ nullptr };
 
         AppButton& m_appButton{ m_titleBar.createLeftBar<AppButton>(
             VerticalAlign::Center,
@@ -366,6 +340,7 @@ namespace MillScene_App
             Padding{ k_scenePadding }
         ) };
         EventRepeater m_paintTimer;
+        ScopedEventConnection m_frameLimitChange{};
 
         StackPanel& m_canvasChoices{ m_scenePanel.createBody<StackPanel>(
             Orientation::Vertical, ItemSizing::Equal, Spacing{ 2 * k_scenePadding }, HorizontalAlign::Left
@@ -464,33 +439,6 @@ namespace MillScene_App
 void toggleFullscreen(FormBase& form)
 {
     form.setFullscreen(!form.isFullscreen());
-}
-
-void drawThemeIcon(DrawIconEvent& event, const std::size_t themeIndex)
-{
-    const PathArt::SceneTheme& theme = PathArt::Themes::allThemes[themeIndex];
-    const float radius = event.iconWidth() * k_themeIconRadiusRatio;
-    theme.drawIcon(event.canvas(), event.iconRect(), radius, 1.0f);
-}
-
-template<typename Pick>
-void pickAndKeepMenuOpen(Menu& menu, ClickEventBase& event, const Pick& pick)
-{
-    event.stopPropagation();
-    pick();
-    menu.invalidateLineStates();
-}
-
-template<typename Pick>
-void pickOnRightClick(Menu& menu, Control& item, Pick pick)
-{
-    item.onContextPopup([&menu, pick = std::move(pick)](ContextPopupEvent& event) {
-        if (!event.mousePos)
-        {
-            return;
-        }
-        pickAndKeepMenuOpen(menu, event, pick);
-    });
 }
 
 void ScenePanel::showScene(PathArt::Scene& scene, const FloatRect& bounds,
@@ -1103,16 +1051,7 @@ void MillSceneForm::advanceCycleTime()
     const float timeSincePreviousEvent = static_cast<float>(sincePreviousRun.count())
         / duration_cast<Diagnostic::Clock::duration>(cycleDuration).count();
 
-    float speed = 1.0f;
-    if (m_speedSlider)
-    {
-        speed = m_speedSlider->relativePosition() - 0.5f;
-        bool negative = speed < 0.0f;
-        speed *= 8;
-        speed *= speed;
-        speed = (negative ? -speed : speed);
-    }
-    m_sceneTime.cycleTime += timeSincePreviousEvent * speed;
+    m_sceneTime.cycleTime += timeSincePreviousEvent;
     const float wholeCycles = std::floor(m_sceneTime.cycleTime);
     m_sceneTime.cyclesPassed += static_cast<std::int64_t>(wholeCycles);
     m_sceneTime.cycleTime -= wholeCycles;
@@ -1285,10 +1224,7 @@ void MillSceneForm::toggleSceneSwitch(PathArt::Scene& scene, const std::size_t s
 
 bool MillSceneForm::sceneOffersOptions(const std::size_t index)
 {
-    return sceneAt(index).offersThemes()
-        || sceneWithLooks() == index
-        || !sceneAt(index).choices().empty()
-        || !sceneAt(index).switches().empty();
+    return SceneOptions::available(sceneAt(index));
 }
 
 void MillSceneForm::buildScenePicker(AppMenuPage& page)
@@ -1633,44 +1569,33 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
 void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneIndex)
 {
     PathArt::Scene& scene = sceneAt(sceneIndex);
-    if (scene.offersThemes())
-    {
-        buildThemeAndWeatherOptions(options);
-        options.addSeparator();
-    }
-    if (sceneWithLooks() == sceneIndex)
-    {
-        buildLookOptions(options, sceneIndex);
-        options.addSeparator();
-    }
-    buildSceneChoiceButtons(options, sceneIndex);
-    const auto choices = scene.choices();
-    const auto switches = scene.switches();
-    options.addSeparator();
-    for (std::size_t index = 0; index != switches.size(); ++index)
-    {
-        if (std::ranges::any_of(choices, [index](const PathArt::SceneChoice& choice) {
-            return choice.combinedViewSwitch == index;
-        }))
-        {
-            continue;
-        }
-        const auto toggle = [this, &scene, index]() {
-            toggleSceneSwitch(scene, index);
-        };
-        MenuItem& item = options.add(Text{ switches[index] }, IndicatorVisibility::Always, IndicatorStyle::Check,
-            MenuItem::OnGetState{ [&scene, index](GetStateEvent& event) {
-                event.state.selected = scene.isSwitchOn(index);
-            } },
-            MenuItem::OnClick{ [this, &options, sceneIndex, toggle](ClickEvent& event) {
-                pickAndKeepMenuOpen(options, event, [&]() {
-                    toggle();
-                    pickScene(sceneIndex);
-                });
-            } });
-        pickOnRightClick(options, item, toggle);
-        item.tooltipText() = TooltipText{ scene.switchTooltip(index) };
-    }
+    options.setPadding(8.0f);
+    SceneOptions& panel = options.addControl<SceneOptions>(scene, SceneOptionBindings{
+        .theme = m_pickedTheme, .weather = m_weather,
+        .setTheme = [this](std::size_t index, SceneOptionEdit edit) {
+            if (edit == SceneOptionEdit::Pick)
+                pickSceneTheme(index);
+            else
+                previewSceneTheme(index);
+        },
+        .setWeather = [this](const PathArt::SceneWeather& weather, SceneOptionEdit edit) {
+            if (edit == SceneOptionEdit::Pick)
+                pickWeather(weather);
+            else
+                applyWeather(weather);
+        },
+        .setLook = [this](std::size_t index, SceneOptionEdit edit) {
+            if (edit == SceneOptionEdit::Pick)
+                pickLook(index);
+            else
+                previewLook(index);
+        },
+        .choose = [this, sceneIndex](std::size_t choice, std::size_t option) { pickOption(sceneIndex, choice, option); },
+        .toggle = [this, &scene](std::size_t index) { toggleSceneSwitch(scene, index); },
+        .viewChanged = [this] { applySceneColors(); m_scenePanel.invalidate(); },
+        .time = [this] { return m_sceneTime; }
+    });
+    options.onClose([&panel](FormCloseEvent&) { panel.restorePreview(); });
 }
 
 // **A fullscreen window shows no bar to leave it by**, so the menu holds the full-screen toggle
@@ -1699,7 +1624,7 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
         } }
     );
     const ScopedPushPop<MenuGroupItem*> optionsWhileOpen{ m_sceneOptionsLine, &sceneOptions };
-    if (appContext().gpuAvailable() || appContext().renderScale())
+    if (appContext().gpuAvailable() || appContext().renderScale() || appContext().frameLimit())
     {
         menu.addGroup([](Menu& list) {
             list.addControl<GraphicsSettings>();
@@ -1732,7 +1657,8 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
         properties.defaults = AppDefaults{
             .colorMode = ColorModeSetting::Dark,
             .backend = BackendChoice::Cpu,
-            .renderScalePercent = 50
+            .renderScalePercent = 50,
+            .frameLimit = 0
         };
         return properties;
     }

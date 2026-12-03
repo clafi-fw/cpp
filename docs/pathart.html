@@ -333,6 +333,21 @@ scene.wearTheme(themeIndex);</code></pre>
             shown on the CPU backend alone, since the GPU backend draws at the window's pixels. The
             <strong>Graphics</strong> submenu in the scene's context menu uses the same rows of
             tool buttons as Settings. Clicking the active choice keeps the menu open.</p>
+            <h2>Scene and performance controls</h2>
+            <p>Add <code>ClaFi::Controls::SceneOptions</code> from <code>ClaFi.Controls.SceneOptions</code>
+            to a panel or menu. Supply the scene and its <code>SceneOptionBindings</code>. The scene
+            determines which choices, illustrations, switches and weather dropdowns appear.
+            A scene with no settings displays a placeholder. Keep the referenced theme and weather
+            alive with the panel. Use <code>SceneOptionEdit::Preview</code> to show a temporary
+            choice and <code>SceneOptionEdit::Pick</code> to keep it. Call <code>restorePreview()</code>
+            when leaving the panel or saving a view.</p>
+            <p><code>GraphicsSettings</code> displays backend, CPU render scale and frame limit in
+            both the showcase and the screen savers. An application opts into the frame limit with
+            <code>AppDefaults::frameLimit</code>. Set it to zero for Unlimited. Observe the
+            <code>AppContext::frameLimit()</code> node and use <code>frameIntervalMs()</code> to pace
+            playback at 15, 30 or 60 frames per second. Unlimited schedules a new frame when the
+            renderer is ready. A settings dialog can supply <code>GraphicsPreferences</code> with
+            its own nodes to keep edits pending until the user accepts them.</p>
         </main>
         <div class="page-end">
             <a class="manuals-link" href="index.html">All manuals</a>
