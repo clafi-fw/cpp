@@ -85,6 +85,7 @@ namespace ClaFi::PathArt
         void forEachCamera(Visit&&);
         void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, const FloatRect& pane, AnimationFrame&);
         void setCityTheme(HighWire::HighWireTheme);
+        [[nodiscard]] FloatPoint followDragAim();
         [[nodiscard]] float cameraPaneScale(HighWire::CameraPosition) const;
         [[nodiscard]] float cameraSlideTarget() const;
         void advanceCameraSlide(float seconds);
@@ -103,6 +104,8 @@ namespace ClaFi::PathArt
         float m_cameraProgress{};
         float m_slideVelocity{};
         std::array<CameraFraming, 2> m_cameraFramings{};
+        FloatPoint m_followDragAim{};
+        std::optional<std::chrono::steady_clock::time_point> m_followDragReleasedAt{};
         std::array<SwayPhase, 2> m_swayPhases{};
         std::optional<std::size_t> m_heldView{};
         float m_rooftopHeightShare{ 1.0f };
