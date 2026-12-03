@@ -59,6 +59,20 @@ namespace ClaFi::PathArt
 
         struct AnimationFrame;
 
+        struct FollowAxis
+        {
+            float position{};
+            float velocity{};
+
+            void advance(float target, float seconds);
+        };
+
+        struct FollowCamera
+        {
+            FollowAxis bodyX;
+            FollowAxis facingX;
+        };
+
         struct SwayPhase
         {
             float cycle{};
@@ -85,6 +99,7 @@ namespace ClaFi::PathArt
         void forEachCamera(Visit&&);
         void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, const FloatRect& pane, AnimationFrame&);
         void setCityTheme(HighWire::HighWireTheme);
+        [[nodiscard]] float followTargetX(const HighWire::Avenue&, const AnimationFrame&, float leadDistance);
         [[nodiscard]] float followDragX();
         [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& pane,
             float pixelsPerPanUnit, float preferredPan);
@@ -106,9 +121,11 @@ namespace ClaFi::PathArt
         float m_cameraProgress{};
         float m_slideVelocity{};
         std::array<CameraFraming, 2> m_cameraFramings{};
+        std::optional<FollowCamera> m_followCamera{};
+        std::optional<SceneTime> m_lastSceneTime{};
         float m_followDragX{};
         float m_followPanOffsetY{};
-        float m_followCorrectionY{};
+        FollowAxis m_followCorrectionY{};
         std::optional<std::chrono::steady_clock::time_point> m_followDragReleasedAt{};
         std::array<SwayPhase, 2> m_swayPhases{};
         std::optional<std::size_t> m_heldView{};

@@ -845,19 +845,25 @@ namespace ClaFi::PathArt::HighWire
         return { leftAnchor, rightAnchor, origin, figureScale, *pass, seconds, direction };
     }
 
+    WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
+        const SceneTime time, const float cycle)
+    {
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
+        const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
+        return { crossing.origin.x + crossing.direction * crossing.scale * pose.bodyX,
+            crossing.direction * std::cos(pose.headYaw) };
+    }
+
     float walkerXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
     {
-        return walkerCameraTargetXAt(walk, avenue, time, cycle, 0.0f);
+        return walkerCameraPoseAt(walk, avenue, time, cycle).bodyX;
     }
 
     float walkerCameraTargetXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time,
         const float cycle, const float leadDistance)
     {
-        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
-        const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
-        const float bodyX = crossing.scale * pose.bodyX;
-        const float lead = leadDistance * std::cos(pose.headYaw);
-        return crossing.origin.x + crossing.direction * (bodyX + lead);
+        const auto [bodyX, facingX] = walkerCameraPoseAt(walk, avenue, time, cycle);
+        return bodyX + facingX * leadDistance;
     }
 
     static WireSpan wireForCrossing(const Crossing& crossing, const Avenue& avenue, const float cycle)
