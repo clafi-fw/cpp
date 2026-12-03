@@ -26,6 +26,40 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_ankleHeight{ 3 };
     constexpr float k_legSegmentLength{ 35 };
 
+    // The choreography uses the avenue's 16:9 composition. A narrower view shortens her steps.
+    constexpr float k_walkHeight{ 670.0f };
+    constexpr float k_walkHalfWidth{ k_walkHeight * 8 / 9 };
+    constexpr float k_figureHeightShare{ .00074f };
+    constexpr float k_walkScale{ k_walkHeight * k_figureHeightShare };
+
+    struct ProjectedPass
+    {
+        const WirePass& pass;
+        float strideScale;
+
+        [[nodiscard]] WalkerPose poseAt(float seconds) const;
+        [[nodiscard]] WalkerCameraPose cameraPoseAt(float seconds) const;
+    };
+
+    WalkerPose ProjectedPass::poseAt(const float seconds) const
+    {
+        WalkerPose pose = pass.poseAt(seconds);
+        pose.bodyX *= strideScale;
+        pose.farFoot.ballX *= strideScale;
+        pose.nearFoot.ballX *= strideScale;
+        return pose;
+    }
+
+    WalkerCameraPose ProjectedPass::cameraPoseAt(const float seconds) const
+    {
+        if (seconds < pass.walkSeconds)
+        {
+            return { pass.forwardXAt(seconds) * strideScale, 1 };
+        }
+        const WalkerPose pose = poseAt(seconds);
+        return { pose.bodyX, std::cos(pose.headYaw) };
+    }
+
     struct WireSpan
     {
         FloatPoint leftAnchor;
@@ -68,7 +102,7 @@ namespace ClaFi::PathArt::HighWire
 
     void drawDress(const SceneFrame& torso, const float angle, const Matrix3x2& waistBend,
                    const Matrix3x2& chestBend, const WalkerPose& pose,
-                   const Neckline& neckline, const WirePass& pass, const float seconds, const HighWireTheme theme)
+                   const Neckline& neckline, const ProjectedPass& pass, const float seconds, const HighWireTheme theme)
     {
         const float yaw = pose.chestYaw;
         const Matrix3x2 upperBend = waistBend * chestBend;
@@ -377,21 +411,41 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawFaceDetails(const SceneFrame& frame, const float heading, const float facingViewer,
-        const float breeze, const float blink, const Color skin)
+        const FloatPoint lipSeam, const float breeze, const float blink, const Color skin)
     {
         const auto project = [&](float across, float forward, float y) {
             return FloatPoint{ across * facingViewer + forward * heading, y };
         };
+        const FloatPoint noseTip = project(0, 14.35f, -125.95f);
+        const FloatPoint noseBase = project(0, 12.35f, -125.12f);
+
+        // The projected ridge forms the silhouette wherever it extends beyond the cheek.
+        PixelPath ridge;
+        ridge.moveTo(project(0, 12, -131.5f));
+        ridge.quadTo(project(0, 11.65f, -129.2f), project(0, 14.1f, -126.55f));
+        ridge.quadTo(project(0, 14.55f, -126.1f), noseTip);
+        ridge.quadTo(project(0, 14.16f, -125.55f), noseBase);
+        ridge.quadTo(project(0, 11.9f, -124.55f), project(0, 12.4f, -123.3f));
+        ridge.quadTo(project(0, 12.85f, -122.65f), lipSeam);
+        ridge.quadTo(project(0, 12.35f, -121.35f), project(0, 11.48f, -121));
+        ridge.quadTo(project(0, 10.95f, -120.55f), project(0, 10.8f, -119.9f));
+        ridge.lineTo(project(0, 7, -119.9f));
+        ridge.lineTo(project(0, 7, -131.5f));
+        ridge.close();
+        fillShape(frame, ridge, SolidColor{ skin });
+
         const Color shadow = Color::between(skin, 0xFF382632, .55f);
-        const float front = smoothStep(.16f, .82f, facingViewer);
+        const float front = smoothStep(0, .82f, facingViewer);
         if (front > 0)
         {
+            const FloatPoint bridge = project(-.45f, 11.7f, -128.65f);
             PixelPath nose;
-            nose.moveTo(project(-.45f, 9.0f, -128.4f));
-            nose.quadTo(project(-.40f, 10.1f, -126.7f), project(-1.25f, 11.6f, -125.25f));
-            nose.quadTo(project(-1.5f, 12.0f, -124.6f), project(-.35f, 13.6f, -124.55f));
-            nose.quadTo(project(.62f, 12.7f, -124.4f), project(1.05f, 10.8f, -125.0f));
-            nose.quadTo(project(-.10f, 12.2f, -124.85f), project(-.38f, 11.45f, -125.27f));
+            nose.moveTo(bridge);
+            nose.quadTo(project(-.56f, 12.4f, -127.3f), project(-1.18f, 13.6f, -125.78f));
+            nose.quadTo(project(-1.38f, 13.5f, -124.95f), noseBase);
+            nose.quadTo(project(.62f, 12.2f, -125.0f), project(1.05f, 11.7f, -125.42f));
+            nose.quadTo(project(-.1f, 12.7f, -125.25f), noseTip + project(-.48f, 0, .45f * facingViewer));
+            nose.quadTo(project(-.46f, 12.5f, -126.85f), bridge);
             nose.close();
             fillShape(frame, nose, SolidColor{ shadow.withOpacity(.84f * front) });
         }
@@ -399,18 +453,17 @@ namespace ClaFi::PathArt::HighWire
         const float lipVisibility = smoothStep(-.18f, .28f, facingViewer);
         if (lipVisibility > 0)
         {
-            const FloatPoint center = project(0, 11.65f, -122.20f);
             const auto corner = [&](float side) {
                 const float visible = smoothStep(-.1f, .65f, facingViewer - .48f * side * heading);
-                return FloatPoint::between(center, project(2.45f * side, 9.7f, -122.28f), visible);
+                return FloatPoint::between(lipSeam, project(2.45f * side, 9.7f, -122.28f), visible);
             };
             const FloatPoint left = corner(-1);
             const FloatPoint right = corner(1);
             PixelPath lips;
             lips.moveTo(left);
-            lips.quadTo(FloatPoint::between(left, center, .64f) + FloatPoint{ 0, -.2f }, center);
-            lips.quadTo(FloatPoint::between(right, center, .64f) + FloatPoint{ 0, -.2f }, right);
-            lips.quadTo(center + FloatPoint{ 0, .86f }, left);
+            lips.quadTo(FloatPoint::between(left, lipSeam, .64f) + FloatPoint{ 0, -.2f }, lipSeam);
+            lips.quadTo(FloatPoint::between(right, lipSeam, .64f) + FloatPoint{ 0, -.2f }, right);
+            lips.quadTo(lipSeam + FloatPoint{ 0, .86f }, left);
             lips.close();
             fillShape(frame, lips, SolidColor{ Color(0xFF382632).withOpacity(.79f * lipVisibility) });
         }
@@ -505,26 +558,36 @@ namespace ClaFi::PathArt::HighWire
         neck.lineTo(nape + FloatPoint{ 0, 5 });
         neck.close();
         fillShape(f, neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
-            Color::between(skin, 0xFF49343D, .40f), skin));
+            Color::between(skin, 0xFF49343D, .40f * (1 - smoothStep(0, .65f, back))), skin));
 
+        const float front = std::max(0.0f, facingViewer);
+        const float threeQuarterView = 2 * c * front;
+        const FloatPoint eyeSocketInset = { side * .62f * threeQuarterView * threeQuarterView, 0 };
+        const FloatPoint lipSeam = { 12.05f * c, -122.25f };
+        const FloatPoint chin = lipSeam + FloatPoint{ -2.0f * c, 4.1f };
+        const FloatPoint lowerCheek = point(11.15f, -121, 4.8f, -119.55f);
+        const FloatPoint jawAngle = point(-2.95f, -123.5f, -4.8f, -119.55f);
+        // Both jaw arcs meet horizontally at the chin, the lowest point of the face at every yaw.
+        const auto chinTangent = [&](FloatPoint cheek) {
+            return FloatPoint{ std::lerp(cheek.x, chin.x, .32f), chin.y };
+        };
         PixelPath face;
         face.moveTo(point(-7.3f, -132.4f, -11.3f, -131));
         face.cubicTo(point(-6, -136, -10.7f, -136), point(10.6f, -138, 10.7f, -136),
             point(12, -131.5f, 11.3f, -131));
-        face.quadTo(point(11.65f, -129.2f, 11.2f, -128), point(14.2f, -126.65f, 10.3f, -125.2f));
-        face.quadTo(point(14.7f, -125.7f, 10, -124.4f), point(12.35f, -125.25f, 9.3f, -123.55f));
-        face.quadTo(point(11.9f, -124.55f, 8.8f, -122.9f), point(12.4f, -123.3f, 8.1f, -122.2f));
-        face.quadTo(point(12.85f, -122.65f, 7.65f, -121.7f), point(12.05f, -122.25f, 7, -121.2f));
-        face.quadTo(point(12.35f, -121.35f, 6, -120.3f), point(11.48f, -121.0f, 4.8f, -119.55f));
-        face.cubicTo(point(10.95f, -120.2f, 2.6f, -117.85f), point(11.7f, -118.45f, 1.5f, -117.65f),
-            point(9.25f, -118.55f, 0, -117.65f));
-        face.cubicTo(point(6.6f, -118.55f, -1.5f, -117.65f), point(1.0f, -120.0f, -2.6f, -117.85f),
-            point(-2.95f, -123.5f, -4.8f, -119.55f));
+        face.cubicTo(point(11.91f, -130.86f, 11.3f, -130.08f) - eyeSocketInset * .12f,
+            point(11.82f, -130.09f, 11.15f, -129.11f) - eyeSocketInset,
+            point(11.73f, -129.25f, 10.87f, -128.12f) - eyeSocketInset);
+        face.cubicTo(point(11.63f, -128.27f, 10.54f, -126.97f) - eyeSocketInset,
+            point(11.53f, -127.2f, 10.03f, -125.8f), point(11.44f, -126.14f, 9.4f, -124.69f));
+        face.cubicTo(point(11.29f, -124.17f, 8.23f, -122.64f), point(11.18f, -122.25f, 6.6f, -120.77f),
+            lowerCheek);
+        face.quadTo(chinTangent(lowerCheek), chin);
+        face.quadTo(chinTangent(jawAngle), jawAngle);
         face.quadTo(point(-6.9f, -126.8f, -11.3f, -124.05f), point(-7.3f, -132.4f, -11.3f, -131));
         face.close();
         fillShape(f, face, SolidColor{ skin });
-        drawFaceDetails(f, c, facingViewer, breeze, blink, skin);
-        const float front = std::max(0.0f, facingViewer);
+        drawFaceDetails(f, c, facingViewer, lipSeam, breeze, blink, skin);
         const auto fringe = [&](float x, float y, float frontX, float frontY, float sweep) {
             const float drop = side * frontX > 0 ? sweep * front : 0;
             return point(x, y, frontX, frontY + drop);
@@ -667,7 +730,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     template<typename GroundHeight>
-    void drawWalkerFigure(const SceneFrame& figure, const WirePass& pass, const WalkerPose& pose,
+    void drawWalkerFigure(const SceneFrame& figure, const ProjectedPass& pass, const WalkerPose& pose,
         const float seconds, const float angle, const HighWireTheme theme, const GroundHeight& height)
     {
         const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
@@ -712,7 +775,7 @@ namespace ClaFi::PathArt::HighWire
             4 * wire.sag * std::lerp(deflect(pose.farFoot) + deflect(pose.nearFoot), u * (1 - u), .12f);
     }
 
-    void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
+    void drawWalker(const SceneFrame& world, const WireSpan& wire, const ProjectedPass& pass, const WalkerPose& pose,
                     const float seconds, const float angle, const float direction, const HighWireTheme theme)
     {
         const auto worldHeight = [&](float x) {
@@ -751,35 +814,31 @@ namespace ClaFi::PathArt::HighWire
         const WirePass pass;
         WalkerPose pose = pass.poseAt(0);
         pose.standing = 1;
-        drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1, HighWireTheme::Sunset);
+        drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, { pass, 1 }, pose, 0, 0, 1, HighWireTheme::Sunset);
     }
 
     struct WireWalk
     {
-        WireWalk(const Avenue&, float originX, float figureScale,
-            std::uint32_t blockNumber = 0, std::int64_t blockCycles = 0);
+        WireWalk(float sunCenterX, std::uint32_t blockNumber = 0, std::int64_t blockCycles = 0);
 
-        FloatPoint avenueSize;
         std::uint32_t block;
         std::int64_t cyclesPerBlock;
         std::array<WirePass, 96> passes;
     };
 
-    WireWalk::WireWalk(const Avenue& avenue, const float originX, const float figureScale,
-        const std::uint32_t blockNumber, const std::int64_t blockCycles)
+    WireWalk::WireWalk(const float sunCenterX, const std::uint32_t blockNumber, const std::int64_t blockCycles)
         :
-        avenueSize{ avenue.walkHalfWidth, avenue.height },
         block{ blockNumber },
         cyclesPerBlock{ blockCycles }
     {
-        const float leftLimit = (-.38f * avenue.walkHalfWidth - originX) / figureScale;
-        const float rightLimit = (.46f * avenue.walkHalfWidth - originX) / figureScale;
-        const float sunX = (sunPosition(avenue).x - originX) / figureScale;
-        const float shortOfSun = k_sunRadius / figureScale + .5f * k_strideLength;
+        constexpr float k_leftLimit{ -.38f * k_walkHalfWidth / k_walkScale };
+        constexpr float k_rightLimit{ .46f * k_walkHalfWidth / k_walkScale };
+        constexpr float k_shortOfSun{ k_sunRadius / k_walkScale + .5f * k_strideLength };
+        const float sunX = sunCenterX / k_walkScale;
         const auto passCount = static_cast<std::uint32_t>(passes.size());
         const std::uint32_t firstPass = block * passCount;
         const auto startingPoint = [&](std::uint32_t number) {
-            return std::lerp(leftLimit, std::max(leftLimit, sunX - shortOfSun - k_strideLength),
+            return std::lerp(k_leftLimit, std::max(k_leftLimit, sunX - k_shortOfSun - k_strideLength),
                 passVariation(number + 42u));
         };
         float position = startingPoint(firstPass);
@@ -789,8 +848,8 @@ namespace ClaFi::PathArt::HighWire
             const bool rightward = (index & 1u) == 0;
             const float direction = rightward ? 1.0f : -1.0f;
             // She can turn before reaching the sun, provided she has room to take a full stride.
-            const float near = std::max(direction * position + k_strideLength, direction * sunX - shortOfSun);
-            const float far = rightward ? rightLimit : -leftLimit;
+            const float near = std::max(direction * position + k_strideLength, direction * sunX - k_shortOfSun);
+            const float far = rightward ? k_rightLimit : -k_leftLimit;
             const std::uint32_t number = firstPass + static_cast<std::uint32_t>(index);
             const float target = index + 1 == passes.size() ? -startingPoint(firstPass + passCount)
                 : std::lerp(near, far, passVariation(number + 43u));
@@ -813,28 +872,29 @@ namespace ClaFi::PathArt::HighWire
         FloatPoint rightAnchor;
         FloatPoint origin;
         float scale;
-        const WirePass& pass;
+        ProjectedPass pass;
         float seconds;
         float direction;
     };
 
     static Crossing crossingAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
     {
-        const float figureScale = std::min(avenue.height * 0.00074f, 0.75f);
+        const float figureScale = std::min(avenue.height * k_figureHeightShare, 0.75f);
+        const float strideScale = std::min(1.0f, avenue.walkHalfWidth / k_walkHalfWidth * k_walkScale / figureScale);
         constexpr float k_wireCenterHeightFraction{ .395f };
         const FloatPoint leftAnchor = avenue.anchorAt(-1, k_wireCenterHeightFraction);
         const FloatPoint rightAnchor = avenue.anchorAt(1, k_wireCenterHeightFraction);
-        const FloatPoint origin = { .5f * (leftAnchor.x + rightAnchor.x), avenue.height * k_wireCenterHeightFraction };
-        if (!walk || walk->avenueSize != FloatPoint{ avenue.walkHalfWidth, avenue.height })
+        const FloatPoint origin = { 0, avenue.height * k_wireCenterHeightFraction };
+        if (!walk)
         {
-            walk = std::make_shared<const WireWalk>(avenue, origin.x, figureScale);
+            walk = std::make_shared<const WireWalk>(sunPosition(avenue).x);
         }
         const std::int64_t blockCycles = walk->cyclesPerBlock;
         const std::int64_t remainder = time.cyclesPassed % blockCycles;
         const auto block = static_cast<std::uint32_t>(time.cyclesPassed / blockCycles - (remainder < 0 ? 1 : 0));
         if (walk->block != block)
         {
-            walk = std::make_shared<const WireWalk>(avenue, origin.x, figureScale, block, blockCycles);
+            walk = std::make_shared<const WireWalk>(sunPosition(avenue).x, block, blockCycles);
         }
         const double cycleInBlock = static_cast<double>(remainder < 0 ? remainder + blockCycles : remainder) + cycle;
         const auto& passes = walk->passes;
@@ -842,21 +902,15 @@ namespace ClaFi::PathArt::HighWire
         const auto pass = std::ranges::upper_bound(passes, elapsed, {}, &WirePass::endTime);
         const float seconds = static_cast<float>(elapsed - (pass == passes.begin() ? 0 : std::prev(pass)->endTime));
         const float direction = (std::distance(passes.begin(), pass) & 1) == 0 ? 1.0f : -1.0f;
-        return { leftAnchor, rightAnchor, origin, figureScale, *pass, seconds, direction };
+        return { leftAnchor, rightAnchor, origin, figureScale, { *pass, strideScale }, seconds, direction };
     }
 
     WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
         const SceneTime time, const float cycle)
     {
         const Crossing crossing = crossingAt(walk, avenue, time, cycle);
-        if (crossing.seconds < crossing.pass.walkSeconds)
-        {
-            const float x = crossing.pass.forwardXAt(crossing.seconds);
-            return { crossing.origin.x + crossing.direction * crossing.scale * x, crossing.direction };
-        }
-        const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
-        return { crossing.origin.x + crossing.direction * crossing.scale * pose.bodyX,
-            crossing.direction * std::cos(pose.headYaw) };
+        const WalkerCameraPose pose = crossing.pass.cameraPoseAt(crossing.seconds);
+        return { crossing.origin.x + crossing.direction * crossing.scale * pose.bodyX, crossing.direction * pose.facingX };
     }
 
     float walkerXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
