@@ -27,6 +27,13 @@ namespace ClaFi
 {
     using namespace Controls;
 
+    Text builtWithClaFi()
+    {
+        return Text{ L"Built with ", LinkText{
+            L"https://github.com/clafi-fw/cpp/releases/tag/ClaFi-v" CLAFI_FRAMEWORK_VERSION,
+            L"ClaFi " CLAFI_FRAMEWORK_VERSION } };
+    }
+
     namespace
     {
         [[nodiscard]] Text titleText(const AppContext&);
@@ -242,7 +249,7 @@ namespace ClaFi
                 text << name << k_endLine;
             }
             text << k_endLine;
-            text << L"Built with " << LinkText{ L"https://github.com/clafi-fw/cpp", L"ClaFi Framework" };
+            text << builtWithClaFi();
             return text;
         }
 

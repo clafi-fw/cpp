@@ -17,6 +17,7 @@ import ClaFi.Controls.Divider;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.DomEngine;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
@@ -77,16 +78,28 @@ namespace ClaFi
         void focusChanged() override;
     };
 
-    // The backend and CPU render scale rows shared by Settings and graphics menus. See Application
+    export struct GraphicsPreferences
+    {
+        AppContext::BackendChoiceNode* backend{};
+        Dom::Value<int>* renderScale{};
+        Dom::Value<int>* frameLimit{};
+    };
+
+    export [[nodiscard]] unsigned frameIntervalMs(int limit);
+
+    // The rendering options offered by a host. See Application
     export class GraphicsSettings : public StackPanel
     {
     public:
         explicit GraphicsSettings(const CreateParams&, AppMenuPage* anchors = nullptr);
+        GraphicsSettings(const CreateParams&, GraphicsPreferences, AppMenuPage* anchors = nullptr);
     protected:
         void nestedKeyDown(KeyDownEvent&) override;
     private:
         SettingsChoiceRow& m_backendRow;
         SettingsChoiceRow& m_renderScaleRow;
+        SettingsChoiceRow& m_frameLimitRow;
+        ScopedEventConnection m_frameLimitConnection{};
         ScopedEventConnection m_backendSwitchConnection{};
         ScopedEventConnection m_renderScaleConnection{};
     };

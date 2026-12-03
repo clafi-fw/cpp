@@ -147,6 +147,11 @@ add_library(ClaFi STATIC ${clafi_sources})
 # PUBLIC, not PRIVATE: a module in a PRIVATE file set is visible only inside this target, and an
 # application importing ClaFi.App.Application is told the module is not accessible. The header
 # equivalent would be target_include_directories.
+set(clafi_version_file "${CMAKE_CURRENT_SOURCE_DIR}/version.txt")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${clafi_version_file}")
+file(STRINGS "${clafi_version_file}" clafi_version LIMIT_COUNT 1)
+set_property(SOURCE Source/Application/Application.Information.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "CLAFI_FRAMEWORK_VERSION=L\"${clafi_version}\"")
 target_sources(ClaFi PUBLIC FILE_SET CXX_MODULES FILES ${clafi_modules})
 
 # ClaFi.vcxitems adds Source/Controls as an include path, and the `#include

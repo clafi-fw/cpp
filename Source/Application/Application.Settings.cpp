@@ -374,12 +374,31 @@ namespace ClaFi
         }
     }
 
+    unsigned frameIntervalMs(const int limit)
+    {
+        switch (limit)
+        {
+        case 15: return 67;
+        case 30: return 34;
+        case 60: return 17;
+        default: return 0;
+        }
+    }
+
     GraphicsSettings::GraphicsSettings(const CreateParams& params, AppMenuPage* anchors)
+        : GraphicsSettings{ params, GraphicsPreferences{ params.form.appContext().backendChoice(),
+            params.form.appContext().renderScale(), params.form.appContext().frameLimit() }, anchors }
+    {
+    }
+
+    GraphicsSettings::GraphicsSettings(const CreateParams& params, const GraphicsPreferences preferences,
+        AppMenuPage* anchors)
         : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing }, Padding{ 0.0f } },
         m_backendRow{ add<SettingsChoiceRow>() },
-        m_renderScaleRow{ add<SettingsChoiceRow>() }
+        m_renderScaleRow{ add<SettingsChoiceRow>() },
+        m_frameLimitRow{ add<SettingsChoiceRow>() }
     {
-        AppContext& context = appContext();
+        const auto usingGpu = [backend = preferences.backend] { return backend && backend->get() == BackendChoice::Gpu; };
         const auto addButton = [anchors](SettingsChoiceRow& row, Text text, auto selected, auto pick) -> ToolButton& {
             ToolButton& button = row.add<ToolButton>(
                 std::move(text), MouseFocus::Self,
@@ -413,20 +432,20 @@ namespace ClaFi
             return button;
         };
 
-        m_backendRow.setVisible(context.gpuAvailable());
-        m_renderScaleRow.setVisible(context.renderScale() && !context.usingGpu());
-        if (context.gpuAvailable())
+        m_backendRow.setVisible(preferences.backend);
+        m_renderScaleRow.setVisible(preferences.renderScale && !usingGpu());
+        if (preferences.backend)
         {
             m_backendRow.add<RowCaption>(L"Backend:");
             for (const BackendChoice choice : { BackendChoice::Gpu, BackendChoice::Cpu })
             {
                 const bool gpu = choice == BackendChoice::Gpu;
                 ToolButton& button = addButton(m_backendRow, Text{ gpu ? L"GPU" : L"CPU" },
-                    [&context, gpu]() {
-                        return context.usingGpu() == gpu;
+                    [usingGpu, gpu]() {
+                        return usingGpu() == gpu;
                     },
-                    [&context, choice]() {
-                        context.backendChoice()->set(choice);
+                    [backend = preferences.backend, choice]() {
+                        backend->set(choice);
                     });
                 button.onAdjustTooltip([this, anchors, gpu](AdjustTooltipEvent& event) {
                     if (!anchors)
@@ -449,30 +468,30 @@ namespace ClaFi
                         event.text << L"Subpixel text antialiasing is not supported.";
                     }
                 });
-                if (anchors && gpu == context.usingGpu())
+                if (anchors && gpu == usingGpu())
                 {
                     anchors->anchorOption(L"graphics-backend", button);
                 }
             }
-            m_backendSwitchConnection = ScopedEventConnection{ context.events().connect<BackendSwitchEvent>(
-                [this, &context](BackendSwitchEvent&) {
+            m_backendSwitchConnection = ScopedEventConnection{ preferences.backend->connectEvent(
+                [this, usingGpu, preferences](Dom::ChangeEvent&) {
                     m_backendRow.followSelection();
-                    if (m_renderScaleRow.isFocused() && context.usingGpu())
+                    if (m_renderScaleRow.isFocused() && usingGpu())
                     {
                         m_backendRow.currentItem()->setFocus();
                     }
-                    m_renderScaleRow.setVisible(context.renderScale() && !context.usingGpu());
+                    m_renderScaleRow.setVisible(preferences.renderScale && !usingGpu());
                 }) };
             m_backendRow.followSelection();
         }
-        if (auto* renderScale = context.renderScale())
+        if (auto* renderScale = preferences.renderScale)
         {
             m_renderScaleRow.add<RowCaption>(L"Render scale:");
             for (const int percent : AppContext::k_renderScalePercents)
             {
                 ToolButton& button = addButton(m_renderScaleRow, Text{ std::format(L"{}%", percent) },
-                    [&context, percent]() {
-                        return context.renderScalePercent() == percent;
+                    [renderScale, percent]() {
+                        return renderScale->get() == percent;
                     },
                     [renderScale, percent]() {
                         renderScale->set(percent);
@@ -497,10 +516,37 @@ namespace ClaFi
             if (anchors)
             {
                 anchors->anchorOption(L"render-scale", m_renderScaleRow);
-                if (!context.gpuAvailable())
+                if (!preferences.backend)
                 {
                     anchors->anchorOption(L"graphics-backend", m_renderScaleRow);
                 }
+            }
+        }
+        m_frameLimitRow.setVisible(preferences.frameLimit != nullptr);
+        if (Dom::Value<int>* limit = preferences.frameLimit)
+        {
+            m_frameLimitRow.add<RowCaption>(L"Frame limit:");
+            for (const int fps : { 0, 15, 30, 60 })
+            {
+                const Text caption = fps ? Text{ std::to_wstring(fps) } : Text{ L"Unlimited" };
+                ToolButton& button = addButton(m_frameLimitRow, caption,
+                    [limit, fps] { return fps ? limit->get() == fps : !frameIntervalMs(limit->get()); },
+                    [limit, fps] { limit->set(fps); });
+                if (!fps)
+                {
+                    button.setFixedWidth(76.0f);
+                }
+                button.tooltipText() = TooltipText{ fps
+                    ? std::format(L"Limit playback to {} frames per second.", fps)
+                    : L"Draw the next frame as soon as the renderer is ready." };
+            }
+            m_frameLimitConnection = ScopedEventConnection{ limit->connectEvent([this](Dom::ChangeEvent&) {
+                m_frameLimitRow.followSelection();
+            }) };
+            m_frameLimitRow.followSelection();
+            if (anchors)
+            {
+                anchors->anchorOption(L"frame-limit", m_frameLimitRow);
             }
         }
     }
@@ -512,14 +558,23 @@ namespace ClaFi
         {
             return;
         }
+        if (event.key != Keys::Down && event.key != Keys::Up)
+            return;
+
+        std::array rows{ &m_backendRow, &m_renderScaleRow, &m_frameLimitRow };
+        if (event.key == Keys::Up)
+            std::ranges::reverse(rows);
+
         Control* target = nullptr;
-        if (event.key == Keys::Down && m_backendRow.isFocused() && m_renderScaleRow.visible())
+        bool pastFocus = false;
+        for (SettingsChoiceRow* row : rows)
         {
-            target = m_renderScaleRow.currentItem();
-        }
-        else if (event.key == Keys::Up && m_renderScaleRow.isFocused() && m_backendRow.visible())
-        {
-            target = m_backendRow.currentItem();
+            if (pastFocus && row->visible())
+            {
+                target = row->currentItem();
+                break;
+            }
+            pastFocus |= row->isFocused();
         }
         if (target && target->trySetFocus())
         {
@@ -662,7 +717,7 @@ namespace ClaFi
             m_alwaysShowFocus.invalidateState();
         });
 
-        if (appContext().gpuAvailable() || appContext().renderScale())
+        if (appContext().gpuAvailable() || appContext().renderScale() || appContext().frameLimit())
         {
             m_options.addGroup(L"Graphics").add<GraphicsSettings>(&m_options);
         }
