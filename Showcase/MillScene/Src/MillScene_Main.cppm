@@ -372,14 +372,9 @@ namespace MillScene_App
         ) };
         std::vector<std::function<void()>> m_refreshCanvasChoices;
         float m_paneButtonHeight{ k_cameraButtonHeight };
-        StackPanel& m_infoBar{ m_scenePanel.createRightBar<StackPanel>(
-            Orientation::Vertical
-            ) };
-        // **The readings and the chart are one block, and the block holds the tooltip.** The bar
-        // around them is as tall as the panel, so a tooltip anchored to it would open at the
-        // frame's foot instead of under what it explains.
-        StackPanel& m_readoutBlock{ m_infoBar.add<StackPanel>(
-            Orientation::Vertical
+        // The tooltip is anchored to the readings and chart. The scene receives drags below them.
+        StackPanel& m_readoutBlock{ m_scenePanel.createRightBar<StackPanel>(
+            Orientation::Vertical, VerticalAlign::Top
         ) };
         using MetricsReadout = WithTextLayout<Label>;
         MetricsReadout& m_metricsReadout{ m_readoutBlock.add<MetricsReadout>(
