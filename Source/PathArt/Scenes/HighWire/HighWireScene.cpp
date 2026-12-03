@@ -475,9 +475,10 @@ namespace ClaFi::PathArt
         const auto viewIndex = static_cast<std::size_t>(city.position);
         const CameraPose camera = cameraPose(bounds, m_swayPhases[viewIndex].cycle, m_cameraSway);
         const CameraFraming& framing = m_cameraFramings[viewIndex];
+        const FloatPoint aim = city.followsWalker ? limitedCameraAim(followDragAim(), framing.zoom) : framing.aim;
         const FloatPoint center{ view.width * .5f, view.height * .5f };
         SceneFrame frame = view.within(Matrix3x2::Translation(center)
-            * Matrix3x2::Scale(framing.zoom) * cameraTurn(framing.aim, bounds)
+            * Matrix3x2::Scale(framing.zoom) * cameraTurn(aim, bounds)
             * Matrix3x2::Translation(camera.aim) * Matrix3x2::Rotation(camera.roll)
             * Matrix3x2::Translation(-center.x, -center.y));
         if (city.followsWalker)
@@ -673,6 +674,21 @@ namespace ClaFi::PathArt
         }
     }
 
+    FloatPoint HighWireScene::followDragAim()
+    {
+        if (m_followDragReleasedAt)
+        {
+            constexpr float k_returnSeconds{ .5f };
+            const float seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - *m_followDragReleasedAt).count();
+            if (seconds < k_returnSeconds)
+                return m_followDragAim * (1 - smoothStep(0, k_returnSeconds, seconds));
+
+            m_followDragAim = {};
+            m_followDragReleasedAt.reset();
+        }
+        return m_followDragAim;
+    }
+
     float HighWireScene::cameraPaneScale(const CameraPosition position) const
     {
         const float share = position == CameraPosition::TheAvenue ? m_cameraProgress : 1 - m_cameraProgress;
@@ -745,7 +761,11 @@ namespace ClaFi::PathArt
         if (index == k_followWalkerSwitch)
         {
             if (on != m_rooftops.followsWalker)
+            {
                 m_rooftops = CityLayers{ CameraPosition::Rooftops, m_theme, on };
+                m_followDragAim = {};
+                m_followDragReleasedAt.reset();
+            }
             return;
         }
         if (index != k_splitViewSwitch)
@@ -768,14 +788,25 @@ namespace ClaFi::PathArt
     void HighWireScene::holdViewIn(const std::size_t viewIndex, const bool held)
     {
         if (held)
+        {
+            if (viewIndex == static_cast<std::size_t>(CameraPosition::Rooftops) && m_followDragReleasedAt)
+            {
+                m_followDragAim = followDragAim();
+                m_followDragReleasedAt.reset();
+            }
             m_heldView = viewIndex;
+        }
         else
+        {
             m_heldView.reset();
+            if (!m_followDragReleasedAt && m_followDragAim != FloatPoint{})
+                m_followDragReleasedAt = std::chrono::steady_clock::now();
+        }
     }
 
     void HighWireScene::letGoView(FloatPoint, const FloatRect&)
     {
-        m_heldView.reset();
+        holdView(false);
     }
 
     void HighWireScene::dragView(const FloatPoint by, const FloatRect& bounds)
@@ -804,7 +835,13 @@ namespace ClaFi::PathArt
         CameraFraming& framing = m_cameraFramings.at(viewIndex);
         const float scale = framing.zoom * cameraPaneScale(static_cast<CameraPosition>(viewIndex));
         const FloatPoint delta = { by.x / (scale * bounds.width()), by.y / (scale * bounds.height()) };
-        framing.aim = limitedCameraAim(framing.aim + delta, framing.zoom);
+        if (viewIndex == static_cast<std::size_t>(CameraPosition::Rooftops) && m_rooftops.followsWalker)
+        {
+            m_followDragAim = limitedCameraAim(followDragAim() + delta, framing.zoom);
+            m_followDragReleasedAt.reset();
+        }
+        else
+            framing.aim = limitedCameraAim(framing.aim + delta, framing.zoom);
     }
 
     void HighWireScene::scrollViewIn(const std::size_t viewIndex, const float notches)
@@ -841,6 +878,8 @@ namespace ClaFi::PathArt
         rooftops = CameraFraming::restored(view);
         const Dom::Section& streetView = view.childSection(k_streetCameraNode);
         street = (streetView / k_cameraZoomNode).get<float>() == 0 ? rooftops : CameraFraming::restored(streetView);
+        m_followDragAim = {};
+        m_followDragReleasedAt.reset();
         m_swayPhases = {};
         m_heldView.reset();
         settleCameraSlide();
