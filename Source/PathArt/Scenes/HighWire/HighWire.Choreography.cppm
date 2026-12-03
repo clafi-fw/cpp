@@ -62,6 +62,7 @@ namespace ClaFi::PathArt::HighWire
         std::vector<WalkBeat> beats;
 
         [[nodiscard]] float distanceAt(float stride) const;
+        [[nodiscard]] float forwardXAt(float seconds) const;
         [[nodiscard]] WalkerPose poseAt(float seconds) const;
     };
 

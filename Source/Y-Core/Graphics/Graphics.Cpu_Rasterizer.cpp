@@ -10,6 +10,8 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Graphics::Cpu
 {
+    thread_local RasterBuffers g_rasterBuffers{};
+
 
 
     struct SimdEnv

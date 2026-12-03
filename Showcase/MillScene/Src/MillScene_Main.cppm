@@ -524,6 +524,7 @@ void ScenePanel::nestedPressDown(PressDownEvent& event)
         return;
     m_dragPos = pressPos;
     m_dragViewIndex = m_scene->viewIndexAt(scenePoint(pressPos), m_sceneRenderBounds);
+    m_pendingWheelNotches.erase(m_dragViewIndex);
     m_pressBecameDrag = false;
     m_dragSteps.clear();
     m_glideSpeed = {};
@@ -615,7 +616,7 @@ void ScenePanel::nestedMouseWheel(MouseWheelEvent& event)
         return;
     }
     const std::size_t viewIndex = m_scene->viewIndexAt(scenePoint(event.posOnForm), m_sceneRenderBounds);
-    if (m_scene->usesWheelEasing())
+    if (m_scene->usesWheelEasing() && !(m_dragPos && m_dragViewIndex == viewIndex))
     {
         m_pendingWheelNotches[viewIndex] += event.delta;
     }

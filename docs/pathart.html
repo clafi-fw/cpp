@@ -149,6 +149,26 @@
             a bilinear layer keeps its first prepared drawing in a device bitmap. Later frames
             place that bitmap with the layer's transform. A change of size, prepared pixel mapping,
             or device causes the layer to rebuild.</p>
+            <p>A layer whose scenery covers only part of its frame can pass
+            <code>SceneLayer::Extent::Artwork</code> as the fourth constructor argument.
+            On the CPU its drawing callback runs once to measure the painted bounds and again
+            to rasterize that area. Give the callback the same artwork on both passes.
+            The layer keeps its original position throughout a pan or zoom. High Wire uses this
+            for its sky, buildings, and bridge across the full camera range.</p>
+            <p><code>ProgressiveSceneLayer</code> keeps a quarter-resolution preview across the
+            full camera range. Its second cache covers the visible pane at the current zoom.
+            When the camera moves steadily, it prepares detail ahead of the pane. A press keeps the
+            current detail on screen. During a drag, only newly exposed areas need the preview.
+            Each layer displays its new detail on the first paint after it is ready, even while
+            the pointer is held still.</p>
+            <p>Prepare the layer with the scene parameters. For each paint pass, share one
+            <code>LayerView</code> across its layers. Set <code>sampledAt</code> to the frame time
+            from <code>std::chrono::steady_clock</code>, <code>pane</code> to the visible rectangle
+            in canvas coordinates, and <code>interacting</code> while the user is dragging or zooming.
+            Pass the scene frame, its parallax shift, and that view to <code>draw()</code>.
+            The CPU can call the drawing function concurrently on a worker and on the paint thread.
+            Draw from the supplied frame and immutable artwork. Direct2D prepares at most one
+            detail bitmap per paint pass, including during a drag.</p>
             <p>For a temporary zoom, pass <code>SceneLayer::ZoomDetail::Prepared</code> as the
             third argument to <code>draw()</code> on a bilinear layer. It scales the prepared
             pixels when the transform permits, including down to half size.
@@ -280,13 +300,17 @@ scene.wearTheme(themeIndex);</code></pre>
             <strong>Both</strong>, beside the two theme buttons, <strong>Sunset</strong> and <strong>Night</strong>.
             Check <strong>Follow her</strong> beneath the camera buttons to pan with the tightrope walker.
             It follows her in <strong>She</strong> and in the rooftop pane of <strong>Both</strong>.
-            The camera leaves more room on the side she faces. It keeps that lead through backward steps
-            and pans gradually as she walks or turns. The camera accelerates from rest and slows
+            The camera aims to leave 69% of the view ahead of her and 31% behind her.
+            It holds that framing through spins, feints, and backward steps. When she turns to start
+            the return crossing, the camera eases the lead to the other side. It accelerates from rest and slows
             as it approaches the new framing.
-            Drag the rooftop view to choose its height. On release the camera eases back to its horizontal lead over three seconds
+            Grabbing either pane pauses its sway and tracking at the pose on screen. Only the drag moves
+            that camera until release. The other pane can keep moving. Drag the rooftop view to choose
+            its height. On release the camera eases back to its horizontal lead over three seconds
             and keeps your vertical pan while her whole figure fits in the pane. If her head or feet
             would be clipped, the camera eases her to the vertical center at the current zoom.
-            It returns to your chosen pan when she fits there again.
+            It holds that height through individual steps and returns to your chosen pan once her head and feet
+            are clear of the edges there.
             Clearing <strong>Follow her</strong> restores your manual camera aim.
             You can also switch cameras with the button at the upper left of the canvas. The street view
             slides up from below the rooftops. Switching back slides the rooftops down into view.

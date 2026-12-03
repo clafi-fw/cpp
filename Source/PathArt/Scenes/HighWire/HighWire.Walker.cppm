@@ -17,14 +17,14 @@ namespace ClaFi::PathArt::HighWire
 
     export struct WalkerCameraPose
     {
-        float bodyX;
+        float bodyX; // holds its place through a feint
         float facingX;
     };
 
     export WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
     // The walker's horizontal position in avenue coordinates at this point in her crossing.
     export float walkerXAt(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
-    // The camera target in avenue coordinates, with room on the side the walker faces.
+    // The camera target in avenue coordinates, with room ahead on the current crossing.
     export float walkerCameraTargetXAt(std::shared_ptr<const WireWalk>& walk, const Avenue&,
         SceneTime, float cycle, float leadDistance);
     // The projected crown and soles, in canvas coordinates.

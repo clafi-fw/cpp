@@ -849,6 +849,11 @@ namespace ClaFi::PathArt::HighWire
         const SceneTime time, const float cycle)
     {
         const Crossing crossing = crossingAt(walk, avenue, time, cycle);
+        if (crossing.seconds < crossing.pass.walkSeconds)
+        {
+            const float x = crossing.pass.forwardXAt(crossing.seconds);
+            return { crossing.origin.x + crossing.direction * crossing.scale * x, crossing.direction };
+        }
         const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
         return { crossing.origin.x + crossing.direction * crossing.scale * pose.bodyX,
             crossing.direction * std::cos(pose.headYaw) };
@@ -856,7 +861,8 @@ namespace ClaFi::PathArt::HighWire
 
     float walkerXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
     {
-        return walkerCameraPoseAt(walk, avenue, time, cycle).bodyX;
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
+        return crossing.origin.x + crossing.direction * crossing.scale * crossing.pass.poseAt(crossing.seconds).bodyX;
     }
 
     float walkerCameraTargetXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time,

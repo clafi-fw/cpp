@@ -77,19 +77,19 @@ namespace ClaFi::PathArt
         {
             float cycle{};
             float offset{};
+            HighWire::CameraPose pose{};
+            bool resumeFromHold{};
         };
 
         struct CityLayers
         {
-            CityLayers(HighWire::CameraPosition, HighWire::HighWireTheme, bool followsWalker = false);
+            CityLayers(HighWire::CameraPosition, HighWire::HighWireTheme);
 
             HighWire::CameraPosition position;
-            bool followsWalker;
-            [[nodiscard]] float sideMargin() const;
-            SceneLayer sky;
-            std::array<SceneLayer, 5> buildings;
-            SceneLayer bridgeFacades;
-            std::optional<SceneLayer> gpuPavement{};
+            ProgressiveSceneLayer sky;
+            std::array<ProgressiveSceneLayer, 5> buildings;
+            ProgressiveSceneLayer bridgeFacades;
+            std::optional<ProgressiveSceneLayer> gpuPavement{};
 
             template<typename Visit>
             void forEachLayer(Visit&&);
@@ -118,17 +118,22 @@ namespace ClaFi::PathArt
         CityLayers m_street{ HighWire::CameraPosition::TheAvenue, m_theme };
         HighWire::CameraPosition m_cameraPosition{ HighWire::CameraPosition::Rooftops };
         bool m_splitView{};
+        bool m_followWalker{};
+        std::optional<bool> m_followAfterDrag{};
         float m_cameraProgress{};
         float m_slideVelocity{};
         std::array<CameraFraming, 2> m_cameraFramings{};
         std::optional<FollowCamera> m_followCamera{};
         std::optional<SceneTime> m_lastSceneTime{};
         float m_followDragX{};
+        float m_visibleFollowDragX{};
         float m_followPanOffsetY{};
+        std::optional<float> m_followCenterY{};
         FollowAxis m_followCorrectionY{};
         std::optional<std::chrono::steady_clock::time_point> m_followDragReleasedAt{};
         std::array<SwayPhase, 2> m_swayPhases{};
         std::optional<std::size_t> m_heldView{};
+        std::array<std::chrono::steady_clock::time_point, 2> m_wheelSettles{};
         float m_rooftopHeightShare{ 1.0f };
         bool m_warmCameraLayers{};
         std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};

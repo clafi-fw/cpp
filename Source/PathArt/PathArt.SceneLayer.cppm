@@ -9,31 +9,36 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
+    [[nodiscard]] FloatRect visibleLayerBounds(const Graphics::Matrix3x2& layerToCanvas, const FloatRect& pane);
+
     // Stationary artwork kept as pixels for later frames. See PathArt
     export class SceneLayer
     {
+        friend class ProgressiveSceneLayer;
     public:
         // Draws the part into the scene's frame, from nothing but the frame.
         using Drawing = void (*)(const SceneFrame&);
     public:
         enum class Sampling { Nearest, Bilinear };
+        enum class Extent { Frame, Artwork };
         enum class ZoomDetail
         {
             Automatic,
             Prepared
         };
-        // The resolution is the GPU's kept pixels as a fraction of the frame's, a smooth layer's
-        // way of trading detail no one sees for fill; the CPU keeps its own pixels whole.
-        explicit SceneLayer(Drawing, Sampling = Sampling::Nearest, float resolution = 1.0f);
+        // A resolution of .5 keeps one pixel for every two along each axis.
+        explicit SceneLayer(Drawing, Sampling = Sampling::Nearest, float resolution = 1.0f, Extent = Extent::Frame);
     public:
         // Keeps the part's pixels for the params, unless they are kept for them already.
         void prepare(const SceneParams&);
         // The kept pixels where they fit the frame, moved by `shift`; else drawn live. See PathArt
         void draw(const SceneFrame&, FloatPoint shift = {}, ZoomDetail = ZoomDetail::Automatic) const;
     private:
+        void prepareRegion(const SceneParams&, const FloatRect* region);
+        [[nodiscard]] IntRect artworkBounds(IntSize, const Graphics::Matrix3x2&, const FloatRect&) const;
         [[nodiscard]] bool drawGpu(const SceneFrame&, FloatPoint shift, ZoomDetail) const;
         [[nodiscard]] bool drawTransformed(const SceneFrame&, const Graphics::Matrix3x2& frameToPixels,
-            FloatPoint shift, ZoomDetail) const;
+            FloatPoint shift, ZoomDetail, std::span<const IntRect> clips = {}) const;
         // A band of rows of the kept pixels, from the first column drawn in it to the last.
         struct Band
         {
@@ -43,6 +48,7 @@ namespace ClaFi::PathArt
     private:
         Drawing m_drawing;
         Sampling m_sampling;
+        Extent m_extent;
         float m_resolution{ 1.0f };
         std::vector<Band> m_bands{};
         Graphics::Matrix3x2 m_sceneToPixels{}; // the mapping the pixels were drawn through
@@ -52,5 +58,53 @@ namespace ClaFi::PathArt
         mutable Graphics::IBackend::CachedDrawing m_gpuCloseup{};
         mutable FloatRect m_closeupBounds{};
         bool m_gpuPrepared{ false };
+    };
+
+    // Share one device build allowance across every pane in the paint pass. See PathArt
+    export struct LayerView
+    {
+        FloatRect pane{};
+        std::chrono::steady_clock::time_point sampledAt{};
+        bool interacting{};
+        bool deviceBuildAvailable{ true };
+    };
+
+    // A whole-scene preview and a sharper window that follows the camera. See PathArt
+    export class ProgressiveSceneLayer
+    {
+    public:
+        explicit ProgressiveSceneLayer(SceneLayer::Drawing, float resolution = 1.0f);
+    public:
+        void prepare(const SceneParams&);
+        void draw(const SceneFrame&, FloatPoint shift, LayerView&);
+    private:
+        struct DetailWindow
+        {
+            FloatRect bounds{};
+            float scale{};
+            bool covers(const FloatRect&) const;
+        };
+        using DetailTask = std::packaged_task<std::unique_ptr<SceneLayer>()>;
+    private:
+        void queueDetail(const SceneFrame&, const DetailWindow&);
+        void collectDetail(const FloatRect& visible, float scale);
+        bool drawPartialDetail(const SceneFrame&, FloatPoint shift, const Graphics::Matrix3x2& placement);
+        bool prepareDeviceDetail(const SceneFrame&, const DetailWindow&);
+        bool drawDeviceDetail(const SceneFrame&, const Graphics::Matrix3x2& placement);
+    private:
+        SceneLayer::Drawing m_drawing;
+        float m_resolution;
+        SceneLayer m_preview;
+        std::optional<SceneParams> m_params{};
+        DetailWindow m_ready{};
+        DetailWindow m_requested{};
+        std::shared_ptr<DetailTask> m_task{};
+        std::future<std::unique_ptr<SceneLayer>> m_result{};
+        std::unique_ptr<SceneLayer> m_cpuDetail{};
+        Graphics::IBackend::CachedDrawing m_deviceDetail{};
+        FloatRect m_lastVisible{};
+        FloatPoint m_velocity{};
+        std::chrono::steady_clock::time_point m_lastSample{};
+        std::chrono::steady_clock::time_point m_retryAfter{};
     };
 }

@@ -166,6 +166,28 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_turnedStepStart{ .31f };
     constexpr float k_turnedStepEnd{ .67f };
 
+    static float strideAt(const WalkBeat& beat, const float phase)
+    {
+        const float progress = beat.action == WalkAction::TurnStepTurn
+            ? smoothStep(k_turnedStepStart, k_turnedStepEnd, phase) : smoothStep(0, 1, phase);
+        return .5f * std::lerp(static_cast<float>(beat.fromStep), static_cast<float>(beat.toStep), progress);
+    }
+
+    float WirePass::forwardXAt(float seconds) const
+    {
+        // Keep the camera at the furthest stride while she spins or retraces her steps.
+        float furthestStride{};
+        for (const WalkBeat& beat : beats)
+        {
+            if (seconds < beat.duration)
+                return distanceAt(std::max(furthestStride, strideAt(beat, seconds / beat.duration)));
+
+            furthestStride = std::max(furthestStride, .5f * beat.toStep);
+            seconds -= beat.duration;
+        }
+        return endX;
+    }
+
     WalkerPose turnStepTurn(WalkerPose pose, const float phase)
     {
         constexpr float pi = std::numbers::pi_v<float>;
@@ -208,10 +230,7 @@ namespace ClaFi::PathArt::HighWire
             if (localTime < beat.duration)
             {
                 const float phase = localTime / beat.duration;
-                const float stepPhase = beat.action == WalkAction::TurnStepTurn
-                    ? smoothStep(k_turnedStepStart, k_turnedStepEnd, phase) : smoothStep(0, 1, phase);
-                const float stride = .5f * std::lerp(static_cast<float>(beat.fromStep),
-                    static_cast<float>(beat.toStep), stepPhase);
+                const float stride = strideAt(beat, phase);
                 const bool posing = beat.action == WalkAction::Pose || beat.action == WalkAction::Acknowledge;
                 const float standing = posing
                     ? smoothStep(0, 1.2f, localTime) * smoothStep(0, 1.2f, beat.duration - localTime)
