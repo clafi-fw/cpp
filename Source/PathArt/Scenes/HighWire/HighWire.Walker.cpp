@@ -850,35 +850,13 @@ namespace ClaFi::PathArt::HighWire
         return walkerCameraTargetXAt(walk, avenue, time, cycle, 0.0f);
     }
 
-    static float travelDirectionAt(const WirePass& pass, const float seconds)
-    {
-        constexpr float k_halfTurnTime{ .55f };
-        float heading = 1.0f;
-        float previous = 1.0f;
-        float beatStart{};
-        for (const auto& beat : pass.beats)
-        {
-            if (beatStart > seconds + k_halfTurnTime)
-                break;
-
-            if (beat.fromStep != beat.toStep)
-            {
-                const float next = beat.toStep > beat.fromStep ? 1.0f : -1.0f;
-                heading += (next - previous) * smoothStep(beatStart - k_halfTurnTime, beatStart + k_halfTurnTime, seconds);
-                previous = next;
-            }
-            beatStart += beat.duration;
-        }
-        // She pivots in place between crossings. The next pass begins with the opposite heading.
-        return std::lerp(heading, -1.0f, smoothStep(pass.walkSeconds, pass.walkSeconds + k_pivotSeconds, seconds));
-    }
-
     float walkerCameraTargetXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time,
         const float cycle, const float leadDistance)
     {
         const Crossing crossing = crossingAt(walk, avenue, time, cycle);
-        const float bodyX = crossing.scale * crossing.pass.poseAt(crossing.seconds).bodyX;
-        const float lead = leadDistance * travelDirectionAt(crossing.pass, crossing.seconds);
+        const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
+        const float bodyX = crossing.scale * pose.bodyX;
+        const float lead = leadDistance * std::cos(pose.headYaw);
         return crossing.origin.x + crossing.direction * (bodyX + lead);
     }
 
