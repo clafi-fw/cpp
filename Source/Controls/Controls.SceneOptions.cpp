@@ -133,19 +133,25 @@ namespace ClaFi::Controls
         for (std::size_t index = 0; index != switches.size(); ++index)
         {
             if (std::ranges::any_of(choices, [index](const PathArt::SceneChoice& choice) {
-                return choice.combinedViewSwitch == index;
+                return choice.combinedViewSwitch == index || choice.checkboxSwitch == index;
             }))
                 continue;
 
-            CheckBox& box = add<CheckBox>(Text{ switches[index] }, TooltipText{ scene.switchTooltip(index) });
-            box.onGetState([this, index](GetStateEvent& event) {
-                event.state.selected = m_scene.isSwitchOn(index);
-            });
-            connectPick(*this, box, [this, &box, index] {
-                m_bindings.toggle(index);
-                box.invalidateState();
-            });
+            addSwitch(*this, index);
         }
+    }
+
+    void SceneOptions::addSwitch(StackPanel& group, const std::size_t index)
+    {
+        CheckBox& box = group.add<CheckBox>(Text{ m_scene.switches()[index] }, TooltipText{ m_scene.switchTooltip(index) });
+        box.onGetState([this, index](GetStateEvent& event) {
+            event.state.selected = m_scene.isSwitchOn(index);
+        });
+        connectPick(*this, box, [this, &box, index] {
+            m_bindings.toggle(index);
+            box.invalidateState();
+            m_bindings.viewChanged();
+        });
     }
 
     void SceneOptions::restorePreview()
@@ -372,19 +378,26 @@ namespace ClaFi::Controls
                 });
             }
         };
+        const auto addCheckbox = [this](StackPanel& group, const PathArt::SceneChoice& choice) {
+            if (choice.checkboxSwitch)
+                addSwitch(group, *choice.checkboxSwitch);
+        };
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
             if (!choices[index].isLocalTheme && !choices[index].optionIcons.empty())
             {
                 StackPanel& group = addIconGroup(choices[index].name);
                 addOptions(group.add<StackPanel>(Orientation::Horizontal, Spacing{ 3.0f }), index);
+                addCheckbox(group, choices[index]);
             }
         }
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
             if (choices[index].isLocalTheme)
             {
-                addLocalThemeOptions(index, addIconGroup(choices[index].name));
+                StackPanel& group = addIconGroup(choices[index].name);
+                addLocalThemeOptions(index, group);
+                addCheckbox(group, choices[index]);
             }
         }
         if (iconGroups && std::ranges::any_of(choices, [](const PathArt::SceneChoice& choice) {
@@ -400,6 +413,7 @@ namespace ClaFi::Controls
                 StackPanel& row = add<StackPanel>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
                 row.add<Label>(Text{ choices[index].name, L":" }, TextFormat{ InkGrade::Strong }, VerticalAlign::Center);
                 addOptions(row, index);
+                addCheckbox(*this, choices[index]);
             }
         }
     }

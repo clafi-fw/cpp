@@ -751,8 +751,6 @@ namespace ClaFi::PathArt::HighWire
         std::uint32_t block;
         std::int64_t cyclesPerBlock;
         std::array<WirePass, 96> passes;
-
-        void draw(const SceneFrame& figure, const WireSpan& wire, double cycleInBlock, float angle, HighWireTheme theme) const;
     };
 
     WireWalk::WireWalk(const Avenue& avenue, const float originX, const float figureScale,
@@ -797,33 +795,24 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void WireWalk::draw(const SceneFrame& figure, const WireSpan& wire, const double cycleInBlock, const float angle, const HighWireTheme theme) const
+    struct Crossing
     {
-        const double elapsed = cycleInBlock / static_cast<double>(cyclesPerBlock) * passes.back().endTime;
-        const auto pass = std::ranges::upper_bound(passes, elapsed, {}, &WirePass::endTime);
-        const float seconds = static_cast<float>(elapsed - (pass == passes.begin() ? 0 : std::prev(pass)->endTime));
-        const float direction = (std::distance(passes.begin(), pass) & 1) == 0 ? 1.0f : -1.0f;
-        drawWalker(figure, wire, *pass, pass->poseAt(seconds), seconds, angle, direction, theme);
-    }
+        FloatPoint leftAnchor;
+        FloatPoint rightAnchor;
+        FloatPoint origin;
+        float scale;
+        const WirePass& pass;
+        float seconds;
+        float direction;
+    };
 
-    void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
+    static Crossing crossingAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
     {
         const float figureScale = std::min(avenue.height * 0.00074f, 0.75f);
         constexpr float k_wireCenterHeightFraction{ .395f };
         const FloatPoint leftAnchor = avenue.anchorAt(-1, k_wireCenterHeightFraction);
         const FloatPoint rightAnchor = avenue.anchorAt(1, k_wireCenterHeightFraction);
         const FloatPoint origin = { .5f * (leftAnchor.x + rightAnchor.x), avenue.height * k_wireCenterHeightFraction };
-        const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(origin)
-            * Matrix3x2::Scale(figureScale));
-        const float thickness = 1.35f / figureScale;
-        const WireSpan wire = {
-            (leftAnchor - origin) * (1 / figureScale),
-            (rightAnchor - origin) * (1 / figureScale),
-            avenue.height * 0.045f / figureScale,
-            thickness,
-            thickness * windTremor(cycle, 147),
-            thickness * windTremor(cycle - 0.008f, 169)
-        };
         if (!walk || walk->avenueSize != FloatPoint{ avenue.walkHalfWidth, avenue.height })
         {
             walk = std::make_shared<const WireWalk>(avenue, origin.x, figureScale);
@@ -836,6 +825,35 @@ namespace ClaFi::PathArt::HighWire
             walk = std::make_shared<const WireWalk>(avenue, origin.x, figureScale, block, blockCycles);
         }
         const double cycleInBlock = static_cast<double>(remainder < 0 ? remainder + blockCycles : remainder) + cycle;
-        walk->draw(figure, wire, cycleInBlock, 4 * k_2Pi * cycle, avenue.theme);
+        const auto& passes = walk->passes;
+        const double elapsed = cycleInBlock / static_cast<double>(blockCycles) * passes.back().endTime;
+        const auto pass = std::ranges::upper_bound(passes, elapsed, {}, &WirePass::endTime);
+        const float seconds = static_cast<float>(elapsed - (pass == passes.begin() ? 0 : std::prev(pass)->endTime));
+        const float direction = (std::distance(passes.begin(), pass) & 1) == 0 ? 1.0f : -1.0f;
+        return { leftAnchor, rightAnchor, origin, figureScale, *pass, seconds, direction };
+    }
+
+    float walkerXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
+    {
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
+        return crossing.origin.x + crossing.scale * crossing.direction * crossing.pass.poseAt(crossing.seconds).bodyX;
+    }
+
+    void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
+    {
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
+        const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(crossing.origin)
+            * Matrix3x2::Scale(crossing.scale));
+        const float thickness = 1.35f / crossing.scale;
+        const WireSpan wire = {
+            (crossing.leftAnchor - crossing.origin) * (1 / crossing.scale),
+            (crossing.rightAnchor - crossing.origin) * (1 / crossing.scale),
+            avenue.height * 0.045f / crossing.scale,
+            thickness,
+            thickness * windTremor(cycle, 147),
+            thickness * windTremor(cycle - 0.008f, 169)
+        };
+        drawWalker(figure, wire, crossing.pass, crossing.pass.poseAt(crossing.seconds), crossing.seconds,
+            4 * k_2Pi * cycle, crossing.direction, avenue.theme);
     }
 }

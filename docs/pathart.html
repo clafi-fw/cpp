@@ -278,6 +278,9 @@ scene.wearTheme(themeIndex);</code></pre>
             gives a closer view of pedestrians and traffic at the crosswalk. The top row of the scene
             options has three camera buttons, <strong>She</strong>, <strong>They</strong>, and
             <strong>Both</strong>, beside the two theme buttons, <strong>Sunset</strong> and <strong>Night</strong>.
+            Check <strong>Follow her</strong> beneath the camera buttons to pan with the tightrope walker.
+            It follows her in <strong>She</strong> and in the rooftop pane of <strong>Both</strong>.
+            Clearing it restores the rooftop framing you set with drag and zoom.
             You can also switch cameras with the button at the upper left of the canvas. The street view
             slides up from below the rooftops. Switching back slides the rooftops down into view.
             On the rooftops the button shows
@@ -310,7 +313,9 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>Scene::canvasChoicePanes</code> to give each pane its own button.
             Set <code>SceneChoice::combinedViewSwitch</code> to the index in <code>Scene::switches()</code>
             that shows both views. MillScene adds it as the last tool button in the group. Selecting
-            either single view must turn that switch off in <code>chooseOption()</code>.</p>
+            either single view must turn that switch off in <code>chooseOption()</code>.
+            Set <code>SceneChoice::checkboxSwitch</code> to a switch index to place its checkbox
+            directly beneath the choice's buttons.</p>
             <p>For a scene with multiple interactive views, return a stable index from
             <code>Scene::viewIndexAt(point, bounds)</code> and handle <code>holdViewIn()</code>, <code>dragViewIn()</code>, and
             <code>scrollViewIn()</code> for that index. MillScene keeps the index from the press
