@@ -90,6 +90,7 @@ namespace ClaFi::PathArt
         constexpr float k_wideCameraCoverage{ 2.0f };
         // The split rooftop pane needs scenery beyond each end of the walk when it leads her.
         constexpr float k_trackingSideMargin{ .38f };
+        constexpr float k_followReturnSeconds{ 3.0f };
         constexpr float k_minZoom{ .9f };
         constexpr float k_maxZoom{ 3.0f };
 
@@ -236,6 +237,7 @@ namespace ClaFi::PathArt
     struct HighWireScene::AnimationFrame
     {
         SceneTime time;
+        std::chrono::steady_clock::time_point drawnAt;
         float cycle;
         SceneTime signal;
         float sidewalkCycle;
@@ -254,6 +256,22 @@ namespace ClaFi::PathArt
             crowd = streetCrowd(avenueIn(view, CameraPosition::Rooftops, theme, k_wideCameraCoverage), signal, sidewalkCycle);
         }
         return *crowd;
+    }
+
+    void HighWireScene::FollowAxis::advance(const float target, const float seconds)
+    {
+        // A critically damped camera carries its velocity through changes of target.
+        constexpr float k_rate{ 2.2f };
+        const float offset = position - target;
+        const float slope = velocity + k_rate * offset;
+        const float decay = std::exp(-k_rate * seconds);
+        position = target + (offset + slope * seconds) * decay;
+        velocity = (velocity - k_rate * slope * seconds) * decay;
+        if (std::abs(position - target) < .00001f && std::abs(velocity) < .00002f)
+        {
+            position = target;
+            velocity = 0;
+        }
     }
 
     HighWireScene::CityLayers::CityLayers(const CameraPosition cameraPosition, const HighWireTheme theme, const bool tracking)
@@ -378,6 +396,7 @@ namespace ClaFi::PathArt
         m_rooftopHeightShare = (divider - bounds.top) / bounds.height();
         AnimationFrame animation{
             .time = time,
+            .drawnAt = now,
             .cycle = fractionalPart(time.cycleTime),
             .signal = streetTimeAt(time, k_signalCycleSeconds),
             .sidewalkCycle = streetTimeAt(time, k_sidewalkCycleSeconds).cycleTime
@@ -422,6 +441,10 @@ namespace ClaFi::PathArt
                 bounds.right, std::min(bounds.bottom, divider + dividerHalfHeight) };
             canvas.fillRectangle(strip, Color{ 0xFF000000 });
         }
+        if (m_rooftopHeightShare == 0)
+            m_followCamera.reset();
+
+        m_lastSceneTime = time;
         m_lastCameraFrame = m_warmCameraLayers ? std::chrono::steady_clock::now() : now;
         m_warmCameraLayers = false;
     }
@@ -488,7 +511,7 @@ namespace ClaFi::PathArt
             constexpr float k_leadShare{ .10f };
             const Matrix3x2& matrix = frame.toCanvas;
             const float leadDistance = k_leadShare * pane.width() / (matrix.a * rooftops.scale);
-            const float target = walkerCameraTargetXAt(m_wireWalk, rooftops, animation.time, cycle, leadDistance) * rooftops.scale;
+            const float target = followTargetX(rooftops, animation, leadDistance) * rooftops.scale;
             // Project the pane back onto the city layers so tracking cannot pan past their edges.
             const float determinant = matrix.a * matrix.d - matrix.b * matrix.c;
             const float middle = (matrix.d * (pane.centerX() - matrix.e) - matrix.c * (pane.centerY() - matrix.f)) / determinant;
@@ -679,14 +702,37 @@ namespace ClaFi::PathArt
         }
     }
 
+    float HighWireScene::followTargetX(const Avenue& rooftops, const AnimationFrame& animation, const float leadDistance)
+    {
+        const auto [bodyX, facingX] = walkerCameraPoseAt(m_wireWalk, rooftops, animation.time, animation.cycle);
+        const float relativeX = bodyX / rooftops.walkHalfWidth;
+        float seconds{};
+        if (m_lastSceneTime)
+        {
+            const double cycles = static_cast<double>(animation.time.cyclesPassed) - static_cast<double>(m_lastSceneTime->cyclesPassed);
+            seconds = static_cast<float>((cycles + (animation.time.cycleTime - m_lastSceneTime->cycleTime)) * k_sceneSeconds);
+        }
+        // A seek starts a new shot. A paused scene can still finish a pan in real time.
+        if (!m_followCamera || seconds < 0 || seconds > 2 * k_followReturnSeconds)
+            m_followCamera = FollowCamera{ { relativeX }, { facingX } };
+        else
+        {
+            if (seconds == 0 && m_lastCameraFrame)
+                seconds = std::chrono::duration<float>(animation.drawnAt - *m_lastCameraFrame).count();
+
+            m_followCamera->bodyX.advance(relativeX, seconds);
+            m_followCamera->facingX.advance(facingX, seconds);
+        }
+        return m_followCamera->bodyX.position * rooftops.walkHalfWidth + m_followCamera->facingX.position * leadDistance;
+    }
+
     float HighWireScene::followDragX()
     {
         if (m_followDragReleasedAt)
         {
-            constexpr float k_returnSeconds{ .5f };
             const float seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - *m_followDragReleasedAt).count();
-            if (seconds < k_returnSeconds)
-                return m_followDragX * (1 - smoothStep(0, k_returnSeconds, seconds));
+            if (seconds < k_followReturnSeconds)
+                return m_followDragX * (1 - smoothStep(0, k_followReturnSeconds, seconds));
 
             m_followDragX = 0;
             m_followDragReleasedAt.reset();
@@ -704,17 +750,16 @@ namespace ClaFi::PathArt
             // Test the chosen pan before correction so bringing her into view cannot cancel the correction.
             const bool fits = crown + shift >= pane.top && soles + shift <= pane.bottom;
             const float target = fits ? 0 : (pane.centerY() - .5f * (crown + soles) - shift) / pixelsPerPanUnit;
-            if (m_lastCameraFrame && std::abs(target - m_followCorrectionY) * pixelsPerPanUnit > .1f)
+            if (m_lastCameraFrame)
             {
-                constexpr float k_responseRate{ 12.0f };
                 const auto since = std::max(*m_lastCameraFrame, m_followDragReleasedAt.value_or(*m_lastCameraFrame));
-                const float seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - since).count();
-                m_followCorrectionY = std::lerp(target, m_followCorrectionY, std::exp(-k_responseRate * seconds));
+                const float seconds = std::chrono::duration<float>(animation.drawnAt - since).count();
+                m_followCorrectionY.advance(target, seconds);
             }
             else
-                m_followCorrectionY = target;
+                m_followCorrectionY = { target };
         }
-        return (preferredPan + m_followCorrectionY) * pixelsPerPanUnit;
+        return (preferredPan + m_followCorrectionY.position) * pixelsPerPanUnit;
     }
 
     float HighWireScene::cameraPaneScale(const CameraPosition position) const
@@ -791,9 +836,19 @@ namespace ClaFi::PathArt
             if (on != m_rooftops.followsWalker)
             {
                 m_rooftops = CityLayers{ CameraPosition::Rooftops, m_theme, on };
+                m_followCamera.reset();
                 m_followDragX = 0;
-                m_followCorrectionY = 0;
+                m_followCorrectionY = {};
                 m_followDragReleasedAt.reset();
+                if (on && m_lastCameraFrame && m_rooftopHeightShare > 0)
+                {
+                    const CameraFraming& framing = m_cameraFramings.front();
+                    m_followCamera.emplace();
+                    m_followDragX = framing.aim.x;
+                    m_followCorrectionY.position = framing.aim.y -
+                        limitedCameraAim({ 0, framing.aim.y + m_followPanOffsetY }, framing.zoom).y;
+                    m_followDragReleasedAt = std::chrono::steady_clock::now();
+                }
             }
             return;
         }
@@ -824,6 +879,8 @@ namespace ClaFi::PathArt
                 m_followDragReleasedAt.reset();
             }
             m_heldView = viewIndex;
+            if (viewIndex == static_cast<std::size_t>(CameraPosition::Rooftops))
+                m_followCorrectionY.velocity = 0;
         }
         else
         {
@@ -873,8 +930,8 @@ namespace ClaFi::PathArt
             {
                 const float manualY = framing.aim.y;
                 const float current = limitedCameraAim({ 0, manualY + m_followPanOffsetY }, framing.zoom).y;
-                m_followPanOffsetY = limitedCameraAim({ 0, current + m_followCorrectionY + delta.y }, framing.zoom).y - manualY;
-                m_followCorrectionY = 0;
+                m_followPanOffsetY = limitedCameraAim({ 0, current + m_followCorrectionY.position + delta.y }, framing.zoom).y - manualY;
+                m_followCorrectionY = {};
             }
             m_followDragReleasedAt.reset();
         }
@@ -920,7 +977,9 @@ namespace ClaFi::PathArt
         m_followDragX = 0;
         const float panOffset = view.child(k_followPanOffsetYNode) ? (view / k_followPanOffsetYNode).get<float>() : 0;
         m_followPanOffsetY = std::isfinite(panOffset) ? std::clamp(panOffset, -1.0f, 1.0f) : 0;
-        m_followCorrectionY = 0;
+        m_followCamera.reset();
+        m_lastSceneTime.reset();
+        m_followCorrectionY = {};
         m_followDragReleasedAt.reset();
         m_swayPhases = {};
         m_heldView.reset();

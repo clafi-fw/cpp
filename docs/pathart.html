@@ -281,8 +281,9 @@ scene.wearTheme(themeIndex);</code></pre>
             Check <strong>Follow her</strong> beneath the camera buttons to pan with the tightrope walker.
             It follows her in <strong>She</strong> and in the rooftop pane of <strong>Both</strong>.
             The camera leaves more room on the side she faces. It keeps that lead through backward steps
-            and shifts it across the frame as she turns.
-            Drag the rooftop view to choose its height. On release the camera resumes its horizontal lead
+            and pans gradually as she walks or turns. The camera accelerates from rest and slows
+            as it approaches the new framing.
+            Drag the rooftop view to choose its height. On release the camera eases back to its horizontal lead over three seconds
             and keeps your vertical pan while her whole figure fits in the pane. If her head or feet
             would be clipped, the camera eases her to the vertical center at the current zoom.
             It returns to your chosen pan when she fits there again.
@@ -324,6 +325,8 @@ scene.wearTheme(themeIndex);</code></pre>
             directly beneath the choice's buttons.</p>
             <p>For a custom High Wire camera, <code>walkerCameraTargetXAt()</code> takes the lead
             distance in avenue coordinates. A positive distance places the target on the side she faces.
+            <code>walkerCameraPoseAt()</code> gives her horizontal position in avenue coordinates and
+            the horizontal component of her facing direction, from &minus;1 (left) to 1 (right).
             <code>walkerVerticalSpanOnCanvas()</code> gives her projected top and bottom in canvas coordinates.
             When reserving extra scenery, pass the same <code>sideMargin</code> to <code>cameraBounds()</code>,
             <code>avenueIn()</code> and <code>streetLayerFrame()</code>. It is a fraction of the viewport
