@@ -60,18 +60,20 @@ namespace ClaFi::PathArt
         constexpr std::size_t k_cameraPositionChoice{ 1 };
         constexpr std::size_t k_cameraSwayChoice{ 2 };
         constexpr std::size_t k_splitViewSwitch{ 0 };
+        constexpr std::size_t k_followWalkerSwitch{ 1 };
         constexpr std::array k_choices{
             SceneChoice{ .name = L"Theme", .options = k_themes, .optionTooltips = k_themeTooltips,
                 .optionIcons = k_themeIcons, .isLocalTheme = true },
             SceneChoice{ .name = L"Camera", .options = k_cameraPositions,
                 .optionTooltips = k_cameraPositionTooltips, .showOnCanvas = true, .optionIcons = k_cameraPositionIcons,
-                .combinedViewSwitch = k_splitViewSwitch },
+                .combinedViewSwitch = k_splitViewSwitch, .checkboxSwitch = k_followWalkerSwitch },
             SceneChoice{ L"Camera sway", k_cameraSwayOptions,
                 L"Adds subtle camera motion. Turn it off if you experience motion sickness." }
         };
 
-        constexpr std::array<std::wstring_view, 1> k_switches{ L"Both" };
+        constexpr std::array<std::wstring_view, 2> k_switches{ L"Both", L"Follow her" };
         constexpr std::wstring_view k_splitViewNode{ L"SplitView" };
+        constexpr std::wstring_view k_followWalkerNode{ L"FollowWalker" };
         constexpr std::wstring_view k_themeNode{ L"Theme" };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
         constexpr std::wstring_view k_cameraPositionNode{ L"CameraPosition" };
@@ -461,10 +463,24 @@ namespace ClaFi::PathArt
         const CameraPose camera = cameraPose(bounds, m_swayPhases[viewIndex].cycle, m_cameraSway);
         const CameraFraming& framing = m_cameraFramings[viewIndex];
         const FloatPoint center{ view.width * .5f, view.height * .5f };
-        const SceneFrame frame = view.within(Matrix3x2::Translation(center)
+        SceneFrame frame = view.within(Matrix3x2::Translation(center)
             * Matrix3x2::Scale(framing.zoom) * cameraTurn(framing.aim, bounds)
             * Matrix3x2::Translation(camera.aim) * Matrix3x2::Rotation(camera.roll)
             * Matrix3x2::Translation(-center.x, -center.y));
+        if (m_followWalker && !streetView)
+        {
+            const Avenue rooftops = avenueIn(frame, city.position, m_theme, k_wideCameraCoverage);
+            const float target = walkerXAt(m_wireWalk, rooftops, animation.time, cycle) * rooftops.scale;
+            // Project the pane back onto the city layers so tracking cannot pan past their edges.
+            const Matrix3x2& matrix = frame.toCanvas;
+            const float determinant = matrix.a * matrix.d - matrix.b * matrix.c;
+            const float middle = (matrix.d * (pane.centerX() - matrix.e) - matrix.c * (pane.centerY() - matrix.f)) / determinant;
+            const float halfWidth = .5f * (std::abs(matrix.d) * pane.width() + std::abs(matrix.c) * pane.height()) / determinant;
+            const float margin = 2.0f * maxCameraTravel(bounds.dimensions()) + 1.0f;
+            const float left = std::min(0.0f, halfWidth + margin - middle);
+            const float right = std::max(0.0f, frame.width - margin - halfWidth - middle);
+            frame.toCanvas = matrix * Matrix3x2::Translation(-std::clamp(target, left, right), 0);
+        }
         const FloatPoint citySway = camera.travel * .5f;
         const Avenue street = avenueIn(frame, city.position, m_theme, k_wideCameraCoverage);
         if (m_theme == HighWireTheme::Night)
@@ -682,6 +698,9 @@ namespace ClaFi::PathArt
 
     std::wstring_view HighWireScene::switchTooltip(const std::size_t index) const
     {
+        if (index == k_followWalkerSwitch)
+            return L"Follow the tightrope walker with the rooftop camera";
+
         if (index != k_splitViewSwitch)
         {
             noReach("HighWireScene offers no such switch");
@@ -696,6 +715,9 @@ namespace ClaFi::PathArt
 
     bool HighWireScene::isSwitchOn(const std::size_t index) const
     {
+        if (index == k_followWalkerSwitch)
+            return m_followWalker;
+
         if (index != k_splitViewSwitch)
         {
             noReach("HighWireScene offers no such switch");
@@ -705,6 +727,11 @@ namespace ClaFi::PathArt
 
     void HighWireScene::setSwitch(const std::size_t index, const bool on)
     {
+        if (index == k_followWalkerSwitch)
+        {
+            m_followWalker = on;
+            return;
+        }
         if (index != k_splitViewSwitch)
         {
             noReach("HighWireScene offers no such switch");
@@ -778,6 +805,7 @@ namespace ClaFi::PathArt
         (view / k_cameraSwayNode).set(m_cameraSway);
         (view / k_cameraPositionNode).set(m_cameraPosition);
         (view / k_splitViewNode).set(m_splitView);
+        (view / k_followWalkerNode).set(m_followWalker);
         const auto& [rooftops, street] = m_cameraFramings;
         rooftops.store(view);
         // A zero street zoom inherits the rooftop framing, including in files with one shared camera.
@@ -792,6 +820,7 @@ namespace ClaFi::PathArt
         m_cameraSway = (view / k_cameraSwayNode).get<CameraSway>();
         m_cameraPosition = (view / k_cameraPositionNode).get<CameraPosition>();
         m_splitView = (view / k_splitViewNode).get<bool>();
+        m_followWalker = (view / k_followWalkerNode).get<bool>();
         auto& [rooftops, street] = m_cameraFramings;
         rooftops = CameraFraming::restored(view);
         const Dom::Section& streetView = view.childSection(k_streetCameraNode);
@@ -809,6 +838,7 @@ namespace ClaFi::PathArt
             Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway },
             Dom::Dt::Value{ k_cameraPositionNode, CameraPosition::Rooftops },
             Dom::Dt::Value{ k_splitViewNode, false },
+            Dom::Dt::Value{ k_followWalkerNode, false },
             Dom::Dt::Value{ k_themeNode, HighWireTheme::Sunset },
             Dom::Dt::Value{ k_cameraAimXNode, 0.0f },
             Dom::Dt::Value{ k_cameraAimYNode, 0.0f },

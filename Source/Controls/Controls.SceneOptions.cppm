@@ -41,6 +41,7 @@ namespace ClaFi::Controls
         void buildThemes();
         void buildWeatherControls(StackPanel&);
         void buildChoices();
+        void addSwitch(StackPanel& group, std::size_t index);
         void addLocalThemeOptions(std::size_t choiceIndex, StackPanel& group);
         [[nodiscard]] Text weatherEffectText(PathArt::WeatherEffect) const;
         [[nodiscard]] Text lightningText(std::optional<bool> lightning) const;

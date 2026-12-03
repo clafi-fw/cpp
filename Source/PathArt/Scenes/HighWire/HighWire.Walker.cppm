@@ -15,5 +15,7 @@ namespace ClaFi::PathArt::HighWire
 
     export struct WireWalk;
 
+    // The walker's horizontal position in avenue coordinates at this point in her crossing.
+    export float walkerXAt(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
     export void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
 }

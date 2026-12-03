@@ -98,6 +98,7 @@ namespace ClaFi::PathArt
         CityLayers m_street{ HighWire::CameraPosition::TheAvenue, m_theme };
         HighWire::CameraPosition m_cameraPosition{ HighWire::CameraPosition::Rooftops };
         bool m_splitView{};
+        bool m_followWalker{};
         float m_cameraProgress{};
         float m_slideVelocity{};
         std::array<CameraFraming, 2> m_cameraFramings{};
