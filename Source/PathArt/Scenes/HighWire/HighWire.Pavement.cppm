@@ -10,7 +10,7 @@ namespace ClaFi::PathArt::HighWire
     export SceneFrame roadFrame(const Avenue&, FloatPoint sway);
 
     export SceneFrame streetLayerFrame(const SceneFrame& ground, CameraPosition position, HighWireTheme theme,
-        float horizontalCoverage = 1.0f);
+        float horizontalCoverage = 1.0f, float sideMargin = k_cameraSideMargin);
 
     export void drawStreetDetails(const Avenue&, const SceneFrame& ground);
 }
