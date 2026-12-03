@@ -346,21 +346,53 @@ namespace ClaFi
     {
     }
 
+    SettingsChoiceRow::SettingsChoiceRow(const CreateParams& params)
+        : SingleSelectionStackView{ params, Orientation::Horizontal, Spacing{ k_captionSpacing } }
+    {
+    }
+
+    void SettingsChoiceRow::followSelection()
+    {
+        for (const ControlPtr& item : controls())
+        {
+            if (item->state().selected)
+            {
+                // A settings change can arrive while the user is reading another part of the page.
+                recordCurrentItem(*item);
+                break;
+            }
+        }
+        invalidateChildrenStates();
+    }
+
+    void SettingsChoiceRow::focusChanged()
+    {
+        SingleSelectionStackView::focusChanged();
+        if (!isFocused())
+        {
+            followSelection();
+        }
+    }
+
     GraphicsSettings::GraphicsSettings(const CreateParams& params, AppMenuPage* anchors)
-        : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing }, Padding{ 0.0f } }
+        : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing }, Padding{ 0.0f } },
+        m_backendRow{ add<SettingsChoiceRow>() },
+        m_renderScaleRow{ add<SettingsChoiceRow>() }
     {
         AppContext& context = appContext();
-        const auto addButton = [anchors](StackPanel& row, Text text, auto selected, auto pick) -> ToolButton& {
+        const auto addButton = [anchors](SettingsChoiceRow& row, Text text, auto selected, auto pick) -> ToolButton& {
             ToolButton& button = row.add<ToolButton>(
-                std::move(text), ButtonViewMode::TextLabel, ShowSelectionOnSurface::Yes,
+                std::move(text), MouseFocus::Self,
+                ButtonViewMode::TextLabel, ShowSelectionOnSurface::Yes,
                 MinSize{ k_graphicsButtonWidth, 0.0f }, MaxSize{ k_graphicsButtonWidth, k_maxFloat },
                 HorizontalTextAnchor::Center, VerticalTextAnchor::Center, VerticalAlign::Center
             );
             button.onGetState([selected](GetStateEvent& event) {
                 event.state.selected = selected();
             });
-            const auto select = [selected, pick](ClickEventBase& event) {
+            const auto select = [&button, selected, pick](ClickEventBase& event) {
                 event.stopPropagation();
+                button.makeCurrentItem();
                 if (!selected())
                 {
                     pick();
@@ -381,17 +413,15 @@ namespace ClaFi
             return button;
         };
 
-        StackPanel& backend = add<StackPanel>(Orientation::Horizontal, Spacing{ k_captionSpacing });
-        StackPanel& scale = add<StackPanel>(Orientation::Horizontal, Spacing{ k_captionSpacing });
-        backend.setVisible(context.gpuAvailable());
-        scale.setVisible(context.renderScale() && !context.usingGpu());
+        m_backendRow.setVisible(context.gpuAvailable());
+        m_renderScaleRow.setVisible(context.renderScale() && !context.usingGpu());
         if (context.gpuAvailable())
         {
-            backend.add<RowCaption>(L"Backend:");
+            m_backendRow.add<RowCaption>(L"Backend:");
             for (const BackendChoice choice : { BackendChoice::Gpu, BackendChoice::Cpu })
             {
                 const bool gpu = choice == BackendChoice::Gpu;
-                ToolButton& button = addButton(backend, Text{ gpu ? L"GPU" : L"CPU" },
+                ToolButton& button = addButton(m_backendRow, Text{ gpu ? L"GPU" : L"CPU" },
                     [&context, gpu]() {
                         return context.usingGpu() == gpu;
                     },
@@ -425,17 +455,22 @@ namespace ClaFi
                 }
             }
             m_backendSwitchConnection = ScopedEventConnection{ context.events().connect<BackendSwitchEvent>(
-                [&context, &backend, &scale](BackendSwitchEvent&) {
-                    backend.invalidateChildrenStates();
-                    scale.setVisible(context.renderScale() && !context.usingGpu());
+                [this, &context](BackendSwitchEvent&) {
+                    m_backendRow.followSelection();
+                    if (m_renderScaleRow.isFocused() && context.usingGpu())
+                    {
+                        m_backendRow.currentItem()->setFocus();
+                    }
+                    m_renderScaleRow.setVisible(context.renderScale() && !context.usingGpu());
                 }) };
+            m_backendRow.followSelection();
         }
         if (auto* renderScale = context.renderScale())
         {
-            scale.add<RowCaption>(L"Render scale:");
+            m_renderScaleRow.add<RowCaption>(L"Render scale:");
             for (const int percent : AppContext::k_renderScalePercents)
             {
-                ToolButton& button = addButton(scale, Text{ std::format(L"{}%", percent) },
+                ToolButton& button = addButton(m_renderScaleRow, Text{ std::format(L"{}%", percent) },
                     [&context, percent]() {
                         return context.renderScalePercent() == percent;
                     },
@@ -455,17 +490,41 @@ namespace ClaFi
                     }
                 });
             }
-            m_renderScaleConnection = ScopedEventConnection{ renderScale->connectEvent([&scale](Dom::ChangeEvent&) {
-                scale.invalidateChildrenStates();
+            m_renderScaleConnection = ScopedEventConnection{ renderScale->connectEvent([this](Dom::ChangeEvent&) {
+                m_renderScaleRow.followSelection();
             }) };
+            m_renderScaleRow.followSelection();
             if (anchors)
             {
-                anchors->anchorOption(L"render-scale", scale);
+                anchors->anchorOption(L"render-scale", m_renderScaleRow);
                 if (!context.gpuAvailable())
                 {
-                    anchors->anchorOption(L"graphics-backend", scale);
+                    anchors->anchorOption(L"graphics-backend", m_renderScaleRow);
                 }
             }
+        }
+    }
+
+    void GraphicsSettings::nestedKeyDown(KeyDownEvent& event)
+    {
+        StackPanel::nestedKeyDown(event);
+        if (event.handled || !event.modifiers.empty())
+        {
+            return;
+        }
+        Control* target = nullptr;
+        if (event.key == Keys::Down && m_backendRow.isFocused() && m_renderScaleRow.visible())
+        {
+            target = m_renderScaleRow.currentItem();
+        }
+        else if (event.key == Keys::Up && m_renderScaleRow.isFocused() && m_backendRow.visible())
+        {
+            target = m_backendRow.currentItem();
+        }
+        if (target && target->trySetFocus())
+        {
+            target->scrollIntoView();
+            event.handled = true;
         }
     }
 
@@ -497,34 +556,7 @@ namespace ClaFi
             MaxSize{ k_themesWidth, k_maxFloat },
             VerticalTextAnchor::Center
         ) },
-        m_autoButton{ m_themeRow.add<ToolButton>(
-            L"Auto",
-            TooltipText{ L"Match your system's light or dark theme." },
-            ButtonViewMode::IconOnly,
-            k_themeIconSize,
-            OnDrawIcon{ Icons::SunMoonIcon::draw },
-            ShowSelectionOnSurface::Yes,
-            VerticalAlign::Center,
-            Tag{ ColorModeSetting::Auto }
-        ) },
-        m_darkButton{ m_themeRow.add<ToolButton>(
-            L"Dark",
-            ButtonViewMode::IconOnly,
-            k_themeIconSize,
-            OnDrawIcon{ Icons::MoonIcon::draw },
-            ShowSelectionOnSurface::Yes,
-            VerticalAlign::Center,
-            Tag{ ColorModeSetting::Dark }
-        ) },
-        m_lightButton{ m_themeRow.add<ToolButton>(
-            L"Light",
-            ButtonViewMode::IconOnly,
-            k_themeIconSize,
-            OnDrawIcon{ Icons::SunIcon::draw },
-            ShowSelectionOnSurface::Yes,
-            VerticalAlign::Center,
-            Tag{ ColorModeSetting::Light }
-        ) },
+        m_colorModes{ m_themeRow.add<SettingsChoiceRow>() },
         m_scaleRow{ m_interfaceGroup.add<StackPanel>(
             Orientation::Horizontal,
             Padding{ 0.0f, 6.0f },
@@ -569,19 +601,29 @@ namespace ClaFi
         m_footerDivider{ m_footer.add<Divider>() },
         m_keepSettings{ m_footer.add<CheckBox>(L"Save settings on this PC") }
     {
-        for (ToolButton* button : { &m_autoButton, &m_darkButton, &m_lightButton })
-        {
-            button->onGetState([this](GetStateEvent& event) {
-                event.state.selected =
-                    event.control.tag<ColorModeSetting>() == appContext().colorMode().get();
+        const auto addMode = [this, &themes](const std::wstring_view caption, const ColorModeSetting mode,
+            DrawIconFunc drawIcon) -> ToolButton& {
+            ToolButton& button = m_colorModes.add<ToolButton>(Text{ caption }, Tag{ mode },
+                MouseFocus::Self, ButtonViewMode::IconOnly, k_themeIconSize,
+                ShowSelectionOnSurface::Yes, VerticalAlign::Center);
+            button.onDrawIcon(std::move(drawIcon));
+            button.onGetState([this, mode](GetStateEvent& event) {
+                event.state.selected = appContext().colorMode().get() == mode;
             });
-            button->onClick([this, &themes](ClickEvent& event) {
-                themes.setColorMode(event.control->tag<ColorModeSetting>());
-                m_autoButton.invalidateState();
-                m_darkButton.invalidateState();
-                m_lightButton.invalidateState();
+            button.onClick([&themes, mode](ClickEvent&) {
+                themes.setColorMode(mode);
             });
-        }
+            return button;
+        };
+        ToolButton& autoMode = addMode(L"Auto", ColorModeSetting::Auto, Icons::SunMoonIcon::draw);
+        autoMode.tooltipText() = TooltipText{ L"Match your system's light or dark theme." };
+        addMode(L"Dark", ColorModeSetting::Dark, Icons::MoonIcon::draw);
+        addMode(L"Light", ColorModeSetting::Light, Icons::SunIcon::draw);
+        m_colorModeConnection = ScopedEventConnection{ appContext().colorMode().connectEvent(
+            [this](Dom::ChangeEvent&) {
+                m_colorModes.followSelection();
+            }) };
+        m_colorModes.followSelection();
 
         m_scaleSlider.setMaxPosition(positionOf(AppContext::k_maxScalePercent));
         m_scaleSlider.setPosition(positionOf(appContext().scalePercent()), false);

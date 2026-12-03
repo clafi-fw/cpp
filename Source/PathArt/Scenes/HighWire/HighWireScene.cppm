@@ -1,0 +1,111 @@
+export module ClaFi.PathArt.HighWireScene;
+
+import ClaFi.PathArt.HighWire.Walker;
+import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.SceneLayer;
+import ClaFi.PathArt.Scene;
+import ClaFi.Core.DomEngine_Dt;
+import ClaFi.Core.DomEngine;
+import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.System.UiTypes;
+
+import ClaFi.StdLib;
+
+namespace ClaFi::PathArt
+{
+    export class HighWireScene : public Scene
+    {
+    public:
+        [[nodiscard]] std::wstring_view name() const override { return k_name; }
+        void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;
+        [[nodiscard]] SceneReadoutColors readoutColors() const override;
+        [[nodiscard]] bool wearLocalTheme(std::wstring_view name) override;
+        void prepare(const SceneParams&) override;
+        void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
+        [[nodiscard]] std::span<const SceneChoice> choices() const override;
+        [[nodiscard]] std::span<const SceneReadoutColors> canvasChoicePanes(std::size_t choiceIndex) const override;
+        [[nodiscard]] std::size_t chosenOption(std::size_t choiceIndex) const override;
+        void chooseOption(std::size_t choiceIndex, std::size_t option) override;
+        [[nodiscard]] std::span<const std::wstring_view> switches() const override;
+        [[nodiscard]] std::wstring_view switchTooltip(std::size_t index) const override;
+        [[nodiscard]] bool showsSwitchOnCanvas(std::size_t index) const override;
+        [[nodiscard]] bool isSwitchOn(std::size_t index) const override;
+        void setSwitch(std::size_t index, bool on) override;
+        [[nodiscard]] std::span<const SceneGesture> gestures() const override;
+        [[nodiscard]] bool offersView() const override { return true; }
+        [[nodiscard]] bool usesViewInertia() const override { return false; }
+        [[nodiscard]] bool usesWheelEasing() const override { return true; }
+        void holdView(bool held) override;
+        void holdViewIn(std::size_t viewIndex, bool held) override;
+        void letGoView(FloatPoint, const FloatRect&) override;
+        void dragView(FloatPoint by, const FloatRect& bounds) override;
+        void scrollView(float notches) override;
+        [[nodiscard]] std::size_t viewIndexAt(FloatPoint point, const FloatRect& bounds) const override;
+        void dragViewIn(std::size_t viewIndex, FloatPoint by, const FloatRect& bounds) override;
+        void scrollViewIn(std::size_t viewIndex, float notches) override;
+        void storeView(Dom::Section& view) const override;
+        void restoreView(const Dom::Section& view) override;
+        [[nodiscard]] static Dom::Dt::Section viewSchema();
+    private:
+        struct CameraFraming
+        {
+            FloatPoint aim{}; // offset from the optical center in single-view widths and heights
+            float zoom{ 1.0f };
+
+            bool operator==(const CameraFraming&) const = default;
+            void store(Dom::Section&) const;
+            [[nodiscard]] static CameraFraming restored(const Dom::Section&);
+        };
+
+        struct AnimationFrame;
+
+        struct SwayPhase
+        {
+            float cycle{};
+            float offset{};
+        };
+
+        struct CityLayers
+        {
+            CityLayers(HighWire::CameraPosition, HighWire::HighWireTheme);
+
+            HighWire::CameraPosition position;
+            SceneLayer sky;
+            std::array<SceneLayer, 5> buildings;
+            SceneLayer bridgeFacades;
+            std::optional<SceneLayer> gpuPavement{};
+
+            template<typename Visit>
+            void forEachLayer(Visit&&);
+        };
+    private:
+        template<typename Visit>
+        void forEachCamera(Visit&&);
+        void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, const FloatRect& pane, AnimationFrame&);
+        void setCityTheme(HighWire::HighWireTheme);
+        [[nodiscard]] float cameraPaneScale(HighWire::CameraPosition) const;
+        [[nodiscard]] float cameraSlideTarget() const;
+        void advanceCameraSlide(float seconds);
+        void setCameraView(HighWire::CameraPosition, bool split);
+        void settleCameraSlide();
+    private:
+        static constexpr std::wstring_view k_name{ L"High Wire" };
+        static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
+        HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
+        HighWire::HighWireTheme m_theme{ HighWire::HighWireTheme::Sunset };
+        HighWire::HighWireTheme m_savedTheme{ HighWire::HighWireTheme::Sunset };
+        CityLayers m_rooftops{ HighWire::CameraPosition::Rooftops, m_theme };
+        CityLayers m_street{ HighWire::CameraPosition::TheAvenue, m_theme };
+        HighWire::CameraPosition m_cameraPosition{ HighWire::CameraPosition::Rooftops };
+        bool m_splitView{};
+        float m_cameraProgress{};
+        float m_slideVelocity{};
+        std::array<CameraFraming, 2> m_cameraFramings{};
+        std::array<SwayPhase, 2> m_swayPhases{};
+        std::optional<std::size_t> m_heldView{};
+        float m_rooftopHeightShare{ 1.0f };
+        bool m_warmCameraLayers{};
+        std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
+        std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};
+    };
+}

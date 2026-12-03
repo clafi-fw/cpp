@@ -17,6 +17,11 @@ namespace ClaFi::PathArt
         using Drawing = void (*)(const SceneFrame&);
     public:
         enum class Sampling { Nearest, Bilinear };
+        enum class ZoomDetail
+        {
+            Automatic,
+            Prepared
+        };
         // The resolution is the GPU's kept pixels as a fraction of the frame's, a smooth layer's
         // way of trading detail no one sees for fill; the CPU keeps its own pixels whole.
         explicit SceneLayer(Drawing, Sampling = Sampling::Nearest, float resolution = 1.0f);
@@ -24,11 +29,11 @@ namespace ClaFi::PathArt
         // Keeps the part's pixels for the params, unless they are kept for them already.
         void prepare(const SceneParams&);
         // The kept pixels where they fit the frame, moved by `shift`; else drawn live. See PathArt
-        void draw(const SceneFrame&, FloatPoint shift = {}) const;
+        void draw(const SceneFrame&, FloatPoint shift = {}, ZoomDetail = ZoomDetail::Automatic) const;
     private:
-        [[nodiscard]] bool drawGpu(const SceneFrame&, FloatPoint shift) const;
+        [[nodiscard]] bool drawGpu(const SceneFrame&, FloatPoint shift, ZoomDetail) const;
         [[nodiscard]] bool drawTransformed(const SceneFrame&, const Graphics::Matrix3x2& frameToPixels,
-            FloatPoint shift) const;
+            FloatPoint shift, ZoomDetail) const;
         // A band of rows of the kept pixels, from the first column drawn in it to the last.
         struct Band
         {

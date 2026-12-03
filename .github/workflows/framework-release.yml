@@ -1,0 +1,26 @@
+name: Framework release
+
+on:
+  push:
+    tags: ["ClaFi-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish framework source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat version.txt)
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $GITHUB_REF_NAME == "ClaFi-v$version" ]]; then
+            echo "::error::The tag must match the framework version in version.txt"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "ClaFi $version" \
+            --notes "ClaFi framework source for Windows and Linux. Applications can pin this tag to build against version $version." \
+            --latest=false

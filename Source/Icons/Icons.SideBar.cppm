@@ -54,7 +54,7 @@ namespace ClaFi::Icons::SideBar
         const FloatRect iconRect = pictureRect(event);
         RoundedRectangleParts parts;
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-        const float midPoint = iconRect.relativeX(0.66);
+        const float midPoint = iconRect.relativeX(0.66f);
         const float radius = event.scaleF(4.0f);
         parts.bounds = iconRect;
         event.canvas().fillRoundedRectangle(

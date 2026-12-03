@@ -1,0 +1,19 @@
+export module ClaFi.PathArt.HighWire.Walker;
+
+import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.Scene;
+import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.System.UiTypes;
+
+import ClaFi.StdLib;
+
+namespace ClaFi::PathArt::HighWire
+{
+    using namespace ::ClaFi::Graphics;
+
+    export void drawRooftopsIcon(Canvas&, const FloatRect& bounds);
+
+    export struct WireWalk;
+
+    export void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
+}

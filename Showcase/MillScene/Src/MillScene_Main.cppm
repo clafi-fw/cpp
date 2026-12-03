@@ -36,7 +36,6 @@ import ClaFi.Controls.Label;
 import ClaFi.Controls.Slider;
 import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.Button;
-import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.Menu;
 
 import ClaFi.Icons.DoorIcon;
@@ -89,7 +88,6 @@ namespace MillScene_App
     constexpr float k_sceneOptionsPadding{ 8.0f };
     constexpr float k_sceneOptionsGroupSpacing{ 12.0f };
     constexpr float k_pickerCaptionSpacing{ 4.0f }; // between a picker's caption and its options
-    constexpr float k_pickerSpacing{ 12.0f }; // between two controls standing side by side
     // A scene taken up fades in over the one before it, as long as a theme's crossfade.
     constexpr float k_sceneFadeSeconds{ 0.555f };
     // A theme is worn through a crossfade timed on the clock, so a render waits this long and
@@ -187,14 +185,15 @@ namespace MillScene_App
         PathArt::Scene* m_scene{ nullptr };
         FloatRect m_sceneBounds{}; // where the scene stands on the form
         FloatRect m_sceneRenderBounds{}; // the bounds the scene is drawn in
-        float m_sceneScale{ 1.0f }; // the render bounds' pixels to the panel's
+        FloatPoint m_sceneScale{ 1.0f, 1.0f }; // render pixels per panel unit on each axis
         bool m_pointerShowsHand{}; // where a drag from the pointer would move the view
         // Where the pointer stood at the last move of a drag that moves the view.
         std::optional<PointInForm> m_dragPos{};
+        std::size_t m_dragViewIndex{};
         bool m_pressBecameDrag{}; // it left the slack a click is allowed
         std::vector<DragStep> m_dragSteps{};
         FloatPoint m_glideSpeed{}; // pixels a second
-        float m_notchesToCome{};
+        std::map<std::size_t, float> m_pendingWheelNotches{};
         Diagnostic::TimePoint m_lastAdvance{ Diagnostic::Clock::now() };
     };
 
@@ -214,11 +213,6 @@ namespace MillScene_App
         {
             SingleSelectionStackView* lanes{ nullptr };
             std::vector<Control*> buttons{};
-        };
-        struct WeatherControls
-        {
-            ComboBox* particles;
-            ComboBox* lightning;
         };
     private:
         void paintScene(PaintEvent&);
@@ -258,7 +252,6 @@ namespace MillScene_App
         [[nodiscard]] Text lightningText(std::optional<bool> lightning) const;
         void applyWeather(const PathArt::SceneWeather&);
         void pickWeather(const PathArt::SceneWeather&);
-        void refreshWeatherControls();
         // A picker's current item and buttons, moved from the item at `previous` to `picked`.
         void showPick(const PickerLanes&, std::size_t previous, std::size_t picked);
         // The scene the look picker serves: the first that offers looks, none where none does.
@@ -278,12 +271,6 @@ namespace MillScene_App
         // previewing the scene it rests on. Where `closesOnDoubleClick`, a double click on a
         // tile closes the menu the tiles stand in.
         void buildSceneLanes(StackPanel& column, PickerLanes&, bool closesOnDoubleClick);
-        // Theme buttons in `column`, with a preview of the theme under the pointer.
-        void buildThemeLanes(StackPanel& column, PickerLanes&, Menu* sceneOptions = nullptr);
-        void buildWeatherControls(StackPanel& column, std::size_t sceneIndex);
-        [[nodiscard]] static StackPanel& addCaptionedColumn(StackPanel& column,
-            std::wstring_view caption);
-
         void restoreScene();
         void storeScene();
         void restoreSceneTheme();
@@ -309,12 +296,11 @@ namespace MillScene_App
         void buildSceneList(Menu& list);
         void showSceneOptionsMenu(SplitButton& button, std::size_t sceneIndex);
         void buildSceneOptions(Menu&, std::size_t sceneIndex);
-        // The list of the Theme line on the scene's context menu: a theme picker.
-        void buildThemeList(Menu& list);
+        void buildLookOptions(Menu&, std::size_t sceneIndex);
+        void buildThemeAndWeatherOptions(Menu&);
+        void buildWeatherControls(StackPanel& row);
         void buildSceneChoiceButtons(Menu&, std::size_t sceneIndex);
-        void addLocalThemeOptions(Menu&, std::size_t sceneIndex, std::size_t choiceIndex, StackPanel& buttonRow);
-        void buildWeatherList(Menu& list);
-        // The scenes, the themes where the scene offers them, and the full-screen toggle.
+        void addLocalThemeOptions(Menu&, std::size_t sceneIndex, std::size_t choiceIndex, StackPanel& group);
         void showSceneMenu(ContextPopupEvent&, Action& fullscreenToggle);
 
     private:
@@ -341,10 +327,8 @@ namespace MillScene_App
         // button it left as well as the one it took, and the stack is what the preview returns to.
         PickerLanes m_pageScenePicker{};
         PickerLanes m_menuScenePicker{}; // the one in the scene's context menu, while it is up
-        std::function<void()> m_refreshSceneMenu{};
+        MenuGroupItem* m_sceneOptionsLine{};
         std::optional<std::size_t> m_menuSceneOptionsPreview{};
-        std::vector<WeatherControls> m_weatherControls{};
-        PickerLanes m_menuThemePicker{}; // the one in the scene's context menu, while it is up
         // The chart draws the benchmark above; it wears the scene's own colors, which is why it
         // is held rather than added and forgotten.
         // When the readings last went to stderr. See traceMetrics.
@@ -388,14 +372,9 @@ namespace MillScene_App
         ) };
         std::vector<std::function<void()>> m_refreshCanvasChoices;
         float m_paneButtonHeight{ k_cameraButtonHeight };
-        StackPanel& m_infoBar{ m_scenePanel.createRightBar<StackPanel>(
-            Orientation::Vertical
-            ) };
-        // **The readings and the chart are one block, and the block holds the tooltip.** The bar
-        // around them is as tall as the panel, so a tooltip anchored to it would open at the
-        // frame's foot instead of under what it explains.
-        StackPanel& m_readoutBlock{ m_infoBar.add<StackPanel>(
-            Orientation::Vertical
+        // The tooltip is anchored to the readings and chart. The scene receives drags below them.
+        StackPanel& m_readoutBlock{ m_scenePanel.createRightBar<StackPanel>(
+            Orientation::Vertical, VerticalAlign::Top
         ) };
         using MetricsReadout = WithTextLayout<Label>;
         MetricsReadout& m_metricsReadout{ m_readoutBlock.add<MetricsReadout>(
@@ -526,12 +505,13 @@ void ScenePanel::showScene(PathArt::Scene& scene, const FloatRect& bounds,
         m_pressBecameDrag = false;
         m_dragSteps.clear();
         m_glideSpeed = {};
-        m_notchesToCome = 0.0f;
+        m_pendingWheelNotches.clear();
     }
     m_scene = &scene;
     m_sceneBounds = bounds;
     m_sceneRenderBounds = renderBounds;
-    m_sceneScale = bounds.width() > 0.0f ? renderBounds.width() / bounds.width() : 1.0f;
+    m_sceneScale = bounds.empty() ? FloatPoint{ 1.0f, 1.0f }
+        : FloatPoint{ renderBounds.width() / bounds.width(), renderBounds.height() / bounds.height() };
 }
 
 // A frame that comes late, after the window was hidden, moves the view as one of a tenth of a
@@ -546,18 +526,26 @@ void ScenePanel::advanceView()
         return;
     if (!m_dragPos && (m_glideSpeed.x != 0.0f || m_glideSpeed.y != 0.0f))
     {
-        m_scene->dragView(sceneMovement(m_glideSpeed * seconds), m_sceneRenderBounds);
+        m_scene->dragViewIn(m_dragViewIndex, sceneMovement(m_glideSpeed * seconds), m_sceneRenderBounds);
         m_glideSpeed = m_glideSpeed * std::exp(-seconds / k_glideSlowing);
         if (std::hypot(m_glideSpeed.x, m_glideSpeed.y) < k_glideStop)
             m_glideSpeed = {};
     }
-    if (m_notchesToCome != 0.0f)
+    for (auto it = m_pendingWheelNotches.begin(); it != m_pendingWheelNotches.end();)
     {
-        float notches = m_notchesToCome * (1.0f - std::exp(-seconds / k_notchEasing));
-        if (std::abs(m_notchesToCome - notches) < 0.002f)
-            notches = m_notchesToCome;
-        m_scene->scrollView(notches);
-        m_notchesToCome -= notches;
+        float& pending = it->second;
+        const float notches = pending * (1.0f - std::exp(-seconds / k_notchEasing));
+        if (std::abs(pending - notches) < 0.002f)
+        {
+            m_scene->scrollViewIn(it->first, pending);
+            it = m_pendingWheelNotches.erase(it);
+        }
+        else
+        {
+            m_scene->scrollViewIn(it->first, notches);
+            pending -= notches;
+            ++it;
+        }
     }
 }
 
@@ -587,10 +575,11 @@ void ScenePanel::nestedPressDown(PressDownEvent& event)
     if (event.control != this || !dragMovesViewFrom(pressPos))
         return;
     m_dragPos = pressPos;
+    m_dragViewIndex = m_scene->viewIndexAt(scenePoint(pressPos), m_sceneRenderBounds);
     m_pressBecameDrag = false;
     m_dragSteps.clear();
     m_glideSpeed = {};
-    m_scene->holdView(true);
+    m_scene->holdViewIn(m_dragViewIndex, true);
 }
 
 void ScenePanel::nestedDrag(DragEvent& event)
@@ -607,7 +596,7 @@ void ScenePanel::nestedDrag(DragEvent& event)
     m_dragPos = current;
     if (by.x != 0.0f || by.y != 0.0f)
     {
-        m_scene->dragView(sceneMovement(by), m_sceneRenderBounds);
+        m_scene->dragViewIn(m_dragViewIndex, sceneMovement(by), m_sceneRenderBounds);
         m_dragSteps.push_back({ .at = Diagnostic::Clock::now(), .by = by });
     }
     event.lockHoveredControl();
@@ -615,8 +604,7 @@ void ScenePanel::nestedDrag(DragEvent& event)
 }
 
 // **A press let go inside the click's slack is a click**, and the scene is told so, however the
-// pointer trembled. A drag glides on at the speed of its last moves, those within k_glideWindow of
-// the let-go; one held still before it is let go leaves none, and the scene is let go at 0.
+// pointer trembled. The last moves within k_glideWindow determine the release speed.
 void ScenePanel::nestedPressUp(PressUpEvent& event)
 {
     Panel::nestedPressUp(event);
@@ -641,15 +629,19 @@ void ScenePanel::nestedPressUp(PressUpEvent& event)
             firstAt = step.at;
     }
     m_dragSteps.clear();
+    FloatPoint releaseSpeed{};
     if (firstAt)
     {
         const float seconds = std::max(std::chrono::duration<float>(now - *firstAt).count(),
             1.0f / 120.0f);
-        m_glideSpeed = moved * (1.0f / seconds);
+        releaseSpeed = moved * (1.0f / seconds);
     }
-    if (std::hypot(m_glideSpeed.x, m_glideSpeed.y) < k_glideStop)
-        m_glideSpeed = {};
-    m_scene->letGoView(sceneMovement(m_glideSpeed), m_sceneRenderBounds);
+    if (std::hypot(releaseSpeed.x, releaseSpeed.y) < k_glideStop)
+    {
+        releaseSpeed = {};
+    }
+    m_glideSpeed = m_scene->usesViewInertia() ? releaseSpeed : FloatPoint{};
+    m_scene->letGoView(sceneMovement(releaseSpeed), m_sceneRenderBounds);
 }
 
 // **A double click on the panel where a drag moves the view is the scene's first**, after its
@@ -674,7 +666,15 @@ void ScenePanel::nestedMouseWheel(MouseWheelEvent& event)
         Panel::nestedMouseWheel(event);
         return;
     }
-    m_notchesToCome += event.delta;
+    const std::size_t viewIndex = m_scene->viewIndexAt(scenePoint(event.posOnForm), m_sceneRenderBounds);
+    if (m_scene->usesWheelEasing())
+    {
+        m_pendingWheelNotches[viewIndex] += event.delta;
+    }
+    else
+    {
+        m_scene->scrollViewIn(viewIndex, event.delta);
+    }
     event.handled = true;
 }
 
@@ -691,12 +691,12 @@ bool ScenePanel::dragMovesViewFrom(const PointInForm point) const
 FloatPoint ScenePanel::scenePoint(const PointInForm point) const
 {
     const FloatPoint local = { point.x - m_sceneBounds.left, point.y - m_sceneBounds.top };
-    return m_sceneRenderBounds.topLeft() + local * m_sceneScale;
+    return m_sceneRenderBounds.topLeft() + sceneMovement(local);
 }
 
 FloatPoint ScenePanel::sceneMovement(const FloatPoint movement) const
 {
-    return movement * m_sceneScale;
+    return { movement.x * m_sceneScale.x, movement.y * m_sceneScale.y };
 }
 
 void MillSceneForm::paintScene(PaintEvent& event)
@@ -1149,9 +1149,9 @@ void MillSceneForm::pickScene(const std::size_t index)
 
     showPick(m_pageScenePicker, previous, index);
     showPick(m_menuScenePicker, previous, index);
-    if (previous != index && m_refreshSceneMenu)
+    if (previous != index && m_sceneOptionsLine)
     {
-        m_refreshSceneMenu();
+        m_sceneOptionsLine->invalidateState(AnimationMode::Off);
     }
 }
 
@@ -1181,13 +1181,9 @@ void MillSceneForm::previewSceneTheme(const std::size_t index)
 
 void MillSceneForm::pickSceneTheme(const std::size_t index)
 {
-    const std::size_t previous = m_pickedTheme;
     m_pickedTheme = index;
     previewSceneTheme(index);
     storeSceneTheme();
-    refreshWeatherControls();
-
-    showPick(m_menuThemePicker, previous, index);
 }
 
 void MillSceneForm::applyWeather(const PathArt::SceneWeather& weather)
@@ -1212,7 +1208,6 @@ void MillSceneForm::pickWeather(const PathArt::SceneWeather& weather)
     }
     m_weather = weather;
     storeWeather();
-    refreshWeatherControls();
 }
 
 void MillSceneForm::showPick(const PickerLanes& picker, const std::size_t previous,
@@ -1242,7 +1237,7 @@ std::optional<std::size_t> MillSceneForm::sceneWithLooks()
 void MillSceneForm::previewLook(const std::size_t index)
 {
     const std::optional<std::size_t> scene = sceneWithLooks();
-    if (!scene)
+    if (!scene || sceneAt(*scene).look() == k_lookChoices[index].look)
         return;
     sceneAt(*scene).setLook(k_lookChoices[index].look);
     m_benchmark.reset();
@@ -1381,97 +1376,6 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, PickerLanes& scenePicker
         scenePicker.buttons.push_back(item);
     }
     lanes.setCurrentItem(scenePicker.buttons[m_pickedScene]);
-}
-
-void MillSceneForm::buildThemeLanes(StackPanel& column, PickerLanes& themePicker, Menu* sceneOptions)
-{
-    SingleSelectionStackView& lanes = column.add<SingleSelectionStackView>(
-        Orientation::VerticalWrap,
-        LaneSize{ k_themeLaneSize },
-        Spacing{ 0.0f },
-        VerticalAlign::Top
-    );
-
-    themePicker.lanes = &lanes;
-    // **What the pointer is on, which is not what the user has chosen.** A stack previewing what
-    // it is hovered over goes back to its **current item** when the pointer leaves it, so the
-    // pick is made that item below and the scene finds its own way home - see PreviewEvent.
-    lanes.setPreviewMode(PreviewMode::Hover);
-    lanes.onPreview([this](PreviewEvent& event) {
-        previewSceneTheme(event.item.tag().value);
-        });
-    // The popup takes the page with it when it closes, and the pointer may never have left
-    // the stack - so the scene is put back here rather than waiting for a leave that a closed
-    // window will not send.
-    lanes.onDestroy([this, &themePicker](DestroyEvent&) {
-        previewSceneTheme(m_pickedTheme);
-        themePicker.lanes = nullptr;
-        themePicker.buttons.clear();
-        });
-
-    themePicker.buttons.reserve(PathArt::Themes::allThemes.size());
-    std::size_t index = 0;
-    for (const PathArt::SceneTheme& theme : PathArt::Themes::allThemes)
-    {
-        ToolButton& item = lanes.add<ToolButton>(
-            Text{ theme.name },
-            Tag{ index },
-            MouseFocus::Self, // an item: the press that focuses it makes it current
-            ButtonViewMode::LeftIcon,
-            IconSize{ k_themeIconSize, k_themeIconSize },
-            // The pick wears the surface, the way the app button wears the open backstage.
-            ShowSelectionOnSurface::Yes
-        );
-        // The theme is read off the button's own tag, so one painter answers for all of them.
-        item.onDrawIcon([](DrawIconEvent& event) {
-            drawThemeIcon(event, event.tag().value);
-            });
-        item.onGetState([this, index](GetStateEvent& event) {
-            event.state.selected = m_pickedTheme == index;
-            });
-        const auto pick = [this, &themePicker, index, sceneOptions]() {
-            const std::size_t previous = m_pickedTheme;
-            pickSceneTheme(index);
-            if (sceneOptions)
-            {
-                showPick(themePicker, previous, index);
-            }
-        };
-        item.onClick([this, index, pick](ClickEvent& event) {
-            if (m_pickedTheme == index)
-            {
-                event.stopPropagation();
-                return;
-            }
-            pick();
-        });
-        if (sceneOptions)
-        {
-            pickOnRightClick(*sceneOptions, item, pick);
-        }
-        else
-        {
-            item.onDoubleClick([](DoubleClickEvent& event) {
-                event.closeForm();
-            });
-        }
-        themePicker.buttons.push_back(&item);
-        ++index;
-    }
-    // What a stack stands on is its current item, and that is where a preview returns.
-    lanes.setCurrentItem(*themePicker.buttons[m_pickedTheme]);
-
-}
-
-StackPanel& MillSceneForm::addCaptionedColumn(StackPanel& column,
-    const std::wstring_view caption)
-{
-    StackPanel& captionedColumn = column.add<StackPanel>(
-        Orientation::Vertical,
-        Spacing{ k_pickerCaptionSpacing }
-    );
-    captionedColumn.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption } });
-    return captionedColumn;
 }
 
 void MillSceneForm::restoreScene()
@@ -1660,24 +1564,25 @@ MillSceneForm::WindowReadings MillSceneForm::windowReadings() const
 Action& MillSceneForm::connectFullscreen()
 {
     Actions& formActions = form().actions();
+    const auto fullscreenCaption = [this]() {
+        return Text{ form().isFullscreen() ? L"Exit fullscreen" : L"Enter full screen" };
+    };
     Action& fullscreenToggle = formActions.add(
-        Text{ L"Full screen" },
+        fullscreenCaption(),
         Shortcut{ Keys::F11 },
         Action::OnDrawIcon{ drawFullscreenIcon },
-        Action::OnGetState{ [this](GetActionStateEvent& event) {
-            event.claim({ .selected = form().isFullscreen() });
-        } },
         // The form is named here: run from a menu line, the event's form is the menu.
         Action::OnClick{ [this](ActionClickEvent&) {
             toggleFullscreen(form());
         } }
     );
-    form().onFullscreenChange([this, &fullscreenToggle](FormFullscreenChangeEvent&) {
+    form().onFullscreenChange([this, &fullscreenToggle, fullscreenCaption](FormFullscreenChangeEvent&) {
         followFullscreen();
-        fullscreenToggle.invalidateState();
+        fullscreenToggle.text() = fullscreenCaption();
+        fullscreenToggle.invalidateText();
     });
     formActions.add(
-        Text{ L"Exit full screen" },
+        Text{ L"Exit fullscreen" },
         Shortcut{ Keys::Escape },
         Action::OnGetState{ [this](GetActionStateEvent& event) {
             event.claim({ .enabled = form().isFullscreen() });
@@ -1715,28 +1620,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
     // **The options open on the scene they are about**, and opening them picks it, as pressing
     // the tile's face does.
     pickScene(sceneIndex);
-    PickerLanes themePicker = {};
     Menu options{ button };
-    PathArt::Scene& scene = sceneAt(sceneIndex);
-    const auto pickSceneInMenu = [this, sceneIndex](ClickEvent& event) {
-        event.stopPropagation();
-        pickScene(sceneIndex);
-    };
-    if (scene.offersThemes())
-    {
-        options.setPadding(k_sceneOptionsPadding);
-        StackPanel& column = options.addControl<StackPanel>(
-            Orientation::Vertical,
-            Spacing{ k_sceneOptionsGroupSpacing }
-        );
-        buildThemeLanes(addCaptionedColumn(column, L"Theme"), themePicker, &options);
-        for (Control* themeButton : themePicker.buttons)
-        {
-            themeButton->onClick(pickSceneInMenu);
-        }
-        buildWeatherControls(addCaptionedColumn(column, L"Weather effects"), sceneIndex);
-        options.addSeparator();
-    }
     buildSceneOptions(options, sceneIndex);
 
     m_menuSceneOptionsPreview = sceneIndex;
@@ -1749,54 +1633,14 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
 void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneIndex)
 {
     PathArt::Scene& scene = sceneAt(sceneIndex);
-    const auto addOption = [this, &options, sceneIndex](Menu& list, Text text, const IndicatorStyle indicatorStyle,
-        const auto& getState, const auto& pick) -> MenuItem& {
-        MenuItem& item = list.add(
-            std::move(text),
-            IndicatorVisibility::Always,
-            indicatorStyle,
-            MenuItem::OnGetState{ getState },
-            MenuItem::OnClick{ [this, &options, sceneIndex, indicatorStyle, pick](ClickEvent& event) {
-                if (indicatorStyle == IndicatorStyle::Radio && event.control->state().selected)
-                {
-                    event.stopPropagation();
-                    return;
-                }
-                pickAndKeepMenuOpen(options, event, [&]() {
-                    pick();
-                    pickScene(sceneIndex);
-                });
-            } }
-        );
-        pickOnRightClick(options, item, pick);
-        return item;
-    };
-
+    if (scene.offersThemes())
+    {
+        buildThemeAndWeatherOptions(options);
+        options.addSeparator();
+    }
     if (sceneWithLooks() == sceneIndex)
     {
-        options.onClose([this](FormCloseEvent&) {
-            previewLook(m_pickedLook);
-        });
-        options.body().onHoverLeave([this](HoverLeaveEvent&) {
-            previewLook(m_pickedLook);
-        });
-        for (std::size_t lookIndex = 0; lookIndex != k_lookChoices.size(); ++lookIndex)
-        {
-            MenuItem& item = addOption(
-                options,
-                Text{ k_lookChoices[lookIndex].name },
-                IndicatorStyle::Radio,
-                [this, lookIndex](GetStateEvent& event) {
-                    event.state.selected = m_pickedLook == lookIndex;
-                },
-                [this, lookIndex]() {
-                    pickLook(lookIndex);
-                }
-            );
-            item.onHoverEnter([this, lookIndex](HoverEnterEvent&) {
-                previewLook(lookIndex);
-            });
-        }
+        buildLookOptions(options, sceneIndex);
         options.addSeparator();
     }
     buildSceneChoiceButtons(options, sceneIndex);
@@ -1811,30 +1655,21 @@ void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneInde
         {
             continue;
         }
-        MenuItem& item = addOption(options, Text{ switches[index] }, IndicatorStyle::Check,
-            [&scene, index](GetStateEvent& event) {
+        const auto toggle = [this, &scene, index]() {
+            toggleSceneSwitch(scene, index);
+        };
+        MenuItem& item = options.add(Text{ switches[index] }, IndicatorVisibility::Always, IndicatorStyle::Check,
+            MenuItem::OnGetState{ [&scene, index](GetStateEvent& event) {
                 event.state.selected = scene.isSwitchOn(index);
-            },
-            [this, &scene, index]() {
-                toggleSceneSwitch(scene, index);
-            });
+            } },
+            MenuItem::OnClick{ [this, &options, sceneIndex, toggle](ClickEvent& event) {
+                pickAndKeepMenuOpen(options, event, [&]() {
+                    toggle();
+                    pickScene(sceneIndex);
+                });
+            } });
+        pickOnRightClick(options, item, toggle);
         item.tooltipText() = TooltipText{ scene.switchTooltip(index) };
-    }
-}
-
-// A new theme pick closes the scene menu stack.
-void MillSceneForm::buildThemeList(Menu& list)
-{
-    StackPanel& column = list.addControl<StackPanel>(Orientation::Vertical);
-    buildThemeLanes(column, m_menuThemePicker);
-    for (Control* button : m_menuThemePicker.buttons)
-    {
-        button->onClick([&list](ClickEvent& event) {
-            list.closeOnCommand(event);
-        });
-        pickOnRightClick(list, *button, [this, index = button->tag().value]() {
-            pickSceneTheme(index);
-        });
     }
 }
 
@@ -1855,26 +1690,15 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
         [this](Menu& list) {
             buildSceneOptions(list, m_pickedScene);
         },
+        Text{ L"Scene options" },
+        MenuItem::OnGetState{ [this](GetStateEvent& stateEvent) {
+            stateEvent.state.enabled = sceneOffersOptions(m_pickedScene);
+        } },
         OnEvent{ [this](DrawIconEvent& iconEvent) {
             sceneAt(m_pickedScene).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
         } }
     );
-    MenuGroupItem& theme = menu.addGroup([this](Menu& list) {
-        buildThemeList(list);
-    }, Text{ L"Theme" });
-    MenuGroupItem& weather = menu.addGroup([this](Menu& list) {
-        buildWeatherList(list);
-    }, Text{ L"Weather effects" });
-    const ScopedPushPop<std::function<void()>> refreshWhileOpen{ m_refreshSceneMenu, [this, &sceneOptions, &theme, &weather]() {
-        const PathArt::Scene& scene = sceneAt(m_pickedScene);
-        const bool sharedThemes = scene.offersThemes();
-        theme.setVisible(sharedThemes);
-        weather.setVisible(sharedThemes);
-        sceneOptions.text() = Text{ scene.name(), L" options" };
-        sceneOptions.setVisible(!sharedThemes && sceneOffersOptions(m_pickedScene));
-        sceneOptions.invalidateFormAlign();
-    } };
-    m_refreshSceneMenu();
+    const ScopedPushPop<MenuGroupItem*> optionsWhileOpen{ m_sceneOptionsLine, &sceneOptions };
     if (appContext().gpuAvailable() || appContext().renderScale())
     {
         menu.addGroup([](Menu& list) {
@@ -1882,12 +1706,7 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
         }, Text{ L"Graphics" });
     }
     menu.addSeparator();
-    menu.add(
-        fullscreenToggle,
-        IndicatorVisibility::Always,
-        IndicatorStyle::Check,
-        ShowSelectionOnSurface::No
-    );
+    menu.add(fullscreenToggle);
     menu.addSeparator();
     menu.add(
         Text{ L"Exit ", appContext().appName() },

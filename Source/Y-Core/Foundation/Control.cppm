@@ -531,6 +531,7 @@ namespace ClaFi
         const Control& control;
         const float delta;
         bool handled{};
+        const PointInForm posOnForm{};
     };
 
     // A button went down on the control, before any click is settled.

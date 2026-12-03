@@ -1,0 +1,23 @@
+export module ClaFi.PathArt.HighWire.RoofSigns;
+
+import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.System.UiTypes;
+
+namespace ClaFi::PathArt::HighWire
+{
+    export struct RooftopNeonFace
+    {
+        FloatPoint leftEave;
+        FloatPoint rightEave;
+        float leftScale;
+        float rightScale;
+
+        [[nodiscard]] FloatPoint point(float along, float height) const;
+        [[nodiscard]] bool overlaps(const FloatRect& pane) const;
+    };
+
+    export RooftopNeonFace rooftopNeonFace(const Avenue&, const Building&);
+
+    export void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, Color metal, int buildingIndex);
+}

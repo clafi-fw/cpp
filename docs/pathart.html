@@ -149,6 +149,10 @@
             a bilinear layer keeps its first prepared drawing in a device bitmap. Later frames
             place that bitmap with the layer's transform. A change of size, prepared pixel mapping,
             or device causes the layer to rebuild.</p>
+            <p>For a temporary zoom, pass <code>SceneLayer::ZoomDetail::Prepared</code> as the
+            third argument to <code>draw()</code> on a bilinear layer. It scales the prepared
+            pixels when the transform permits, including down to half size.
+            The default, <code>ZoomDetail::Automatic</code>, draws more detail at larger scales.</p>
 
             <h2 id="theme">Scene themes</h2>
             <p><code>Scene::offersThemes()</code> reports whether a scene uses
@@ -261,11 +265,11 @@ scene.wearTheme(themeIndex);</code></pre>
             the shell they exchange flashes, then swim home to the others' greeting. The family
             drifts together before the story begins again.
             <code>--scene Balloons</code> follows hot-air balloons over a valley at daybreak.</p>
-            <p>Right-click the canvas to open the current scene's options. For example,
-            <strong>Earth options</strong> opens the globe's looks. Mill and Chase have separate
-            <strong>Theme</strong> and <strong>Weather effects</strong> submenus.</p>
+            <p>Right-click the canvas and open <strong>Scene options</strong>. For Earth, this opens
+            the globe's looks. For Mill and Chase, the theme swatches appear above the
+            <strong>Particles</strong> and <strong>Lightning</strong> combo boxes. The line is disabled for scenes without options.</p>
             <p><code>--scene "High Wire"</code> opens a city avenue at sunset. Open
-            <strong>High Wire options</strong> in the canvas context menu or the dropdown on the scene tile.
+            <strong>Scene options</strong> in the canvas context menu or the dropdown on the High Wire tile.
             Under <strong>Theme</strong>, hover over <strong>Sunset</strong> or
             <strong>Night</strong> to preview it on both cameras. Click to save the theme, or move away
             to return to the current pick. To open or render the night view from the command line,
@@ -274,15 +278,24 @@ scene.wearTheme(themeIndex);</code></pre>
             gives a closer view of pedestrians and traffic at the crosswalk. The top row of the scene
             options has three camera buttons, <strong>She</strong>, <strong>They</strong>, and
             <strong>Both</strong>, beside the two theme buttons, <strong>Sunset</strong> and <strong>Night</strong>.
-            You can also switch cameras with the button at the upper left of the canvas. The rooftop view zooms toward
-            the crosswalk as the street camera fades in. Switching back reverses both effects together.
+            You can also switch cameras with the button at the upper left of the canvas. The street view
+            slides up from below the rooftops. Switching back slides the rooftops down into view.
             On the rooftops the button shows
             <strong>They</strong> beneath two pedestrians on glowing crosswalk stripes. At street level it
             shows <strong>She</strong> beneath the tightrope walker. Double-clicking the camera button switches views once.
-            Select <strong>Both</strong> in the menu or check it beneath the canvas button to watch the walker above the street at the same
-            instant. Each view has a button in its upper-left corner. <strong>She</strong> shows the
+            Select <strong>Both</strong> in the menu or check it beneath the canvas button to stop the slide
+            halfway. Each half shows its camera's full vertical view and twice the width of the
+            single-camera shot. Opening either camera zooms into the center of its wide image as the pane grows.
+            Each view has a button in its upper-left corner. <strong>She</strong> shows the
             tightrope walker and <strong>They</strong> shows the pedestrians on the crosswalk.
             Click either button to open that view full size, or clear the checkbox to return to your previous camera.
+            Drag across the canvas to turn the camera left, right, up, or down. That camera's sway
+            pauses while you hold it. When you release, the turn stops and sway resumes from the
+            same position. Roll the wheel forward to ease in or backward to ease out.
+            In <strong>Both</strong>, the drag turns the pane where you pressed, and the wheel zooms
+            the pane under the pointer. Each camera keeps
+            its framing when opened full size. With settings storage enabled, MillScene restores both
+            framings the next time it opens.
             In the <strong>Camera sway</strong> row below the divider, choose Off for a steady view
             or Low, Medium, or High for increasing camera
             motion. The default is Medium.</p>
@@ -298,10 +311,19 @@ scene.wearTheme(themeIndex);</code></pre>
             Set <code>SceneChoice::combinedViewSwitch</code> to the index in <code>Scene::switches()</code>
             that shows both views. MillScene adds it as the last tool button in the group. Selecting
             either single view must turn that switch off in <code>chooseOption()</code>.</p>
+            <p>For a scene with multiple interactive views, return a stable index from
+            <code>Scene::viewIndexAt(point, bounds)</code> and handle <code>holdViewIn()</code>, <code>dragViewIn()</code>, and
+            <code>scrollViewIn()</code> for that index. MillScene keeps the index from the press
+            through the drag and any glide. Each wheel event supplies its own
+            <code>MouseWheelEvent::posOnForm</code>, which MillScene converts to scene coordinates.
+            By default, MillScene continues a released drag and eases wheel motion for each view.
+            Return <code>false</code> from <code>usesViewInertia()</code> to stop the drag on release.
+            Wheel easing follows that setting unless the scene overrides <code>usesWheelEasing()</code>.
+            Single-view scenes can implement <code>dragView()</code> and <code>scrollView()</code>.</p>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>. Override <code>Scene::showsSwitchOnCanvas(index)</code>
             to offer the switch as a checkbox beneath the canvas choices.</p>
-            <p>The weather settings apply to both the Mill and the Chase. In Weather effects,
+            <p>The weather settings apply to both Mill and Chase. In <strong>Scene options</strong>,
             Particles and Lightning each have a Theme default entry that shows the selected theme's
             value. For a thunderstorm at night, choose the Calm Night theme, set Particles to Rain,
             and set Lightning to On.</p>

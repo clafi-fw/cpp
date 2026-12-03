@@ -15,6 +15,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.Divider;
 
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
@@ -66,12 +67,26 @@ namespace ClaFi
         void nestedPressUp(PressUpEvent&) override;
     };
 
+    class SettingsChoiceRow : public SingleSelectionStackView
+    {
+    public:
+        explicit SettingsChoiceRow(const CreateParams&);
+    public:
+        void followSelection();
+    protected:
+        void focusChanged() override;
+    };
+
     // The backend and CPU render scale rows shared by Settings and graphics menus. See Application
     export class GraphicsSettings : public StackPanel
     {
     public:
         explicit GraphicsSettings(const CreateParams&, AppMenuPage* anchors = nullptr);
+    protected:
+        void nestedKeyDown(KeyDownEvent&) override;
     private:
+        SettingsChoiceRow& m_backendRow;
+        SettingsChoiceRow& m_renderScaleRow;
         ScopedEventConnection m_backendSwitchConnection{};
         ScopedEventConnection m_renderScaleConnection{};
     };
@@ -100,9 +115,7 @@ namespace ClaFi
         StackPanel& m_themeRow;
         Label& m_themeCaption;
         ThemePick& m_themePick;
-        ToolButton& m_autoButton;
-        ToolButton& m_darkButton;
-        ToolButton& m_lightButton;
+        SettingsChoiceRow& m_colorModes;
         // The size everything is drawn at, as one row: what it is, the slot that moves it, and
         // what it stands at.
         StackPanel& m_scaleRow;
@@ -117,6 +130,7 @@ namespace ClaFi
         StackPanel& m_footer;
         Controls::Divider& m_footerDivider;
         CheckBox& m_keepSettings;
+        ScopedEventConnection m_colorModeConnection{};
         // Re-reads m_keepSettings where the folder comes or goes from another page.
         ScopedEventConnection m_configFolderConnection{};
     };

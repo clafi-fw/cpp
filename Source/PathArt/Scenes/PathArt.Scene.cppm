@@ -163,6 +163,10 @@ namespace ClaFi::PathArt
         [[nodiscard]] virtual std::span<const SceneGesture> gestures() const { return {}; }
         // Whether the scene answers a drag and the wheel by moving its view. See PathArt
         [[nodiscard]] virtual bool offersView() const { return false; }
+        // Whether the host continues a released drag. See PathArt#scene-usesviewinertia
+        [[nodiscard]] virtual bool usesViewInertia() const { return true; }
+        // Whether the host spreads each wheel notch across frames. See PathArt#scene-useswheeleasing
+        [[nodiscard]] virtual bool usesWheelEasing() const { return usesViewInertia(); }
         // Whether a drag from the point, in the coordinates of bounds, moves the view. See PathArt
         [[nodiscard]] virtual bool dragMovesViewFrom(FloatPoint, const FloatRect&) const
         {
@@ -172,8 +176,13 @@ namespace ClaFi::PathArt
         virtual void dragView(FloatPoint, const FloatRect&) {}
         // Moves the view by wheel notches, counted as MouseWheelEvent counts them.
         virtual void scrollView(float) {}
+        // The view under the pointer. Its index stays valid through a drag or wheel gesture.
+        [[nodiscard]] virtual std::size_t viewIndexAt(FloatPoint, const FloatRect&) const { return 0; }
+        virtual void dragViewIn(std::size_t, FloatPoint by, const FloatRect& bounds) { dragView(by, bounds); }
+        virtual void scrollViewIn(std::size_t, float notches) { scrollView(notches); }
         // A press holds the view (true); letGoView or clickView ends the hold. See PathArt
         virtual void holdView(bool) {}
+        virtual void holdViewIn(std::size_t, bool held) { holdView(held); }
         // Lets go of the view at the pointer's speed, 0 where it stood still. See PathArt
         virtual void letGoView(FloatPoint, const FloatRect&) {}
         // Lets go of the view after a click, by default as a still let-go. See PathArt

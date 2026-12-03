@@ -1,0 +1,275 @@
+export module ClaFi.PathArt.HighWire.Avenue;
+
+import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
+import ClaFi.Core.System.UiTypes;
+
+import ClaFi.StdLib;
+
+namespace ClaFi::PathArt::HighWire
+{
+    using namespace ::ClaFi::Graphics;
+
+    // Scales the camera's drift and roll over the animation cycle.
+    export enum class CameraSway
+    {
+        Off,
+        Low,
+        Medium,
+        High
+    };
+
+    export constexpr auto enumNames(CameraSway)
+    {
+        return std::array<std::wstring_view, 4>{ L"Off", L"Low", L"Medium", L"High" };
+    }
+
+    // Both viewpoints follow the same street layout and animation clock.
+    export enum class CameraPosition
+    {
+        Rooftops,
+        TheAvenue
+    };
+
+    export constexpr auto enumNames(CameraPosition)
+    {
+        return std::array<std::wstring_view, 2>{ L"She", L"They" };
+    }
+
+    // The sky and city lighting share this palette in both viewpoints.
+    export enum class HighWireTheme
+    {
+        Sunset,
+        Night
+    };
+
+    export constexpr auto enumNames(HighWireTheme)
+    {
+        return std::array<std::wstring_view, 2>{ L"Sunset", L"Night" };
+    }
+
+    export inline constexpr float k_viewFraction{ .70f };
+    export inline constexpr float k_sunRadius{ 34 };
+    export inline constexpr std::array<float, 5> k_buildingDepths{ 0.0f, 0.16f, 0.36f, 0.67f, 1.12f };
+    export inline constexpr auto k_buildingLayerEdges = [] {
+        std::array<float, k_buildingDepths.size() + 1> edges{};
+        for (std::size_t layer = 1; layer < k_buildingDepths.size(); ++layer)
+        {
+            edges[layer] = std::midpoint(k_buildingDepths[layer - 1], k_buildingDepths[layer]);
+        }
+        edges.back() = std::numeric_limits<float>::infinity();
+        return edges;
+    }();
+
+    export inline constexpr float k_horizonParallax{ 0.36f };
+    export inline constexpr float k_tunnelDepth{ k_buildingLayerEdges[1] };
+
+    // The street camera's ground band, from the frame's bottom edge to its horizon, in road
+    // half-widths.
+    export inline constexpr float k_streetGroundBand{ .85f };
+    export inline constexpr float k_shopDoorStart{ .39f };
+    export inline constexpr float k_shopDoorEnd{ .54f };
+    export inline constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
+    export inline constexpr float k_shopSignProjection{ 13 };
+
+    // A lit window's halo, as a share of the window's shorter side.
+    export inline constexpr float k_windowGlowShare{ .26f };
+    export inline constexpr float k_windowGlowOpacity{ .50f };
+    export inline constexpr float k_shopWindowGlowOpacity{ .30f };
+    export inline constexpr float k_atticHeight{ 9 };
+    export inline constexpr float k_riverReflection{ .84f };
+    export inline constexpr Color k_cityShadow{ 0xFF1D192A };
+    export inline constexpr float k_chimneyHeight{ 17 };
+    inline constexpr float k_tvAntennaHalfSpan{ 15 };
+    export inline constexpr float k_cellTowerHeight{ 75 };
+    export inline constexpr std::size_t k_cellTowerLayer{ 3 };
+    inline constexpr int k_cellTowerBuilding{ 6 };
+    export inline constexpr int k_lowRoofBuilding{ k_cellTowerBuilding + 1 };
+    export inline constexpr int k_cafeRooftopBuilding{ 4 };
+    inline constexpr int k_opticianRooftopBuilding{ 63 };
+    export inline constexpr int k_iceCreamRooftopBuilding{ 66 };
+    export inline constexpr int k_musicRooftopBuilding{ 65 };
+    export inline constexpr float k_rooftopSignHeight{ 50 };
+    export inline constexpr int k_antennaBirdBuilding{ 68 };
+    export inline constexpr int k_grayCatBuilding{ 69 };
+    export inline constexpr float k_dormerHalfWidth{ 4 };
+    export inline constexpr float k_tunnelDarkY{ -36 };
+
+    // Where the tunnel's shade stops being solid, as a share of the tunnel's depth.
+    export inline constexpr float k_tunnelShadeSolidShare{ .36f };
+
+    export constexpr float avenueShadeAtDepth(const float depth, const float distantShade = 0.0f)
+    {
+        return std::lerp(distantShade, .57f, smoothStep(.16f, .50f, depth));
+    }
+
+    export float maxCameraTravel(FloatPoint size);
+
+    export FloatRect cameraBounds(const FloatRect& viewport);
+
+    export struct CameraPose
+    {
+        FloatPoint aim;
+        FloatPoint travel;
+        float roll;
+    };
+
+    export CameraPose cameraPose(const FloatRect& viewport, float cycle, CameraSway sway);
+
+    struct AvenueCamera
+    {
+        float advance;
+
+        [[nodiscard]] constexpr float projectDepth(float depth) const;
+    };
+
+    export constexpr Color ambientColor(const HighWireTheme theme, const Color color)
+    {
+        if (theme == HighWireTheme::Sunset)
+        {
+            return color;
+        }
+        return {
+            static_cast<ColorByte>((color.red + color.blue) / 6),
+            static_cast<ColorByte>((3 * color.green + color.blue) / 8),
+            static_cast<ColorByte>((color.red + 4 * color.blue) / 6),
+            color.alpha
+        };
+    }
+
+    export struct Avenue
+    {
+        SceneFrame frame;
+        HighWireTheme theme;
+        FloatRect sceneryBounds;
+        float halfWidth;
+        float height;
+        float horizon;
+        float cameraDrop;
+        AvenueCamera camera;
+        float roadHalfWidth;
+        float scale;
+        float walkHalfWidth{ halfWidth };
+        float pavementGradientBottom{ sceneryBounds.bottom };
+
+        [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
+        [[nodiscard]] float tunnelBackDepth() const;
+        [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
+    };
+
+    export Avenue avenueIn(const SceneFrame& frame, CameraPosition position, HighWireTheme theme,
+        float horizontalCoverage = 1.0f);
+
+    export void addQuad(PixelPath& path, FloatPoint a, FloatPoint b, FloatPoint c,
+        FloatPoint d);
+
+    export FloatPoint sunPosition(const Avenue&);
+
+    export struct ShadowRay
+    {
+        float reachPerHeight;
+        float sideways;
+    };
+
+    export ShadowRay shadowRay(const Avenue&, float casterX, FloatPoint sunOffset);
+
+    export struct Building
+    {
+        int side;
+        int index;
+        float back;
+        float front;
+        float curb;
+        float roof;
+        float faceWidth;
+        bool hasCellTower;
+        bool hasTvAntenna;
+
+        [[nodiscard]] constexpr FloatPoint wallPoint(const Avenue&, float depth, float elevation, float setback = 0.0f) const;
+    };
+
+    export constexpr bool hasRooftopNeon(const int index)
+    {
+        return index == k_cafeRooftopBuilding || index == k_opticianRooftopBuilding
+            || index == k_iceCreamRooftopBuilding || index == k_musicRooftopBuilding;
+    }
+
+    float buildingRoofElevation(int index);
+
+    export constexpr float tvAntennaHeight(const int buildingIndex)
+    {
+        return buildingIndex == k_antennaBirdBuilding ? 48.0f : 28.0f;
+    }
+
+    constexpr float AvenueCamera::projectDepth(const float depth) const
+    {
+        if (advance == 0 || depth <= k_tunnelDepth)
+        {
+            return depth;
+        }
+        // Depth is inverse distance. Match the fixed bridge backdrop at the tunnel mouth.
+        // The near plane bounds geometry that already extends beyond the viewport.
+        constexpr float k_nearPlaneDistance{ .20f };
+        const float distance = std::max(1 / depth - advance, k_nearPlaneDistance);
+        return (1 - advance * k_tunnelDepth) / distance;
+    }
+
+    constexpr FloatPoint Building::wallPoint(const Avenue& avenue, const float depth, const float elevation, const float setback) const
+    {
+        const float scale = avenue.camera.projectDepth(depth);
+        return { side * (curb + setback) * scale, avenue.horizon + elevation * scale };
+    }
+
+    export void forEachBuilding(const Avenue& avenue, const float farDepth, const float nearDepth,
+        const auto& visit)
+    {
+        const float railwayBack = avenue.tunnelBackDepth();
+        constexpr float k_lotSpacing{ 1.045f };
+        constexpr float k_railwayFront{ k_tunnelDepth * k_lotSpacing };
+        for (const int side : { -1, 1 })
+        {
+            const float sideLimit = side < 0 ? -avenue.sceneryBounds.left : avenue.sceneryBounds.right;
+            float back = side < 0 ? 0.06f : 0.07f;
+            const float rowLimit = std::min(sideLimit, avenue.halfWidth);
+            for (int i = 0; back * avenue.roadHalfWidth < rowLimit; ++i)
+            {
+                const int index = i + (side + 1) * 31;
+                const float front = back * (1.24f + 0.32f * pseudoRandom(index, 3));
+                const float wallBack = front <= railwayBack ? back : std::max(back, k_railwayFront);
+                const float depth = std::midpoint(wallBack, front);
+                if (depth >= nearDepth)
+                {
+                    break;
+                }
+                if (depth >= farDepth && wallBack < front)
+                {
+                    const Building building = {
+                        .side = side,
+                        .index = index,
+                        .back = wallBack,
+                        .front = front,
+                        .curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6)),
+                        .roof = buildingRoofElevation(index) - avenue.cameraDrop,
+                        .faceWidth = 125 + 80 * pseudoRandom(index, 11),
+                        .hasCellTower = index == k_cellTowerBuilding,
+                        .hasTvAntenna = index == k_cellTowerBuilding || index == k_grayCatBuilding
+                            || (index != k_lowRoofBuilding && pseudoRandom(index, 150) < .40f)
+                    };
+                    // Projecting signs and rooftop fixtures can enter the frame before the walls.
+                    const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight
+                        : hasRooftopNeon(index) ? k_rooftopSignHeight
+                        : building.hasTvAntenna ? k_atticHeight + tvAntennaHeight(index) : k_chimneyHeight;
+                    const float overhang = std::max(k_shopSignProjection + 12,
+                        building.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
+                    const float backScale = avenue.camera.projectDepth(wallBack);
+                    if (backScale * (building.curb - overhang) <= sideLimit
+                        && avenue.horizon + backScale * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
+                    {
+                        visit(building);
+                    }
+                }
+                back = front * k_lotSpacing;
+            }
+        }
+    }
+}

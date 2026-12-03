@@ -145,10 +145,10 @@ namespace ClaFi::PathArt
         m_kept = true;
     }
 
-    void SceneLayer::draw(const SceneFrame& frame, const FloatPoint shift) const
+    void SceneLayer::draw(const SceneFrame& frame, const FloatPoint shift, const ZoomDetail zoomDetail) const
     {
         if (m_gpuPrepared && frame.canvas.backend()->type() == BackendType::Direct2D
-            && FloatPoint{ frame.width, frame.height } == m_frameSize && drawGpu(frame, shift))
+            && FloatPoint{ frame.width, frame.height } == m_frameSize && drawGpu(frame, shift, zoomDetail))
         {
             return;
         }
@@ -167,7 +167,7 @@ namespace ClaFi::PathArt
             && (m_sampling == Sampling::Bilinear || (offset.x == std::round(offset.x) && offset.y == std::round(offset.y)));
         if (!fits)
         {
-            if (sameFrame && m_sampling == Sampling::Bilinear && drawTransformed(frame, frameToPixels, shift))
+            if (sameFrame && m_sampling == Sampling::Bilinear && drawTransformed(frame, frameToPixels, shift, zoomDetail))
                 return;
             const bool shifted = shift.x != 0.0f || shift.y != 0.0f;
             m_drawing(shifted ? frame.within(Matrix3x2::Translation(shift)) : frame);
@@ -253,7 +253,7 @@ namespace ClaFi::PathArt
         frame.canvas.drawPixelViews(views);
     }
 
-    bool SceneLayer::drawGpu(const SceneFrame& frame, const FloatPoint shift) const
+    bool SceneLayer::drawGpu(const SceneFrame& frame, const FloatPoint shift, const ZoomDetail zoomDetail) const
     {
         const Matrix3x2& transform = frame.canvas.transform();
         if (transform.a != m_sceneToPixels.a || transform.d != m_sceneToPixels.d
@@ -269,7 +269,7 @@ namespace ClaFi::PathArt
         Matrix3x2 scale = Matrix3x2::Scale(m_sceneToPixels.a, m_sceneToPixels.d);
         FloatPoint end = scale.transform(m_frameSize) + offset;
         const Matrix3x2 layerToCanvas = frame.toCanvas * Matrix3x2::Translation(shift);
-        const bool closeup = layerToCanvas.getScaleFactor() > 1.6f;
+        const bool closeup = zoomDetail == ZoomDetail::Automatic && layerToCanvas.getScaleFactor() > 1.6f;
         IBackend::CachedDrawing& drawing = closeup ? m_gpuCloseup : m_gpuDrawing;
         if (closeup)
         {
@@ -319,29 +319,33 @@ namespace ClaFi::PathArt
         return drawing && drawing(backend, placement);
     }
 
-    bool SceneLayer::drawTransformed(const SceneFrame& frame, const Matrix3x2& moved, const FloatPoint shift) const
+    bool SceneLayer::drawTransformed(const SceneFrame& frame, const Matrix3x2& moved, const FloatPoint shift,
+        const ZoomDetail zoomDetail) const
     {
         const Matrix3x2& kept = m_sceneToPixels;
         const float keptArea = kept.a * kept.d - kept.b * kept.c;
         if (keptArea == 0)
             return false;
         const Matrix3x2 pixelToScene{ kept.d / keptArea, -kept.b / keptArea, -kept.c / keptArea, kept.a / keptArea };
-        Matrix3x2 placement = moved * pixelToScene
-            * Matrix3x2::Scale(1.0f / m_resolution, 1.0f / m_resolution);
-        // Sample the kept pixels for a modest camera zoom. Redraw larger magnifications at their full detail.
+        const Matrix3x2 devicePlacement = moved * pixelToScene;
+        Matrix3x2 placement = devicePlacement * Matrix3x2::Scale(1.0f / m_resolution);
         const float scaleSquared = placement.a * placement.a + placement.b * placement.b;
-        if (placement.a < .995f || scaleSquared < .999998f || scaleSquared > k_maxCachedZoom * k_maxCachedZoom
-            || std::abs(placement.b) > .1f * placement.a
-            || std::abs(placement.c + placement.b) > .05f * placement.a
-            || std::abs(placement.d - placement.a) > .05f * placement.a)
+        const float areaScale = placement.a * placement.d - placement.b * placement.c;
+        // Bound each inverse sampling step to 2.5 source pixels, including in a zoomed-out pane.
+        const float largestAxis = std::max({ placement.a, std::abs(placement.b), std::abs(placement.c), placement.d });
+        if (placement.a <= 0 || placement.d <= 0 || areaScale < .4f * largestAxis
+            || (zoomDetail == ZoomDetail::Automatic && (placement.a < .995f
+                || scaleSquared < .999998f || scaleSquared > k_maxCachedZoom * k_maxCachedZoom
+                || std::abs(placement.b) > .1f * placement.a
+                || std::abs(placement.c + placement.b) > .05f * placement.a
+                || std::abs(placement.d - placement.a) > .05f * placement.a)))
         {
             return false;
         }
 
-        const FloatPoint translation = moved.transform(shift) - placement.transformVector({ kept.e, kept.f });
+        const FloatPoint translation = moved.transform(shift) - devicePlacement.transformVector({ kept.e, kept.f });
         placement.e = translation.x;
         placement.f = translation.y;
-        const float areaScale = placement.a * placement.d - placement.b * placement.c;
         const Matrix3x2 inverse = Matrix3x2{ placement.d / areaScale, -placement.b / areaScale,
             -placement.c / areaScale, placement.a / areaScale }
             * Matrix3x2::Translation(-translation.x, -translation.y);
@@ -358,7 +362,7 @@ namespace ClaFi::PathArt
         for (const Band& band : m_bands)
         {
             const FloatPoint half{ .5f * (band.pixels.width() - 1), .5f * (band.pixels.height() - 1) };
-            const FloatPoint center = placement.transform(band.at + half - FloatPoint{ .5f, .5f });
+            const FloatPoint center = placement.transform(band.at * m_resolution + half - FloatPoint{ .5f, .5f });
             const FloatPoint extent{ placement.a * half.x + std::abs(placement.c) * half.y,
                 std::abs(placement.b) * half.x + placement.d * half.y };
             const FloatRect bounds{ center.x - extent.x, center.y - extent.y,
@@ -384,7 +388,7 @@ namespace ClaFi::PathArt
             {
                 IntRect area = areas[i];
                 if (area.intersectWith(rows))
-                    compositeTransformedBand(m_bands[i].pixels, m_bands[i].at, target, area, inverse);
+                    compositeTransformedBand(m_bands[i].pixels, m_bands[i].at * m_resolution, target, area, inverse);
             }
         });
         backend.commitStagingView(target);
@@ -590,8 +594,8 @@ namespace ClaFi::PathArt
             constexpr std::int64_t unit{ 1LL << 24 };
             const auto stepX = std::llround(static_cast<double>(inverse.a) * unit);
             const auto stepY = std::llround(static_cast<double>(inverse.b) * unit);
-            const auto xOffset = static_cast<std::int64_t>(area.left) * stepX - static_cast<std::int64_t>(at.x) * unit;
-            const auto yOffset = static_cast<std::int64_t>(area.left) * stepY - static_cast<std::int64_t>(at.y) * unit;
+            const auto xOffset = static_cast<std::int64_t>(area.left) * stepX - std::llround(static_cast<double>(at.x) * unit);
+            const auto yOffset = static_cast<std::int64_t>(area.left) * stepY - std::llround(static_cast<double>(at.y) * unit);
             const auto limitX = static_cast<std::uint64_t>(source.width() - 1) * unit;
             const auto limitY = static_cast<std::uint64_t>(source.height() - 1) * unit;
             const __m256i lanes = _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7);
