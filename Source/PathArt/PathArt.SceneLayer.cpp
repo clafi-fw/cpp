@@ -330,12 +330,15 @@ namespace ClaFi::PathArt
         const Matrix3x2 devicePlacement = moved * pixelToScene;
         Matrix3x2 placement = devicePlacement * Matrix3x2::Scale(1.0f / m_resolution);
         const float scaleSquared = placement.a * placement.a + placement.b * placement.b;
-        // A prepared image can fit a half-height pane, including the slight skew from camera sway.
-        if (placement.a < .49f || (zoomDetail == ZoomDetail::Automatic
-            && (placement.a < .995f || scaleSquared < .999998f || scaleSquared > k_maxCachedZoom * k_maxCachedZoom))
-            || std::abs(placement.b) > .1f * placement.a
-            || std::abs(placement.c + placement.b) > .05f * placement.a
-            || std::abs(placement.d - placement.a) > .05f * placement.a)
+        const float areaScale = placement.a * placement.d - placement.b * placement.c;
+        // Bound each inverse sampling step to 2.5 source pixels, including in a zoomed-out pane.
+        const float largestAxis = std::max({ placement.a, std::abs(placement.b), std::abs(placement.c), placement.d });
+        if (placement.a <= 0 || placement.d <= 0 || areaScale < .4f * largestAxis
+            || (zoomDetail == ZoomDetail::Automatic && (placement.a < .995f
+                || scaleSquared < .999998f || scaleSquared > k_maxCachedZoom * k_maxCachedZoom
+                || std::abs(placement.b) > .1f * placement.a
+                || std::abs(placement.c + placement.b) > .05f * placement.a
+                || std::abs(placement.d - placement.a) > .05f * placement.a)))
         {
             return false;
         }
@@ -343,7 +346,6 @@ namespace ClaFi::PathArt
         const FloatPoint translation = moved.transform(shift) - devicePlacement.transformVector({ kept.e, kept.f });
         placement.e = translation.x;
         placement.f = translation.y;
-        const float areaScale = placement.a * placement.d - placement.b * placement.c;
         const Matrix3x2 inverse = Matrix3x2{ placement.d / areaScale, -placement.b / areaScale,
             -placement.c / areaScale, placement.a / areaScale }
             * Matrix3x2::Translation(-translation.x, -translation.y);

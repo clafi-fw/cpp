@@ -75,8 +75,42 @@ namespace ClaFi::PathArt
         constexpr std::wstring_view k_themeNode{ L"Theme" };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
         constexpr std::wstring_view k_cameraPositionNode{ L"CameraPosition" };
+        constexpr std::wstring_view k_cameraAimXNode{ L"CameraAimX" };
+        constexpr std::wstring_view k_cameraAimYNode{ L"CameraAimY" };
+        constexpr std::wstring_view k_cameraZoomNode{ L"CameraZoom" };
+        constexpr std::wstring_view k_streetCameraNode{ L"StreetCamera" };
+        constexpr std::array k_gestures{
+            SceneGesture{ L"Drag", L"to turn the camera" },
+            SceneGesture{ L"Mouse wheel", L"to zoom in and out" }
+        };
 
         constexpr float k_wideCameraCoverage{ 2.0f };
+        constexpr float k_minZoom{ .9f };
+        constexpr float k_maxZoom{ 3.0f };
+
+        FloatPoint limitedCameraAim(const FloatPoint aim, const float zoom)
+        {
+            const float extra = .45f * (1 - 1 / zoom);
+            const FloatPoint limit = { .18f + extra, .11f + extra };
+            return { std::isfinite(aim.x) ? std::clamp(aim.x, -limit.x, limit.x) : 0.0f,
+                std::isfinite(aim.y) ? std::clamp(aim.y, -limit.y, limit.y) : 0.0f };
+        }
+
+        Matrix3x2 cameraTurn(const FloatPoint aim, const FloatRect& bounds)
+        {
+            const FloatPoint shift = { aim.x * bounds.width(), aim.y * bounds.height() };
+            const float focalLength = std::max(bounds.width(), bounds.height());
+            const FloatPoint slope = shift * (1 / focalLength);
+            const float horizontal = std::hypot(1.0f, slope.x);
+            const float distance = std::hypot(horizontal, slope.y);
+            // Project the turned camera's right and down axes at the center of the painted view.
+            const Matrix3x2 axes{
+                .a = 1 / (horizontal * distance),
+                .b = -slope.x * slope.y / (horizontal * distance * distance),
+                .d = horizontal / (distance * distance)
+            };
+            return axes * Matrix3x2::Translation(shift);
+        }
 
         FloatRect wideCameraBounds(const FloatRect& bounds)
         {
@@ -173,6 +207,21 @@ namespace ClaFi::PathArt
                          : drawCityLayer<draw, CameraPosition::TheAvenue, HighWireTheme::Sunset>);
             return SceneLayer{ drawing, SceneLayer::Sampling::Bilinear, resolution };
         }
+    }
+
+    void HighWireScene::CameraFraming::store(Dom::Section& view) const
+    {
+        (view / k_cameraAimXNode).set(aim.x);
+        (view / k_cameraAimYNode).set(aim.y);
+        (view / k_cameraZoomNode).set(zoom);
+    }
+
+    HighWireScene::CameraFraming HighWireScene::CameraFraming::restored(const Dom::Section& view)
+    {
+        const float storedZoom = (view / k_cameraZoomNode).get<float>();
+        const float zoom = std::isfinite(storedZoom) ? std::clamp(storedZoom, k_minZoom, k_maxZoom) : 1.0f;
+        const FloatPoint aim = { (view / k_cameraAimXNode).get<float>(), (view / k_cameraAimYNode).get<float>() };
+        return { limitedCameraAim(aim, zoom), zoom };
     }
 
     struct HighWireScene::AnimationFrame
@@ -311,12 +360,26 @@ namespace ClaFi::PathArt
             divider = std::clamp((pixel - transform.f) / transform.d, bounds.top, bounds.bottom);
             dividerHalfHeight = 1.0f / transform.d;
         }
+        m_rooftopHeightShare = (divider - bounds.top) / bounds.height();
         AnimationFrame animation{
             .time = time,
             .cycle = fractionalPart(time.cycleTime),
             .signal = streetTimeAt(time, k_signalCycleSeconds),
             .sidewalkCycle = streetTimeAt(time, k_sidewalkCycleSeconds).cycleTime
         };
+        for (std::size_t i{}; i < m_swayPhases.size(); ++i)
+        {
+            SwayPhase& sway = m_swayPhases[i];
+            if (m_heldView == i)
+            {
+                // Keep the last visible pose and resume from it when the press ends.
+                sway.offset = sway.cycle - animation.cycle;
+            }
+            else
+            {
+                sway.cycle = fractionalPart(animation.cycle + sway.offset);
+            }
+        }
         forEachCamera([&](CityLayers& city) {
             const bool street = city.position == CameraPosition::TheAvenue;
             const FloatRect pane = street ? FloatRect{ bounds.left, divider, bounds.right, bounds.bottom }
@@ -386,8 +449,7 @@ namespace ClaFi::PathArt
         SceneFrame view = SceneFrame::FromBounds(canvas, cameraBounds(wide));
         // The entire image height fits a half pane. A smaller pane slides that wide shot out of view.
         const bool streetView = city.position == CameraPosition::TheAvenue;
-        const float visibleShare = streetView ? m_cameraProgress : 1 - m_cameraProgress;
-        const float scale = std::max(visibleShare, 1 / k_wideCameraCoverage);
+        const float scale = cameraPaneScale(city.position);
         const FloatPoint cropSize = pane.dimensions() * (1 / scale);
         const FloatPoint cropOrigin = {
             wide.centerX() - cropSize.x * .5f,
@@ -395,10 +457,14 @@ namespace ClaFi::PathArt
         };
         view.toCanvas = Matrix3x2::Translation(pane.topLeft()) * Matrix3x2::Scale(scale)
             * Matrix3x2::Translation(-cropOrigin.x, -cropOrigin.y) * view.toCanvas;
-        const CameraPose camera = cameraPose(bounds, cycle, m_cameraSway);
+        const auto viewIndex = static_cast<std::size_t>(city.position);
+        const CameraPose camera = cameraPose(bounds, m_swayPhases[viewIndex].cycle, m_cameraSway);
+        const CameraFraming& framing = m_cameraFramings[viewIndex];
         const FloatPoint center{ view.width * .5f, view.height * .5f };
-        const SceneFrame frame = view.within(Matrix3x2::Translation(center + camera.aim)
-            * Matrix3x2::Rotation(camera.roll) * Matrix3x2::Translation(-center.x, -center.y));
+        const SceneFrame frame = view.within(Matrix3x2::Translation(center)
+            * Matrix3x2::Scale(framing.zoom) * cameraTurn(framing.aim, bounds)
+            * Matrix3x2::Translation(camera.aim) * Matrix3x2::Rotation(camera.roll)
+            * Matrix3x2::Translation(-center.x, -center.y));
         const FloatPoint citySway = camera.travel * .5f;
         const Avenue street = avenueIn(frame, city.position, m_theme, k_wideCameraCoverage);
         if (m_theme == HighWireTheme::Night)
@@ -576,6 +642,12 @@ namespace ClaFi::PathArt
         }
     }
 
+    float HighWireScene::cameraPaneScale(const CameraPosition position) const
+    {
+        const float share = position == CameraPosition::TheAvenue ? m_cameraProgress : 1 - m_cameraProgress;
+        return std::max(share, 1 / k_wideCameraCoverage);
+    }
+
     void HighWireScene::setCameraView(const CameraPosition position, const bool split)
     {
         if (m_cameraPosition == position && m_splitView == split)
@@ -598,6 +670,7 @@ namespace ClaFi::PathArt
     void HighWireScene::settleCameraSlide()
     {
         m_cameraProgress = cameraSlideTarget();
+        m_rooftopHeightShare = 1 - m_cameraProgress;
         m_slideVelocity = 0;
         m_warmCameraLayers = false;
     }
@@ -639,12 +712,77 @@ namespace ClaFi::PathArt
         setCameraView(m_cameraPosition, on);
     }
 
+    std::span<const SceneGesture> HighWireScene::gestures() const
+    {
+        return k_gestures;
+    }
+
+    void HighWireScene::holdView(const bool held)
+    {
+        holdViewIn(static_cast<std::size_t>(m_cameraPosition), held);
+    }
+
+    void HighWireScene::holdViewIn(const std::size_t viewIndex, const bool held)
+    {
+        if (held)
+            m_heldView = viewIndex;
+        else
+            m_heldView.reset();
+    }
+
+    void HighWireScene::letGoView(FloatPoint, const FloatRect&)
+    {
+        m_heldView.reset();
+    }
+
+    void HighWireScene::dragView(const FloatPoint by, const FloatRect& bounds)
+    {
+        dragViewIn(static_cast<std::size_t>(m_cameraPosition), by, bounds);
+    }
+
+    void HighWireScene::scrollView(const float notches)
+    {
+        scrollViewIn(static_cast<std::size_t>(m_cameraPosition), notches);
+    }
+
+    std::size_t HighWireScene::viewIndexAt(const FloatPoint point, const FloatRect& bounds) const
+    {
+        const float divider = std::lerp(bounds.top, bounds.bottom, m_rooftopHeightShare);
+        const bool street = m_rooftopHeightShare == 0 || (m_rooftopHeightShare < 1 && point.y >= divider);
+        return static_cast<std::size_t>(street ? CameraPosition::TheAvenue : CameraPosition::Rooftops);
+    }
+
+    void HighWireScene::dragViewIn(const std::size_t viewIndex, const FloatPoint by, const FloatRect& bounds)
+    {
+        if (bounds.empty())
+        {
+            return;
+        }
+        CameraFraming& framing = m_cameraFramings.at(viewIndex);
+        const float scale = framing.zoom * cameraPaneScale(static_cast<CameraPosition>(viewIndex));
+        const FloatPoint delta = { by.x / (scale * bounds.width()), by.y / (scale * bounds.height()) };
+        framing.aim = limitedCameraAim(framing.aim + delta, framing.zoom);
+    }
+
+    void HighWireScene::scrollViewIn(const std::size_t viewIndex, const float notches)
+    {
+        constexpr float k_zoomPerNotch{ 1.18f };
+        CameraFraming& framing = m_cameraFramings.at(viewIndex);
+        framing.zoom = std::clamp(framing.zoom * std::pow(k_zoomPerNotch, notches), k_minZoom, k_maxZoom);
+        framing.aim = limitedCameraAim(framing.aim, framing.zoom);
+    }
+
     void HighWireScene::storeView(Dom::Section& view) const
     {
         (view / k_themeNode).set(m_savedTheme);
         (view / k_cameraSwayNode).set(m_cameraSway);
         (view / k_cameraPositionNode).set(m_cameraPosition);
         (view / k_splitViewNode).set(m_splitView);
+        const auto& [rooftops, street] = m_cameraFramings;
+        rooftops.store(view);
+        // A zero street zoom inherits the rooftop framing, including in files with one shared camera.
+        const CameraFraming storedStreet = street == rooftops ? CameraFraming{ .zoom = 0.0f } : street;
+        storedStreet.store(view.childSection(k_streetCameraNode));
     }
 
     void HighWireScene::restoreView(const Dom::Section& view)
@@ -654,6 +792,12 @@ namespace ClaFi::PathArt
         m_cameraSway = (view / k_cameraSwayNode).get<CameraSway>();
         m_cameraPosition = (view / k_cameraPositionNode).get<CameraPosition>();
         m_splitView = (view / k_splitViewNode).get<bool>();
+        auto& [rooftops, street] = m_cameraFramings;
+        rooftops = CameraFraming::restored(view);
+        const Dom::Section& streetView = view.childSection(k_streetCameraNode);
+        street = (streetView / k_cameraZoomNode).get<float>() == 0 ? rooftops : CameraFraming::restored(streetView);
+        m_swayPhases = {};
+        m_heldView.reset();
         settleCameraSlide();
         m_lastCameraFrame.reset();
     }
@@ -665,7 +809,15 @@ namespace ClaFi::PathArt
             Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway },
             Dom::Dt::Value{ k_cameraPositionNode, CameraPosition::Rooftops },
             Dom::Dt::Value{ k_splitViewNode, false },
-            Dom::Dt::Value{ k_themeNode, HighWireTheme::Sunset }
+            Dom::Dt::Value{ k_themeNode, HighWireTheme::Sunset },
+            Dom::Dt::Value{ k_cameraAimXNode, 0.0f },
+            Dom::Dt::Value{ k_cameraAimYNode, 0.0f },
+            Dom::Dt::Value{ k_cameraZoomNode, 1.0f },
+            Dom::Dt::Section{ k_streetCameraNode,
+                Dom::Dt::Value{ k_cameraAimXNode, 0.0f },
+                Dom::Dt::Value{ k_cameraAimYNode, 0.0f },
+                Dom::Dt::Value{ k_cameraZoomNode, 0.0f }
+            }
         };
     }
 }

@@ -150,6 +150,7 @@ namespace ClaFi::PathArt::HighWire
         float roadHalfWidth;
         float scale;
         float walkHalfWidth{ halfWidth };
+        float pavementGradientBottom{ sceneryBounds.bottom };
 
         [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
         [[nodiscard]] float tunnelBackDepth() const;

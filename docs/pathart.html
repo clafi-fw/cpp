@@ -289,6 +289,13 @@ scene.wearTheme(themeIndex);</code></pre>
             Each view has a button in its upper-left corner. <strong>She</strong> shows the
             tightrope walker and <strong>They</strong> shows the pedestrians on the crosswalk.
             Click either button to open that view full size, or clear the checkbox to return to your previous camera.
+            Drag across the canvas to turn the camera left, right, up, or down. That camera's sway
+            pauses while you hold it. When you release, the turn stops and sway resumes from the
+            same position. Roll the wheel forward to ease in or backward to ease out.
+            In <strong>Both</strong>, the drag turns the pane where you pressed, and the wheel zooms
+            the pane under the pointer. Each camera keeps
+            its framing when opened full size. With settings storage enabled, MillScene restores both
+            framings the next time it opens.
             In the <strong>Camera sway</strong> row below the divider, choose Off for a steady view
             or Low, Medium, or High for increasing camera
             motion. The default is Medium.</p>
@@ -304,6 +311,15 @@ scene.wearTheme(themeIndex);</code></pre>
             Set <code>SceneChoice::combinedViewSwitch</code> to the index in <code>Scene::switches()</code>
             that shows both views. MillScene adds it as the last tool button in the group. Selecting
             either single view must turn that switch off in <code>chooseOption()</code>.</p>
+            <p>For a scene with multiple interactive views, return a stable index from
+            <code>Scene::viewIndexAt(point, bounds)</code> and handle <code>holdViewIn()</code>, <code>dragViewIn()</code>, and
+            <code>scrollViewIn()</code> for that index. MillScene keeps the index from the press
+            through the drag and any glide. Each wheel event supplies its own
+            <code>MouseWheelEvent::posOnForm</code>, which MillScene converts to scene coordinates.
+            By default, MillScene continues a released drag and eases wheel motion for each view.
+            Return <code>false</code> from <code>usesViewInertia()</code> to stop the drag on release.
+            Wheel easing follows that setting unless the scene overrides <code>usesWheelEasing()</code>.
+            Single-view scenes can implement <code>dragView()</code> and <code>scrollView()</code>.</p>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>. Override <code>Scene::showsSwitchOnCanvas(index)</code>
             to offer the switch as a checkbox beneath the canvas choices.</p>

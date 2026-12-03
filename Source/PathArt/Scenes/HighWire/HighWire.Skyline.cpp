@@ -409,7 +409,7 @@ namespace ClaFi::PathArt::HighWire
     void drawNightSky(const Avenue& avenue, const float cycleTime)
     {
         const FloatRect bounds{ -avenue.halfWidth, 0, avenue.halfWidth, avenue.height };
-        fillBox(avenue.frame, bounds, LinearGradient{ { 0, 0 }, { 0, avenue.height }, {
+        fillBox(avenue.frame, avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, avenue.height }, {
             { 0, 0xFF0B1028 }, { .22f, 0xFF172346 }, { .45f, 0xFF334972 },
             { .65f, 0xFF667493 }, { 1, 0xFF252E49 }
         } });
@@ -430,7 +430,6 @@ namespace ClaFi::PathArt::HighWire
     void drawSky(const Avenue& avenue)
     {
         const SceneFrame& sky = avenue.frame;
-        const float width = avenue.halfWidth;
         const float height = avenue.height;
         const FloatPoint sun = sunPosition(avenue);
         if (avenue.theme == HighWireTheme::Night)
@@ -440,7 +439,7 @@ namespace ClaFi::PathArt::HighWire
         }
         else
         {
-            fillBox(sky, { -width, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
+            fillBox(sky, avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
                 { 0, 0xFF966F80 }, { 0.19f, 0xFFEAA289 }, { 0.405f, 0xFFFFCA88 },
                 { 0.55f, 0xFFF8A665 }, { 0.70f, 0xFFC98A79 }, { 1, 0xFF665261 }
             } });

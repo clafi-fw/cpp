@@ -12,7 +12,8 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    constexpr float k_cameraMargin{ 1.0f / 32 };
+    // Both panes need scenery beyond the widest lens, including room for camera sway.
+    constexpr FloatPoint k_cameraMargin{ .15f, .24f };
 
     float maxCameraTravel(const FloatPoint size)
     {
@@ -21,7 +22,7 @@ namespace ClaFi::PathArt::HighWire
 
     FloatRect cameraBounds(const FloatRect& viewport)
     {
-        return viewport.inflated(viewport.width() * k_cameraMargin, viewport.height() * k_cameraMargin);
+        return viewport.inflated(viewport.width() * k_cameraMargin.x, viewport.height() * k_cameraMargin.y);
     }
 
     CameraPose cameraPose(const FloatRect& viewport, const float cycle, const CameraSway sway)
@@ -65,7 +66,7 @@ namespace ClaFi::PathArt::HighWire
     LinearGradient Avenue::pavementGradient(const Color farColor, const Color nearColor) const
     {
         return LinearGradient::Simple({ 0, std::lerp(horizon, height, k_tunnelDepth) },
-            { 0, sceneryBounds.bottom }, ambientColor(theme, farColor), ambientColor(theme, nearColor));
+            { 0, pavementGradientBottom }, ambientColor(theme, farColor), ambientColor(theme, nearColor));
     }
 
     Avenue avenueIn(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
@@ -73,8 +74,8 @@ namespace ClaFi::PathArt::HighWire
     {
         constexpr float k_rooftopViewTop{ .115f };
         // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
-        const float viewportWidth = frame.width / (1 + 2 * k_cameraMargin);
-        const float viewportHeight = frame.height / (1 + 2 * k_cameraMargin);
+        const float viewportWidth = frame.width / (1 + 2 * k_cameraMargin.x);
+        const float viewportHeight = frame.height / (1 + 2 * k_cameraMargin.y);
         // Extra scenery on the sides shares the lens and street layout of the single-camera view.
         const float singleWidth = viewportWidth / std::max(horizontalCoverage, 1.0f);
         const float scale = std::min(singleWidth / 510, viewportHeight / 670);
@@ -103,12 +104,13 @@ namespace ClaFi::PathArt::HighWire
         }
         // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
         const FloatRect sceneryBounds = cameraBounds(viewport).inflated(1 / sceneScale);
-        const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * k_cameraMargin, viewportHeight * k_cameraMargin)
+        const float pavementGradientBottom = viewport.bottom + viewport.height() / 32 + 1 / sceneScale;
+        const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * k_cameraMargin.x, viewportHeight * k_cameraMargin.y)
             * Matrix3x2::Scale(sceneScale)
             * Matrix3x2::Translation(-viewport.left, -viewport.top);
         return {
             frame.within(view), theme, sceneryBounds, width * 0.5f, height, horizon, cameraDrop, camera,
-            roadHalfWidth, sceneScale, layoutWidth * .5f
+            roadHalfWidth, sceneScale, layoutWidth * .5f, pavementGradientBottom
         };
     }
 

@@ -1215,14 +1215,14 @@ namespace ClaFi
         mouseWheelOrHwheel(pt, wheelDelta, true);
     }
 
-    void FormBase::mouseWheelOrHwheel(PointInForm, const float wheelDelta, bool h)
+    void FormBase::mouseWheelOrHwheel(const PointInForm pt, const float wheelDelta, bool h)
     {
         Tooltip::handleUserInput();
         Input::mouseActed(m_appContext);
         Control* control = Input::hoveredControl();
         if (!control)
             return;
-        MouseWheelEvent event{ *this, *control, wheelDelta };
+        MouseWheelEvent event{ .form = *this, .control = *control, .delta = wheelDelta, .posOnForm = pt };
         while (control && !event.handled)
         {
             if (h)
@@ -1231,7 +1231,6 @@ namespace ClaFi
                 control->nestedMouseWheel(event);
             control = control->parent();
         };
-        //handleMouseMove(pt, false);
     }
 
     // Walked from the hovered control, as the wheel is. The next step is read before the handler
