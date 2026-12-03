@@ -280,6 +280,7 @@ scene.wearTheme(themeIndex);</code></pre>
             <strong>Both</strong>, beside the two theme buttons, <strong>Sunset</strong> and <strong>Night</strong>.
             Check <strong>Follow her</strong> beneath the camera buttons to pan with the tightrope walker.
             It follows her in <strong>She</strong> and in the rooftop pane of <strong>Both</strong>.
+            The camera leaves more of the wire ahead of her and shifts the framing as she reverses direction.
             Clearing it restores the rooftop framing you set with drag and zoom.
             You can also switch cameras with the button at the upper left of the canvas. The street view
             slides up from below the rooftops. Switching back slides the rooftops down into view.
@@ -316,6 +317,11 @@ scene.wearTheme(themeIndex);</code></pre>
             either single view must turn that switch off in <code>chooseOption()</code>.
             Set <code>SceneChoice::checkboxSwitch</code> to a switch index to place its checkbox
             directly beneath the choice's buttons.</p>
+            <p>For a custom High Wire camera, <code>walkerCameraTargetXAt()</code> takes the lead
+            distance in avenue coordinates. A positive distance places the target ahead of the walker.
+            When reserving extra scenery, pass the same <code>sideMargin</code> to <code>cameraBounds()</code>,
+            <code>avenueIn()</code> and <code>streetLayerFrame()</code>. It is a fraction of the viewport
+            width reserved on each side.</p>
             <p>For a scene with multiple interactive views, return a stable index from
             <code>Scene::viewIndexAt(point, bounds)</code> and handle <code>holdViewIn()</code>, <code>dragViewIn()</code>, and
             <code>scrollViewIn()</code> for that index. MillScene keeps the index from the press

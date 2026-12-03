@@ -13,16 +13,16 @@ namespace ClaFi::PathArt::HighWire
     using namespace ::ClaFi::Graphics;
 
     // Both panes need scenery beyond the widest lens, including room for camera sway.
-    constexpr FloatPoint k_cameraMargin{ .15f, .24f };
+    constexpr float k_verticalCameraMargin{ .24f };
 
     float maxCameraTravel(const FloatPoint size)
     {
         return std::midpoint(std::min(.009f * size.x, .018f * size.y), .006f * std::min(size.x, size.y));
     }
 
-    FloatRect cameraBounds(const FloatRect& viewport)
+    FloatRect cameraBounds(const FloatRect& viewport, const float sideMargin)
     {
-        return viewport.inflated(viewport.width() * k_cameraMargin.x, viewport.height() * k_cameraMargin.y);
+        return viewport.inflated(viewport.width() * sideMargin, viewport.height() * k_verticalCameraMargin);
     }
 
     CameraPose cameraPose(const FloatRect& viewport, const float cycle, const CameraSway sway)
@@ -70,12 +70,12 @@ namespace ClaFi::PathArt::HighWire
     }
 
     Avenue avenueIn(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
-        const float horizontalCoverage)
+        const float horizontalCoverage, const float sideMargin)
     {
         constexpr float k_rooftopViewTop{ .115f };
         // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
-        const float viewportWidth = frame.width / (1 + 2 * k_cameraMargin.x);
-        const float viewportHeight = frame.height / (1 + 2 * k_cameraMargin.y);
+        const float viewportWidth = frame.width / (1 + 2 * sideMargin);
+        const float viewportHeight = frame.height / (1 + 2 * k_verticalCameraMargin);
         // Extra scenery on the sides shares the lens and street layout of the single-camera view.
         const float singleWidth = viewportWidth / std::max(horizontalCoverage, 1.0f);
         const float scale = std::min(singleWidth / 510, viewportHeight / 670);
@@ -103,9 +103,9 @@ namespace ClaFi::PathArt::HighWire
             viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);
         }
         // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
-        const FloatRect sceneryBounds = cameraBounds(viewport).inflated(1 / sceneScale);
+        const FloatRect sceneryBounds = cameraBounds(viewport, sideMargin).inflated(1 / sceneScale);
         const float pavementGradientBottom = viewport.bottom + viewport.height() / 32 + 1 / sceneScale;
-        const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * k_cameraMargin.x, viewportHeight * k_cameraMargin.y)
+        const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * sideMargin, viewportHeight * k_verticalCameraMargin)
             * Matrix3x2::Scale(sceneScale)
             * Matrix3x2::Translation(-viewport.left, -viewport.top);
         return {

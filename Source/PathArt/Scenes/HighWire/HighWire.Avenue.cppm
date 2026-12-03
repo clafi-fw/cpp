@@ -105,7 +105,8 @@ namespace ClaFi::PathArt::HighWire
 
     export float maxCameraTravel(FloatPoint size);
 
-    export FloatRect cameraBounds(const FloatRect& viewport);
+    export inline constexpr float k_cameraSideMargin{ .15f };
+    export FloatRect cameraBounds(const FloatRect& viewport, float sideMargin = k_cameraSideMargin);
 
     export struct CameraPose
     {
@@ -158,7 +159,7 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export Avenue avenueIn(const SceneFrame& frame, CameraPosition position, HighWireTheme theme,
-        float horizontalCoverage = 1.0f);
+        float horizontalCoverage = 1.0f, float sideMargin = k_cameraSideMargin);
 
     export void addQuad(PixelPath& path, FloatPoint a, FloatPoint b, FloatPoint c,
         FloatPoint d);
