@@ -702,6 +702,13 @@
             of its own, answered on the UI thread through a <code>UiTimer</code>. A fetch cancels its request and
             joins its thread in its destructor, and the context is destroyed before the platform, so the timer the
             fetch stops during destruction is stopped while the timer manager still exists.</p>
+            <p>Window applications check at startup when the user has enabled automatic checks.
+            Set <code>ApplicationProperties::checkForUpdatesAtStartup</code> to <code>false</code> to
+            choose the start point. Call <code>updateCheck().startIfDue()</code> there. ClaFi records
+            the attempt before sending the request, so the 24-hour interval also covers failures,
+            interrupted requests and simultaneous launches. The manual button calls <code>start()</code>
+            and can retry immediately. The application config holds consent.
+            <code>UpdateSource::historyFile</code> names the history file in the same folder.</p>
             <p>A <code>FormContext</code> holds a <code>const Platform&amp;</code> and returns the one thing a
             control requests from the platform directly, the clipboard, as <code>clipboard()</code>. The returned
             reference is not <code>const</code>: the clipboard is the process's state rather than the context's,

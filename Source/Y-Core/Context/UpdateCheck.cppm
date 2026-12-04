@@ -17,6 +17,7 @@ namespace ClaFi
     {
         std::wstring_view repository{}; // owner/name, as the repository's address spells it
         std::wstring_view tagPrefix{}; // what a release's tag holds ahead of its version
+        std::wstring_view historyFile{ L"UpdateCheck.cfg" }; // relative to the config folder
     };
 
     // What the update check has found out so far.
@@ -57,9 +58,9 @@ namespace ClaFi
         [[nodiscard]] bool available() const;
         [[nodiscard]] const std::wstring& failure() const { return m_failure; }
         [[nodiscard]] UpdateState state() const { return m_state; }
-        // The newest published version as its tag spells it - empty unless the state is Newer.
+        // A known newer version stays available while a later request runs or fails.
         [[nodiscard]] std::wstring_view newerVersion() const { return m_newerVersion; }
-        // The page of the newest release - empty unless the state is Newer.
+        // The release page for newerVersion, empty until a newer release is known.
         [[nodiscard]] std::wstring releaseAddress() const;
         // When the last answer arrived, in this run or an earlier one - none until one has.
         [[nodiscard]] AnswerTime answeredAt() const { return m_answeredAt; }
@@ -68,10 +69,10 @@ namespace ClaFi
         // Writes automatic into the section keepIn took, where it took one.
         void setAutomatic(bool enabled);
         // Takes the answer the section holds and keeps every later one there. See Context
-        void keepIn(Dom::Section&);
+        void keepIn(Dom::Section&, const std::filesystem::path& historyPath = {});
         // Asks, unless the question is out already. See Context
         void start();
-        // Calls start where automatic is on and no answer arrived in the last 24 hours. See Context
+        // Starts an opted-in check at most once in 24 hours, including failed attempts. See Context
         void startIfDue();
     private:
         // Where the tags starting with the prefix are listed.
@@ -92,6 +93,8 @@ namespace ClaFi
         UpdateState m_state{ UpdateState::Unchecked };
         std::wstring m_newerVersion{};
         AnswerTime m_answeredAt{};
+        AnswerTime m_attemptedAt{};
+        std::filesystem::path m_historyPath{};
         std::unique_ptr<WebFetch> m_fetch{};
         // Where the last answer is kept - the section keepIn took, null until then.
         Dom::Section* m_record{ nullptr };

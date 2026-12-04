@@ -1,5 +1,16 @@
+module;
+#include <cstdio>
+#ifdef _WIN32
+#include <share.h>
+#else
+#include <sys/file.h>
+#include <unistd.h>
+#endif
+
 module ClaFi.Core.Context.UpdateCheck;
 
+import ClaFi.Dom.Formats.ClaFi;
+import ClaFi.Core.DomEngine_Document;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.DomEngine_Dt;
@@ -43,6 +54,7 @@ namespace ClaFi
             constexpr std::wstring_view AnsweredAt = L"AnsweredAt";
             constexpr std::wstring_view NewestVersion = L"NewestVersion";
             constexpr std::wstring_view Automatic = L"Automatic";
+            constexpr std::wstring_view AttemptedAt = L"AttemptedAt";
         }
 
         // The least time from the last answer to the question startIfDue asks.
@@ -52,6 +64,20 @@ namespace ClaFi
         constexpr std::wstring_view k_apiAddress{ L"https://api.github.com/repos/" };
         constexpr std::wstring_view k_siteAddress{ L"https://github.com/" };
         constexpr int k_statusOk{ 200 };
+
+        struct UpdateHistory
+        {
+            Dom::Section record{};
+            RecordNode& attemptedAt{ record.addValue(RecordNodes::AttemptedAt, std::wstring{}) };
+            RecordNode& answeredAt{ record.addValue(RecordNodes::AnsweredAt, std::wstring{}) };
+            RecordNode& newestVersion{ record.addValue(RecordNodes::NewestVersion, std::wstring{}) };
+
+            [[nodiscard]] bool read(const std::filesystem::path& path);
+            [[nodiscard]] bool write(const std::filesystem::path& path) const;
+        };
+
+        using FileLock = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
+        [[nodiscard]] FileLock lockHistory(const std::filesystem::path& path);
     }
 
     // UpdateCheckEvent
@@ -89,7 +115,7 @@ namespace ClaFi
 
     std::wstring UpdateCheck::releaseAddress() const
     {
-        if (m_state != UpdateState::Newer)
+        if (m_newerVersion.empty())
             return {};
         std::wstring address{ k_siteAddress };
         address += m_source.repository;
@@ -115,14 +141,22 @@ namespace ClaFi
 
     // **The section's own change is what a stored answer arrives on.** The config is read after the
     // context is built, inside one transaction, so the section is told once with both values in.
-    void UpdateCheck::keepIn(Dom::Section& record)
+    void UpdateCheck::keepIn(Dom::Section& record, const std::filesystem::path& historyPath)
     {
         m_record = &record;
+        m_historyPath = historyPath;
         m_recordConnection = ScopedEventConnection{ record.connectEvent(
             [this](Dom::NestedChangeEvent&) {
                 takeRecord();
             }) };
         takeRecord();
+        UpdateHistory history;
+        if (!m_historyPath.empty() && history.read(m_historyPath))
+        {
+            const AnswerTime answeredAt = parseUtcSpelling(history.answeredAt.get());
+            if (answeredAt && answeredAt > m_answeredAt)
+                takeAnswer(*answeredAt, history.newestVersion.get());
+        }
     }
 
     // **Not from inside an UpdateCheckEvent handler**: the fetch replaced here may be the one whose
@@ -139,15 +173,30 @@ namespace ClaFi
         setState(UpdateState::Checking);
     }
 
-    // **The time is the last answer's**, and a failure stores none, so the next start asks again.
     void UpdateCheck::startIfDue()
     {
-        if (!automatic())
+        if (!automatic() || !available() || m_state == UpdateState::Checking)
             return;
-        const std::chrono::sys_seconds now =
-            std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        if (m_answeredAt && now - m_answeredAt.value() < k_automaticInterval)
+        const auto now = std::chrono::system_clock::now();
+        const auto recent = [now](const AnswerTime time) {
+            return time && *time > now - k_automaticInterval;
+        };
+        if (recent(m_answeredAt) || recent(m_attemptedAt))
             return;
+        const std::chrono::sys_seconds attemptedAt = std::chrono::ceil<std::chrono::seconds>(now);
+        if (!m_historyPath.empty())
+        {
+            // Reserve before the fetch. Other processes and interrupted requests share the interval.
+            const FileLock lock = lockHistory(m_historyPath);
+            UpdateHistory history;
+            if (!lock || !history.read(m_historyPath) || recent(parseUtcSpelling(history.attemptedAt.get()))
+                || recent(parseUtcSpelling(history.answeredAt.get())))
+                return;
+            history.attemptedAt.set(utcSpelling(attemptedAt));
+            if (!history.write(m_historyPath))
+                return;
+        }
+        m_attemptedAt = attemptedAt;
         start();
     }
 
@@ -203,6 +252,17 @@ namespace ClaFi
     void UpdateCheck::storeAnswer(const std::chrono::sys_seconds answeredAt,
         const std::wstring_view newestVersion)
     {
+        if (!m_historyPath.empty())
+        {
+            const FileLock lock = lockHistory(m_historyPath);
+            UpdateHistory history;
+            if (lock && history.read(m_historyPath) && parseUtcSpelling(history.answeredAt.get()) <= answeredAt)
+            {
+                history.answeredAt.set(utcSpelling(answeredAt));
+                history.newestVersion.set(std::wstring{ newestVersion });
+                (void)history.write(m_historyPath);
+            }
+        }
         if (!m_record)
             return;
         const Dom::Transaction transaction = m_record->startTransaction();
@@ -218,7 +278,7 @@ namespace ClaFi
         const RecordNode& newestVersionNode =
             (*m_record / RecordNodes::NewestVersion).as<RecordNode>();
         const AnswerTime moment = parseUtcSpelling(answeredAtNode.get());
-        if (!moment)
+        if (!moment || moment <= m_answeredAt)
             return;
         takeAnswer(moment.value(), newestVersionNode.get());
     }
@@ -250,6 +310,45 @@ namespace ClaFi
 
     namespace
     {
+        FileLock lockHistory(const std::filesystem::path& path)
+        {
+            std::filesystem::path lockPath = path;
+            lockPath += ".lock";
+#ifdef _WIN32
+            return FileLock{ ::_wfsopen(lockPath.c_str(), L"ab", _SH_DENYRW), &std::fclose };
+#else
+            FileLock file = { std::fopen(lockPath.c_str(), "ab"), &std::fclose };
+            if (file && ::flock(::fileno(file.get()), LOCK_EX | LOCK_NB) != 0)
+                file.reset();
+            return file;
+#endif
+        }
+
+        bool UpdateHistory::read(const std::filesystem::path& path)
+        {
+            std::error_code error;
+            return Dom::FileFormat::ClaFi{}.loadSectionFromFile(record, path, error)
+                || error == std::errc::no_such_file_or_directory;
+        }
+
+        bool UpdateHistory::write(const std::filesystem::path& path) const
+        {
+            std::filesystem::path temporary = path;
+            temporary += ".tmp";
+            try
+            {
+                Dom::FileFormat::ClaFi{}.saveSectionToFileOrThrow(record, temporary);
+                std::filesystem::rename(temporary, path);
+                return true;
+            }
+            catch (const std::system_error&)
+            {
+                std::error_code ignored;
+                std::filesystem::remove(temporary, ignored);
+                return false;
+            }
+        }
+
         std::optional<Version> parseVersion(const std::wstring_view spelling)
         {
             std::array<std::uint32_t, 3> parts{};

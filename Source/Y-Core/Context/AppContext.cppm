@@ -281,7 +281,7 @@ namespace ClaFi
         // The application is drawn at this percent from now on, and every window is told.
         void stateScale(int percent);
         // Takes the answer the config holds and keeps every later one there. See Context
-        void connectUpdateCheck();
+        void connectUpdateCheck(const UpdateSource&);
         // Takes the answer the config holds and stands on the node for what follows.
         void connectAlwaysShowFocus();
         // The focus is shown this way from now on, and the focused control is told.
@@ -411,7 +411,7 @@ namespace ClaFi
         connectBackendChoice();
         connectRenderScale();
         connectScale();
-        connectUpdateCheck();
+        connectUpdateCheck(updates);
         connectAlwaysShowFocus();
     }
 
@@ -444,7 +444,7 @@ namespace ClaFi
         connectBackendChoice();
         connectRenderScale();
         connectScale();
-        connectUpdateCheck();
+        connectUpdateCheck(updates);
         connectAlwaysShowFocus();
     }
 
@@ -731,11 +731,12 @@ namespace ClaFi
         m_events.emit<ScaleSwitchEvent>();
     }
 
-    void AppContext::connectUpdateCheck()
+    void AppContext::connectUpdateCheck(const UpdateSource& updates)
     {
         if (!m_updateCheck.available())
             return;
-        m_updateCheck.keepIn(m_config.childSection(k_updateCheckSectionName));
+        m_updateCheck.keepIn(m_config.childSection(k_updateCheckSectionName),
+            m_config.path().parent_path() / updates.historyFile);
     }
 
     void AppContext::connectAlwaysShowFocus()
