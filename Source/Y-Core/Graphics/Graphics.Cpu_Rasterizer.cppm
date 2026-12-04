@@ -153,7 +153,8 @@ namespace ClaFi::Graphics::Cpu
         std::vector<MaskRun> m_maskRuns;
     };
 
-    export RasterBuffers g_rasterBuffers{};
+    // Each drawing thread owns its path scratch space and current clip.
+    export extern thread_local RasterBuffers g_rasterBuffers;
 
     alignas(32) constexpr int g_maskTable2[16] = {
         -1, -1, -1, -1, -1, -1, -1, -1,

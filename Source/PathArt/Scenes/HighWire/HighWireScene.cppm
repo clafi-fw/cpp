@@ -86,10 +86,10 @@ namespace ClaFi::PathArt
             HighWire::CameraPosition position;
             bool followsWalker;
             [[nodiscard]] float sideMargin() const;
-            SceneLayer sky;
-            std::array<SceneLayer, 5> buildings;
-            SceneLayer bridgeFacades;
-            std::optional<SceneLayer> gpuPavement{};
+            ProgressiveSceneLayer sky;
+            std::array<ProgressiveSceneLayer, 5> buildings;
+            ProgressiveSceneLayer bridgeFacades;
+            std::optional<ProgressiveSceneLayer> gpuPavement{};
 
             template<typename Visit>
             void forEachLayer(Visit&&);

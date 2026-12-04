@@ -203,13 +203,13 @@ namespace ClaFi::PathArt
         }
 
         template<void (*draw)(const Avenue&)>
-        SceneLayer cityLayer(const CameraPosition position, const HighWireTheme theme, const bool followsWalker, const float resolution = 1.0f)
+        ProgressiveSceneLayer cityLayer(const CameraPosition position, const HighWireTheme theme, const bool followsWalker, const float resolution = 1.0f)
         {
             const auto make = [&]<CameraPosition camera, bool tracking>() {
                 const SceneLayer::Drawing drawing = theme == HighWireTheme::Night
                     ? drawCityLayer<draw, camera, HighWireTheme::Night, tracking>
                     : drawCityLayer<draw, camera, HighWireTheme::Sunset, tracking>;
-                return SceneLayer{ drawing, SceneLayer::Sampling::Bilinear, resolution };
+                return ProgressiveSceneLayer{ drawing, resolution };
             };
             if (position == CameraPosition::TheAvenue)
                 return make.template operator()<CameraPosition::TheAvenue, false>();
@@ -242,6 +242,7 @@ namespace ClaFi::PathArt
         SceneTime signal;
         float sidewalkCycle;
         std::optional<StreetCrowd> crowd{};
+        LayerView layerView{};
 
         [[nodiscard]] const StreetCrowd& crowdFor(Canvas&, const FloatRect& bounds, HighWireTheme);
     };
@@ -299,7 +300,7 @@ namespace ClaFi::PathArt
     void HighWireScene::CityLayers::forEachLayer(Visit&& visit)
     {
         visit(sky);
-        for (SceneLayer& layer : buildings)
+        for (ProgressiveSceneLayer& layer : buildings)
         {
             visit(layer);
         }
@@ -366,7 +367,7 @@ namespace ClaFi::PathArt
             {
                 city.gpuPavement.reset();
             }
-            city.forEachLayer([&](SceneLayer& layer) {
+            city.forEachLayer([&](ProgressiveSceneLayer& layer) {
                 layer.prepare(cityParams);
             });
         });
@@ -377,6 +378,11 @@ namespace ClaFi::PathArt
         if (bounds.empty())
         {
             return;
+        }
+        if (!m_lastCameraFrame)
+        {
+            // A host can defer prepare until the window size settles.
+            prepare({ bounds, canvas.transform(), canvas.backend()->type() });
         }
         const auto now = std::chrono::steady_clock::now();
         if (m_lastCameraFrame && !m_warmCameraLayers)
@@ -420,15 +426,6 @@ namespace ClaFi::PathArt
                 : FloatRect{ bounds.left, bounds.top, bounds.right, divider };
             if (pane.empty())
             {
-                if (m_warmCameraLayers && city.gpuPavement && canvas.backend()->type() == BackendType::Direct2D)
-                {
-                    // Direct2D records each layer on its first draw, before this camera becomes visible.
-                    const SceneFrame view = SceneFrame::FromBounds(canvas, cameraBounds(wideCameraBounds(bounds), city.sideMargin()));
-                    const ScopedCanvasOpacity hiddenLayers{ canvas, 0 };
-                    city.forEachLayer([&](const SceneLayer& layer) {
-                        layer.draw(view);
-                    });
-                }
                 return;
             }
             canvas.pushClip(pane);
@@ -531,14 +528,17 @@ namespace ClaFi::PathArt
         {
             drawNightSky(street, cycle);
         }
-        constexpr auto k_detail = SceneLayer::ZoomDetail::Prepared;
-        city.sky.draw(frame, {}, k_detail);
-        city.buildings.front().draw(frame, citySway * k_horizonParallax, k_detail);
+        LayerView& layerView = animation.layerView;
+        layerView.pane = pane;
+        layerView.sampledAt = animation.drawnAt;
+        layerView.interacting = m_heldView == viewIndex;
+        city.sky.draw(frame, {}, layerView);
+        city.buildings.front().draw(frame, citySway * k_horizonParallax, layerView);
         const SceneFrame ground = roadFrame(street, citySway);
         const SceneFrame streetLayer = streetLayerFrame(ground, city.position, m_theme, k_wideCameraCoverage, sideMargin);
         if (city.gpuPavement && canvas.backend()->type() == BackendType::Direct2D)
         {
-            city.gpuPavement->draw(streetLayer, {}, k_detail);
+            city.gpuPavement->draw(streetLayer, {}, layerView);
         }
         else
         {
@@ -564,7 +564,7 @@ namespace ClaFi::PathArt
             lamps.draw();
         }
         drawRailwayBridge(bridge, trainX, street.theme);
-        city.bridgeFacades.draw(streetLayer, {}, k_detail);
+        city.bridgeFacades.draw(streetLayer, {}, layerView);
         std::optional<Building> cellTower;
         std::optional<Building> nearerRoof;
         std::optional<Building> antennaBirdRoof;
@@ -596,7 +596,7 @@ namespace ClaFi::PathArt
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
             const FloatPoint layerShift = citySway * (k_horizonParallax + street.camera.projectDepth(k_buildingDepths[layer]));
-            city.buildings[layer].draw(frame, layerShift, k_detail);
+            city.buildings[layer].draw(frame, layerShift, layerView);
             if (layer == k_cellTowerLayer + 1)
             {
                 constexpr float k_blinkDelaySeconds{ 4 };
