@@ -20,7 +20,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_hipHeight{ 68 };
 
     // One switch for the A-line and waist: false restores the longer bodice and wider skirt.
-    constexpr bool k_narrowerSilhouette{ true };
+    constexpr bool k_narrowerSilhouette{ false };
     constexpr float k_waistY{ k_narrowerSilhouette ? -89.5f : -87.0f };
     constexpr float k_chestY{ -101 };
     constexpr float k_ankleHeight{ 3 };
@@ -38,7 +38,7 @@ namespace ClaFi::PathArt::HighWire
         float strideScale;
 
         [[nodiscard]] WalkerPose poseAt(float seconds) const;
-        [[nodiscard]] WalkerCameraPose cameraPoseAt(float seconds) const;
+        [[nodiscard]] WalkerCameraPose cameraPoseAt(float seconds, bool& inTurnStepTurn) const;
     };
 
     WalkerPose ProjectedPass::poseAt(const float seconds) const
@@ -50,12 +50,13 @@ namespace ClaFi::PathArt::HighWire
         return pose;
     }
 
-    WalkerCameraPose ProjectedPass::cameraPoseAt(const float seconds) const
+    WalkerCameraPose ProjectedPass::cameraPoseAt(const float seconds, bool& inTurnStepTurn) const
     {
         if (seconds < pass.walkSeconds)
         {
-            return { pass.forwardXAt(seconds) * strideScale, 1 };
+            return { pass.forwardXAt(seconds, inTurnStepTurn) * strideScale, 1 };
         }
+        inTurnStepTurn = false;
         const WalkerPose pose = poseAt(seconds);
         return { pose.bodyX, std::cos(pose.headYaw) };
     }
@@ -908,8 +909,15 @@ namespace ClaFi::PathArt::HighWire
     WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
         const SceneTime time, const float cycle)
     {
+        bool inTurnStepTurn{};
+        return walkerCameraPoseAt(walk, avenue, time, cycle, inTurnStepTurn);
+    }
+
+    WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
+        const SceneTime time, const float cycle, bool& inTurnStepTurn)
+    {
         const Crossing crossing = crossingAt(walk, avenue, time, cycle);
-        const WalkerCameraPose pose = crossing.pass.cameraPoseAt(crossing.seconds);
+        const WalkerCameraPose pose = crossing.pass.cameraPoseAt(crossing.seconds, inTurnStepTurn);
         return { crossing.origin.x + crossing.direction * crossing.scale * pose.bodyX, crossing.direction * pose.facingX };
     }
 

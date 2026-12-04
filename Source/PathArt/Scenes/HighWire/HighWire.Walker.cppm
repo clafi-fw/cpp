@@ -22,6 +22,8 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
+    export WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime,
+        float cycle, bool& inTurnStepTurn);
     // The walker's horizontal position in avenue coordinates at this point in her crossing.
     export float walkerXAt(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
     // The camera target in avenue coordinates, with room ahead on the current crossing.

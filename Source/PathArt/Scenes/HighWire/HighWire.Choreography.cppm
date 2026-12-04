@@ -63,6 +63,7 @@ namespace ClaFi::PathArt::HighWire
 
         [[nodiscard]] float distanceAt(float stride) const;
         [[nodiscard]] float forwardXAt(float seconds) const;
+        [[nodiscard]] float forwardXAt(float seconds, bool& inTurnStepTurn) const;
         [[nodiscard]] WalkerPose poseAt(float seconds) const;
     };
 

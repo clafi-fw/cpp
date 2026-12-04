@@ -173,18 +173,28 @@ namespace ClaFi::PathArt::HighWire
         return .5f * std::lerp(static_cast<float>(beat.fromStep), static_cast<float>(beat.toStep), progress);
     }
 
-    float WirePass::forwardXAt(float seconds) const
+    float WirePass::forwardXAt(const float seconds) const
+    {
+        bool inTurnStepTurn{};
+        return forwardXAt(seconds, inTurnStepTurn);
+    }
+
+    float WirePass::forwardXAt(float seconds, bool& inTurnStepTurn) const
     {
         // Keep the camera at the furthest stride while she spins or retraces her steps.
         float furthestStride{};
         for (const WalkBeat& beat : beats)
         {
             if (seconds < beat.duration)
+            {
+                inTurnStepTurn = seconds >= 0 && beat.action == WalkAction::TurnStepTurn;
                 return distanceAt(std::max(furthestStride, strideAt(beat, seconds / beat.duration)));
+            }
 
             furthestStride = std::max(furthestStride, .5f * beat.toStep);
             seconds -= beat.duration;
         }
+        inTurnStepTurn = false;
         return endX;
     }
 

@@ -181,6 +181,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] virtual std::size_t viewIndexAt(FloatPoint, const FloatRect&) const { return 0; }
         virtual void dragViewIn(std::size_t, FloatPoint by, const FloatRect& bounds) { dragView(by, bounds); }
         virtual void scrollViewIn(std::size_t, float notches) { scrollView(notches); }
+        virtual void scrollViewAt(std::size_t viewIndex, float notches, FloatPoint) { scrollViewIn(viewIndex, notches); }
         // A press holds the view (true); letGoView or clickView ends the hold. See PathArt
         virtual void holdView(bool) {}
         virtual void holdViewIn(std::size_t, bool held) { holdView(held); }

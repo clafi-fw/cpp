@@ -7,6 +7,7 @@ import ClaFi.PathArt.Scene;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -43,6 +44,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] std::size_t viewIndexAt(FloatPoint point, const FloatRect& bounds) const override;
         void dragViewIn(std::size_t viewIndex, FloatPoint by, const FloatRect& bounds) override;
         void scrollViewIn(std::size_t viewIndex, float notches) override;
+        void scrollViewAt(std::size_t viewIndex, float notches, FloatPoint point) override;
         void storeView(Dom::Section& view) const override;
         void restoreView(const Dom::Section& view) override;
         [[nodiscard]] static Dom::Dt::Section viewSchema();
@@ -51,6 +53,7 @@ namespace ClaFi::PathArt
         {
             FloatPoint aim{}; // offset from the optical center in single-view widths and heights
             float zoom{ 1.0f };
+            FloatPoint zoomPan{}; // translation in fractions of the painted city
 
             bool operator==(const CameraFraming&) const = default;
             void store(Dom::Section&) const;
@@ -59,12 +62,24 @@ namespace ClaFi::PathArt
 
         struct AnimationFrame;
 
+        struct ZoomAnchor
+        {
+            FloatPoint canvasPoint;
+            FloatPoint cityPoint;
+        };
+
+        struct ZoomView
+        {
+            std::optional<Graphics::Matrix3x2> canvasToCity{};
+            std::optional<ZoomAnchor> anchor{};
+        };
+
         struct FollowAxis
         {
             float position{};
             float velocity{};
 
-            void advance(float target, float seconds);
+            void advance(float target, float seconds, float responseRate);
         };
 
         struct FollowCamera
@@ -99,10 +114,14 @@ namespace ClaFi::PathArt
         void forEachCamera(Visit&&);
         void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, const FloatRect& pane, AnimationFrame&);
         void setCityTheme(HighWire::HighWireTheme);
-        [[nodiscard]] float followTargetX(const HighWire::Avenue&, const AnimationFrame&, float leadDistance);
-        [[nodiscard]] float followDragX();
+        [[nodiscard]] float followTargetX(const HighWire::Avenue&, AnimationFrame&, float leadDistance);
+        void applyZoomPan(Graphics::Matrix3x2& toCanvas, FloatPoint citySize, const FloatRect& pane,
+            std::size_t viewIndex, bool followsWalker, float margin);
+        void holdFollowCamera();
+        [[nodiscard]] float followReturnShare(std::chrono::steady_clock::time_point now) const;
         [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& pane,
             float pixelsPerPanUnit, float preferredPan);
+        [[nodiscard]] float followPanAdjustmentY() const;
         [[nodiscard]] float cameraPaneScale(HighWire::CameraPosition) const;
         [[nodiscard]] float cameraSlideTarget() const;
         void advanceCameraSlide(float seconds);
@@ -123,14 +142,18 @@ namespace ClaFi::PathArt
         float m_cameraProgress{};
         float m_slideVelocity{};
         std::array<CameraFraming, 2> m_cameraFramings{};
+        std::array<ZoomView, 2> m_zoomViews{};
         std::optional<FollowCamera> m_followCamera{};
         std::optional<SceneTime> m_lastSceneTime{};
         float m_followDragX{};
-        float m_visibleFollowDragX{};
+        FloatPoint m_followZoomPan{};
+        float m_visibleFollowReturnShare{ 1.0f };
         float m_followPanOffsetY{};
         std::optional<float> m_followCenterY{};
         FollowAxis m_followCorrectionY{};
-        std::optional<std::chrono::steady_clock::time_point> m_followDragReleasedAt{};
+        FollowAxis m_followPanReturnY{};
+        std::optional<std::chrono::steady_clock::time_point> m_resumeFollowAt{};
+        std::optional<std::chrono::steady_clock::time_point> m_followReturnStartsAt{};
         std::array<SwayPhase, 2> m_swayPhases{};
         std::optional<std::size_t> m_heldView{};
         std::array<std::chrono::steady_clock::time_point, 2> m_wheelSettles{};

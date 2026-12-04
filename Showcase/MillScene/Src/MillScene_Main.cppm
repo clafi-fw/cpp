@@ -149,6 +149,12 @@ namespace MillScene_App
             Diagnostic::TimePoint at;
             FloatPoint by;
         };
+
+        struct WheelZoom
+        {
+            float notches{};
+            PointInForm pointer{};
+        };
     private:
         [[nodiscard]] bool movesView() const;
         [[nodiscard]] bool dragMovesViewFrom(PointInForm) const;
@@ -175,7 +181,7 @@ namespace MillScene_App
         bool m_pressBecameDrag{}; // it left the slack a click is allowed
         std::vector<DragStep> m_dragSteps{};
         FloatPoint m_glideSpeed{}; // pixels a second
-        std::map<std::size_t, float> m_pendingWheelNotches{};
+        std::map<std::size_t, WheelZoom> m_pendingWheel{};
         Diagnostic::TimePoint m_lastAdvance{ Diagnostic::Clock::now() };
     };
 
@@ -453,7 +459,7 @@ void ScenePanel::showScene(PathArt::Scene& scene, const FloatRect& bounds,
         m_pressBecameDrag = false;
         m_dragSteps.clear();
         m_glideSpeed = {};
-        m_pendingWheelNotches.clear();
+        m_pendingWheel.clear();
     }
     m_scene = &scene;
     m_sceneBounds = bounds;
@@ -479,18 +485,19 @@ void ScenePanel::advanceView()
         if (std::hypot(m_glideSpeed.x, m_glideSpeed.y) < k_glideStop)
             m_glideSpeed = {};
     }
-    for (auto it = m_pendingWheelNotches.begin(); it != m_pendingWheelNotches.end();)
+    for (auto it = m_pendingWheel.begin(); it != m_pendingWheel.end();)
     {
-        float& pending = it->second;
+        float& pending = it->second.notches;
+        const FloatPoint point = scenePoint(it->second.pointer);
         const float notches = pending * (1.0f - std::exp(-seconds / k_notchEasing));
         if (std::abs(pending - notches) < 0.002f)
         {
-            m_scene->scrollViewIn(it->first, pending);
-            it = m_pendingWheelNotches.erase(it);
+            m_scene->scrollViewAt(it->first, pending, point);
+            it = m_pendingWheel.erase(it);
         }
         else
         {
-            m_scene->scrollViewIn(it->first, notches);
+            m_scene->scrollViewAt(it->first, notches, point);
             pending -= notches;
             ++it;
         }
@@ -524,7 +531,7 @@ void ScenePanel::nestedPressDown(PressDownEvent& event)
         return;
     m_dragPos = pressPos;
     m_dragViewIndex = m_scene->viewIndexAt(scenePoint(pressPos), m_sceneRenderBounds);
-    m_pendingWheelNotches.erase(m_dragViewIndex);
+    m_pendingWheel.erase(m_dragViewIndex);
     m_pressBecameDrag = false;
     m_dragSteps.clear();
     m_glideSpeed = {};
@@ -615,14 +622,17 @@ void ScenePanel::nestedMouseWheel(MouseWheelEvent& event)
         Panel::nestedMouseWheel(event);
         return;
     }
-    const std::size_t viewIndex = m_scene->viewIndexAt(scenePoint(event.posOnForm), m_sceneRenderBounds);
+    const FloatPoint point = scenePoint(event.posOnForm);
+    const std::size_t viewIndex = m_scene->viewIndexAt(point, m_sceneRenderBounds);
     if (m_scene->usesWheelEasing() && !(m_dragPos && m_dragViewIndex == viewIndex))
     {
-        m_pendingWheelNotches[viewIndex] += event.delta;
+        WheelZoom& wheel = m_pendingWheel[viewIndex];
+        wheel.notches += event.delta;
+        wheel.pointer = event.posOnForm;
     }
     else
     {
-        m_scene->scrollViewIn(viewIndex, event.delta);
+        m_scene->scrollViewAt(viewIndex, event.delta, point);
     }
     event.handled = true;
 }
