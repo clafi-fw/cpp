@@ -50,5 +50,6 @@ namespace ClaFi
         bool offersRenderScale{ false };
         // The answers the config starts on, until the user names others. See Application
         AppDefaults defaults{};
+        bool checkForUpdatesAtStartup{ true };
     };
 }

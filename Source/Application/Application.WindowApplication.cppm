@@ -275,7 +275,8 @@ namespace ClaFi
         }
         restoreDiagnosticLogState();
         // After the config is read, which is where Check automatically is kept.
-        connectUpdateNotice();
+        if (properties.checkForUpdatesAtStartup)
+            connectUpdateNotice();
     }
 
     // **What the user allowed to be kept is kept**, whether or not the application saves for
