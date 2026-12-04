@@ -402,6 +402,11 @@ namespace ClaFi::PathArt
         {
             return;
         }
+        if (!m_lastCameraFrame)
+        {
+            // A host can defer prepare until the window size settles.
+            prepare({ bounds, canvas.transform(), canvas.backend()->type() });
+        }
         const auto now = std::chrono::steady_clock::now();
         const bool resuming = std::ranges::any_of(m_swayPhases, &SwayPhase::resumeFromHold);
         if (m_lastCameraFrame && !m_warmCameraLayers && !m_heldView && !resuming)
