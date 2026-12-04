@@ -13,7 +13,7 @@ namespace ClaFi::PathArt::HighWire
     using namespace ::ClaFi::Graphics;
 
     // Both panes need scenery beyond the widest lens, including room for camera sway.
-    constexpr float k_verticalCameraMargin{ .24f };
+    constexpr float k_verticalCameraMargin{ .95f };
 
     float maxCameraTravel(const FloatPoint size)
     {
