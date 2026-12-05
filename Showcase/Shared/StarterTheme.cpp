@@ -213,9 +213,17 @@ namespace ClaFiApps
                             { ColorRuleOp::NoChange, 0.195241f },   // S
                             { ColorRuleOp::Offset, 0.039854f }      // E
                         }
+                    },
+                    ColorRule{
+                        .output = PaintChannel::Stroke,
+                        .effect{
+                            {},                                     // S
+                            { ColorRuleOp::Offset, 0.045f }         // E
+                        }
                     }
                 },
                 .metrics = {
+                    .border = Thickness::Hairline,
                     .radius = 4.0f
                 }
             },
