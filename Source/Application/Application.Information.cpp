@@ -39,7 +39,7 @@ namespace ClaFi
         // What the check found.
         [[nodiscard]] Text statusText(const UpdateCheck&);
         [[nodiscard]] Text lastCheckText(const UpdateCheck&, std::chrono::sys_seconds now);
-        [[nodiscard]] Text aboutText(const AppContext&);
+        [[nodiscard]] Text aboutText(const AppContext&, bool showThemeCompatibility);
         // Appends a plain paragraph, every web address in it made a link.
         void appendLinked(Text&, std::wstring_view paragraph);
         // The address as the page shows it - the scheme left out.
@@ -55,7 +55,7 @@ namespace ClaFi
 
     // InformationPage
 
-    InformationPage::InformationPage(const CreateParams& params)
+    InformationPage::InformationPage(const CreateParams& params, const InformationPageOptions& options)
         :
         StackPanel{
             params,
@@ -70,17 +70,17 @@ namespace ClaFi
             titleText(params.appContext())
         );
         if (appContext().updateCheck().available())
-            addUpdateRows();
+            addUpdateRows(options);
         add<TextBox>(
             ReadOnly::Yes,
             Padding{ 0.0f },
             HorizontalAlign::Left,
             k_maxDescriptionBoxSize,
-            aboutText(params.appContext())
+            aboutText(params.appContext(), options.showThemeCompatibility)
         );
     }
 
-    void InformationPage::addUpdateRows()
+    void InformationPage::addUpdateRows(const InformationPageOptions& options)
     {
         StackPanel& updateSection = add<StackPanel>(
             UiElement::Section,
@@ -115,7 +115,7 @@ namespace ClaFi
         lastCheckRow.add<FlexSpacer>();
         m_checkAutomaticallyBox = &lastCheckRow.add<CheckBox>(
             L"Check automatically",
-            TooltipText{ L"Check for updates on startup, at most once every 24 hours." },
+            TooltipText{ options.automaticUpdateTooltip },
             k_updateControlMinSize,
             VerticalAlign::Center
         );
@@ -129,12 +129,11 @@ namespace ClaFi
         m_checkAutomaticallyBox->onGetState([this](GetStateEvent& event) {
             event.state.selected = appContext().updateCheck().automatic();
         });
-        // **The answer is kept in the config**, so turning it on where no settings folder exists
-        // asks for one first - the question Save settings on this PC asks.
-        m_checkAutomaticallyBox->onClick([this](ClickEvent&) {
+        // A dialog that commits on acceptance keeps this change pending with its other settings.
+        m_checkAutomaticallyBox->onClick([this, savesOnAccept = options.savesSettingsOnAccept](ClickEvent&) {
             UpdateCheck& updates = appContext().updateCheck();
             const bool turningOn = !updates.automatic();
-            if (turningOn && !appContext().configFolderExists())
+            if (turningOn && !savesOnAccept && !appContext().configFolderExists())
             {
                 if (!allowSettingsStorage(*m_checkAutomaticallyBox))
                     return;
@@ -198,16 +197,18 @@ namespace ClaFi
                     words << L"You're up to date";
                     break;
                 case UpdateState::Newer:
-                    words << LinkText{
-                        updates.releaseAddress(),
-                        L"Version ",
-                        updates.newerVersion(),
-                        L" is available"
-                    };
                     break;
                 case UpdateState::Failed:
                     words << L"Could not check for updates. " << updates.failure();
                     break;
+            }
+            if (!updates.newerVersion().empty())
+            {
+                if (!words.empty())
+                {
+                    words << k_endLine;
+                }
+                words << LinkText{ updates.releaseAddress(), L"Version ", updates.newerVersion(), L" is available" };
             }
             return Text{ StyledText{ TextStyles::SubHeading, words } };
         }
@@ -220,7 +221,7 @@ namespace ClaFi
             return Text{ StyledText{ TextStyles::SubBody, L"Last checked: ", age } };
         }
 
-        Text aboutText(const AppContext& context)
+        Text aboutText(const AppContext& context, const bool showThemeCompatibility)
         {
             Text text{};
             text << ColoredText{ InkGrade::Muted, context.publisher() };
@@ -243,17 +244,20 @@ namespace ClaFi
                 text << k_endLine;
                 text << k_endLine;
             }
-            text << StyledText{ TextStyles::SubHeading, L"Theme compatibility" } << k_endLine;
-            const AppElementNames elements = context.appElements();
-            if (elements.empty())
+            if (showThemeCompatibility)
             {
-                text << L"Uses standard ClaFi elements only." << k_endLine;
+                text << StyledText{ TextStyles::SubHeading, L"Theme compatibility" } << k_endLine;
+                const AppElementNames elements = context.appElements();
+                if (elements.empty())
+                {
+                    text << L"Uses standard ClaFi elements only." << k_endLine;
+                }
+                for (const std::wstring_view name : elements)
+                {
+                    text << name << k_endLine;
+                }
+                text << k_endLine;
             }
-            for (const std::wstring_view name : elements)
-            {
-                text << name << k_endLine;
-            }
-            text << k_endLine;
             text << builtWithClaFi();
             return text;
         }
