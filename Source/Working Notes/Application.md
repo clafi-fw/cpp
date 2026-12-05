@@ -58,11 +58,6 @@ again around its pages would move under the pointer, a section opened or closed 
 page taking the edge the pointer stands on somewhere else. The floor - k_height, the Settings page
 with every section open - holds the pages instead, so the placement never cuts the menu below that.
 
-**The Render scale row counts in that page while the CPU draws.** A backend picked inside the open
-menu shows or hides the row without the menu being placed again, so the floor covers the page with
-the row shown: otherwise the window keeps the height it was placed at and cuts the row the switch
-brings in.
-
 **A rule stands above the framework's pages.** The FlexSpacer takes the room above it, so the rule
 is what marks where the application's entries end and the framework's begin, and the room above it
 reads as that boundary rather than as a gap with nothing to say.
@@ -87,9 +82,8 @@ stand in one box wide enough for the longest of them, so the options start at on
 the page. GraphicsSettings uses this layout for the backend and render scale in both Settings
 and the scene menu. The selected tool button in each row is highlighted.
 
-**The Graphics section holds the backend row and, where the application offers one, the share
-row.** The backend row goes where the application named no GPU backend, and the share row goes
-where the GPU draws; the section goes where neither row has anything to say.
+**Render scale shows the scale used by the active backend.** The GPU draws at 100 percent.
+Its disabled row keeps the CPU scale in the configuration for the next switch back to the CPU.
 
 **The slot is stated, not filled.** A lane hands every item the width it measured and only a
 FlexSpacer takes what is over - see Control::fillsLane - so the slider carries a width of its own,

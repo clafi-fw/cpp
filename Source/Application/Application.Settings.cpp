@@ -411,6 +411,10 @@ namespace ClaFi
             });
             const auto select = [&button, selected, pick](ClickEventBase& event) {
                 event.stopPropagation();
+                if (!button.enabled(true))
+                {
+                    return;
+                }
                 button.makeCurrentItem();
                 if (!selected())
                 {
@@ -433,7 +437,7 @@ namespace ClaFi
         };
 
         m_backendRow.setVisible(preferences.backend);
-        m_renderScaleRow.setVisible(preferences.renderScale && !usingGpu());
+        m_renderScaleRow.setVisible(preferences.renderScale != nullptr);
         if (preferences.backend)
         {
             m_backendRow.add<RowCaption>(L"Backend:");
@@ -474,28 +478,35 @@ namespace ClaFi
                 }
             }
             m_backendSwitchConnection = ScopedEventConnection{ preferences.backend->connectEvent(
-                [this, usingGpu, preferences](Dom::ChangeEvent&) {
+                [this, usingGpu](Dom::ChangeEvent&) {
                     m_backendRow.followSelection();
                     if (m_renderScaleRow.isFocused() && usingGpu())
                     {
                         m_backendRow.currentItem()->setFocus();
                     }
-                    m_renderScaleRow.setVisible(preferences.renderScale && !usingGpu());
+                    m_renderScaleRow.invalidateState();
+                    m_renderScaleRow.followSelection();
                 }) };
             m_backendRow.followSelection();
         }
         if (auto* renderScale = preferences.renderScale)
         {
-            m_renderScaleRow.add<RowCaption>(L"Render scale:");
+            const auto renderScaleState = [usingGpu](GetStateEvent& event) {
+                event.state.enabled = !usingGpu();
+            };
+            m_renderScaleRow.onGetState(renderScaleState);
+            m_renderScaleRow.add<RowCaption>(L"Render scale:").onGetState(renderScaleState);
             for (const int percent : AppContext::k_renderScalePercents)
             {
                 ToolButton& button = addButton(m_renderScaleRow, Text{ std::format(L"{}%", percent) },
-                    [renderScale, percent]() {
-                        return renderScale->get() == percent;
+                    [usingGpu, renderScale, percent]() {
+                        const int currentScale = usingGpu() ? AppContext::k_defaultRenderScalePercent : renderScale->get();
+                        return currentScale == percent;
                     },
                     [renderScale, percent]() {
                         renderScale->set(percent);
                     });
+                button.onGetState(renderScaleState);
                 button.onAdjustTooltip([percent](AdjustTooltipEvent& event) {
                     event.header.caption = Text{ L"Render scale" };
                     if (percent == 100)
@@ -569,7 +580,7 @@ namespace ClaFi
         bool pastFocus = false;
         for (SettingsChoiceRow* row : rows)
         {
-            if (pastFocus && row->visible())
+            if (pastFocus && row->visible() && row->enabled(true))
             {
                 target = row->currentItem();
                 break;
