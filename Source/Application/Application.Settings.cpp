@@ -385,6 +385,19 @@ namespace ClaFi
         }
     }
 
+    static SettingsChoiceRow& addGraphicsRow(StackPanel& panel, const bool available)
+    {
+        if (available && std::ranges::any_of(panel.controls(), [](const ControlPtr& child) {
+            return child->visible();
+        }))
+        {
+            panel.add<Divider>();
+        }
+        SettingsChoiceRow& row = panel.add<SettingsChoiceRow>();
+        row.setVisible(available);
+        return row;
+    }
+
     GraphicsSettings::GraphicsSettings(const CreateParams& params, AppMenuPage* anchors)
         : GraphicsSettings{ params, GraphicsPreferences{ params.form.appContext().backendChoice(),
             params.form.appContext().renderScale(), params.form.appContext().frameLimit() }, anchors }
@@ -393,10 +406,10 @@ namespace ClaFi
 
     GraphicsSettings::GraphicsSettings(const CreateParams& params, const GraphicsPreferences preferences,
         AppMenuPage* anchors)
-        : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing }, Padding{ 0.0f } },
-        m_backendRow{ add<SettingsChoiceRow>() },
-        m_renderScaleRow{ add<SettingsChoiceRow>() },
-        m_frameLimitRow{ add<SettingsChoiceRow>() }
+        : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing / 2.0f }, Padding{ 0.0f } },
+        m_backendRow{ addGraphicsRow(*this, preferences.backend != nullptr) },
+        m_renderScaleRow{ addGraphicsRow(*this, preferences.renderScale != nullptr) },
+        m_frameLimitRow{ addGraphicsRow(*this, preferences.frameLimit != nullptr) }
     {
         const auto usingGpu = [backend = preferences.backend] { return backend && backend->get() == BackendChoice::Gpu; };
         const auto addButton = [anchors](SettingsChoiceRow& row, Text text, auto selected, auto pick) -> ToolButton& {
@@ -436,8 +449,6 @@ namespace ClaFi
             return button;
         };
 
-        m_backendRow.setVisible(preferences.backend);
-        m_renderScaleRow.setVisible(preferences.renderScale != nullptr);
         if (preferences.backend)
         {
             m_backendRow.add<RowCaption>(L"Backend:");
@@ -533,7 +544,6 @@ namespace ClaFi
                 }
             }
         }
-        m_frameLimitRow.setVisible(preferences.frameLimit != nullptr);
         if (Dom::Value<int>* limit = preferences.frameLimit)
         {
             m_frameLimitRow.add<RowCaption>(L"Frame limit:");
