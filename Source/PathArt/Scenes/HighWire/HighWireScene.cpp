@@ -126,13 +126,9 @@ namespace ClaFi::PathArt
             const FloatPoint slope = shift * (1 / focalLength);
             const float horizontal = std::hypot(1.0f, slope.x);
             const float distance = std::hypot(horizontal, slope.y);
-            // Project the turned camera's right and down axes at the center of the painted view.
-            const Matrix3x2 axes{
-                .a = 1 / (horizontal * distance),
-                .b = -slope.x * slope.y / (horizontal * distance * distance),
-                .d = horizontal / (distance * distance)
-            };
-            return axes * Matrix3x2::Translation(shift);
+            // Foreshorten each axis independently to keep the horizon level during a turn.
+            const Matrix3x2 scale = Matrix3x2::Scale(1 / (horizontal * distance), horizontal / (distance * distance));
+            return scale * Matrix3x2::Translation(shift);
         }
 
         FloatRect wideCameraBounds(const FloatRect& bounds)
