@@ -423,6 +423,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${millscene_src}/MillScene_App.Options.cpp"
         "${millscene_src}/MillScene_Wayland.cpp")
     target_sources(MillScene PRIVATE FILE_SET CXX_MODULES FILES
+        "${starter_theme_dir}/SceneViewPanel.cppm"
         "${starter_theme_dir}/StarterTheme.cppm"
         "${millscene_src}/MillScene_Icon.cppm"
         "${millscene_src}/MillScene_Main.cppm"
