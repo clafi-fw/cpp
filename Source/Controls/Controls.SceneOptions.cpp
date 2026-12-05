@@ -11,7 +11,7 @@ import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.Label;
-import ClaFi.Controls.Menu;
+import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Base.StackBase;
 
@@ -197,8 +197,10 @@ namespace ClaFi::Controls
         });
         for (std::size_t index = 0; index != k_looks.size(); ++index)
         {
-            MenuItem& item = looks.add<MenuItem>(Text{ k_looks[index] }, Tag{ index },
-                IndicatorVisibility::Always, IndicatorStyle::Radio);
+            RadioButton& item = looks.add<RadioButton>(Text{ k_looks[index] }, Tag{ index });
+            item.onAdjustPaint([](AdjustPaintEvent& event) {
+                event.replaceRing(1.0f);
+            });
             item.onGetState([this, index](GetStateEvent& event) {
                 event.state.selected = m_pickedLook == index;
             });
