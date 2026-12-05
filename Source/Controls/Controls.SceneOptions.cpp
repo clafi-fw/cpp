@@ -61,14 +61,14 @@ namespace ClaFi::Controls
         {
         public:
             using SingleSelectionStackView::SingleSelectionStackView;
+            void followSelection();
         protected:
             void focusChanged() override;
         };
 
-        template<typename Row>
-        Button& addChoiceButton(Row& row, const std::wstring_view caption, const bool illustrated)
+        Button& addChoiceButton(SceneOptionList& row, const std::wstring_view caption, const bool illustrated)
         {
-            return row.template add<ToolButton>(Text{ caption }, HorizontalTextAnchor::Center, WordWrap::No,
+            return row.add<ToolButton>(Text{ caption }, MouseFocus::Self, HorizontalTextAnchor::Center, WordWrap::No,
                 illustrated ? VerticalTextAnchor::Top : VerticalTextAnchor::Center,
                 illustrated ? ButtonViewMode::TopCenterIcon : ButtonViewMode::TextLabel,
                 illustrated ? MinSize{ 80.0f, 70.0f } : MinSize{ 54.0f, 28.0f },
@@ -78,7 +78,8 @@ namespace ClaFi::Controls
         template<typename Pick>
         void connectChoiceButton(Control& root, Button& button, Control& row, Pick pick)
         {
-            const auto select = [&row, pick]() {
+            const auto select = [&row, &button, pick]() {
+                button.makeCurrentItem();
                 pick();
                 row.invalidateChildrenStates();
             };
@@ -96,13 +97,18 @@ namespace ClaFi::Controls
         SingleSelectionStackView::focusChanged();
         if (!isFocused())
         {
-            for (const ControlPtr& item : controls())
+            followSelection();
+        }
+    }
+
+    void SceneOptionList::followSelection()
+    {
+        for (const ControlPtr& item : controls())
+        {
+            if (item->state().selected)
             {
-                if (item->state().selected)
-                {
-                    recordCurrentItem(*item);
-                    break;
-                }
+                recordCurrentItem(*item);
+                break;
             }
         }
     }
@@ -244,8 +250,7 @@ namespace ClaFi::Controls
             button.onGetState([this, index](GetStateEvent& event) {
                 event.state.selected = m_bindings.theme == index;
             });
-            connectChoiceButton(*this, button, themes, [this, &button, index, &weatherRow]() {
-                button.makeCurrentItem();
+            connectChoiceButton(*this, button, themes, [this, index, &weatherRow]() {
                 if (index != m_bindings.theme)
                 {
                     m_bindings.setTheme(index, SceneOptionEdit::Pick);
@@ -331,7 +336,7 @@ namespace ClaFi::Controls
             group.add<Label>(Text{ caption, L":" }, TextFormat{ InkGrade::Strong });
             return group;
         };
-        const auto addOptions = [&](StackPanel& row, const std::size_t index) {
+        const auto addOptions = [&](SceneOptionList& row, const std::size_t index) {
             const PathArt::SceneChoice& choice = choices[index];
             const auto combined = choice.combinedViewSwitch;
             const bool illustrated = !choice.optionIcons.empty();
@@ -378,6 +383,7 @@ namespace ClaFi::Controls
                     }
                 });
             }
+            row.followSelection();
         };
         const auto addCheckbox = [this](StackPanel& group, const PathArt::SceneChoice& choice) {
             if (choice.checkboxSwitch)
@@ -388,7 +394,7 @@ namespace ClaFi::Controls
             if (!choices[index].isLocalTheme && !choices[index].optionIcons.empty())
             {
                 StackPanel& group = addIconGroup(choices[index].name);
-                addOptions(group.add<StackPanel>(Orientation::Horizontal, Spacing{ 3.0f }), index);
+                addOptions(group.add<SceneOptionList>(Orientation::Horizontal, Spacing{ 3.0f }), index);
                 addCheckbox(group, choices[index]);
             }
         }
@@ -411,7 +417,7 @@ namespace ClaFi::Controls
         {
             if (!choices[index].isLocalTheme && choices[index].optionIcons.empty())
             {
-                StackPanel& row = add<StackPanel>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
+                SceneOptionList& row = add<SceneOptionList>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
                 row.add<Label>(Text{ choices[index].name, L":" }, TextFormat{ InkGrade::Strong }, VerticalAlign::Center);
                 addOptions(row, index);
                 addCheckbox(*this, choices[index]);
@@ -442,7 +448,6 @@ namespace ClaFi::Controls
         for (std::size_t option = 0; option != choice.options.size(); ++option)
         {
             Button& item = addChoiceButton(themes, choice.options[option], !choice.optionIcons.empty());
-            item.setMouseFocus(MouseFocus::Self);
             item.setTag(Tag{ option });
             if (option < choice.optionIcons.size() && choice.optionIcons[option])
             {
@@ -454,9 +459,8 @@ namespace ClaFi::Controls
                 event.state.selected = *picked == option;
             });
             item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-            connectChoiceButton(*this, item, themes, [this, &item, picked, choiceIndex, option]() {
+            connectChoiceButton(*this, item, themes, [this, picked, choiceIndex, option]() {
                 *picked = option;
-                item.makeCurrentItem();
                 m_bindings.choose(choiceIndex, option);
             });
             if (option == *picked)
