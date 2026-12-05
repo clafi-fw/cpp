@@ -285,6 +285,8 @@ namespace ClaFi
         Text& operator<<(TextAlign);
         Text& operator<<(TextIndent);
         Text& operator<<(TextLineSpacing);
+        Text& operator<<(TextSpaceBefore);
+        Text& operator<<(TextSpaceAfter);
         // Every run as it is, its paragraph looks over the one in effect. See TextEngine-Types#text
         Text& operator<<(const Text&);
         // A run that holds no character writes nothing.
@@ -559,6 +561,8 @@ namespace ClaFi
         TextFormat& operator<<(TextAlign);
         TextFormat& operator<<(TextIndent);
         TextFormat& operator<<(TextLineSpacing);
+        TextFormat& operator<<(TextSpaceBefore);
+        TextFormat& operator<<(TextSpaceAfter);
         // What that one states, each field over this one's.
         TextFormat& operator<<(const TextFormat&);
         // Refused, a value that only converts to one of the above included - a wchar_t is no Color.

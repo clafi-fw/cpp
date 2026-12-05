@@ -154,6 +154,8 @@ namespace ClaFi
                 .align = inner.align ? inner.align : outer.align,
                 .indent = inner.indent ? inner.indent : outer.indent,
                 .lineSpacing = inner.lineSpacing ? inner.lineSpacing : outer.lineSpacing,
+                .spaceBefore = inner.spaceBefore ? inner.spaceBefore : outer.spaceBefore,
+                .spaceAfter = inner.spaceAfter ? inner.spaceAfter : outer.spaceAfter,
             };
         }
 
@@ -249,6 +251,8 @@ namespace ClaFi
             combine(hash, look.align);
             combine(hash, look.indent);
             combine(hash, look.lineSpacing);
+            combine(hash, look.spaceBefore);
+            combine(hash, look.spaceAfter);
         }
 
         void combineObject(std::size_t& hash, const InlineObject& object)
@@ -410,6 +414,18 @@ namespace ClaFi
     Text& Text::operator<<(TextLineSpacing spacing)
     {
         layLastLook(ParagraphLook{ .lineSpacing = spacing.spacing });
+        return *this;
+    }
+
+    Text& Text::operator<<(TextSpaceBefore spacing)
+    {
+        layLastLook(ParagraphLook{ .spaceBefore = spacing.spacing });
+        return *this;
+    }
+
+    Text& Text::operator<<(TextSpaceAfter spacing)
+    {
+        layLastLook(ParagraphLook{ .spaceAfter = spacing.spacing });
         return *this;
     }
 
@@ -1252,6 +1268,18 @@ namespace ClaFi
     TextFormat& TextFormat::operator<<(TextLineSpacing spacing)
     {
         m_paragraph.lineSpacing = spacing.spacing;
+        return *this;
+    }
+
+    TextFormat& TextFormat::operator<<(TextSpaceBefore spacing)
+    {
+        m_paragraph.spaceBefore = spacing.spacing;
+        return *this;
+    }
+
+    TextFormat& TextFormat::operator<<(TextSpaceAfter spacing)
+    {
+        m_paragraph.spaceAfter = spacing.spacing;
         return *this;
     }
 

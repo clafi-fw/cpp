@@ -603,9 +603,6 @@ namespace ClaFi
         }
         const std::size_t newSliceCount = m_bakedText.paragraphs().size() - leading - trailing;
 
-        const float top = m_paragraphs[firstIndex].bounds.top;
-        const float oldBottom = m_paragraphs[lastIndex].bounds.bottom;
-
         // Broken at the width their neighbors were broken at, not at the box the layout holds
         // now - otherwise these are the only paragraphs in the document that wrap differently.
         // The slice's lines are shaped into a pool of their own and spliced into the layout's
@@ -614,12 +611,10 @@ namespace ClaFi
         std::vector<ParagraphLayoutState> slice;
         slice.reserve(newSliceCount);
         Lines sliceLines;
-        float sliceBottom = top;
         for (std::size_t i = 0; i != newSliceCount; ++i)
         {
             ParagraphLayoutState state = shapeParagraph(m_bakedText.paragraphs()[leading + i],
-                sliceBottom, m_builtBoundsX, cursors, sliceLines);
-            sliceBottom = state.bounds.bottom;
+                m_builtBoundsX, cursors, sliceLines);
             // A slice longer than the budget keeps the layouts at its end, where the edit ended.
             if constexpr (k_releaseNativeLayouts)
             {
@@ -681,14 +676,11 @@ namespace ClaFi
         if (m_paragraphs.size() != m_bakedText.paragraphs().size())
             noReach("An incremental text edit left a paragraph count the text does not have");
 
-        const float heightDelta = sliceBottom - oldBottom;
         const std::ptrdiff_t textDelta = static_cast<std::ptrdiff_t>(edit.insertedLength)
             - static_cast<std::ptrdiff_t>(edit.replacedRange.length);
 
-        // Everything after keeps its shaping and moves: its characters begin later or earlier by
-        // what the edit added or took away, its lines stand lower or higher by what the slice
-        // came to, and its run of the pool starts later or earlier by the rows the slice gained
-        // or lost.
+        // The untouched paragraphs keep their shaping. Their offsets into the text and the
+        // line pool change by the characters and lines the edit added or removed.
         for (std::size_t i = firstIndex + newSliceCount; i != m_paragraphs.size(); ++i)
         {
             ParagraphLayoutState& paragraph = m_paragraphs[i];
@@ -696,8 +688,6 @@ namespace ClaFi
                 static_cast<std::ptrdiff_t>(paragraph.textStart) + textDelta);
             paragraph.lineStart = static_cast<std::size_t>(
                 static_cast<std::ptrdiff_t>(paragraph.lineStart) + lineDelta);
-            paragraph.bounds.top += heightDelta;
-            paragraph.bounds.bottom += heightDelta;
 
             // The shift is the only thing here that computes where a paragraph stands rather than
             // reading it off a shaping, so it is checked against the text the rebuild just
@@ -715,10 +705,7 @@ namespace ClaFi
         if (last.lineStart + last.lineCount != m_lines.size())
             noReach("An incremental text edit left lines no paragraph names");
 
-        // The widest paragraph can have been one of those re-shaped, and it can have narrowed.
-        m_shapedWidth = 0.0f;
-        for (const ParagraphLayoutState& paragraph : m_paragraphs)
-            m_shapedWidth = std::max(m_shapedWidth, paragraph.bounds.right);
+        placeVisibleParagraphs();
 
         // A justified paragraph shaped here is stretched to the width the rest stand in. Where
         // that width moved, ensurePlacement places every paragraph again.
@@ -728,13 +715,6 @@ namespace ClaFi
                 alignParagraph(m_paragraphs[i], m_placedWidth);
         }
 
-        m_shapedHeight += heightDelta;
-        m_lastVisibleParagraph = m_paragraphs.size() - 1;
-        if (!m_hiddenParagraphs.empty())
-            placeVisibleParagraphs();
-        // The lines moved, so where they sit inside the box is read off them again. Nothing here
-        // broke a line at a width the box has not already been told about.
-        m_verticalValid = false;
         return true;
     }
 
@@ -1151,7 +1131,7 @@ namespace ClaFi
 
         const ParagraphLayoutState& p = m_paragraphs[paragraphAtY(pt.y)];
         const float shift = paragraphOffset(p);
-        const FloatPoint localPt = { pt.x - p.bounds.left - shift, pt.y - p.bounds.top };
+        const FloatPoint localPt = { pt.x - p.bounds.left - shift, std::max(0.0f, pt.y - p.bounds.top) };
         bool isTrailing = false;
         std::size_t localPos = p.monoFont
             ? p.monoFont->hitTest(paragraphText(p), localPt.x, &isTrailing)
@@ -1366,6 +1346,12 @@ namespace ClaFi
         targetPt.y = (dir == ScrollDirection::ToBegin)
             ? std::nextafter(cRect.top, -k_maxFloat)
             : std::nextafter(cRect.bottom, k_maxFloat);
+        if (dir == ScrollDirection::ToBegin && !m_paragraphs.empty())
+        {
+            const std::size_t index = paragraphAtY(cRect.top);
+            if (index > 0 && targetPt.y < m_paragraphs[index].bounds.top)
+                targetPt.y = std::nextafter(m_paragraphs[index - 1].bounds.bottom, -k_maxFloat);
+        }
         return caretPos(targetPt);
     }
 
@@ -1479,16 +1465,12 @@ namespace ClaFi
         m_held.clear();
         m_paragraphs.reserve(m_bakedText.paragraphs().size());
 
-        float currentY = 0.0f;
-        float maxW = 0.0f;
         const float breakAt = breakWidth();
 
         SpanCursors cursors;
         for (const auto& para : m_bakedText.paragraphs())
         {
-            ParagraphLayoutState state = shapeParagraph(para, currentY, breakAt, cursors, m_lines);
-            currentY = state.bounds.bottom;
-            maxW = std::max(maxW, state.bounds.right);
+            ParagraphLayoutState state = shapeParagraph(para, breakAt, cursors, m_lines);
             // The first stay built: all a short text has, and what a long one shows first.
             if constexpr (k_releaseNativeLayouts)
             {
@@ -1503,11 +1485,7 @@ namespace ClaFi
             m_paragraphs.push_back(std::move(state));
         }
 
-        m_shapedWidth = maxW;
-        m_shapedHeight = currentY;
-        m_lastVisibleParagraph = m_paragraphs.empty() ? 0 : m_paragraphs.size() - 1;
-        if (!m_hiddenParagraphs.empty())
-            placeVisibleParagraphs();
+        placeVisibleParagraphs();
 
         m_builtBoundsX = breakAt;
         // A wrapping text broken at its box in the paint phase is one the calculate pass measured
@@ -1522,7 +1500,7 @@ namespace ClaFi
                 diagnosticLog(std::format(
                     L"shaped at paint \"{}\"  built {:.4f}  shaped {:.4f} x {:.4f}  lines {}"
                     L"  scale {:.3f}",
-                    fadeLogStem(), breakAt, maxW, currentY, m_lines.size(),
+                    fadeLogStem(), breakAt, m_shapedWidth, m_shapedHeight, m_lines.size(),
                     static_cast<float>(m_scaleFactor)));
             }
         }
@@ -1535,6 +1513,7 @@ namespace ClaFi
     void TextLayout::placeVisibleParagraphs()
     {
         float top = 0.0f;
+        m_shapedWidth = 0.0f;
         std::size_t rangeIndex = 0;
         m_lastVisibleParagraph = 0;
         for (std::size_t index = 0; index < m_paragraphs.size(); ++index)
@@ -1546,15 +1525,20 @@ namespace ClaFi
             }
 
             ParagraphLayoutState& paragraph = m_paragraphs[index];
+            m_shapedWidth = std::max(m_shapedWidth, paragraph.bounds.right);
             paragraph.hidden = index != 0 && rangeIndex < m_hiddenParagraphs.size()
                 && m_hiddenParagraphs[rangeIndex].start <= index;
-            paragraph.bounds.top = top;
-            if (!paragraph.hidden)
+            if (paragraph.hidden)
             {
-                top += paragraph.shapedHeight;
-                m_lastVisibleParagraph = index;
+                // Folded paragraphs share the end of the last visible line for caret lookup.
+                paragraph.bounds.top = paragraph.bounds.bottom = m_paragraphs[m_lastVisibleParagraph].bounds.bottom;
+                continue;
             }
-            paragraph.bounds.bottom = top;
+            const ParagraphStyle& style = m_bakedText.paragraphs()[index];
+            paragraph.bounds.top = top + style.spaceBefore * m_scaleFactor;
+            paragraph.bounds.bottom = paragraph.bounds.top + paragraph.shapedHeight;
+            top = paragraph.bounds.bottom + style.spaceAfter * m_scaleFactor;
+            m_lastVisibleParagraph = index;
         }
         m_shapedHeight = top;
         m_verticalValid = false;
@@ -1612,12 +1596,8 @@ namespace ClaFi
             for (const NativeLineMetrics& line : lines)
             {
                 float absoluteTop = p.bounds.top + lineY;
-                // Not past the paragraph it stands in. A paragraph's height is what the shaping
-                // said it was, and m_shapedHeight - the number a control's own height is taken
-                // from - is the sum of those. The lines are added up here a second time, out of
-                // the line metrics rather than the paragraph metrics, and the two totals need not
-                // agree to the last bit: a hundredth of a pixel over on the last line is a text
-                // declared not to fit a box that is exactly as tall as it is.
+                // Rounding can put the sum of the line heights just beyond the paragraph's
+                // measured bottom and make the last line fade in a box that fits it exactly.
                 float absoluteBottom = std::min(absoluteTop + line.height, p.bounds.bottom);
                 float absoluteBaseline = absoluteTop + line.baseline;
 
@@ -2072,7 +2052,7 @@ namespace ClaFi
         return font;
     }
 
-    ParagraphLayoutState TextLayout::shapeParagraph(const ParagraphStyle& para, float top,
+    ParagraphLayoutState TextLayout::shapeParagraph(const ParagraphStyle& para,
         float boundsWidth, SpanCursors& cursors, Lines& lines)
     {
         const float paraIndent = para.indent * m_scaleFactor;
@@ -2115,9 +2095,9 @@ namespace ClaFi
                     .monoFont = font,
                     .bounds = {
                         paraIndent,
-                        top,
+                        0.0f,
                         paraIndent + extent.width,
-                        top + font->lineHeight(),
+                        font->lineHeight(),
                     },
                     .textStart = pStart,
                     .textLength = para.range.length,
@@ -2303,7 +2283,7 @@ namespace ClaFi
         return {
             .nativeLayout = std::move(nativeLayout),
             .monoFont = nullptr,
-            .bounds = { paraIndent, top, paraIndent + metrics.width, top + metrics.height },
+            .bounds = { paraIndent, 0.0f, paraIndent + metrics.width, metrics.height },
             .textStart = pStart,
             .textLength = para.range.length,
             .indent = paraIndent,
@@ -2340,7 +2320,7 @@ namespace ClaFi
         const ParagraphStyle& style = m_bakedText.paragraphs()[paragraph];
         SpanCursors cursors = cursorsAt(style.range.start);
         m_rebuiltLines.clear();
-        ParagraphLayoutState state = shapeParagraph(style, 0.0f, m_builtBoundsX, cursors,
+        ParagraphLayoutState state = shapeParagraph(style, m_builtBoundsX, cursors,
             m_rebuiltLines);
         if (!state.nativeLayout)
             noReach("A paragraph shaped natively came out on cells when it was built again");

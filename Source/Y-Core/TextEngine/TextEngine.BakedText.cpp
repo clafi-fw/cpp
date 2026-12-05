@@ -157,6 +157,8 @@ namespace ClaFi
                 .alignment = stated.align.value_or(formatParagraph.align.value_or(TextAlign::Left)),
                 .lineSpacing = stated.lineSpacing.value_or(formatParagraph.lineSpacing.value_or(1.0f)),
                 .indent = stated.indent.value_or(formatParagraph.indent.value_or(0.0f)),
+                .spaceBefore = std::max(0.0f, stated.spaceBefore.value_or(formatParagraph.spaceBefore.value_or(0.0f))),
+                .spaceAfter = std::max(0.0f, stated.spaceAfter.value_or(formatParagraph.spaceAfter.value_or(0.0f))),
             });
         };
         std::size_t paragraphStart = 0;

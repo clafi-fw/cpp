@@ -353,7 +353,7 @@ namespace ClaFi
         // **broken** at, which is not always the box the layout currently holds: a paragraph shaped
         // on its own has to be broken the way the paragraphs around it were, or it is the one
         // line in the document that wraps differently.
-        [[nodiscard]] ParagraphLayoutState shapeParagraph(const ParagraphStyle&, float top,
+        [[nodiscard]] ParagraphLayoutState shapeParagraph(const ParagraphStyle&,
             float boundsWidth, SpanCursors&, Lines&);
         // The paragraph's native layout, built again first where it was given back.
         [[nodiscard]] INativeTextLayout& nativeOf(const ParagraphLayoutState&);
