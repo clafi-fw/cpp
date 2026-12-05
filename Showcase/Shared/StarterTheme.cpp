@@ -214,6 +214,9 @@ namespace ClaFiApps
                             { ColorRuleOp::Offset, 0.039854f }      // E
                         }
                     }
+                },
+                .metrics = {
+                    .radius = 4.0f
                 }
             },
             ControlStyle{
