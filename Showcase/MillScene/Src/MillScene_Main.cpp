@@ -24,7 +24,7 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Graphics.Canvas;
-import ClaFi.Core.System.Animation;
+import ClaFi.App.FramePacer;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -148,13 +148,10 @@ namespace MillScene_App
             PreferredSize{ 840.0f, 680.0f }
         },
         m_launch{ launch },
-        m_paintTimer{
-            [this](RepeatEvent&) {
-                writeMetrics();
-                m_scenePanel.invalidate();
-            },
-            MilliSeconds{ 0 }
-        }
+        m_framePacer{ form(), [this]() {
+            writeMetrics();
+            m_scenePanel.invalidate();
+        } }
     {
         m_scenePanel.onMouseMove([this](MouseMoveEvent&) {
             sceneAt(m_shownScene).animationTick();
@@ -211,14 +208,7 @@ namespace MillScene_App
 
         // The readout has its lines before the first layout, so the first frame moves nothing.
         writeMetrics();
-        Dom::Value<int>& limit = *appContext().frameLimit();
-        const auto applyLimit = [this, &limit] {
-            const MilliSeconds interval{ frameIntervalMs(limit.get()) };
-            m_paintTimer.setIntervals(interval, interval);
-        };
-        m_frameLimitChange = ScopedEventConnection{ limit.connectEvent([applyLimit](Dom::ChangeEvent&) { applyLimit(); }) };
-        applyLimit();
-        m_paintTimer.start();
+        m_framePacer.start();
     }
 
     void MillSceneForm::applySceneColors()

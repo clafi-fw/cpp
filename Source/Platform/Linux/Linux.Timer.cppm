@@ -13,8 +13,9 @@ namespace ClaFi::PlatformImplementation::Linux
 {
     struct ScheduledTimer
     {
-        UiTimer* timer;
+        const void* owner;
         std::chrono::steady_clock::time_point targetTime;
+        std::function<void()> fire;
     };
 
     // Where every UiTimer ticks on Linux. See Platform#timermanager-linux
@@ -33,14 +34,15 @@ namespace ClaFi::PlatformImplementation::Linux
         // broken order.
         [[nodiscard]] static TimerManager* standing() { return s_standing; }
         void schedule(UiTimer*, MilliSeconds);
-        void cancel(UiTimer*);
+        void scheduleAt(const void* owner, std::chrono::steady_clock::time_point deadline, std::function<void()> fire);
+        void cancel(const void* owner);
+        void cancel(UiTimer* timer) { cancel(static_cast<const void*>(timer)); }
         void dispatchPending();
         [[nodiscard]] int eventFd() const { return m_eventFd; }
     private:
         void threadLoop();
-        void cancelInternal(UiTimer*);
-        // The first timer waiting to fire, taken off the list, or null where none waits.
-        [[nodiscard]] UiTimer* takeFiredTimer();
+        void cancelInternal(const void* owner);
+        [[nodiscard]] std::function<void()> takeFiredTimer();
     private:
         inline static TimerManager* s_standing{ nullptr };
         int m_eventFd{ -1 };
@@ -49,8 +51,7 @@ namespace ClaFi::PlatformImplementation::Linux
         std::condition_variable m_cv;
         bool m_running{ true };
         std::vector<ScheduledTimer> m_timers;
-        std::mutex m_firedMutex;
-        std::vector<UiTimer*> m_firedTimers;
+        std::vector<ScheduledTimer> m_firedTimers;
     };
 }
 
@@ -86,9 +87,6 @@ namespace ClaFi::PlatformImplementation::Linux
 
     void TimerManager::schedule(UiTimer* timer, MilliSeconds delay)
     {
-        std::lock_guard<std::mutex> lock{ m_mutex };
-        cancelInternal(timer);
-
         // A zero delay means "as often as the loop allows", and it has to be given a floor.
         // The framework asks for one - k_animationTimerInterval is 0ms - and on Windows that
         // is answered by SetTimer, which clamps to USER_TIMER_MINIMUM and delivers WM_TIMER
@@ -102,27 +100,30 @@ namespace ClaFi::PlatformImplementation::Linux
         // animation less than a millisecond old. Same clamp, same reason.
         constexpr std::uint32_t k_minimumDelayMs = 10;
 
-        auto target = std::chrono::steady_clock::now()
-            + std::chrono::milliseconds(std::max(delay.value, k_minimumDelayMs));
-        auto it = std::upper_bound(m_timers.begin(), m_timers.end(), target,
+        scheduleAt(timer, std::chrono::steady_clock::now()
+            + std::chrono::milliseconds(std::max(delay.value, k_minimumDelayMs)), [timer]() {
+                timer->fire();
+            });
+    }
+
+    void TimerManager::scheduleAt(const void* owner, const std::chrono::steady_clock::time_point deadline,
+        std::function<void()> fire)
+    {
+        std::lock_guard<std::mutex> lock{ m_mutex };
+        cancelInternal(owner);
+        auto it = std::upper_bound(m_timers.begin(), m_timers.end(), deadline,
             [](std::chrono::steady_clock::time_point val, const ScheduledTimer& item) {
                 return val < item.targetTime;
             });
 
-        m_timers.insert(it, ScheduledTimer{ timer, target });
+        m_timers.insert(it, ScheduledTimer{ owner, deadline, std::move(fire) });
         m_cv.notify_one();
     }
 
-    void TimerManager::cancel(UiTimer* timer)
+    void TimerManager::cancel(const void* owner)
     {
-        {
-            std::lock_guard<std::mutex> lock{ m_mutex };
-            cancelInternal(timer);
-        }
-        {
-            std::lock_guard<std::mutex> firedLock{ m_firedMutex };
-            std::erase(m_firedTimers, timer);
-        }
+        std::lock_guard<std::mutex> lock{ m_mutex };
+        cancelInternal(owner);
     }
 
     // **One at a time, each taken just before it fires.** A handler may run a loop of its own -
@@ -134,16 +135,17 @@ namespace ClaFi::PlatformImplementation::Linux
         std::uint64_t counter = 0;
         ::read(m_eventFd, &counter, sizeof(counter));
 
-        while (UiTimer* timer = takeFiredTimer())
-            timer->fire();
+        while (auto fire = takeFiredTimer())
+        {
+            fire();
+        }
     }
 
     void TimerManager::threadLoop()
     {
+        std::unique_lock<std::mutex> lock{ m_mutex };
         while (m_running)
         {
-            std::unique_lock<std::mutex> lock{ m_mutex };
-
             if (m_timers.empty())
             {
                 m_cv.wait(lock);
@@ -155,13 +157,8 @@ namespace ClaFi::PlatformImplementation::Linux
 
                 if (now >= nextExpireTime)
                 {
-                    UiTimer* timer = m_timers.front().timer;
+                    m_firedTimers.push_back(std::move(m_timers.front()));
                     m_timers.erase(m_timers.begin());
-
-                    {
-                        std::lock_guard<std::mutex> firedLock{ m_firedMutex };
-                        m_firedTimers.push_back(timer);
-                    }
 
                     std::uint64_t counter = 1;
                     ::write(m_eventFd, &counter, sizeof(counter));
@@ -174,32 +171,30 @@ namespace ClaFi::PlatformImplementation::Linux
         }
     }
 
-    void TimerManager::cancelInternal(UiTimer* timer)
+    void TimerManager::cancelInternal(const void* owner)
     {
-        auto it = std::find_if(m_timers.begin(), m_timers.end(),
-            [timer](const ScheduledTimer& item) {
-                return item.timer == timer;
-            });
-
-        if (it != m_timers.end())
-        {
-            m_timers.erase(it);
-        }
+        const auto matches = [owner](const ScheduledTimer& item) {
+            return item.owner == owner;
+        };
+        std::erase_if(m_timers, matches);
+        std::erase_if(m_firedTimers, matches);
     }
 
     // **What is left stays signaled**, so a loop the next handler runs wakes for it.
-    UiTimer* TimerManager::takeFiredTimer()
+    std::function<void()> TimerManager::takeFiredTimer()
     {
-        std::lock_guard<std::mutex> lock{ m_firedMutex };
+        std::lock_guard<std::mutex> lock{ m_mutex };
         if (m_firedTimers.empty())
-            return nullptr;
-        UiTimer* timer = m_firedTimers.front();
+        {
+            return {};
+        }
+        auto fire = std::move(m_firedTimers.front().fire);
         m_firedTimers.erase(m_firedTimers.begin());
         if (!m_firedTimers.empty())
         {
             std::uint64_t counter = 1;
             ::write(m_eventFd, &counter, sizeof(counter));
         }
-        return timer;
+        return fire;
     }
 }

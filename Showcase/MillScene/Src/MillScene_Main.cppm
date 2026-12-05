@@ -16,6 +16,7 @@ import ClaFi.App.CommandLine;
 import ClaFi.App.WindowApplication;
 import ClaFi.App.AppMenu;
 import ClaFi.App.Settings;
+import ClaFi.App.FramePacer;
 
 import ClaFi.PathArt.Scenes;
 import ClaFi.PathArt.MillScene;
@@ -345,8 +346,7 @@ namespace MillScene_App
             MouseFocus::Self,
             Padding{ k_scenePadding }
         ) };
-        EventRepeater m_paintTimer;
-        ScopedEventConnection m_frameLimitChange{};
+        FramePacer m_framePacer;
 
         StackPanel& m_canvasChoices{ m_scenePanel.createBody<StackPanel>(
             Orientation::Vertical, ItemSizing::Equal, Spacing{ 2 * k_scenePadding }, HorizontalAlign::Left
