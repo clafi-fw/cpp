@@ -49,9 +49,29 @@ namespace ClaFi
         constexpr Padding k_pagePadding{ 12.0f };
         constexpr Spacing k_pageSpacing{ 10.0f };
         constexpr TextSpaceBefore k_paragraphGap{ 6.0f };
-        constexpr MaxSize k_maxDescriptionBoxSize{ 400.0f, k_maxFloat };
+        constexpr float k_descriptionMeasureWidth{ 400.0f };
         constexpr float k_versionGap{ 8.0f };
         constexpr MinSize k_updateControlMinSize{ 136.0f, 0.0f };
+
+        class InformationDescription : public TextBox
+        {
+        public:
+            using TextBox::TextBox;
+        protected:
+            ScaledSize calculateContent(AlignEvent&) override;
+        };
+
+        ScaledSize InformationDescription::calculateContent(AlignEvent& event)
+        {
+            const float availableWidth = textWidthLimit(event);
+            if (!form().isMeasuringPlacement() && availableWidth != k_maxFloat)
+                return TextBox::calculateContent(event);
+
+            const float width = std::min(availableWidth, event.scale(k_descriptionMeasureWidth));
+            ScaledSize size = measureOwnText(event, { width, event.maxContentHeight() });
+            size.x = std::min(size.x, width);
+            return size;
+        }
     }
 
     // InformationPage
@@ -72,11 +92,9 @@ namespace ClaFi
         );
         if (appContext().updateCheck().available())
             addUpdateRows(options);
-        add<TextBox>(
+        add<InformationDescription>(
             ReadOnly::Yes,
             Padding{ 0.0f },
-            HorizontalAlign::Left,
-            k_maxDescriptionBoxSize,
             aboutText(params.appContext(), options.showThemeCompatibility)
         );
     }

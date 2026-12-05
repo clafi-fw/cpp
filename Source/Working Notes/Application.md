@@ -117,13 +117,12 @@ reach followScale, which has nothing to let go of and does nothing.
 The page holds its connection to the check's event in a ScopedEventConnection, which drops with the
 page.
 
-**The page states how long its lines run.** The backstage is as wide as its widest page - see
-PageSizing::WidestPage - and a text with no maximum is measured one line per paragraph, so an
-unbounded description would widen the menu to fit it on one line. The text under the line is
-Left-aligned beside that maximum, because a maximum on a Fill axis is a caller error - see
-Control::align. The title and update rows Fill, so they span the page whatever its width. The name
-and version share a paragraph and a baseline. The check button and automatic check box have the
-same minimum width, which keeps their column in place when the button reads Try again.
+**The description contributes at most 400 design units to the menu's initial width.** The backstage
+measures its widest page - see PageSizing::WidestPage. Once the page has a width, the description
+fills the same column as the title and update rows. Each paragraph wraps at that column's width.
+
+The name and version share a paragraph and a baseline. The check button and automatic check box
+have the same minimum width, which keeps their column in place when the button reads Try again.
 
 ## ThemesList
 
