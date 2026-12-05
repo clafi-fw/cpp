@@ -15,15 +15,23 @@ namespace ClaFi
 {
     export [[nodiscard]] Text builtWithClaFi();
 
+    // How the host presents its Information page and keeps changes to update preferences.
+    export struct InformationPageOptions
+    {
+        bool showThemeCompatibility{ true };
+        bool savesSettingsOnAccept{ false };
+        std::wstring_view automaticUpdateTooltip{ L"Check for updates on startup, at most once every 24 hours." };
+    };
+
     // The backstage page naming the application, what it does and its framework. See Application
     export class InformationPage : public Controls::StackPanel
     {
     public:
-        explicit InformationPage(const CreateParams&);
+        explicit InformationPage(const CreateParams&, const InformationPageOptions& = {});
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"InformationPage"; }
     private:
-        void addUpdateRows(); // the two rows the update check answers in
+        void addUpdateRows(const InformationPageOptions&);
         // The status, the button's caption and the last check's age, as the check stands now.
         void stateUpdateRows();
     private:
