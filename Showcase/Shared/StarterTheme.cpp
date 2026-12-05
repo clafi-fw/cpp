@@ -506,7 +506,7 @@ namespace ClaFiApps
                     .spacing = Spacing{ 4.0f, 4.0f },
                     .minSize = MinSize{ 40.0f, 24.0f },
                     .restInset = FloatPoint{ 1.0f, 1.0f },
-                    .pressInset = FloatPoint{ 2.0f, 2.0f }
+                    .pressInset = FloatPoint{ 1.0f, 1.0f }
                 }
             },
             ControlStyle{
