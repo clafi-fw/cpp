@@ -212,7 +212,7 @@ namespace ClaFi::Controls
 
     void SceneOptions::buildThemes()
     {
-        StackPanel& column = add<StackPanel>(Orientation::Vertical, Spacing{ k_sceneOptionsGroupSpacing });
+        StackPanel& column = add<StackPanel>(Orientation::Vertical, Spacing{ k_sceneOptionsGroupSpacing / 2.0f });
         const auto addSection = [&column](const std::wstring_view caption) -> StackPanel& {
             StackPanel& section = column.add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
             section.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption } });
@@ -220,6 +220,7 @@ namespace ClaFi::Controls
         };
         SceneOptionList& themes = addSection(L"Theme:").add<SceneOptionList>(Orientation::VerticalWrap,
             LaneSize{ k_themeLaneSize }, VerticalAlign::Top, PreviewMode::Hover);
+        column.add<Divider>();
         StackPanel& weatherRow = addSection(L"Weather effects:").add<StackPanel>(
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
         buildWeatherControls(weatherRow);
