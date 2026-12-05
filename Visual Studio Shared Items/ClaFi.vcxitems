@@ -50,9 +50,7 @@
       <PreprocessorDefinitions>CLAFI_FRAMEWORK_VERSION=L"$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\version.txt').Trim())";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Information.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.FramePacer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Settings.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.FramePacer.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Settings.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Notices.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Notices.cppm" />
@@ -346,7 +344,6 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.DWrite.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.DWrite.Renderer.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Diagnostic.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.FramePacer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.FormWindow.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.FormWindow.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Timer.cppm" />

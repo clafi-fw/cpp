@@ -1,6 +1,5 @@
 module ClaFi.App.Settings;
 
-import ClaFi.App.FramePacer;
 import ClaFi.App.ThemePick;
 import ClaFi.Application.ThemesManager;
 
@@ -377,8 +376,13 @@ namespace ClaFi
 
     unsigned frameIntervalMs(const int limit)
     {
-        const int fps = FramePacer::supportedLimit(limit);
-        return fps ? (1000u + fps - 1) / fps : 0;
+        switch (limit)
+        {
+        case 15: return 67;
+        case 30: return 34;
+        case 60: return 17;
+        default: return 0;
+        }
     }
 
     GraphicsSettings::GraphicsSettings(const CreateParams& params, AppMenuPage* anchors)
@@ -522,11 +526,11 @@ namespace ClaFi
         if (Dom::Value<int>* limit = preferences.frameLimit)
         {
             m_frameLimitRow.add<RowCaption>(L"Frame limit:");
-            for (const int fps : FramePacer::k_frameLimits)
+            for (const int fps : { 0, 15, 30, 60 })
             {
                 const Text caption = fps ? Text{ std::to_wstring(fps) } : Text{ L"Unlimited" };
                 ToolButton& button = addButton(m_frameLimitRow, caption,
-                    [limit, fps] { return FramePacer::supportedLimit(limit->get()) == fps; },
+                    [limit, fps] { return fps ? limit->get() == fps : !frameIntervalMs(limit->get()); },
                     [limit, fps] { limit->set(fps); });
                 if (!fps)
                 {

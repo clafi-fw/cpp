@@ -397,12 +397,10 @@ scene.wearTheme(themeIndex);</code></pre>
             when leaving the panel or saving a view.</p>
             <p><code>GraphicsSettings</code> displays backend, CPU render scale and frame limit in
             both the showcase and the screen savers. An application opts into the frame limit with
-            <code>AppDefaults::frameLimit</code>. The shared choices are Unlimited (zero), 15, 30,
-            60, and 120 FPS. Import <code>ClaFi.App.FramePacer</code> and construct a
-            <code>FramePacer</code> with the form and a callback that requests a repaint.
-            <code>start()</code> applies the saved limit and follows changes during playback.
-            Capped playback uses steady-clock deadlines. Unlimited requests another frame after the
-            form paints. Call <code>stop()</code> to pause and <code>start()</code> to resume. A settings dialog can supply <code>GraphicsPreferences</code> with
+            <code>AppDefaults::frameLimit</code>. Set it to zero for Unlimited. Observe the
+            <code>AppContext::frameLimit()</code> node and use <code>frameIntervalMs()</code> to pace
+            playback at 15, 30 or 60 frames per second. Unlimited schedules a new frame when the
+            renderer is ready. A settings dialog can supply <code>GraphicsPreferences</code> with
             its own nodes to keep edits pending until the user accepts them.</p>
         </main>
         <div class="page-end">
