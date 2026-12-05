@@ -83,7 +83,14 @@ namespace ClaFi
 
     void InformationPage::addUpdateRows()
     {
-        StackPanel& statusRow = add<StackPanel>(
+        StackPanel& updateSection = add<StackPanel>(
+            UiElement::Section,
+            Orientation::Vertical,
+            VerticalAlign::Top,
+            Padding{ 8.0f },
+            k_pageSpacing
+        );
+        StackPanel& statusRow = updateSection.add<StackPanel>(
             Orientation::Horizontal,
             k_pageSpacing
         );
@@ -97,7 +104,7 @@ namespace ClaFi
             k_updateControlMinSize,
             VerticalAlign::Center
         );
-        StackPanel& lastCheckRow = add<StackPanel>(
+        StackPanel& lastCheckRow = updateSection.add<StackPanel>(
             Orientation::Horizontal,
             k_pageSpacing
         );
