@@ -55,7 +55,6 @@ namespace ClaFi::PathArt
             float zoom{ 1.0f };
             FloatPoint zoomPan{}; // translation in fractions of the camera's pan bounds
 
-            bool operator==(const CameraFraming&) const = default;
             void store(Dom::Section&) const;
             [[nodiscard]] static CameraFraming restored(const Dom::Section&);
         };
@@ -116,7 +115,7 @@ namespace ClaFi::PathArt
         void setCityTheme(HighWire::HighWireTheme);
         [[nodiscard]] float followTargetX(const HighWire::Avenue&, AnimationFrame&, float leadDistance);
         void applyZoomPan(Graphics::Matrix3x2& toCanvas, FloatPoint citySize, FloatPoint panSize,
-            const FloatRect& pane, std::size_t viewIndex, bool followsWalker, float margin);
+            const FloatRect& pane, std::size_t viewIndex, std::optional<FloatPoint> followShift, float margin);
         void holdFollowCamera();
         [[nodiscard]] float followReturnShare(std::chrono::steady_clock::time_point now) const;
         [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& pane,

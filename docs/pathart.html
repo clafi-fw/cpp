@@ -314,7 +314,8 @@ scene.wearTheme(themeIndex);</code></pre>
             would be clipped, the camera eases toward her vertical center according to the zoom.
             It holds that height through individual steps and returns to your chosen pan once her head and feet
             are clear of the edges there.
-            Clearing <strong>Follow her</strong> restores your manual camera aim.
+            Clear <strong>Follow her</strong> to stop tracking. The rooftop camera keeps its current
+            framing, and you can drag or zoom from there.
             You can also switch cameras with the button at the upper left of the canvas. The street view
             slides up from below the rooftops. Switching back slides the rooftops down into view.
             On the rooftops the button shows
@@ -334,7 +335,11 @@ scene.wearTheme(themeIndex);</code></pre>
             In <strong>Both</strong>, the drag turns the pane where you pressed, and the wheel zooms
             the pane under the pointer. Each camera keeps
             its framing when opened full size. With settings storage enabled, MillScene restores both
-            framings the next time it opens.
+            framings the next time it opens. The <code>High Wire</code> settings store each camera's
+            <code>AimX</code>, <code>AimY</code>, <code>Zoom</code>, <code>ZoomPanX</code>, and
+            <code>ZoomPanY</code> in its own section. <code>RooftopCamera</code> holds the framing for
+            <strong>She</strong> along with <code>FollowWalker</code> and <code>FollowPanOffsetY</code>.
+            <code>StreetCamera</code> holds the framing for <strong>They</strong>.
             In the <strong>Camera sway</strong> row below the divider, choose Off for a steady view
             or Low, Medium, or High for increasing camera
             motion. The default is Medium.</p>
