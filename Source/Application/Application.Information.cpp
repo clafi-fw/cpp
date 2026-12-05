@@ -4,7 +4,6 @@ import ClaFi.App.Settings;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
-import ClaFi.Controls.Divider;
 import ClaFi.Controls.Spacer;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
@@ -120,7 +119,6 @@ namespace ClaFi
             k_updateControlMinSize,
             VerticalAlign::Center
         );
-        add<Divider>();
         // Grayed while the question is out, so a second press cannot ask it twice.
         m_checkButton->onGetState([this](GetStateEvent& event) {
             event.state.enabled = appContext().updateCheck().state() != UpdateState::Checking;
