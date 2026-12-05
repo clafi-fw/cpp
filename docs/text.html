@@ -291,7 +291,7 @@ without it.</p>
 <tr><td><code>std::wstring_view</code>, <code>std::wstring</code>, <code>const wchar_t*</code>, <code>wchar_t</code>, <code>int</code>, <code>std::size_t</code></td><td>Appends words. A count - a line, a column, a length - is written as the <code>std::size_t</code> it is held in.</td></tr>
 <tr><td><code>k_endLine</code></td><td>Ends the paragraph. It is the character <code>L'\n'</code>, written as any other <code>wchar_t</code>.</td></tr>
 <tr><td><code>StyledText</code>, <code>ColoredText</code>, <code>BoldText</code> &hellip;</td><td>Words with a style, an ink, a link or an anchor laid over them - see <a href="#wrappers">Wrappers</a>.</td></tr>
-<tr><td><code>TextAlign</code>, <code>TextIndent{ f }</code>, <code>TextLineSpacing{ f }</code></td><td>The look of the paragraph being written and of those after it - see <a href="#paragraphs">Paragraphs</a>.</td></tr>
+<tr><td><code>TextAlign</code>, <code>TextIndent</code>, <code>TextLineSpacing</code>, <code>TextSpaceBefore</code>, <code>TextSpaceAfter</code></td><td>The look of the paragraph being written and of those after it - see <a href="#paragraphs">Paragraphs</a>.</td></tr>
 <tr><td><code>Space{ w }</code>, <code>FlexSpace{}</code>, <code>TabTo{ x }</code>, <code>VSpace{ h }</code></td><td>Inline spacing objects - see <a href="#spacing">Spacing and Icons</a>.</td></tr>
 <tr><td><code>InTextIcon{ ... }</code></td><td>A drawn object that sits in the text flow.</td></tr>
 <tr><td><code>const Text&amp;</code></td><td>Appends another text, its runs and its paragraph looks.</td></tr>
@@ -506,15 +506,15 @@ the whole warm range turns brown, so no yellow is both legible and recognizable.
 
 <h2 id="paragraphs">Paragraphs</h2>
 
-<p>A line end ends a paragraph: <code>k_endLine</code>, which is <code>L'\n'</code>. Three
-properties belong to a paragraph rather than to a run of it - its alignment, its indent and its line
-spacing - and each is a tag written into the text:</p>
+<p>A line end (<code>k_endLine</code> or <code>L'\n'</code>) ends a paragraph. Each paragraph
+can specify alignment, indent, line spacing and the space above and below it.</p>
 
 <table>
 <tr><th>Written</th><th>Property</th></tr>
 <tr><td><code>TextAlign::Left</code>, <code>Center</code>, <code>Right</code>, <code>Justified</code></td><td>Where each line stands across the width the paragraph is placed in. Justified stretches every line but the last to that width.</td></tr>
 <tr><td><code>TextIndent{ f }</code></td><td>How far the paragraph stands in from the leading edge, its wrapped lines included.</td></tr>
 <tr><td><code>TextLineSpacing{ f }</code></td><td>A factor on the height of its lines, <code>1</code> being the font's own. The text and a format carry it, and the layouts draw every line at the font's own height whatever it states.</td></tr>
+<tr><td><code>TextSpaceBefore{ f }</code>, <code>TextSpaceAfter{ f }</code></td><td>Space above and below the paragraph in design units. Both default to zero. Adjacent paragraphs add their spacing. A folded paragraph contributes none.</td></tr>
 </table>
 
 <p><strong>A tag applies its field to the paragraph being written and to every paragraph after
@@ -730,7 +730,8 @@ continues the value on a line of its own, opened by <code>|</code>.</li>
 object is written under its name, and it records <code>Style</code>, <code>Link</code> and
 <code>Anchor</code>.</li>
 <li><strong>A <code>P</code> is written where the paragraph look changes</strong>, and it states the
-whole look: <code>Align</code>, <code>Indent</code> and <code>LineSpacing</code>. The paragraphs
+whole look, with optional <code>Align</code>, <code>Indent</code>, <code>LineSpacing</code>,
+<code>SpaceBefore</code> and <code>SpaceAfter</code> fields. The paragraphs
 after it take the same look up to the next <code>P</code>, and a <code>P</code> that states nothing
 ends the look.</li>
 <li><strong>The named styles the text holds come first</strong>, each after its base - see

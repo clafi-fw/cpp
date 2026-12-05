@@ -111,6 +111,8 @@ namespace ClaFi
         std::optional<TextAlign> align{};
         std::optional<float> indent{};
         std::optional<float> lineSpacing{};
+        std::optional<float> spaceBefore{};
+        std::optional<float> spaceAfter{};
 
         [[nodiscard]] constexpr bool empty() const;
         bool operator==(const ParagraphLook&) const = default;
@@ -164,6 +166,8 @@ namespace ClaFi
         TextAlign alignment{ TextAlign::Left };
         float lineSpacing{ 1.0f };
         float indent{ 0.0f };
+        float spaceBefore{ 0.0f };
+        float spaceAfter{ 0.0f };
         bool operator==(const ParagraphStyle&) const = default;
     };
 
@@ -224,6 +228,10 @@ namespace ClaFi
     export struct TextIndent { float indent; bool operator==(const TextIndent&) const = default; };
     // A paragraph's line height as a share of the font's.
     export struct TextLineSpacing { float spacing; bool operator==(const TextLineSpacing&) const = default; };
+    // Space above a paragraph in design units.
+    export struct TextSpaceBefore { float spacing; bool operator==(const TextSpaceBefore&) const = default; };
+    // Space below a paragraph in design units.
+    export struct TextSpaceAfter { float spacing; bool operator==(const TextSpaceAfter&) const = default; };
 
     // A thing standing in a text as one character of its own. See TextEngine-Types#inlineobject
     export using InlineObject = std::variant<InTextIcon, Space, VSpace, FlexSpace, TabTo>;
@@ -277,7 +285,7 @@ namespace ClaFi
 
     constexpr bool ParagraphLook::empty() const
     {
-        return !align && !indent && !lineSpacing;
+        return !align && !indent && !lineSpacing && !spaceBefore && !spaceAfter;
     }
 
     constexpr float lineFadeSpan(float overrun, float fadeWidth)

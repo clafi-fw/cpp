@@ -44,6 +44,8 @@ namespace ClaFi::Dom
             constexpr std::wstring_view Align = L"Align";
             constexpr std::wstring_view Indent = L"Indent";
             constexpr std::wstring_view LineSpacing = L"LineSpacing";
+            constexpr std::wstring_view SpaceBefore = L"SpaceBefore";
+            constexpr std::wstring_view SpaceAfter = L"SpaceAfter";
         }
 
         // What a look's name starts with, which no style's does.
@@ -76,6 +78,8 @@ namespace ClaFi::Dom
             Keys::Align,
             Keys::Indent,
             Keys::LineSpacing,
+            Keys::SpaceBefore,
+            Keys::SpaceAfter,
         };
 
         constexpr std::array k_formatKeys{
@@ -84,6 +88,8 @@ namespace ClaFi::Dom
             Keys::Align,
             Keys::Indent,
             Keys::LineSpacing,
+            Keys::SpaceBefore,
+            Keys::SpaceAfter,
         };
 
         // The pieces that are an object and nothing more, each one line under the object's name.
@@ -400,6 +406,10 @@ namespace ClaFi::Dom
                 put(entry, Keys::Indent, floatToStr(*look.indent));
             if (look.lineSpacing)
                 put(entry, Keys::LineSpacing, floatToStr(*look.lineSpacing));
+            if (look.spaceBefore)
+                put(entry, Keys::SpaceBefore, floatToStr(*look.spaceBefore));
+            if (look.spaceAfter)
+                put(entry, Keys::SpaceAfter, floatToStr(*look.spaceAfter));
         }
 
         // An object's run states the object, and its character goes without saying.
@@ -524,6 +534,10 @@ namespace ClaFi::Dom
                 look.indent = value;
             if (tryStrToFloat(valueAt(entry, Keys::LineSpacing), value))
                 look.lineSpacing = value;
+            if (tryStrToFloat(valueAt(entry, Keys::SpaceBefore), value))
+                look.spaceBefore = value;
+            if (tryStrToFloat(valueAt(entry, Keys::SpaceAfter), value))
+                look.spaceAfter = value;
             return look;
         }
 
@@ -819,6 +833,10 @@ namespace ClaFi::Dom
             result << TextIndent{ *paragraph.indent };
         if (paragraph.lineSpacing)
             result << TextLineSpacing{ *paragraph.lineSpacing };
+        if (paragraph.spaceBefore)
+            result << TextSpaceBefore{ *paragraph.spaceBefore };
+        if (paragraph.spaceAfter)
+            result << TextSpaceAfter{ *paragraph.spaceAfter };
         out = std::move(result);
     }
 

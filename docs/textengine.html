@@ -317,7 +317,7 @@ format &lt;&lt; <span class="tp">TextStyles</span>::SubBody;</code></pre>
 <tr><th>Written</th><th>Holds</th></tr>
 <tr><td>A style name - <code>TextStyles::Code</code>, <code>L"Readout"</code></td><td>The style, found where the text is laid out: among the text's own styles and in its sheet, each time the text is laid out.</td></tr>
 <tr><td><code>Ink</code>, <code>InkGrade</code>, <code>InkColor</code>, <code>Color</code></td><td>The ink the text runs in, spelled as <code>ColoredText</code> spells it.</td></tr>
-<tr><td><code>TextAlign</code>, <code>TextIndent{ f }</code>, <code>TextLineSpacing{ f }</code></td><td>The paragraph look, for every paragraph of the text.</td></tr>
+<tr><td><code>TextAlign</code>, <code>TextIndent</code>, <code>TextLineSpacing</code>, <code>TextSpaceBefore</code>, <code>TextSpaceAfter</code></td><td>Default paragraph formatting. Space before and after is measured in design units.</td></tr>
 <tr><td><code>TextFormat</code></td><td>What the other states, each field over this one's.</td></tr>
 </table>
 
