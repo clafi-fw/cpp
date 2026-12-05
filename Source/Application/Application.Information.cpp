@@ -48,6 +48,7 @@ namespace ClaFi
         constexpr std::wstring_view k_webLinkProtocolPrefix{ L"https://" };
         constexpr Padding k_pagePadding{ 12.0f };
         constexpr Spacing k_pageSpacing{ 10.0f };
+        constexpr TextSpaceBefore k_paragraphGap{ 6.0f };
         constexpr MaxSize k_maxDescriptionBoxSize{ 400.0f, k_maxFloat };
         constexpr float k_versionGap{ 8.0f };
         constexpr MinSize k_updateControlMinSize{ 136.0f, 0.0f };
@@ -224,41 +225,39 @@ namespace ClaFi
         Text aboutText(const AppContext& context, const bool showThemeCompatibility)
         {
             Text text{};
+            auto nextParagraph = [&](TextSpaceBefore spacing) -> Text& {
+                if (!text.empty())
+                    text << k_endLine << spacing;
+                return text;
+            };
             text << ColoredText{ InkGrade::Muted, context.publisher() };
-            text << k_endLine;
             if (!context.site().empty())
             {
-                text << LinkText{ std::wstring{ context.site() }, shownAddress(context.site()) };
-                text << k_endLine;
+                nextParagraph({ 0.0f }) << LinkText{ std::wstring{ context.site() }, shownAddress(context.site()) };
             }
-            text << k_endLine;
             if (!context.description().empty())
             {
-                text << context.description();
-                text << k_endLine;
-                text << k_endLine;
+                nextParagraph(k_paragraphGap) << context.description();
             }
             for (const std::wstring& paragraph : context.information())
             {
-                appendLinked(text, paragraph);
-                text << k_endLine;
-                text << k_endLine;
+                if (!paragraph.empty())
+                    appendLinked(nextParagraph(k_paragraphGap), paragraph);
             }
             if (showThemeCompatibility)
             {
-                text << StyledText{ TextStyles::SubHeading, L"Theme compatibility" } << k_endLine;
+                nextParagraph(k_paragraphGap) << StyledText{ TextStyles::SubHeading, L"Theme compatibility" };
                 const AppElementNames elements = context.appElements();
                 if (elements.empty())
                 {
-                    text << L"Uses standard ClaFi elements only." << k_endLine;
+                    nextParagraph({ 0.0f }) << L"Uses standard ClaFi elements only.";
                 }
                 for (const std::wstring_view name : elements)
                 {
-                    text << name << k_endLine;
+                    nextParagraph({ 0.0f }) << name;
                 }
-                text << k_endLine;
             }
-            text << builtWithClaFi();
+            nextParagraph(k_paragraphGap) << builtWithClaFi();
             return text;
         }
 
