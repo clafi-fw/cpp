@@ -1285,8 +1285,8 @@ application opts in with <code>ApplicationProperties::offersRenderScale</code>, 
 <code>AppContext::renderScalePercent()</code>, and draws at that share. Settings offers 25, 33, 50, 75
 and 100 percent on the <strong>Render scale</strong> row of the Graphics section, and stores the
 answer as <code>RenderScale</code>. A new config starts on the application's
-<code>ApplicationProperties::defaults</code>, 100 percent where it states none. The row is hidden
-where the GPU backend is the one drawing, since that backend draws at the window's pixels.</p>
+<code>ApplicationProperties::defaults</code>, 100 percent where it states none. On the GPU,
+the row is disabled and shows 100 percent. Switching back to the CPU restores the saved scale.</p>
 
 <p><code>GraphicsSettings</code> from <code>ClaFi.App.Settings</code> provides the Backend and
 Render scale rows for a settings page or menu. Each row highlights the active tool button.
