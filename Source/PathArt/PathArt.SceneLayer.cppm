@@ -67,6 +67,7 @@ namespace ClaFi::PathArt
         std::chrono::steady_clock::time_point sampledAt{};
         bool interacting{};
         bool deviceBuildAvailable{ true };
+        bool detailReady{ true }; // Every visible layer has finished preparing detail for this paint.
     };
 
     // A whole-scene preview and a sharper window that follows the camera. See PathArt

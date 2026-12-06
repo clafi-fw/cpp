@@ -70,6 +70,20 @@ namespace ClaFi
             RowCaption(const CreateParams&, std::wstring_view caption);
         };
 
+        class FrameRateField : public TextBox
+        {
+        public:
+            FrameRateField(const CreateParams&, Dom::Value<double>&);
+        protected:
+            void focusChanged() override;
+            void nestedKeyDown(KeyDownEvent&) override;
+        private:
+            void showLimit();
+            Dom::Value<double>& m_limit;
+            bool m_writing{};
+            ScopedEventConnection m_connection{};
+        };
+
         enum class FolderDisplayPurpose
         {
             ToDisplay,
@@ -331,6 +345,59 @@ namespace ClaFi
         form().followScale();
     }
 
+    FrameRateField::FrameRateField(const CreateParams& params, Dom::Value<double>& limit)
+        : TextBox{ params, UiElement::Field, PlaceHolderText{ L"Off" }, WordWrap::No, VerticalTextAnchor::Center,
+            TooltipText{ L"Enter 1 to 2000 FPS. Clear the field to turn the limit off." } }, m_limit{ limit }
+    {
+        setFixedWidth(166.0f);
+        showLimit();
+        onTextEdit([this](TextEditEvent&) {
+            const std::wstring& value = text().plainText();
+            double fps{};
+            if (!value.empty())
+            {
+                Dom::ScalarSerializer<double>::fromWString(value, fps);
+                if (!AppContext::validFrameRate(fps))
+                    return;
+            }
+            const ScopedPushPop<bool> writing{ m_writing, true };
+            m_limit.set(fps);
+        });
+        m_connection = ScopedEventConnection{ limit.connectEvent([this](Dom::ChangeEvent&) {
+            if (!m_writing)
+                showLimit();
+        }) };
+    }
+
+    void FrameRateField::showLimit()
+    {
+        const double fps = m_limit.get();
+        const std::wstring value = AppContext::validFrameRate(fps) ? std::format(L"{}", fps) : std::wstring{};
+        if (text().plainText() != value)
+        {
+            text() = Text{ value };
+            invalidate();
+        }
+    }
+
+    void FrameRateField::focusChanged()
+    {
+        TextBox::focusChanged();
+        if (!isFocused())
+            showLimit();
+    }
+
+    void FrameRateField::nestedKeyDown(KeyDownEvent& event)
+    {
+        if (event.key == Keys::Return && event.modifiers.empty())
+        {
+            showLimit();
+            event.handled = true;
+            return;
+        }
+        TextBox::nestedKeyDown(event);
+    }
+
     RowCaption::RowCaption(const CreateParams& params,
         const std::wstring_view caption)
         :
@@ -409,7 +476,8 @@ namespace ClaFi
         : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing / 2.0f }, Padding{ 0.0f } },
         m_backendRow{ addGraphicsRow(*this, preferences.backend != nullptr) },
         m_renderScaleRow{ addGraphicsRow(*this, preferences.renderScale != nullptr) },
-        m_frameLimitRow{ addGraphicsRow(*this, preferences.frameLimit != nullptr) }
+        m_frameLimitRow{ addGraphicsRow(*this, preferences.frameLimit != nullptr) },
+        m_detectionRow{ addGraphicsRow(*this, appContext().events().hasListeners<DetectGraphicsSettingsEvent>()) }
     {
         const auto usingGpu = [backend = preferences.backend] { return backend && backend->get() == BackendChoice::Gpu; };
         const auto addButton = [anchors](SettingsChoiceRow& row, Text text, auto selected, auto pick) -> ToolButton& {
@@ -544,31 +612,24 @@ namespace ClaFi
                 }
             }
         }
-        if (Dom::Value<int>* limit = preferences.frameLimit)
+        if (Dom::Value<double>* limit = preferences.frameLimit)
         {
-            m_frameLimitRow.add<RowCaption>(L"Frame limit:");
-            for (const int fps : { 0, 15, 30, 60 })
-            {
-                const Text caption = fps ? Text{ std::to_wstring(fps) } : Text{ L"Unlimited" };
-                ToolButton& button = addButton(m_frameLimitRow, caption,
-                    [limit, fps] { return fps ? limit->get() == fps : !frameIntervalMs(limit->get()); },
-                    [limit, fps] { limit->set(fps); });
-                if (!fps)
-                {
-                    button.setFixedWidth(76.0f);
-                }
-                button.tooltipText() = TooltipText{ fps
-                    ? std::format(L"Limit playback to {} frames per second.", fps)
-                    : L"Draw the next frame as soon as the renderer is ready." };
-            }
-            m_frameLimitConnection = ScopedEventConnection{ limit->connectEvent([this](Dom::ChangeEvent&) {
-                m_frameLimitRow.followSelection();
-            }) };
-            m_frameLimitRow.followSelection();
+            m_frameLimitRow.add<Label>(L"Max frame rate (FPS):", TextFormat{ InkGrade::Strong }, VerticalTextAnchor::Center);
+            m_frameLimitRow.add<FrameRateField>(*limit);
             if (anchors)
             {
                 anchors->anchorOption(L"frame-limit", m_frameLimitRow);
             }
+        }
+        if (m_detectionRow.visible())
+        {
+            m_detectButton = &m_detectionRow.add<Button>(L"Detect optimal settings",
+                TooltipText{ L"Measure this scene at the playback screen's resolution." });
+            m_detectButton->onClick([this](ClickEvent& event) {
+                event.stopPropagation();
+                DetectGraphicsSettingsEvent request{ *m_detectButton };
+                appContext().events().emit(request);
+            });
         }
     }
 
@@ -582,7 +643,7 @@ namespace ClaFi
         if (event.key != Keys::Down && event.key != Keys::Up)
             return;
 
-        std::array rows{ &m_backendRow, &m_renderScaleRow, &m_frameLimitRow };
+        std::array rows{ &m_backendRow, &m_renderScaleRow, &m_frameLimitRow, &m_detectionRow };
         if (event.key == Keys::Up)
             std::ranges::reverse(rows);
 
@@ -592,7 +653,9 @@ namespace ClaFi
         {
             if (pastFocus && row->visible() && row->enabled(true))
             {
-                target = row->currentItem();
+                target = row == &m_detectionRow ? m_detectButton : row->currentItem();
+                if (!target && !row->controls().empty())
+                    target = row->controls().back().get();
                 break;
             }
             pastFocus |= row->isFocused();

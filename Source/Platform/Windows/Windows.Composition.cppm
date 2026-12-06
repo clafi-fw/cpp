@@ -23,6 +23,7 @@ namespace ClaFi::PlatformImplementation::Windows
     {
     public:
         explicit CompositionPresenter(HWND);
+        ~CompositionPresenter();
         // The size of the swap chain - the window's client area. Contents are not kept across a
         // resize; the caller repaints whole, which it does anyway for a window that changed size.
         void resize(IntSize);
@@ -43,6 +44,8 @@ namespace ClaFi::PlatformImplementation::Windows
         // The same from the frame texture.
         [[nodiscard]] bool presentSurface(const IntRect& sourceRect, IntPoint destination);
         void setOpacity(float);
+        void setMeasuringFrames(bool value) { m_measuringFrames = value; }
+        [[nodiscard]] bool usingHardware() const { return m_hardware; }
         void stageNextFrame() { m_stageFrame = true; }
         [[nodiscard]] bool publishStagedFrame() { return !m_stageFrame || commit(); }
     private:
@@ -72,6 +75,10 @@ namespace ClaFi::PlatformImplementation::Windows
         IntRect m_stale{};
         UINT m_wholeUploadsLeft{ k_bufferCount };
         bool m_stageFrame{ false };
+        bool m_measuringFrames{};
+        bool m_hardware{};
+        HANDLE m_frameComplete{};
+        ComPtr<IDXGIDevice2> m_timedDevice;
         ComPtr<ID3D11Device> m_d3dDevice;
         ComPtr<ID3D11DeviceContext> m_d3dContext;
         ComPtr<IDXGISwapChain1> m_swapChain;
@@ -121,6 +128,12 @@ namespace ClaFi::PlatformImplementation::Windows
         :
         m_window{ window }
     {
+    }
+
+    CompositionPresenter::~CompositionPresenter()
+    {
+        if (m_frameComplete)
+            ::CloseHandle(m_frameComplete);
     }
 
     void CompositionPresenter::resize(IntSize value)
@@ -210,6 +223,7 @@ namespace ClaFi::PlatformImplementation::Windows
         constexpr UINT k_flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
         HRESULT hr = ::D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, k_flags,
             nullptr, 0, D3D11_SDK_VERSION, &m_d3dDevice, nullptr, &m_d3dContext);
+        m_hardware = SUCCEEDED(hr);
         if (FAILED(hr))
             hr = ::D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, k_flags,
                 nullptr, 0, D3D11_SDK_VERSION, &m_d3dDevice, nullptr, &m_d3dContext);
@@ -247,6 +261,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void CompositionPresenter::discardDevice()
     {
+        m_timedDevice.Reset();
         m_frameSurface.Reset();
         m_frameTexture.Reset();
         m_frameSize = {};
@@ -436,7 +451,7 @@ namespace ClaFi::PlatformImplementation::Windows
             {
                 copy(*backBuffer.Get(), *m_frameTexture.Get(), copySource, copyTarget.topLeft());
             }
-            const UINT syncInterval = i + 1 == presents ? 1 : 0;
+            const UINT syncInterval = !m_measuringFrames && i + 1 == presents ? 1 : 0;
             result = timedCall(L"Present1", m_window, [&]() {
                 return swapChain->Present1(syncInterval, 0, &parameters);
             });
@@ -451,6 +466,19 @@ namespace ClaFi::PlatformImplementation::Windows
             }
         }
         m_stale = chainTarget;
+        if (m_measuringFrames)
+        {
+            if (!bitmap && !m_hardware)
+                return false;
+            // Present can return while the device is still drawing. Blocking here also
+            // keeps time spent waiting for the GPU out of the process CPU measurement.
+            if (!m_timedDevice && FAILED(m_d3dDevice.As(&m_timedDevice)))
+                return false;
+            if (!m_frameComplete)
+                m_frameComplete = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            return m_frameComplete && SUCCEEDED(m_timedDevice->EnqueueSetEvent(m_frameComplete))
+                && ::WaitForSingleObject(m_frameComplete, 2000) == WAIT_OBJECT_0;
+        }
         return true;
     }
 

@@ -1,6 +1,9 @@
 module MillScene_App.Main;
 
 import MillScene_App.Options;
+import ClaFiApps.GraphicsDetection;
+import ClaFi.Core.Graphics.Types;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.App.Settings;
 import ClaFi.PathArt.Scene;
@@ -148,18 +151,30 @@ namespace MillScene_App
             PreferredSize{ 840.0f, 680.0f }
         },
         m_launch{ launch },
-        m_paintTimer{
-            [this](RepeatEvent&) {
+        m_paintTimer{ params.form,
+            [this] {
                 writeMetrics();
                 m_scenePanel.invalidate();
-            },
-            MilliSeconds{ 0 }
+            }
         }
     {
         m_scenePanel.onMouseMove([this](MouseMoveEvent&) {
             sceneAt(m_shownScene).animationTick();
         });
         m_scenePanel.onPaint([this](PaintEvent& event) {
+            if (m_detecting && !m_paintTimer.active())
+            {
+                Graphics::Canvas& canvas = event.canvas();
+                if (m_capturePausedScene || !canvas.hasImage(k_pausedSceneImage))
+                {
+                    m_capturePausedScene = false;
+                    const Graphics::ScopedCanvasImage frame{ canvas, k_pausedSceneImage };
+                    canvas.fillRectangle(event.controlBounds(), event.parentEvent()->surfaceRgb());
+                    paintScene(event);
+                }
+                canvas.drawImage(k_pausedSceneImage, 1.0f);
+                return;
+            }
             // Leave room for the checkbox and both insets in the upper half of a short window.
             const float paneHeight = std::floor(event.unScale(event.height()) * .5f);
             const float buttonHeight = std::clamp(paneHeight - 2 * k_scenePadding - k_canvasSwitchHeight,
@@ -199,6 +214,8 @@ namespace MillScene_App
             storeSceneViews();
         });
 
+        m_detectionConnection = ScopedEventConnection{ appContext().events().connect<DetectGraphicsSettingsEvent>(
+            [this](DetectGraphicsSettingsEvent& request) { detectGraphics(request.sender()); }) };
         connectAppPage(L"Scene", drawSceneIcon, [this](AppMenuPage& page) {
             buildScenePicker(page);
         });
@@ -211,14 +228,39 @@ namespace MillScene_App
 
         // The readout has its lines before the first layout, so the first frame moves nothing.
         writeMetrics();
-        Dom::Value<int>& limit = *appContext().frameLimit();
-        const auto applyLimit = [this, &limit] {
-            const MilliSeconds interval{ frameIntervalMs(limit.get()) };
-            m_paintTimer.setIntervals(interval, interval);
-        };
-        m_frameLimitChange = ScopedEventConnection{ limit.connectEvent([applyLimit](Dom::ChangeEvent&) { applyLimit(); }) };
-        applyLimit();
         m_paintTimer.start();
+    }
+
+    void MillSceneForm::detectGraphics(Control& owner)
+    {
+        if (m_detecting)
+            return;
+        const ScopedPushPop<bool> detecting{ m_detecting, true };
+        m_paintTimer.stop();
+        m_capturePausedScene = true;
+        m_scenePanel.invalidate();
+        form().update();
+        PathArt::Scene& scene = sceneAt(m_shownScene);
+        const auto draw = [this](PathArt::Scene& playback, Graphics::Canvas& canvas,
+            const FloatRect& bounds, int scale, double seconds) {
+            const bool scaled = scale < 100;
+            const FloatRect source = scaled ? sceneRenderBounds(sceneRenderSize(bounds, scale)) : bounds;
+            playback.prepare({ source, scaled ? Graphics::Matrix3x2::Identity() : canvas.transform(),
+                canvas.backend()->type() });
+            playback.animationTick();
+            if (!scaled)
+                canvas.fillRectangle(bounds, m_sceneBackground);
+            drawScene(playback, canvas, bounds, m_sceneBackground, playback.timeAt(seconds), scale);
+        };
+        const auto resumeScene = [this] {
+            m_lastSceneParams = {};
+            m_prevRun = Diagnostic::Clock::now();
+            m_benchmark.reset();
+            m_paintTimer.start();
+            form().invalidate();
+            form().update();
+        };
+        ClaFiApps::detectGraphicsSettings(owner, scene, draw, {}, resumeScene);
     }
 
     void MillSceneForm::applySceneColors()

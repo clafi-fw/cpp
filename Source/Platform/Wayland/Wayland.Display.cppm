@@ -178,6 +178,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // overlaps several of them should draw at is the largest of the ones it is on - drawing at
         // the smaller and being stretched up to the larger is the blurry half of the choice.
         [[nodiscard]] int scaleForOutput(wl_output*) const;
+        [[nodiscard]] std::pair<IntSize, double> outputMode(wl_output*) const;
         // **The most rows any output has**, in the output's own pixels - its current mode. It is
         // what a window that wants a screen's height asks for before it is on any screen: a
         // toplevel is placed by the compositor, so which output it lands on is not known here,
@@ -275,6 +276,8 @@ namespace ClaFi::PlatformImplementation::Wayland
             int scale{ 1 };
             // The current mode, in the output's own pixels.
             IntSize modeSize{};
+            int refreshMilliHz{};
+            bool rotated{};
         };
         struct Pollable
         {
@@ -777,6 +780,19 @@ namespace ClaFi::PlatformImplementation::Wayland
                 return entry.scale;
 
         return 1;
+    }
+
+    std::pair<IntSize, double> DisplayManager::outputMode(wl_output* output) const
+    {
+        for (const OutputEntry& entry : m_outputs)
+        {
+            if (entry.output == output)
+            {
+                const IntSize size = entry.modeSize;
+                return { entry.rotated ? IntSize{ size.y, size.x } : size, entry.refreshMilliHz / 1000.0 };
+            }
+        }
+        return {};
     }
 
     int DisplayManager::tallestOutputHeight() const
@@ -1665,14 +1681,19 @@ namespace ClaFi::PlatformImplementation::Wayland
             std::fprintf(stderr, "[wayland] repeat  rate=%d/s delay=%dms\n", rate, delay);
     }
 
-    void DisplayManager::onOutputGeometry(void*, wl_output*, std::int32_t, std::int32_t, std::int32_t, std::int32_t,
-        std::int32_t, const char*, const char*, std::int32_t)
+    void DisplayManager::onOutputGeometry(void* data, wl_output* output, std::int32_t, std::int32_t, std::int32_t, std::int32_t,
+        std::int32_t, const char*, const char*, std::int32_t transform)
     {
+        for (OutputEntry& entry : static_cast<DisplayManager*>(data)->m_outputs)
+        {
+            if (entry.output == output)
+                entry.rotated = (transform & 1) != 0;
+        }
     }
 
     // Every mode the output has is announced; the one it is in carries the current flag.
     void DisplayManager::onOutputMode(void* data, wl_output* output, std::uint32_t flags,
-        std::int32_t width, std::int32_t height, std::int32_t)
+        std::int32_t width, std::int32_t height, std::int32_t refresh)
     {
         if (!(flags & WL_OUTPUT_MODE_CURRENT))
             return;
@@ -1681,6 +1702,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             if (entry.output == output)
             {
                 entry.modeSize = { width, height };
+                entry.refreshMilliHz = refresh;
                 if (traceEnabled())
                     std::fprintf(stderr, "[wayland] output  %p mode=%dx%d\n",
                         static_cast<void*>(output), width, height);

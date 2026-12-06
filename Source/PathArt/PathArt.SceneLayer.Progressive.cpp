@@ -252,6 +252,7 @@ namespace ClaFi::PathArt
         if (!m_params || m_params->backend != frame.canvas.backend()->type()
             || m_params->bounds.dimensions() != layer.dimensions() || density <= 0 || !std::isfinite(density))
         {
+            view.detailReady = false;
             m_preview.draw(frame, shift, SceneLayer::ZoomDetail::Prepared);
             return;
         }
@@ -303,6 +304,10 @@ namespace ClaFi::PathArt
         }
         if (m_ready.covers(visible))
         {
+            if (m_ready.scale != scale || m_task)
+            {
+                view.detailReady = false;
+            }
             if (cpu && m_cpuDetail)
             {
                 m_cpuDetail->draw(frame, shift, SceneLayer::ZoomDetail::Prepared);
@@ -313,7 +318,8 @@ namespace ClaFi::PathArt
                 return;
             }
         }
-        else if (m_ready.bounds.intersects(visible) && drawPartialDetail(frame, shift, placement))
+        view.detailReady = false;
+        if (m_ready.bounds.intersects(visible) && drawPartialDetail(frame, shift, placement))
         {
             return;
         }

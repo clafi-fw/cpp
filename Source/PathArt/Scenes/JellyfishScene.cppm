@@ -14,6 +14,7 @@ namespace ClaFi::PathArt
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return L"Jellyfish"; }
+        [[nodiscard]] SceneBenchmark benchmark() const override;
         [[nodiscard]] std::chrono::seconds cycleDuration() const override { return k_cycle; }
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;
         [[nodiscard]] SceneReadoutColors readoutColors() const override;

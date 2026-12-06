@@ -409,34 +409,6 @@ namespace ClaFi::Controls
         BaseMenuForm::nestedKeyDown(event);
     }
 
-    void Menu::openGroup(MenuGroupItem& group)
-    {
-        if (activePopup() && activePopup()->popupTarget() == &group)
-            return;
-        closeActivePopup();
-        if (activePopup())
-            return;
-        for (MenuGroupItem* next = &group; next;)
-        {
-            m_pendingGroup = nullptr;
-            Menu list{ *next };
-            next->buildList(list);
-            if (list.nothingToShow())
-            {
-                return;
-            }
-            next->setFocus();
-            list.executeBeside(*next);
-            if (list.m_commandRan)
-            {
-                m_commandRan = true;
-                close();
-                return;
-            }
-            next = m_pendingGroup;
-        }
-    }
-
     void Menu::hoverSettled()
     {
         Control* hovered = Input::hoveredControl();

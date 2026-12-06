@@ -483,7 +483,7 @@
             <p>Before a blueprint can use a custom type, the type needs serialization rules. The framework registers primitives, structs or classes, and enums, each through its own mechanism.</p>
 
             <h3 id="primitives">Scalar Values</h3>
-            <p>Basic types (<code>int</code>, <code>float</code>, <code>bool</code>, <code>std::wstring</code>) come with serializers, imported as described in <a href="#serializer-imports">Where a Serializer Must Be Imported</a>. Custom scalar types can be registered by specializing the single-parameter template <code>ScalarSerializer</code>.</p>
+            <p>Basic types (<code>int</code>, <code>float</code>, <code>double</code>, <code>bool</code>, <code>std::wstring</code>) come with serializers, imported as described in <a href="#serializer-imports">Where a Serializer Must Be Imported</a>. Custom scalar types can be registered by specializing the single-parameter template <code>ScalarSerializer</code>.</p>
             <p>A custom serializer can expose an internal <code>StorageType</code> alias. The alias is needed when the type passed to the serializer differs from the type the DOM should store. String-like views such as <code>std::wstring_view</code> or <code>const wchar_t*</code> declare <code>using StorageType = std::wstring;</code>, so the DOM engine stores an owned <code>std::wstring</code> node and no pointer dangles. When the <code>StorageType</code> alias is not declared, the engine uses the decayed type of the template parameter.</p>
             <pre><code><span class="kw">template</span> &lt;&gt;
 <span class="kw">struct</span> <span class="tp">ClaFi::Dom::ScalarSerializer</span>&lt;<span class="tp">MyIntType</span>&gt;
@@ -563,7 +563,7 @@
             <p>The instantiation context names the file where the import belongs, and further down, the member type whose serializer was not visible.</p>
             <p>The built-in serializers live in three modules. <code>ClaFi.Dom</code> re-exports the first two.</p>
             <ul>
-                <li><code>ClaFi.Core.Dom_StdSerializers</code> holds <code>std::wstring</code> and the string-like types, <code>bool</code>, <code>int</code>, <code>std::size_t</code>, <code>float</code>, and every enum with <code>enumNames</code>.</li>
+                <li><code>ClaFi.Core.Dom_StdSerializers</code> holds <code>std::wstring</code> and the string-like types, <code>bool</code>, <code>int</code>, <code>std::size_t</code>, <code>float</code>, <code>double</code>, and every enum with <code>enumNames</code>.</li>
                 <li><code>ClaFi.Core.Dom_UiSerializers</code> holds <code>Color</code>.</li>
                 <li><code>ClaFi.Core.Dom_TextSerializers</code> holds <code>Text</code>, <code>StyleSheet</code> and <code>TextFormat</code>; see the <a href="text.html#document">Writing ClaFi Text</a> manual.</li>
             </ul>

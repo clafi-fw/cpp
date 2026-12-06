@@ -417,12 +417,16 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     set(millscene_dir "${CMAKE_CURRENT_SOURCE_DIR}/Showcase/MillScene")
     set(millscene_src "${millscene_dir}/Src")
     add_executable(MillScene
+        "${starter_theme_dir}/GraphicsDetection.cpp"
+        "${starter_theme_dir}/PlaybackClock.cpp"
         "${starter_theme_dir}/StarterTheme.cpp"
         "${millscene_src}/MillScene_Main.cpp"
         "${millscene_src}/MillScene_Icon.cpp"
         "${millscene_src}/MillScene_App.Options.cpp"
         "${millscene_src}/MillScene_Wayland.cpp")
     target_sources(MillScene PRIVATE FILE_SET CXX_MODULES FILES
+        "${starter_theme_dir}/GraphicsDetection.cppm"
+        "${starter_theme_dir}/PlaybackClock.cppm"
         "${starter_theme_dir}/SceneViewPanel.cppm"
         "${starter_theme_dir}/StarterTheme.cppm"
         "${millscene_src}/MillScene_Icon.cppm"

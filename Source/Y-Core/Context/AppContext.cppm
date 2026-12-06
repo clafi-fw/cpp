@@ -75,7 +75,7 @@ namespace ClaFi
         BackendChoice backend{ BackendChoice::Gpu };
         // The share of the window a scene draws at, the whole of it where 100.
         int renderScalePercent{ 100 };
-        std::optional<int> frameLimit{};
+        std::optional<double> frameLimit{};
     };
 
     // **The application has changed which backend its windows draw through.** See Context
@@ -147,9 +147,9 @@ namespace ClaFi
         bool openLink(std::wstring_view target, IForm* source = nullptr, InputStamp stamp = {}) const;
         bool openLink(const Url&, IForm* source = nullptr, InputStamp stamp = {}) const;
 
-        // **One answer for the process**, and the only place a form can ask for a backend: the kind
-        // the application is on at that moment, so no two windows can disagree.
+        // The two-argument overload uses the application preference.
         [[nodiscard]] std::unique_ptr<Graphics::IBackend> createBackend(IPlatformWindow&, IntSize) const;
+        [[nodiscard]] std::unique_ptr<Graphics::IBackend> createBackend(IPlatformWindow&, IntSize, BackendChoice) const;
         // **Whether the application has a GPU backend at all** - whether it named one. Where it did
         // not, the CPU backend is the whole of the choice and nothing is offered to the user.
         [[nodiscard]] bool gpuAvailable() const { return m_createGpuBackend != nullptr; }
@@ -204,7 +204,11 @@ namespace ClaFi
         [[nodiscard]] ColorModeNode& colorMode() const { return m_colorMode; }
         // The config node for the selected backend, when a GPU backend is available. See Context
         [[nodiscard]] BackendChoiceNode* backendChoice() const { return m_backendChoice; }
-        [[nodiscard]] Dom::Value<int>* frameLimit();
+        [[nodiscard]] Dom::Value<double>* frameLimit();
+        [[nodiscard]] static bool validFrameRate(double fps) { return fps >= 1.0 && fps <= 2000.0; }
+        [[nodiscard]] Dom::Value<int>* detectedRefreshMilliHz();
+        [[nodiscard]] double playbackFrameRate();
+        static constexpr int k_useDetectedRefresh = -1;
         // The config node for the scene's render scale, where the application offers one. See Context
         [[nodiscard]] RenderScaleNode* renderScale() const { return m_renderScale; }
         // The share of the window's pixels the scene is drawn at, 100 where none is offered.
@@ -579,8 +583,10 @@ namespace ClaFi
             }
             if (defaults.frameLimit)
             {
-                performanceSection->children.push_back(std::make_unique<Dom::Dt::Value<int>>(
+                performanceSection->children.push_back(std::make_unique<Dom::Dt::Value<double>>(
                     L"FrameLimit", *defaults.frameLimit));
+                performanceSection->children.push_back(std::make_unique<Dom::Dt::Value<int>>(
+                    L"DetectedRefreshMilliHz", 0));
             }
             section.children.push_back(std::move(performanceSection));
         }
@@ -621,7 +627,13 @@ namespace ClaFi
     std::unique_ptr<Graphics::IBackend> AppContext::createBackend(IPlatformWindow& window,
         IntSize size) const
     {
-        if (m_usingGpu)
+        return createBackend(window, size, m_usingGpu ? BackendChoice::Gpu : BackendChoice::Cpu);
+    }
+
+    std::unique_ptr<Graphics::IBackend> AppContext::createBackend(IPlatformWindow& window,
+        IntSize size, BackendChoice choice) const
+    {
+        if (choice == BackendChoice::Gpu && m_createGpuBackend)
             return m_createGpuBackend(window, size);
         return makeBackend<Graphics::Cpu::CpuBackend>(window, size);
     }
@@ -648,12 +660,28 @@ namespace ClaFi
         return static_cast<RenderScaleNode*>(performance.child(k_renderScaleNodeName));
     }
 
-    Dom::Value<int>* AppContext::frameLimit()
+    Dom::Value<double>* AppContext::frameLimit()
     {
         if (!m_config.child(k_performanceSectionName))
             return nullptr;
 
-        return static_cast<Dom::Value<int>*>(m_config.childSection(k_performanceSectionName).child(L"FrameLimit"));
+        return static_cast<Dom::Value<double>*>(m_config.childSection(k_performanceSectionName).child(L"FrameLimit"));
+    }
+
+    Dom::Value<int>* AppContext::detectedRefreshMilliHz()
+    {
+        if (!frameLimit())
+            return nullptr;
+        return static_cast<Dom::Value<int>*>(m_config.childSection(k_performanceSectionName).child(L"DetectedRefreshMilliHz"));
+    }
+
+    double AppContext::playbackFrameRate()
+    {
+        Dom::Value<double>* limit = frameLimit();
+        if (!limit)
+            return 0.0;
+        const double fps = limit->get() == k_useDetectedRefresh ? detectedRefreshMilliHz()->get() / 1000.0 : limit->get();
+        return validFrameRate(fps) ? fps : 0.0;
     }
 
     int AppContext::renderScaleNear(const int percent)

@@ -1283,6 +1283,13 @@ namespace ClaFi::PathArt
             hourHand, &skin);
     }
 
+    SceneBenchmark SoftHoursScene::benchmark() const
+    {
+        // The fly grooms on the watch glass, then spreads its wings and casts a moving shadow.
+        static constexpr std::array moments{ 6.0, 20.08 };
+        return { moments };
+    }
+
     void SoftHoursScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         if (bounds.empty())

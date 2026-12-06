@@ -219,6 +219,13 @@ namespace ClaFi::PathArt
             safetyValve.release);
     }
 
+    SceneBenchmark ClockworkScene::benchmark() const
+    {
+        // The full safety-valve burst lifts the spider, then its silk breaks over the moving gears.
+        static constexpr std::array moments{ 40.0 * k_spiderLosesGrip, 40.0 * k_silkBreak };
+        return { moments };
+    }
+
     void ClockworkScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         constexpr float k_figureSpan{ 525.0f };

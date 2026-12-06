@@ -184,6 +184,13 @@ namespace ClaFi::PathArt
         }
     }
 
+    SceneBenchmark OrreryScene::benchmark() const
+    {
+        // Saturn and Jupiter each reach their largest apparent radius on the near side of the belt.
+        static constexpr std::array moments{ 48.0, 96.0 };
+        return { moments };
+    }
+
     void OrreryScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         constexpr float k_figureSpan{ 523.0f };

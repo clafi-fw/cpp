@@ -270,6 +270,8 @@ namespace ClaFi
         if (configFolderExists())
         {
             const bool read = config().load();
+            if (auto* limit = m_context.frameLimit(); read && limit && limit->get() == AppContext::k_useDetectedRefresh)
+                limit->set(m_context.playbackFrameRate());
             diagnosticLog(std::format(
                 L"config {} {}", read ? L"read" : L"absent", config().path().wstring()));
         }

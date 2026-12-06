@@ -15,6 +15,7 @@ namespace ClaFi::PathArt
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return L"Lighthouse"; }
+        [[nodiscard]] SceneBenchmark benchmark() const override;
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;
         [[nodiscard]] SceneReadoutColors readoutColors() const override;
         void prepare(const SceneParams&) override;

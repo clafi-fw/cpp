@@ -78,11 +78,17 @@ namespace ClaFi
         void focusChanged() override;
     };
 
+    export class DetectGraphicsSettingsEvent : public EventOf<Control>
+    {
+    public:
+        using EventOf<Control>::EventOf;
+    };
+
     export struct GraphicsPreferences
     {
         AppContext::BackendChoiceNode* backend{};
         Dom::Value<int>* renderScale{};
-        Dom::Value<int>* frameLimit{};
+        Dom::Value<double>* frameLimit{};
     };
 
     export [[nodiscard]] unsigned frameIntervalMs(int limit);
@@ -99,7 +105,8 @@ namespace ClaFi
         SettingsChoiceRow& m_backendRow;
         SettingsChoiceRow& m_renderScaleRow;
         SettingsChoiceRow& m_frameLimitRow;
-        ScopedEventConnection m_frameLimitConnection{};
+        SettingsChoiceRow& m_detectionRow;
+        Button* m_detectButton{};
         ScopedEventConnection m_backendSwitchConnection{};
         ScopedEventConnection m_renderScaleConnection{};
     };

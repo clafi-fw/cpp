@@ -194,6 +194,10 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Shared\GraphicsDetection.cppm" />
+    <ClCompile Include="..\Shared\GraphicsDetection.cpp" />
+    <ClCompile Include="..\Shared\PlaybackClock.cppm" />
+    <ClCompile Include="..\Shared\PlaybackClock.cpp" />
     <ClCompile Include="..\Shared\SceneViewPanel.cppm" />
     <ClCompile Include="..\Shared\StarterTheme.cppm" />
     <ClCompile Include="..\Shared\StarterTheme.cpp" />

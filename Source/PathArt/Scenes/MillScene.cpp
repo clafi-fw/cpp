@@ -717,6 +717,15 @@ namespace ClaFi::PathArt
         //canvas.popClip();
     }
 
+    SceneBenchmark MillScene::benchmark() const
+    {
+        // The fish jumps with the swimming ducks, then with both the ducks and the flying flock.
+        static constexpr std::array moments{ double{ k_fishJumps[0].at }, double{ k_fishJumps[1].at } };
+        auto player = std::make_unique<MillScene>();
+        m_themes.copyAppearanceTo(player->m_themes);
+        return { moments, std::move(player) };
+    }
+
     // In Clear Day's colors whatever theme is worn: an icon is one picture in every theme.
     void MillScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {

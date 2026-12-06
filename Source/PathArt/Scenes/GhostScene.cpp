@@ -137,6 +137,13 @@ namespace ClaFi::PathArt
         }
     }
 
+    SceneBenchmark GhostScene::benchmark() const
+    {
+        // The ghost crosses the lantern at different heights as the bats and both fog banks pass.
+        static constexpr std::array moments{ 2.0, 8.0 };
+        return { moments };
+    }
+
     void GhostScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         constexpr float k_figureSpan{ 546.0f };

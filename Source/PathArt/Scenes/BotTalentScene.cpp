@@ -185,6 +185,13 @@ namespace ClaFi::PathArt
         m_valance.draw(frame);
     }
 
+    SceneBenchmark BotTalentScene::benchmark() const
+    {
+        // The one-man band, the swan ensemble, and the full cast catching props at curtain call.
+        static constexpr std::array moments{ 55.0, 125.0, 146.8 };
+        return { moments };
+    }
+
     void BotTalentScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         // From the tip of the antenna down to the waist, where bounds cut the figure.

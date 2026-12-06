@@ -93,6 +93,13 @@ namespace ClaFi::PathArt
         }
     }
 
+    SceneBenchmark BalloonsScene::benchmark() const
+    {
+        // The two foreground burners reach full flame at different points in their seven-beat cycle.
+        static constexpr std::array moments{ 3.0, 9.64 };
+        return { moments };
+    }
+
     void BalloonsScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         if (bounds.empty())

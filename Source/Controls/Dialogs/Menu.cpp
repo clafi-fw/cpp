@@ -27,6 +27,41 @@ namespace ClaFi::Controls
         constexpr float k_shortcutIconGap = 4.0f;
     }
 
+    void Menu::openGroup(MenuGroupItem& group)
+    {
+        if (activePopup() && activePopup()->popupTarget() == &group)
+        {
+            return;
+        }
+        closeActivePopup();
+        if (activePopup())
+        {
+            return;
+        }
+        for (MenuGroupItem* next = &group; next;)
+        {
+            m_pendingGroup = nullptr;
+            if (!visible() || !next->canTakeFocus())
+            {
+                return;
+            }
+            Menu list{ *next };
+            next->buildList(list);
+            if (list.nothingToShow() || !next->trySetFocus())
+            {
+                return;
+            }
+            list.executeBeside(*next);
+            if (list.m_commandRan)
+            {
+                m_commandRan = true;
+                close();
+                return;
+            }
+            next = m_pendingGroup;
+        }
+    }
+
     FloatRect MenuItem::iconRect(const PaintEvent& event) const
     {
         FloatRect bounds = MenuItemBase::iconRect(event);

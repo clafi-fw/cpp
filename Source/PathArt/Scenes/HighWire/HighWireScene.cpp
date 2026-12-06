@@ -331,6 +331,25 @@ namespace ClaFi::PathArt
         }
     }
 
+    SceneBenchmark HighWireScene::benchmark() const
+    {
+        // The crossing crowd, the train and its street shadow, and moving traffic late in the signal cycle.
+        static constexpr std::array moments{ 10.5, 21.2, 41.2 };
+        auto player = std::make_unique<HighWireScene>();
+        player->setCityTheme(m_theme);
+        player->m_cameraSway = m_cameraSway;
+        player->m_cameraFramings = m_cameraFramings;
+        player->m_followWalker = m_followWalker;
+        player->m_followPanOffsetY = m_followPanOffsetY;
+        player->setCameraView(m_cameraPosition, m_splitView);
+        return { moments, std::move(player) };
+    }
+
+    bool HighWireScene::benchmarkReady() const
+    {
+        return m_visibleLayersReady;
+    }
+
     void HighWireScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         drawRooftopsIcon(canvas, bounds);
@@ -395,6 +414,7 @@ namespace ClaFi::PathArt
 
     void HighWireScene::draw(Canvas& canvas, const FloatRect& bounds, const SceneTime time)
     {
+        m_visibleLayersReady = false;
         if (bounds.empty())
         {
             return;
@@ -486,6 +506,7 @@ namespace ClaFi::PathArt
             m_followCamera.reset();
 
         m_lastSceneTime = time;
+        m_visibleLayersReady = animation.layerView.detailReady && animation.layerView.deviceBuildAvailable;
         m_lastCameraFrame = m_warmCameraLayers ? std::chrono::steady_clock::now() : now;
         m_warmCameraLayers = false;
     }

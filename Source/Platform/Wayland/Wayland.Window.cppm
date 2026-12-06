@@ -131,6 +131,8 @@ namespace ClaFi::PlatformImplementation::Wayland
         void setAlwaysOnTop(bool) override {}
         // Asked of the compositor; the state is the next configure's, as with maximize.
         void setFullscreen(bool value) override;
+        [[nodiscard]] std::pair<IntSize, double> outputMode() const;
+        void enterFullscreenOn(const Window& owner);
         [[nodiscard]] bool isFullscreen() const override { return m_fullscreen; }
         // An idle inhibitor on the surface, made or destroyed. See Platform
         void setScreenHeldOn(bool value) override;
@@ -238,10 +240,9 @@ namespace ClaFi::PlatformImplementation::Wayland
         IntSize m_size{ 0, 0 };
         ShmBuffers m_buffers;
     private:
-        // **The role a dialog's surface takes**, made at its first placement rather than in the
-        // constructor: that is the first moment the window knows what it is. The popup roles
-        // follow the same rule in placePopup, for the same reason.
-        void createToplevel();
+        // The first placement or an explicit fullscreen request gives a dialog its toplevel.
+        // An engaged output requests fullscreen in the first configure. Null lets the compositor choose.
+        void createToplevel(std::optional<wl_output*> fullscreenOutput = std::nullopt);
         void createLayerSurface(int surfaceWidth);
         // Whether the surface has been given a role at all. Nothing with none is on screen.
         [[nodiscard]] bool hasRole() const
@@ -937,8 +938,20 @@ namespace ClaFi::PlatformImplementation::Wayland
             ::wl_surface_commit(m_surface);
     }
 
-    // **No output is named**, so the compositor takes the one the window stands on. A window with
-    // no toplevel role - one not placed yet, a layer surface - has nothing to ask it of.
+    std::pair<IntSize, double> Window::outputMode() const
+    {
+        return m_outputs.empty() ? std::pair<IntSize, double>{} : m_display.outputMode(m_outputs.back());
+    }
+
+    void Window::enterFullscreenOn(const Window& owner)
+    {
+        wl_output* output = owner.m_outputs.empty() ? nullptr : owner.m_outputs.back();
+        if (m_toplevel)
+            ::xdg_toplevel_set_fullscreen(m_toplevel, output);
+        else if (!hasRole() && !isPopupRole())
+            createToplevel(output);
+    }
+
     void Window::setFullscreen(const bool value)
     {
         if (traceEnabled())
@@ -999,7 +1012,7 @@ namespace ClaFi::PlatformImplementation::Wayland
     }
 
     // **An ordinary window**, placed by the compositor's own rule.
-    void Window::createToplevel()
+    void Window::createToplevel(std::optional<wl_output*> fullscreenOutput)
     {
         DisplayManager& manager = m_display;
         if (!m_surface || !manager.windowManager())
@@ -1018,6 +1031,8 @@ namespace ClaFi::PlatformImplementation::Wayland
         m_toplevel = ::xdg_surface_get_toplevel(m_xdgSurface);
         ::xdg_toplevel_add_listener(m_toplevel, &k_toplevelListener, this);
         ::xdg_toplevel_set_app_id(m_toplevel, manager.appId());
+        if (fullscreenOutput)
+            ::xdg_toplevel_set_fullscreen(m_toplevel, *fullscreenOutput);
         // A dialog raised from another window stands above it, as an owned window does on Win32.
         if (m_parent && m_parent->m_toplevel)
             ::xdg_toplevel_set_parent(m_toplevel, m_parent->m_toplevel);

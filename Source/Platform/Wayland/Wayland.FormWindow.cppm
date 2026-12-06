@@ -417,6 +417,8 @@ namespace ClaFi::PlatformImplementation::Wayland
         }
 
         presentFrame(*frame, { left, top, right, bottom });
+        if (framePresented)
+            framePresented(true);
     }
 
     int FormWindow::takeClickCount(IntPoint pt, std::uint32_t time)

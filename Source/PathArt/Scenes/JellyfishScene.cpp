@@ -1074,6 +1074,13 @@ namespace ClaFi::PathArt
         }
     }
 
+    SceneBenchmark JellyfishScene::benchmark() const
+    {
+        // The passing shoal, the illuminated shell inspection, and the mother and young flashing by the shell.
+        static constexpr std::array moments{ 18.0, 39.5, 77.0 };
+        return { moments };
+    }
+
     void JellyfishScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         if (bounds.empty())

@@ -307,6 +307,8 @@ namespace ClaFi
         // [[nodiscard]] virtual std::wstring title() = 0;
         virtual void setTitle(const std::wstring_view) = 0;
         virtual void update() = 0;
+        // A measured frame includes presentation. A failed transfer reports false.
+        std::function<void(bool)> framePresented{};
         // **The range a user's drag is held inside**: the floor the content states, and the most it
         // may ever grow to. Stated whenever a measuring pass changes either, because that pass is
         // what answers both - what holds a window up changes with what is in it. k_maxFloat on an

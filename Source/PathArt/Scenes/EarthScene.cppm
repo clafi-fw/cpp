@@ -23,6 +23,8 @@ namespace ClaFi::PathArt
         EarthScene();
     public:
         [[nodiscard]] std::wstring_view name() const override { return k_name; }
+        [[nodiscard]] SceneBenchmark benchmark() const override;
+        [[nodiscard]] bool benchmarkReady() const override { return m_earthMap && m_cloudMaps; }
         [[nodiscard]] std::chrono::seconds cycleDuration() const override { return k_cycle; }
         void prepare(const SceneParams&) override;
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;

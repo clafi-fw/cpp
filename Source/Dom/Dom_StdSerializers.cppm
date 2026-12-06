@@ -68,6 +68,32 @@ namespace ClaFi::Dom
         static void fromWString(std::wstring_view str, float& val);
     };
 
+    template <>
+    struct ScalarSerializer<double>
+    {
+        [[nodiscard]] static std::wstring toWString(const double& value)
+        {
+            return std::format(L"{}", value);
+        }
+
+        static void fromWString(std::wstring_view text, double& value)
+        {
+            std::string number;
+            number.reserve(text.size());
+            for (const wchar_t ch : text)
+            {
+                if (static_cast<unsigned>(ch) > 127)
+                    return;
+                number.push_back(static_cast<char>(ch));
+            }
+            double parsed{};
+            const char* end = number.data() + number.size();
+            const auto result = std::from_chars(number.data(), end, parsed);
+            if (result.ec == std::errc{} && result.ptr == end)
+                value = parsed;
+        }
+    };
+
     // Specialization for an optional scalar: the value as its own serializer writes it, and
     // nothing where there is none.
     template <typename T>

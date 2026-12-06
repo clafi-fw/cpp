@@ -166,6 +166,8 @@
             from <code>std::chrono::steady_clock</code>, <code>pane</code> to the visible rectangle
             in canvas coordinates, and <code>interacting</code> while the user is dragging or zooming.
             Pass the scene frame, its parallax shift, and that view to <code>draw()</code>.
+            After the pass, <code>detailReady</code> tells whether every visible layer drew its
+            requested detail and finished its worker jobs.
             The CPU can call the drawing function concurrently on a worker and on the paint thread.
             Draw from the supplied frame and immutable artwork. Direct2D prepares at most one
             detail bitmap per paint pass, including during a drag.</p>
@@ -385,8 +387,23 @@ scene.wearTheme(themeIndex);</code></pre>
             percent of the panel's pixels and scales the result to the panel. The
             <strong>pix</strong> reading shows the resolution the scene is drawn at. On the GPU,
             Render scale is disabled and shows 100 percent. Switching back to the CPU restores the saved scale. The
-            <strong>Graphics</strong> submenu in the scene's context menu uses the same rows of
-            tool buttons as Settings. Clicking the active choice keeps the menu open.</p>
+            <strong>Graphics</strong> submenu in the scene's context menu uses the same controls as Settings. Clicking the active choice keeps the menu open.</p>
+            <p id="scene-benchmark"><strong>Detect optimal settings</strong> runs the current scene at the playback
+            display's full resolution. Each scene supplies the start times of its demanding sequences in
+            <code>Scene::benchmark()</code>, in seconds from the beginning of its story. Every renderer and
+            scale draws the same 40 frames per sequence at 1/60-second scene-time intervals after five
+            warmup frames. High Wire holds scene time while its visible layers prepare their detail.
+            The FPS and CPU measurements resume on a fully detailed redraw.
+            The slowest sequence determines the reported FPS, using its 95th-percentile
+            frame time. The test compares CPU and GPU at native scale and offers
+            reduced CPU scales that retain at least 2,073,600 pixels and 1080 pixels on the shorter
+            edge. At 1080p and below it keeps native resolution. If both native renderers sustain
+            over 100 FPS, a second pass compares process CPU time at equal frame rates.
+            The result popup opens with <strong>Apply</strong> focused. Click it or press Enter to
+            use the recommendation. Press Escape or click outside to keep your current settings.
+            The measured refresh rate fills the <strong>Max frame rate</strong> field, including
+            fractional rates. An unknown refresh rate leaves the field as selected. Click the scene or press
+            Escape during measurement to cancel.</p>
             <h2>Scene and performance controls</h2>
             <p>Add <code>ClaFi::Controls::SceneOptions</code> from <code>ClaFi.Controls.SceneOptions</code>
             to a panel or menu. Supply the scene and its <code>SceneOptionBindings</code>. The scene
@@ -397,11 +414,17 @@ scene.wearTheme(themeIndex);</code></pre>
             when leaving the panel or saving a view.</p>
             <p><code>GraphicsSettings</code> displays backend, CPU render scale and frame limit in
             both the showcase and the screen savers. An application opts into the frame limit with
-            <code>AppDefaults::frameLimit</code>. Set it to zero for Unlimited. Observe the
-            <code>AppContext::frameLimit()</code> node and use <code>frameIntervalMs()</code> to pace
-            playback at 15, 30 or 60 frames per second. Unlimited schedules a new frame when the
-            renderer is ready. A settings dialog can supply <code>GraphicsPreferences</code> with
-            its own nodes to keep edits pending until the user accepts them.</p>
+            <code>AppDefaults::frameLimit</code>. Set it to zero for Off. The
+            <strong>Max frame rate</strong> field accepts 1 to 2000 FPS, including fractional
+            values. Clearing it turns the cap off. <code>AppContext::playbackFrameRate()</code>
+            returns the active rate, or zero when playback is uncapped.
+            <code>AppContext::frameLimit()</code> is the corresponding numeric configuration node.
+            A settings dialog can supply <code>GraphicsPreferences</code> with its own nodes.
+            Register a listener for
+            <code>DetectGraphicsSettingsEvent</code> on the app context before creating the page
+            to show its detection button. The event sender is the button that opened the test.
+            <code>playbackFrameRate()</code> returns the active rate in Hz, including a detected
+            fractional rate. Observe both the frame-limit and detected-refresh nodes when pacing playback.</p>
         </main>
         <div class="page-end">
             <a class="manuals-link" href="index.html">All manuals</a>

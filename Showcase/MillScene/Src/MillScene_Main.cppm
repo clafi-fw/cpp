@@ -27,6 +27,7 @@ import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 
 import ClaFi.Diagnostic.Benchmark;
+import ClaFiApps.PlaybackClock;
 import ClaFi.Diagnostic.FpsChart;
 
 import ClaFi.Controls.Panel;
@@ -92,6 +93,7 @@ namespace MillScene_App
     // lands its last step rather than writing a half-worn blend.
     constexpr std::chrono::milliseconds k_themeCrossfade{ 600 };
     constexpr int k_outgoingSceneImage{ 0 }; // the kept image the scene being left fades out of
+    constexpr int k_pausedSceneImage{ 1 };
 
     // A look the picker offers, by the name it shows and the config keeps.
     struct LookChoice
@@ -150,16 +152,17 @@ namespace MillScene_App
             std::vector<Control*> buttons{};
         };
     private:
+        void detectGraphics(Control& owner);
         void paintScene(PaintEvent&);
         void keepShownScene(PaintEvent&);
         // Whether the scene is drawn at a share below the panel's own pixels this frame.
         [[nodiscard]] bool sceneDrawsScaled(const Graphics::Canvas&) const;
         // Draws the shown scene into `bounds`, through its own smaller canvas where the render
         // scale names a share below the whole. See Context
-        void drawShownScene(Graphics::Canvas&, const FloatRect& bounds, Color background,
-            PathArt::SceneTime);
+        void drawScene(PathArt::Scene&, Graphics::Canvas&, const FloatRect& bounds, Color background,
+            PathArt::SceneTime, int scalePercent);
         // The pixels the scene is drawn at, the panel's own where the setting names all of it.
-        [[nodiscard]] IntSize sceneRenderSize(const FloatRect& bounds) const;
+        [[nodiscard]] static IntSize sceneRenderSize(const FloatRect& bounds, int scalePercent);
         // The bounds the scene draws in for that size, at the canvas's origin.
         [[nodiscard]] static FloatRect sceneRenderBounds(IntSize);
         // Lays `pixels` over `bounds`, each panel pixel the box average of the sources it covers.
@@ -272,7 +275,7 @@ namespace MillScene_App
         // What the last frame was drawn with; the scene is prepared once two frames running agree.
         PathArt::SceneParams m_lastSceneParams{};
         // The canvas the scene is drawn into when the render scale names a share below the whole,
-        // and the size it stands at. See drawShownScene
+        // and the size it stands at. See drawScene
         std::unique_ptr<Graphics::Canvas> m_sceneRenderCanvas{};
         IntSize m_sceneRenderCanvasSize{};
         // The share the last frame was drawn at, so a change starts the readings again.
@@ -292,8 +295,11 @@ namespace MillScene_App
             MouseFocus::Self,
             Padding{ k_scenePadding }
         ) };
-        EventRepeater m_paintTimer;
-        ScopedEventConnection m_frameLimitChange{};
+        ClaFiApps::PlaybackClock m_paintTimer;
+        ScopedEventConnection m_detectionConnection{};
+        bool m_detecting{};
+        bool m_capturePausedScene{};
+        Color m_sceneBackground{};
 
         StackPanel& m_canvasChoices{ m_scenePanel.createBody<StackPanel>(
             Orientation::Vertical, ItemSizing::Equal, Spacing{ 2 * k_scenePadding }, HorizontalAlign::Left
@@ -410,7 +416,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     Graphics::Canvas& canvas = event.canvas();
     const FloatRect& sceneRect = event.controlBounds();
     const bool scaled = sceneDrawsScaled(canvas);
-    const IntSize renderSize = scaled ? sceneRenderSize(sceneRect)
+    const IntSize renderSize = scaled ? sceneRenderSize(sceneRect, appContext().renderScalePercent())
         : IntSize{ static_cast<int>(std::round(sceneRect.width())),
             static_cast<int>(std::round(sceneRect.height())) };
     m_benchmark.setDimensions(scaled
@@ -472,16 +478,17 @@ void MillSceneForm::paintScene(PaintEvent& event)
     }
 
     const Color background = event.parentEvent()->surfaceRgb();
+    m_sceneBackground = background;
     if (isSignificantPaint)
     {
         m_benchmark.run([this, &event, background]() {
-            drawShownScene(event.canvas(), event.controlBounds(), background, m_sceneTime);
+            drawScene(sceneAt(m_shownScene), event.canvas(), event.controlBounds(), background, m_sceneTime, appContext().renderScalePercent());
             });
         traceMetrics();
     }
     else
     {
-        drawShownScene(canvas, sceneRect, background, m_sceneTime);
+        drawScene(sceneAt(m_shownScene), canvas, sceneRect, background, m_sceneTime, appContext().renderScalePercent());
     }
     if (m_shownSceneShare < 1.0f)
         canvas.drawImage(k_outgoingSceneImage, 1.0f - m_shownSceneShare);
@@ -500,7 +507,7 @@ void MillSceneForm::keepShownScene(PaintEvent& event)
     const Graphics::ScopedCanvasOpacity layer{ canvas, shownSceneShare };
     const Color background = event.parentEvent()->surfaceRgb();
     canvas.fillRectangle(event.controlBounds(), background);
-    drawShownScene(canvas, event.controlBounds(), background, m_sceneTime);
+    drawScene(sceneAt(m_shownScene), canvas, event.controlBounds(), background, m_sceneTime, appContext().renderScalePercent());
 }
 
 bool MillSceneForm::sceneDrawsScaled(const Graphics::Canvas& canvas) const
@@ -509,9 +516,9 @@ bool MillSceneForm::sceneDrawsScaled(const Graphics::Canvas& canvas) const
         && canvas.backend()->type() == Graphics::BackendType::Cpu;
 }
 
-IntSize MillSceneForm::sceneRenderSize(const FloatRect& bounds) const
+IntSize MillSceneForm::sceneRenderSize(const FloatRect& bounds, const int scalePercent)
 {
-    const float share = static_cast<float>(appContext().renderScalePercent()) / 100.0f;
+    const float share = static_cast<float>(scalePercent) / 100.0f;
     return {
         std::max(1, static_cast<int>(std::round(bounds.width() * share))),
         std::max(1, static_cast<int>(std::round(bounds.height() * share)))
@@ -523,17 +530,16 @@ FloatRect MillSceneForm::sceneRenderBounds(const IntSize size)
     return FloatRect::FromDimensions({}, size.toFloat());
 }
 
-void MillSceneForm::drawShownScene(Graphics::Canvas& canvas, const FloatRect& bounds,
-    const Color background, const PathArt::SceneTime time)
+void MillSceneForm::drawScene(PathArt::Scene& scene, Graphics::Canvas& canvas, const FloatRect& bounds,
+    const Color background, const PathArt::SceneTime time, const int scalePercent)
 {
-    PathArt::Scene& scene = sceneAt(m_shownScene);
-    if (!sceneDrawsScaled(canvas))
+    if (scalePercent == 100 || canvas.backend()->type() != Graphics::BackendType::Cpu)
     {
         scene.draw(canvas, bounds, time);
         return;
     }
 
-    const IntSize renderSize = sceneRenderSize(bounds);
+    const IntSize renderSize = sceneRenderSize(bounds, scalePercent);
     if (!m_sceneRenderCanvas || m_sceneRenderCanvasSize != renderSize)
     {
         m_sceneRenderCanvas = std::make_unique<Graphics::Canvas>(
@@ -777,7 +783,7 @@ PathArt::SceneParams MillSceneForm::sceneParamsFor(const Graphics::Canvas& canva
         };
     }
     return {
-        .bounds = sceneRenderBounds(sceneRenderSize(bounds)),
+        .bounds = sceneRenderBounds(sceneRenderSize(bounds, appContext().renderScalePercent())),
         .transform = Graphics::Matrix3x2::Identity(),
         .backend = Graphics::BackendType::Cpu
     };

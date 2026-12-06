@@ -29,6 +29,12 @@ namespace ClaFi::PathArt
         // Wears the theme at `index` at once, with no crossfade: what a render draws.
         void wear(std::size_t index);
         void setWeather(const SceneWeather&);
+        // Gives another player the selected theme and weather at full strength.
+        void copyAppearanceTo(ThemeBlend& target) const
+        {
+            target.m_weather = m_weather;
+            target.wear(m_pickedIndex);
+        }
         // Moves the crossfade on between the timer's ticks.
         void tick();
     private:

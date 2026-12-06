@@ -616,6 +616,13 @@ namespace ClaFi::PathArt
         }
     }
 
+    SceneBenchmark CometScene::benchmark() const
+    {
+        // The long tail lights the lake before impact. The impact stars and their reflection follow.
+        static constexpr std::array moments{ 9.8, 12.0, 32.0 };
+        return { moments };
+    }
+
     void CometScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         constexpr float k_figureSpan{ 121.0f };

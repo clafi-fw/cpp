@@ -20,6 +20,7 @@ namespace ClaFi::PathArt
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return L"Mill"; }
+        [[nodiscard]] SceneBenchmark benchmark() const override;
         // **What the scene is painting**, which between two picks is a blend of them and not any
         // theme in the list.
         [[nodiscard]] const SceneTheme& theme() const { return m_themes.worn(); }

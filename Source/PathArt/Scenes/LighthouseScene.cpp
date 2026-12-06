@@ -19,6 +19,13 @@ namespace ClaFi::PathArt
 
     namespace
     {
+        constexpr float k_breachInterval{ 20.0f };
+
+        float breachStartAt(const int breach)
+        {
+            return breach * k_breachInterval + std::lerp(7.0f, 13.0f, pseudoRandom(breach));
+        }
+
         constexpr float k_horizonShare{ 0.67f };
         constexpr float k_moonShare{ 0.26f };
         constexpr FloatPoint k_towerFootShare{ 0.72f, 0.64f };
@@ -865,6 +872,14 @@ namespace ClaFi::PathArt
         }
     }
 
+    SceneBenchmark LighthouseScene::benchmark() const
+    {
+        // The reflected breach, its landing splash, and the beam facing the viewer.
+        static const double breachStart = breachStartAt(0);
+        static const std::array moments{ breachStart + 0.6, breachStart + 1.8, 33.0 };
+        return { moments };
+    }
+
     void LighthouseScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         if (bounds.empty())
@@ -950,12 +965,10 @@ namespace ClaFi::PathArt
         const FloatPoint farGlint{ frame.width * k_moonShare, waterTop + 0.008f * frame.height };
         const FloatPoint nearGlint{ farGlint.x, 0.98f * frame.height };
         const FloatPoint reef = foot + k_reef;
-        constexpr float k_breachInterval{ 20.0f };
         const auto whaleCycle = static_cast<int>((time.cyclesPassed % 384 + 384) % 384);
         const float whaleSeconds = (whaleCycle + time.cycleTime) * static_cast<float>(cycleDuration().count());
         const int breach = static_cast<int>(whaleSeconds / k_breachInterval);
-        const float breachStart = breach * k_breachInterval + std::lerp(7.0f, 13.0f, pseudoRandom(breach));
-        const float breachElapsed = whaleSeconds - breachStart;
+        const float breachElapsed = whaleSeconds - breachStartAt(breach);
         const Matrix3x2 breachSite = Matrix3x2::Translation(width * (0.40f + 0.05f * pseudoRandom(breach, 4.1f)),
             horizon + 9) * Matrix3x2::Scale(breach % 2 == 0 ? 1.0f : -1.0f, 1);
         const Ripples ripples = {

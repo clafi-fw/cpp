@@ -95,6 +95,15 @@ namespace ClaFi::PathArt
         std::int64_t cyclesPassed{}; // for a motion that never comes round
     };
 
+    export class Scene;
+
+    // Demanding sequences in seconds from scene time zero. See PathArt#scene-benchmark
+    export struct SceneBenchmark
+    {
+        std::span<const double> sampleStarts{}; // scene-owned storage valid throughout detection
+        std::unique_ptr<Scene> playback{}; // an independent player for scenes that keep a playback position
+    };
+
     // A moving picture, drawn at a time into any bounds. See PathArt
     export class Scene
     {
@@ -109,6 +118,18 @@ namespace ClaFi::PathArt
         [[nodiscard]] virtual SceneReadoutColors readoutColors() const = 0;
         // How long one cycle lasts at speed 1.
         [[nodiscard]] virtual std::chrono::seconds cycleDuration() const { return k_cycle; }
+        // The cycle and position at an elapsed time in seconds.
+        [[nodiscard]] SceneTime timeAt(double seconds) const
+        {
+            const double cycles = seconds / cycleDuration().count();
+            const double whole = std::floor(cycles);
+            const float fraction = std::min(static_cast<float>(cycles - whole), std::nextafter(1.0f, 0.0f));
+            return { fraction, static_cast<std::int64_t>(whole) };
+        }
+        // The workloads this scene supplies for graphics detection. See PathArt#scene-benchmark
+        [[nodiscard]] virtual SceneBenchmark benchmark() const { return {}; }
+        // Whether the fully detailed scene is available for timing. See PathArt#scene-benchmark
+        [[nodiscard]] virtual bool benchmarkReady() const { return true; }
         // Readies what the scene keeps between frames for the params it is drawn with. See PathArt
         virtual void prepare(const SceneParams&) {}
         // The scene at a time, into bounds. See PathArt

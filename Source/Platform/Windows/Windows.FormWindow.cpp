@@ -881,12 +881,15 @@ namespace ClaFi
         if (!part.empty())
         {
             const IntPoint destination{ part.left - origin.x, part.top - origin.y };
+            m_presenter->setMeasuringFrames(static_cast<bool>(framePresented));
             const bool shown = bitmap
                 ? m_presenter->present(*bitmap, part, destination)
                 : m_presenter->presentSurface(part, destination);
             // The device went: the next paint builds another and needs the whole surface.
             if (!shown)
                 invalidateRect(nullptr);
+            if (framePresented)
+                framePresented(shown);
         }
 
         const bool reachesMargins = dirty.left < area.left || dirty.top < area.top

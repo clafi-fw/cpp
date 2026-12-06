@@ -1319,6 +1319,15 @@ namespace ClaFi::PathArt
             frame.height);
     }
 
+    SceneBenchmark ChaseScene::benchmark() const
+    {
+        // The wolf trips, hits the branch, then meets the hedgehog in the next cycle.
+        static constexpr std::array moments{ 11.0, 51.6, 91.0 };
+        auto player = std::make_unique<ChaseScene>();
+        m_themes.copyAppearanceTo(player->m_themes);
+        return { moments, std::move(player) };
+    }
+
     void ChaseScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         constexpr float k_figureSpan{ 567.0f };

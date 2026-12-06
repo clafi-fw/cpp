@@ -1294,6 +1294,13 @@ Clicking the active button keeps the menu open. Pass an <code>AppMenuPage</code>
 register the <code>graphics-backend</code> and <code>render-scale</code> Settings anchors
 for the available rows.</p>
 
+<p>A calibration window can create a backend with
+<code>AppContext::createBackend(window, size, choice)</code> and install it on its canvas between
+paints. Set <code>IPlatformWindow::framePresented</code> to receive completion of the window's
+frame transfer. During measurement the Windows presenter submits without waiting for vertical
+sync and waits for device completion. The callback receives false if transfer fails or a GPU
+candidate uses software emulation. Clear the callback when measurement finishes.</p>
+
 <p><code>canvas.backend()-&gt;type()</code> returns <code>BackendType::Cpu</code> or
 <code>BackendType::Direct2D</code>. The value is for platform code: the text engine reads it to reach
 DirectWrite's own glyph drawing. A control that draws one way on one backend and another way on the

@@ -3499,6 +3499,18 @@ namespace ClaFi::PathArt
         });
     }
 
+    SceneBenchmark EarthScene::benchmark() const
+    {
+        // Sample four orbital quadrants for the changing cloud cover, illuminated land and night lights.
+        static constexpr std::array moments{ 0.0, 45.0, 90.0, 135.0 };
+        auto player = std::make_unique<EarthScene>();
+        player->m_view = m_view;
+        if (!m_view.hanging)
+            player->m_view.orbitsAhead = 0;
+        player->m_sunTurns = player->m_shownSunTurns = m_sunTurns;
+        return { moments, std::move(player) };
+    }
+
     void EarthScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
     {
         constexpr float k_figureSpan{ 574.0f };

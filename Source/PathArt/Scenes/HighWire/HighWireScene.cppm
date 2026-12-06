@@ -18,6 +18,8 @@ namespace ClaFi::PathArt
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return k_name; }
+        [[nodiscard]] SceneBenchmark benchmark() const override;
+        [[nodiscard]] bool benchmarkReady() const override;
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;
         [[nodiscard]] SceneReadoutColors readoutColors() const override;
         [[nodiscard]] bool wearLocalTheme(std::wstring_view name) override;
@@ -158,6 +160,7 @@ namespace ClaFi::PathArt
         std::array<std::chrono::steady_clock::time_point, 2> m_wheelSettles{};
         float m_rooftopHeightShare{ 1.0f };
         bool m_warmCameraLayers{};
+        bool m_visibleLayersReady{};
         std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
         std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};
     };
