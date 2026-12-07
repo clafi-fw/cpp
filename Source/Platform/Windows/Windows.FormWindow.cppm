@@ -29,6 +29,7 @@ namespace ClaFi::PlatformImplementation::Windows
         void invalidateRect(const IntRect*) override;
         ColorByte alpha() override;
         void setAlpha(ColorByte) override;
+        [[nodiscard]] static double monitorRefreshRate(HMONITOR);
     protected:
         void setStoredBounds(const IntRect& value) override;
         [[nodiscard]] IntRect statedBounds() const override { return m_statedBounds; }

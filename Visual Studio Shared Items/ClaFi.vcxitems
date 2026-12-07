@@ -245,6 +245,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Palette.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_AnimationSlots.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme_Facade.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\AppContext.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\AppContext.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\FormContext.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\FormContext.cppm" />

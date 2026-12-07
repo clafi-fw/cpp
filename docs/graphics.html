@@ -1288,10 +1288,12 @@ answer as <code>RenderScale</code>. A new config starts on the application's
 <code>ApplicationProperties::defaults</code>, 100 percent where it states none. On the GPU,
 the row is disabled and shows 100 percent. Switching back to the CPU restores the saved scale.</p>
 
-<p><code>GraphicsSettings</code> from <code>ClaFi.App.Settings</code> provides the Backend and
-Render scale rows for a settings page or menu. Each row highlights the active tool button.
+<p><code>GraphicsSettings</code> from <code>ClaFi.App.Settings</code> provides the Backend,
+Render scale and Max frame rate rows for a settings page or menu. The backend and scale rows
+highlight the active tool button. Clearing the FPS field selects Auto and follows the playback
+display's refresh rate. Enter a value from 1 to 2000 FPS to set an explicit cap.
 Clicking the active button keeps the menu open. Pass an <code>AppMenuPage</code> pointer to
-register the <code>graphics-backend</code> and <code>render-scale</code> Settings anchors
+register the <code>graphics-backend</code>, <code>render-scale</code> and <code>frame-limit</code> Settings anchors
 for the available rows.</p>
 
 <p>A calibration window can create a backend with

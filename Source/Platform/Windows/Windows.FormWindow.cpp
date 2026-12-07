@@ -52,6 +52,54 @@ namespace ClaFi
 
     FormWindow::~FormWindow() = default;
 
+    double FormWindow::monitorRefreshRate(HMONITOR monitor)
+    {
+        MONITORINFOEXW info{};
+        info.cbSize = sizeof(info);
+        if (!GetMonitorInfoW(monitor, &info))
+            return 0.0;
+
+        const auto integerRefresh = [&info] {
+            DEVMODEW mode{};
+            mode.dmSize = sizeof(mode);
+            return EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1
+                ? static_cast<double>(mode.dmDisplayFrequency) : 0.0;
+        };
+        UINT32 paths{};
+        UINT32 modes{};
+        std::vector<DISPLAYCONFIG_PATH_INFO> active;
+        std::vector<DISPLAYCONFIG_MODE_INFO> details;
+        LONG status;
+        do
+        {
+            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &paths, &modes) != ERROR_SUCCESS || !paths)
+                return integerRefresh();
+            active.resize(paths);
+            details.resize(modes);
+            status = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &paths, active.data(), &modes, details.data(), nullptr);
+        } while (status == ERROR_INSUFFICIENT_BUFFER);
+        if (status != ERROR_SUCCESS)
+            return integerRefresh();
+        active.resize(paths);
+        for (const auto& path : active)
+        {
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+            source.header = { DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source),
+                path.sourceInfo.adapterId, path.sourceInfo.id };
+            if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS
+                || CompareStringOrdinal(info.szDevice, -1, source.viewGdiDeviceName, -1, TRUE) != CSTR_EQUAL)
+                continue;
+            auto rate = path.targetInfo.refreshRate;
+            const UINT32 index = path.targetInfo.modeInfoIdx;
+            if ((!rate.Numerator || !rate.Denominator) && index < modes
+                && details[index].infoType == DISPLAYCONFIG_MODE_INFO_TYPE_TARGET)
+                rate = details[index].targetMode.targetVideoSignalInfo.vSyncFreq;
+            if (rate.Numerator && rate.Denominator)
+                return static_cast<double>(rate.Numerator) / rate.Denominator;
+        }
+        return integerRefresh();
+    }
+
     void FormWindow::show()
     {
         if (!m_dwmFrameDisabled)

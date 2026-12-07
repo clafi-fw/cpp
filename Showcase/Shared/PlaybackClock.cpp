@@ -11,6 +11,8 @@ module ClaFiApps.PlaybackClock;
 
 #ifdef _WIN32
 import ClaFi.Platform.Windows.FormWindow;
+#else
+import ClaFi.Platform.Wayland.Window;
 #endif
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.DomEngine;
@@ -28,49 +30,69 @@ namespace ClaFiApps
 
     struct PlaybackClock::Timer
     {
-        Timer(FormBase&, std::function<void()>);
+        Timer(FormBase&, std::function<void()>, PlaybackDisplay);
         ~Timer();
-        void followRate(AppContext&);
+        void followRate();
+        void followDisplay(bool force);
         void arm();
         void tickIfDue();
         void stop();
 #ifdef _WIN32
         static void CALLBACK ready(PTP_CALLBACK_INSTANCE, void* data, PTP_WAIT, TP_WAIT_RESULT);
         static LRESULT CALLBACK message(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+        HMONITOR monitor{};
         HWND window{};
         HANDLE timer{};
         PTP_WAIT wait{};
         std::atomic_bool frameDue{};
+#else
+        double lastRefreshHz{ -1.0 };
 #endif
+        FormBase& form;
+        const PlaybackDisplay display;
         UiTimer fallback;
         ScopedEventConnection limitChange;
+        ScopedEventConnection displayChange;
         std::function<void()> tick;
         Clock::duration period{};
         Clock::time_point deadline{};
         bool running{};
     };
 
-    PlaybackClock::Timer::Timer(FormBase& form, std::function<void()> handler)
-        : tick{ std::move(handler) }
+    PlaybackClock::Timer::Timer(FormBase& owner, std::function<void()> handler, PlaybackDisplay source)
+        :
+        form{ owner },
+        display{ source },
+        tick{ std::move(handler) }
     {
         fallback.onTick([this](TimerEvent&) {
             tickIfDue();
             arm();
         });
         AppContext& context = form.appContext();
-        const auto follow = [this, &context](Dom::ChangeEvent&) { followRate(context); };
-        limitChange = ScopedEventConnection{ context.frameLimit()->connectEvent(follow) };
-        followRate(context);
+        if (auto* limit = context.frameLimit())
+        {
+            limitChange = ScopedEventConnection{ limit->connectEvent([this](Dom::ChangeEvent&) {
+                followRate();
+            }) };
+            displayChange = ScopedEventConnection{ context.events().connect<PlaybackDisplayRateChangeEvent>(
+                [this, limit](PlaybackDisplayRateChangeEvent&) {
+                    if (!AppContext::validFrameRate(limit->get()))
+                        followRate();
+                }) };
+        }
 #ifdef _WIN32
         window = static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();
         timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
             TIMER_MODIFY_STATE | SYNCHRONIZE);
         if (!timer)
             timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
-        if (timer && SetWindowSubclass(window, message, reinterpret_cast<UINT_PTR>(this),
-            reinterpret_cast<DWORD_PTR>(this)))
+        if (SetWindowSubclass(window, message, reinterpret_cast<UINT_PTR>(this),
+            reinterpret_cast<DWORD_PTR>(this)) && timer)
             wait = CreateThreadpoolWait(ready, this, nullptr);
 #endif
+        followDisplay(true);
+        followRate();
     }
 
     PlaybackClock::Timer::~Timer()
@@ -98,6 +120,8 @@ namespace ClaFiApps
         UINT_PTR, DWORD_PTR data)
     {
         auto& clock = *reinterpret_cast<Timer*>(data);
+        if (msg == WM_WINDOWPOSCHANGED || msg == WM_DISPLAYCHANGE || msg == WM_DEVICECHANGE)
+            clock.followDisplay(msg != WM_WINDOWPOSCHANGED);
         if (msg == WM_NCDESTROY)
         {
             clock.stop();
@@ -131,11 +155,30 @@ namespace ClaFiApps
 #endif
     }
 
-    void PlaybackClock::Timer::followRate(AppContext& context)
+    void PlaybackClock::Timer::followDisplay(bool force)
+    {
+        if (display != PlaybackDisplay::FormWindow)
+            return;
+#ifdef _WIN32
+        const HMONITOR current = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        if (!force && current == monitor)
+            return;
+        monitor = current;
+        form.appContext().setPlaybackDisplayRate(PlatformImplementation::Windows::FormWindow::monitorRefreshRate(monitor));
+#else
+        const double hz = static_cast<PlatformImplementation::Wayland::Window&>(form.window()).outputMode().second;
+        if (!force && hz == lastRefreshHz)
+            return;
+        lastRefreshHz = hz;
+        form.appContext().setPlaybackDisplayRate(hz);
+#endif
+    }
+
+    void PlaybackClock::Timer::followRate()
     {
         const bool resume = running;
         stop();
-        const double fps = context.playbackFrameRate();
+        const double fps = form.appContext().playbackFrameRate();
         period = fps > 0.0
             ? std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>{ 1.0 / fps })
             : Clock::duration::zero();
@@ -180,6 +223,9 @@ namespace ClaFiApps
     {
         if (!running)
             return;
+#ifndef _WIN32
+        followDisplay(false);
+#endif
         const auto now = Clock::now();
         if (period == Clock::duration::zero() || now >= deadline)
         {
@@ -189,8 +235,9 @@ namespace ClaFiApps
         }
     }
 
-    PlaybackClock::PlaybackClock(FormBase& form, std::function<void()> tick)
-        : m_timer{ std::make_unique<Timer>(form, std::move(tick)) }
+    PlaybackClock::PlaybackClock(FormBase& form, std::function<void()> tick, PlaybackDisplay display)
+        :
+        m_timer{ std::make_unique<Timer>(form, std::move(tick), display) }
     {
     }
 

@@ -105,6 +105,7 @@ namespace ClaFi::Controls
         [[nodiscard]] TextRange selection() const;
 
         void setReadOnly(ReadOnly);
+        void setPlaceHolderText(PlaceHolderText);
 
         // **What a box takes from the clipboard**, best first. Rich before plain: both are
         // reachable whenever either is, because the conversion between them runs in both

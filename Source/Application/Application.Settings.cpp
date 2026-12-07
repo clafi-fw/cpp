@@ -79,9 +79,12 @@ namespace ClaFi
             void nestedKeyDown(KeyDownEvent&) override;
         private:
             void showLimit();
+            void showDisplayRate();
+        private:
             Dom::Value<double>& m_limit;
             bool m_writing{};
             ScopedEventConnection m_connection{};
+            ScopedEventConnection m_displayChange{};
         };
 
         enum class FolderDisplayPurpose
@@ -346,10 +349,17 @@ namespace ClaFi
     }
 
     FrameRateField::FrameRateField(const CreateParams& params, Dom::Value<double>& limit)
-        : TextBox{ params, UiElement::Field, PlaceHolderText{ L"Off" }, WordWrap::No, VerticalTextAnchor::Center,
-            TooltipText{ L"Enter 1 to 2000 FPS. Clear the field to turn the limit off." } }, m_limit{ limit }
+        :
+        TextBox{ params, UiElement::Field, WordWrap::No, VerticalTextAnchor::Center,
+            TooltipText{ L"Enter 1 to 2000 FPS. Clear the field to follow the playback display." } },
+        m_limit{ limit }
     {
         setFixedWidth(166.0f);
+        showDisplayRate();
+        m_displayChange = ScopedEventConnection{ appContext().events().connect<PlaybackDisplayRateChangeEvent>(
+            [this](PlaybackDisplayRateChangeEvent&) {
+                showDisplayRate();
+            }) };
         showLimit();
         onTextEdit([this](TextEditEvent&) {
             const std::wstring& value = text().plainText();
@@ -378,6 +388,12 @@ namespace ClaFi
             text() = Text{ value };
             invalidate();
         }
+    }
+
+    void FrameRateField::showDisplayRate()
+    {
+        const double hz = std::round(appContext().playbackDisplayRate() * 1000.0) / 1000.0;
+        setPlaceHolderText(PlaceHolderText{ std::format(L"Auto ({} FPS)", hz) });
     }
 
     void FrameRateField::focusChanged()

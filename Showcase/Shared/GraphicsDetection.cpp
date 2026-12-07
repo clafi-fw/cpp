@@ -52,59 +52,30 @@ namespace ClaFiApps
         };
 
 #ifdef _WIN32
-        MONITORINFOEXW monitorInfo(FormBase& form)
+        HMONITOR playbackMonitor(FormBase& form)
         {
             const HWND hwnd = static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();
-            MONITORINFOEXW info{};
-            info.cbSize = sizeof(info);
-            if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &info))
-                throw std::system_error(GetLastError(), std::system_category(), "Could not read the playback display");
-            return info;
+            return MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         }
 
-        double activeRefresh(const wchar_t* device)
+        MONITORINFOEXW monitorInfo(HMONITOR monitor)
         {
-            UINT32 paths{}, modes{};
-            std::vector<DISPLAYCONFIG_PATH_INFO> active;
-            std::vector<DISPLAYCONFIG_MODE_INFO> details;
-            LONG status;
-            do
-            {
-                if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &paths, &modes) != ERROR_SUCCESS || !paths)
-                    return 0.0;
-                active.resize(paths);
-                details.resize(modes);
-                status = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &paths, active.data(), &modes, details.data(), nullptr);
-            } while (status == ERROR_INSUFFICIENT_BUFFER);
-            if (status != ERROR_SUCCESS)
-                return 0.0;
-            active.resize(paths);
-            for (const auto& path : active)
-            {
-                DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
-                source.header = { DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source),
-                    path.sourceInfo.adapterId, path.sourceInfo.id };
-                if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS
-                    || CompareStringOrdinal(device, -1, source.viewGdiDeviceName, -1, TRUE) != CSTR_EQUAL)
-                    continue;
-                auto rate = path.targetInfo.refreshRate;
-                const UINT32 index = path.targetInfo.modeInfoIdx;
-                if ((!rate.Numerator || !rate.Denominator) && index < modes
-                    && details[index].infoType == DISPLAYCONFIG_MODE_INFO_TYPE_TARGET)
-                    rate = details[index].targetMode.targetVideoSignalInfo.vSyncFreq;
-                if (rate.Numerator && rate.Denominator)
-                    return static_cast<double>(rate.Numerator) / rate.Denominator;
-            }
-            return 0.0;
+            MONITORINFOEXW info{};
+            info.cbSize = sizeof(info);
+            if (!GetMonitorInfoW(monitor, &info))
+                throw std::system_error(GetLastError(), std::system_category(), "Could not read the playback display");
+            return info;
         }
 #endif
 
         DisplayMode displayMode(FormBase& form)
         {
 #ifdef _WIN32
-            const MONITORINFOEXW info = monitorInfo(form);
+            const HMONITOR monitor = playbackMonitor(form);
+            const MONITORINFOEXW info = monitorInfo(monitor);
             const RECT& rect = info.rcMonitor;
-            return { { rect.right - rect.left, rect.bottom - rect.top }, activeRefresh(info.szDevice) };
+            return { { rect.right - rect.left, rect.bottom - rect.top },
+                PlatformImplementation::Windows::FormWindow::monitorRefreshRate(monitor) };
 #else
             const auto [size, hz] = static_cast<PlatformImplementation::Wayland::Window&>(form.window()).outputMode();
             return { size, hz };
@@ -525,7 +496,7 @@ namespace ClaFiApps
 #ifdef _WIN32
             else
             {
-                const RECT screen = monitorInfo(root).rcMonitor;
+                const RECT screen = monitorInfo(playbackMonitor(root)).rcMonitor;
                 const HWND window = static_cast<PlatformImplementation::Windows::FormWindow&>(test.window()).handle();
                 if (!SetWindowPos(window, nullptr, std::midpoint(screen.left, screen.right),
                     std::midpoint(screen.top, screen.bottom), 1, 1, SWP_NOZORDER | SWP_NOACTIVATE))
@@ -575,16 +546,20 @@ namespace ClaFiApps
             L"\nRender scale", valueColumn, BoldText{ std::format(L"{}%", result->percent) },
             L"\nMax frame rate", valueColumn
         };
+        const auto* limit = context.frameLimit();
+        const bool automatic = limit && !AppContext::validFrameRate(limit->get());
         if (useDisplayRate)
         {
             const double shownRate = std::round(display.refreshHz * 1000.0) / 1000.0;
-            summary << BoldText{ std::format(L"{} FPS", shownRate) }
+            summary << BoldText{ automatic ? std::format(L"Auto ({} FPS)", shownRate) : std::format(L"{} FPS", shownRate) }
                 << std::format(L"\nThis cap matches your {} Hz display.", shownRate);
         }
         else
         {
-            const double currentRate = context.playbackFrameRate();
-            summary << BoldText{ currentRate > 0.0 ? std::format(L"{} FPS", currentRate) : L"Off" }
+            double currentRate = context.playbackFrameRate();
+            if (automatic)
+                currentRate = std::round(currentRate * 1000.0) / 1000.0;
+            summary << BoldText{ automatic ? std::format(L"Auto ({} FPS)", currentRate) : std::format(L"{} FPS", currentRate) }
                 << L"\nKeeping your setting because the display refresh rate is unavailable.";
         }
         summary << L"\n\n" << BoldText{ std::format(L"Test on a {} \u00d7 {} display", display.size.x, display.size.y) }
@@ -598,9 +573,7 @@ namespace ClaFiApps
         if (auto* backend = context.backendChoice())
             backend->set(result->backend);
         context.renderScale()->set(result->percent);
-        if (useDisplayRate)
-        {
+        if (useDisplayRate && limit && !automatic)
             context.frameLimit()->set(display.refreshHz);
-        }
     }
 }

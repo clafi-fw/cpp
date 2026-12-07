@@ -83,6 +83,11 @@ namespace ClaFi
     {
     };
 
+    // The playback display reports a different refresh rate. See Context
+    export struct PlaybackDisplayRateChangeEvent : public Event
+    {
+    };
+
     // The size the application is drawn at has moved, and every window takes it. See Context
     export struct ScaleSwitchEvent : public Event
     {
@@ -207,6 +212,8 @@ namespace ClaFi
         [[nodiscard]] Dom::Value<double>* frameLimit();
         [[nodiscard]] static bool validFrameRate(double fps) { return fps >= 1.0 && fps <= 2000.0; }
         [[nodiscard]] Dom::Value<int>* detectedRefreshMilliHz();
+        void setPlaybackDisplayRate(double hz);
+        [[nodiscard]] double playbackDisplayRate() const { return m_playbackDisplayRate; }
         [[nodiscard]] double playbackFrameRate();
         static constexpr int k_useDetectedRefresh = -1;
         // The config node for the scene's render scale, where the application offers one. See Context
@@ -300,6 +307,7 @@ namespace ClaFi
         static constexpr std::wstring_view k_backendChoiceNodeName = L"BackEnd";
         static constexpr std::wstring_view k_renderScaleNodeName = L"RenderScale";
         static constexpr std::wstring_view k_updateCheckSectionName = L"UpdateCheck";
+        static constexpr double k_fallbackFrameRate{ 60.0 };
         Platform& m_platform;
         Text m_appName;
         std::wstring_view m_publisher;
@@ -373,6 +381,7 @@ namespace ClaFi
             *(static_cast<AlwaysShowFocusNode*>(m_interface.child(k_alwaysShowFocusNodeName))) };
         bool m_focusAlwaysShown{ false };
         ScopedEventConnection m_alwaysShowFocusConnection{};
+        double m_playbackDisplayRate{ k_fallbackFrameRate };
         EventDispatcher m_events{};
     };
 
@@ -673,15 +682,6 @@ namespace ClaFi
         if (!frameLimit())
             return nullptr;
         return static_cast<Dom::Value<int>*>(m_config.childSection(k_performanceSectionName).child(L"DetectedRefreshMilliHz"));
-    }
-
-    double AppContext::playbackFrameRate()
-    {
-        Dom::Value<double>* limit = frameLimit();
-        if (!limit)
-            return 0.0;
-        const double fps = limit->get() == k_useDetectedRefresh ? detectedRefreshMilliHz()->get() / 1000.0 : limit->get();
-        return validFrameRate(fps) ? fps : 0.0;
     }
 
     int AppContext::renderScaleNear(const int percent)

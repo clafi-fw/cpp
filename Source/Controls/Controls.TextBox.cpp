@@ -61,6 +61,13 @@ namespace ClaFi::Controls
         invalidateEditActions();
     }
 
+    void TextBox::setPlaceHolderText(PlaceHolderText value)
+    {
+        m_placeHolderText = std::move(value);
+        invalidateFormAlign();
+        invalidate();
+    }
+
     std::size_t TextBox::undoDepth() const
     {
         if (m_readOnly == ReadOnly::Yes)

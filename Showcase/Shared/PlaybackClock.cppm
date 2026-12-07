@@ -5,10 +5,16 @@ import ClaFi.StdLib;
 
 namespace ClaFiApps
 {
+    export enum class PlaybackDisplay
+    {
+        FormWindow,
+        SelectedByHost
+    };
+
     export class PlaybackClock
     {
     public:
-        PlaybackClock(ClaFi::FormBase&, std::function<void()> tick);
+        PlaybackClock(ClaFi::FormBase&, std::function<void()> tick, PlaybackDisplay = PlaybackDisplay::FormWindow);
         ~PlaybackClock();
         void start();
         void stop();

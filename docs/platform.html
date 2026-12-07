@@ -1016,6 +1016,9 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             <code>FormWindow</code>, the platform to the timer's and the clipboard's message windows - and the
             manager has no static accessor. The one static state it keeps is the desktop's color mode as last read,
             which a broadcast is compared against.</p>
+            <p><code>FormWindow::monitorRefreshRate(monitor)</code> returns the active refresh rate of a
+            Windows monitor in Hz. It uses the fractional rate reported by the display path when available,
+            then the current display mode. Zero means the rate is unknown.</p>
             <p><strong><code>MessageWindow</code></strong> is a message-only HWND built on <code>WindowBase</code>
             alone, with no frame, placement, or alpha. Its holder registers itself as the window's
             <code>IMessageSink</code> and receives every message the window receives, as a <code>Window</code>

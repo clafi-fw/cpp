@@ -266,7 +266,7 @@ property has a distinct type, so the type alone identifies which text the caller
 <tr><th>Property</th><th>Read and written through</th><th>Holds</th></tr>
 <tr><td><code>Text</code>, a string</td><td><code>text()</code></td><td>The control's own text. Several in one argument list are appended in order.</td></tr>
 <tr><td><code>TooltipText</code></td><td><code>tooltipText()</code></td><td>The body of the control's tooltip, under the caption and key its presenter states.</td></tr>
-<tr><td><code>PlaceHolderText</code></td><td>-</td><td>On a <code>TextBox</code> and a combo box item: what is drawn, muted, while the text is empty. The box is measured to fit it.</td></tr>
+<tr><td><code>PlaceHolderText</code></td><td>-</td><td>On a <code>TextBox</code> and a combo box item: what is drawn, muted, while the text is empty. The box is measured to fit it. Use <code>TextBox::setPlaceHolderText</code> to update the hint.</td></tr>
 <tr><td><code>TextFormat</code></td><td><code>textFormat()</code>, <code>setTextFormat</code></td><td>What the text is laid out over - see <a href="#format">Text Format</a>.</td></tr>
 <tr><td><code>WordWrap</code></td><td><code>wordWrap()</code>, <code>setWordWrap</code></td><td>Whether the text is broken to its box - see the <a href="layout.html#text">Layout manual</a>.</td></tr>
 <tr><td><code>HorizontalTextAnchor</code>, <code>VerticalTextAnchor</code></td><td><code>textAnchor()</code>, <code>setHorizontalTextAnchor</code>, <code>setVerticalTextAnchor</code></td><td>Where the text stands in its box - see <a href="#anchors">Text Anchors</a>.</td></tr>

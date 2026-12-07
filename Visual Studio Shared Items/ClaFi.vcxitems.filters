@@ -1450,6 +1450,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Theme.cppm">
       <Filter>Y_Core\AppTheme</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\AppContext.cpp">
+      <Filter>Y_Core\Context</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\AppContext.cppm">
       <Filter>Y_Core\Context</Filter>
     </ClCompile>
