@@ -212,6 +212,8 @@ namespace ClaFi
         [[nodiscard]] Dom::Value<double>* frameLimit();
         [[nodiscard]] static bool validFrameRate(double fps) { return fps >= 1.0 && fps <= 2000.0; }
         [[nodiscard]] Dom::Value<int>* detectedRefreshMilliHz();
+        void setPlaybackDisplaySize(IntSize pixels) { m_playbackDisplaySize = pixels; }
+        [[nodiscard]] IntSize playbackDisplaySize() const { return m_playbackDisplaySize; }
         void setPlaybackDisplayRate(double hz);
         [[nodiscard]] double playbackDisplayRate() const { return m_playbackDisplayRate; }
         [[nodiscard]] double playbackFrameRate();
@@ -381,6 +383,7 @@ namespace ClaFi
             *(static_cast<AlwaysShowFocusNode*>(m_interface.child(k_alwaysShowFocusNodeName))) };
         bool m_focusAlwaysShown{ false };
         ScopedEventConnection m_alwaysShowFocusConnection{};
+        IntSize m_playbackDisplaySize{};
         double m_playbackDisplayRate{ k_fallbackFrameRate };
         EventDispatcher m_events{};
     };

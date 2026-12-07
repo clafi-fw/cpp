@@ -639,8 +639,14 @@ namespace ClaFi
         }
         if (m_detectionRow.visible())
         {
-            m_detectButton = &m_detectionRow.add<Button>(L"Detect optimal settings",
-                TooltipText{ L"Measure this scene at the playback screen's resolution." });
+            m_detectButton = &m_detectionRow.add<Button>(L"Detect optimal settings");
+            m_detectButton->onAdjustTooltip([this](AdjustTooltipEvent& event) {
+                const IntSize size = appContext().playbackDisplaySize();
+                if (size.x > 0 && size.y > 0)
+                    event.text << std::format(L"Measure this scene at {} \u00d7 {}.", size.x, size.y);
+                else
+                    event.text << L"Measure this scene.";
+            });
             m_detectButton->onClick([this](ClickEvent& event) {
                 event.stopPropagation();
                 DetectGraphicsSettingsEvent request{ *m_detectButton };

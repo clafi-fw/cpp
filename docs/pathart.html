@@ -424,8 +424,10 @@ scene.wearTheme(themeIndex);</code></pre>
             has no frame-limit setting. The showcase's <code>PlaybackClock</code> follows its form's
             monitor. A host that chooses a separate playback display passes
             <code>PlaybackDisplay::SelectedByHost</code> to the clock and calls
-            <code>setPlaybackDisplayRate(hz)</code> when its selection or display mode changes.
-            Pass zero when the refresh rate is unknown. A custom clock can observe the frame-limit
+            <code>setPlaybackDisplaySize(pixels)</code> and <code>setPlaybackDisplayRate(hz)</code>
+            when its selection or display mode changes. The detection button's tooltip shows the
+            playback display's width and height in pixels. Pass an empty size when the resolution
+            is unknown and zero when the refresh rate is unknown. A custom clock can observe the frame-limit
             node and <code>PlaybackDisplayRateChangeEvent</code> to update its interval.</p>
             <p>A settings dialog can supply <code>GraphicsPreferences</code> with its own nodes.
             Register a listener for <code>DetectGraphicsSettingsEvent</code> on the app context
