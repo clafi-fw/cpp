@@ -25,19 +25,12 @@ namespace ClaFi::PathArt::Themes
             .treeLeavesBase = 0xFFF8BBD0, // Light pink (tree leaves base — cherry blossom style)
             .crownLight = 0xFFFFD4F5,
             .crownMiddle = 0xFFFFC5D1,
-            .bark = 0xFF7E512E,
-            .barkShade = 0xFF50321C,
             .trail = 0xE6CDCED0,
             .grassBlade = {
                 .light = 0xFF48644D,
                 .dark = 0xFF3B5640
             },
-            .grassPatch = {
-                .dark = 0xFF607D64,
-                .middle = 0xFF77957C,
-                .light = 0xFF93B398
-            },
-            .reedStem = 0xFF48644D,
+            .reedStem = 0xFF648168,
             .reedHead = 0xFF775234,
             .stoneLight = 0xFFCACAC5,
             .stoneDark = 0xFF8B8C87,
@@ -67,14 +60,13 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFC7651E,
             .fish = 0xFF959EAE,
             .hedge = 0xFF909188,
-            .timber = 0xFF603C22,
+            .timber = 0xFF7A6E66,
             .mill = {
                 .bodyTop = 0xFFD8CABD,   // pale stone (top mill body)
                 .bodyBottom = 0xFFA0928A, // gray stone (bottom mill body)
                 .roofTop = 0xFFC08A88,   // dusty rose (lit roof side)
                 .roofBottom = 0xFF845655, // deep dusty rose (shaded roof side)
                 .wingFabric = 0xCCF3F1F4, // white canvas (fabric of wing)
-                .wheel = 0xFF7A6E66      // gray weathered wood (mill wheel)
             },
             .chase = {
                 .treeCrown = 0xFFF8BBD0,

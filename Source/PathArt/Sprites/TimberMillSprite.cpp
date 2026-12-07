@@ -122,21 +122,22 @@ namespace ClaFi::PathArt
         const Matrix3x2 millToCanvas = mill.toCanvas;
         frame.canvas.pushClip(beside, &millToCanvas);
 
+        const Color timberShade = darkTimber(colors.timber);
         const FloatPoint mouth = k_troughMouth;
         fillShape(mill, polygon({ { -50.0f, mouth.y }, { mouth.x, mouth.y + 2.0f },
             { mouth.x, mouth.y + 9.0f }, { -50.0f, mouth.y + 7.0f } }),
             SolidColor{ colors.timber });
         fillShape(mill, polygon({ { -50.0f, mouth.y + 7.0f }, { mouth.x, mouth.y + 9.0f },
             { mouth.x, mouth.y + 12.0f }, { -50.0f, mouth.y + 10.0f } }),
-            SolidColor{ darker(colors.timber, 0.35f) });
+            SolidColor{ timberShade });
         drawBucketWheel(mill, BucketWheelPose{
             .center = k_wheelCenter,
             .size = k_wheelRadius / k_bucketWheelRadius,
             .turns = pose.wheelTurns
         }, BucketWheelColors{
-            .wood = colors.wheel,
-            .spokes = Color::between(colors.wheel, colors.sunlight, 0.1f),
-            .hub = colors.barkShade,
+            .wood = colors.timber,
+            .spokes = Color::between(colors.timber, colors.sunlight, 0.1f),
+            .hub = timberShade,
             .axle = colors.timber
         });
         frame.canvas.popClip();
@@ -218,7 +219,7 @@ namespace ClaFi::PathArt
         constexpr float k_stockLength{ 120.0f };
         const SceneFrame hub = millFrame(frame, pose).within(
             Matrix3x2::Translation(0.0f, -k_hubHeight));
-        const Color timberShade = darker(colors.timber, 0.35f);
+        const Color timberShade = darkTimber(colors.timber);
 
         const PixelPath cloth = polygon({ { 4.0f, -40.0f }, { 30.0f, -45.0f }, { 30.0f, -115.0f },
             { 4.0f, -110.0f } });
@@ -380,6 +381,7 @@ namespace ClaFi::PathArt
             strokeShape(house, joints, SolidColor{ colors.stoneCrack.faded(0.6f) }, k_jointWidth,
                 StrokeCap::Butt);
 
+            const SolidColor doorTrim{ darkTimber(colors.timber) };
             PixelPath doorway;
             doorway.moveTo(-12.0f, k_plinthTop);
             doorway.lineTo(-12.0f, -38.0f);
@@ -387,14 +389,14 @@ namespace ClaFi::PathArt
             doorway.lineTo(12.0f, k_plinthTop);
             PixelPath door = doorway;
             door.close();
-            fillShape(house, door, SolidColor{ colors.bark });
+            fillShape(house, door, SolidColor{ colors.timber });
             strokeShape(house, segments({
                 { { -6.0f, k_plinthTop }, { -6.0f, -42.0f } },
                 { { 0.0f, k_plinthTop }, { 0.0f, -42.0f } },
                 { { 6.0f, k_plinthTop }, { 6.0f, -42.0f } }
-            }), SolidColor{ colors.barkShade }, 1.2f, StrokeCap::Butt);
+            }), doorTrim, 1.2f, StrokeCap::Butt);
             fillDisc(house, { 7.0f, -31.0f }, 1.5f, SolidColor{ colors.stoneLight });
-            strokeShape(house, doorway, SolidColor{ colors.timber }, 2.6f, StrokeCap::Butt);
+            strokeShape(house, doorway, doorTrim, 2.6f, StrokeCap::Butt);
         }
 
         void drawHouseWindows(const SceneFrame& house, const TimberMillColors& colors)
@@ -404,7 +406,7 @@ namespace ClaFi::PathArt
             const float lampShare = static_cast<float>(colors.lamp.alpha) / 255.0f;
             const SolidColor glass{ Color::between(colors.glass, colors.lamp.fullyOpaque(),
                 lampShare) };
-            const SolidColor timber{ colors.timber };
+            const SolidColor windowFrame{ darkTimber(colors.timber) };
             for (const FloatPoint middle : k_windowMiddles)
             {
                 const FloatRect pane = {
@@ -415,11 +417,11 @@ namespace ClaFi::PathArt
                 };
                 fillBox(house, pane, glass);
                 strokeShape(house, polygon({ { pane.left, pane.top }, { pane.right, pane.top },
-                    { pane.right, pane.bottom }, { pane.left, pane.bottom } }), timber, 2.6f);
+                    { pane.right, pane.bottom }, { pane.left, pane.bottom } }), windowFrame, 2.6f);
                 strokeShape(house, segments({
                     { { middle.x, pane.top }, { middle.x, pane.bottom } },
                     { { pane.left, middle.y }, { pane.right, middle.y } }
-                }), timber, 1.5f, StrokeCap::Butt);
+                }), windowFrame, 1.5f, StrokeCap::Butt);
             }
             for (const FloatPoint middle : k_windowMiddles)
                 drawGlow(house, middle, 36.0f, colors.lamp.faded(0.35f));

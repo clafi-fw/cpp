@@ -1,6 +1,7 @@
 module ClaFi.PathArt.GrassPatchSprite;
 
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.PathArt.Types;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
@@ -11,7 +12,7 @@ namespace ClaFi::PathArt
     using namespace ::ClaFi::Graphics;
 
     // Each blade bends from its root, its tip leaning furthest.
-    void drawGrassPatch(const SceneFrame& frame, const GrassPatchColors& colors,
+    void drawGrassPatch(const SceneFrame& frame, const GrassBladeColors& colors,
         const float bladeLean)
     {
         struct Blade
@@ -21,15 +22,16 @@ namespace ClaFi::PathArt
             float tilt;
             Color color;
         };
+        const Color middle = Color::between(colors.dark, colors.light, 0.5f);
         const std::array<Blade, 11> blades{
             Blade{ -12.0f, 22.0f, -0.35f, colors.dark },
             Blade{ -4.0f, 30.0f, -0.1f, colors.dark },
             Blade{ 5.0f, 27.0f, 0.15f, colors.dark },
             Blade{ 13.0f, 21.0f, 0.4f, colors.dark },
-            Blade{ -15.0f, 17.0f, -0.55f, colors.middle },
-            Blade{ -8.0f, 25.0f, -0.25f, colors.middle },
-            Blade{ 1.0f, 33.0f, 0.0f, colors.middle },
-            Blade{ 9.0f, 26.0f, 0.25f, colors.middle },
+            Blade{ -15.0f, 17.0f, -0.55f, middle },
+            Blade{ -8.0f, 25.0f, -0.25f, middle },
+            Blade{ 1.0f, 33.0f, 0.0f, middle },
+            Blade{ 9.0f, 26.0f, 0.25f, middle },
             Blade{ -10.0f, 18.0f, -0.4f, colors.light },
             Blade{ -1.0f, 23.0f, -0.05f, colors.light },
             Blade{ 7.0f, 19.0f, 0.3f, colors.light }

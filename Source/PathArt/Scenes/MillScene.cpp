@@ -873,8 +873,6 @@ namespace ClaFi::PathArt
                 .roofTop = theme.mill.roofTop,
                 .roofBottom = theme.mill.roofBottom,
                 .timber = theme.timber,
-                .bark = theme.bark,
-                .barkShade = theme.barkShade,
                 .stoneLight = theme.stoneLight,
                 .stoneDark = theme.stoneDark,
                 .stoneCrack = theme.stoneCrack,
@@ -883,7 +881,6 @@ namespace ClaFi::PathArt
                 .lamp = theme.mill.windowLight,
                 .shadow = theme.shadow,
                 .wingFabric = theme.mill.wingFabric,
-                .wheel = theme.mill.wheel,
                 .foam = theme.foam,
                 .smoke = Color::between(theme.cloud, theme.skyBottom.fullyOpaque(), 0.25f)
             };
@@ -1029,9 +1026,8 @@ namespace ClaFi::PathArt
                 + (1.0f - k_cowTuftHeld) * (1.0f - 0.5f * pose.chew);
             drawGrassPatch(frame.within(Matrix3x2::Translation(root)
                 * Matrix3x2::Scale(k_cowTuftSize * size)), {
-                .dark = theme.hazed(theme.grassPatch.dark, parallax),
-                .middle = theme.hazed(theme.grassPatch.middle, parallax),
-                .light = theme.hazed(theme.grassPatch.light, parallax)
+                .light = theme.hazed(theme.grassBlade.light, parallax),
+                .dark = theme.hazed(theme.grassBlade.dark, parallax)
             }, k_cowTuftPull * muzzleInTuft * pullShare);
         }
 
@@ -1347,7 +1343,7 @@ namespace ClaFi::PathArt
                 theme.hazed(landAt(frame, theme, groundY), k_farHillsParallax)));
 
             // crowns as the Chase's far hills draw them, smaller for the distance, on plain trunks
-            const SolidColor bark{ theme.hazed(theme.bark, k_farHillsParallax) };
+            const SolidColor bark{ theme.hazed(theme.timber, k_farHillsParallax) };
             const SolidColor crown{ theme.hazed(theme.treeLeavesBase, k_farHillsParallax) };
             const SolidColor crownLight{
                 theme.hazed(theme.crownLight, k_farHillsParallax) };
@@ -1623,8 +1619,8 @@ namespace ClaFi::PathArt
                 .needles = theme.hazed(needles, parallax),
                 .sunlit = theme.hazed(sunlit, parallax),
                 .shaded = theme.hazed(shaded, parallax),
-                .trunk = theme.hazed(theme.bark, parallax),
-                .trunkShade = theme.hazed(theme.barkShade, parallax),
+                .trunk = theme.hazed(theme.timber, parallax),
+                .trunkShade = theme.hazed(darkTimber(theme.timber), parallax),
                 .shadow = castsShadow ? theme.shadow : Color{}
             });
         }
@@ -1648,8 +1644,8 @@ namespace ClaFi::PathArt
                 .crownMiddle = theme.hazed(theme.crownMiddle.fullyOpaque(), parallax),
                 .crownLight = theme.hazed(theme.crownLight.fullyOpaque(), parallax),
                 .crownShade = theme.hazed(crownShade, parallax).faded(0.6f),
-                .trunk = theme.hazed(theme.bark, parallax),
-                .trunkShade = theme.hazed(theme.barkShade, parallax),
+                .trunk = theme.hazed(theme.timber, parallax),
+                .trunkShade = theme.hazed(darkTimber(theme.timber), parallax),
                 .shadow = theme.shadow
             });
         }
@@ -1683,7 +1679,7 @@ namespace ClaFi::PathArt
             const float parallax = parallaxAt(frame, foot.y);
             const Color clearWood = theme.timber;
             const Color wood = theme.hazed(clearWood, parallax);
-            const Color woodShade = theme.hazed(Color::between(clearWood, Color{ 0xFF000000 }, 0.35f), parallax);
+            const Color woodShade = theme.hazed(darkTimber(clearWood), parallax);
             const Color railLight = theme.hazed(Color::between(clearWood, theme.sunDisk, 0.12f),
                 parallax);
 

@@ -23,20 +23,13 @@ namespace ClaFi::PathArt::Themes
             .treeLeavesBase = 0xFF618479,   // Leaves base - gray verdigris
             .crownLight = 0xFF6E9488,
             .crownMiddle = 0xFF668A7E,
-            .bark = 0xFF483013,
-            .barkShade = 0xFF2A1904,
             .trail = 0xE67D6D5D,
             .grassBlade = {
                 .light = 0xFF41321F,
                 .dark = 0xFF352D1B
             },
-            .grassPatch = {
-                .dark = 0xFF302C19,
-                .middle = 0xFF41351F,
-                .light = 0xFF5A3F26
-            },
-            .reedStem = 0xFF311C13,
-            .reedHead = 0xFFC88A48,
+            .reedStem = 0xFF68838B,
+            .reedHead = 0xFF8F673F,
             .stoneLight = 0xFF64646C,
             .stoneDark = 0xFF2E2E35,
             .stoneCrack = 0xFFBF793A,
@@ -65,15 +58,14 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFF9A6C51,
             .fish = 0xFF97979E,
             .hedge = 0xFF4B3A34,
-            .timber = 0xFF9A8262,      // the stocks, the frames, the trough
+            .timber = 0xFF666666,      // the stocks, the frames, the trough
             .mill = {
                 .bodyTop = 0xFFF2F0E9,     // the lit wall
                 .bodyBottom = 0xFFDCD6CA,  // the wall in its own shade
                 .roofTop = 0xFFBC4C3E,     // brick, where the light falls
                 .roofBottom = 0xFF8F3428,  // brick under the eave
                 .windowLight = 0xFFF3C68B, // the lamp behind the windows
-                .wingFabric = 0x6E9C95CC,  // the sail, thin over what stands behind it
-                .wheel = 0xFF8FB3BE        // the wheel, wet
+                .wingFabric = 0x8E8FB3BE,  // the sail, thin over what stands behind it
             },
             .chase = {
                 .treeCrown = 0xFF618479,

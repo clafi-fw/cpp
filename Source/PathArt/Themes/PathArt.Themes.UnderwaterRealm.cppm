@@ -23,20 +23,13 @@ namespace ClaFi::PathArt::Themes
             .treeLeavesBase = 0xFF20B2AA,   // Leaves base — sea green
             .crownLight = 0xFF28CAC8,
             .crownMiddle = 0xFF23BBAB,
-            .bark = 0xFF345D67,
-            .barkShade = 0xFF1C393F,
             .trail = 0xE68DAC84,
             .grassBlade = {
-                .light = 0xFF00322A,
-                .dark = 0xFF00261C
+                .light = 0xFF11544A,
+                .dark = 0xFF0B4439
             },
-            .grassPatch = {
-                .dark = 0xFF1F8A4B,
-                .middle = 0xFF31A558,
-                .light = 0xFF4CC567
-            },
-            .reedStem = 0xFF00403A,
-            .reedHead = 0xFF2E7A5C,
+            .reedStem = 0xFF2E655E,
+            .reedHead = 0xFF536D46,
             .stoneLight = 0xFF8AB8D1,
             .stoneDark = 0xFF56798C,
             .stoneCrack = 0xFF00FFFF,
@@ -65,7 +58,7 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFC46730,
             .fish = 0xFF64C0D3,
             .hedge = 0xFF0A6E6C,
-            .timber = 0xFF24454D,
+            .timber = 0xFF345D67,
             .mill = {
                 .bodyTop = 0xFF7F6747,      // Top part of mill body — brown (submerged wood)
                 .bodyBottom = 0xFF593816,   // Lower part of body — dark brown (rot)
@@ -73,7 +66,6 @@ namespace ClaFi::PathArt::Themes
                 .roofBottom = 0xFF3A76A7,   // Lower part of roof — steel blue (rust)
                 .windowLight = 0xFFFFD700,
                 .wingFabric = 0xFF539294,   // Fabric on blades — turquoise (algae)
-                .wheel = 0xFF244444         // Mill wheel — dark gray (rust underwater)
             },
             .chase = {
                 .treeCrown = 0xFF20B2AA,

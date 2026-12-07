@@ -21,9 +21,7 @@ namespace ClaFi::PathArt
         Color bodyBottom;
         Color roofTop;
         Color roofBottom;
-        Color timber; // the window and door frames, the trough and the wings' stocks
-        Color bark; // the door
-        Color barkShade; // the door's planks and the wheel's hub
+        Color timber; // the woodwork, including the base color for its shaded edges
         Color stoneLight; // the plinth and the chimney
         Color stoneDark;
         Color stoneCrack;
@@ -32,7 +30,6 @@ namespace ClaFi::PathArt
         Color lamp; // behind the windows, as strong as its opacity
         Color shadow; // under the eaves
         Color wingFabric;
-        Color wheel;
         Color foam; // what the trough pours, its drops and steam, and the foam under the wheel
         Color smoke;
     };

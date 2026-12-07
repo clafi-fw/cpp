@@ -1,6 +1,8 @@
+module;
+#include <cstddef>
+
 export module ClaFi.PathArt.Types;
 
-import ClaFi.PathArt.GrassPatchSprite;
 import ClaFi.PathArt.HareSprite;
 import ClaFi.PathArt.SnowEffect;
 import ClaFi.PathArt.WolfSprite;
@@ -100,7 +102,6 @@ namespace ClaFi::PathArt
         Color roofBottom{};
         Color windowLight{}; // the lamp behind the windows, as strong as its opacity
         Color wingFabric{};
-        Color wheel{};
     public:
         // How many colors it holds, in a row with nothing between them.
         static constexpr std::size_t colorsNum() { return sizeof(MillTheme) / sizeof(Color); }
@@ -112,39 +113,36 @@ namespace ClaFi::PathArt
         static constexpr float HazeReferenceParallax{ 0.2f };
 
         std::wstring_view name;
-        Color skyTop, skyBottom; // 1
-        Color sunDisk, sunGlow; // 3
-        Color cloud; // 5
-        Color mountainTop, mountainFoot; // 6, the mountains' clear colors, which the scenes haze
-        Color hillTop, hillBottom; // 8
-        Color riverTop, riverBottom, riverWave, foam; // 10
-        Color treeLeavesBase, crownLight, crownMiddle; // 14, the crowns are the far hills' trees
-        Color bark, barkShade; // 17, every trunk, and the mill's door
-        Color trail; // 19
+        Color skyTop, skyBottom;
+        Color sunDisk, sunGlow;
+        Color cloud;
+        Color mountainTop, mountainFoot; // the mountains' clear colors, which the scenes haze
+        Color hillTop, hillBottom;
+        Color riverTop, riverBottom, riverWave, foam;
+        Color treeLeavesBase, crownLight, crownMiddle; // the crowns are the far hills' trees
+        Color trail;
         GrassBladeColors grassBlade; // blades and tufts, and the flowers' stems and leaves
-        GrassPatchColors grassPatch; // the lit patch on the trail, and the Mill cow's tuft
-        Color reedStem, reedHead; // 25
-        Color stoneLight, stoneDark, stoneCrack; // 27, the boulder, the mill's plinth and chimney
-        Color shadow; // 30, what the figures and props cast
-        Color cowBody, cowSpots, cowSnout, cowDetail; // 31
-        Color wolfBody, wolfEye; // 35
+        Color reedStem, reedHead;
+        Color stoneLight, stoneDark, stoneCrack; // the boulder, the mill's plinth and chimney
+        Color shadow; // what the figures and props cast
+        Color cowBody, cowSpots, cowSnout, cowDetail;
+        Color wolfBody, wolfEye;
 
-        Color effectColor1{ 255, 255, 255 }; // 37
-        Color effectColor2{ 255, 255, 255 }; // 38
-        Color petal1, petal2, petal3; // 39, a flower wears one, falling petals the first two
-        Color flowerHeart; // 42, a daisy's, and the meadow's flowers'
-        Color wing, wingEdge; // 43, the butterfly's
-        Color flock; // 45, the birds flying over the mill
-        Color motherDuckBody, motherDuckWing, motherDuckEye; // 46, the duck leading the ducklings
-        Color duckLight, duckShade, duckBeak, duckBeakShade; // 49, ducklings and the rubber duck
-        Color fish; // 53, the fish leaping from the pond
-        Color hedge; // 54, the hedge rows, hazed by each layer's distance
-        Color timber{}; // the frames, the wings' stocks and hub, the trough and the wheel's axle
+        Color effectColor1{ 255, 255, 255 };
+        Color effectColor2{ 255, 255, 255 };
+        Color petal1, petal2, petal3; // a flower wears one, falling petals the first two
+        Color flowerHeart; // a daisy's, and the meadow's flowers'
+        Color wing, wingEdge; // the butterfly's
+        Color flock; // the birds flying over the mill
+        Color motherDuckBody, motherDuckWing, motherDuckEye; // the duck leading the ducklings
+        Color duckLight, duckShade, duckBeak, duckBeakShade; // ducklings and the rubber duck
+        Color fish; // the fish leaping from the pond
+        Color hedge; // the hedge rows, hazed by each layer's distance
+        Color timber{}; // tree trunks, the signpost, the footbridge and the mill's woodwork
         MillTheme mill{};
         ChaseTheme chase{};
         Color cowTips{}; // the tint over the cow's horns, hooves and tail brush
         Color lilyFlowerTint{};
-        // make sure to update colorsNum() when adding new colors
 
         // Effect toggles
         float hasRain = false;
@@ -167,7 +165,7 @@ namespace ClaFi::PathArt
         const void* colorsEnd() const { return &hasRain; }
         static constexpr std::size_t colorsNum()
         {
-            return 56 + MillTheme::colorsNum() + ChaseTheme::colorsNum();
+            return (offsetof(SceneTheme, hasRain) - offsetof(SceneTheme, skyTop)) / sizeof(Color);
         }
         float* effectsArray() { return &hasRain; }
         const float* effectsArray() const { return &hasRain; }

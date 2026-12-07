@@ -20,20 +20,13 @@ namespace ClaFi::PathArt::Themes
             .riverBottom = 0xFF020514,
             .riverWave = 0x786496FF,
             .foam = 0x786482B4,
-            .treeLeavesBase = 0xFF05190A,
-            .crownLight = 0xFF071D0C,
-            .crownMiddle = 0xFF061B0B,
-            .bark = 0xFF140F1E,
-            .barkShade = 0xFF010102,
+            .treeLeavesBase = 0xFF163823,
+            .crownLight = 0xFF254D32,
+            .crownMiddle = 0xFF1C422A,
             .trail = 0xE635351F,
             .grassBlade = {
                 .light = 0xFF2C422B,
                 .dark = 0xFF2C3F2B
-            },
-            .grassPatch = {
-                .dark = 0xFF3B8838,
-                .middle = 0xFF4BA344,
-                .light = 0xFF63C352
             },
             .reedStem = 0xFF527454,
             .reedHead = 0xFF795036,
@@ -65,7 +58,7 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFC86420,
             .fish = 0xFF535358,
             .hedge = 0xFF1E2D1E,
-            .timber = 0xFF6B422C,
+            .timber = 0xFF3B3652,
             .mill = {
                 .bodyTop = 0xFF4C4263,
                 .bodyBottom = 0xFF353041,
@@ -73,7 +66,6 @@ namespace ClaFi::PathArt::Themes
                 .roofBottom = 0xFF422B36,
                 .windowLight = 0xFFFFD68C,
                 .wingFabric = 0x64778FF8,
-                .wheel = 0xFF3B3652
             },
             .chase = {
                 .treeCrown = 0xFF1F541E,

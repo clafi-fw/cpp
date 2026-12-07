@@ -23,19 +23,12 @@ namespace ClaFi::PathArt::Themes
             .treeLeavesBase = 0xFF325046,
             .crownLight = 0xFF3E5B53,
             .crownMiddle = 0xFF365447,
-            .bark = 0xFF3C3232,
-            .barkShade = 0xFF1C1616,
             .trail = 0xE662604A,
             .grassBlade = {
-                .light = 0xFF001B10,
-                .dark = 0xFF01160B
+                .light = 0xFF0F281C,
+                .dark = 0xFF0A2015
             },
-            .grassPatch = {
-                .dark = 0xFF3A8935,
-                .middle = 0xFF49A441,
-                .light = 0xFF61C44F
-            },
-            .reedStem = 0xFF030C0C,
+            .reedStem = 0xFF525966,
             .reedHead = 0xFF785134,
             .stoneLight = 0xFFB3B0AC,
             .stoneDark = 0xFF757370,
@@ -65,7 +58,7 @@ namespace ClaFi::PathArt::Themes
             .duckBeakShade = 0xFFC8651E,
             .fish = 0xFF686F72,
             .hedge = 0xFF182E2C,
-            .timber = 0xFF6A432A,
+            .timber = 0xFF3C3232,
             .mill = {
                 .bodyTop = 0xFF636E83,
                 .bodyBottom = 0xFF4A5260,
@@ -73,7 +66,6 @@ namespace ClaFi::PathArt::Themes
                 .roofBottom = 0xFF3C3443,
                 .windowLight = 0xFFFFD68C,
                 .wingFabric = 0xFFCADFF3,
-                .wheel = 0xFF6E788D
             },
             .chase = {
                 .treeCrown = 0xFF1F541D,

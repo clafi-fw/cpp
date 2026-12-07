@@ -186,6 +186,15 @@
             <p>Import <code>ClaFi.PathArt.Themes</code> to use individual palettes such as
             <code>ClaFi::PathArt::Themes::WarmAutumn</code> and
             <code>ClaFi::PathArt::Themes::NeonMetropolis</code>.</p>
+            <p>The cow's tuft in Mill and the grass patch on the Chase trail use
+            <code>SceneTheme::grassBlade</code>. The back blades use its dark shade, the front
+            blades use its light shade, and the middle blades blend the two equally.</p>
+            <p><code>SceneTheme::timber</code> colors the tree trunks in Mill and Chase,
+            the footbridge, the mill door and the Chase signpost. The mill's window and door frames
+            use <code>darkTimber(timber)</code>, the same shade as the edge of a sail stock.
+            This function in <code>ClaFi.PathArt.SceneHelpers</code> mixes timber 35% toward black
+            and preserves its opacity. Trees use this shade before distance haze is applied.
+            The water wheel uses timber for its rims, buckets and spokes. The spokes take a little sunlight.</p>
 
             <h2 id="weather">Weather overrides</h2>
             <p>Import <code>ClaFi.PathArt.Scene</code> to use <code>SceneWeather</code>.

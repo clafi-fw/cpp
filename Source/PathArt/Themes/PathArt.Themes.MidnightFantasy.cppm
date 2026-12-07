@@ -23,19 +23,12 @@ namespace ClaFi::PathArt::Themes
             .treeLeavesBase = 0xFF263238, // Dark turquoise
             .crownLight = 0xFF303942,
             .crownMiddle = 0xFF2A3539,
-            .bark = 0xFF526294,
-            .barkShade = 0xFF343F61,
             .trail = 0xE66B684F,
             .grassBlade = {
                 .light = 0xFF052521,
                 .dark = 0xFF041F18
             },
-            .grassPatch = {
-                .dark = 0xFF12322A,
-                .middle = 0xFF193B34,
-                .light = 0xFF23473F
-            },
-            .reedStem = 0xFF01090B,
+            .reedStem = 0xFF4C4C4C,
             .reedHead = 0xFF6E60A8,
             .stoneLight = 0xFF515D83,
             .stoneDark = 0xFF1D2749,
@@ -45,7 +38,7 @@ namespace ClaFi::PathArt::Themes
             .cowSpots = 0xFF333366,      // Dark blue instead of black
             .cowSnout = 0xFFA18876,      // Lilac snout
             .cowDetail = 0xFF755D52,     // Warm brown
-            .wolfBody = 0xFF493436,      // Chocolate (not scary)
+            .wolfBody = 0xFF141239,
             .wolfEye = 0xFFFFFF00,       // Yellow glowing eyes (not red)
             .effectColor1 = 0xFFD2B48C,  // Pale lavender-white for a magical, ethereal glow
             .effectColor2 = 0xFFFFF0FF,  // Very light lilac, almost white (secondary glow)
@@ -73,7 +66,6 @@ namespace ClaFi::PathArt::Themes
                 .roofBottom = 0xFFA07F74, // Burgundy
                 .windowLight = 0xFFE8C8FF,
                 .wingFabric = 0x887F64E1, // Purple sail
-                .wheel = 0xFF4C4C4C      // Black
             },
             .chase = {
                 .treeCrown = 0xFF263238,

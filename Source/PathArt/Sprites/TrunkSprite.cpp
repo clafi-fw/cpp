@@ -12,7 +12,7 @@ namespace ClaFi::PathArt
 
     // Drawn to a stump's measures, 11 units either side of its middle, and scaled from them.
     void drawTrunk(const SceneFrame& frame, const FloatPoint foot, const float halfWidth,
-        const float height, const Color bark, const Color barkShade)
+        const float height, const Color trunkColor, const Color trunkShade)
     {
         const SceneFrame onFoot = frame.within(Matrix3x2::Translation(foot)
             * Matrix3x2::Scale(halfWidth / 11.0f));
@@ -25,10 +25,10 @@ namespace ClaFi::PathArt
         trunk.lineTo(11.0f, -6.0f);
         trunk.quadTo({ 11.0f, -1.0f }, { 16.0f, 0.5f });
         trunk.close();
-        fillShape(onFoot, trunk, LinearGradient::Simple({ -11.0f, 0.0f }, { 11.0f, 0.0f }, bark,
-            barkShade));
+        fillShape(onFoot, trunk, LinearGradient::Simple({ -11.0f, 0.0f }, { 11.0f, 0.0f },
+            trunkColor, trunkShade));
         // Seeded by lane and segment, never by place, so a trunk's grooves hold as it scrolls.
-        const SolidColor groove{ barkShade.faded(0.3f) };
+        const SolidColor groove{ trunkShade.faded(0.3f) };
         int laneIndex = 0;
         for (const float laneX : { -6.0f, -0.5f, 5.0f })
         {

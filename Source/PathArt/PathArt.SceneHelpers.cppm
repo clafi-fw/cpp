@@ -93,6 +93,11 @@ namespace ClaFi::PathArt
     export [[nodiscard]] Limb reachToward(FloatPoint root, FloatPoint target, float upperLength,
         float lowerLength, BendToward);
 
+    export [[nodiscard]] constexpr Color darkTimber(const Color timber)
+    {
+        return Color::between(timber, Color{ 0, 0, 0, timber.alpha }, 0.35f);
+    }
+
     // An ellipse appended to the path, where PixelPath::drawEllipse starts a path of its own.
     export void addEllipse(PixelPath&, FloatPoint center, float radiusX, float radiusY);
     // MillScene's four-point star appended to the path, its points `radius` from the center.

@@ -1691,7 +1691,7 @@ namespace ClaFi::PathArt
         // the theme's hedge color - already stood against the clear hill - and both are veiled
         // by the air at 0.06. See PathArt
         const Color wood = theme.hazed(Color::between(theme.treeLeavesBase, theme.hillBottom, 0.3f), k_foothillParallax);
-        const Color farBark = theme.hazed(theme.bark, k_foothillParallax);
+        const Color farBark = theme.hazed(theme.timber, k_foothillParallax);
         const Color farHedgeBase = theme.hazed(theme.hedge, k_foothillParallax);
         const auto drawFarHedge = [&](const float from, const float to, const int seed) {
             const float drop = (4.0f + 6.0f * pseudoRandom(seed, 246.0f)) * unit;
@@ -1791,7 +1791,7 @@ namespace ClaFi::PathArt
         farTrunks.draw();
         farCrowns.draw();
         // **A few trees stand on the far crest with their trunks showing**, taller than the
-        // clumps, their crowns in the wood and their trunks in the theme's bark.
+        // clumps, with the same foliage and trunk colors.
         forEachTile(frame, k_foothillParallax, k_foothillTreeStrip, journey,
             [&](const float tileLeft, const float tileWidth) {
                 for (int i = 0; i != k_foothillTrees; ++i)
@@ -1821,7 +1821,7 @@ namespace ClaFi::PathArt
         // The colors the hillside's trees take in the theme, hazed as the hills are.
         struct HillsideColors
         {
-            Color bark;
+            Color trunk;
             Color crown;
             Color crownLight;
             Color crownMiddle;
@@ -1836,7 +1836,7 @@ namespace ClaFi::PathArt
             trunk.lineTo(foot.x + halfWidth * 0.6f, foot.y - height);
             trunk.lineTo(foot.x + halfWidth, foot.y);
             trunk.close();
-            fillShape(frame, trunk, SolidColor{ colors.bark });
+            fillShape(frame, trunk, SolidColor{ colors.trunk });
         }
 
         // The meadow's round crown: three clumps over a trunk's top.
@@ -1931,7 +1931,7 @@ namespace ClaFi::PathArt
         const float width = frame.width;
         const float middleY = frame.height * 0.70f;
         const HillsideColors colors{
-            .bark = theme.hazed(theme.bark, k_hillParallax),
+            .trunk = theme.hazed(theme.timber, k_hillParallax),
             .crown = theme.hazed(theme.treeLeavesBase, k_hillParallax),
             .crownLight = theme.hazed(theme.crownLight, k_hillParallax),
             .crownMiddle = theme.hazed(theme.crownMiddle, k_hillParallax)
@@ -3012,7 +3012,7 @@ namespace ClaFi::PathArt
                     drawBall(onTrail, theme.chase, motion.rollAngle);
                     break;
                 case Obstacle::GrassPatch:
-                    drawGrassPatch(onTrail, theme.grassPatch, motion.bladeLean);
+                    drawGrassPatch(onTrail, theme.grassBlade, motion.bladeLean);
                     break;
                 case Obstacle::Rake:
                     drawRake(onTrail, theme.chase, motion.rakeSwing);
@@ -3084,7 +3084,7 @@ namespace ClaFi::PathArt
                 fillOval(onTrail, { -6.0f, -13.0f }, 2.5f, 4.0f, SolidColor{ ChaseColors::Shine },
                     0.4f);
                 drawSegment(onTrail, stemTop, { 1.5f, -24.0f },
-                    SolidColor{ theme.barkShade }, 1.8f);
+                    SolidColor{ darkTimber(theme.timber) }, 1.8f);
                 fillOval(onTrail, { 5.5f, -22.0f }, 5.0f, 2.2f, SolidColor{ chase.leaf },
                     -0.5f);
                 return;
@@ -3116,7 +3116,7 @@ namespace ClaFi::PathArt
                 if (side > 0.0f)
                 {
                     drawSegment(half, stemTop, { 1.5f, -24.0f },
-                        SolidColor{ theme.barkShade }, 1.8f);
+                        SolidColor{ darkTimber(theme.timber) }, 1.8f);
                     fillOval(half, { 5.5f, -22.0f }, 5.0f, 2.2f, SolidColor{ chase.leaf },
                         -0.5f);
                 }
@@ -3634,7 +3634,7 @@ namespace ClaFi::PathArt
             const RoadsideMotion& motion)
         {
             const ChaseTheme& chase = theme.chase;
-            drawSegment(onVerge, { 0.0f, 0.0f }, { 0.0f, -44.0f }, SolidColor{ theme.bark },
+            drawSegment(onVerge, { 0.0f, 0.0f }, { 0.0f, -44.0f }, SolidColor{ theme.timber },
                 4.0f);
             const auto turned = [&](float clock, float from, float seconds) {
                 const float left = 1.0f - std::clamp((clock - from) / seconds, 0.0f, 1.0f);
@@ -3762,7 +3762,7 @@ namespace ClaFi::PathArt
         void drawTreeStump(const SceneFrame& onVerge, const SceneTheme& theme)
         {
             const ChaseTheme& chase = theme.chase;
-            drawTrunk(onVerge, {}, 11.0f, 20.0f, theme.bark, theme.barkShade);
+            drawTrunk(onVerge, {}, 11.0f, 20.0f, theme.timber, darkTimber(theme.timber));
             fillOval(onVerge, { 0.0f, -20.0f }, 11.0f, 3.2f, SolidColor{ chase.stumpTop });
             PixelPath rings;
             addEllipse(rings, { 0.0f, -20.0f }, 7.5f, 2.1f);
@@ -4070,7 +4070,7 @@ namespace ClaFi::PathArt
             const float endSway = motion.branchSway * unit;
             const float trunkFoot = footY + 2.0f * unit;
             drawTrunk(frame, { trunkX, trunkFoot }, k_trunkHalfWidth * unit,
-                trunkFoot - (groundY - 180.0f * unit), theme.bark, theme.barkShade);
+                trunkFoot - (groundY - 180.0f * unit), theme.timber, darkTimber(theme.timber));
             if (treeRun.leapEnd != LeapEnd::Trunk)
             {
                 // laid out reaching back to `x`, then over the branch turned about the trunk to
@@ -4088,7 +4088,7 @@ namespace ClaFi::PathArt
                 branch.quadTo({ x + 50.0f * unit, footY - 127.0f * unit + 0.5f * endSway },
                     { branchTrunkX - 10.0f * unit, footY - 110.0f * unit });
                 branch.close();
-                fillShape(onBranch, branch, SolidColor{ theme.barkShade });
+                fillShape(onBranch, branch, SolidColor{ darkTimber(theme.timber) });
                 fillDisc(onBranch, { x + 16.0f * unit, footY - 153.0f * unit + 0.8f * endSway },
                     9.0f * unit, SolidColor{ theme.chase.treeCrownLight });
             }
