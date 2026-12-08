@@ -9,32 +9,63 @@ namespace ClaFi::Graphics
 {
     //-------------------------------------------------------------------------
 
+    namespace
+    {
+        // Beyond the exact integer range of float, the last representable edge must still lie inside the scan lines.
+        float upperPixelEdge(const int edge)
+        {
+            const float rounded = static_cast<float>(edge);
+            if (static_cast<double>(rounded) > edge)
+            {
+                return std::nextafter(rounded, -std::numeric_limits<float>::infinity());
+            }
+            return rounded;
+        }
+    }
+
     PixelView::PixelView(const FloatRect& bounds, const FloatRect& clip, const ScanLines& scanLines)
+        :
+        PixelView{ bounds, clip, scanLines,
+            { static_cast<int>(std::floor(bounds.left)), static_cast<int>(std::floor(bounds.top)) } }
+    {
+    }
+
+    PixelView::PixelView(const FloatRect& bounds, const FloatRect& clip, const ScanLines& scanLines,
+        const IntPoint pixelOrigin)
         :
         m_bounds{ bounds },
         m_clipBox{ clip },
-        m_scanLines{ scanLines }
+        m_scanLines{ scanLines },
+        m_pixelOrigin{ pixelOrigin },
+        m_clippedBounds{ bounds }
     {
+        const IntRect owned = scanLines.data
+            ? IntRect::FromDimensions(pixelOrigin, { scanLines.columns, scanLines.rows })
+            : IntRect{};
+        const FloatRect storage{ static_cast<float>(owned.left), static_cast<float>(owned.top),
+            upperPixelEdge(owned.right), upperPixelEdge(owned.bottom) };
+        if (!m_clippedBounds.intersectWith(clip) || !m_clippedBounds.intersectWith(storage))
+        {
+            m_clippedBounds = {};
+        }
     }
 
     PixelView PixelView::subView(const FloatRect& subBox) const
     {
-        // The sub view starts part way into the same allocation, so what remains below and to
-        // the right of its first pixel is all it may touch - its own bounds say nothing about
-        // that.
-        const IntRect owned = ownedPixels();
-        const int columnOffset = std::clamp(static_cast<int>(std::floor(subBox.left)) - owned.left, 0, m_scanLines.columns);
-        const int rowOffset = std::clamp(static_cast<int>(std::floor(subBox.top)) - owned.top, 0, m_scanLines.rows);
-        return PixelView{
-            subBox,
-            clippedBounds(),
-            {
-                .data = scanLineAbs(subBox.left, subBox.top),
-                .stride = m_scanLines.stride,
-                .columns = m_scanLines.columns - columnOffset,
-                .rows = m_scanLines.rows - rowOffset,
-            }
-        };
+        const FloatRect clip = clippedBounds();
+        IntRect pixels = subBox.roundedOut();
+        if (subBox.empty() || !pixels.intersectWith(clip.roundedOut()))
+        {
+            return { subBox, clip, { .stride = m_scanLines.stride } };
+        }
+
+        return { subBox, clip, {
+            .data = m_scanLines.data + (pixels.top - m_pixelOrigin.y) * m_scanLines.stride
+                + (pixels.left - m_pixelOrigin.x),
+            .stride = m_scanLines.stride,
+            .columns = pixels.width(),
+            .rows = pixels.height()
+        }, pixels.topLeft() };
     }
 
     void PixelView::fillPixelLine(Color* lineStart, std::size_t lineLength, Color lineColor)
@@ -71,11 +102,8 @@ namespace ClaFi::Graphics
 
     void PixelView::fill(Color color) const
     {
-        // Rounding the clip out covers the edge pixels it only partly reaches. Meeting that
-        // against the owned pixels is what keeps the expansion from writing past the
-        // allocation when the clip sits between two device pixels.
-        IntRect area = clippedBounds().roundedOut();
-        if (!area.intersectWith(ownedPixels()))
+        const IntRect area = clippedBounds().roundedOut();
+        if (area.empty())
         {
             return;
         }
@@ -86,10 +114,9 @@ namespace ClaFi::Graphics
 
         std::size_t lineSize = width * sizeof(Color);
         const std::intptr_t stride = m_scanLines.stride;
-        Color* endLine = firstLinePtr + area.height() * stride;
-        for (Color* currentLine = firstLinePtr + stride; currentLine != endLine; currentLine += stride)
+        for (int row = 1; row < area.height(); ++row)
         {
-            std::memcpy(currentLine, firstLinePtr, lineSize);
+            std::memcpy(firstLinePtr + row * stride, firstLinePtr, lineSize);
         }
     }
 
@@ -100,15 +127,8 @@ namespace ClaFi::Graphics
         const int offsetX = static_cast<int>(std::round(destPos.x - source.left()));
         const int offsetY = static_cast<int>(std::round(destPos.y - source.top()));
 
-        // Each side contributes the pixels it owns. Taking the span from the bounds instead
-        // lets a surface sitting at a fractional position claim one row and one column more
-        // than its allocation holds, and the last row copy then runs off the end of it.
-        IntRect area = source.ownedPixels();
+        IntRect area = source.clippedBounds().roundedOut();
         area.offset(offsetX, offsetY);
-        if (!area.intersectWith(ownedPixels()))
-        {
-            return;
-        }
         if (!area.intersectWith(clippedBounds().roundedOut()))
         {
             return;
@@ -133,17 +153,11 @@ namespace ClaFi::Graphics
             return;
         }
 
-        // Placed by the same whole pixel offset as drawSurface, and bounded by the same three
-        // rectangles: what the source owns, what this view owns, and what the clip allows.
         const int offsetX = static_cast<int>(std::round(destPos.x - source.left()));
         const int offsetY = static_cast<int>(std::round(destPos.y - source.top()));
 
-        IntRect area = source.ownedPixels();
+        IntRect area = source.clippedBounds().roundedOut();
         area.offset(offsetX, offsetY);
-        if (!area.intersectWith(ownedPixels()))
-        {
-            return;
-        }
         if (!area.intersectWith(clippedBounds().roundedOut()))
         {
             return;
@@ -179,12 +193,8 @@ namespace ClaFi::Graphics
         const int offsetX = static_cast<int>(std::round(destPos.x - source.left()));
         const int offsetY = static_cast<int>(std::round(destPos.y - source.top()));
 
-        IntRect area = source.ownedPixels();
+        IntRect area = source.clippedBounds().roundedOut();
         area.offset(offsetX, offsetY);
-        if (!area.intersectWith(ownedPixels()))
-        {
-            return;
-        }
         if (!area.intersectWith(clippedBounds().roundedOut()))
         {
             return;

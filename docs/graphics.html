@@ -999,7 +999,20 @@ position)</code> draws it as it is. <code>decodePng</code> reads one out of a PN
 <code>encodePng</code> writes one back as bytes, both from <code>ClaFi.Core.Graphics.Png</code>, and
 <code>decodeDib</code> and <code>decodeBmpFile</code> read one out of a bitmap file's bytes, from
 <code>ClaFi.Core.Graphics.Dib</code>. A <code>PixelView</code> is a window onto such a block - its
-bounds, its clip and its scan lines - and <code>drawPixelView</code> draws one.</p>
+bounds, its clip and its scan lines - and <code>drawPixelView</code> draws one.
+<code>clippedBounds()</code> intersects the bounds and clip with the pixels backed by the scan
+lines. Rounding this rectangle outward gives the whole pixels a painter can touch. A subview
+keeps its requested coordinates even when part of it falls outside the parent bitmap.
+Its <code>columns()</code> and <code>rows()</code> give the dimensions of the intersection of the
+outward-rounded request and the parent's outward-rounded <code>clippedBounds()</code>. Its scan
+lines retain the parent's stride.
+To address the first pixel of a clipped row, pass its absolute coordinates to
+<code>scanLineAbs(x, y)</code>.</p>
+
+<p><code>drawSurface</code>, <code>blendSurface</code> and <code>compositeSurface</code> read the
+source's outward-rounded <code>clippedBounds()</code>. The destination position places the top-left
+corner of the source's requested bounds. Each copied pixel keeps its offset from that corner.
+The destination clip limits the writes.</p>
 
 <p><code>stagingDraw</code> goes the other way: it hands the caller a view to write pixels into, and
 draws what was written when the callback returns. Whatever the caller writes there is outside the

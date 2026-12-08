@@ -680,13 +680,12 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
 
     canvas.stagingDraw(painted, [&](const Graphics::PixelView view,
         const Graphics::Matrix3x2&) {
-        // The view is the panel's pixels; its data begins at the view's own first whole pixel.
-        const IntRect owned = view.ownedPixels();
-        const IntRect area = IntRect::intersection(owned, view.clippedBounds().roundedOut());
+        const IntRect area = view.clippedBounds().roundedOut();
         if (area.empty())
         {
             return;
         }
+        Color* const destination = view.scanLineAbs(static_cast<float>(area.left), static_cast<float>(area.top));
         const int stripeCount = (area.height() + k_stripeRows - 1) / k_stripeRows;
         if (doubled)
         {
@@ -706,8 +705,8 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
                             sourceWidth, expanded.data());
                         expandedSourceRow = sourceRow;
                     }
-                    Color* row = view.scanLineRel(y - owned.top);
-                    std::memcpy(row + (area.left - owned.left),
+                    Color* row = destination + (y - area.top) * view.stride();
+                    std::memcpy(row,
                         expanded.data() + (area.left - leftIndex),
                         static_cast<std::size_t>(area.width()) * sizeof(Color));
                 }
@@ -748,7 +747,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
                     columns[u].alpha = firstRow[u].alpha * vertical.firstWeight
                         + secondRow[u].alpha * vertical.secondWeight;
                 }
-                Color* row = view.scanLineRel(y - owned.top);
+                Color* row = destination + (y - area.top) * view.stride();
                 for (int x = area.left; x != area.right; ++x)
                 {
                     const BoxSupport& span = horizontal[x - leftIndex];
@@ -762,7 +761,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
                         + second.blue * span.secondWeight + 32768) >> 16;
                     const int alpha = (first.alpha * span.firstWeight
                         + second.alpha * span.secondWeight + 32768) >> 16;
-                    row[x - owned.left] = Color{ static_cast<ColorByte>(red),
+                    row[x - area.left] = Color{ static_cast<ColorByte>(red),
                         static_cast<ColorByte>(green), static_cast<ColorByte>(blue),
                         static_cast<ColorByte>(alpha) };
                 }

@@ -847,8 +847,8 @@ namespace ClaFi::PathArt
             }
             revision = canvas.imageRevision(image);
         }
-        IntRect visible = view.clippedBounds().roundedOut();
-        if (visible.intersectWith(view.ownedPixels()))
+        const IntRect visible = view.clippedBounds().roundedOut();
+        if (!visible.empty())
         {
             canvas.drawImagePart(image, visible, {}, 1.0f);
         }

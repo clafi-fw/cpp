@@ -365,31 +365,13 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        IntRect owned = part;
-        if (!owned.intersectWith({ 0, 0, m_size.x, m_size.y }))
-        {
-            return;
-        }
-
-        // A sub view reaches to the end of its allocation, so the part's own size is stated.
-        const PixelView from = m_images[static_cast<std::size_t>(index)]->pixelView()
-            .subView(owned.toFloat());
-        const PixelView source{ owned.toFloat(), owned.toFloat(), {
-            .data = from.data(),
-            .stride = from.stride(),
-            .columns = owned.width(),
-            .rows = owned.height()
-        } };
+        const PixelView source = m_images[static_cast<std::size_t>(index)]->pixelView({}, part.toFloat());
         if (g_rasterBuffers.hasActiveClip && g_rasterBuffers.activeClipMaskPtr)
         {
             compositeImageThroughClip(source, offset, opacity);
             return;
         }
-        const FloatPoint destination = {
-            source.left() + static_cast<float>(offset.x),
-            source.top() + static_cast<float>(offset.y)
-        };
-        m_activeView.compositeSurface(source, destination, opacity);
+        m_activeView.compositeSurface(source, offset.toFloat(), opacity);
     }
 
     bool CpuBackend::hasImage(int index) const
@@ -638,9 +620,7 @@ namespace ClaFi::Graphics::Cpu
     // rasterizer indexes it: from the clip box's floored corner, at the clip stride.
     void CpuBackend::blendImageThroughClip(const PixelView& source, float opacity) const
     {
-        IntRect area = m_activeView.ownedPixels();
-        if (!area.intersectWith(source.ownedPixels()))
-            return;
+        IntRect area = source.clippedBounds().roundedOut();
         if (!area.intersectWith(m_activeView.clippedBounds().roundedOut()))
             return;
 
@@ -672,10 +652,8 @@ namespace ClaFi::Graphics::Cpu
     void CpuBackend::compositeImageThroughClip(const PixelView& source, IntPoint offset,
         float opacity) const
     {
-        IntRect area = source.ownedPixels();
+        IntRect area = source.clippedBounds().roundedOut();
         area.offset(offset.x, offset.y);
-        if (!area.intersectWith(m_activeView.ownedPixels()))
-            return;
         if (!area.intersectWith(m_activeView.clippedBounds().roundedOut()))
             return;
 

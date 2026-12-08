@@ -28,25 +28,22 @@ namespace ClaFi::Graphics
         inline Color* data() const { return m_scanLines.data; }
         inline Color* scanLineRel(int yRel) const { return m_scanLines.data + yRel * m_scanLines.stride; }
         inline Color* scanLineAbs(float yAbs) const {
-            return m_scanLines.data + (static_cast<int>(std::floor(yAbs)) - static_cast<int>(std::floor(m_bounds.top))) * m_scanLines.stride;
+            return m_scanLines.data + (static_cast<int>(std::floor(yAbs)) - m_pixelOrigin.y) * m_scanLines.stride;
         }
         inline Color* scanLineAbs(float xAbs, float yAbs) const {
-            return m_scanLines.data + (static_cast<int>(std::floor(yAbs)) - static_cast<int>(std::floor(m_bounds.top))) * m_scanLines.stride
-                + (static_cast<int>(std::floor(xAbs)) - static_cast<int>(std::floor(m_bounds.left)));
+            return m_scanLines.data + (static_cast<int>(std::floor(yAbs)) - m_pixelOrigin.y) * m_scanLines.stride
+                + (static_cast<int>(std::floor(xAbs)) - m_pixelOrigin.x);
         }
         inline Color* pixelAbs(float xAbs, float yAbs, bool checkClippedBounds = true) const;
         inline Color* pixelAbs(FloatPoint, bool checkClippedBounds = true) const;
         inline std::intptr_t stride() const { return m_scanLines.stride; }
         inline int columns() const { return m_scanLines.columns; }
         inline int rows() const { return m_scanLines.rows; }
-        // The whole pixel rectangle the scan lines back, in absolute coordinates. This is the
-        // span every read and every write is clamped to.
-        inline IntRect ownedPixels() const;
-        // The safe area the render engine is allowed to modify
+        // The requested clip in absolute coordinates.
         inline const FloatRect& clipBox() const { return m_clipBox; }
-        // The absolute memory boundaries of the requested UI element
+        // The requested bounds in absolute coordinates.
         inline const FloatRect& bounds() const { return m_bounds; }
-        inline const FloatRect clippedBounds() const { return FloatRect::intersection(m_bounds, m_clipBox); }
+        const FloatRect clippedBounds() const { return m_clippedBounds; }
 
         inline float top() const { return m_bounds.top; }
         inline float left() const { return m_bounds.left; }
@@ -78,9 +75,13 @@ namespace ClaFi::Graphics
         void compositeSurface(const PixelView& source, const FloatPoint& destPos,
             float opacity) const;
     private:
+        PixelView(const FloatRect& bounds, const FloatRect& clip, const ScanLines&, IntPoint pixelOrigin);
+    private:
         FloatRect m_bounds;
         FloatRect m_clipBox;
         ScanLines m_scanLines;
+        IntPoint m_pixelOrigin; // absolute coordinates of the first stored pixel
+        FloatRect m_clippedBounds;
     };
 
 
@@ -97,13 +98,6 @@ namespace ClaFi::Graphics
     inline Color* PixelView::pixelAbs(FloatPoint pt, bool checkClippedBounds) const
     {
         return pixelAbs(pt.x, pt.y, checkClippedBounds);
-    }
-
-    inline IntRect PixelView::ownedPixels() const
-    {
-        const int left = static_cast<int>(std::floor(m_bounds.left));
-        const int top = static_cast<int>(std::floor(m_bounds.top));
-        return { left, top, left + m_scanLines.columns, top + m_scanLines.rows };
     }
 
 }

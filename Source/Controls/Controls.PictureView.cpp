@@ -515,8 +515,7 @@ namespace ClaFi::Controls
         using Graphics::Matrix3x2;
         event.canvas().stagingDraw(drawn.toFloat(), [&](PixelView view, const Matrix3x2&) {
             IntRect span = drawn;
-            if (!span.intersectWith(view.ownedPixels())
-                || !span.intersectWith(wholePixelsInside(view.clipBox())))
+            if (!span.intersectWith(wholePixelsInside(view.clippedBounds())))
             {
                 return;
             }
@@ -565,8 +564,7 @@ namespace ClaFi::Controls
         using Graphics::Matrix3x2;
         event.canvas().stagingDraw(strip.toFloat(), [&](PixelView view, const Matrix3x2&) {
             IntRect span = strip;
-            if (!span.intersectWith(view.ownedPixels())
-                || !span.intersectWith(wholePixelsInside(view.clipBox())))
+            if (!span.intersectWith(wholePixelsInside(view.clippedBounds())))
             {
                 return;
             }
@@ -620,8 +618,7 @@ namespace ClaFi::Controls
         using Graphics::Matrix3x2;
         event.canvas().stagingDraw(reach.toFloat(), [&](PixelView view, const Matrix3x2&) {
             IntRect span = reach;
-            if (!span.intersectWith(view.ownedPixels())
-                || !span.intersectWith(wholePixelsInside(view.clipBox())))
+            if (!span.intersectWith(wholePixelsInside(view.clippedBounds())))
             {
                 return;
             }

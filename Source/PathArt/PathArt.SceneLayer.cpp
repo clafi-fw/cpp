@@ -206,10 +206,9 @@ namespace ClaFi::PathArt
             if (leftWeight != 0 || topWeight != 0)
             {
                 const PixelView target = backend.stagingView(surface);
-                const FloatRect clip = target.clippedBounds();
-                if (clip.empty())
+                const IntRect reach = target.clippedBounds().roundedOut();
+                if (reach.empty())
                     return;
-                const IntRect reach = IntRect::intersection(target.ownedPixels(), clip.roundedOut());
                 // A common translation keeps each band's rows disjoint.
                 spreadOverCores(static_cast<int>(m_bands.size()), [&](const int i) {
                     const Band& band = m_bands[i];
@@ -232,10 +231,9 @@ namespace ClaFi::PathArt
         if (m_resolution < 1.0f)
         {
             const PixelView target = backend.stagingView(surface);
-            const FloatRect clip = target.clippedBounds();
-            if (clip.empty())
+            const IntRect reach = target.clippedBounds().roundedOut();
+            if (reach.empty())
                 return;
-            const IntRect reach = IntRect::intersection(target.ownedPixels(), clip.roundedOut());
             const float scale = 1.0f / m_resolution;
             const int resolutionScale = static_cast<int>(std::round(scale));
             spreadOverCores(static_cast<int>(m_bands.size()), [&](const int i) {
@@ -366,10 +364,9 @@ namespace ClaFi::PathArt
             * Matrix3x2::Translation(-translation.x, -translation.y);
         IBackend& backend = *frame.canvas.backend();
         const PixelView target = backend.stagingView(FloatRect::FromDimensions({}, backend.size().toFloat()));
-        const FloatRect clip = target.clippedBounds();
-        if (clip.empty())
+        const IntRect reach = target.clippedBounds().roundedOut();
+        if (reach.empty())
             return true;
-        const IntRect reach = IntRect::intersection(target.ownedPixels(), clip.roundedOut());
         std::vector<IntRect> areas;
         areas.reserve(m_bands.size());
         int firstRow = reach.bottom;

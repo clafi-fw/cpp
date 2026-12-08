@@ -177,6 +177,10 @@ namespace ClaFi::Graphics::Cpu
 
                 cx1 = std::max(cx1, static_cast<int>(std::floor(clip.left)));
                 cx2 = std::min(cx2, static_cast<int>(std::ceil(clip.right)) - 1);
+                if (cx1 > cx2)
+                {
+                    return;
+                }
                 if (pixW >= 0.999f /* && m_color.a == 255 */)
                 {
                     if constexpr (fillMode == FillMode::solidColor)

@@ -731,7 +731,7 @@ namespace ClaFi::PlatformImplementation::Windows
         IntRect area = view.clippedBounds().roundedOut();
         const IntRect target{ 0, 0, static_cast<int>(targetSize.width),
             static_cast<int>(targetSize.height) };
-        if (!area.intersectWith(view.ownedPixels()) || !area.intersectWith(target))
+        if (!area.intersectWith(target))
         {
             return {};
         }
