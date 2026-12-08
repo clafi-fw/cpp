@@ -44,6 +44,7 @@ namespace PascalScripts_App
             std::filesystem::path path;
             std::wstring name;
             std::wstring contents{};
+            std::size_t matchCount{};
         };
 
         struct Match
@@ -66,6 +67,7 @@ namespace PascalScripts_App
         Searcher m_searcher{};
         std::vector<TextRange> m_ranges{};
         std::vector<ScriptFile> m_files{};
+        std::unordered_map<const Documents::DocumentsFolder*, std::size_t> m_folderMatchCounts{};
         std::size_t m_nextFile{};
         std::vector<Match> m_matches{};
         std::size_t m_currentHit{};

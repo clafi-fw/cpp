@@ -38,6 +38,11 @@ namespace PascalScripts_App
             Column
         };
 
+        [[nodiscard]] HeaderText matchHeader(const std::wstring_view name, const std::size_t matchCount)
+        {
+            return HeaderText{ BoldText{ std::format(L"{} ({})", name, matchCount) } };
+        }
+
         [[nodiscard]] Text hitPreview(const std::wstring_view source, const TextRange range,
             const bool inName)
         {
@@ -151,6 +156,7 @@ namespace PascalScripts_App
     void ScriptSearchPage::searchFile(const std::size_t fileIndex)
     {
         ScriptFile& file = m_files[fileIndex];
+        const std::size_t firstMatch = m_matches.size();
         collectHits(fileIndex, file.name, true);
         if (std::optional<std::wstring> script = readScriptText(file.path))
         {
@@ -160,6 +166,8 @@ namespace PascalScripts_App
                 file.contents = std::move(*script);
             }
         }
+        file.matchCount = m_matches.size() - firstMatch;
+        m_folderMatchCounts[file.folder] += file.matchCount;
     }
 
     void ScriptSearchPage::collectHits(const std::size_t fileIndex, const std::wstring_view source,
@@ -261,11 +269,12 @@ namespace PascalScripts_App
             const ScriptFile& file = m_files[match.fileIndex];
             if (!lastFile || lastFile->folder != file.folder)
             {
-                folderBranch = &grid.addExpander(HeaderText{ BoldText{ file.folder->name() } });
+                folderBranch = &grid.addExpander(matchHeader(file.folder->name(),
+                    m_folderMatchCounts.at(file.folder)));
             }
             if (lastFile != &file)
             {
-                fileBranch = &folderBranch->body().addExpander(HeaderText{ BoldText{ file.name } });
+                fileBranch = &folderBranch->body().addExpander(matchHeader(file.name, file.matchCount));
                 lastFile = &file;
             }
 
