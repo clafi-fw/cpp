@@ -3,6 +3,7 @@ export module ClaFi.PathArt.ClockworkScene;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.SceneLayer;
+import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.System.UiTypes;
 
@@ -15,7 +16,9 @@ namespace ClaFi::PathArt
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return L"Clockwork"; }
+        [[nodiscard]] bool offersPlaybackResume() const override { return true; }
         [[nodiscard]] SceneBenchmark benchmark() const override;
+        [[nodiscard]] static Dom::Dt::Section viewSchema();
         void prepare(const SceneParams&) override;
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;

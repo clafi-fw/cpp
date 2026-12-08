@@ -115,7 +115,7 @@ namespace ClaFi::Controls
 
     bool SceneOptions::available(const PathArt::Scene& scene)
     {
-        return scene.offersThemes() || scene.offersLooks() || !scene.choices().empty() || !scene.switches().empty();
+        return scene.offersPlaybackResume() || scene.offersThemes() || scene.offersLooks() || !scene.choices().empty() || !scene.switches().empty();
     }
 
     SceneOptions::SceneOptions(const CreateParams& params, PathArt::Scene& scene, SceneOptionBindings bindings)
@@ -144,6 +144,18 @@ namespace ClaFi::Controls
                 continue;
 
             addSwitch(*this, index);
+        }
+        if (scene.offersPlaybackResume())
+        {
+            CheckBox& resume = add<CheckBox>(Text{ L"Resume playback" },
+                TooltipText{ L"Continue from the last playback time when this scene opens again." });
+            resume.onGetState([this](GetStateEvent& event) {
+                event.state.selected = m_scene.resumePlayback();
+            });
+            connectPick(*this, resume, [this, &resume] {
+                m_scene.setResumePlayback(!m_scene.resumePlayback());
+                resume.invalidateState();
+            });
         }
     }
 

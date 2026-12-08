@@ -272,6 +272,7 @@ namespace MillScene_App
 
         // The time the scene is drawn at.
         PathArt::SceneTime m_sceneTime{};
+        PathArt::SceneTime m_loopTime{};
         // What the last frame was drawn with; the scene is prepared once two frames running agree.
         PathArt::SceneParams m_lastSceneParams{};
         // The canvas the scene is drawn into when the render scale names a share below the whole,
@@ -447,7 +448,12 @@ void MillSceneForm::paintScene(PaintEvent& event)
     if (switchesScene)
     {
         keepShownScene(event);
+        if (!sceneAt(m_shownScene).offersPlaybackResume())
+            m_loopTime = m_sceneTime;
         m_shownScene = m_sceneToShow;
+        PathArt::Scene& incoming = sceneAt(m_shownScene);
+        m_sceneTime = incoming.offersPlaybackResume() ? incoming.timeAt(incoming.playbackSeconds()) : m_loopTime;
+        m_prevRun = Diagnostic::Clock::now();
         buildCanvasChoices();
         applySceneColors();
     }
@@ -535,7 +541,7 @@ void MillSceneForm::drawScene(PathArt::Scene& scene, Graphics::Canvas& canvas, c
 {
     if (scalePercent == 100 || canvas.backend()->type() != Graphics::BackendType::Cpu)
     {
-        scene.draw(canvas, bounds, time);
+        scene.drawPlayback(canvas, bounds, time);
         return;
     }
 
@@ -567,13 +573,13 @@ void MillSceneForm::drawScene(PathArt::Scene& scene, Graphics::Canvas& canvas, c
     Graphics::Bitmap* pixels = nullptr;
     m_sceneRenderCanvas->beginPaint(nullptr, dirty);
     m_sceneRenderCanvas->fillRectangle(dirty.toFloat(), background);
-    scene.draw(*m_sceneRenderCanvas, renderBounds, time);
+    scene.drawPlayback(*m_sceneRenderCanvas, renderBounds, time);
     m_sceneRenderCanvas->endPaint(nullptr, dirty, pixels);
     if (!pixels)
     {
         // A backend that hands back no pixels has no smaller frame to lay in; the panel's own
         // pixels still draw the scene whole.
-        scene.draw(canvas, bounds, time);
+        scene.drawPlayback(canvas, bounds, time);
         return;
     }
     drawScaledPixels(canvas, *pixels, bounds);
@@ -1167,7 +1173,7 @@ void MillSceneForm::restoreSceneViews()
     {
         PathArt::Scene& scene = sceneAt(index);
         if (views.child(scene.name()) != nullptr)
-            scene.restoreView(views.childSection(scene.name()));
+            scene.restorePlayback(views.childSection(scene.name()));
     }
 }
 
@@ -1189,7 +1195,7 @@ void MillSceneForm::storeSceneView(const PathArt::Scene& scene)
     Dom::Section& views = appContext().config().childSection(k_sceneViewsNodeName);
     if (views.child(scene.name()) != nullptr)
     {
-        scene.storeView(views.childSection(scene.name()));
+        scene.storePlayback(views.childSection(scene.name()));
     }
 }
 

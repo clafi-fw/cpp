@@ -23,6 +23,7 @@ namespace ClaFi::PathArt
         EarthScene();
     public:
         [[nodiscard]] std::wstring_view name() const override { return k_name; }
+        [[nodiscard]] bool offersPlaybackResume() const override { return true; }
         [[nodiscard]] SceneBenchmark benchmark() const override;
         [[nodiscard]] bool benchmarkReady() const override { return m_earthMap && m_cloudMaps; }
         [[nodiscard]] std::chrono::seconds cycleDuration() const override { return k_cycle; }
@@ -41,6 +42,8 @@ namespace ClaFi::PathArt
         void clickView(const FloatRect&) override;
         [[nodiscard]] bool doubleClickView(const FloatRect&) override;
         [[nodiscard]] std::span<const SceneGesture> gestures() const override;
+        void storePlayback(Dom::Section& view) const override;
+        void restorePlayback(const Dom::Section& view) override;
         void storeView(Dom::Section& view) const override;
         void restoreView(const Dom::Section& view) override;
         // The config section the view is kept in, under the scene's name. See PathArt#earthscene

@@ -15,9 +15,7 @@ import ClaFi.PathArt.TrunkSprite;
 import ClaFi.PathArt.Types;
 import ClaFi.PathArt.WeatherEffect;
 import ClaFi.PathArt.WolfSprite;
-import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.DomEngine_Dt;
-import ClaFi.Core.DomEngine;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -634,10 +632,8 @@ namespace ClaFi::PathArt
     // Three 20-second episodes a cycle: twice the wolf trips over something on the trail, then he
     // leaps into a branch. Each time the camera stops while he is down, and the hare taunts him.
     // See PathArt#chasescene
-    void ChaseScene::draw(Canvas& canvas, const FloatRect& bounds, const SceneTime hostTime)
+    void ChaseScene::draw(Canvas& canvas, const FloatRect& bounds, const SceneTime time)
     {
-        const SceneTime time = { hostTime.cycleTime, hostTime.cyclesPassed + m_cyclesAhead };
-        m_nextCycle = time.cyclesPassed + 1;
         const SceneFrame frame = SceneFrame::FromBounds(canvas, bounds);
         const SceneTheme& theme = m_themes.worn();
         const float unit = frame.unit;
@@ -1372,24 +1368,9 @@ namespace ClaFi::PathArt
         return readoutColorsOf(m_themes.picked());
     }
 
-    void ChaseScene::storeView(Dom::Section& view) const
-    {
-        (view / k_nextCycleNode).set(static_cast<int>(m_nextCycle));
-    }
-
-    void ChaseScene::restoreView(const Dom::Section& view)
-    {
-        m_cyclesAhead = (view / k_nextCycleNode).get<int>();
-        m_nextCycle = m_cyclesAhead;
-    }
-
-    // A first run starts at the first cycle.
     Dom::Dt::Section ChaseScene::viewSchema()
     {
-        return Dom::Dt::Section{
-            k_name,
-            Dom::Dt::Value{ k_nextCycleNode, 0 }
-        };
+        return { k_name, playbackSchema() };
     }
 
     float ChaseScene::travelAt(const float cycleTime)

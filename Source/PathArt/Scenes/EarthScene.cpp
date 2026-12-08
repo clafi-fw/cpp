@@ -3646,6 +3646,25 @@ namespace ClaFi::PathArt
         return k_gestures;
     }
 
+    void EarthScene::storePlayback(Dom::Section& view) const
+    {
+        Scene::storePlayback(view);
+        // Playback adds the scene time to these offsets on the first frame after a restore.
+        const double elapsedOrbits = m_lastFrameAt.value_or(0.0) / k_orbit.count();
+        const double orbitOffset = m_view.hanging ? m_shownOrbits : m_shownOrbits - elapsedOrbits;
+        const double turnOffset = earthTurnsAt(m_shownTimeInOrbits) - elapsedOrbits / k_orbitsPerEarthTurn;
+        (view / ViewNodes::Orbits).set(static_cast<float>(orbitOffset));
+        (view / ViewNodes::EarthTurns).set(static_cast<float>(turnOffset));
+    }
+
+    void EarthScene::restorePlayback(const Dom::Section& view)
+    {
+        m_shownTimeInOrbits = 0.0;
+        m_stillSeconds = 0.0;
+        m_lastFrameAt.reset();
+        Scene::restorePlayback(view);
+    }
+
     // The orbits and the Earth's turns are those of the last frame, which the viewer last saw.
     void EarthScene::storeView(Dom::Section& view) const
     {
@@ -3689,6 +3708,7 @@ namespace ClaFi::PathArt
         const View startingView{};
         return Dom::Dt::Section{
             k_name,
+            playbackSchema(),
             Dom::Dt::Value{ ViewNodes::GlobeLook, SceneLook::Realistic },
             Dom::Dt::Value{ ViewNodes::Altitude, startingView.altitude },
             Dom::Dt::Value{ ViewNodes::Orbits, 0.0f },

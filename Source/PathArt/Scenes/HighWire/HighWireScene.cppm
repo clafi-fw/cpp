@@ -18,6 +18,7 @@ namespace ClaFi::PathArt
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return k_name; }
+        [[nodiscard]] bool offersPlaybackResume() const override { return true; }
         [[nodiscard]] SceneBenchmark benchmark() const override;
         [[nodiscard]] bool benchmarkReady() const override;
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;

@@ -1,5 +1,6 @@
 export module ClaFi.PathArt.Scene;
 
+import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -212,6 +213,15 @@ namespace ClaFi::PathArt
         virtual void clickView(const FloatRect& bounds) { letGoView({ 0.0f, 0.0f }, bounds); }
         // A double click where a drag moves the view; answers whether it was taken. See PathArt
         [[nodiscard]] virtual bool doubleClickView(const FloatRect&) { return false; }
+        [[nodiscard]] virtual bool offersPlaybackResume() const { return false; }
+        [[nodiscard]] bool resumePlayback() const { return m_resumePlayback; }
+        void setResumePlayback(bool enabled) { m_resumePlayback = enabled; }
+        [[nodiscard]] double playbackSeconds() const { return m_playbackSeconds; }
+        void setPlaybackSeconds(double seconds);
+        void drawPlayback(Graphics::Canvas&, const FloatRect&, SceneTime);
+        static Dom::Dt::Section playbackSchema();
+        virtual void storePlayback(Dom::Section&) const;
+        virtual void restorePlayback(const Dom::Section&);
         // Writes the view as the viewer left it into its own section. See PathArt#scene-storeview
         virtual void storeView(Dom::Section&) const {}
         // Takes the view back from the scene's section, as storeView wrote it or as it starts.
@@ -219,6 +229,8 @@ namespace ClaFi::PathArt
     private:
         // The cycle a scene runs through unless it states its own.
         static constexpr std::chrono::seconds k_cycle{ 40 };
+        bool m_resumePlayback{ true };
+        double m_playbackSeconds{};
         SceneLook m_look{ SceneLook::Stylized };
     };
 }

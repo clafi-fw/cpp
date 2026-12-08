@@ -385,6 +385,15 @@ scene.wearTheme(themeIndex);</code></pre>
             Return <code>false</code> from <code>usesViewInertia()</code> to stop the drag on release.
             Wheel easing follows that setting unless the scene overrides <code>usesWheelEasing()</code>.
             Single-view scenes can implement <code>dragView()</code> and <code>scrollView()</code>.</p>
+            <p><strong>Resume playback</strong> in Scene options saves the last displayed time for
+            Chase, Clockwork, Earth and High Wire. Each scene has its own checkbox, enabled by default.
+            Clearing it starts the next session at zero. Earth keeps its orbit and camera settings in either mode.
+            An explicit <code>--at</code> sets the starting second in MillScene.</p>
+            <p>A host restores a scene with <code>restorePlayback(view)</code>, starts its clock at
+            <code>playbackSeconds()</code>, and draws frames with <code>drawPlayback()</code>.
+            <code>storePlayback(view)</code> writes the time, the resume preference and the scene's view.
+            A scene that overrides <code>offersPlaybackResume()</code> to return true includes
+            <code>playbackSchema()</code> in its view schema.</p>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>. Override <code>Scene::showsSwitchOnCanvas(index)</code>
             to offer the switch as a checkbox beneath the canvas choices.</p>

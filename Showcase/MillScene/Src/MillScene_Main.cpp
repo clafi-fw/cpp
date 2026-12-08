@@ -204,8 +204,11 @@ namespace MillScene_App
         // **Before anything reads the scene.** The info bar takes its colors from the theme, so
         // the stored one has to be the scene's by now.
         restoreScene();
-        m_sceneTime = sceneTimeAt(m_launch.at, sceneAt(m_shownScene).cycleDuration());
         restoreSceneViews();
+        PathArt::Scene& startingScene = sceneAt(m_shownScene);
+        m_sceneTime = startingScene.timeAt(m_launch.at.value_or(0.0f));
+        if (!m_launch.at && startingScene.offersPlaybackResume())
+            m_sceneTime = startingScene.timeAt(startingScene.playbackSeconds());
         restoreSceneTheme();
         buildCanvasChoices();
         restoreLook();

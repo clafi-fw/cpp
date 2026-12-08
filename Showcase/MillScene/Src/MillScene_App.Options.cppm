@@ -21,7 +21,7 @@ namespace MillScene_App
     {
         std::wstring scene; // the scene to open on, by the name it is offered under
         std::wstring theme; // the theme to open on, by name
-        float at{ 0.0f }; // the story's second the first frame falls on
+        std::optional<float> at;
     };
 
     // What the console application renders.
@@ -54,7 +54,11 @@ namespace MillScene_App
             .valueName = L"<name>",
             .help = L"the theme to open on, by the name it is offered under"
         },
-        k_atOption
+        CommandLine::Option{
+            .name = k_atOption.name,
+            .valueName = k_atOption.valueName,
+            .help = L"the story's starting second, overriding the saved playback time"
+        }
     };
 
     // The options the console application declares.

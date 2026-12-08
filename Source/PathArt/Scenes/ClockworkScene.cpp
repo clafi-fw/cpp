@@ -6,6 +6,7 @@ import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SteamEffect;
+import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -223,7 +224,7 @@ namespace ClaFi::PathArt
     {
         // The full safety-valve burst lifts the spider, then its silk breaks over the moving gears.
         static constexpr std::array moments{ 40.0 * k_spiderLosesGrip, 40.0 * k_silkBreak };
-        return { moments };
+        return { moments, std::make_unique<ClockworkScene>() };
     }
 
     void ClockworkScene::drawIcon(Canvas& canvas, const FloatRect& bounds) const
@@ -244,6 +245,11 @@ namespace ClaFi::PathArt
         const Gear driven = meshWith(driver, 9, -0.85f, 4, k_copper, toothSize);
         drawGear(frame, driver, toothSize);
         drawGear(frame, driven, toothSize);
+    }
+
+    Dom::Dt::Section ClockworkScene::viewSchema()
+    {
+        return { L"Clockwork", playbackSchema() };
     }
 
     SceneReadoutColors ClockworkScene::readoutColors() const

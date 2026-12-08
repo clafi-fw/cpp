@@ -1250,6 +1250,7 @@ namespace ClaFi::PathArt
         };
         return Dom::Dt::Section{
             k_name,
+            playbackSchema(),
             Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway },
             Dom::Dt::Value{ k_cameraPositionNode, CameraPosition::Rooftops },
             Dom::Dt::Value{ k_splitViewNode, false },
