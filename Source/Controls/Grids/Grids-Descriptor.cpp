@@ -1,5 +1,8 @@
 module ClaFi.Controls.Grids;
 
+import :Grid;
+import :RowExpander;
+
 import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.System.UiTypes;
@@ -84,6 +87,18 @@ namespace ClaFi::Controls::Grids
         AnimationController* animator = m_owner.animator();
         m_hoverChannel.stopAll(animator);
         m_selectChannel.stopAll(animator);
+    }
+
+    void GridDescriptor::setViewMode(const ViewMode value)
+    {
+        if (m_viewMode == value)
+            return;
+        m_viewMode = value;
+        m_lastBoundaryWidth.reset();
+        m_owner.forEachExpander([value](RowExpander& expander) {
+            expander.header().applyGridView(value);
+        });
+        m_owner.invalidateFormAlign();
     }
 
     void GridDescriptor::setGridLines(GridLines value)

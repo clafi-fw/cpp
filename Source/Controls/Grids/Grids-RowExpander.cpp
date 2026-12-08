@@ -14,6 +14,31 @@ namespace ClaFi::Controls::Grids
 {
     // RowExpanderHeader
 
+    void RowExpanderHeader::applyGridView(const ViewMode mode)
+    {
+        if (mode == ViewMode::Tree)
+            setTreeIndent(TreeRows::indent(parentAs<RowExpander>().treeLevel()));
+        else
+            setTreeIndent(std::nullopt);
+    }
+
+    void RowExpanderHeader::adjustMetrics(AdjustMetricsEvent& event) const
+    {
+        ExpanderHeader::adjustMetrics(event);
+        if (parentAs<RowExpander>().descriptor().viewMode() == ViewMode::Tree)
+            event.metrics.spacing.x = TreeRows::Gap;
+    }
+
+    void RowExpanderHeader::adjustChildMetrics(AdjustMetricsEvent& event) const
+    {
+        ExpanderHeader::adjustChildMetrics(event);
+        if (&event.control == &button() && parentAs<RowExpander>().descriptor().viewMode() == ViewMode::Tree)
+        {
+            event.metrics.padding = { TreeRows::MarkPadding, 0.0f };
+            event.metrics.minSize = {};
+        }
+    }
+
     // The overlay a held header is painted in measures its corners against the view, which knows
     // nothing of the grid's, so the grid's corners are turned here. A corner the view cuts off
     // keeps the square it has, and one a held header is carried away from keeps the view's.

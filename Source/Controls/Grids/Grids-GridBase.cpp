@@ -417,9 +417,7 @@ namespace ClaFi::Controls::Grids
         // text is drawn: the cell inside its lines, inset by the same padding and lead paintCell
         // insets it by, in this form's coordinates, which is the space a placement rect is stated
         // in.
-        FloatRect textRect = m_descriptor.cellInnerRect(stop.rect);
-        textRect.inflate(-m_descriptor.scaledCellMetrics().padding);
-        textRect.left += row->cellLead(*column).x;
+        const FloatRect textRect = row->cellTextBounds(*column, m_descriptor.cellInnerRect(stop.rect));
 
         // A cell may show more than its value - a mark, words beside it - so a source that
         // states the value apart is asked first.

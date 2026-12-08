@@ -164,21 +164,25 @@ namespace ClaFi::Controls::Grids
             {
                 if (Control* control = controlAtColumn(*column))
                 {
-                    const float lead = cellLead(*column).x;
                     const FloatRect cellRect = FloatRect::FromDimensions(
                         { position.x + column->left(), position.y },
                         { column->calculatedWidth(), dimensions.y }
                     );
                     const FloatRect innerRect = descriptor().cellInnerRect(cellRect);
+                    const float availableWidth = std::max(0.0f, innerRect.width());
+                    const float lead = cellLead(*column).x;
                     ScaledSize controlDimensions = {
-                        innerRect.width() - lead,
+                        std::max(0.0f, availableWidth - lead),
                         innerRect.height(),
                     };
                     ScaledPosition controlPosition = {
-                        innerRect.left + lead,
+                        innerRect.left + std::min(lead, availableWidth),
                         innerRect.top,
                     };
                     alignControl(control, event, controlPosition, controlDimensions);
+                    // A control's own padding can exceed the width left by the tree indent.
+                    if (lead > 0.0f && control->right() > innerRect.right)
+                        setControlScaledWidth(*control, std::max(0.0f, innerRect.right - control->left()));
                     dimensions.y = std::max(controlDimensions.y + border, dimensions.y);
                 }
                 else if (column->hasSubColumns())

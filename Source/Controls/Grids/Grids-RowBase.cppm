@@ -57,6 +57,7 @@ namespace ClaFi::Controls::Grids
         friend GridBase;
         friend class RowGroupBase;
         friend class RowGroup;
+        friend RowExpanderHeader;
     public:
         template<typename... Args>
         RowBase(const CreateParams&, GridDescriptor&, Args&&...);
@@ -93,8 +94,9 @@ namespace ClaFi::Controls::Grids
         using LaneVisitor = std::function<void(const RowCell&, const FloatRect& lane)>;
         virtual ScaledSize calculateCellContent(const FormContext&, const ScaledCellMetrics&, const Column&, float contentBoundsW);
         ScaledSize calculateCell(const FormContext&, const ScaledCellMetrics&, const Column&, float boundsW);
-        // Room a row keeps at the start of a cell for a control of its own.
+        // Space before a cell's text or hosted control. See Grids#rowbase-celllead
         [[nodiscard]] virtual ScaledSize cellLead(const Column&) const { return {}; }
+        [[nodiscard]] std::size_t treeLevel() const;
         ScaledSize calculateContent(AlignEvent&) override;
         //
         virtual bool hasContent(const Column& column) const;
@@ -260,8 +262,7 @@ namespace ClaFi::Controls::Grids
         // Where this row's cell in that column is, in form space; empty for a column this row
         // holds no cell in.
         [[nodiscard]] FloatRect cellRectInForm(const Column&) const;
-        // The box the cell's text is drawn in - the steps paintOneCell and paintCell take.
-        [[nodiscard]] FloatRect cellTextBounds(const Column&, const FloatRect& cellRect) const;
+        [[nodiscard]] FloatRect cellTextBounds(const Column&, const FloatRect& innerRect) const;
         // The link under the point in this row's cell in that column; nothing where none stands.
         [[nodiscard]] std::optional<CellLink> linkAt(const Column&, PointInForm);
         // The first link in the selected cell's text while this row holds the cell, or nothing.

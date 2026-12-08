@@ -6,6 +6,7 @@ import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Context.FormContext;
+import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
@@ -21,11 +22,33 @@ namespace ClaFi::Controls
         }
     }
 
+    float TreeRows::textLead(const Scaler& scaler, const std::size_t level)
+    {
+        // Each part rounds to pixels separately when the header lays out its button.
+        return scaler.scale(indent(level)) + scaler.scale(MarkSize)
+            + scaler.scale(MarkPadding) * 2.0f + scaler.scale(Gap);
+    }
+
     // ExpanderHeader
 
     CursorShape ExpanderHeader::cursor() const
     {
         return m_hoveredLink ? CursorShape::Hand : PanelBase::cursor();
+    }
+
+    void ExpanderHeader::setTreeIndent(const std::optional<float> indent)
+    {
+        if (m_treeIndent == indent)
+            return;
+        m_treeIndent = indent;
+        const ExpanderViewMode layout = indent ? ExpanderViewMode::TreeNode : m_viewMode;
+        const bool leadingButton = layout == ExpanderViewMode::TreeNode || layout == ExpanderViewMode::Ellipsis;
+        if (leadingButton != (leftBar() == &m_button))
+            swapSideBars();
+        setTextPlacement(textPlacementFor(layout));
+        if (m_viewMode == ExpanderViewMode::Divider)
+            body()->setVisible(!indent);
+        invalidateFormAlign();
     }
 
     void ExpanderHeader::nestedMouseMove(const MouseMoveEvent& event)

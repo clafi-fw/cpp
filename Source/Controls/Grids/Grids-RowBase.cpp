@@ -2,6 +2,7 @@ module ClaFi.Controls.Grids;
 
 import :Cell;
 import :Columns;
+import :Grid;
 import :RowBase;
 
 import ClaFi.Diagnostic.Log;
@@ -142,12 +143,32 @@ namespace ClaFi::Controls::Grids
         const ScaledSize lead = cellLead(column);
         fullPadding.x += lead.x;
         if (boundsW <= fullPadding.x)
-            return fullPadding;
+        {
+            if (lead.x == 0.0f || descriptor().viewMode() != ViewMode::Tree)
+                return fullPadding;
+            // A label pushed past the column edge still occupies its row.
+            const float height = calculateCellContent(formContext, cellMetrics, column, k_maxFloat).y;
+            return { boundsW, fullPadding.y + std::max(height, lead.y) };
+        }
         if (boundsW != k_maxFloat)
             boundsW -= fullPadding.x;
         ScaledSize contentDimensions = calculateCellContent(formContext, cellMetrics, column, boundsW);
         contentDimensions.y = std::max(contentDimensions.y, lead.y);
         return contentDimensions + fullPadding;
+    }
+
+    std::size_t RowBase::treeLevel() const
+    {
+        std::size_t level = 0;
+        Control* grid = parent();
+        while (grid != &descriptor().owner())
+        {
+            RowBase& holder = grid->parentAs<RowBase>();
+            if (holder.asRowExpander())
+                ++level;
+            grid = holder.parent();
+        }
+        return level;
     }
 
     ScaledSize RowBase::calculateContent(AlignEvent& event)
@@ -335,10 +356,9 @@ namespace ClaFi::Controls::Grids
 
     void RowBase::paintCell(PaintEvent& paintEvent, const FloatRect& cellRect, const Column& column)
     {
-        FloatRect textBounds = cellRect.toFloat();
-        const ScaledCellMetrics& cellMetrics = descriptor().scaledCellMetrics();
-        textBounds.inflate(-cellMetrics.padding);
-        textBounds.left += cellLead(column).x;
+        const FloatRect textBounds = cellTextBounds(column, cellRect);
+        if (textBounds.empty())
+            return;
         Text text;
         doGetCellText(column, text);
         const TextFormat& format = cellTextFormat(column);
@@ -692,7 +712,7 @@ namespace ClaFi::Controls::Grids
 
         // The fit and the placement are both stated over the box the text is drawn in, so the
         // window stands on the words it repeats and appears exactly when they are cut.
-        const FloatRect textBounds = cellTextBounds(*hoveredColumn, cellRect);
+        const FloatRect textBounds = cellTextBounds(*hoveredColumn, m_descriptor.cellInnerRect(cellRect));
         if (textBounds.empty())
             return false;
 
@@ -1183,13 +1203,11 @@ namespace ClaFi::Controls::Grids
         return cellRect;
     }
 
-    // The cell inside its lines, then the padding and the lead.
-    FloatRect RowBase::cellTextBounds(const Column& column, const FloatRect& cellRect) const
+    FloatRect RowBase::cellTextBounds(const Column& column, const FloatRect& innerRect) const
     {
-        const ScaledCellMetrics& cellMetrics = m_descriptor.scaledCellMetrics();
-        FloatRect textBounds = m_descriptor.cellInnerRect(cellRect);
-        textBounds.inflate(-cellMetrics.padding);
-        textBounds.left += cellLead(column).x;
+        FloatRect textBounds = innerRect;
+        textBounds.inflate(-m_descriptor.scaledCellMetrics().padding);
+        textBounds.left = std::min(textBounds.right, textBounds.left + cellLead(column).x);
         return textBounds;
     }
 
@@ -1201,7 +1219,7 @@ namespace ClaFi::Controls::Grids
         const FloatRect cellRect = cellRectInForm(column);
         if (cellRect.empty())
             return std::nullopt;
-        const FloatRect textBounds = cellTextBounds(column, cellRect);
+        const FloatRect textBounds = cellTextBounds(column, m_descriptor.cellInnerRect(cellRect));
         if (!FloatRect::intersection(textBounds, visibleRectInForm()).contains(point))
         {
             return std::nullopt;

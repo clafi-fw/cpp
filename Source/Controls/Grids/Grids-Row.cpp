@@ -1,14 +1,28 @@
-﻿module ClaFi.Controls.Grids;
+module ClaFi.Controls.Grids;
 
 import :Row;
+import :Columns;
+import :Descriptor;
 
+import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls::Grids
 {
-    // Grid
+    ScaledSize Row::cellLead(const Column& column) const
+    {
+        if (descriptor().viewMode() != ViewMode::Tree || !column.parent())
+            return {};
+        // A cell spanning the first column and a cell in its leftmost subcolumn share an edge.
+        for (const Column* part = &column; part; part = part->parent())
+        {
+            if (part->index() != 0)
+                return {};
+        }
+        return { TreeRows::textLead(scaler(), treeLevel()), 0.0f };
+    }
 
     void Row::paintSurface(PaintEvent& event)
     {

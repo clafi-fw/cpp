@@ -4,6 +4,7 @@ import ClaFi.Controls.Menu;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.Expander;
+import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Controls.Stack;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.FormContext;
@@ -17,21 +18,12 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // Scaling the mark and its padding separately keeps the icon aligned with a header's mark slot.
-    static float treeRowLead(const Scaler& scaler, const std::size_t level)
-    {
-        return scaler.scale(static_cast<float>(level) * TreeRows::Step)
-            + scaler.scale(TreeRows::MarkSize)
-            + scaler.scale(TreeRows::MarkPadding) * 2.0f
-            + scaler.scale(TreeRows::Gap);
-    }
-
     // TreeItem
 
     ScaledSize TreeItem::calculateContent(AlignEvent& event)
     {
         ScaledSize result = ToolButton::calculateContent(event);
-        result.x += treeRowLead(event.scaler(), m_level);
+        result.x += TreeRows::textLead(event.scaler(), m_level);
         return result;
     }
 
@@ -40,7 +32,7 @@ namespace ClaFi::Controls
     void TreeItem::alignContent(AlignEvent& event, ScaledPosition position,
         ScaledSize& contentSize)
     {
-        const float lead = treeRowLead(event.scaler(), m_level);
+        const float lead = TreeRows::textLead(event.scaler(), m_level);
         contentSize.x = std::max(0.0f, contentSize.x - lead);
         position.x += lead;
         ToolButton::alignContent(event, position, contentSize);
@@ -59,13 +51,13 @@ namespace ClaFi::Controls
     FloatRect TreeItem::iconRect(const PaintEvent& event) const
     {
         FloatRect result = ToolButton::iconRect(event);
-        result.offset(treeRowLead(event.scaler(), m_level), 0.0f);
+        result.offset(TreeRows::textLead(event.scaler(), m_level), 0.0f);
         return result;
     }
 
     void TreeItem::adjustTextRect(AdjustTextRectEvent& event) const
     {
-        event.textBounds.left += treeRowLead(event.scaler(), m_level);
+        event.textBounds.left += TreeRows::textLead(event.scaler(), m_level);
         ToolButton::adjustTextRect(event);
     }
 
@@ -92,7 +84,7 @@ namespace ClaFi::Controls
 
     float TreeDivider::lead() const
     {
-        return static_cast<float>(m_level) * TreeRows::Step;
+        return TreeRows::indent(m_level);
     }
 
     FloatInset TreeDivider::leadingInset() const
@@ -152,7 +144,7 @@ namespace ClaFi::Controls
         strip.setPadding(TreeRows::Inset, buttonMetrics.padding.y);
         strip.setSpacing(TreeRows::Gap);
         strip.setMinSize(0.0f, buttonMetrics.minSize.y);
-        strip.setLead(static_cast<float>(m_level) * TreeRows::Step);
+        strip.setLead(TreeRows::indent(m_level));
         strip.setWordWrap(WordWrap::No);
         ExpanderButton& mark = strip.button();
         mark.setIconSize(IconSize{ TreeRows::MarkSize });
@@ -199,7 +191,7 @@ namespace ClaFi::Controls
                 ++level;
             }
         }
-        return row.scaledPadding().x + treeRowLead(scaler(), level);
+        return row.scaledPadding().x + TreeRows::textLead(scaler(), level);
     }
 
     Control* TreeView::groupEndDropTarget(Control& row, const std::span<Control* const> items)

@@ -134,6 +134,7 @@ namespace ClaFi::Controls
         void childVisibilityChanged(Control&) override;
         void swapBarsClockWise();
         void swapBarsCounterClockWise();
+        void swapSideBars();
         bool isChildBody(const Control& child) const override { return body() == &child; }
         // **A left or right bar is as wide as it measured.** Everything else in a panel is handed a
         // width: the body gets the body slot, a top or bottom bar spans the content. alignContent

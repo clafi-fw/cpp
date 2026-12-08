@@ -20,16 +20,18 @@ namespace ClaFi::Controls::Grids
 
     class RowExpanderHeader : public ExpanderHeader
     {
+        friend GridDescriptor;
+        friend RowExpander;
     public:
         using ExpanderHeader::ExpanderHeader;
-    public:
-        template <typename... Args>
-        RowExpanderHeader(const CreateParams&, Args&&... args);
     protected:
+        void adjustMetrics(AdjustMetricsEvent&) const override;
+        void adjustChildMetrics(AdjustMetricsEvent&) const override;
         // A corner standing at the grid's turns the grid's corner, as a cell's does there.
         void adjustPaint(AdjustPaintEvent&) override;
         void paintSurface(PaintEvent&) override;
     private:
+        void applyGridView(ViewMode);
         // The sides standing on the grid's frame, measured the way a cell's are.
         [[nodiscard]] RectSides sidesOnGridFrame(const PaintEvent&) const;
     };
@@ -67,16 +69,6 @@ namespace ClaFi::Controls::Grids
     //-------------------------------------------------------------------------
 
 
-    // RowExpanderHeader
-
-    template<typename ...Args>
-    RowExpanderHeader::RowExpanderHeader(const CreateParams& params, Args&&... args)
-        :
-        ExpanderHeader{ params, std::forward<Args>(args)... }
-    {
-    }
-
-
     // RowExpander
 
     template<typename ...Args>
@@ -96,6 +88,7 @@ namespace ClaFi::Controls::Grids
             }, std::forward<Args>(args)...);
 
         RowExpanderHeader& hdr = static_cast<RowExpanderHeader&>(*m_controls[k_head]);
+        hdr.applyGridView(descriptor.viewMode());
         hdr.connectEvent<ToggleExpandedEvent>([this](ToggleExpandedEvent& event) {
             bodyToggled(event);
         });

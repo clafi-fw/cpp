@@ -21,10 +21,11 @@ namespace ClaFi::Controls::Grids
     export class GridBase;
 
 
-    // How a grid lays its rows out.
+    // How a grid lays out its rows. See Grids#viewmode
     export enum class ViewMode
     {
-        Sheet
+        Sheet,
+        Tree
     };
 
     // Which of a grid's inner lines are drawn, the frame around it aside. See Grids
@@ -124,7 +125,7 @@ namespace ClaFi::Controls::Grids
         Thickness designBorder() const { return m_designCellMetrics.border; }
         float scrollBarWidthAndSpacing() const { return m_scrollBarWidthAndSpacing; }
         ViewMode viewMode() const { return m_viewMode; }
-        void setViewMode(ViewMode value) { m_viewMode = value; }
+        void setViewMode(ViewMode value);
         [[nodiscard]] GridLines gridLines() const { return m_gridLines; }
         void setGridLines(GridLines);
         // Asked rather than compared against the enum: three unrelated painters read this, and a

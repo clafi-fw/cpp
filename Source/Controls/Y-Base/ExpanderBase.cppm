@@ -17,12 +17,29 @@ import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
+import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 import ClaFi.Core.Context.DrawIconEvent;
 
 namespace ClaFi::Controls
 {
+    export namespace TreeRows
+    {
+        constexpr float Inset = 6.0f;
+        constexpr float MarkSize = 12.0f;
+        constexpr float MarkPadding = 3.0f;
+        constexpr float Gap = 4.0f;
+        constexpr float Step = MarkSize + MarkPadding * 2.0f;
+
+        [[nodiscard]] constexpr float indent(std::size_t level)
+        {
+            return static_cast<float>(level) * Step;
+        }
+
+        [[nodiscard]] float textLead(const Scaler&, std::size_t level);
+    }
+
     // What an expander draws of itself: a section its style, the other looks nothing - a
     // control that wears no style paints nothing in any state, which is what leaves it
     // standing on the surface it was put on. The header answers for its own look.
@@ -50,7 +67,7 @@ namespace ClaFi::Controls
             NavigationReach::No,
             MouseFocus::Keep,
             ButtonViewMode::IconOnly,
-            IconSize{ 12.0f },
+            IconSize{ TreeRows::MarkSize },
             ShowSelectionOnSurface::No, // visible in grids
             std::forward<Args>(args)...
         }
@@ -101,6 +118,7 @@ namespace ClaFi::Controls
         // The hand while the pointer stands on a link in the label.
         [[nodiscard]] CursorShape cursor() const override;
     protected:
+        void setTreeIndent(std::optional<float> indent);
         void adjustPaint(AdjustPaintEvent&) override;
         void nestedMouseMove(const MouseMoveEvent&) override;
         void hoverLeave() override;
@@ -134,6 +152,7 @@ namespace ClaFi::Controls
         [[nodiscard]] static OptionalUiElement styleFor(ExpanderViewMode);
         ExpanderButton& createChevronButton();
         void createDividerLine();
+        [[nodiscard]] float contentLead() const { return m_lead + m_treeIndent.value_or(0.0f); }
         void drawButton(DrawIconEvent&) const;
         void expandIntoView();
         void toggleIntoView();   // closes an open section, opens a closed one into view
@@ -151,9 +170,9 @@ namespace ClaFi::Controls
         bool m_expanded{ true };
         float m_expandedFactor{ 1.0f };
         float m_lead{};
+        std::optional<float> m_treeIndent{};
         std::optional<LabelLink> m_hoveredLink{};
-        // Declared before the button: the look names the slot the button is built into, and a
-        // member initializer runs in declaration order.
+        // The layout names the slot the button is built into.
         ExpanderViewMode m_viewMode;
         ExpanderButton& m_button{ createChevronButton() };
     };
@@ -264,10 +283,10 @@ namespace ClaFi::Controls
     ScaledSize ExpanderHeader::calculateContent(AlignEvent& event)
     {
         ScaledSize result = PanelBase::calculateContent(event);
-        const float lead = event.scale(m_lead);
-        result.x += lead;
+        const float scaledLead = event.scale(contentLead());
+        result.x += scaledLead;
         if (event.composedMinSize.x > 0.0f)
-            event.composedMinSize.x += lead;
+            event.composedMinSize.x += scaledLead;
         return result;
     }
 
@@ -275,19 +294,19 @@ namespace ClaFi::Controls
     void ExpanderHeader::alignContent(AlignEvent& event, ScaledPosition position,
         ScaledSize& contentSize)
     {
-        const float lead = event.scale(m_lead);
+        const float scaledLead = event.scale(contentLead());
         const float width = contentSize.x;
-        contentSize.x = std::max(0.0f, width - lead);
+        contentSize.x = std::max(0.0f, width - scaledLead);
         PanelBase::alignContent(event, position, contentSize);
         contentSize.x = width;
         for (ControlPtr& child : controls())
-            offsetControl(child.get(), { lead, 0.0f });
+            offsetControl(child.get(), { scaledLead, 0.0f });
     }
 
     void ExpanderHeader::adjustTextRect(AdjustTextRectEvent& event) const
     {
         PanelBase::adjustTextRect(event);
-        event.textBounds.offset(event.scale(m_lead), 0.0f);
+        event.textBounds.offset(event.scale(contentLead()), 0.0f);
     }
 
     // A collapsed ellipsis header trails its button with a muted ellipsis on the label's line, set
@@ -295,7 +314,7 @@ namespace ClaFi::Controls
     void ExpanderHeader::paintOwnText(PaintEvent& event)
     {
         PanelBase::paintOwnText(event);
-        if (m_viewMode != ExpanderViewMode::Ellipsis || m_expanded)
+        if (m_treeIndent || m_viewMode != ExpanderViewMode::Ellipsis || m_expanded)
             return;
         Text buffer;
         const Text& label = adjustedText(event.formContext(), buffer, EventPhase::Paint);
@@ -340,8 +359,7 @@ namespace ClaFi::Controls
         return std::nullopt;
     }
 
-    // A bar field takes its control once, so the look is settled here and holds for the life of
-    // the header. TreeNode leads the strip with the button and Ellipsis sets it straight after
+    // TreeNode leads the strip with the button and Ellipsis sets it straight after
     // the label; the other two put it at the far end, past the label and past whatever the header
     // carries between them. On a header that paints nothing - a divider's or an ellipsis's - the
     // button wears a button's look, with a surface at rest; elsewhere a tool button's.

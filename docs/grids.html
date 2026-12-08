@@ -496,6 +496,20 @@ hold other rows:</p>
 <tr><td><code>Rows{ ... }</code></td><td>Grouping only: adds nesting in the source, not in the grid.</td></tr>
 </table>
 
+<h3 id="tree-view">Tree view</h3>
+
+<p>Pass <code>Grids::ViewMode::Tree</code> to the grid to show its expander hierarchy.
+Each expander header spans the grid. Its chevron and caption move in by one
+<code>TreeView</code> step for each enclosing expander. A data row reserves the chevron's
+space in its leading column, so its label lines up with a branch at the same depth.
+The other cells stay under their column headings, including on rows with an empty leading cell.
+A <code>Group</code> spans cells at the current depth.</p>
+
+<p>The default is <code>Grids::ViewMode::Sheet</code>. Call
+<code>grid.setViewMode(Grids::ViewMode::Tree)</code> or
+<code>grid.setViewMode(Grids::ViewMode::Sheet)</code> to switch an existing grid.
+The selected cell and each expander's open or closed state carry across.</p>
+
 <h3 id="cells">Cells and content</h3>
 
 <div class="info">

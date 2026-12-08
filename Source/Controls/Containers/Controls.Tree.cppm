@@ -5,6 +5,7 @@ export module ClaFi.Controls.Tree;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.Expander;
+import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.StackView;
 import ClaFi.Core.AppTheme_Colors;
@@ -20,18 +21,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // The design geometry every row of a tree is laid out by.
-    namespace TreeRows
-    {
-        constexpr float Inset = 6.0f;       // between a row's edges and what it holds
-        constexpr float MarkSize = 12.0f;   // the mark a node opens by
-        constexpr float MarkPadding = 3.0f; // either side of the mark
-        constexpr float MarkSlot = MarkSize + MarkPadding * 2.0f;
-        constexpr float Gap = 4.0f;         // between the mark slot and the text
-        constexpr float Step = MarkSlot;    // how far a level stands in from the one holding it
-        constexpr float DividerRoom = 4.0f; // above and below a divider's line
-    }
-
     export class TreeView;
     export class TreeNode;
 
@@ -75,6 +64,7 @@ namespace ClaFi::Controls
         // The padding on every side, the lead added to the left.
         [[nodiscard]] FloatInset leadingInset() const;
     private:
+        static constexpr float k_verticalPadding{ 4.0f };
         std::size_t m_level;
     };
 
@@ -236,7 +226,7 @@ namespace ClaFi::Controls
         :
         Divider{
             params,
-            Padding{ TreeRows::Inset, TreeRows::DividerRoom },
+            Padding{ TreeRows::Inset, k_verticalPadding },
             std::forward<Args>(args)...
         },
         m_level{ level }

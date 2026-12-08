@@ -511,6 +511,11 @@ namespace ClaFi::Controls
         form().invalidateAlign();
     }
 
+    void PanelBase::swapSideBars()
+    {
+        std::swap(slot(PanelSlot::Left), slot(PanelSlot::Right));
+    }
+
     // **The slots stand in three rows** - the top bar, the side bars with the body between them,
     // the bottom bar. A step up or down goes to the next row holding a stop, at the slot nearest
     // the line in the middle one; a step sideways runs along the middle row and leaves the others.
