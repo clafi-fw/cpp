@@ -22,6 +22,9 @@
     <ClCompile Include="Src\PascalScripts_Browser.cppm">
       <Filter>Src</Filter>
     </ClCompile>
+    <ClCompile Include="Src\PascalScripts_Browser.cpp">
+      <Filter>Src</Filter>
+    </ClCompile>
     <ClCompile Include="Src\PascalScripts_Icon.cpp">
       <Filter>Src</Filter>
     </ClCompile>
@@ -40,10 +43,10 @@
     <ClCompile Include="Src\Pages\ScriptPage.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Pages\ScriptFolderPage.cpp">
+    <ClCompile Include="Src\Pages\ScriptSearchPage.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Pages\ScriptFolderPage.cppm">
+    <ClCompile Include="Src\Pages\ScriptSearchPage.cppm">
       <Filter>Src\Pages</Filter>
     </ClCompile>
     <ClCompile Include="Src\Pages\ScriptPage.cppm">

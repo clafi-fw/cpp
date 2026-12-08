@@ -1,0 +1,110 @@
+export module PascalScripts_App.ScriptSearchPage;
+
+import ClaFi.Documents.BasePage;
+import ClaFi.Documents.Folder;
+import ClaFi.Documents.List;
+import ClaFi.Browser.Control;
+import ClaFi.Browser.PageData;
+import ClaFi.Controls.Button;
+import ClaFi.Controls.Label;
+import ClaFi.Controls.ScrollBox;
+import ClaFi.Controls.Stack;
+import ClaFi.Core.Foundation;
+import ClaFi.Core.TextEngine.Searcher;
+import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.System.Timer;
+import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
+import ClaFi.StdLib;
+
+namespace PascalScripts_App
+{
+    using namespace ::ClaFi;
+    using namespace ::ClaFi::Controls;
+
+    export class ScriptSearchPage : public Documents::DocumentsBasePage
+    {
+    public:
+        template<typename... Args>
+        explicit ScriptSearchPage(const CreateParams&, Args&&...);
+    public:
+        void search(std::wstring_view query, const Documents::StorageTiles&,
+            std::function<void()> selectionChanged);
+        void step(bool forward);
+        void focusHit();
+        [[nodiscard]] std::wstring_view query() const { return m_query; }
+        [[nodiscard]] std::size_t count() const { return m_finished ? m_matches.size() : 0; }
+        [[nodiscard]] std::optional<std::size_t> current() const;
+        [[nodiscard]] float viewPosition() const override { return static_cast<float>(m_currentHit); }
+    private:
+        struct ScriptFile
+        {
+            Documents::DocumentsFolder* folder;
+            std::filesystem::path path;
+            std::wstring name;
+            std::wstring contents{};
+        };
+
+        struct Match
+        {
+            std::size_t fileIndex;
+            TextRange range;
+            std::size_t line;   // zero for hits in the file name
+            std::size_t column;
+        };
+
+        class Rows : public StackPanel
+        {
+        public:
+            using StackPanel::StackPanel;
+            using StackPanel::clearControls;
+        };
+    private:
+        void searchBatch();
+        void searchFile(std::size_t fileIndex);
+        void collectHits(std::size_t fileIndex, std::wstring_view source, bool inName);
+        void showHits(std::size_t current);
+        void openMatch(std::size_t index, KeyModifiers);
+    private:
+        static constexpr std::size_t k_hitsPerPage = 100;
+        std::wstring m_query{};
+        Searcher m_searcher{};
+        std::vector<TextRange> m_ranges{};
+        std::vector<ScriptFile> m_files{};
+        std::size_t m_nextFile{};
+        std::vector<Match> m_matches{};
+        std::size_t m_currentHit{};
+        bool m_finished{};
+        std::optional<std::size_t> m_firstShown{};
+        Label& m_status{ toolBar().add<Label>(L"Searching...") };
+        Button& m_previous{ toolBar().add<Button>(L"Previous hits") };
+        Button& m_next{ toolBar().add<Button>(L"Next hits") };
+        ScrollBox& m_scroll{ createBody<ScrollBox>(ScrollBars::Vertical) };
+        Rows& m_rows{ m_scroll.createBody<Rows>(Orientation::Vertical, Padding{ 12.0f },
+            Spacing{ 2.0f }) };
+        std::vector<Button*> m_buttons{};
+        std::function<void()> m_selectionChanged{};
+        UiTimer m_searchTimer{};
+    };
+
+    template<typename... Args>
+    ScriptSearchPage::ScriptSearchPage(const CreateParams& params, Args&&... args)
+        :
+        DocumentsBasePage{ params, std::forward<Args>(args)... }
+    {
+        m_previous.setVisible(false);
+        m_next.setVisible(false);
+        m_previous.onClick([this](ClickEvent&) {
+            showHits(*m_firstShown - 1);
+        });
+        m_next.onClick([this](ClickEvent&) {
+            showHits(*m_firstShown + k_hitsPerPage);
+        });
+        onShowAnchor([this](Browser::ShowAnchorEvent& event) {
+            if (event.position && *event.position >= 0.0f)
+            {
+                showHits(static_cast<std::size_t>(*event.position));
+            }
+        });
+    }
+}

@@ -1,25 +1,25 @@
 export module PascalScripts_App.ScriptsBrowser;
 
 import PascalScripts_App.AppIcon;
-import PascalScripts_App.ScriptFolderPage;
 import PascalScripts_App.ScriptPage;
+import PascalScripts_App.ScriptSearchPage;
 import PascalScripts_App.Scripts;
 import PascalScripts_App.Language;
 
 import ClaFi.Browser.Control;
+import ClaFi.Browser.PageData;
 import ClaFi.Documents.Browser;
 import ClaFi.Documents.HomePage;
-// The home page's list and box: the page is instantiated here, and clang wants what a template
-// body names imported where it is instantiated.
 import ClaFi.Documents.List;
-
 import ClaFi.Controls.AppButton;
-import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Base.ButtonBase;
-import ClaFi.StdActions;
-
+import ClaFi.Controls.ScrollBox;
+import ClaFi.Controls.SearchBox;
 import ClaFi.Core.Foundation;
-
+import ClaFi.Core.System.Events;
+import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Url;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace PascalScripts_App
@@ -27,44 +27,45 @@ namespace PascalScripts_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
-    // The browser over the scripts folder: the home page as the framework lists a folder, and a
-    // script page over each file.
     export class ScriptsBrowser
-        : public Documents::DocumentsBrowser<ScriptFolderPage, ScriptPage>
+        : public Documents::DocumentsBrowser<Documents::DocumentsHomePage<>, ScriptPage>
     {
     public:
         template<typename... Args>
         explicit ScriptsBrowser(const CreateParams&, Args&&...);
+    protected:
+        void initPageData(Browser::PageData&) override;
+        void showPage(Browser::BrowserTab&) override;
     private:
-        using Base = Documents::DocumentsBrowser<ScriptFolderPage, ScriptPage>;
+        using Base = Documents::DocumentsBrowser<Documents::DocumentsHomePage<>, ScriptPage>;
+    private:
+        [[nodiscard]] ScriptPage* scriptPage();
+        [[nodiscard]] ScriptSearchPage* resultsPage();
+        [[nodiscard]] const Documents::StorageTile* currentStorage();
+        void connectSearch();
+        void takeWords();
+        void writeCount();
+        void step(bool forward);
+        void listChoices();
+        void openChoice(std::size_t line, KeyModifiers);
+        void selectAnchor(ScriptPage&, const Url&);
+    private:
+        SearchBox& m_search{ createCrumbBarEnd<SearchBox>(
+            MinSize{ 300.0f, 0.0f }, MaxSize{ 300.0f, k_maxFloat },
+            FormPlacement::BottomRight, KeyModifiers{ .alt = true }
+        ) };
+        std::vector<Url> m_choices{};
+        ScopedEventConnection m_caretMoved{};
+        ScopedEventConnection m_arrived{};
     };
-
-
-    //-------------------------------------------------------------------------
-
 
     template<typename... Args>
     ScriptsBrowser::ScriptsBrowser(const CreateParams& params, Args&&... args)
         :
         Base{ params, std::forward<Args>(args)... }
     {
-        // The mark itself is in AppIcon, so the same drawing answers the button and the icon
-        // file. The button states its own view mode and icon size; nothing here restates them.
         appButton().onDrawIcon(AppIcon::drawIcon);
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::find && currentPage()
-                && currentPage()->tag().value == Documents::k_homePageTag)
-            {
-                event.claim({});
-            }
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::find && currentPage()
-                && currentPage()->tag().value == Documents::k_homePageTag)
-            {
-                static_cast<ScriptFolderPage&>(*currentPage()).startSearch();
-            }
-        });
+        connectSearch();
         const ScriptsFolder& scripts = static_cast<const ScriptsFolder&>(folder());
         const std::wstring_view caption = scripts.language().windowTitle();
         if (!caption.empty())

@@ -4,10 +4,7 @@ import ClaFi.Documents.Page;
 import ClaFi.Browser.Control;
 
 import ClaFi.Controls.CodeBox;
-import ClaFi.Controls.SearchBox;
 import ClaFi.Controls.TextBox;
-
-import ClaFi.StdActions;
 
 import ClaFi.Core.DomEngine;
 // The std::wstring serializer: without it the node's set and get read a string as a sequence.
@@ -56,93 +53,30 @@ namespace PascalScripts_App
         } };
     }
 
-    void ScriptPage::connectSearchActions()
+    void ScriptPage::setQuery(const std::wstring_view query)
     {
-        onShowAnchor([this](Browser::ShowAnchorEvent& event) {
-            const std::wstring_view anchor = event.url.fragment();
-            const std::size_t separator = anchor.find(L':');
-            if (separator == anchor.npos || separator + 1 == anchor.size())
-            {
-                return;
-            }
-            const std::string offset = toUtf8(anchor.substr(0, separator));
-            std::size_t position{};
-            const char* end = offset.data() + offset.size();
-            const auto parsed = std::from_chars(offset.data(), end, position);
-            if (parsed.ec != std::errc{} || parsed.ptr != end)
-            {
-                return;
-            }
-            m_search.setSearchText(anchor.substr(separator + 1));
-            m_box.setCaretPos(position);
-            m_found.stepFrom(m_box);
-            writeSearchResult();
-        });
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::find)
-                event.claim({});
-            else if (&event.action == &StdActions::findNext
-                || &event.action == &StdActions::findPrevious)
-            {
-                event.claim({ .enabled = m_found.count() != 0 });
-            }
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::find)
-                startSearch();
-            else if (&event.action == &StdActions::findNext)
-                m_found.step(FindTarget::Next);
-            else if (&event.action == &StdActions::findPrevious)
-                m_found.step(FindTarget::Previous);
-        });
-    }
-
-    void ScriptPage::startSearch()
-    {
-        // One line at most: the box keeps to one line, and a longer selection is not a search.
-        std::wstring_view selected{};
-        if (m_box.isFocused())
+        if (m_searcher.setText(query, SearchSplit::Phrase))
         {
-            const TextRange range = m_box.selection();
-            const std::wstring_view script = m_box.text().plainText();
-            selected = script.substr(range.start, range.length);
-            if (selected.find(L'\n') != std::wstring_view::npos)
-                selected = {};
+            m_box.invalidate();
         }
-        m_search.startSearch(selected);
+        m_found.step(FindTarget::AtSelection);
     }
 
-    void ScriptPage::searchRequested(const SearchRequest request)
+    void ScriptPage::selectHit(const std::size_t offset)
     {
-        switch (request)
+        m_box.setCaretPos(offset);
+        m_found.stepFrom(m_box);
+    }
+
+    std::wstring_view ScriptPage::selectedWords() const
+    {
+        if (!m_box.isFocused())
         {
-            case SearchRequest::Search:
-                // The searcher knows nothing of the box, so the bands are repainted from here.
-                if (m_searcher.setText(m_search.searchText(), SearchSplit::Phrase))
-                    m_box.invalidate();
-                m_found.step(FindTarget::AtSelection);
-                break;
-            case SearchRequest::Next:
-                m_found.step(FindTarget::Next);
-                break;
-            case SearchRequest::Previous:
-                m_found.step(FindTarget::Previous);
-                break;
-            case SearchRequest::End:
-                m_box.setFocus();
-                break;
-            // The box shows no list, so nothing is picked from one.
-            case SearchRequest::Pick:
-                break;
+            return {};
         }
-        writeSearchResult();
-    }
-
-    void ScriptPage::writeSearchResult()
-    {
-        m_search.setResult(m_found.currentIndex(), m_found.count());
-        // A presenter keeps the answer it was last given until it is asked again.
-        StdActions::findNext.invalidateState();
-        StdActions::findPrevious.invalidateState();
+        const TextRange range = m_box.selection();
+        const std::wstring_view script = m_box.text().plainText();
+        const std::wstring_view text = script.substr(range.start, range.length);
+        return text.find_first_of(L"\r\n") == text.npos ? text : std::wstring_view{};
     }
 }

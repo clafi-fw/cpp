@@ -703,10 +703,11 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     set(pascalscripts_dir "${CMAKE_CURRENT_SOURCE_DIR}/Tools/PascalScripts")
     add_executable(PascalScripts
         "${starter_theme_dir}/StarterTheme.cpp"
+        "${pascalscripts_dir}/Src/PascalScripts_Browser.cpp"
         "${pascalscripts_dir}/Src/PascalScripts_Main.cpp"
         "${pascalscripts_dir}/Src/PascalScripts_Icon.cpp"
         "${pascalscripts_dir}/Src/PascalScripts_Wayland.cpp"
-        "${pascalscripts_dir}/Src/Pages/ScriptFolderPage.cpp"
+        "${pascalscripts_dir}/Src/Pages/ScriptSearchPage.cpp"
         "${pascalscripts_dir}/Src/Pages/ScriptPage.cpp"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Language.cpp"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Scripts.cpp")
@@ -715,7 +716,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${pascalscripts_dir}/Src/PascalScripts_Main.cppm"
         "${pascalscripts_dir}/Src/PascalScripts_Icon.cppm"
         "${pascalscripts_dir}/Src/PascalScripts_Browser.cppm"
-        "${pascalscripts_dir}/Src/Pages/ScriptFolderPage.cppm"
+        "${pascalscripts_dir}/Src/Pages/ScriptSearchPage.cppm"
         "${pascalscripts_dir}/Src/Pages/ScriptPage.cppm"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Consts.cppm"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Language.cppm"
