@@ -148,8 +148,8 @@ namespace ClaFi::Controls
         if (scene.offersPlaybackResume())
         {
             add<Divider>();
-            CheckBox& resume = add<CheckBox>(Text{ L"Resume playback" },
-                TooltipText{ L"Continue from the last playback time when this scene opens again." });
+            CheckBox& resume = add<CheckBox>(Text{ L"Resume playback on startup" },
+                TooltipText{ L"Continue from the last time when this scene opens again." });
             resume.onGetState([this](GetStateEvent& event) {
                 event.state.selected = m_scene.resumePlayback();
             });
