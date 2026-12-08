@@ -66,6 +66,45 @@ namespace ClaFi::Browser
             PageData*& m_fetchingPage;
         };
 
+        VisitView readView(const Dom::Section& entry)
+        {
+            VisitView view{};
+            view.currentControl = (entry / ConfigNames::CurrentControl).get<std::wstring>();
+            for (const Dom::Section& box : (entry / ConfigNames::Viewports).as<VisitEntries>())
+            {
+                ViewportPosition viewport{
+                    .control = (box / ConfigNames::Path).get<std::wstring>(),
+                    .offset = { (box / L"X").get<float>(), (box / L"Y").get<float>() }
+                };
+                if ((box / L"Relative").get<bool>())
+                    viewport.itemOrigin = FloatPoint{ (box / L"ItemX").get<float>(), (box / L"ItemY").get<float>() };
+                if (std::isfinite(viewport.offset.x) && std::isfinite(viewport.offset.y)
+                    && (!viewport.itemOrigin || (std::isfinite(viewport.itemOrigin->x) && std::isfinite(viewport.itemOrigin->y))))
+                    view.viewports.push_back(std::move(viewport));
+            }
+            return view;
+        }
+
+        void storeView(Dom::Section& entry, const VisitView& view)
+        {
+            (entry / ConfigNames::CurrentControl).set(view.currentControl);
+            VisitEntries& boxes = (entry / ConfigNames::Viewports).as<VisitEntries>();
+            boxes.clear();
+            for (const ViewportPosition& viewport : view.viewports)
+            {
+                Dom::Section& box = boxes.add();
+                (box / ConfigNames::Path).set(viewport.control);
+                (box / L"X").set(viewport.offset.x);
+                (box / L"Y").set(viewport.offset.y);
+                if (viewport.itemOrigin)
+                {
+                    (box / L"Relative").set(true);
+                    (box / L"ItemX").set(viewport.itemOrigin->x);
+                    (box / L"ItemY").set(viewport.itemOrigin->y);
+                }
+            }
+        }
+
         [[nodiscard]] BrowserTab::Visits visitsIn(const Dom::Section& tabConfig,
             const std::wstring_view key)
         {
@@ -77,7 +116,8 @@ namespace ClaFi::Browser
                     continue;
                 result.push_back({
                     .url = std::move(*url),
-                    .position = (entry / ConfigNames::Position).get<float>()
+                    .position = (entry / ConfigNames::Position).get<float>(),
+                    .view = readView(entry)
                 });
             }
             return result;
@@ -93,6 +133,7 @@ namespace ClaFi::Browser
                 Dom::Section& entry = entries.add();
                 (entry / ConfigNames::Url).set(visit.url.str());
                 (entry / ConfigNames::Position).set(visit.position);
+                storeView(entry, visit.view);
             }
         }
 
@@ -346,11 +387,146 @@ namespace ClaFi::Browser
         m_browserControl.setTabAnchor(m_tab, *this, anchor);
     }
 
+    void BrowserPage::identifyHistoryControl(Control& control, std::wstring id)
+    {
+        m_historyIds.insert_or_assign(&control, std::move(id));
+    }
+
+    void BrowserPage::nestedControlFocusing(FocusEvent& event)
+    {
+        Panel::nestedControlFocusing(event);
+        if (Control* control = Input::focusDelegate(); containsNested(control, CheckSelf::No))
+            setCurrentItem(*control);
+    }
+
+    void BrowserPage::nestedControlDeleted(Control* control)
+    {
+        m_historyIds.erase(control);
+        Panel::nestedControlDeleted(control);
+    }
+
+    void BrowserPage::walkView(const Control& parent, const std::wstring& path, const VisitControl& visit) const
+    {
+        std::size_t index{};
+        for (const ControlPtr& child : childrenOf(parent))
+        {
+            const auto named = m_historyIds.find(child.get());
+            const std::wstring key = named == m_historyIds.end()
+                ? path + L"/" + std::to_wstring(index)
+                : std::format(L"@{}:{}", named->second.size(), named->second);
+            visit(*child, key);
+            walkView(*child, key, visit);
+            ++index;
+        }
+    }
+
+    std::optional<FloatPoint> BrowserPage::itemOrigin(const Control* item, const Control& viewport) const
+    {
+        if (const Control* anchor = scrollAnchor(viewport))
+            item = anchor;
+        if (!item || item == &viewport)
+            return {};
+        FloatPoint origin{};
+        const Control* body = item;
+        while (body->parent() != &viewport)
+        {
+            // A held grid header moves on screen as its box scrolls. Its layout position stays put.
+            origin += body->boundsInParent().topLeft();
+            body = body->parent();
+            if (!body || body->scrollPosition())
+                return {};
+        }
+        if (!body->isScrolledByParent(ScrollAxis::Vertical) && !body->isScrolledByParent(ScrollAxis::Horizontal))
+            return {};
+        return FloatPoint{ viewport.scaler().unScale(origin.x), viewport.scaler().unScale(origin.y) };
+    }
+
+    VisitView BrowserPage::captureView() const
+    {
+        if (m_pendingView)
+            return *m_pendingView;
+        VisitView view{};
+        const Control* current = currentItem();
+        walkView(*this, {}, [&](Control& control, const std::wstring& key) {
+            if (&control == current)
+                view.currentControl = key;
+            if (const auto offset = control.scrollPosition())
+                view.viewports.push_back({ key, { scaler().unScale(offset->x), scaler().unScale(offset->y) },
+                    itemOrigin(current, control) });
+        });
+        return view;
+    }
+
+    void BrowserPage::restoreView()
+    {
+        if (!contentReady())
+            return;
+        const VisitView& view = *m_pendingView;
+        Control* current{};
+        std::map<std::wstring, Control*> viewports{};
+        walkView(*this, {}, [&](Control& control, const std::wstring& key) {
+            if (key == view.currentControl)
+                current = &control;
+            if (control.scrollPosition())
+                viewports.emplace(key, &control);
+        });
+        if (!m_currentRestored && current && current->enabled(true) && current->visible())
+        {
+            current->reveal(*this);
+            const bool focusInside = isFocused();
+            current->makeCurrentItem();
+            setCurrentItem(*current);
+            if (focusInside)
+                current->trySetFocus();
+        }
+        // Selection can queue another layout and scroll-into-view. Apply the saved offsets again
+        // after that layout, when the scroll bars have their final ranges.
+        for (const ViewportPosition& saved : view.viewports)
+        {
+            const auto found = viewports.find(saved.control);
+            if (found == viewports.end())
+                continue;
+            Control& box = *found->second;
+            FloatPoint offset = saved.offset;
+            if (saved.itemOrigin)
+            {
+                if (const auto origin = itemOrigin(current, box))
+                    offset += *origin - *saved.itemOrigin;
+            }
+            box.setScrollPosition({ scaler().scale(offset.x), scaler().scale(offset.y) });
+        }
+        if (m_currentRestored)
+            m_pendingView.reset();
+        else
+        {
+            m_currentRestored = true;
+            form().invalidateAlign();
+        }
+    }
+
+    void BrowserPage::restoreLegacyVerticalPosition(Control& viewport, const float position)
+    {
+        VisitView view{};
+        walkView(*this, {}, [&](Control& control, const std::wstring& key) {
+            if (&control == &viewport)
+            {
+                const Control* anchor = scrollAnchor(viewport);
+                view.viewports.push_back({ key, { 0.0f, anchor ? -position : position },
+                    anchor ? std::optional{ FloatPoint{} } : std::nullopt });
+            }
+        });
+        m_pendingView = std::move(view);
+    }
+
     // BrowserControl
 
     void BrowserControl::initialize(BrowserSettings& settings)
     {
         m_settings = &settings;
+        m_viewAligned = form().onAligned([this](FormAlignedEvent&) {
+            if (BrowserPage* page = currentPage(); page && page->m_pendingView)
+                page->restoreView();
+        });
 
         // The form is there by now, which is what puts this here rather than in the constructor.
         form().onClosing([this](FormClosingEvent& event) {
@@ -384,7 +560,8 @@ namespace ClaFi::Browser
                 continue;
             const Visit visit{
                 .url = std::move(*url),
-                .position = (tabEntry / ConfigNames::Position).get<float>()
+                .position = (tabEntry / ConfigNames::Position).get<float>(),
+                .view = readView(tabEntry)
             };
             BrowserTab* newTab = restoreTab(tabId, visit);
             if (!newTab)
@@ -469,6 +646,7 @@ namespace ClaFi::Browser
         tab.setPageData(pageData);
         tab.m_anchor = visit.url.fragment();
         tab.m_position = visit.position;
+        tab.m_view = visit.view;
         // The view state under this tab was written for this very page by the run that stored it,
         // so the first page shown here reads it rather than being handed the page's own source.
         tab.m_onRestoredPage = true;
@@ -515,7 +693,7 @@ namespace ClaFi::Browser
         // first arrival.
         const bool sameUrl = tab.pageData() == &pageData && tab.anchor() == anchor;
         const std::optional<float> position = sameUrl ? tab.m_position : std::nullopt;
-        const TabMove move = moveTab(tab, pageData, anchor, initiator, position);
+        const TabMove move = moveTab(tab, pageData, anchor, initiator, position, sameUrl ? left.view : VisitView{});
         if (move == TabMove::Refused)
             return;
 
@@ -547,6 +725,11 @@ namespace ClaFi::Browser
     // IsBrowserPage, so there is nothing else a current item can be.
     BrowserPage* BrowserControl::currentPage()
     {
+        if (m_showingPage)
+        {
+            if (const BrowserTab* tab = currentTab())
+                return static_cast<BrowserPage*>(tab->page());
+        }
         return static_cast<BrowserPage*>(m_pageControl.currentItem());
     }
 
@@ -585,7 +768,9 @@ namespace ClaFi::Browser
         Dom::Section& tabEntry = m_settings->tabEntry(tab.id());
         (tabEntry / ConfigNames::Title).set(tab.pageData()->title);
         (tabEntry / ConfigNames::Path).set(tab.url().str());
-        (tabEntry / ConfigNames::Position).set(pagePosition(tab));
+        const Visit visit = visitOf(tab);
+        (tabEntry / ConfigNames::Position).set(visit.position);
+        storeView(tabEntry, visit.view);
     }
 
     // The view state is saved while the entry it writes to is still listed. The tab is taken off
@@ -822,7 +1007,8 @@ namespace ClaFi::Browser
     }
 
     BrowserControl::TabMove BrowserControl::moveTab(BrowserTab& tab, PageData& pageData,
-        const std::wstring_view anchor, Control& initiator, const std::optional<float> position)
+        const std::wstring_view anchor, Control& initiator, const std::optional<float> position,
+        const VisitView& view)
     {
         const bool samePage = tab.pageData() == &pageData;
         // Going to the page already open is not leaving it, and must not raise the question.
@@ -834,13 +1020,15 @@ namespace ClaFi::Browser
         if (urlChanged)
             tab.m_anchor = anchor;
         tab.m_position = position;
+        tab.m_view = view;
         selectPage(&tab, urlChanged, position);
         return urlChanged ? TabMove::Moved : TabMove::Stayed;
     }
 
     Visit BrowserControl::visitOf(const BrowserTab& tab) const
     {
-        return { .url = tab.url(), .position = pagePosition(tab) };
+        const auto* page = static_cast<const BrowserPage*>(tab.page());
+        return { .url = tab.url(), .position = pagePosition(tab), .view = page ? page->captureView() : tab.m_view };
     }
 
     // Everything a tab shows was put there by BrowserTab::createPage, which takes an IsBrowserPage.
@@ -859,7 +1047,7 @@ namespace ClaFi::Browser
     void BrowserControl::setTabAnchor(BrowserTab& tab, const BrowserPage& page,
         const std::wstring_view anchor)
     {
-        if (m_showingPage || tab.page() != &page || tab.anchor() == anchor)
+        if (m_showingPage || page.m_pendingView || tab.page() != &page || tab.anchor() == anchor)
             return;
 
         readHistory(tab);
@@ -884,7 +1072,7 @@ namespace ClaFi::Browser
         const Visit left = visitOf(*tab);
         PageData& pageData = *findPageData(destination.url.path());
         const TabMove move = moveTab(*tab, pageData, destination.url.fragment(), initiator,
-            destination.position);
+            destination.position, destination.view);
         if (move == TabMove::Refused)
             return;
 
@@ -1028,9 +1216,20 @@ namespace ClaFi::Browser
         bool anchorToShow = false;
         if (tab)
         {
-            const RichControl* pageBefore = tab->page();
+            RichControl* pageBefore = tab->page();
             m_showingPage = true;
             showPage(*tab);
+            if (RichControl* page = tab->page())
+                page->show();
+            else
+                m_pageControl.setCurrentItem(nullptr);
+            tab->updateIconMode();
+            // The outgoing page still owns its focus when PageControl shows its successor.
+            if (pageBefore && pageBefore != tab->page()
+                && std::ranges::any_of(childrenOf(m_pageControl), [pageBefore](const ControlPtr& item) {
+                    return item.get() == pageBefore;
+                }))
+                pageBefore->deleteSelf();
             m_showingPage = false;
             // **Spent after the page has been shown**, which is what reads it. From here on the
             // view state under this tab is whatever the page just put there, so the next page shown
@@ -1054,8 +1253,17 @@ namespace ClaFi::Browser
             return;
 
         const Url url = tab.url();
+        page->m_pendingView = tab.m_view.empty() ? std::nullopt : std::optional{ tab.m_view };
+        page->m_currentRestored = false;
         ShowAnchorEvent event{ url, position };
         page->emitEvent(event);
+        if (position && !page->m_pendingView)
+        {
+            if (Control* viewport = page->legacyScrollViewport())
+                page->restoreLegacyVerticalPosition(*viewport, *position);
+        }
+        if (page->m_pendingView)
+            form().invalidateAlign();
     }
 
     void BrowserControl::handleTabSelect()
@@ -1209,14 +1417,18 @@ namespace ClaFi::Browser
     // rule for a move to the url the tab stands at.
     void BrowserControl::rebuildPage(BrowserTab& tab)
     {
-        if (RichControl* page = tab.page())
+        RichControl* page = tab.page();
+        if (page)
         {
-            tab.m_position = pagePosition(tab);
+            const Visit visit = visitOf(tab);
+            tab.m_position = visit.position;
+            tab.m_view = visit.view;
             tab.setPage(nullptr);
-            page->deleteSelf();
         }
         if (tab.selected() && tab.pageData())
             goTo(*tab.pageData(), tab.anchor(), tab);
+        if (page)
+            page->deleteSelf();
     }
 
     void BrowserControl::setPageTitle(PageData& pageData, std::wstring title)

@@ -454,9 +454,14 @@ namespace SeeDocs_App::Ui
         browser().openSource(pageData(), source);
     }
 
-    void SurfacePage::arrive(const Url& url, const std::optional<float> position)
+    const Control* SurfacePage::scrollAnchor(const Control& viewport) const
     {
-        const Control& opening = m_view.showAnchor(url.fragment(), position);
+        return &viewport == &m_view.viewport() ? m_view.anchorControl() : nullptr;
+    }
+
+    void SurfacePage::arrive(const ShowAnchorEvent& event)
+    {
+        Control& opening = m_view.showAnchor(event.url.fragment(), !event.position);
         browser().pageArrived(*this, opening);
     }
 
@@ -1160,14 +1165,8 @@ namespace SeeDocs_App::Ui
         const Target target = resolve(data);
         data.title = titleOf(data, target);
 
-        BrowserPage* page = static_cast<BrowserPage*>(tab.page());
-        // **The page replaced goes after its successor shows**, so the page control carries a focus
-        // held inside it over to the new page as it switches - see Item-Containers. The tab stands
-        // on the new page by then, off the one that goes, as the browser wants it.
-        BrowserPage* replacedPage = page && &page->pageData() != &data ? page : nullptr;
-        if (replacedPage)
-            page = nullptr;
-        if (!page)
+        const auto* page = static_cast<const BrowserPage*>(tab.page());
+        if (!page || &page->pageData() != &data)
         {
             if (target.ownPage == OwnPage::Sidebar)
             {
@@ -1178,7 +1177,6 @@ namespace SeeDocs_App::Ui
                     MinSize{ k_leastPageWidth, 0.0f });
                 sidebarPage.head().write(iconOf(target), data.title);
                 connectSidebarPage(sidebarPage, *target.project);
-                page = &sidebarPage;
             }
             else if (target.isOwnPage())
             {
@@ -1187,7 +1185,6 @@ namespace SeeDocs_App::Ui
                 projectPage.head().write(iconOf(target), data.title);
                 if (m_projectPageBuilder)
                     m_projectPageBuilder(projectPage.options(), target.project->open);
-                page = &projectPage;
             }
             else
             {
@@ -1196,16 +1193,8 @@ namespace SeeDocs_App::Ui
                 if (target.project)
                     surfacePage.view().setWriter(*target.project);
                 fill(surfacePage, target, data);
-                page = &surfacePage;
             }
-            tab.setPage(page);
-            // The page is what the icon comes from once there is one, and the tab last asked
-            // before it existed.
-            tab.updateIconMode();
-            page->show();
         }
-        if (replacedPage)
-            replacedPage->deleteSelf();
 
         TabTree& tabTree = treeOf(tab);
         m_trees.setCurrentItem(tabTree.box);

@@ -176,7 +176,6 @@ namespace SeeDocs_App::Ui
         explicit SurfacePage(const CreateParams&, Args&&...);
     public:
         [[nodiscard]] PageView& view() const { return m_view; }
-        float viewPosition() const override { return m_view.viewPosition(); }
         std::wstring pathToOpen() override;
     private:
         // The browser the page is shown in. Structure rather than state, so const stops here.
@@ -189,9 +188,10 @@ namespace SeeDocs_App::Ui
         void runCommand(std::wstring_view target, InputStamp);   // hands a click to the browser
         void orderRows(std::span<const std::wstring> targets);   // hands a carry to the browser
         void openSource(const SourcePlace&);   // hands a source button's click to the browser
-        // Shows the anchor the tab arrived at, the page at the position where one is given, and
-        // tells the browser where the page opens.
-        void arrive(const Url&, std::optional<float> position);
+        [[nodiscard]] const Control* scrollAnchor(const Control& viewport) const override;
+        [[nodiscard]] Control* legacyScrollViewport() const override { return &m_view.viewport(); }
+        // Shows the URL anchor and tells the browser which item opened.
+        void arrive(const ShowAnchorEvent&);
     private:
         PageView& m_view;
     };
@@ -696,7 +696,7 @@ namespace SeeDocs_App::Ui
             UiElement::Page,
             std::forward<Args>(args)...
         },
-        m_view{ createBody<PageView>(browser().searcher()) }
+        m_view{ createBody<PageView>(*this, browser().searcher()) }
     {
         m_view.onPageLink([this](PageLinkEvent& event) {
             followLink(event.target, event.source);
@@ -717,7 +717,7 @@ namespace SeeDocs_App::Ui
             setAnchor(event.anchor);
         });
         onShowAnchor([this](ShowAnchorEvent& event) {
-            arrive(event.url, event.position);
+            arrive(event);
         });
         connectLinkActions();
     }

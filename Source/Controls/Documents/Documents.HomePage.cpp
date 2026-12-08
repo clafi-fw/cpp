@@ -66,6 +66,7 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::connectTiles(IDocumentTiles& tiles)
     {
         m_tiles = &tiles;
+        documentsRebuilt();
         StackView& view = tiles.view();
 
         // Answered by the page, not by the button: the toolbar button, the Delete key and a menu
@@ -146,6 +147,8 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::documentsRebuilt()
     {
+        for (DocumentTile* tile : m_tiles->tiles())
+            identifyHistoryControl(*tile, std::wstring{ tile->fileName() });
         if (!m_fileNameToRename.empty())
             renameAfterAlign(m_fileNameToRename);
     }

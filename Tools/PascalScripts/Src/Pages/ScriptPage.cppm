@@ -86,6 +86,7 @@ namespace PascalScripts_App
         :
         DocumentPage{ params, std::forward<Args>(args)... }
     {
+        setCurrentItem(m_box);
         // The folder the browser hands every page is the application's own, which is what
         // knows the language; the cast states that.
         const ScriptsFolder& scripts = static_cast<const ScriptsFolder&>(folder());

@@ -253,6 +253,7 @@ namespace ClaFi::Documents
         ) },
         m_list{ m_listBox.body() }
     {
+        setCurrentItem(m_listBox);
         connectTiles(m_list);
     }
 }

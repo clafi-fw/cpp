@@ -772,6 +772,10 @@ namespace ClaFi
         // Whether the host scrolls this control along the axis, so its extent there is its own.
         [[nodiscard]] bool isScrolledByParent(ScrollAxis axis) const
             { return m_parent && m_parent->scrollsChild(*this, axis); }
+        // The scroll destination in scaled units, when this control owns a viewport. See Browser#visit
+        [[nodiscard]] virtual std::optional<FloatPoint> scrollPosition() const { return {}; }
+        // Sets both axes immediately and ends any scroll in flight. See Browser#visit
+        virtual void setScrollPosition(FloatPoint) {}
         // **The same question, asked all the way up**, and the one a bound carried over from the
         // last pass has to answer. One level is not enough: a lane handed down through five stacks
         // is still the content's own answer where the form at the top is measured from what it
@@ -1092,6 +1096,7 @@ namespace ClaFi
         [[nodiscard]] static Control* nextVisibleSiblingOf(Control&);
         // Container interface
         virtual ControlSpan controls() { return {}; }
+        [[nodiscard]] static ControlSpanC childrenOf(const Control& control) { return control.controls(); }
         ControlSpanC controls() const { return const_cast<Control*>(this)->controls(); }
         // The children in the order navigation reads them, for a container that keeps them in
         // an order of its own. Empty - the default - says it does not, and the control

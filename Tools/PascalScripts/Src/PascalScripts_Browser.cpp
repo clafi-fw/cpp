@@ -90,13 +90,7 @@ namespace PascalScripts_App
         {
             if (!tab.page() || &static_cast<Browser::BrowserPage*>(tab.page())->pageData() != &data)
             {
-                if (tab.page())
-                {
-                    tab.page()->deleteSelf();
-                    tab.setPage(nullptr);
-                }
                 auto& page = tab.createPage<ScriptSearchPage>(Tag{ k_resultsTag }, &folder());
-                tab.setPage(&page);
                 const auto& storages = *storageTilesFor(homePageData());
                 const auto selectionChanged = [this]() {
                     writeCount();
@@ -110,8 +104,6 @@ namespace PascalScripts_App
                     page.search(query, { { &storageFolder(data), data.parent->name } }, selectionChanged);
                 }
             }
-            tab.updateIconMode();
-            tab.page()->show();
             m_search.setSearchText(query);
         }
         else

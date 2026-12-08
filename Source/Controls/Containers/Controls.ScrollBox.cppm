@@ -51,6 +51,8 @@ namespace ClaFi::Controls
         }
     public:
         void setScrollBars(ScrollBars value);
+        [[nodiscard]] std::optional<FloatPoint> scrollPosition() const override;
+        void setScrollPosition(FloatPoint) override;
         void scrollToBegin(); // both bars back to the start, without a glide
         // The surface the box's bars stand on, where the host has painted something of its own
         // behind the column they sit in - see TabbedBox::paintPageRun. Nothing in the parent
@@ -210,6 +212,17 @@ namespace ClaFi::Controls
         m_scrolledInDragOrByWheel = false;
         m_hScrollBar.setPosition(0.0f);
         m_vScrollBar.setPosition(0.0f);
+    }
+
+    std::optional<FloatPoint> ScrollBox::scrollPosition() const
+    {
+        return FloatPoint{ m_hScrollBar.positionTarget(), m_vScrollBar.positionTarget() };
+    }
+
+    void ScrollBox::setScrollPosition(const FloatPoint position)
+    {
+        m_hScrollBar.setPosition(position.x);
+        m_vScrollBar.setPosition(position.y);
     }
 
     FloatRect ScrollBox::viewPort(FormBase& form) const

@@ -327,6 +327,7 @@ namespace PascalScripts_App
             {
                 grid.selectCell(row, &grid.columnByTag(Tag{ HitColumn::Preview }));
             }
+            setCurrentItem(row);
             if (focusInResults)
             {
                 row.setFocus();
@@ -347,6 +348,7 @@ namespace PascalScripts_App
 
         Grids::Grid& grid = m_results.add<Grids::Grid>(UiElement::Grid, Grids::ViewMode::Tree,
             Grids::GridLines::None, HorizontalAlign::Fill);
+        m_results.setNavigationReach(NavigationReach::No);
         grid.columns().add(Tag{ HitColumn::Preview }, L"Match", Grids::ColumnWidthMode::Fill,
             Grids::MaxLines{ 1 }, EditorMode::None);
         grid.columns().add(Tag{ HitColumn::File }, L"File", Grids::MaxLines{ 1 }, EditorMode::None);
@@ -355,20 +357,27 @@ namespace PascalScripts_App
         grid.addHeader();
 
         const ScriptFile* lastFile{};
+        std::wstring path;
         Grids::RowExpander* folderBranch{};
         Grids::RowExpander* fileBranch{};
         for (std::size_t i = first; i < end; ++i)
         {
             const Match& match = m_matches[i];
             const ScriptFile& file = m_files[match.fileIndex];
-            if (!lastFile || lastFile->folder != file.folder)
-            {
-                folderBranch = &grid.addExpander(matchHeader(file.folder->name(),
-                    m_folderMatchCounts.at(file.folder)));
-            }
             if (lastFile != &file)
             {
+                const auto& browser = static_cast<const Documents::DocumentsBrowserBase&>(browserControl());
+                path = browser.documentPath(*file.folder, file.name);
+                if (!lastFile || lastFile->folder != file.folder)
+                {
+                    folderBranch = &grid.addExpander(matchHeader(file.folder->name(),
+                        m_folderMatchCounts.at(file.folder)));
+                    if (!path.empty())
+                        identifyHistoryControl(folderBranch->header(), path.substr(0, path.rfind(L'/')));
+                }
                 fileBranch = &folderBranch->body().addExpander(matchHeader(file.name, file.matchCount));
+                if (!path.empty())
+                    identifyHistoryControl(fileBranch->header(), path);
                 lastFile = &file;
             }
 
@@ -384,7 +393,13 @@ namespace PascalScripts_App
             hit.start = hit.length ? hit.start - previewStart : 0;
             Grids::Row& row = fileBranch->body().add<MatchRow>(lineText, hit, file.name,
                 match.line, match.column);
+            identifyHistoryControl(row, std::format(L"{}#{}:{}", path, match.line, match.column));
             row.onClick([this, i](ClickEvent& event) {
+                if (!Input::mouse().active())
+                    openMatch(i, event.modifiers);
+            });
+            row.onDoubleClick([this, i](DoubleClickEvent& event) {
+                event.stopPropagation();
                 openMatch(i, event.modifiers);
             });
             m_hitRows.push_back(&row);

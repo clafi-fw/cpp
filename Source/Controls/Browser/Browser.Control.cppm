@@ -63,12 +63,26 @@ namespace ClaFi::Browser
         Yes
     };
 
-    // One step of a tab's history: the url, and where its page stood in view as the tab left it.
-    // See Browser
+    export struct ViewportPosition
+    {
+        std::wstring control;
+        FloatPoint offset{};
+        std::optional<FloatPoint> itemOrigin{};
+    };
+
+    export struct VisitView
+    {
+        std::wstring currentControl{};
+        std::vector<ViewportPosition> viewports{};
+        [[nodiscard]] bool empty() const { return currentControl.empty() && viewports.empty(); }
+    };
+
+    // A history entry keeps the page's logical position and the controls in view. See Browser
     export struct Visit
     {
         Url url{};
         float position{ 0.0f };   // the page's viewPosition()
+        VisitView view{};
     };
 
     // One tab of the browser, standing for a page it can return to.
@@ -136,6 +150,7 @@ namespace ClaFi::Browser
         // The page's position as last known - restored with the tab, or read off a page as it
         // went - standing for the page while none is built; none on a first arrival.
         std::optional<float> m_position{};
+        VisitView m_view{};
         Visits m_backVisits{};
         Visits m_forwardVisits{};
         bool m_historyRead{ false }; // the stacks hold what the tab's file had
@@ -157,21 +172,20 @@ namespace ClaFi::Browser
         );
     };
 
-    // A tab has arrived at a url on this page, which shows the anchor it names and stands at the
-    // position it carries. See Browser
+    // The URL and logical position a page needs to show this visit. See Browser#showanchorevent
     export class ShowAnchorEvent : public Event
     {
     public:
         ShowAnchorEvent(const Url& url, std::optional<float> position);
         const Url& url;
-        // Where the page stood in view when the tab last left this visit; none on a first
-        // arrival, which shows the anchor instead.
+        // The logical position saved by the page on an earlier visit.
         const std::optional<float> position;
     };
 
     // One page of the browser: what it shows, and the crumbs that lead to it.
     export class BrowserPage : public Panel
     {
+        friend BrowserControl;
     public:
         template<typename... Args>
         explicit BrowserPage(const CreateParams&, Args&&...);
@@ -189,8 +203,7 @@ namespace ClaFi::Browser
         // The page's selection moved to what this anchor names: the tab's url names it from now
         // on. Nothing travels and nothing is recorded. See Browser
         void setAnchor(std::wstring_view anchor) const;
-        // Where the page stands in view, in a measure of its own, which the browser keeps with
-        // the page's url and hands back on arrival. A page that scrolls answers it. See Browser
+        // A logical position used to build the visit, such as a match on a paged list. See Browser
         [[nodiscard]] virtual float viewPosition() const { return 0.0f; }
         // What the user has picked inside this page, as the path a browser would open. Empty
         // where nothing is picked, which is what leaves Open and Open in new tab disabled.
@@ -200,10 +213,31 @@ namespace ClaFi::Browser
         // pages answers with the one the user is on; a page that is not a list of anything
         // answers with nothing and says so by leaving this alone.
         [[nodiscard]] virtual std::wstring pathToOpen() { return {}; }
+        // Gives a dynamic control a stable name within this page. See Browser#visit
+        void identifyHistoryControl(Control&, std::wstring id);
+    protected:
+        // An asynchronous page answers true once its saved controls can be found. See Browser#visit
+        [[nodiscard]] virtual bool contentReady() const { return true; }
+        // An item whose place in this viewport is tied to the URL. See Browser#visit
+        [[nodiscard]] virtual const Control* scrollAnchor(const Control&) const { return nullptr; }
+        // The viewport measured by older visits that stored a single vertical position. See Browser#visit
+        [[nodiscard]] virtual Control* legacyScrollViewport() const { return nullptr; }
+        void nestedControlFocusing(FocusEvent&) override;
+        void nestedControlDeleted(Control*) override;
+    private:
+        using VisitControl = std::function<void(Control&, const std::wstring&)>;
+        void walkView(const Control&, const std::wstring& path, const VisitControl&) const;
+        [[nodiscard]] VisitView captureView() const;
+        void restoreView();
+        void restoreLegacyVerticalPosition(Control& viewport, float position);
+        [[nodiscard]] std::optional<FloatPoint> itemOrigin(const Control* item, const Control& viewport) const;
     private:
         BrowserTab& m_tab;
         BrowserControl& m_browserControl;
         const PageData& m_pageData;
+        std::unordered_map<const Control*, std::wstring> m_historyIds{};
+        std::optional<VisitView> m_pendingView{};
+        bool m_currentRestored{};
     };
 
     // A crumb bar over a page, with tabs across the top.
@@ -289,6 +323,7 @@ namespace ClaFi::Browser
         // built-in theme whose file has been saved into the directory it also lists - states them
         // as they come without having to sort the overlap out first.
         PageData& addSubItem(PageData& parent, std::wstring_view name);
+        // Supplies the tab's page. BrowserControl shows it and disposes of its predecessor. See Browser
         virtual void showPage(BrowserTab&) {};
         virtual void saveViewState(BrowserTab&) {};
         void storeSelectedTab(const BrowserTab*) const;
@@ -385,7 +420,7 @@ namespace ClaFi::Browser
         // The position is where the page stood when this visit was left, none for a first
         // arrival.
         TabMove moveTab(BrowserTab&, PageData&, std::wstring_view anchor, Control& initiator,
-            std::optional<float> position);
+            std::optional<float> position, const VisitView& view);
         // The tab's url with its page's position - what the history keeps of where the tab stands.
         [[nodiscard]] Visit visitOf(const BrowserTab&) const;
         // The page's position where one stands, else the tab's as last known, else the top.
@@ -409,7 +444,7 @@ namespace ClaFi::Browser
         // rename of that page has just changed.
         [[nodiscard]] static bool isPageUnder(const PageData&, const PageData& ancestor);
         void selectPage(BrowserTab*, bool urlChanged, std::optional<float> position);
-        void showAnchor(BrowserTab&, std::optional<float> position); // ShowAnchorEvent on the page
+        void showAnchor(BrowserTab&, std::optional<float> position);
         void handleTabSelect();
         void closeTab(BrowserTab&); // closes the window instead when it is the only tab
         void tabClosing(BrowserTab&);
@@ -441,6 +476,7 @@ namespace ClaFi::Browser
         BrowserSettings* m_settings{};
         bool m_tabsRestoring{};
         bool m_showingPage{};   // selectPage is inside its call to showPage
+        ScopedEventConnection m_viewAligned{};
         // The tabs' widths summed while a mouse close holds them.
         std::optional<float> m_heldTabsWidth{};
     private:
@@ -533,6 +569,7 @@ namespace ClaFi::Browser
     PageClass& BrowserTab::createPage(Args && ...args)
     {
         PageClass& result = m_browserControl->pageControl().add<PageClass>(this, std::forward<Args>(args)...);
+        setPage(result);
         return result;
     }
 

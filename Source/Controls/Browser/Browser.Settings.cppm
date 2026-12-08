@@ -17,20 +17,29 @@ namespace ClaFi::Browser
 {
     using namespace Dom::Dt;
 
+    const Section k_viewSchema
+    {
+        Value{ ConfigNames::CurrentControl, L"" },
+        Sequence{ ConfigNames::Viewports, Section{
+            Value{ ConfigNames::Path, L"" }, Value{ L"X", 0.0f }, Value{ L"Y", 0.0f },
+            Value{ L"Relative", false }, Value{ L"ItemX", 0.0f }, Value{ L"ItemY", 0.0f }
+        } }
+    };
+
     // What every entry keeps of a tab; an application adds to it what its own tab shows unopened.
     export const Section k_tabEntrySchema
     {
         Value{ ConfigNames::Id, L"" },
         Value{ ConfigNames::Title, ConfigNames::UntitledPage },
         Value{ ConfigNames::Path, L"" },
-        Value{ ConfigNames::Position, 0.0f }
+        Value{ ConfigNames::Position, 0.0f }, k_viewSchema
     };
 
     // One visit of a tab's history: the url, and where its page stood in view.
     export const Section k_visitSchema
     {
         Value{ ConfigNames::Url, L"" },
-        Value{ ConfigNames::Position, 0.0f }
+        Value{ ConfigNames::Position, 0.0f }, k_viewSchema
     };
 
     // What the browser keeps in a tab's own file; the application's tab schema is added to it.

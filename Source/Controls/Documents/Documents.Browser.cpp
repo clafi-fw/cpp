@@ -946,15 +946,11 @@ namespace ClaFi::Documents
                     && needTag == k_homePageTag
                     && tabPage->pageData().parent == tab.pageData())
                     pathToSelect = tabPage->pageData().path();
-                // The edits that were in the page have already been dealt with: canLeavePage put
-                // them to the user before anything moved.
-                tabPage->deleteSelf();
-                tab.setPage(nullptr);
                 tabPage = nullptr;
             }
         }
 
-        if (!tab.page())
+        if (!tabPage)
         {
             switch (needTag)
             {
@@ -987,11 +983,6 @@ namespace ClaFi::Documents
         }
 
         tab.setPage(tabPage);
-        // The page is what the icon comes from once there is one, and the tab last asked before
-        // it existed.
-        tab.updateIconMode();
-        if (tabPage)
-            tabPage->show();
     }
 
     IconSize DocumentsBrowserBase::tabIconSize(BrowserTab& tab)

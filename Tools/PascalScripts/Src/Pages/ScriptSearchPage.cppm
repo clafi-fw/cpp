@@ -37,6 +37,8 @@ namespace PascalScripts_App
         [[nodiscard]] std::size_t count() const { return m_finished ? m_matches.size() : 0; }
         [[nodiscard]] std::optional<std::size_t> current() const;
         [[nodiscard]] float viewPosition() const override { return static_cast<float>(m_currentHit); }
+    protected:
+        [[nodiscard]] bool contentReady() const override { return m_finished; }
     private:
         struct ScriptFile
         {
@@ -78,7 +80,8 @@ namespace PascalScripts_App
         Button& m_previous{ toolBar().add<Button>(L"Previous hits") };
         Button& m_next{ toolBar().add<Button>(L"Next hits") };
         ScrollBox& m_scroll{ createBody<ScrollBox>(ScrollBars::Vertical) };
-        StackPanel& m_results{ m_scroll.createBody<StackPanel>(Orientation::Vertical, Padding{ 12.0f }) };
+        StackPanel& m_results{ m_scroll.createBody<StackPanel>(
+            Orientation::Vertical, Padding{ 12.0f }, NavigationReach::Yes) };
         std::vector<Grids::Row*> m_hitRows{};
         std::function<void()> m_selectionChanged{};
         UiTimer m_searchTimer{};
@@ -89,6 +92,7 @@ namespace PascalScripts_App
         :
         DocumentsBasePage{ params, std::forward<Args>(args)... }
     {
+        setCurrentItem(m_results);
         m_previous.setVisible(false);
         m_next.setVisible(false);
         m_previous.onClick([this](ClickEvent&) {
@@ -98,7 +102,8 @@ namespace PascalScripts_App
             showHits(*m_firstShown + k_hitsPerPage);
         });
         onShowAnchor([this](Browser::ShowAnchorEvent& event) {
-            if (event.position && *event.position >= 0.0f)
+            if (event.position && *event.position >= 0.0f
+                && *event.position < static_cast<float>(std::numeric_limits<std::size_t>::max()))
             {
                 showHits(static_cast<std::size_t>(*event.position));
             }

@@ -14,6 +14,8 @@ namespace ClaFi::Browser::ConfigNames
     export constexpr std::wstring_view Path{ L"Path" };
     export constexpr std::wstring_view Title{ L"Title" };
     export constexpr std::wstring_view Position{ L"Position" };
+    export constexpr std::wstring_view CurrentControl{ L"CurrentControl" };
+    export constexpr std::wstring_view Viewports{ L"Viewports" };
     export constexpr std::wstring_view Url{ L"Url" };
     export constexpr std::wstring_view BackVisits{ L"BackVisits" };
     export constexpr std::wstring_view ForwardVisits{ L"ForwardVisits" };

@@ -1,5 +1,6 @@
 export module SeeDocs_App.Ui.PageView;
 
+import ClaFi.Browser.Control;
 import SeeDocs_App.Ui.Editing;
 import SeeDocs_App.Ui.Icons;
 import SeeDocs_App.Pages;
@@ -153,7 +154,7 @@ namespace SeeDocs_App::Ui
     public:
         // The searcher is the window's: every page shown bands its words.
         template<typename... Args>
-        explicit PageView(const CreateParams&, const Searcher&, Args&&...);
+        explicit PageView(const CreateParams&, Browser::BrowserPage&, const Searcher&, Args&&...);
     public:
         // Connects a handler raised when a link on the page is clicked.
         template<typename F>
@@ -185,14 +186,9 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] bool refresh(Page);
         // Shows SeeDocs' own words in place of a page.
         void showText(const Text&);
-        // Selects what the anchor names - a footnote, else an item of the page, whatever hides it
-        // opened - and scrolls there; given a position, the page is put back to it once laid out
-        // instead. Answers where the page opens: what the anchor names, else the page itself.
-        Control& showAnchor(std::wstring_view anchor, std::optional<float> position);
-        // Where the page stands in view, unscaled, measured where a glide under way ends: the
-        // top of the item the page's anchor names below the viewport's, else how far the page is
-        // scrolled. See README
-        [[nodiscard]] float viewPosition() const;
+        Control& showAnchor(std::wstring_view anchor, bool scrollToAnchor);
+        [[nodiscard]] Control& viewport() { return m_pageBox; }
+        [[nodiscard]] Control* anchorControl() const;
         // The anchor of the footnote that section's words stand in; empty where none on the page.
         [[nodiscard]] std::wstring anchorOf(const Reference&) const;
         // Focuses the current match's control, where it takes the focus; false where none does.
@@ -282,8 +278,6 @@ namespace SeeDocs_App::Ui
         // The anchored control the selected item is or stands in; null for none. A button in a
         // row's command column is the row's.
         [[nodiscard]] const Control* selectedAnchored() const;
-        // The item's top in the scrolled body, scaled, which the scroll takes nothing off.
-        [[nodiscard]] float topInBody(const Control& item) const;
         // Raises PageAnchorEvent with the selected item's anchor, empty for none.
         void reportAnchor();
         // The button's icon, caption and tooltip are written out of the command; its click follows
@@ -369,6 +363,7 @@ namespace SeeDocs_App::Ui
         static constexpr std::wstring_view k_ownerJoin = L"::";   // between an owner and a name
         static constexpr wchar_t k_ordinalMark = L'.';   // before the number of a repeated name
 
+        Browser::BrowserPage& m_owner;
         Page m_page{};
         const StyleSheet* m_styles{ &StyleSheet::application() };   // what the page is set in
         IPageWriter* m_writer{ nullptr };
@@ -380,11 +375,9 @@ namespace SeeDocs_App::Ui
         BranchRows m_branchRows{};
         Grids::Row* m_firstRow{ nullptr };          // the first row a table of the page holds
         Grids::Row* m_anchoredRow{ nullptr };       // the row the anchor shown selected
-        std::optional<float> m_pendingPosition{};   // put back once the page is laid out
         // The anchor the page stands at - the one shown, or the selected item's since - which is
         // what the tab's url names, and what the position is measured from.
         std::wstring m_shownAnchor{};
-        ScopedEventConnection m_aligned{};   // the form's, which puts the position back
         // A footnote not written yet, by the row it is for, while its editor stands.
         std::map<const TableRow*, FootnoteSlot*> m_newFootnotes{};
         std::size_t m_footnoteCount{ 0 };   // numbered through the page, so an anchor names one
@@ -437,9 +430,10 @@ namespace SeeDocs_App::Ui
     // PageView
 
     template<typename... Args>
-    PageView::PageView(const CreateParams& params, const Searcher& searcher, Args&&... args)
+    PageView::PageView(const CreateParams& params, Browser::BrowserPage& owner, const Searcher& searcher, Args&&... args)
         :
         Panel{ params, UiElement::Page, std::forward<Args>(args)... },
+        m_owner{ owner },
         m_found{ searcher, *this }
     {
         Actions::registerAll();
@@ -453,18 +447,6 @@ namespace SeeDocs_App::Ui
         });
         m_pageBox.body().onCurrentItemChange([this](CurrentItemChangeEvent&) {
             reportAnchor();
-        });
-        // Kept connected: the handler runs inside the emit, where the connection cannot go. The
-        // item is looked up by its anchor here, so a page built again in between places nothing.
-        m_aligned = params.form.onAligned([this](FormAlignedEvent&) {
-            if (!m_pendingPosition.has_value())
-                return;
-            const float position = scaler().scale(*std::exchange(m_pendingPosition, std::nullopt));
-            const Anchors::const_iterator found = m_anchors.find(m_shownAnchor);
-            if (found == m_anchors.end() || !found->second.control)
-                m_pageBox.vScrollBar().setPosition(position);
-            else
-                m_pageBox.vScrollBar().setPosition(topInBody(*found->second.control) - position);
         });
     }
 

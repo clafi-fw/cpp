@@ -554,17 +554,10 @@ namespace SeeDocs_App::Ui
         m_pageBox.scrollToBegin();
     }
 
-    // The footnote the anchor names stands in one of the slots; each is asked until one has it.
-    // The position waits for the layout: a page just built has no height to be scrolled through,
-    // and a row selected as the page is built would be scrolled to by the pass otherwise. It is
-    // measured from the item where the anchor names one, so a page laid out at another width
-    // shows the item where it stood. **The item takes the focus where the page holds it.** A
-    // selection made in the body carries a focus the body holds, and a focus in the head is moved
-    // here.
+    // A fresh link reveals its item. Browser restores the saved viewport on a return visit.
     Control& PageView::showAnchor(const std::wstring_view anchor,
-        const std::optional<float> position)
+        const bool scrollToAnchor)
     {
-        m_pendingPosition = position;
         m_shownAnchor = m_anchors.contains(anchor) ? std::wstring{ anchor } : std::wstring{};
         if (anchor.empty())
             return *this;
@@ -595,18 +588,15 @@ namespace SeeDocs_App::Ui
         }
         if (isFocused())
             item.trySetFocus();
-        if (!position.has_value())
+        if (scrollToAnchor)
             item.scrollIntoViewOnAlign();
         return item;
     }
 
-    float PageView::viewPosition() const
+    Control* PageView::anchorControl() const
     {
-        const float scrolled = m_pageBox.vScrollBar().positionTarget();
-        const Anchors::const_iterator found = m_anchors.find(m_shownAnchor);
-        if (found == m_anchors.end() || !found->second.control)
-            return scaler().unScale(scrolled);
-        return scaler().unScale(topInBody(*found->second.control) - scrolled);
+        const auto found = m_anchors.find(m_shownAnchor);
+        return found == m_anchors.end() ? nullptr : found->second.control;
     }
 
     // A match whose section was shut since stands hidden, and is passed over.
@@ -663,7 +653,6 @@ namespace SeeDocs_App::Ui
         m_branchRows.clear();
         m_firstRow = nullptr;
         m_anchoredRow = nullptr;
-        m_pendingPosition.reset();
         m_shownAnchor.clear();
         m_newFootnotes.clear();
         m_footnoteCount = 0;
@@ -897,6 +886,7 @@ namespace SeeDocs_App::Ui
         BranchRow& branchRow = found->second;
         branchRow.control = &row;
         branchRow.node = node;
+        m_owner.identifyHistoryControl(row, branchRow.anchor);
         m_anchorsOf.insert_or_assign(&row, branchRow.anchor);
         const Anchors::iterator anchored = m_anchors.find(branchRow.anchor);
         if (anchored != m_anchors.end())
@@ -1329,6 +1319,7 @@ namespace SeeDocs_App::Ui
         if (name.empty())
             return;
         const std::wstring anchor = freeAnchor(std::move(name), owner);
+        m_owner.identifyHistoryControl(*item.control, anchor);
         m_anchorsOf.insert_or_assign(item.control, anchor);
         m_anchors.insert_or_assign(anchor, item);
     }
@@ -1365,13 +1356,6 @@ namespace SeeDocs_App::Ui
                 return item;
         }
         return nullptr;
-    }
-
-    // The body stands in the box at its slot's top less the scroll, so the difference of the two
-    // tops is the item's place in the content, however far the page is scrolled.
-    float PageView::topInBody(const Control& item) const
-    {
-        return item.boundsInForm().top - m_pageBox.body().boundsInForm().top;
     }
 
     void PageView::reportAnchor()
