@@ -9,6 +9,7 @@ import ClaFi.Documents.List;
 
 import ClaFi.Browser.Control;
 import ClaFi.Controls.Button;
+import ClaFi.Controls.Grids;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Stack;
 
@@ -29,8 +30,16 @@ namespace PascalScripts_App
 {
     namespace
     {
+        enum class HitColumn
+        {
+            Preview,
+            File,
+            Line,
+            Column
+        };
+
         [[nodiscard]] Text hitPreview(const std::wstring_view source, const TextRange range,
-            const std::size_t line, const std::size_t column)
+            const bool inName)
         {
             constexpr std::size_t k_contextLength = 36;
             const std::size_t start = range.start - std::min(range.start, k_contextLength);
@@ -59,8 +68,10 @@ namespace PascalScripts_App
                 after = after.substr(0, lastSpace);
             }
             Text preview{};
-            preview << ColoredText{ InkGrade::Muted,
-                line ? std::format(L"{}:{}  ", line, column) : std::wstring{ L"File name  " } };
+            if (inName)
+            {
+                preview << ColoredText{ InkGrade::Muted, L"File name  " };
+            }
             if (clippedStart)
             {
                 preview << L"\u2026";
@@ -106,9 +117,12 @@ namespace PascalScripts_App
 
     void ScriptSearchPage::focusHit()
     {
-        if (m_firstShown && !m_buttons.empty())
+        if (!m_hitRows.empty())
         {
-            m_buttons[m_currentHit - *m_firstShown]->setFocus();
+            Grids::Row& row = *m_hitRows[m_currentHit - *m_firstShown];
+            row.reveal(m_scroll);
+            row.setFocus();
+            row.scrollIntoViewOnAlign();
         }
     }
 
@@ -169,7 +183,6 @@ namespace PascalScripts_App
 
     void ScriptSearchPage::showHits(const std::size_t current)
     {
-        const std::size_t previous = m_currentHit;
         m_currentHit = current;
         if (!m_finished)
         {
@@ -179,11 +192,11 @@ namespace PascalScripts_App
         m_currentHit = total ? std::min(current, total - 1) : 0;
         const std::size_t first = m_currentHit / k_hitsPerPage * k_hitsPerPage;
         const std::size_t end = std::min(first + k_hitsPerPage, total);
+        const bool focusInResults = m_results.containsNested(Input::focusDelegate());
         if (m_firstShown != first)
         {
             m_firstShown = first;
-            m_buttons.clear();
-            m_rows.clearControls();
+            buildHitPage(first, end);
             Text status{ BoldText{ pageData().displayTitle() }, L"   " };
             if (total > k_hitsPerPage)
             {
@@ -201,47 +214,100 @@ namespace PascalScripts_App
             m_status.invalidateFormAlign();
             m_previous.setVisible(first != 0);
             m_next.setVisible(end < total);
-            std::optional<std::size_t> lastFile{};
-            for (std::size_t i = first; i < end; ++i)
-            {
-                const Match& match = m_matches[i];
-                const ScriptFile& file = m_files[match.fileIndex];
-                if (lastFile != match.fileIndex)
-                {
-                    Text caption{};
-                    if (pageData().parent && !pageData().parent->parent)
-                    {
-                        caption << file.folder->name() << L" / ";
-                    }
-                    caption << file.name;
-                    m_rows.add<Label>(Text{ BoldText{ caption } }, Padding{ 4.0f, 6.0f });
-                    lastFile = match.fileIndex;
-                }
-                Button& row = m_rows.add<Button>(UiElement::ToolButton,
-                    ShowSelectionOnSurface::Yes, HorizontalAlign::Fill,
-                    hitPreview(match.line ? file.contents : file.name, match.range,
-                        match.line, match.column), HorizontalTextAnchor::Left);
-                row.onClick([this, i](ClickEvent& event) {
-                    openMatch(i, event.modifiers);
-                });
-                row.onGetState([this, i](GetStateEvent& event) {
-                    event.state.selected = m_currentHit == i;
-                });
-                m_buttons.push_back(&row);
-            }
             m_scroll.scrollToBegin();
-        }
-        else if (previous >= first && previous < end)
-        {
-            m_buttons[previous - first]->invalidateState();
         }
         if (total)
         {
-            Button& row = *m_buttons[m_currentHit - first];
-            row.invalidateState();
+            Grids::Row& row = *m_hitRows[m_currentHit - first];
+            row.reveal(m_scroll);
+            Grids::Grid& grid = row.descriptor().owner();
+            if (grid.descriptor().selectedRow() != &row)
+            {
+                grid.selectCell(row, &grid.columnByTag(Tag{ HitColumn::Preview }));
+            }
+            if (focusInResults)
+            {
+                row.setFocus();
+            }
             row.scrollIntoViewOnAlign();
         }
         m_selectionChanged();
+    }
+
+    void ScriptSearchPage::buildHitPage(const std::size_t first, const std::size_t end)
+    {
+        m_hitRows.clear();
+        m_results.clearControls();
+        if (first == end)
+        {
+            return;
+        }
+
+        Grids::Grid& grid = m_results.add<Grids::Grid>(UiElement::Grid, Grids::ViewMode::Tree,
+            Grids::GridLines::None, HorizontalAlign::Fill);
+        grid.columns().add(Tag{ HitColumn::Preview }, L"Match", Grids::ColumnWidthMode::Fill,
+            Grids::MaxLines{ 1 }, EditorMode::None);
+        grid.columns().add(Tag{ HitColumn::File }, L"File", Grids::MaxLines{ 1 }, EditorMode::None);
+        grid.columns().add(Tag{ HitColumn::Line }, L"Line", TextAlign::Right, EditorMode::None);
+        grid.columns().add(Tag{ HitColumn::Column }, L"Column", TextAlign::Right, EditorMode::None);
+        grid.addHeader();
+
+        const ScriptFile* lastFile{};
+        Grids::RowExpander* folderBranch{};
+        Grids::RowExpander* fileBranch{};
+        for (std::size_t i = first; i < end; ++i)
+        {
+            const Match& match = m_matches[i];
+            const ScriptFile& file = m_files[match.fileIndex];
+            if (!lastFile || lastFile->folder != file.folder)
+            {
+                folderBranch = &grid.addExpander(HeaderText{ BoldText{ file.folder->name() } });
+            }
+            if (lastFile != &file)
+            {
+                fileBranch = &folderBranch->body().addExpander(HeaderText{ BoldText{ file.name } });
+                lastFile = &file;
+            }
+
+            Grids::Row& row = fileBranch->body().addRow();
+            const std::wstring& source = match.line ? file.contents : file.name;
+            row.onGetCellText([&file, &match, preview = hitPreview(source, match.range, !match.line)]
+                (Grids::GetCellTextEvent& event) {
+                switch (event.column().tag().get<HitColumn>())
+                {
+                    case HitColumn::Preview:
+                        event.text() << preview;
+                        break;
+                    case HitColumn::File:
+                        event.text() << file.name;
+                        break;
+                    case HitColumn::Line:
+                        if (match.line)
+                            event.text() << match.line;
+                        break;
+                    case HitColumn::Column:
+                        if (match.line)
+                            event.text() << match.column;
+                        break;
+                }
+            });
+            row.onClick([this, i](ClickEvent& event) {
+                openMatch(i, event.modifiers);
+            });
+            m_hitRows.push_back(&row);
+        }
+        grid.onSelectedCellChange([this, first](Grids::SelectedCellChangeEvent& event) {
+            const auto row = std::ranges::find(m_hitRows, event.grid().descriptor().selectedRow());
+            if (row != m_hitRows.end())
+            {
+                const std::size_t index = first + static_cast<std::size_t>(row - m_hitRows.begin());
+                if (m_currentHit != index)
+                {
+                    m_currentHit = index;
+                    m_selectionChanged();
+                }
+            }
+        });
     }
 
     void ScriptSearchPage::openMatch(const std::size_t index, const KeyModifiers modifiers)

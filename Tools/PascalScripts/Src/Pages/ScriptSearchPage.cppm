@@ -6,6 +6,7 @@ import ClaFi.Documents.List;
 import ClaFi.Browser.Control;
 import ClaFi.Browser.PageData;
 import ClaFi.Controls.Button;
+import ClaFi.Controls.Grids;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
@@ -52,18 +53,12 @@ namespace PascalScripts_App
             std::size_t line;   // zero for hits in the file name
             std::size_t column;
         };
-
-        class Rows : public StackPanel
-        {
-        public:
-            using StackPanel::StackPanel;
-            using StackPanel::clearControls;
-        };
     private:
         void searchBatch();
         void searchFile(std::size_t fileIndex);
         void collectHits(std::size_t fileIndex, std::wstring_view source, bool inName);
         void showHits(std::size_t current);
+        void buildHitPage(std::size_t first, std::size_t end);
         void openMatch(std::size_t index, KeyModifiers);
     private:
         static constexpr std::size_t k_hitsPerPage = 100;
@@ -80,9 +75,8 @@ namespace PascalScripts_App
         Button& m_previous{ toolBar().add<Button>(L"Previous hits") };
         Button& m_next{ toolBar().add<Button>(L"Next hits") };
         ScrollBox& m_scroll{ createBody<ScrollBox>(ScrollBars::Vertical) };
-        Rows& m_rows{ m_scroll.createBody<Rows>(Orientation::Vertical, Padding{ 12.0f },
-            Spacing{ 2.0f }) };
-        std::vector<Button*> m_buttons{};
+        StackPanel& m_results{ m_scroll.createBody<StackPanel>(Orientation::Vertical, Padding{ 12.0f }) };
+        std::vector<Grids::Row*> m_hitRows{};
         std::function<void()> m_selectionChanged{};
         UiTimer m_searchTimer{};
     };

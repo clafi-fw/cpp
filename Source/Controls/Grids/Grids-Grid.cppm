@@ -33,6 +33,7 @@ namespace ClaFi::Controls::Grids
     public:
         template<typename... Args>
         Grid(const CreateParams& params, Args&&... args);
+        ~Grid() override;
     public:
         EventConnection onCellContent(auto&& callback) {
             return connectEvent<CellContentEvent>(std::forward<decltype(callback)>(callback));

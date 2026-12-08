@@ -10,6 +10,13 @@ namespace ClaFi::Controls::Grids
 {
     // Grid
 
+    Grid::~Grid()
+    {
+        // Rows release their highlights through the descriptor as they are destroyed.
+        releaseChildren();
+        clearControls();
+    }
+
     // **The application has first refusal**, and a handler that stops the event - a row's own
     // menu, a link's - has replaced the menu outright. Stopped here before the menu runs, so
     // nothing above raises a second menu behind it. The menu stands on the control it was asked

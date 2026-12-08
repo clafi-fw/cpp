@@ -71,6 +71,7 @@ namespace ClaFi::Controls::Grids
     GridDescriptor::GridDescriptor(Grid& owner, ViewMode viewMode, GridLines gridLines)
         :
         m_owner{ owner },
+        m_cellAnimator{ owner.animator() },
         m_viewMode{ viewMode },
         m_gridLines{ gridLines },
         m_designCellMetrics{ m_owner.styleMetrics(UiElement::GridCell) },
@@ -80,13 +81,10 @@ namespace ClaFi::Controls::Grids
     {
     }
 
-    // The fades run under the cells of the two rings, not under a control, so Control's teardown
-    // does not reach them; they are stopped here, while the grid can still name its controller.
     GridDescriptor::~GridDescriptor()
     {
-        AnimationController* animator = m_owner.animator();
-        m_hoverChannel.stopAll(animator);
-        m_selectChannel.stopAll(animator);
+        m_hoverChannel.stopAll(m_cellAnimator);
+        m_selectChannel.stopAll(m_cellAnimator);
     }
 
     void GridDescriptor::setViewMode(const ViewMode value)
@@ -259,7 +257,7 @@ namespace ClaFi::Controls::Grids
     {
         for (HighlightChannel* hl : { &m_hoverChannel, &m_selectChannel })
         {
-            hl->forgetRow(m_owner.animator(), row);
+            hl->forgetRow(m_cellAnimator, row);
         }
         // A row built later at this address is a different row, and no press has landed on it.
         if (m_press.row == row)
@@ -275,7 +273,7 @@ namespace ClaFi::Controls::Grids
             if (!cell.vacant() && !cell.is(row, column))
                 animateCell(hl, cell, 0.0f);
         if (row && column)
-            animateCell(hl, hl.acquireCellHighlight(m_owner.animator(), *row, *column), 1.0f);
+            animateCell(hl, hl.acquireCellHighlight(m_cellAnimator, *row, *column), 1.0f);
         return true;
     }
 

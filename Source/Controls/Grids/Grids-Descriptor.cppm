@@ -65,8 +65,6 @@ namespace ClaFi::Controls::Grids
         // Mutable: a channel names the row so that it can move that row's state when the
         // selection leaves it - see GridBase::selectedRowChanged. It does not own the row.
         Control* row() const { return m_row; }
-        // The controller is the grid's to name - null while the grid stands in no form, where
-        // nothing of these cells can be running.
         void forgetRow(AnimationController*, const Control*);
         void stopAll(AnimationController*); // every fade this channel has running
         const Column* column() const { return m_column; }
@@ -184,6 +182,8 @@ namespace ClaFi::Controls::Grids
         static constexpr std::size_t k_maxHoverHighlights{ 16 };
         static constexpr std::size_t k_maxSelectHighlights{ 8 };   // current + a few fading-out
         Grid& m_owner;
+        // The application's controller stays alive while a page detaches and destroys its grid.
+        AnimationController* const m_cellAnimator;
         ViewMode m_viewMode;
         GridLines m_gridLines;
         // No editor: the one row holding a cell of the root is the new-item row, a command.
