@@ -53,6 +53,7 @@ namespace PascalScripts_App
             TextRange range;
             std::size_t line;   // zero for hits in the file name
             std::size_t column;
+            std::size_t lineEnd;
         };
     private:
         void searchBatch();

@@ -1388,6 +1388,9 @@ blueprint, which is useful when one row requires something the blueprint does no
 <tr><td><code>row.controlAtColumnAs&lt;T&gt;(column)</code></td><td><code>T&amp;</code>, unchecked</td></tr>
 </table>
 
+<p>A custom row overriding <code>paintCell</code> can call <code>cellTextBounds(column, innerRect)</code>
+to get the text area after cell padding and tree indentation.</p>
+
 <p>Without a blueprint, two grid events determine which cells exist and what text they
 contain:</p>
 

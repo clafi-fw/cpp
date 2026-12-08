@@ -15,7 +15,11 @@ import ClaFi.Controls.Stack;
 
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.TextEngine;
+import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -43,51 +47,140 @@ namespace PascalScripts_App
             return HeaderText{ BoldText{ std::format(L"{} ({})", name, matchCount) } };
         }
 
-        [[nodiscard]] Text hitPreview(const std::wstring_view source, const TextRange range,
-            const bool inName)
+        class MatchRow : public Grids::Row
         {
-            constexpr std::size_t k_contextLength = 36;
-            const std::size_t start = range.start - std::min(range.start, k_contextLength);
-            std::wstring_view before = source.substr(start, range.start - start);
-            std::wstring_view after = source.substr(range.end(), k_contextLength);
-            const std::size_t newline = before.find_last_of(L"\r\n");
-            const bool clippedStart = start > 0 && newline == before.npos
-                && source[start - 1] != L'\n';
-            const std::size_t firstSpace = before.find_first_of(L" \t");
-            if (newline != before.npos)
+        public:
+            MatchRow(const CreateParams&, Grids::GridDescriptor&, std::wstring_view lineText,
+                TextRange hit, std::wstring_view fileName, std::size_t lineNumber, std::size_t columnNumber);
+        protected:
+            ScaledSize calculateCellContent(const FormContext&, const Grids::ScaledCellMetrics&,
+                const Grids::Column&, float availableWidth) override;
+            void paintCell(PaintEvent&, const FloatRect&, const Grids::Column&) override;
+        private:
+            ScaledSize measureLine(const FormContext&, const Grids::Column&);
+        private:
+            Text m_preview{};
+            TextRange m_hit{};
+            TextLayout m_layout{};
+            std::uint64_t m_layoutGeneration{};
+        };
+
+        MatchRow::MatchRow(const CreateParams& params, Grids::GridDescriptor& descriptor,
+            const std::wstring_view lineText, const TextRange hit, const std::wstring_view fileName,
+            const std::size_t lineNumber, const std::size_t columnNumber)
+            :
+            Row{ params, descriptor },
+            m_hit{ hit }
+        {
+            if (lineNumber == 0)
             {
-                before.remove_prefix(newline + 1);
+                constexpr std::wstring_view k_fileNamePrefix = L"File name  ";
+                m_preview << ColoredText{ InkGrade::Muted, k_fileNamePrefix };
+                m_hit.start += k_fileNamePrefix.size();
             }
-            else if (clippedStart && !std::iswspace(source[start - 1]) && firstSpace != before.npos)
+            m_preview << lineText.substr(0, hit.start) << BoldText{ ColoredText{ InkWell::spotInk(),
+                lineText.substr(hit.start, hit.length) } } << lineText.substr(hit.end());
+            m_layout.setText(m_preview);
+            m_layout.setWrap(false);
+
+            onGetCellText([this, fileName, lineNumber, columnNumber]
+                (Grids::GetCellTextEvent& event) {
+                switch (event.column().tag().get<HitColumn>())
+                {
+                    case HitColumn::Preview:
+                        event.text() << m_preview;
+                        break;
+                    case HitColumn::File:
+                        event.text() << fileName;
+                        break;
+                    case HitColumn::Line:
+                        if (lineNumber)
+                            event.text() << lineNumber;
+                        break;
+                    case HitColumn::Column:
+                        if (lineNumber)
+                            event.text() << columnNumber;
+                        break;
+                }
+            });
+        }
+
+        ScaledSize MatchRow::calculateCellContent(const FormContext& context,
+            const Grids::ScaledCellMetrics& metrics, const Grids::Column& column,
+            const float availableWidth)
+        {
+            if (column.tag() != Tag{ HitColumn::Preview })
+                return Row::calculateCellContent(context, metrics, column, availableWidth);
+
+            // The Match column takes the space left by the file and coordinates.
+            return { 0.0f, measureLine(context, column).y };
+        }
+
+        void MatchRow::paintCell(PaintEvent& event, const FloatRect& innerRect,
+            const Grids::Column& column)
+        {
+            if (column.tag() != Tag{ HitColumn::Preview })
             {
-                before.remove_prefix(firstSpace);
+                Row::paintCell(event, innerRect, column);
+                return;
             }
-            const bool clippedEnd = range.end() + after.size() < source.size()
-                && after.find_first_of(L"\r\n") == after.npos
-                && source[range.end() + after.size()] != L'\n';
-            after = after.substr(0, after.find_first_of(L"\r\n"));
-            const std::size_t lastSpace = after.find_last_of(L" \t");
-            if (clippedEnd && !std::iswspace(source[range.end() + after.size()])
-                && lastSpace != after.npos)
+            const FloatRect bounds = cellTextBounds(column, innerRect);
+            if (bounds.empty())
+                return;
+
+            const ScaledSize size = measureLine(event.formContext(), column);
+            const float width = bounds.width();
+            const float overrun = std::max(0.0f, size.x - width);
+            const float fadeWidth = std::min(event.scaleF(k_lineFadeWidth), width * 0.25f);
+            float offset = 0.0f;
+            float leftFade = 0.0f;
+            float rightFade = lineFadeSpan(overrun, fadeWidth);
+            if (overrun > 0.0f)
             {
-                after = after.substr(0, lastSpace);
+                const float start = m_layout.getCaretRect({ m_hit.start, false }).left;
+                const float end = m_layout.getCaretRect({ m_hit.end(), true }).left;
+                const auto [left, right] = std::minmax(start, end);
+                if (right > width - rightFade)
+                {
+                    // Leave context at either edge when the hit fits. A longer hit opens at its start.
+                    const float margin = std::min(fadeWidth, std::max(0.0f, width - (right - left)) * 0.5f);
+                    offset = std::clamp(right + margin - width, 0.0f,
+                        std::min(overrun, std::max(0.0f, left - margin)));
+                    leftFade = lineFadeSpan(offset, fadeWidth);
+                    rightFade = lineFadeSpan(overrun - offset, fadeWidth);
+                    if (right - left < width)
+                    {
+                        leftFade = std::min(leftFade, left - offset);
+                        rightFade = std::min(rightFade, std::max(0.0f, width + offset - right));
+                    }
+                }
             }
-            Text preview{};
-            if (inName)
+            FloatPoint origin = anchoredOrigin(bounds, size,
+                { column.verticalTextAnchor(), HorizontalTextAnchor::None });
+            origin.x -= offset;
+            m_layout.setBoundsAndScale({ std::ceil(size.x), std::ceil(size.y) }, event.scaleFactor());
+            event.canvas().pushClip(bounds);
+            m_layout.draw(event.controlContext(), origin);
+            event.canvas().popClip();
+
+            const Color surface = event.surfaceHsl().toColor();
+            if (leftFade > 0.0f)
+                event.canvas().fadeEdge(bounds, CornerRadii::Square(), RectSide::Left, leftFade, surface);
+            if (rightFade > 0.0f)
+                event.canvas().fadeEdge(bounds, CornerRadii::Square(), RectSide::Right, rightFade, surface);
+        }
+
+        ScaledSize MatchRow::measureLine(const FormContext& context, const Grids::Column& column)
+        {
+            const std::uint64_t generation = textEngine().layoutGeneration();
+            if (m_layoutGeneration != generation)
             {
-                preview << ColoredText{ InkGrade::Muted, L"File name  " };
+                m_layout.invalidate();
+                m_layoutGeneration = generation;
             }
-            if (clippedStart)
-            {
-                preview << L"\u2026";
-            }
-            preview << before << BoldText{ ColoredText{ InkWell::spotInk(),
-                source.substr(range.start, range.length) } } << after;
-            if (clippedEnd)
-            {
-                preview << L"\u2026";
-            }
-            return preview;
+            m_layout.setFormat(&cellTextFormat(column));
+            m_layout.setBoundsAndScale({ k_maxFloat, k_maxFloat }, context.scaleFactor());
+            return m_layout.calculatedDimensions();
         }
     }
 
@@ -185,7 +278,8 @@ namespace PascalScripts_App
                 lineStart = newline + 1;
                 newline = source.find(L'\n', lineStart);
             }
-            m_matches.push_back({ fileIndex, range, inName ? 0 : line, range.start - lineStart + 1 });
+            m_matches.push_back({ fileIndex, range, inName ? 0 : line, range.start - lineStart + 1,
+                std::min(newline, source.size()) });
         }
     }
 
@@ -278,28 +372,18 @@ namespace PascalScripts_App
                 lastFile = &file;
             }
 
-            Grids::Row& row = fileBranch->body().addRow();
-            const std::wstring& source = match.line ? file.contents : file.name;
-            row.onGetCellText([&file, &match, preview = hitPreview(source, match.range, !match.line)]
-                (Grids::GetCellTextEvent& event) {
-                switch (event.column().tag().get<HitColumn>())
-                {
-                    case HitColumn::Preview:
-                        event.text() << preview;
-                        break;
-                    case HitColumn::File:
-                        event.text() << file.name;
-                        break;
-                    case HitColumn::Line:
-                        if (match.line)
-                            event.text() << match.line;
-                        break;
-                    case HitColumn::Column:
-                        if (match.line)
-                            event.text() << match.column;
-                        break;
-                }
-            });
+            const std::wstring_view source = match.line ? file.contents : file.name;
+            const std::size_t lineStart = match.range.start - (match.column - 1);
+            std::wstring_view lineText = source.substr(lineStart, match.lineEnd - lineStart);
+            if (match.line)
+            {
+                trim(lineText);
+            }
+            const std::size_t previewStart = static_cast<std::size_t>(lineText.data() - source.data());
+            TextRange hit = match.range.overlap({ previewStart, lineText.size() });
+            hit.start = hit.length ? hit.start - previewStart : 0;
+            Grids::Row& row = fileBranch->body().add<MatchRow>(lineText, hit, file.name,
+                match.line, match.column);
             row.onClick([this, i](ClickEvent& event) {
                 openMatch(i, event.modifiers);
             });

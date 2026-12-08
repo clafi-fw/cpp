@@ -137,6 +137,8 @@ namespace ClaFi::Controls::Grids
         // Answers with the reason the value was not taken, empty when it was. The editor is
         // still open while this runs, so a reason reaches the user and the edit survives.
         virtual std::wstring acceptCellText(const Column&, const Text&);
+        // The text box inside a painted cell, including its padding and tree inset.
+        [[nodiscard]] FloatRect cellTextBounds(const Column&, const FloatRect& innerRect) const;
         virtual void paintCell(PaintEvent&, const FloatRect& cellRect, const Column&);
         // **No row paints its own rect.** A row's surface reaches the screen through its cells,
         // which paintOneCell fills from it unconditionally - so a rect fill on top of that is the
@@ -262,7 +264,6 @@ namespace ClaFi::Controls::Grids
         // Where this row's cell in that column is, in form space; empty for a column this row
         // holds no cell in.
         [[nodiscard]] FloatRect cellRectInForm(const Column&) const;
-        [[nodiscard]] FloatRect cellTextBounds(const Column&, const FloatRect& innerRect) const;
         // The link under the point in this row's cell in that column; nothing where none stands.
         [[nodiscard]] std::optional<CellLink> linkAt(const Column&, PointInForm);
         // The first link in the selected cell's text while this row holds the cell, or nothing.
