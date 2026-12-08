@@ -7,6 +7,8 @@ import ClaFi.Documents.List;
 import ClaFi.Documents.Page;
 import ClaFi.Documents.Utils;
 
+import ClaFi.App.Settings;
+
 import ClaFi.Browser.Consts;
 import ClaFi.Browser.Control;
 import ClaFi.Browser.PageData;
@@ -674,6 +676,10 @@ namespace ClaFi::Documents
 
     void DocumentsBrowserBase::editStorage(Control& owner, DocumentsFolder* storage)
     {
+        if (!storage && !appContext().configFolderExists() && !allowSettingsStorage(owner))
+        {
+            return;
+        }
         const std::filesystem::path path = storage ? storage->directory() : std::filesystem::path{};
         const auto edited = std::ranges::find_if(m_storages, [storage](const StorageEntry& entry) {
             return entry.folder.get() == storage;
