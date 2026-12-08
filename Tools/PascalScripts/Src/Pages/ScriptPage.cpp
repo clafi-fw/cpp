@@ -1,6 +1,7 @@
 module PascalScripts_App.ScriptPage;
 
 import ClaFi.Documents.Page;
+import ClaFi.Browser.Control;
 
 import ClaFi.Controls.CodeBox;
 import ClaFi.Controls.SearchBox;
@@ -16,6 +17,8 @@ import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Url;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -55,6 +58,26 @@ namespace PascalScripts_App
 
     void ScriptPage::connectSearchActions()
     {
+        onShowAnchor([this](Browser::ShowAnchorEvent& event) {
+            const std::wstring_view anchor = event.url.fragment();
+            const std::size_t separator = anchor.find(L':');
+            if (separator == anchor.npos || separator + 1 == anchor.size())
+            {
+                return;
+            }
+            const std::string offset = toUtf8(anchor.substr(0, separator));
+            std::size_t position{};
+            const char* end = offset.data() + offset.size();
+            const auto parsed = std::from_chars(offset.data(), end, position);
+            if (parsed.ec != std::errc{} || parsed.ptr != end)
+            {
+                return;
+            }
+            m_search.setSearchText(anchor.substr(separator + 1));
+            m_box.setCaretPos(position);
+            m_found.stepFrom(m_box);
+            writeSearchResult();
+        });
         onGetActionState([this](GetActionStateEvent& event) {
             if (&event.action == &StdActions::find)
                 event.claim({});

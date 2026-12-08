@@ -109,13 +109,15 @@ namespace ClaFi::Controls
             // None under the last line, which nothing follows.
             showDivider(i, i + 1 < count && lines[i].dividerBelow);
         }
-        Control* row = nullptr;
-        if (current.has_value() && *current < count)
-            row = m_rows[*current];
-        setCurrentRow(row);
+        selectLine(current);
         // The lines are read as the rows are laid out, and a place may read another line now.
         invalidateFormAlign();
         invalidate();
+    }
+
+    void DropListStack::selectLine(const std::optional<std::size_t> line)
+    {
+        setCurrentRow(line && *line < m_list.lines().size() ? m_rows[*line] : nullptr);
     }
 
     // **Measured, not assumed**: a row is as tall as its text and padding make it, which a tool
@@ -295,6 +297,12 @@ namespace ClaFi::Controls
         return Form<DropListBox>::placementTarget();
     }
 
+    bool DropListForm::keepsPopupOpenForClick(const Control& control) const
+    {
+        const Control* anchor = placementTarget();
+        return m_dismissal == DropListDismissal::ByOwner && anchor && anchor->containsNested(control);
+    }
+
     // DropList
 
     DropList::DropList(Control& target, DropListPickFunc pick, const DropListOptions options)
@@ -325,6 +333,14 @@ namespace ClaFi::Controls
         if (!shown())
             return std::nullopt;
         return m_form->content().body().current();
+    }
+
+    void DropList::selectLine(const std::size_t line)
+    {
+        if (shown())
+        {
+            m_form->content().body().selectLine(line);
+        }
     }
 
     // **The anchor holds the target**: the target going down takes the list down, so the control
@@ -377,13 +393,13 @@ namespace ClaFi::Controls
         return true;
     }
 
-    // Down before the owner hears: what it does with the line - a page opened, a text taken - is
-    // done with the list out of the way, and a list it shows again is shown anew. A pick holding
-    // the modifiers the list is kept by leaves it standing, its current line where it was.
     void DropList::pick(const DropListPick& picked)
     {
-        if (!holdsAll(picked.modifiers, m_options.keptBy))
+        if (m_options.dismissal == DropListDismissal::OnPick
+            && !holdsAll(picked.modifiers, m_options.keptBy))
+        {
             hide();
+        }
         if (m_pick)
             m_pick(picked);
     }
@@ -466,6 +482,7 @@ namespace ClaFi::Controls
         // Sized by what is listed, which changes under it as the target asks; and hidden rather
         // than destroyed when nothing is listed, since the next ask may list something again.
         m_form->setAutoFit(AutoFit::Yes);
+        m_form->setDismissal(m_options.dismissal);
         m_form->setCloseAction(CloseAction::Hide);
         m_form->setDropdownClearance(m_options.clearance);
         // The tooltip is placed off the current row's bounds, which the pass that lays the rows out

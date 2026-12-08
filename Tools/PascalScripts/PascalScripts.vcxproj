@@ -223,6 +223,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Src\Pages\ScriptPage.cpp" />
+    <ClCompile Include="Src\Pages\ScriptFolderPage.cpp" />
+    <ClCompile Include="Src\Pages\ScriptFolderPage.cppm" />
     <ClCompile Include="..\..\Showcase\Shared\StarterTheme.cppm" />
     <ClCompile Include="..\..\Showcase\Shared\StarterTheme.cpp" />
     <ClCompile Include="Src\Pages\ScriptPage.cppm" />

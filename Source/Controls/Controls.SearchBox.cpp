@@ -260,7 +260,10 @@ namespace ClaFi::Controls
 
     void SearchBox::step(const SearchRequest value, const KeyModifiers modifiers)
     {
-        m_list.hide();
+        if (listDismissal() == DropListDismissal::OnPick)
+        {
+            m_list.hide();
+        }
         request(value, modifiers);
     }
 

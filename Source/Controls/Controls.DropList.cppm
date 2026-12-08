@@ -42,6 +42,13 @@ namespace ClaFi::Controls
         Leaves    // no line is current, and the keys are the target's own again
     };
 
+    // Who closes the list when a row is picked. See Controls#droplist-pick
+    export enum class DropListDismissal
+    {
+        OnPick,
+        ByOwner
+    };
+
     // How a list stands and is walked, as its owner states it.
     export struct DropListOptions
     {
@@ -50,6 +57,7 @@ namespace ClaFi::Controls
         float clearance{ 2.0f };     // between the anchor and the list
         KeyModifiers keptBy{};       // a pick holding all of these leaves the list up
         UpFromFirst upFromFirst{ UpFromFirst::Stays };
+        DropListDismissal dismissal{ DropListDismissal::OnPick };
     };
 
     export class DropList;
@@ -76,6 +84,7 @@ namespace ClaFi::Controls
         DropListStack(const CreateParams&, DropList&);
         // Shows a row per line of the list, the one given current, and hides the rows past them.
         void showLines(std::optional<std::size_t> current);
+        void selectLine(std::optional<std::size_t> line);
         [[nodiscard]] std::optional<std::size_t> current() const;
         void moveCurrent(ScrollDirection);         // a row on, to the ends - see UpFromFirst
         void moveCurrentByPage(ScrollDirection);   // as many rows as the view holds
@@ -113,10 +122,13 @@ namespace ClaFi::Controls
         using Form<DropListBox>::Form;
     public:
         void setAnchor(const Control* anchor) { m_anchor = anchor; }
+        void setDismissal(DropListDismissal dismissal) { m_dismissal = dismissal; }
     protected:
         [[nodiscard]] const Control* placementTarget() const override;
+        [[nodiscard]] bool keepsPopupOpenForClick(const Control&) const override;
     private:
         const Control* m_anchor{ nullptr };   // the control the list follows; null for the target
+        DropListDismissal m_dismissal{ DropListDismissal::OnPick };
     };
 
     // A list dropped under a control that keeps the focus. See Controls#droplist
@@ -138,6 +150,7 @@ namespace ClaFi::Controls
         void setPlacedFunc(std::function<void()>);
         // The line the keys are on, while the list is up and one is.
         [[nodiscard]] std::optional<std::size_t> current();
+        void selectLine(std::size_t line);
         // Shows the lines off a control holding the target, and follows it.
         void show(DropListLines, std::optional<std::size_t> current, FormPlacement,
             const Control& anchor);
@@ -150,7 +163,7 @@ namespace ClaFi::Controls
         bool moveCurrentByPage(ScrollDirection);
         // Takes the current line as Return does; false where the list is down or no line current.
         bool pickCurrent(KeyModifiers, InputStamp);
-        // Takes the line: the list goes down first, then the owner is told.
+        // Reports the line to the owner. See Controls#droplist-pick
         void pick(const DropListPick&);
     private:
         // What both overloads of show do, the list following the control given, else the target.

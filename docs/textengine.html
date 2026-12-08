@@ -161,6 +161,7 @@
                             <li><a href="#copying-clipboard">The clipboard</a></li>
                         </ul>
                     </li>
+                    <li><a href="#search-results">Search Results</a></li>
                     <li><a href="#codebox-folding">CodeBox Folding</a></li>
                     <li class="has-children">
                         <div class="nav-item-wrapper">
@@ -521,6 +522,14 @@ formatting survives a paste.</p>
 copied text with the copied format, as it was drawn where it was copied. A paste ignores it: the box
 pasted into keeps its own format, so a range copied out of a <code>CodeBox</code> pastes in whatever
 style the destination box lays its text out in.</p>
+
+<h3 id="search-results">Search Results</h3>
+
+<p>Give a <code>SearchBox</code> <code>DropListDismissal::ByOwner</code> to keep its results open
+while the user refines a query or presses Previous or Next. Call <code>showList</code> with the
+new rows when the search finishes. To step through the rows already on screen, read
+<code>currentListLine()</code> and pass the new row index to <code>selectListLine</code>.
+When the user opens a hit, call <code>hideList()</code>.</p>
 
 <h3 id="codebox-folding">CodeBox Folding</h3>
 

@@ -459,6 +459,7 @@ namespace ClaFi
         // Where that control stands, which the placement rect is carried against.
         [[nodiscard]] virtual FloatRect placementTargetBounds(const Control& target) const
             { return target.boundsInForm(); }
+        [[nodiscard]] virtual bool keepsPopupOpenForClick(const Control&) const { return false; }
         void rememberPlacementTarget();
         // Whether the user may size this window and drag it by its title while it is still sized
         // by its content. See Control-Foundation

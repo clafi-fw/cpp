@@ -40,6 +40,12 @@
     <ClCompile Include="Src\Pages\ScriptPage.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Pages\ScriptFolderPage.cpp">
+      <Filter>Src\Pages</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Pages\ScriptFolderPage.cppm">
+      <Filter>Src\Pages</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Pages\ScriptPage.cppm">
       <Filter>Src\Pages</Filter>
     </ClCompile>

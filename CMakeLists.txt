@@ -706,6 +706,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${pascalscripts_dir}/Src/PascalScripts_Main.cpp"
         "${pascalscripts_dir}/Src/PascalScripts_Icon.cpp"
         "${pascalscripts_dir}/Src/PascalScripts_Wayland.cpp"
+        "${pascalscripts_dir}/Src/Pages/ScriptFolderPage.cpp"
         "${pascalscripts_dir}/Src/Pages/ScriptPage.cpp"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Language.cpp"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Scripts.cpp")
@@ -714,6 +715,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${pascalscripts_dir}/Src/PascalScripts_Main.cppm"
         "${pascalscripts_dir}/Src/PascalScripts_Icon.cppm"
         "${pascalscripts_dir}/Src/PascalScripts_Browser.cppm"
+        "${pascalscripts_dir}/Src/Pages/ScriptFolderPage.cppm"
         "${pascalscripts_dir}/Src/Pages/ScriptPage.cppm"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Consts.cppm"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Language.cppm"

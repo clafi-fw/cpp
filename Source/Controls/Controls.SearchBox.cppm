@@ -74,6 +74,8 @@ namespace ClaFi::Controls
         DECLARE_PROPERTY(FormPlacement, listPlacement, FormPlacement::BottomLeft)
         // The modifiers that keep the list up across a pick - Alt, say.
         DECLARE_PROPERTY(KeyModifiers, listKeptBy, KeyModifiers{})
+        // Who closes the results list on a pick or a step. See Controls#searchbox-listdismissal
+        DECLARE_PROPERTY(DropListDismissal, listDismissal, DropListDismissal::OnPick)
     public:
         DECLARE_EVENT(SearchEvent, OnSearch, onSearch) // the user asked the box for something
     public:
@@ -89,6 +91,8 @@ namespace ClaFi::Controls
         void setResult(std::optional<std::size_t> selected, std::size_t count);
         // Drops the lines under the box, the one given current.
         void showList(DropListLines, std::optional<std::size_t> current);
+        [[nodiscard]] std::optional<std::size_t> currentListLine() { return m_list.current(); }
+        void selectListLine(std::size_t line) { m_list.selectLine(line); }
         void hideList() { m_list.hide(); }
         [[nodiscard]] bool listShown() const { return m_list.shown(); }
         // Whether the box has lines to drop, up or down - the last ones its owner gave it.
@@ -158,7 +162,8 @@ namespace ClaFi::Controls
         DropList m_list{
             m_field,
             std::bind_front(&SearchBox::pick, this),
-            DropListOptions{ .keptBy = m_listKeptBy, .upFromFirst = UpFromFirst::Leaves }
+            DropListOptions{ .keptBy = m_listKeptBy, .upFromFirst = UpFromFirst::Leaves,
+                .dismissal = m_listDismissal }
         };
         std::wstring m_countPlace{};   // what the count is taken over; empty for all of it
         std::size_t m_foundCount{ 0 };   // the count setResult was last given
@@ -191,7 +196,8 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(listPlacement),
-        INIT_PROPERTY(listKeptBy)
+        INIT_PROPERTY(listKeptBy),
+        INIT_PROPERTY(listDismissal)
     {
         connectParts();
     }

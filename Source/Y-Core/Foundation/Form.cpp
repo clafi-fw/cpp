@@ -963,24 +963,18 @@ namespace ClaFi
         mouseTick(pt);
         if (Control* firstHotItem = Input::hoveredControl())
         {
-            if (m_activePopup)
-                if (m_activePopup->m_popupTarget != &firstHotItem->popupOwner())
+            if (m_activePopup && m_activePopup->m_popupTarget != &firstHotItem->popupOwner()
+                && !m_activePopup->keepsPopupOpenForClick(*firstHotItem))
+            {
+                closeActivePopup();
+                // A popup can refuse dismissal. Drop both halves of the click in that case
+                // so the control behind it doesn't act on the release.
+                if (m_activePopup)
                 {
-                    closeActivePopup();
-                    // The popup would not go, so the click that would have closed it does
-                    // nothing else either. A click that neither dismisses the popup nor leaves
-                    // the form behind it alone reads as the popup being ignored, and the popup
-                    // is refusing precisely because it has something to say.
-                    //
-                    // **Both halves of the click.** Returning here drops the press; the item the
-                    // press went down on has to go with it, or the button-up finds it under the
-                    // pointer still and fires the click that the press never started.
-                    if (m_activePopup)
-                    {
-                        m_downItem = nullptr;
-                        return;
-                    }
+                    m_downItem = nullptr;
+                    return;
                 }
+            }
             Input::setMouseDown(*this, handled);
             if (handled.propagationStopped)
                 return;
@@ -1010,7 +1004,8 @@ namespace ClaFi
         if (!downItem || hit != downItem)
             return;
 
-        if (m_activePopup && m_activePopup->m_popupTarget == &downItem->popupOwner())
+        if (m_activePopup && m_activePopup->m_popupTarget == &downItem->popupOwner()
+            && !m_activePopup->keepsPopupOpenForClick(*downItem))
         {
             // The second press on the popup's owner, on any part of it, closes the popup
             // and does nothing else.

@@ -51,12 +51,17 @@ namespace PascalScripts_App
         }
     }
 
-    bool ScriptsFolder::readDocument(const std::filesystem::path& path,
-        Dom::DomNodeBase& into) const
+    std::optional<std::wstring> readScriptText(const std::filesystem::path& path)
     {
         const Documents::TextFileFallback fallback = isGrandSmetaMacro(path)
             ? k_legacyMacroEncoding : Documents::TextFileFallback::None;
-        std::optional<std::wstring> text = Documents::readTextFile(path, fallback);
+        return Documents::readTextFile(path, fallback);
+    }
+
+    bool ScriptsFolder::readDocument(const std::filesystem::path& path,
+        Dom::DomNodeBase& into) const
+    {
+        std::optional<std::wstring> text = readScriptText(path);
         const bool read = text.has_value();
         // A file that could not be read leaves the empty script, as the contract says.
         into.set(std::move(text).value_or(std::wstring{}));
