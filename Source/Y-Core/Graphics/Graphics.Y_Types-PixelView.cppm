@@ -63,6 +63,8 @@ namespace ClaFi::Graphics
         inline FloatPoint dimensions() const { return m_bounds.dimensions(); }
         static void fillPixelLine(Color* lineStart, std::size_t lineLength, Color);
         void fill(Color) const;
+        // Draws a round-capped segment in device pixels with a positive radius and the view's clip.
+        void drawShortStroke(FloatPoint start, FloatPoint end, float radius, Color color) const;
         void copyFrom(const PixelView& source) const { drawSurface(source, source.topLeft()); }
         void drawSurface(const PixelView& source, const FloatPoint& destPos) const;
         // The same placement as drawSurface, with each source pixel mixed into what is already

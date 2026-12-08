@@ -3,6 +3,7 @@ module ClaFi.PathArt.SoftHoursScene;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.SceneLayer;
+import ClaFi.Core.Graphics.Cpu_Rasterizer;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -83,14 +84,50 @@ namespace ClaFi::PathArt
             return grain;
         }
 
+        void drawFlecks(const PixelView& view, const PixelPath& grain, const Matrix3x2& toPixels,
+            const float width, const Color color)
+        {
+            const float radius = width * toPixels.getScaleFactor() * 0.5f;
+            if (radius <= 0.0f)
+            {
+                return;
+            }
+            const auto& commands = grain.commands();
+            // brushGrain stores each fleck as a move to its start and a line to its end.
+            for (std::size_t i = 0; i < commands.size(); i += 2)
+            {
+                view.drawShortStroke(toPixels.transform(commands[i].p1),
+                    toPixels.transform(commands[i + 1].p1), radius, color);
+            }
+        }
+
         void drawGrain(const SceneFrame& frame, const FloatRect& visible)
         {
             static const PixelPath fine = brushGrain(12500, 0.75f, 19.1f);
             static const PixelPath coarse = brushGrain(4600, 2.2f, 9.7f);
             const SceneFrame surface = frame.within(Matrix3x2::Translation(visible.topLeft())
                 * Matrix3x2::Scale(visible.width() / k_pictureWidth, visible.height() / k_pictureHeight));
-            strokeShape(surface, fine, SolidColor{ 0x0CE8DAB7 }, 0.78f);
-            strokeShape(surface, coarse, SolidColor{ 0x11816857 }, 0.72f);
+            constexpr Color k_fineColor{ 0x0CE8DAB7 };
+            constexpr Color k_coarseColor{ 0x11816857 };
+            constexpr float k_fineWidth{ 0.78f };
+            constexpr float k_coarseWidth{ 0.72f };
+            // A CPU staging view carries the rectangular clip. The path painter also applies its mask.
+            if (frame.canvas.backend()->type() == BackendType::Cpu && Cpu::g_rasterBuffers.hasActiveClip)
+            {
+                strokeShape(surface, fine, SolidColor{ k_fineColor }, k_fineWidth);
+                strokeShape(surface, coarse, SolidColor{ k_coarseColor }, k_coarseWidth);
+                return;
+            }
+            const FloatRect bounds = frame.toCanvas.mapRect(visible);
+            frame.canvas.stagingDraw(bounds, [&](PixelView view, const Matrix3x2& canvasTransform) {
+                if (view.clippedBounds().empty())
+                {
+                    return;
+                }
+                const Matrix3x2 toPixels = canvasTransform * surface.toCanvas;
+                drawFlecks(view, fine, toPixels, k_fineWidth, k_fineColor);
+                drawFlecks(view, coarse, toPixels, k_coarseWidth, k_coarseColor);
+            });
         }
 
         void drawShore(const SceneFrame& frame, const FloatRect& view, const FloatPoint boardCorner)

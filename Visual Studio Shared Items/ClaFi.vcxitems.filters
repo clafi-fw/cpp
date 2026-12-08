@@ -1633,9 +1633,6 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Graphics\Graphics.Cpu_Painter_RoundedRect.cppm">
       <Filter>Y_Core\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Graphics\Graphics.Cpu_PathPainter.cpp">
-      <Filter>Y_Core\Graphics</Filter>
-    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Graphics\Graphics.Cpu_PathPainter.cppm">
       <Filter>Y_Core\Graphics</Filter>
     </ClCompile>
@@ -1661,6 +1658,9 @@
       <Filter>Y_Core\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Graphics\Graphics.Y_Types-PixelView.cpp">
+      <Filter>Y_Core\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Graphics\Graphics.Y_Types-PixelView.Stroke.cpp">
       <Filter>Y_Core\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Graphics\Graphics.Y_Types-PixelView.cppm">

@@ -1009,6 +1009,11 @@ lines retain the parent's stride.
 To address the first pixel of a clipped row, pass its absolute coordinates to
 <code>scanLineAbs(x, y)</code>.</p>
 
+<p><code>PixelView::drawShortStroke(start, end, radius, color)</code> draws a solid, round-capped
+segment. Both endpoints and the positive radius are in device pixels. The stroke uses the view's
+rectangular clip. On a CPU canvas, <code>drawLine</code> selects this routine for short solid lines
+when the active clip is rectangular.</p>
+
 <p><code>drawSurface</code>, <code>blendSurface</code> and <code>compositeSurface</code> read the
 source's outward-rounded <code>clippedBounds()</code>. The destination position places the top-left
 corner of the source's requested bounds. Each copied pixel keeps its offset from that corner.

@@ -438,6 +438,22 @@ namespace ClaFi::Graphics::Cpu
 
     void CpuBackend::drawLine(FloatPoint pt1, FloatPoint pt2, const Brush& brush, float strokeWidth)
     {
+        if (const auto* solid = std::get_if<SolidColor>(&brush); solid && !g_rasterBuffers.hasActiveClip)
+        {
+            const FloatPoint start = m_transform.transform(pt1);
+            const FloatPoint end = m_transform.transform(pt2);
+            const float width = mapLength(strokeWidth);
+            const float radius = width * 0.5f;
+            // The direct stroke visits its entire bounding box. The path rasterizer narrows each row.
+            constexpr float k_maxShortStrokeExtent{ 32.0f };
+            if (radius > 0.0f && std::abs(end.x - start.x) + width <= k_maxShortStrokeExtent
+                && std::abs(end.y - start.y) + width <= k_maxShortStrokeExtent)
+            {
+                m_activeView.drawShortStroke(start, end, radius, solid->color);
+                return;
+            }
+        }
+
         m_scratchPath.clear();
         m_scratchPath.moveTo(pt1);
         m_scratchPath.lineTo(pt2);

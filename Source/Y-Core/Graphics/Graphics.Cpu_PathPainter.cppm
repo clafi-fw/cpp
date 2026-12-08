@@ -79,7 +79,6 @@ namespace ClaFi::Graphics::Cpu
         void setClipPath(const PixelPath& path, const Matrix3x2* transform = nullptr);
         void clearClip() { m_rasterBuffers.hasActiveClip = false; }
     private:
-        [[nodiscard]] bool drawShortStroke(const PixelPath&, const PathDrawLayer&, const Matrix3x2*);
         FloatRect prepareWorldPointsAndBounds(const BakedPixelPath& path, const Matrix3x2* transform, float padding);
         void prepareEdges(const std::vector<BakedPathPoint>& pts, bool forceClose);
         void addEdge(FloatPoint p1, FloatPoint p2);
