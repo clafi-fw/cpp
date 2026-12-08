@@ -3,6 +3,7 @@ export module ClaFi.PathArt.HighWireScene;
 import ClaFi.PathArt.HighWire.Walker;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneLayer;
+import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.Scene;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.DomEngine;
@@ -117,13 +118,11 @@ namespace ClaFi::PathArt
         void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, const FloatRect& pane, AnimationFrame&);
         void setCityTheme(HighWire::HighWireTheme);
         [[nodiscard]] float followTargetX(const HighWire::Avenue&, AnimationFrame&, float leadDistance);
-        void applyZoomPan(Graphics::Matrix3x2& toCanvas, FloatPoint citySize, FloatPoint panSize,
-            const FloatRect& pane, std::size_t viewIndex, std::optional<FloatPoint> followShift, float margin);
+        void applyZoomPan(SceneFrame& frame, FloatPoint panSize, const FloatRect& pane, std::size_t viewIndex,
+            std::optional<float> followShiftX, float margin, const AnimationFrame&);
         void holdFollowCamera();
         [[nodiscard]] float followReturnShare(std::chrono::steady_clock::time_point now) const;
-        [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& pane,
-            float pixelsPerPanUnit, float preferredPan);
-        [[nodiscard]] float followPanAdjustmentY() const;
+        [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& pane);
         [[nodiscard]] float cameraPaneScale(HighWire::CameraPosition) const;
         [[nodiscard]] float cameraSlideTarget() const;
         void advanceCameraSlide(float seconds);
@@ -148,12 +147,11 @@ namespace ClaFi::PathArt
         std::optional<FollowCamera> m_followCamera{};
         std::optional<SceneTime> m_lastSceneTime{};
         float m_followDragX{};
-        FloatPoint m_followZoomPan{};
+        float m_followDragPanX{};
+        FloatPoint m_followHeightPan{};
         float m_visibleFollowReturnShare{ 1.0f };
-        float m_followPanOffsetY{};
-        std::optional<float> m_followCenterY{};
         FollowAxis m_followCorrectionY{};
-        FollowAxis m_followPanReturnY{};
+        bool m_startFollowFromManualPan{};
         std::optional<std::chrono::steady_clock::time_point> m_resumeFollowAt{};
         std::optional<std::chrono::steady_clock::time_point> m_followReturnStartsAt{};
         std::array<SwayPhase, 2> m_swayPhases{};

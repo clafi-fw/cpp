@@ -312,19 +312,18 @@ scene.wearTheme(themeIndex);</code></pre>
             Check <strong>Follow her</strong> beneath the camera buttons to pan with the tightrope walker.
             It follows her in <strong>She</strong> and in the rooftop pane of <strong>Both</strong>.
             At maximum zoom the camera aims to leave 69% of the view ahead of her and 31% behind her.
-            During a turn-step-turn feint, the camera holds its position while she steps back and turns forward again.
+            During a turn-step-turn feint, the camera holds its horizontal position while she steps back and turns forward again.
             Spins and backward steps also keep the lead on the same side. When she turns to start
             the return crossing, the camera eases the lead to the other side. It accelerates from rest and slows
             as it approaches the new framing. Zooming out slows the response and shortens the pan.
-            At the widest zoom, the camera holds its framing as she walks and turns. You can still drag to turn it.
+            At the widest zoom, the camera holds its horizontal position as she walks and turns. You can still drag to turn it.
             Grabbing either pane pauses its sway and tracking at the pose on screen. Only the drag moves
             that camera until release. The other pane can keep moving. Drag the rooftop view to choose
             its height. When you release the rooftop view, tracking pauses for three seconds.
-            The camera then eases back to its horizontal lead over three seconds
-            and keeps your vertical pan while her whole figure fits in the pane. If her head or feet
-            would be clipped, the camera eases toward her vertical center according to the zoom.
-            It holds that height through individual steps and returns to your chosen pan once her head and feet
-            are clear of the edges there.
+            The camera then eases back to its horizontal lead over three seconds.
+            Turning on <strong>Follow her</strong> keeps the height you see, even when her head or feet
+            are close to an edge. If her head or feet cross the edge of the rooftop pane, the camera
+            moves vertically until she fits and holds that height.
             Clear <strong>Follow her</strong> to stop tracking. The rooftop camera keeps its current
             framing, and you can drag or zoom from there.
             You can also switch cameras with the button at the upper left of the canvas. The street view
@@ -349,7 +348,7 @@ scene.wearTheme(themeIndex);</code></pre>
             framings the next time it opens. The <code>High Wire</code> settings store each camera's
             <code>AimX</code>, <code>AimY</code>, <code>Zoom</code>, <code>ZoomPanX</code>, and
             <code>ZoomPanY</code> in its own section. <code>RooftopCamera</code> holds the framing for
-            <strong>She</strong> along with <code>FollowWalker</code> and <code>FollowPanOffsetY</code>.
+            <strong>She</strong> along with <code>FollowWalker</code>.
             <code>StreetCamera</code> holds the framing for <strong>They</strong>.
             In the <strong>Camera sway</strong> row below the divider, choose Off for a steady view
             or Low, Medium, or High for increasing camera

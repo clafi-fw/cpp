@@ -269,7 +269,6 @@ namespace ClaFi::PathArt
         LayerView layerView{};
         bool holdFollow{};
         float followFrameShare{ 1.0f };
-        bool holdFeintFraming{};
 
         [[nodiscard]] const StreetCrowd& crowdFor(Canvas&, const FloatRect& bounds, HighWireTheme);
     };
@@ -340,7 +339,7 @@ namespace ClaFi::PathArt
         player->m_cameraSway = m_cameraSway;
         player->m_cameraFramings = m_cameraFramings;
         player->m_followWalker = m_followWalker;
-        player->m_followPanOffsetY = m_followPanOffsetY;
+        player->m_followHeightPan = m_cameraFramings.front().zoomPan;
         player->setCameraView(m_cameraPosition, m_splitView);
         return { moments, std::move(player) };
     }
@@ -458,7 +457,7 @@ namespace ClaFi::PathArt
             }
             else
             {
-                m_followReturnStartsAt = *m_resumeFollowAt;
+                m_startFollowFromManualPan = true;
                 if (m_lastCameraFrame && *m_lastCameraFrame < *m_resumeFollowAt)
                 {
                     animation.followFrameShare = std::chrono::duration<float>(now - *m_resumeFollowAt)
@@ -563,17 +562,21 @@ namespace ClaFi::PathArt
         const bool followsWalker = !streetView && m_followWalker;
         if (followsWalker)
         {
+            if (m_startFollowFromManualPan && !animation.holdFollow)
+            {
+                m_followReturnStartsAt = animation.drawnAt;
+            }
             m_visibleFollowReturnShare = followReturnShare(animation.drawnAt);
-            framing.aim.x = m_followDragX * m_visibleFollowReturnShare;
         }
         const FloatPoint center{ view.width * .5f, view.height * .5f };
         const FloatPoint panSize = zoomPanSize(wide, city.position);
+        const Matrix3x2 turn = cameraTurn(framing.aim, bounds);
         SceneFrame frame = view.within(Matrix3x2::Translation(center)
-            * Matrix3x2::Scale(framing.zoom) * cameraTurn(framing.aim, bounds)
+            * Matrix3x2::Scale(framing.zoom) * turn
             * Matrix3x2::Translation(camera.aim) * Matrix3x2::Rotation(camera.roll)
             * Matrix3x2::Translation(-center.x, -center.y));
         const float margin = 2.0f * maxCameraTravel(bounds.dimensions()) + 1.0f;
-        std::optional<FloatPoint> followShift;
+        std::optional<float> followShiftX;
         if (followsWalker)
         {
             const Avenue rooftops = avenueIn(frame, city.position, m_theme, k_wideCameraCoverage, k_turnSideMargin);
@@ -589,14 +592,11 @@ namespace ClaFi::PathArt
             const float left = std::min(0.0f, panBounds.left + halfWidth + margin - middle);
             const float right = std::max(0.0f, panBounds.right - margin - halfWidth - middle);
             const float trackingPan = std::clamp(target, left, right) * followPanShare(framing.zoom);
-            const SceneFrame trackedFrame = frame.within(Matrix3x2::Translation(-trackingPan, 0));
-            const Avenue walkerView = avenueIn(trackedFrame.within(Matrix3x2::Translation(camera.travel * 1.85f)),
-                city.position, m_theme, k_wideCameraCoverage, k_turnSideMargin);
-            const float preferredPan = limitedCameraAim({ 0, framing.aim.y + m_followPanOffsetY }).y - framing.aim.y;
-            followShift = matrix.transformVector({ -trackingPan, 0 });
-            followShift->y += followPanY(walkerView, animation, pane, bounds.height() * scale * framing.zoom, preferredPan);
+            const float turnShift = (m_followDragX * m_visibleFollowReturnShare - framing.aim.x)
+                * bounds.width() * turn.a * scale * framing.zoom;
+            followShiftX = turnShift - matrix.a * trackingPan;
         }
-        applyZoomPan(frame.toCanvas, { frame.width, frame.height }, panSize, pane, viewIndex, followShift, margin);
+        applyZoomPan(frame, panSize, pane, viewIndex, followShiftX, margin, animation);
         const FloatPoint citySway = camera.travel * .5f;
         const Avenue street = avenueIn(frame, city.position, m_theme, k_wideCameraCoverage, k_turnSideMargin);
         if (m_theme == HighWireTheme::Night)
@@ -801,10 +801,8 @@ namespace ClaFi::PathArt
         }
         else if (inTurnStepTurn)
         {
-            animation.holdFeintFraming = true;
             m_followCamera->bodyX.velocity = 0;
             m_followCamera->facingX.velocity = 0;
-            m_followCorrectionY.velocity = 0;
         }
         else
         {
@@ -819,16 +817,16 @@ namespace ClaFi::PathArt
         return m_followCamera->bodyX.position * rooftops.walkHalfWidth + m_followCamera->facingX.position * leadDistance;
     }
 
-    void HighWireScene::applyZoomPan(Matrix3x2& toCanvas, const FloatPoint citySize, const FloatPoint panSize,
-        const FloatRect& pane, const std::size_t viewIndex, const std::optional<FloatPoint> followShift, const float margin)
+    void HighWireScene::applyZoomPan(SceneFrame& frame, const FloatPoint panSize, const FloatRect& pane,
+        const std::size_t viewIndex, const std::optional<float> followShiftX, const float margin, const AnimationFrame& animation)
     {
         ZoomView& view = m_zoomViews[viewIndex];
-        const Matrix3x2 cityToCanvas = toCanvas * Matrix3x2::Scale(panSize.x, panSize.y);
+        const Matrix3x2 cityToCanvas = frame.toCanvas * Matrix3x2::Scale(panSize.x, panSize.y);
         const float determinant = cityToCanvas.a * cityToCanvas.d - cityToCanvas.b * cityToCanvas.c;
         const Matrix3x2 axes{ cityToCanvas.d / determinant, -cityToCanvas.b / determinant,
             -cityToCanvas.c / determinant, cityToCanvas.a / determinant };
         const Matrix3x2 canvasToCity = axes * Matrix3x2::Translation(-cityToCanvas.e, -cityToCanvas.f);
-        const FloatPoint cityHalf{ .5f * citySize.x / panSize.x, .5f * citySize.y / panSize.y };
+        const FloatPoint cityHalf{ .5f * frame.width / panSize.x, .5f * frame.height / panSize.y };
         const FloatPoint paneHalf{
             .5f * (std::abs(axes.a) * pane.width() + std::abs(axes.c) * pane.height()) + margin / panSize.x,
             .5f * (std::abs(axes.b) * pane.width() + std::abs(axes.d) * pane.height()) + margin / panSize.y
@@ -837,23 +835,53 @@ namespace ClaFi::PathArt
         const FloatPoint center = canvasToCity.transform(pane.center()) - cityHalf;
         const FloatRect allowedPan = FloatRect::FromDimensions(center - travel, travel * 2);
         const FloatPoint manualOrigin = allowedPan.closestPoint({});
-        const FloatPoint panOrigin = followShift ? allowedPan.closestPoint(axes.transformVector(*followShift)) : manualOrigin;
         FloatPoint& manualPan = m_cameraFramings[viewIndex].zoomPan;
-        FloatPoint requested = followShift ? m_followZoomPan * m_visibleFollowReturnShare : manualPan;
+        FloatPoint pan = allowedPan.closestPoint(manualOrigin + manualPan);
         if (view.anchor)
         {
             const FloatPoint anchored = canvasToCity.transform(view.anchor->canvasPoint) - view.anchor->cityPoint;
-            requested = FloatRect{ -1, -1, 1, 1 }.closestPoint(anchored - panOrigin);
+            pan = allowedPan.closestPoint(manualOrigin + FloatRect{ -1, -1, 1, 1 }.closestPoint(anchored - manualOrigin));
         }
-        const FloatPoint pan = allowedPan.closestPoint(panOrigin + requested);
-        if (followShift && (view.anchor || m_visibleFollowReturnShare == 1))
+        if (followShiftX)
         {
-            m_followZoomPan = pan - panOrigin;
+            const float followOriginX = std::clamp(axes.a * *followShiftX, allowedPan.left, allowedPan.right);
+            if (m_startFollowFromManualPan || view.anchor)
+            {
+                m_followDragPanX = pan.x - followOriginX;
+                m_followHeightPan = pan - manualOrigin;
+                m_startFollowFromManualPan = false;
+            }
+            if (!view.anchor)
+            {
+                pan.x = std::clamp(followOriginX + m_followDragPanX * m_visibleFollowReturnShare,
+                    allowedPan.left, allowedPan.right);
+            }
+            const FloatPoint heightPan = allowedPan.closestPoint(manualOrigin + m_followHeightPan);
+            // A horizontal pan across a rolled shot also needs a translation along the city's vertical axis.
+            const float rolledY = heightPan.y + (heightPan.x - pan.x) * cityToCanvas.b / cityToCanvas.d;
+            pan.y = std::clamp(rolledY, allowedPan.top, allowedPan.bottom);
+            if (pan.y != rolledY)
+            {
+                pan.x = heightPan.x + (heightPan.y - pan.y) * cityToCanvas.d / cityToCanvas.b;
+            }
+            if (!view.anchor && !animation.holdFollow)
+            {
+                const SceneFrame pannedFrame = frame.within(Matrix3x2::Translation(pan.x * panSize.x, pan.y * panSize.y)
+                    * Matrix3x2::Translation(m_swayPhases[viewIndex].pose.travel * 1.85f));
+                const Avenue walkerView = avenueIn(pannedFrame, CameraPosition::Rooftops, m_theme, k_wideCameraCoverage, k_turnSideMargin);
+                const float correction = followPanY(walkerView, animation, pane) / cityToCanvas.d;
+                const float correctedPan = std::clamp(pan.y + correction, allowedPan.top, allowedPan.bottom);
+                m_followHeightPan.y += correctedPan - pan.y;
+                pan.y = correctedPan;
+            }
+            if (m_visibleFollowReturnShare == 1)
+            {
+                m_followDragPanX = pan.x - followOriginX;
+            }
         }
-        // Manual control starts from the pan on screen when tracking ends.
         manualPan = pan - manualOrigin;
         view.anchor.reset();
-        toCanvas = toCanvas * Matrix3x2::Translation(pan.x * panSize.x, pan.y * panSize.y);
+        frame.toCanvas = frame.toCanvas * Matrix3x2::Translation(pan.x * panSize.x, pan.y * panSize.y);
         view.canvasToCity = Matrix3x2::Translation(-pan.x, -pan.y) * canvasToCity;
     }
 
@@ -862,11 +890,10 @@ namespace ClaFi::PathArt
         if (m_followReturnStartsAt)
         {
             m_followDragX *= m_visibleFollowReturnShare;
-            m_followZoomPan = m_followZoomPan * m_visibleFollowReturnShare;
+            m_followDragPanX *= m_visibleFollowReturnShare;
             m_followReturnStartsAt.reset();
         }
         m_followCorrectionY.velocity = 0;
-        m_followPanReturnY.velocity = 0;
         if (m_followWalker && !m_followCamera)
         {
             m_followCamera.emplace();
@@ -888,47 +915,35 @@ namespace ClaFi::PathArt
         return 1.0f;
     }
 
-    float HighWireScene::followPanY(const Avenue& walkerView, const AnimationFrame& animation, const FloatRect& pane,
-        const float pixelsPerPanUnit, const float preferredPan)
+    float HighWireScene::followPanY(const Avenue& walkerView, const AnimationFrame& animation, const FloatRect& pane)
     {
-        float seconds{};
-        if (!animation.holdFollow && m_lastCameraFrame)
+        const auto [crown, soles] = walkerVerticalSpanOnCanvas(m_wireWalk, walkerView, animation.time, animation.cycle);
+        if (crown >= pane.top && soles <= pane.bottom)
         {
-            const auto since = std::max(*m_lastCameraFrame, m_followReturnStartsAt.value_or(*m_lastCameraFrame));
-            seconds = std::chrono::duration<float>(animation.drawnAt - since).count();
-            m_followPanReturnY.advance(0, seconds, animation.followResponseRate);
+            m_followCorrectionY = {};
+            return 0;
         }
-        if (!animation.holdFollow && !animation.holdFeintFraming)
+        const float spareHeight = pane.height() - (soles - crown);
+        float target = pane.centerY() - std::midpoint(crown, soles);
+        if (spareHeight >= 0)
         {
-            const auto [crown, soles] = walkerVerticalSpanOnCanvas(m_wireWalk, walkerView, animation.time, animation.cycle);
-            const float shift = preferredPan * pixelsPerPanUnit;
-            const float clearance = std::min(crown + shift - pane.top, pane.bottom - (soles + shift));
-            const float spareHeight = std::max(0.0f, pane.height() - (soles - crown));
-            const float returnMargin = std::min(.12f * pane.height(), .25f * spareHeight);
-            if (clearance < 0 || (m_followCenterY && clearance < returnMargin))
+            const float overflow = crown < pane.top ? pane.top - crown : pane.bottom - soles;
+            const float clearance = std::min(spareHeight * .25f, .12f * pane.height());
+            if (std::abs(overflow) <= 1)
             {
-                const float center = (pane.centerY() - std::midpoint(crown, soles) - shift) / pixelsPerPanUnit;
-                // Let her rise and fall with the wire without moving the camera on each step.
-                const float leeway = .025f * pane.height() / pixelsPerPanUnit;
-                m_followCenterY = std::clamp(m_followCenterY.value_or(center), center - leeway, center + leeway);
+                m_followCorrectionY = {};
+                return overflow + std::copysign(std::min(1.0f, clearance), overflow);
             }
-            else
-                m_followCenterY.reset();
-
-            const float target = m_followCenterY.value_or(0.0f);
-            if (m_lastCameraFrame)
-            {
-                m_followCorrectionY.advance(target, seconds, animation.followResponseRate);
-            }
-            else
-                m_followCorrectionY = { target };
+            target = overflow + std::copysign(clearance, overflow);
         }
-        return (preferredPan + followPanAdjustmentY()) * pixelsPerPanUnit;
-    }
-
-    float HighWireScene::followPanAdjustmentY() const
-    {
-        return m_followPanReturnY.position + m_followCorrectionY.position * followPanShare(m_cameraFramings.front().zoom);
+        if (!m_lastCameraFrame)
+        {
+            return target;
+        }
+        const float seconds = std::chrono::duration<float>(animation.drawnAt - *m_lastCameraFrame).count();
+        m_followCorrectionY.position = 0;
+        m_followCorrectionY.advance(target, seconds, std::max(3 / k_followReturnSeconds, animation.followResponseRate));
+        return m_followCorrectionY.position;
     }
 
     float HighWireScene::cameraPaneScale(const CameraPosition position) const
@@ -1012,22 +1027,19 @@ namespace ClaFi::PathArt
                 m_followWalker = on;
                 m_followCamera.reset();
                 m_followDragX = 0;
-                m_followZoomPan = {};
+                m_followDragPanX = 0;
+                m_followHeightPan = m_cameraFramings.front().zoomPan;
                 m_visibleFollowReturnShare = 1.0f;
-                m_followCenterY.reset();
                 m_followCorrectionY = {};
-                m_followPanReturnY = {};
+                m_startFollowFromManualPan = on && m_lastCameraFrame && m_rooftopHeightShare > 0;
                 m_resumeFollowAt.reset();
                 m_followReturnStartsAt.reset();
-                if (on && m_lastCameraFrame && m_rooftopHeightShare > 0)
+                if (m_startFollowFromManualPan)
                 {
                     const CameraFraming& framing = m_cameraFramings.front();
                     m_followCamera.emplace();
                     m_followDragX = framing.aim.x;
-                    m_followZoomPan = framing.zoomPan;
-                    m_followPanReturnY.position = framing.aim.y -
-                        limitedCameraAim({ 0, framing.aim.y + m_followPanOffsetY }).y;
-                    m_followReturnStartsAt = std::chrono::steady_clock::now();
+                    m_followDragPanX = framing.zoomPan.x;
                 }
             }
             return;
@@ -1125,10 +1137,11 @@ namespace ClaFi::PathArt
         }
         const float scale = framing.zoom * cameraPaneScale(position);
         const FloatPoint panSize = zoomPanSize(wideCameraBounds(bounds), position);
-        FloatPoint& zoomPan = followsWalker ? m_followZoomPan : framing.zoomPan;
+        float& panX = followsWalker ? m_followDragPanX : framing.zoomPan.x;
+        float& panY = followsWalker ? m_followHeightPan.y : framing.zoomPan.y;
         const FloatPoint delta = {
-            dragAfterZoomPan(by.x / scale, panSize.x, zoomPan.x) / bounds.width(),
-            dragAfterZoomPan(by.y / scale, panSize.y, zoomPan.y) / bounds.height()
+            dragAfterZoomPan(by.x / scale, panSize.x, panX) / bounds.width(),
+            dragAfterZoomPan(by.y / scale, panSize.y, panY) / bounds.height()
         };
         ZoomView& view = m_zoomViews[viewIndex];
         if (view.anchor)
@@ -1140,18 +1153,8 @@ namespace ClaFi::PathArt
         if (followsWalker)
         {
             m_followDragX = limitedCameraAim({ m_followDragX + delta.x, 0 }).x;
-            if (delta.y != 0)
-            {
-                const float manualY = framing.aim.y;
-                const float current = limitedCameraAim({ 0, manualY + m_followPanOffsetY }).y;
-                m_followPanOffsetY = limitedCameraAim({ 0, current + followPanAdjustmentY() + delta.y }).y - manualY;
-                m_followCenterY.reset();
-                m_followCorrectionY = {};
-                m_followPanReturnY = {};
-            }
         }
-        else
-            framing.aim = limitedCameraAim(framing.aim + delta);
+        framing.aim = limitedCameraAim(framing.aim + delta);
     }
 
     void HighWireScene::scrollViewIn(const std::size_t viewIndex, const float notches)
@@ -1198,7 +1201,6 @@ namespace ClaFi::PathArt
         (view / k_splitViewNode).set(m_splitView);
         Dom::Section& rooftopView = view.childSection(k_rooftopCameraNode);
         (rooftopView / k_followWalkerNode).set(m_followAfterDrag.value_or(m_followWalker));
-        (rooftopView / k_followPanOffsetYNode).set(m_followPanOffsetY);
         const auto& [rooftops, street] = m_cameraFramings;
         rooftops.store(rooftopView);
         street.store(view.childSection(k_streetCameraNode));
@@ -1219,18 +1221,16 @@ namespace ClaFi::PathArt
         rooftops = CameraFraming::restored(rooftopView);
         street = CameraFraming::restored(view.childSection(k_streetCameraNode));
         m_followDragX = 0;
-        const float panOffset = (rooftopView / k_followPanOffsetYNode).get<float>();
-        m_followPanOffsetY = std::isfinite(panOffset) ? std::clamp(panOffset, -1.0f, 1.0f) : 0;
+        m_followHeightPan = rooftops.zoomPan;
         m_followCamera.reset();
         m_lastSceneTime.reset();
-        m_followCenterY.reset();
         m_followCorrectionY = {};
-        m_followPanReturnY = {};
+        m_startFollowFromManualPan = false;
         m_resumeFollowAt.reset();
         m_followReturnStartsAt.reset();
         m_swayPhases = {};
         m_wheelSettles = {};
-        m_followZoomPan = {};
+        m_followDragPanX = 0;
         m_visibleFollowReturnShare = 1.0f;
         m_zoomViews = {};
         settleCameraSlide();
@@ -1257,7 +1257,7 @@ namespace ClaFi::PathArt
             Dom::Dt::Value{ k_themeNode, HighWireTheme::Sunset },
             Dom::Dt::Section{ k_rooftopCameraNode, framing(),
                 Dom::Dt::Value{ k_followWalkerNode, false },
-                Dom::Dt::Value{ k_followPanOffsetYNode, 0.0f }
+                Dom::Dt::Value{ k_followPanOffsetYNode, 0.0f } // accepted in older settings
             },
             Dom::Dt::Section{ k_streetCameraNode, framing() }
         };
