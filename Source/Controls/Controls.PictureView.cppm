@@ -117,7 +117,8 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatSize pictureSize() const;
         // Puts the picture's top left at origin, measured from the window's top left, and
         // derives from that what the view measures and where the bars have to stand.
-        void placeAt(FloatPoint origin);
+        void placeAt(FloatPoint origin, float keepInView = k_keepInView);
+        void placeAfterResize(FloatPoint previousOrigin, FloatSize windowSize);
         // Along one axis: origin held so a margin stays in the window, where the picture then
         // starts in the view, what the view measures, and where the bar has to stand.
         [[nodiscard]] static AxisPlacement placeAlong(float origin, float size, float window,
@@ -199,7 +200,7 @@ namespace ClaFi::Controls
         static constexpr Color k_bareDark{ 77, 77, 77 };
         // How far a press travels before it pans rather than clicks, in design units.
         static constexpr float k_panThreshold = 3.0f;
-        // How much of the picture stays in the window whatever pushes it out, in design units.
+        // The margin of the picture kept visible when panning or zooming, in design units.
         static constexpr float k_keepInView = 48.0f;
     private:
         const Graphics::Bitmap* m_picture{ nullptr };
@@ -215,6 +216,7 @@ namespace ClaFi::Controls
         FloatSize m_content{};
         // The window the last placement was measured against.
         FloatSize m_window{};
+        std::optional<FloatPoint> m_scrollBeforeAlign{};
         // Where a placement needs the bars, met once the pass has ranged them over its content.
         std::optional<FloatPoint> m_scrollWanted{};
         // The part of the picture on screen, sampled at the zoom, so a paint copies rows and

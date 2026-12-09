@@ -42,6 +42,7 @@ namespace ClaFi::Controls
     {
         m_picture = picture;
         m_window = {};
+        m_scrollBeforeAlign.reset();
         m_scrollWanted.reset();
         m_cache = Graphics::Bitmap{};
         m_cacheZoom = 0.0f;
@@ -146,6 +147,10 @@ namespace ClaFi::Controls
 
     ScaledSize PictureView::calculateContent(AlignEvent&)
     {
+        // The scroll bars can clamp their positions when the new viewport is laid out.
+        if (m_picture && !m_scrollBeforeAlign)
+            m_scrollBeforeAlign = scrolledBy();
+
         return m_content;
     }
 
@@ -272,12 +277,12 @@ namespace ClaFi::Controls
     // the picture, and any strip of the window it leaves bare while hanging out the other
     // side. The bars range over that, so nothing pulls the picture in to cover the window,
     // and a zoom keeps its point under the pointer across the size of the window as it does
-    // everywhere else. A margin of the picture always stays in the window.
-    void PictureView::placeAt(const FloatPoint origin)
+    // everywhere else.
+    void PictureView::placeAt(const FloatPoint origin, const float keepInView)
     {
         const FloatRect window = windowInForm();
         const FloatSize size = pictureSize();
-        const float margin = scaler().scale(k_keepInView);
+        const float margin = scaler().scale(keepInView);
         const AxisPlacement x = placeAlong(origin.x, size.x, window.width(), margin);
         const AxisPlacement y = placeAlong(origin.y, size.y, window.height(), margin);
         m_pictureAt = { x.pictureAt, y.pictureAt };
@@ -296,6 +301,29 @@ namespace ClaFi::Controls
         m_content = content;
         m_scrollWanted = scroll;
         invalidateFormAlign();
+    }
+
+    void PictureView::placeAfterResize(const FloatPoint previousOrigin, const FloatSize windowSize)
+    {
+        if (m_window.x <= 0.0f || m_window.y <= 0.0f)
+        {
+            placeAt(previousOrigin);
+            return;
+        }
+
+        const FloatSize growth = windowSize - m_window;
+        if (!m_selection)
+        {
+            placeAt(previousOrigin + growth * 0.5f);
+            return;
+        }
+
+        const FloatPoint pixelCenter = m_selection->toFloat() + FloatPoint{ 0.5f, 0.5f };
+        const FloatPoint target = previousOrigin + pixelCenter * m_zoom;
+        const FloatPoint targetFraction = { target.x / m_window.x, target.y / m_window.y };
+        // A visible target near an edge can leave less than the usual pan margin after a resize.
+        const bool targetVisible = FloatRect::FromDimensions({}, m_window).contains(target);
+        placeAt(previousOrigin + growth * targetFraction, targetVisible ? 0.0f : k_keepInView);
     }
 
     PictureView::AxisPlacement PictureView::placeAlong(const float origin, const float size,
@@ -421,6 +449,8 @@ namespace ClaFi::Controls
         if (window.empty())
             return;
 
+        const std::optional<FloatPoint> scrollBeforeAlign =
+            std::exchange(m_scrollBeforeAlign, std::nullopt);
         const FloatSize windowSize = window.dimensions();
         if (m_fitUntilPaint && windowSize != m_window)
         {
@@ -437,11 +467,10 @@ namespace ClaFi::Controls
 
         if (windowSize != m_window)
         {
-            // A bar came or went, or the form was resized: measured against the window anew,
-            // from where the picture stands or was about to stand.
-            const FloatPoint scroll = m_scrollWanted ? *m_scrollWanted : scrolledBy();
+            const FloatPoint scroll = m_scrollWanted ? *m_scrollWanted
+                : scrollBeforeAlign.value_or(scrolledBy());
             m_scrollWanted.reset();
-            placeAt(m_pictureAt + m_originFraction - scroll);
+            placeAfterResize(m_pictureAt + m_originFraction - scroll, windowSize);
             return;
         }
 
