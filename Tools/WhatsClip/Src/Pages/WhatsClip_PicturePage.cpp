@@ -41,16 +41,6 @@ namespace ClaFi::Tools::WhatsClip
 {
     using namespace ::ClaFi::Controls;
 
-    namespace
-    {
-        constexpr ColorSpelling k_spellings[] = {
-            ColorSpelling::HexRgb,
-            ColorSpelling::HexBgr,
-            ColorSpelling::DecimalRgb,
-            ColorSpelling::CssHex,
-        };
-    }
-
     PicturePage::PicturePage(const CreateParams& params)
         :
         PicturePageBase{
@@ -183,28 +173,42 @@ namespace ClaFi::Tools::WhatsClip
         const std::optional<Color> shown = m_editedColor ? m_editedColor : body().selectedColor();
 
         Menu menu{ *event.control };
-        for (const ColorSpelling spelling : k_spellings)
-        {
-            Text line{ nameOf(spelling) };
-            if (shown)
-                line << L"    " << spell(*shown, spelling);
-
-            MenuItem& item = menu.add(
-                line,
-                MenuItem::OnClick{ [this, spelling](ClickEvent&) {
-                    m_spelling = spelling;
-                    writeColorReadout();
-                } }
-            );
-            if (spelling != m_spelling)
-                continue;
-
-            item.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
-            item.onGetState([](GetStateEvent& stateEvent) {
-                stateEvent.state.selected = true;
-            });
-            item.makeCurrentItem();
-        }
+        const auto addGroup = [&](std::initializer_list<ColorSpelling> spellings) {
+            menu.addSeparator();
+            for (const ColorSpelling spelling : spellings)
+            {
+                Text line{ nameOf(spelling) };
+                if (shown)
+                {
+                    line << FlexSpace{ 12.0f } << formattedSpelling(*shown, spelling);
+                }
+                MenuItem& item = menu.add(
+                    line,
+                    WordWrap::No,
+                    MenuItem::OnClick{ [this, spelling](ClickEvent&) {
+                        m_spelling = spelling;
+                        writeColorReadout();
+                    } }
+                );
+                if (spelling == m_spelling)
+                {
+                    item.onGetState([](GetStateEvent& stateEvent) {
+                        stateEvent.state.selected = true;
+                    });
+                    item.makeCurrentItem();
+                }
+            }
+        };
+        addGroup({ ColorSpelling::CssHex, ColorSpelling::CssHexRgba });
+        addGroup({
+            ColorSpelling::HexRgb, ColorSpelling::HexRgba, ColorSpelling::HexArgb,
+            ColorSpelling::HexBgr, ColorSpelling::HexBgra
+        });
+        addGroup({ ColorSpelling::DecimalRgb, ColorSpelling::DecimalRgba });
+        addGroup({
+            ColorSpelling::CppRgb, ColorSpelling::CppArgb,
+            ColorSpelling::DelphiTColor, ColorSpelling::DelphiTAlphaColor
+        });
         menu.executeUnder(m_colorReadout);
     }
 
@@ -312,11 +316,15 @@ namespace ClaFi::Tools::WhatsClip
                 event.scaledStrokeWidth(Thickness::Thin));
         } };
         text << Space{ k_swatchGap };
-        Text spelling{};
-        appendSpelling(spelling, shown, m_spelling);
-        // The code style states a size of its own, which would stand over the reading's.
-        text << StyledText{ TextStyles::Code, SizedText{ k_readoutFontSize, spelling } };
+        text << formattedSpelling(shown, m_spelling);
         return text;
+    }
+
+    Text PicturePage::formattedSpelling(const Color color, const ColorSpelling spelling)
+    {
+        Text value{};
+        appendSpelling(value, color, spelling);
+        return Text{ StyledText{ TextStyles::Code, SizedText{ k_readoutFontSize, value } } };
     }
 
     float PicturePage::zoomOf(const float position)

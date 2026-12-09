@@ -111,10 +111,7 @@ namespace ClaFi::Controls
             // two lines across a face that is meant to read as three bands of one thing.
             Spacing{ 0.0f }
         },
-        // The title is the header of this window the way a section header is the header of a
-        // section: the same colors, and the text style that names a section. A press on it is a
-        // press on the window's caption rather than on this label - see Caption.
-        m_title{ createTopBar<Caption>(
+        m_title{ createTopBar<DialogCaption>(
             UiElement::SectionHeader,
             Radius{ 0.0f },
             Padding{ k_barPaddingX, k_barPaddingY },
@@ -203,11 +200,6 @@ namespace ClaFi::Controls
         m_box.body().setMaxSize({ k_maxFloat, k_maxFloat });
         m_box.setMaxSize({ k_maxFloat, k_maxFloat });
         invalidateAlign();
-    }
-
-    void MessageBoxBase::Caption::hitTest(HitTestEvent& event) const
-    {
-        event.zone = HitTest::Title;
     }
 
 }

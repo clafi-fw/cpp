@@ -1,7 +1,7 @@
 module ClaFi.Controls.ColorSpelling;
 
 import ClaFi.Core.TextEngine.Text;
-import ClaFi.Core.TextEngine.Types;
+import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -10,120 +10,107 @@ namespace ClaFi::Controls
 {
     namespace
     {
-        constexpr std::wstring_view k_hexDigits = L"0123456789ABCDEF";
-
-        // Which channel a run of digits belongs to.
-        enum class Channel
+        struct Channel
         {
-            Red,
-            Green,
-            Blue
+            ColorByte Color::* value;
+            Ink ink;
         };
 
-        [[nodiscard]] ColorByte valueOf(const Color color, const Channel channel)
+        constexpr Channel k_red{ &Color::red, InkWell::redInk() };
+        constexpr Channel k_green{ &Color::green, InkWell::greenInk() };
+        constexpr Channel k_blue{ &Color::blue, InkWell::blueInk() };
+        constexpr Channel k_alpha{ &Color::alpha, InkWell::textInk(InkGrade::Muted) };
+        constexpr Channel k_rgb[]{ k_red, k_green, k_blue };
+        constexpr Channel k_bgr[]{ k_blue, k_green, k_red };
+        constexpr Channel k_rgba[]{ k_red, k_green, k_blue, k_alpha };
+        constexpr Channel k_argb[]{ k_alpha, k_red, k_green, k_blue };
+        constexpr Channel k_bgra[]{ k_blue, k_green, k_red, k_alpha };
+
+        enum class Notation
         {
-            switch (channel)
+            Hex,
+            Decimal
+        };
+
+        struct Format
+        {
+            std::wstring_view name;
+            std::span<const Channel> channels;
+            Notation notation{ Notation::Hex };
+            std::wstring_view prefix{};
+        };
+
+        [[nodiscard]] Format formatOf(const ColorSpelling spelling)
+        {
+            switch (spelling)
             {
-                case Channel::Red:
-                    return color.red;
-                case Channel::Green:
-                    return color.green;
-                default:
-                    return color.blue;
+                case ColorSpelling::HexRgb:
+                    return { L"RGB hex", k_rgb };
+                case ColorSpelling::HexRgba:
+                    return { L"RGBA hex", k_rgba };
+                case ColorSpelling::HexArgb:
+                    return { L"ARGB hex", k_argb };
+                case ColorSpelling::HexBgr:
+                    return { L"BGR hex", k_bgr };
+                case ColorSpelling::HexBgra:
+                    return { L"BGRA hex", k_bgra };
+                case ColorSpelling::DecimalRgb:
+                    return { L"RGB decimal", k_rgb, Notation::Decimal };
+                case ColorSpelling::DecimalRgba:
+                    return { L"RGBA decimal", k_rgba, Notation::Decimal };
+                case ColorSpelling::CssHex:
+                    return { L"CSS", k_rgb, Notation::Hex, L"#" };
+                case ColorSpelling::CssHexRgba:
+                    return { L"CSS with alpha", k_rgba, Notation::Hex, L"#" };
+                case ColorSpelling::CppRgb:
+                    return { L"C++ RGB", k_rgb, Notation::Hex, L"0x" };
+                case ColorSpelling::CppArgb:
+                    return { L"C++ ARGB", k_argb, Notation::Hex, L"0x" };
+                case ColorSpelling::DelphiTColor:
+                    return { L"Delphi TColor", k_bgr, Notation::Hex, L"$" };
+                case ColorSpelling::DelphiTAlphaColor:
+                    return { L"Delphi TAlphaColor", k_argb, Notation::Hex, L"$" };
             }
-        }
-
-        // The theme's pigment for the channel, so the digits follow the theme.
-        [[nodiscard]] InkColor inkOf(const Channel channel)
-        {
-            switch (channel)
-            {
-                case Channel::Red:
-                    return InkColor::Red;
-                case Channel::Green:
-                    return InkColor::Green;
-                default:
-                    return InkColor::Blue;
-            }
-        }
-
-        void appendHex(Text& text, const ColorByte value)
-        {
-            text << k_hexDigits[value >> 4];
-            text << k_hexDigits[value & 0x0f];
-        }
-
-        void appendChannel(Text& text, const Color color, const Channel channel, const bool hex)
-        {
-            const ColorByte value = valueOf(color, channel);
-            Text digits;
-            if (hex)
-                appendHex(digits, value);
-            else
-                digits << static_cast<int>(value);
-            text << ColoredText{ inkOf(channel), digits };
+            noReach("unknown color spelling");
         }
     }
 
     std::wstring spell(const Color color, const ColorSpelling spelling)
     {
-        switch (spelling)
-        {
-            case ColorSpelling::HexRgb:
-                return std::format(L"{:02X}{:02X}{:02X}", color.red, color.green, color.blue);
-            case ColorSpelling::HexBgr:
-                return std::format(L"{:02X}{:02X}{:02X}", color.blue, color.green, color.red);
-            case ColorSpelling::DecimalRgb:
-                return std::format(L"{} {} {}", color.red, color.green, color.blue);
-            case ColorSpelling::CssHex:
-                return std::format(L"#{:02X}{:02X}{:02X}", color.red, color.green, color.blue);
-        }
-        noReach("a color spelling with no writer of its own");
+        Text text{};
+        appendSpelling(text, color, spelling);
+        return text.plainText();
     }
 
     std::wstring_view nameOf(const ColorSpelling spelling)
     {
-        switch (spelling)
-        {
-            case ColorSpelling::HexRgb:
-                return L"RGB hex";
-            case ColorSpelling::HexBgr:
-                return L"BGR hex";
-            case ColorSpelling::DecimalRgb:
-                return L"RGB decimal";
-            case ColorSpelling::CssHex:
-                return L"CSS";
-        }
-        noReach("a color spelling with no name of its own");
+        return formatOf(spelling).name;
     }
 
     void appendSpelling(Text& text, const Color color, const ColorSpelling spelling)
     {
-        switch (spelling)
+        const Format format = formatOf(spelling);
+        if (!format.prefix.empty())
         {
-            case ColorSpelling::HexRgb:
-                appendChannel(text, color, Channel::Red, true);
-                appendChannel(text, color, Channel::Green, true);
-                appendChannel(text, color, Channel::Blue, true);
-                break;
-            case ColorSpelling::HexBgr:
-                appendChannel(text, color, Channel::Blue, true);
-                appendChannel(text, color, Channel::Green, true);
-                appendChannel(text, color, Channel::Red, true);
-                break;
-            case ColorSpelling::DecimalRgb:
-                appendChannel(text, color, Channel::Red, false);
-                text << L' ';
-                appendChannel(text, color, Channel::Green, false);
-                text << L' ';
-                appendChannel(text, color, Channel::Blue, false);
-                break;
-            case ColorSpelling::CssHex:
-                text << ColoredText{ InkGrade::Muted, L'#' };
-                appendChannel(text, color, Channel::Red, true);
-                appendChannel(text, color, Channel::Green, true);
-                appendChannel(text, color, Channel::Blue, true);
-                break;
+            text << ColoredText{ InkGrade::Muted, format.prefix };
+        }
+        bool first = true;
+        for (const Channel& channel : format.channels)
+        {
+            const ColorByte value = color.*channel.value;
+            if (format.notation == Notation::Decimal)
+            {
+                if (!first)
+                {
+                    text << L' ';
+                }
+                text << ColoredText{ channel.ink, std::to_wstring(value) };
+            }
+            else
+            {
+                text << ColoredText{ channel.ink, std::format(L"{:02X}", value) };
+            }
+            first = false;
         }
     }
 }

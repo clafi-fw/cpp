@@ -29,7 +29,7 @@ namespace ClaFi::Controls
 
     using ColorEditForm = Form<PanelBase>;
 
-    // A color under three sliders, with a preview, Copy and Close. See Controls
+    // Edits a color and its opacity. See Controls
     export class ColorEditDialog : public ColorEditForm
     {
     public:
@@ -37,7 +37,7 @@ namespace ClaFi::Controls
     public:
         // The color moved under one of the sliders. See Controls
         DECLARE_EVENT(ColorEditEvent, OnEdit, onEdit)
-        [[nodiscard]] Color color() const { return m_color.toColor(); }
+        [[nodiscard]] Color color() const { return m_color; }
         [[nodiscard]] Color original() const { return m_original; }
         // Whether any slider stands away from where it was given.
         [[nodiscard]] bool edited() const;
@@ -54,20 +54,23 @@ namespace ClaFi::Controls
         {
         public:
             template<typename... Args>
-            explicit Preview(const CreateParams&, const Hsl& shown, Args&&...);
+            explicit Preview(const CreateParams&, const Color& shown, Args&&...);
         protected:
             void paintSurface(PaintEvent&) override;
         private:
-            const Hsl& m_shown;
+            const Color& m_shown;
         };
-        // The three sliders and the label reading each one's value.
+        class OpacitySlider;
+        template<typename TSlider>
         struct Row
         {
-            ColorSlider* slider{ nullptr };
-            WithTextLayout<Label>* value{ nullptr };
+            TSlider& slider;
+            WithTextLayout<Label>& value;
+            void writeValue() const;
         };
     private:
-        [[nodiscard]] Row addRow(std::wstring_view name, HslChannel);
+        template<typename TSlider, typename... Args>
+        [[nodiscard]] Row<TSlider> addRow(std::wstring_view name, Args&&...);
         void colorChanged();
         void copy(InputStamp);
         void writeValues();
@@ -89,16 +92,18 @@ namespace ClaFi::Controls
     private:
         Color m_original;
         Hsl m_originalHsl;
-        Hsl m_color;
+        Hsl m_editedHsl;
+        Color m_color;
         ColorSpelling m_spelling;
-        Label& m_title;
+        DialogCaption& m_title;
         Panel& m_content;
         StackPanel& m_column;
         Preview& m_preview;
         Label& m_originalSample;
-        Row m_hue;
-        Row m_saturation;
-        Row m_luminosity;
+        Row<ColorSlider> m_hue;
+        Row<ColorSlider> m_saturation;
+        Row<ColorSlider> m_luminosity;
+        Row<OpacitySlider> m_opacity;
         ColorSlidersLinker m_linker;
         Panel& m_answerBar;
         StackPanel& m_answers;
@@ -109,7 +114,7 @@ namespace ClaFi::Controls
 
 
     template<typename... Args>
-    ColorEditDialog::Preview::Preview(const CreateParams& params, const Hsl& shown, Args&&... args)
+    ColorEditDialog::Preview::Preview(const CreateParams& params, const Color& shown, Args&&... args)
         :
         Panel{ params, std::forward<Args>(args)... },
         m_shown{ shown }

@@ -81,21 +81,7 @@ namespace ClaFi::Controls
         // The user has taken the frame: the text may use the room they give it.
         void wnd_userFrameStarted() override;
     private:
-        // The title band, taken by the system as the window's caption: a press on it starts a
-        // window move. See Control-Foundation
-        class Caption : public Label
-        {
-        public:
-            template <typename... Args>
-            Caption(const CreateParams& params, Args&&... args)
-                :
-                Label{ params, std::forward<Args>(args)... }
-            {
-            }
-        protected:
-            void hitTest(HitTestEvent&) const override;
-        };
-        Caption& m_title;
+        DialogCaption& m_title;
         Panel& m_content;
         Label& m_icon;
         MessageBoxBody& m_box;

@@ -148,6 +148,7 @@
                     <li><a href="#ref-pigments">Pigment and InkTone</a></li>
                     <li><a href="#ref-resolving">Resolving an ink</a></li>
                     <li><a href="#ref-text">Naming an ink in text</a></li>
+                    <li><a href="#color-spelling">Editing and copying a color</a></li>
                     <li><a href="#ref-app-mode">The application's mode</a></li>
                 </ul>
             </li>
@@ -557,6 +558,38 @@ omitted when the color is the text color or the grade is <code>strongest</code>:
 
 <p>See the <a href="text.html#document">Writing ClaFi Text</a> manual for the rest of a text run's
 spelling in a document.</p>
+
+<h3 id="color-spelling">Editing and copying a color</h3>
+
+<p><code>Controls::ColorEditDialog</code> opens on the supplied <code>Color</code>, including its
+alpha byte. Its title uses <code>Controls::DialogCaption</code>, a label the user can drag to move
+the window. Hue, Saturation, Luminosity and Opacity update the preview
+and raise <code>onEdit</code>. Read <code>color()</code> for the current value and
+<code>original()</code> for the supplied pixel. Opacity covers all 256 alpha values. Changing it
+alone preserves the three RGB bytes.</p>
+
+<p>Copy writes the color as plain text in the <code>Controls::ColorSpelling</code> passed to the
+dialog. Use <code>spell</code> for the same text and <code>appendSpelling</code> for a readout with
+red, green, and blue channel digits and muted gray alpha digits. For a pixel with red 95,
+green 57, blue 41 and alpha 128, the spellings are
+shown below.</p>
+
+<table>
+<tr><th>ColorSpelling</th><th>Copied text</th></tr>
+<tr><td><code>CssHex</code></td><td><code>#5F3929</code></td></tr>
+<tr><td><code>CssHexRgba</code></td><td><code>#5F392980</code></td></tr>
+<tr><td><code>HexRgb</code></td><td><code>5F3929</code></td></tr>
+<tr><td><code>HexRgba</code></td><td><code>5F392980</code></td></tr>
+<tr><td><code>HexArgb</code></td><td><code>805F3929</code></td></tr>
+<tr><td><code>HexBgr</code></td><td><code>29395F</code></td></tr>
+<tr><td><code>HexBgra</code></td><td><code>29395F80</code></td></tr>
+<tr><td><code>DecimalRgb</code></td><td><code>95 57 41</code></td></tr>
+<tr><td><code>DecimalRgba</code></td><td><code>95 57 41 128</code></td></tr>
+<tr><td><code>CppRgb</code></td><td><code>0x5F3929</code></td></tr>
+<tr><td><code>CppArgb</code></td><td><code>0x805F3929</code></td></tr>
+<tr><td><code>DelphiTColor</code></td><td><code>$29395F</code></td></tr>
+<tr><td><code>DelphiTAlphaColor</code></td><td><code>$805F3929</code></td></tr>
+</table>
 
 <h3 id="ref-app-mode">The application's mode</h3>
 

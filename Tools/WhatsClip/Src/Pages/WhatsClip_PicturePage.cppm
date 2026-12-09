@@ -54,6 +54,7 @@ namespace ClaFi::Tools::WhatsClip
         // corner the readout sits in.
         void openEditor(Control& owner);
         [[nodiscard]] Text colorText(std::optional<Color>) const;
+        [[nodiscard]] static Text formattedSpelling(Color, ColorSpelling);
         [[nodiscard]] static float zoomOf(float position);
         [[nodiscard]] static float positionOf(float zoom);
     private:
@@ -61,7 +62,7 @@ namespace ClaFi::Tools::WhatsClip
         // button is one notch and the thumb lands between them: 1.25 to the 31st is the first
         // power past the thousandfold from 5% to 5000%.
         static constexpr float k_zoomNotches = 31.0f;
-        static constexpr float k_readoutWidth = 152.0f;
+        static constexpr float k_readoutWidth = 176.0f;
         static constexpr float k_zoomReadoutWidth = 44.0f;
         static constexpr float k_zoomSliderWidth = 250.0f;
         static constexpr float k_swatchSize = 12.0f;

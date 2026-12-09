@@ -25,6 +25,7 @@ import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.Transfer.Source;
 
 import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.Graphics.Types;
 
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -57,8 +58,63 @@ namespace ClaFi::Controls
             const InTextIcon swatch{ k_sampleSwatch, [original](DrawIconEvent& event) {
                 event.canvas().fillCircle(event.iconCenter(), event.iconWidth() / 2.0f, original);
             } };
-            return Text{ ColoredText{ original, swatch, Space{ k_sampleGap }, L"Original" } };
+            return Text{ swatch, Space{ k_sampleGap }, ColoredText{ original.fullyOpaque(), L"Original" } };
         }
+    }
+
+    class ColorEditDialog::OpacitySlider : public Slider
+    {
+    public:
+        template<typename... Args>
+        OpacitySlider(const CreateParams& params, const Color& shown, Args&&... args)
+            :
+            Slider{ params, std::forward<Args>(args)... },
+            m_shown{ shown }
+        {
+            setMaxPosition(255.0f);
+            setPosition(shown.alpha, false);
+        }
+    public:
+        [[nodiscard]] ColorByte alpha() const;
+        void writeValue(Text&, EventPhase) const;
+    protected:
+        void writeValueTooltip(Text&, EventPhase) const override;
+        void paintSlot(PaintEvent&, const FloatRect&, SlotSpan) override;
+        Color thumbColor(PaintEvent&, FloatPoint&) override;
+    private:
+        const Color& m_shown;
+    };
+
+    ColorByte ColorEditDialog::OpacitySlider::alpha() const
+    {
+        return static_cast<ColorByte>(std::round(position()));
+    }
+
+    void ColorEditDialog::OpacitySlider::writeValue(Text& text, const EventPhase phase) const
+    {
+        const float percent = phase == EventPhase::Calculate ? 100.0f : alpha() * 100.0f / 255.0f;
+        text << std::format(L"{:.2f}%", percent);
+    }
+
+    void ColorEditDialog::OpacitySlider::writeValueTooltip(Text& text, const EventPhase phase) const
+    {
+        writeValue(text, phase);
+    }
+
+    void ColorEditDialog::OpacitySlider::paintSlot(PaintEvent& event, const FloatRect& slotRect,
+        const SlotSpan span)
+    {
+        const float radius = slotRect.height() / 2.0f;
+        event.canvas().fillRoundedRectangle(slotRect, radius, radius, event.textRgb(InkGrade::Muted));
+        event.canvas().fillRoundedRectangle(slotRect, radius, radius, Graphics::LinearGradient::Simple(
+            slotRect.topLeft(), slotRect.topRight(),
+            m_shown.withOpacity(span.begin), m_shown.withOpacity(span.end)));
+        paintSlotBorder(event, slotRect, radius);
+    }
+
+    Color ColorEditDialog::OpacitySlider::thumbColor(PaintEvent&, FloatPoint&)
+    {
+        return m_shown;
     }
 
     // ColorEditDialog
@@ -81,9 +137,10 @@ namespace ClaFi::Controls
         },
         m_original{ original },
         m_originalHsl{ original },
+        m_editedHsl{ m_originalHsl },
         m_color{ original },
         m_spelling{ spelling },
-        m_title{ createTopBar<Label>(
+        m_title{ createTopBar<DialogCaption>(
             UiElement::SectionHeader,
             Radius{ 0.0f },
             Padding{ k_barPaddingX, k_barPaddingY },
@@ -110,10 +167,11 @@ namespace ClaFi::Controls
             HorizontalAlign::Center,
             VerticalAlign::Center
         ) },
-        m_hue{ addRow(L"Hue", HslChannel::Hue) },
-        m_saturation{ addRow(L"Saturation", HslChannel::Saturation) },
-        m_luminosity{ addRow(L"Luminosity", HslChannel::Luminosity) },
-        m_linker{ m_hue.slider, m_saturation.slider, m_luminosity.slider },
+        m_hue{ addRow<ColorSlider>(L"Hue", EditedColor{ m_editedHsl }, HslChannel::Hue) },
+        m_saturation{ addRow<ColorSlider>(L"Saturation", EditedColor{ m_editedHsl }, HslChannel::Saturation) },
+        m_luminosity{ addRow<ColorSlider>(L"Luminosity", EditedColor{ m_editedHsl }, HslChannel::Luminosity) },
+        m_opacity{ addRow<OpacitySlider>(L"Opacity", m_color) },
+        m_linker{ &m_hue.slider, &m_saturation.slider, &m_luminosity.slider },
         m_answerBar{ createBottomBar<Panel>(
             UiElement::ToolBar,
             Radius{ 0.0f },
@@ -127,8 +185,12 @@ namespace ClaFi::Controls
     {
         // The window is whatever its rows came out as.
         setAutoFit(AutoFit::Yes);
+        setUserResizable(true);
         m_originalSample.setVisible(false);
         m_linker.onChange([this](SliderChangeEvent&) {
+            colorChanged();
+        });
+        m_opacity.slider.onChange([this](SliderChangeEvent&) {
             colorChanged();
         });
         m_answers.add<Button>(
@@ -152,7 +214,7 @@ namespace ClaFi::Controls
 
     bool ColorEditDialog::edited() const
     {
-        return !sameHsl(m_color, m_originalHsl);
+        return m_color.alpha != m_original.alpha || !sameHsl(m_editedHsl, m_originalHsl);
     }
 
     void ColorEditDialog::execute()
@@ -174,7 +236,6 @@ namespace ClaFi::Controls
         Panel::paintSurface(event);
 
         const FloatRect bounds = event.controlBounds();
-        const Color shown = m_shown.toColor();
         const float radius = event.scaleF(k_previewRadius);
 
         const Color black = { 0, 0, 0 };
@@ -184,15 +245,24 @@ namespace ClaFi::Controls
         FloatRect ring = bounds;
         ring.inflate(-event.scaleF(k_ringInset));
         const float stroke = event.scaleF(k_ringStroke);
-        event.canvas().drawRoundedRectangle(ring, radius, radius, shown, stroke);
+        event.canvas().drawRoundedRectangle(ring, radius, radius, m_shown, stroke);
 
         FloatRect bar = bounds;
         bar.inflate(-event.scaleF(k_barInset));
-        event.canvas().fillRoundedRectangle(bar, radius, radius, shown);
+        event.canvas().fillRoundedRectangle(bar, radius, radius, m_shown);
     }
 
-    ColorEditDialog::Row ColorEditDialog::addRow(const std::wstring_view name,
-        const HslChannel channel)
+    template<typename TSlider>
+    void ColorEditDialog::Row<TSlider>::writeValue() const
+    {
+        Text reading{};
+        slider.writeValue(reading, EventPhase::Paint);
+        value.text() = std::move(reading);
+        value.invalidate();
+    }
+
+    template<typename TSlider, typename... Args>
+    ColorEditDialog::Row<TSlider> ColorEditDialog::addRow(const std::wstring_view name, Args&&... args)
     {
         StackPanel& row = m_column.add<StackPanel>(
             Orientation::Horizontal,
@@ -204,26 +274,27 @@ namespace ClaFi::Controls
             MaxSize{ k_nameWidth, k_maxFloat },
             VerticalTextAnchor::Center
         );
-        Row result{};
         // **The reading owns its layout**: it is a different text on every move of the slider.
-        result.value = &row.add<WithTextLayout<Label>>(
+        auto& value = row.add<WithTextLayout<Label>>(
             MinSize{ k_valueWidth, 0.0f },
             MaxSize{ k_valueWidth, k_maxFloat },
             WordWrap::No,
             HorizontalTextAnchor::Right,
             VerticalTextAnchor::Center
         );
-        result.slider = &row.add<ColorSlider>(
+        TSlider& slider = row.add<TSlider>(
+            std::forward<Args>(args)...,
             MinSize{ k_sliderWidth, 0.0f },
-            EditedColor{ m_color },
-            channel,
             SliderButtonMark::PlusMinus
         );
-        return result;
+        return { slider, value };
     }
 
     void ColorEditDialog::colorChanged()
     {
+        m_color = sameHsl(m_editedHsl, m_originalHsl) ? m_original : m_editedHsl.toColor();
+        m_color.alpha = m_opacity.slider.alpha();
+        m_opacity.slider.invalidate();
         m_originalSample.setVisible(edited());
         m_preview.invalidate();
         writeValues();
@@ -243,12 +314,9 @@ namespace ClaFi::Controls
 
     void ColorEditDialog::writeValues()
     {
-        for (const Row& row : { m_hue, m_saturation, m_luminosity })
-        {
-            Text reading{};
-            row.slider->writeValue(reading, EventPhase::Paint);
-            row.value->text() = std::move(reading);
-            row.value->invalidate();
-        }
+        m_hue.writeValue();
+        m_saturation.writeValue();
+        m_luminosity.writeValue();
+        m_opacity.writeValue();
     }
 }

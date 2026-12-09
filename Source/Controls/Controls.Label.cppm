@@ -2,6 +2,7 @@ export module ClaFi.Controls.Label;
 
 import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -17,6 +18,15 @@ namespace ClaFi::Controls
     export class LabelWithTextLayout : public WithTextLayout<Label>
     {
         using WithTextLayout::WithTextLayout;
+    };
+
+    // A label that lets the user drag the window by its title.
+    export class DialogCaption : public Label
+    {
+    public:
+        using Label::Label;
+    protected:
+        void hitTest(HitTestEvent& event) const override { event.zone = HitTest::Title; }
     };
 
     //-------------------------------------------------------------------------
