@@ -230,9 +230,8 @@ namespace ClaFi::Controls
         // Where the pressed pointer last stood, from which the next move pans.
         PointInForm m_dragPos{};
         bool m_panning{ false };
-        // A new picture opens at the fit, which needs the window the view is seen through, and
-        // that is known once the form is laid out.
-        bool m_fitPending{ false };
+        // A saved maximized window can be laid out at its normal size before the first paint.
+        bool m_fitUntilPaint{ false };
         // Last, so it is dropped first: the form outlives every control on it.
         ScopedEventConnection m_aligned{};
     };

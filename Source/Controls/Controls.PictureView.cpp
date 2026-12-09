@@ -41,6 +41,7 @@ namespace ClaFi::Controls
     void PictureView::setPicture(const Graphics::Bitmap* picture)
     {
         m_picture = picture;
+        m_window = {};
         m_scrollWanted.reset();
         m_cache = Graphics::Bitmap{};
         m_cacheZoom = 0.0f;
@@ -56,11 +57,8 @@ namespace ClaFi::Controls
             m_pictureAt = {};
             m_originFraction = {};
             m_content = {};
-            m_window = {};
         }
-        // The fit needs the window the view is seen through, which the pass this asks for lays
-        // out - see aligned.
-        m_fitPending = shown;
+        m_fitUntilPaint = shown;
         invalidateFormAlign();
         announceSelection();
     }
@@ -158,6 +156,7 @@ namespace ClaFi::Controls
         if (!m_picture || m_picture->empty())
             return;
 
+        m_fitUntilPaint = false;
         const FloatRect bounds = event.controlBounds();
         const FloatRect pictureRect = FloatRect::FromDimensions(bounds.topLeft() + m_pictureAt,
             pictureSize());
@@ -210,6 +209,7 @@ namespace ClaFi::Controls
             return;
 
         m_panning = true;
+        m_fitUntilPaint = false;
         event.stopPropagation();
 
         const PointInForm current = event.currentPos();
@@ -403,6 +403,7 @@ namespace ClaFi::Controls
         if (clamped == m_zoom)
             return;
 
+        m_fitUntilPaint = false;
         m_zoom = clamped;
         // the top left that keeps the anchor's point of the picture under its point in the form
         const FloatPoint origin = anchor.formPoint - windowInForm().topLeft()
@@ -420,13 +421,13 @@ namespace ClaFi::Controls
         if (window.empty())
             return;
 
-        if (m_fitPending)
+        const FloatSize windowSize = window.dimensions();
+        if (m_fitUntilPaint && windowSize != m_window)
         {
-            m_fitPending = false;
+            m_scrollWanted.reset();
             const float fit = fitZoom();
             const bool changed = fit != m_zoom;
             m_zoom = fit;
-            // in the middle of the window
             const FloatSize size = pictureSize();
             placeAt({ (window.width() - size.x) / 2.0f, (window.height() - size.y) / 2.0f });
             if (changed)
@@ -434,7 +435,6 @@ namespace ClaFi::Controls
             return;
         }
 
-        const FloatSize windowSize = { window.width(), window.height() };
         if (windowSize != m_window)
         {
             // A bar came or went, or the form was resized: measured against the window anew,
