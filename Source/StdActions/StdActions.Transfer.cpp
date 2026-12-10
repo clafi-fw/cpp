@@ -14,6 +14,7 @@ import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Dom_TextSerializers;
+import ClaFi.Core.Dom_UiSerializers;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -23,6 +24,14 @@ namespace ClaFi::Transfer
 {
     namespace
     {
+        [[nodiscard]] std::string sectionBytes(const Dom::Section& section)
+        {
+            std::wstringstream stream;
+            Dom::FileFormat::ClaFi format;
+            format.saveSectionToStream(section, stream);
+            return toUtf8(stream.str());
+        }
+
         // **Written the way the document engine writes the value**, which gives it a spelling
         // without inventing a second one for the clipboard.
         template<typename Content>
@@ -32,16 +41,13 @@ namespace ClaFi::Transfer
             node.set(content);
             const Dom::Value<Content> blank{ nullptr, {} };
 
-            std::wstringstream stream;
-            Dom::FileFormat::ClaFi format;
-            format.saveSectionToStream(*Dom::withoutDefaults(node, blank), stream);
-            return toUtf8(stream.str());
+            return sectionBytes(*Dom::withoutDefaults(node, blank));
         }
 
         template<typename Content>
-        [[nodiscard]] Content contentOf(const std::string_view bytes)
+        [[nodiscard]] Content contentOf(const std::string_view bytes, const Content& defaults = {})
         {
-            Dom::Value<Content> node{ nullptr, {} };
+            Dom::Value<Content> node{ nullptr, defaults };
 
             std::wstringstream stream{ fromUtf8(bytes) };
             Dom::FileFormat::ClaFi format;
@@ -116,18 +122,12 @@ namespace ClaFi::Transfer
 
     std::string ClaFiRgb::toBytes(const Color& color)
     {
-        return { static_cast<char>(color.red), static_cast<char>(color.green),
-            static_cast<char>(color.blue), static_cast<char>(color.alpha) };
+        return toUtf8(Dom::ScalarSerializer<Color>::toWString(color));
     }
 
     std::optional<Color> ClaFiRgb::fromBytes(const std::string_view bytes)
     {
-        if (bytes.size() != 4)
-        {
-            return std::nullopt;
-        }
-        return Color{ static_cast<ColorByte>(bytes[0]), static_cast<ColorByte>(bytes[1]),
-            static_cast<ColorByte>(bytes[2]), static_cast<ColorByte>(bytes[3]) };
+        return Dom::ScalarSerializer<Color>::parse(fromUtf8(bytes));
     }
 
     Format ClaFiHsl::format()
@@ -137,36 +137,16 @@ namespace ClaFi::Transfer
 
     std::string ClaFiHsl::toBytes(const Hsl& color)
     {
-        std::string bytes{};
-        for (const float channel : { color.hue, color.saturation, color.lightness, color.opacity })
-        {
-            const auto bits = std::bit_cast<std::uint32_t>(channel);
-            for (unsigned shift = 0; shift < 32; shift += 8)
-            {
-                bytes.push_back(static_cast<char>((bits >> shift) & 0xFFu));
-            }
-        }
-        return bytes;
+        return sectionBytes(Dom::Value<Hsl>{ nullptr, color });
     }
 
-    std::optional<Hsl> ClaFiHsl::fromBytes(std::string_view bytes)
+    std::optional<Hsl> ClaFiHsl::fromBytes(const std::string_view bytes)
     {
-        if (bytes.size() != 16)
+        const Hsl missingChannels = { -1.0f, -1.0f, -1.0f, -1.0f };
+        const Hsl color = contentOf<Hsl>(bytes, missingChannels);
+        for (const float channel : { color.hue, color.saturation, color.lightness, color.opacity })
         {
-            return std::nullopt;
-        }
-
-        Hsl color{};
-        for (float* channel : { &color.hue, &color.saturation, &color.lightness, &color.opacity })
-        {
-            std::uint32_t bits = 0;
-            for (unsigned shift = 0; shift < 32; shift += 8)
-            {
-                bits |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes.front())) << shift;
-                bytes.remove_prefix(1);
-            }
-            *channel = std::bit_cast<float>(bits);
-            if (!(*channel >= 0.0f && *channel <= 1.0f))
+            if (!(channel >= 0.0f && channel <= 1.0f))
             {
                 return std::nullopt;
             }

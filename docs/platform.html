@@ -808,11 +808,15 @@ source.<span class="fn">add</span>&lt;<span class="tp">Transfer</span>::<span cl
             <code>Transfer::take</code> reads either type and returns an empty optional if its
             payload is invalid. A named format's <code>fromBytes</code> can return its content type
             directly or return <code>std::optional&lt;Content&gt;</code> to reject malformed bytes.</p>
+            <p>Both formats use the framework's <a href="dom.html#serializer-imports">DOM serializers</a>
+                and carry UTF-8 text.</p>
             <table>
-                <tr><th>Registered format</th><th>Payload bytes</th></tr>
-                <tr><td><code>ClaFi.RGB</code></td><td>Four bytes in red, green, blue, alpha order.</td></tr>
-                <tr><td><code>ClaFi.HSL</code></td><td>Four little-endian 32-bit floats in hue,
-                    saturation, lightness, opacity order. Each ranges from 0 to 1.</td></tr>
+                <tr><th>Registered format</th><th>Payload</th></tr>
+                <tr><td><code>ClaFi.RGB</code></td><td><code>#RRGGBB</code> for an opaque color,
+                    or <code>#RRGGBBAA</code> with alpha last.</td></tr>
+                <tr><td><code>ClaFi.HSL</code></td><td>Four <code>name=value</code> lines named
+                    <code>Hue</code>, <code>Saturation</code>, <code>Lightness</code> and
+                    <code>Opacity</code>. Each value ranges from 0 to 1. Hue is a fraction of a turn.</td></tr>
             </table>
             <p>On Windows these registered formats prefix the payload with its byte count as a
             little-endian 32-bit integer. On Wayland the MIME types

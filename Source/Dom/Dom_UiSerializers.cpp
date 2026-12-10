@@ -51,38 +51,43 @@ namespace ClaFi::Dom
         return result;
     }
 
-    void ScalarSerializer<Color>::fromWString(std::wstring_view str, Color& color)
+    std::optional<Color> ScalarSerializer<Color>::parse(const std::wstring_view str)
     {
         if (!str.starts_with(k_colorMark))
-            return;
+            return std::nullopt;
         const std::wstring_view digits = str.substr(1);
         if (digits.size() != k_opaqueDigits && digits.size() != k_translucentDigits)
-            return;
+            return std::nullopt;
 
         std::uint32_t value = 0u;
         for (const wchar_t digit : digits)
         {
             const std::optional<std::uint32_t> digitValue = digitValueOf(digit);
             if (!digitValue)
-                return;
+                return std::nullopt;
             value = (value << 4) | *digitValue;
         }
 
         if (digits.size() == k_opaqueDigits)
         {
-            color = Color{
+            return Color{
                 byteAt(value, 16u),
                 byteAt(value, 8u),
                 byteAt(value, 0u),
                 k_opaqueAlpha,
             };
-            return;
         }
-        color = Color{
+        return Color{
             byteAt(value, 24u),
             byteAt(value, 16u),
             byteAt(value, 8u),
             byteAt(value, 0u),
         };
+    }
+
+    void ScalarSerializer<Color>::fromWString(const std::wstring_view str, Color& color)
+    {
+        if (const std::optional<Color> parsedColor = parse(str))
+            color = *parsedColor;
     }
 }

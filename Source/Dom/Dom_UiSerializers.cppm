@@ -14,6 +14,7 @@ namespace ClaFi::Dom
     struct ScalarSerializer<Color>
     {
         [[nodiscard]] static std::wstring toWString(const Color&);
+        [[nodiscard]] static std::optional<Color> parse(std::wstring_view str);
         static void fromWString(std::wstring_view str, Color&);
     };
 }
