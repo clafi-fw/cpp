@@ -60,6 +60,13 @@ namespace ClaFi::Transfer
         [[nodiscard]] static Format format();
     };
 
+    // A PNG file under the platform's native PNG clipboard name.
+    export struct Png
+    {
+        using Content = std::string;
+        [[nodiscard]] static Format format();
+    };
+
     // A picture as pixels, served from whichever platform format carries one best. See Transfer
     export struct Picture
     {

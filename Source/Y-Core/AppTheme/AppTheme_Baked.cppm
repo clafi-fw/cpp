@@ -306,11 +306,8 @@ namespace ClaFi
 
         if (doMixHue)
         {
-            Hsl target = {
-                hue.hue,
-                hsl.saturation,
-                hsl.luminosity
-            };
+            Hsl target = hsl;
+            target.hue = hue.hue;
             hsl = Hsl{ hsl, target, appliedHueFactor };
         }
 

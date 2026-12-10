@@ -31,7 +31,9 @@ namespace ClaFi::Tools::WhatsClip
     export class PicturePage : public PicturePageBase
     {
     public:
-        explicit PicturePage(const CreateParams&);
+        explicit PicturePage(const CreateParams&, std::function<void(ColorSpelling)> spellingChanged = {});
+    public:
+        void setSpelling(ColorSpelling);
     protected:
         void showContent(Transfer::Offer&, const Transfer::Format&) override;
     private:
@@ -53,8 +55,6 @@ namespace ClaFi::Tools::WhatsClip
         // Owned by whatever raised it, so a menu's editor stands over the menu and not over the
         // corner the readout sits in.
         void openEditor(Control& owner);
-        [[nodiscard]] Text colorText(std::optional<Color>) const;
-        [[nodiscard]] static Text formattedSpelling(Color, ColorSpelling);
         [[nodiscard]] static float zoomOf(float position);
         [[nodiscard]] static float positionOf(float zoom);
     private:
@@ -65,14 +65,13 @@ namespace ClaFi::Tools::WhatsClip
         static constexpr float k_readoutWidth = 176.0f;
         static constexpr float k_zoomReadoutWidth = 44.0f;
         static constexpr float k_zoomSliderWidth = 250.0f;
-        static constexpr float k_swatchSize = 12.0f;
-        static constexpr float k_swatchGap = 6.0f;
         static constexpr float k_readoutPaddingX = 6.0f;
         static constexpr float k_readoutPaddingY = 1.0f;
     private:
         // Held here because the view borrows.
         Graphics::Bitmap m_picture{};
         ColorSpelling m_spelling{ ColorSpelling::HexRgb };
+        std::function<void(ColorSpelling)> m_spellingChanged;
         // What the readout shows in place of the pixel's color: the editor's, while it is open.
         std::optional<Color> m_editedColor{};
         ColorReadout& m_colorReadout;

@@ -39,7 +39,8 @@ namespace ClaFi
         }
         else if (hueStated < 1.0f)
         {
-            const Hsl seeded = { hue, color.saturation, color.luminosity };
+            Hsl seeded = color;
+            seeded.hue = hue;
             color = Hsl{ seeded, color, hueStated };
         }
     }

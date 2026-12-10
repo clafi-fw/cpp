@@ -49,6 +49,15 @@ namespace ClaFi::Transfer
         return Format::Of(StandardFormat::Text);
     }
 
+    Format Png::format()
+    {
+#ifdef _WIN32
+        return Format::Custom(L"PNG");
+#else
+        return Format::Custom(L"image/png");
+#endif
+    }
+
     Format Picture::format()
     {
         return Format::Of(StandardFormat::Picture);

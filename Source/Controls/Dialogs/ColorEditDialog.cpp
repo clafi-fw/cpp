@@ -1,11 +1,15 @@
 module ClaFi.Controls.ColorEditDialog;
 
+import ClaFi.StdActions.Transfer;
+import ClaFi.StdActions;
+
 import ClaFi.Controls.ColorSlider;
 import ClaFi.Controls.ColorSpelling;
 import ClaFi.Controls.Slider;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
+import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Base.PanelBase;
@@ -25,6 +29,7 @@ import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.Transfer.Source;
 
 import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.Graphics.Png;
 import ClaFi.Core.Graphics.Types;
 
 import ClaFi.Core.TextEngine.Text;
@@ -60,9 +65,26 @@ namespace ClaFi::Controls
             } };
             return Text{ swatch, Space{ k_sampleGap }, ColoredText{ original.fullyOpaque(), L"Original" } };
         }
+
+        void copyColorRepresentations(Control& owner, const Color color, const Hsl& hsl, const ColorSpelling spelling,
+            const InputStamp stamp)
+        {
+            Transfer::Source source{};
+            source.add<Transfer::ClaFiHsl>(hsl);
+            source.add<Transfer::PlainText>(spell(color, spelling));
+
+            constexpr int k_swatchSide = 32;
+            Graphics::Bitmap swatch{ IntSize{ k_swatchSide, k_swatchSide } };
+            std::fill_n(swatch.data(), k_swatchSide * k_swatchSide, color);
+            if (std::optional<std::string> png = Graphics::encodePng(swatch))
+            {
+                source.add<Transfer::Png>(std::move(*png));
+            }
+            owner.formContext().clipboard().set(std::move(source), stamp);
+        }
     }
 
-    class ColorEditDialog::OpacitySlider : public Slider
+    class ColorEditor::OpacitySlider : public Slider
     {
     public:
         template<typename... Args>
@@ -85,23 +107,23 @@ namespace ClaFi::Controls
         const Color& m_shown;
     };
 
-    ColorByte ColorEditDialog::OpacitySlider::alpha() const
+    ColorByte ColorEditor::OpacitySlider::alpha() const
     {
         return static_cast<ColorByte>(std::round(position()));
     }
 
-    void ColorEditDialog::OpacitySlider::writeValue(Text& text, const EventPhase phase) const
+    void ColorEditor::OpacitySlider::writeValue(Text& text, const EventPhase phase) const
     {
         const float percent = phase == EventPhase::Calculate ? 100.0f : alpha() * 100.0f / 255.0f;
         text << std::format(L"{:.2f}%", percent);
     }
 
-    void ColorEditDialog::OpacitySlider::writeValueTooltip(Text& text, const EventPhase phase) const
+    void ColorEditor::OpacitySlider::writeValueTooltip(Text& text, const EventPhase phase) const
     {
         writeValue(text, phase);
     }
 
-    void ColorEditDialog::OpacitySlider::paintSlot(PaintEvent& event, const FloatRect& slotRect,
+    void ColorEditor::OpacitySlider::paintSlot(PaintEvent& event, const FloatRect& slotRect,
         const SlotSpan span)
     {
         const float radius = slotRect.height() / 2.0f;
@@ -112,49 +134,32 @@ namespace ClaFi::Controls
         paintSlotBorder(event, slotRect, radius);
     }
 
-    Color ColorEditDialog::OpacitySlider::thumbColor(PaintEvent&, FloatPoint&)
+    Color ColorEditor::OpacitySlider::thumbColor(PaintEvent&, FloatPoint&)
     {
         return m_shown;
     }
 
-    // ColorEditDialog
+    void copyColor(Control& owner, const Color color, const ColorSpelling spelling, const InputStamp stamp)
+    {
+        copyColorRepresentations(owner, color, Hsl{ color }, spelling, stamp);
+    }
 
-    ColorEditDialog::ColorEditDialog(Control& owner, const std::wstring_view title,
-        const Color original, const ColorSpelling spelling)
+    ColorEditor::ColorEditor(const CreateParams& params, const std::wstring_view title,
+        const ColorSpelling spelling, ColorEditDialog* dialog)
         :
-        ColorEditForm{
-            owner.appContext(),
-            WindowRole::Menu,
-            &owner,
-            UiElement::Menu,
-            // Clicked and hovered, never focused: the sliders and the answers carry the focus
-            // themselves, the way a message box's text and answers do.
-            ClickTarget::Self,
-            MouseFocus::Keep,
-            // The bars run up to the border, which the window draws around this root, and meet.
-            Padding{ 0.0f },
-            Spacing{ 0.0f }
-        },
-        m_original{ original },
-        m_originalHsl{ original },
-        m_editedHsl{ m_originalHsl },
-        m_color{ original },
+        Panel{ params, Padding{ 0.0f }, Spacing{ 0.0f } },
         m_spelling{ spelling },
-        m_title{ createTopBar<DialogCaption>(
-            UiElement::SectionHeader,
-            Radius{ 0.0f },
-            Padding{ k_barPaddingX, k_barPaddingY },
-            Text{ title }
+        m_dialog{ dialog },
+        m_scrollBox{ dialog ? nullptr : &createBody<ScrollBox>(
+            ScrollBars::Both, Spacing{ 4.0f }, Padding{ 4.0f }
         ) },
-        m_content{ createBody<Panel>(
-            UiElement::Page,
-            Radius{ 0.0f },
-            Padding{ k_contentPadding }
-        ) },
-        m_column{ m_content.createBody<StackPanel>(
-            Orientation::Vertical,
-            Spacing{ k_rowSpacing }
-        ) },
+        m_column{ m_scrollBox
+            ? m_scrollBox->createBody<StackPanel>(
+                UiElement::TextBox, WordWrap::No, Padding{ k_contentPadding },
+                Orientation::Vertical, Spacing{ k_rowSpacing })
+            : createBody<Panel>(
+                UiElement::Page, Radius{ 0.0f }, Padding{ k_contentPadding }
+            ).createBody<StackPanel>(Orientation::Vertical, Spacing{ k_rowSpacing }) },
         m_preview{ m_column.add<Preview>(
             m_color,
             MinSize{ k_previewWidth, k_previewHeight },
@@ -163,7 +168,7 @@ namespace ClaFi::Controls
         ) },
         // On the bar, in the middle of it, once the color has moved off it - see colorChanged.
         m_originalSample{ m_preview.createBody<Label>(
-            sampleCaption(original),
+            sampleCaption(m_original),
             HorizontalAlign::Center,
             VerticalAlign::Center
         ) },
@@ -171,29 +176,52 @@ namespace ClaFi::Controls
         m_saturation{ addRow<ColorSlider>(L"Saturation", EditedColor{ m_editedHsl }, HslChannel::Saturation) },
         m_luminosity{ addRow<ColorSlider>(L"Luminosity", EditedColor{ m_editedHsl }, HslChannel::Luminosity) },
         m_opacity{ addRow<OpacitySlider>(L"Opacity", m_color) },
-        m_linker{ &m_hue.slider, &m_saturation.slider, &m_luminosity.slider },
-        m_answerBar{ createBottomBar<Panel>(
-            UiElement::ToolBar,
-            Radius{ 0.0f },
-            Padding{ k_barPaddingX, k_barPaddingY }
-        ) },
-        m_answers{ m_answerBar.createBody<StackPanel>(
-            Orientation::Horizontal,
-            Spacing{ k_answerSpacing },
-            ItemSizing::Equal
-        ) }
+        m_linker{ &m_hue.slider, &m_saturation.slider, &m_luminosity.slider }
     {
-        // The window is whatever its rows came out as.
-        setAutoFit(AutoFit::Yes);
-        setUserResizable(true);
+        addCopyBar();
+        if (m_dialog)
+        {
+            createTopBar<DialogCaption>(UiElement::SectionHeader, Radius{ 0.0f },
+                Padding{ k_barPaddingX, k_barPaddingY }, Text{ title });
+        }
+        else if (!title.empty())
+        {
+            createTopBar<Label>(UiElement::SectionHeader, Radius{ 0.0f },
+                Padding{ k_barPaddingX, k_barPaddingY }, Text{ title });
+        }
         m_originalSample.setVisible(false);
         m_linker.onChange([this](SliderChangeEvent&) {
             colorChanged();
         });
         m_opacity.slider.onChange([this](SliderChangeEvent&) {
+            const ColorByte alpha = m_opacity.slider.alpha();
+            m_editedHsl.opacity = alpha == m_original.alpha ? m_originalHsl.opacity : alpha / 255.0f;
             colorChanged();
         });
-        m_answers.add<Button>(
+        onGetActionState([](GetActionStateEvent& event) {
+            if (&event.action == &StdActions::copy)
+            {
+                event.claim({ .enabled = true });
+            }
+        });
+        onActionClick([this](ActionClickEvent& event) {
+            if (&event.action == &StdActions::copy)
+            {
+                copy(event.stamp);
+            }
+        });
+        writeValues();
+    }
+
+    void ColorEditor::addCopyBar()
+    {
+        StackPanel& answers = m_scrollBox
+            ? m_scrollBox->createCorner<StackPanel>(
+                Orientation::Horizontal, ItemSizing::Equal, Padding{ 0.0f }, Spacing{ k_answerSpacing })
+            : createBottomBar<Panel>(
+                UiElement::ToolBar, Radius{ 0.0f }, Padding{ k_barPaddingX, k_barPaddingY }
+            ).createBody<StackPanel>(Orientation::Horizontal, ItemSizing::Equal, Spacing{ k_answerSpacing });
+        Button& copyButton = answers.add<Button>(
             L"Copy",
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
@@ -201,37 +229,54 @@ namespace ClaFi::Controls
                 copy(event.stamp);
             } }
         );
-        m_answers.add<Button>(
-            L"Close",
-            VerticalTextAnchor::Center,
-            HorizontalTextAnchor::Center,
-            OnEvent{ [](ClickEvent& event) {
-                event.closeForm();
-            } }
-        );
-        writeValues();
+        if (m_dialog)
+        {
+            answers.add<Button>(
+                L"Close",
+                VerticalTextAnchor::Center,
+                HorizontalTextAnchor::Center,
+                OnEvent{ [](ClickEvent& event) {
+                    event.closeForm();
+                } }
+            );
+        }
+        else
+        {
+            m_spellingPicker = &answers.add<ColorSpellingPicker>(m_color, m_spelling,
+                [this](const ColorSpelling spelling) { setSpelling(spelling); });
+            copyButton.setMinSize(m_spellingPicker->minSize());
+        }
     }
 
-    bool ColorEditDialog::edited() const
+    void ColorEditor::setColor(const Color color)
+    {
+        setOriginal(color, Hsl{ color });
+    }
+
+    void ColorEditor::setColor(const Hsl& color)
+    {
+        setOriginal(color.toColor(), color);
+    }
+
+    bool ColorEditor::edited() const
     {
         return m_color.alpha != m_original.alpha || !sameHsl(m_editedHsl, m_originalHsl);
     }
 
-    void ColorEditDialog::execute()
+    void ColorEditor::setSpelling(const ColorSpelling spelling)
     {
-        // Under the control the color was raised from. The target is tested rather than
-        // assumed: FormBase accepts a popup with no target at all.
-        if (const Control* owner = popupTarget())
+        if (m_spelling == spelling)
         {
-            setDropdownClearance(1.0f);
-            setPlacement(FormPlacement::BottomLeft, owner->boundsInForm());
+            return;
         }
-        ColorEditForm::execute();
+        m_spelling = spelling;
+        writeSpelling();
+        emitEvent<ColorSpellingChangeEvent>(*this);
     }
 
     // Preview
 
-    void ColorEditDialog::Preview::paintSurface(PaintEvent& event)
+    void ColorEditor::Preview::paintSurface(PaintEvent& event)
     {
         Panel::paintSurface(event);
 
@@ -253,7 +298,7 @@ namespace ClaFi::Controls
     }
 
     template<typename TSlider>
-    void ColorEditDialog::Row<TSlider>::writeValue() const
+    void ColorEditor::Row<TSlider>::writeValue() const
     {
         Text reading{};
         slider.writeValue(reading, EventPhase::Paint);
@@ -262,35 +307,63 @@ namespace ClaFi::Controls
     }
 
     template<typename TSlider, typename... Args>
-    ColorEditDialog::Row<TSlider> ColorEditDialog::addRow(const std::wstring_view name, Args&&... args)
+    ColorEditor::Row<TSlider> ColorEditor::addRow(const std::wstring_view name, Args&&... args)
     {
-        StackPanel& row = m_column.add<StackPanel>(
+        Panel& row = m_column.add<Panel>(
+            Padding{ 0.0f },
+            Spacing{ k_cellSpacing }
+        );
+        StackPanel& labels = row.createLeftBar<StackPanel>(
             Orientation::Horizontal,
             Spacing{ k_cellSpacing }
         );
-        row.add<Label>(
+        labels.add<Label>(
             Text{ name },
             MinSize{ k_nameWidth, 0.0f },
             MaxSize{ k_nameWidth, k_maxFloat },
             VerticalTextAnchor::Center
         );
         // **The reading owns its layout**: it is a different text on every move of the slider.
-        auto& value = row.add<WithTextLayout<Label>>(
+        auto& value = labels.add<WithTextLayout<Label>>(
             MinSize{ k_valueWidth, 0.0f },
             MaxSize{ k_valueWidth, k_maxFloat },
             WordWrap::No,
             HorizontalTextAnchor::Right,
             VerticalTextAnchor::Center
         );
-        TSlider& slider = row.add<TSlider>(
+        TSlider& slider = row.createBody<TSlider>(
             std::forward<Args>(args)...,
+            HorizontalAlign::Fill,
             MinSize{ k_sliderWidth, 0.0f },
             SliderButtonMark::PlusMinus
         );
         return { slider, value };
     }
 
-    void ColorEditDialog::colorChanged()
+    void ColorEditor::setOriginal(const Color color, const Hsl& hsl)
+    {
+        if (m_scrollBox)
+        {
+            m_scrollBox->scrollToBegin();
+        }
+        m_original = color;
+        m_color = color;
+        m_originalHsl = hsl;
+        m_editedHsl = hsl;
+        for (ColorSlider* slider : { &m_hue.slider, &m_saturation.slider, &m_luminosity.slider })
+        {
+            slider->trackingValueChanged();
+            slider->invalidateSlot();
+        }
+        m_opacity.slider.setPosition(color.alpha, false);
+        m_opacity.slider.invalidate();
+        m_originalSample.text() = sampleCaption(color);
+        m_originalSample.setVisible(false);
+        m_preview.invalidate();
+        writeValues();
+    }
+
+    void ColorEditor::colorChanged()
     {
         m_color = sameHsl(m_editedHsl, m_originalHsl) ? m_original : m_editedHsl.toColor();
         m_color.alpha = m_opacity.slider.alpha();
@@ -299,24 +372,67 @@ namespace ClaFi::Controls
         m_preview.invalidate();
         writeValues();
 
-        ColorEditEvent event{ *this };
-        emitEvent(event);
+        if (m_dialog)
+        {
+            ColorEditEvent event{ *m_dialog };
+            m_dialog->emitEvent(event);
+        }
     }
 
-    // **One format out**: the color as the caller spells it, which is what an application that has
-    // never heard of this dialog can take.
-    void ColorEditDialog::copy(const InputStamp stamp)
+    void ColorEditor::copy(const InputStamp stamp)
     {
-        Transfer::Source source{};
-        source.add<Transfer::PlainText>(spell(color(), m_spelling));
-        formContext().clipboard().set(std::move(source), stamp);
+        copyColorRepresentations(*this, m_color, m_editedHsl, m_spelling, stamp);
     }
 
-    void ColorEditDialog::writeValues()
+    void ColorEditor::writeValues()
     {
         m_hue.writeValue();
         m_saturation.writeValue();
         m_luminosity.writeValue();
         m_opacity.writeValue();
+        writeSpelling();
+    }
+
+    void ColorEditor::writeSpelling()
+    {
+        if (m_spellingPicker)
+        {
+            m_spellingPicker->setReadout(m_color, m_spelling);
+        }
+    }
+
+    ColorEditDialog::ColorEditDialog(Control& owner, const std::wstring_view title,
+        const Color original, const ColorSpelling spelling)
+        :
+        ColorEditForm{
+            owner.appContext(),
+            WindowRole::Menu,
+            &owner,
+            UiElement::Menu,
+            // Clicked and hovered, never focused: the sliders and the answers carry the focus
+            // themselves, the way a message box's text and answers do.
+            ClickTarget::Self,
+            MouseFocus::Keep,
+            // The bars run up to the border, which the window draws around this root, and meet.
+            Padding{ 0.0f },
+            Spacing{ 0.0f }
+        },
+        m_editor{ createBody<ColorEditor>(title, spelling, this) }
+    {
+        m_editor.setColor(original);
+        setAutoFit(AutoFit::Yes);
+        setUserResizable(true);
+    }
+
+    void ColorEditDialog::execute()
+    {
+        // Under the control the color was raised from. The target is tested rather than
+        // assumed: FormBase accepts a popup with no target at all.
+        if (const Control* owner = popupTarget())
+        {
+            setDropdownClearance(1.0f);
+            setPlacement(FormPlacement::BottomLeft, owner->boundsInForm());
+        }
+        ColorEditForm::execute();
     }
 }

@@ -428,19 +428,21 @@ namespace ClaFi
         return result;
     }
 
-    Hsl::Hsl(float hue, float saturation, float luminosity)
+    Hsl::Hsl(float hue, float saturation, float luminosity, Opacity opacity)
         :
         hue{ hue },
         saturation{ saturation },
-        luminosity{ luminosity }
+        luminosity{ luminosity },
+        opacity{ opacity }
     {
     }
 
-    Hsl::Hsl(int hueDegree, int saturationPercent, int lumPercent)
+    Hsl::Hsl(int hueDegree, int saturationPercent, int lumPercent, Opacity opacity)
         :
         hue{ static_cast<float>(hueDegree) / 360.0f },
         saturation{ static_cast<float>(saturationPercent) / 100.0f },
-        luminosity{ static_cast<float>(lumPercent) / 100.0f }
+        luminosity{ static_cast<float>(lumPercent) / 100.0f },
+        opacity{ opacity }
     {
     }
 
@@ -459,6 +461,7 @@ namespace ClaFi
     // gamut holds is a color the gamut holds.
     Hsl::Hsl(Hsl color1, Hsl color2, float factor)
     {
+        opacity = std::clamp(std::lerp(color1.opacity, color2.opacity, factor), 0.0f, 1.0f);
         luminosity = std::lerp(color1.luminosity, color2.luminosity, factor);
         // Protect luminosity against out-of-bounds factors, just like saturation
         luminosity = std::clamp(luminosity, 0.0f, 1.0f);
@@ -511,6 +514,8 @@ namespace ClaFi
     }
 
     Hsl::Hsl(const Color& color)
+        :
+        opacity{ color.alpha / 255.0f }
     {
         const Okhsl::Oklab lab = Okhsl::oklabFromLinearRgb({
             Okhsl::srgbDecode(color.red / 255.0f),
@@ -557,14 +562,15 @@ namespace ClaFi
 
     Color Hsl::toColor() const
     {
+        const ColorByte alpha = static_cast<ColorByte>(std::clamp(opacity, 0.0f, 1.0f) * 255.0f + 0.5f);
         if (luminosity <= 0.0f)
         {
-            return { 0u, 0u, 0u };
+            return { 0u, 0u, 0u, alpha };
         }
 
         if (luminosity >= 1.0f)
         {
-            return { 255u, 255u, 255u };
+            return { 255u, 255u, 255u, alpha };
         }
 
         const float lightness = Okhsl::toeInverse(luminosity);
@@ -575,7 +581,7 @@ namespace ClaFi
             // lightness cubed.
             const ColorByte gray = static_cast<ColorByte>(std::round(
                 Okhsl::srgbEncode(lightness * lightness * lightness) * 255.0f));
-            return { gray, gray, gray };
+            return { gray, gray, gray, alpha };
         }
 
         const float a = std::cos(k_2Pi * hue);
@@ -609,6 +615,7 @@ namespace ClaFi
             static_cast<ColorByte>(std::round(Okhsl::srgbEncode(std::clamp(rgb.red, 0.0f, 1.0f)) * 255.0f)),
             static_cast<ColorByte>(std::round(Okhsl::srgbEncode(std::clamp(rgb.green, 0.0f, 1.0f)) * 255.0f)),
             static_cast<ColorByte>(std::round(Okhsl::srgbEncode(std::clamp(rgb.blue, 0.0f, 1.0f)) * 255.0f)),
+            alpha,
         };
     }
 

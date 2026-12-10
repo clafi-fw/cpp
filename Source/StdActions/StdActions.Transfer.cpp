@@ -15,6 +15,7 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Dom_TextSerializers;
 import ClaFi.Core.DomEngine;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
@@ -108,6 +109,71 @@ namespace ClaFi::Transfer
         return contentOf<TextFormat>(bytes);
     }
 
+    Format ClaFiRgb::format()
+    {
+        return Format::Custom(std::wstring{ k_name });
+    }
+
+    std::string ClaFiRgb::toBytes(const Color& color)
+    {
+        return { static_cast<char>(color.red), static_cast<char>(color.green),
+            static_cast<char>(color.blue), static_cast<char>(color.alpha) };
+    }
+
+    std::optional<Color> ClaFiRgb::fromBytes(const std::string_view bytes)
+    {
+        if (bytes.size() != 4)
+        {
+            return std::nullopt;
+        }
+        return Color{ static_cast<ColorByte>(bytes[0]), static_cast<ColorByte>(bytes[1]),
+            static_cast<ColorByte>(bytes[2]), static_cast<ColorByte>(bytes[3]) };
+    }
+
+    Format ClaFiHsl::format()
+    {
+        return Format::Custom(std::wstring{ k_name });
+    }
+
+    std::string ClaFiHsl::toBytes(const Hsl& color)
+    {
+        std::string bytes{};
+        for (const float channel : { color.hue, color.saturation, color.luminosity, color.opacity })
+        {
+            const auto bits = std::bit_cast<std::uint32_t>(channel);
+            for (unsigned shift = 0; shift < 32; shift += 8)
+            {
+                bytes.push_back(static_cast<char>((bits >> shift) & 0xFFu));
+            }
+        }
+        return bytes;
+    }
+
+    std::optional<Hsl> ClaFiHsl::fromBytes(std::string_view bytes)
+    {
+        if (bytes.size() != 16)
+        {
+            return std::nullopt;
+        }
+
+        Hsl color{};
+        for (float* channel : { &color.hue, &color.saturation, &color.luminosity, &color.opacity })
+        {
+            std::uint32_t bits = 0;
+            for (unsigned shift = 0; shift < 32; shift += 8)
+            {
+                bits |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes.front())) << shift;
+                bytes.remove_prefix(1);
+            }
+            *channel = std::bit_cast<float>(bits);
+            if (!(*channel >= 0.0f && *channel <= 1.0f))
+            {
+                return std::nullopt;
+            }
+        }
+        return color;
+    }
+
     // **The package holds a text over the framework's sheet**, each style it names beyond the
     // framework's one of the text's own, so nothing in it points into the sheet it was copied
     // from, which may go first. The same styles go beside it as a sheet, with the format's.
@@ -164,6 +230,8 @@ namespace ClaFi::StdActions
         Transfer::registerByteSpelling<Transfer::ClaFiText>();
         Transfer::registerByteSpelling<Transfer::ClaFiStyleSheet>();
         Transfer::registerByteSpelling<Transfer::ClaFiTextFormat>();
+        Transfer::registerByteSpelling<Transfer::ClaFiRgb>();
+        Transfer::registerByteSpelling<Transfer::ClaFiHsl>();
         Transfer::registerConversion<Transfer::ClaFiText, Transfer::PlainText>();
         Transfer::registerConversion<Transfer::PlainText, Transfer::ClaFiText>();
 

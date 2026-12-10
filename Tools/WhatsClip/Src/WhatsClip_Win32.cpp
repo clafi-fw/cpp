@@ -227,7 +227,7 @@ int __stdcall wWinMain(HINSTANCE hInstance, HINSTANCE, wchar_t*, int)
     Win32Application app{
         Win32Platform::Params{ hInstance },
         Tools::WhatsClip::applicationParams(),
-        Dom::Dt::Section{}
+        Tools::WhatsClip::rootConfigBlueprint()
     };
 
     Tools::WhatsClip::PickLists picks = {

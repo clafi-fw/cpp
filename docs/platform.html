@@ -802,6 +802,26 @@ source.<span class="fn">add</span>&lt;<span class="tp">Transfer</span>::<span cl
             The platform owns one clipboard per process. It constructs the clipboard before the first
             window and destroys it after the last.</p>
 
+            <p>The <code>ClaFi.StdActions.Transfer</code> module supplies two named color formats.
+            Use <code>source.add&lt;Transfer::ClaFiRgb&gt;(color)</code> for a <code>Color</code> or
+            <code>source.add&lt;Transfer::ClaFiHsl&gt;(hsl)</code> for an <code>Hsl</code>.
+            <code>Transfer::take</code> reads either type and returns an empty optional if its
+            payload is invalid. A named format's <code>fromBytes</code> can return its content type
+            directly or return <code>std::optional&lt;Content&gt;</code> to reject malformed bytes.</p>
+            <table>
+                <tr><th>Registered format</th><th>Payload bytes</th></tr>
+                <tr><td><code>ClaFi.RGB</code></td><td>Four bytes in red, green, blue, alpha order.</td></tr>
+                <tr><td><code>ClaFi.HSL</code></td><td>Four little-endian 32-bit floats in hue,
+                    saturation, luminosity, opacity order. Each ranges from 0 to 1.</td></tr>
+            </table>
+            <p>On Windows these registered formats prefix the payload with its byte count as a
+            little-endian 32-bit integer. On Wayland the MIME types
+            <code>application/x-clafi.rgb</code> and <code>application/x-clafi.hsl</code> carry
+            the payload directly.</p>
+            <p><code>Transfer::Png</code> carries encoded PNG bytes under <code>PNG</code> on
+            Windows and <code>image/png</code> on Wayland. Read <code>Transfer::Picture</code>
+            to decode the pixels.</p>
+
             <h3 id="animator-from-above">Animations</h3>
             <p>A control runs its animations through <code>Control::animate</code>, which reaches the application's
             controller through the control's form:</p>

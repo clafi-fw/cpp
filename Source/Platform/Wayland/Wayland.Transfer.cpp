@@ -513,6 +513,9 @@ namespace ClaFi::Transfer
             return;
         }
 
+        // An external offer after this copy can reuse the previous offer's native handle.
+        m_native->offerHandle = {};
+        dropOffer();
         holdSource(std::move(source));
         const Source* held = heldSource();
 

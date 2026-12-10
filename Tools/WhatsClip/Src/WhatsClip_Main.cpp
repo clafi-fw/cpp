@@ -14,9 +14,13 @@ import ClaFi.Tools.WhatsClip.TextPreviewPage;
 import ClaFi.StdActions.Transfer;
 
 import ClaFi.Controls.AppButton;
+import ClaFi.Controls.ColorEditDialog;
+import ClaFi.Controls.ColorSpelling;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.InPlaceEdit;
+import ClaFi.Controls.Label;
+import ClaFi.Controls.Stack;
 import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.TabbedBox;
@@ -25,6 +29,7 @@ import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Base.StackBase;
 
 import ClaFi.App.ApplicationProperties;
+import ClaFi.App.Settings;
 
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
@@ -35,6 +40,10 @@ import ClaFi.Core.Transfer.Formats;
 
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
+import ClaFi.Core.DomEngine;
+import ClaFi.Core.DomEngine_Document;
+import ClaFi.Core.DomEngine_Dt;
+import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Context.UpdateCheck;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -53,6 +62,58 @@ namespace ClaFi::Tools::WhatsClip
 
     namespace
     {
+        constexpr std::wstring_view k_colorFormatKey = L"ColorFormat";
+        constexpr ColorSpelling k_defaultColorFormat = ColorSpelling::HexRgb;
+        constexpr Color k_settingsSample{ 95, 57, 41, 128 };
+
+        [[nodiscard]] Dom::DomNodeBase& colorFormatNode(AppContext& context)
+        {
+            Dom::DocumentBase& config = context.config();
+            if (Dom::DomNodeBase* node = config.child(k_colorFormatKey))
+            {
+                return *node;
+            }
+            return config.addValue(k_colorFormatKey, k_defaultColorFormat);
+        }
+
+        class ColorFormatRow : public StackPanel
+        {
+        public:
+            ColorFormatRow(const CreateParams&, Dom::DomNodeBase& format);
+        private:
+            ScopedEventConnection m_changed;
+        };
+
+        ColorFormatRow::ColorFormatRow(const CreateParams& params, Dom::DomNodeBase& format)
+            :
+            StackPanel{ params, Orientation::Horizontal, Spacing{ 3.0f } }
+        {
+            constexpr float k_captionWidth = 88.0f;
+            add<Label>(L"Format:", TextFormat{ InkGrade::Strong },
+                MinSize{ k_captionWidth, 0.0f }, MaxSize{ k_captionWidth, k_maxFloat },
+                WordWrap::No, VerticalTextAnchor::Center);
+
+            const ColorSpelling current = format.get<ColorSpelling>();
+            const TooltipText tooltip{ L"Format used to recognize colors in text and copy color values" };
+            ColorSpellingPicker& picker = add<ColorSpellingPicker>(k_settingsSample, current,
+                [&format](const ColorSpelling spelling) { format.set(spelling); });
+            picker.tooltipText() = tooltip;
+            Label& name = add<Label>(Text{ nameOf(current) }, tooltip, Padding{ 6.0f, 0.0f },
+                WordWrap::No, VerticalTextAnchor::Center);
+
+            m_changed = format.connectEvent([&picker, &name](Dom::ChangeEvent& event) {
+                const ColorSpelling spelling = event.sender().get<ColorSpelling>();
+                picker.setReadout(k_settingsSample, spelling);
+                name.text() = Text{ nameOf(spelling) };
+                name.invalidateFormAlign();
+            });
+        }
+
+        void buildColorSettings(AppMenuPage& page)
+        {
+            page.addGroup(L"Color").add<ColorFormatRow>(colorFormatNode(page.appContext()));
+        }
+
         // **Stated rather than fitted.** A format's name is whatever the application that copied
         // decided to call it, from a word to a MIME type, and a strip that took its width from the
         // longest of them would change width every time the clipboard did. The names wrap instead.
@@ -165,33 +226,6 @@ namespace ClaFi::Tools::WhatsClip
             return pages.add<HandlePage>();
         }
 
-        [[nodiscard]] RepresentationPage& makePicturePage(PageControl& pages, const PickLists&)
-        {
-            return pages.add<PicturePage>();
-        }
-
-        // **A preview is registered against a standard format kind and never against a platform
-        // spelling.** Which spelling serves a kind is the platform's own ranking - a PNG ahead of a
-        // DIB, the GDI bitmap last and never while a PNG is listed - and Offer::platformFormat is
-        // where that is answered, so this viewer keeps no table of its own. The order here is the
-        // order the tabs stand in, which is also the one that opens.
-        struct Preview
-        {
-            Transfer::StandardFormat kind;
-            std::wstring_view name;
-            RepresentationPage& (*createPage)(PageControl&, const PickLists&);
-        };
-
-        constexpr Preview k_previews[] = {
-            { Transfer::StandardFormat::Picture, L"Picture preview", &makePicturePage },
-            { Transfer::StandardFormat::Text, L"Text preview", &makeTextPage<TextPreviewPage> }
-        };
-
-        // The preview tabs and the divider under them stand ahead of every format tab and are
-        // never moved, so a format's place in the strip is its place in the clipboard's list past
-        // these - see Viewer::orderTabs.
-        constexpr std::size_t k_leadingStripControls = std::size(k_previews) + 1;
-
         // **What a preview of one kind reads, and what to call where it came from**, which are not
         // the same format: the pixels are asked for as the framework's own Picture, and the name is
         // the platform spelling that answered for it.
@@ -228,7 +262,7 @@ namespace ClaFi::Tools::WhatsClip
         // **The representation registry.** A format is not one thing to look at: it has bytes, and
         // a byte string meant to be read is text. **What the clipboard is worth seeing as** - a
         // picture, a text in its looks - is not one format's representation but a reading of
-        // the whole clipboard, and stands on a tab of its own above the divider; see k_previews.
+        // the whole clipboard, and stands on a tab of its own above the divider.
         //
         // **A format whose entry is a handle has neither of the two.** Nothing traveled for it, so
         // a hex dump would be of bytes this viewer made and a reading as text would be of the same;
@@ -352,7 +386,9 @@ namespace ClaFi::Tools::WhatsClip
 
         [[nodiscard]] FormatTab* entryFor(const Control*);
         [[nodiscard]] PreviewTab* previewFor(const Control*);
-        void addPreviewTab(const Preview&);
+        [[nodiscard]] ReaderTab& addReaderTab(RichControl& page, std::wstring_view caption);
+        void addPreviewTab(RepresentationPage&, Transfer::StandardFormat, std::wstring_view name);
+        void showColorPreview(Transfer::Offer*);
         void addTabFor(const Transfer::Format&);
         void showPreviews(const Transfer::Offer*);
         void orderTabs(const Transfer::FormatList&);
@@ -361,6 +397,9 @@ namespace ClaFi::Tools::WhatsClip
     private:
         TabbedBox& m_box;
         const PickLists m_picks;
+        Dom::DomNodeBase& m_colorFormat;
+        ColorEditor& m_colorEditor;
+        ReaderTab& m_colorTab;
         PreviewTabList m_previewTabs;
         FormatTabList m_formatTabs;
         // Between the readings of the clipboard and the formats it is made of, and down with
@@ -372,20 +411,51 @@ namespace ClaFi::Tools::WhatsClip
         // **Scoped**, because the page control outlives this class. A handler left connected to
         // a live control after the object it captured is gone is called with a dangling this.
         ScopedEventConnection m_pageChanged;
+        ScopedEventConnection m_spellingChanged;
+        ScopedEventConnection m_formatChanged;
         // The clipboard the strip was last brought in line with. **A generation rather than the
         // offer**: two copies made here in a row are one static object at one address, and an
         // offer this side does not own can be freed and its address handed to the next one.
-        std::uint64_t m_generation{ 0 };
+        std::optional<std::uint64_t> m_generation{};
     };
 
     MainForm::Viewer::Viewer(TabbedBox& box, PickLists picks)
         :
         m_box{ box },
-        m_picks{ std::move(picks) }
+        m_picks{ std::move(picks) },
+        m_colorFormat{ colorFormatNode(box.appContext()) },
+        m_colorEditor{ m_box.pageControl().add<ColorEditor>(L"", m_colorFormat.get<ColorSpelling>()) },
+        m_colorTab{ addReaderTab(m_colorEditor, L"Color preview") }
     {
         m_box.pageControl().setPlaceHolderText(Text{ L"The clipboard is empty." });
-        for (const Preview& preview : k_previews)
-            addPreviewTab(preview);
+        PicturePage& picture = m_box.pageControl().add<PicturePage>([this](const ColorSpelling spelling) {
+            m_colorFormat.set(spelling);
+        });
+        picture.setSpelling(m_colorEditor.spelling());
+        m_spellingChanged = m_colorEditor.onSpellingChange([this](ColorSpellingChangeEvent& event) {
+            m_colorFormat.set(event.sender().spelling());
+        });
+        m_formatChanged = m_colorFormat.connectEvent([this, &picture](Dom::ChangeEvent&) {
+            const ColorSpelling spelling = m_colorFormat.get<ColorSpelling>();
+            picture.setSpelling(spelling);
+            if (m_colorEditor.spelling() == spelling)
+            {
+                return;
+            }
+            m_colorEditor.setSpelling(spelling);
+            if (m_colorTab.visible() && m_colorEditor.edited())
+            {
+                return;
+            }
+            showColorPreview(m_box.formContext().clipboard().offer());
+            if (!m_colorTab.visible() && m_box.pageControl().currentItem() == &m_colorEditor)
+            {
+                selectFirstVisible();
+            }
+        });
+        addPreviewTab(picture, Transfer::StandardFormat::Picture, L"Picture preview");
+        addPreviewTab(m_box.pageControl().add<TextPreviewPage>(m_picks),
+            Transfer::StandardFormat::Text, L"Text preview");
 
         // **A strip takes a control that is not a tab**: its paint order draws those before the
         // tabs and its focus test answers for tabs alone, so the line is drawn and can never
@@ -407,11 +477,12 @@ namespace ClaFi::Tools::WhatsClip
             return;
 
         m_generation = generation;
-        const Transfer::Offer* offer = m_box.formContext().clipboard().offer();
+        Transfer::Offer* offer = m_box.formContext().clipboard().offer();
         const Transfer::FormatList formats = offer
             ? offer->advertisedFormats()
             : Transfer::FormatList{};
 
+        showColorPreview(offer);
         showPreviews(offer);
 
         // **A tab is never taken away**, only hidden. One whose format comes back is the same
@@ -455,7 +526,8 @@ namespace ClaFi::Tools::WhatsClip
         const Control* open = m_box.pageControl().currentItem();
         const PreviewTab* preview = previewFor(open);
         const FormatTab* entry = entryFor(open);
-        const bool stands = (preview && preview->tab->visible())
+        const bool stands = (open == &m_colorEditor && m_colorTab.visible())
+            || (preview && preview->tab->visible())
             || (entry && entry->tab->visible());
         if (!stands)
             selectFirstVisible();
@@ -485,11 +557,10 @@ namespace ClaFi::Tools::WhatsClip
         return nullptr;
     }
 
-    void MainForm::Viewer::addPreviewTab(const Preview& preview)
+    ReaderTab& MainForm::Viewer::addReaderTab(RichControl& page, const std::wstring_view caption)
     {
-        RepresentationPage& page = preview.createPage(m_box.pageControl(), m_picks);
-        ReaderTab& tab = m_box.strip().add<ReaderTab>(
-            Text{ preview.name },
+        return m_box.strip().add<ReaderTab>(
+            Text{ caption },
             WordWrap::Yes,
             Padding{ k_tabPaddingX, k_tabPaddingY },
             MinSize{ k_stripWidth, 0.0f },
@@ -497,8 +568,14 @@ namespace ClaFi::Tools::WhatsClip
             MouseFocus::Keep,
             Page{ page }
         );
+    }
+
+    void MainForm::Viewer::addPreviewTab(RepresentationPage& page, const Transfer::StandardFormat kind,
+        const std::wstring_view name)
+    {
+        ReaderTab& tab = addReaderTab(page, name);
         m_previewTabs.push_back(
-            PreviewTab{ preview.kind, preview.name, &tab, &page, std::nullopt, false });
+            PreviewTab{ kind, name, &tab, &page, std::nullopt, false });
     }
 
     void MainForm::Viewer::addTabFor(const Transfer::Format& format)
@@ -507,18 +584,49 @@ namespace ClaFi::Tools::WhatsClip
         // **Before the representations**, which is what opens one of them.
         view.setPreference(m_openRepresentation);
         view.setRepresentations(representationsOf(format), m_picks);
-        ReaderTab& tab = m_box.strip().add<ReaderTab>(
-            Text{ displayName(format) },
-            WordWrap::Yes,
-            Padding{ k_tabPaddingX, k_tabPaddingY },
-            MinSize{ k_stripWidth, 0.0f },
-            MaxSize{ k_stripWidth, k_maxFloat },
-            MouseFocus::Keep,
-            Page{ view }
-        );
+        ReaderTab& tab = addReaderTab(view, displayName(format));
         // The reader copies this name alone; the caption may also carry the synthesized note.
         tab.setFormatName(displayName(format));
         m_formatTabs.push_back(FormatTab{ format, &tab, &view, false });
+    }
+
+    void MainForm::Viewer::showColorPreview(Transfer::Offer* offer)
+    {
+        const auto showSource = [this](const Transfer::Format& source) {
+            m_colorTab.setFormatName(source.name());
+            m_colorTab.setCaption(L"Color preview", std::wstring{ k_previewNote } + source.name());
+            m_colorTab.setVisible(true);
+        };
+
+        if (offer)
+        {
+            if (const std::optional<Hsl> hsl = Transfer::take<Transfer::ClaFiHsl>(*offer))
+            {
+                m_colorEditor.setColor(*hsl);
+                showSource(Transfer::ClaFiHsl::format());
+                return;
+            }
+            if (const std::optional<Color> rgb = Transfer::take<Transfer::ClaFiRgb>(*offer))
+            {
+                m_colorEditor.setColor(*rgb);
+                showSource(Transfer::ClaFiRgb::format());
+                return;
+            }
+            if (const Transfer::Format* source = offer->platformFormat(Transfer::StandardFormat::Text))
+            {
+                const Transfer::Payload payload = offer->read(Transfer::PlainText::format());
+                if (const std::wstring* text = std::any_cast<std::wstring>(&payload))
+                {
+                    if (const std::optional<Color> color = parseColor(*text, m_colorEditor.spelling()))
+                    {
+                        m_colorEditor.setColor(*color);
+                        showSource(*source);
+                        return;
+                    }
+                }
+            }
+        }
+        m_colorTab.setVisible(false);
     }
 
     // **What the clipboard is worth looking at**, asked of the offer rather than of its format
@@ -527,7 +635,7 @@ namespace ClaFi::Tools::WhatsClip
     // preview down the divider goes with them.
     void MainForm::Viewer::showPreviews(const Transfer::Offer* offer)
     {
-        bool anyShown = false;
+        bool anyShown = m_colorTab.visible();
         for (PreviewTab& entry : m_previewTabs)
         {
             entry.source = offer ? previewSourceOf(*offer, entry.kind) : std::nullopt;
@@ -555,7 +663,7 @@ namespace ClaFi::Tools::WhatsClip
     // hidden. Those trail after the listed ones, keeping the order they had between them.
     //
     // **The previews and their divider are not in this walk.** They stand where they were made,
-    // which is what k_leadingStripControls counts.
+    // above the divider.
     void MainForm::Viewer::orderTabs(const Transfer::FormatList& formats)
     {
         const auto placeOf = [&formats](const FormatTab& entry) {
@@ -566,7 +674,8 @@ namespace ClaFi::Tools::WhatsClip
 
         std::ranges::stable_sort(m_formatTabs, std::ranges::less{}, placeOf);
 
-        std::size_t place = k_leadingStripControls;
+        // The color tab, the other previews and their divider precede the format tabs.
+        std::size_t place = m_previewTabs.size() + 2;
         for (const FormatTab& entry : m_formatTabs)
         {
             m_box.strip().moveControl(*entry.tab, place);
@@ -574,10 +683,15 @@ namespace ClaFi::Tools::WhatsClip
         }
     }
 
-    // A preview opens where the clipboard has one, the picture ahead of the text, and the
-    // clipboard's own first format where it has none.
+    // Open the first available preview, then the first native format.
     void MainForm::Viewer::selectFirstVisible()
     {
+        if (m_colorTab.visible())
+        {
+            m_colorTab.select();
+            return;
+        }
+
         for (const PreviewTab& entry : m_previewTabs)
         {
             if (!entry.tab->visible())
@@ -637,6 +751,11 @@ namespace ClaFi::Tools::WhatsClip
         entry->current = true;
     }
 
+    Dom::Dt::Section rootConfigBlueprint()
+    {
+        return { Dom::Dt::Value{ k_colorFormatKey, k_defaultColorFormat } };
+    }
+
     ApplicationProperties applicationParams()
     {
         return {
@@ -686,6 +805,9 @@ namespace ClaFi::Tools::WhatsClip
             AppButton::OnDrawIcon{ AppIcon::drawIcon }
         ) }
     {
+        static std::once_flag settings;
+        std::call_once(settings, [] { connectAppSettings(buildColorSettings); });
+
         body().pageControl().setBorder(Thickness::None);
         body().pageControl().setStyle(UiElement::Page);
         setCurrentItem(body().pageControl());

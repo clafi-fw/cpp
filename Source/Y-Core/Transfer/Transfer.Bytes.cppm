@@ -18,7 +18,8 @@ namespace ClaFi::Transfer
             && requires (const typename F::Content& content, std::string_view bytes)
         {
             { F::toBytes(content) } -> std::same_as<std::string>;
-            { F::fromBytes(bytes) } -> std::same_as<typename F::Content>;
+            requires std::same_as<decltype(F::fromBytes(bytes)), typename F::Content>
+                || std::same_as<decltype(F::fromBytes(bytes)), std::optional<typename F::Content>>;
         };
 
     export struct ByteSpelling
@@ -57,13 +58,7 @@ namespace ClaFi::Transfer
     export template<HasByteSpelling F>
         void registerByteSpelling();
 
-    // **The bytes a format travels as, where this application is the one spelling it.** A format
-    // nothing is registered for converts nothing: its content **is** the bytes, which is what lets
-    // a clipboard viewer read a format this application has never heard of. So both of these always
-    // answer, and neither has a "no" to test for.
-    //
-    // **The standard set is not spelled here.** Nothing is registered for it and its content is not
-    // a byte string, so these answer nothing for it - nativeBytes is what spells it.
+    // Unregistered formats carry raw bytes. A registered decoder can reject an invalid payload.
     export [[nodiscard]] std::string toBytes(const Format&, const Payload&);
     export [[nodiscard]] Payload fromBytes(const Format&, std::string_view bytes);
 }
@@ -78,7 +73,15 @@ namespace ClaFi::Transfer
                 return F::toBytes(std::any_cast<const typename F::Content&>(payload));
             },
             .fromBytes = [](const std::string_view bytes) -> Payload {
-                return Payload{ F::fromBytes(bytes) };
+                if constexpr (std::same_as<decltype(F::fromBytes(bytes)), std::optional<typename F::Content>>)
+                {
+                    std::optional<typename F::Content> content = F::fromBytes(bytes);
+                    return content ? Payload{ std::move(*content) } : Payload{};
+                }
+                else
+                {
+                    return Payload{ F::fromBytes(bytes) };
+                }
             }
         });
     }

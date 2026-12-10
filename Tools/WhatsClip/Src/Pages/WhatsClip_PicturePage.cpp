@@ -17,16 +17,11 @@ import ClaFi.Controls.Base.SliderBase;
 import ClaFi.Controls.Base.PanelBase;
 
 import ClaFi.Core.Foundation;
-import ClaFi.Core.Context.FormContext;
 
-import ClaFi.Core.Transfer.Clipboard;
 import ClaFi.Core.Transfer.Conversion;
 import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.Transfer.Formats;
-import ClaFi.Core.Transfer.Source;
-import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
-import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.AppTheme_Colors;
@@ -41,13 +36,14 @@ namespace ClaFi::Tools::WhatsClip
 {
     using namespace ::ClaFi::Controls;
 
-    PicturePage::PicturePage(const CreateParams& params)
+    PicturePage::PicturePage(const CreateParams& params, std::function<void(ColorSpelling)> spellingChanged)
         :
         PicturePageBase{
             params,
             HostProps{ ScrollBars::Both },
             BodyProps{}
         },
+        m_spellingChanged{ std::move(spellingChanged) },
         // **The face opens the editor and the strip drops the spellings.** Its width is stated,
         // like the reading's, so the corner holds still whatever value it reads.
         m_colorReadout{ createCornerBar<ColorReadout>(
@@ -110,6 +106,20 @@ namespace ClaFi::Tools::WhatsClip
         followZoom();
     }
 
+    void PicturePage::setSpelling(const ColorSpelling spelling)
+    {
+        if (m_spelling == spelling)
+        {
+            return;
+        }
+        m_spelling = spelling;
+        writeColorReadout();
+        if (m_spellingChanged)
+        {
+            m_spellingChanged(spelling);
+        }
+    }
+
     // **What the format offers**, decoded by whoever knows how to. The standard picture format is
     // served from whichever spelling the platform ranks first and answers pixels whichever that
     // was - a PNG or a DIB out of its bytes, a GDI bitmap read off the object its handle names -
@@ -144,7 +154,8 @@ namespace ClaFi::Tools::WhatsClip
 
     void PicturePage::writeColorReadout()
     {
-        m_colorReadout.text() = colorText(m_editedColor ? m_editedColor : body().selectedColor());
+        const std::optional<Color> shown = m_editedColor ? m_editedColor : body().selectedColor();
+        m_colorReadout.text() = colorReadoutText(shown, m_spelling);
         m_colorReadout.invalidate();
     }
 
@@ -172,44 +183,10 @@ namespace ClaFi::Tools::WhatsClip
     {
         const std::optional<Color> shown = m_editedColor ? m_editedColor : body().selectedColor();
 
-        Menu menu{ *event.control };
-        const auto addGroup = [&](std::initializer_list<ColorSpelling> spellings) {
-            menu.addSeparator();
-            for (const ColorSpelling spelling : spellings)
-            {
-                Text line{ nameOf(spelling) };
-                if (shown)
-                {
-                    line << FlexSpace{ 12.0f } << formattedSpelling(*shown, spelling);
-                }
-                MenuItem& item = menu.add(
-                    line,
-                    WordWrap::No,
-                    MenuItem::OnClick{ [this, spelling](ClickEvent&) {
-                        m_spelling = spelling;
-                        writeColorReadout();
-                    } }
-                );
-                if (spelling == m_spelling)
-                {
-                    item.onGetState([](GetStateEvent& stateEvent) {
-                        stateEvent.state.selected = true;
-                    });
-                    item.makeCurrentItem();
-                }
-            }
-        };
-        addGroup({ ColorSpelling::CssHex, ColorSpelling::CssHexRgba });
-        addGroup({
-            ColorSpelling::HexRgb, ColorSpelling::HexRgba, ColorSpelling::HexArgb,
-            ColorSpelling::HexBgr, ColorSpelling::HexBgra
-        });
-        addGroup({ ColorSpelling::DecimalRgb, ColorSpelling::DecimalRgba });
-        addGroup({
-            ColorSpelling::CppRgb, ColorSpelling::CppArgb,
-            ColorSpelling::DelphiTColor, ColorSpelling::DelphiTAlphaColor
-        });
-        menu.executeUnder(m_colorReadout);
+        if (const std::optional<ColorSpelling> picked = pickColorSpelling(event.button(), shown, m_spelling))
+        {
+            setSpelling(*picked);
+        }
     }
 
     // **What a copy takes is the color**, spelled the way the readout spells it now. The picture
@@ -233,17 +210,13 @@ namespace ClaFi::Tools::WhatsClip
         });
     }
 
-    // **One format out**: the digits, which an application that has never heard of this viewer
-    // reads as the text they are.
     void PicturePage::copyColor(const InputStamp stamp)
     {
         const std::optional<Color> color = body().selectedColor();
         if (!color)
             return;
 
-        Transfer::Source source{};
-        source.add<Transfer::PlainText>(spell(*color, m_spelling));
-        formContext().clipboard().set(std::move(source), stamp);
+        Controls::copyColor(*this, *color, m_spelling, stamp);
     }
 
     // **The corner's two commands, at the pixel itself.** The view has already selected the pixel
@@ -297,34 +270,6 @@ namespace ClaFi::Tools::WhatsClip
 
         m_editedColor.reset();
         writeColorReadout();
-    }
-
-    Text PicturePage::colorText(const std::optional<Color> color) const
-    {
-        Text text{};
-        if (!color)
-        {
-            text << ColoredText{ InkGrade::Muted, L"No pixel" };
-            return text;
-        }
-
-        const Color shown = *color;
-        text << InTextIcon{ k_swatchSize, [shown](DrawIconEvent& event) {
-            const float radius = event.iconWidth() / 2.0f;
-            event.canvas().fillCircle(event.iconCenter(), radius, shown);
-            event.canvas().drawCircle(event.iconCenter(), radius, event.textRgb(InkGrade::Muted),
-                event.scaledStrokeWidth(Thickness::Thin));
-        } };
-        text << Space{ k_swatchGap };
-        text << formattedSpelling(shown, m_spelling);
-        return text;
-    }
-
-    Text PicturePage::formattedSpelling(const Color color, const ColorSpelling spelling)
-    {
-        Text value{};
-        appendSpelling(value, color, spelling);
-        return Text{ StyledText{ TextStyles::Code, SizedText{ k_readoutFontSize, value } } };
     }
 
     float PicturePage::zoomOf(const float position)

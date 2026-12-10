@@ -523,11 +523,15 @@ the event's <code>ControlPaintContext</code>, where the resolution happens.</p>
 <tr><td><code>event.controlContext().inkHsl(ink)</code></td><td>The resolution before it becomes a <code>Color</code>. Take this when a color effect is applied next.</td></tr>
 </table>
 
+<p><code>Hsl::opacity</code> ranges from 0 (transparent) to 1 (opaque). Both channel constructors
+accept opacity as their fourth argument and default it to 1. Mixing two <code>Hsl</code> values
+interpolates their opacity. Converting a <code>Color</code> to <code>Hsl</code> and back preserves
+its alpha byte.</p>
+
 <div class="warning">
-<strong>Conversion is one-way.</strong> <code>Hsl</code> becomes <code>Color</code> where a canvas
-method needs one. <code>explicit Hsl(const Color&amp;)</code> exists to ingest a color a caller
-stated, not to read back one the model produced: converting back is lossy, and a rule applied to the
-result applies to a rounding error.
+<strong>Conversion to RGB rounds the color channels.</strong> Keep the original <code>Hsl</code>
+when applying further color rules. Call <code>toColor()</code> when a canvas method needs a
+<code>Color</code>. Use <code>Hsl(const Color&amp;)</code> for a color supplied as RGB.
 </div>
 
 <h3 id="ref-text">Naming an ink in text</h3>
@@ -566,13 +570,36 @@ alpha byte. Its title uses <code>Controls::DialogCaption</code>, a label the use
 the window. Hue, Saturation, Luminosity and Opacity update the preview
 and raise <code>onEdit</code>. Read <code>color()</code> for the current value and
 <code>original()</code> for the supplied pixel. Opacity covers all 256 alpha values. Changing it
-alone preserves the three RGB bytes.</p>
+alone preserves the three RGB bytes. The dialog has Copy and Close buttons.</p>
 
-<p>Copy writes the color as plain text in the <code>Controls::ColorSpelling</code> passed to the
-dialog. Use <code>spell</code> for the same text and <code>appendSpelling</code> for a readout with
-red, green, and blue channel digits and muted gray alpha digits. For a pixel with red 95,
-green 57, blue 41 and alpha 128, the spellings are
-shown below.</p>
+<p><code>Controls::ColorEditor</code> embeds the same swatch, sliders, readouts and Copy button in a
+scroll box. The swatch and sliders scroll together. Copy and the format selector sit side by side
+in the lower-right corner, each the same width. An empty title omits the header.
+The selector shows a swatch and the exact text Copy writes. It updates as the sliders move.
+Click the swatch, text or arrow to choose a format from the list.
+Use <code>setSpelling</code> to select a format in code and <code>onSpellingChange</code> to
+follow changes. Call <code>setColor</code> with a <code>Color</code> or an <code>Hsl</code> to set the
+original and reset the sliders. An HSL input keeps its hue even at zero saturation.</p>
+
+<p>Copy supplies <code>Transfer::ClaFiHsl</code>, plain text in the selected
+<code>Controls::ColorSpelling</code>, and a 32 by 32 pixel PNG swatch with the displayed alpha.
+<code>Controls::copyColor</code> copies a <code>Color</code> in these formats.
+WhatsClip uses it when copying a selected pixel. Its Color preview reads
+<code>ClaFi.HSL</code> first, then <code>ClaFi.RGB</code>, then plain text in the spelling selected
+in WhatsClip. Choose a format in Settings under <strong>Color</strong>, directly below Graphics.
+The selector shows a fixed sample color, even when the clipboard is empty. Settings, Picture preview
+and Color preview share the selection. Edit color uses it when the dialog opens. Enable <strong>Save
+settings on this PC</strong> to keep the selection between sessions.
+Choosing a format in Color preview preserves the color being edited. Subsequent clipboard text is
+read in the selected format. The tab appears when one of the clipboard formats yields a color.</p>
+
+<p>Use <code>spell</code> to write the selected spelling and <code>parseColor</code> to read it.
+A spelling with three channels gives an opaque color. <code>appendSpelling</code> colors the
+channel digits. <code>colorReadoutText</code> adds the swatch shown in the combo box.
+<code>ColorSpellingPicker</code> displays the readout and opens the formats list. Use
+<code>setReadout</code> to update the color and format together.
+<code>pickColorSpelling</code> opens the formats list and returns the chosen spelling, or an empty
+result if the user dismisses it. The examples below use red 95, green 57, blue 41 and alpha 128.</p>
 
 <table>
 <tr><th>ColorSpelling</th><th>Copied text</th></tr>

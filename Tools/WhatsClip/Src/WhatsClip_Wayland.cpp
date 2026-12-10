@@ -32,7 +32,7 @@ int main()
     WaylandApplication app{
         WaylandPlatform::Params{ .watchesClipboard = true },
         Tools::WhatsClip::applicationParams(),
-        Dom::Dt::Section{}
+        Tools::WhatsClip::rootConfigBlueprint()
     };
 
     // What the text pages read bytes in and color text in. An application built over this

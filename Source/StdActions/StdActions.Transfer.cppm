@@ -7,6 +7,7 @@ import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.Transfer.Source;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
@@ -45,6 +46,26 @@ namespace ClaFi::Transfer
         [[nodiscard]] static Format format();
         [[nodiscard]] static std::string toBytes(const TextFormat&);
         [[nodiscard]] static TextFormat fromBytes(std::string_view bytes);
+    };
+
+    export struct ClaFiRgb
+    {
+        using Content = Color;
+        static constexpr std::wstring_view k_name = L"ClaFi.RGB";
+
+        [[nodiscard]] static Format format();
+        [[nodiscard]] static std::string toBytes(const Color&);
+        [[nodiscard]] static std::optional<Color> fromBytes(std::string_view bytes);
+    };
+
+    export struct ClaFiHsl
+    {
+        using Content = Hsl;
+        static constexpr std::wstring_view k_name = L"ClaFi.HSL";
+
+        [[nodiscard]] static Format format();
+        [[nodiscard]] static std::string toBytes(const Hsl&);
+        [[nodiscard]] static std::optional<Hsl> fromBytes(std::string_view bytes);
     };
 
     // Puts a text on the source, and beside it its styles and its format. See StdActions#addtext

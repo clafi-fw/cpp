@@ -564,7 +564,7 @@
             <p>The built-in serializers live in three modules. <code>ClaFi.Dom</code> re-exports the first two.</p>
             <ul>
                 <li><code>ClaFi.Core.Dom_StdSerializers</code> holds <code>std::wstring</code> and the string-like types, <code>bool</code>, <code>int</code>, <code>std::size_t</code>, <code>float</code>, <code>double</code>, and every enum with <code>enumNames</code>.</li>
-                <li><code>ClaFi.Core.Dom_UiSerializers</code> holds <code>Color</code>.</li>
+                <li><code>ClaFi.Core.Dom_UiSerializers</code> stores <code>Color</code> as hex and <code>Hsl</code> as four fields named <code>Hue</code>, <code>Saturation</code>, <code>Luminosity</code> and <code>Opacity</code>.</li>
                 <li><code>ClaFi.Core.Dom_TextSerializers</code> holds <code>Text</code>, <code>StyleSheet</code> and <code>TextFormat</code>; see the <a href="text.html#document">Writing ClaFi Text</a> manual.</li>
             </ul>
             <p>The module that defines <code>serializedFields</code> for a struct re-exports the serializers its members need. Every file that sees the fields can then read and write the struct without importing the serializers itself:</p>

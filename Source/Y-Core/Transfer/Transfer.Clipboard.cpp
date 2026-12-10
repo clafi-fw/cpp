@@ -4,6 +4,8 @@ import ClaFi.Core.Transfer.Conversion;
 import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.Transfer.Source;
 import ClaFi.Core.Transfer.Formats;
+import ClaFi.Core.Graphics.Png;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.StdLib;
 
@@ -79,6 +81,11 @@ namespace ClaFi::Transfer
     const Format* Clipboard::SourceOffer::platformFormat(const StandardFormat standard) const
     {
         const Source* source = m_owner.m_source.get();
+        static const Format png = Png::format();
+        if (standard == StandardFormat::Picture && source && source->provides(png))
+        {
+            return &png;
+        }
         if (!source || !source->provides(Format::Of(standard)))
             return nullptr;
 
@@ -93,6 +100,15 @@ namespace ClaFi::Transfer
 
         if (format.kind() == Format::Kind::Standard)
         {
+            if (format.standard() == StandardFormat::Picture)
+            {
+                if (const Payload* png = source->content(Png::format()))
+                {
+                    const std::string& bytes = std::any_cast<const std::string&>(*png);
+                    std::optional<Graphics::Bitmap> picture = Graphics::decodePng(bytes);
+                    return picture ? Payload{ std::move(*picture) } : Payload{};
+                }
+            }
             const Payload* content = source->content(format);
             return content ? *content : Payload{};
         }
@@ -116,6 +132,10 @@ namespace ClaFi::Transfer
         if (!source)
             return {};
 
+        if (format == Picture::format() && source->provides(Png::format()))
+        {
+            return readBytes(Png::format());
+        }
         const std::optional<StandardFormat> standard = standardBehind(format);
         const Format held = standard ? Format::Of(*standard) : format;
         const Payload* content = source->content(held);

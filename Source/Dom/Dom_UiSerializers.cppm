@@ -1,7 +1,10 @@
 export module ClaFi.Core.Dom_UiSerializers;
 
+export import ClaFi.Core.Dom_StdSerializers;
+
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Serialization;
 import ClaFi.StdLib;
 
 namespace ClaFi::Dom
@@ -13,4 +16,17 @@ namespace ClaFi::Dom
         [[nodiscard]] static std::wstring toWString(const Color&);
         static void fromWString(std::wstring_view str, Color&);
     };
+}
+
+namespace ClaFi
+{
+    export constexpr auto serializedFields(const Hsl&)
+    {
+        return std::make_tuple(
+            SerializedField{ L"Hue", &Hsl::hue },
+            SerializedField{ L"Saturation", &Hsl::saturation },
+            SerializedField{ L"Luminosity", &Hsl::luminosity },
+            SerializedField{ L"Opacity", &Hsl::opacity }
+        );
+    }
 }

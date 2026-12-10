@@ -113,14 +113,6 @@ namespace ClaFi // AppTheme serializers
 
     export constexpr auto enumNames(ColorHarmonyKind) { return k_harmonyKeys; }
 
-    export constexpr auto serializedFields(const Hsl&) {
-        return std::make_tuple(
-            SerializedField{ L"Hue", &Hsl::hue },
-            SerializedField{ L"Saturation", &Hsl::saturation },
-            SerializedField{ L"Luminosity", &Hsl::luminosity }
-        );
-    }
-
     export constexpr std::array<std::wstring_view, static_cast<std::size_t>(RuleInput::Count)>
         k_ruleInputKeys{
             L"Hot",

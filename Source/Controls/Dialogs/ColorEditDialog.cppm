@@ -7,6 +7,7 @@ import ClaFi.Controls.ColorSlider;
 import ClaFi.Controls.ColorSpelling;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
+import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Base.PanelBase;
 
@@ -20,6 +21,13 @@ import ClaFi.StdLib;
 namespace ClaFi::Controls
 {
     export class ColorEditDialog;
+    export class ColorEditor;
+
+    // The editor's selected text format changed.
+    export struct ColorSpellingChangeEvent : public EventOf<ColorEditor>
+    {
+        using EventOf<ColorEditor>::EventOf;
+    };
 
     // The color moved under one of the sliders. See Controls
     export struct ColorEditEvent : public EventOf<ColorEditDialog>
@@ -27,29 +35,26 @@ namespace ClaFi::Controls
         using EventOf<ColorEditDialog>::EventOf;
     };
 
-    using ColorEditForm = Form<PanelBase>;
+    export void copyColor(Control& owner, Color, ColorSpelling, InputStamp);
 
-    // Edits a color and its opacity. See Controls
-    export class ColorEditDialog : public ColorEditForm
+    // The color dialog controls can also be embedded in a page.
+    export class ColorEditor : public Panel
     {
     public:
-        ColorEditDialog(Control& owner, std::wstring_view title, Color original, ColorSpelling);
+        ColorEditor(const CreateParams&, std::wstring_view title, ColorSpelling,
+            ColorEditDialog* dialog = nullptr);
     public:
-        // The color moved under one of the sliders. See Controls
-        DECLARE_EVENT(ColorEditEvent, OnEdit, onEdit)
+        // Raised when the editor switches the format used for copied text.
+        DECLARE_EVENT(ColorSpellingChangeEvent, OnSpellingChange, onSpellingChange)
+    public:
+        void setColor(Color);
+        void setColor(const Hsl&);
         [[nodiscard]] Color color() const { return m_color; }
         [[nodiscard]] Color original() const { return m_original; }
-        // Whether any slider stands away from where it was given.
         [[nodiscard]] bool edited() const;
-        // Drops the dialog under its owner and runs it until it is closed.
-        void execute();
-        [[nodiscard]] std::wstring_view diagnosticText() const override
-        {
-            return L"ColorEditDialog";
-        }
+        [[nodiscard]] ColorSpelling spelling() const { return m_spelling; }
+        void setSpelling(ColorSpelling);
     private:
-        // Where the color is seen: over a run from black to white, as a ring and as a bar, so
-        // it is read against both ends and against itself.
         class Preview : public Panel
         {
         public:
@@ -71,6 +76,9 @@ namespace ClaFi::Controls
     private:
         template<typename TSlider, typename... Args>
         [[nodiscard]] Row<TSlider> addRow(std::wstring_view name, Args&&...);
+        void addCopyBar();
+        void writeSpelling();
+        void setOriginal(Color, const Hsl&);
         void colorChanged();
         void copy(InputStamp);
         void writeValues();
@@ -90,13 +98,13 @@ namespace ClaFi::Controls
         static constexpr float k_valueWidth = 64.0f;
         static constexpr float k_sliderWidth = 220.0f;
     private:
-        Color m_original;
-        Hsl m_originalHsl;
-        Hsl m_editedHsl;
-        Color m_color;
+        Color m_original{};
+        Hsl m_originalHsl{ m_original };
+        Hsl m_editedHsl{ m_originalHsl };
+        Color m_color{};
         ColorSpelling m_spelling;
-        DialogCaption& m_title;
-        Panel& m_content;
+        ColorEditDialog* m_dialog;
+        ScrollBox* m_scrollBox;
         StackPanel& m_column;
         Preview& m_preview;
         Label& m_originalSample;
@@ -105,8 +113,37 @@ namespace ClaFi::Controls
         Row<ColorSlider> m_luminosity;
         Row<OpacitySlider> m_opacity;
         ColorSlidersLinker m_linker;
-        Panel& m_answerBar;
-        StackPanel& m_answers;
+        ColorSpellingPicker* m_spellingPicker{ nullptr };
+    };
+
+
+    using ColorEditForm = Form<PanelBase>;
+
+    // Edits a color and its opacity. See Controls
+    export class ColorEditDialog : public ColorEditForm
+    {
+        friend ColorEditor;
+    public:
+        ColorEditDialog(Control& owner, std::wstring_view title, Color original, ColorSpelling);
+    public:
+        DECLARE_EVENT(ColorEditEvent, OnEdit, onEdit) // raised when a slider changes the color
+    public:
+        EventConnection onSpellingChange(auto&& callback)
+        {
+            return m_editor.onSpellingChange(std::forward<decltype(callback)>(callback));
+        }
+        [[nodiscard]] Color color() const { return m_editor.color(); }
+        [[nodiscard]] Color original() const { return m_editor.original(); }
+        // Whether any slider stands away from where it was given.
+        [[nodiscard]] bool edited() const { return m_editor.edited(); }
+        // Drops the dialog under its owner and runs it until it is closed.
+        void execute();
+        [[nodiscard]] std::wstring_view diagnosticText() const override
+        {
+            return L"ColorEditDialog";
+        }
+    private:
+        ColorEditor& m_editor;
     };
 
 
@@ -114,7 +151,7 @@ namespace ClaFi::Controls
 
 
     template<typename... Args>
-    ColorEditDialog::Preview::Preview(const CreateParams& params, const Color& shown, Args&&... args)
+    ColorEditor::Preview::Preview(const CreateParams& params, const Color& shown, Args&&... args)
         :
         Panel{ params, std::forward<Args>(args)... },
         m_shown{ shown }

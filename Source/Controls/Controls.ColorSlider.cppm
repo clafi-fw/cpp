@@ -237,7 +237,7 @@ namespace ClaFi::Controls
         Hsl tmp = *m_editedColor;
         if (onAdjustSlotColor)
             onAdjustSlotColor(tmp);
-        return tmp.toColor();
+        return tmp.toColor().fullyOpaque();
     }
 
     void ColorSlider::writeValueTooltip(Text& text, EventPhase phase) const
@@ -303,7 +303,7 @@ namespace ClaFi::Controls
             Hsl tmp = slotColor;
             if (onAdjustSlotColor)
                 onAdjustSlotColor(tmp);
-            Color colColor = tmp.toColor();
+            Color colColor = tmp.toColor().fullyOpaque();
             // The fade takes the color and leaves the alpha at the 255 the spectrum was built
             // with, which is what the staging bitmap requires: it is premultiplied, so a pixel
             // holding straight color at partial alpha is added over the surface rather than

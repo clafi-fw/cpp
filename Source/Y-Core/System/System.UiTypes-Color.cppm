@@ -189,13 +189,13 @@ namespace ClaFi
     export constexpr float hueFromDegree(int value) { return static_cast<float>(value) / 360.0f; }
     export [[nodiscard]] constexpr int hueDegreeOf(float hue) { return static_cast<int>(hue * 360.0f); }
 
-    // A color on three channels, each a fraction of its range, over Oklab. See UI-Types
+    // Perceptual hue, saturation and luminosity with independent opacity. See UI-Types
     export struct Hsl
     {
     public:
         Hsl() = default;
-        Hsl(float hue, float saturation, float luminosity);
-        Hsl(int hueDegree, int saturationPercent, int lumPercent);
+        Hsl(float hue, float saturation, float luminosity, Opacity opacity = 1.0f);
+        Hsl(int hueDegree, int saturationPercent, int lumPercent, Opacity opacity = 1.0f);
         Hsl(Hsl color1, Hsl color2, float factor);
         explicit Hsl(const Color&);
         Color toColor() const;
@@ -204,11 +204,12 @@ namespace ClaFi
         void scaleLuminosity(float k);
         int hueDegree() const { return hueDegreeOf(hue); }
         void setHueDegree(int value) { hue = hueFromDegree(value); }
-        Hsl withLuminosity(float value) const { return { hue, saturation, value }; }
+        Hsl withLuminosity(float value) const { return { hue, saturation, value, opacity }; }
     public:
         float hue;
         float saturation;
         float luminosity;
+        Opacity opacity{ 1.0f };
     private:
         static void normalizeValue(float& value);
         static void clampValue(float& value);

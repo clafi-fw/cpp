@@ -705,12 +705,9 @@ namespace ClaFi
 
         if (doMixHue)
         {
-            Hsl tmpHsl{
-                newHue,
-                hsl.saturation,
-                hsl.luminosity
-            };
-            hsl = Hsl{ hsl, tmpHsl, factor };
+            Hsl target = hsl;
+            target.hue = newHue;
+            hsl = Hsl{ hsl, target, factor };
         }
 
         return StateFactors::compose({ appliedHueFactor, appliedSatFactor, appliedLumFactor });

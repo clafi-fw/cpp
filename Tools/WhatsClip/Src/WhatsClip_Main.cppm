@@ -10,6 +10,7 @@ import ClaFi.Controls.Base.PanelBase;
 
 import ClaFi.App.ApplicationProperties;
 
+import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Events;
 import ClaFi.StdLib;
@@ -18,6 +19,7 @@ namespace ClaFi::Tools::WhatsClip
 {
     using namespace Controls;
 
+    export [[nodiscard]] Dom::Dt::Section rootConfigBlueprint();
     export [[nodiscard]] ApplicationProperties applicationParams();
 
     export class MainForm : public WithBody<Panel, TabbedBox>
