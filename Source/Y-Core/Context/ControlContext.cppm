@@ -158,7 +158,7 @@ namespace ClaFi
     {
         const InkTone tone{
             saturation,
-            luminosityOf(elevation, lightness)
+            lightnessOf(elevation, lightness)
         };
         return fadedInk(m_bakedColors->pigmentHsl(pigment, tone));
     }

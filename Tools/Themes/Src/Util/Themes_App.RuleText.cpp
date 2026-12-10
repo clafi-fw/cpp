@@ -256,7 +256,7 @@ namespace Themes_App
         const float hue = operation == ColorRuleHueOp::ExactValue
             ? rule.exactValue()
             : colors.paletteHues[static_cast<std::size_t>(operation)];
-        const Hsl color = { hue, k_blobSaturation, k_blobLuminosity };
+        const Hsl color = { hue, k_blobSaturation, k_blobLightness };
         return color.toColor();
     }
 

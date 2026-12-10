@@ -110,7 +110,7 @@ namespace ClaFi::Controls
         Label& m_originalSample;
         Row<ColorSlider> m_hue;
         Row<ColorSlider> m_saturation;
-        Row<ColorSlider> m_luminosity;
+        Row<ColorSlider> m_lightness;
         Row<OpacitySlider> m_opacity;
         ColorSlidersLinker m_linker;
         ColorSpellingPicker* m_spellingPicker{ nullptr };

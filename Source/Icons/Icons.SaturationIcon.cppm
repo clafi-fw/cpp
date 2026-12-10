@@ -22,12 +22,12 @@ namespace ClaFi::Icons::SaturationIcon
 
     namespace
     {
-        // Luminosity is pinned near mid so the two ends differ in the channel the icon is about. It
+        // Lightness is pinned near mid so the two ends differ in the channel the icon is about. It
         // still has to move a little: a fully desaturated gray and a saturated color at one
-        // luminosity carry different apparent weight, and the drift compensates. The pair flips on a
+        // lightness carry different apparent weight, and the drift compensates. The pair flips on a
         // light theme, where the same reading needs the ramp to run the other way.
-        constexpr float k_endLum = 0.7f;
-        constexpr float k_startLum = 0.45f;
+        constexpr float k_endLightness = 0.7f;
+        constexpr float k_startLightness = 0.45f;
     }
 
     void draw(DrawIconEvent& event)
@@ -39,21 +39,21 @@ namespace ClaFi::Icons::SaturationIcon
         const BakedHue& accent = bakedColors.effect(UiElement::Accent).hue;
         float accentHue = accent.setPull > 0.0f ? accent.hue : bakedColors.anchorHue;
 
-        float startLum = std::lerp(k_startLum, 1.0f - k_startLum, bakedColors.lightness);
-        float endLum = std::lerp(k_endLum, 1.0f - k_endLum, bakedColors.lightness);
+        const float startLightness = std::lerp(k_startLightness, 1.0f - k_startLightness, bakedColors.lightness);
+        const float endLightness = std::lerp(k_endLightness, 1.0f - k_endLightness, bakedColors.lightness);
 
         Sweep::BoundaryColors colors{};
 
         for (int i = 0; i <= Sweep::k_segmentCount; ++i)
         {
             float saturation = static_cast<float>(i) / Sweep::k_segmentCount;
-            float currLum = startLum * (1.0f - saturation) + endLum * saturation;
+            const float lightness = startLightness * (1.0f - saturation) + endLightness * saturation;
             // Squared, because saturation reads faster than it climbs: a linear ramp spends most of
             // the sweep looking saturated, and the gray end is what the icon is contrasting against.
             saturation *= saturation;
             // Mixed here rather than taken from textColor(), so the fade has to be applied by
-            // hand - the accent hue is the theme's, but this luminosity ramp is the icon's own.
-            colors[i] = event.applyDisabledFactor(Hsl{ accentHue, saturation, currLum }.toColor());
+            // hand - the accent hue is the theme's, but this lightness ramp is the icon's own.
+            colors[i] = event.applyDisabledFactor(Hsl{ accentHue, saturation, lightness }.toColor());
         }
 
         Sweep::drawChannelSweep(event.canvas(), event.iconRect(), colors, Sweep::SweepEnds::Stepped);

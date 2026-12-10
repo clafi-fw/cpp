@@ -9,9 +9,7 @@ namespace ClaFi
     // nothing else reaches them.
     namespace Okhsl
     {
-        // A color in Oklab: one perceptual lightness and two opponent axes. Lightness is
-        // named apart from Hsl::luminosity throughout, the two being different numbers - the
-        // toe below is what carries one to the other.
+        // The toe maps Oklab lightness to the lightness used by Hsl.
         struct Oklab
         {
             float lightness;
@@ -81,10 +79,10 @@ namespace ClaFi
             return 0.5f * (shifted + std::sqrt(shifted * shifted + softened));
         }
 
-        [[nodiscard]] static float toeInverse(float luminosity)
+        [[nodiscard]] static float toeInverse(float lightness)
         {
-            return (luminosity * luminosity + k_toeOffset * luminosity)
-                / (k_toeSlope * (luminosity + k_toeSoftening));
+            return (lightness * lightness + k_toeOffset * lightness)
+                / (k_toeSlope * (lightness + k_toeSoftening));
         }
 
         [[nodiscard]] static float srgbEncode(float value)
@@ -428,25 +426,25 @@ namespace ClaFi
         return result;
     }
 
-    Hsl::Hsl(float hue, float saturation, float luminosity, Opacity opacity)
+    Hsl::Hsl(float hue, float saturation, float lightness, Opacity opacity)
         :
         hue{ hue },
         saturation{ saturation },
-        luminosity{ luminosity },
+        lightness{ lightness },
         opacity{ opacity }
     {
     }
 
-    Hsl::Hsl(int hueDegree, int saturationPercent, int lumPercent, Opacity opacity)
+    Hsl::Hsl(int hueDegree, int saturationPercent, int lightnessPercent, Opacity opacity)
         :
         hue{ static_cast<float>(hueDegree) / 360.0f },
         saturation{ static_cast<float>(saturationPercent) / 100.0f },
-        luminosity{ static_cast<float>(lumPercent) / 100.0f },
+        lightness{ static_cast<float>(lightnessPercent) / 100.0f },
         opacity{ opacity }
     {
     }
 
-    // Mixes two colors with a factor of color2. Luminosity is a plain interpolation, and means
+    // Mixes two colors with a factor of color2. Lightness is a plain interpolation, and means
     // the same visible amount wherever the two stand, the channel being perceptual.
     //
     // Hue and saturation are not independent, so they cannot be interpolated separately: read the
@@ -456,15 +454,15 @@ namespace ClaFi
     // rather than sweeping around the rim.
     //
     // The disc is one of saturation rather than of chroma, so where the two colors differ in
-    // luminosity the path is not quite the straight line through Oklab that mixing light would
+    // lightness the path is not quite the straight line through Oklab that mixing light would
     // take. What it holds instead is the property the callers want: a mix of two colors the
     // gamut holds is a color the gamut holds.
     Hsl::Hsl(Hsl color1, Hsl color2, float factor)
     {
         opacity = std::clamp(std::lerp(color1.opacity, color2.opacity, factor), 0.0f, 1.0f);
-        luminosity = std::lerp(color1.luminosity, color2.luminosity, factor);
-        // Protect luminosity against out-of-bounds factors, just like saturation
-        luminosity = std::clamp(luminosity, 0.0f, 1.0f);
+        lightness = std::lerp(color1.lightness, color2.lightness, factor);
+        // Protect lightness against out-of-bounds factors, just like saturation
+        lightness = std::clamp(lightness, 0.0f, 1.0f);
 
         const float angle1 = color1.hue * k_2Pi;
         const float angle2 = color2.hue * k_2Pi;
@@ -524,7 +522,7 @@ namespace ClaFi
         });
 
         const float chroma = std::sqrt(lab.a * lab.a + lab.b * lab.b);
-        luminosity = Okhsl::toe(lab.lightness);
+        lightness = Okhsl::toe(lab.lightness);
 
         if (chroma < Okhsl::k_achromaticChroma or lab.lightness <= 0.0f or lab.lightness >= 1.0f)
         {
@@ -563,31 +561,31 @@ namespace ClaFi
     Color Hsl::toColor() const
     {
         const ColorByte alpha = static_cast<ColorByte>(std::clamp(opacity, 0.0f, 1.0f) * 255.0f + 0.5f);
-        if (luminosity <= 0.0f)
+        if (lightness <= 0.0f)
         {
             return { 0u, 0u, 0u, alpha };
         }
 
-        if (luminosity >= 1.0f)
+        if (lightness >= 1.0f)
         {
             return { 255u, 255u, 255u, alpha };
         }
 
-        const float lightness = Okhsl::toeInverse(luminosity);
+        const float labLightness = Okhsl::toeInverse(lightness);
 
         if (saturation <= 0.0f)
         {
             // A gray drives all three cones equally, so the one value they share is its
-            // lightness cubed.
+            // Oklab lightness cubed.
             const ColorByte gray = static_cast<ColorByte>(std::round(
-                Okhsl::srgbEncode(lightness * lightness * lightness) * 255.0f));
+                Okhsl::srgbEncode(labLightness * labLightness * labLightness) * 255.0f));
             return { gray, gray, gray, alpha };
         }
 
         const float a = std::cos(k_2Pi * hue);
         const float b = std::sin(k_2Pi * hue);
 
-        const Okhsl::ChromaCurve curve = Okhsl::chromaCurveOf(lightness, a, b);
+        const Okhsl::ChromaCurve curve = Okhsl::chromaCurveOf(labLightness, a, b);
 
         float chroma = 0.0f;
         if (saturation < Okhsl::k_kneeSaturation)
@@ -607,7 +605,7 @@ namespace ClaFi
             chroma = curve.knee + along * scale / (1.0f - bend * along);
         }
 
-        const Okhsl::LinearRgb rgb = Okhsl::linearRgbFromOklab({ lightness, chroma * a, chroma * b });
+        const Okhsl::LinearRgb rgb = Okhsl::linearRgbFromOklab({ labLightness, chroma * a, chroma * b });
 
         // The cusp and the boundary through it are both fits, so a color asked for at the
         // very edge of the gamut can land a fraction of a byte outside it.
@@ -631,10 +629,10 @@ namespace ClaFi
         clampValue(saturation);
     }
 
-    void Hsl::scaleLuminosity(float k)
+    void Hsl::scaleLightness(float k)
     {
-        luminosity *= k;
-        clampValue(luminosity);
+        lightness *= k;
+        clampValue(lightness);
     }
 
     void Hsl::normalizeValue(float& value)

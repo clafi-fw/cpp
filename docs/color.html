@@ -262,7 +262,7 @@ actually behind the control, not from a theme-wide background color.</p>
 
 <p>A grade is a share of the gap between those two ends. It has no hue or tone of its own: at 0 it
 matches the surface and cannot be seen, and at 1 it is the ink exactly. A grade is stated as a share
-rather than as a luminosity, so a theme with quiet contrast still works: every step scales with the
+rather than as a lightness, so a theme with quiet contrast still works: every step scales with the
 contrast that theme declared readable.</p>
 
 <p>Five steps are named, and a caller that needs a different step states the share instead. A stated
@@ -273,7 +273,7 @@ grade is never rounded to the nearest named one.</p>
 <span class="tp">InkWell</span>::<span class="fn">textInk</span>(<span class="kw">0.45f</span>)                <span class="cm">// a share of your own</span>
 <span class="tp">InkWell</span>::<span class="fn">surfaceInk</span>()                  <span class="cm">// 0 - the surface itself</span></code></pre>
 
-<p>The mix operates on the whole color, not on luminosity alone, so a grade loses its color as it
+<p>The mix operates on the whole color, not on lightness alone, so a grade loses its color as it
 loses its contrast. A quiet ink over a surface the palette has tinted picks up that tint as its grade
 decreases, so gray text over a tinted surface is not neutral gray.</p>
 
@@ -293,7 +293,7 @@ small areas: an icon, a badge, a border. Each pigment sits on the theme's grid o
 30 degrees apart, with the first at the anchor, at the grid hue nearest the middle of its name. It
 is never more than 15 degrees from that color, and it shares the grid with every harmony color.</p>
 
-<p>The theme supplies only the hue. Saturation and luminosity are stated by the framework,
+<p>The theme supplies only the hue. Saturation and lightness are stated by the framework,
 <strong>once for each color mode</strong>, as a pair of <code>InkTone</code> in
 <code>InkWell::pigmentTones</code>. A semantic ink therefore has the same tone on every surface in the
 form. A yellow border may turn brown on a dark theme and still read as a border; a warning icon
@@ -336,7 +336,7 @@ the same color at every grade, which is the usual case.</p>
 <h3 id="elevation">Elevation and color mode</h3>
 
 <p><strong>Elevation is an absolute coordinate</strong>, not a relation: 0 is the mode's floor, 1 its
-ceiling, and two elements at 0.6 have the same luminosity whatever surface each is drawn on. The
+ceiling, and two elements at 0.6 have the same lightness whatever surface each is drawn on. The
 color mode sets the direction: up from the dark end on a dark theme, down from the light end on a
 light one. One number therefore serves both sides of the theme.</p>
 
@@ -346,12 +346,12 @@ the light end, and a value between while a crossing is in progress. A control in
 parent, and a control that needs a different side sets it through
 <code>AdjustPaintEvent::setLightness</code>; a tab drawn in its page's color uses the page's side.</p>
 
-<pre><code><span class="cm">// The two directions of one mapping. The lightness is the element's, the floor the theme's.</span>
-<span class="kw">float</span> <span class="fn">elevationOf</span>(<span class="kw">float</span> luminosity, <span class="tp">Lightness</span> lightness, <span class="kw">float</span> luminosityFloor);
-<span class="kw">float</span> <span class="fn">luminosityOf</span>(<span class="kw">float</span> elevation, <span class="tp">Lightness</span> lightness, <span class="kw">float</span> luminosityFloor);</code></pre>
+<pre><code><span class="cm">// modeLightness comes from the element. lightnessFloor comes from the theme.</span>
+<span class="kw">float</span> <span class="fn">elevationOf</span>(<span class="kw">float</span> lightness, <span class="tp">Lightness</span> modeLightness, <span class="kw">float</span> lightnessFloor);
+<span class="kw">float</span> <span class="fn">lightnessOf</span>(<span class="kw">float</span> elevation, <span class="tp">Lightness</span> modeLightness, <span class="kw">float</span> lightnessFloor);</code></pre>
 
 <p>A grade is not an elevation. A grade is a share of the distance between two colors the paint
-chain supplies; an elevation is a position on the luminosity axis. <code>gradeOf(InkGrade)</code>
+chain supplies; an elevation is a position on the lightness axis. <code>gradeOf(InkGrade)</code>
 names the first, <code>elevationOf</code> the second.</p>
 
 <h3 id="app-mode">The application's mode</h3>
@@ -478,12 +478,12 @@ text built from code can be written out and read back.
 <code>Red</code>, <code>Purple</code>, <code>Orange</code>: the six other pigments, each placed on
 the theme's grid by the position of its name rather than by its place in the order. Accent and spot
 reach the paint through the theme's effects and have no entry here.
-<code>InkTone</code> is the pair that states saturation and luminosity. The two belong together
-because a hue needs a different amount of saturation to read at one luminosity than at another, so
+<code>InkTone</code> is the pair that states saturation and lightness. The two belong together
+because a hue needs a different amount of saturation to read at one lightness than at another, so
 stating one without the other names half a color. <code>PigmentTones</code> states one
 <code>InkTone</code> for each side of the theme.</p>
 
-<pre><code><span class="kw">struct</span> <span class="tp">InkTone</span> { <span class="kw">float</span> saturation{ <span class="kw">1.0f</span> }; <span class="kw">float</span> luminosity{ <span class="kw">0.5f</span> }; };
+<pre><code><span class="kw">struct</span> <span class="tp">InkTone</span> { <span class="kw">float</span> saturation{ <span class="kw">1.0f</span> }; <span class="kw">float</span> lightness{ <span class="kw">0.5f</span> }; };
 <span class="kw">struct</span> <span class="tp">PigmentTones</span> { <span class="tp">InkTone</span> dark{}; <span class="tp">InkTone</span> light{}; };
 
 <span class="cm">// Declared once and serving both modes from that one declaration.</span>
@@ -492,7 +492,7 @@ stating one without the other names half a color. <code>PigmentTones</code> stat
 <span class="cm">// The pigment a semantic color takes its hue from, and none for the other colors.</span>
 <span class="kw">constexpr</span> <span class="tp">std</span>::<span class="tp">optional</span>&lt;<span class="tp">Pigment</span>&gt; <span class="fn">pigmentOf</span>(<span class="tp">InkColor</span>);</code></pre>
 
-<p>The six pigments are drawn at these tones, shown as saturation / luminosity:</p>
+<p>The six pigments are drawn at these tones, shown as saturation / lightness:</p>
 
 <table>
 <tr><th>Color</th><th>Dark tone</th><th>Light tone</th></tr>
@@ -567,7 +567,7 @@ spelling in a document.</p>
 
 <p><code>Controls::ColorEditDialog</code> opens on the supplied <code>Color</code>, including its
 alpha byte. Its title uses <code>Controls::DialogCaption</code>, a label the user can drag to move
-the window. Hue, Saturation, Luminosity and Opacity update the preview
+the window. Hue, Saturation, Lightness and Opacity update the preview
 and raise <code>onEdit</code>. Read <code>color()</code> for the current value and
 <code>original()</code> for the supplied pixel. Opacity covers all 256 alpha values. Changing it
 alone preserves the three RGB bytes. The dialog has Copy and Close buttons.</p>
@@ -707,7 +707,7 @@ module. Add it to the application's build, import it, and call the exported fact
 
 <h3 id="palette">The palette</h3>
 
-<p>A palette is only a set of hues. It states no saturation and no luminosity; those are stated by
+<p>A palette is only a set of hues. It states no saturation and no lightness; those are stated by
 the rules that give the color its meaning. <code>ThemeColors::paletteHues</code> holds three hues, and all
 three are assigned:</p>
 
@@ -746,7 +746,7 @@ these effects.</p>
 <pre><code><span class="tp">ColorEffect</span> accent{
     { <span class="tp">ColorRuleHueOp</span>::PaletteColor2 },   <span class="cm">// H - the palette's accent hue</span>
     { <span class="tp">ColorRuleOp</span>::Set, <span class="kw">1.0f</span> },          <span class="cm">// S</span>
-    { <span class="tp">ColorRuleOp</span>::Set, <span class="kw">0.544542f</span> }      <span class="cm">// E - an elevation, not a luminosity</span>
+    { <span class="tp">ColorRuleOp</span>::Set, <span class="kw">0.544542f</span> }      <span class="cm">// E - an elevation, not a lightness</span>
 };</code></pre>
 
 <p>All three operations run in elevation space, so an effect's value is read in the direction of the
@@ -793,7 +793,7 @@ focused" applies as far as all three hold.</p>
 <tr><td><code>Surface</code></td><td>The surface the control stands on. A control whose rules change nothing paints no surface of its own.</td></tr>
 <tr><td><code>Stroke</code></td><td>The control's own surface. The focus ring is this channel under the rules reading <code>Current</code> - see <a href="#focus-ring">The focus ring</a>.</td></tr>
 <tr><td><code>Text</code></td><td>The ink the control above passes on, in the control's own surface's hue until a rule names one.</td></tr>
-<tr><td><code>Shadow</code></td><td>Black in the stroke's hue, taken from the stroke before the ring is applied. This channel is read at the dark end in both modes with no floor, so elevation here is luminosity. A window's blur, offset, spread and opacity are metrics, in <code>WindowShadow</code>.</td></tr>
+<tr><td><code>Shadow</code></td><td>Black in the stroke's hue, taken from the stroke before the ring is applied. This channel is read at the dark end in both modes with no floor, so elevation here is lightness. A window's blur, offset, spread and opacity are metrics, in <code>WindowShadow</code>.</td></tr>
 </table>
 
 <p>The framework's own theme states one rule for a button's look while the user is on it, whichever
@@ -1070,11 +1070,11 @@ wheel rather than through gray.</p>
 
 <p>A theme's transform defines the elevation axis its rules are read on, and the Themes app edits it
 on the Palette page of its Design view. It states one value,
-<code>ThemeColors::darkModeFloor</code>: the luminosity that elevation 0 maps to at the dark end.
-There the axis runs from the floor to white rather than from black, and the luminosity an elevation
+<code>ThemeColors::darkModeFloor</code>: the lightness that elevation 0 maps to at the dark end.
+There the axis runs from the floor to white rather than from black, and the lightness an elevation
 names is computed as
-<code>floor + (1 - floor) * luminosity</code>. Every elevation therefore stays reachable,
-<code>elevationOf</code> stays the inverse of <code>luminosityOf</code>, and each step a theme
+<code>floor + (1 - floor) * lightness</code>. Every elevation therefore stays reachable,
+<code>elevationOf</code> stays the inverse of <code>lightnessOf</code>, and each step a theme
 states is scaled by <code>1 - floor</code>.</p>
 
 <p>The floor is scaled by <code>1 - lightness</code>. Light mode is unchanged, and a crossing

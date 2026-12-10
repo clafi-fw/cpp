@@ -4270,7 +4270,7 @@ Then (Oj, 04:36) "and the cat tails should not too. try to use reeds colors from
 themes": the cattails, on the near bank and across the pond and in the water, take the Chase's reed
 colors, theme.chase.reedStem and reedHead, where they took the scene's reedStem and reedHead; by
 night those are a dark green stem in a dark field and a brown head. The light down a head is the
-head's own color at 1.25 of its luminosity, at 0.8, as the Chase's reeds light their heads' tops,
+head's own color at 1.25 of its lightness, at 0.8, as the Chase's reeds light their heads' tops,
 where it was the head a quarter of the way to the sun's disk - by night the moon, which lit it.
 Nothing reads the scene's reedStem and reedHead now.
 
@@ -4921,11 +4921,11 @@ The backdrops are read off the theme in MillScene::draw: the sky's gradient at 0
 and the front hill's at 0.38 of its own, darkened by a tenth as drawHills does.
 
 Then (Oj, 2026-11-10, 21:23, on a screenshot of Winter Frost) "Make the left hill lighter and the
-winter cow white". The front hill was the back hill with its Hsl luminosity scaled by 0.9. Hsl is
+winter cow white". The front hill was the back hill with its Hsl lightness scaled by 0.9. Hsl is
 Okhsl, whose saturation is relative to the gamut at that lightness, so scaling the lightness of a
 near white keeps a high saturation and the chroma grows as the gamut widens: Winter Frost's F0F5FF
 hill came out a light blue, L 0.80 and chroma 0.054 against the back hill's 0.90 and 0.027.
-Three rules were rendered in six themes: the luminosity scaled by 0.95, a tenth of the way to
+Three rules were rendered in six themes: the lightness scaled by 0.95, a tenth of the way to
 black, and a twentieth of the way to black. Oj took the twentieth (21:30), so frontHillColor is
 colorBetween(color, black, 0.05) in drawHills and in the cow's groundBehind alike; Winter Frost's
 front hill is now C3D0E1, L 0.85 and chroma 0.028. In the same message, "and the white cow on

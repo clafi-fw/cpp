@@ -29,7 +29,7 @@ namespace ClaFi::PathArt
     {
         constexpr float k_foregroundShade{ 0.25f };
         Hsl shaded{ clear };
-        shaded.luminosity *= 1.0f - k_foregroundShade;
+        shaded.lightness *= 1.0f - k_foregroundShade;
         shaded.saturation *= 1.0f - k_foregroundShade;
         Color result = shaded.toColor();
         result.alpha = clear.alpha;

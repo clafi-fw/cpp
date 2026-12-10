@@ -341,12 +341,12 @@ namespace PascalScripts_App::AppIcon
             result.surfaceHsl = {
                 host.textHsl.hue,
                 0.0f,
-                luminosityOf(0.0f, k_lightLightness)
+                lightnessOf(0.0f, k_lightLightness)
             };
             result.textHsl = {
                 host.textHsl.hue,
                 host.textHsl.saturation,
-                luminosityOf(1.0f, k_lightLightness)
+                lightnessOf(1.0f, k_lightLightness)
             };
             result.surface = result.surfaceHsl.toColor();
             return result;

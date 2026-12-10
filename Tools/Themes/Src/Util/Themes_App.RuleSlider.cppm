@@ -36,7 +36,7 @@ namespace Themes_App
         Hsl color{};
         ColorMode colorMode{ ColorMode::Dark };
         /// The theme's dark mode floor, which the rule's axis is lifted by.
-        float luminosityFloor{};
+        float lightnessFloor{};
     };
 
     /// Asked at paint time rather than bound as a value, because every other rule in the theme
@@ -49,14 +49,14 @@ namespace Themes_App
     /// The ramp is a legend for the action, not a rendering of the result. A color close to the
     /// real one that always shows the action beats the exact one, which over much of a theme's
     /// range carries no visible change at all - a saturation sweep over white is white the whole
-    /// way, and a luminosity sweep at low saturation is a gray ramp that says nothing about the
+    /// way, and a lightness sweep at low saturation is a gray ramp that says nothing about the
     /// hue it will be applied to. So the color the ramp is drawn from is pulled into the band
     /// where the action reads, and only there: the position of every stop, and the shape the
     /// operation gives the ramp, stay exactly what the rule will do.
     ///
     /// Sampled into a gradient rather than a bitmap. A page of these is on screen at once, and a
     /// bitmap each, rebuilt on every edit, is what the theme editor cannot afford - but every ramp
-    /// here carries a single hue, the value driving saturation or luminosity alone, so a handful of
+    /// here carries a single hue, the value driving saturation or lightness alone, so a handful of
     /// stops follow the curve as closely as pixels would and the fill is one call.
     export class RuleSlider : public Slider
     {
@@ -75,7 +75,7 @@ namespace Themes_App
         [[nodiscard]] bool hasRamp() const;
         [[nodiscard]] Hsl rampColor(const Hsl& base) const;
         [[nodiscard]] Color sampleAt(float position, const Hsl& base, ColorMode,
-            float luminosityFloor) const;
+            float lightnessFloor) const;
     private:
         // Enough to carry the bend in an HSL to RGB curve. The ramp has one hue in it, so what a
         // stop has to follow is a single channel's response, and nine points leave no step a reader
@@ -85,8 +85,8 @@ namespace Themes_App
         inline static constexpr float k_step{ 0.01f };
         // The band a saturation sweep is legible in. Everything is white above it and black
         // below, whatever the saturation, so a ramp drawn outside it shows one flat color.
-        inline static constexpr float k_minShownLuminosity{ 0.25f };
-        inline static constexpr float k_maxShownLuminosity{ 0.75f };
+        inline static constexpr float k_minShownLightness{ 0.25f };
+        inline static constexpr float k_maxShownLightness{ 0.75f };
         // The saturation an elevation sweep is drawn at, so that the ramp carries the hue the
         // rule has chosen rather than running gray.
         inline static constexpr float k_minShownElevationSaturation{ 0.1f };
@@ -136,7 +136,7 @@ namespace Themes_App
             ramp.stops.push_back({
                 position,
                 event.applyDisabledFactor(sampleAt(span.at(position), base, ruleBase.colorMode,
-                    ruleBase.luminosityFloor))
+                    ruleBase.lightnessFloor))
             });
         }
 
@@ -155,7 +155,7 @@ namespace Themes_App
         const RuleBase ruleBase = m_ruleBase();
         // Not faded here: paintThumb puts what this returns through applyDisabledFactor.
         return sampleAt(relativePosition(), rampColor(ruleBase.color), ruleBase.colorMode,
-            ruleBase.luminosityFloor);
+            ruleBase.lightnessFloor);
     }
 
     // Whether there is a sweep to show. The ramp states what the rule does across the slot,
@@ -179,7 +179,7 @@ namespace Themes_App
         Hsl result = base;
         if (m_channel == RuleChannel::Saturation)
         {
-            result.luminosity = std::clamp(result.luminosity, k_minShownLuminosity, k_maxShownLuminosity);
+            result.lightness = std::clamp(result.lightness, k_minShownLightness, k_maxShownLightness);
             return result;
         }
 
@@ -189,7 +189,7 @@ namespace Themes_App
     }
 
     Color RuleSlider::sampleAt(float position, const Hsl& base, ColorMode colorMode,
-        float luminosityFloor) const
+        float lightnessFloor) const
     {
         // A probe rather than the rule itself: the ramp asks what every position would do, and the
         // rule holds only the one the user has settled on. The operation comes with the copy, so a
@@ -200,7 +200,7 @@ namespace Themes_App
         if (m_channel == RuleChannel::Saturation)
             probe.applyToSaturation(result.saturation, 1.0f);
         else
-            probe.applyToLuminosity(result.luminosity, 1.0f, colorMode, luminosityFloor);
+            probe.applyToLightness(result.lightness, 1.0f, colorMode, lightnessFloor);
         return result.toColor();
     }
 

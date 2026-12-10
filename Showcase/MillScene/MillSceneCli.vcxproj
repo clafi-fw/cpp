@@ -258,7 +258,7 @@
     <ClCompile Update="..\..\Source\Icons\Icons.InformationIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.LuminosityIcon.cppm">
+    <ClCompile Update="..\..\Source\Icons\Icons.LightnessIcon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
     <ClCompile Update="..\..\Source\Icons\Icons.Magnifier.cppm">

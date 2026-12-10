@@ -174,7 +174,7 @@ namespace Themes_App
         Text m_what{}; // what an edit here is called, as the page records it
         // What the popup's slider edits. ColorSlider tracks an Hsl and a hue rule holds a bare
         // float, so the color lives here and its hue is written back to the rule on every change.
-        Hsl m_exactColor{ 0.0f, k_blobSaturation, k_blobLuminosity };
+        Hsl m_exactColor{ 0.0f, k_blobSaturation, k_blobLightness };
     };
 
     // HueRuleItem
@@ -289,7 +289,7 @@ namespace Themes_App
 
     Color HueRuleControl::blobColor(ColorRuleHueOp value) const
     {
-        Hsl hsl = { hueOf(value), k_blobSaturation, k_blobLuminosity };
+        Hsl hsl = { hueOf(value), k_blobSaturation, k_blobLightness };
         return hsl.toColor();
     }
 

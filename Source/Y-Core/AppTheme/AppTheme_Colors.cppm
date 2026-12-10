@@ -65,8 +65,8 @@ namespace ClaFi
         void setOperationAndValue(ColorRuleOp, float value);
 
         float applyToSaturation(float& saturation, float factor) const;
-        float applyToLuminosity(float& luminosity, float factor, ColorMode,
-            float luminosityFloor) const;
+        float applyToLightness(float& lightness, float factor, ColorMode,
+            float lightnessFloor) const;
         [[nodiscard]] bool operator==(const ColorRuleValue&) const = default;
     private:
         [[nodiscard]] std::optional<float> movedOnAxis(float axisValue, float factor) const;
@@ -353,11 +353,11 @@ namespace ClaFi
         ColorHarmonyKind harmonyKind{};
 
         // The three hues a rule can name. Only a hue is the palette's own: a control keeps the
-        // saturation and luminosity it already carries, and the palette swatch borrows the
+        // saturation and lightness it already carries, and the palette swatch borrows the
         // anchor's.
         std::array<float, 3> paletteHues{};
 
-        float darkModeFloor{}; // the luminosity elevation 0 is lifted to at the dark end
+        float darkModeFloor{}; // the lightness elevation 0 is lifted to at the dark end
 
         // **The theme's own emphasis, and what says a thing is on** - one effect for both, because
         // the two are one color. It is the ink anything asking for emphasis is drawn in, over the
@@ -382,88 +382,88 @@ namespace ClaFi
     // What a channel no floor reaches states, which is every saturation.
     export constexpr float k_noFloor = 0.0f;
 
-    // The share of its mode's luminosity range that elevation 0.5 lands on. See AppTheme
-    export constexpr float k_luminosityShareAtHalfElevation = 0.62f;
+    // The share of its mode's lightness range that elevation 0.5 lands on. See AppTheme
+    export constexpr float k_lightnessShareAtHalfElevation = 0.62f;
 
-    // The share of the luminosity range an elevation turned toward the mode lands on.
-    [[nodiscard]] constexpr float luminosityShareOf(float orientedElevation)
+    // The share of the lightness range an elevation turned toward the mode lands on.
+    [[nodiscard]] constexpr float lightnessShareOf(float orientedElevation)
     {
-        const float weightBelow = k_luminosityShareAtHalfElevation * orientedElevation;
-        const float weightAbove = (1.0f - k_luminosityShareAtHalfElevation)
+        const float weightBelow = k_lightnessShareAtHalfElevation * orientedElevation;
+        const float weightAbove = (1.0f - k_lightnessShareAtHalfElevation)
             * (1.0f - orientedElevation);
         return weightBelow / (weightBelow + weightAbove);
     }
 
-    // The inverse of luminosityShareOf - the same weighting with the two weights swapped.
-    [[nodiscard]] constexpr float orientedElevationOf(float luminosityShare)
+    // The inverse of lightnessShareOf - the same weighting with the two weights swapped.
+    [[nodiscard]] constexpr float orientedElevationOf(float lightnessShare)
     {
-        const float weightBelow = (1.0f - k_luminosityShareAtHalfElevation) * luminosityShare;
-        const float weightAbove = k_luminosityShareAtHalfElevation * (1.0f - luminosityShare);
+        const float weightBelow = (1.0f - k_lightnessShareAtHalfElevation) * lightnessShare;
+        const float weightAbove = k_lightnessShareAtHalfElevation * (1.0f - lightnessShare);
         return weightBelow / (weightBelow + weightAbove);
     }
 
-    // Where a color stands on the luminosity axis, oriented so that higher is always further from
+    // Where a color stands on the lightness axis, oriented so that higher is always further from
     // the page and closer to the eye: 0 is the mode's floor and 1 its ceiling. A coordinate rather
-    // than a relation - two elements at 0.6 stand at the same luminosity whatever each is drawn on.
+    // than a relation - two elements at 0.6 stand at the same lightness whatever each is drawn on.
     //
     // The lightness is the element's own rather than the theme's, because an element that has
     // carried the theme across itself rises the other way - see PaintEvent::lightness. A channel
     // with no orientation is read at k_darkLightness.
     //
     // Between its ends the axis bends toward white - elevation 0.5 lands
-    // k_luminosityShareAtHalfElevation of the way up the luminosity range.
+    // k_lightnessShareAtHalfElevation of the way up the lightness range.
     //
     // At the dark end a surface's axis starts at its floor rather than at black, so a color below
     // the floor has no elevation and clamps to the end it lies past. See AppTheme
-    export [[nodiscard]] constexpr float elevationOf(float luminosity, Lightness lightness,
-        float luminosityFloor)
+    export [[nodiscard]] constexpr float elevationOf(float lightness, Lightness modeLightness,
+        float lightnessFloor)
     {
-        const float lift = luminosityFloor * (1.0f - lightness);
-        const float luminosityShare = (luminosity - lift) / (1.0f - lift);
-        const float orientedElevation = orientedElevationOf(luminosityShare);
-        const float elevation = orientedElevation + lightness * (1.0f - 2.0f * orientedElevation);
+        const float lift = lightnessFloor * (1.0f - modeLightness);
+        const float lightnessShare = (lightness - lift) / (1.0f - lift);
+        const float orientedElevation = orientedElevationOf(lightnessShare);
+        const float elevation = orientedElevation + modeLightness * (1.0f - 2.0f * orientedElevation);
         return std::clamp(elevation, 0.0f, 1.0f);
     }
 
-    export [[nodiscard]] constexpr float elevationOf(float luminosity, Lightness lightness)
+    export [[nodiscard]] constexpr float elevationOf(float lightness, Lightness modeLightness)
     {
-        return elevationOf(luminosity, lightness, k_noFloor);
+        return elevationOf(lightness, modeLightness, k_noFloor);
     }
 
-    export [[nodiscard]] constexpr float elevationOf(float luminosity, ColorMode mode,
-        float luminosityFloor)
+    export [[nodiscard]] constexpr float elevationOf(float lightness, ColorMode mode,
+        float lightnessFloor)
     {
-        return elevationOf(luminosity, lightnessOf(mode), luminosityFloor);
+        return elevationOf(lightness, lightnessOf(mode), lightnessFloor);
     }
 
-    export [[nodiscard]] constexpr float elevationOf(float luminosity, ColorMode mode)
+    export [[nodiscard]] constexpr float elevationOf(float lightness, ColorMode mode)
     {
-        return elevationOf(luminosity, lightnessOf(mode));
+        return elevationOf(lightness, lightnessOf(mode));
     }
 
-    // The luminosity an elevation names, and the inverse of elevationOf.
-    export [[nodiscard]] constexpr float luminosityOf(float elevation, Lightness lightness,
-        float luminosityFloor)
+    // The lightness an elevation names, and the inverse of elevationOf.
+    export [[nodiscard]] constexpr float lightnessOf(float elevation, Lightness modeLightness,
+        float lightnessFloor)
     {
-        const float orientedElevation = elevation + lightness * (1.0f - 2.0f * elevation);
-        const float lift = luminosityFloor * (1.0f - lightness);
-        return lift + luminosityShareOf(orientedElevation) * (1.0f - lift);
+        const float orientedElevation = elevation + modeLightness * (1.0f - 2.0f * elevation);
+        const float lift = lightnessFloor * (1.0f - modeLightness);
+        return lift + lightnessShareOf(orientedElevation) * (1.0f - lift);
     }
 
-    export [[nodiscard]] constexpr float luminosityOf(float elevation, Lightness lightness)
+    export [[nodiscard]] constexpr float lightnessOf(float elevation, Lightness modeLightness)
     {
-        return luminosityOf(elevation, lightness, k_noFloor);
+        return lightnessOf(elevation, modeLightness, k_noFloor);
     }
 
-    export [[nodiscard]] constexpr float luminosityOf(float elevation, ColorMode mode,
-        float luminosityFloor)
+    export [[nodiscard]] constexpr float lightnessOf(float elevation, ColorMode mode,
+        float lightnessFloor)
     {
-        return luminosityOf(elevation, lightnessOf(mode), luminosityFloor);
+        return lightnessOf(elevation, lightnessOf(mode), lightnessFloor);
     }
 
-    export [[nodiscard]] constexpr float luminosityOf(float elevation, ColorMode mode)
+    export [[nodiscard]] constexpr float lightnessOf(float elevation, ColorMode mode)
     {
-        return luminosityOf(elevation, lightnessOf(mode));
+        return lightnessOf(elevation, lightnessOf(mode));
     }
 
 
@@ -508,21 +508,21 @@ namespace ClaFi
         return factor;
     }
 
-    // Every operation states an elevation or a move in elevations, so the luminosity crosses to
+    // Every operation states an elevation or a move in elevations, so the lightness crosses to
     // that axis, the operation happens there, and the result crosses back.
-    float ColorRuleValue::applyToLuminosity(float& luminosity, float factor, ColorMode mode,
-        float luminosityFloor) const
+    float ColorRuleValue::applyToLightness(float& lightness, float factor, ColorMode mode,
+        float lightnessFloor) const
     {
-        const float elevation = elevationOf(luminosity, mode, luminosityFloor);
+        const float elevation = elevationOf(lightness, mode, lightnessFloor);
         const std::optional<float> newElevation = movedOnAxis(elevation, factor);
         if (not newElevation)
             return 0.0f;
 
-        const float newLuminosity = luminosityOf(*newElevation, mode, luminosityFloor);
-        if (luminosity == newLuminosity)
+        const float newLightness = lightnessOf(*newElevation, mode, lightnessFloor);
+        if (lightness == newLightness)
             return 0.0f; // no change due to boundary clamping or value matching
 
-        luminosity = newLuminosity;
+        lightness = newLightness;
         return factor;
     }
 
@@ -700,7 +700,7 @@ namespace ClaFi
         }
 
         float appliedSatFactor = saturation.applyToSaturation(hsl.saturation, factor);
-        float appliedLumFactor = elevation.applyToLuminosity(hsl.luminosity, factor, mode,
+        float appliedLightnessFactor = elevation.applyToLightness(hsl.lightness, factor, mode,
             themeColors.darkModeFloor);
 
         if (doMixHue)
@@ -710,7 +710,7 @@ namespace ClaFi
             hsl = Hsl{ hsl, target, factor };
         }
 
-        return StateFactors::compose({ appliedHueFactor, appliedSatFactor, appliedLumFactor });
+        return StateFactors::compose({ appliedHueFactor, appliedSatFactor, appliedLightnessFactor });
     }
 
     bool ColorEffect::changesNothing() const
@@ -725,8 +725,8 @@ namespace ClaFi
         hue.setOperation(ColorRuleHueOp::ExactValue);
         hue.setExactValue(value.hue);
         saturation.setOperationAndValue(ColorRuleOp::Set, value.saturation);
-        // The rule states an elevation, so the color's luminosity crosses to that axis.
-        const float exactElevation = elevationOf(value.luminosity, mode);
+        // The rule states an elevation, so the color's lightness crosses to that axis.
+        const float exactElevation = elevationOf(value.lightness, mode);
         elevation.setOperationAndValue(ColorRuleOp::Set, exactElevation);
     }
 

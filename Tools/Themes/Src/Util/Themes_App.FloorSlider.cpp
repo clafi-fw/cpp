@@ -59,7 +59,7 @@ namespace Themes_App
     Color FloorSlider::sampleAt(float position, const Hsl& base) const
     {
         Hsl result = base;
-        result.luminosity = luminosityOf(0.0f, k_darkLightness, position * maxPosition());
+        result.lightness = lightnessOf(0.0f, k_darkLightness, position * maxPosition());
         return result.toColor();
     }
 }

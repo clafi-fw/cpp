@@ -69,7 +69,7 @@ export import ClaFi.Icons.SunIcon;
 export import ClaFi.Icons.MoonIcon;
 export import ClaFi.Icons.HueIcon;
 export import ClaFi.Icons.SaturationIcon;
-export import ClaFi.Icons.LuminosityIcon;
+export import ClaFi.Icons.LightnessIcon;
 export import ClaFi.Icons.Magnifier;
 export import ClaFi.Icons.WarningIcon;
 export import ClaFi.Icons.ErrorIcon;

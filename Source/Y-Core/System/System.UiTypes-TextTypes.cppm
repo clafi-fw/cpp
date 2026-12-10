@@ -42,7 +42,7 @@ namespace ClaFi{
     export struct InkTone
     {
         float saturation{ 1.0f };
-        float luminosity{ 0.5f };
+        float lightness{ 0.5f };
         bool operator==(const InkTone&) const = default;
     };
 
@@ -77,11 +77,11 @@ namespace ClaFi{
     };
 
     // The share one of the named steps stands at. A grade is a share of the gap between the
-    // surface and the ink, not a place on the luminosity axis: elevationOf names the second.
+    // surface and the ink, not a place on the lightness axis: elevationOf names the second.
     export [[nodiscard]] constexpr float gradeOf(InkGrade value) { return k_inkGrades[static_cast<std::size_t>(value)]; }
 
     // A share as a light surface reads it: the steps counted from the ink.
-    export [[nodiscard]] constexpr float lightGradeOf(float grade, float luminosityFloor)
+    export [[nodiscard]] constexpr float lightGradeOf(float grade, float lightnessFloor)
     {
         if (grade <= 0.0f || grade >= 1.0f)
             return grade;
@@ -94,7 +94,7 @@ namespace ClaFi{
         // The segment the share falls in, and the same segment counted from the ink's end - every
         // step but the ink itself stopped short of it by the floor.
         const std::size_t last = k_inkGradesCount;
-        const float reach = 1.0f - luminosityFloor;
+        const float reach = 1.0f - lightnessFloor;
         std::size_t index = 1;
         while (grade > ladder[index])
             ++index;

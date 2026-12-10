@@ -138,7 +138,7 @@ namespace ClaFi::Transfer
     std::string ClaFiHsl::toBytes(const Hsl& color)
     {
         std::string bytes{};
-        for (const float channel : { color.hue, color.saturation, color.luminosity, color.opacity })
+        for (const float channel : { color.hue, color.saturation, color.lightness, color.opacity })
         {
             const auto bits = std::bit_cast<std::uint32_t>(channel);
             for (unsigned shift = 0; shift < 32; shift += 8)
@@ -157,7 +157,7 @@ namespace ClaFi::Transfer
         }
 
         Hsl color{};
-        for (float* channel : { &color.hue, &color.saturation, &color.luminosity, &color.opacity })
+        for (float* channel : { &color.hue, &color.saturation, &color.lightness, &color.opacity })
         {
             std::uint32_t bits = 0;
             for (unsigned shift = 0; shift < 32; shift += 8)

@@ -1,4 +1,4 @@
-export module ClaFi.Icons.LuminosityIcon;
+export module ClaFi.Icons.LightnessIcon;
 
 import ClaFi.Icons.ColorChannelSweep;
 import ClaFi.Core.Context.DrawIconEvent;
@@ -7,7 +7,7 @@ import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
-namespace ClaFi::Icons::LuminosityIcon
+namespace ClaFi::Icons::LightnessIcon
 {
     using namespace ::ClaFi::Graphics;
     namespace Sweep = ::ClaFi::Icons::ColorChannelSweep;

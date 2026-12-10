@@ -24,7 +24,7 @@ namespace ClaFi::Icons::HueIcon
         // sits at half rather than full: at full the sweep is the loudest thing in a row of column
         // headers, and it has to sit next to two that are mid-saturation by construction.
         constexpr float k_saturation = 0.5f;
-        constexpr float k_luminosity = 0.55f;
+        constexpr float k_lightness = 0.55f;
     }
 
     void draw(DrawIconEvent& event)
@@ -37,7 +37,7 @@ namespace ClaFi::Icons::HueIcon
         for (int i = 0; i <= Sweep::k_segmentCount; ++i)
         {
             float hue = static_cast<float>(i) / Sweep::k_segmentCount;
-            colors[i] = event.applyDisabledFactor(Hsl{ hue, k_saturation, k_luminosity }.toColor());
+            colors[i] = event.applyDisabledFactor(Hsl{ hue, k_saturation, k_lightness }.toColor());
         }
 
         // Cyclic: the hue at the seam is the same color from both sides, so the sweep runs across

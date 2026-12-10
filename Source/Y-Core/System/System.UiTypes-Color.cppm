@@ -189,26 +189,26 @@ namespace ClaFi
     export constexpr float hueFromDegree(int value) { return static_cast<float>(value) / 360.0f; }
     export [[nodiscard]] constexpr int hueDegreeOf(float hue) { return static_cast<int>(hue * 360.0f); }
 
-    // Perceptual hue, saturation and luminosity with independent opacity. See UI-Types
+    // Perceptual hue, saturation and lightness with independent opacity. See UI-Types
     export struct Hsl
     {
     public:
         Hsl() = default;
-        Hsl(float hue, float saturation, float luminosity, Opacity opacity = 1.0f);
-        Hsl(int hueDegree, int saturationPercent, int lumPercent, Opacity opacity = 1.0f);
+        Hsl(float hue, float saturation, float lightness, Opacity opacity = 1.0f);
+        Hsl(int hueDegree, int saturationPercent, int lightnessPercent, Opacity opacity = 1.0f);
         Hsl(Hsl color1, Hsl color2, float factor);
         explicit Hsl(const Color&);
         Color toColor() const;
         void offsetHue(float value);
         void scaleSaturation(float k);
-        void scaleLuminosity(float k);
+        void scaleLightness(float k);
         int hueDegree() const { return hueDegreeOf(hue); }
         void setHueDegree(int value) { hue = hueFromDegree(value); }
-        Hsl withLuminosity(float value) const { return { hue, saturation, value, opacity }; }
+        Hsl withLightness(float value) const { return { hue, saturation, value, opacity }; }
     public:
         float hue;
         float saturation;
-        float luminosity;
+        float lightness;
         Opacity opacity{ 1.0f };
     private:
         static void normalizeValue(float& value);

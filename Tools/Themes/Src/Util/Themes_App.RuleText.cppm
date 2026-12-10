@@ -13,11 +13,11 @@ namespace Themes_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
-    // The saturation and luminosity every hue mark is drawn at. A rule names a hue and nothing
+    // The saturation and lightness every hue mark is drawn at. A rule names a hue and nothing
     // else, so two rules carrying the same hue have to read the same whatever the theme puts
     // around them. A control's face, a popup's items and an inherited row's dot draw against these.
     export constexpr float k_blobSaturation{ 0.5f };
-    export constexpr float k_blobLuminosity{ 0.5f };
+    export constexpr float k_blobLightness{ 0.5f };
 
     // The look a rule's words take: an editor's face, or a row a style takes from a base, muted.
     export enum class RuleFace
@@ -46,7 +46,7 @@ namespace Themes_App
     // The character a hue operation is marked with: a palette entry's digit, or the mark the
     // value operations give Set for an exact hue.
     export [[nodiscard]] std::wstring_view hueMark(ColorRuleHueOp);
-    // The color a hue rule's blob is filled with: its hue, at the saturation and luminosity
+    // The color a hue rule's blob is filled with: its hue, at the saturation and lightness
     // every blob is drawn at.
     export [[nodiscard]] Color hueBlobColor(const ColorRuleHue&, const ThemeColors&);
     // A value rule as the mark of its operation and its number, or No change in words.

@@ -17,15 +17,15 @@ Export as C++ share one generated module with an exported factory.
 ## Lightness
 
 Contrast closing at 0.5 is the shape of the model rather than a fault in the mapping: a continuous
-path from an elevation that rises with luminosity to one that falls with it has to leave the maps
+path from an elevation that rises with lightness to one that falls with it has to leave the maps
 that are one to one, and 0.5 is where this family does. A crossing between two modes is a wash
 through a flat mid-tone, and it is chosen knowing that.
 
-## k_luminosityShareAtHalfElevation
+## k_lightnessShareAtHalfElevation
 
-2026-11-05. Oj asked for the elevation to luminosity mapping to be lighter in the middle and the
-same at the ends. Two shapes were mocked up, each at a middle lift of 0.06 and 0.12, and he picked
-the bend at 0.12, with the strength a constant rather than a theme field:
+2026-11-05. The elevation mapping needed more lightness in the middle while keeping both ends
+fixed. Two shapes were tested at middle lifts of 0.06 and 0.12. The selected bend uses a fixed
+lift of 0.12.
 
 - The bend, `m e / (m e + (1 - m) (1 - e))`. Its inverse is the same form, so elevationOf stays
   one division and `constexpr`. The cost is the slope at the ends - steeper at the darker end,
@@ -34,13 +34,13 @@ the bend at 0.12, with the strength a constant rather than a theme field:
   tuned, but had no closed-form inverse.
 
 **Saturation had to leave the elevation crossing.** Saturation channels ran through `elevationOf`
-and `luminosityOf` at dark lightness with no floor, where the straight axis made the crossing a
+and `lightnessOf` at dark lightness with no floor, where the straight axis made the crossing a
 pass-through. A bent axis would have bent every saturation, so ColorRuleValue and BakedValue split
-`applyTo` into `applyToSaturation` and `applyToLuminosity` over a shared `movedOnAxis`.
+`applyTo` into `applyToSaturation` and `applyToLightness` over a shared `movedOnAxis`.
 
 ## ThemeColors darkModeFloor
 
-`bake` puts the floor into each elevation channel - `BakedValue::luminosityFloor` - so nothing on
+`bake` puts the floor into each elevation channel - `BakedValue::lightnessFloor` - so nothing on
 the paint path is told which axis it stands on, and `k_noFloor` is what every saturation states.
 
 ## BakedValue

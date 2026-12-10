@@ -17,7 +17,7 @@ namespace ClaFi
         void clear();
         [[nodiscard]] float movedOnAxis(float axisValue, float factor) const;
         float applyToSaturation(float& saturation, float factor) const;
-        float applyToLuminosity(float& luminosity, float factor, Lightness) const;
+        float applyToLightness(float& lightness, float factor, Lightness) const;
         [[nodiscard]] bool operator==(const BakedValue&) const = default;
     public:
         float offset{};
@@ -25,7 +25,7 @@ namespace ClaFi
         float setTarget{};
         float setPull{};
         // The floor this channel is read on - the theme's, k_noFloor for a saturation.
-        float luminosityFloor{};
+        float lightnessFloor{};
     };
 
     // **The hue a rule pulls toward and how far**, a pull of nothing being no hue of its own.
@@ -139,7 +139,7 @@ namespace ClaFi
     // lightnesses, so a switch of mode moves nothing at all on this axis.
     export [[nodiscard]] bool sameColors(const BakedColors&, const BakedColors&);
 
-    export [[nodiscard]] BakedValue bake(const ColorRuleValue&, float luminosityFloor);
+    export [[nodiscard]] BakedValue bake(const ColorRuleValue&, float lightnessFloor);
     export [[nodiscard]] BakedHue bake(const ColorRuleHue&, const ThemeColors&);
     export [[nodiscard]] BakedEffect bake(const ColorEffect&, const ThemeColors&);
     // A window root's shadow rule, its elevation lifted by no floor.
@@ -229,20 +229,20 @@ namespace ClaFi
         return factor;
     }
 
-    // The luminosity crosses to the elevation axis once and back, so a rule standing at rest -
+    // The lightness crosses to the elevation axis once and back, so a rule standing at rest -
     // where one operation holds the whole weight - pays for one crossing.
-    float BakedValue::applyToLuminosity(float& luminosity, float factor, Lightness lightness) const
+    float BakedValue::applyToLightness(float& lightness, float factor, Lightness modeLightness) const
     {
         if (factor <= 0.0f or changesNothing())
             return 0.0f;
 
-        const float elevation = elevationOf(luminosity, lightness, luminosityFloor);
-        const float newLuminosity = luminosityOf(movedOnAxis(elevation, factor), lightness,
-            luminosityFloor);
-        if (luminosity == newLuminosity)
+        const float elevation = elevationOf(lightness, modeLightness, lightnessFloor);
+        const float newLightness = lightnessOf(movedOnAxis(elevation, factor), modeLightness,
+            lightnessFloor);
+        if (lightness == newLightness)
             return 0.0f;
 
-        luminosity = newLuminosity;
+        lightness = newLightness;
         return factor;
     }
 
@@ -277,9 +277,9 @@ namespace ClaFi
         saturation.clear();
         saturation.setTarget = value.saturation;
         saturation.setPull = 1.0f;
-        // The rule states an elevation, so the color's luminosity crosses to that axis.
+        // The rule states an elevation, so the color's lightness crosses to that axis.
         elevation.clear();
-        elevation.setTarget = elevationOf(value.luminosity, lightness, elevation.luminosityFloor);
+        elevation.setTarget = elevationOf(value.lightness, lightness, elevation.lightnessFloor);
         elevation.setPull = 1.0f;
     }
 
@@ -301,7 +301,7 @@ namespace ClaFi
         }
 
         float appliedSaturationFactor = saturation.applyToSaturation(hsl.saturation, factor);
-        float appliedElevationFactor = elevation.applyToLuminosity(hsl.luminosity, factor,
+        float appliedElevationFactor = elevation.applyToLightness(hsl.lightness, factor,
             lightness);
 
         if (doMixHue)
@@ -324,10 +324,10 @@ namespace ClaFi
 
     // bake
 
-    BakedValue bake(const ColorRuleValue& value, float luminosityFloor)
+    BakedValue bake(const ColorRuleValue& value, float lightnessFloor)
     {
         BakedValue result{};
-        result.luminosityFloor = luminosityFloor;
+        result.lightnessFloor = lightnessFloor;
         switch (value.operation())
         {
         case ColorRuleOp::Offset:
@@ -474,7 +474,7 @@ namespace ClaFi
             blendedTarget(from.setTarget, from.setPull * (1.0f - factor),
                 to.setTarget, to.setPull * factor, factor),
             std::lerp(from.setPull, to.setPull, factor),
-            std::lerp(from.luminosityFloor, to.luminosityFloor, factor)
+            std::lerp(from.lightnessFloor, to.lightnessFloor, factor)
         };
     }
 
@@ -578,7 +578,7 @@ namespace ClaFi
         const PigmentTones tones = InkWell::pigmentTones(pigment);
         InkTone tone = {
             std::lerp(tones.dark.saturation, tones.light.saturation, aLightness),
-            std::lerp(tones.dark.luminosity, tones.light.luminosity, aLightness)
+            std::lerp(tones.dark.lightness, tones.light.lightness, aLightness)
         };
         return pigmentHsl(pigment, tone);
     }
@@ -588,19 +588,19 @@ namespace ClaFi
         return {
             pigmentHues[static_cast<std::size_t>(pigment)],
             std::clamp(tone.saturation, 0.0f, 1.0f),
-            std::clamp(tone.luminosity, 0.0f, 1.0f)
+            std::clamp(tone.lightness, 0.0f, 1.0f)
         };
     }
 
     Hsl BakedColors::rootSurface() const
     {
-        return { anchorHue, 0.0f, luminosityOf(0.0f, lightness) };
+        return { anchorHue, 0.0f, lightnessOf(0.0f, lightness) };
     }
 
     // The bare ink of the lightness. PaintEvent gives it the hue of the surface it is drawn on.
     Hsl BakedColors::rootText() const
     {
-        return { rootSurface().hue, 0.0f, luminosityOf(1.0f, lightness) };
+        return { rootSurface().hue, 0.0f, lightnessOf(1.0f, lightness) };
     }
 
     Hsl BakedColors::bareShadow() const

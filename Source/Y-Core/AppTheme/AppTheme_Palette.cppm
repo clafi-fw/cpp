@@ -72,7 +72,7 @@ namespace ClaFi
     };
 
     // Where each pigment's name sits, in Pigment order: the hue that still reads as that name at
-    // the luminosities pigments are painted at. It is the middle of the color, not the sRGB corner
+    // the lightness values pigments are painted at. It is the middle of the color, not the sRGB corner
     // of it - sRGB's blue carries hue 264, which paints a periwinkle.
     constexpr std::array<int, k_pigmentsCount> k_pigmentReferenceDegrees{
         90,
@@ -121,7 +121,7 @@ namespace ClaFi
     // Nothing resolved is drawn from these: BakedColors::pigmentHsl takes the hue of a palette
     // color and states the other two itself.
     export constexpr float k_paletteDisplaySaturation = 0.75f;
-    export constexpr float k_paletteDisplayLuminosity = 0.66f;
+    export constexpr float k_paletteDisplayLightness = 0.66f;
 
     export [[nodiscard]] Hsl paletteDisplayColor(float hue);
 
@@ -214,7 +214,7 @@ namespace ClaFi
 
     Hsl paletteDisplayColor(float hue)
     {
-        return { hue, k_paletteDisplaySaturation, k_paletteDisplayLuminosity };
+        return { hue, k_paletteDisplaySaturation, k_paletteDisplayLightness };
     }
 
     // ColorHarmony

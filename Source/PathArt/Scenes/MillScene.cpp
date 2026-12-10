@@ -2095,7 +2095,7 @@ namespace ClaFi::PathArt
             const Color head = colors.head;
             // The head's own color lit, as the Chase lights its reeds' heads, never the sun's.
             Hsl litHead{ head };
-            litHead.scaleLuminosity(1.25f);
+            litHead.scaleLightness(1.25f);
             const Color headLight = litHead.toColor().faded(0.8f);
             const float x = foot.x;
             const float y = foot.y;

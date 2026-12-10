@@ -53,7 +53,7 @@ namespace ClaFi::Controls
         {
             return first.hue == second.hue
                 && first.saturation == second.saturation
-                && first.luminosity == second.luminosity;
+                && first.lightness == second.lightness;
         }
 
         // The word with a swatch before it, both in the color: a solid shape reads truer than
@@ -174,9 +174,9 @@ namespace ClaFi::Controls
         ) },
         m_hue{ addRow<ColorSlider>(L"Hue", EditedColor{ m_editedHsl }, HslChannel::Hue) },
         m_saturation{ addRow<ColorSlider>(L"Saturation", EditedColor{ m_editedHsl }, HslChannel::Saturation) },
-        m_luminosity{ addRow<ColorSlider>(L"Luminosity", EditedColor{ m_editedHsl }, HslChannel::Luminosity) },
+        m_lightness{ addRow<ColorSlider>(L"Lightness", EditedColor{ m_editedHsl }, HslChannel::Lightness) },
         m_opacity{ addRow<OpacitySlider>(L"Opacity", m_color) },
-        m_linker{ &m_hue.slider, &m_saturation.slider, &m_luminosity.slider }
+        m_linker{ &m_hue.slider, &m_saturation.slider, &m_lightness.slider }
     {
         addCopyBar();
         if (m_dialog)
@@ -350,7 +350,7 @@ namespace ClaFi::Controls
         m_color = color;
         m_originalHsl = hsl;
         m_editedHsl = hsl;
-        for (ColorSlider* slider : { &m_hue.slider, &m_saturation.slider, &m_luminosity.slider })
+        for (ColorSlider* slider : { &m_hue.slider, &m_saturation.slider, &m_lightness.slider })
         {
             slider->trackingValueChanged();
             slider->invalidateSlot();
@@ -388,7 +388,7 @@ namespace ClaFi::Controls
     {
         m_hue.writeValue();
         m_saturation.writeValue();
-        m_luminosity.writeValue();
+        m_lightness.writeValue();
         m_opacity.writeValue();
         writeSpelling();
     }

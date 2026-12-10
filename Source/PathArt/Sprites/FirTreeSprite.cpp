@@ -22,7 +22,7 @@ namespace ClaFi::PathArt
         PixelPath path;
         Hsl hsl{ colors.leaves };
         const float satK = 0.9f;
-        const float lumK = 1.0f + std::min(0.16f, (0.95f - hsl.luminosity) * 0.5f);
+        const float lightnessFactor = 1.0f + std::min(0.16f, (0.95f - hsl.lightness) * 0.5f);
         for (int tier = 0; tier != 3; ++tier)
         {
             const float i = static_cast<float>(tier);
@@ -34,7 +34,7 @@ namespace ClaFi::PathArt
             path.close();
             fillShape(frame, path, SolidColor{ hsl.toColor() }, tx);
             hsl.scaleSaturation(satK);
-            hsl.scaleLuminosity(lumK);
+            hsl.scaleLightness(lightnessFactor);
         }
     }
 }

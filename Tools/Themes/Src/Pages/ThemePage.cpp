@@ -529,19 +529,19 @@ namespace Themes_App
         else
             result = elementColor(style);
 
-        const float luminosityFloor = shadow ? k_noFloor : editColors().darkModeFloor;
-        return ruleBaseOn(result, rule.effect, channel, mode, luminosityFloor);
+        const float lightnessFloor = shadow ? k_noFloor : editColors().darkModeFloor;
+        return ruleBaseOn(result, rule.effect, channel, mode, lightnessFloor);
     }
 
     RuleBase ThemePage::ruleBaseOn(Hsl base, const ColorEffect& rule, const RuleChannel channel,
-        const ColorMode mode, const float luminosityFloor)
+        const ColorMode mode, const float lightnessFloor)
     {
         base.hue = rule.hue.actualHue(editColors(), base.hue);
         if (channel != RuleChannel::Saturation)
             rule.saturation.applyToSaturation(base.saturation, 1.0f);
         if (channel != RuleChannel::Elevation)
-            rule.elevation.applyToLuminosity(base.luminosity, 1.0f, mode, luminosityFloor);
-        return { base, mode, luminosityFloor };
+            rule.elevation.applyToLightness(base.lightness, 1.0f, mode, lightnessFloor);
+        return { base, mode, lightnessFloor };
     }
 
     void ThemePage::generateCode()

@@ -21,7 +21,7 @@ namespace Themes_App
     namespace
     {
         constexpr float k_rainbowSaturation = 0.8f; // the hues are the icon's own, in any theme
-        constexpr float k_rainbowLuminosity = 0.55f;
+        constexpr float k_rainbowLightness = 0.55f;
         constexpr float k_rainbowRadius = 6.6f;     // past the farthest point of the outline
 
         // An artist's palette, its thumb notch at the lower right.
@@ -45,7 +45,7 @@ namespace Themes_App
             for (int i = 0; i <= Sweep::k_segmentCount; ++i)
             {
                 const float hue = static_cast<float>(i) / Sweep::k_segmentCount;
-                const Hsl color = { hue, k_rainbowSaturation, k_rainbowLuminosity };
+                const Hsl color = { hue, k_rainbowSaturation, k_rainbowLightness };
                 colors[i] = event.applyDisabledFactor(color.toColor());
             }
             PixelPath palette;

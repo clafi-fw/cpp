@@ -553,7 +553,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.InformationIcon.cppm">
       <Filter>Icons</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.LuminosityIcon.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.LightnessIcon.cppm">
       <Filter>Icons</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Magnifier.cppm">

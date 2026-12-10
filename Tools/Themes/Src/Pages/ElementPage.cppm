@@ -7,7 +7,7 @@ import Themes_App.RuleSlider;
 
 import ClaFi.Icons.PlusMark;
 import ClaFi.Icons.HueIcon;
-import ClaFi.Icons.LuminosityIcon;
+import ClaFi.Icons.LightnessIcon;
 import ClaFi.Icons.PlusMark;
 import ClaFi.Icons.ResetIcon;
 import ClaFi.Icons.SaturationIcon;
@@ -378,7 +378,7 @@ namespace Themes_App
                     TextAlign::Right
                 },
                 Grids::Dt::Column{ Tag{ RuleColumn::Elevation },
-                    Text{ InTextIcon{ 16.0f, 16.0f, Icons::LuminosityIcon::draw }, L" Elevation" },
+                    Text{ InTextIcon{ 16.0f, 16.0f, Icons::LightnessIcon::draw }, L" Elevation" },
                     TextAlign::Right
                 }
             },

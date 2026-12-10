@@ -25,7 +25,7 @@ namespace ClaFi
         return std::make_tuple(
             SerializedField{ L"Hue", &Hsl::hue },
             SerializedField{ L"Saturation", &Hsl::saturation },
-            SerializedField{ L"Luminosity", &Hsl::luminosity },
+            SerializedField{ L"Lightness", &Hsl::lightness },
             SerializedField{ L"Opacity", &Hsl::opacity }
         );
     }

@@ -16,8 +16,8 @@ namespace ClaFi::PathArt
     {
         Hsl headTop{ colors.head };
         Hsl headBottom{ colors.head };
-        headTop.scaleLuminosity(1.15f);
-        headBottom.scaleLuminosity(0.85f);
+        headTop.scaleLightness(1.15f);
+        headBottom.scaleLightness(0.85f);
         const int drawings = pose.inWater ? 2 : 1;
         for (int r = 0; r != drawings; ++r)
         {

@@ -23,7 +23,7 @@ namespace ClaFi::Controls
     {
         Hue,
         Saturation,
-        Luminosity
+        Lightness
     };
 
     // The color a slider moves one channel of, owned by the caller.
@@ -46,7 +46,7 @@ namespace ClaFi::Controls
         void setChannel(HslChannel);
         void setEditedColor(Hsl& value);
         // A slider over a bare hue rather than over a color. What it edits is one number, so the
-        // saturation and luminosity its ramp and its thumb are drawn at are the palette's display
+        // saturation and lightness its ramp and its thumb are drawn at are the palette's display
         // pair - the same pair a palette swatch carries, so a ramp and a swatch beside it agree.
         void setEditedHue(float& value);
     protected:
@@ -61,7 +61,7 @@ namespace ClaFi::Controls
         {
             Graphics::Bitmap bitmap{};
             bool valid{ false };
-            Lightness lightness{};   // what it was written at, which sets the luminosity floor
+            Lightness lightness{};   // what it was written at, which sets the lightness floor
             SlotSpan span{};
         };
     private:
@@ -176,10 +176,8 @@ namespace ClaFi::Controls
         setEditedColor(m_displayColor);
     }
 
-    // **The lightness is an input to the spectrum** - the luminosity floor is read from it - so a
-    // theme crossing under a slot that is still valid would leave the bitmap stating the side of
-    // the theme it was left on. The size is one too: the owner's own size is followed through
-    // sizeChanged, and a finer slider's is not.
+    // The paint mode sets the minimum HSL lightness of the ramp. A theme transition or a change
+    // in the size of a linked slider can invalidate the spectrum without resizing its owner.
     void ColorSlider::paintSlot(PaintEvent& event, const FloatRect& slotRect, SlotSpan span)
     {
         const float radius = slotRect.height() / 2.0f;
@@ -274,11 +272,11 @@ namespace ClaFi::Controls
     {
         bitmap.resize(bmpBounds);
 
-        constexpr float maxLum = 0.9f;
-        const float minLum = std::lerp(0.08f, 0.2f, event.lightness());
+        constexpr float maxLightness = 0.9f;
+        const float minLightness = std::lerp(0.08f, 0.2f, event.lightness());
 
         Hsl slotColor = *m_editedColor;
-        slotColor.luminosity = (std::min)((std::max)(slotColor.luminosity, minLum), maxLum);
+        slotColor.lightness = (std::min)((std::max)(slotColor.lightness, minLightness), maxLightness);
 
         std::size_t valueOffset = (reinterpret_cast<std::size_t>(m_trackingValue) - reinterpret_cast<std::size_t>(m_editedColor));
 
@@ -287,7 +285,7 @@ namespace ClaFi::Controls
             // it's hue
     //{
             slotColor.saturation = std::min(std::max(slotColor.saturation, 0.2f), 1.0f);
-        //  tempHsl.lum = 0.5;
+        //  tempHsl.lightness = 0.5;
         //  tempHsl.sat = 0.5;
         //}
 

@@ -17,7 +17,7 @@ import Themes_App.Palette.Controls;
 import ClaFi.Icons.SaveIcon;
 import ClaFi.Icons.HueIcon;
 import ClaFi.Icons.SaturationIcon;
-import ClaFi.Icons.LuminosityIcon;
+import ClaFi.Icons.LightnessIcon;
 import ClaFi.Icons.SlidersIcon;
 
 import ClaFi.Documents.Page;
@@ -212,7 +212,7 @@ namespace Themes_App
             RuleChannel);
         // A rule on a base, applied on every channel but the one its value ramp draws.
         [[nodiscard]] RuleBase ruleBaseOn(Hsl base, const ColorEffect&, RuleChannel, ColorMode,
-            float luminosityFloor);
+            float lightnessFloor);
         //
         void generateCode();
         // The theme as one document, written into a box in the format's own spelling.
@@ -377,7 +377,7 @@ namespace Themes_App
                     Text{ InTextIcon{ 16.0f, 16.0f, Icons::SaturationIcon::draw }, L" Saturation" }
                 },
                 Column{ Tag{ PigmentColumn::Elevation },
-                    Text{ InTextIcon{ 16.0f, 16.0f, Icons::LuminosityIcon::draw }, L" Elevation" }
+                    Text{ InTextIcon{ 16.0f, 16.0f, Icons::LightnessIcon::draw }, L" Elevation" }
                 }
             },
             Header{},

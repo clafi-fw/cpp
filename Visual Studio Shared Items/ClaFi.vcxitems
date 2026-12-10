@@ -458,7 +458,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.HomeIcon.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.HueIcon.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.InformationIcon.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.LuminosityIcon.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.LightnessIcon.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Magnifier.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageBadge.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageIcons.cppm" />
