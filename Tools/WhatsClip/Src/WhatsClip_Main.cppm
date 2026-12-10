@@ -22,7 +22,17 @@ namespace ClaFi::Tools::WhatsClip
     export [[nodiscard]] Dom::Dt::Section rootConfigBlueprint();
     export [[nodiscard]] ApplicationProperties applicationParams();
 
-    export class MainForm : public WithBody<Panel, TabbedBox>
+    class ClipboardTabs : public TabbedBox
+    {
+    public:
+        explicit ClipboardTabs(const CreateParams&);
+    protected:
+        void adjustChildPaint(AdjustPaintEvent&) override;
+    private:
+        Splitter& m_sidebarSplitter;
+    };
+
+    export class MainForm : public WithBody<Panel, ClipboardTabs>
     {
     public:
         MainForm(const CreateParams& params, PickLists picks);

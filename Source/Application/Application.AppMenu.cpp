@@ -262,7 +262,7 @@ namespace ClaFi
         strip().add<FlexSpacer>();
         // **A rule where the framework's pages begin**, so the room the spacer takes above it reads
         // as the boundary it is rather than as a gap left by accident.
-        strip().add<Divider>(Padding{ 8.0f, 6.0f });
+        strip().add<Divider>(Thickness::Heavy, Padding{ 8.0f, 6.0f });
 
         // The strip takes a button beside its tabs the way a title bar's does.
         ScrollBox& information = pageControl().add<ScrollBox>(ScrollBars::Auto);

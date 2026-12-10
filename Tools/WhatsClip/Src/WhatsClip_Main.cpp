@@ -63,17 +63,21 @@ namespace ClaFi::Tools::WhatsClip
     namespace
     {
         constexpr std::wstring_view k_colorFormatKey = L"ColorFormat";
+        constexpr std::wstring_view k_sidebarWidthKey = L"SidebarWidth";
+        constexpr float k_defaultSidebarWidth = 232.0f;
         constexpr ColorSpelling k_defaultColorFormat = ColorSpelling::HexRgb;
         constexpr Color k_settingsSample{ 95, 57, 41, 128 };
 
-        [[nodiscard]] Dom::DomNodeBase& colorFormatNode(AppContext& context)
+        template<typename T>
+        [[nodiscard]] Dom::DomNodeBase& settingNode(AppContext& context, const std::wstring_view key,
+            const T& defaultValue)
         {
             Dom::DocumentBase& config = context.config();
-            if (Dom::DomNodeBase* node = config.child(k_colorFormatKey))
+            if (Dom::DomNodeBase* node = config.child(key))
             {
                 return *node;
             }
-            return config.addValue(k_colorFormatKey, k_defaultColorFormat);
+            return config.addValue(key, defaultValue);
         }
 
         class ColorFormatRow : public StackPanel
@@ -111,14 +115,9 @@ namespace ClaFi::Tools::WhatsClip
 
         void buildColorSettings(AppMenuPage& page)
         {
-            page.addGroup(L"Color").add<ColorFormatRow>(colorFormatNode(page.appContext()));
+            page.addGroup(L"Color").add<ColorFormatRow>(
+                settingNode(page.appContext(), k_colorFormatKey, k_defaultColorFormat));
         }
-
-        // **Stated rather than fitted.** A format's name is whatever the application that copied
-        // decided to call it, from a word to a MIME type, and a strip that took its width from the
-        // longest of them would change width every time the clipboard did. The names wrap instead.
-        // Room for the platform's own CF_ names on one line.
-        constexpr float k_stripWidth = 200.0f;
 
         // The muted line under a tab's title, small against the title above it: what a preview
         // was read from, or that Windows derived the format.
@@ -423,7 +422,7 @@ namespace ClaFi::Tools::WhatsClip
         :
         m_box{ box },
         m_picks{ std::move(picks) },
-        m_colorFormat{ colorFormatNode(box.appContext()) },
+        m_colorFormat{ settingNode(box.appContext(), k_colorFormatKey, k_defaultColorFormat) },
         m_colorEditor{ m_box.pageControl().add<ColorEditor>(L"", m_colorFormat.get<ColorSpelling>()) },
         m_colorTab{ addReaderTab(m_colorEditor, L"Color preview") }
     {
@@ -563,8 +562,6 @@ namespace ClaFi::Tools::WhatsClip
             Text{ caption },
             WordWrap::Yes,
             Padding{ k_tabPaddingX, k_tabPaddingY },
-            MinSize{ k_stripWidth, 0.0f },
-            MaxSize{ k_stripWidth, k_maxFloat },
             MouseFocus::Keep,
             Page{ page }
         );
@@ -753,7 +750,10 @@ namespace ClaFi::Tools::WhatsClip
 
     Dom::Dt::Section rootConfigBlueprint()
     {
-        return { Dom::Dt::Value{ k_colorFormatKey, k_defaultColorFormat } };
+        return {
+            Dom::Dt::Value{ k_colorFormatKey, k_defaultColorFormat },
+            Dom::Dt::Value{ k_sidebarWidthKey, k_defaultSidebarWidth }
+        };
     }
 
     ApplicationProperties applicationParams()
@@ -779,6 +779,35 @@ namespace ClaFi::Tools::WhatsClip
         };
     }
 
+    ClipboardTabs::ClipboardTabs(const CreateParams& params)
+        :
+        TabbedBox{ params, TabsOrientation::VerticalLeft, StripPadding{ 8.0f, 12.0f } },
+        m_sidebarSplitter{ createSplitter(PanelSlot::Left) }
+    {
+        constexpr float k_minSidebarWidth = 112.0f;
+        constexpr float k_minPageWidth = 200.0f;
+        strip().setMinSize(MinSize{ k_minSidebarWidth, 0.0f });
+        pageControl().setMinSize(MinSize{ k_minPageWidth, 0.0f });
+
+        Dom::DomNodeBase& sidebarWidth = settingNode(appContext(), k_sidebarWidthKey, k_defaultSidebarWidth);
+        const float width = sidebarWidth.get<float>();
+        setBarExtent(PanelSlot::Left, std::isfinite(width) && width > 0.0f ? width : k_defaultSidebarWidth);
+        onBarResize([&sidebarWidth](BarResizeEvent& event) {
+            if (event.slot == PanelSlot::Left)
+            {
+                sidebarWidth.set(event.extent);
+            }
+        });
+    }
+
+    void ClipboardTabs::adjustChildPaint(AdjustPaintEvent& event)
+    {
+        if (&event.control() != &m_sidebarSplitter)
+        {
+            TabbedBox::adjustChildPaint(event);
+        }
+    }
+
     MainForm::MainForm(const CreateParams& params, PickLists picks)
         :
         WithBody{
@@ -789,10 +818,7 @@ namespace ClaFi::Tools::WhatsClip
                 MinSize{ 422.0f, 280.0f },
                 PreferredSize{ 860.0f, 560.0f },
             },
-            BodyProps{
-                TabsOrientation::VerticalLeft,
-                StripPadding{ 8.0f, 12.0f }
-            }
+            BodyProps<>{}
         },
         m_titleBar{ createTopBar<DialogTitle>(
             HorizontalTextAnchor::Left,
