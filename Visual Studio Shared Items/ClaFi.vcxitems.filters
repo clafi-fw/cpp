@@ -31,6 +31,9 @@
     <Filter Include="PathArt">
       <UniqueIdentifier>{ea10e18a-8a3c-4c7c-81cc-5bbb0ba877dd}</UniqueIdentifier>
     </Filter>
+    <Filter Include="PathArt\Controls">
+      <UniqueIdentifier>{c0bb253d-ab31-44f0-8ec4-02681ce15e93}</UniqueIdentifier>
+    </Filter>
     <Filter Include="PathArt\Effects">
       <UniqueIdentifier>{dd12e164-8b25-4352-834f-33f94aae6067}</UniqueIdentifier>
     </Filter>
@@ -652,6 +655,12 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.XMark.cppm">
       <Filter>Icons</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Controls\PathArt.Controls.SceneOptions.cpp">
+      <Filter>PathArt\Controls</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Controls\PathArt.Controls.SceneOptions.cppm">
+      <Filter>PathArt\Controls</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Effects\AsteroidBeltEffect.cpp">
       <Filter>PathArt\Effects</Filter>
     </ClCompile>
@@ -1062,6 +1071,9 @@
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\HighWire\HighWireScene.cppm">
       <Filter>PathArt\Scenes\HighWire</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\PathArt.Scene.cpp">
+      <Filter>PathArt\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\PathArt.Scene.cppm">
       <Filter>PathArt\Scenes</Filter>
@@ -2083,8 +2095,6 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.UiTypes-State.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.SceneOptions.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.SceneOptions.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Headers.h">

@@ -1,4 +1,4 @@
-module ClaFi.Controls.SceneOptions;
+module ClaFi.PathArt.Controls.SceneOptions;
 
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.ThemeBlend;
@@ -15,8 +15,6 @@ import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Base.StackBase;
 
-
-
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
@@ -29,8 +27,10 @@ import ClaFi.Core.TextEngine.Types;
 
 import ClaFi.StdLib;
 
-namespace ClaFi::Controls
+namespace ClaFi::PathArt::Controls
 {
+    using namespace ::ClaFi::Controls;
+
     namespace
     {
         constexpr float k_pickerCaptionSpacing{ 4.0f };
@@ -113,12 +113,12 @@ namespace ClaFi::Controls
         }
     }
 
-    bool SceneOptions::available(const PathArt::Scene& scene)
+    bool SceneOptions::available(const Scene& scene)
     {
         return scene.offersPlaybackResume() || scene.offersThemes() || scene.offersLooks() || !scene.choices().empty() || !scene.switches().empty();
     }
 
-    SceneOptions::SceneOptions(const CreateParams& params, PathArt::Scene& scene, SceneOptionBindings bindings)
+    SceneOptions::SceneOptions(const CreateParams& params, Scene& scene, SceneOptionBindings bindings)
         : StackPanel{ params, Orientation::Vertical, VerticalAlign::Top, Spacing{ 8.0f } },
           m_scene{ scene }, m_bindings{ std::move(bindings) }, m_pickedLook{ static_cast<std::size_t>(scene.look()) }
     {
@@ -138,7 +138,7 @@ namespace ClaFi::Controls
         const auto switches = scene.switches();
         for (std::size_t index = 0; index != switches.size(); ++index)
         {
-            if (std::ranges::any_of(choices, [index](const PathArt::SceneChoice& choice) {
+            if (std::ranges::any_of(choices, [index](const SceneChoice& choice) {
                 return choice.combinedViewSwitch == index || choice.checkboxSwitch == index;
             }))
                 continue;
@@ -181,12 +181,12 @@ namespace ClaFi::Controls
         }
     }
 
-    Text SceneOptions::weatherEffectText(const PathArt::WeatherEffect effect) const
+    Text SceneOptions::weatherEffectText(const WeatherEffect effect) const
     {
-        if (effect == PathArt::WeatherEffect::ThemeDefault)
+        if (effect == WeatherEffect::ThemeDefault)
         {
-            const PathArt::SceneTheme& theme = PathArt::Themes::allThemes[m_bindings.theme];
-            const PathArt::WeatherEffect themeEffect = PathArt::activeWeatherEffect(theme);
+            const SceneTheme& theme = Themes::allThemes[m_bindings.theme];
+            const WeatherEffect themeEffect = activeWeatherEffect(theme);
             return themeDefaultText(k_weatherEffectNames[static_cast<std::size_t>(themeEffect)]);
         }
         return Text{ k_weatherEffectNames[static_cast<std::size_t>(effect)] };
@@ -194,7 +194,7 @@ namespace ClaFi::Controls
 
     Text SceneOptions::lightningText(const std::optional<bool> lightning) const
     {
-        const bool enabled = lightning.value_or(PathArt::Themes::allThemes[m_bindings.theme].hasLightning > 0.0f);
+        const bool enabled = lightning.value_or(Themes::allThemes[m_bindings.theme].hasLightning > 0.0f);
         const std::wstring_view value = enabled ? L"On" : L"Off";
         return lightning.has_value() ? Text{ value } : themeDefaultText(value);
     }
@@ -253,13 +253,13 @@ namespace ClaFi::Controls
             m_bindings.setWeather(m_bindings.weather, SceneOptionEdit::Preview);
         });
 
-        for (std::size_t index = 0; index != PathArt::Themes::allThemes.size(); ++index)
+        for (std::size_t index = 0; index != Themes::allThemes.size(); ++index)
         {
-            ToolButton& button = themes.add<ToolButton>(Text{ PathArt::Themes::allThemes[index].name },
+            ToolButton& button = themes.add<ToolButton>(Text{ Themes::allThemes[index].name },
                 Tag{ index }, MouseFocus::Self, ButtonViewMode::LeftIcon, IconSize{ k_themeIconSize },
                 ShowSelectionOnSurface::Yes);
             button.onDrawIcon([](DrawIconEvent& event) {
-                PathArt::Themes::allThemes[event.tag().value].drawIcon(event.canvas(), event.iconRect(),
+                Themes::allThemes[event.tag().value].drawIcon(event.canvas(), event.iconRect(),
                     event.iconWidth() / 6.0f, 1.0f);
             });
             button.onGetState([this, index](GetStateEvent& event) {
@@ -312,10 +312,10 @@ namespace ClaFi::Controls
 
         addPicker(L"Particles:", k_weatherEffectNames.size(), ItemIndex{ static_cast<std::size_t>(m_bindings.weather.effect) },
             [this](const std::size_t index) {
-                return weatherEffectText(static_cast<PathArt::WeatherEffect>(index));
+                return weatherEffectText(static_cast<WeatherEffect>(index));
             },
             [this](const std::size_t index) {
-                return PathArt::SceneWeather{ static_cast<PathArt::WeatherEffect>(index), m_bindings.weather.lightning };
+                return SceneWeather{ static_cast<WeatherEffect>(index), m_bindings.weather.lightning };
             });
         const auto lightningChoice = std::ranges::find(k_lightningChoices, m_bindings.weather.lightning);
         const auto lightningIndex = static_cast<std::size_t>(lightningChoice - k_lightningChoices.begin());
@@ -324,13 +324,13 @@ namespace ClaFi::Controls
                 return lightningText(k_lightningChoices[index]);
             },
             [this](const std::size_t index) {
-                return PathArt::SceneWeather{ m_bindings.weather.effect, k_lightningChoices[index] };
+                return SceneWeather{ m_bindings.weather.effect, k_lightningChoices[index] };
             });
     }
 
     void SceneOptions::buildChoices()
     {
-        PathArt::Scene& scene = m_scene;
+        Scene& scene = m_scene;
         const auto choices = scene.choices();
         if (choices.empty())
         {
@@ -352,7 +352,7 @@ namespace ClaFi::Controls
             return group;
         };
         const auto addOptions = [&](SceneOptionList& row, const std::size_t index) {
-            const PathArt::SceneChoice& choice = choices[index];
+            const SceneChoice& choice = choices[index];
             const auto combined = choice.combinedViewSwitch;
             const bool illustrated = !choice.optionIcons.empty();
             for (std::size_t option = 0; option != choice.options.size(); ++option)
@@ -400,7 +400,7 @@ namespace ClaFi::Controls
             }
             row.followSelection();
         };
-        const auto addCheckbox = [this](StackPanel& group, const PathArt::SceneChoice& choice) {
+        const auto addCheckbox = [this](StackPanel& group, const SceneChoice& choice) {
             if (choice.checkboxSwitch)
                 addSwitch(group, *choice.checkboxSwitch);
         };
@@ -422,7 +422,7 @@ namespace ClaFi::Controls
                 addCheckbox(group, choices[index]);
             }
         }
-        if (iconGroups && std::ranges::any_of(choices, [](const PathArt::SceneChoice& choice) {
+        if (iconGroups && std::ranges::any_of(choices, [](const SceneChoice& choice) {
             return !choice.isLocalTheme && choice.optionIcons.empty();
         }))
         {
@@ -442,8 +442,8 @@ namespace ClaFi::Controls
 
     void SceneOptions::addLocalThemeOptions(const std::size_t choiceIndex, StackPanel& group)
     {
-        PathArt::Scene& scene = m_scene;
-        const PathArt::SceneChoice& choice = scene.choices()[choiceIndex];
+        Scene& scene = m_scene;
+        const SceneChoice& choice = scene.choices()[choiceIndex];
         SceneOptionList& themes = group.add<SceneOptionList>(Orientation::Horizontal, Spacing{ 3.0f }, PreviewMode::Hover);
         // A host can supply a theme for one session. Restore the one worn when the panel opened.
         const auto picked = std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));

@@ -18,6 +18,7 @@ import ClaFi.App.WindowApplication;
 import ClaFi.App.AppMenu;
 import ClaFi.App.Settings;
 
+import ClaFi.PathArt.Controls.SceneOptions;
 import ClaFi.PathArt.Scenes;
 import ClaFi.PathArt.MillScene;
 import ClaFi.PathArt.Scene;
@@ -35,7 +36,6 @@ import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.AppButton;
 import ClaFi.Controls.Label;
-import ClaFi.Controls.SceneOptions;
 import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Menu;
@@ -75,6 +75,7 @@ namespace MillScene_App
 {
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
+    using namespace ::ClaFi::PathArt::Controls;
 
     // The scenes stand as tiles in rows of four, the mill first.
     constexpr std::size_t k_sceneTilesPerRow{ 4 };

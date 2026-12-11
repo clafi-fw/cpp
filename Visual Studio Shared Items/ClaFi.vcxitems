@@ -115,8 +115,6 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSpelling.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ComboBox.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ComboBox.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.SceneOptions.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.SceneOptions.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.DialogTitle.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.TextItems.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Dialogs\ColorEditDialog.cpp" />
@@ -494,6 +492,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\StdActions\StdActions.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\StdActions\StdActions.Transfer.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\StdActions\StdActions.Transfer.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Controls\PathArt.Controls.SceneOptions.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Controls\PathArt.Controls.SceneOptions.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Effects\AsteroidBeltEffect.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Effects\AsteroidBeltEffect.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Effects\BlowingDustEffect.cpp" />
