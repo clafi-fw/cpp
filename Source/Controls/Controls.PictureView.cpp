@@ -14,6 +14,11 @@ namespace ClaFi::Controls
 {
     namespace
     {
+        [[nodiscard]] FloatPoint pixelCenter(const IntPoint pixel)
+        {
+            return pixel.toFloat() + FloatPoint{ 0.5f, 0.5f };
+        }
+
         // The whole pixels a clip leaves whole: a row or a column it cuts through belongs to
         // whatever stands past it.
         [[nodiscard]] IntRect wholePixelsInside(const FloatRect& clip)
@@ -50,11 +55,11 @@ namespace ClaFi::Controls
         const bool shown = picture && !picture->empty();
         if (shown)
         {
-            m_selection = IntPoint{ picture->width() / 2, picture->height() / 2 };
+            m_crosshairPosition = pixelCenter({ picture->width() / 2, picture->height() / 2 });
         }
         else
         {
-            m_selection.reset();
+            m_crosshairPosition.reset();
             m_pictureAt = {};
             m_originFraction = {};
             m_content = {};
@@ -64,39 +69,49 @@ namespace ClaFi::Controls
         announceSelection();
     }
 
-    void PictureView::setSelection(std::optional<IntPoint> value)
+    std::optional<IntPoint> PictureView::selection() const
     {
-        if (value && m_picture)
+        if (!m_crosshairPosition)
+            return std::nullopt;
+
+        return m_crosshairPosition->toInt();
+    }
+
+    void PictureView::setSelection(const std::optional<IntPoint> pixel)
+    {
+        if (pixel && m_picture && pixel->x >= 0 && pixel->x < m_picture->width()
+            && pixel->y >= 0 && pixel->y < m_picture->height())
         {
-            const bool inside = value->x >= 0 && value->x < m_picture->width()
-                && value->y >= 0 && value->y < m_picture->height();
-            if (!inside)
-                value.reset();
+            setCrosshairPosition(pixelCenter(*pixel));
         }
         else
         {
-            value.reset();
+            setCrosshairPosition(std::nullopt);
         }
-
-        if (value == m_selection)
-            return;
-
-        m_selection = value;
-        invalidate();
-        announceSelection();
     }
 
     std::optional<Color> PictureView::selectedColor() const
     {
-        if (!m_selection || !m_picture)
+        const std::optional<IntPoint> pixel = selection();
+        if (!pixel)
             return std::nullopt;
 
-        return pixelClamped(m_selection->x, m_selection->y);
+        return pixelClamped(pixel->x, pixel->y);
     }
 
     void PictureView::setZoom(const float value)
     {
-        zoomTo(value, anchorAtSelection());
+        const float clamped = std::clamp(value, k_minZoom, k_maxZoom);
+        if (clamped == m_zoom)
+            return;
+
+        const Anchor anchor = anchorAtSelection();
+        m_fitUntilPaint = false;
+        m_zoom = clamped;
+        const FloatPoint origin = anchor.formPoint - windowInForm().topLeft()
+            - anchor.picturePoint * m_zoom;
+        placeAt(origin);
+        announceZoom();
     }
 
     void PictureView::zoomBySteps(const int steps)
@@ -129,20 +144,16 @@ namespace ClaFi::Controls
         return visible;
     }
 
-    // The pixel every command in the menu is about, so one raised from the keyboard drops at the
-    // crosshair. A crosshair scrolled out of sight names a place the menu must not drop at, and
-    // the view stands in for it.
     FloatRect PictureView::contextMenuAnchor() const
     {
-        if (!m_selection)
+        if (!m_crosshairPosition)
             return Control::contextMenuAnchor();
 
-        FloatRect pixel = FloatRect::FromDimensions(pointInForm(m_selection->toFloat()),
-            { m_zoom, m_zoom });
-        if (!pixel.intersectWith(visibleRectInForm()))
+        const PointInForm position = pointInForm(*m_crosshairPosition);
+        if (!visibleRectInForm().contains(position))
             return Control::contextMenuAnchor();
 
-        return pixel;
+        return FloatRect::FromDimensions(position, {});
     }
 
     ScaledSize PictureView::calculateContent(AlignEvent&)
@@ -186,8 +197,7 @@ namespace ClaFi::Controls
 
         m_dragPos = event.clickPos();
         m_panning = false;
-        if (const std::optional<IntPoint> pixel = pixelAt(event.clickPos()))
-            setSelection(pixel);
+        selectAt(event.clickPos());
     }
 
     // The second press on a pixel asks for it to be acted on - the color editor, where this
@@ -199,7 +209,7 @@ namespace ClaFi::Controls
         if (event.propagationStopped())
             return;
 
-        if (pixelAt(event.clickPos()))
+        if (hitPicture(event.clickPos()))
             announceActivate();
     }
 
@@ -224,26 +234,15 @@ namespace ClaFi::Controls
             placeAt(originNow() + delta);
     }
 
-    void PictureView::mouseMove(MouseMoveEvent& event)
-    {
-        Control::mouseMove(event);
-        m_pointerPos = event.posOnForm;
-    }
-
-    // **A notch selects the pixel under the pointer and zooms about it**, so the crosshair and the
-    // readout land where the zoom is going without a click. Over the squares beside the
-    // picture there is no pixel to take, and the selection stands while the zoom still keeps
-    // the point under the pointer still.
     void PictureView::nestedMouseWheel(MouseWheelEvent& event)
     {
         if (!m_picture || m_picture->empty())
             return;
 
         event.handled = true;
-        if (const std::optional<IntPoint> pixel = pixelAt(m_pointerPos))
-            setSelection(pixel);
+        selectAt(event.posOnForm);
 
-        zoomTo(m_zoom * std::pow(k_zoomStep, event.delta), anchorAt(m_pointerPos));
+        setZoom(m_zoom * std::pow(k_zoomStep, event.delta));
     }
 
     // **The menu is about the pixel it was raised on**: the press selects that pixel first, as a
@@ -252,11 +251,8 @@ namespace ClaFi::Controls
     // themselves are the application's: the view holds none of its own.
     void PictureView::nestedContextPopup(ContextPopupEvent& event)
     {
-        if (Input::mouse().active())
-        {
-            if (const std::optional<IntPoint> pixel = pixelAt(form().mouseDownPos()))
-                setSelection(pixel);
-        }
+        if (event.mousePos)
+            selectAt(*event.mousePos);
 
         Control::nestedContextPopup(event);
     }
@@ -276,8 +272,7 @@ namespace ClaFi::Controls
     // **The picture stands where it is put**, small or large, and the view is measured around it:
     // the picture, and any strip of the window it leaves bare while hanging out the other
     // side. The bars range over that, so nothing pulls the picture in to cover the window,
-    // and a zoom keeps its point under the pointer across the size of the window as it does
-    // everywhere else.
+    // and the anchor can stay in place as the picture grows past the window.
     void PictureView::placeAt(const FloatPoint origin, const float keepInView)
     {
         const FloatRect window = windowInForm();
@@ -290,7 +285,7 @@ namespace ClaFi::Controls
         m_window = { window.width(), window.height() };
         const FloatSize content = { x.extent, y.extent };
         const FloatPoint scroll = { x.scroll, y.scroll };
-        if (content == m_content)
+        if (content == m_content && !m_scrollWanted)
         {
             // The bars range over this already: the view is carried now, with no pass between.
             invalidate();
@@ -312,14 +307,13 @@ namespace ClaFi::Controls
         }
 
         const FloatSize growth = windowSize - m_window;
-        if (!m_selection)
+        if (!m_crosshairPosition)
         {
             placeAt(previousOrigin + growth * 0.5f);
             return;
         }
 
-        const FloatPoint pixelCenter = m_selection->toFloat() + FloatPoint{ 0.5f, 0.5f };
-        const FloatPoint target = previousOrigin + pixelCenter * m_zoom;
+        const FloatPoint target = previousOrigin + *m_crosshairPosition * m_zoom;
         const FloatPoint targetFraction = { target.x / m_window.x, target.y / m_window.y };
         // A visible target near an edge can leave less than the usual pan margin after a resize.
         const bool targetVisible = FloatRect::FromDimensions({}, m_window).contains(target);
@@ -355,7 +349,7 @@ namespace ClaFi::Controls
 
     FloatPoint PictureView::originNow() const
     {
-        return m_pictureAt + m_originFraction - scrolledBy();
+        return pointInForm({}) - windowInForm().topLeft() + m_originFraction;
     }
 
     void PictureView::scrollTo(const FloatPoint scroll)
@@ -365,41 +359,66 @@ namespace ClaFi::Controls
             scrollViewBy(delta);
     }
 
-    FloatPoint PictureView::pointInControl(const PointInForm point) const
+    FloatPoint PictureView::picturePointAt(const PointInForm point) const
     {
-        const FloatRect bounds = boundsInForm();
-        return { point.x - bounds.left, point.y - bounds.top };
-    }
-
-    FloatPoint PictureView::picturePointAt(const FloatPoint pointInControl) const
-    {
-        return {
-            (pointInControl.x - m_pictureAt.x) / m_zoom,
-            (pointInControl.y - m_pictureAt.y) / m_zoom,
-        };
+        const FloatPoint offset = point - pointInForm({});
+        return { offset.x / m_zoom, offset.y / m_zoom };
     }
 
     PointInForm PictureView::pointInForm(const FloatPoint picturePoint) const
     {
-        return boundsInForm().topLeft() + m_pictureAt + picturePoint * m_zoom;
+        // Another wheel event can arrive before layout applies the previous notch's scroll.
+        const FloatPoint viewOrigin = m_scrollWanted
+            ? windowInForm().topLeft() - *m_scrollWanted : boundsInForm().topLeft();
+        return viewOrigin + m_pictureAt + picturePoint * m_zoom;
     }
 
-    std::optional<IntPoint> PictureView::pixelAt(const PointInForm point) const
+    std::optional<FloatPoint> PictureView::hitPicture(const PointInForm point) const
     {
         if (!m_picture || m_picture->empty())
             return std::nullopt;
 
-        const FloatPoint picturePoint = picturePointAt(pointInControl(point));
-        const IntPoint pixel = {
-            static_cast<int>(std::floor(picturePoint.x)),
-            static_cast<int>(std::floor(picturePoint.y)),
-        };
-        const bool inside = pixel.x >= 0 && pixel.x < m_picture->width()
-            && pixel.y >= 0 && pixel.y < m_picture->height();
+        const FloatPoint picturePoint = picturePointAt(point);
+        const bool inside = picturePoint.x >= 0.0f && picturePoint.x < m_picture->width()
+            && picturePoint.y >= 0.0f && picturePoint.y < m_picture->height();
         if (!inside)
             return std::nullopt;
 
-        return pixel;
+        return picturePoint;
+    }
+
+    void PictureView::selectAt(const PointInForm point)
+    {
+        const std::optional<FloatPoint> position = hitPicture(point);
+        if (!position)
+            return;
+
+        if (m_crosshairPosition)
+        {
+            // Repeated notches at the same point must keep the anchor through pixel-aligned paints.
+            constexpr float k_projectionTolerance = 0.001f; // device pixels
+            const FloatPoint delta = anchorAtSelection().formPoint - point;
+            if (std::abs(delta.x) <= k_projectionTolerance
+                && std::abs(delta.y) <= k_projectionTolerance)
+            {
+                return;
+            }
+        }
+
+        // A new hit is measured from the drawn origin. Its projection must use that origin too.
+        m_originFraction = {};
+        setCrosshairPosition(position);
+    }
+
+    void PictureView::setCrosshairPosition(const std::optional<FloatPoint> position)
+    {
+        const std::optional<IntPoint> previousPixel = selection();
+        m_crosshairPosition = position;
+        if (selection() != previousPixel)
+        {
+            invalidate();
+            announceSelection();
+        }
     }
 
     // **An anchor is taken from the origin the placement floored**, so that a zoom measured from
@@ -407,37 +426,19 @@ namespace ClaFi::Controls
     // does not carry the picture off a fraction of a pixel at a time.
     PictureView::Anchor PictureView::anchorAt(const PointInForm point) const
     {
-        return { picturePointAt(pointInControl(point) - m_originFraction), point };
+        return { picturePointAt(point - m_originFraction), point };
     }
 
     PictureView::Anchor PictureView::anchorAtSelection() const
     {
-        if (m_selection)
-        {
-            const FloatPoint center = m_selection->toFloat() + FloatPoint{ 0.5f, 0.5f };
-            return { center, pointInForm(center) + m_originFraction };
-        }
+        if (m_crosshairPosition)
+            return { *m_crosshairPosition, pointInForm(*m_crosshairPosition) + m_originFraction };
 
         FloatRect visible = visibleRectInForm();
         if (visible.empty())
             visible = boundsInForm();
 
         return anchorAt(visible.center());
-    }
-
-    void PictureView::zoomTo(const float zoom, const Anchor anchor)
-    {
-        const float clamped = std::clamp(zoom, k_minZoom, k_maxZoom);
-        if (clamped == m_zoom)
-            return;
-
-        m_fitUntilPaint = false;
-        m_zoom = clamped;
-        // the top left that keeps the anchor's point of the picture under its point in the form
-        const FloatPoint origin = anchor.formPoint - windowInForm().topLeft()
-            - anchor.picturePoint * m_zoom;
-        placeAt(origin);
-        announceZoom();
     }
 
     void PictureView::aligned()
@@ -623,12 +624,11 @@ namespace ClaFi::Controls
     void PictureView::paintCrosshair(PaintEvent& event, const FloatRect& pictureRect,
         const IntRect& covered)
     {
-        if (!m_selection)
+        const std::optional<IntPoint> selectedPixel = selection();
+        if (!selectedPixel)
             return;
 
-        // the device pixel the arms cross in: the middle of the selected pixel's block
-        const FloatPoint center = pictureRect.topLeft()
-            + (m_selection->toFloat() + FloatPoint{ 0.5f, 0.5f }) * m_zoom;
+        const FloatPoint center = pictureRect.topLeft() + pixelCenter(*selectedPixel) * m_zoom;
         const IntPoint cross = {
             static_cast<int>(std::floor(center.x)),
             static_cast<int>(std::floor(center.y)),

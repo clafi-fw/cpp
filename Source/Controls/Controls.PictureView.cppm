@@ -53,13 +53,13 @@ namespace ClaFi::Controls
         void setPicture(const Graphics::Bitmap*);
         [[nodiscard]] const Graphics::Bitmap* picture() const { return m_picture; }
         // The pixel the crosshair stands on, or none.
-        [[nodiscard]] std::optional<IntPoint> selection() const { return m_selection; }
+        [[nodiscard]] std::optional<IntPoint> selection() const;
         // A pixel outside the picture selects nothing.
         void setSelection(std::optional<IntPoint>);
         [[nodiscard]] std::optional<Color> selectedColor() const;
         // Device pixels per picture pixel: 1 draws the picture one for one.
         [[nodiscard]] float zoom() const { return m_zoom; }
-        // Zooms about the selected pixel, or about the middle of the view while none is selected.
+        // Zooms about the crosshair position, or about the middle of the view with no selection.
         void setZoom(float);
         // One notch out or in, about the same point setZoom uses.
         void zoomBySteps(int steps);
@@ -76,16 +76,12 @@ namespace ClaFi::Controls
         [[nodiscard]] ClickTarget clickTarget() const override { return ClickTarget::Self; }
         // What is on screen, so a release after a pan does not carry the view back to the pixel.
         [[nodiscard]] FloatRect scrollHotspot() const override;
-        // The selected pixel, and for the same reason. A menu raised by the keyboard drops under
-        // the part of its owner the commands are about, and here that is the pixel the crosshair
-        // stands on rather than a picture that may be larger than the screen.
         [[nodiscard]] FloatRect contextMenuAnchor() const override;
         [[nodiscard]] ScaledSize calculateContent(AlignEvent&) override;
         void paintSurface(PaintEvent&) override;
         void nestedPressDown(PressDownEvent&) override;
         void doubleClick(DoubleClickEvent&) override;
         void nestedDrag(DragEvent&) override;
-        void mouseMove(MouseMoveEvent&) override;
         void nestedMouseWheel(MouseWheelEvent&) override;
         void nestedContextPopup(ContextPopupEvent&) override;
     private:
@@ -131,19 +127,15 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatPoint originNow() const;
         // Sets the bars where a placement needs them.
         void scrollTo(FloatPoint scroll);
-        [[nodiscard]] FloatPoint pointInControl(PointInForm) const;
-        // A point in the view as a point of the picture, in picture pixels, whether or not the
-        // picture reaches it.
-        [[nodiscard]] FloatPoint picturePointAt(FloatPoint pointInControl) const;
+        [[nodiscard]] FloatPoint picturePointAt(PointInForm) const;
         [[nodiscard]] PointInForm pointInForm(FloatPoint picturePoint) const;
-        // The pixel under a point in the form, or none outside the picture.
-        [[nodiscard]] std::optional<IntPoint> pixelAt(PointInForm) const;
+        [[nodiscard]] std::optional<FloatPoint> hitPicture(PointInForm) const;
+        void selectAt(PointInForm);
+        void setCrosshairPosition(std::optional<FloatPoint> position);
         // What a zoom about a point in the form keeps still: the point of the picture under
         // it, taken from the origin before the placement floored it.
         [[nodiscard]] Anchor anchorAt(PointInForm) const;
         [[nodiscard]] Anchor anchorAtSelection() const;
-        // Zooms keeping the anchor still.
-        void zoomTo(float zoom, Anchor);
         // The form is laid out: the fit a new picture waits for, the window a placement has to
         // be measured against again, the bars a placement left to set.
         void aligned();
@@ -226,9 +218,7 @@ namespace ClaFi::Controls
         // which zoom.
         IntRect m_cacheRect{};
         float m_cacheZoom{ 0.0f };
-        std::optional<IntPoint> m_selection{};
-        // Where the pointer last stood over the view, which is what a wheel zoom keeps still.
-        PointInForm m_pointerPos{};
+        std::optional<FloatPoint> m_crosshairPosition{};
         // Where the pressed pointer last stood, from which the next move pans.
         PointInForm m_dragPos{};
         bool m_panning{ false };
