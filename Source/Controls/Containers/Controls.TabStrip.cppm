@@ -114,12 +114,17 @@ namespace ClaFi::Controls
         friend Tab;
     public:
         using TabStripBaseClass::add;
-        ControlSpanC controls() const { return TabStripBaseClass::controls(); }; // restated because of ICE in MSVC
+        //using TabStripBaseClass::controls; // gives an ICE
+#pragma warning(push)
+#pragma warning(disable : 4263 4264)
+         // Redirects to ContainerBase::controls(); only restated here because of an ICE in MSVC
+        ControlSpanC controls() const { return TabStripBaseClass::controls(); }
+#pragma warning(pop)
     public:
         template <typename... Args>
         explicit TabStripBase(const CreateParams&, Args&&...);
     public:
-        // How the strip draws its tabs.
+        // What the tabs look like.
         DECLARE_PROPERTY(TabViewMode, tabViewMode, TabViewMode::Tab)
     public:
         std::wstring_view diagnosticText() const override { return L"TabStripBase"; }
@@ -149,7 +154,6 @@ namespace ClaFi::Controls
         void paintSurface(PaintEvent&) override;
         // Keeps the open tab in view as a vertical strip scrolls - see Control::floatOffset.
         [[nodiscard]] FloatPoint overlayChildOffset(const Control&) const override;
-        // Brings a tab to rest inside the band the open tab is held in.
         void scrollChildIntoView(Control&, FloatRect) override;
         bool defaultCanFocusItem(Control&) override;
         void currentItemChanged(CurrentItemChangeEvent&) override;

@@ -1096,8 +1096,8 @@ namespace ClaFi
         [[nodiscard]] static Control* nextVisibleSiblingOf(Control&);
         // Container interface
         virtual ControlSpan controls() { return {}; }
-        [[nodiscard]] static ControlSpanC childrenOf(const Control& control) { return control.controls(); }
         ControlSpanC controls() const { return const_cast<Control*>(this)->controls(); }
+        [[nodiscard]] static ControlSpanC childrenOf(const Control& control) { return control.controls(); }
         // The children in the order navigation reads them, for a container that keeps them in
         // an order of its own. Empty - the default - says it does not, and the control
         // collection is already that order.
