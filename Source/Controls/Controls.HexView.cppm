@@ -99,7 +99,7 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatRect contextMenuAnchor() const override;
         void adjustMetrics(AdjustMetricsEvent&) const override;
         [[nodiscard]] ScaledSize calculateContent(AlignEvent&) override;
-        void paintSurface(PaintEvent&) override;
+        void paintOwnText(PaintEvent&) override;
         void nestedPressDown(PressDownEvent&) override;
         void doubleClick(DoubleClickEvent&) override;
         void tripleClick(TripleClickEvent&) override;
@@ -155,6 +155,7 @@ namespace ClaFi::Controls
         // is what the page keys travel by.
         [[nodiscard]] std::size_t pageLines() const;
         void buildLineText(std::size_t line);
+        void paintVisibleLines(PaintEvent&);
         void paintLine(PaintEvent&, const FloatRect& content, std::size_t line);
         void paintLineBands(PaintEvent&, const FloatRect& content, std::size_t line);
     private:
