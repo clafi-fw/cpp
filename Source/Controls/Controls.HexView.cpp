@@ -187,32 +187,10 @@ namespace ClaFi::Controls
         };
     }
 
-    void HexView::paintSurface(PaintEvent& event)
+    void HexView::paintOwnText(PaintEvent& event)
     {
-        Control::paintSurface(event);
-
-        if (m_bytes.empty() || m_lineHeight <= 0.0f)
-            return;
-
-        const FloatRect content = contentRect(event.controlBounds(), event.padding());
-        const FloatRect visible = FloatRect::intersection(event.viewport(), content);
-        if (visible.empty())
-            return;
-
-        // **The lines the viewport reaches and no others.** The bound is taken before a line is
-        // built, so what a paint costs is set by the size of the view and not by the size of the
-        // buffer behind it.
-        const float firstLine = std::max(0.0f,
-            std::floor((visible.top - content.top) / m_lineHeight));
-        const float lastLine = std::max(0.0f,
-            std::ceil((visible.bottom - content.top) / m_lineHeight));
-        const std::size_t first = static_cast<std::size_t>(firstLine);
-        const std::size_t last = std::min(static_cast<std::size_t>(lastLine), lineCount());
-
-        for (std::size_t line = first; line < last; ++line)
-        {
-            paintLine(event, content, line);
-        }
+        paintVisibleLines(event);
+        Control::paintOwnText(event);
     }
 
     void HexView::nestedPressDown(PressDownEvent& event)
@@ -625,6 +603,32 @@ namespace ClaFi::Controls
                 m_lineText << static_cast<wchar_t>(value);
             else
                 m_lineText << ColoredText{ InkGrade::Subtle, k_unprintable };
+        }
+    }
+
+    void HexView::paintVisibleLines(PaintEvent& event)
+    {
+        if (m_bytes.empty() || m_lineHeight <= 0.0f)
+            return;
+
+        const FloatRect content = contentRect(event.controlBounds(), event.padding());
+        const FloatRect visible = FloatRect::intersection(event.viewport(), content);
+        if (visible.empty())
+            return;
+
+        // **The lines the viewport reaches and no others.** The bound is taken before a line is
+        // built, so what a paint costs is set by the size of the view and not by the size of the
+        // buffer behind it.
+        const float firstLine = std::max(0.0f,
+            std::floor((visible.top - content.top) / m_lineHeight));
+        const float lastLine = std::max(0.0f,
+            std::ceil((visible.bottom - content.top) / m_lineHeight));
+        const std::size_t first = static_cast<std::size_t>(firstLine);
+        const std::size_t last = std::min(static_cast<std::size_t>(lastLine), lineCount());
+
+        for (std::size_t line = first; line < last; ++line)
+        {
+            paintLine(event, content, line);
         }
     }
 
