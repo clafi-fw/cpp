@@ -801,6 +801,30 @@ namespace ClaFiApps
                 .seed = Pigment::Green
             },
             ControlStyle{
+                .name = L"CodeBlock",
+                .base = L"AnyNonWindow",
+                .standsOn = L"Section",
+                .rules = {
+                    ColorRule{
+                        .effect{
+                            {},
+                            { ColorRuleOp::Offset, 0.035f }
+                        }
+                    },
+                    ColorRule{
+                        .output = PaintChannel::Band,
+                        .effect{
+                            {},
+                            { ColorRuleOp::Offset, 0.12f }
+                        }
+                    }
+                },
+                .metrics = {
+                    .radius = 6.0f,
+                    .padding = Padding{ 12.0f, 10.0f }
+                }
+            },
+            ControlStyle{
                 .name = L"Testee",
                 .base = L"AnyNonWindow",
                 .standsOn = L"Section",

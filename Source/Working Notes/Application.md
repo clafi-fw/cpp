@@ -214,6 +214,15 @@ WindowApplicationBase builds the manager after AppContext and destroys it first.
 the connections to the theme path, color mode, and desktop mode. Their destruction disconnects
 them while both the config and the platform event source still stand.
 
+The table resolves each provided or required style once. The registration keeps the declaring
+owner and each group that needs the style. An application can require GridRow before Grids
+declares it. A default theme missing GridRow then names both groups in the error.
+
+The manager checks the default against the context's table before connecting events.
+The publisher filter uses the same lookup. Every bypasses that filter without changing the
+requirements used for startup or the Information page. The picker and the saved path both
+use offersTheme so a filtered file cannot be selected by restoring its path.
+
 WindowApplicationBase::initialize applies the initial theme before loading config. The path and
 mode changes during the load use the same handlers as changes from Settings. The first window
 opens with the resolved theme in place. AppContext takes the baked colors and metrics and runs

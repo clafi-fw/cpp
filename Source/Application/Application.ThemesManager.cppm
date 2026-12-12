@@ -7,7 +7,6 @@ import ClaFi.App.ApplicationProperties;
 import ClaFi.Documents.Folder;
 
 import ClaFi.Core.AppTheme_Theme;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Dom_StdSerializers;
@@ -36,7 +35,7 @@ namespace ClaFi
     export class UserTheme
     {
     public:
-        explicit UserTheme(const std::filesystem::path&, const AppTheme& defaults = {});
+        explicit UserTheme(const std::filesystem::path& path);
         UserTheme(const std::filesystem::path& path, const Documents::DocumentsFolder& folder);
     public:
         [[nodiscard]] bool readable() const { return m_readable; }
@@ -55,14 +54,12 @@ namespace ClaFi
     export class ThemeFolder : public Documents::DocumentsFolder
     {
     public:
-        ThemeFolder(const std::filesystem::path& directory, const AppTheme* legacyThemeFileDefaults);
+        explicit ThemeFolder(const std::filesystem::path& directory);
     public:
-        [[nodiscard]] const AppTheme& themeFileDefaults() const { return m_themeFileDefaults; }
         [[nodiscard]] const UserThemeList& userThemes(); // all files, parsed in folder order
         [[nodiscard]] const AppTheme* themeByName(std::wstring_view) const;
         void saveTheme(std::wstring_view themeName, Dom::Value<AppTheme>&) const;
         static void saveTheme(const AppTheme&, Dom::Value<AppTheme>&);
-        [[nodiscard]] std::unique_ptr<Dom::Section> statedTheme(const Dom::Section&) const;
         [[nodiscard]] bool readDocument(const std::filesystem::path&,
             Dom::DomNodeBase& into) const override;
         [[nodiscard]] bool writeDocument(const Dom::DomNodeBase&,
@@ -74,7 +71,6 @@ namespace ClaFi
     protected:
         void filesRead(const Documents::FilePaths&) override;
     private:
-        const AppTheme m_themeFileDefaults;
         UserThemeList m_userThemes{};
     };
 
@@ -83,14 +79,13 @@ namespace ClaFi
     {
     public:
         ThemesManager(AppContext& context, const std::filesystem::path& publisherDirectory,
-            AppElementNames requiredElements,
-            const NamedTheme& defaultTheme, const NamedThemes& additionalThemes = {},
-            const AppTheme* legacyThemeFileDefaults = nullptr,
+            ThemesOffered, const NamedTheme& defaultTheme, const NamedThemes& additionalThemes = {},
             const std::filesystem::path& appConfigDirectory = {},
             const std::filesystem::path& appExecutableDirectory = {});
     public:
         [[nodiscard]] const NamedTheme& defaultTheme() const { return m_defaultTheme; }
         [[nodiscard]] const NamedThemes& additionalThemes() const { return m_additionalThemes; }
+        [[nodiscard]] std::unique_ptr<Dom::Section> statedTheme(const Dom::Section& themeNode) const;
         [[nodiscard]] ThemeFolder* fileThemeFolder(std::wstring_view root);
         [[nodiscard]] bool acceptsTheme(const AppTheme&) const;
         [[nodiscard]] bool offersTheme(std::wstring_view root, const UserTheme&) const;
@@ -106,7 +101,7 @@ namespace ClaFi
         [[nodiscard]] const AppTheme& selectedTheme();
     private:
         AppContext& m_context;
-        const AppElementNames m_requiredElements;
+        const ThemesOffered m_themesOffered;
         const NamedTheme m_defaultTheme;
         const NamedThemes m_additionalThemes;
         ThemeFolder m_appConfigThemes;

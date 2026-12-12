@@ -9,7 +9,6 @@ import ClaFi.Documents.Folder;
 import ClaFi.Dom.Formats.ClaFi;
 
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
@@ -26,13 +25,56 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    namespace
+    {
+        [[nodiscard]] std::wstring_view missingStyle(const AppTheme& theme, const ElementTable& elements)
+        {
+            for (const std::wstring_view name : elements.themeRequirements())
+            {
+                if (!theme.styles.of(name))
+                {
+                    return name;
+                }
+            }
+            return {};
+        }
+
+        void checkDefaultTheme(const NamedTheme& defaultTheme, const ElementTable& elements)
+        {
+            if (defaultTheme.name.empty())
+            {
+                noReach("A window application must declare a default theme.");
+            }
+            const std::wstring_view name = missingStyle(defaultTheme.theme, elements);
+            if (name.empty())
+            {
+                return;
+            }
+            const ElementRegistration& registration = elements.registrationOf(ElementId{ name });
+            std::wstring message = std::format(L"Default theme '{}' lacks style '{}' declared by {}",
+                defaultTheme.name, name, registration.owner);
+            std::wstring_view separator = L" and required by ";
+            for (const std::wstring& group : registration.requiredBy)
+            {
+                if (group != registration.owner)
+                {
+                    message.append(separator);
+                    message.append(group);
+                    separator = L", ";
+                }
+            }
+            message.push_back(L'.');
+            noReach(toUtf8(message));
+        }
+    }
+
     // UserTheme
 
-    UserTheme::UserTheme(const std::filesystem::path& path, const AppTheme& defaults)
+    UserTheme::UserTheme(const std::filesystem::path& path)
         :
         m_path{ path }
     {
-        Dom::Value<AppTheme> section{ nullptr, defaults };
+        Dom::Value<AppTheme> section{ nullptr, AppTheme{} };
         const Dom::FileFormat::ClaFi ff;
         m_readable = ff.loadSectionFromFile(section, path);
         if (m_readable)
@@ -58,11 +100,9 @@ namespace ClaFi
         configNode.getTo(theme);
     }
 
-    ThemeFolder::ThemeFolder(const std::filesystem::path& directory,
-        const AppTheme* legacyThemeFileDefaults)
+    ThemeFolder::ThemeFolder(const std::filesystem::path& directory)
         :
-        DocumentsFolder{ directory, k_themeKind },
-        m_themeFileDefaults{ legacyThemeFileDefaults ? *legacyThemeFileDefaults : AppTheme{} }
+        DocumentsFolder{ directory, k_themeKind }
     {
     }
 
@@ -95,16 +135,10 @@ namespace ClaFi
         configNode.set(theme);
     }
 
-    std::unique_ptr<Dom::Section> ThemeFolder::statedTheme(const Dom::Section& themeNode) const
-    {
-        const Dom::Value<AppTheme> defaults{ nullptr, m_themeFileDefaults };
-        return Dom::withoutDefaults(themeNode, defaults);
-    }
-
     bool ThemeFolder::readDocument(const std::filesystem::path& path,
         Dom::DomNodeBase& into) const
     {
-        into.set(m_themeFileDefaults);
+        into.set(AppTheme{});
         const Dom::FileFormat::ClaFi ff;
         return ff.loadSectionFromFile(into.as<Dom::Section>(), path);
     }
@@ -135,15 +169,7 @@ namespace ClaFi
 
     bool ThemeFolder::isEdited(const std::filesystem::path& path) const
     {
-        const UserTheme theme{ path, m_themeFileDefaults };
-        if (!theme.readable())
-        {
-            return true;
-        }
-        const Dom::Value<AppTheme> defaults{ nullptr, m_themeFileDefaults };
-        Dom::Value<AppTheme> themeNode{ nullptr, AppTheme{} };
-        saveTheme(theme.theme(), themeNode);
-        return !Dom::sameValue(themeNode, defaults);
+        return !matchesTemplate(path);
     }
 
     void ThemeFolder::filesRead(const Documents::FilePaths& files)
@@ -151,29 +177,28 @@ namespace ClaFi
         m_userThemes.clear();
         m_userThemes.reserve(files.size());
         for (const std::filesystem::path& file : files)
-            m_userThemes.push_back(std::make_unique<UserTheme>(file, m_themeFileDefaults));
+        {
+            m_userThemes.push_back(std::make_unique<UserTheme>(file));
+        }
     }
 
     ThemesManager::ThemesManager(AppContext& context, const std::filesystem::path& publisherDirectory,
-        const AppElementNames requiredElements, const NamedTheme& defaultTheme,
-        const NamedThemes& additionalThemes, const AppTheme* legacyThemeFileDefaults,
+        const ThemesOffered themesOffered, const NamedTheme& defaultTheme,
+        const NamedThemes& additionalThemes,
         const std::filesystem::path& appConfigDirectory,
         const std::filesystem::path& appExecutableDirectory)
         :
-        ThemeFolder{ publisherDirectory, legacyThemeFileDefaults },
+        ThemeFolder{ publisherDirectory },
         m_context{ context },
-        m_requiredElements{ requiredElements },
+        m_themesOffered{ themesOffered },
         m_defaultTheme{ defaultTheme },
         m_additionalThemes{ additionalThemes },
-        m_appConfigThemes{ appConfigDirectory, legacyThemeFileDefaults },
-        m_appExecutableThemes{ appExecutableDirectory, legacyThemeFileDefaults }
+        m_appConfigThemes{ appConfigDirectory },
+        m_appExecutableThemes{ appExecutableDirectory }
     {
         m_appConfigThemes.setReadOnly(true);
         m_appExecutableThemes.setReadOnly(true);
-        if (m_defaultTheme.name.empty())
-        {
-            noReach("A window application must declare a default theme.");
-        }
+        checkDefaultTheme(m_defaultTheme, m_context.elements());
         std::unordered_set<std::wstring_view> names{
             themePathName(k_defaultThemePath), m_defaultTheme.name
         };
@@ -206,6 +231,12 @@ namespace ClaFi
         };
     }
 
+    std::unique_ptr<Dom::Section> ThemesManager::statedTheme(const Dom::Section& themeNode) const
+    {
+        const Dom::Value<AppTheme> defaults{ nullptr, m_defaultTheme.theme };
+        return Dom::withoutDefaults(themeNode, defaults);
+    }
+
     ThemeFolder* ThemesManager::fileThemeFolder(const std::wstring_view root)
     {
         if (root == ThemeRoots::AppConfig && !m_appConfigThemes.directory().empty())
@@ -225,9 +256,8 @@ namespace ClaFi
 
     bool ThemesManager::acceptsTheme(const AppTheme& theme) const
     {
-        return std::ranges::all_of(m_requiredElements, [&theme](const std::wstring_view name) {
-            return theme.styles.of(name) != nullptr;
-        });
+        return m_themesOffered == ThemesOffered::Every
+            || missingStyle(theme, m_context.elements()).empty();
     }
 
     bool ThemesManager::offersTheme(const std::wstring_view root, const UserTheme& theme) const
@@ -237,7 +267,7 @@ namespace ClaFi
 
     const AppTheme* ThemesManager::themeByPath(const std::wstring_view path)
     {
-        if (path == k_defaultThemePath || path == L"BuiltIn/Default")
+        if (path == k_defaultThemePath)
         {
             return &m_defaultTheme.theme;
         }

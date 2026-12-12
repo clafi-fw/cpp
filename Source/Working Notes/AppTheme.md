@@ -9,10 +9,14 @@ color has moved.
 
 ## ThemeColors
 
-The six shipped windowed apps build the starter theme from app-side source. Their
-ApplicationProperties use the same palette and styles for the default and as the seed for
-reading sparse theme files. Current saves carry the theme's complete data. The C++ tab and
-Export as C++ share one generated module with an exported factory.
+The six shipped windowed apps build the starter theme from app-side source. CodeEditor requires
+CodeBlock, so the starter includes that style. SeeDocs adds DoDont, Do and Dont.
+
+Seeding a file read with the application default would let a palette alone pass the publisher
+filter. Themes registers the starter as a document template and writes it when creating a file.
+The editor compares a file with the template to detect edits. Its Differences view compares
+the open document with the application default. The C++ tab and Export as C++ share one
+generated module with an exported factory.
 
 ## Lightness
 

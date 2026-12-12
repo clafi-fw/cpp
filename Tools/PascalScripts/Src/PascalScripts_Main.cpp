@@ -35,7 +35,6 @@ namespace PascalScripts_App
                 .tagPrefix = L"PascalScripts-v"
             },
             .defaultTheme = { L"Default", ClaFiApps::starterTheme() },
-            .legacyThemeFileDefaults = &ClaFiApps::starterTheme(),
             .usePublisherThemes = true
         };
     }

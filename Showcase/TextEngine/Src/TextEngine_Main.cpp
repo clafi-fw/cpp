@@ -317,7 +317,6 @@ namespace TextEngine_App
             },
             .styleSheet = &textEngineStyles(),
             .defaultTheme = { L"Default", ClaFiApps::starterTheme() },
-            .legacyThemeFileDefaults = &ClaFiApps::starterTheme(),
             .usePublisherThemes = true
         };
     }

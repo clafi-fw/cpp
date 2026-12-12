@@ -41,14 +41,14 @@ namespace ClaFi
         }
     }
 
-    UiElement ElementTable::indexOf(const ElementId id) const
+    const ElementRegistration& ElementTable::registrationOf(const ElementId id) const
     {
         const auto entry = m_byToken.find(id.token);
         if (entry == m_byToken.end())
         {
             noReach(toUtf8(std::format(L"Unknown element '{}'.", id.token)));
         }
-        return entry->second.index;
+        return entry->second;
     }
 
     OptionalUiElement ElementTable::findStyle(const std::wstring_view name) const
@@ -97,11 +97,19 @@ namespace ClaFi
         {
             noReach(toUtf8(std::format(L"{} requires undeclared element '{}'.", owner, id.token)));
         }
-        const std::wstring_view name = styleName(entry->second.index);
-        if (!name.empty()
-            && std::ranges::find(m_themeRequirements, name) == m_themeRequirements.end())
+        ElementRegistration& registration = entry->second;
+        const std::wstring_view name = styleName(registration.index);
+        if (name.empty())
+        {
+            return;
+        }
+        if (registration.requiredBy.empty())
         {
             m_themeRequirements.push_back(name);
+        }
+        if (std::ranges::find(registration.requiredBy, owner) == registration.requiredBy.end())
+        {
+            registration.requiredBy.emplace_back(owner);
         }
     }
 }

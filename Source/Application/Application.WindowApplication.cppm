@@ -83,8 +83,6 @@ namespace ClaFi
         void finalize();
     private:
         std::filesystem::path& initializeConfigPath(const ApplicationProperties&);
-        // The elements a publisher theme must state to appear in Settings.
-        [[nodiscard]] AppElementNames requiredElementsOf(const ApplicationProperties&) const;
         // Tells of a newer release at start, where Check automatically is on.
         void connectUpdateNotice();
         void postUpdateNotice(); // puts the newer release up as a notice, where there is one
@@ -196,8 +194,8 @@ namespace ClaFi
             }
         },
         m_themesManager{
-            m_context, m_themesPath, requiredElementsOf(properties), properties.defaultTheme,
-            properties.additionalThemes, properties.legacyThemeFileDefaults,
+            m_context, m_themesPath, properties.themesOffered, properties.defaultTheme,
+            properties.additionalThemes,
             themesDirectoryIn(m_configFolder), themesDirectoryIn(Platform::executableDirectory())
         }
     {
@@ -209,15 +207,6 @@ namespace ClaFi
     WindowApplicationBase::~WindowApplicationBase()
     {
         StyleSheet::setApplicationSheet(nullptr);
-    }
-
-    AppElementNames WindowApplicationBase::requiredElementsOf(const ApplicationProperties& properties) const
-    {
-        if (properties.themesOffered == ThemesOffered::Every)
-        {
-            return {};
-        }
-        return m_context.elements().themeRequirements();
     }
 
     void WindowApplicationBase::saveConfig(bool evenIfNotExists)

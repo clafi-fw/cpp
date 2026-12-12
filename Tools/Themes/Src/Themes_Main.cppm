@@ -4,6 +4,7 @@ import Themes_App.ThemesBrowser;
 
 import ClaFi.Documents.Application;
 
+import ClaFi.Application.ThemesManager;
 import ClaFi.App.WindowApplication;
 
 import ClaFi.Core.AppTheme_Colors;
@@ -41,6 +42,8 @@ namespace Themes_App
         [[nodiscard]] int run();
     };
 
+    void setNewThemeTemplate(ThemesManager& themes);
+
     // The choices every page reads. One answer serves the whole application, so they are named in
     // the root config section.
     [[nodiscard]] Dom::Dt::Section rootConfigBlueprint();
@@ -68,6 +71,7 @@ namespace Themes_App
             tabConfigBlueprint()
         }
     {
+        setNewThemeTemplate(this->themes());
     }
 
     template <IsPlatform PlatformType, IsOptionalGpuBackend GpuBackend>

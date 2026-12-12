@@ -72,7 +72,6 @@ namespace SeeDocs_App::Ui
                 }
             },
             .defaultTheme = { L"Default", ClaFiApps::articleTheme() },
-            .legacyThemeFileDefaults = &ClaFiApps::articleTheme(),
             .linkScheme = SurfaceBrowser::k_pageLinkScheme,
             .linkHandler = [](const Url& url, IForm* source, InputStamp) {
                 MainForm* mainForm = source ? mainFormOf(static_cast<FormBase&>(*source)) : nullptr;

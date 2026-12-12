@@ -12,6 +12,36 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    AppTheme themeSubset(const AppTheme& theme, const AppElementNames names)
+    {
+        std::unordered_set<std::wstring_view> selected{};
+        std::vector<std::wstring_view> pending{ names.begin(), names.end() };
+        while (!pending.empty())
+        {
+            const std::wstring_view name = pending.back();
+            pending.pop_back();
+            if (name.empty() || !selected.insert(name).second)
+            {
+                continue;
+            }
+            if (const ControlStyle* style = theme.styles.of(name))
+            {
+                pending.push_back(style->base);
+                pending.push_back(style->standsOn);
+            }
+        }
+
+        AppTheme result{ .colors = theme.colors };
+        for (const ControlStyle& style : theme.styles.list)
+        {
+            if (selected.erase(style.name))
+            {
+                result.styles.list.push_back(style);
+            }
+        }
+        return result;
+    }
+
     BakedColors bake(const AppTheme& theme, ColorMode mode, const ElementTable& elements)
     {
         BakedColors result{};

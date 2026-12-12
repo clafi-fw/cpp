@@ -49,6 +49,8 @@ namespace ClaFi
     };
 
     export [[nodiscard]] ElementTable applicationElements(ElementDeclarationList declarations);
+    // Copies the palette and the named styles with their bases and backgrounds. See Application
+    export [[nodiscard]] AppTheme themeSubset(const AppTheme&, AppElementNames names);
     export [[nodiscard]] BakedColors bake(const AppTheme&, ColorMode, const ElementTable&);
     export [[nodiscard]] ControlMetrics resolveControlMetrics(const ThemeStyles&,
         std::wstring_view style, ElementMetricsRule);

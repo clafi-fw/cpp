@@ -6,7 +6,9 @@ import Themes_App.ThemeToCppCode;
 import Themes_App.Consts;
 import Themes_App.ThemesBrowser;
 
+import ClaFi.Documents.Folder;
 import ClaFi.Application.ThemesManager;
+import ClaFi.App.ApplicationProperties;
 import ClaFi.App.WindowApplication;
 import ClaFi.App.ThemeIcon;
 
@@ -16,6 +18,7 @@ import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.UpdateCheck;
+import ClaFi.Core.DomEngine;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -48,7 +51,6 @@ namespace Themes_App
                 }
             },
             .defaultTheme = { L"Default", ClaFiApps::starterTheme() },
-            .legacyThemeFileDefaults = &ClaFiApps::starterTheme(),
             .linkScheme = k_themesLinkScheme,
             .linkHandler = [](const Url& url, IForm* source, InputStamp) {
                 if (!source || url.authority() || !url.query().empty())
@@ -62,6 +64,16 @@ namespace Themes_App
             },
             .usePublisherThemes = true
         };
+    }
+
+    void setNewThemeTemplate(ThemesManager& themes)
+    {
+        const NamedTheme& starter = themes.defaultTheme();
+        themes.templates().push_back({
+            .name = starter.name,
+            .newStem = {},
+            .document = std::make_unique<Dom::Value<AppTheme>>(nullptr, starter.theme)
+        });
     }
 
     Dom::Dt::Section rootConfigBlueprint()

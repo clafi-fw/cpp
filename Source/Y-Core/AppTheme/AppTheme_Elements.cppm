@@ -40,6 +40,14 @@ namespace ClaFi
         ElementMetricsRule metricsRule{ ElementMetricsRule::Standard };
     };
 
+    // One owner declares the element. Several groups can require its style.
+    export struct ElementRegistration
+    {
+        std::wstring owner{};
+        UiElement index{};
+        std::vector<std::wstring> requiredBy{};
+    };
+
     // Indices stay fixed for the lifetime of the application, including theme changes.
     export class ElementTable
     {
@@ -50,7 +58,8 @@ namespace ClaFi
         ElementTable(const ElementTable&) = delete;
         ElementTable(ElementTable&&) = default;
     public:
-        [[nodiscard]] UiElement indexOf(ElementId) const;
+        [[nodiscard]] const ElementRegistration& registrationOf(ElementId) const;
+        [[nodiscard]] UiElement indexOf(ElementId id) const { return registrationOf(id).index; }
         [[nodiscard]] OptionalUiElement findStyle(std::wstring_view name) const;
         [[nodiscard]] std::wstring_view styleName(UiElement) const;
         [[nodiscard]] ElementMetricsRule metricsRule(UiElement) const;
@@ -58,11 +67,6 @@ namespace ClaFi
         [[nodiscard]] AppElementNames styleNames() const { return m_styleNames; }
         [[nodiscard]] AppElementNames themeRequirements() const { return m_themeRequirements; }
     private:
-        struct Entry
-        {
-            std::wstring owner{};
-            UiElement index{};
-        };
         using Names = std::vector<std::wstring_view>;
     private:
         void declare(std::wstring_view owner, ElementId, bool local,
@@ -70,7 +74,7 @@ namespace ClaFi
         void requireStyle(std::wstring_view owner, ElementId);
     private:
         // The map owns the strings in both lists. Insertion keeps their addresses stable.
-        std::map<std::wstring, Entry, std::less<>> m_byToken{};
+        std::map<std::wstring, ElementRegistration, std::less<>> m_byToken{};
         Names m_styleNames{};
         std::vector<ElementMetricsRule> m_metricsRules{};
         Names m_themeRequirements{};

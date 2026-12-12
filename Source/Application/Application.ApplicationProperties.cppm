@@ -14,7 +14,7 @@ namespace ClaFi
     // Which themes an application is offered. See Application
     export enum class ThemesOffered
     {
-        StatingEveryElement, // publisher themes stating a style for each application element
+        StatingEveryElement, // publisher themes with every style the app and its bricks require
         Every                // all readable publisher themes
     };
 
@@ -40,7 +40,6 @@ namespace ClaFi
         ElementDeclarationList elements{};
         NamedTheme defaultTheme{};
         NamedThemes additionalThemes{};
-        const AppTheme* legacyThemeFileDefaults{ nullptr }; // seed for sparse theme files
         ThemesOffered themesOffered{ ThemesOffered::StatingEveryElement };
         std::wstring_view linkScheme{}; // the scheme the framework registers for this application
         LinkHandler linkHandler{}; // handles application links outside the framework's routes

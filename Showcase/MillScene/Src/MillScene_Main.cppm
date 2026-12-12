@@ -1420,7 +1420,6 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
     {
         ApplicationProperties properties = millSceneProperties(L"MillScene");
         properties.defaultTheme = { L"Default", ClaFiApps::starterTheme() };
-        properties.legacyThemeFileDefaults = &ClaFiApps::starterTheme();
         properties.linkScheme = k_linkScheme;
         properties.usePublisherThemes = true;
         properties.offersRenderScale = true;

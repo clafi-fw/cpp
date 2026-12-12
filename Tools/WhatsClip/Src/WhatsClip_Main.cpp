@@ -774,7 +774,6 @@ namespace ClaFi::Tools::WhatsClip
             },
             .styleSheet = &RepresentationPage::styles(),
             .defaultTheme = { L"Default", ClaFiApps::starterTheme() },
-            .legacyThemeFileDefaults = &ClaFiApps::starterTheme(),
             .usePublisherThemes = true
         };
     }

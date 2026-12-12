@@ -53,30 +53,6 @@ namespace ClaFiApps
                     .name = L"Dont",
                     .base = L"DoDont",
                     .seed = Pigment::Red
-                },
-                ControlStyle{
-                    .name = L"CodeBlock",
-                    .base = L"AnyNonWindow",
-                    .standsOn = L"Section",
-                    .rules = {
-                        ColorRule{
-                            .effect{
-                                {},                                     // S
-                                { ColorRuleOp::Offset, 0.035f }         // E
-                            }
-                        },
-                        ColorRule{
-                            .output = PaintChannel::Band,
-                            .effect{
-                                {},                                     // S
-                                { ColorRuleOp::Offset, 0.12f }          // E
-                            }
-                        }
-                    },
-                    .metrics = {
-                        .radius = 6.0f,
-                        .padding = Padding{ 12.0f, 10.0f }
-                    }
                 }
             });
             return result;
