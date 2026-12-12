@@ -177,7 +177,7 @@ namespace ClaFi
             properties.version,
             properties.site,
             properties.updates,
-            ElementTable{ k_uiElements, properties.elements },
+            applicationElements(properties.elements),
             initializeConfigPath(properties),
             createBackend,
             properties.offersRenderScale,

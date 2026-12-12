@@ -13,7 +13,6 @@ import ClaFi.Controls.Grids;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
@@ -346,7 +345,7 @@ namespace PascalScripts_App
             return;
         }
 
-        Grids::Grid& grid = m_results.add<Grids::Grid>(UiElement::Grid, Grids::ViewMode::Tree,
+        Grids::Grid& grid = m_results.add<Grids::Grid>(Grids::ViewMode::Tree,
             Grids::GridLines::None, HorizontalAlign::Fill);
         m_results.setNavigationReach(NavigationReach::No);
         grid.columns().add(Tag{ HitColumn::Preview }, L"Match", Grids::ColumnWidthMode::Fill,

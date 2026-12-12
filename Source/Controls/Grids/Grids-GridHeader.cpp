@@ -2,7 +2,6 @@ module ClaFi.Controls.Grids;
 
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -30,8 +29,7 @@ namespace ClaFi::Controls::Grids
 
     void GridHeader::adjustPaint(AdjustPaintEvent& event)
     {
-        RowBase::adjustPaint(event);
-        event.setColorRules(UiElement::GridHeader);
+        event.setColorRules(descriptor().m_headerStyle);
     }
 
     void GridHeader::paintSurface(PaintEvent& event)

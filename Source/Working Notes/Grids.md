@@ -2,6 +2,17 @@
 
 The author's side of the footnote of the same name.
 
+## Grid styles
+
+The outer Grid supplies its default style to RichControl. A SubGrid inherits its parent's
+surface. Applying the Grid style twice would fill the body over a spanning header and draw a
+second frame inside the grid.
+
+The descriptor resolves the header, row and cell identifiers when the grid is constructed.
+All the rows share those indices. Read the cell metrics through the owner each time layout
+needs them. A theme change can replace the metrics vector. The grid also drops its cached
+width because padding can change while the available width stays the same.
+
 ## Picking
 
 The row the press focuses records it, in `RowBase::nestedControlFocusing`, before

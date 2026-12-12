@@ -8,6 +8,7 @@ import Themes_App.PreviewPage;
 import Themes_App.RuleSlider;
 
 import ClaFi.Controls.Button;
+import ClaFi.Controls.Grids;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.PageControl;
@@ -68,10 +69,6 @@ namespace Themes_App
             { UiElement::ToolButton, PreviewPage::Inputs },
             { UiElement::TextBox, PreviewPage::Inputs },
             { UiElement::Slider, PreviewPage::Inputs },
-            { UiElement::Grid, PreviewPage::Grid },
-            { UiElement::GridHeader, PreviewPage::Grid },
-            { UiElement::GridRow, PreviewPage::Grid },
-            { UiElement::GridCell, PreviewPage::Grid },
             { UiElement::SelectionIndicator, PreviewPage::Selection },
             { UiElement::HoverIndicator, PreviewPage::Selection },
             { UiElement::ListItem, PreviewPage::Selection },
@@ -89,6 +86,13 @@ namespace Themes_App
             { UiElement::Do, PreviewPage::DoDont },
             { UiElement::Dont, PreviewPage::DoDont },
             { UiElement::CodeBlock, PreviewPage::CodeBlock }
+        };
+
+        constexpr std::array k_gridStyles{
+            Grids::Elements::Grid,
+            Grids::Elements::GridHeader,
+            Grids::Elements::GridRow,
+            Grids::Elements::GridCell
         };
 
         struct BasePreview
@@ -170,6 +174,10 @@ namespace Themes_App
             if (preview != std::end(k_stylePreviews))
             {
                 return { .page = preview->page, .showSizesNote = true };
+            }
+            if (std::ranges::find(k_gridStyles, ElementId{ entry->name }) != k_gridStyles.end())
+            {
+                return { .page = PreviewPage::Grid, .showSizesNote = true };
             }
             if (entry->name == k_testee.token || entry->name == k_bestee.token)
             {

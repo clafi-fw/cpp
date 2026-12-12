@@ -5,8 +5,6 @@ import :Columns;
 import :Grid;
 import :RowBase;
 
-import ClaFi.Diagnostic.Log;
-
 import ClaFi.Core.System.Utils;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.System.UiTypes;
@@ -770,7 +768,7 @@ namespace ClaFi::Controls::Grids
     void RowBase::adjustPaint(AdjustPaintEvent& event)
     {
         // Groups and sections wear it too. See Grids#gridrow
-        event.setColorRules(UiElement::GridRow);
+        event.setColorRules(m_descriptor.m_rowStyle);
     }
 
     void RowBase::adjustViewPort(AdjustViewportEvent& event) const

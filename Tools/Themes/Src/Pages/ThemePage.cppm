@@ -364,7 +364,6 @@ namespace Themes_App
         Spacer& m_pigmentsSpacer{ m_paletteBody.add<Spacer>(16.0f) };
 
         Grid& m_pigmentGrid{ m_paletteBody.add<Grid>(
-            UiElement::Grid,
             Grids::GridLines::Horizontal,
             HorizontalAlign::Fill,
             Columns{

@@ -4,30 +4,16 @@ The author's side of the footnote of the same name.
 
 ## Options
 
-The diagnostic window asks more of the switch than `if constexpr` gives: the controls it is built
-from - the FPS page's grids among them - must not reach an executable that never opens it. The two
-linkers decide that differently, and the module is laid out for both.
+The build selects the Diagnostic brick and sets the switch that Diagnostic::Options reads.
+The window and FPS page need FpsChart and Grids. MillScene selects FpsChart directly for its
+readout. The chart and benchmark import neither the diagnostic window nor the grid controls.
 
-- Clang links from a static library and pulls an object in as soon as anything references a
-  symbol it defines. An object that imports a module calls that module's initializer, so it pulls
-  the module's object in, and that object's vtables pull in the rest - an import with nothing
-  used is enough. The entry points ApplicationBase calls therefore stand in
-  `Diagnostic.Log.Switch.cpp`, which imports nothing of the window, and reach the window's half in
-  `Diagnostic.Log.cpp` only from inside `if constexpr (enabled)`. Off, nothing references that
-  object, and neither it nor the FPS page nor the grids are pulled in.
-- MSVC links every object of the project and drops only the functions nothing references. An
-  object's dynamic initializers always run, so a namespace-scope object keeps whatever its
-  constructor and destructor reach. The window is held in a function-local static,
-  `diagnosticWindow()`, and what it keeps - the copy action, the colors of the controls a line
-  names - are members of its classes. Nothing in `Diagnostic.Log.cpp` stands at namespace scope
-  with a constructor or destructor that does work.
+`Diagnostic.Log.Switch.cpp` belongs to the common units. The entry points reach the window
+through `if constexpr (enabled)`. The configuration schema is available in both builds.
+The window lives in a function-local static so its controls are constructed only after the
+application context and element table exist.
 
-createDiagnosticLogConfigSchema stands with the entry points in `Diagnostic.Log.Switch.cpp`,
-outside `if constexpr`, so the schema is the same whichever build wrote the config.
-
-The release recipe passes both switches - `.github/workflows/release.yml` for Windows,
-`.github/release/build-linux.sh` for Linux - so an application published from GitHub carries no
-diagnostic, however the source was left.
+The release settings override the diagnostic switch in both builds.
 
 ## createDiagnosticLogConfigSchema
 

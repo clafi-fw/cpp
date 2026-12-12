@@ -3,6 +3,9 @@ export module ClaFi.Controls.Grids :Descriptor;
 import :Columns;
 import :Cell;
 
+import ClaFi.Core.AppTheme_AnimationSlots;
+import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Animation;
@@ -12,13 +15,21 @@ import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
-import ClaFi.Core.AppTheme_AnimationSlots;
 
 namespace ClaFi::Controls::Grids
 {
+    export namespace Elements
+    {
+        constexpr ElementId Grid{ L"Grid" };
+        constexpr ElementId GridHeader{ L"GridHeader" };
+        constexpr ElementId GridRow{ L"GridRow" };
+        constexpr ElementId GridCell{ L"GridCell" };
+    }
+
     export class RowExpanderHeader;
     export class Grid;
     export class GridBase;
+    export class GridHeader;
 
 
     // How a grid lays out its rows. See Grids#viewmode
@@ -102,6 +113,7 @@ namespace ClaFi::Controls::Grids
         friend ColumnCollection;
         friend RowBase;
         friend GridBase;
+        friend GridHeader;
         friend Grid;
         friend RowExpanderHeader;
     public:
@@ -119,8 +131,8 @@ namespace ClaFi::Controls::Grids
         float scaledBorderWidth() const { return m_scaledCellMetrics.border; }
         // Where a cell's content stands: in from each side by the room the cell's lines take there.
         [[nodiscard]] FloatRect cellInnerRect(const FloatRect& cellRect) const;
-        const ControlMetrics& designCellMetrics() const { return m_designCellMetrics; }
-        Thickness designBorder() const { return m_designCellMetrics.border; }
+        [[nodiscard]] const ControlMetrics& designCellMetrics() const;
+        [[nodiscard]] Thickness designBorder() const { return designCellMetrics().border; }
         float scrollBarWidthAndSpacing() const { return m_scrollBarWidthAndSpacing; }
         ViewMode viewMode() const { return m_viewMode; }
         void setViewMode(ViewMode value);
@@ -190,7 +202,9 @@ namespace ClaFi::Controls::Grids
         Column m_rootColumn{ *this, nullptr, L"Root menu", ShowInHeader::No, ColumnWidthMode::Fill,
             EditorMode::None };
         ColumnCollection& m_columns{ m_rootColumn.createSubColumns() };
-        const ControlMetrics& m_designCellMetrics;
+        UiElement m_headerStyle;
+        UiElement m_rowStyle;
+        UiElement m_cellStyle;
         ScaledCellMetrics m_scaledCellMetrics;
         std::optional<float> m_lastBoundaryWidth{}; // for which the columns were calculated
         float m_neededWidth{}; // what the columns need for their cells, before a width is given

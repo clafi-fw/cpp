@@ -10,7 +10,6 @@ import ClaFi.Core.Context.FormContext;
 
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.System.Utils;
@@ -154,12 +153,6 @@ namespace ClaFi::Controls::Grids
     {
         if (focusScope() != FocusScope::Yes && isFieldRoot())
             m_descriptor.setSelectedCell(nullptr, nullptr);
-    }
-
-    void GridBase::adjustPaint(AdjustPaintEvent& event)
-    {
-        StackView::adjustPaint(event);
-        event.setColorRules(UiElement::Grid);
     }
 
     void GridBase::adjustViewPort(AdjustViewportEvent& event) const

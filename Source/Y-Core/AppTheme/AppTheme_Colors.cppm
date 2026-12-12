@@ -162,7 +162,7 @@ namespace ClaFi
         mutable std::unique_ptr<ColorHarmony> m_harmony{};
     };
 
-    // Every element a framework control wears - the handle it names its style by. See AppTheme
+    // The common elements occupy the first indices in every application. See AppTheme
     export enum class UiElement : TagValue
     {
         Dialog,
@@ -178,10 +178,6 @@ namespace ClaFi
         Tooltip,
         Dropdown,
         Divider,
-        Grid,
-        GridHeader,
-        GridRow, // every row of a grid wears it, groups and sections too. See Grids#gridrow
-        GridCell,
         Button,
         ToolButton,
         ListItem,

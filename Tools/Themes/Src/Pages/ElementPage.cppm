@@ -356,7 +356,6 @@ namespace Themes_App
 
         // A row names its rule by the rule's place in the list, carried as the row's tag.
         Grids::Dt::Grid& m_grid{ m_rulesBox.createBody<Grids::Dt::Grid>(
-            UiElement::Grid,
             HorizontalAlign::Left,
             Grids::GridLines::Horizontal,
             FocusScope::No, // the page is the scope; the rows are its items, the held ones its set

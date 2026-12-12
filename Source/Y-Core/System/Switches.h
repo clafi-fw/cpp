@@ -5,3 +5,7 @@
 // global module fragment.
 // =========================================================================
 #pragma once
+
+#ifndef CLAFI_DIAGNOSTIC
+#define CLAFI_DIAGNOSTIC 0
+#endif

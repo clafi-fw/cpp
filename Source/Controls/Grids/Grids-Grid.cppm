@@ -12,16 +12,17 @@ import :GridBase;
 import :RowBase;
 import :GridHeader;
 
+import ClaFi.Controls.Base.StackBase;
+import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.Controls.Base.StackBase;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
-
-import ClaFi.Diagnostic.Log;
 
 namespace ClaFi::Controls::Grids
 {
@@ -56,6 +57,7 @@ namespace ClaFi::Controls::Grids
         virtual void cellLinkContextPopup(CellLinkContextPopupEvent&);
         virtual void getHeaderCellText(const Cell&, Text&);
         //
+        void styleMetricsChanged() override;
         void calculateChildren(FormBase&) override;
         ScaledSize calculateContent(AlignEvent&) override;
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
@@ -91,6 +93,7 @@ namespace ClaFi::Controls::Grids
         GridBase{
             params,
             m_descriptor,
+            OptionalUiElement{ params.appContext().elements().indexOf(Elements::Grid) },
             FocusScope::Yes,
             NavigationReach::Yes,
             MouseFocus::Self,

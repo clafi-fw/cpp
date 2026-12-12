@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup Label="Globals">
     <MSBuildAllProjects Condition="'$(MSBuildVersion)' == '' Or '$(MSBuildVersion)' &lt; '16.0'">$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
@@ -11,15 +11,7 @@
       <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(MSBuildThisFileDirectory)..\Source\Controls</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
-  <!--
-    -p:ClaFiNoDiagnostic=true builds with every diagnostic off, whatever Diagnostic.Options says:
-    CLAFI_NO_DIAGNOSTIC holds Diagnostic::Options::enabled off. The release recipe builds with it.
-  -->
-  <ItemDefinitionGroup Condition="'$(ClaFiNoDiagnostic)' == 'true'">
-    <ClCompile>
-      <PreprocessorDefinitions>CLAFI_NO_DIAGNOSTIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ClCompile>
-  </ItemDefinitionGroup>
+  <Import Project="$(MSBuildThisFileDirectory)ClaFi.Bricks.targets" />
   <ItemGroup>
     <ProjectCapability Include="SourceItemsFromImports" />
   </ItemGroup>
@@ -128,36 +120,6 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Dialogs\PromptDialog.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Dialogs\StepsMenu.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Dialogs\StepsMenu.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowDivider.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowDivider.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-SubGrid.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Cell.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Columns.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Columns.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Descriptor.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Descriptor.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Facade.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Grid.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Grid.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-GridBase.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-GridBase.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Row.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Row.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowBase.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowBase.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowContainer.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowContainer.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowExpander.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowExpander.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowGroup.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowGroup.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowGroupBase.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowGroupBase.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowNewItem.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowNewItem.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-GridHeader.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-GridHeader.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids_Dt.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.HexView.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.HexView.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.HistoryButton.cppm" />
@@ -428,11 +390,6 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Transfer\Transfer.Offer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Transfer\Transfer.Clipboard.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Transfer\Transfer.Clipboard.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.Benchmark.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.FpsChart.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.FpsPage.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.FpsPage.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.Log.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.Log.Switch.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.Log.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.Options.cppm" />

@@ -11,7 +11,7 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // Framework controls use the first indices in UiElement order.
+    // The common controls use the first indices in UiElement order.
     export constexpr std::array<UiElementDescriptor, k_uiElementCount> k_uiElements{
         UiElementDescriptor{ L"Dialog" },
         UiElementDescriptor{ L"Page" },
@@ -26,10 +26,6 @@ namespace ClaFi
         UiElementDescriptor{ L"Tooltip", ElementMetricsRule::TooltipPadding },
         UiElementDescriptor{ L"Dropdown" },
         UiElementDescriptor{ L"Divider" },
-        UiElementDescriptor{ L"Grid" },
-        UiElementDescriptor{ L"GridHeader" },
-        UiElementDescriptor{ L"GridRow" },
-        UiElementDescriptor{ L"GridCell" },
         UiElementDescriptor{ L"Button" },
         UiElementDescriptor{ L"ToolButton" },
         UiElementDescriptor{ L"ListItem" },
@@ -52,6 +48,7 @@ namespace ClaFi
         UiElementDescriptor{ L"CodeBlock" }
     };
 
+    export [[nodiscard]] ElementTable applicationElements(ElementDeclarationList declarations);
     export [[nodiscard]] BakedColors bake(const AppTheme&, ColorMode, const ElementTable&);
     export [[nodiscard]] ControlMetrics resolveControlMetrics(const ThemeStyles&,
         std::wstring_view style, ElementMetricsRule);

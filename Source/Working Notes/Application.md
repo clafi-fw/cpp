@@ -2,6 +2,22 @@
 
 The author's side of the footnote of the same name.
 
+## Application elements
+
+Both builds read `Source/Bricks.cmake`. A target names its roots in `<target>.bricks.txt` beside
+the project. An absent file selects the common units alone unless diagnostics are enabled.
+A brick lists its sources, dependencies, and the elements it provides and requires. The resolver
+visits dependencies first. It rejects cycles, unknown bricks and overlapping source ownership.
+
+MSBuild runs the script before the module scan. CMake runs it at configure time. Both compile
+`Application.Bricks.cpp` once for the target. Its generated include holds the declarations
+from the same traversal that selected the sources. The window application calls
+`applicationElements` directly so the linker must resolve the selected declarations.
+
+The common descriptors come first in enum order, followed by application declarations and the
+selected bricks. Application declarations can require elements from a brick. ElementTable checks
+requirements after registering every owner.
+
 ## watchDirectory
 
 A watch cannot be set over a directory that does not exist, and on a fresh installation the

@@ -402,7 +402,6 @@ namespace SeeDocs_App::Ui
             :
             Grids::Grid{
                 params,
-                UiElement::Grid,
                 FocusScope::No,
                 NavigationReach::No,
                 MouseFocus::Parent,

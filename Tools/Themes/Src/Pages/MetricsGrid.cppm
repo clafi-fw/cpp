@@ -9,7 +9,6 @@ import ClaFi.Controls.ToolBarBox;
 import ClaFi.StdActions;
 
 import ClaFi.Core.AppTheme_Elements;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.Foundation;
@@ -157,7 +156,6 @@ namespace Themes_App
         ) };
 
         Grids::Dt::Grid& m_grid{ createBody<Grids::Dt::Grid>(
-            UiElement::Grid,
             HorizontalAlign::Left,
             FocusScope::No, // the page is the scope; the rows are its items
             NavigationReach::No,

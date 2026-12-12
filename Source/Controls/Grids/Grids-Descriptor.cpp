@@ -4,14 +4,16 @@ import :Grid;
 import :RowExpander;
 
 import ClaFi.Core.AppTheme_AnimationSlots;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
+import ClaFi.Core.AppTheme_Metrics;
+import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.Foundation;
 
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
-import ClaFi.Diagnostic.Log;
 
 namespace ClaFi::Controls::Grids
 {
@@ -74,8 +76,10 @@ namespace ClaFi::Controls::Grids
         m_cellAnimator{ owner.animator() },
         m_viewMode{ viewMode },
         m_gridLines{ gridLines },
-        m_designCellMetrics{ m_owner.styleMetrics(UiElement::GridCell) },
-        m_scaledCellMetrics{ m_designCellMetrics, m_owner.scaler() },
+        m_headerStyle{ owner.appContext().elements().indexOf(Elements::GridHeader) },
+        m_rowStyle{ owner.appContext().elements().indexOf(Elements::GridRow) },
+        m_cellStyle{ owner.appContext().elements().indexOf(Elements::GridCell) },
+        m_scaledCellMetrics{ designCellMetrics(), owner.scaler() },
         // Cannot be a default member initializer: capturing `this` there does not compile.
         m_onCellAnimate{ [this](AnimateParams& params) { onCellAnimated(params); } }
     {
@@ -85,6 +89,11 @@ namespace ClaFi::Controls::Grids
     {
         m_hoverChannel.stopAll(m_cellAnimator);
         m_selectChannel.stopAll(m_cellAnimator);
+    }
+
+    const ControlMetrics& GridDescriptor::designCellMetrics() const
+    {
+        return m_owner.styleMetrics(m_cellStyle);
     }
 
     void GridDescriptor::setViewMode(const ViewMode value)
@@ -124,7 +133,7 @@ namespace ClaFi::Controls::Grids
             return m_rootColumn.finalWidth();
         m_lastBoundaryWidth = boundsW;
 
-        m_scaledCellMetrics = ScaledCellMetrics{ m_designCellMetrics, formContext.scaler() };
+        m_scaledCellMetrics = ScaledCellMetrics{ designCellMetrics(), formContext.scaler() };
 
         // recursively
         m_rootColumn.preCalcRows(formContext, m_owner);

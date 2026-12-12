@@ -1,8 +1,8 @@
+module;
+#include "../Y-Core/System/Switches.h"
 export module ClaFi.Diagnostic.Options;
 
-// The switches the diagnostic functions stand behind, stated once and at compile time: what is
-// off is not built, and turning one on is a rebuild. Nothing is imported here, so any layer may
-// import this - the platform layer included. See Diagnostic#Options
+// Every layer can read the diagnostic options, including the platform. See Diagnostic#options
 namespace ClaFi::Diagnostic::Options
 {
     /// @brief What a failed platform API call comes to.
@@ -13,12 +13,7 @@ namespace ClaFi::Diagnostic::Options
         Throw   // a std::system_error thrown with the same words
     };
 
-#ifdef CLAFI_NO_DIAGNOSTIC
-    export constexpr bool enabled{ false };
-#else
-    /// @brief The global diagnostic switch: turns everything off. See Diagnostic#options
-    export constexpr bool enabled{ false };
-#endif
+    export constexpr bool enabled{ CLAFI_DIAGNOSTIC != 0 };
 
     // Each option as stated here, read through the function of the same name below.
     namespace Stated

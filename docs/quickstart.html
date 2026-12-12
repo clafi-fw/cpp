@@ -273,8 +273,10 @@
                 <tr>
                     <td>Windows 10 or 11</td>
                     <td>Visual Studio 2026 with the <em>Desktop development with C++</em> workload. This
-                        installs MSVC, the Windows SDK and the module scanner. The project uses the default
-                        toolset: <code>v145</code> in Visual Studio 2026, <code>v143</code> in 2022.</td>
+                        installs MSVC, the Windows SDK and the module scanner. Include the C++ CMake tools
+                        or put CMake 3.20 or newer on the build path. MSBuild uses it to select sources.
+                        The default toolset is <code>v145</code> in Visual Studio 2026 and
+                        <code>v143</code> in 2022.</td>
                 </tr>
                 <tr>
                     <td>Linux</td>
@@ -1340,17 +1342,17 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             lines.push('endif()');
             lines.push('set(CLAFI_PLATFORM "wayland" CACHE STRING "Display-server backend")');
             lines.push('add_subdirectory("${clafi_root}" clafi EXCLUDE_FROM_ALL)');
+            lines.push('include("${clafi_root}/Source/Bricks.cmake")');
             lines.push('');
             lines.push('add_executable(' + name + ' ' + name + '_Wayland.cpp)');
-            lines.push('target_sources(' + name + ' PRIVATE FILE_SET CXX_MODULES FILES');
-            lines.push('    ' + name + '_Main.cppm');
+            lines.push('target_sources(' + name + ' PRIVATE FILE_SET CXX_MODULES FILES ' + name + '_Main.cppm)');
             if (!isConsole()) {
-                lines.push('    "${clafi_root}/Showcase/Shared/StarterTheme.cppm"');
+                lines.push('set(starter "${clafi_root}/Showcase/Shared")');
+                lines.push('target_sources(' + name + ' PRIVATE "${starter}/StarterTheme.cpp"');
+                lines.push('    PRIVATE FILE_SET starter TYPE CXX_MODULES BASE_DIRS "${starter}"');
+                lines.push('    FILES "${starter}/StarterTheme.cppm")');
             }
-            lines.push(')');
-            if (!isConsole()) {
-                lines.push('target_sources(' + name + ' PRIVATE "${clafi_root}/Showcase/Shared/StarterTheme.cpp")');
-            }
+            lines.push('clafi_application(' + name + ' ".")');
             lines.push('target_link_libraries(' + name + ' PRIVATE ClaFi)');
             lines.push('target_compile_options(' + name + ' PRIVATE -mavx2 -mfma -pthread -Wno-unknown-pragmas)');
             return lines.join('\n');

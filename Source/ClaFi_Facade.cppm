@@ -19,7 +19,6 @@ export import ClaFi.Controls.ComboBox;
 export import ClaFi.Controls.Expander;
 export import ClaFi.Controls.DialogTitle;
 export import ClaFi.Controls.DoDont;
-export import ClaFi.Controls.Grids;
 export import ClaFi.Controls.HexView;
 export import ClaFi.Controls.HistoryButton;
 export import ClaFi.Controls.InPlaceEdit;

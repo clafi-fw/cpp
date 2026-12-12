@@ -106,9 +106,11 @@ if(DEFINED CLAFI_LINUX_PLATFORM)
                         "Use -DCLAFI_PLATFORM=wayland, or none.")
 endif()
 
-# Sources are collected rather than listed. ClaFi.vcxitems names 250 files by hand and is
-# rewritten by Visual Studio; a second hand-kept list would be a second thing to forget. The
-# cost is that a new file needs a re-configure, which CONFIGURE_DEPENDS asks Ninja to do.
+option(CLAFI_DIAGNOSTIC "Build the diagnostic window and its FPS page" OFF)
+option(CLAFI_NO_DIAGNOSTIC "Force diagnostics off for a release" OFF)
+include(Source/Bricks.cmake)
+
+# The remaining modules are common to every application.
 file(GLOB_RECURSE clafi_modules CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cppm")
 file(GLOB_RECURSE clafi_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp")
 
@@ -134,6 +136,10 @@ endif()
 
 list(FILTER clafi_modules EXCLUDE REGEX "${clafi_excluded}")
 list(FILTER clafi_sources EXCLUDE REGEX "${clafi_excluded}")
+
+list(REMOVE_ITEM clafi_modules ${clafi_brick_sources})
+list(REMOVE_ITEM clafi_sources ${clafi_brick_sources}
+    "${clafi_application_source}")
 
 # Platform/ itself holds nothing but a facade per platform. What a backend needs is the backend's,
 # down to the arithmetic: two files that looked shared turned out to have one caller each, and a
@@ -175,11 +181,13 @@ set(clafi_compile_options
 )
 target_compile_options(ClaFi PRIVATE ${clafi_compile_options})
 
-# **A build with no diagnostic**, whatever Diagnostic.Options says: CLAFI_NO_DIAGNOSTIC holds
-# Diagnostic::Options::enabled off. The release recipe builds with it.
-option(CLAFI_NO_DIAGNOSTIC "Build with every diagnostic off, whatever Diagnostic.Options says" OFF)
-if(CLAFI_NO_DIAGNOSTIC)
-    target_compile_definitions(ClaFi PRIVATE CLAFI_NO_DIAGNOSTIC)
+if(CLAFI_DIAGNOSTIC)
+    target_compile_definitions(ClaFi PRIVATE CLAFI_DIAGNOSTIC=1)
+endif()
+
+if(CLAFI_PLATFORM STREQUAL "none")
+    # Compile the optional units as well when there are no windowed applications.
+    clafi_application(ClaFi Source)
 endif()
 
 if(CLAFI_PLATFORM STREQUAL "wayland")
@@ -432,6 +440,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${millscene_src}/MillScene_Icon.cppm"
         "${millscene_src}/MillScene_Main.cppm"
         "${millscene_src}/MillScene_App.Options.cppm")
+    clafi_application(MillScene "Showcase/MillScene")
     target_link_libraries(MillScene PRIVATE ClaFi)
     target_compile_options(MillScene PRIVATE ${clafi_compile_options})
     clafi_app_version(MillScene "${millscene_dir}/version.txt")
@@ -445,6 +454,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${millscene_src}/MillScene_App.Options.cppm"
         "${millscene_src}/MillScene_App.Render.cppm"
         "${millscene_src}/MillScene_App.Cli.cppm")
+    clafi_application(MillSceneCli "Showcase/MillScene")
     target_link_libraries(MillSceneCli PRIVATE ClaFi)
     target_compile_options(MillSceneCli PRIVATE ${clafi_compile_options})
     clafi_app_version(MillSceneCli "${millscene_dir}/version.txt")
@@ -475,6 +485,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${textengine_dir}/Pages/TextEngine_Math.cppm"
         "${textengine_dir}/Pages/TextEngine_Emoji.cppm"
         "${textengine_dir}/Pages/TextEngine_Scripts.cppm")
+    clafi_application(TextEngine "Showcase/TextEngine")
     target_link_libraries(TextEngine PRIVATE ClaFi)
     target_compile_options(TextEngine PRIVATE ${clafi_compile_options})
     clafi_app_version(TextEngine "${CMAKE_CURRENT_SOURCE_DIR}/Showcase/TextEngine/version.txt")
@@ -526,6 +537,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     clafi_app_version(WhatsClip_Lib "${CMAKE_CURRENT_SOURCE_DIR}/Tools/WhatsClip/version.txt")
 
     add_executable(WhatsClip "${whatsclip_dir}/WhatsClip_Wayland.cpp")
+    clafi_application(WhatsClip "Tools/WhatsClip")
     target_link_libraries(WhatsClip PRIVATE WhatsClip_Lib)
     target_compile_options(WhatsClip PRIVATE ${clafi_compile_options})
 
@@ -608,6 +620,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${seedocs_dir}/SeeDocs_App.SidebarEdits.cppm"
         "${seedocs_dir}/SeeDocs_App.Search.cppm"
         "${seedocs_dir}/SeeDocs_App.Surface.cppm")
+    clafi_application(SeeDocs "Tools/SeeDocs")
     target_link_libraries(SeeDocs PRIVATE ClaFi)
     target_compile_options(SeeDocs PRIVATE ${clafi_compile_options})
     clafi_app_version(SeeDocs "${CMAKE_CURRENT_SOURCE_DIR}/Tools/SeeDocs/version.txt")
@@ -694,6 +707,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${themes_dir}/Util/Themes_App.ThemeToCppCode.cppm"
         "${themes_dir}/Util/Themes_App.Utils.cppm"
         "${themes_dir}/Util/Themes_App.ValueRuleControl.cppm")
+    clafi_application(Themes "Tools/Themes")
     target_link_libraries(Themes PRIVATE ClaFi)
     target_compile_options(Themes PRIVATE ${clafi_compile_options})
     clafi_app_version(Themes "${CMAKE_CURRENT_SOURCE_DIR}/Tools/Themes/version.txt")
@@ -721,6 +735,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Consts.cppm"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Language.cppm"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Scripts.cppm")
+    clafi_application(PascalScripts "Tools/PascalScripts")
     target_link_libraries(PascalScripts PRIVATE ClaFi)
     target_compile_options(PascalScripts PRIVATE ${clafi_compile_options})
     clafi_app_version(PascalScripts "${pascalscripts_dir}/version.txt")
@@ -776,5 +791,8 @@ target_sources(SeeDocsCli PRIVATE FILE_SET CXX_MODULES FILES
     "${seedocs_cli_dir}/SeeDocs_App.ScanCache.cppm"
     "${seedocs_cli_dir}/SeeDocs_App.Scanner.cppm"
     "${seedocs_cli_dir}/SeeDocs_App.Surface.cppm")
+if(CLAFI_PLATFORM STREQUAL "wayland")
+    clafi_application(SeeDocsCli "Tools/SeeDocs")
+endif()
 target_link_libraries(SeeDocsCli PRIVATE ClaFi)
 target_compile_options(SeeDocsCli PRIVATE ${clafi_compile_options})
