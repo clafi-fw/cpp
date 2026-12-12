@@ -535,6 +535,10 @@ When the user opens a hit, call <code>hideList()</code>.</p>
 
 <p>Click the chevron beside a block to hide or show its contents. The opening paragraph stays
 visible. A collapsed block shows an ellipsis after the opening text when space permits.
+Hover over the ellipsis to preview the hidden text. The preview has room for six lines.
+Further lines continue on the last visible line at 60% of their original opacity.
+Text that runs past the right edge fades to transparent there.
+In <code>CodeBox</code>, the opening and closing tags beside the ellipsis show the same preview.
 Search and copy include the hidden text. Moving the caret into a hidden paragraph opens
 the blocks that contain it.</p>
 
@@ -542,8 +546,10 @@ the blocks that contain it.</p>
 and <strong>Collapse others</strong>. The last command keeps open the blocks containing the
 clicked line.</p>
 
-<p><strong>Source code.</strong> <code>CodeBox</code> takes its block boundaries from the
-language. List <code>CodeEditor</code> in <code>&lt;target&gt;.bricks.txt</code> and import
+<p><strong>Source code.</strong> <code>CodeBox</code> takes the block boundaries and closing
+text from the language. A folded C++ class shows <code>{ ... };</code> and a folded function
+shows <code>{ ... }</code>. List <code>CodeEditor</code> in
+<code>&lt;target&gt;.bricks.txt</code> and import
 <code>ClaFi.Controls.CodeBox</code>. This brick includes <code>Syntax</code>. For tokenization
 alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
 <code>ClaFi.Core.Syntax.Languages</code>.</p>
@@ -560,6 +566,9 @@ also draws a vertical rule. <code>None</code> reserves no gutter space.</li>
 <li>Override <code>foldBlocks() const</code> to return a <code>const FoldBlocks&amp;</code>.
 Each <code>FoldBlock</code> holds two zero-based paragraph indices. For example,
 <code>{ 2, 5 }</code> keeps paragraph 2 visible and hides paragraphs 3 through 5.
+Set <code>closingTag</code> to draw text after the ellipsis. To include the opening tag in
+the hover area, set <code>openingTag</code> to its range within the opening paragraph.
+Both fields default to empty.
 Sort by <code>opener</code>, with the largest <code>closer</code> first for a shared opener.</li>
 <li>Call <code>collapseBlocks()</code> after setting the text and blocks to start folded.
 Pass a paragraph index to keep its enclosing blocks open.</li>
@@ -648,11 +657,15 @@ it is restored.</p>
 
 <p>The tooltip normally displays the target. A <code>TextBox</code> anchors it to the link on
 the hovered line and places it above that line when there is room. For a <code>#name</code> in
-its own text, the box previews the formatted paragraph, up to six lines. An editable box appends
+its own text, the box previews the formatted paragraph in a six-line area. An editable box appends
 <em>Ctrl+click to follow</em> to either the default body or a custom one.</p>
 
 <p>Use <code>onGetLinkTooltip</code> to supply a different body or placement. The control supplies
-its default body when the handler leaves <code>event.tooltip.text</code> empty.</p>
+its default body when the handler leaves <code>event.tooltip.text</code> empty.
+<code>event.tooltip.writePreview(text)</code> appends the full text and sets
+<code>maxLines</code> to six. The default tooltip limit is twenty lines. The layout measures
+the height after wrapping. It joins any remaining lines to the last visible line at reduced
+opacity and fades text that runs past the right edge.</p>
 
 <pre><code>box.<span class="fn">onGetLinkTooltip</span>([](<span class="tp">GetLinkTooltipEvent</span>&amp; event) {
     event.tooltip.text &lt;&lt; <span class="st">L"Open "</span> &lt;&lt; event.target;

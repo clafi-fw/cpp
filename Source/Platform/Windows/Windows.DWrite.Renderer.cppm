@@ -441,30 +441,14 @@ namespace ClaFi::PlatformImplementation::Windows
         const float drawX = origin->x;
         float drawY = origin->y;
 
-        float fadeSpan = 0.0f;
-        // Both sides of the comparison are put in the layout's own coordinates, so the baselines
-        // arrive as the layout states them and no absolute copy of them is made.
-        float checkBaseline = drawY - m_bounds.top;
-        for (const LineFade& fade : m_localLineFades)
+        const LineFade fade = LineFade::at(m_localLineFades, drawY - m_bounds.top,
+            drawY != baselineOriginY);
+        if (fade.joined || fade.overrun > 0.0f)
         {
-            if (std::abs(checkBaseline - fade.baseline) < 0.5f)
-            {
-                fadeSpan = lineFadeSpan(fade.overrun, m_fadeWidth);
-                break;
-            }
-        }
-
-        if (fadeSpan > 0.0f)
-        {
-            Color baseColor = std::holds_alternative<Graphics::SolidColor>(effectBrush)
+            const Color color = std::holds_alternative<Graphics::SolidColor>(effectBrush)
                 ? std::get<Graphics::SolidColor>(effectBrush).color
                 : controlContext->textRgb(InkGrade::Strongest);
-
-            effectBrush = Graphics::LinearGradient{
-                .startPoint = { m_bounds.right - fadeSpan, 0.0f },
-                .endPoint = { m_bounds.right, 0.0f },
-                .stops = { { 0.0f, baseColor }, { 1.0f, baseColor.withOpacity(0.0f) } },
-            };
+            effectBrush = fade.brush(color, m_bounds.right, m_fadeWidth);
         }
 
         // A script stands off the baseline the layout placed its run on, and only where the run

@@ -422,14 +422,9 @@ namespace ClaFi::Syntax
             // Gives every declaration made from `first` on at that depth the scope that runs
             // from `from` to the last word taken.
             void closeScope(std::size_t first, std::size_t depth, std::size_t from);
-            // The text from the word at `from` up to the current word, with what the words
-            // leave out - a string, a comment - kept, its blanks collapsed and cut past the
-            // limit.
-            [[nodiscard]] std::wstring spelled(std::size_t from,
-                std::size_t limit = k_spelledLimit) const;
+            // The declaration with its strings and comments, with whitespace collapsed.
+            [[nodiscard]] std::wstring spelled(std::size_t from) const;
         private:
-            // A tooltip's line is cut past this many characters.
-            static constexpr std::size_t k_spelledLimit{ 100 };
             std::wstring_view m_text;
             const PascalWords& m_words;
             std::size_t m_at{ 0 };
@@ -634,7 +629,7 @@ namespace ClaFi::Syntax
             // The header whole: a tooltip marks its parameters, so none of them is cut away.
             if (routine)
             {
-                m_out[*routine].entry.signature = spelled(headerWord, std::wstring::npos);
+                m_out[*routine].entry.signature = spelled(headerWord);
                 m_out[*routine].entry.type = std::wstring{ resultType };
             }
             if (currentIsMark(L";"))
@@ -1026,7 +1021,7 @@ namespace ClaFi::Syntax
             }
         }
 
-        std::wstring PascalReader::spelled(const std::size_t from, const std::size_t limit) const
+        std::wstring PascalReader::spelled(const std::size_t from) const
         {
             const std::size_t start = m_words[from].start;
             const std::size_t end = atEnd() ? m_text.size() : std::max(start, current().start);
@@ -1043,11 +1038,6 @@ namespace ClaFi::Syntax
                     result.push_back(L' ');
                 blank = false;
                 result.push_back(value);
-                if (result.size() == limit)
-                {
-                    result.append(L"...");
-                    break;
-                }
             }
             return result;
         }
@@ -1353,7 +1343,22 @@ namespace ClaFi::Syntax
                         const Place opener = open.back();
                         open.pop_back();
                         if (opener.line != line)
-                            result.push_back({ opener.line, line });
+                        {
+                            const PascalWord& opening = wordAt(opener);
+                            const PascalWord& word = wordAt(place);
+                            const std::wstring_view text = m_lines.text(line).substr(word.start);
+                            std::size_t end = word.text.size();
+                            if (end < text.size() && (text[end] == L';' || text[end] == L'.'))
+                            {
+                                ++end;
+                            }
+                            result.push_back({
+                                .opener = opener.line,
+                                .closer = line,
+                                .openingTag = { opening.start, opening.text.size() },
+                                .closingTag = std::wstring{ text.substr(0, end) },
+                            });
+                        }
                         continue;
                     }
                     if (!opensAny(place))

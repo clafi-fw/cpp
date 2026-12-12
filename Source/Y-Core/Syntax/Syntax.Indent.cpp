@@ -521,7 +521,24 @@ namespace ClaFi::Syntax
                 const Bracket opener = open.back();
                 open.pop_back();
                 if (opener.line != line && opener.value != L'(')
-                    blocks.push_back({ opener.line, line });
+                {
+                    const std::wstring_view text = lines.text(line).substr(bracket.index);
+                    std::size_t end = 1;
+                    while (end < text.size() && text[end] == L')')
+                    {
+                        ++end;
+                    }
+                    if (end < text.size() && (text[end] == L';' || text[end] == L','))
+                    {
+                        ++end;
+                    }
+                    blocks.push_back({
+                        .opener = opener.line,
+                        .closer = line,
+                        .openingTag = { opener.index, 1 },
+                        .closingTag = std::wstring{ text.substr(0, end) },
+                    });
+                }
             }
         }
         return blocks;

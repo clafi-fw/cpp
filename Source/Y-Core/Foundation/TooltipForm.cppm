@@ -38,7 +38,7 @@ namespace ClaFi
         using WithTextLayout::WithTextLayout;
     protected:
         [[nodiscard]] float lineBreakWidth() const override { return m_breakWidth; }
-        // Held to Tooltip::k_maxLines, and to k_lineWidth unless it repeats lines broken elsewhere.
+        // The line limit applies at the width the tooltip actually uses.
         ScaledSize measureText(AlignEvent&, ScaledSize maxDimensions, const Text&) override;
         ScaledSize calculateContent(AlignEvent&) override;
         void adjustTextRect(AdjustTextRectEvent&) const override;
@@ -52,6 +52,7 @@ namespace ClaFi
         // The width the words this tooltip repeats were broken at, and zero for a tooltip repeating
         // none - see OverTextForm::setAnswer.
         float m_breakWidth{ 0.0f };
+        std::size_t m_maxLines{ Tooltip::k_maxLines };
         Graphics::Bitmap m_snapshot{};
         FloatPoint m_hotspot{};
         Padding m_badgePadding{};
@@ -101,8 +102,7 @@ namespace ClaFi
     public:
         explicit TooltipForm(FormBase& ownerForm);
         using TooltipWindow::setControl;
-        [[nodiscard]] const TooltipHeader& header() const { return m_header; }
-        [[nodiscard]] const Text& body() const { return m_body; }
+        [[nodiscard]] bool shows(const AdjustTooltipEvent&) const;
         void setControl(Control&, const AdjustTooltipEvent&); // the answer becomes the label's text
     private:
         [[nodiscard]] Text composeText(const AdjustTooltipEvent&) const;
@@ -136,7 +136,7 @@ namespace ClaFi
             maxDimensions.x = std::min(maxDimensions.x, Tooltip::k_lineWidth * event.scaleFactor());
         TextLayout& layout = syncedLayout(event.formContext(),
             FloatRect::FromDimensions({ 0.0f, 0.0f }, maxDimensions), text);
-        maxDimensions.y = std::min(maxDimensions.y, layout.linesHeight(Tooltip::k_maxLines));
+        maxDimensions.y = std::min(maxDimensions.y, layout.linesHeight(m_maxLines));
         return WithTextLayout<FormControlBase>::measureText(event, maxDimensions, text);
     }
 
@@ -248,11 +248,17 @@ namespace ClaFi
     {
     }
 
+    bool TooltipForm::shows(const AdjustTooltipEvent& event) const
+    {
+        return m_maxLines == event.maxLines && m_header == event.header && m_body == event.text;
+    }
+
     void TooltipForm::setControl(Control& control, const AdjustTooltipEvent& event)
     {
         TooltipWindow::setControl(&control);
         // Taken here too - a rect stated equal to the last one records nothing.
         rememberPlacementTarget();
+        m_maxLines = event.maxLines;
         m_header = event.header;
         m_body = event.text;
         Text text = composeText(event);

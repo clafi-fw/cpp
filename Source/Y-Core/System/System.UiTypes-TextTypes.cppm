@@ -180,6 +180,8 @@ namespace ClaFi{
     {
         std::size_t opener{ 0 };
         std::size_t closer{ 0 };
+        TextRange openingTag{};     // within the opener, part of the hover target
+        std::wstring closingTag{};   // shown after the ellipsis when folded
         bool operator==(const FoldBlock&) const = default;
     };
 

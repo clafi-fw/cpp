@@ -236,6 +236,8 @@ namespace ClaFi
     // show nothing at all. The share is of the row's own height, which holds the band in
     // proportion across font sizes and scale factors with no measurement of its own.
     constexpr float k_newlineBandHeightShare = 0.25f;
+    // The space between paragraphs joined on the last visible line, in line heights.
+    constexpr float k_joinGap = 0.25f;
 
     // How far under the baseline a link's underline stands, as a share of the room its line has
     // below the baseline. The font's own underline position is not read. See TextEngine-Types#links
@@ -823,13 +825,10 @@ namespace ClaFi
         // DirectWrite is told about lines rather than asked which ones matter - so a text taller
         // than its viewport spends the frame proving that, one glyph run at a time.
         const FloatRect& canvasClipBox = controlContext.canvas().clipBox();
-        // Where a collapse stands, if there is one. **Every paragraph is drawn where it was laid
-        // out** except the one this falls in: FadeTextRenderer lifts a run onto the collapse
-        // baseline only while drawing that paragraph, and a paragraph below it is handed no
-        // baseline at all - so it draws under the box and the clip takes it. That makes a
-        // paragraph's own bounds the honest test for every one of them, and leaves exactly one
-        // that has to be drawn whatever its bounds say.
+        // The native layout joins wrapped lines within a paragraph. The next paragraph
+        // continues at the end of those lines, on the same baseline and under the same fade.
         const float collapseBaseline = m_globalCollapseBaseline;
+        std::optional<float> tail;
 
         controlContext.canvas().pushClip(FloatRect::FromDimensions(position, m_bounds));
 
@@ -849,30 +848,85 @@ namespace ClaFi
             advanceSpanCursor(m_bakedText.colors(), colorCursor, paragraph.textStart);
             advanceSpanCursor(m_bakedText.scripts(), scriptCursor, paragraph.textStart);
 
-            const bool collapsesHere = collapseBaseline >= paragraph.bounds.top
+            const bool joins = tail.has_value();
+            const bool collapsesHere = !joins && collapseBaseline >= paragraph.bounds.top
                 && collapseBaseline <= paragraph.bounds.bottom;
-            if (!collapsesHere &&
-                // is out of the clipBox
-                (position.y + paragraph.bounds.bottom < canvasClipBox.top
+            if (!joins && !collapsesHere
+                && (position.y + paragraph.bounds.bottom < canvasClipBox.top
                     || position.y + paragraph.bounds.top > canvasClipBox.bottom))
             {
                 continue;
             }
 
-            if constexpr (k_releaseNativeLayouts)
-                m_held.drawn(paragraphIndex);
-
+            FloatRect paraDrawBounds{
+                position.x + paragraph.bounds.left,
+                position.y + paragraph.bounds.top,
+                position.x + m_bounds.x,
+                position.y + paragraph.bounds.bottom
+            };
+            float localCollapseBaseline = -9999.0f;
+            float collapseXOffset = 0.0f;
+            std::span<const NativeLineMetrics> carried;
             buffers.lineFades.clear();
-            for (const LineFade& fade : m_globalLineFades)
+            if (joins)
             {
-                const float baseline = fade.baseline;
-                if (baseline >= paragraph.bounds.top && baseline <= paragraph.bounds.bottom)
-                    buffers.lineFades.push_back({ baseline - paragraph.bounds.top, fade.overrun });
+                carried = linesOf(paragraph);
+                if (carried.empty())
+                {
+                    continue;
+                }
+                paraDrawBounds.left = *tail + carried.front().height * k_joinGap;
+                if (paraDrawBounds.left >= paraDrawBounds.right)
+                {
+                    break;
+                }
+                localCollapseBaseline = carried.front().baseline;
+                paraDrawBounds.top = position.y + collapseBaseline - localCollapseBaseline;
+                paraDrawBounds.bottom = paraDrawBounds.top + paragraph.shapedHeight;
+                buffers.lineFades.push_back({
+                    .baseline = localCollapseBaseline,
+                    .overrun = m_globalLineFades.back().overrun,
+                    .joined = true,
+                });
+            }
+            else
+            {
+                for (const LineFade& fade : m_globalLineFades)
+                {
+                    if (fade.baseline >= paragraph.bounds.top
+                        && fade.baseline <= paragraph.bounds.bottom)
+                    {
+                        buffers.lineFades.push_back({
+                            fade.baseline - paragraph.bounds.top, fade.overrun
+                        });
+                    }
+                }
+                if (collapsesHere)
+                {
+                    localCollapseBaseline = collapseBaseline - paragraph.bounds.top;
+                    carried = linesFrom(paragraph, localCollapseBaseline);
+                }
             }
 
-            float localCollapseBaseline = -9999.0f;
-            if (collapsesHere)
-                localCollapseBaseline = collapseBaseline - paragraph.bounds.top;
+            if (!carried.empty())
+            {
+                const float lead = lineLead(paragraph, carried.front().width);
+                collapseXOffset = joins ? -lead : std::max(m_collapseXOffset, -lead);
+                tail = paraDrawBounds.left + lead + collapseXOffset;
+                for (const NativeLineMetrics& line : carried)
+                {
+                    *tail += line.width;
+                    if (*tail >= paraDrawBounds.right)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if constexpr (k_releaseNativeLayouts)
+            {
+                m_held.drawn(paragraphIndex);
+            }
 
             // A text with no selection of its own shows the current match as one, which is how a
             // text box shows a match it has selected. See Control-Foundation#searchresult
@@ -887,14 +941,6 @@ namespace ClaFi
                 controlContext.searcher->findIn(paragraphText(paragraph), buffers.hits);
             else
                 buffers.hits.clear();
-
-            // --- **Fixed**: Extend the right edge of the paragraph bounds to the container's right boundary ---
-            FloatRect paraDrawBounds{
-                position.x + paragraph.bounds.left,
-                position.y + paragraph.bounds.top,
-                position.x + m_bounds.x, // Extends to the container edge so fading aligns correctly
-                position.y + paragraph.bounds.bottom
-            };
 
             collectLocalSpans(m_bakedText.colors(), paragraph.textStart,
                 paragraph.textStart + paragraph.textLength, colorCursor, buffers.colors);
@@ -962,23 +1008,7 @@ namespace ClaFi
             {
                 MonoFont& font = *paragraph.monoFont;
                 FloatPoint origin = paraDrawBounds.topLeft();
-                const float offset = paragraphOffset(paragraph);
-                origin.x += offset;
-                // The collapse line is moved by the offset to make room for what is appended to
-                // it, and no further left than the box, where the clip would take its start.
-                if (collapsesHere)
-                    origin.x += std::max(m_collapseXOffset, -offset);
-
-                // The one row a paragraph on cells has fades when the fit named its baseline.
-                float overrun = 0.0f;
-                for (const LineFade& fade : buffers.lineFades)
-                {
-                    if (std::abs(fade.baseline - font.baseline()) < 0.5f)
-                    {
-                        overrun = fade.overrun;
-                        break;
-                    }
-                }
+                origin.x += paragraphOffset(paragraph) + collapseXOffset;
 
                 font.draw(controlContext, paragraphText(paragraph), origin, {
                     .bounds = paraDrawBounds,
@@ -986,27 +1016,17 @@ namespace ClaFi
                     .colors = drawnColors,
                     .hits = buffers.hits,
                     .selection = localSelection,
-                    .overrun = overrun,
+                    .fade = LineFade::at(buffers.lineFades, font.baseline()),
                 });
             }
             else
             {
-                const float offset = paragraphOffset(paragraph);
                 FloatRect nativeBounds = paraDrawBounds;
-                nativeBounds.left += offset;
-                float collapseXOffset = m_collapseXOffset;
-                // The collapse line moves to make room for what is appended to it, and no further
-                // left than the box. A layout moves no line left of where it put it, so a
-                // paragraph it holds at the leading edge is moved here as a whole.
-                if (collapsesHere && paragraph.alignedWidth == 0.0f)
+                nativeBounds.left += paragraphOffset(paragraph);
+                if (paragraph.alignedWidth == 0.0f)
                 {
-                    nativeBounds.left += std::max(m_collapseXOffset, -offset);
+                    nativeBounds.left += collapseXOffset;
                     collapseXOffset = 0.0f;
-                }
-                else if (collapsesHere)
-                {
-                    const float lineWidth = lineWidthAt(paragraph, localCollapseBaseline);
-                    collapseXOffset = std::max(m_collapseXOffset, -lineLead(paragraph, lineWidth));
                 }
 
                 nativeOf(paragraph).draw(controlContext, nativeBounds,
@@ -1614,20 +1634,20 @@ namespace ClaFi
                     if (absoluteBottom > constraintsY + k_fitTolerance)
                     {
                         hasCollapsed = true;
-                        collapseAlignment = p.alignment;
                         if (lastValidBaseline > -9000.0f)
                         {
                             m_globalCollapseBaseline = lastValidBaseline;
                             collapseLineWidth = lastValidWidth;
                             collapseRoom = lastValidRoom;
                             if (needsGap)
-                                appendedLinesWidth += line.height * 0.25f;
+                                appendedLinesWidth += line.height * k_joinGap;
 
                             appendedLinesWidth += line.width;
                         }
                         else
                         {
                             m_globalCollapseBaseline = absoluteBaseline;
+                            collapseAlignment = p.alignment;
                             collapseLineWidth = line.width;
                             collapseRoom = availableW;
                         }
@@ -1653,6 +1673,7 @@ namespace ClaFi
                         lastValidBaseline = absoluteBaseline;
                         lastValidWidth = line.width;
                         lastValidRoom = availableW;
+                        collapseAlignment = p.alignment;
                         lastValidFades = line.isTrimmed
                             || line.width > availableW + k_fitTolerance;
                         if (lastValidFades)
@@ -1679,7 +1700,7 @@ namespace ClaFi
                 else
                 {
                     if (needsGap)
-                        appendedLinesWidth += line.height * 0.25f;
+                        appendedLinesWidth += line.height * k_joinGap;
 
                     appendedLinesWidth += line.width;
                 }
@@ -1843,16 +1864,20 @@ namespace ClaFi
         return 0.0f;
     }
 
-    float TextLayout::lineWidthAt(const ParagraphLayoutState& p, const float baseline) const
+    std::span<const NativeLineMetrics> TextLayout::linesFrom(const ParagraphLayoutState& p,
+        const float baseline) const
     {
+        const std::span<const NativeLineMetrics> lines = linesOf(p);
         float top = 0.0f;
-        for (const NativeLineMetrics& line : linesOf(p))
+        for (std::size_t index = 0; index != lines.size(); ++index)
         {
-            if (std::abs(top + line.baseline - baseline) < 0.5f)
-                return line.width;
-            top += line.height;
+            if (std::abs(top + lines[index].baseline - baseline) < 0.5f)
+            {
+                return lines.subspan(index);
+            }
+            top += lines[index].height;
         }
-        return 0.0f;
+        return {};
     }
 
     FloatRect TextLayout::charRect(const ParagraphLayoutState& p, std::size_t localPos,

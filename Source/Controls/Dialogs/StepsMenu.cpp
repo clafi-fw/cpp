@@ -39,6 +39,7 @@ namespace ClaFi::Controls
     {
         const std::size_t index = m_items.size();
         MenuItem& item = m_list.add<MenuItem>(
+            WordWrap::No,
             step,
             OnClick{ [this, index](ClickEvent&) {
                 take(index + 1ull);

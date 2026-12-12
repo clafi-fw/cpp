@@ -473,11 +473,12 @@ namespace ClaFi
         // handler states for a tooltip of its own.
         FloatRect anchorRect{};
         TooltipPlacement placement{ TooltipPlacement::Mouse };
+        std::size_t maxLines;   // the height limit, in laid-out lines
         const EventPhase phase;
         bool hideOnUserInput{ true };
     public:
-        // Writes the text cut to the lines a preview shows. See Control-Foundation
-        void writePreview(Text preview);
+        // Appends the text and sets the preview height limit. See Control-Foundation
+        void writePreview(const Text& preview);
     };
 
     export struct HitTestEvent

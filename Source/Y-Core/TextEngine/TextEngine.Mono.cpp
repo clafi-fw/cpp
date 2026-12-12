@@ -366,7 +366,7 @@ namespace ClaFi
         const float baselineY = std::round(origin.y + m_baseline);
 
         const Color defaultColor = context.textRgb(InkGrade::Strongest);
-        const float fadeSpan = lineFadeSpan(params.overrun, context.scaleF(k_lineFadeWidth));
+        const float fadeWidth = context.scaleF(k_lineFadeWidth);
         const std::span<const ColorSpan>::iterator shownColors = std::ranges::partition_point(
             params.colors, [&](const ColorSpan& span){
                 return span.range.end() <= shownStart.index;
@@ -386,15 +386,8 @@ namespace ClaFi
             const float left = origin.x + runLeft;
             if (left < params.bounds.right && origin.x + runRight > params.clip.left)
             {
-                Graphics::Brush brush = Graphics::SolidColor{ runColor };
-                if (fadeSpan > 0.0f)
-                {
-                    brush = Graphics::LinearGradient{
-                        .startPoint = { params.bounds.right - fadeSpan, 0.0f },
-                        .endPoint = { params.bounds.right, 0.0f },
-                        .stops = { { 0.0f, runColor }, { 1.0f, runColor.withOpacity(0.0f) } },
-                    };
-                }
+                const Graphics::Brush brush = params.fade.brush(runColor, params.bounds.right,
+                    fadeWidth);
                 m_native->drawRun(context, { left, baselineY }, glyphs, brush);
             }
             glyphs.clear();

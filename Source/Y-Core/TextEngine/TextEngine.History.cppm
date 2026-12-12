@@ -92,8 +92,6 @@ namespace ClaFi
         // it, because a TextHistory stands in every TextBox and most boxes are never typed
         // into: one that takes no edit holds no records and no block to keep them in.
         static constexpr std::size_t k_firstRecords = 16;
-        // How much of a step's text its name quotes.
-        static constexpr std::size_t k_quotedChars = 24;
     private:
         using Records = StepHistory<Record, k_firstRecords, k_maxRecords>;
     private:

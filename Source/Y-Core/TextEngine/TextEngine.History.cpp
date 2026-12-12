@@ -44,9 +44,8 @@ namespace ClaFi
         return countedText(text.size(), L"blank", L"blanks");
     }
 
-    // What a name quotes of a step's text: the first line of what it holds, cut at `maxChars`,
-    // with an ellipsis where more follows.
-    std::wstring quotedText(const std::wstring_view text, const std::size_t maxChars)
+    // A step has a one-line caption. The menu sets its width.
+    std::wstring quotedText(const std::wstring_view text)
     {
         const auto isBlank = [](const wchar_t character) {
             return std::iswspace(character) != 0;
@@ -56,20 +55,8 @@ namespace ClaFi
             return blanksText(text);
 
         const auto last = std::ranges::find_if_not(text | std::views::reverse, isBlank).base();
-        const std::wstring_view shown{ first, last };
-        std::wstring_view line = shown.substr(0, shown.find(L'\n'));
-        while (!line.empty() && isBlank(line.back()))
-            line.remove_suffix(1);
-
-        bool cut = line.size() != shown.size();
-        if (line.size() > maxChars)
-        {
-            line = line.substr(0, maxChars);
-            cut = true;
-        }
-        std::wstring result{ line };
-        if (cut)
-            result += L'\u2026'; // it's ellipsis
+        std::wstring result{ first, last };
+        std::ranges::replace(result, L'\n', L' ');
         return result;
     }
 
@@ -357,7 +344,7 @@ namespace ClaFi
         const bool typed = !record.change->inserted.empty();
         const Text& shown = typed ? record.change->inserted : record.change->removed;
         text << (typed ? L"Type " : L"Delete ");
-        text << ColoredText{ InkWell::accentInk(), quotedText(shown.plainText(), k_quotedChars) };
+        text << ColoredText{ InkWell::accentInk(), quotedText(shown.plainText()) };
     }
 
     bool TextHistory::inSync(const Text& text) const

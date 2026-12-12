@@ -34,6 +34,7 @@ namespace ClaFi
         static constexpr float k_partSpacing{ 6.0f };
         // The most lines a tooltip shows, its last faded when cut.
         static constexpr std::size_t k_maxLines{ 20 };
+        static constexpr std::size_t k_previewLines{ 6 };
     public:
         // Puts this form's tooltip up about one of this form's controls, without the wait.
         void showRightNow(Control&);

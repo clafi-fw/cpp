@@ -1,6 +1,7 @@
 export module ClaFi.Core.TextEngine.Types;
 
 import ClaFi.Core.Context.DrawIconEvent;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -248,11 +249,15 @@ namespace ClaFi
     // The width a cut line's fade grows to, before the scale.
     export constexpr float k_lineFadeWidth = 30.0f;
 
-    // A line its box cuts at the trailing edge, which it is faded out toward. See TextEngine-Types
+    // The fade at a line's edge and on text joined from below. See TextEngine-Types
     export struct LineFade
     {
         float baseline{ 0.0f };
         float overrun{ 0.0f }; // how far the line runs past the edge
+        bool joined{ false };  // the text comes from a later line
+        [[nodiscard]] static LineFade at(std::span<const LineFade> fades, float baseline,
+            bool lifted = false);
+        [[nodiscard]] Graphics::Brush brush(Color, float right, float fadeWidth) const;
     };
 
     // How wide the fade of a line running that far past the edge is.

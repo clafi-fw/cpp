@@ -3,6 +3,7 @@ export module ClaFi.Controls.FoldingTextBox;
 import ClaFi.Controls.TextBox;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -38,6 +39,7 @@ namespace ClaFi::Controls
         void caretMoved() override;
         void mouseMove(MouseMoveEvent&) override;
         void hoverLeave() override;
+        void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void nestedPressDown(PressDownEvent&) override;
         void nestedPressUp(PressUpEvent&) override;
         void doubleClick(DoubleClickEvent&) override;
@@ -49,22 +51,37 @@ namespace ClaFi::Controls
         ScaledSize measureText(AlignEvent&, ScaledSize maxDimensions, const Text&) override;
         DrawTextResult drawText(PaintEvent&, const FloatRect& textBounds, const Text&) override;
     private:
+        struct FoldMarker
+        {
+            TextRange hiddenLines{};
+            FloatRect bounds{};
+            float firstDotX{ 0.0f };
+            float tagWidth{ 0.0f };
+        };
+    private:
         void connectFoldActions();
         [[nodiscard]] FloatRect gutterBounds() const;
         [[nodiscard]] std::optional<std::size_t> lineAtGutterPoint(FloatPoint, bool firstRowOnly);
         [[nodiscard]] const FoldBlock* blockAtGutterPoint(FloatPoint);
         void paintGutter(PaintEvent&, TextLayout&, FloatPoint origin, const FloatRect& gutter);
-        void paintFoldEllipses(PaintEvent&, TextLayout&, FloatPoint origin) const;
+        [[nodiscard]] float closingTagWidth(const FormContext&, const Text&) const;
+        [[nodiscard]] float foldMarkerWidth(const FormContext&) const;
+        [[nodiscard]] FoldMarker foldMarker(TextLayout&, FloatPoint origin, const FoldBlock&) const;
+        [[nodiscard]] FoldMarker foldMarkerAt(FloatPoint) const;
+        void paintFoldMarkers(PaintEvent&, TextLayout&, FloatPoint origin) const;
         void updateHiddenLines() const;
-        void toggleBlock(FoldBlock);
+        void toggleBlock(const FoldBlock&);
         void applyFoldChange();
         void revealCaretBlock();
     private:
         static constexpr float k_gutterWidth{ 20.0f };
-        static constexpr float k_foldEllipsisWidth{ 17.0f };
+        static constexpr float k_dotGap{ 5.0f };
+        static constexpr float k_dotStep{ 4.0f };
         const GutterStyle m_gutterStyle;
         mutable FoldBlocks m_collapsedBlocks{};
+        mutable std::map<std::wstring, Text> m_closingTags{};
         mutable std::vector<TextRange> m_hiddenLines{};
+        mutable FoldMarker m_pointedFold{};
         bool m_pointerInGutter{ false };
         bool m_gutterPressed{ false };
         std::optional<std::size_t> m_gutterMenuLine{};

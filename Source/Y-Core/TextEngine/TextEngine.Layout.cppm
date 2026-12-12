@@ -327,8 +327,9 @@ namespace ClaFi
         [[nodiscard]] float paragraphOffset(const ParagraphLayoutState&) const;
         // Where a line of that width starts across the width its paragraph is placed in.
         [[nodiscard]] float lineLead(const ParagraphLayoutState&, float lineWidth) const;
-        // The width of the line standing on a baseline, in the paragraph's own coordinates.
-        [[nodiscard]] float lineWidthAt(const ParagraphLayoutState&, float baseline) const;
+        // The lines carried on the last visible baseline, starting with the line that fits.
+        [[nodiscard]] std::span<const NativeLineMetrics> linesFrom(const ParagraphLayoutState&,
+            float baseline) const;
         // A character's leading or trailing edge as a caret rect, in the paragraph's own
         // coordinates, whichever way the paragraph was laid out.
         [[nodiscard]] FloatRect charRect(const ParagraphLayoutState&, std::size_t localPos,

@@ -1741,6 +1741,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.Text.cppm">
       <Filter>Y_Core\TextEngine</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.Types.cpp">
+      <Filter>Y_Core\TextEngine</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.Types.cppm">
       <Filter>Y_Core\TextEngine</Filter>
     </ClCompile>

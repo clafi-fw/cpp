@@ -304,17 +304,17 @@ namespace ClaFi
         // instead, and the tooltip's own control may answer differently from where the pointer is.
         const TooltipForm& form = *s_current->m_form;
         Text text{};
-        TooltipHeader header{};
         for (it = &pointed; it; it = it->parent())
         {
             AdjustTooltipEvent event{ form.context(), *it, text, EventPhase::Paint };
             if (!ContextMessage::answer(*it, event))
                 it->nestedAdjustTooltip(event);
-            header = event.header;
-            if (it == shown || !event.text.empty() || !header.empty())
-                break;
+            if (it == shown || !event.text.empty() || !event.header.empty())
+            {
+                return it == shown && form.shows(event);
+            }
         }
-        return it == shown && text == form.body() && header == form.header();
+        return false;
     }
 
     void Tooltip::startWaiting(MilliSeconds delay)
@@ -432,9 +432,10 @@ namespace ClaFi
                 // holds the layout it was given, not the one it would be given, so a moved answer
                 // has to re-place it exactly as a moved control does: the text is what the size
                 // was measured from.
-                if (form.control() != it or form.body() != event.text
-                    or form.header() != event.header)
+                if (form.control() != it || !form.shows(event))
+                {
                     form.setControl(*it, event);
+                }
                 updatePosition(*it, event.anchorRect);
                 form.show();
                 s_current = this;

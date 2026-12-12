@@ -433,16 +433,8 @@ namespace ClaFi::Platform::Linux
                 }
             }
 
-            float fadeSpan = 0.0f;
-            for (const LineFade& fade : localLineFades)
-            {
-                if (std::abs(drawBaseline - fade.baseline) < 0.5f)
-                {
-                    fadeSpan = lineFadeSpan(fade.overrun, fadeWidth);
-                    break;
-                }
-            }
-
+            const LineFade fade = LineFade::at(localLineFades, drawBaseline,
+                drawBaseline != lineBaseline);
             const float baselineY = std::round(bounds.top + drawBaseline);
             const float originX = bounds.left + lineX;
 
@@ -482,15 +474,7 @@ namespace ClaFi::Platform::Linux
                 auto flush = [&](){
                     if (!open)
                         return;
-                    Graphics::Brush brush = Graphics::SolidColor{ pieceColor };
-                    if (fadeSpan > 0.0f)
-                    {
-                        brush = Graphics::LinearGradient{
-                            .startPoint = { bounds.right - fadeSpan, 0.0f },
-                            .endPoint = { bounds.right, 0.0f },
-                            .stops = { { 0.0f, pieceColor }, { 1.0f, pieceColor.withOpacity(0.0f) } },
-                        };
-                    }
+                    const Graphics::Brush brush = fade.brush(pieceColor, bounds.right, fadeWidth);
                     m_compositor.composite(*backend, brush);
                     open = false;
                 };
