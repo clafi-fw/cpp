@@ -601,18 +601,35 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 </tr>
                 <tr>
                     <td>Build definition</td>
-                    <td>A Visual Studio project that references <code>ClaFi.vcxitems</code> as a shared
-                        items project</td>
+                    <td>A Visual Studio project that imports <code>ClaFi.Bricks.targets</code>
+                        and references the ClaFi static libraries</td>
                     <td>A <code>CMakeLists.txt</code> in the application folder that adds the clone as a
                         subdirectory</td>
                 </tr>
                 <tr>
                     <td>Requirements</td>
-                    <td>x64. Add new files to the project; otherwise they are not compiled.</td>
+                    <td>x64 and CMake 3.20 or newer. MSBuild uses the CMake bundled with Visual Studio
+                        or searches <code>PATH</code>.</td>
                     <td>Ninja; <code>-stdlib=libc++</code>; an explicit build type; a new build directory
                         after changing an import.</td>
                 </tr>
             </table>
+
+            <h3>Choosing bricks</h3>
+            <p>List optional bricks one per line in <code>&lt;target&gt;.bricks.txt</code> beside
+                the application project. Use the project name on Windows and the executable target
+                name in CMake. The build resolves dependencies and compiles the selected element
+                declarations into the application.</p>
+            <p>For a grid, add <code>Grids</code> to the file and import
+                <code>ClaFi.Controls.Grids</code>. In Visual Studio add
+                <code>ClaFiGrids.vcxproj</code> to the solution alongside <code>ClaFi.vcxproj</code>.
+                Set the application to depend on ClaFiGrids under <em>Project Dependencies</em>
+                so the IDE builds it first. CMake links the selected libraries through
+                <code>clafi_application</code>.</p>
+            <p>MSBuild places the libraries under <code>build</code> in the clone and the application
+                under <code>build</code> in the project folder. Use <code>-p:ClaFiBuildRoot=...</code>
+                to put both under a separate build directory. Use the same CMake build directory
+                for targets that share the libraries.</p>
 
             <h2 id="stops">If the build stops</h2>
             <ul>
@@ -623,8 +640,8 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                     file can still provide it. Delete the build directory and configure again.</li>
                 <li><strong>A new file is not compiled.</strong> Add it to the Visual Studio project, or to
                     <code>add_executable</code> or <code>target_sources</code> in CMake.</li>
-                <li><strong>The build cannot find the clone.</strong> Check the shared-items reference in
-                    Visual Studio, or <code>CLAFI_ROOT</code> in CMake.</li>
+                <li><strong>The build cannot find the clone.</strong> Check the path to
+                    <code>ClaFi.Bricks.targets</code> in Visual Studio, or <code>CLAFI_ROOT</code> in CMake.</li>
                 <li><strong>The build is for another architecture.</strong> The framework supports x64 on
                     Windows and x86-64 with AVX2 and FMA on Linux; 32-bit and ARM are not supported.</li>
             </ul>
@@ -1353,8 +1370,6 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 lines.push('    FILES "${starter}/StarterTheme.cppm")');
             }
             lines.push('clafi_application(' + name + ' ".")');
-            lines.push('target_link_libraries(' + name + ' PRIVATE ClaFi)');
-            lines.push('target_compile_options(' + name + ' PRIVATE -mavx2 -mfma -pthread -Wno-unknown-pragmas)');
             return lines.join('\n');
         }
 
@@ -1542,11 +1557,11 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 html.push('<li><strong>Create the project.</strong> Select <em>File</em> &gt; <em>New</em> &gt; <em>Project</em> and choose <em>Empty Project</em>. Set the name to <code>' + escapeHtml(state.name) + '</code>, set the location to the folder you cloned into, and enable <em>Place solution and project in the same directory</em>. Create the project.</li>');
                 html.push('<li><strong>Add the module.</strong> In <em>Solution Explorer</em>, right-click the project, choose <em>Add</em> &gt; <em>New Item...</em> &gt; <em>C++ Module Interface Unit</em>, name it <code>' + escapeHtml(state.name) + '_Main.cppm</code>, and click Add. Replace its contents with this:' + codeCard(moduleFile) + '</li>');
                 html.push('<li><strong>Add the entry point.</strong> In <em>Solution Explorer</em>, right-click the project, choose <em>Add</em> &gt; <em>New Item...</em> &gt; <em>C++ File (.cpp)</em>, name it <code>' + escapeHtml(state.name) + '_Win32.cpp</code>, and click Add. Replace its contents with this:' + codeCard(winEntryFile) + '</li>');
-                html.push('<li><strong>Add the framework\'s shared items.</strong> In <em>Solution Explorer</em>, right-click the solution, choose <em>Add</em> &gt; <em>Existing Project...</em>, and select <code>&lt;clone&gt;\\Visual Studio Shared Items\\ClaFi.vcxitems</code>. This adds the framework to the solution; the module imports are available after the reference in the next step.</li>');
+                html.push('<li><strong>Add the library project.</strong> In <em>Solution Explorer</em>, right-click the solution, choose <em>Add</em> &gt; <em>Existing Project...</em>, and select <code>Visual Studio Shared Items\\ClaFi.vcxproj</code> in the clone.</li>');
                 if (!isConsole()) {
                     html.push('<li><strong>Add the starter theme.</strong> In the application project, choose <em>Add</em> &gt; <em>Existing Item...</em> and add <code>StarterTheme.cppm</code> and <code>StarterTheme.cpp</code> from the clone&#39;s <code>Showcase/Shared</code> folder.</li>');
                 }
-                html.push('<li><strong>Reference the framework.</strong> In <em>Solution Explorer</em>, right-click the <code>' + escapeHtml(state.name) + '</code> project, choose <em>Add</em> &gt; <em>Reference...</em>, check <code>ClaFi</code> and click OK.</li>');
+                html.push('<li><strong>Import the build settings.</strong> Edit <code>' + escapeHtml(state.name) + '.vcxproj</code>. Add <code>&lt;Import Project=&quot;..\\ClaFi\\Visual Studio Shared Items\\ClaFi.Bricks.targets&quot; /&gt;</code> after the import of <code>Microsoft.Cpp.props</code>. Adjust the relative path to the clone. This import adds the project references and compiles the application element table.</li>');
                 html.push('</ol>');
                 html.push('<p class="small">Set the publisher, description and version in the module properties.</p>');
             }
@@ -1588,13 +1603,13 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 html.push('<tr><td>C/C++ &gt; General</td><td>Scan Sources for Module Dependencies</td><td>Yes</td></tr>');
                 html.push('<tr><td>C/C++ &gt; General</td><td>Multi-processor Compilation</td><td>Yes</td></tr>');
                 html.push('<tr><td>C/C++ &gt; Language</td><td>C++ Language Standard</td><td>ISO C++20 Standard</td></tr>');
-                html.push('<tr><td>C/C++ &gt; Command Line</td><td>Additional Options</td><td><code>/bigobj /utf-8</code></td></tr>');
+                html.push('<tr><td>C/C++ &gt; Command Line</td><td>Additional Options</td><td><code>/bigobj</code></td></tr>');
                 html.push('<tr><td>Linker &gt; System</td><td>SubSystem</td><td>' + (isConsole() ? 'Console' : 'Windows') + '</td></tr>');
                 html.push('<tr><td>Manifest Tool &gt; Input and Output</td><td>DPI Awareness</td><td>Per Monitor High DPI Aware</td></tr>');
                 html.push('</table>');
-                html.push('<p class="small"><em>Scan Sources for Module Dependencies</em> builds the <code>std</code> module automatically.</p>');
-                html.push('<p class="small">Two settings are optional. In the Debug configuration, setting <em>Debug Information Format</em> under <em>C/C++ &gt; General</em> to <em>C7 compatible (/Z7)</em> makes the build faster. The default, <em>Program Database for Edit And Continue</em> (<code>/ZI</code>), writes the debug information of every compile into one program database, so the compiles cannot run fully in parallel; <code>/Z7</code> writes it into the object files instead. Edit and Continue stops working, and the object files grow.</p>');
-                html.push('<p class="small">Setting <em>Enable Run-Time Type Information</em> under <em>C/C++ &gt; Language</em> to <em>No</em> makes the binary smaller. The framework does not use RTTI. An application that uses <code>dynamic_cast</code> or <code>typeid</code> must leave it at <em>Yes</em>.</p>');
+                html.push('<p class="small">The ClaFi library builds the <code>std</code> module. The build settings select the static runtime (<code>/MT</code>) for Release and enable <code>/utf-8</code>.</p>');
+                html.push('<p class="small">In the Debug configuration, setting <em>Debug Information Format</em> under <em>C/C++ &gt; General</em> to <em>C7 compatible (/Z7)</em> makes the build faster. The default, <em>Program Database for Edit And Continue</em> (<code>/ZI</code>), writes the debug information of every compile into one program database, so the compiles cannot run fully in parallel; <code>/Z7</code> writes it into the object files instead. Edit and Continue stops working, and the object files grow.</p>');
+                html.push('<p class="small">The build settings disable run-time type information. If the application needs RTTI, enable it for both the application and its libraries.</p>');
                 html.push('<p>Click OK to close the project properties window.</p>');
                 if (state.winTool === 'msbuild') {
                     html.push('<p>From a <em>Developer PowerShell for Visual Studio</em>, in the application folder:</p>');
@@ -1614,7 +1629,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             if (state.platform === 'both' && !linuxBuild()) {
                 html.push('<div class="info small">These choices build only the Windows application. The IDE and compiler step can add the Linux build.</div>');
             }
-            html.push('<p class="small">The first build compiles the entire framework and may take some minutes. Later builds compile only changed files.</p>');
+            html.push('<p class="small">The first build compiles the common library and the selected bricks. Other projects in the same build can reuse the libraries.</p>');
             html.push('</div>');
 
             html.push('<div class="step">');
@@ -1624,7 +1639,11 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 if (bothBuilds) {
                     html.push('<p class="run-note">Windows:</p>');
                 }
-                html.push(shellBlock('.\\x64\\Release\\' + state.name + '.exe'));
+                if (state.winTool === 'msbuild') {
+                    html.push(shellBlock('$program = msbuild ' + state.name + '.vcxproj -p:Configuration=Release -p:Platform=x64 -getProperty:TargetPath\n& $program'));
+                } else {
+                    html.push('<p>Choose <em>Debug</em> &gt; <em>Start Without Debugging</em> (<span class="keys">Ctrl+F5</span>).</p>');
+                }
             }
             if (linuxBuild()) {
                 if (bothBuilds) {

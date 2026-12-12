@@ -1,28 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <Import Project="ClaFi.Build.props" Condition="'$(ClaFiLibrary)' == ''" />
+    <ItemGroup>
+        <ProjectReference Include="$(MSBuildThisFileDirectory)ClaFi.vcxproj">
+            <Project>{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}</Project>
+            <LinkLibraryDependencies Condition="'$(ClaFiLibrary)' != ''">false</LinkLibraryDependencies>
+        </ProjectReference>
+    </ItemGroup>
+    <ItemDefinitionGroup>
+        <ClCompile>
+            <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\Source\Controls;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+        </ClCompile>
+    </ItemDefinitionGroup>
     <PropertyGroup>
         <ClaFiResolver>$(MSBuildThisFileDirectory)..\Source\Bricks.cmake</ClaFiResolver>
         <ClaFiSelection>$(MSBuildProjectDirectory)\$(MSBuildProjectName).bricks.txt</ClaFiSelection>
         <ClaFiBundledCMake>$(VSInstallDir)Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe</ClaFiBundledCMake>
         <ClaFiCMake Condition="'$(ClaFiCMake)' == '' and Exists('$(ClaFiBundledCMake)')">$(ClaFiBundledCMake)</ClaFiCMake>
         <ClaFiCMake Condition="'$(ClaFiCMake)' == ''">cmake</ClaFiCMake>
-        <ClaFiDiagnosticEnabled>0</ClaFiDiagnosticEnabled>
-        <ClaFiDiagnosticEnabled Condition="'$(ClaFiDiagnostic)' == 'true' and '$(ClaFiNoDiagnostic)' != 'true'">1</ClaFiDiagnosticEnabled>
     </PropertyGroup>
-    <ItemDefinitionGroup Condition="'$(ClaFiDiagnosticEnabled)' == '1'">
-        <ClCompile>
-            <PreprocessorDefinitions>CLAFI_DIAGNOSTIC=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-        </ClCompile>
-    </ItemDefinitionGroup>
-    <Target Name="ClaFiSelectBricks" BeforeTargets="PrepareForBuild">
+    <Target Name="ClaFiSelectBricks" BeforeTargets="PrepareForBuild;AssignProjectConfiguration;ComputeStdModulesCompileInputs">
         <PropertyGroup>
             <ClaFiBrickDir>$(IntDir)bricks</ClaFiBrickDir>
         </PropertyGroup>
-        <Exec Command="&quot;$(ClaFiCMake)&quot; &quot;-DCLAFI_SELECTION=$(ClaFiSelection)&quot; &quot;-DCLAFI_OUTPUT=$(ClaFiBrickDir)&quot; -DCLAFI_DIAGNOSTIC=$(ClaFiDiagnosticEnabled) -P &quot;$(ClaFiResolver)&quot;" />
+        <Exec Command="&quot;$(ClaFiCMake)&quot; &quot;-DCLAFI_SELECTION=$(ClaFiSelection)&quot; &quot;-DCLAFI_OUTPUT=$(ClaFiBrickDir)&quot; -DCLAFI_DIAGNOSTIC=$(ClaFiDiagnosticEnabled) -DCLAFI_LIBRARY=$(ClaFiLibrary) -P &quot;$(ClaFiResolver)&quot;" />
         <ReadLinesFromFile File="$(ClaFiBrickDir)\Sources.txt">
             <Output TaskParameter="Lines" ItemName="ClaFiBrickSource" />
         </ReadLinesFromFile>
+        <ReadLinesFromFile File="$(ClaFiBrickDir)\Libraries.txt" Condition="'$(ClaFiLibrary)' == ''">
+            <Output TaskParameter="Lines" ItemName="ClaFiSelectedLibrary" />
+        </ReadLinesFromFile>
         <ItemGroup>
+            <ProjectReference Include="@(ClaFiSelectedLibrary->'$(MSBuildThisFileDirectory)%(Identity).vcxproj')" />
             <ClCompile Include="@(ClaFiBrickSource)">
                 <AdditionalIncludeDirectories>$(ClaFiBrickDir);%(ClCompile.AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
             </ClCompile>

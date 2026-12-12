@@ -4,8 +4,15 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 VisualStudioVersion = 18.1.11312.151
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Themes", "Themes.vcxproj", "{848C942E-432E-4B4F-AC5D-803046D6364E}"
+    ProjectSection(ProjectDependencies) = postProject
+        {2C86E563-DF18-4F22-9C12-B966445B96E4} = {2C86E563-DF18-4F22-9C12-B966445B96E4}
+    EndProjectSection
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi", "..\..\Visual Studio Shared Items\ClaFi.vcxitems", "{6954ED2F-785A-436B-90A8-65188080FDB3}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi", "..\..\Visual Studio Shared Items\ClaFi.vcxproj", "{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFiGrids", "..\..\Visual Studio Shared Items\ClaFiGrids.vcxproj", "{2C86E563-DF18-4F22-9C12-B966445B96E4}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi Sources", "..\..\Visual Studio Shared Items\ClaFi.vcxitems", "{78FE27B6-0279-4412-8B4B-A8D197604250}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -23,6 +30,22 @@ Global
 		{848C942E-432E-4B4F-AC5D-803046D6364E}.Release|x64.Build.0 = Release|x64
 		{848C942E-432E-4B4F-AC5D-803046D6364E}.Release|x86.ActiveCfg = Release|Win32
 		{848C942E-432E-4B4F-AC5D-803046D6364E}.Release|x86.Build.0 = Release|Win32
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Debug|x64.ActiveCfg = Debug|x64
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Debug|x64.Build.0 = Debug|x64
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Debug|x86.ActiveCfg = Debug|Win32
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Debug|x86.Build.0 = Debug|Win32
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x64.ActiveCfg = Release|x64
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x64.Build.0 = Release|x64
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x86.ActiveCfg = Release|Win32
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x86.Build.0 = Release|Win32
+        {2C86E563-DF18-4F22-9C12-B966445B96E4}.Debug|x64.ActiveCfg = Debug|x64
+        {2C86E563-DF18-4F22-9C12-B966445B96E4}.Debug|x64.Build.0 = Debug|x64
+        {2C86E563-DF18-4F22-9C12-B966445B96E4}.Debug|x86.ActiveCfg = Debug|Win32
+        {2C86E563-DF18-4F22-9C12-B966445B96E4}.Debug|x86.Build.0 = Debug|Win32
+        {2C86E563-DF18-4F22-9C12-B966445B96E4}.Release|x64.ActiveCfg = Release|x64
+        {2C86E563-DF18-4F22-9C12-B966445B96E4}.Release|x64.Build.0 = Release|x64
+        {2C86E563-DF18-4F22-9C12-B966445B96E4}.Release|x86.ActiveCfg = Release|Win32
+        {2C86E563-DF18-4F22-9C12-B966445B96E4}.Release|x86.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -31,6 +54,7 @@ Global
 		SolutionGuid = {EB2A8212-6456-4F18-BC9C-511A9E857B90}
 	EndGlobalSection
 	GlobalSection(SharedMSBuildProjectFiles) = preSolution
-		..\..\Visual Studio Shared Items\ClaFi.vcxitems*{6954ed2f-785a-436b-90a8-65188080fdb3}*SharedItemsImports = 9
+        ..\..\Visual Studio Shared Items\ClaFi.vcxitems*{78fe27b6-0279-4412-8b4b-a8d197604250}*SharedItemsImports = 9
+        ..\..\Visual Studio Shared Items\ClaFi.vcxitems*{26abc2f4-761c-46ae-bbf3-f546c19e5d45}*SharedItemsImports = 4
 	EndGlobalSection
 EndGlobal

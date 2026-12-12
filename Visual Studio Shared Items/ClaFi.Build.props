@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup>
+        <ClaFiDiagnosticEnabled>0</ClaFiDiagnosticEnabled>
+        <ClaFiDiagnosticEnabled Condition="'$(ClaFiDiagnostic)' == 'true' and '$(ClaFiNoDiagnostic)' != 'true'">1</ClaFiDiagnosticEnabled>
+        <ClaFiBuildRoot Condition="'$(ClaFiBuildRoot)' == '' and '$(ConfigurationType)' == 'Application'">$(MSBuildProjectDirectory)\build</ClaFiBuildRoot>
+        <ClaFiBuildRoot Condition="'$(ClaFiBuildRoot)' == ''">$(MSBuildThisFileDirectory)..\build</ClaFiBuildRoot>
+        <ClaFiOptimization>normal</ClaFiOptimization>
+        <ClaFiOptimization Condition="'$(WholeProgramOptimization)' == 'true'">ltcg</ClaFiOptimization>
+        <ClaFiVariant>$(PlatformToolset)-$(VCToolsVersion)\$(WindowsTargetPlatformVersion)\$(Platform)\$(Configuration)\diag$(ClaFiDiagnosticEnabled)-$(ClaFiOptimization)</ClaFiVariant>
+        <ClaFiBuildDir>$(ClaFiBuildRoot)\$(ClaFiVariant)\$(MSBuildProjectName)\</ClaFiBuildDir>
+        <OutDir>$(ClaFiBuildDir)</OutDir>
+        <IntDir>$(ClaFiBuildDir)obj\</IntDir>
+    </PropertyGroup>
+    <ItemDefinitionGroup>
+        <ClCompile>
+            <RuntimeTypeInfo>false</RuntimeTypeInfo>
+            <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+            <RuntimeLibrary Condition="'$(Configuration)' == 'Release'">MultiThreaded</RuntimeLibrary>
+            <PreprocessorDefinitions Condition="'$(ClaFiDiagnosticEnabled)' == '1'">CLAFI_DIAGNOSTIC=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+            <PreprocessorDefinitions Condition="'$(Configuration)' == 'Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+            <PreprocessorDefinitions Condition="'$(Configuration)' == 'Debug'">_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+        </ClCompile>
+    </ItemDefinitionGroup>
+</Project>

@@ -9,14 +9,41 @@ the project. An absent file selects the common units alone unless diagnostics ar
 A brick lists its sources, dependencies, and the elements it provides and requires. The resolver
 visits dependencies first. It rejects cycles, unknown bricks and overlapping source ownership.
 
-MSBuild runs the script before the module scan. CMake runs it at configure time. Both compile
-`Application.Bricks.cpp` once for the target. Its generated include holds the declarations
-from the same traversal that selected the sources. The window application calls
-`applicationElements` directly so the linker must resolve the selected declarations.
+MSBuild runs the script before assigning project configurations and scanning modules.
+CMake runs it at configure time. Both compile `Application.Bricks.cpp` once for the target.
+Its generated include holds the declarations from the same traversal that selected the sources.
+The window application calls `applicationElements` directly so the linker must resolve the
+selected declarations.
 
 The common descriptors come first in enum order, followed by application declarations and the
 selected bricks. Application declarations can require elements from a brick. ElementTable checks
 requirements after registering every owner.
+
+## Static libraries
+
+ClaFi owns the common modules and ClaFiGrids owns the units of the Grids brick. The resolver
+lists a `LIBRARY` brick in the libraries to link. Other selected units go into the application
+alongside `Application.Bricks.cpp`. Each application has its own element order even when the
+library files are identical.
+
+MSBuild reads the common sources from `ClaFi.vcxitems` in `ClaFi.vcxproj`. This project also
+compiles the standard library modules. The resolver supplies `Sources.txt` to ClaFiGrids and
+both `Sources.txt` and `Libraries.txt` to applications. The latter file supplies project references.
+The solution's project dependencies tell the IDE to schedule ClaFiGrids before a grid consumer.
+The command line can build each application project directly.
+
+`ClaFi.Build.props` separates outputs by toolset, SDK, platform, configuration, diagnostics and
+whole program optimization. A global `OutDir` or `IntDir` controls the application. Each library sets
+those properties locally so its objects and module files stay together across application builds.
+
+CMake uses a binary subdirectory for each library configuration. Ninja builds the consumer
+module files on first import. A second target may import additional modules from the common
+library. With the platform set to `none`, build `ClaFiSelection` to compile the optional units and
+the application table as well as both libraries.
+
+The platform-free SeeDocsCli build reaches FormContext through the module initializers for
+TextEngine.Types and DrawIconEvent. The scanner uses no windows. The linker discards unused
+sections so these objects can share an archive with the scanner's dependencies.
 
 ## watchDirectory
 

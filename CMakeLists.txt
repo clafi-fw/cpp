@@ -1,9 +1,7 @@
 # ClaFi under clang + libc++, for the Linux port.
 #
-# CLAFI_PLATFORM=none builds Core, Controls and everything above them as a static library and
-# nothing else. The platform layer is excluded, so Platform:: and createNativeTextLayout() have no
-# definitions. Compiling is the whole point; a link would only report that absence, which is
-# already known.
+# CLAFI_PLATFORM=none builds the common library, the selected bricks and SeeDocsCli.
+# ClaFiSelection checks the application table without linking a windowed program.
 #
 #   cmake -S . -B build -G Ninja \
 #         -DCMAKE_CXX_COMPILER=clang++-22 -DCMAKE_CXX_FLAGS=-stdlib=libc++
@@ -149,45 +147,19 @@ list(LENGTH clafi_modules module_count)
 list(LENGTH clafi_sources source_count)
 message(STATUS "ClaFi: ${module_count} module interface units, ${source_count} implementation units")
 
-add_library(ClaFi STATIC ${clafi_sources})
-# PUBLIC, not PRIVATE: a module in a PRIVATE file set is visible only inside this target, and an
-# application importing ClaFi.App.Application is told the module is not accessible. The header
-# equivalent would be target_include_directories.
-set(clafi_version_file "${CMAKE_CURRENT_SOURCE_DIR}/version.txt")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${clafi_version_file}")
-file(STRINGS "${clafi_version_file}" clafi_version LIMIT_COUNT 1)
-set_property(SOURCE Source/Application/Application.Information.cpp APPEND PROPERTY
-    COMPILE_DEFINITIONS "CLAFI_FRAMEWORK_VERSION=L\"${clafi_version}\"")
-target_sources(ClaFi PUBLIC FILE_SET CXX_MODULES FILES ${clafi_modules})
-
-# ClaFi.vcxitems adds Source/Controls as an include path, and the `#include
-# "../Y-Core/System/EventBindings.h"` in Controls/ resolves through it rather than relative to
-# the including file - which is why the same spelling works from Controls/ and from
-# Controls/Base/. Reproduced here rather than rewritten, so both builds read one spelling.
-# PUBLIC, because the shared items hand the path to every project that imports them, and an
-# application's own controls spell the include the same way.
-target_include_directories(ClaFi PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Source/Controls")
-
-# Every target that imports these modules is compiled with this list, not the library alone. A
-# module interface's inline code is compiled in whoever imports it, and clang refuses to load a BMI
-# whose target features differ from the consumer's - CMake's synthesized `std` module included.
-set(clafi_compile_options
-    # Eight files carry AVX2, and Cpu_Rasterizer uses FMA on top of it. Applied to the whole
-    # target rather than per file: this build exists to find out whether the tree compiles, and
-    # a per-file dispatch table is a decision for whoever answers the ARM question.
-    -mavx2 -mfma
-    # #pragma warning(push/disable/pop) and #pragma region carry no meaning here.
-    -Wno-unknown-pragmas
-)
-target_compile_options(ClaFi PRIVATE ${clafi_compile_options})
-
+# The binary directory also holds the module files. Keep incompatible libraries apart.
+set(clafi_toolset "${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}")
+set(clafi_platform "${CMAKE_SYSTEM_PROCESSOR}-${CLAFI_PLATFORM}")
+set(clafi_variant "${CMAKE_BUILD_TYPE}")
 if(CLAFI_DIAGNOSTIC)
-    target_compile_definitions(ClaFi PRIVATE CLAFI_DIAGNOSTIC=1)
+    string(APPEND clafi_variant "-diagnostic")
 endif()
+add_subdirectory(Source "lib/${clafi_toolset}/${clafi_platform}/${clafi_variant}")
 
 if(CLAFI_PLATFORM STREQUAL "none")
-    # Compile the optional units as well when there are no windowed applications.
-    clafi_application(ClaFi Source)
+    # Compile a complete selection without linking a windowed application.
+    add_library(ClaFiSelection STATIC)
+    clafi_application(ClaFiSelection Source)
 endif()
 
 if(CLAFI_PLATFORM STREQUAL "wayland")
@@ -441,8 +413,6 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${millscene_src}/MillScene_Main.cppm"
         "${millscene_src}/MillScene_App.Options.cppm")
     clafi_application(MillScene "Showcase/MillScene")
-    target_link_libraries(MillScene PRIVATE ClaFi)
-    target_compile_options(MillScene PRIVATE ${clafi_compile_options})
     clafi_app_version(MillScene "${millscene_dir}/version.txt")
 
     # **The console application**: the same options and the same renderer, no window and no
@@ -455,8 +425,6 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${millscene_src}/MillScene_App.Render.cppm"
         "${millscene_src}/MillScene_App.Cli.cppm")
     clafi_application(MillSceneCli "Showcase/MillScene")
-    target_link_libraries(MillSceneCli PRIVATE ClaFi)
-    target_compile_options(MillSceneCli PRIVATE ${clafi_compile_options})
     clafi_app_version(MillSceneCli "${millscene_dir}/version.txt")
 
     # **The text engine showcase**, laid out the same way: six page modules, the Icon module and the
@@ -486,8 +454,6 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${textengine_dir}/Pages/TextEngine_Emoji.cppm"
         "${textengine_dir}/Pages/TextEngine_Scripts.cppm")
     clafi_application(TextEngine "Showcase/TextEngine")
-    target_link_libraries(TextEngine PRIVATE ClaFi)
-    target_compile_options(TextEngine PRIVATE ${clafi_compile_options})
     clafi_app_version(TextEngine "${CMAKE_CURRENT_SOURCE_DIR}/Showcase/TextEngine/version.txt")
 
     # **WhatsClip**, which lists what is on the clipboard and reads it - including the formats
@@ -533,13 +499,11 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${whatsclip_dir}/Pages/WhatsClip_TextPreviewPage.cppm"
         "${whatsclip_dir}/Pages/WhatsClip_TextPage.cppm")
     target_link_libraries(WhatsClip_Lib PUBLIC ClaFi)
-    target_compile_options(WhatsClip_Lib PRIVATE ${clafi_compile_options})
     clafi_app_version(WhatsClip_Lib "${CMAKE_CURRENT_SOURCE_DIR}/Tools/WhatsClip/version.txt")
 
     add_executable(WhatsClip "${whatsclip_dir}/WhatsClip_Wayland.cpp")
     clafi_application(WhatsClip "Tools/WhatsClip")
     target_link_libraries(WhatsClip PRIVATE WhatsClip_Lib)
-    target_compile_options(WhatsClip PRIVATE ${clafi_compile_options})
 
     # **SeeDocs**, the window over a project's database: the surface as a tree, and the page
     # of whatever is picked, as the documentation it is to become. It shares the Surface, Scanner,
@@ -621,8 +585,6 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${seedocs_dir}/SeeDocs_App.Search.cppm"
         "${seedocs_dir}/SeeDocs_App.Surface.cppm")
     clafi_application(SeeDocs "Tools/SeeDocs")
-    target_link_libraries(SeeDocs PRIVATE ClaFi)
-    target_compile_options(SeeDocs PRIVATE ${clafi_compile_options})
     clafi_app_version(SeeDocs "${CMAKE_CURRENT_SOURCE_DIR}/Tools/SeeDocs/version.txt")
 
     # **Themes**, the browser the themes are made in, laid out the same way: the Main module and
@@ -708,8 +670,6 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${themes_dir}/Util/Themes_App.Utils.cppm"
         "${themes_dir}/Util/Themes_App.ValueRuleControl.cppm")
     clafi_application(Themes "Tools/Themes")
-    target_link_libraries(Themes PRIVATE ClaFi)
-    target_compile_options(Themes PRIVATE ${clafi_compile_options})
     clafi_app_version(Themes "${CMAKE_CURRENT_SOURCE_DIR}/Tools/Themes/version.txt")
 
     # **PascalScripts**, the editor for Pascal scripts, laid out as Themes is and standing on the
@@ -736,8 +696,6 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Language.cppm"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Scripts.cppm")
     clafi_application(PascalScripts "Tools/PascalScripts")
-    target_link_libraries(PascalScripts PRIVATE ClaFi)
-    target_compile_options(PascalScripts PRIVATE ${clafi_compile_options})
     clafi_app_version(PascalScripts "${pascalscripts_dir}/version.txt")
 
     # **What a script is**, read from beside the executable when the config folder holds no copy of
@@ -759,9 +717,8 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
 endif()
 
 # **SeeDocsCli**, the scanner that reads the design surface out of a project's sources into its
-# Surface.cfg and holds the sources to the declaration routine. It draws on the Dom, the
-# Syntax lexer and the text file reader alone, none of which reaches the platform layer, so it is
-# built with or without one and a `check` runs wherever the tree is checked out.
+# Surface.cfg and holds the sources to the declaration routine. The scanner can run without
+# a display server.
 set(seedocs_cli_dir "${CMAKE_CURRENT_SOURCE_DIR}/Tools/SeeDocs/Src")
 add_executable(SeeDocsCli
     "${seedocs_cli_dir}/SeeDocsCli_Linux.cpp"
@@ -793,6 +750,8 @@ target_sources(SeeDocsCli PRIVATE FILE_SET CXX_MODULES FILES
     "${seedocs_cli_dir}/SeeDocs_App.Surface.cppm")
 if(CLAFI_PLATFORM STREQUAL "wayland")
     clafi_application(SeeDocsCli "Tools/SeeDocs")
+else()
+    target_link_libraries(SeeDocsCli PRIVATE ClaFi)
+    # Module initializers bring in UI objects. Discard unused functions that call the platform.
+    target_link_options(SeeDocsCli PRIVATE "LINKER:--gc-sections")
 endif()
-target_link_libraries(SeeDocsCli PRIVATE ClaFi)
-target_compile_options(SeeDocsCli PRIVATE ${clafi_compile_options})

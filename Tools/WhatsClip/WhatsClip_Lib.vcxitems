@@ -10,7 +10,7 @@
     <ProjectCapability Include="SourceItemsFromImports" />
   </ItemGroup>
   <!--
-    Import these items alongside ClaFi.vcxitems and supply a platform entry point.
+    Import these items alongside ClaFi.Bricks.targets and supply a platform entry point.
     Pass the encoding and language pick lists to createDialog<ClaFi::Tools::WhatsClip::MainForm>,
     set the form's config name, and call execute on the form.
     See WhatsClip_Win32.cpp and WhatsClip_Wayland.cpp for the entry points shipped with the viewer.

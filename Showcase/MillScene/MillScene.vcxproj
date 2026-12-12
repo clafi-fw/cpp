@@ -53,10 +53,8 @@
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\..\Visual Studio Shared Items\ClaFi.Bricks.targets" />
   <ImportGroup Label="ExtensionSettings">
-  </ImportGroup>
-  <ImportGroup Label="Shared">
-    <Import Project="..\..\Visual Studio Shared Items\ClaFi.vcxitems" Label="Shared" />
   </ImportGroup>
   <ImportGroup Label="PropertySheets">
     <Import Project="..\..\Visual Studio Shared Items\ClaFi.AppVersion.props" />
@@ -78,7 +76,7 @@
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <SDLCheck>false</SDLCheck>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_ITERATOR_DEBUG_LEVEL=2;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -87,13 +85,11 @@
       <TranslateIncludes>false</TranslateIncludes>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <TreatWarningAsError>false</TreatWarningAsError>
       <AdditionalOptions>/w14242 /w14254 /w14263 /w14265 /w14287 /w14296 /w14311 /w14545 /w14546 /w14547 /w14549 /w14555 /w14619 /w14640 /w14826 /w14905 /w14906 /w14928 /bigobj %(AdditionalOptions)</AdditionalOptions>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <SmallerTypeCheck>false</SmallerTypeCheck>
-      <BuildStlModules>true</BuildStlModules>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -109,7 +105,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>false</SDLCheck>
-      <PreprocessorDefinitions>WIN32;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -117,13 +113,10 @@
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <TranslateIncludes>false</TranslateIncludes>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <TreatWarningAsError>false</TreatWarningAsError>
       <AdditionalOptions>/w14242 /w14254 /w14263 /w14265 /w14287 /w14296 /w14311 /w14545 /w14546 /w14547 /w14549 /w14555 /w14619 /w14640 /w14826 /w14905 /w14906 /w14928 /bigobj %(AdditionalOptions)</AdditionalOptions>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
-      <BuildStlModules>true</BuildStlModules>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -137,7 +130,6 @@
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <SDLCheck>false</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_ITERATOR_DEBUG_LEVEL=2;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -146,13 +138,11 @@
       <TranslateIncludes>false</TranslateIncludes>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <TreatWarningAsError>false</TreatWarningAsError>
       <AdditionalOptions>/w14242 /w14254 /w14263 /w14265 /w14287 /w14296 /w14311 /w14545 /w14546 /w14547 /w14549 /w14555 /w14619 /w14640 /w14826 /w14905 /w14906 /w14928 /bigobj %(AdditionalOptions)</AdditionalOptions>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <SmallerTypeCheck>false</SmallerTypeCheck>
-      <BuildStlModules>true</BuildStlModules>
       <DebugInformationFormat>OldStyle</DebugInformationFormat>
     </ClCompile>
     <Link>
@@ -169,7 +159,6 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>false</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -177,13 +166,10 @@
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <TranslateIncludes>false</TranslateIncludes>
       <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <RuntimeTypeInfo>false</RuntimeTypeInfo>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <TreatWarningAsError>false</TreatWarningAsError>
       <AdditionalOptions>/w14242 /w14254 /w14263 /w14265 /w14287 /w14296 /w14311 /w14545 /w14546 /w14547 /w14549 /w14555 /w14619 /w14640 /w14826 /w14905 /w14906 /w14928 /bigobj %(AdditionalOptions)</AdditionalOptions>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
-      <BuildStlModules>true</BuildStlModules>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -214,392 +200,6 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="MillScene.rc" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Update="..\..\Source\Application\Application.ThemesManager.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Application\Application.ThemesManager_Serializers.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.AppButton.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.Button.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.CheckBox.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.CodeBox.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.ColorSlider.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.ComboBox.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.Divider.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.Expander.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.DialogTitle.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.HexView.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.InPlaceEdit.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.Label.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.LabeledDivider.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.PageControl.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.Panel.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.PictureView.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.RadioButton.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.ScrollBar.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.ScrollBox.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.Slider.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.Spacer.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.SplitButton.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.Stack.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.StackView.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.TabbedBox.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.TabStrip.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.TextBox.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.TextItems.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Diagnostic\Diagnostic.Log.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Dom\Formats\Formats_ClaFi.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Dom\Formats\Formats_Json.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Dom\Formats\Formats_Xml.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Platform\Windows_Facade.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine-Core.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine-Defaults.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine-Section.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine-Sequence.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine-Serialization.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine-Value.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine_Document.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine_Dt.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Dom\DomEngine_Rt_Facade.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Controls.DialogTitle.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Y-Base\WithEditMode.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Controls\Y-Base\WithTextLayout.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.BrowseBackIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.BrowseForwardIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.BrowseUpIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.ChannelTile.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.CheckMark.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.Chevron.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.ColorChannelSweep.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.CopyIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.CutIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.DeleteIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.DialogIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.DoorIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.DotMark.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.ErrorIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.ExpanderMark.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.Eye.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.FolderIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.GaugeIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.GearIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.Gears.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.HomeIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.HueIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.InformationIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.LightnessIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.Magnifier.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.MessageBadge.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.MessageIcons.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.MoonIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.OjIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.OkIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.OpenChevron.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.OpenInExplorerIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.PasteIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.PlusMark.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.PropertiesIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.QuestionIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.RedoIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.RefreshIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.RenameIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.ResetIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.RestartIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.RowIcons.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.SaturationIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.SaveIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.ScrollMark.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.SelectAllIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.SideBar.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.SlidersIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.SunIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.SunMoonIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.UndoIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.WarningIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.WipeIcon.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Icons\Icons.XMark.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\PathArt\Themes\PathArt.Themes.FreshMorning.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\PathArt\Themes\PathArt.Themes.Steampunk.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Foundation\Foundation-WithTextLayout.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\Foundation\WithTextLayout.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\StdLib.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Animation.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.CommandRun.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Csv.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.DirWatch.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Dt.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Events.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.InkWell.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Props.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.RingBuffer.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Scaler.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Serialization.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.StepHistory.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.UiTimer.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.UiTypes-Color.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.UiTypes-Keys.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.UiTypes-Point.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.UiTypes-Rect.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.UiTypes-TextTypes.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.UiTypes.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Url.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.Utils.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
-    <ClCompile Update="..\..\Source\Y-Core\System\System.WebFetch.cppm">
-      <FileType>Document</FileType>
-    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

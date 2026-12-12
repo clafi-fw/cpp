@@ -1406,20 +1406,18 @@ A project reading any C++ and Delphi has those checked alone.
 
 ## Building
 
-`SeeDocs.sln` builds both programs with Visual Studio against the shared items:
+Visual Studio builds both programs in `SeeDocs.sln`.
 
-- `SeeDocs`, the window
-- `SeeDocsCli`, the scanner
+- `SeeDocs`, the window, links ClaFi and ClaFiGrids.
+- `SeeDocsCli`, the scanner, links ClaFi.
 
 They share the Surface, Reading, Scanner, PascalReader, Database, Project, Notes and Pages modules
 under `Src/`. The window's own modules stand under `Src/Ui/`, and the Edits and Search modules
 beside the shared ones.
 
 The CMake target `SeeDocs` builds the window on Wayland, beside the other applications. The CMake
-target `SeeDocsCli` builds the scanner on Linux, with or without a platform layer. The Dom, the
-Syntax lexer and the text file reader reach no further down than `UiTypes`, so a `check` runs
-wherever the tree is checked out. Set `project_folder` to the ClaFi SeeDocs project folder
-before running the check.
+target `SeeDocsCli` builds the scanner on Linux, with or without a platform layer. Set
+`project_folder` to the ClaFi SeeDocs project folder before running the check.
 
 ```
 cmake -S . -B build -G Ninja -DCLAFI_PLATFORM=none \

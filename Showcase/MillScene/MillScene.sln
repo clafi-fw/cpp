@@ -7,7 +7,9 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MillScene", "MillScene.vcxp
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MillSceneCli", "MillSceneCli.vcxproj", "{734E1DC2-46A4-41F9-814B-9746B9E5B04B}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi", "..\..\Visual Studio Shared Items\ClaFi.vcxitems", "{6954ED2F-785A-436B-90A8-65188080FDB3}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi", "..\..\Visual Studio Shared Items\ClaFi.vcxproj", "{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi Sources", "..\..\Visual Studio Shared Items\ClaFi.vcxitems", "{78FE27B6-0279-4412-8B4B-A8D197604250}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -33,6 +35,14 @@ Global
 		{734E1DC2-46A4-41F9-814B-9746B9E5B04B}.Release|x64.Build.0 = Release|x64
 		{734E1DC2-46A4-41F9-814B-9746B9E5B04B}.Release|x86.ActiveCfg = Release|Win32
 		{734E1DC2-46A4-41F9-814B-9746B9E5B04B}.Release|x86.Build.0 = Release|Win32
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Debug|x64.ActiveCfg = Debug|x64
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Debug|x64.Build.0 = Debug|x64
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Debug|x86.ActiveCfg = Debug|Win32
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Debug|x86.Build.0 = Debug|Win32
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x64.ActiveCfg = Release|x64
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x64.Build.0 = Release|x64
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x86.ActiveCfg = Release|Win32
+        {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x86.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -41,8 +51,7 @@ Global
 		SolutionGuid = {5A3E9C21-8D46-4B72-A1F8-6C90D2537E14}
 	EndGlobalSection
 	GlobalSection(SharedMSBuildProjectFiles) = preSolution
-		..\..\Visual Studio Shared Items\ClaFi.vcxitems*{6954ed2f-785a-436b-90a8-65188080fdb3}*SharedItemsImports = 9
-		..\..\Visual Studio Shared Items\ClaFi.vcxitems*{2f6a1d8b-4c93-4e17-9b5a-7d0c3e81a462}*SharedItemsImports = 4
-		..\..\Visual Studio Shared Items\ClaFi.vcxitems*{734e1dc2-46a4-41f9-814b-9746b9e5b04b}*SharedItemsImports = 4
+        ..\..\Visual Studio Shared Items\ClaFi.vcxitems*{78fe27b6-0279-4412-8b4b-a8d197604250}*SharedItemsImports = 9
+        ..\..\Visual Studio Shared Items\ClaFi.vcxitems*{26abc2f4-761c-46ae-bbf3-f546c19e5d45}*SharedItemsImports = 4
 	EndGlobalSection
 EndGlobal
