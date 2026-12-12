@@ -109,9 +109,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\ClaFi_Facade.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Bricks.cpp">
-      <Filter>Application</Filter>
-    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.AppMenu.cpp">
       <Filter>Application</Filter>
     </ClCompile>
@@ -351,111 +348,6 @@
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Documents\\Documents_Facade.cppm">
       <Filter>Controls\Documents</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Cell.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Columns.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Columns.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Descriptor.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Descriptor.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Facade.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Grid.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Grid.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-GridBase.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-GridBase.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-GridHeader.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-GridHeader.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Row.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-Row.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowBase.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowBase.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowContainer.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowContainer.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowDivider.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowDivider.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowExpander.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowExpander.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowGroup.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowGroup.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowGroupBase.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowGroupBase.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowNewItem.cpp">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-RowNewItem.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids-SubGrid.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Grids\Grids_Dt.cppm">
-      <Filter>Controls\Grids</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.Benchmark.cppm">
-      <Filter>Diagnostic</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.FpsChart.cppm">
-      <Filter>Diagnostic</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.FpsPage.cpp">
-      <Filter>Diagnostic</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.FpsPage.cppm">
-      <Filter>Diagnostic</Filter>
-    </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.Log.cpp">
-      <Filter>Diagnostic</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Diagnostic\Diagnostic.Log.Switch.cpp">
       <Filter>Diagnostic</Filter>
