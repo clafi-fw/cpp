@@ -1336,6 +1336,13 @@ namespace ClaFi
         };
     }
 
+    TextRange TextLayout::paragraphRange(const std::size_t index)
+    {
+        ensureLayout();
+        const ParagraphLayoutState& paragraph = m_paragraphs.at(index);
+        return { paragraph.textStart, paragraph.textLength };
+    }
+
     CaretHit TextLayout::posOnNextRow(CaretHit caretHit, ScrollDirection dir, std::optional<float> targetX)
     {
         FloatRect cRect = getCaretRect(caretHit);

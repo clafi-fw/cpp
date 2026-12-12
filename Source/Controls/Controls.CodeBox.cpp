@@ -1,9 +1,8 @@
 module ClaFi.Controls.CodeBox;
 
 import ClaFi.Controls.DropList;
-import ClaFi.Controls.Menu;
+import ClaFi.Controls.FoldingTextBox;
 import ClaFi.Controls.TextBox;
-import ClaFi.Icons.Chevron;
 
 import ClaFi.StdActions;
 
@@ -25,7 +24,6 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.Props;
-import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -251,11 +249,6 @@ namespace ClaFi::Controls
         return result;
     }
 
-    CursorShape CodeBox::cursor() const
-    {
-        return m_pointerInGutter ? CursorShape::Arrow : TextBox::cursor();
-    }
-
     Syntax::IndentUnit CodeBox::indentUnitInUse() const
     {
         return m_detectedIndent.value_or(m_indentUnit);
@@ -311,33 +304,9 @@ namespace ClaFi::Controls
         const std::size_t lastEditedLine = m_lines.lineAt(edit->replacedRange.end());
         const std::size_t oldLineCount = m_lines.lineCount();
         m_lines.applyEdit(text.plainText(), *edit);
-        if (m_collapsedBlocks.empty())
-            return;
-
-        // An edit that touches a collapsed block opens it. Later blocks move with their lines.
-        std::erase_if(m_collapsedBlocks, [&](const Syntax::SourceBlock& block){
-            return firstEditedLine <= block.closer && lastEditedLine >= block.opener;
-        });
         const std::ptrdiff_t lineDelta = static_cast<std::ptrdiff_t>(m_lines.lineCount())
             - static_cast<std::ptrdiff_t>(oldLineCount);
-        for (Syntax::SourceBlock& block : m_collapsedBlocks)
-        {
-            if (block.opener > lastEditedLine)
-            {
-                block.opener = static_cast<std::size_t>(
-                    static_cast<std::ptrdiff_t>(block.opener) + lineDelta);
-                block.closer = static_cast<std::size_t>(
-                    static_cast<std::ptrdiff_t>(block.closer) + lineDelta);
-            }
-        }
-
-        updateBlocks(text.plainText());
-        std::erase_if(m_collapsedBlocks, [&](const Syntax::SourceBlock& block){
-            const auto first = std::ranges::lower_bound(m_blocks, block.opener, {},
-                &Syntax::SourceBlock::opener);
-            return first == m_blocks.end() || *first != block;
-        });
-        updateHiddenLines();
+        adjustFoldsForEdit(firstEditedLine, lastEditedLine, lineDelta);
     }
 
     void CodeBox::textEdited()
@@ -355,8 +324,7 @@ namespace ClaFi::Controls
 
     void CodeBox::caretMoved()
     {
-        revealCaretBlock();
-        TextBox::caretMoved();
+        FoldingTextBox::caretMoved();
         m_tabLeaves = false;
         // The focus arriving or leaving is a caret move, and it changes what Reindent is about.
         StdActions::reindent.invalidateState();
@@ -372,61 +340,6 @@ namespace ClaFi::Controls
             else
                 hideParameterTooltip();
         }
-    }
-
-    void CodeBox::mouseMove(MouseMoveEvent& event)
-    {
-        m_pointerInGutter = gutterBounds().contains(event.posOnForm);
-        TextBox::mouseMove(event);
-    }
-
-    void CodeBox::hoverLeave()
-    {
-        m_pointerInGutter = false;
-        TextBox::hoverLeave();
-    }
-
-    void CodeBox::nestedPressDown(PressDownEvent& event)
-    {
-        m_gutterPressed = gutterBounds().contains(event.clickPos());
-        if (!m_gutterPressed)
-        {
-            TextBox::nestedPressDown(event);
-            return;
-        }
-
-        event.stopPropagation();
-        if (const Syntax::SourceBlock* block = blockAtGutterPoint(event.clickPos()))
-            toggleBlock(*block);
-    }
-
-    void CodeBox::nestedPressUp(PressUpEvent& event)
-    {
-        if (!std::exchange(m_gutterPressed, false))
-            return;
-
-        event.handled.preventClick = true;
-        event.scrollIntoView = false;
-    }
-
-    void CodeBox::doubleClick(DoubleClickEvent& event)
-    {
-        if (!m_pointerInGutter)
-            TextBox::doubleClick(event);
-    }
-
-    void CodeBox::tripleClick(TripleClickEvent& event)
-    {
-        if (!m_pointerInGutter)
-            TextBox::tripleClick(event);
-    }
-
-    void CodeBox::nestedDrag(DragEvent& event)
-    {
-        if (m_gutterPressed)
-            event.stopPropagation();
-        else
-            TextBox::nestedDrag(event);
     }
 
     void CodeBox::nestedKeyDown(KeyDownEvent& event)
@@ -597,33 +510,6 @@ namespace ClaFi::Controls
         applyIndentEdit(Syntax::pasteEdit(lines, pasted, indentUnitInUse()), EditKind::Automatic);
     }
 
-    void CodeBox::nestedContextPopup(ContextPopupEvent& event)
-    {
-        if (!event.mousePos || !gutterBounds().contains(*event.mousePos))
-        {
-            TextBox::nestedContextPopup(event);
-            return;
-        }
-
-        Control::nestedContextPopup(event);
-        if (event.propagationStopped())
-            return;
-
-        const std::optional<std::size_t> line = lineAtGutterPoint(*event.mousePos, false);
-        ActionList actions{ &m_expandAll, &m_collapseAll, &m_collapseOthers };
-        AdjustContextPopupEvent adjustEvent{ *this, event.form, actions, event.mousePos };
-        TextBox::adjustContextPopup(adjustEvent);
-        event.stopPropagation();
-        if (adjustEvent.propagationStopped() || actions.empty())
-            return;
-
-        m_gutterMenuLine = line;
-        Menu menu{ *this };
-        menu.addActions(actions);
-        menu.execute();
-        m_gutterMenuLine.reset();
-    }
-
     void CodeBox::adjustContextPopup(AdjustContextPopupEvent& event)
     {
         if (readOnly() == ReadOnly::No)
@@ -636,56 +522,116 @@ namespace ClaFi::Controls
         TextBox::adjustContextPopup(event);
     }
 
-    FloatRect CodeBox::scrollHotspot() const
+    const FoldBlocks& CodeBox::foldBlocks() const
     {
-        FloatRect hotspot = TextBox::scrollHotspot();
-        if (editProps() && editProps()->selRange.start != k_maxSize)
-            hotspot.left -= scaler().scale(k_gutterWidth);
-        return hotspot;
+        if (m_blocksStale)
+        {
+            const Syntax::IndentLines lines{ m_lines, text().plainText() };
+            m_blocks = Syntax::sourceBlocks(m_lines.language(), lines);
+            m_blocksStale = false;
+        }
+        return m_blocks;
     }
 
-    void CodeBox::adjustTextRect(AdjustTextRectEvent& event) const
+    void CodeBox::paintBehindText(PaintEvent& event, TextLayout& layout, const FloatPoint origin)
     {
-        event.textBounds.left = std::min(event.textBounds.right,
-            event.textBounds.left + event.scale(k_gutterWidth));
-        if (!wordWrap() && !m_collapsedBlocks.empty())
+        if (m_indentGuides == IndentGuides::No || foldBlocks().empty())
         {
-            event.textBounds.right = std::max(event.textBounds.left,
-                event.textBounds.right - event.scale(k_foldEllipsisWidth));
+            return;
+        }
+        const std::wstring_view plain = text().plainText();
+        const Syntax::IndentLines lines{ m_lines, plain };
+
+        // The lines in view, by where the viewport's top and bottom fall in the text.
+        const FloatRect view = event.viewport();
+        const std::size_t firstShown =
+            m_lines.lineAt(layout.caretPos({ 0.0f, view.top - origin.y }).pos);
+        const std::size_t lastShown =
+            m_lines.lineAt(layout.caretPos({ 0.0f, view.bottom - origin.y }).pos);
+
+        // The caret's block: of the blocks whose opener and closer lie either side of its line,
+        // the last to open, since the blocks stand in the order they open.
+        std::size_t caretBlock = m_blocks.size();
+        const EditProps* edit = editProps();
+        if (edit && edit->selRange.start != k_maxSize)
+        {
+            const std::size_t caretLine =
+                m_lines.lineAt(std::min(edit->caretPos(), plain.size()));
+            for (std::size_t index = 0; index != m_blocks.size(); ++index)
+            {
+                const Syntax::SourceBlock& block = m_blocks[index];
+                if (block.opener < caretLine && caretLine < block.closer)
+                {
+                    caretBlock = index;
+                }
+            }
+        }
+
+        // A guide is one device pixel wide, at the middle of its pixel column, which is where a
+        // stroke that wide lands whole. The caret's block stands a grade over the rest.
+        const Color guideInk = event.textRgb(InkGrade::Faint);
+        const Color caretGuideInk = event.textRgb(InkGrade::Subtle);
+        Graphics::Canvas& canvas = event.canvas();
+        for (std::size_t index = 0; index != m_blocks.size(); ++index)
+        {
+            const Syntax::SourceBlock& block = m_blocks[index];
+            if (block.closer <= firstShown || block.opener >= lastShown
+                || isLineHidden(block.opener) || isLineHidden(block.closer))
+            {
+                continue;
+            }
+
+            // At the opener line's first character, over the lines between the opener and the
+            // closer that are blank or start right of it - not a middle word standing at the
+            // block's own column, a private or an except.
+            const std::wstring_view openerText = lines.text(block.opener);
+            const std::size_t column = Syntax::indentColumns(openerText);
+            const CaretHit openerHit = {
+                m_lines.lineStart(block.opener) + Syntax::leadingBlanks(openerText),
+                false,
+            };
+            const float x = std::floor(origin.x + layout.getCaretRect(openerHit).left) + 0.5f;
+            const Color& ink = index == caretBlock ? caretGuideInk : guideInk;
+            const auto crosses = [&](const std::size_t line){
+                const std::wstring_view lineText = lines.text(line);
+                return Syntax::leadingBlanks(lineText) == lineText.size()
+                    || Syntax::indentColumns(lineText) > column;
+            };
+
+            std::size_t line = std::max(block.opener + 1, firstShown);
+            const std::size_t end = std::min(block.closer, lastShown + 1);
+            while (line < end)
+            {
+                if (!crosses(line))
+                {
+                    ++line;
+                    continue;
+                }
+                const std::size_t runFirst = line;
+                while (line < end && crosses(line))
+                {
+                    ++line;
+                }
+                const std::size_t runLast = line - 1;
+                const CaretHit firstHit = { m_lines.lineStart(runFirst), false };
+                const CaretHit lastHit = { m_lines.lineStart(runLast), false };
+                const FloatPoint top = {
+                    x,
+                    std::round(origin.y + layout.getCaretRect(firstHit).top),
+                };
+                const FloatPoint bottom = {
+                    x,
+                    std::round(origin.y + layout.getCaretRect(lastHit).bottom),
+                };
+                canvas.drawLine(top, bottom, ink, 1.0f);
+            }
         }
     }
 
-    ScaledSize CodeBox::measureText(AlignEvent& event, ScaledSize maxDimensions, const Text& text)
+    void CodeBox::foldsChanged()
     {
-        const float gutterWidth = event.scale(k_gutterWidth);
-        maxDimensions.x = std::max(0.0f, maxDimensions.x - gutterWidth);
-        ScaledSize size = TextBox::measureText(event, maxDimensions, text);
-        size.x += gutterWidth;
-        if (!wordWrap() && !m_collapsedBlocks.empty())
-            size.x += event.scale(k_foldEllipsisWidth);
-        return size;
-    }
-
-    DrawTextResult CodeBox::drawText(PaintEvent& event, const FloatRect& textBounds,
-        const Text& text)
-    {
-        TextLayout& layout = syncedLayout(event.formContext(), textBounds, text);
-        const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(),
-            textAnchor());
-        const FloatRect gutter = gutterBounds();
-        updateBlocks(this->text().plainText());
-        paintGutter(event, layout, origin, gutter);
-
-        FloatRect textViewport = event.viewport();
-        textViewport.left = std::min(textViewport.right, std::max(textViewport.left, gutter.right));
-        Graphics::Canvas& canvas = event.canvas();
-        canvas.pushClip(textViewport);
-        if (m_indentGuides == IndentGuides::Yes)
-            paintIndentGuides(event, layout, origin);
-        const DrawTextResult result = TextBox::drawText(event, textBounds, text);
-        paintFoldEllipses(event, layout, origin);
-        canvas.popClip();
-        return result;
+        hideCompletion();
+        hideParameterTooltip();
     }
 
     void CodeBox::readWhole(const std::wstring_view text) const
@@ -693,9 +639,7 @@ namespace ClaFi::Controls
         m_completionRowsStale = true;
         m_declarationsStale = true;
         m_blocksStale = true;
-        m_collapsedBlocks.clear();
-        if (!m_hiddenLines.empty())
-            updateHiddenLines();
+        resetFolds();
         m_detectedIndent.reset();
         if (m_detectIndent == DetectIndent::Yes)
             m_detectedIndent = Syntax::detectIndentUnit(text);
@@ -1238,34 +1182,12 @@ namespace ClaFi::Controls
             if (&event.action == &StdActions::toggleComment)
                 event.claim({ .enabled = readOnly() == ReadOnly::No
                     && !lineCommentMarker().empty() });
-            if (&event.action == &m_expandAll)
-                event.claim({ .enabled = !m_collapsedBlocks.empty() });
-            if (&event.action == &m_collapseAll)
-            {
-                const bool hasExpandedBlock = std::ranges::any_of(m_blocks,
-                    [this](const Syntax::SourceBlock& block){
-                        return !std::ranges::binary_search(m_collapsedBlocks, block.opener, {},
-                            &Syntax::SourceBlock::opener);
-                    });
-                event.claim({ .enabled = hasExpandedBlock });
-            }
-            if (&event.action == &m_collapseOthers)
-                event.claim({ .enabled = m_gutterMenuLine.has_value() && !m_blocks.empty() });
         });
         onActionClick([this](ActionClickEvent& event){
             if (&event.action == &StdActions::reindent)
                 reindentLines();
             if (&event.action == &StdActions::toggleComment)
                 toggleComment();
-            if (&event.action == &m_expandAll)
-            {
-                m_collapsedBlocks.clear();
-                applyFoldChange();
-            }
-            if (&event.action == &m_collapseAll)
-                collapseBlocks(std::nullopt);
-            if (&event.action == &m_collapseOthers && m_gutterMenuLine.has_value())
-                collapseBlocks(m_gutterMenuLine);
         });
     }
 
@@ -1473,323 +1395,5 @@ namespace ClaFi::Controls
         Syntax::IndentLines lines = sourceLines();
         applyIndentEdit(Syntax::breakEdit(lines, line.index, indentUnitInUse()),
             EditKind::Automatic);
-    }
-
-    void CodeBox::paintIndentGuides(PaintEvent& event, TextLayout& layout, const FloatPoint origin)
-    {
-        // Synced ahead of this, so the line states stand beside the text as it is.
-        const std::wstring_view plain = this->text().plainText();
-        if (plain.empty())
-            return;
-        const Syntax::IndentLines lines{ m_lines, plain };
-        if (m_blocks.empty())
-            return;
-
-        // The lines in view, by where the viewport's top and bottom fall in the text.
-        const FloatRect view = event.viewport();
-        const std::size_t firstShown =
-            m_lines.lineAt(layout.caretPos({ 0.0f, view.top - origin.y }).pos);
-        const std::size_t lastShown =
-            m_lines.lineAt(layout.caretPos({ 0.0f, view.bottom - origin.y }).pos);
-
-        // The caret's block: of the blocks whose opener and closer lie either side of its line,
-        // the last to open, since the blocks stand in the order they open.
-        std::size_t caretBlock = m_blocks.size();
-        const EditProps* edit = editProps();
-        if (edit && edit->selRange.start != k_maxSize)
-        {
-            const std::size_t caretLine =
-                m_lines.lineAt(std::min(edit->caretPos(), plain.size()));
-            for (std::size_t index = 0; index != m_blocks.size(); ++index)
-            {
-                const Syntax::SourceBlock& block = m_blocks[index];
-                if (block.opener < caretLine && caretLine < block.closer)
-                    caretBlock = index;
-            }
-        }
-
-        // A guide is one device pixel wide, at the middle of its pixel column, which is where a
-        // stroke that wide lands whole. The caret's block stands a grade over the rest.
-        const Color guideInk = event.textRgb(InkGrade::Faint);
-        const Color caretGuideInk = event.textRgb(InkGrade::Subtle);
-        Graphics::Canvas& canvas = event.canvas();
-        for (std::size_t index = 0; index != m_blocks.size(); ++index)
-        {
-            const Syntax::SourceBlock& block = m_blocks[index];
-            if (block.closer <= firstShown || block.opener >= lastShown
-                || isLineHidden(block.opener) || isLineHidden(block.closer))
-                continue;
-
-            // At the opener line's first character, over the lines between the opener and the
-            // closer that are blank or start right of it - not a middle word standing at the
-            // block's own column, a private or an except.
-            const std::wstring_view openerText = lines.text(block.opener);
-            const std::size_t column = Syntax::indentColumns(openerText);
-            const CaretHit openerHit = {
-                m_lines.lineStart(block.opener) + Syntax::leadingBlanks(openerText),
-                false,
-            };
-            const float x = std::floor(origin.x + layout.getCaretRect(openerHit).left) + 0.5f;
-            const Color& ink = index == caretBlock ? caretGuideInk : guideInk;
-            const auto crosses = [&](const std::size_t line){
-                const std::wstring_view lineText = lines.text(line);
-                return Syntax::leadingBlanks(lineText) == lineText.size()
-                    || Syntax::indentColumns(lineText) > column;
-            };
-
-            std::size_t line = std::max(block.opener + 1, firstShown);
-            const std::size_t end = std::min(block.closer, lastShown + 1);
-            while (line < end)
-            {
-                if (!crosses(line))
-                {
-                    ++line;
-                    continue;
-                }
-                const std::size_t runFirst = line;
-                while (line < end && crosses(line))
-                    ++line;
-                const std::size_t runLast = line - 1;
-                const CaretHit firstHit = { m_lines.lineStart(runFirst), false };
-                const CaretHit lastHit = { m_lines.lineStart(runLast), false };
-                const FloatPoint top = {
-                    x,
-                    std::round(origin.y + layout.getCaretRect(firstHit).top),
-                };
-                const FloatPoint bottom = {
-                    x,
-                    std::round(origin.y + layout.getCaretRect(lastHit).bottom),
-                };
-                canvas.drawLine(top, bottom, ink, 1.0f);
-            }
-        }
-    }
-
-    FloatRect CodeBox::gutterBounds() const
-    {
-        FloatRect gutter = visibleRectInForm();
-        gutter.right = std::min(gutter.right, gutter.left + scaler().scale(k_gutterWidth));
-        return gutter;
-    }
-
-    std::optional<std::size_t> CodeBox::lineAtGutterPoint(const FloatPoint point,
-        const bool firstRowOnly)
-    {
-        const FloatRect bounds = textBounds(formContext(), boundsInForm());
-        TextLayout& layout = syncedLayout(formContext(), bounds);
-        updateBlocks(text().plainText());
-        const FloatPoint origin = anchoredOrigin(bounds, layout.calculatedDimensions(),
-            textAnchor());
-        const CaretHit hit = layout.caretPos({ 0.0f, point.y - origin.y });
-        const std::size_t line = m_lines.lineAt(hit.pos);
-        const FloatRect row = layout.getCaretRect(
-            firstRowOnly ? CaretHit{ m_lines.lineStart(line), false } : hit);
-        if (point.y >= origin.y + row.top && point.y < origin.y + row.bottom)
-            return line;
-        return std::nullopt;
-    }
-
-    const Syntax::SourceBlock* CodeBox::blockAtGutterPoint(const FloatPoint point)
-    {
-        const std::optional<std::size_t> line = lineAtGutterPoint(point, true);
-        if (!line.has_value())
-            return nullptr;
-
-        const auto block = std::ranges::lower_bound(m_blocks, *line, {},
-            &Syntax::SourceBlock::opener);
-        return block != m_blocks.end() && block->opener == *line ? &*block : nullptr;
-    }
-
-    void CodeBox::paintGutter(PaintEvent& event, TextLayout& layout, const FloatPoint origin,
-        const FloatRect& gutter)
-    {
-        const FloatRect visible = FloatRect::intersection(gutter, event.viewport());
-        if (visible.width() <= 0.0f || visible.height() <= 0.0f)
-            return;
-
-        Graphics::Canvas& canvas = event.canvas();
-        canvas.pushClip(visible);
-        const Color dividerInk = event.textRgb(InkGrade::Faint);
-        const float dividerX = std::floor(gutter.right) - 0.5f;
-        canvas.drawLine({ dividerX, visible.top }, { dividerX, visible.bottom }, dividerInk, 1.0f);
-
-        const Color ink = event.textRgb(InkGrade::Muted);
-        const float centerX = gutter.center().x;
-        const std::size_t firstLine = m_lines.lineAt(
-            layout.caretPos({ 0.0f, visible.top - origin.y }).pos);
-        const std::size_t lastLine = m_lines.lineAt(
-            layout.caretPos({ 0.0f, visible.bottom - origin.y }).pos);
-        const auto first = std::ranges::lower_bound(m_blocks, firstLine, {},
-            &Syntax::SourceBlock::opener);
-        std::size_t drawnLine = k_maxSize;
-        for (auto block = first; block != m_blocks.end() && block->opener <= lastLine; ++block)
-        {
-            const std::size_t line = block->opener;
-            if (line == drawnLine || isLineHidden(line))
-                continue;
-
-            drawnLine = line;
-            const FloatRect row = layout.getCaretRect({ m_lines.lineStart(line), false });
-            const float centerY = origin.y + row.center().y;
-            const bool collapsed = std::ranges::binary_search(m_collapsedBlocks, line, {},
-                &Syntax::SourceBlock::opener);
-            ChevronPainter::draw(canvas, { centerX, centerY }, ink, collapsed ? -0.25f : 0.0f,
-                event.scaleFactor());
-        }
-        canvas.popClip();
-    }
-
-    void CodeBox::paintFoldEllipses(PaintEvent& event, TextLayout& layout,
-        const FloatPoint origin) const
-    {
-        if (m_collapsedBlocks.empty())
-            return;
-
-        Graphics::Canvas& canvas = event.canvas();
-        const FloatRect clip = canvas.clipBox();
-        const std::size_t firstLine = m_lines.lineAt(
-            layout.caretPos({ 0.0f, clip.top - origin.y }).pos);
-        const std::size_t lastLine = m_lines.lineAt(
-            layout.caretPos({ 0.0f, clip.bottom - origin.y }).pos);
-        const auto first = std::ranges::lower_bound(m_collapsedBlocks, firstLine, {},
-            &Syntax::SourceBlock::opener);
-
-        const std::wstring_view plain = text().plainText();
-        const Color ink = event.textRgb(InkGrade::Muted);
-        const float gap = event.scale(5.0f);
-        const float dotStep = event.scale(4.0f);
-        const float dotRadius = event.scaleF(1.0f);
-        for (auto block = first; block != m_collapsedBlocks.end() && block->opener <= lastLine;
-            ++block)
-        {
-            const std::size_t line = block->opener;
-            if (isLineHidden(line))
-                continue;
-
-            const std::wstring_view openingText = m_lines.lineText(plain, line);
-            const std::size_t lastCharacter = openingText.find_last_not_of(L" \t\r");
-            const std::size_t length = lastCharacter == std::wstring_view::npos
-                ? 0
-                : lastCharacter + 1;
-            const FloatRect caret = layout.getCaretRect({ m_lines.lineStart(line) + length, true });
-            FloatPoint dot = {
-                origin.x + caret.left + gap,
-                origin.y + caret.bottom - caret.height() * 0.25f,
-            };
-            for (int index = 0; index != 3; ++index)
-            {
-                canvas.fillCircle(dot, dotRadius, ink);
-                dot.x += dotStep;
-            }
-        }
-    }
-
-    void CodeBox::updateBlocks(const std::wstring_view plain) const
-    {
-        if (!m_blocksStale)
-            return;
-
-        const Syntax::IndentLines lines{ m_lines, plain };
-        m_blocks = Syntax::sourceBlocks(m_lines.language(), lines);
-        m_blocksStale = false;
-    }
-
-    void CodeBox::updateHiddenLines() const
-    {
-        m_hiddenLines.clear();
-        for (const Syntax::SourceBlock& block : m_collapsedBlocks)
-        {
-            if (!m_hiddenLines.empty() && m_hiddenLines.back().end() > block.opener)
-            {
-                TextRange& last = m_hiddenLines.back();
-                last.length = std::max(last.end(), block.closer + 1) - last.start;
-            }
-            else
-            {
-                m_hiddenLines.push_back({ block.opener + 1, block.closer - block.opener });
-            }
-        }
-        m_layout.setHiddenParagraphs(m_hiddenLines);
-    }
-
-    bool CodeBox::isLineHidden(const std::size_t line) const
-    {
-        const auto after = std::ranges::upper_bound(m_hiddenLines, line, {}, &TextRange::start);
-        return after != m_hiddenLines.begin() && line < std::prev(after)->end();
-    }
-
-    void CodeBox::toggleBlock(const Syntax::SourceBlock block)
-    {
-        const auto at = std::ranges::lower_bound(m_collapsedBlocks, block.opener, {},
-            &Syntax::SourceBlock::opener);
-        if (at != m_collapsedBlocks.end() && at->opener == block.opener)
-        {
-            m_collapsedBlocks.erase(at);
-        }
-        else
-        {
-            m_collapsedBlocks.insert(at, block);
-        }
-        applyFoldChange();
-    }
-
-    void CodeBox::collapseBlocks(const std::optional<std::size_t> lineToKeepOpen)
-    {
-        m_collapsedBlocks.clear();
-        std::size_t previousOpener = k_maxSize;
-        for (const Syntax::SourceBlock& block : m_blocks)
-        {
-            if (block.opener == previousOpener)
-                continue;
-
-            previousOpener = block.opener;
-            if (lineToKeepOpen && block.opener <= *lineToKeepOpen && *lineToKeepOpen <= block.closer)
-                continue;
-
-            m_collapsedBlocks.push_back(block);
-        }
-        applyFoldChange();
-    }
-
-    void CodeBox::applyFoldChange()
-    {
-        const EditProps* edit = editProps();
-        if (!m_collapsedBlocks.empty() && edit && edit->selRange.start != k_maxSize)
-        {
-            const std::size_t line = m_lines.lineAt(caretPos());
-            const auto block = std::ranges::find_if(m_collapsedBlocks,
-                [line](const Syntax::SourceBlock& candidate){
-                    return candidate.opener < line && line <= candidate.closer;
-                });
-            if (block != m_collapsedBlocks.end())
-            {
-                setCaretPos(m_lines.lineStart(block->opener + 1) - 1);
-                scrollIntoViewOnAlign();
-            }
-        }
-        hideCompletion();
-        hideParameterTooltip();
-        updateHiddenLines();
-        invalidateFormAlign();
-    }
-
-    void CodeBox::revealCaretBlock()
-    {
-        const EditProps* edit = editProps();
-        if (m_collapsedBlocks.empty() || !edit || edit->selRange.start == k_maxSize
-            || edit->selRange.length == k_maxSize)
-        {
-            return;
-        }
-
-        const std::size_t line = caretLineColumn().line - 1;
-        if (std::erase_if(m_collapsedBlocks, [line](const Syntax::SourceBlock& block){
-            return block.opener < line && line <= block.closer;
-        }) != 0)
-        {
-            updateHiddenLines();
-            invalidateFormAlign();
-            scrollIntoViewOnAlign();
-        }
     }
 }

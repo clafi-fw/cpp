@@ -162,7 +162,7 @@
                         </ul>
                     </li>
                     <li><a href="#search-results">Search Results</a></li>
-                    <li><a href="#codebox-folding">CodeBox Folding</a></li>
+                    <li><a href="#codebox-folding">Folding Text Blocks</a></li>
                     <li class="has-children">
                         <div class="nav-item-wrapper">
                             <a href="#links">Adding Links to Controls</a>
@@ -531,18 +531,44 @@ new rows when the search finishes. To step through the rows already on screen, r
 <code>currentListLine()</code> and pass the new row index to <code>selectListLine</code>.
 When the user opens a hit, call <code>hideList()</code>.</p>
 
-<h3 id="codebox-folding">CodeBox Folding</h3>
+<h3 id="codebox-folding">Folding Text Blocks</h3>
 
-<p>List <code>CodeEditor</code> in <code>&lt;target&gt;.bricks.txt</code> and import
+<p>Click the chevron beside a block to hide or show its contents. The opening paragraph stays
+visible. A collapsed block shows an ellipsis after the opening text when space permits.
+Search and copy include the hidden text. Moving the caret into a hidden paragraph opens
+the blocks that contain it.</p>
+
+<p>The gutter's context menu offers <strong>Expand all</strong>, <strong>Collapse all</strong>,
+and <strong>Collapse others</strong>. The last command keeps open the blocks containing the
+clicked line.</p>
+
+<p><strong>Source code.</strong> <code>CodeBox</code> takes its block boundaries from the
+language. List <code>CodeEditor</code> in <code>&lt;target&gt;.bricks.txt</code> and import
 <code>ClaFi.Controls.CodeBox</code>. This brick includes <code>Syntax</code>. For tokenization
 alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
 <code>ClaFi.Core.Syntax.Languages</code>.</p>
 
-<p><code>CodeBox</code> uses the language's block boundaries to show gutter chevrons. A collapsed
-block marks its opening line with an ellipsis and hides the lines through its closer.
-Searches and copies still use the full source. The gutter's context menu offers
-<strong>Expand all</strong>, <strong>Collapse all</strong>, and <strong>Collapse others</strong>.
-<strong>Collapse others</strong> keeps open the blocks containing the clicked line.</p>
+<p><strong>Other text.</strong> Import <code>ClaFi.Controls.FoldingTextBox</code> and
+<code>ClaFi.Core.System.UiTypes</code>. Derive your control from <code>FoldingTextBox</code>.
+The common library includes this base. The Information page uses it for the initially
+collapsed <strong>Theme compatibility</strong> list.</p>
+
+<ol>
+<li>Pass the creation parameters, a <code>GutterStyle</code> and the usual text box arguments
+to the base constructor. <code>Chevrons</code> shows the fold controls. <code>Divided</code>
+also draws a vertical rule. <code>None</code> reserves no gutter space.</li>
+<li>Override <code>foldBlocks() const</code> to return a <code>const FoldBlocks&amp;</code>.
+Each <code>FoldBlock</code> holds two zero-based paragraph indices. For example,
+<code>{ 2, 5 }</code> keeps paragraph 2 visible and hides paragraphs 3 through 5.
+Sort by <code>opener</code>, with the largest <code>closer</code> first for a shared opener.</li>
+<li>Call <code>collapseBlocks()</code> after setting the text and blocks to start folded.
+Pass a paragraph index to keep its enclosing blocks open.</li>
+</ol>
+
+<p>For editable text, update the block list in <code>textTaken</code>. Call
+<code>adjustFoldsForEdit(firstEditedLine, lastEditedLine, lineDelta)</code> with the first and
+last affected paragraph indices in the original text and the change in paragraph count.
+An edit opens the blocks it touches. Call <code>resetFolds()</code> on a whole-text replacement.</p>
 
 <h3 id="links">Adding Links to Controls</h3>
 
@@ -884,6 +910,7 @@ overrides it and reports the change instead - see <a href="#editing">Editing a l
 <tr><td><code>posOnNextRow(CaretHit, ScrollDirection, targetX)</code></td><td>The position one row up or down. <code>targetX</code> is the column a run of arrow keys is holding, so a short row passed through does not pull the caret in with it.</td></tr>
 <tr><td><code>rowStart(CaretHit)</code>, <code>rowEnd(CaretHit)</code></td><td>The two ends of the row the position stands on - where Home and End go.</td></tr>
 <tr><td><code>lineColumnAt(size_t)</code></td><td>Which line the position is on and how far into it.</td></tr>
+<tr><td><code>paragraphRange(size_t index)</code></td><td>The <code>TextRange</code> of the paragraph at the zero-based index, excluding its newline. Hidden paragraphs retain their indices.</td></tr>
 </table>
 
 <pre><code><span class="kw">struct</span> <span class="tp">TextLineColumn</span> { <span class="tp">size_t</span> line{ 1 }; <span class="tp">size_t</span> column{ 1 }; };</code></pre>

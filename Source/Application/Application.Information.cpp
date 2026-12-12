@@ -4,6 +4,7 @@ import ClaFi.App.Settings;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
+import ClaFi.Controls.FoldingTextBox;
 import ClaFi.Controls.Spacer;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
@@ -39,7 +40,8 @@ namespace ClaFi
         // What the check found.
         [[nodiscard]] Text statusText(const UpdateCheck&);
         [[nodiscard]] Text lastCheckText(const UpdateCheck&, std::chrono::sys_seconds now);
-        [[nodiscard]] Text aboutText(const AppContext&, bool showThemeCompatibility);
+        [[nodiscard]] Text aboutText(const AppContext&, AppElementNames themeRequirements,
+            FoldBlocks&);
         // Appends a plain paragraph, every web address in it made a link.
         void appendLinked(Text&, std::wstring_view paragraph);
         // The address as the page shows it - the scheme left out.
@@ -53,19 +55,40 @@ namespace ClaFi
         constexpr float k_versionGap{ 8.0f };
         constexpr MinSize k_updateControlMinSize{ 136.0f, 0.0f };
 
-        class InformationDescription : public TextBox
+        class AboutBox : public FoldingTextBox
         {
         public:
-            using TextBox::TextBox;
+            AboutBox(const CreateParams&, AppElementNames themeRequirements);
         protected:
+            [[nodiscard]] const FoldBlocks& foldBlocks() const override { return m_blocks; }
             ScaledSize calculateContent(AlignEvent&) override;
+        private:
+            FoldBlocks m_blocks{};
         };
 
-        ScaledSize InformationDescription::calculateContent(AlignEvent& event)
+        AboutBox::AboutBox(const CreateParams& params, const AppElementNames themeRequirements)
+            :
+            FoldingTextBox{
+                params,
+                themeRequirements.empty() ? GutterStyle::None : GutterStyle::Chevrons,
+                ReadOnly::Yes,
+                Padding{ 0.0f }
+            }
+        {
+            text() = aboutText(params.appContext(), themeRequirements, m_blocks);
+            if (!m_blocks.empty())
+            {
+                collapseBlocks();
+            }
+        }
+
+        ScaledSize AboutBox::calculateContent(AlignEvent& event)
         {
             const float availableWidth = textWidthLimit(event);
             if (!form().isMeasuringPlacement() && availableWidth != k_maxFloat)
-                return TextBox::calculateContent(event);
+            {
+                return FoldingTextBox::calculateContent(event);
+            }
 
             const float width = std::min(availableWidth, event.scale(k_descriptionMeasureWidth));
             ScaledSize size = measureOwnText(event, { width, event.maxContentHeight() });
@@ -91,12 +114,12 @@ namespace ClaFi
             titleText(params.appContext())
         );
         if (appContext().updateCheck().available())
+        {
             addUpdateRows(options);
-        add<InformationDescription>(
-            ReadOnly::Yes,
-            Padding{ 0.0f },
-            aboutText(params.appContext(), options.showThemeCompatibility)
-        );
+        }
+        add<AboutBox>(options.showThemeCompatibility
+            ? appContext().elements().themeRequirements()
+            : AppElementNames{});
     }
 
     void InformationPage::addUpdateRows(const InformationPageOptions& options)
@@ -240,12 +263,15 @@ namespace ClaFi
             return Text{ StyledText{ TextStyles::SubBody, L"Last checked: ", age } };
         }
 
-        Text aboutText(const AppContext& context, const bool showThemeCompatibility)
+        Text aboutText(const AppContext& context, const AppElementNames themeRequirements,
+            FoldBlocks& blocks)
         {
             Text text{};
             auto nextParagraph = [&](TextSpaceBefore spacing) -> Text& {
                 if (!text.empty())
+                {
                     text << k_endLine << spacing;
+                }
                 return text;
             };
             text << ColoredText{ InkGrade::Muted, context.publisher() };
@@ -260,16 +286,25 @@ namespace ClaFi
             for (const std::wstring& paragraph : context.information())
             {
                 if (!paragraph.empty())
+                {
                     appendLinked(nextParagraph(k_paragraphGap), paragraph);
+                }
             }
-            if (showThemeCompatibility)
+            if (!themeRequirements.empty())
             {
                 nextParagraph(k_paragraphGap) << StyledText{ TextStyles::SubHeading, L"Theme compatibility" };
-                const AppElementNames elements = context.elements().themeRequirements();
-                for (const std::wstring_view name : elements)
+                const auto paragraphIndex = [&text](){
+                    return static_cast<std::size_t>(std::ranges::count(text.plainText(), k_endLine));
+                };
+                const std::size_t opener = paragraphIndex();
+                for (const std::wstring_view name : themeRequirements)
                 {
                     nextParagraph({ 0.0f }) << name;
                 }
+                blocks.push_back({
+                    .opener = opener,
+                    .closer = paragraphIndex(),
+                });
             }
             nextParagraph(k_paragraphGap) << builtWithClaFi();
             return text;
