@@ -184,7 +184,7 @@ namespace ClaFi
         Hsl result = surfaceHsl;
         applyBandRules({ UiElement::SelectedText }, PaintChannel::Surface, result,
             RuleInputLevels{});
-        m_bakedColors->effect(UiElement::Accent).applyTo(result, 1.0f, lightness);
+        m_bakedColors->accent.applyTo(result, 1.0f, lightness);
         return disabledRgb(result.toColor());
     }
 

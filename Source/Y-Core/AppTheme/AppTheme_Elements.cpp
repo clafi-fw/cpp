@@ -11,7 +11,7 @@ namespace ClaFi
     {
         for (const UiElementDescriptor& descriptor : framework)
         {
-            declare(L"ClaFi", ElementId{ descriptor.token }, false);
+            declare(L"ClaFi", ElementId{ descriptor.token }, false, descriptor.metricsRule);
         }
         for (const ElementDeclarations& group : declarations)
         {
@@ -51,7 +51,28 @@ namespace ClaFi
         return entry->second.index;
     }
 
-    void ElementTable::declare(const std::wstring_view owner, const ElementId id, const bool local)
+    OptionalUiElement ElementTable::findStyle(const std::wstring_view name) const
+    {
+        const auto entry = m_byToken.find(name);
+        if (entry == m_byToken.end() || styleName(entry->second.index).empty())
+        {
+            return {};
+        }
+        return entry->second.index;
+    }
+
+    std::wstring_view ElementTable::styleName(const UiElement element) const
+    {
+        return m_styleNames.at(static_cast<std::size_t>(element));
+    }
+
+    ElementMetricsRule ElementTable::metricsRule(const UiElement element) const
+    {
+        return m_metricsRules.at(static_cast<std::size_t>(element));
+    }
+
+    void ElementTable::declare(const std::wstring_view owner, const ElementId id, const bool local,
+        const ElementMetricsRule metricsRule)
     {
         if (id.token.empty())
         {
@@ -66,6 +87,7 @@ namespace ClaFi
         }
         const std::wstring_view token = entry->first;
         m_styleNames.push_back(local ? std::wstring_view{} : token);
+        m_metricsRules.push_back(metricsRule);
     }
 
     void ElementTable::requireStyle(const std::wstring_view owner, const ElementId id)
@@ -75,7 +97,7 @@ namespace ClaFi
         {
             noReach(toUtf8(std::format(L"{} requires undeclared element '{}'.", owner, id.token)));
         }
-        const std::wstring_view name = m_styleNames[static_cast<std::size_t>(entry->second.index)];
+        const std::wstring_view name = styleName(entry->second.index);
         if (!name.empty()
             && std::ranges::find(m_themeRequirements, name) == m_themeRequirements.end())
         {

@@ -3,7 +3,7 @@ export module ClaFi.Application.ThemesManager_Elements;
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
-import ClaFi.Core.AppTheme_Palette;
+import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.System.UiTypes;
@@ -11,243 +11,50 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // Indexed by UiElement, so it and this table must stay in step.
-    export constexpr std::array<UiElementDescriptor, static_cast<std::size_t>(UiElement::Count)> k_uiElements{
-        // **A window root.** Menu and Tooltip are the other two, and the three carry the same
-        // pair - the surface the window is filled with and the ink everything in it starts from -
-        // and, through the Any Window set they stand over, the window's frame: the stroke around
-        // it and the shadow it casts.
-        UiElementDescriptor{
-            .name = L"Dialog",
-            .codeName = L"dialog",
-            .token = L"Dialog"
-        },
-        UiElementDescriptor{
-            .name = L"Page",
-            .codeName = L"page",
-            .token = L"Page"
-        },
-        // The open tab wears its page's surface, and its line runs the length of the page.
-        UiElementDescriptor{
-            .name = L"Tab",
-            .codeName = L"tab",
-            .token = L"Tab"
-        },
-        UiElementDescriptor{
-            .name = L"Section",
-            .codeName = L"section",
-            .token = L"Section"
-        },
-        // The strip an expander shows its title on; a grid draws a section's line from its stroke.
-        UiElementDescriptor{
-            .name = L"Section Header",
-            .codeName = L"sectionHeader",
-            .token = L"SectionHeader"
-        },
-        // A section that opens and shuts under its header, framed as a page is.
-        UiElementDescriptor{
-            .name = L"Expander",
-            .codeName = L"expander",
-            .token = L"Expander"
-        },
-        // A section holding one answer - a box, a list - at a button's corner and inset.
-        UiElementDescriptor{
-            .name = L"Field",
-            .codeName = L"field",
-            .token = L"Field"
-        },
-        // A tool bar is painted on the window's content, the same thing a section stands on.
-        UiElementDescriptor{
-            .name = L"Tool Bar",
-            .codeName = L"toolBar",
-            .token = L"ToolBar"
-        },
-        UiElementDescriptor{
-            .name = L"Dialog Title",
-            .codeName = L"dialogTitle",
-            .token = L"DialogTitle"
-        },
-        UiElementDescriptor{
-            .name = L"Menu",
-            .codeName = L"menu",
-            .token = L"Menu"
-        },
-        UiElementDescriptor{
-            .name = L"Tooltip",
-            .codeName = L"tooltip",
-            .token = L"Tooltip"
-        },
-        // The list a combo box or a drop list opens under itself: a window, surfaced as a section.
-        UiElementDescriptor{
-            .name = L"Dropdown",
-            .codeName = L"dropdown",
-            .token = L"Dropdown"
-        },
-        // Its stroke is the line a divider row of a grid carries.
-        UiElementDescriptor{
-            .name = L"Divider",
-            .codeName = L"divider",
-            .token = L"Divider"
-        },
-        // Its stroke is the grid's outer border; each row draws the lines inside with its own.
-        UiElementDescriptor{
-            .name = L"Grid",
-            .codeName = L"grid",
-            .token = L"Grid"
-        },
-        // The row of column names across the top of a grid; its stroke is the lines between them.
-        UiElementDescriptor{
-            .name = L"Grid Header",
-            .codeName = L"gridHeader",
-            .token = L"GridHeader"
-        },
-        // Every row of a grid, groups and sections included; its stroke is the lines between cells.
-        UiElementDescriptor{
-            .name = L"Grid Row",
-            .codeName = L"gridRow",
-            .token = L"GridRow"
-        },
-        // The sizes a grid lays its cells out by; the rows paint them.
-        UiElementDescriptor{
-            .name = L"Grid Cell",
-            .codeName = L"gridCell",
-            .token = L"GridCell"
-        },
-        UiElementDescriptor{
-            .name = L"Button",
-            .codeName = L"button",
-            .token = L"Button"
-        },
-        // A button whose surface arrives with the pointer: a toolbar's, a menu line, a list item.
-        UiElementDescriptor{
-            .name = L"Tool Button",
-            .codeName = L"toolButton",
-            .token = L"ToolButton"
-        },
-        // The row of a check box or a radio button: the mark and its caption, as a list lays them.
-        UiElementDescriptor{
-            .name = L"List Item",
-            .codeName = L"listItem",
-            .token = L"ListItem"
-        },
-        // A field the user types into, and the box a code view shows its lines in.
-        UiElementDescriptor{
-            .name = L"Text Box",
-            .codeName = L"textBox",
-            .token = L"TextBox"
-        },
-        // The track a value is dragged along; its band shows while the slider is in edit mode.
-        UiElementDescriptor{
-            .name = L"Slider",
-            .codeName = L"slider",
-            .token = L"Slider"
-        },
-        // The band behind selected text, and the ink drawn over it.
-        UiElementDescriptor{
-            .name = L"Selected Text",
-            .codeName = L"selectedText",
-            .token = L"SelectedText"
-        },
-        // The band behind what a search has found, started from its seed pigment's hue.
-        UiElementDescriptor{
-            .name = L"Found Text",
-            .codeName = L"foundText",
-            .token = L"FoundText"
-        },
-        // The box of a check and the ring of a radio button, with the color each takes when on.
-        UiElementDescriptor{
-            .name = L"Selection Indicator",
-            .codeName = L"selectionIndicator",
-            .token = L"SelectionIndicator"
-        },
-        // The mark of a button whose IndicatorVisibility is Hover, with nothing at rest.
-        UiElementDescriptor{
-            .name = L"Hover Indicator",
-            .codeName = L"hoverIndicator",
-            .token = L"HoverIndicator"
-        },
-        // **Two things in one effect**: the theme's own emphasis and the ring on the control the
-        // user is on. They are one color on purpose - the interface says "this one" in a single
-        // ink - so they are edited as one row.
-        UiElementDescriptor{
-            .name = L"Accent",
-            .codeName = L"accent",
-            .token = L"Accent",
-            .effect = &ThemeColors::accent
-        },
-        UiElementDescriptor{
-            .name = L"Spot",
-            .codeName = L"spot",
-            .token = L"Spot",
-            .effect = &ThemeColors::spot
-        },
-        // The bar a scroll box is moved by, and the strip the box stands its bars in.
-        UiElementDescriptor{
-            .name = L"Scroll Bar",
-            .codeName = L"scrollBar",
-            .token = L"ScrollBar"
-        },
-        UiElementDescriptor{
-            .name = L"Scroll Button",
-            .codeName = L"scrollButton",
-            .token = L"ScrollButton"
-        },
-        UiElementDescriptor{
-            .name = L"Scroll Thumb",
-            .codeName = L"scrollThumb",
-            .token = L"ScrollThumb"
-        },
-        // **A note set apart, one element for each kind of message** - a message bar, a notice, a
-        // callout in a page of prose - each started from its kind's pigment, as the sides of a Do
-        // and Don't block are - see ControlStyle seed. Its band is drawn in its stroke color.
-        UiElementDescriptor{
-            .name = L"Info Callout",
-            .codeName = L"infoCallout",
-            .token = L"InfoCallout"
-        },
-        UiElementDescriptor{
-            .name = L"Question Callout",
-            .codeName = L"questionCallout",
-            .token = L"QuestionCallout"
-        },
-        UiElementDescriptor{
-            .name = L"Warning Callout",
-            .codeName = L"warningCallout",
-            .token = L"WarningCallout"
-        },
-        UiElementDescriptor{
-            .name = L"Error Callout",
-            .codeName = L"errorCallout",
-            .token = L"ErrorCallout"
-        },
-        UiElementDescriptor{
-            .name = L"Ok Callout",
-            .codeName = L"okCallout",
-            .token = L"OkCallout"
-        },
-        UiElementDescriptor{
-            .name = L"Do",
-            .codeName = L"doSide",
-            .token = L"Do"
-        },
-        UiElementDescriptor{
-            .name = L"Don't",
-            .codeName = L"dontSide",
-            .token = L"Dont"
-        },
-        UiElementDescriptor{
-            .name = L"Code Block",
-            .codeName = L"codeBlock",
-            .token = L"CodeBlock"
-        }
+    // Framework controls use the first indices in UiElement order.
+    export constexpr std::array<UiElementDescriptor, k_uiElementCount> k_uiElements{
+        UiElementDescriptor{ L"Dialog" },
+        UiElementDescriptor{ L"Page" },
+        UiElementDescriptor{ L"Tab" },
+        UiElementDescriptor{ L"Section" },
+        UiElementDescriptor{ L"SectionHeader" },
+        UiElementDescriptor{ L"Expander" },
+        UiElementDescriptor{ L"Field" },
+        UiElementDescriptor{ L"ToolBar" },
+        UiElementDescriptor{ L"DialogTitle" },
+        UiElementDescriptor{ L"Menu" },
+        UiElementDescriptor{ L"Tooltip", ElementMetricsRule::TooltipPadding },
+        UiElementDescriptor{ L"Dropdown" },
+        UiElementDescriptor{ L"Divider" },
+        UiElementDescriptor{ L"Grid" },
+        UiElementDescriptor{ L"GridHeader" },
+        UiElementDescriptor{ L"GridRow" },
+        UiElementDescriptor{ L"GridCell" },
+        UiElementDescriptor{ L"Button" },
+        UiElementDescriptor{ L"ToolButton" },
+        UiElementDescriptor{ L"ListItem" },
+        UiElementDescriptor{ L"TextBox" },
+        UiElementDescriptor{ L"Slider" },
+        UiElementDescriptor{ L"SelectedText" },
+        UiElementDescriptor{ L"FoundText" },
+        UiElementDescriptor{ L"SelectionIndicator", ElementMetricsRule::FixedSquare },
+        UiElementDescriptor{ L"HoverIndicator", ElementMetricsRule::FixedSquare },
+        UiElementDescriptor{ L"ScrollBar" },
+        UiElementDescriptor{ L"ScrollButton", ElementMetricsRule::SquareMinimum },
+        UiElementDescriptor{ L"ScrollThumb" },
+        UiElementDescriptor{ L"InfoCallout" },
+        UiElementDescriptor{ L"QuestionCallout" },
+        UiElementDescriptor{ L"WarningCallout" },
+        UiElementDescriptor{ L"ErrorCallout" },
+        UiElementDescriptor{ L"OkCallout" },
+        UiElementDescriptor{ L"Do" },
+        UiElementDescriptor{ L"Dont" },
+        UiElementDescriptor{ L"CodeBlock" }
     };
 
-    export constexpr const UiElementDescriptor& uiElementOf(UiElement element)
-    {
-        return k_uiElements[static_cast<std::size_t>(element)];
-    }
-
     export [[nodiscard]] BakedColors bake(const AppTheme&, ColorMode, const ElementTable&);
+    export [[nodiscard]] ControlMetrics resolveControlMetrics(const ThemeStyles&,
+        std::wstring_view style, ElementMetricsRule);
     export [[nodiscard]] StyleMetrics resolveStyleMetrics(const AppTheme&, const ElementTable&);
 
     // The surface and ink a child inherits, including whether the ink already has its own hue.
@@ -265,124 +72,4 @@ namespace ClaFi
     export [[nodiscard]] Hsl restingInk(const AppTheme&, std::wstring_view style, ColorMode);
     // A style's stroke at rest, which starts at its resting surface.
     export [[nodiscard]] Hsl restingStroke(const AppTheme&, std::wstring_view style, ColorMode);
-    // The same three for an element, by the token the theme names its style with.
-    export [[nodiscard]] Hsl restingSurface(const AppTheme&, OptionalUiElement, ColorMode);
-    export [[nodiscard]] Hsl restingInk(const AppTheme&, OptionalUiElement, ColorMode);
-    export [[nodiscard]] Hsl restingStroke(const AppTheme&, OptionalUiElement, ColorMode);
-
-
-    //-------------------------------------------------------------------------
-
-
-    namespace
-    {
-        // A style's resolved rules at rest on one channel. True where one of them names a hue.
-        bool applyRestingRules(Hsl& color, const AppTheme& theme, const ColorRules& rules,
-            const PaintChannel channel, const ColorMode mode)
-        {
-            bool namesHue = false;
-            for (const ColorRule& rule : rules)
-            {
-                if (!rule.atRest() or rule.output != channel)
-                    continue;
-                rule.effect.applyTo(color, 1.0f, theme.colors, mode);
-                if (rule.effect.hue.operation() != ColorRuleHueOp::NoChange)
-                    namesHue = true;
-            }
-            return namesHue;
-        }
-
-        // The ink of the color mode before any rule: white at the dark end, black at the light
-        // one, in the hue of the bare surface - the theme's anchor.
-        [[nodiscard]] Hsl bareInk(const AppTheme& theme, const ColorMode mode)
-        {
-            return {
-                theme.colors.rootSurface(mode).hue,
-                0.0f,
-                mode == ColorMode::Dark ? 1.0f : 0.0f
-            };
-        }
-
-        // The effect an element names, where its token names one - the accent and the spot.
-        [[nodiscard]] ColorEffect ThemeColors::* effectOfToken(const std::wstring_view token)
-        {
-            for (const UiElementDescriptor& descriptor : k_uiElements)
-                if (descriptor.token == token)
-                    return descriptor.effect;
-            return nullptr;
-        }
-    }
-
-    RestingColors restingColors(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
-    {
-        StyleChain backgrounds{};
-        for (const ControlStyle* layer = theme.styles.of(style); layer; layer = theme.styles.of(layer->standsOn))
-        {
-            if (std::ranges::find(backgrounds, layer) != backgrounds.end())
-                break;
-            backgrounds.push_back(layer);
-        }
-
-        RestingColors result{ theme.colors.rootSurface(mode), bareInk(theme, mode) };
-        for (const ControlStyle* layer : backgrounds | std::views::reverse)
-        {
-            if (layer->seed)
-                result.surface.hue = theme.colors.harmony().pigmentColor(*layer->seed).hsl().hue;
-            const ColorRules rules = theme.styles.resolvedRules(layer->name);
-            applyRestingRules(result.surface, theme, rules, PaintChannel::Surface, mode);
-            // Each surface lends the ink its hue until a text rule names one.
-            if (!result.inkHueNamed)
-                result.ink.hue = result.surface.hue;
-            if (applyRestingRules(result.ink, theme, rules, PaintChannel::Text, mode))
-                result.inkHueNamed = true;
-        }
-        return result;
-    }
-
-    Hsl restingSurface(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
-    {
-        return restingColors(theme, style, mode).surface;
-    }
-
-    Hsl restingInk(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
-    {
-        return restingColors(theme, style, mode).ink;
-    }
-
-    Hsl restingStroke(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
-    {
-        Hsl result = restingSurface(theme, style, mode);
-        applyRestingRules(result, theme, theme.styles.resolvedRules(style), PaintChannel::Stroke, mode);
-        return result;
-    }
-
-    // An element naming an effect rather than a style - the accent and the spot - shows that
-    // effect over what it stands on.
-    Hsl restingSurface(const AppTheme& theme, const OptionalUiElement element, const ColorMode mode)
-    {
-        if (!element)
-            return theme.colors.rootSurface(mode);
-        const std::wstring_view token = uiElementOf(*element).token;
-        if (const ColorEffect ThemeColors::* effect = effectOfToken(token))
-        {
-            Hsl result = restingSurface(theme, uiElementOf(UiElement::Section).token, mode);
-            (theme.colors.*effect).applyTo(result, 1.0f, theme.colors, mode);
-            return result;
-        }
-        return restingSurface(theme, token, mode);
-    }
-
-    Hsl restingInk(const AppTheme& theme, const OptionalUiElement element, const ColorMode mode)
-    {
-        if (!element)
-            return bareInk(theme, mode);
-        return restingInk(theme, uiElementOf(*element).token, mode);
-    }
-
-    Hsl restingStroke(const AppTheme& theme, const OptionalUiElement element, const ColorMode mode)
-    {
-        if (!element)
-            return theme.colors.rootSurface(mode);
-        return restingStroke(theme, uiElementOf(*element).token, mode);
-    }
 }

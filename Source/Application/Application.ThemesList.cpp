@@ -33,7 +33,7 @@ namespace ClaFi
     void ThemeTile::drawIcon(DrawIconEvent& event)
     {
         drawThemeIconOnly(event.canvas(), event.iconRect(),
-            ThemeSampleColors{ theme(), colorModeOf(event.lightness()) }
+            m_iconColors.sample(colorModeOf(event.lightness()))
             );
     }
 
@@ -41,7 +41,7 @@ namespace ClaFi
     {
         const FloatRect rect = event.controlBounds();
         drawThemeBackground(event.canvas(), rect, event.scaleF(4.0f),
-            ThemeSampleColors{ theme(), colorModeOf(event.lightness()) },
+            m_iconColors.sample(colorModeOf(event.lightness())),
             event.scaledStrokeWidth(Thickness::Thin)
             );
         paintIconLayer(event);
@@ -55,7 +55,7 @@ namespace ClaFi
         DocumentTile::adjustChildPaint(event);
         if (&event.control() != indicator())
             return;
-        const ThemeSampleColors sample{ theme(), colorModeOf(event.lightness()) };
+        const ThemeSampleColors& sample = m_iconColors.sample(colorModeOf(event.lightness()));
         event.setSurfaceHsl(sample.titleHsl);
     }
 

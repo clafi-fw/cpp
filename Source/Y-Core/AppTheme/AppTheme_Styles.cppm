@@ -1,5 +1,6 @@
 export module ClaFi.Core.AppTheme_Styles;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.StdLib;
@@ -53,6 +54,7 @@ namespace ClaFi
         [[nodiscard]] const ControlMetrics& of(UiElement) const;
         [[nodiscard]] bool operator==(const StyleMetrics&) const = default;
     public:
+        const ElementTable* table{};
         ElementMetricsList elements{};
     };
 

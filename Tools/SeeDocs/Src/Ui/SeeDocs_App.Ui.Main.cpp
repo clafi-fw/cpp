@@ -14,7 +14,6 @@ import ClaFi.App.ApplicationProperties;
 import ClaFi.App.Settings;
 
 import ClaFi.App.WindowApplication;
-import ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
@@ -66,9 +65,9 @@ namespace SeeDocs_App::Ui
                 {
                     .owner = k_appName,
                     .required = {
-                        ElementId{ uiElementOf(UiElement::Do).token },
-                        ElementId{ uiElementOf(UiElement::Dont).token },
-                        ElementId{ uiElementOf(UiElement::CodeBlock).token }
+                        ElementId{ L"Do" },
+                        ElementId{ L"Dont" },
+                        ElementId{ L"CodeBlock" }
                     }
                 }
             },

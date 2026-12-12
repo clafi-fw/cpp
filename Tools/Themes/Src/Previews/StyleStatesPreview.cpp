@@ -102,7 +102,10 @@ namespace Themes_App
         const std::wstring_view background = style
             ? std::wstring_view{ style->standsOn } : std::wstring_view{};
         m_background = restingColors(theme, background, mode);
-        const ControlMetrics metrics = theme.styles.resolvedMetrics(name);
+        const ElementTable& elements = appContext().elements();
+        const OptionalUiElement element = elements.findStyle(name);
+        const ControlMetrics metrics = resolveControlMetrics(theme.styles, name,
+            element ? elements.metricsRule(*element) : ElementMetricsRule::Standard);
         if (metrics != m_sampleMetrics)
         {
             m_sampleMetrics = metrics;

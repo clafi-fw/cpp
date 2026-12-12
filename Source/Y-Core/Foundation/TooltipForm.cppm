@@ -14,7 +14,6 @@ import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
-import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
@@ -107,7 +106,6 @@ namespace ClaFi
         void setControl(Control&, const AdjustTooltipEvent&); // the answer becomes the label's text
     private:
         [[nodiscard]] Text composeText(const AdjustTooltipEvent&) const;
-        [[nodiscard]] Padding tooltipPadding() const;
     private:
         TooltipHeader m_header{};
         Text m_body{};
@@ -261,7 +259,7 @@ namespace ClaFi
         const std::size_t bodyStart = text.plainText().size() - m_body.plainText().size();
         setBalancedWrapStart(bodyStart);
         content().text() = std::move(text);
-        content().m_badgePadding = tooltipPadding();
+        content().m_badgePadding = styleMetrics(UiElement::Tooltip).padding;
         content().setPadding(hasDragPreview() ? Padding{} : content().m_badgePadding);
         content().setWordWrap(WordWrap::Yes);
         setPlacement(hasDragPreview() ? FormPlacement::DragPreview : event.placement);
@@ -293,17 +291,6 @@ namespace ClaFi
             answer << L"\n" << VSpace{ Tooltip::k_partSpacing } << L"\n" << event.text;
         }
         return answer;
-    }
-
-    // **The style's room, or the theme's default where the style states none.** A theme written
-    // before the Tooltip style stated a padding still gets a window with room in it, and one that
-    // states its own keeps it.
-    Padding TooltipForm::tooltipPadding() const
-    {
-        const ControlStyle* style = theme().styles.of(L"Tooltip");
-        if (style && style->metrics.padding)
-            return *style->metrics.padding;
-        return ThemeMetrics::TooltipPadding;
     }
 
     // OverTextForm

@@ -16,15 +16,14 @@ namespace Themes_App
 {
     using namespace ClaFi;
 
-    void FloorSlider::bind(OnGetFloorBase base)
+    void FloorSlider::setBase(const Hsl base)
     {
-        m_base = std::move(base);
+        m_base = base;
         invalidate();
     }
 
     void FloorSlider::paintSlot(PaintEvent& event, const FloatRect& slotRect, SlotSpan span)
     {
-        const Hsl base = m_base();
         Graphics::LinearGradient ramp{
             .startPoint = { slotRect.left, slotRect.centerY() },
             .endPoint = { slotRect.right, slotRect.centerY() },
@@ -35,7 +34,7 @@ namespace Themes_App
             const float position = static_cast<float>(i) / static_cast<float>(k_stopCount - 1ull);
             ramp.stops.push_back({
                 position,
-                event.applyDisabledFactor(sampleAt(span.at(position), base))
+                event.applyDisabledFactor(sampleAt(span.at(position), m_base))
             });
         }
 
@@ -47,7 +46,7 @@ namespace Themes_App
     // The thumb carries the color under it, so its hole reads as the slot showing through.
     Color FloorSlider::thumbColor(PaintEvent&, FloatPoint&)
     {
-        return sampleAt(relativePosition(), m_base());
+        return sampleAt(relativePosition(), m_base);
     }
 
     // Every floor is spelled in the same four cells, so the text measured is the text shown.

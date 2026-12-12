@@ -12,6 +12,7 @@ import Themes_App.ThemeToCppCode;
 import Themes_App.Utils;
 import Themes_App.ValueRuleControl;
 
+import ClaFi.App.ThemeIcon;
 import ClaFi.Application.ThemesManager;
 import ClaFi.Application.ThemesManager_Elements;
 
@@ -85,19 +86,24 @@ namespace Themes_App
             bool& m_flag;
         };
 
-        // What a pigment the theme states itself is used for, the second line of its name.
-        [[nodiscard]] std::wstring_view pigmentUse(const UiElement element)
+        struct PaletteRow
         {
-            switch (element)
+            std::wstring_view name{};
+            std::wstring_view use{};
+            ColorEffect ThemeColors::* effect{};
+        };
+
+        [[nodiscard]] PaletteRow paletteRow(const InkColor ink)
+        {
+            switch (ink)
             {
-                case UiElement::Accent:
-                    return L"Focus, emphasis, on state";
-                case UiElement::Spot:
-                    return L"Brand, highlights, tooltips";
+                case InkColor::Accent:
+                    return { L"Accent", L"Focus, emphasis, on state", &ThemeColors::accent };
+                case InkColor::Spot:
+                    return { L"Spot", L"Brand, highlights, tooltips", &ThemeColors::spot };
                 default:
-                    break;
+                    noReach("A palette row must name an accent or spot ink.");
             }
-            noReach("a pigment row names an element that is not a pigment");
         }
     }
 
@@ -123,6 +129,10 @@ namespace Themes_App
 
     void ThemePage::visibilityChanged()
     {
+        if (visible())
+        {
+            previewColorModeChanged();
+        }
         Base::visibilityChanged();
         // The answer is the application's, so another theme tab may have moved it while this page
         // was off screen, and the document this page holds would state the choice it was left
@@ -133,6 +143,8 @@ namespace Themes_App
 
     void ThemePage::previewColorModeChanged()
     {
+        const ElementTable& elements = appContext().elements();
+        m_darkModeFloorSlider.setBase(elementColor(elements.styleName(UiElement::Page)));
         m_pigmentGrid.invalidate();
     }
 
@@ -188,9 +200,7 @@ namespace Themes_App
         for (std::size_t i = 0; i != 3; ++i)
             editColors().paletteHues[i] = harmony.color(map[i]).hue();
 
-        invalidatePreview();
-        m_pigmentGrid.invalidate();
-        m_darkModeFloorSlider.invalidate();
+        updateSamples();
     }
 
     void ThemePage::writeOtherPigments()
@@ -206,12 +216,12 @@ namespace Themes_App
         m_otherPigmentsLabel.invalidate();
     }
 
-    Row ThemePage::pigmentRow(const UiElement element) const
+    Row ThemePage::pigmentRow(const InkColor ink) const
     {
         const Padding padding = styleMetrics(UiElement::ListItem).padding;
         const Spacing spacing = styleMetrics(UiElement::ListItem).spacing;
         return Row{
-            Tag{ element },
+            Tag{ ink },
             Cell{ Tag{ PigmentColumn::Name }, this, &ThemePage::pigmentNameCell },
             CellWith<HueRuleControl>{ Tag{ PigmentColumn::Hue }, padding, spacing,
                 VerticalAlign::Fill },
@@ -222,14 +232,13 @@ namespace Themes_App
         };
     }
 
-    // Set the way an element page sets the channel a rule writes, with the use one grade down.
     void ThemePage::pigmentNameCell(Grids::GetCellTextEvent& event) const
     {
-        const UiElement element = event.row().tag<UiElement>();
-        event.text() << StyledText{ TextStyles::SubHeading, uiElementOf(element).name } << L'\n';
+        const PaletteRow row = paletteRow(event.row().tag<InkColor>());
+        event.text() << StyledText{ TextStyles::SubHeading, row.name } << L'\n';
         event.text() << ColoredText{
             InkGrade::Muted,
-            StyledText{ TextStyles::SubBody, pigmentUse(element) }
+            StyledText{ TextStyles::SubBody, row.use }
         };
     }
 
@@ -239,30 +248,30 @@ namespace Themes_App
     void ThemePage::bindPigmentEditors()
     {
         m_pigmentGrid.forEachRow([this](Grids::Rt::RowContainer& row) {
-            const UiElement element = row.tag<UiElement>();
-            ColorEffect& rule = editColors().*uiElementOf(element).effect;
+            const InkColor ink = row.tag<InkColor>();
+            ColorEffect& rule = editColors().*paletteRow(ink).effect;
             row.controlAtColumnAs<HueRuleControl>(pigmentColumn(PigmentColumn::Hue))
                 .bind(rule.hue, editColors(), m_onPigmentChanged, false,
-                    pigmentStepName(element, L"Hue"));
+                    pigmentStepName(ink, L"Hue"));
             row.controlAtColumnAs<ValueRuleControl>(pigmentColumn(PigmentColumn::Saturation)).bind(
                 rule.saturation,
                 RuleChannel::Saturation,
-                [this, element]() {
-                    return pigmentRuleBase(element, RuleChannel::Saturation);
+                [this, ink]() {
+                    return pigmentRuleBase(ink, RuleChannel::Saturation);
                 },
                 m_onPigmentChanged,
                 ValueRuleOperations::SetOnly,
-                pigmentStepName(element, L"Saturation")
+                pigmentStepName(ink, L"Saturation")
             );
             row.controlAtColumnAs<ValueRuleControl>(pigmentColumn(PigmentColumn::Elevation)).bind(
                 rule.elevation,
                 RuleChannel::Elevation,
-                [this, element]() {
-                    return pigmentRuleBase(element, RuleChannel::Elevation);
+                [this, ink]() {
+                    return pigmentRuleBase(ink, RuleChannel::Elevation);
                 },
                 m_onPigmentChanged,
                 ValueRuleOperations::SetOnly,
-                pigmentStepName(element, L"Elevation")
+                pigmentStepName(ink, L"Elevation")
             );
         });
     }
@@ -274,11 +283,11 @@ namespace Themes_App
         return result;
     }
 
-    Text ThemePage::pigmentStepName(const UiElement element, const std::wstring_view column)
+    Text ThemePage::pigmentStepName(const InkColor ink, const std::wstring_view column)
     {
         Text result{};
         result << ColoredText{ InkWell::accentInk(), column } << L" change in ";
-        result << ColoredText{ InkWell::accentInk(), uiElementOf(element).name };
+        result << ColoredText{ InkWell::accentInk(), paletteRow(ink).name };
         return result;
     }
 
@@ -288,11 +297,11 @@ namespace Themes_App
     }
 
     // On the surface a section stands on - the surface an accent or a spot is drawn over.
-    RuleBase ThemePage::pigmentRuleBase(const UiElement element, const RuleChannel channel)
+    RuleBase ThemePage::pigmentRuleBase(const InkColor ink, const RuleChannel channel)
     {
-        const UiElementDescriptor& descriptor = uiElementOf(element);
+        const PaletteRow descriptor = paletteRow(ink);
         return ruleBaseOn(
-            elementColor(uiElementOf(UiElement::Section).token),
+            elementColor(appContext().elements().styleName(UiElement::Section)),
             editColors().*descriptor.effect,
             channel,
             previewColorMode(),
@@ -303,8 +312,7 @@ namespace Themes_App
     // Each ramp reads its rule's other channels, and the preview reads the pigment.
     void ThemePage::pigmentChanged(const EditPhase phase, const Text& what)
     {
-        m_pigmentGrid.invalidate();
-        invalidatePreview();
+        updateSamples();
         edited(phase, what);
     }
 
@@ -312,8 +320,7 @@ namespace Themes_App
     {
         editColors().darkModeFloor = m_darkModeFloorSlider.position();
         // Every swatch and every ramp that stands on a surface moves with the floor.
-        m_pigmentGrid.invalidate();
-        invalidatePreview();
+        updateSamples();
         edited(phase, m_floorStep);
     }
 
@@ -368,10 +375,17 @@ namespace Themes_App
         // built-in Dark and Light state 207 against an anchor of 210. Should the selector show no
         // map at all in that case, or should the theme carry the map it was built from rather than
         // the hues that came out of it?
-        invalidatePreview();
-        m_darkModeFloorSlider.invalidate();
+        updateSamples();
         bindPigmentEditors();
         m_designPage.rebuildRules();
+    }
+
+    void ThemePage::updateSamples()
+    {
+        const ElementTable& elements = appContext().elements();
+        m_tabIcon = ThemeIconColors{ m_editTheme, elements };
+        previewColorModeChanged();
+        invalidatePreview();
     }
 
     void ThemePage::edited(const EditPhase phase, const Text& what, const RuleSelection& at)
@@ -493,8 +507,7 @@ namespace Themes_App
         const RuleSelection& at)
     {
         // A pigment's ramps stand on a surface the rules color.
-        m_pigmentGrid.invalidate();
-        invalidatePreview();
+        updateSamples();
         edited(phase, what, at);
     }
 

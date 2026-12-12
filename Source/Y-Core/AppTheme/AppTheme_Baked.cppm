@@ -1,5 +1,6 @@
 export module ClaFi.Core.AppTheme_Baked;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.System.InkWell;
@@ -94,17 +95,16 @@ namespace ClaFi
         void bind(UiElement, const ThemeStyles&, const ThemeColors&, std::wstring_view styleName);
         [[nodiscard]] bool operator==(const BakedRules&) const = default;
     public:
+        const ElementTable* table{};
         BakedElementsRules elements{};
     };
 
-    export using BakedEffects = std::array<BakedEffect, k_uiElementCount>;
     export using PigmentHues = std::array<float, k_pigmentsCount>;
 
     // **A theme as the paint path reads it**: every element's rules, and the effects an ink names.
     export struct BakedColors
     {
     public:
-        [[nodiscard]] const BakedEffect& effect(UiElement) const;
         // Which of this theme's effects an ink names.
         [[nodiscard]] const BakedEffect& effectOf(InkColor) const;
         // A pigment's hue, at InkWell's tone for the side of the theme the painter stands on.
@@ -126,7 +126,8 @@ namespace ClaFi
         float anchorHue{};
         // Where the dark end lifts elevation 0, and what light grades stop short of.
         float darkModeFloor{};
-        BakedEffects effects{}; // an element's bare effect, where UiElementDescriptor names one
+        BakedEffect accent{};
+        BakedEffect spot{};
         // Every pigment's hue, taken off the harmony as the theme is baked, so nothing
         // downstream has a harmony to derive or a kind to read.
         PigmentHues pigmentHues{};
@@ -148,7 +149,7 @@ namespace ClaFi
     export [[nodiscard]] BakedColorRules bake(const ColorRules&, const ThemeColors&);
     // One entry per name, in the names' order - the style of that name resolved, or nothing.
     export [[nodiscard]] BakedRules bake(const ThemeStyles&, const ThemeColors&,
-        std::span<const std::wstring_view> elementNames);
+        const ElementTable&);
 
     // **Crossing a set with itself answers that set at every factor**, which is what the weighted
     // targets below are for. See AppTheme
@@ -442,7 +443,8 @@ namespace ClaFi
     {
         return a.anchorHue == b.anchorHue
             and a.darkModeFloor == b.darkModeFloor
-            and a.effects == b.effects
+            and a.accent == b.accent
+            and a.spot == b.spot
             and a.pigmentHues == b.pigmentHues
             and a.rules == b.rules;
     }
@@ -494,13 +496,14 @@ namespace ClaFi
         return result;
     }
 
-    // Element by element, so a change to one list leaves the others crossing smoothly. Two sets
-    // laid out for different applications have no half way between them.
+    // Two tables of equal length can assign different styles to the same index.
     BakedRules blend(const BakedRules& from, const BakedRules& to, float factor)
     {
-        if (from.elements.size() != to.elements.size())
+        if (from.table != to.table || from.elements.size() != to.elements.size())
+        {
             return to;
-        BakedRules result{};
+        }
+        BakedRules result{ .table = to.table };
         result.elements.reserve(to.elements.size());
         for (std::size_t i = 0; i < to.elements.size(); ++i)
         {
@@ -524,19 +527,14 @@ namespace ClaFi
 
     // BakedColors
 
-    const BakedEffect& BakedColors::effect(UiElement value) const
-    {
-        return effects[static_cast<std::size_t>(value)];
-    }
-
     const BakedEffect& BakedColors::effectOf(InkColor value) const
     {
         switch (value)
         {
             case InkColor::Accent:
-                return effect(UiElement::Accent);
+                return accent;
             case InkColor::Spot:
-                return effect(UiElement::Spot);
+                return spot;
             case InkColor::Text:
             case InkColor::Yellow:
             case InkColor::Green:
@@ -649,8 +647,8 @@ namespace ClaFi
             factor);
         result.darkModeFloor = std::lerp(from.darkModeFloor, to.darkModeFloor, factor);
 
-        for (std::size_t i = 0; i < result.effects.size(); ++i)
-            result.effects[i] = blend(from.effects[i], to.effects[i], factor);
+        result.accent = blend(from.accent, to.accent, factor);
+        result.spot = blend(from.spot, to.spot, factor);
 
         for (std::size_t i = 0; i < result.pigmentHues.size(); ++i)
             result.pigmentHues[i] = blendedHue(from.pigmentHues[i], 1.0f - factor,

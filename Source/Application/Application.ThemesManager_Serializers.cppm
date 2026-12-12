@@ -2,7 +2,6 @@ export module ClaFi.Application.ThemesManager_Serializers;
 
 export import ClaFi.Core.Dom_UiSerializers;
 
-import ClaFi.Application.ThemesManager_Elements;
 import ClaFi.App.ThemeIcon;
 
 import ClaFi.Core.AppTheme_Theme;
@@ -89,26 +88,6 @@ namespace ClaFi // AppTheme serializers
             SerializedField{ L"Saturation", &ColorEffect::saturation },
             SerializedField{ L"Elevation", &ColorEffect::elevation }
         );
-    }
-
-    // **One field at a time, because only some elements name an effect.** Each index answers with a
-    // tuple of its own, empty where the element names none, and tuple_cat joins them.
-    template <std::size_t I>
-    constexpr auto elementField()
-    {
-        if constexpr (k_uiElements[I].effect != nullptr)
-        {
-            return std::make_tuple(
-                SerializedField{ k_uiElements[I].token, k_uiElements[I].effect });
-        }
-        else
-            return std::tuple<>{};
-    }
-
-    template <std::size_t... I>
-    constexpr auto elementFields(std::index_sequence<I...>)
-    {
-        return std::tuple_cat(elementField<I>()...);
     }
 
     export constexpr auto enumNames(ColorHarmonyKind) { return k_harmonyKeys; }
@@ -210,18 +189,15 @@ namespace ClaFi // AppTheme serializers
         );
     }
 
-    // The palette is stated here and the effects come from k_uiElements, in that table's order,
-    // which is ThemeColors declaration order. Field order in a document is a reading matter - a
-    // field is found by name - so the table's order is free to be the one generated C++ needs.
-    export constexpr auto serializedFields(const ThemeColors&) {
-        return std::tuple_cat(
-            std::make_tuple(
-                SerializedField{ L"Harmony", &ThemeColors::harmonyKind },
-                SerializedField{ L"AnchorHue", &ThemeColors::anchorHue },
-                SerializedField{ L"PaletteHues", &ThemeColors::paletteHues },
-                SerializedField{ L"DarkModeFloor", &ThemeColors::darkModeFloor }
-            ),
-            elementFields(std::make_index_sequence<k_uiElements.size()>{})
+    export constexpr auto serializedFields(const ThemeColors&)
+    {
+        return std::make_tuple(
+            SerializedField{ L"Harmony", &ThemeColors::harmonyKind },
+            SerializedField{ L"AnchorHue", &ThemeColors::anchorHue },
+            SerializedField{ L"PaletteHues", &ThemeColors::paletteHues },
+            SerializedField{ L"DarkModeFloor", &ThemeColors::darkModeFloor },
+            SerializedField{ L"Accent", &ThemeColors::accent },
+            SerializedField{ L"Spot", &ThemeColors::spot }
         );
     }
 

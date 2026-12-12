@@ -741,6 +741,11 @@ these effects.</p>
 <tr><td><code>ColorRuleOp::Set</code></td><td>Sets an absolute value, read in the control's own direction.</td></tr>
 </table>
 
+<p>The <code>ColorRuleValue</code> constructor takes the value of the operation. Use
+<code>ColorRuleValue::FromNormalized(operation, position)</code> for a slider position
+or a theme file's <code>NormalizedValue</code>. The C++ exporter uses this form when
+converting to an offset and back would round the stored position.</p>
+
 <p>The hue channel has its own type because a hue is chosen from a short list rather than offset:
 <code>PaletteColor1</code>, <code>PaletteColor2</code>, <code>PaletteColor3</code>,
 <code>NoChange</code>, or <code>ExactValue</code> with a hue written into the effect.</p>
@@ -755,8 +760,13 @@ these effects.</p>
 control it applies to. <code>Set 0.0</code> produces the floor on a dark theme and white on a light
 one, which gives a mark an ink that contrasts under either mode.</p>
 
-<p><code>ThemeColors::accent</code> and <code>ThemeColors::spot</code> are bare effects: the two
-inks a theme states itself, applied wherever an ink names them. The accent also colors a mark that
+<p>The <code>Colors</code> section of a theme stores two effects, <code>Accent</code> and
+<code>Spot</code>. They belong to the palette and take no element indices. A control style
+with either name is a separate entry in <code>Styles</code>. The paint code reads the effects
+from <code>BakedColors::accent</code> and <code>BakedColors::spot</code>, or through
+<code>effectOf(InkColor)</code> for these two inks.</p>
+
+<p>The accent also colors a mark that
 indicates an on state, such as a text caret or the indicator under an open tab, through
 <code>ControlPaintContext::indicatorRgb</code>. A rule that needs the accent's color states the
 values in its own effect, as the focus ring's rules do.</p>
@@ -818,6 +828,11 @@ with the sizes that go with it, and <code>AppTheme::styles</code> is the theme's
 named as its element is spelled, for example <code>Button</code> or <code>Section</code>, and a
 style names its base. The theme defines the inheritance tree, including its roots and every
 parent link.</p>
+
+<p>The application resolves rules and sizes for the entries in its element table. The Themes
+editor keeps the full style list when saving a document or exporting a C++ module. This includes
+styles used only by other applications and any styles named by <code>base</code> or
+<code>standsOn</code>.</p>
 
 <p>The Themes editor shows this tree under <strong>Elements</strong>. Use <strong>Add root
 element</strong> on Elements or <strong>Add child element</strong> on an element. Drop on a highlighted
@@ -891,6 +906,17 @@ between applications and stays fixed when the theme changes. By default, Setting
 publisher themes that include the provided and required styles. A <code>local</code> binding,
 such as the Themes editor's style preview, gets its rules from the application and adds no
 requirement to theme files. An element without a style receives no theme rules.</p>
+
+<p>Use <code>appContext().elements().findStyle(name)</code> to look up a document style.
+It returns an empty optional for an unselected style or a local binding.
+<code>styleName(index)</code> returns the document name for an index and an empty view for a
+local binding. Use <code>indexOf(id)</code> for declared identifiers, including local ones.</p>
+
+<p>Use the same application table for <code>bake(theme, mode, elements)</code> and
+<code>resolveStyleMetrics(theme, elements)</code>. Keep the table alive while using the results.
+A theme switch applies the new sizes immediately and blends the colors at each index.
+To draw a theme icon, prepare <code>ThemeIconColors{ theme, elements }</code> when the theme
+changes and pass those colors to <code>drawThemeIcon</code>.</p>
 
 <p>A control with a rule no theme can state, such as a tab taking on the color of the page it opens,
 states rules of its own. These are baked rules, <code>BakedColorRule</code>, passed as a span that
@@ -982,7 +1008,6 @@ its parent painted.</p>
 <tr><td><code>FoundText</code></td><td><code>Section</code></td><td>The band behind a found match, seeded yellow.</td></tr>
 <tr><td><code>SelectionIndicator</code></td><td><code>Section</code></td><td>The box of a check and the ring of a radio button, with the color each takes when on.</td></tr>
 <tr><td><code>HoverIndicator</code></td><td><code>Section</code></td><td>The mark of a button whose <code>IndicatorVisibility</code> is <code>Hover</code>, with nothing at rest.</td></tr>
-<tr><td><code>Accent</code>, <code>Spot</code></td><td><code>Section</code></td><td>The two effects an ink names, <code>ThemeColors::accent</code> and <code>spot</code>.</td></tr>
 <tr><td><code>ScrollBar</code>, <code>ScrollButton</code>, <code>ScrollThumb</code></td><td><code>Section</code></td><td>A scroll bar as a whole, its buttons and its thumb.</td></tr>
 <tr><td><code>InfoCallout</code>, <code>QuestionCallout</code>, <code>WarningCallout</code>, <code>ErrorCallout</code>, <code>OkCallout</code></td><td><code>Section</code></td><td>A callout of that kind, each seeded with its pigment, over <code>AnyCallout</code>.</td></tr>
 <tr><td><code>Do</code>, <code>Dont</code></td><td><code>Section</code></td><td>The two sides of a Do and Don't block, over <code>DoDont</code>.</td></tr>

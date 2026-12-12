@@ -8,6 +8,7 @@ import ClaFi.Controls.ToolBarBox;
 
 import ClaFi.StdActions;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Styles;
@@ -76,7 +77,8 @@ namespace Themes_App
         struct Source
         {
             bool stated{};        // some style of the chain states it
-            std::size_t level{};  // which one, where stated
+            std::size_t level{};
+            std::wstring name{};
         };
         // A row of one size, known by the control the grid selects.
         struct SizeRowEntry
@@ -116,7 +118,8 @@ namespace Themes_App
         // The number a cell shows, as the chain resolves it; null for a cell holding none.
         [[nodiscard]] std::optional<float> numberOf(SizeRow, const Grids::Column&) const;
         [[nodiscard]] FloatPoint pairOf(SizeRow, const ControlMetrics&) const;
-        [[nodiscard]] Source sourceOf(SizeRow) const;
+        void resolveSizes();
+        [[nodiscard]] const Source& sourceOf(SizeRow) const;
         [[nodiscard]] static bool states(const StatedMetrics&, SizeRow);
         static void clear(StatedMetrics&, SizeRow);
         [[nodiscard]] std::wstring_view nameOf(SizeRow) const;
@@ -124,8 +127,6 @@ namespace Themes_App
         [[nodiscard]] std::optional<SizeRow> currentRow() const;
         // Whether the style's chain reaches Any Window, whose sizes a window's shadow is among.
         [[nodiscard]] bool castsShadow() const;
-        // Whether the style is square and sized by one number - an indicator, a scroll button.
-        [[nodiscard]] bool hasSingleSize() const;
         // Whether a row holds two numbers, across and down, rather than one.
         [[nodiscard]] bool isPair(SizeRow) const;
         [[nodiscard]] bool hasCell(SizeRow, const Grids::Column&) const;
@@ -133,6 +134,10 @@ namespace Themes_App
     private:
         ThemeStyles* m_styles{}; // the theme's styles, null until bound
         std::wstring m_style{}; // the name of the style the rows show
+        ElementMetricsRule m_metricsRule{};
+        bool m_singleSize{};
+        ControlMetrics m_resolved{};
+        std::array<Source, static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1> m_sources{};
         OnGetStyleName m_styleName{};
         OnMetricsChanged m_onMetricsChanged{};
         std::vector<Grids::RowBase*> m_rows{}; // every row the grid holds outright, groups too

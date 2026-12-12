@@ -15,7 +15,6 @@ import ClaFi.Browser.PageData;
 
 import ClaFi.Controls.AppButton;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Context.DrawIconEvent;
 
 import ClaFi.StdLib;
@@ -40,9 +39,7 @@ namespace Themes_App
         void drawTabIcon(BrowserTab&, DrawIconEvent&) override;
         void saveViewState(BrowserTab&) override;
     private:
-        // The theme of the page on this tab, and nothing while the tab has no page or its page is
-        // not a theme.
-        [[nodiscard]] static const AppTheme* tabTheme(const BrowserTab&);
+        [[nodiscard]] static const ThemeIconColors* openTabIcon(const BrowserTab&);
         // What an unopened tab's icon is drawn from, out of the tab's entry.
         [[nodiscard]] ThemeIconColors tabIconColors(const BrowserTab&);
     private:

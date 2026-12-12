@@ -1,7 +1,5 @@
 export module Themes_App.ThemeToCppCode;
 
-import ClaFi.Application.ThemesManager_Elements;
-
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Palette;
@@ -88,7 +86,7 @@ namespace Themes_App
         CppCodeGenerator& controlStyle(const ControlStyle&, std::size_t level);
         //
         CppCodeGenerator& colorsMemberName(std::wstring_view name);
-        void colorMember(UiElement);
+        void colorMember(std::wstring_view name, const ColorEffect&);
         void floatMember(std::wstring_view name, float value);
         void paletteMembers();
         void paletteHuesMember();

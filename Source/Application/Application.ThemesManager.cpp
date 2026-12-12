@@ -2,7 +2,6 @@ module ClaFi.Application.ThemesManager;
 
 import ClaFi.App.ApplicationProperties;
 
-import ClaFi.App.ThemeIcon;
 import ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Documents.Folder;
@@ -15,7 +14,6 @@ import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Context.AppContext;
-import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.DomEngine;
@@ -146,17 +144,6 @@ namespace ClaFi
         Dom::Value<AppTheme> themeNode{ nullptr, AppTheme{} };
         saveTheme(theme.theme(), themeNode);
         return !Dom::sameValue(themeNode, defaults);
-    }
-
-    void ThemeFolder::drawIcon(const std::wstring_view fileName, DrawIconEvent& event)
-    {
-        return;
-
-        // The list is asked for first, so that a theme file reaches themeByName even when nothing
-        // has read the directory yet.
-        static_cast<void>(userThemes());
-        if (const AppTheme* theme = themeByName(fileName))
-            drawThemeIcon(event, *theme);
     }
 
     void ThemeFolder::filesRead(const Documents::FilePaths& files)

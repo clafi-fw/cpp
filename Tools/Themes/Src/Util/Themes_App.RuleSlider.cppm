@@ -39,8 +39,6 @@ namespace Themes_App
         float lightnessFloor{};
     };
 
-    /// Asked at paint time rather than bound as a value, because every other rule in the theme
-    /// can move it - its color mode included - and the slider is not told when they do.
     export using OnGetRuleBase = std::function<RuleBase()>;
 
     /// A grid slider whose slot shows what its value will do: for each position along the slot, the
@@ -66,7 +64,7 @@ namespace Themes_App
         /// The value this slider edits, the field it drives, and where its base color comes from.
         /// Bound per row: a cell is built from a blueprint that names a column, and only the row
         /// says which rule that column stands for.
-        void bind(const ColorRuleValue&, RuleChannel, OnGetRuleBase);
+        void bind(const ColorRuleValue&, RuleChannel, const OnGetRuleBase& getBase);
     protected:
         float stepSize() override { return k_step; }
         void paintSlot(PaintEvent&, const FloatRect&, SlotSpan) override;
@@ -92,7 +90,7 @@ namespace Themes_App
         inline static constexpr float k_minShownElevationSaturation{ 0.1f };
         const ColorRuleValue* m_ruleValue{};
         RuleChannel m_channel{};
-        OnGetRuleBase m_ruleBase{};
+        std::optional<RuleBase> m_ruleBase{};
     };
 
 
@@ -106,11 +104,12 @@ namespace Themes_App
     {
     }
 
-    void RuleSlider::bind(const ColorRuleValue& ruleValue, RuleChannel channel, OnGetRuleBase ruleBase)
+    void RuleSlider::bind(const ColorRuleValue& ruleValue, const RuleChannel channel,
+        const OnGetRuleBase& getBase)
     {
         m_ruleValue = &ruleValue;
         m_channel = channel;
-        m_ruleBase = std::move(ruleBase);
+        m_ruleBase = getBase ? std::optional{ getBase() } : std::nullopt;
         invalidate();
     }
 
@@ -122,7 +121,7 @@ namespace Themes_App
             return;
         }
 
-        const RuleBase ruleBase = m_ruleBase();
+        const RuleBase& ruleBase = *m_ruleBase;
         const Hsl base = rampColor(ruleBase.color);
 
         Graphics::LinearGradient ramp{
@@ -152,7 +151,7 @@ namespace Themes_App
     {
         if (!hasRamp())
             return Slider::thumbColor(event, point);
-        const RuleBase ruleBase = m_ruleBase();
+        const RuleBase& ruleBase = *m_ruleBase;
         // Not faded here: paintThumb puts what this returns through applyDisabledFactor.
         return sampleAt(relativePosition(), rampColor(ruleBase.color), ruleBase.colorMode,
             ruleBase.lightnessFloor);

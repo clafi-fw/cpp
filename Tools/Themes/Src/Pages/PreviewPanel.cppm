@@ -3,6 +3,8 @@ export module Themes_App.PreviewPanel;
 import Themes_App.PreviewPage;
 import Themes_App.PreviewPageBase;
 
+import ClaFi.Application.ThemesManager_Elements;
+
 import ClaFi.Controls.Label;
 import ClaFi.Controls.MessageBar;
 import ClaFi.Controls.PageControl;
@@ -53,6 +55,8 @@ namespace Themes_App
         const AppTheme* m_theme{ nullptr };
         ColorMode m_mode{ ColorMode::Dark };
         BakedColors m_colors{};
+        RestingColors m_dialog{};
+        bool m_dialogSetsInk{};
         std::wstring m_styleName{};
         Pages m_pages{}; // a page is kept once built, and serves every node that names it
 

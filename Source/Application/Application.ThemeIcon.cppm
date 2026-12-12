@@ -5,6 +5,7 @@ import ClaFi.Application.ThemesManager_Elements;
 import ClaFi.Icons.ChannelTile;
 
 import ClaFi.Core.Context.DrawIconEvent;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Palette;
 import ClaFi.Core.AppTheme_Theme;
@@ -24,7 +25,7 @@ namespace ClaFi
     export struct ThemeSampleColors
     {
         ThemeSampleColors() = default;
-        ThemeSampleColors(const AppTheme&, ColorMode);
+        ThemeSampleColors(const AppTheme&, ColorMode, const ElementTable&);
 
         Color rootSurface{};
 
@@ -45,7 +46,7 @@ namespace ClaFi
     export struct ThemeIconColors
     {
         ThemeIconColors() = default;
-        explicit ThemeIconColors(const AppTheme&);
+        ThemeIconColors(const AppTheme&, const ElementTable&);
         [[nodiscard]] const ThemeSampleColors& sample(ColorMode) const;
         std::array<float, 3> paletteHues{};
         ThemeSampleColors darkSample{};
@@ -53,7 +54,6 @@ namespace ClaFi
     };
 
     export void drawThemeIcon(DrawIconEvent&, const ThemeIconColors&);
-    export void drawThemeIcon(DrawIconEvent&, const AppTheme&);
     export void drawThemeBackground(Graphics::Canvas& canvas, const FloatRect& rect,
         float cornerRadius, const ThemeSampleColors& sample, float borderWidth);
     export void drawThemeIconOnly(Graphics::Canvas& canvas, const FloatRect& iconRect,
@@ -64,28 +64,29 @@ namespace ClaFi
 
     // ThemeSampleColors
 
-    ThemeSampleColors::ThemeSampleColors(const AppTheme& theme, const ColorMode mode)
+    ThemeSampleColors::ThemeSampleColors(const AppTheme& theme, const ColorMode mode,
+        const ElementTable& elements)
         :
         rootSurface{ theme.colors.rootSurface(mode).toColor() },
 
-        titleHsl{ restingSurface(theme, UiElement::DialogTitle, mode) },
+        titleHsl{ restingSurface(theme, elements.styleName(UiElement::DialogTitle), mode) },
         title{ titleHsl.toColor() },
-        dialog{ restingSurface(theme, UiElement::Dialog, mode).toColor() },
-        toolBar{ restingSurface(theme, UiElement::ToolBar, mode).toColor() },
-        page{ restingSurface(theme, UiElement::Page, mode).toColor() },
-        section{ restingSurface(theme, UiElement::Section, mode).toColor() },
+        dialog{ restingSurface(theme, elements.styleName(UiElement::Dialog), mode).toColor() },
+        toolBar{ restingSurface(theme, elements.styleName(UiElement::ToolBar), mode).toColor() },
+        page{ restingSurface(theme, elements.styleName(UiElement::Page), mode).toColor() },
+        section{ restingSurface(theme, elements.styleName(UiElement::Section), mode).toColor() },
 
-        border{ restingStroke(theme, UiElement::Dialog, mode).toColor() }
+        border{ restingStroke(theme, elements.styleName(UiElement::Dialog), mode).toColor() }
     {
         const ThemeColors& colors = theme.colors;
         // The page's inks, resolved the way ControlPaintContext::inkHsl resolves them.
-        const Hsl pageInk = restingInk(theme, UiElement::Page, mode);
+        const Hsl pageInk = restingInk(theme, elements.styleName(UiElement::Page), mode);
         constexpr float muted = gradeOf(InkGrade::Muted);
         const float grade = mode == ColorMode::Light
             ? lightGradeOf(muted, colors.darkModeFloor)
             : muted;
 
-        Hsl dialogHsl = restingSurface(theme, UiElement::Dialog, mode);
+        Hsl dialogHsl = restingSurface(theme, elements.styleName(UiElement::Dialog), mode);
         Hsl tmpHsl = Hsl{ dialogHsl, pageInk, grade };
         mutedText = tmpHsl.toColor();
         
@@ -100,11 +101,11 @@ namespace ClaFi
 
     // ThemeIconColors
 
-    ThemeIconColors::ThemeIconColors(const AppTheme& theme)
+    ThemeIconColors::ThemeIconColors(const AppTheme& theme, const ElementTable& elements)
         :
         paletteHues{ theme.colors.paletteHues },
-        darkSample{ theme, ColorMode::Dark },
-        lightSample{ theme, ColorMode::Light }
+        darkSample{ theme, ColorMode::Dark, elements },
+        lightSample{ theme, ColorMode::Light, elements }
     {
     }
 
@@ -200,11 +201,6 @@ namespace ClaFi
                 y = boxRect.bottom + rowMargin;
             }
         }
-    }
-
-    void drawThemeIcon(DrawIconEvent& event, const AppTheme& theme)
-    {
-        drawThemeIcon(event, ThemeIconColors{ theme });
     }
 
     void drawThemeIcon(DrawIconEvent& event, const ThemeIconColors& colors)

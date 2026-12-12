@@ -13,9 +13,6 @@ namespace Themes_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
-    // The color a floor ramp takes its hue and saturation from, asked at paint time.
-    export using OnGetFloorBase = std::function<Hsl()>;
-
     // A dark mode floor slider whose slot shows a surface at elevation 0 lifted to each floor.
     export class FloorSlider : public Slider
     {
@@ -23,7 +20,7 @@ namespace Themes_App
         template <typename... Args>
         explicit FloorSlider(const CreateParams&, Args&&...);
         // Where the ramp takes its hue and saturation from, bound before the first paint.
-        void bind(OnGetFloorBase);
+        void setBase(Hsl);
     protected:
         float stepSize() override { return k_step; }
         void paintSlot(PaintEvent&, const FloatRect&, SlotSpan) override;
@@ -36,7 +33,7 @@ namespace Themes_App
         // Enough to follow an HSL to RGB curve, as a rule ramp's stops do.
         static constexpr std::size_t k_stopCount{ 9ull };
         static constexpr float k_step{ 0.01f }; // an arrow press, as the tooltip reads
-        OnGetFloorBase m_base{};
+        Hsl m_base{};
     };
 
 

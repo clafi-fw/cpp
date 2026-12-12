@@ -1,6 +1,7 @@
 module ClaFi.App.ThemePick;
 
 import ClaFi.App.ApplicationProperties;
+import ClaFi.App.ThemeIcon;
 
 import ClaFi.Application.ThemesManager;
 
@@ -185,7 +186,7 @@ namespace ClaFi
     {
         const Tag entryTag{ m_themes.size() };
         m_themes.push_back(ThemeEntry{
-            .iconColors = ThemeIconColors{ theme },
+            .iconColors = ThemeIconColors{ theme, appContext().elements() },
             .path = std::wstring{ path }
         });
         m_themeItems.push_back(TextItem{ entryTag, Text{ std::wstring{ name } } });

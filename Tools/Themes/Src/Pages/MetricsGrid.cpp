@@ -7,7 +7,9 @@ import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.Grids;
 import ClaFi.Controls.TextItems;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.Foundation;
@@ -47,11 +49,6 @@ namespace Themes_App
         {
             return column.tag().value == static_cast<TagValue>(tag);
         }
-
-        [[nodiscard]] bool isStyle(const std::wstring_view name, const UiElement element)
-        {
-            return name == uiElementOf(element).token;
-        }
     }
 
     // MetricsGrid
@@ -61,6 +58,12 @@ namespace Themes_App
     {
         m_styles = &styles;
         m_style = style;
+        const ElementTable& elements = appContext().elements();
+        const OptionalUiElement element = elements.findStyle(style);
+        m_metricsRule = element
+            ? elements.metricsRule(*element) : ElementMetricsRule::Standard;
+        m_singleSize = m_metricsRule == ElementMetricsRule::FixedSquare
+            || m_metricsRule == ElementMetricsRule::SquareMinimum;
         m_styleName = std::move(styleName);
         m_onMetricsChanged = std::move(onMetricsChanged);
         refresh();
@@ -76,7 +79,10 @@ namespace Themes_App
         m_sizeRows.clear();
         m_borderPick = nullptr;
         if (!m_styles)
+        {
             return;
+        }
+        resolveSizes();
         addRows();
         form().invalidateAlign();
     }
@@ -86,8 +92,8 @@ namespace Themes_App
         const std::optional<SizeRow> row = currentRow();
         if (!row || !m_styles)
             return false;
-        const ControlStyle* stated = m_styles->of(m_style);
-        return stated && states(stated->metrics, *row);
+        const Source& source = sourceOf(*row);
+        return source.stated && source.level == 0;
     }
 
     void MetricsGrid::clearCurrent()
@@ -113,7 +119,7 @@ namespace Themes_App
         addRow(m_grid, SizeRow::Padding);
         addRow(m_grid, SizeRow::Spacing);
         addRow(m_grid, SizeRow::MinSize);
-        if (!hasSingleSize())
+        if (!m_singleSize)
             addRow(m_grid, SizeRow::PreferredSize);
         addRow(m_grid, SizeRow::RestInset);
         addRow(m_grid, SizeRow::PressInset);
@@ -146,7 +152,7 @@ namespace Themes_App
                 borderPicked();
             } }
         );
-        const Thickness border = m_styles->resolvedMetrics(m_style).border;
+        const Thickness border = m_resolved.border;
         m_showingBorder = true;
         m_borderPick->setItemIndex(static_cast<std::size_t>(border));
         m_showingBorder = false;
@@ -201,14 +207,14 @@ namespace Themes_App
             text << nameOf(size);
             return;
         }
-        const Source source = sourceOf(size);
+        const Source& source = sourceOf(size);
         if (isColumn(event.column(), SizeColumn::From))
         {
             if (!source.stated)
                 text << ColoredText{ InkGrade::Muted, L"default" };
             else if (source.level != 0ull)
                 text << ColoredText{ InkGrade::Muted,
-                    m_styleName(m_styles->chainOf(m_style)[source.level]->name) };
+                    source.name };
             return;
         }
         const std::optional<float> number = numberOf(size, event.column());
@@ -245,7 +251,7 @@ namespace Themes_App
             return;
         }
         // A typed value is this style's own even where it equals what the chain gave.
-        const Source source = sourceOf(size);
+        const Source& source = sourceOf(size);
         if (value == *number && source.stated && source.level == 0ull)
             return;
         stateNumber(size, event.column(), value);
@@ -256,9 +262,9 @@ namespace Themes_App
         if (!m_styles || m_showingBorder)
             return;
         const Thickness picked = static_cast<Thickness>(*m_borderPick->itemIndex());
-        const Source source = sourceOf(SizeRow::Border);
+        const Source& source = sourceOf(SizeRow::Border);
         const bool own = source.stated && source.level == 0ull;
-        if (own && picked == m_styles->resolvedMetrics(m_style).border)
+        if (own && picked == m_resolved.border)
             return;
         statedMetrics().border = picked;
         sizeEdited(SizeRow::Border);
@@ -294,11 +300,10 @@ namespace Themes_App
     void MetricsGrid::stateNumber(const SizeRow size, const Grids::Column& column,
         const float value)
     {
-        const ControlMetrics resolved = m_styles->resolvedMetrics(m_style);
         StatedMetrics& stated = statedMetrics();
         if (isPair(size))
         {
-            FloatPoint pair = pairOf(size, resolved);
+            FloatPoint pair = pairOf(size, m_resolved);
             if (isColumn(column, SizeColumn::Across))
                 pair.x = value;
             else
@@ -374,6 +379,7 @@ namespace Themes_App
     // that is still raising it. The style already holds the change, so the step is recorded now.
     void MetricsGrid::changed(const Text& what)
     {
+        resolveSizes();
         if (m_onMetricsChanged)
             m_onMetricsChanged(EditPhase::Settled, what);
         m_pendingRow = currentRow();
@@ -406,7 +412,7 @@ namespace Themes_App
     {
         if (!m_styles)
             return std::nullopt;
-        const ControlMetrics resolved = m_styles->resolvedMetrics(m_style);
+        const ControlMetrics& resolved = m_resolved;
         if (isPair(size))
         {
             const FloatPoint pair = pairOf(size, resolved);
@@ -425,7 +431,7 @@ namespace Themes_App
             case SizeRow::Radius:
                 return resolved.radius;
             case SizeRow::MinSize:
-                return resolved.minSize.x; // a square's, its height following - see settle
+                return resolved.minSize.x;
             case SizeRow::GrowIn:
                 return resolved.surfaceGrowInScale;
             case SizeRow::ShadowBlur:
@@ -476,16 +482,40 @@ namespace Themes_App
         noReach("MetricsGrid: a size of one number has no pair");
     }
 
-    // The nearest style of the chain stating the size, the style's own first.
-    MetricsGrid::Source MetricsGrid::sourceOf(const SizeRow size) const
+    void MetricsGrid::resolveSizes()
     {
+        m_resolved = resolveControlMetrics(*m_styles, m_style, m_metricsRule);
         const StyleChain chain = m_styles->chainOf(m_style);
-        for (std::size_t level = 0ull; level != chain.size(); ++level)
+        for (std::size_t index = 0; index < m_sources.size(); ++index)
         {
-            if (states(chain[level]->metrics, size))
-                return { .stated = true, .level = level };
+            Source& source = m_sources[index];
+            source = {};
+            const SizeRow size = static_cast<SizeRow>(index);
+            const bool ownPadding = size == SizeRow::Padding
+                && m_metricsRule == ElementMetricsRule::TooltipPadding;
+            for (std::size_t level = 0; level < chain.size(); ++level)
+            {
+                if (ownPadding && level != 0)
+                {
+                    break;
+                }
+                if (states(chain[level]->metrics, size))
+                {
+                    source.stated = true;
+                    source.level = level;
+                    if (level != 0)
+                    {
+                        source.name = m_styleName(chain[level]->name);
+                    }
+                    break;
+                }
+            }
         }
-        return {};
+    }
+
+    const MetricsGrid::Source& MetricsGrid::sourceOf(const SizeRow size) const
+    {
+        return m_sources[static_cast<std::size_t>(size)];
     }
 
     bool MetricsGrid::states(const StatedMetrics& metrics, const SizeRow size)
@@ -588,7 +618,7 @@ namespace Themes_App
             case SizeRow::Spacing:
                 return L"Spacing";
             case SizeRow::MinSize:
-                return hasSingleSize() ? L"Size" : L"Minimum size";
+                return m_singleSize ? L"Size" : L"Minimum size";
             case SizeRow::PreferredSize:
                 return L"Preferred size";
             case SizeRow::RestInset:
@@ -627,17 +657,10 @@ namespace Themes_App
         return false;
     }
 
-    bool MetricsGrid::hasSingleSize() const
-    {
-        return isStyle(m_style, UiElement::SelectionIndicator)
-            || isStyle(m_style, UiElement::HoverIndicator)
-            || isStyle(m_style, UiElement::ScrollButton);
-    }
-
     bool MetricsGrid::isPair(const SizeRow size) const
     {
         if (size == SizeRow::MinSize)
-            return !hasSingleSize();
+            return !m_singleSize;
         return size == SizeRow::Padding
             || size == SizeRow::Spacing
             || size == SizeRow::PreferredSize

@@ -23,6 +23,7 @@ import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;
 import ClaFi.Core.TextEngine.Text;
@@ -46,55 +47,62 @@ namespace Themes_App
 
         struct StylePreview
         {
-            std::wstring_view name{};
+            UiElement element{};
             PreviewPage page{};
         };
 
         constexpr StylePreview k_stylePreviews[]{
-            { L"AnyWindow", PreviewPage::Windows },
-            { L"Dialog", PreviewPage::Windows },
-            { L"DialogTitle", PreviewPage::Windows },
-            { L"Menu", PreviewPage::Windows },
-            { L"Tooltip", PreviewPage::Windows },
-            { L"Dropdown", PreviewPage::Windows },
-            { L"Page", PreviewPage::Surfaces },
-            { L"Section", PreviewPage::Surfaces },
-            { L"SectionHeader", PreviewPage::Surfaces },
-            { L"Expander", PreviewPage::Surfaces },
-            { L"Divider", PreviewPage::Surfaces },
-            { L"ToolBar", PreviewPage::Surfaces },
-            { L"Field", PreviewPage::Inputs },
-            { L"AnyButton", PreviewPage::Inputs },
-            { L"Button", PreviewPage::Inputs },
-            { L"ToolButton", PreviewPage::Inputs },
-            { L"TextBox", PreviewPage::Inputs },
-            { L"Slider", PreviewPage::Inputs },
-            { L"Grid", PreviewPage::Grid },
-            { L"GridHeader", PreviewPage::Grid },
-            { L"GridRow", PreviewPage::Grid },
-            { L"GridCell", PreviewPage::Grid },
-            { L"AnyIndicator", PreviewPage::Selection },
-            { L"SelectionIndicator", PreviewPage::Selection },
-            { L"HoverIndicator", PreviewPage::Selection },
-            { L"ListItem", PreviewPage::Selection },
-            { L"SelectedText", PreviewPage::Selection },
-            { L"FoundText", PreviewPage::Selection },
-            { L"Tab", PreviewPage::Tabs },
-            { L"ScrollBar", PreviewPage::Scrolling },
-            { L"ScrollButton", PreviewPage::Scrolling },
-            { L"ScrollThumb", PreviewPage::Scrolling },
-            { L"AnyCallout", PreviewPage::Callouts },
-            { L"InfoCallout", PreviewPage::Callouts },
-            { L"QuestionCallout", PreviewPage::Callouts },
-            { L"WarningCallout", PreviewPage::Callouts },
-            { L"ErrorCallout", PreviewPage::Callouts },
-            { L"OkCallout", PreviewPage::Callouts },
-            { L"DoDont", PreviewPage::DoDont },
-            { L"Do", PreviewPage::DoDont },
-            { L"Dont", PreviewPage::DoDont },
-            { L"CodeBlock", PreviewPage::CodeBlock },
-            { k_testee.token, PreviewPage::TestSubjects },
-            { k_bestee.token, PreviewPage::TestSubjects }
+            { UiElement::Dialog, PreviewPage::Windows },
+            { UiElement::DialogTitle, PreviewPage::Windows },
+            { UiElement::Menu, PreviewPage::Windows },
+            { UiElement::Tooltip, PreviewPage::Windows },
+            { UiElement::Dropdown, PreviewPage::Windows },
+            { UiElement::Page, PreviewPage::Surfaces },
+            { UiElement::Section, PreviewPage::Surfaces },
+            { UiElement::SectionHeader, PreviewPage::Surfaces },
+            { UiElement::Expander, PreviewPage::Surfaces },
+            { UiElement::Divider, PreviewPage::Surfaces },
+            { UiElement::ToolBar, PreviewPage::Surfaces },
+            { UiElement::Field, PreviewPage::Inputs },
+            { UiElement::Button, PreviewPage::Inputs },
+            { UiElement::ToolButton, PreviewPage::Inputs },
+            { UiElement::TextBox, PreviewPage::Inputs },
+            { UiElement::Slider, PreviewPage::Inputs },
+            { UiElement::Grid, PreviewPage::Grid },
+            { UiElement::GridHeader, PreviewPage::Grid },
+            { UiElement::GridRow, PreviewPage::Grid },
+            { UiElement::GridCell, PreviewPage::Grid },
+            { UiElement::SelectionIndicator, PreviewPage::Selection },
+            { UiElement::HoverIndicator, PreviewPage::Selection },
+            { UiElement::ListItem, PreviewPage::Selection },
+            { UiElement::SelectedText, PreviewPage::Selection },
+            { UiElement::FoundText, PreviewPage::Selection },
+            { UiElement::Tab, PreviewPage::Tabs },
+            { UiElement::ScrollBar, PreviewPage::Scrolling },
+            { UiElement::ScrollButton, PreviewPage::Scrolling },
+            { UiElement::ScrollThumb, PreviewPage::Scrolling },
+            { UiElement::InfoCallout, PreviewPage::Callouts },
+            { UiElement::QuestionCallout, PreviewPage::Callouts },
+            { UiElement::WarningCallout, PreviewPage::Callouts },
+            { UiElement::ErrorCallout, PreviewPage::Callouts },
+            { UiElement::OkCallout, PreviewPage::Callouts },
+            { UiElement::Do, PreviewPage::DoDont },
+            { UiElement::Dont, PreviewPage::DoDont },
+            { UiElement::CodeBlock, PreviewPage::CodeBlock }
+        };
+
+        struct BasePreview
+        {
+            std::wstring_view name{};
+            PreviewPage page{};
+        };
+
+        constexpr BasePreview k_basePreviews[]{
+            { BaseElements::AnyWindow, PreviewPage::Windows },
+            { BaseElements::AnyButton, PreviewPage::Inputs },
+            { BaseElements::AnyIndicator, PreviewPage::Selection },
+            { BaseElements::AnyCallout, PreviewPage::Callouts },
+            { BaseElements::DoDont, PreviewPage::DoDont }
         };
 
         template<typename Row>
@@ -128,12 +136,16 @@ namespace Themes_App
             };
         }
 
-        [[nodiscard]] PaintChannels outputsOf(const std::wstring_view style)
+        [[nodiscard]] PaintChannels outputsOf(const OptionalUiElement element)
         {
-            if (style == L"SelectedText")
+            if (element == UiElement::SelectedText)
+            {
                 return k_selectedTextOutputs;
-            if (style == L"FoundText")
+            }
+            if (element == UiElement::FoundText)
+            {
                 return k_foundTextOutputs;
+            }
             return {};
         }
     }
@@ -151,12 +163,25 @@ namespace Themes_App
         if (!entry || !entry->elementPage)
             return {};
 
-        const auto preview = std::ranges::find(k_stylePreviews, entry->name, &StylePreview::name);
-        if (preview == std::end(k_stylePreviews))
+        const ElementTable& elements = appContext().elements();
+        if (const OptionalUiElement element = elements.findStyle(entry->name))
         {
-            return { .page = PreviewPage::StyleStates, .styleName = entry->name };
+            const auto preview = std::ranges::find(k_stylePreviews, *element, &StylePreview::element);
+            if (preview != std::end(k_stylePreviews))
+            {
+                return { .page = preview->page, .showSizesNote = true };
+            }
+            if (entry->name == k_testee.token || entry->name == k_bestee.token)
+            {
+                return { .page = PreviewPage::TestSubjects, .showSizesNote = true };
+            }
         }
-        return { .page = preview->page, .showSizesNote = true };
+        const auto base = std::ranges::find(k_basePreviews, entry->name, &BasePreview::name);
+        if (base != std::end(k_basePreviews))
+        {
+            return { .page = base->page, .showSizesNote = true };
+        }
+        return { .page = PreviewPage::StyleStates, .styleName = entry->name };
     }
 
     void DesignPage::pickPage(const std::wstring_view anchor)
@@ -394,7 +419,7 @@ namespace Themes_App
             .styles = m_styles,
             .style = name,
             .defaults = m_defaultStyles.of(name),
-            .outputs = outputsOf(name),
+            .outputs = outputsOf(appContext().elements().findStyle(name)),
             .colors = m_colors,
             .ruleBase = [this, name](const ColorRule& rule, const RuleChannel channel) {
                 return m_ruleBase(name, rule, channel);

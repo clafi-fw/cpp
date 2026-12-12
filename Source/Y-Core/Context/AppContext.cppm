@@ -23,6 +23,7 @@ import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Url;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi
@@ -912,6 +913,11 @@ namespace ClaFi
     void AppContext::takeTheme(const AppTheme& theme, const BakedColors& colors,
         const StyleMetrics& metrics)
     {
+        if (colors.rules.table != &m_elements || metrics.table != &m_elements)
+        {
+            noReach("Theme rules and metrics must use the application element table.");
+        }
+
         // **The same theme at the same lightness stated again is an edit.** The lightness is not an
         // edit: it inverts everything a set states, so the same theme in the other mode is a
         // crossing.

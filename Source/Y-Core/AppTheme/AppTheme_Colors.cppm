@@ -54,6 +54,8 @@ namespace ClaFi
     public:
         ColorRuleValue() = default;
         constexpr ColorRuleValue(ColorRuleOp, float);
+    public:
+        [[nodiscard]] static constexpr ColorRuleValue FromNormalized(ColorRuleOp, float normalizedValue);
         void clear();
         float value() const { return fromNormalizedValue(m_operation, m_normalizedValue); }
         float value(ColorRuleOp action) const { return fromNormalizedValue(action, m_normalizedValue); }
@@ -189,8 +191,6 @@ namespace ClaFi
         FoundText,
         SelectionIndicator,
         HoverIndicator,
-        Accent,
-        Spot,
         ScrollBar,
         ScrollButton,
         ScrollThumb,
@@ -470,6 +470,15 @@ namespace ClaFi
         m_operation{ operation },
         m_normalizedValue{ toNormalizedValue(operation, value) }
     {
+    }
+
+    constexpr ColorRuleValue ColorRuleValue::FromNormalized(const ColorRuleOp operation,
+        const float normalizedValue)
+    {
+        ColorRuleValue result{};
+        result.m_operation = operation;
+        result.m_normalizedValue = normalizedValue;
+        return result;
     }
 
     void ColorRuleValue::clear()

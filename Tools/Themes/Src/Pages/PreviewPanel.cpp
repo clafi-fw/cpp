@@ -68,15 +68,10 @@ namespace Themes_App
             return;
         }
         event.resetTheme(*m_theme, m_colors);
-        event.setSurfaceHsl(restingSurface(*m_theme, UiElement::Dialog, m_mode));
-        const std::wstring_view dialog = uiElementOf(UiElement::Dialog).token;
-        const bool inksAtRest = std::ranges::any_of(m_theme->styles.resolvedRules(dialog),
-            [](const ColorRule& rule) {
-                return rule.atRest() && rule.output == PaintChannel::Text;
-            });
-        if (inksAtRest)
+        event.setSurfaceHsl(m_dialog.surface);
+        if (m_dialogSetsInk)
         {
-            event.setTextHsl(restingInk(*m_theme, UiElement::Dialog, m_mode));
+            event.setTextHsl(m_dialog.ink);
         }
     }
 
@@ -88,6 +83,11 @@ namespace Themes_App
         }
         const ElementTable& elements = appContext().elements();
         m_colors = bake(*m_theme, m_mode, elements);
+        m_dialog = restingColors(*m_theme, elements.styleName(UiElement::Dialog), m_mode);
+        m_dialogSetsInk = std::ranges::any_of(m_colors.rules.of(UiElement::Dialog).rules,
+            [](const BakedColorRule& rule) {
+                return rule.atRest() && rule.output == PaintChannel::Text;
+            });
         if (m_styleName.empty())
         {
             return;

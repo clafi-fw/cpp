@@ -121,25 +121,26 @@ namespace Themes_App
     // restored and never opened.
     void ThemesBrowser::saveViewState(BrowserTab& tab)
     {
-        if (const AppTheme* theme = tabTheme(tab))
+        if (const ThemeIconColors* icon = openTabIcon(tab))
         {
-            const ThemeIconColors iconColors{ *theme };
-            (settings().tabEntry(tab.id()) / k_tabIconAttrName).set(iconColors);
+            (settings().tabEntry(tab.id()) / k_tabIconAttrName).set(*icon);
         }
     }
 
-    const AppTheme* ThemesBrowser::tabTheme(const BrowserTab& tab)
+    const ThemeIconColors* ThemesBrowser::openTabIcon(const BrowserTab& tab)
     {
         const Control* page = tab.page();
         if (!page || page->tag().value != Documents::k_documentPageTag)
             return nullptr;
-        return &static_cast<const ThemePage*>(page)->tabTheme();
+        return &static_cast<const ThemePage*>(page)->tabIcon();
     }
 
     ThemeIconColors ThemesBrowser::tabIconColors(const BrowserTab& tab)
     {
-        if (const AppTheme* theme = tabTheme(tab))
-            return ThemeIconColors{ *theme };
+        if (const ThemeIconColors* icon = openTabIcon(tab))
+        {
+            return *icon;
+        }
         return (settings().tabEntry(tab.id()) / k_tabIconAttrName).get<ThemeIconColors>();
     }
 }

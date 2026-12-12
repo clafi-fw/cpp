@@ -6,7 +6,7 @@ import ClaFi.Controls.Base.Container;
 import ClaFi.StdActions;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.FormContext;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
@@ -322,7 +322,7 @@ namespace ClaFi::Controls
             // Raised off the view's own surface, so it rises the way that surface leaves room
             // for rather than the way the theme as a whole does.
             Hsl hsl{ event.surfaceHsl()};
-            event.bakedColors().effect(UiElement::Accent).applyTo(hsl, 1.0f, event.lightness());
+            event.bakedColors().accent.applyTo(hsl, 1.0f, event.lightness());
 
             const FloatRect& rect = m_selectionOverlayRect.value();
             event.canvas().fillRectangle(rect, hsl.toColor().withOpacity(0.5f));

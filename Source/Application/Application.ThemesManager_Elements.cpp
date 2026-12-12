@@ -12,26 +12,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    namespace
-    {
-        void settle(const UiElement element, ControlMetrics& metrics)
-        {
-            switch (element)
-            {
-                case UiElement::SelectionIndicator:
-                case UiElement::HoverIndicator:
-                    metrics.minSize.y = metrics.minSize.x;
-                    metrics.maxSize = MaxSize{ metrics.minSize };
-                    break;
-                case UiElement::ScrollButton:
-                    metrics.minSize.y = metrics.minSize.x;
-                    break;
-                default:
-                    break;
-            }
-        }
-    }
-
     BakedColors bake(const AppTheme& theme, ColorMode mode, const ElementTable& elements)
     {
         BakedColors result{};
@@ -39,38 +19,147 @@ namespace ClaFi
         result.anchorHue = theme.colors.anchorHue;
         result.darkModeFloor = theme.colors.darkModeFloor;
 
-        for (std::size_t i = 0; i < k_uiElements.size(); ++i)
-        {
-            const UiElementDescriptor& descriptor = k_uiElements[i];
-            if (descriptor.effect != nullptr)
-            {
-                result.effects[i] = bake(theme.colors.*descriptor.effect, theme.colors);
-            }
-        }
+        result.accent = bake(theme.colors.accent, theme.colors);
+        result.spot = bake(theme.colors.spot, theme.colors);
 
         for (std::size_t pigment = 0ull; pigment != k_pigmentsCount; ++pigment)
         {
             result.pigmentHues[pigment] = theme.colors.harmony()
                 .pigmentColor(static_cast<Pigment>(pigment)).hsl().hue;
         }
-        result.rules = bake(theme.styles, theme.colors, elements.styleNames());
+        result.rules = bake(theme.styles, theme.colors, elements);
         return result;
+    }
+
+    ControlMetrics resolveControlMetrics(const ThemeStyles& styles, const std::wstring_view style,
+        const ElementMetricsRule rule)
+    {
+        ControlMetrics metrics = styles.resolvedMetrics(style);
+        switch (rule)
+        {
+            case ElementMetricsRule::FixedSquare:
+                metrics.minSize.y = metrics.minSize.x;
+                metrics.maxSize = MaxSize{ metrics.minSize };
+                break;
+            case ElementMetricsRule::SquareMinimum:
+                metrics.minSize.y = metrics.minSize.x;
+                break;
+            case ElementMetricsRule::TooltipPadding:
+            {
+                const ControlStyle* tooltip = styles.of(style);
+                if (!tooltip || !tooltip->metrics.padding)
+                {
+                    metrics.padding = ThemeMetrics::TooltipPadding;
+                }
+                break;
+            }
+            case ElementMetricsRule::Standard:
+                break;
+        }
+        return metrics;
     }
 
     StyleMetrics resolveStyleMetrics(const AppTheme& theme, const ElementTable& elements)
     {
         const AppElementNames names = elements.styleNames();
-        StyleMetrics result{};
+        StyleMetrics result{ .table = &elements };
         result.elements.reserve(names.size());
         for (std::size_t i = 0ull; i != names.size(); ++i)
         {
             ControlMetrics& metrics = result.elements.emplace_back();
             if (!names[i].empty())
             {
-                metrics = theme.styles.resolvedMetrics(names[i]);
-                settle(static_cast<UiElement>(i), metrics);
+                metrics = resolveControlMetrics(theme.styles, names[i],
+                    elements.metricsRule(static_cast<UiElement>(i)));
             }
         }
+        return result;
+    }
+
+    namespace
+    {
+        // A style's resolved rules at rest on one channel. True where one of them names a hue.
+        bool applyRestingRules(Hsl& color, const AppTheme& theme, const ColorRules& rules,
+            const PaintChannel channel, const ColorMode mode)
+        {
+            bool namesHue = false;
+            for (const ColorRule& rule : rules)
+            {
+                if (!rule.atRest() || rule.output != channel)
+                {
+                    continue;
+                }
+                rule.effect.applyTo(color, 1.0f, theme.colors, mode);
+                if (rule.effect.hue.operation() != ColorRuleHueOp::NoChange)
+                {
+                    namesHue = true;
+                }
+            }
+            return namesHue;
+        }
+
+        [[nodiscard]] Hsl bareInk(const AppTheme& theme, const ColorMode mode)
+        {
+            return {
+                theme.colors.rootSurface(mode).hue,
+                0.0f,
+                mode == ColorMode::Dark ? 1.0f : 0.0f
+            };
+        }
+    }
+
+    RestingColors restingColors(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
+    {
+        StyleChain backgrounds{};
+        for (const ControlStyle* layer = theme.styles.of(style); layer;
+            layer = theme.styles.of(layer->standsOn))
+        {
+            if (std::ranges::find(backgrounds, layer) != backgrounds.end())
+            {
+                break;
+            }
+            backgrounds.push_back(layer);
+        }
+
+        RestingColors result = {
+            .surface = theme.colors.rootSurface(mode),
+            .ink = bareInk(theme, mode)
+        };
+        for (const ControlStyle* layer : backgrounds | std::views::reverse)
+        {
+            if (layer->seed)
+            {
+                result.surface.hue = theme.colors.harmony().pigmentColor(*layer->seed).hsl().hue;
+            }
+            const ColorRules rules = theme.styles.resolvedRules(layer->name);
+            applyRestingRules(result.surface, theme, rules, PaintChannel::Surface, mode);
+            // Each surface lends the ink its hue until a text rule names one.
+            if (!result.inkHueNamed)
+            {
+                result.ink.hue = result.surface.hue;
+            }
+            if (applyRestingRules(result.ink, theme, rules, PaintChannel::Text, mode))
+            {
+                result.inkHueNamed = true;
+            }
+        }
+        return result;
+    }
+
+    Hsl restingSurface(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
+    {
+        return restingColors(theme, style, mode).surface;
+    }
+
+    Hsl restingInk(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
+    {
+        return restingColors(theme, style, mode).ink;
+    }
+
+    Hsl restingStroke(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
+    {
+        Hsl result = restingSurface(theme, style, mode);
+        applyRestingRules(result, theme, theme.styles.resolvedRules(style), PaintChannel::Stroke, mode);
         return result;
     }
 }

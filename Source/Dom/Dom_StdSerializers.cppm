@@ -233,7 +233,7 @@ namespace ClaFi::Dom
 
     std::wstring ScalarSerializer<float>::toWString(const float& v)
     {
-        return std::to_wstring(v);
+        return std::format(L"{}", v);
     }
 
     void ScalarSerializer<float>::fromWString(std::wstring_view str, float& val)

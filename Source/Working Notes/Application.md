@@ -145,8 +145,13 @@ page is free to be a list where the Settings page is a column of small answers.
 
 ## UiElementDescriptor
 
-Changing `token` changes the file format: an unrecognized key is discarded with a SchemaErrorEvent,
-so a theme saved under the old spelling loses those rules rather than failing to load.
+The descriptor supplies a style token and the rule for its sizes. The application table keeps
+both at the same index. Theme files keep the full list of styles, including tokens absent from
+the table. The palette fields Accent and Spot have their own serializers.
+
+BakedRules and StyleMetrics keep the address of the table that set their order. AppContext
+owns the table before the first theme and checks both addresses when it takes a theme.
+Equal lengths alone would allow a transition to blend two different elements.
 
 ## ThemesManager
 

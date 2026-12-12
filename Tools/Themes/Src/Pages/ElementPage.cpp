@@ -849,7 +849,6 @@ namespace Themes_App
         return m_grid.columnByTag(Tag{ tag });
     }
 
-    // Asked as the ramp is painted, since every other rule of the theme can move it.
     OnGetRuleBase ElementPage::ruleBaseOf(const std::size_t index, const RuleChannel channel) const
     {
         if (!m_binding.ruleBase)

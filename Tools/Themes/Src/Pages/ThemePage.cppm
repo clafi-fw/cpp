@@ -45,7 +45,7 @@ import ClaFi.Controls.TabStrip;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Base.SliderBase;
 
-import ClaFi.Application.ThemesManager_Elements;
+import ClaFi.App.ThemeIcon;
 
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Dom_StdSerializers;
@@ -133,6 +133,7 @@ namespace Themes_App
         void restoreViewState() override;
         // The theme this page's tab stands for - what its icon is drawn from, edits and all.
         [[nodiscard]] const AppTheme& tabTheme() const { return m_editTheme; }
+        [[nodiscard]] const ThemeIconColors& tabIcon() const { return m_tabIcon; }
     protected:
         const AppTheme* selectedTheme() override { return &m_editTheme; }
         void visibilityChanged() override;
@@ -164,22 +165,23 @@ namespace Themes_App
         // here reads or writes the palette.
         void writeOtherPigments();
         // A row for a pigment the theme states itself: its name and an element page's editors.
-        [[nodiscard]] Row pigmentRow(UiElement) const;
+        [[nodiscard]] Row pigmentRow(InkColor) const;
         // The name, and under it in gray what the pigment is used for.
         void pigmentNameCell(Grids::GetCellTextEvent&) const;
         void bindPigmentEditors(); // onto the rules they edit, which live in m_editTheme
         // What a change to one thing of the palette is called.
         [[nodiscard]] static Text changeStepName(std::wstring_view what);
         // What a change to one column of a pigment is called.
-        [[nodiscard]] static Text pigmentStepName(UiElement, std::wstring_view column);
+        [[nodiscard]] static Text pigmentStepName(InkColor, std::wstring_view column);
         [[nodiscard]] Grids::Column& pigmentColumn(PigmentColumn);
         // What a pigment's value is about to change: the surface its element stands on.
-        [[nodiscard]] RuleBase pigmentRuleBase(UiElement, RuleChannel);
+        [[nodiscard]] RuleBase pigmentRuleBase(InkColor, RuleChannel);
         void pigmentChanged(EditPhase, const Text& what);
         void darkModeFloorChanged(EditPhase);
         //
         // Brings every control up on m_editTheme as it stands - what a restore and an undo share.
         void showEditTheme();
+        void updateSamples();
         // Every edit ends here: the tab node takes the theme, and the history takes the step and
         // where it was made - the picked page, and for a grid edit the cells it was made on.
         void edited(EditPhase, const Text& what, const RuleSelection& at = {});
@@ -233,6 +235,7 @@ namespace Themes_App
         OnHueRuleChanged m_onPigmentChanged; // what the pigment editors call, held by address
 
         AppTheme m_editTheme{};
+        ThemeIconColors m_tabIcon{};
         ThemeHistory m_history{}; // the states m_editTheme has been through
         // What the palette's edits are called in the history, held rather than spelled per edit.
         const Text m_anchorStep{ changeStepName(L"Anchor hue") };
@@ -360,7 +363,6 @@ namespace Themes_App
 
         Spacer& m_pigmentsSpacer{ m_paletteBody.add<Spacer>(16.0f) };
 
-        // Accent and Spot: the pigments a theme states itself rather than takes from its harmony.
         Grid& m_pigmentGrid{ m_paletteBody.add<Grid>(
             UiElement::Grid,
             Grids::GridLines::Horizontal,
@@ -381,8 +383,8 @@ namespace Themes_App
                 }
             },
             Header{},
-            pigmentRow(UiElement::Accent),
-            pigmentRow(UiElement::Spot)
+            pigmentRow(InkColor::Accent),
+            pigmentRow(InkColor::Spot)
         ) };
 
         // The selected harmony's pigments, drawn as marks in the label's own text.
@@ -456,10 +458,6 @@ namespace Themes_App
             });
 
         m_darkModeFloorSlider.setMaxPosition(k_maxDarkModeFloor);
-        // The page's hue and saturation: the page is the surface at elevation 0.
-        m_darkModeFloorSlider.bind([this]() {
-            return elementColor(uiElementOf(UiElement::Page).token);
-            });
         m_darkModeFloorSlider.connectEvent([this](SliderChangeEvent& event) {
             darkModeFloorChanged(event.slider.editPhase());
             });

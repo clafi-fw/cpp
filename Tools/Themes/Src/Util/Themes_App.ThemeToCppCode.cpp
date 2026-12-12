@@ -1,10 +1,8 @@
 module Themes_App.ThemeToCppCode;
 
 import ClaFi.Application.ThemesManager_Serializers;
-import ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Core.AppTheme_Colors;
-import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Palette;
 import ClaFi.Core.AppTheme_Styles;
@@ -195,9 +193,18 @@ namespace Themes_App
     CppCodeGenerator& CppCodeGenerator::colorRuleValue(const ColorRuleValue& value)
     {
         if (value == ColorRuleValue{})
+        {
             return write(L"{}");
+        }
+        const float literal = literalValue(value);
+        // Subtracting the offset's midpoint can discard bits of a slider position.
+        if (ColorRuleValue{ value.operation(), literal } != value)
+        {
+            write(L"ColorRuleValue::FromNormalized(").colorRuleOp(value.operation());
+            return write(L", ").number(value.normalizedValue()).write(L")");
+        }
         write(L"{ ").colorRuleOp(value.operation());
-        write(L", ").number(literalValue(value));
+        write(L", ").number(literal);
         return write(L" }");
     }
 
@@ -315,22 +322,17 @@ namespace Themes_App
         return write(L"theme.colors.").write(name);
     }
 
-    void CppCodeGenerator::colorMember(const UiElement element)
+    void CppCodeGenerator::colorMember(const std::wstring_view name, const ColorEffect& effect)
     {
-        const UiElementDescriptor& entry = uiElementOf(element);
-        if (!entry.effect)
-        {
-            return;
-        }
-        colorsMemberName(entry.codeName).write(L" = ColorEffect");
-        colorEffect(m_theme.colors.*entry.effect, 0ull, k_channelColumn);
-        closeLine().newLine().newLine();
+        colorsMemberName(name).write(L" = ColorEffect");
+        colorEffect(effect, 0ull, k_channelColumn);
+        closeLine().newLine();
     }
 
     void CppCodeGenerator::floatMember(const std::wstring_view name, const float value)
     {
         colorsMemberName(name).write(L" = ").number(value);
-        closeLine().newLine().newLine();
+        closeLine().newLine();
     }
 
     void CppCodeGenerator::paletteMembers()
@@ -341,7 +343,7 @@ namespace Themes_App
             enumNames(colors.harmonyKind)[static_cast<std::size_t>(colors.harmonyKind)];
         colorsMemberName(L"harmonyKind").write(L" = ");
         enumValue(L"ColorHarmonyKind", harmonyName);
-        closeLine().newLine().newLine();
+        closeLine().newLine();
         paletteHuesMember();
     }
 
@@ -358,7 +360,7 @@ namespace Themes_App
             }
             newLine();
         }
-        write(L"}").closeLine().newLine().newLine();
+        write(L"}").closeLine().newLine();
     }
 
     CppCodeGenerator& CppCodeGenerator::ruleSelector(const RuleSelector& selector)
@@ -573,10 +575,8 @@ namespace Themes_App
     {
         paletteMembers();
         floatMember(L"darkModeFloor", m_theme.colors.darkModeFloor);
-        for (std::size_t i = 0ull; i != k_uiElements.size(); ++i)
-        {
-            colorMember(static_cast<UiElement>(i));
-        }
+        colorMember(L"accent", m_theme.colors.accent);
+        colorMember(L"spot", m_theme.colors.spot);
         themeStyles();
         constexpr std::wstring_view indent{ L"        " };
         std::wstring indented;

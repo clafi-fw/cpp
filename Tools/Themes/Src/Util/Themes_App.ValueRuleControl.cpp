@@ -103,11 +103,13 @@ namespace Themes_App
         [[nodiscard]] const ValueRuleControl& owner() const { return m_owner; }
         void pick(ColorRuleOp);
     private:
+        void updateRamp();
         void refreshItems();
     private:
         static constexpr float k_minWidth{ 220.0f };
         static constexpr float k_spacing{ 4.0f };
         ValueRuleControl& m_owner;
+        RuleSlider* m_slider{};
         std::vector<Control*> m_stateItems{}; // the tiles and the slider
     };
 
@@ -336,7 +338,8 @@ namespace Themes_App
             HorizontalAlign::Fill,
             Padding{ 4.0f }
         );
-        slider.bind(m_owner.value(), m_owner.channel(), m_owner.ruleBase());
+        m_slider = &slider;
+        updateRamp();
         slider.setMaxPosition(1.0f);
         slider.setRelativePosition(m_owner.normalizedValue(), false);
         slider.connectEvent([this](GetStateEvent& event) {
@@ -346,6 +349,7 @@ namespace Themes_App
         // Every tile's caption is a value the slider sets, so the row is painted again with it.
         slider.onChange([this, &slider, tileRow](SliderChangeEvent&) {
             m_owner.setNormalizedValue(slider.relativePosition(), slider.editPhase());
+            updateRamp();
             if (tileRow)
                 tileRow->invalidate();
         });
@@ -386,7 +390,13 @@ namespace Themes_App
     void ValueRulePopup::pick(const ColorRuleOp value)
     {
         m_owner.setOperation(value);
+        updateRamp();
         refreshItems();
+    }
+
+    void ValueRulePopup::updateRamp()
+    {
+        m_slider->bind(m_owner.value(), m_owner.channel(), m_owner.ruleBase());
     }
 
     // The ramp is drawn through the operation, so the slider is painted again as well.

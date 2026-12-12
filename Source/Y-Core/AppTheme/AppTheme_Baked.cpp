@@ -1,6 +1,7 @@
 module ClaFi.Core.AppTheme_Baked;
 
 import ClaFi.Core.AppTheme_Styles;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.StdLib;
 
@@ -31,9 +32,10 @@ namespace ClaFi
     }
 
     BakedRules bake(const ThemeStyles& styles, const ThemeColors& themeColors,
-        const std::span<const std::wstring_view> elementNames)
+        const ElementTable& elements)
     {
-        BakedRules result{};
+        const AppElementNames elementNames = elements.styleNames();
+        BakedRules result{ .table = &elements };
         result.elements.reserve(elementNames.size());
         for (const std::wstring_view name : elementNames)
         {
