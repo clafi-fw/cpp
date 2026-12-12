@@ -9,7 +9,7 @@ import ClaFi.Controls.Label;
 import ClaFi.Controls.Menu;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -34,7 +34,7 @@ namespace Themes_App
         void paintChildren(PaintEvent&) override;
     private:
         // Draws the shadow the window a mockup stands for casts at that focus, under the mockup.
-        void drawWindowShadow(PaintEvent&, const RichControl& mockup, UiElement,
+        void drawWindowShadow(PaintEvent&, const RichControl& mockup,
             float windowFocusedFactor);
         // A menu line, which keeps the click from closing the form it stands in.
         MenuItem& addMenuLine(std::wstring_view caption);
@@ -70,7 +70,7 @@ namespace Themes_App
 
         StackPanel& m_menu{ add<StackPanel>(
             Orientation::Vertical,
-            UiElement::Menu,
+            Elements::Menu,
             Padding{ 4.0f },
             HorizontalAlign::Left,
             ClickTarget::Self,
@@ -85,7 +85,7 @@ namespace Themes_App
         MenuItem& m_releaseLine{ addMenuLine(L"Release") };
 
         Label& m_tooltip{ add<Label>(
-            UiElement::Tooltip,
+            Elements::Tooltip,
             Text{ L"Weighs the catch on the brass scale" },
             HorizontalAlign::Right,
             MaxSize{ k_tooltipWidth, k_maxFloat }

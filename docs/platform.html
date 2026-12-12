@@ -709,6 +709,10 @@
             interrupted requests and simultaneous launches. The manual button calls <code>start()</code>
             and can retry immediately. The application config holds consent.
             <code>UpdateSource::historyFile</code> names the history file in the same folder.</p>
+            <p>When constructing a <code>FormContext</code>, pass <code>appContext.indices()</code>
+            after the platform. The context keeps a reference to these <code>ControlIndices</code>.
+            They must come from the same application as the theme's resolved sizes and colors
+            and remain alive for the lifetime of the form.</p>
             <p>A <code>FormContext</code> holds a <code>const Platform&amp;</code> and returns the one thing a
             control requests from the platform directly, the clipboard, as <code>clipboard()</code>. The returned
             reference is not <code>const</code>: the clipboard is the process's state rather than the context's,

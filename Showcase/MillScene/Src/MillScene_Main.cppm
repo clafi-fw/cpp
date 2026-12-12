@@ -44,7 +44,7 @@ import ClaFi.Icons.DoorIcon;
 
 import ClaFi.Core.Context.DrawIconEvent;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 
 import ClaFi.Core.Context.AppContext;
@@ -328,7 +328,7 @@ namespace MillScene_App
         // RichControl rather than Spacer, because Spacer doesn't have color
         Control& m_bottomSpacer{ createBottomBar<RichControl>(
             MinSize{ 6.0f },
-            UiElement::Section
+            Elements::Section
         ) };
     };
 

@@ -15,7 +15,6 @@ import ClaFi.App.Settings;
 
 import ClaFi.App.WindowApplication;
 
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
@@ -61,16 +60,6 @@ namespace SeeDocs_App::Ui
                 .repository = L"clafi-fw/cpp",
                 .tagPrefix = L"SeeDocs-v"
             },
-            .elements = {
-                {
-                    .owner = k_appName,
-                    .required = {
-                        ElementId{ L"Do" },
-                        ElementId{ L"Dont" },
-                        ElementId{ L"CodeBlock" }
-                    }
-                }
-            },
             .defaultTheme = { L"Default", ClaFiApps::articleTheme() },
             .linkScheme = SurfaceBrowser::k_pageLinkScheme,
             .linkHandler = [](const Url& url, IForm* source, InputStamp) {
@@ -104,9 +93,9 @@ namespace SeeDocs_App::Ui
         :
         SurfaceBrowser{
             params,
-            UiElement::ToolBar,
-            Radius{ params.styleMetrics(UiElement::Dialog).radius },
-            params.styleMetrics(UiElement::Dialog).shadow,
+            Elements::ToolBar,
+            Radius{ params.styleMetrics(params.indices().dialog).radius },
+            params.styleMetrics(params.indices().dialog).shadow,
             Border{ Thickness::Thin },
             Padding{ 0.0f },
             Spacing{ 0.0f },

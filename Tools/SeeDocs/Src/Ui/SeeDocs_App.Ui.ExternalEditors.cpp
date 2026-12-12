@@ -15,7 +15,7 @@ import ClaFi.Controls.TextItems;
 
 import ClaFi.Icons.Chevron;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.DrawIconEvent;
@@ -304,14 +304,14 @@ namespace SeeDocs_App::Ui
                 VerticalTextAnchor::Center
             );
             Panel& field = row.add<Panel>(
-                UiElement::Section,
-                Radius{ row.styleMetrics(UiElement::Button).radius },
-                row.styleMetrics(UiElement::Button).padding,
+                Elements::Section,
+                Radius{ row.styleMetrics(row.indices().button).radius },
+                row.styleMetrics(row.indices().button).padding,
                 Spacing{ k_dropGap },
                 MinSize{ k_fieldWidth, 0.0f },
                 MaxSize{ k_fieldWidth, k_maxFloat }
             );
-            field.setBorder(row.styleMetrics(UiElement::Button).border);
+            field.setBorder(row.styleMetrics(row.indices().button).border);
             CommandBox& box = field.createBody<CommandBox>(key, suggestions, std::move(tooltip));
             field.createRightBar<DropButton>(box);
             return box;

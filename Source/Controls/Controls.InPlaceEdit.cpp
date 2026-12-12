@@ -12,7 +12,7 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 
 import ClaFi.Core.TextEngine.Text;
@@ -199,7 +199,7 @@ namespace ClaFi::Controls
             // **Nothing on the frame but the box.** The panel is a holder, not a border: it takes
             // no inset of its own, so the box reaches every edge of the window.
             HostProps{
-                UiElement::Menu,
+                Elements::Menu,
                 Padding{ 0.0f },
                 Border{ Thickness::None },
                 // The box inside takes the focus; the holder around it is reachable by the
@@ -213,10 +213,10 @@ namespace ClaFi::Controls
             // the window's edge, which is what says at a glance that this is an editor and not the
             // control it covers.
             BodyProps{
-                UiElement::Section,
-                Border{ params.styleMetrics(UiElement::Menu).border },
-                Padding{ params.styleMetrics(UiElement::Menu).padding },
-                Radius{ params.styleMetrics(UiElement::Menu).radius }
+                Elements::Section,
+                Border{ params.styleMetrics(params.indices().menu).border },
+                Padding{ params.styleMetrics(params.indices().menu).padding },
+                Radius{ params.styleMetrics(params.indices().menu).radius }
             }
         }
     {

@@ -4,7 +4,6 @@ import :Columns;
 import :Cell;
 
 import ClaFi.Core.AppTheme_AnimationSlots;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
@@ -202,9 +201,9 @@ namespace ClaFi::Controls::Grids
         Column m_rootColumn{ *this, nullptr, L"Root menu", ShowInHeader::No, ColumnWidthMode::Fill,
             EditorMode::None };
         ColumnCollection& m_columns{ m_rootColumn.createSubColumns() };
-        UiElement m_headerStyle;
-        UiElement m_rowStyle;
-        UiElement m_cellStyle;
+        ElementIndex m_headerStyle;
+        ElementIndex m_rowStyle;
+        ElementIndex m_cellStyle;
         ScaledCellMetrics m_scaledCellMetrics;
         std::optional<float> m_lastBoundaryWidth{}; // for which the columns were calculated
         float m_neededWidth{}; // what the columns need for their cells, before a width is given

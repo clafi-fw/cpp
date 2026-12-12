@@ -8,12 +8,16 @@ include_guard(DIRECTORY)
 set(clafi_application_source "${CMAKE_CURRENT_LIST_DIR}/Application/Application.Bricks.cpp")
 
 macro(clafi_brick name)
-    cmake_parse_arguments(${name} "LIBRARY" "" "SOURCES;DEPENDS;PROVIDES;REQUIRES" ${ARGN})
+    cmake_parse_arguments(${name} "LIBRARY;COMMON" "" "SOURCES;DEPENDS;PROVIDES;REQUIRES" ${ARGN})
     if(${name}_UNPARSED_ARGUMENTS OR ${name}_KEYWORDS_MISSING_VALUES
-        OR NOT ${name}_SOURCES OR "${name}" IN_LIST clafi_bricks)
+        OR (NOT ${name}_SOURCES AND (${name}_LIBRARY OR NOT ${name}_PROVIDES))
+        OR "${name}" STREQUAL "Console" OR "${name}" IN_LIST clafi_bricks)
         message(FATAL_ERROR "Invalid or duplicate ClaFi brick '${name}'")
     endif()
     list(APPEND clafi_bricks "${name}")
+    if(${name}_COMMON)
+        list(APPEND clafi_common_bricks ${name})
+    endif()
     foreach(pattern IN LISTS ${name}_SOURCES)
         file(GLOB units "${CMAKE_CURRENT_LIST_DIR}/${pattern}")
         if(NOT units)
@@ -29,6 +33,24 @@ macro(clafi_brick name)
     endforeach()
 endmacro()
 
+clafi_brick(Windows COMMON
+    PROVIDES Dialog DialogTitle Menu Tooltip:TooltipPadding Dropdown)
+
+clafi_brick(Containers COMMON
+    PROVIDES Page Tab Section SectionHeader Expander Field ToolBar Divider)
+
+clafi_brick(Buttons COMMON
+    PROVIDES Button ToolButton ListItem SelectionIndicator:FixedSquare HoverIndicator:FixedSquare)
+
+clafi_brick(Text COMMON
+    PROVIDES TextBox SelectedText FoundText)
+
+clafi_brick(Sliders COMMON
+    PROVIDES Slider ScrollBar ScrollButton:SquareMinimum ScrollThumb)
+
+clafi_brick(Callouts COMMON
+    PROVIDES InfoCallout QuestionCallout WarningCallout ErrorCallout OkCallout)
+
 clafi_brick(Grids LIBRARY
     SOURCES Controls/Grids/*.cppm Controls/Grids/*.cpp
     PROVIDES Grid GridHeader GridRow GridCell
@@ -37,10 +59,19 @@ clafi_brick(Grids LIBRARY
 clafi_brick(Syntax LIBRARY
     SOURCES Y-Core/Syntax/*.cppm Y-Core/Syntax/*.cpp)
 
+# Article text and the editor share a style even when the editor controls are absent.
+clafi_brick(CodeBlockStyle PROVIDES CodeBlock)
+
+clafi_brick(Article
+    SOURCES Controls/Controls.DoDont.cppm Controls/Controls.DoDont.cpp
+    DEPENDS CodeBlockStyle
+    PROVIDES Do Dont
+    REQUIRES CodeBlock)
+
 clafi_brick(CodeEditor LIBRARY
     SOURCES Controls/Controls.CodeBox.cppm Controls/Controls.CodeBox.cpp
             Controls/Controls.CodeBlock.cppm Controls/Controls.CodeBlock.cpp
-    DEPENDS Syntax
+    DEPENDS Syntax CodeBlockStyle
     REQUIRES TextBox Tooltip CodeBlock)
 
 clafi_brick(HexView LIBRARY
@@ -108,6 +139,9 @@ endfunction()
 function(clafi_library_dependencies brick result)
     set(libraries "")
     foreach(dependency IN LISTS ${brick}_DEPENDS)
+        if(${dependency}_PROVIDES AND NOT ${dependency}_SOURCES)
+            continue()
+        endif()
         if(NOT ${dependency}_LIBRARY)
             message(FATAL_ERROR "ClaFi library '${brick}' needs a library for '${dependency}'")
         endif()
@@ -119,7 +153,13 @@ endfunction()
 function(clafi_element_field field)
     set(ids "")
     foreach(token IN LISTS ARGN)
-        list(APPEND ids "ElementId{ L\"${token}\" }")
+        if(field STREQUAL "provided" AND token MATCHES "^([^:]+):(FixedSquare|SquareMinimum|TooltipPadding)$")
+            list(APPEND ids "ElementDescriptor{ ElementId{ L\"${CMAKE_MATCH_1}\" }, ElementMetricsRule::${CMAKE_MATCH_2} }")
+        elseif(token MATCHES "[:\"\\\\]")
+            message(FATAL_ERROR "Invalid element declaration '${token}'")
+        else()
+            list(APPEND ids "ElementId{ L\"${token}\" }")
+        endif()
     endforeach()
     if(ids)
         list(JOIN ids ", " values)
@@ -129,18 +169,23 @@ function(clafi_element_field field)
     endif()
 endfunction()
 
-function(clafi_select selection output)
+function(clafi_resolve selection)
     set(roots "")
     if(EXISTS "${selection}")
         file(STRINGS "${selection}" roots)
+        list(TRANSFORM roots STRIP)
     endif()
-    if(CLAFI_DIAGNOSTIC)
-        list(APPEND roots Diagnostic)
+    if("Console" IN_LIST roots)
+        list(REMOVE_ITEM roots Console)
+    else()
+        if(CLAFI_DIAGNOSTIC)
+            list(APPEND roots Diagnostic)
+        endif()
+        list(APPEND roots ${clafi_common_bricks})
     endif()
     set(selected "")
     set(visiting "")
     foreach(root IN LISTS roots)
-        string(STRIP "${root}" root)
         if(NOT root STREQUAL "")
             clafi_visit("${root}")
         endif()
@@ -150,15 +195,12 @@ function(clafi_select selection output)
         message(FATAL_ERROR "The diagnostic window requires CLAFI_DIAGNOSTIC to be enabled for the build")
     endif()
 
-    set(sources "${clafi_application_source}")
-    set(libraries "")
+    set(selected "${selected}" PARENT_SCOPE)
+endfunction()
+
+function(clafi_declarations result)
     set(elements "")
-    foreach(brick IN LISTS selected)
-        if(${brick}_LIBRARY)
-            list(APPEND libraries "ClaFi${brick}")
-        else()
-            list(APPEND sources ${${brick}_units})
-        endif()
+    foreach(brick IN LISTS ARGN)
         if(${brick}_PROVIDES OR ${brick}_REQUIRES)
             clafi_element_field(provided ${${brick}_PROVIDES})
             clafi_element_field(required ${${brick}_REQUIRES})
@@ -169,7 +211,48 @@ function(clafi_select selection output)
                 "            },\n")
         endif()
     endforeach()
+    set(${result} "${elements}" PARENT_SCOPE)
+endfunction()
+
+# Only the editor requests a catalog. None of these selections adds compilation units.
+function(clafi_catalog manifest output)
+    get_filename_component(directory "${manifest}" DIRECTORY)
+    file(STRINGS "${manifest}" selections)
+    clafi_declarations(all ${clafi_bricks})
+    set(catalog "        add(L\"All styles\", {\n${all}        });\n")
+    foreach(file IN LISTS selections)
+        get_filename_component(path "${directory}/${file}" ABSOLUTE)
+        if(NOT EXISTS "${path}")
+            message(FATAL_ERROR "Missing catalog selection '${file}'")
+        endif()
+        if(NOT CMAKE_SCRIPT_MODE_FILE)
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}")
+        endif()
+        get_filename_component(name "${file}" NAME_WE)
+        clafi_resolve("${path}")
+        clafi_declarations(elements ${selected})
+        string(APPEND catalog "        add(L\"${name}\", {\n${elements}        });\n")
+    endforeach()
+    file(CONFIGURE OUTPUT "${output}/ClaFi.StyleCatalog.h" CONTENT "${catalog}" @ONLY)
+endfunction()
+
+function(clafi_select selection output)
+    clafi_resolve("${selection}")
+    set(sources "${clafi_application_source}")
+    set(libraries "")
+    foreach(brick IN LISTS selected)
+        if(${brick}_LIBRARY)
+            list(APPEND libraries "ClaFi${brick}")
+        else()
+            list(APPEND sources ${${brick}_units})
+        endif()
+    endforeach()
+    clafi_declarations(elements ${selected})
     file(CONFIGURE OUTPUT "${output}/ClaFi.BrickElements.h" CONTENT "${elements}" @ONLY)
+    string(REGEX REPLACE "[.]bricks[.]txt$" ".catalog.txt" manifest "${selection}")
+    if(NOT manifest STREQUAL selection AND EXISTS "${manifest}")
+        clafi_catalog("${manifest}" "${output}")
+    endif()
     set(clafi_selected_libraries "${libraries}" PARENT_SCOPE)
     set(clafi_selected_sources "${sources}" PARENT_SCOPE)
 endfunction()
@@ -191,7 +274,8 @@ endfunction()
 
 function(clafi_application target directory)
     set(selection "${CMAKE_CURRENT_SOURCE_DIR}/${directory}/${target}.bricks.txt")
-    file(GLOB selection_file CONFIGURE_DEPENDS "${selection}")
+    file(GLOB selection_file CONFIGURE_DEPENDS "${selection}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/${directory}/${target}.catalog.txt")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${selection_file})
     set(output "${CMAKE_CURRENT_BINARY_DIR}/bricks/${target}")
     # Platform-free executables cannot link a diagnostic window. ClaFiSelection compiles it.

@@ -5,6 +5,7 @@ import :Traversal;
 import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.Context.FormContext;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Baked;
@@ -218,7 +219,7 @@ namespace ClaFi
         bool m_paintsSelf{};
         float m_pinnedTop{ 0.0f };
     private:
-        OptionalUiElement m_element{}; // the element this control wears, as setColorRules named it
+        OptionalElementIndex m_element{}; // the element this control wears, as setColorRules named it
         std::span<const BakedColorRule> m_ownRules{}; // applied ahead of the element's
         float m_parentHotAmount{ 0.0f };
         float m_parentSelectedAmount{ 0.0f };
@@ -277,7 +278,7 @@ namespace ClaFi
     public:
         void resetTheme(const AppTheme& theme, const BakedColors& bakedColors);
         // The element this control paints from, resolved against the set the pass carries.
-        void setColorRules(UiElement value) { m_target.m_element = value; }
+        void setColorRules(ElementIndex value) { m_target.m_element = value; }
         // Rules of the control's own, applied ahead of its element's. They must outlive the paint.
         void setOwnRules(std::span<const BakedColorRule> value) { m_target.m_ownRules = value; }
         // Keeps the selected state off the surface - the control is still selected, and its

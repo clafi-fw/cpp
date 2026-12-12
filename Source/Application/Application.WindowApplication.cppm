@@ -50,8 +50,9 @@ namespace ClaFi
         [[nodiscard]] const AppTheme& theme() const { return m_context.theme(); };
         [[nodiscard]] ThemeColors& themeColors() { return m_context.themeColors(); }
         [[nodiscard]] const ThemeColors& themeColors() const { return m_context.themeColors(); }
+        [[nodiscard]] const ControlIndices& indices() const { return m_context.indices(); }
         // The sizes an element's style resolves to, as the layout reads them. See Context
-        [[nodiscard]] const ControlMetrics& styleMetrics(UiElement element) const { return m_context.styleMetrics(element); }
+        [[nodiscard]] const ControlMetrics& styleMetrics(ElementIndex element) const { return m_context.styleMetrics(element); }
         //
         [[nodiscard]] std::wstring_view publisher() const { return m_context.publisher(); }
         void ensureConfigFolderExists() { m_context.ensureConfigFolder(); }

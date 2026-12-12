@@ -11,6 +11,6 @@ namespace ClaFi
 #include "ClaFi.BrickElements.h"
         };
         declarations.insert(declarations.end(), bricks.begin(), bricks.end());
-        return ElementTable{ k_uiElements, declarations };
+        return ElementTable{ declarations };
     }
 }

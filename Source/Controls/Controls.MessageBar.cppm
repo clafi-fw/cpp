@@ -4,8 +4,9 @@ import ClaFi.Controls.Base.SplitButtonBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -42,6 +43,7 @@ namespace ClaFi::Controls
     private:
         StackPanel& m_answers;
         MessageIcon m_icon{ MessageIcon::None };
+        ElementIndex m_callout;
     };
 
 
@@ -53,7 +55,7 @@ namespace ClaFi::Controls
         :
         WithTextLayout<SplitButtonBase>{
             params,
-            UiElement::InfoCallout,
+            Elements::InfoCallout,
             WordWrap::Yes,
             IconSize{ k_iconSize },
             HorizontalTextAnchor::Left,
@@ -65,7 +67,8 @@ namespace ClaFi::Controls
             Spacing{ k_answerSpacing },
             VerticalAlign::Center,
             ItemSizing::Equal
-        ) }
+        ) },
+        m_callout{ params.appContext().elements().indexOf(Elements::InfoCallout) }
     {
     }
 

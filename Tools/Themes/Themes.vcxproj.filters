@@ -195,6 +195,12 @@
     <ClCompile Include="Src\Util\Themes_App.Consts.cppm">
       <Filter>Src\Util</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Util\Themes_App.StyleCatalog.cpp">
+      <Filter>Src\Util</Filter>
+    </ClCompile>
+    <ClCompile Include="Src\Util\Themes_App.StyleCatalog.cppm">
+      <Filter>Src\Util</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Util\Themes_App.FloorSlider.cpp">
       <Filter>Src\Util</Filter>
     </ClCompile>

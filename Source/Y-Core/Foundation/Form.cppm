@@ -13,10 +13,10 @@ import ClaFi.Core.Context.FormContext;
 
 import ClaFi.Core.TextEngine.StyleSheet;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 
 import ClaFi.Core.Graphics.ShadowPainter;
 import ClaFi.Core.Graphics.Canvas;
@@ -215,7 +215,8 @@ namespace ClaFi
         AppContext& appContext() { return m_appContext; }
         const AppContext& appContext() const { return m_appContext; }
         const AppTheme& theme() const { return m_context.theme(); }
-        const ControlMetrics& styleMetrics(UiElement element) const { return m_context.styleMetrics(element); }
+        [[nodiscard]] const ControlIndices& indices() const { return m_context.indices(); }
+        const ControlMetrics& styleMetrics(ElementIndex element) const { return m_context.styleMetrics(element); }
         const BakedColors& bakedColors() const { return m_context.bakedColors(); }
         // **The scale this form is drawn at**, and it is read-only from the outside: what a form
         // is drawn at is decided by the monitor it was placed on, or by the form it stands on,
@@ -242,7 +243,7 @@ namespace ClaFi
         // Whether it holds the focus now, which the factor is on its way to.
         [[nodiscard]] bool isWindowFocused() const;
         // A shadow as the rule set colors a window's at that focus. See Control-Foundation
-        [[nodiscard]] Graphics::ShadowPainter::Design shadowDesign(OptionalUiElement colorRules,
+        [[nodiscard]] Graphics::ShadowPainter::Design shadowDesign(OptionalElementIndex colorRules,
             const WindowShadow& shadow, float radius, float windowFocusedFactor) const;
         // A painter baked for the design, kept among the last few asked for. See Control-Foundation
         [[nodiscard]] const Graphics::ShadowPainter& shadowPainter(
@@ -739,6 +740,7 @@ namespace ClaFi
         using FormBase::appContext;
         using FormBase::theme;
         using FormBase::bakedColors;
+        using FormBase::indices;
         using FormBase::styleMetrics;
         using FormBase::scaler;
     public:

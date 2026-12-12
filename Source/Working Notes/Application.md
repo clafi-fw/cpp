@@ -15,9 +15,18 @@ Its generated include holds the declarations from the same traversal that select
 The window application calls `applicationElements` directly so the linker must resolve the
 selected declarations.
 
-The common descriptors come first in enum order, followed by application declarations and the
-selected bricks. Application declarations can require elements from a brick. ElementTable checks
-requirements after registering every owner.
+Application declarations come first. The resolver visits the selected bricks and the common
+control groups in dependency order. A console target lists `Console` to omit the common groups
+and automatic diagnostic window. ElementTable checks requirements after registering every owner.
+The public identifier is a token. Each table assigns its own indices.
+
+Article owns the DoDont control and provides Do and Dont. Article and CodeEditor both depend
+on CodeBlockStyle, so SeeDocs can require CodeBlock without linking the editor controls.
+
+Themes.catalog.txt lists the selections the editor can inspect. The build generates the full
+catalog and one set of declarations per selection. Reading another application's requirements
+does not add its sources or libraries to Themes. The editor uses a local binding to preview
+document styles outside its own table.
 
 ## Static libraries
 
@@ -198,7 +207,7 @@ An application's pages join the strip the menu already has rather than a second 
 Settings: one click reaches any of them, the application is named where the eye goes first, and a
 page is free to be a list where the Settings page is a column of small answers.
 
-## UiElementDescriptor
+## ElementDescriptor
 
 The descriptor supplies a style token and the rule for its sizes. The application table keeps
 both at the same index. Theme files keep the full list of styles, including tokens absent from

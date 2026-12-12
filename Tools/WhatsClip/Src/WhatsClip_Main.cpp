@@ -31,7 +31,7 @@ import ClaFi.Controls.Base.StackBase;
 import ClaFi.App.ApplicationProperties;
 import ClaFi.App.Settings;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Transfer.Clipboard;
 import ClaFi.Core.Transfer.Conversion;
@@ -812,7 +812,7 @@ namespace ClaFi::Tools::WhatsClip
         WithBody{
             params,
             HostProps{
-                UiElement::Dialog,
+                Elements::Dialog,
                 Padding{ 0.0f },
                 MinSize{ 422.0f, 280.0f },
                 PreferredSize{ 860.0f, 560.0f },
@@ -834,7 +834,7 @@ namespace ClaFi::Tools::WhatsClip
         std::call_once(settings, [] { connectAppSettings(buildColorSettings); });
 
         body().pageControl().setBorder(Thickness::None);
-        body().pageControl().setStyle(UiElement::Page);
+        body().pageControl().setStyle(Elements::Page);
         setCurrentItem(body().pageControl());
 
         m_viewer = std::make_unique<Viewer>(body(), std::move(picks));

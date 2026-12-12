@@ -11,7 +11,7 @@ import ClaFi.Controls.StackView;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.ScrollBox;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.DrawIconEvent;
@@ -304,7 +304,7 @@ namespace ClaFi::Controls
             //IndicatorVisibility::Hover,
             // Not a tool, so not a ToolButton - but it wears the same look, and the element and
             // the metrics are the whole of that look.
-            UiElement::ToolButton,
+            Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
             comboBox.m_itemsViewMode,
             comboBox.m_itemsIconSize,
@@ -418,7 +418,7 @@ namespace ClaFi::Controls
         dropPopup<ComboBoxDropdown>(
             form(),
             HostProps{
-                UiElement::Dropdown,
+                Elements::Dropdown,
                 // **A list taller than the room it fell into scrolls.** The placement cuts the
                 // window to the room the side it took had, and the pass that follows is
                 // measured against that window - which is where Auto reads the overrun.
@@ -494,7 +494,7 @@ namespace ClaFi::Controls
     {
         // SplitButtonBase leaves the face's color rules to the derived control.
         ComboBoxBaseClass::adjustPaint(event);
-        event.setColorRules(style().value_or(UiElement::Button));
+        event.setColorRules(style().value_or(event.indices().button));
     }
 
     // ComboBox
@@ -504,7 +504,7 @@ namespace ClaFi::Controls
         :
         ComboBoxBaseClass{
             params,
-            UiElement::Button,
+            Elements::Button,
             NavigationReach::Yes,
             MouseFocus::Self,
             ClickTarget::Self,

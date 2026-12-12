@@ -5,7 +5,7 @@ import ClaFi.Controls.Panel;
 import ClaFi.Controls.Stack;
 
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
@@ -31,7 +31,7 @@ namespace Themes_App
         WithBody{
             params,
             HostProps{
-                UiElement::Dialog
+                Elements::Dialog
             },
             BodyProps{
                 Orientation::Vertical,

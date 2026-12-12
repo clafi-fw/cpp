@@ -6,7 +6,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Divider;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
@@ -267,7 +267,7 @@ namespace ClaFi::Controls
             // Control::isDroppedDown.
             owner.appContext(), WindowRole::Menu, &owner,
             HostProps{
-                UiElement::Menu,
+                Elements::Menu,
                 // A list longer than the screen has to be reachable, and a menu is the one
                 // window that cannot be resized to reach it - so it scrolls. The bar is there
                 // only when there is something under the edge to reach: Auto answers against the
@@ -520,7 +520,7 @@ namespace ClaFi::Controls
         :
         Button{
             params,
-            UiElement::ToolButton,
+            Elements::ToolButton,
             std::forward<Args>(args)...
         }
     {

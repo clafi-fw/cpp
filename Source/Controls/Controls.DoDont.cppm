@@ -4,6 +4,8 @@ export module ClaFi.Controls.DoDont;
 
 import ClaFi.Controls.Stack;
 
+import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Props;
@@ -13,6 +15,12 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    export namespace ArticleElements
+    {
+        constexpr ElementId Do{ L"Do" };
+        constexpr ElementId Dont{ L"Dont" };
+    }
+
     // How a Do and Don't block lays its two lists out. See Controls#dodontshape
     export enum class DoDontShape
     {
@@ -53,6 +61,7 @@ namespace ClaFi::Controls
         StackPanel& addSide(DoDontSide);
         [[nodiscard]] StackPanel& sideOf(DoDontSide);
     private:
+        ElementIndex m_doStyle;
         StackPanel& m_doSide;
         StackPanel& m_dontSide;
     };
@@ -73,6 +82,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(shape),
+        m_doStyle{ params.appContext().elements().indexOf(ArticleElements::Do) },
         m_doSide{ addSide(DoDontSide::Do) },
         m_dontSide{ addSide(DoDontSide::Dont) }
     {

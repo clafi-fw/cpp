@@ -13,7 +13,7 @@ import ClaFi.Controls.TextBox;
 import ClaFi.Icons.OpenChevron;
 import ClaFi.Icons.XMark;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -192,7 +192,7 @@ namespace ClaFi::Controls
         // arguments.
         Panel{
             params,
-            UiElement::Page,
+            Elements::Page,
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(listPlacement),

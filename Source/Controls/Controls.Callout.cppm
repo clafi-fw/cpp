@@ -5,7 +5,7 @@ export module ClaFi.Controls.Callout;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Props;

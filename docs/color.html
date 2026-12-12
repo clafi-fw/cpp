@@ -218,10 +218,10 @@ the call site is the same for all the families:</p>
 <strong>Module imports:</strong> naming an ink requires <code>ClaFi.Core.System.InkWell</code>. The
 types the names are built from - <code>Ink</code>, <code>InkColor</code>, <code>InkGrade</code>, <code>Pigment</code>,
 <code>InkTone</code>, <code>ColorMode</code> - come with
-<code>ClaFi.Core.System.UiTypes</code>. A theme's effects and rules, and the <code>UiElement</code>
-index of a control, are declared in <code>ClaFi.Core.AppTheme_Colors</code>.
-<code>ClaFi.Core.AppTheme_Elements</code> declares <code>ElementId</code> and
-<code>ElementTable</code>. The paint code reads types such as <code>BakedColorRule</code>
+<code>ClaFi.Core.System.UiTypes</code>. Import <code>ClaFi.Core.AppTheme_Colors</code>
+for effects and rules. Import <code>ClaFi.Core.AppTheme_Elements</code> for the shared
+identifiers in <code>Elements</code>, <code>ElementId</code>, <code>ElementIndex</code>
+and <code>ElementTable</code>. The paint code reads types such as <code>BakedColorRule</code>
 from <code>ClaFi.Core.AppTheme_Baked</code>.
 </div>
 
@@ -684,6 +684,12 @@ other groups that require it.</p>
 Grids needs this style in its default theme. MillScene needs it when the diagnostic window
 brings in Grids. Each style counts once, even when several bricks require it.</p>
 
+<p>In Themes, open <strong>Design</strong> and find <strong>Required styles</strong> under
+<strong>Elements</strong>. Choose <strong>All styles</strong> for the catalog or select an
+application to see the styles its bricks require. Each row names the owner. Select an existing
+style to edit it or choose <strong>Add</strong> to insert a missing style. Changing the selection
+leaves the document intact. Saving the theme and exporting C++ preserve styles outside the list.</p>
+
 <p>Every windowed application discovers readable <code>.clafitheme</code> files in a
 <code>Themes</code> folder beside its executable and in a <code>Themes</code> folder inside its
 config directory. Set <code>ApplicationProperties::usePublisherThemes</code> to connect the
@@ -885,7 +891,7 @@ instead: <code>resolvedMetrics</code> walks the same chain root first, and each 
 states replaces the one below it.</p>
 
 <p>The starter theme includes the shared base styles and <code>CodeBlock</code>.
-The SeeDocs article theme adds <code>DoDont</code> and its two sides,
+The article theme used by SeeDocs and Themes adds <code>DoDont</code> and its two sides,
 <code>Do</code> and <code>Dont</code>. A control can use a base style directly.</p>
 
 <table>
@@ -897,25 +903,48 @@ The SeeDocs article theme adds <code>DoDont</code> and its two sides,
 </table>
 
 <p>A control uses its style's rules for painting and its sizes for layout. Pass an
-<code>ElementId</code> or a <code>UiElement</code> to the <code>RichControl</code> constructor
-or to <code>setStyle</code>. The control resolves an identifier in its application's table and
-stores the index. <code>style()</code> returns that index if a style is set. A control can override
-the rules for a paint pass in <code>adjustPaint</code>.</p>
+<code>ElementId</code> or an <code>ElementIndex</code> to the <code>RichControl</code>
+constructor or to <code>setStyle</code>. The control resolves an identifier once in its
+application's table. In a constructor, an index takes precedence over an identifier. An
+<code>OptionalElementIndex</code> supplies a default when both are absent.
+<code>style()</code> returns an <code>OptionalElementIndex</code>.
+For a paint pass, use the shared indices on the event to choose another style's rules.</p>
 
 <pre><code><span class="cm">// As a property.</span>
-<span class="tp">Panel</span>&amp; m_card{ m_stack.<span class="fn">add</span>&lt;<span class="tp">Panel</span>&gt;(<span class="tp">UiElement</span>::Section) };
+<span class="tp">Panel</span>&amp; m_card{ m_stack.<span class="fn">add</span>&lt;<span class="tp">Panel</span>&gt;(<span class="tp">Elements</span>::Section) };
 
 <span class="cm">// From the control's own adjustment.</span>
 <span class="kw">void</span> <span class="tp">Badge</span>::<span class="fn">adjustPaint</span>(<span class="tp">AdjustPaintEvent</span>&amp; event)
 {
     <span class="tp">RichControl</span>::<span class="fn">adjustPaint</span>(event);
-    event.<span class="fn">setColorRules</span>(<span class="tp">UiElement</span>::ToolButton);
+    event.<span class="fn">setColorRules</span>(event.<span class="fn">indices</span>().toolButton);
 }</code></pre>
 
 <p>Declare an application's elements in <code>ApplicationProperties::elements</code>. Each
 group names its <code>owner</code>. List the identifiers it defines in <code>provided</code>
 and the identifiers it uses from other owners in <code>required</code>. An element has one
 owner. Several groups can require it.</p>
+
+<p>To move an application style from a numbered slot to a named binding, choose a token
+and use it at the control's construction site. For example, given application properties with
+the starter theme, declare a badge and base its style on <code>Button</code>.</p>
+
+<pre><code><span class="kw">constexpr</span> <span class="tp">ElementId</span> k_badge{ <span class="st">L"Badge"</span> };
+properties.elements.<span class="fn">push_back</span>({
+    .owner = <span class="st">L"MyApp"</span>,
+    .provided = { k_badge },
+    .required = { Elements::Button }
+});
+properties.defaultTheme.theme.styles.list.<span class="fn">push_back</span>({
+    .name = <span class="st">L"Badge"</span>,
+    .base = <span class="st">L"Button"</span>
+});</code></pre>
+
+<p>Construct the panel with <code>add&lt;Panel&gt;(k_badge)</code>. If a brick already
+provides <code>Badge</code>, select the brick and omit the application's declaration of that
+element. To prepare a table outside a running application, call
+<code>applicationElements(properties.elements)</code> from
+<code>ClaFi.Application.ThemesManager_Elements</code>. It includes the target's selected bricks.</p>
 
 <p>The token in <code>ElementId</code> is the style name in theme files. Its index can differ
 between applications and stays fixed when the theme changes. A <code>local</code> binding,
@@ -941,7 +970,7 @@ document order, skips missing names and includes each style once, even in a cycl
 <p>Use the same application table for <code>bake(theme, mode, elements)</code> and
 <code>resolveStyleMetrics(theme, elements)</code>. Keep the table alive while using the results.
 A theme switch applies the new sizes immediately and blends the colors at each index.
-To draw a theme icon, prepare <code>ThemeIconColors{ theme, elements }</code> when the theme
+To draw a theme icon, prepare <code>ThemeIconColors{ theme }</code> when the theme
 changes and pass those colors to <code>drawThemeIcon</code>.</p>
 
 <p>A control with a rule no theme can state, such as a tab taking on the color of the page it opens,
@@ -1002,7 +1031,7 @@ ring by editing them along with its accent.</p>
 
 <h3 id="elements">Elements</h3>
 
-<p>A <code>UiElement</code> names what a control is to the theme, and therefore the style it uses.
+<p>An <code>ElementId</code> identifies the style a control uses.
 Four elements open a window of their own, and every other element is based on one; a rule changes
 the color that the base style leaves. A window root's surface names its hue and sets its saturation
 and elevation outright, because the theme does not determine what is behind a window. What a style

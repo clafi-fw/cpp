@@ -53,6 +53,7 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Url;
 
 import ClaFi.Core.System.Utils;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App::Ui
@@ -1501,7 +1502,7 @@ namespace SeeDocs_App::Ui
         }
         ScrollBox& box = m_trees.add<ScrollBox>(
             ScrollBars::Vertical,
-            UiElement::Section
+            Elements::Section
         );
         SidebarTree& tree = box.createBody<SidebarTree>(Padding{ 4.0f });
         m_tabTrees.push_back({ .tab = &tab, .box = &box, .tree = &tree });

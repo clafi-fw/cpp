@@ -13,9 +13,6 @@ import :RowBase;
 import :GridHeader;
 
 import ClaFi.Controls.Base.StackBase;
-import ClaFi.Core.AppTheme_Colors;
-import ClaFi.Core.AppTheme_Elements;
-import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
@@ -93,7 +90,7 @@ namespace ClaFi::Controls::Grids
         GridBase{
             params,
             m_descriptor,
-            OptionalUiElement{ params.appContext().elements().indexOf(Elements::Grid) },
+            Elements::Grid,
             FocusScope::Yes,
             NavigationReach::Yes,
             MouseFocus::Self,

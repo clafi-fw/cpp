@@ -3,7 +3,7 @@ export module ClaFi.Controls.Grids :RowDivider;
 import :RowBase;
 import :Columns;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls::Grids
@@ -17,7 +17,7 @@ namespace ClaFi::Controls::Grids
     protected:
         bool hasContent(const Column&) const override { return false; }
         void adjustMetrics(AdjustMetricsEvent& event) const override { event.metrics.minSize.y = 4.0f; }
-        void adjustPaint(AdjustPaintEvent& event) override { event.setColorRules(UiElement::Divider); }
+        void adjustPaint(AdjustPaintEvent& event) override { event.setColorRules(event.indices().divider); }
         void paintSurface(PaintEvent&) override;
     };
 }

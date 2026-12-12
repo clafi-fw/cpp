@@ -4,7 +4,7 @@ import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.CodeBox;
 import ClaFi.Controls.TextBox;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Props;
@@ -13,6 +13,11 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    export namespace ArticleElements
+    {
+        constexpr ElementId CodeBlock{ L"CodeBlock" };
+    }
+
     // Code set apart from the prose around it, in a box of its own. See Controls#codeblock
     export class CodeBlock : public WithBody<PanelBase, CodeBox>
     {
@@ -39,7 +44,7 @@ namespace ClaFi::Controls
         Base{
             params,
             HostProps{
-                UiElement::CodeBlock,
+                ArticleElements::CodeBlock,
                 std::forward<Args>(args)...
             },
             BodyProps{ ReadOnly::Yes }

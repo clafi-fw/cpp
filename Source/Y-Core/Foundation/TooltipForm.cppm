@@ -12,7 +12,7 @@ import :Tooltip;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.AppTheme_AnimationSlots;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.TextEngine.Layout;
@@ -165,7 +165,7 @@ namespace ClaFi
             ownerForm,
             linkInput ? ClickTarget::Self : ClickTarget::Parent,
             MouseFocus::Keep,
-            UiElement::Tooltip
+            Elements::Tooltip
         }
     {
         content().setLinksEnabled(linkInput);
@@ -259,7 +259,7 @@ namespace ClaFi
         const std::size_t bodyStart = text.plainText().size() - m_body.plainText().size();
         setBalancedWrapStart(bodyStart);
         content().text() = std::move(text);
-        content().m_badgePadding = styleMetrics(UiElement::Tooltip).padding;
+        content().m_badgePadding = styleMetrics(indices().tooltip).padding;
         content().setPadding(hasDragPreview() ? Padding{} : content().m_badgePadding);
         content().setWordWrap(WordWrap::Yes);
         setPlacement(hasDragPreview() ? FormPlacement::DragPreview : event.placement);

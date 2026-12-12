@@ -17,7 +17,6 @@ import ClaFi.Controls.StackView;
 
 import ClaFi.Core.Foundation;
 import ClaFi.Core.AppTheme_Theme;
-import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Props;
@@ -140,7 +139,7 @@ namespace ClaFi
         DocumentTile{ params, std::forward<Args>(args)... },
         // The storage must keep the parsed theme alive until the tile is rebuilt.
         m_userTheme{ *REQUIRE_PROPERTY(ThemeTileData).theme },
-        m_iconColors{ m_userTheme.theme(), params.appContext().elements() }
+        m_iconColors{ m_userTheme.theme() }
     {
     }
 

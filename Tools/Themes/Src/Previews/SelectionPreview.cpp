@@ -7,7 +7,7 @@ import ClaFi.Controls.Button;
 import ClaFi.Controls.SearchBox;
 import ClaFi.Controls.StackView;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Searcher;
@@ -37,7 +37,7 @@ namespace Themes_App
     {
         return tiles.add<Button>(
             Text{ name },
-            UiElement::ToolButton,
+            Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
             IndicatorVisibility::Hover,
             IndicatorPlacement::TopLeftIn,

@@ -18,6 +18,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Icons.XMark;
 import ClaFi.StdActions;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Metrics;
@@ -360,7 +361,7 @@ namespace Themes_App
         Button{ params,
             // Not a tool, so not a ToolButton - but it wears the same look, and the element and
             // the metrics are the whole of that look.
-            UiElement::ToolButton,
+            Elements::ToolButton,
             IndicatorVisibility::Always,
             IndicatorStyle::Radio,
             ShowSelectionOnSurface::Yes,
@@ -435,7 +436,7 @@ namespace Themes_App
             FocusScope::Yes,
             NavigationReach::Yes,
             MouseFocus::Self,
-            UiElement::Menu,
+            Elements::Menu,
             Padding{ k_dividerPadding },
             Spacing{ k_dividerPadding },
             MinSize{ k_minWidth, 0.0f }
@@ -495,7 +496,7 @@ namespace Themes_App
         // pixels away is already saying.
         Panel& sliderRow = static_cast<Panel&>(record(add<Panel>(
             HorizontalAlign::Fill,
-            UiElement::Button
+            Elements::Button
             ) ) );
         Control& exactMark = record(sliderRow.createLeftBar<HueRuleItem>(
             *this,
@@ -538,7 +539,7 @@ namespace Themes_App
             });
 
         StackPanel& commandBar = add<StackPanel>(
-            UiElement::Section,
+            Elements::Section,
             Orientation::Horizontal,
             Spacing{ 12.0f },
             Padding{ 12.0f },

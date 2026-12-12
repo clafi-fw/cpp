@@ -21,6 +21,7 @@ import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.DrawIconEvent;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 
@@ -155,10 +156,10 @@ namespace ClaFi::Controls
         ) },
         m_column{ m_scrollBox
             ? m_scrollBox->createBody<StackPanel>(
-                UiElement::TextBox, WordWrap::No, Padding{ k_contentPadding },
+                Elements::TextBox, WordWrap::No, Padding{ k_contentPadding },
                 Orientation::Vertical, Spacing{ k_rowSpacing })
             : createBody<Panel>(
-                UiElement::Page, Radius{ 0.0f }, Padding{ k_contentPadding }
+                Elements::Page, Radius{ 0.0f }, Padding{ k_contentPadding }
             ).createBody<StackPanel>(Orientation::Vertical, Spacing{ k_rowSpacing }) },
         m_preview{ m_column.add<Preview>(
             m_color,
@@ -181,12 +182,12 @@ namespace ClaFi::Controls
         addCopyBar();
         if (m_dialog)
         {
-            createTopBar<DialogCaption>(UiElement::SectionHeader, Radius{ 0.0f },
+            createTopBar<DialogCaption>(Elements::SectionHeader, Radius{ 0.0f },
                 Padding{ k_barPaddingX, k_barPaddingY }, Text{ title });
         }
         else if (!title.empty())
         {
-            createTopBar<Label>(UiElement::SectionHeader, Radius{ 0.0f },
+            createTopBar<Label>(Elements::SectionHeader, Radius{ 0.0f },
                 Padding{ k_barPaddingX, k_barPaddingY }, Text{ title });
         }
         m_originalSample.setVisible(false);
@@ -219,7 +220,7 @@ namespace ClaFi::Controls
             ? m_scrollBox->createCorner<StackPanel>(
                 Orientation::Horizontal, ItemSizing::Equal, Padding{ 0.0f }, Spacing{ k_answerSpacing })
             : createBottomBar<Panel>(
-                UiElement::ToolBar, Radius{ 0.0f }, Padding{ k_barPaddingX, k_barPaddingY }
+                Elements::ToolBar, Radius{ 0.0f }, Padding{ k_barPaddingX, k_barPaddingY }
             ).createBody<StackPanel>(Orientation::Horizontal, ItemSizing::Equal, Spacing{ k_answerSpacing });
         Button& copyButton = answers.add<Button>(
             L"Copy",
@@ -408,7 +409,7 @@ namespace ClaFi::Controls
             owner.appContext(),
             WindowRole::Menu,
             &owner,
-            UiElement::Menu,
+            Elements::Menu,
             // Clicked and hovered, never focused: the sliders and the answers carry the focus
             // themselves, the way a message box's text and answers do.
             ClickTarget::Self,

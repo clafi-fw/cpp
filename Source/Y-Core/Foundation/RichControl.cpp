@@ -11,7 +11,6 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.StdLib;
@@ -64,7 +63,7 @@ namespace ClaFi
         return m_textFormat.empty() ? nullptr : &m_textFormat;
     }
 
-    void RichControl::setStyle(const OptionalUiElement value)
+    void RichControl::setStyle(const OptionalElementIndex value)
     {
         m_style = value;
         if (m_style)

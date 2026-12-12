@@ -21,8 +21,8 @@ import ClaFi.Icons.SideBar;
 import ClaFi.Icons.SunIcon;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.DomEngine;
@@ -120,7 +120,7 @@ namespace Themes_App
         ) };
 
         PreviewPanel& m_previewPanel{ this->template createRightBar<PreviewPanel>(
-            UiElement::Page
+            Elements::Page
         ) };
     };
 

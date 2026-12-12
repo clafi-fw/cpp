@@ -1,7 +1,7 @@
 export module ClaFi.Icons.CheckMark;
 
 import ClaFi.Core.Context.DrawIconEvent;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -163,7 +163,7 @@ namespace ClaFi::Icons::CheckMark
             return;
         }
 
-        const ControlMetrics& markMetrics = event.styleMetrics(UiElement::SelectionIndicator);
+        const ControlMetrics& markMetrics = event.styleMetrics(event.indices().selectionIndicator);
         const float markPadding = event.scaleF(markMetrics.padding.x);
         const float markLineW = event.scaleF(1.5f);
         PixelPath markPath;

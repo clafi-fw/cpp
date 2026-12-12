@@ -9,7 +9,7 @@ import ClaFi.Controls.Button;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Base.WithHeldHeader;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.Foundation;
@@ -85,7 +85,7 @@ namespace ClaFi::Controls
         :
         ExpanderBaseClass{
             params,
-            expanderStyle(UiElement::Expander,
+            expanderStyle(params.indices().expander,
                 // What the expander draws of itself, which is what picks its style.
                 READ_PROPERTY(ExpanderViewMode, ExpanderViewMode::Section)),
             std::forward<Args>(args)...
@@ -106,7 +106,7 @@ namespace ClaFi::Controls
         // A tree row keeps the tool button's radius it was given. The other looks turn the
         // expander's corner, less the padding that stands between the header and its edge.
         if (m_header.viewMode() != ExpanderViewMode::TreeNode)
-            m_header.setRadius(params.styleMetrics(UiElement::Expander).radius - padding().x);
+            m_header.setRadius(params.styleMetrics(params.indices().expander).radius - padding().x);
         holdHeader(m_header);
         Props::ifThereIs<HeaderText>([&](const auto& headerText) {
             setHeaderText(headerText);

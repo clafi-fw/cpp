@@ -19,6 +19,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.StackView;
 import ClaFi.Controls.TextItems;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.Context.FormContext;
@@ -540,8 +541,8 @@ namespace Themes_App
     {
         Grids::RowContainer& row = m_grid.addControlRow(Tag{ index });
         m_grid.moveControl(row, m_ruleRows.size() + 1ull);
-        const Padding padding = styleMetrics(UiElement::ListItem).padding;
-        const Spacing spacing = styleMetrics(UiElement::ListItem).spacing;
+        const Padding padding = styleMetrics(indices().listItem).padding;
+        const Spacing spacing = styleMetrics(indices().listItem).spacing;
         row.addControl<ApplyToControl>(
             column(RuleColumn::ApplyTo),
             padding,

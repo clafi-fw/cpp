@@ -33,7 +33,7 @@ import ClaFi.StdActions;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Dom_StdSerializers;
@@ -79,7 +79,7 @@ namespace ClaFi::Documents
         PromptBox& addStorageField(Panel& panel, const std::wstring_view value)
         {
             return panel.createBody<PromptBox>(
-                UiElement::Section,
+                Elements::Section,
                 Border{ Thickness::Thin },
                 Padding{ 6.0f, 4.0f },
                 MinSize{ 340.0f, 0.0f },
@@ -160,7 +160,7 @@ namespace ClaFi::Documents
                 owner.appContext(),
                 WindowRole::Menu,
                 &owner,
-                UiElement::Menu,
+                Elements::Menu,
                 ClickTarget::Self,
                 MouseFocus::Keep,
                 Padding{ 0.0f },
@@ -170,7 +170,7 @@ namespace ClaFi::Documents
             m_readOnlyLocation{ std::move(readOnlyLocation) },
             m_startFolder{ startFolder },
             m_useFolderName{ name.empty() },
-            m_content{ createBody<Panel>(UiElement::Page, Padding{ 12.0f }, Spacing{ 8.0f }) },
+            m_content{ createBody<Panel>(Elements::Page, Padding{ 12.0f }, Spacing{ 8.0f }) },
             m_nameField{ m_content.createTopBar<Panel>(Spacing{ 4.0f }) },
             m_name{ addStorageField(m_nameField, name.empty() ? storageName(location) : name) },
             m_locationField{ m_content.createBody<Panel>(Spacing{ 4.0f }) },

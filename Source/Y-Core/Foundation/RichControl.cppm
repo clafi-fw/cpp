@@ -14,7 +14,6 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Props;
 
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 
@@ -57,8 +56,8 @@ namespace ClaFi
         DECLARE_PROPERTY(PresenterRole, presenterRole, PresenterRole::Button)
     public:
         // The style the control wears: its rules in paint, its sizes in layout. See Control-Foundation
-        [[nodiscard]] OptionalUiElement style() const { return m_style; }
-        void setStyle(OptionalUiElement); // clearing the style keeps the current sizes
+        [[nodiscard]] OptionalElementIndex style() const { return m_style; }
+        void setStyle(OptionalElementIndex); // clearing the style keeps the current sizes
         void setStyle(ElementId);
         // The control's own text, handed out live. See Control-Foundation#control-text
         ControlText& text() { return m_text; }
@@ -129,7 +128,7 @@ namespace ClaFi
         // Takes the style's sizes, with the stated ones kept over them.
         void takeStyleMetrics(const ControlMetrics& resolved);
     private:
-        OptionalUiElement m_style{};
+        OptionalElementIndex m_style{};
         ControlMetrics m_metrics{}; // the style's sizes, with the stated ones over them
         MetricsFields m_statedMetrics{};
         ControlText m_text{};
@@ -155,11 +154,23 @@ namespace ClaFi
         INIT_PROPERTY(focusScope),
         INIT_PROPERTY(presenterRole)
     {
-        // A default style applies when the control has no explicit style.
-        BIND_PROPERTY_MEMBER(OptionalUiElement, m_style);
-        BIND_PROPERTY_MEMBER(UiElement, m_style); // overrides the default style
-        // An identifier takes precedence over a style index supplied by the control.
-        BIND_PROPERTY_ACTION(ElementId, m_style = params.appContext().elements().indexOf(p));
+        // A resolved index takes precedence over an identifier supplied by the control.
+        BIND_PROPERTY_MEMBER(ElementIndex, m_style);
+        if (!m_style)
+        {
+            std::optional<ElementId> id{};
+            // Resolve the last identifier in the application's table.
+            BIND_PROPERTY_MEMBER(ElementId, id);
+            if (id)
+            {
+                m_style = params.appContext().elements().indexOf(*id);
+            }
+            else
+            {
+                // The default style when the caller supplies no ElementId or ElementIndex.
+                BIND_PROPERTY_MEMBER(OptionalElementIndex, m_style);
+            }
+        }
         // The style's sizes are the floor every size stated below lands on.
         if (m_style)
             takeStyleMetrics(params.styleMetrics(*m_style));

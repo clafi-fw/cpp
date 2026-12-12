@@ -9,7 +9,7 @@ import ClaFi.Controls.Slider;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -73,7 +73,7 @@ namespace Themes_App
         StackPanel& m_nameField{ add<StackPanel>(
             Orientation::Horizontal,
             HorizontalAlign::Fill,
-            UiElement::Field,
+            Elements::Field,
             Spacing{ 6.0f }
         ) };
 

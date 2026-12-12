@@ -7,7 +7,7 @@ import ClaFi.Controls.Button;
 import ClaFi.Controls.Divider;
 import ClaFi.Icons.ExpanderMark;
 import ClaFi.Core.AppTheme_AnimationSlots;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -43,7 +43,7 @@ namespace ClaFi::Controls
     // What an expander draws of itself: a section its style, the other looks nothing - a
     // control that wears no style paints nothing in any state, which is what leaves it
     // standing on the surface it was put on. The header answers for its own look.
-    export [[nodiscard]] inline OptionalUiElement expanderStyle(UiElement style,
+    export [[nodiscard]] inline OptionalElementIndex expanderStyle(ElementIndex style,
         ExpanderViewMode viewMode)
     {
         if (viewMode == ExpanderViewMode::Section)
@@ -149,7 +149,7 @@ namespace ClaFi::Controls
         };
     private:
         [[nodiscard]] static TextPlacement textPlacementFor(ExpanderViewMode);
-        [[nodiscard]] static OptionalUiElement styleFor(ExpanderViewMode);
+        [[nodiscard]] static OptionalElementIndex styleFor(const ControlIndices&, ExpanderViewMode);
         ExpanderButton& createChevronButton();
         void createDividerLine();
         [[nodiscard]] float contentLead() const { return m_lead + m_treeIndent.value_or(0.0f); }
@@ -188,7 +188,7 @@ namespace ClaFi::Controls
             MouseFocus::Self,
             ClickTarget::Self,
             // What the expander draws of itself, which is what the header is sized and painted by.
-            styleFor(READ_PROPERTY(ExpanderViewMode, ExpanderViewMode::Section)),
+            styleFor(params.indices(), READ_PROPERTY(ExpanderViewMode, ExpanderViewMode::Section)),
             Padding{ 4.0f },
             Spacing{ 4.0f },
             // The same, which is what places its text.
@@ -344,14 +344,15 @@ namespace ClaFi::Controls
     // A section's header is a filled strip, and the tree look's a tool button that shows its
     // hover, its focus and its pick. A divider's header and an ellipsis's name nothing, and paint
     // only the focus ring.
-    OptionalUiElement ExpanderHeader::styleFor(ExpanderViewMode viewMode)
+    OptionalElementIndex ExpanderHeader::styleFor(const ControlIndices& indices,
+        const ExpanderViewMode viewMode)
     {
         switch (viewMode)
         {
             case ExpanderViewMode::Section:
-                return UiElement::SectionHeader;
+                return indices.sectionHeader;
             case ExpanderViewMode::TreeNode:
-                return UiElement::ToolButton;
+                return indices.toolButton;
             case ExpanderViewMode::Divider:
             case ExpanderViewMode::Ellipsis:
                 break;
@@ -366,9 +367,9 @@ namespace ClaFi::Controls
     ExpanderButton& ExpanderHeader::createChevronButton()
     {
         if (m_viewMode == ExpanderViewMode::Divider)
-            return createRightBar<ExpanderButton>(UiElement::Button);
+            return createRightBar<ExpanderButton>(Elements::Button);
         if (m_viewMode == ExpanderViewMode::Ellipsis)
-            return createLeftBar<ExpanderButton>(UiElement::Button);
+            return createLeftBar<ExpanderButton>(Elements::Button);
         if (m_viewMode == ExpanderViewMode::TreeNode)
             return createLeftBar<ExpanderButton>();
         return createRightBar<ExpanderButton>();

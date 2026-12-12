@@ -7,6 +7,7 @@ import Themes_App.PreviewPage;
 import Themes_App.RuleSlider;
 
 import ClaFi.Controls.Base.StackBase;
+import ClaFi.Controls.Button;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.PageControl;
@@ -15,6 +16,7 @@ import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Tree;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
@@ -75,10 +77,21 @@ namespace Themes_App
             std::wstring base{};
         };
 
+        struct RequirementRow
+        {
+            Button& button;
+            std::wstring_view name;
+            std::wstring_view owner;
+        };
+
         using Children = std::map<std::wstring_view, std::vector<const ControlStyle*>>;
         using ShownElements = std::set<std::wstring_view>;
     private:
         void buildTree();
+        void buildCatalog();
+        void showRequirements(std::size_t selection);
+        void updateRequirements();
+        void editRequirement(std::wstring_view name);
         void rebuildTree(std::wstring anchor, TakeFocus takeFocus = TakeFocus::No);
         void addElementRow(const ControlStyle&, TreeNode& parent, const Children&,
             ShownElements&, const std::set<std::wstring>& collapsed);
@@ -127,7 +140,7 @@ namespace Themes_App
         UiTimer m_deleteTimer{};
         UiTimer m_moveTimer{};
 
-        ScrollBox& m_treeScroll{ createLeftBar<ScrollBox>(ScrollBars::Vertical, UiElement::Section) };
+        ScrollBox& m_treeScroll{ createLeftBar<ScrollBox>(ScrollBars::Vertical, Elements::Section) };
         TreeView& m_tree{ m_treeScroll.createBody<TreeView>(
             Padding{ 4.0f }, DragMode::ZoneDrop, ItemsOrder::Rearrangeable
         ) };
@@ -146,6 +159,14 @@ namespace Themes_App
             Spacing{ 8.0f }
         ) };
         Panel& m_elementsPage{ m_pages.add<Panel>() };
+        StackPanel& m_requirements{ m_elementsPage.createBody<ScrollBox>(
+            ScrollBars::Vertical
+        ).createBody<StackPanel>(
+            Orientation::Vertical,
+            Padding{ 12.0f, 8.0f },
+            Spacing{ 4.0f }
+        ) };
+        std::vector<RequirementRow> m_requirementRows{};
     };
 
     template<typename... Args>

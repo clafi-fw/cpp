@@ -14,7 +14,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.Tree;
 import ClaFi.Controls.Base.StackBase;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -115,7 +115,7 @@ namespace SeeDocs_App::Ui
         ScrollBox& m_treeBox{ createLeftBar<ScrollBox>(
             PreferredSize{ k_treeWidth, 0.0f },
             ScrollBars::Vertical,
-            UiElement::Section
+            Elements::Section
         ) };
         TreeView& m_tree{ m_treeBox.createBody<TreeView>(Padding{ k_treePadding }) };
         TreeNode& m_root;   // the project's own node, which the items stand under

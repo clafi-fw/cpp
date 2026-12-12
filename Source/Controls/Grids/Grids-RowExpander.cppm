@@ -9,7 +9,7 @@ import :RowGroupBase;
 
 import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Controls.Base.WithHeldHeader;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
@@ -79,7 +79,7 @@ namespace ClaFi::Controls::Grids
         m_controls[k_head] = std::make_unique<RowExpanderHeader>(
             CreateParams{ *this },
             descriptor.designCellMetrics().padding,
-            UiElement::SectionHeader,
+            ClaFi::Elements::SectionHeader,
             // What the expander draws of itself.
             READ_PROPERTY(ExpanderViewMode, ExpanderViewMode::Section)
         );

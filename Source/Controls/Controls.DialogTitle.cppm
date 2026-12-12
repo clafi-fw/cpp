@@ -8,7 +8,7 @@ import ClaFi.Controls.Button;
 
 import ClaFi.Icons.XMark;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.System.Props;
@@ -188,7 +188,7 @@ namespace ClaFi::Controls
         :
         Panel{
             params,
-            UiElement::DialogTitle,
+            Elements::DialogTitle,
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
             WordWrap::No,

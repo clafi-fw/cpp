@@ -2,7 +2,7 @@ module ClaFi.Controls.Base.PanelBase;
 
 import ClaFi.Controls.Base.Container;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
@@ -35,7 +35,7 @@ namespace ClaFi::Controls
 
     void Splitter::adjustPaint(AdjustPaintEvent& event)
     {
-        event.setColorRules(UiElement::Divider);
+        event.setColorRules(event.indices().divider);
     }
 
     void Splitter::paintSurface(PaintEvent& event)

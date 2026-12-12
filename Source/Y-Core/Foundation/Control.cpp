@@ -12,7 +12,7 @@ import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Diagnostic.Log;
 import ClaFi.Diagnostic.Options;
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Context.AppContext;
@@ -686,7 +686,7 @@ namespace ClaFi
         return form.theme();
     }
 
-    const ControlMetrics& CreateParams::styleMetrics(const UiElement element) const
+    const ControlMetrics& CreateParams::styleMetrics(const ElementIndex element) const
     {
         return form.styleMetrics(element);
     }
@@ -844,7 +844,7 @@ namespace ClaFi
         return form().theme();
     }
 
-    const ControlMetrics& Control::styleMetrics(const UiElement element) const
+    const ControlMetrics& Control::styleMetrics(const ElementIndex element) const
     {
         return form().styleMetrics(element);
     }

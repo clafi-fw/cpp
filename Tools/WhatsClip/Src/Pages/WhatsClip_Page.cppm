@@ -17,7 +17,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Base.PanelBase;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.Transfer.Formats;
@@ -152,7 +152,7 @@ namespace ClaFi::Tools::WhatsClip
         // The strip is one surface: the status as its body, and what a page stands at its right
         // end on the same header - see stripBars.
         Panel& m_strip{ m_topPanel.createBody<Panel>(
-            UiElement::SectionHeader
+            Elements::SectionHeader
         ) };
         Label& m_status{ m_strip.createBody<Label>(
             WordWrap::No,
@@ -310,7 +310,7 @@ namespace ClaFi::Tools::WhatsClip
             MaxSize{ k_pickWidth, k_maxFloat },
             Padding{ k_pickPaddingX, k_pickPaddingY },
             VerticalTextAnchor::Center,
-            UiElement::Button,
+            Elements::Button,
             ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
                 encodingPicked();
             } }
@@ -322,7 +322,7 @@ namespace ClaFi::Tools::WhatsClip
             MaxSize{ k_pickWidth, k_maxFloat },
             Padding{ k_pickPaddingX, k_pickPaddingY },
             VerticalTextAnchor::Center,
-            UiElement::Button,
+            Elements::Button,
             ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
                 languagePicked();
             } }

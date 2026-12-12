@@ -8,6 +8,7 @@ import ClaFi.Controls.Base.Container;
 import ClaFi.Core.Graphics.TabRenderer;
 
 import ClaFi.Core.AppTheme_Baked;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 
@@ -82,7 +83,7 @@ namespace ClaFi::Controls
     private:
         // A tool button's metrics in a strip drawing its tabs as tool buttons, a tab's elsewhere.
         // The style a tab wears in its strip: a tool button's where the strip draws it as one.
-        [[nodiscard]] static UiElement styleIn(const CreateParams&);
+        [[nodiscard]] static ElementId styleIn(const CreateParams&);
         [[nodiscard]] bool drawnAsToolButton() const;
         void tabCreated(Control* parent);
         void prepareGeometry(const PaintEvent&, float visibilityFactor, PaintEvent*& outEvent);
@@ -284,10 +285,10 @@ namespace ClaFi::Controls
 
         if (drawnAsToolButton())
         {
-            event.setColorRules(UiElement::ToolButton);
+            event.setColorRules(event.indices().toolButton);
             return;
         }
-        event.setColorRules(UiElement::Tab);
+        event.setColorRules(event.indices().tab);
 
         if (m_actualPageColor.alpha)
         {
@@ -393,12 +394,12 @@ namespace ClaFi::Controls
         TabBaseClass::nestedDrag(event);
     }
 
-    UiElement Tab::styleIn(const CreateParams& params)
+    ElementId Tab::styleIn(const CreateParams& params)
     {
         const TabStripBase* strip = static_cast<const TabStripBase*>(params.parent);
         if (strip && strip->tabViewMode() == TabViewMode::ToolButton)
-            return UiElement::ToolButton;
-        return UiElement::Tab;
+            return Elements::ToolButton;
+        return Elements::Tab;
     }
 
     bool Tab::drawnAsToolButton() const

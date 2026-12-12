@@ -7,7 +7,7 @@ import ClaFi.Controls.Base.SliderBase;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Diagnostic.Log;
 import ClaFi.Diagnostic.Options;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Props;
@@ -158,7 +158,7 @@ namespace ClaFi::Controls
         // How the body asks to be scrolled, read beside its measured height.
         ScrollMetrics m_bodyScroll{};
         ScrollBar& m_vScrollBar{ createRightBar<ScrollBar>(ScrollAxis::Vertical)};
-        Panel& m_bottomBar{ createBottomBar<Panel>(UiElement::ScrollBar) };
+        Panel& m_bottomBar{ createBottomBar<Panel>(Elements::ScrollBar) };
         ScrollBar& m_hScrollBar{ m_bottomBar.createBody<ScrollBar>(ScrollAxis::Horizontal)};
         Panel& m_corner{ m_bottomBar.createRightBar<Panel>(MinSize{ k_cornerSize, 0.0f }) };
         bool m_scrolledInDragOrByWheel{};

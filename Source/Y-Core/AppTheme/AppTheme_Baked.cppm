@@ -91,8 +91,8 @@ namespace ClaFi
     {
     public:
         // An element past the entries - of a style not yet baked - holds nothing.
-        [[nodiscard]] const BakedElementRules& of(UiElement) const;
-        void bind(UiElement, const ThemeStyles&, const ThemeColors&, std::wstring_view styleName);
+        [[nodiscard]] const BakedElementRules& of(ElementIndex) const;
+        void bind(ElementIndex, const ThemeStyles&, const ThemeColors&, std::wstring_view styleName);
         [[nodiscard]] bool operator==(const BakedRules&) const = default;
     public:
         const ElementTable* table{};
@@ -116,9 +116,9 @@ namespace ClaFi
         // Black at the anchor hue, where the shadow channel starts at a form root.
         [[nodiscard]] Hsl bareShadow() const;
         // The color a window root's border is drawn in, its alpha how far the stroke rules reach.
-        [[nodiscard]] Color windowStroke(OptionalUiElement root, float windowFocusedFactor) const;
+        [[nodiscard]] Color windowStroke(OptionalElementIndex root, float windowFocusedFactor) const;
         // The color a window root casts its shadow in, before any opacity.
-        [[nodiscard]] Hsl windowShadow(OptionalUiElement root, float windowFocusedFactor) const;
+        [[nodiscard]] Hsl windowShadow(OptionalElementIndex root, float windowFocusedFactor) const;
     public:
         Lightness lightness{ k_darkLightness };
         // The hue a harmony turns around, for a drawing that has to answer where a rule states
@@ -518,10 +518,10 @@ namespace ClaFi
 
     // BakedRules
 
-    const BakedElementRules& BakedRules::of(const UiElement element) const
+    const BakedElementRules& BakedRules::of(const ElementIndex element) const
     {
         static const BakedElementRules s_none{};
-        const std::size_t index = static_cast<std::size_t>(element);
+        const std::size_t index = element.value;
         return index < elements.size() ? elements[index] : s_none;
     }
 
@@ -591,7 +591,7 @@ namespace ClaFi
     // moved the color. A window has no state but its focus, so a rule reading only other inputs
     // does not reach it, and a root wearing no element is left as it is. A shadow is read at the
     // dark end whatever the lightness - it is the absence of light on both sides.
-    static float applyWindowRules(const BakedColors& colors, const OptionalUiElement root,
+    static float applyWindowRules(const BakedColors& colors, const OptionalElementIndex root,
         const float windowFocusedFactor, const PaintChannel channel, Hsl& color)
     {
         if (!root)
@@ -613,7 +613,7 @@ namespace ClaFi
     }
 
     // Seeded from the root's surface, as PaintEvent seeds a control's stroke from its own.
-    Color BakedColors::windowStroke(OptionalUiElement root, float windowFocusedFactor) const
+    Color BakedColors::windowStroke(OptionalElementIndex root, float windowFocusedFactor) const
     {
         Hsl stroke = rootSurface();
         applyWindowRules(*this, root, windowFocusedFactor, PaintChannel::Surface, stroke);
@@ -627,7 +627,7 @@ namespace ClaFi
     // **The shadow starts in the hue of the window's stroke**, itself resolved from the root's
     // surface, so a shadow rule naming no hue follows the stroke. A root wearing no element casts
     // the bare shadow.
-    Hsl BakedColors::windowShadow(OptionalUiElement root, float windowFocusedFactor) const
+    Hsl BakedColors::windowShadow(OptionalElementIndex root, float windowFocusedFactor) const
     {
         Hsl stroke = rootSurface();
         applyWindowRules(*this, root, windowFocusedFactor, PaintChannel::Surface, stroke);

@@ -1,7 +1,6 @@
 export module ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Styles;
@@ -11,44 +10,7 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // The common controls use the first indices in UiElement order.
-    export constexpr std::array<UiElementDescriptor, k_uiElementCount> k_uiElements{
-        UiElementDescriptor{ L"Dialog" },
-        UiElementDescriptor{ L"Page" },
-        UiElementDescriptor{ L"Tab" },
-        UiElementDescriptor{ L"Section" },
-        UiElementDescriptor{ L"SectionHeader" },
-        UiElementDescriptor{ L"Expander" },
-        UiElementDescriptor{ L"Field" },
-        UiElementDescriptor{ L"ToolBar" },
-        UiElementDescriptor{ L"DialogTitle" },
-        UiElementDescriptor{ L"Menu" },
-        UiElementDescriptor{ L"Tooltip", ElementMetricsRule::TooltipPadding },
-        UiElementDescriptor{ L"Dropdown" },
-        UiElementDescriptor{ L"Divider" },
-        UiElementDescriptor{ L"Button" },
-        UiElementDescriptor{ L"ToolButton" },
-        UiElementDescriptor{ L"ListItem" },
-        UiElementDescriptor{ L"TextBox" },
-        UiElementDescriptor{ L"Slider" },
-        UiElementDescriptor{ L"SelectedText" },
-        UiElementDescriptor{ L"FoundText" },
-        UiElementDescriptor{ L"SelectionIndicator", ElementMetricsRule::FixedSquare },
-        UiElementDescriptor{ L"HoverIndicator", ElementMetricsRule::FixedSquare },
-        UiElementDescriptor{ L"ScrollBar" },
-        UiElementDescriptor{ L"ScrollButton", ElementMetricsRule::SquareMinimum },
-        UiElementDescriptor{ L"ScrollThumb" },
-        UiElementDescriptor{ L"InfoCallout" },
-        UiElementDescriptor{ L"QuestionCallout" },
-        UiElementDescriptor{ L"WarningCallout" },
-        UiElementDescriptor{ L"ErrorCallout" },
-        UiElementDescriptor{ L"OkCallout" },
-        UiElementDescriptor{ L"Do" },
-        UiElementDescriptor{ L"Dont" },
-        UiElementDescriptor{ L"CodeBlock" }
-    };
-
-    export [[nodiscard]] ElementTable applicationElements(ElementDeclarationList declarations);
+    export [[nodiscard]] ElementTable applicationElements(ElementDeclarationList declarations = {});
     // Copies the palette and the named styles with their bases and backgrounds. See Application
     export [[nodiscard]] AppTheme themeSubset(const AppTheme&, AppElementNames names);
     export [[nodiscard]] BakedColors bake(const AppTheme&, ColorMode, const ElementTable&);

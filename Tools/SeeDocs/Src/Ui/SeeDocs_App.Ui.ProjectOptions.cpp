@@ -21,7 +21,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Icons.MessageIcons;
 import ClaFi.Icons.XMark;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
@@ -197,7 +197,7 @@ namespace SeeDocs_App::Ui
             set.add<RadioButton>(
                 caption,
                 TooltipText{ tooltip },
-                Padding{ 0.0f, set.styleMetrics(UiElement::ListItem).padding.y },
+                Padding{ 0.0f, set.styleMetrics(set.indices().listItem).padding.y },
                 HorizontalAlign::Left,
                 RadioButton::OnGetState{ [isSelectedFunc, isEnabledFunc](GetStateEvent& event) {
                     event.state.selected = isSelectedFunc();
@@ -230,7 +230,7 @@ namespace SeeDocs_App::Ui
             project,
             PlaceHolderText{ project.project.folderName() }
         );
-        name.setBorder(group.styleMetrics(UiElement::Button).border);
+        name.setBorder(group.styleMetrics(group.indices().button).border);
         name.showWords(Text{ project.project.name });
         group.add<LabelWithTextLayout>(
             page.appContext().fileLink(project.project.folder),
@@ -321,7 +321,7 @@ namespace SeeDocs_App::Ui
         hints.add<CheckBox>(
             L"Use SeeLinks syntax",
             seeLinksTooltip(),
-            Padding{ 0.0f, hints.styleMetrics(UiElement::ListItem).padding.y },
+            Padding{ 0.0f, hints.styleMetrics(hints.indices().listItem).padding.y },
             HorizontalAlign::Left,
             CheckBox::OnGetState{ [&project](GetStateEvent& event) {
                 event.state.selected = project.project.hints.seeLinks;
@@ -367,9 +367,9 @@ namespace SeeDocs_App::Ui
             WordsBox{
                 params,
 
-                UiElement::Section,
-                Radius{ params.styleMetrics(UiElement::Button).radius },
-                params.styleMetrics(UiElement::Button).padding,
+                Elements::Section,
+                Radius{ params.styleMetrics(params.indices().button).radius },
+                params.styleMetrics(params.indices().button).padding,
                 MinSize{ k_fieldWidth, 0.0f },
 
                 TextFormat{ TextStyles::Heading },
@@ -533,7 +533,7 @@ namespace SeeDocs_App::Ui
                 L"Include subfolders",
                 VerticalAlign::Center,
                 TooltipText{ L"Scan this folder recursively" },
-                styleMetrics(UiElement::ListItem).padding,
+                styleMetrics(indices().listItem).padding,
                 CheckBox::OnGetState{ [this](GetStateEvent& event) {
                     event.state.selected = m_list.readsSubfolders(m_source);
                 } },

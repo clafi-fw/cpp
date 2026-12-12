@@ -3,7 +3,7 @@ module ClaFi.Controls.DoDont;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
@@ -74,9 +74,9 @@ namespace ClaFi::Controls
             return side == DoDontSide::Do ? drawDoMark : drawDontMark;
         }
 
-        [[nodiscard]] UiElement elementOf(const DoDontSide side)
+        [[nodiscard]] ElementId elementOf(const DoDontSide side)
         {
-            return side == DoDontSide::Do ? UiElement::Do : UiElement::Dont;
+            return side == DoDontSide::Do ? ArticleElements::Do : ArticleElements::Dont;
         }
 
         [[nodiscard]] std::wstring_view nameOf(const DoDontSide side)
@@ -109,7 +109,7 @@ namespace ClaFi::Controls
         StackPanelBase::adjustMetrics(event);
         if (statedMetrics().has(MetricsField::Spacing))
             return;
-        const Spacing setSpacing = event.styleMetrics(UiElement::Do).spacing;
+        const Spacing setSpacing = event.styleMetrics(m_doStyle).spacing;
         switch (shape())
         {
             case DoDontShape::Columns:
@@ -130,7 +130,7 @@ namespace ClaFi::Controls
         StackPanelBase::adjustChildMetrics(event);
         if (shape() != DoDontShape::Marks)
             return;
-        event.metrics.spacing = { 0.0f, event.styleMetrics(UiElement::Do).spacing.y };
+        event.metrics.spacing = { 0.0f, event.styleMetrics(m_doStyle).spacing.y };
     }
 
     bool DoDont::isChildWidthGiven(const Control& child) const

@@ -8,6 +8,7 @@ import ClaFi.Controls.Base.WithEditMode;
 import ClaFi.Controls.Panel;
 import ClaFi.Icons.Magnifier;
 import ClaFi.Icons.PlusMark;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
@@ -111,7 +112,7 @@ namespace ClaFi::Controls
         [[nodiscard]] float buttonSize() const override { return 24.0f; }
 
 
-        void adjustButtonMetrics(AdjustMetricsEvent& event) const override { event.metrics = event.styleMetrics(UiElement::ToolButton); }
+        void adjustButtonMetrics(AdjustMetricsEvent& event) const override { event.metrics = event.styleMetrics(event.indices().toolButton); }
         void adjustButtonPaint(AdjustPaintEvent&) override;
         void adjustThumbMetrics(AdjustMetricsEvent& event) const override;
         void adjustThumbPaint(AdjustPaintEvent&) override;
@@ -194,7 +195,7 @@ namespace ClaFi::Controls
             NavigationReach::Yes,
             MouseFocus::Self,
             ClickTarget::Self,
-            UiElement::Slider,
+            Elements::Slider,
             EditModeSwitching::Yes, // an item until Return; before the caller, who may say No
             std::forward<Args>(args)...
         },
@@ -341,19 +342,19 @@ namespace ClaFi::Controls
 
     void Slider::adjustButtonPaint(AdjustPaintEvent& event)
     {
-        event.setColorRules(UiElement::ToolButton);
+        event.setColorRules(event.indices().toolButton);
     }
 
     void Slider::adjustThumbMetrics(AdjustMetricsEvent& event) const
     {
-        event.metrics = event.styleMetrics(UiElement::Button);
+        event.metrics = event.styleMetrics(event.indices().button);
         event.metrics.minSize = event.metrics.maxSize = { k_thumbSize, k_thumbSize };
         event.metrics.radius = k_thumbSize / 2.0f;
     }
 
     void Slider::adjustThumbPaint(AdjustPaintEvent& event)
     {
-        event.setColorRules(UiElement::ScrollThumb);
+        event.setColorRules(event.indices().scrollThumb);
     }
 
     void Slider::adjustPaint(AdjustPaintEvent& event)
@@ -370,7 +371,7 @@ namespace ClaFi::Controls
         //
         // The border a button states at rest, which the slot has always been drawn with. The rule
         // stands in the baked set the pass carries, which outlives the paint.
-        const BakedColorRules& buttonRules = event.bakedColors().rules.of(UiElement::Button).rules;
+        const BakedColorRules& buttonRules = event.bakedColors().rules.of(event.indices().button).rules;
         const auto restingStroke = std::ranges::find_if(buttonRules,
             [](const BakedColorRule& rule) {
                 return rule.output == PaintChannel::Stroke and rule.atRest();
@@ -628,7 +629,7 @@ namespace ClaFi::Controls
     FineSliderPopup::FineSliderPopup(const CreateParams& params, Slider& owner, SlotSpan span)
         :
         Panel{ params,
-            UiElement::Menu,
+            Elements::Menu,
             Padding{ k_padding }
         },
         m_owner{ owner },

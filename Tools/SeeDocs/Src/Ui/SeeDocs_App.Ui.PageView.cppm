@@ -18,7 +18,7 @@ import ClaFi.Controls.Tree;
 import ClaFi.Controls.Base.SliderBase;
 import ClaFi.Controls.Base.StackBase;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Searcher;
@@ -432,7 +432,7 @@ namespace SeeDocs_App::Ui
     template<typename... Args>
     PageView::PageView(const CreateParams& params, Browser::BrowserPage& owner, const Searcher& searcher, Args&&... args)
         :
-        Panel{ params, UiElement::Page, std::forward<Args>(args)... },
+        Panel{ params, Elements::Page, std::forward<Args>(args)... },
         m_owner{ owner },
         m_found{ searcher, *this }
     {
@@ -524,7 +524,7 @@ namespace SeeDocs_App::Ui
     template<typename BoxClass, typename Holder, typename... Args>
     BoxClass& PageView::addItemBox(Holder& holder, Args&&... args)
     {
-        const ControlMetrics& itemMetrics = styleMetrics(UiElement::ListItem);
+        const ControlMetrics& itemMetrics = styleMetrics(indices().listItem);
         return holder.template add<BoxClass>(
             Radius{ itemMetrics.radius },
             itemMetrics.padding,

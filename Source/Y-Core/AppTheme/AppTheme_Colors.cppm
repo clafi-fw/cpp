@@ -162,50 +162,6 @@ namespace ClaFi
         mutable std::unique_ptr<ColorHarmony> m_harmony{};
     };
 
-    // The common elements occupy the first indices in every application. See AppTheme
-    export enum class UiElement : TagValue
-    {
-        Dialog,
-        Page,
-        Tab,
-        Section,
-        SectionHeader,
-        Expander,
-        Field,
-        ToolBar,
-        DialogTitle,
-        Menu,
-        Tooltip,
-        Dropdown,
-        Divider,
-        Button,
-        ToolButton,
-        ListItem,
-        TextBox,
-        Slider,
-        SelectedText,
-        FoundText,
-        SelectionIndicator,
-        HoverIndicator,
-        ScrollBar,
-        ScrollButton,
-        ScrollThumb,
-        InfoCallout,
-        QuestionCallout,
-        WarningCallout,
-        ErrorCallout,
-        OkCallout,
-        Do,         // the side of a Do and Don't block that shows what to do
-        Dont,       // the side that shows what not to do
-        CodeBlock,
-        Count
-    };
-
-    export constexpr std::size_t k_uiElementCount{ static_cast<std::size_t>(UiElement::Count) };
-    export using OptionalUiElement = std::optional<UiElement>;
-
-    export using AppElementNames = std::span<const std::wstring_view>;
-
     // The styles the framework's own styles stand over, by the names a theme states them under.
     export namespace BaseElements
     {
@@ -216,26 +172,6 @@ namespace ClaFi
         constexpr std::wstring_view AnyIndicator{ L"AnyIndicator" };
         constexpr std::wstring_view AnyCallout{ L"AnyCallout" };
         constexpr std::wstring_view DoDont{ L"DoDont" };
-    }
-
-    // The callout element a note of this kind wears. A note naming no kind is information.
-    export [[nodiscard]] constexpr UiElement calloutElementOf(MessageIcon kind)
-    {
-        switch (kind)
-        {
-            case MessageIcon::Question:
-                return UiElement::QuestionCallout;
-            case MessageIcon::Warning:
-                return UiElement::WarningCallout;
-            case MessageIcon::Error:
-                return UiElement::ErrorCallout;
-            case MessageIcon::Ok:
-                return UiElement::OkCallout;
-            case MessageIcon::None:
-            case MessageIcon::Information:
-                break;
-        }
-        return UiElement::InfoCallout;
     }
 
     // What a color rule reads.

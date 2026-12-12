@@ -16,7 +16,6 @@ export import ClaFi.Controls.ColorSpelling;
 export import ClaFi.Controls.ComboBox;
 export import ClaFi.Controls.Expander;
 export import ClaFi.Controls.DialogTitle;
-export import ClaFi.Controls.DoDont;
 export import ClaFi.Controls.HistoryButton;
 export import ClaFi.Controls.InPlaceEdit;
 export import ClaFi.Controls.Label;

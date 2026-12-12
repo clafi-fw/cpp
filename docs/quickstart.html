@@ -620,6 +620,9 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 the application project. Use the project name on Windows and the executable target
                 name in CMake. The build resolves dependencies and compiles the selected element
                 declarations into the application.</p>
+            <p>Windowed applications include the common control styles. For a console program,
+                put <code>Console</code> on a line of its own. This omits the common style groups
+                and the automatic diagnostic window. List any other bricks on separate lines.</p>
             <p>Import the modules you use. The <code>ClaFi</code> module exports common controls.
                 For example, list <code>CodeEditor</code> to use <code>CodeBox</code>. The build
                 includes <code>Syntax</code> automatically.</p>
@@ -628,6 +631,8 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 <tr><td>Syntax</td><td><code>ClaFi.Core.Syntax.Lexer</code></td><td>ClaFiSyntax</td></tr>
                 <tr><td>CodeEditor</td><td><code>ClaFi.Controls.CodeBox</code> or
                     <code>ClaFi.Controls.CodeBlock</code></td><td>ClaFiCodeEditor, ClaFiSyntax</td></tr>
+                <tr><td>Article</td><td><code>ClaFi.Controls.DoDont</code></td>
+                    <td>Compiled into the application</td></tr>
                 <tr><td>HexView</td><td><code>ClaFi.Controls.HexView</code></td><td>ClaFiHexView</td></tr>
                 <tr><td>Grids</td><td><code>ClaFi.Controls.Grids</code></td><td>ClaFiGrids</td></tr>
                 <tr><td>Browser</td><td><code>ClaFi.Browser</code></td><td>ClaFiBrowser</td></tr>
@@ -639,6 +644,17 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 <tr><td>FpsChart</td><td><code>ClaFi.Diagnostic.FpsChart</code></td>
                     <td>Compiled into the application</td></tr>
             </table>
+            <p><code>Article</code> provides the <code>Do</code> and <code>Dont</code> styles.
+                It shares <code>CodeBlockStyle</code> with <code>CodeEditor</code>. Selecting either
+                requires <code>CodeBlock</code> in the default theme. The article theme in
+                <code>Showcase/Shared</code> includes all three styles.</p>
+            <p>To add a brick that only supplies a style, declare
+                <code>clafi_brick(Badges PROVIDES Badge)</code> alongside the other bricks in
+                <code>Source/Bricks.cmake</code>. List <code>Badges</code> in the application's
+                selection and include <code>Badge</code> in its
+                <a href="color.html#application-themes">default theme</a>. Rebuild Themes to see the
+                style in its catalog. To list a new application there, add the relative path to its
+                selection file in <code>Tools/Themes/Themes.catalog.txt</code>.</p>
             <p>In Visual Studio, add the listed library projects alongside <code>ClaFi.vcxproj</code>.
                 Under <em>Project Dependencies</em>, set the application to depend on those libraries.
                 Set ClaFiCodeEditor to depend on ClaFiSyntax and ClaFiDocumentPages to depend on
@@ -823,6 +839,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
 
         function coreImports() {
             var list = [
+                'ClaFi.Core.AppTheme_Elements',
                 'ClaFi.Core.Context.AppContext',
                 'ClaFi.Core.Foundation',
                 'ClaFi.Core.System.Events',
@@ -832,13 +849,10 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             ];
             if (has('menu')) {
                 list.push(
-                    'ClaFi.Core.AppTheme_Colors',
                     'ClaFi.Core.Context.DrawIconEvent',
                     'ClaFi.Core.Graphics.Canvas',
                     'ClaFi.Core.Graphics.Types'
                 );
-            } else if (has('status')) {
-                list.push('ClaFi.Core.AppTheme_Colors');
             }
             if (has('settings')) {
                 list.push('ClaFi.Core.DomEngine', 'ClaFi.Core.DomEngine_Dt', 'ClaFi.Core.Dom_StdSerializers');
@@ -1136,7 +1150,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             lines.push('        WithBody{');
             lines.push('            params,');
             lines.push('            HostProps{');
-            lines.push('                UiElement::Dialog,');
+            lines.push('                Elements::Dialog,');
             lines.push('                FormPlacement::Default,');
             if (pages) {
                 lines.push('                MinSize{ 640.0f, 400.0f },');
@@ -1397,6 +1411,14 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
 
         function fileList() {
             var files = [];
+            if (isConsole()) {
+                files.push({
+                    name: state.name + '.bricks.txt',
+                    code: 'Console',
+                    lang: 'text',
+                    note: 'The console program uses no window styles.'
+                });
+            }
             files.push({
                 name: state.name + '_Main.cppm',
                 code: mainModule(),
@@ -1564,6 +1586,10 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 : 'Create a folder for the application.';
             html.push('<p>' + folderLine + ' In this example the clone and the application are siblings.</p>');
             html.push(shellBlock(tree.join('\n')));
+            if (isConsole()) {
+                html.push('<p>Save the brick selection beside the application module.</p>');
+                html.push(codeCard(files[0]));
+            }
 
             var moduleFile = files.filter(function (file) {
                 return file.name === state.name + '_Main.cppm';

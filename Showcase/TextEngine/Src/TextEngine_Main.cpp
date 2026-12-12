@@ -31,8 +31,8 @@ import ClaFi.Application.ThemesManager;
 
 import ClaFi.StdActions;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.UpdateCheck;
@@ -337,9 +337,9 @@ namespace TextEngine_App
             HostProps{
                 MinSize{ k_windowWidth, k_windowHeight },
                 PreferredSize{ k_windowWidth * 1.2, k_windowHeight * 1.5 },
-                UiElement::Section,
-                Radius{ params.styleMetrics(UiElement::Dialog).radius },
-                params.styleMetrics(UiElement::Dialog).shadow,
+                Elements::Section,
+                Radius{ params.styleMetrics(params.indices().dialog).radius },
+                params.styleMetrics(params.indices().dialog).shadow,
             },
             BodyProps{ TabsOrientation::VerticalLeft }
         },

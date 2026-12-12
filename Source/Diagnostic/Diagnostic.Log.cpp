@@ -25,7 +25,7 @@ import ClaFi.Core.Transfer.Clipboard;
 import ClaFi.Core.Transfer.Source;
 import ClaFi.Core.Transfer.Formats;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.AppContext;
@@ -321,10 +321,10 @@ namespace ClaFi
             appContext,
             nullptr,
             HostProps{
-                UiElement::Section,
+                Elements::Section,
                 // A section colored root in the primary window's frame.
-                Radius{ appContext.styleMetrics(UiElement::Dialog).radius },
-                appContext.styleMetrics(UiElement::Dialog).shadow,
+                Radius{ appContext.styleMetrics(appContext.indices().dialog).radius },
+                appContext.styleMetrics(appContext.indices().dialog).shadow,
                 // Wide enough for the FPS page's four reading columns with their units - see FpsPage. The
                 // height is the first run's; from then on the window is what the user left it.
                 PreferredSize{ 400, 600 }

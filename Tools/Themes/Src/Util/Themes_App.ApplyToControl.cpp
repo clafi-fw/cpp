@@ -8,6 +8,7 @@ import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Spacer;
 import ClaFi.Controls.Stack;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.FormContext;
@@ -160,7 +161,7 @@ namespace Themes_App
             FocusScope::Yes,
             NavigationReach::Yes,
             MouseFocus::Self,
-            UiElement::Menu,
+            Elements::Menu,
             Padding{ 4.0f },
             Spacing{ 12.0f }
         },

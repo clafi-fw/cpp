@@ -8,7 +8,6 @@ import ClaFi.Controls.Spacer;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.AppContext;
@@ -103,7 +102,7 @@ namespace ClaFi
     void InformationPage::addUpdateRows(const InformationPageOptions& options)
     {
         StackPanel& updateSection = add<StackPanel>(
-            UiElement::Section,
+            Elements::Section,
             Orientation::Vertical,
             VerticalAlign::Top,
             Padding{ 8.0f },
@@ -267,10 +266,6 @@ namespace ClaFi
             {
                 nextParagraph(k_paragraphGap) << StyledText{ TextStyles::SubHeading, L"Theme compatibility" };
                 const AppElementNames elements = context.elements().themeRequirements();
-                if (elements.empty())
-                {
-                    nextParagraph({ 0.0f }) << L"Uses standard ClaFi elements only.";
-                }
                 for (const std::wstring_view name : elements)
                 {
                     nextParagraph({ 0.0f }) << name;

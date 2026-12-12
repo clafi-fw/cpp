@@ -32,6 +32,7 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.StdLib;
 
 namespace MillScene_App
@@ -146,7 +147,7 @@ namespace MillScene_App
         :
         Panel{
             params,
-            UiElement::Dialog,
+            Elements::Dialog,
             MinSize{ 320.0f, 240.0f },
             PreferredSize{ 840.0f, 680.0f }
         },

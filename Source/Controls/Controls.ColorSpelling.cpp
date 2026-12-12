@@ -5,7 +5,7 @@ import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Graphics.Canvas;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -91,7 +91,7 @@ namespace ClaFi::Controls
         :
         WithTextLayout<DropdownControlBase>{
             params,
-            UiElement::Button,
+            Elements::Button,
             NavigationReach::Yes,
             MouseFocus::Self,
             ClickTarget::Self,
@@ -140,7 +140,7 @@ namespace ClaFi::Controls
     void ColorSpellingPicker::adjustPaint(AdjustPaintEvent& event)
     {
         WithTextLayout<DropdownControlBase>::adjustPaint(event);
-        event.setColorRules(UiElement::Button);
+        event.setColorRules(event.indices().button);
     }
 
     std::wstring spell(const Color color, const ColorSpelling spelling)

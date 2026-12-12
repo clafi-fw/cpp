@@ -28,7 +28,7 @@ import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.SearchBox;
 import ClaFi.Controls.Tree;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
@@ -693,7 +693,7 @@ namespace SeeDocs_App::Ui
             params,
             Padding{ 0.0f },
             Spacing{ 0.0f },
-            UiElement::Page,
+            Elements::Page,
             std::forward<Args>(args)...
         },
         m_view{ createBody<PageView>(*this, browser().searcher()) }
@@ -731,7 +731,7 @@ namespace SeeDocs_App::Ui
             params,
             Padding{ 0.0f },
             Spacing{ 0.0f },
-            UiElement::Page,
+            Elements::Page,
             std::forward<Args>(args)...
         }
     {
@@ -750,7 +750,7 @@ namespace SeeDocs_App::Ui
             tab,
             Padding{ 0.0f },
             Spacing{ 0.0f },
-            UiElement::Page,
+            Elements::Page,
             std::forward<Args>(args)...
         },
         m_editor{ createBody<SidebarEditor>(projectName, items) }

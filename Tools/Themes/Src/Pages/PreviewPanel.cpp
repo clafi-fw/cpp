@@ -83,8 +83,8 @@ namespace Themes_App
         }
         const ElementTable& elements = appContext().elements();
         m_colors = bake(*m_theme, m_mode, elements);
-        m_dialog = restingColors(*m_theme, elements.styleName(UiElement::Dialog), m_mode);
-        m_dialogSetsInk = std::ranges::any_of(m_colors.rules.of(UiElement::Dialog).rules,
+        m_dialog = restingColors(*m_theme, Elements::Dialog.token, m_mode);
+        m_dialogSetsInk = std::ranges::any_of(m_colors.rules.of(indices().dialog).rules,
             [](const BakedColorRule& rule) {
                 return rule.atRest() && rule.output == PaintChannel::Text;
             });

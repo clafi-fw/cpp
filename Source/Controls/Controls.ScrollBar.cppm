@@ -4,7 +4,7 @@ import ClaFi.Controls.Base.SliderBase;
 import ClaFi.Icons.ScrollMark;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Types;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -25,7 +25,7 @@ namespace ClaFi::Controls
         template<typename... Args>
         explicit ScrollBar(const CreateParams& params, Args&&... args)
             :
-            SliderBase{ params, SliderViewMode::ScrollBar, Spacing{ 0.0f }, UiElement::ScrollBar,
+            SliderBase{ params, SliderViewMode::ScrollBar, Spacing{ 0.0f }, Elements::ScrollBar,
                 std::forward<Args>(args)... }
         {
             setClickTarget(ClickTarget::Self);
@@ -41,10 +41,10 @@ namespace ClaFi::Controls
         ScrollInfo controlScrollInfo() const override;
         float stepSize() override { return m_stepSize; }
         [[nodiscard]] float buttonSize() const override;
-        void adjustButtonMetrics(AdjustMetricsEvent& event) const override { event.metrics = event.styleMetrics(UiElement::ScrollButton); }
+        void adjustButtonMetrics(AdjustMetricsEvent& event) const override { event.metrics = event.styleMetrics(event.indices().scrollButton); }
         void adjustButtonPaint(AdjustPaintEvent&) override;
         [[nodiscard]] FloatInset buttonInset() const override { return {}; }
-        void adjustThumbMetrics(AdjustMetricsEvent& event) const override { event.metrics = event.styleMetrics(UiElement::ScrollThumb); }
+        void adjustThumbMetrics(AdjustMetricsEvent& event) const override { event.metrics = event.styleMetrics(event.indices().scrollThumb); }
         void adjustThumbPaint(AdjustPaintEvent&) override;
         void adjustPaint(AdjustPaintEvent& event) override { SliderBase::adjustPaint(event); event.setDisabledBlendAmount(0.0f); }
 
@@ -93,7 +93,7 @@ namespace ClaFi::Controls
 
     float ScrollBar::buttonSize() const
     {
-        const ControlMetrics& buttonMetrics = styleMetrics(UiElement::ScrollButton);
+        const ControlMetrics& buttonMetrics = styleMetrics(indices().scrollButton);
         if (axis() == ScrollAxis::Vertical)
             return buttonMetrics.minSize.y;
         return buttonMetrics.minSize.x;
@@ -101,13 +101,13 @@ namespace ClaFi::Controls
 
     void ScrollBar::adjustButtonPaint(AdjustPaintEvent& event)
     {
-        event.setColorRules(UiElement::ScrollButton);
+        event.setColorRules(event.indices().scrollButton);
         event.setDisabledBlendAmount(1.0f);
     }
 
     void ScrollBar::adjustThumbPaint(AdjustPaintEvent& event)
     {
-        event.setColorRules(UiElement::ScrollThumb);
+        event.setColorRules(event.indices().scrollThumb);
         event.setDisabledBlendAmount(1.0f);
     }
 

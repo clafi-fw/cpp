@@ -80,6 +80,11 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(IntDir)bricks;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
@@ -271,6 +276,8 @@
     <ClCompile Include="Src\Util\Themes_App.CodeOptions.cpp" />
     <ClCompile Include="Src\Util\Themes_App.CodeOptions.cppm" />
     <ClCompile Include="Src\Util\Themes_App.Consts.cppm" />
+    <ClCompile Include="Src\Util\Themes_App.StyleCatalog.cpp" />
+    <ClCompile Include="Src\Util\Themes_App.StyleCatalog.cppm" />
     <ClCompile Include="Src\Util\Themes_App.FloorSlider.cpp" />
     <ClCompile Include="Src\Util\Themes_App.FloorSlider.cppm" />
     <ClCompile Include="Src\Util\Themes_App.HueRuleControl.cppm" />

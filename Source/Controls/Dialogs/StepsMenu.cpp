@@ -6,7 +6,7 @@ import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -21,7 +21,7 @@ namespace ClaFi::Controls
         StepsMenuForm{
             // The same window as a menu: the pointer and the focus, never the activation.
             owner.appContext(), WindowRole::Menu, &owner,
-            UiElement::Menu,
+            Elements::Menu,
             ClickTarget::Self,
             MouseFocus::Keep,
             FocusScope::Yes

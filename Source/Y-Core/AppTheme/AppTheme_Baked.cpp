@@ -25,10 +25,10 @@ namespace ClaFi
         }
     }
 
-    void BakedRules::bind(const UiElement element, const ThemeStyles& styles,
+    void BakedRules::bind(const ElementIndex element, const ThemeStyles& styles,
         const ThemeColors& colors, const std::wstring_view styleName)
     {
-        elements.at(static_cast<std::size_t>(element)) = bakeStyle(styles, colors, styleName);
+        elements.at(element.value) = bakeStyle(styles, colors, styleName);
     }
 
     BakedRules bake(const ThemeStyles& styles, const ThemeColors& themeColors,

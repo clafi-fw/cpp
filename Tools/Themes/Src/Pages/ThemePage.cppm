@@ -56,6 +56,7 @@ import ClaFi.Core.Foundation.EditHistory;
 
 import ClaFi.Core.Syntax.Languages;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
@@ -95,7 +96,7 @@ namespace Themes_App
     private:
         StackPanel& m_options{ createLeftBar<ScrollBox>(
             ScrollBars::Vertical,
-            UiElement::Section
+            Elements::Section
         ).createBody<StackPanel>(
             Orientation::Vertical,
             Padding{ 8.0f, 4.0f },

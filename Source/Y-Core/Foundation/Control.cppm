@@ -7,9 +7,9 @@ import :PaintEvent;
 
 import ClaFi.Core.Context.DrawIconEvent;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 
 import ClaFi.Core.System.Animation;
@@ -638,8 +638,9 @@ namespace ClaFi
         Control* parent;
         FormBase& form;
         const AppTheme& theme() const;
+        [[nodiscard]] const ControlIndices& indices() const { return appContext().indices(); }
         // The sizes an element's style resolves to, as the layout reads them. See Context
-        const ControlMetrics& styleMetrics(UiElement) const;
+        const ControlMetrics& styleMetrics(ElementIndex) const;
         const BakedColors& bakedColors() const;
         const AppContext& appContext() const;
     };
@@ -804,8 +805,9 @@ namespace ClaFi
         void stopAnimation(const AnimationSlot&);
         void stopAnimations();
         const AppTheme& theme() const;
+        [[nodiscard]] const ControlIndices& indices() const { return appContext().indices(); }
         // The sizes an element's style resolves to, as the layout reads them. See Context
-        const ControlMetrics& styleMetrics(UiElement) const;
+        const ControlMetrics& styleMetrics(ElementIndex) const;
         const BakedColors& bakedColors() const;
         const Scaler& scaler() const;
         //

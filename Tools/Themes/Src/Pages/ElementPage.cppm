@@ -29,6 +29,7 @@ import ClaFi.Controls.ToolBarBox;
 
 import ClaFi.StdActions;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.Foundation;
@@ -271,7 +272,7 @@ namespace Themes_App
         StackPanel& m_baseFact{ m_facts.add<StackPanel>(
             Orientation::Horizontal,
             HorizontalAlign::Left,
-            UiElement::Field,
+            Elements::Field,
             Padding{ 6.0f, 4.0f },
             Spacing{ 8.0f }
         ) };
@@ -289,7 +290,7 @@ namespace Themes_App
         StackPanel& m_standsOnFact{ m_facts.add<StackPanel>(
             Orientation::Horizontal,
             HorizontalAlign::Left,
-            UiElement::Field,
+            Elements::Field,
             Spacing{ 6.0f }
         ) };
 
@@ -306,7 +307,7 @@ namespace Themes_App
         StackPanel& m_seedFact{ m_facts.add<StackPanel>(
             Orientation::Horizontal,
             HorizontalAlign::Left,
-            UiElement::Field,
+            Elements::Field,
             Spacing{ 6.0f }
         ) };
 

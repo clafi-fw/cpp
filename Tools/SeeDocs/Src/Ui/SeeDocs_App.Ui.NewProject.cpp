@@ -15,7 +15,7 @@ import ClaFi.Controls.TextBox;
 
 import ClaFi.Icons.MessageIcons;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
@@ -66,10 +66,10 @@ namespace SeeDocs_App::Ui
             owner.appContext(),
             WindowRole::Dialog,
             owner,
-            UiElement::ToolBar,
+            Elements::ToolBar,
             // In the primary window's frame.
-            Radius{ owner.styleMetrics(UiElement::Dialog).radius },
-            owner.styleMetrics(UiElement::Dialog).shadow,
+            Radius{ owner.styleMetrics(owner.indices().dialog).radius },
+            owner.styleMetrics(owner.indices().dialog).shadow,
             ClickTarget::Self,
             MouseFocus::Keep,
             Border{ Thickness::Thin },
@@ -79,7 +79,7 @@ namespace SeeDocs_App::Ui
         m_maker{ std::move(maker) },
         m_title{ createTopBar<DialogTitle>(TitleButtons::Close, Text{ k_title }) },
         m_content{ createBody<Panel>(
-            UiElement::Page,
+            Elements::Page,
             Radius{ 0.0f },
             Padding{ k_contentPadding }
         ) },
@@ -92,18 +92,18 @@ namespace SeeDocs_App::Ui
         m_nameCaption{ m_nameGroup.add<Label>(Text{ L"Project name" }) },
         // A field is drawn as an answer is: a surface of its own, at a button's radius.
         m_nameField{ m_nameGroup.add<Panel>(
-            UiElement::Section,
-            Radius{ owner.styleMetrics(UiElement::Button).radius },
-            owner.styleMetrics(UiElement::Button).padding
+            Elements::Section,
+            Radius{ owner.styleMetrics(owner.indices().button).radius },
+            owner.styleMetrics(owner.indices().button).padding
         ) },
         m_name{ addBox<PromptBox>(m_nameField) },
         m_locationGroup{ addGroup(m_column) },
         m_locationCaption{ m_locationGroup.add<Label>(Text{ L"Where to store the project?" }) },
         m_locationRow{ m_locationGroup.add<Panel>(Spacing{ k_cellSpacing }) },
         m_locationField{ m_locationRow.createBody<Panel>(
-            UiElement::Section,
-            Radius{ owner.styleMetrics(UiElement::Button).radius },
-            owner.styleMetrics(UiElement::Button).padding
+            Elements::Section,
+            Radius{ owner.styleMetrics(owner.indices().button).radius },
+            owner.styleMetrics(owner.indices().button).padding
         ) },
         // Lists from a root only: the project's place is a path from one.
         m_location{ addBox<FolderBox<PromptBox>>(m_locationField) },
@@ -114,7 +114,7 @@ namespace SeeDocs_App::Ui
         m_folder{ m_folderGroup.add<LabelWithTextLayout>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
         m_refusal{ m_folderGroup.add<Label>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
         m_answerBar{ createBottomBar<Panel>(
-            UiElement::ToolBar,
+            Elements::ToolBar,
             Radius{ 0.0f },
             Padding{ k_barPaddingX, k_barPaddingY }
         ) },
@@ -140,7 +140,7 @@ namespace SeeDocs_App::Ui
         windowTitle.append(k_titleSeparator);
         windowTitle.append(appContext().appName().plainText());
         setWindowTitle(windowTitle);
-        const Thickness border = styleMetrics(UiElement::Button).border;
+        const Thickness border = styleMetrics(indices().button).border;
         m_nameField.setBorder(border);
         m_locationField.setBorder(border);
         m_locationRow.createRightBar<Button>(

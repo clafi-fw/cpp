@@ -4,3 +4,4 @@ CodeEditor
 HexView
 DocumentPages
 PathArtControls
+Article

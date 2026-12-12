@@ -7,11 +7,11 @@ export module ClaFi.Core.Context.FormContext;
 // it, all of Foundation. What FormContext actually needs from the application is the theme, so that
 // is what it takes. Whoever owns the AppContext (FormBase) hands out access to it.
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 
 import ClaFi.Core.Transfer.Clipboard;
 
@@ -36,8 +36,8 @@ namespace ClaFi
     export class FormContext
     {
     public:
-        FormContext(const Platform&, const AppTheme&, const BakedColors&, const StyleMetrics&,
-            Graphics::Canvas&, const Scaler&);
+        FormContext(const Platform&, const ControlIndices&, const AppTheme&, const BakedColors&,
+            const StyleMetrics&, Graphics::Canvas&, const Scaler&);
         FormContext(const FormContext&);
         //
         void setTheme(const AppTheme& value) { m_theme = &value; }
@@ -49,10 +49,11 @@ namespace ClaFi
         void setScaler(const Scaler& value) { m_scaler = &value; }
         const AppTheme*& themePtrRef() { return m_theme; }
         const BakedColors*& bakedColorsPtrRef() { return m_bakedColors; }
+        [[nodiscard]] const ControlIndices& indices() const { return m_indices; }
         const AppTheme& theme() const { return *m_theme; }
         const BakedColors& bakedColors() const { return *m_bakedColors; }
         // The sizes an element's style resolves to, as the layout reads them. See Context
-        const ControlMetrics& styleMetrics(UiElement element) const { return m_styleMetrics->of(element); }
+        const ControlMetrics& styleMetrics(ElementIndex element) const { return m_styleMetrics->of(element); }
         //
         const Scaler& scaler() const {  return *m_scaler; }
         const Scaler& scaler() { return *m_scaler; }
@@ -71,6 +72,7 @@ namespace ClaFi
         [[nodiscard]] Transfer::Clipboard& clipboard() const;
     private:
         const Platform& m_platform;
+        const ControlIndices& m_indices;
         const AppTheme* m_theme;
         const BakedColors* m_bakedColors;
         const StyleMetrics* m_styleMetrics;
@@ -86,9 +88,10 @@ namespace ClaFi
         FormContext& formContext() { return m_formContext; }
         const FormContext& formContext() const { return m_formContext; }
         //
+        [[nodiscard]] const ControlIndices& indices() const { return m_formContext.indices(); }
         const AppTheme& theme() const { return m_formContext.theme(); }
         const BakedColors& bakedColors() const { return m_formContext.bakedColors(); }
-        const ControlMetrics& styleMetrics(UiElement element) const { return m_formContext.styleMetrics(element); }
+        const ControlMetrics& styleMetrics(ElementIndex element) const { return m_formContext.styleMetrics(element); }
         //
         const Scaler& scaler() const { return m_formContext.scaler(); }
         ScaleFactor scaleFactor() const { return m_formContext.scaler().factor(); }
@@ -115,9 +118,10 @@ namespace ClaFi
         //
         const FormContext& formContext() const { return m_formContext; }
         //
+        [[nodiscard]] const ControlIndices& indices() const { return m_formContext.indices(); }
         const AppTheme& theme() const { return m_formContext.theme(); }
         const BakedColors& bakedColors() const { return m_formContext.bakedColors(); }
-        const ControlMetrics& styleMetrics(UiElement element) const { return m_formContext.styleMetrics(element); }
+        const ControlMetrics& styleMetrics(ElementIndex element) const { return m_formContext.styleMetrics(element); }
         //
         const Scaler& scaler() const { return m_formContext.scaler(); }
         ScaleFactor scaleFactor() const { return m_formContext.scaler().factor(); }

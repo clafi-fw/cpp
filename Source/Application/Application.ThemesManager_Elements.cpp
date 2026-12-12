@@ -100,7 +100,7 @@ namespace ClaFi
             if (!names[i].empty())
             {
                 metrics = resolveControlMetrics(theme.styles, names[i],
-                    elements.metricsRule(static_cast<UiElement>(i)));
+                    elements.metricsRule(ElementIndex{ i }));
             }
         }
         return result;

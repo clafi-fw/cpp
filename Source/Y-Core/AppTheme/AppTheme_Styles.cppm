@@ -51,7 +51,7 @@ namespace ClaFi
     {
     public:
         // An element past the entries - of a style not yet resolved - holds the defaults.
-        [[nodiscard]] const ControlMetrics& of(UiElement) const;
+        [[nodiscard]] const ControlMetrics& of(ElementIndex) const;
         [[nodiscard]] bool operator==(const StyleMetrics&) const = default;
     public:
         const ElementTable* table{};
@@ -146,10 +146,10 @@ namespace ClaFi
 
     // StyleMetrics
 
-    const ControlMetrics& StyleMetrics::of(const UiElement element) const
+    const ControlMetrics& StyleMetrics::of(const ElementIndex element) const
     {
         static const ControlMetrics s_defaults{};
-        const std::size_t index = static_cast<std::size_t>(element);
+        const std::size_t index = element.value;
         return index < elements.size() ? elements[index] : s_defaults;
     }
 }

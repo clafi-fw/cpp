@@ -2,6 +2,7 @@ export module ClaFi.Core.Context.ControlContext;
 
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.AppTheme_Baked;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.System.InkWell;
@@ -78,7 +79,7 @@ namespace ClaFi
     private:
         // A band's rules on one channel: the element's chain, then the own rules of each
         // element raised over it, so what the chains share is applied once.
-        void applyBandRules(std::initializer_list<UiElement>, PaintChannel, Hsl& color,
+        void applyBandRules(std::initializer_list<ElementIndex>, PaintChannel, Hsl& color,
             const RuleInputLevels&) const;
         // The surface in FoundText's seed hue, where the found band starts.
         [[nodiscard]] Hsl foundSeedHsl() const;
@@ -173,7 +174,7 @@ namespace ClaFi
     Color ControlPaintContext::selectionRgb() const
     {
         Hsl result = surfaceHsl;
-        applyBandRules({ UiElement::SelectedText }, PaintChannel::Surface, result, ruleInputLevels);
+        applyBandRules({ m_formContext.indices().selectedText }, PaintChannel::Surface, result, ruleInputLevels);
         return disabledRgb(result.toColor());
     }
 
@@ -182,7 +183,7 @@ namespace ClaFi
     Color ControlPaintContext::indicatorRgb() const
     {
         Hsl result = surfaceHsl;
-        applyBandRules({ UiElement::SelectedText }, PaintChannel::Surface, result,
+        applyBandRules({ m_formContext.indices().selectedText }, PaintChannel::Surface, result,
             RuleInputLevels{});
         m_bakedColors->accent.applyTo(result, 1.0f, lightness);
         return disabledRgb(result.toColor());
@@ -192,7 +193,7 @@ namespace ClaFi
     // and an accent run stays accent.
     Hsl ControlPaintContext::selectionInkHsl(Hsl runInk) const
     {
-        applyBandRules({ UiElement::SelectedText }, PaintChannel::Text, runInk, ruleInputLevels);
+        applyBandRules({ m_formContext.indices().selectedText }, PaintChannel::Text, runInk, ruleInputLevels);
         return runInk;
     }
 
@@ -202,7 +203,7 @@ namespace ClaFi
         auto writesInk = [](const BakedColorRule& rule){
             return rule.output == PaintChannel::Text;
         };
-        return std::ranges::any_of(rules.of(UiElement::SelectedText).rules, writesInk);
+        return std::ranges::any_of(rules.of(m_formContext.indices().selectedText).rules, writesInk);
     }
 
     // Seeded with its pigment's hue over the surface it is laid on, the way the Themes app shows
@@ -210,7 +211,7 @@ namespace ClaFi
     Color ControlPaintContext::foundTextRgb() const
     {
         Hsl result = foundSeedHsl();
-        applyBandRules({ UiElement::FoundText }, PaintChannel::Surface, result, ruleInputLevels);
+        applyBandRules({ m_formContext.indices().foundText }, PaintChannel::Surface, result, ruleInputLevels);
         return disabledRgb(result.toColor());
     }
 
@@ -219,7 +220,7 @@ namespace ClaFi
     Color ControlPaintContext::selectedFoundRgb() const
     {
         Hsl result = foundSeedHsl();
-        applyBandRules({ UiElement::FoundText, UiElement::SelectedText }, PaintChannel::Surface,
+        applyBandRules({ m_formContext.indices().foundText, m_formContext.indices().selectedText }, PaintChannel::Surface,
             result, ruleInputLevels);
         return disabledRgb(result.toColor());
     }
@@ -227,14 +228,14 @@ namespace ClaFi
     Hsl ControlPaintContext::foundSeedHsl() const
     {
         Hsl result = surfaceHsl;
-        if (const OptionalPigment pigment = m_bakedColors->rules.of(UiElement::FoundText).seed)
+        if (const OptionalPigment pigment = m_bakedColors->rules.of(m_formContext.indices().foundText).seed)
             result.hue = m_bakedColors->pigmentHues[static_cast<std::size_t>(*pigment)];
         return result;
     }
 
     // The order PaintEvent takes for the element a control wears. A band's rest is its own, so
     // it is raised in full whether or not the control shows a surface at rest.
-    void ControlPaintContext::applyBandRules(const std::initializer_list<UiElement> elements,
+    void ControlPaintContext::applyBandRules(const std::initializer_list<ElementIndex> elements,
         const PaintChannel channel, Hsl& color, const RuleInputLevels& levels) const
     {
         const BakedRules& rules = m_bakedColors->rules;
@@ -246,7 +247,7 @@ namespace ClaFi
             }
         };
         bool first = true;
-        for (const UiElement element : elements)
+        for (const ElementIndex element : elements)
         {
             const BakedElementRules& baked = rules.of(element);
             apply(first ? baked.rules : baked.ownRules);

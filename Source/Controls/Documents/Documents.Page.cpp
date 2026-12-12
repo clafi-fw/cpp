@@ -22,7 +22,7 @@ import ClaFi.Controls.TextItems;
 
 import ClaFi.StdActions;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;
@@ -63,7 +63,7 @@ namespace ClaFi::Documents
             m_fields{ messagePanel().createTopBar<Panel>(Spacing{ 4.0f }) },
             m_destination{ m_fields.createBody<ComboBox>(
                 std::move(destinations),
-                UiElement::Button,
+                Elements::Button,
                 ButtonViewMode::LeftIcon,
                 ItemsViewMode{ ButtonViewMode::LeftIcon },
                 IconSize{ 24.0f },

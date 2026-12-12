@@ -1,13 +1,13 @@
 module Themes_App.StyleStatesPreview;
 
 import Themes_App.Consts;
+import Themes_App.StyleCatalog;
 
 import ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Metrics;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
@@ -44,7 +44,7 @@ namespace Themes_App
         class StateSample : public RichControl
         {
         public:
-            StateSample(const CreateParams&, UiElement, const SampleState&);
+            StateSample(const CreateParams&, ElementIndex, const SampleState&);
         public:
             [[nodiscard]] const VisualState& sampleState() const { return m_state.visual; }
             [[nodiscard]] float editFactor() const override { return m_state.editing ? 1.0f : 0.0f; }
@@ -56,7 +56,7 @@ namespace Themes_App
             const SampleState& m_state;
         };
 
-        StateSample::StateSample(const CreateParams& params, const UiElement element,
+        StateSample::StateSample(const CreateParams& params, const ElementIndex element,
             const SampleState& state)
             :
             RichControl{ params, element, Text{ state.caption }, HorizontalAlign::Fill },
@@ -88,7 +88,7 @@ namespace Themes_App
         :
         PreviewPageBase{ params }
     {
-        const UiElement element = params.appContext().elements().indexOf(k_stylePreview);
+        const ElementIndex element = params.appContext().elements().indexOf(k_stylePreview);
         for (const SampleState& state : k_states)
         {
             add<StateSample>(element, state).invalidateState(AnimationMode::Off);
@@ -102,10 +102,8 @@ namespace Themes_App
         const std::wstring_view background = style
             ? std::wstring_view{ style->standsOn } : std::wstring_view{};
         m_background = restingColors(theme, background, mode);
-        const ElementTable& elements = appContext().elements();
-        const OptionalUiElement element = elements.findStyle(name);
         const ControlMetrics metrics = resolveControlMetrics(theme.styles, name,
-            element ? elements.metricsRule(*element) : ElementMetricsRule::Standard);
+            catalogMetricsRule(name));
         if (metrics != m_sampleMetrics)
         {
             m_sampleMetrics = metrics;

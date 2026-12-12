@@ -186,7 +186,7 @@ namespace ClaFi
     {
         const Tag entryTag{ m_themes.size() };
         m_themes.push_back(ThemeEntry{
-            .iconColors = ThemeIconColors{ theme, appContext().elements() },
+            .iconColors = ThemeIconColors{ theme },
             .path = std::wstring{ path }
         });
         m_themeItems.push_back(TextItem{ entryTag, Text{ std::wstring{ name } } });

@@ -22,7 +22,7 @@ import ClaFi.Icons.PropertiesIcon;
 
 import ClaFi.StdActions;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.TextEngine.Text;
@@ -239,7 +239,7 @@ namespace ClaFi::Documents
         m_listBox{ createBody<ScrollBoxWith<ListType>>(
             HostProps{
                 ScrollBars::Vertical,
-                UiElement::Page
+                Elements::Page
             },
             BodyProps{
                 &storageFolder(),

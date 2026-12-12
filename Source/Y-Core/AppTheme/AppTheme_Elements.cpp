@@ -1,27 +1,21 @@
 module ClaFi.Core.AppTheme_Elements;
 
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    ElementTable::ElementTable(const FrameworkElements framework,
-        const ElementDeclarationList& declarations)
+    ElementTable::ElementTable(const ElementDeclarationList& declarations)
     {
-        for (const UiElementDescriptor& descriptor : framework)
-        {
-            declare(L"ClaFi", ElementId{ descriptor.token }, false, descriptor.metricsRule);
-        }
         for (const ElementDeclarations& group : declarations)
         {
             if (group.owner.empty())
             {
                 noReach("Element declarations need an owner.");
             }
-            for (const ElementId id : group.provided)
+            for (const ElementDescriptor& descriptor : group.provided)
             {
-                declare(group.owner, id, false);
+                declare(group.owner, descriptor.id, false, descriptor.metricsRule);
             }
             for (const ElementId id : group.local)
             {
@@ -30,9 +24,9 @@ namespace ClaFi
         }
         for (const ElementDeclarations& group : declarations)
         {
-            for (const ElementId id : group.provided)
+            for (const ElementDescriptor& descriptor : group.provided)
             {
-                requireStyle(group.owner, id);
+                requireStyle(group.owner, descriptor.id);
             }
             for (const ElementId id : group.required)
             {
@@ -51,7 +45,7 @@ namespace ClaFi
         return entry->second;
     }
 
-    OptionalUiElement ElementTable::findStyle(const std::wstring_view name) const
+    OptionalElementIndex ElementTable::findStyle(const std::wstring_view name) const
     {
         const auto entry = m_byToken.find(name);
         if (entry == m_byToken.end() || styleName(entry->second.index).empty())
@@ -61,14 +55,14 @@ namespace ClaFi
         return entry->second.index;
     }
 
-    std::wstring_view ElementTable::styleName(const UiElement element) const
+    std::wstring_view ElementTable::styleName(const ElementIndex element) const
     {
-        return m_styleNames.at(static_cast<std::size_t>(element));
+        return m_styleNames.at(element.value);
     }
 
-    ElementMetricsRule ElementTable::metricsRule(const UiElement element) const
+    ElementMetricsRule ElementTable::metricsRule(const ElementIndex element) const
     {
-        return m_metricsRules.at(static_cast<std::size_t>(element));
+        return m_metricsRules.at(element.value);
     }
 
     void ElementTable::declare(const std::wstring_view owner, const ElementId id, const bool local,
@@ -79,7 +73,7 @@ namespace ClaFi
             noReach(toUtf8(std::format(L"{} declared an empty element token.", owner)));
         }
         const auto [entry, inserted] = m_byToken.try_emplace(std::wstring{ id.token },
-            std::wstring{ owner }, static_cast<UiElement>(m_styleNames.size()));
+            std::wstring{ owner }, ElementIndex{ m_styleNames.size() });
         if (!inserted)
         {
             noReach(toUtf8(std::format(L"Element '{}' is declared by both {} and {}.",
@@ -111,5 +105,26 @@ namespace ClaFi
         {
             registration.requiredBy.emplace_back(owner);
         }
+    }
+
+    ControlIndices::ControlIndices(const ElementTable& elements)
+        :
+        button{ elements.indexOf(Elements::Button) },
+        toolButton{ elements.indexOf(Elements::ToolButton) },
+        tab{ elements.indexOf(Elements::Tab) },
+        divider{ elements.indexOf(Elements::Divider) },
+        selectionIndicator{ elements.indexOf(Elements::SelectionIndicator) },
+        hoverIndicator{ elements.indexOf(Elements::HoverIndicator) },
+        scrollButton{ elements.indexOf(Elements::ScrollButton) },
+        scrollThumb{ elements.indexOf(Elements::ScrollThumb) },
+        selectedText{ elements.indexOf(Elements::SelectedText) },
+        foundText{ elements.indexOf(Elements::FoundText) },
+        dialog{ elements.indexOf(Elements::Dialog) },
+        listItem{ elements.indexOf(Elements::ListItem) },
+        menu{ elements.indexOf(Elements::Menu) },
+        tooltip{ elements.indexOf(Elements::Tooltip) },
+        expander{ elements.indexOf(Elements::Expander) },
+        sectionHeader{ elements.indexOf(Elements::SectionHeader) }
+    {
     }
 }

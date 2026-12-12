@@ -7,7 +7,7 @@ import ClaFi.Controls.Stack;
 
 import ClaFi.Icons.XMark;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
@@ -51,7 +51,7 @@ namespace Themes_App
 
         // Dressed as DialogTitle: a real title moves and closes the window it stands in.
         Panel& m_title{ createTopBar<Panel>(
-            UiElement::DialogTitle,
+            Elements::DialogTitle,
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
             WordWrap::No

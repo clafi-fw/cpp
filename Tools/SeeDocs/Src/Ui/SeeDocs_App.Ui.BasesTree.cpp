@@ -9,7 +9,7 @@ import ClaFi.Controls.Base.Container;
 import ClaFi.Controls.Base.DropdownControlBase;
 import ClaFi.Controls.Menu;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
@@ -101,11 +101,11 @@ namespace SeeDocs_App::Ui
             MouseFocus::Self,
             ClickTarget::Self,
             SecondaryPartPlacement::Left,
-            UiElement::Button,
+            Elements::Button,
             ShowSelectionOnSurface::Yes,
             //Padding{ 4.0f },
             // The bar narrows its crumbs itself, so only the height is held: a button's.
-            MinSize{ 0.0f, params.styleMetrics(UiElement::Button).minSize.y },
+            MinSize{ 0.0f, params.styleMetrics(params.indices().button).minSize.y },
             // One line, cut short where the bar narrows it.
             WordWrap::No,
             // Level with the middle of the run it stands in, a column of bases beside it included.

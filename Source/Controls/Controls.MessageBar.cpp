@@ -2,7 +2,8 @@ module ClaFi.Controls.MessageBar;
 
 import ClaFi.Icons.MessageIcons;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -18,6 +19,7 @@ namespace ClaFi::Controls
     void MessageBar::setMessage(const MessageIcon icon, const Text& message)
     {
         m_icon = icon;
+        m_callout = appContext().elements().indexOf(calloutElementOf(icon));
         const ButtonViewMode mode = icon == MessageIcon::None
             ? ButtonViewMode::TextLabel
             : ButtonViewMode::LeftIcon;
@@ -50,11 +52,10 @@ namespace ClaFi::Controls
             painter(event);
     }
 
-    // SplitButtonBase stops short of the rule set a UiElement names - see its adjustPaint.
     void MessageBar::adjustPaint(AdjustPaintEvent& event)
     {
         SplitButtonBase::adjustPaint(event);
-        event.setColorRules(calloutElementOf(m_icon));
+        event.setColorRules(m_callout);
     }
 
     // The band runs down the left edge, as a callout's does.

@@ -4,7 +4,7 @@ import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.ControlContext;
@@ -248,7 +248,7 @@ namespace ClaFi::Controls
         MenuItem::Columns columns;
         const FormContext& context = form.context();
         const float indicatorWidth = context.scale(
-            context.styleMetrics(UiElement::SelectionIndicator).minSize.x);
+            context.styleMetrics(context.indices().selectionIndicator).minSize.x);
         std::vector<MenuItem*> lines;
         collectLines(body(), lines);
         for (StackPanel* column : m_lineColumns)

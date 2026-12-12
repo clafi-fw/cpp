@@ -6,7 +6,7 @@ import Themes_App.PreviewPageBase;
 import ClaFi.Controls.Menu;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Graphics.ShadowPainter;
@@ -39,25 +39,25 @@ namespace Themes_App
         // An overlay pass repaints no mockup, so a shadow drawn in it would land on top.
         if (!event.overlayStage())
         {
-            drawWindowShadow(event, m_focusedDialog, UiElement::Dialog,
+            drawWindowShadow(event, m_focusedDialog,
                 m_focusedDialog.windowFocusedFactor());
-            drawWindowShadow(event, m_unfocusedDialog, UiElement::Dialog,
+            drawWindowShadow(event, m_unfocusedDialog,
                 m_unfocusedDialog.windowFocusedFactor());
-            drawWindowShadow(event, m_menu, UiElement::Menu,
+            drawWindowShadow(event, m_menu,
                 m_focusedDialog.windowFocusedFactor());
-            drawWindowShadow(event, m_tooltip, UiElement::Tooltip,
+            drawWindowShadow(event, m_tooltip,
                 m_focusedDialog.windowFocusedFactor());
         }
         PreviewPageBase::paintChildren(event);
     }
 
     void WindowsPreview::drawWindowShadow(PaintEvent& event, const RichControl& mockup,
-        const UiElement element, const float windowFocusedFactor)
+        const float windowFocusedFactor)
     {
         FormBase& owner = form();
         const ControlMetrics& metrics = mockup.metrics();
         const Graphics::ShadowPainter& painter = owner.shadowPainter(
-            owner.shadowDesign(element, metrics.shadow, metrics.radius, windowFocusedFactor));
+            owner.shadowDesign(mockup.style(), metrics.shadow, metrics.radius, windowFocusedFactor));
         const FloatRect rect = FloatRect::FromDimensions(
             event.contentPosition() + mockup.topLeft(), mockup.scaledSize());
         painter.draw(event.canvas(), rect);

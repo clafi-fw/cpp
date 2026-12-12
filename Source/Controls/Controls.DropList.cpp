@@ -5,7 +5,7 @@ import ClaFi.Controls.Divider;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -40,7 +40,7 @@ namespace ClaFi::Controls
         :
         Button{ params,
             // The look of a dropdown's line: no surface at rest, and the current row on its own.
-            UiElement::ToolButton,
+            Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
             HorizontalTextAnchor::Left,
             // Every row is as wide as the list, which is what a flex space in a line spans to.
@@ -455,7 +455,7 @@ namespace ClaFi::Controls
     {
         if (m_form.has_value())
             return;
-        const ControlMetrics& lineMetrics = m_target.styleMetrics(UiElement::ToolButton);
+        const ControlMetrics& lineMetrics = m_target.styleMetrics(m_target.indices().toolButton);
         // The shown lines at a tool button's least height until the rows are measured, and no
         // cap where none is stated.
         const float lines = m_options.shownLines;
@@ -467,7 +467,7 @@ namespace ClaFi::Controls
             WindowRole::Menu,
             &m_target,
             HostProps{
-                UiElement::Dropdown,
+                Elements::Dropdown,
                 // A list taller than its room scrolls - see ComboBox::showDropdown.
                 ScrollBars::Auto,
                 MaxSize{ k_maxFloat, height },

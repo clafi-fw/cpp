@@ -15,7 +15,7 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 
 import ClaFi.Core.TextEngine.Text;
@@ -100,7 +100,7 @@ namespace ClaFi::Controls
             owner.appContext(),
             WindowRole::Menu, // a Dialog does not act as an active popup
             &owner,
-            UiElement::Menu,
+            Elements::Menu,
             // Clicked and hovered, never focused. The text and the answers carry the focus
             // themselves, and the frame around them is not a focus scope.
             ClickTarget::Self,
@@ -112,13 +112,13 @@ namespace ClaFi::Controls
             Spacing{ 0.0f }
         },
         m_title{ createTopBar<DialogCaption>(
-            UiElement::SectionHeader,
+            Elements::SectionHeader,
             Radius{ 0.0f },
             Padding{ k_barPaddingX, k_barPaddingY },
             Text{ title }
         ) },
         m_content{ createBody<Panel>(
-            UiElement::Page,
+            Elements::Page,
             Radius{ 0.0f },
             Padding{ k_contentPadding },
             Spacing{ k_contentSpacing }
@@ -142,7 +142,7 @@ namespace ClaFi::Controls
             }
         ) },
         m_answerBar{ createBottomBar<Panel>(
-            UiElement::ToolBar,
+            Elements::ToolBar,
             Radius{ 0.0f },
             Padding{ k_barPaddingX, k_barPaddingY }
         ) },

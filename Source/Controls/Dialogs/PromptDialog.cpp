@@ -9,7 +9,7 @@ import ClaFi.Core.Foundation;
 
 import ClaFi.Core.Context.FormContext;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 
 import ClaFi.Core.System.UiTypes;
@@ -37,8 +37,8 @@ namespace ClaFi::Controls
         MessageBoxBase{ owner, title, Text{ value }, iconPainter },
         m_acceptButton{ buildAnswers() }
     {
-        const ControlMetrics& inputMetrics = styleMetrics(UiElement::Button);
-        box().setStyle(UiElement::Section);
+        const ControlMetrics& inputMetrics = styleMetrics(indices().button);
+        box().setStyle(Elements::Section);
         box().setBorder(inputMetrics.border);
         box().setRadius(inputMetrics.radius);
         box().setPadding(inputMetrics.padding);

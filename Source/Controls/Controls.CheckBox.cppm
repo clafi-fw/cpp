@@ -3,7 +3,7 @@ module;
 export module ClaFi.Controls.CheckBox;
 
 import ClaFi.Controls.Base.ButtonBase;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.Foundation;
@@ -25,7 +25,7 @@ namespace ClaFi::Controls
                 NavigationReach::Yes,
                 MouseFocus::Self,
                 ClickTarget::Self,
-                UiElement::ListItem,
+                Elements::ListItem,
                 std::forward<Args>(args)...
             }
         {}

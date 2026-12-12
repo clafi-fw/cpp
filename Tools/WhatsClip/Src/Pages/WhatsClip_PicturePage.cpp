@@ -24,7 +24,7 @@ import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
@@ -54,7 +54,7 @@ namespace ClaFi::Tools::WhatsClip
             TextFormat{ k_readoutStyle },
             HorizontalTextAnchor::Left,
             VerticalTextAnchor::Center,
-            UiElement::Button,
+            Elements::Button,
             OnEvent{ [this](ClickEvent&) {
                 openEditor(m_colorReadout);
             } },

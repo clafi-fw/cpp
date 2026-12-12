@@ -2,7 +2,7 @@ export module ClaFi.Controls.ToolBar;
 
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.UiTypes;
 
@@ -33,7 +33,7 @@ namespace ClaFi::Controls
         StackPanel{
             params,
             Orientation::Horizontal,
-            UiElement::ToolBar,
+            Elements::ToolBar,
             FocusScope::Yes,
             NavigationReach::Yes,
             MouseFocus::Self,

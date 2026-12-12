@@ -139,6 +139,7 @@ namespace ClaFi
         // The application's own web address - empty where it states none.
         [[nodiscard]] std::wstring_view site() const { return m_site; }
         [[nodiscard]] const ElementTable& elements() const { return m_elements; }
+        [[nodiscard]] const ControlIndices& indices() const { return m_indices; }
         // The paragraphs the Information page shows after the description, in the order added.
         [[nodiscard]] const InformationParagraphs& information() const { return m_information; }
         // States a paragraph for the Information page - where a data file came from, say.
@@ -176,7 +177,7 @@ namespace ClaFi
         const BakedColors& bakedColors() const { return m_bakedColors; }
         // **What every window is laid out from**: the sizes each element's style resolves to.
         const StyleMetrics& styleMetrics() const { return m_styleMetrics; }
-        const ControlMetrics& styleMetrics(UiElement element) const { return m_styleMetrics.of(element); }
+        const ControlMetrics& styleMetrics(ElementIndex element) const { return m_styleMetrics.of(element); }
         //
         // --- Switching themes ---:
         // **The application puts this theme on**, crossing to it over AnimationSlots::ThemeSwitch.
@@ -318,6 +319,7 @@ namespace ClaFi
         std::wstring_view m_version;
         std::wstring_view m_site;
         const ElementTable m_elements;
+        const ControlIndices m_indices{ m_elements };
         InformationParagraphs m_information{};
         std::map<std::wstring, LinkHandler, std::less<>> m_linkHandlers{};
         mutable std::set<std::wstring, std::less<>> m_fileLinks{};

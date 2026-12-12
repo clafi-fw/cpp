@@ -4,7 +4,7 @@ import ClaFi.Controls.Base.Container;
 import ClaFi.Controls.Base.SplitButtonBase;
 import ClaFi.Controls.MessageBar;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
@@ -324,8 +324,8 @@ namespace ClaFi
             {
                 FormBase& owner = form();
                 const Graphics::ShadowPainter& painter = owner.shadowPainter(owner.shadowDesign(
-                    UiElement::Tooltip,
-                    owner.styleMetrics(UiElement::Tooltip).shadow,
+                    owner.indices().tooltip,
+                    owner.styleMetrics(owner.indices().tooltip).shadow,
                     m_cards.front()->metrics().radius,
                     event.windowFocusedFactor()
                 ));

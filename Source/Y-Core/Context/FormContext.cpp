@@ -1,10 +1,10 @@
 module ClaFi.Core.Context.FormContext;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Transfer.Clipboard;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Scaler;
@@ -17,11 +17,12 @@ namespace ClaFi
 {
     // FormContext
 
-    FormContext::FormContext(const Platform& platform, const AppTheme& theme,
-        const BakedColors& bakedColors, const StyleMetrics& styleMetrics, Graphics::Canvas& canvas,
-        const Scaler& scaler)
+    FormContext::FormContext(const Platform& platform, const ControlIndices& indices,
+        const AppTheme& theme, const BakedColors& bakedColors, const StyleMetrics& styleMetrics,
+        Graphics::Canvas& canvas, const Scaler& scaler)
         :
         m_platform{ platform },
+        m_indices{ indices },
         m_theme{ &theme },
         m_bakedColors{ &bakedColors },
         m_styleMetrics{ &styleMetrics },
@@ -33,6 +34,7 @@ namespace ClaFi
     FormContext::FormContext(const FormContext& other)
         :
         m_platform{ other.m_platform },
+        m_indices{ other.m_indices },
         m_theme{ other.m_theme },
         m_bakedColors{ other.m_bakedColors },
         m_styleMetrics{ other.m_styleMetrics },

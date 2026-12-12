@@ -6,7 +6,7 @@ export module ClaFi.Controls.SplitButton;
 export import ClaFi.Controls.Base.DropdownControlBase;
 
 import ClaFi.Core.Foundation;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
@@ -93,7 +93,7 @@ namespace ClaFi::Controls
             NavigationReach::Yes,
             MouseFocus::Self,
             ClickTarget::Self,
-            UiElement::ToolButton,
+            Elements::ToolButton,
             std::forward<Args>(args)...
         }
     {
@@ -140,7 +140,7 @@ namespace ClaFi::Controls
         // draw a single box around both halves, and the seam between them is what has to read.
         // An element passed in is read here or not at all - SplitButtonBase stops short of
         // RichControl.
-        event.setColorRules(style().value_or(UiElement::ToolButton));
+        event.setColorRules(style().value_or(event.indices().toolButton));
     }
 
     // DropdownEvent

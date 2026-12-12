@@ -11,6 +11,7 @@ import ClaFi.Controls.LabeledDivider;
 import ClaFi.Controls.Slider;
 import ClaFi.Controls.Stack;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Theme;
@@ -292,7 +293,7 @@ namespace Themes_App
             FocusScope::Yes,
             NavigationReach::Yes,
             MouseFocus::Self,
-            UiElement::Menu,
+            Elements::Menu,
             Padding{ k_spacing },
             Spacing{ k_spacing },
             MinSize{ k_minWidth, 0.0f }
@@ -360,7 +361,7 @@ namespace Themes_App
         m_stateItems.push_back(&slider);
 
         StackPanel& commandBar = add<StackPanel>(
-            UiElement::Section,
+            Elements::Section,
             Orientation::Horizontal,
             Spacing{ 12.0f },
             Padding{ 12.0f },
@@ -416,7 +417,7 @@ namespace Themes_App
         const ColorRuleOp operation)
         :
         Button{ params,
-            UiElement::ToolButton,
+            Elements::ToolButton,
             IndicatorVisibility::Always,
             IndicatorStyle::Radio,
             ShowSelectionOnSurface::Yes,

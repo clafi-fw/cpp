@@ -3,7 +3,7 @@ module;
 export module ClaFi.Controls.Divider;
 
 import ClaFi.Core.Foundation;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Props;
 import ClaFi.StdLib;
@@ -54,7 +54,7 @@ namespace ClaFi::Controls
 
     void Divider::adjustPaint(AdjustPaintEvent& event)
     {
-        event.setColorRules(UiElement::Divider);
+        event.setColorRules(event.indices().divider);
     }
 
     // The padding shortens the drawn line without moving what sits either side of it, so it insets

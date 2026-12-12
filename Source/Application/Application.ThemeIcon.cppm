@@ -25,7 +25,7 @@ namespace ClaFi
     export struct ThemeSampleColors
     {
         ThemeSampleColors() = default;
-        ThemeSampleColors(const AppTheme&, ColorMode, const ElementTable&);
+        ThemeSampleColors(const AppTheme&, ColorMode);
 
         Color rootSurface{};
 
@@ -46,7 +46,7 @@ namespace ClaFi
     export struct ThemeIconColors
     {
         ThemeIconColors() = default;
-        ThemeIconColors(const AppTheme&, const ElementTable&);
+        explicit ThemeIconColors(const AppTheme&);
         [[nodiscard]] const ThemeSampleColors& sample(ColorMode) const;
         std::array<float, 3> paletteHues{};
         ThemeSampleColors darkSample{};
@@ -64,29 +64,28 @@ namespace ClaFi
 
     // ThemeSampleColors
 
-    ThemeSampleColors::ThemeSampleColors(const AppTheme& theme, const ColorMode mode,
-        const ElementTable& elements)
+    ThemeSampleColors::ThemeSampleColors(const AppTheme& theme, const ColorMode mode)
         :
         rootSurface{ theme.colors.rootSurface(mode).toColor() },
 
-        titleHsl{ restingSurface(theme, elements.styleName(UiElement::DialogTitle), mode) },
+        titleHsl{ restingSurface(theme, Elements::DialogTitle.token, mode) },
         title{ titleHsl.toColor() },
-        dialog{ restingSurface(theme, elements.styleName(UiElement::Dialog), mode).toColor() },
-        toolBar{ restingSurface(theme, elements.styleName(UiElement::ToolBar), mode).toColor() },
-        page{ restingSurface(theme, elements.styleName(UiElement::Page), mode).toColor() },
-        section{ restingSurface(theme, elements.styleName(UiElement::Section), mode).toColor() },
+        dialog{ restingSurface(theme, Elements::Dialog.token, mode).toColor() },
+        toolBar{ restingSurface(theme, Elements::ToolBar.token, mode).toColor() },
+        page{ restingSurface(theme, Elements::Page.token, mode).toColor() },
+        section{ restingSurface(theme, Elements::Section.token, mode).toColor() },
 
-        border{ restingStroke(theme, elements.styleName(UiElement::Dialog), mode).toColor() }
+        border{ restingStroke(theme, Elements::Dialog.token, mode).toColor() }
     {
         const ThemeColors& colors = theme.colors;
         // The page's inks, resolved the way ControlPaintContext::inkHsl resolves them.
-        const Hsl pageInk = restingInk(theme, elements.styleName(UiElement::Page), mode);
+        const Hsl pageInk = restingInk(theme, Elements::Page.token, mode);
         constexpr float muted = gradeOf(InkGrade::Muted);
         const float grade = mode == ColorMode::Light
             ? lightGradeOf(muted, colors.darkModeFloor)
             : muted;
 
-        Hsl dialogHsl = restingSurface(theme, elements.styleName(UiElement::Dialog), mode);
+        Hsl dialogHsl = restingSurface(theme, Elements::Dialog.token, mode);
         Hsl tmpHsl = Hsl{ dialogHsl, pageInk, grade };
         mutedText = tmpHsl.toColor();
         
@@ -101,11 +100,11 @@ namespace ClaFi
 
     // ThemeIconColors
 
-    ThemeIconColors::ThemeIconColors(const AppTheme& theme, const ElementTable& elements)
+    ThemeIconColors::ThemeIconColors(const AppTheme& theme)
         :
         paletteHues{ theme.colors.paletteHues },
-        darkSample{ theme, ColorMode::Dark, elements },
-        lightSample{ theme, ColorMode::Light, elements }
+        darkSample{ theme, ColorMode::Dark },
+        lightSample{ theme, ColorMode::Light }
     {
     }
 

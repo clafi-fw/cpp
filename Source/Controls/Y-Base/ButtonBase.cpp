@@ -8,7 +8,7 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Context.FormContext;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Graphics.Types;
@@ -112,16 +112,16 @@ namespace ClaFi::Controls
         }
 
         // Both indicators are sized alike - see AnyIndicator.
-        event.metrics = event.styleMetrics(UiElement::SelectionIndicator);
+        event.metrics = event.styleMetrics(event.indices().selectionIndicator);
         // A mark shown on hover has nothing at rest, so it arrives the way a tool button's
         // surface does.
         if (m_indicatorVisibility == IndicatorVisibility::Hover)
         {
-            const ControlMetrics& hoverMetrics = event.styleMetrics(UiElement::HoverIndicator);
+            const ControlMetrics& hoverMetrics = event.styleMetrics(event.indices().hoverIndicator);
             event.metrics.restInset = hoverMetrics.restInset;
             event.metrics.pressInset = hoverMetrics.pressInset;
             event.metrics.surfaceGrowInScale =
-                event.styleMetrics(UiElement::ToolButton).surfaceGrowInScale;
+                event.styleMetrics(event.indices().toolButton).surfaceGrowInScale;
         }
         switch (m_indicatorStyle)
         {
@@ -144,8 +144,8 @@ namespace ClaFi::Controls
         // All below is for the indicator
 
         event.setColorRules(m_indicatorVisibility == IndicatorVisibility::Hover
-            ? UiElement::HoverIndicator
-            : UiElement::SelectionIndicator);
+            ? event.indices().hoverIndicator
+            : event.indices().selectionIndicator);
 
         event.setParentSelectedAmount(1.0f);
         event.setParentPressedAmount(1.0f);
@@ -435,7 +435,7 @@ namespace ClaFi::Controls
     {
         if (m_indicator)
         {
-            const float markSize = form.styleMetrics(UiElement::SelectionIndicator).minSize.x;
+            const float markSize = form.styleMetrics(form.indices().selectionIndicator).minSize.x;
             const float sz = form.scaler().scale(markSize);
             setControlPlacement(*m_indicator, { 0, 0 }, { sz, sz });
         }

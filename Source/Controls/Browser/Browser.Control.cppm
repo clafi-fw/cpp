@@ -21,7 +21,7 @@ import ClaFi.Controls.TabStrip;
 import ClaFi.Icons.XMark;
 import ClaFi.Icons.BrowseUpIcon;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.DomEngine;
 
 import ClaFi.Core.Context.DrawIconEvent;
@@ -529,7 +529,7 @@ namespace ClaFi::Browser
             Padding{ 4.0f },
             Spacing{ 4.0f },
             Radius{ 0.0f },
-            UiElement::ToolBar
+            Elements::ToolBar
         ) };
         BreadCrumbBar& m_breadCrumbBar{ m_breadCrumbArea.createBody<BreadCrumbBar>(
         ) };

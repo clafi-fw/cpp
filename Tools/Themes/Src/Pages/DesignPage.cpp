@@ -6,8 +6,12 @@ import Themes_App.ElementPage;
 import Themes_App.PageKinds;
 import Themes_App.PreviewPage;
 import Themes_App.RuleSlider;
+import Themes_App.StyleCatalog;
 
 import ClaFi.Controls.Button;
+import ClaFi.Controls.CodeBlock;
+import ClaFi.Controls.ComboBox;
+import ClaFi.Controls.DoDont;
 import ClaFi.Controls.Grids;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
@@ -15,6 +19,7 @@ import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Tree;
 
 import ClaFi.Icons.PlusMark;
@@ -24,7 +29,6 @@ import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
-import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;
 import ClaFi.Core.TextEngine.Text;
@@ -48,51 +52,50 @@ namespace Themes_App
 
         struct StylePreview
         {
-            UiElement element{};
+            ElementId element{};
             PreviewPage page{};
         };
 
         constexpr StylePreview k_stylePreviews[]{
-            { UiElement::Dialog, PreviewPage::Windows },
-            { UiElement::DialogTitle, PreviewPage::Windows },
-            { UiElement::Menu, PreviewPage::Windows },
-            { UiElement::Tooltip, PreviewPage::Windows },
-            { UiElement::Dropdown, PreviewPage::Windows },
-            { UiElement::Page, PreviewPage::Surfaces },
-            { UiElement::Section, PreviewPage::Surfaces },
-            { UiElement::SectionHeader, PreviewPage::Surfaces },
-            { UiElement::Expander, PreviewPage::Surfaces },
-            { UiElement::Divider, PreviewPage::Surfaces },
-            { UiElement::ToolBar, PreviewPage::Surfaces },
-            { UiElement::Field, PreviewPage::Inputs },
-            { UiElement::Button, PreviewPage::Inputs },
-            { UiElement::ToolButton, PreviewPage::Inputs },
-            { UiElement::TextBox, PreviewPage::Inputs },
-            { UiElement::Slider, PreviewPage::Inputs },
-            { UiElement::SelectionIndicator, PreviewPage::Selection },
-            { UiElement::HoverIndicator, PreviewPage::Selection },
-            { UiElement::ListItem, PreviewPage::Selection },
-            { UiElement::SelectedText, PreviewPage::Selection },
-            { UiElement::FoundText, PreviewPage::Selection },
-            { UiElement::Tab, PreviewPage::Tabs },
-            { UiElement::ScrollBar, PreviewPage::Scrolling },
-            { UiElement::ScrollButton, PreviewPage::Scrolling },
-            { UiElement::ScrollThumb, PreviewPage::Scrolling },
-            { UiElement::InfoCallout, PreviewPage::Callouts },
-            { UiElement::QuestionCallout, PreviewPage::Callouts },
-            { UiElement::WarningCallout, PreviewPage::Callouts },
-            { UiElement::ErrorCallout, PreviewPage::Callouts },
-            { UiElement::OkCallout, PreviewPage::Callouts },
-            { UiElement::Do, PreviewPage::DoDont },
-            { UiElement::Dont, PreviewPage::DoDont },
-            { UiElement::CodeBlock, PreviewPage::CodeBlock }
-        };
-
-        constexpr std::array k_gridStyles{
-            Grids::Elements::Grid,
-            Grids::Elements::GridHeader,
-            Grids::Elements::GridRow,
-            Grids::Elements::GridCell
+            { Elements::Dialog, PreviewPage::Windows },
+            { Elements::DialogTitle, PreviewPage::Windows },
+            { Elements::Menu, PreviewPage::Windows },
+            { Elements::Tooltip, PreviewPage::Windows },
+            { Elements::Dropdown, PreviewPage::Windows },
+            { Elements::Page, PreviewPage::Surfaces },
+            { Elements::Section, PreviewPage::Surfaces },
+            { Elements::SectionHeader, PreviewPage::Surfaces },
+            { Elements::Expander, PreviewPage::Surfaces },
+            { Elements::Divider, PreviewPage::Surfaces },
+            { Elements::ToolBar, PreviewPage::Surfaces },
+            { Elements::Field, PreviewPage::Inputs },
+            { Elements::Button, PreviewPage::Inputs },
+            { Elements::ToolButton, PreviewPage::Inputs },
+            { Elements::TextBox, PreviewPage::Inputs },
+            { Elements::Slider, PreviewPage::Inputs },
+            { Elements::SelectionIndicator, PreviewPage::Selection },
+            { Elements::HoverIndicator, PreviewPage::Selection },
+            { Elements::ListItem, PreviewPage::Selection },
+            { Elements::SelectedText, PreviewPage::Selection },
+            { Elements::FoundText, PreviewPage::Selection },
+            { Elements::Tab, PreviewPage::Tabs },
+            { Elements::ScrollBar, PreviewPage::Scrolling },
+            { Elements::ScrollButton, PreviewPage::Scrolling },
+            { Elements::ScrollThumb, PreviewPage::Scrolling },
+            { Elements::InfoCallout, PreviewPage::Callouts },
+            { Elements::QuestionCallout, PreviewPage::Callouts },
+            { Elements::WarningCallout, PreviewPage::Callouts },
+            { Elements::ErrorCallout, PreviewPage::Callouts },
+            { Elements::OkCallout, PreviewPage::Callouts },
+            { ArticleElements::Do, PreviewPage::DoDont },
+            { ArticleElements::Dont, PreviewPage::DoDont },
+            { ArticleElements::CodeBlock, PreviewPage::CodeBlock },
+            { Grids::Elements::Grid, PreviewPage::Grid },
+            { Grids::Elements::GridHeader, PreviewPage::Grid },
+            { Grids::Elements::GridRow, PreviewPage::Grid },
+            { Grids::Elements::GridCell, PreviewPage::Grid },
+            { k_testee, PreviewPage::TestSubjects },
+            { k_bestee, PreviewPage::TestSubjects }
         };
 
         struct BasePreview
@@ -140,13 +143,13 @@ namespace Themes_App
             };
         }
 
-        [[nodiscard]] PaintChannels outputsOf(const OptionalUiElement element)
+        [[nodiscard]] PaintChannels outputsOf(const ElementId element)
         {
-            if (element == UiElement::SelectedText)
+            if (element == Elements::SelectedText)
             {
                 return k_selectedTextOutputs;
             }
-            if (element == UiElement::FoundText)
+            if (element == Elements::FoundText)
             {
                 return k_foundTextOutputs;
             }
@@ -167,22 +170,11 @@ namespace Themes_App
         if (!entry || !entry->elementPage)
             return {};
 
-        const ElementTable& elements = appContext().elements();
-        if (const OptionalUiElement element = elements.findStyle(entry->name))
+        const auto preview = std::ranges::find(k_stylePreviews, ElementId{ entry->name },
+            &StylePreview::element);
+        if (preview != std::end(k_stylePreviews))
         {
-            const auto preview = std::ranges::find(k_stylePreviews, *element, &StylePreview::element);
-            if (preview != std::end(k_stylePreviews))
-            {
-                return { .page = preview->page, .showSizesNote = true };
-            }
-            if (std::ranges::find(k_gridStyles, ElementId{ entry->name }) != k_gridStyles.end())
-            {
-                return { .page = PreviewPage::Grid, .showSizesNote = true };
-            }
-            if (entry->name == k_testee.token || entry->name == k_bestee.token)
-            {
-                return { .page = PreviewPage::TestSubjects, .showSizesNote = true };
-            }
+            return { .page = preview->page, .showSizesNote = true };
         }
         const auto base = std::ranges::find(k_basePreviews, entry->name, &BasePreview::name);
         if (base != std::end(k_basePreviews))
@@ -294,13 +286,91 @@ namespace Themes_App
         addButton.onClick([this](ClickEvent&) {
             addStyle({});
         });
-        m_elementsPage.createBody<Label>(
-            VerticalAlign::Top,
-            Padding{ 12.0f, 8.0f },
-            Text{ L"Drop on a highlighted row to make it the Base. "
-                L"Drop at a line to insert the element at that level." }
-        );
+        buildCatalog();
         pickPage(k_paletteToken);
+    }
+
+    void DesignPage::buildCatalog()
+    {
+        StackPanel& options = m_elementsPage.createTopBar<StackPanel>(
+            Orientation::Horizontal, Padding{ 12.0f, 4.0f }, Spacing{ 8.0f }
+        );
+        options.add<Label>(Text{ L"Required styles" }, VerticalTextAnchor::Center);
+        TextItems choices{};
+        for (const StyleSelection& selection : styleCatalog())
+        {
+            choices.emplace_back(Text{ selection.name });
+        }
+        ComboBox& applications = options.add<ComboBox>(
+            std::move(choices), ItemIndex{ 0ull },
+            TooltipText{ L"Choose an application to inspect its required styles" }
+        );
+        applications.onChange([this, &applications](ComboBoxChangeEvent&) {
+            showRequirements(applications.itemIndex().value_or(0ull));
+        });
+        m_elementsPage.createTopBar<Label>(
+            Padding{ 12.0f, 8.0f }, WordWrap::Yes,
+            Text{ L"Select a style to edit it or add it to this theme. "
+                L"Drag an element onto a tree row to set its base, or between rows to reorder it." }
+        );
+        showRequirements(0ull);
+    }
+
+    void DesignPage::showRequirements(const std::size_t selection)
+    {
+        for (const RequirementRow& row : m_requirementRows)
+        {
+            row.button.deleteSelf();
+        }
+        m_requirementRows.clear();
+        const ElementTable& table = styleCatalog().at(selection).elements;
+        const AppElementNames names = table.themeRequirements();
+        std::vector<std::wstring_view> sortedNames{ names.begin(), names.end() };
+        std::ranges::sort(sortedNames);
+        for (const std::wstring_view name : sortedNames)
+        {
+            const ElementRegistration& entry = table.registrationOf(ElementId{ name });
+            Button& button = m_requirements.add<Button>(
+                HorizontalTextAnchor::Left,
+                OnEvent{ [this, name](ClickEvent&) {
+                    editRequirement(name);
+                } }
+            );
+            m_requirementRows.push_back({ button, name, entry.owner });
+        }
+        updateRequirements();
+    }
+
+    void DesignPage::updateRequirements()
+    {
+        for (const RequirementRow& row : m_requirementRows)
+        {
+            Text caption{};
+            if (m_styles && !m_styles->of(row.name))
+            {
+                caption << ColoredText{ InkWell::accentInk(), L"Add " };
+            }
+            caption << row.name << Space{ 12.0f } << ColoredText{ InkGrade::Muted, row.owner };
+            row.button.text() = std::move(caption);
+            row.button.invalidate();
+        }
+        invalidateFormAlign();
+    }
+
+    void DesignPage::editRequirement(const std::wstring_view name)
+    {
+        if (m_styles->of(name))
+        {
+            pickPage(styleAnchor(name));
+        }
+        else
+        {
+            const ControlStyle* defaults = m_defaultStyles.of(name);
+            m_styles->add(defaults ? *defaults : ControlStyle{ .name = std::wstring{ name } });
+            rebuildTree(styleAnchor(name));
+            setsChanged(Text{ L"Add element ", ColoredText{ InkWell::accentInk(), name } });
+        }
+        m_tree.currentItem()->trySetFocus();
     }
 
     void DesignPage::rebuildTree(std::wstring anchor, const TakeFocus takeFocus)
@@ -353,6 +423,7 @@ namespace Themes_App
 
         for (const TreeEntry& entry : m_entries | std::views::drop(k_rootIndex + 1ull))
             bindPage(entry);
+        updateRequirements();
         m_rebuildingTree = false;
         pickPage(anchor);
         if (takeFocus == TakeFocus::Yes)
@@ -427,7 +498,7 @@ namespace Themes_App
             .styles = m_styles,
             .style = name,
             .defaults = m_defaultStyles.of(name),
-            .outputs = outputsOf(appContext().elements().findStyle(name)),
+            .outputs = outputsOf(ElementId{ name }),
             .colors = m_colors,
             .ruleBase = [this, name](const ColorRule& rule, const RuleChannel channel) {
                 return m_ruleBase(name, rule, channel);

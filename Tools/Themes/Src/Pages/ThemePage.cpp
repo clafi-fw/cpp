@@ -143,8 +143,7 @@ namespace Themes_App
 
     void ThemePage::previewColorModeChanged()
     {
-        const ElementTable& elements = appContext().elements();
-        m_darkModeFloorSlider.setBase(elementColor(elements.styleName(UiElement::Page)));
+        m_darkModeFloorSlider.setBase(elementColor(Elements::Page.token));
         m_pigmentGrid.invalidate();
     }
 
@@ -218,8 +217,8 @@ namespace Themes_App
 
     Row ThemePage::pigmentRow(const InkColor ink) const
     {
-        const Padding padding = styleMetrics(UiElement::ListItem).padding;
-        const Spacing spacing = styleMetrics(UiElement::ListItem).spacing;
+        const Padding padding = styleMetrics(indices().listItem).padding;
+        const Spacing spacing = styleMetrics(indices().listItem).spacing;
         return Row{
             Tag{ ink },
             Cell{ Tag{ PigmentColumn::Name }, this, &ThemePage::pigmentNameCell },
@@ -301,7 +300,7 @@ namespace Themes_App
     {
         const PaletteRow descriptor = paletteRow(ink);
         return ruleBaseOn(
-            elementColor(appContext().elements().styleName(UiElement::Section)),
+            elementColor(Elements::Section.token),
             editColors().*descriptor.effect,
             channel,
             previewColorMode(),
@@ -382,8 +381,7 @@ namespace Themes_App
 
     void ThemePage::updateSamples()
     {
-        const ElementTable& elements = appContext().elements();
-        m_tabIcon = ThemeIconColors{ m_editTheme, elements };
+        m_tabIcon = ThemeIconColors{ m_editTheme };
         previewColorModeChanged();
         invalidatePreview();
     }

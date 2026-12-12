@@ -9,7 +9,7 @@ import ClaFi.Controls.PageControl;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -101,7 +101,7 @@ namespace ClaFi::Controls
             m_tabViewMode
         ) };
         PageControl& m_pageControl = createBody<PageControl>(
-            UiElement::Page
+            Elements::Page
         );
     };
 

@@ -4,7 +4,7 @@ import Themes_App.Utils;
 //
 import ClaFi;
 import ClaFi.Controls.Base.StackBase;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.DrawIconEvent;
@@ -112,7 +112,7 @@ namespace Themes_App
         {
             MapButton& subItem{ add<MapButton>(
                 Tag{ i },
-                UiElement::ToolButton,
+                Elements::ToolButton,
                 IndicatorVisibility::Always,
                 IndicatorStyle::Radio,
                 ShowSelectionOnSurface::Yes,
@@ -146,7 +146,7 @@ namespace Themes_App
         HarmonyItemClass{ params,
             ButtonViewMode::IconOnly,
             IconSize{ 32.f, 32.0f },
-            UiElement::Button,
+            Elements::Button,
             ShowSelectionOnSurface::Yes,
             VerticalTextAnchor::Center,
             //params.theme().colors.button,
@@ -213,7 +213,7 @@ namespace Themes_App
             TextPlacement::Top,
             Padding{ 4.0f },
             Spacing{ 4.0f },
-            UiElement::Menu
+            Elements::Menu
         },
         m_harmonyItem{ harmonyItem }
     {

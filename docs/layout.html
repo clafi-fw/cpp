@@ -669,7 +669,7 @@ at different weights can have the same width, and a focus ring built on one does
 <tr><td><code>Border{ Thickness }</code></td><td>how heavy the control's border is, as a <a href="#strokes">grade</a> - no effect on layout</td><td><code>setBorder</code></td></tr>
 <tr><td><code>Radius{ r }</code></td><td>its corner radius - no effect on layout</td><td><code>setRadius</code></td></tr>
 <tr><td><code>ControlMetrics</code></td><td>the whole block at once, every size stated</td><td><code>setMetrics</code></td></tr>
-<tr><td><code>UiElement</code></td><td>the style the control wears: its sizes from the theme, and its color rules in paint - see the <a href="color.html#rule-lists">Color manual</a></td><td><code>setStyle</code></td></tr>
+<tr><td><code>ElementId</code> or <code>ElementIndex</code></td><td>the style the control wears: its sizes from the theme, and its color rules in paint - see the <a href="color.html#rule-lists">Color manual</a></td><td><code>setStyle</code></td></tr>
 </table>
 
 <p>A single float fills both axes, so <code>Padding{ 8.0f }</code> is
@@ -679,14 +679,15 @@ sizes up to date and keeps every stated one. Two properties of the <em>same</em>
 are settled by order, and the last one wins:</p>
 
 <pre><code><span class="tp">Panel</span>&amp; m_card{ m_stack.<span class="fn">add</span>&lt;<span class="tp">Panel</span>&gt;(
-    <span class="tp">UiElement</span>::Section,       <span class="cm">// the style it wears: the theme's sizes for a section</span>
+    <span class="tp">Elements</span>::Section,        <span class="cm">// the style it wears: the theme's sizes for a section</span>
     <span class="tp">Padding</span>{ <span class="st">12.0f</span> }          <span class="cm">// and this padding instead of the style's</span>
 ) };</code></pre>
 
-<p>A control that takes one size from a style it does not wear - a header rounded to its page's
-radius - reads that style's block through <code>styleMetrics(UiElement)</code>, which a control,
-its <code>CreateParams</code> and its form all expose. The block is the style's sizes as the
-theme's chain resolves them; the Color manual says how a chain is built.</p>
+<p>Use <code>styleMetrics(index)</code> to read another style's resolved sizes. A control,
+its <code>CreateParams</code> and its form expose the same indices. For example,
+<code>styleMetrics(indices().button).padding</code> reads the button padding. Resolve a custom
+identifier with <code>appContext().elements().indexOf(id)</code> and keep the index for the
+lifetime of that table.</p>
 
 <div class="info">
 Some controls are built on <code>Control</code> directly rather than on
@@ -1997,7 +1998,7 @@ safe, in design units.</li>
 <tr><td><code>Border</code></td><td><code>{ Thickness }</code></td><td><code>None</code>, or the style's where one is worn</td></tr>
 <tr><td><code>Radius</code></td><td><code>{ value }</code></td><td>zero, or the style's where one is worn</td></tr>
 <tr><td><code>ControlMetrics</code></td><td>the whole block, every size stated</td><td>zero on every field but <code>maxSize</code></td></tr>
-<tr><td><code>UiElement</code></td><td>the style worn - its sizes, then its color rules</td><td>none</td></tr>
+<tr><td><code>ElementId</code> or <code>ElementIndex</code></td><td>the style worn - its sizes, then its color rules</td><td>none</td></tr>
 </table>
 
 <h3>Container properties</h3>

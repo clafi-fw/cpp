@@ -7,7 +7,7 @@ import ClaFi.Browser.Application;
 
 import ClaFi.App.WindowApplication;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
@@ -71,7 +71,7 @@ namespace ClaFi::Documents
         // type - see Props::get.
         DocumentsFolder* folderProp = &folder;
         const std::unique_ptr<Form<BrowserType>> form = this->createMainForm(
-            UiElement::Dialog,
+            Elements::Dialog,
             minSize,
             preferredSize,
             folderProp

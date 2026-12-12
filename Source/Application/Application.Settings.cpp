@@ -30,7 +30,7 @@ import ClaFi.Core.DomEngine;
 import ClaFi.Core.DomEngine_Document;
 // Dom::Value<ColorModeSetting> is complete only with the enum serializer and the names it reads.
 import ClaFi.Core.Dom_StdSerializers;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 
 import ClaFi.Core.TextEngine.Text;
@@ -350,7 +350,7 @@ namespace ClaFi
 
     FrameRateField::FrameRateField(const CreateParams& params, Dom::Value<double>& limit)
         :
-        TextBox{ params, UiElement::Field, WordWrap::No, VerticalTextAnchor::Center,
+        TextBox{ params, Elements::Field, WordWrap::No, VerticalTextAnchor::Center,
             TooltipText{ L"Enter 1 to 2000 FPS. Clear the field to follow the playback display." } },
         m_limit{ limit }
     {
@@ -713,7 +713,7 @@ namespace ClaFi
         m_themePick{ m_themeRow.add<ThemePick>(
             themes,
             // Its metrics too: a tool button's grow the surface in, and a button's stands at rest.
-            UiElement::Button,
+            Elements::Button,
             MaxSize{ k_themesWidth, k_maxFloat },
             VerticalTextAnchor::Center
         ) },
@@ -747,12 +747,12 @@ namespace ClaFi
         m_alwaysOnTop{ m_interfaceGroup.add<CheckBox>(
             L"Always on top",
             TooltipText{ L"Keep the ", params.appContext().appName(), L" window above all other open windows." },
-            Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
+            Padding{ 0.0f, params.styleMetrics(params.indices().listItem).padding.y }
         ) },
         m_alwaysShowFocus{ m_interfaceGroup.add<CheckBox>(
             L"Always show focus",
             TooltipText{ L"Show the focus ring even when using the mouse, instead of only during keyboard navigation." },
-            Padding{ 0.0f, params.styleMetrics(UiElement::ListItem).padding.y }
+            Padding{ 0.0f, params.styleMetrics(params.indices().listItem).padding.y }
         ) },
         m_footer{ createBottomBar<StackPanel>(
             Orientation::Vertical,
@@ -913,4 +913,3 @@ namespace ClaFi
     }
 
 }
-

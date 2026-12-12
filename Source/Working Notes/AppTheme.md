@@ -191,7 +191,7 @@ a nearest set. Combobox dropdowns, scroll bars are getting their own styles. 2. 
 - **One chain for both.** A style's `metrics` is a `StatedMetrics` of optional fields, and
   `resolvedMetrics` walks the chain root first with each stated size replacing the one below.
   Rules add up along the chain and sizes override, because a size is a value and a rule is a step.
-- **A control wears one style**, through `UiElement`, and takes its rules in paint and its sizes
+- **A control wears one style**, through `ElementIndex`, and takes its rules in paint and its sizes
   in layout. Where a control had named a color element and a metrics set that did not pair, it got
   a style of its own: Dropdown over Any Window with Section's surface rule, Expander and Field over
   Section with the frame sizes a page carried, Scroll Bar, List Item, Grid Cell, Slider. Field is
@@ -213,7 +213,8 @@ a nearest set. Combobox dropdowns, scroll bars are getting their own styles. 2. 
   style in a From column and a muted value for an inherited size; Clear puts a size back to its
   base's. `ThemeMetrics` holds the shared border weights and the default tooltip padding.
 
-`StyleMetrics` is resolved once per theme switch, one block per element in `UiElement` order and
-then the application's, and `AppContext::takeTheme` raises `StyleMetricsSwitchEvent` only when the
-table changed; `RichControl::styleMetricsChanged` takes the worn style's block again under the
-sizes the control stated.
+`StyleMetrics` is resolved once per theme switch, one block per entry in the application table.
+`ControlIndices` caches the shared indices used in paint and layout. Controls resolve other
+identifiers when bound. `AppContext::takeTheme` raises `StyleMetricsSwitchEvent` only when the
+resolved sizes change. `RichControl::styleMetricsChanged` applies the new sizes and keeps
+each size the control stated.

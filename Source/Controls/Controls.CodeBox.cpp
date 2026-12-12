@@ -13,7 +13,7 @@ import ClaFi.Core.Syntax.Lines;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.History;
@@ -1203,7 +1203,7 @@ namespace ClaFi::Controls
             WindowRole::Tooltip,
             this,
             ClickTarget::Parent,
-            UiElement::Tooltip,
+            Elements::Tooltip,
             WordWrap::Yes
         );
         // Sized by the signature it shows, which changes under it as the caret moves.

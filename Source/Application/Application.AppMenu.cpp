@@ -21,7 +21,7 @@ import ClaFi.Icons.DoorIcon;
 import ClaFi.Icons.GearIcon;
 import ClaFi.Icons.InformationIcon;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.AppContext;
@@ -214,7 +214,7 @@ namespace ClaFi
         // reaches nothing.
         TabbedBox{
             params,
-            UiElement::Menu,
+            Elements::Menu,
             TabsOrientation::VerticalLeft,
             // TabLineThickness{ Thickness::Bold },
             StripPadding{ 8.0f, 12.0f },

@@ -10,7 +10,7 @@ import ClaFi.Controls.Divider;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
@@ -51,7 +51,7 @@ namespace ClaFi::Documents
         // The tool bar's color, none of its sizes: the divider runs the strip's full width.
         StackPanel& m_topStack{ createTopBar<StackPanel>(
             Orientation::Vertical,
-            UiElement::ToolBar,
+            Elements::ToolBar,
             Radius{ 0.0f },
             Padding{ 0.0f }
         ) };
@@ -81,7 +81,7 @@ namespace ClaFi::Documents
             params,
             Padding{ 0.0f },
             Spacing{ 0.0f },
-            UiElement::Page,
+            Elements::Page,
             std::forward<Args>(args)...
         },
         // The folder the page's document stands in, which outlives the page.

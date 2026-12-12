@@ -16,7 +16,7 @@ import ClaFi.Controls.Label;
 import ClaFi.Controls.MessageDialog;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Panel;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.DomEngine;
@@ -163,7 +163,7 @@ namespace ClaFiApps
                 ClickTarget::Self, MouseFocus::Self },
             m_scene{ scene }, m_sampleStarts{ sampleStarts }, m_draw{ draw },
             m_status{ createBody<LabelWithTextLayout>(
-                L"Detecting graphics settings\nClick or press Esc to cancel", UiElement::Section,
+                L"Detecting graphics settings\nClick or press Esc to cancel", Elements::Section,
                 MinSize{ 280.0f, 0.0f }, Padding{ 16.0f, 10.0f }, WordWrap::No,
                 HorizontalAlign::Center, VerticalAlign::Center,
                 HorizontalTextAnchor::Center, VerticalTextAnchor::Center) }

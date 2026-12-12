@@ -23,9 +23,9 @@ import ClaFi.Core.System.Scaler;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.AppTheme_AnimationSlots;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Baked;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Graphics.ShadowPainter;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -1777,8 +1777,8 @@ namespace ClaFi
         m_canvas{ appContext.createBackend(*m_window, m_placed.size.roundOut()) },
 
         m_appContext{ appContext },
-        m_context{ appContext.platform(), appContext.theme(), appContext.bakedColors(),
-            appContext.styleMetrics(), m_canvas, *m_scaler },
+        m_context{ appContext.platform(), appContext.indices(), appContext.theme(),
+            appContext.bakedColors(), appContext.styleMetrics(), m_canvas, *m_scaler },
         m_themeSwitchConnection{
             appContext.events().connect<ThemeSwitchEvent>(this, &FormBase::themeSwitched)
         },
@@ -2032,7 +2032,7 @@ namespace ClaFi
 
     // **Colored as the rule set colors a window's shadow**, at the focus it is given: the root's
     // rule set at its window's focus for the window's own, a card's own for a card over it.
-    Graphics::ShadowPainter::Design FormBase::shadowDesign(const OptionalUiElement colorRules,
+    Graphics::ShadowPainter::Design FormBase::shadowDesign(const OptionalElementIndex colorRules,
         const WindowShadow& shadow, const float radius, const float windowFocusedFactor) const
     {
         const Scaler& scaler = this->scaler();
