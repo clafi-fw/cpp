@@ -1,10 +1,7 @@
 export module Themes_App.Consts;
 
-import ClaFi.Browser;
-import ClaFi;
-import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Colors;
-import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.StdLib;
 
 namespace Themes_App
@@ -42,13 +39,9 @@ namespace Themes_App
         return anchor;
     }
 
-    // **The application's own two elements** - test subjects nothing in the framework wears, for
-    // trying rules out on a bare control. Only the rules a theme states for one reach it.
-    export constexpr std::wstring_view k_testeeName{ L"Testee" };
-    export constexpr std::wstring_view k_besteeName{ L"Bestee" };
-    export constexpr std::array k_appElements{ k_testeeName, k_besteeName };
-    export constexpr UiElement k_testee{ appElement(0) };
-    export constexpr UiElement k_bestee{ appElement(1) };
+    export constexpr ElementId k_testee{ L"Testee" };
+    export constexpr ElementId k_bestee{ L"Bestee" };
+    export constexpr ElementId k_stylePreview{ L"StylePreview" };
 
     // What a tab's icon is drawn from, kept in the tab's entry so that an unopened tab reads no
     // file for it - see ThemesBrowser::drawTabIcon.

@@ -3,8 +3,7 @@ export module Themes_App.TestSubjectsPreview;
 import Themes_App.Consts;
 import Themes_App.PreviewPageBase;
 
-import ClaFi.Core.AppTheme_Colors;
-import ClaFi.Core.AppTheme_Metrics;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.UiTypes;
@@ -32,7 +31,7 @@ namespace Themes_App
             MouseFocus::Self,
             ClickTarget::Self,
             k_testee,
-            Text{ k_testeeName }
+            Text{ k_testee.token }
         ) };
 
         RichControl& m_bestee{ add<RichControl>(
@@ -40,7 +39,7 @@ namespace Themes_App
             MouseFocus::Self,
             ClickTarget::Self,
             k_bestee,
-            Text{ k_besteeName }
+            Text{ k_bestee.token }
         ) };
     };
 }

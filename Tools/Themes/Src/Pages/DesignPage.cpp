@@ -20,6 +20,7 @@ import ClaFi.Icons.PlusMark;
 import ClaFi.Icons.RowIcons;
 
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Foundation;
@@ -92,8 +93,8 @@ namespace Themes_App
             { L"Do", PreviewPage::DoDont },
             { L"Dont", PreviewPage::DoDont },
             { L"CodeBlock", PreviewPage::CodeBlock },
-            { k_testeeName, PreviewPage::TestSubjects },
-            { k_besteeName, PreviewPage::TestSubjects }
+            { k_testee.token, PreviewPage::TestSubjects },
+            { k_bestee.token, PreviewPage::TestSubjects }
         };
 
         template<typename Row>

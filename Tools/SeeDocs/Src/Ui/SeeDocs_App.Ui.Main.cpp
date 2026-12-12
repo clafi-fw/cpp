@@ -17,6 +17,7 @@ import ClaFi.App.WindowApplication;
 import ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
@@ -40,12 +41,6 @@ namespace SeeDocs_App::Ui
         constexpr std::wstring_view k_openPageCaption = L"Open";
         constexpr std::wstring_view k_newProjectCaption = L"New project";
 
-        constexpr std::array k_articleElements{
-            uiElementOf(UiElement::Do).token,
-            uiElementOf(UiElement::Dont).token,
-            uiElementOf(UiElement::CodeBlock).token
-        };
-
         [[nodiscard]] MainForm* mainFormOf(FormBase& form)
         {
             FormBase& root = form.rootForm();
@@ -67,7 +62,16 @@ namespace SeeDocs_App::Ui
                 .repository = L"clafi-fw/cpp",
                 .tagPrefix = L"SeeDocs-v"
             },
-            .elements = k_articleElements,
+            .elements = {
+                {
+                    .owner = k_appName,
+                    .required = {
+                        ElementId{ uiElementOf(UiElement::Do).token },
+                        ElementId{ uiElementOf(UiElement::Dont).token },
+                        ElementId{ uiElementOf(UiElement::CodeBlock).token }
+                    }
+                }
+            },
             .defaultTheme = { L"Default", ClaFiApps::articleTheme() },
             .legacyThemeFileDefaults = &ClaFiApps::articleTheme(),
             .linkScheme = SurfaceBrowser::k_pageLinkScheme,

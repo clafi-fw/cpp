@@ -1,7 +1,7 @@
 export module ClaFi.App.ApplicationProperties;
 
 import ClaFi.Core.AppTheme_Theme;
-import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.UpdateCheck;
 import ClaFi.Core.TextEngine.StyleSheet;
@@ -37,8 +37,7 @@ namespace ClaFi
         UpdateSource updates{}; // where its Information page looks for a newer release
         // The sheet a text is built over where none is given; none is the framework's.
         const StyleSheet* styleSheet{ nullptr };
-        // Its own elements, by name - the i-th worn as appElement(i). See Application
-        AppElementNames elements{};
+        ElementDeclarationList elements{};
         NamedTheme defaultTheme{};
         NamedThemes additionalThemes{};
         const AppTheme* legacyThemeFileDefaults{ nullptr }; // seed for sparse theme files

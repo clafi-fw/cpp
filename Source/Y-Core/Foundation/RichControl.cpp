@@ -4,6 +4,7 @@ import :Action;
 import :Control;
 import :PaintEvent;
 import :WithTextLayout;
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
@@ -11,6 +12,7 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.StdLib;
 
@@ -67,6 +69,11 @@ namespace ClaFi
         m_style = value;
         if (m_style)
             takeStyleMetrics(styleMetrics(*m_style));
+    }
+
+    void RichControl::setStyle(const ElementId id)
+    {
+        setStyle(appContext().elements().indexOf(id));
     }
 
     void RichControl::setMetrics(const ControlMetrics& value)

@@ -6,6 +6,7 @@ export module ClaFi.Core.Foundation :RichControl;
 import :Control;
 import :PaintEvent;
 
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.TextEngine.Text;
 
 import ClaFi.Core.System.Events;
@@ -14,6 +15,7 @@ import ClaFi.Core.System.Props;
 
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 
 import ClaFi.StdLib;
@@ -56,8 +58,8 @@ namespace ClaFi
     public:
         // The style the control wears: its rules in paint, its sizes in layout. See Control-Foundation
         [[nodiscard]] OptionalUiElement style() const { return m_style; }
-        // Wears the style, whose sizes a theme switch brings up to date; none keeps the sizes.
-        void setStyle(OptionalUiElement);
+        void setStyle(OptionalUiElement); // clearing the style keeps the current sizes
+        void setStyle(ElementId);
         // The control's own text, handed out live. See Control-Foundation#control-text
         ControlText& text() { return m_text; }
         const ControlText& text() const { return m_text; }
@@ -153,10 +155,11 @@ namespace ClaFi
         INIT_PROPERTY(focusScope),
         INIT_PROPERTY(presenterRole)
     {
-        // A style or none. Bound first, so a plain UiElement anywhere in the pack wins.
+        // A default style applies when the control has no explicit style.
         BIND_PROPERTY_MEMBER(OptionalUiElement, m_style);
-        // The style the control wears, which sizes it and paints it.
-        BIND_PROPERTY_MEMBER(UiElement, m_style);
+        BIND_PROPERTY_MEMBER(UiElement, m_style); // overrides the default style
+        // An identifier takes precedence over a style index supplied by the control.
+        BIND_PROPERTY_ACTION(ElementId, m_style = params.appContext().elements().indexOf(p));
         // The style's sizes are the floor every size stated below lands on.
         if (m_style)
             takeStyleMetrics(params.styleMetrics(*m_style));

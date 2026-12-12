@@ -72,8 +72,7 @@ namespace ClaFi
 
     export using BakedColorRules = std::vector<BakedColorRule>;
 
-    // **One element as the paint path reads it** - its chain resolved into one list, the rules of
-    // its own style apart, and its seed. An element the theme states no style for holds nothing.
+    // An element keeps its own rules alongside the rules resolved through its base styles.
     export struct BakedElementRules
     {
     public:
@@ -86,13 +85,13 @@ namespace ClaFi
 
     export using BakedElementsRules = std::vector<BakedElementRules>;
 
-    // **The rules as the paint path reads them**, one entry per element the application names -
-    // the framework's in UiElement order, then the application's own.
+    // Each entry has the same index as its element in the application table.
     export struct BakedRules
     {
     public:
         // An element past the entries - of a style not yet baked - holds nothing.
         [[nodiscard]] const BakedElementRules& of(UiElement) const;
+        void bind(UiElement, const ThemeStyles&, const ThemeColors&, std::wstring_view styleName);
         [[nodiscard]] bool operator==(const BakedRules&) const = default;
     public:
         BakedElementsRules elements{};
@@ -399,24 +398,6 @@ namespace ClaFi
         result.reserve(rules.size());
         for (const ColorRule& rule : rules)
             result.push_back(bake(rule, themeColors));
-        return result;
-    }
-
-    BakedRules bake(const ThemeStyles& styles, const ThemeColors& themeColors,
-        const std::span<const std::wstring_view> elementNames)
-    {
-        BakedRules result{};
-        result.elements.reserve(elementNames.size());
-        for (const std::wstring_view name : elementNames)
-        {
-            BakedElementRules& element = result.elements.emplace_back();
-            const ControlStyle* stated = styles.of(name);
-            if (!stated)
-                continue;
-            element.rules = bake(styles.resolvedRules(name), themeColors);
-            element.ownRules = bake(stated->rules, themeColors);
-            element.seed = stated->seed;
-        }
         return result;
     }
 

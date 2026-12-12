@@ -1,21 +1,8 @@
-// =========================================================================
-// ClaFi.Application.ThemesManager_Elements
-//
-// **What a theme is made of, stated once.** Every element a theme styles, the
-// three spellings it goes by, and for the elements an ink names, the
-// ThemeColors member holding that effect.
-//
-// Four readers share it and none keeps a list of its own: the serializers
-// build their field tuples from this table, the Themes app names its pages
-// from it, the C++ code generator names members and elements from it, and bake below
-// turns a theme into the colors the paint path reads. An element added here
-// reaches all four; one added anywhere else reaches none.
-// =========================================================================
 export module ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
-import ClaFi.Core.AppTheme_Metrics;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Palette;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
@@ -24,16 +11,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // What one element is: its spellings, and the effect an ink names where there is one. What
-    // it is painted on and what it stands over are the theme's to say - see ControlStyle.
-    export struct UiElementDescriptor
-    {
-        std::wstring_view name{};
-        std::wstring_view codeName{};
-        std::wstring_view token{};
-        ColorEffect ThemeColors::* effect{ nullptr }; // the effect an ink names, where there is one
-    };
-
     // Indexed by UiElement, so it and this table must stay in step.
     export constexpr std::array<UiElementDescriptor, static_cast<std::size_t>(UiElement::Count)> k_uiElements{
         // **A window root.** Menu and Tooltip are the other two, and the three carry the same
@@ -270,15 +247,8 @@ namespace ClaFi
         return k_uiElements[static_cast<std::size_t>(element)];
     }
 
-    // A theme as the paint path reads it, in the mode it is worn in, laid out by the framework's
-    // elements and then the application's own. See Application#bake
-    export [[nodiscard]] BakedColors bake(const AppTheme&, ColorMode, AppElementNames);
-    // Every style's sizes as the layout reads them, laid out the same way. See Application
-    export [[nodiscard]] StyleMetrics resolveStyleMetrics(const AppTheme&, AppElementNames);
-
-    // The names every element goes by, in UiElement order: the framework's, then the
-    // application's.
-    export [[nodiscard]] std::vector<std::wstring_view> elementNamesOf(AppElementNames);
+    export [[nodiscard]] BakedColors bake(const AppTheme&, ColorMode, const ElementTable&);
+    export [[nodiscard]] StyleMetrics resolveStyleMetrics(const AppTheme&, const ElementTable&);
 
     // The surface and ink a child inherits, including whether the ink already has its own hue.
     export struct RestingColors
@@ -341,73 +311,6 @@ namespace ClaFi
                     return descriptor.effect;
             return nullptr;
         }
-
-        // **These sizes follow from others**, whatever a style states. See Application#settle
-        void settle(const UiElement element, ControlMetrics& metrics)
-        {
-            switch (element)
-            {
-                case UiElement::SelectionIndicator:
-                case UiElement::HoverIndicator:
-                    metrics.minSize.y = metrics.minSize.x;
-                    metrics.maxSize = MaxSize{ metrics.minSize };
-                    break;
-                case UiElement::ScrollButton:
-                    metrics.minSize.y = metrics.minSize.x;
-                    break;
-                default:
-                    break;
-            }
-        }
-    }
-
-    BakedColors bake(const AppTheme& theme, ColorMode mode, const AppElementNames appElements)
-    {
-        BakedColors result{};
-        result.lightness = lightnessOf(mode);
-        result.anchorHue = theme.colors.anchorHue;
-        result.darkModeFloor = theme.colors.darkModeFloor;
-
-        for (std::size_t i = 0; i < k_uiElements.size(); ++i)
-        {
-            const UiElementDescriptor& descriptor = k_uiElements[i];
-            if (descriptor.effect != nullptr)
-                result.effects[i] = bake(theme.colors.*descriptor.effect, theme.colors);
-        }
-
-        // The harmony answers here and nowhere after: what a pigment stands for is the theme's
-        // to say, and a hue is a value two themes have a half way between.
-        for (std::size_t pigment = 0ull; pigment != k_pigmentsCount; ++pigment)
-        {
-            result.pigmentHues[pigment] = theme.colors.harmony()
-                .pigmentColor(static_cast<Pigment>(pigment)).hsl().hue;
-        }
-        result.rules = bake(theme.styles, theme.colors, elementNamesOf(appElements));
-        return result;
-    }
-
-    StyleMetrics resolveStyleMetrics(const AppTheme& theme, const AppElementNames appElements)
-    {
-        const std::vector<std::wstring_view> names = elementNamesOf(appElements);
-        StyleMetrics result{};
-        result.elements.reserve(names.size());
-        for (std::size_t i = 0ull; i != names.size(); ++i)
-        {
-            ControlMetrics& metrics = result.elements.emplace_back(
-                theme.styles.resolvedMetrics(names[i]));
-            settle(static_cast<UiElement>(i), metrics);
-        }
-        return result;
-    }
-
-    std::vector<std::wstring_view> elementNamesOf(const AppElementNames appElements)
-    {
-        std::vector<std::wstring_view> result{};
-        result.reserve(k_uiElements.size() + appElements.size());
-        for (const UiElementDescriptor& descriptor : k_uiElements)
-            result.push_back(descriptor.token);
-        result.insert(result.end(), appElements.begin(), appElements.end());
-        return result;
     }
 
     RestingColors restingColors(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)

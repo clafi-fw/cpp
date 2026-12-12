@@ -160,6 +160,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager_Elements.cppm">
       <Filter>Application</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager_Elements.cpp">
+      <Filter>Application</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager_Serializers.cppm">
       <Filter>Application</Filter>
     </ClCompile>
@@ -1447,10 +1450,19 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Baked.cppm">
       <Filter>Y_Core\AppTheme</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Baked.cpp">
+      <Filter>Y_Core\AppTheme</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Styles.cppm">
       <Filter>Y_Core\AppTheme</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Colors.cppm">
+      <Filter>Y_Core\AppTheme</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Elements.cpp">
+      <Filter>Y_Core\AppTheme</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Elements.cppm">
       <Filter>Y_Core\AppTheme</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Metrics.cppm">

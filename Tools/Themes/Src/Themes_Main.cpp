@@ -12,6 +12,7 @@ import ClaFi.App.ThemeIcon;
 
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.UpdateCheck;
@@ -39,7 +40,13 @@ namespace Themes_App
                 .repository = L"clafi-fw/cpp",
                 .tagPrefix = L"Themes-v"
             },
-            .elements = k_appElements,
+            .elements = {
+                {
+                    .owner = L"Themes",
+                    .provided = { k_testee, k_bestee },
+                    .local = { k_stylePreview }
+                }
+            },
             .defaultTheme = { L"Default", ClaFiApps::starterTheme() },
             .legacyThemeFileDefaults = &ClaFiApps::starterTheme(),
             .linkScheme = k_themesLinkScheme,

@@ -7,6 +7,7 @@ export import ClaFi.App.CommandLine;
 import ClaFi.App.AppMenu;
 import ClaFi.App.Notices;
 import ClaFi.Application.ThemesManager;
+import ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.StdActions.Transfer;
 import ClaFi.StdActions;
@@ -21,6 +22,7 @@ import ClaFi.Core.Context.UpdateCheck;
 
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
@@ -82,7 +84,7 @@ namespace ClaFi
     private:
         std::filesystem::path& initializeConfigPath(const ApplicationProperties&);
         // The elements a publisher theme must state to appear in Settings.
-        [[nodiscard]] static AppElementNames requiredElementsOf(const ApplicationProperties&);
+        [[nodiscard]] AppElementNames requiredElementsOf(const ApplicationProperties&) const;
         // Tells of a newer release at start, where Check automatically is on.
         void connectUpdateNotice();
         void postUpdateNotice(); // puts the newer release up as a notice, where there is one
@@ -175,7 +177,7 @@ namespace ClaFi
             properties.version,
             properties.site,
             properties.updates,
-            properties.elements,
+            ElementTable{ k_uiElements, properties.elements },
             initializeConfigPath(properties),
             createBackend,
             properties.offersRenderScale,
@@ -209,11 +211,13 @@ namespace ClaFi
         StyleSheet::setApplicationSheet(nullptr);
     }
 
-    AppElementNames WindowApplicationBase::requiredElementsOf(const ApplicationProperties& properties)
+    AppElementNames WindowApplicationBase::requiredElementsOf(const ApplicationProperties& properties) const
     {
         if (properties.themesOffered == ThemesOffered::Every)
+        {
             return {};
-        return properties.elements;
+        }
+        return m_context.elements().themeRequirements();
     }
 
     void WindowApplicationBase::saveConfig(bool evenIfNotExists)

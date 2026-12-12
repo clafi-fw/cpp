@@ -14,6 +14,7 @@ import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Graphics.Cpu.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine.Text;
@@ -117,12 +118,12 @@ namespace ClaFi
     public:
         AppContext(Platform&, const Text& appName, std::wstring_view publisher,
             const Text& description, std::wstring_view version, std::wstring_view site,
-            const UpdateSource& updates, AppElementNames appElements,
+            const UpdateSource& updates, ElementTable elements,
             const std::filesystem::path& configPath, BackendFactory, bool offersRenderScale,
             const AppDefaults&, Dom::Dt::Section&&);
         AppContext(Platform&, const Text& appName, std::wstring_view publisher,
             const Text& description, std::wstring_view version, std::wstring_view site,
-            const UpdateSource& updates, AppElementNames appElements,
+            const UpdateSource& updates, ElementTable elements,
             const std::filesystem::path& configPath, BackendFactory, bool offersRenderScale,
             const AppDefaults&, const Dom::Dt::Section&);
         ~AppContext();
@@ -136,8 +137,7 @@ namespace ClaFi
         [[nodiscard]] std::wstring_view version() const { return m_version; }
         // The application's own web address - empty where it states none.
         [[nodiscard]] std::wstring_view site() const { return m_site; }
-        // The application's own elements, by name, each worn as appElement(i) - see ApplicationProperties.
-        [[nodiscard]] AppElementNames appElements() const { return m_appElements; }
+        [[nodiscard]] const ElementTable& elements() const { return m_elements; }
         // The paragraphs the Information page shows after the description, in the order added.
         [[nodiscard]] const InformationParagraphs& information() const { return m_information; }
         // States a paragraph for the Information page - where a data file came from, say.
@@ -316,7 +316,7 @@ namespace ClaFi
         Text m_description;
         std::wstring_view m_version;
         std::wstring_view m_site;
-        AppElementNames m_appElements;
+        const ElementTable m_elements;
         InformationParagraphs m_information{};
         std::map<std::wstring, LinkHandler, std::less<>> m_linkHandlers{};
         mutable std::set<std::wstring, std::less<>> m_fileLinks{};
@@ -400,7 +400,7 @@ namespace ClaFi
 
     AppContext::AppContext(Platform& platform, const Text& appName, const std::wstring_view publisher,
         const Text& description, const std::wstring_view version, const std::wstring_view site,
-        const UpdateSource& updates, const AppElementNames appElements,
+        const UpdateSource& updates, ElementTable elements,
         const std::filesystem::path& configPath, BackendFactory createGpuBackend,
         const bool offersRenderScale, const AppDefaults& defaults, Dom::Dt::Section&& schema)
         :
@@ -410,7 +410,7 @@ namespace ClaFi
         m_description{ description },
         m_version{ version },
         m_site{ site },
-        m_appElements{ appElements },
+        m_elements{ std::move(elements) },
         m_updateCheck{ updates, version },
         m_createGpuBackend{ createGpuBackend },
         m_configFolderExists{ std::filesystem::exists(configPath.parent_path()) },
@@ -433,7 +433,7 @@ namespace ClaFi
 
     AppContext::AppContext(Platform& platform, const Text& appName, const std::wstring_view publisher,
         const Text& description, const std::wstring_view version, const std::wstring_view site,
-        const UpdateSource& updates, const AppElementNames appElements,
+        const UpdateSource& updates, ElementTable elements,
         const std::filesystem::path& configPath, BackendFactory createGpuBackend,
         const bool offersRenderScale, const AppDefaults& defaults, const Dom::Dt::Section& schema)
         :
@@ -443,7 +443,7 @@ namespace ClaFi
         m_description{ description },
         m_version{ version },
         m_site{ site },
-        m_appElements{ appElements },
+        m_elements{ std::move(elements) },
         m_updateCheck{ updates, version },
         m_createGpuBackend{ createGpuBackend },
         m_configFolderExists{ std::filesystem::exists(configPath.parent_path()) },

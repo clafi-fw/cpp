@@ -219,8 +219,10 @@ the call site is the same for all the families:</p>
 types the names are built from - <code>Ink</code>, <code>InkColor</code>, <code>InkGrade</code>, <code>Pigment</code>,
 <code>InkTone</code>, <code>ColorMode</code> - come with
 <code>ClaFi.Core.System.UiTypes</code>. A theme's effects and rules, and the <code>UiElement</code>
-of a control, are declared in <code>ClaFi.Core.AppTheme_Colors</code>. The form the paint path reads,
-<code>BakedColorRule</code> among it, is declared in <code>ClaFi.Core.AppTheme_Baked</code>.
+index of a control, are declared in <code>ClaFi.Core.AppTheme_Colors</code>.
+<code>ClaFi.Core.AppTheme_Elements</code> declares <code>ElementId</code> and
+<code>ElementTable</code>. The paint code reads types such as <code>BakedColorRule</code>
+from <code>ClaFi.Core.AppTheme_Baked</code>.
 </div>
 
 <h2 id="quickstart">Quick Start</h2>
@@ -863,11 +865,11 @@ states replaces the one below it.</p>
 <tr><td><code>AnyButton</code>, <code>AnyIndicator</code>, <code>AnyCallout</code>, <code>DoDont</code></td><td>The two buttons, the two indicators, the five callouts, and the two sides of a Do and Don't block, each group with the sizes it shares.</td></tr>
 </table>
 
-<p>A control uses one style, named by its <code>UiElement</code>, and takes the style's rules in
-paint and its sizes in layout. A <code>RichControl</code> takes the element as a property;
-<code>style()</code> reads it and <code>setStyle</code> changes it, sizes included. A control that
-chooses its element itself states it while its paint is adjusted, and that statement overrides the
-property in paint.</p>
+<p>A control uses its style's rules for painting and its sizes for layout. Pass an
+<code>ElementId</code> or a <code>UiElement</code> to the <code>RichControl</code> constructor
+or to <code>setStyle</code>. The control resolves an identifier in its application's table and
+stores the index. <code>style()</code> returns that index if a style is set. A control can override
+the rules for a paint pass in <code>adjustPaint</code>.</p>
 
 <pre><code><span class="cm">// As a property.</span>
 <span class="tp">Panel</span>&amp; m_card{ m_stack.<span class="fn">add</span>&lt;<span class="tp">Panel</span>&gt;(<span class="tp">UiElement</span>::Section) };
@@ -879,11 +881,16 @@ property in paint.</p>
     event.<span class="fn">setColorRules</span>(<span class="tp">UiElement</span>::ToolButton);
 }</code></pre>
 
-<p>A control that uses no style takes only its own rules, at a form's root as anywhere else. An
-application declares its own element names in <code>ApplicationProperties::elements</code> and
-uses the i-th as <code>appElement(i)</code>. By default, the Settings theme picker offers files
-that provide the application's declared elements. The Themes editor lists the files in the
-selected storage. An element without a style receives no theme rules.</p>
+<p>Declare an application's elements in <code>ApplicationProperties::elements</code>. Each
+group names its <code>owner</code>. List the identifiers it defines in <code>provided</code>
+and the identifiers it uses from other owners in <code>required</code>. An element has one
+owner. Several groups can require it.</p>
+
+<p>The token in <code>ElementId</code> is the style name in theme files. Its index can differ
+between applications and stays fixed when the theme changes. By default, Settings offers
+publisher themes that include the provided and required styles. A <code>local</code> binding,
+such as the Themes editor's style preview, gets its rules from the application and adds no
+requirement to theme files. An element without a style receives no theme rules.</p>
 
 <p>A control with a rule no theme can state, such as a tab taking on the color of the page it opens,
 states rules of its own. These are baked rules, <code>BakedColorRule</code>, passed as a span that

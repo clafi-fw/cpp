@@ -208,14 +208,7 @@ namespace ClaFi
     export constexpr std::size_t k_uiElementCount{ static_cast<std::size_t>(UiElement::Count) };
     export using OptionalUiElement = std::optional<UiElement>;
 
-    // The names of an application's own elements, in the order it states them. See AppTheme
     export using AppElementNames = std::span<const std::wstring_view>;
-
-    // An application's own element, by its place in the names it states. See AppTheme
-    export [[nodiscard]] constexpr UiElement appElement(std::size_t index)
-    {
-        return static_cast<UiElement>(k_uiElementCount + index);
-    }
 
     // The styles the framework's own styles stand over, by the names a theme states them under.
     export namespace BaseElements

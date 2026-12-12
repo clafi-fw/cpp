@@ -62,6 +62,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager_Elements.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager_Elements.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager_Serializers.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\ClaFi_Facade.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Expander.cppm" />
@@ -237,8 +238,11 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.D2D.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Theme.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Colors.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Elements.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Elements.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Styles.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Baked.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Baked.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Metrics.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Palette.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_AnimationSlots.cppm" />

@@ -1,5 +1,6 @@
 module Themes_App.PreviewPanel;
 
+import Themes_App.Consts;
 import Themes_App.PageKinds;
 import Themes_App.PreviewPage;
 import Themes_App.PreviewPageBase;
@@ -19,6 +20,7 @@ import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -84,17 +86,15 @@ namespace Themes_App
         {
             return;
         }
-        const AppElementNames elements = appContext().appElements();
+        const ElementTable& elements = appContext().elements();
+        m_colors = bake(*m_theme, m_mode, elements);
         if (m_styleName.empty())
         {
-            m_colors = bake(*m_theme, m_mode, elements);
             return;
         }
 
-        // The last element belongs to the sidebar. Its samples keep this slot as the style changes.
-        std::vector<std::wstring_view> names{ elements.begin(), elements.end() };
-        names.push_back(m_styleName);
-        m_colors = bake(*m_theme, m_mode, names);
+        m_colors.rules.bind(elements.indexOf(k_stylePreview), m_theme->styles,
+            m_theme->colors, m_styleName);
         auto& samples = static_cast<StyleStatesPreview&>(
             *m_pages[static_cast<std::size_t>(PreviewPage::StyleStates)]);
         samples.showStyle(*m_theme, m_styleName, m_mode);

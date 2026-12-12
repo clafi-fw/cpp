@@ -1,11 +1,14 @@
 module Themes_App.StyleStatesPreview;
 
+import Themes_App.Consts;
+
 import ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Graphics.Canvas;
@@ -85,7 +88,7 @@ namespace Themes_App
         :
         PreviewPageBase{ params }
     {
-        const UiElement element = appElement(params.appContext().appElements().size());
+        const UiElement element = params.appContext().elements().indexOf(k_stylePreview);
         for (const SampleState& state : k_states)
         {
             add<StateSample>(element, state).invalidateState(AnimationMode::Off);

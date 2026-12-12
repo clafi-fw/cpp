@@ -9,6 +9,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.UpdateCheck;
@@ -265,7 +266,7 @@ namespace ClaFi
             if (showThemeCompatibility)
             {
                 nextParagraph(k_paragraphGap) << StyledText{ TextStyles::SubHeading, L"Theme compatibility" };
-                const AppElementNames elements = context.appElements();
+                const AppElementNames elements = context.elements().themeRequirements();
                 if (elements.empty())
                 {
                     nextParagraph({ 0.0f }) << L"Uses standard ClaFi elements only.";

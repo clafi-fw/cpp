@@ -11,6 +11,7 @@ import ClaFi.Dom.Formats.ClaFi;
 
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Context.AppContext;
@@ -314,9 +315,9 @@ namespace ClaFi
 
     void ThemesManager::applyTheme(const AppTheme& theme, const ColorMode mode)
     {
-        const AppElementNames appElements = m_context.appElements();
-        m_context.takeTheme(theme, bake(theme, mode, appElements),
-            resolveStyleMetrics(theme, appElements));
+        const ElementTable& elements = m_context.elements();
+        m_context.takeTheme(theme, bake(theme, mode, elements),
+            resolveStyleMetrics(theme, elements));
     }
 
     const AppTheme& ThemesManager::selectedTheme()
