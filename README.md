@@ -12,6 +12,8 @@ Secondly, there's no automated test harness, and the documentation is far from p
 
 So right now there are releases and version tags, but they're only there to establish the process. After I release version 1.0, all previous tags and releases will be removed.
 
+**Before version 1.0, ClaFi and its applications have no backward compatibility or legacy support requirements.** Older configuration files may fail to load or be interpreted incorrectly. Compatibility guarantees will be reconsidered at 1.0.
+
 The framework version is in [version.txt](version.txt). Each framework release has a matching `ClaFi-v<version>` tag.
 
 **Supported platforms:** Windows 11, Windows 10 and some Linux distributions.
