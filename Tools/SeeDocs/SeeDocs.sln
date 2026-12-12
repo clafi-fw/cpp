@@ -4,15 +4,24 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 VisualStudioVersion = 18.1.11312.151
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SeeDocsCli", "SeeDocsCli.vcxproj", "{7C1E4A2D-5B8F-4E36-9A71-3D2C6F0B8E15}"
+    ProjectSection(ProjectDependencies) = postProject
+        {83C85823-8906-408B-A93E-01EEB73A243F} = {83C85823-8906-408B-A93E-01EEB73A243F}
+    EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SeeDocs", "SeeDocs.vcxproj", "{9E3B7F41-2C6D-4A58-B1F0-6D7E2C5A9B13}"
     ProjectSection(ProjectDependencies) = postProject
         {2C86E563-DF18-4F22-9C12-B966445B96E4} = {2C86E563-DF18-4F22-9C12-B966445B96E4}
+        {83C85823-8906-408B-A93E-01EEB73A243F} = {83C85823-8906-408B-A93E-01EEB73A243F}
+        {43CA4ACE-3F4C-4F0A-8353-285B51A1D8F1} = {43CA4ACE-3F4C-4F0A-8353-285B51A1D8F1}
     EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi", "..\..\Visual Studio Shared Items\ClaFi.vcxproj", "{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFiGrids", "..\..\Visual Studio Shared Items\ClaFiGrids.vcxproj", "{2C86E563-DF18-4F22-9C12-B966445B96E4}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFiSyntax", "..\..\Visual Studio Shared Items\ClaFiSyntax.vcxproj", "{83C85823-8906-408B-A93E-01EEB73A243F}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFiBrowser", "..\..\Visual Studio Shared Items\ClaFiBrowser.vcxproj", "{43CA4ACE-3F4C-4F0A-8353-285B51A1D8F1}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi Sources", "..\..\Visual Studio Shared Items\ClaFi.vcxitems", "{78FE27B6-0279-4412-8B4B-A8D197604250}"
 EndProject
@@ -38,6 +47,14 @@ Global
         {2C86E563-DF18-4F22-9C12-B966445B96E4}.Debug|x64.Build.0 = Debug|x64
         {2C86E563-DF18-4F22-9C12-B966445B96E4}.Release|x64.ActiveCfg = Release|x64
         {2C86E563-DF18-4F22-9C12-B966445B96E4}.Release|x64.Build.0 = Release|x64
+        {83C85823-8906-408B-A93E-01EEB73A243F}.Debug|x64.ActiveCfg = Debug|x64
+        {83C85823-8906-408B-A93E-01EEB73A243F}.Debug|x64.Build.0 = Debug|x64
+        {83C85823-8906-408B-A93E-01EEB73A243F}.Release|x64.ActiveCfg = Release|x64
+        {83C85823-8906-408B-A93E-01EEB73A243F}.Release|x64.Build.0 = Release|x64
+        {43CA4ACE-3F4C-4F0A-8353-285B51A1D8F1}.Debug|x64.ActiveCfg = Debug|x64
+        {43CA4ACE-3F4C-4F0A-8353-285B51A1D8F1}.Debug|x64.Build.0 = Debug|x64
+        {43CA4ACE-3F4C-4F0A-8353-285B51A1D8F1}.Release|x64.ActiveCfg = Release|x64
+        {43CA4ACE-3F4C-4F0A-8353-285B51A1D8F1}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

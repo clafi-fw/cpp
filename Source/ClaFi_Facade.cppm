@@ -11,15 +11,12 @@ export import ClaFi.Controls.AppButton;
 export import ClaFi.Controls.Button;
 export import ClaFi.Controls.Callout;
 export import ClaFi.Controls.CheckBox;
-export import ClaFi.Controls.CodeBlock;
-export import ClaFi.Controls.CodeBox;
 export import ClaFi.Controls.ColorSlider;
 export import ClaFi.Controls.ColorSpelling;
 export import ClaFi.Controls.ComboBox;
 export import ClaFi.Controls.Expander;
 export import ClaFi.Controls.DialogTitle;
 export import ClaFi.Controls.DoDont;
-export import ClaFi.Controls.HexView;
 export import ClaFi.Controls.HistoryButton;
 export import ClaFi.Controls.InPlaceEdit;
 export import ClaFi.Controls.Label;
@@ -100,14 +97,6 @@ export import ClaFi.Core.TextEngine.Types;
 export import ClaFi.Core.TextEngine.Text;
 export import ClaFi.Core.TextEngine.History;
 export import ClaFi.Core.TextEngine.Searcher;
-
-// Syntax
-export import ClaFi.Core.Syntax.Types;
-export import ClaFi.Core.Syntax.Lexer;
-export import ClaFi.Core.Syntax.Languages;
-export import ClaFi.Core.Syntax.Colorize;
-export import ClaFi.Core.Syntax.Completion;
-export import ClaFi.Core.Syntax.Indent;
 
 export import ClaFi.Core.AppTheme;
 

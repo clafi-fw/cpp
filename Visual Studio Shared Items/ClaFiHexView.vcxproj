@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" TreatAsLocalProperty="IntDir;OutDir;TargetName;TargetExt" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup Label="Globals">
+        <ProjectGuid>{19160B74-B3CB-4EA5-B47D-BDD6AB3A52C4}</ProjectGuid>
+        <ClaFiLibrary>HexView</ClaFiLibrary>
+    </PropertyGroup>
+    <Import Project="ClaFi.Library.props" />
+    <Import Project="ClaFi.Bricks.targets" />
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

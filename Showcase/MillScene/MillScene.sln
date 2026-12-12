@@ -4,10 +4,18 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 VisualStudioVersion = 18.1.11312.151
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MillScene", "MillScene.vcxproj", "{2F6A1D8B-4C93-4E17-9B5A-7D0C3E81A462}"
+    ProjectSection(ProjectDependencies) = postProject
+        {EC22489F-0944-484E-AA8E-23CB5953EB66} = {EC22489F-0944-484E-AA8E-23CB5953EB66}
+    EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MillSceneCli", "MillSceneCli.vcxproj", "{734E1DC2-46A4-41F9-814B-9746B9E5B04B}"
+    ProjectSection(ProjectDependencies) = postProject
+        {EC22489F-0944-484E-AA8E-23CB5953EB66} = {EC22489F-0944-484E-AA8E-23CB5953EB66}
+    EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi", "..\..\Visual Studio Shared Items\ClaFi.vcxproj", "{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFiPathArt", "..\..\Visual Studio Shared Items\ClaFiPathArt.vcxproj", "{EC22489F-0944-484E-AA8E-23CB5953EB66}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi Sources", "..\..\Visual Studio Shared Items\ClaFi.vcxitems", "{78FE27B6-0279-4412-8B4B-A8D197604250}"
 EndProject
@@ -43,6 +51,14 @@ Global
         {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x64.Build.0 = Release|x64
         {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x86.ActiveCfg = Release|Win32
         {26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x86.Build.0 = Release|Win32
+        {EC22489F-0944-484E-AA8E-23CB5953EB66}.Debug|x64.ActiveCfg = Debug|x64
+        {EC22489F-0944-484E-AA8E-23CB5953EB66}.Debug|x64.Build.0 = Debug|x64
+        {EC22489F-0944-484E-AA8E-23CB5953EB66}.Debug|x86.ActiveCfg = Debug|Win32
+        {EC22489F-0944-484E-AA8E-23CB5953EB66}.Debug|x86.Build.0 = Debug|Win32
+        {EC22489F-0944-484E-AA8E-23CB5953EB66}.Release|x64.ActiveCfg = Release|x64
+        {EC22489F-0944-484E-AA8E-23CB5953EB66}.Release|x64.Build.0 = Release|x64
+        {EC22489F-0944-484E-AA8E-23CB5953EB66}.Release|x86.ActiveCfg = Release|Win32
+        {EC22489F-0944-484E-AA8E-23CB5953EB66}.Release|x86.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

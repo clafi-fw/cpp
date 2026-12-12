@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" TreatAsLocalProperty="IntDir;OutDir;TargetName;TargetExt" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup Label="Globals">
+        <ProjectGuid>{5C2C840F-468C-441D-9556-7CB80589F4F5}</ProjectGuid>
+        <ClaFiLibrary>CodeEditor</ClaFiLibrary>
+    </PropertyGroup>
+    <Import Project="ClaFi.Library.props" />
+    <Import Project="ClaFi.Bricks.targets" />
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

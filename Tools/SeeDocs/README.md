@@ -1408,8 +1408,8 @@ A project reading any C++ and Delphi has those checked alone.
 
 Visual Studio builds both programs in `SeeDocs.sln`.
 
-- `SeeDocs`, the window, links ClaFi and ClaFiGrids.
-- `SeeDocsCli`, the scanner, links ClaFi.
+- `SeeDocs`, the window, selects Grids, Syntax and Browser.
+- `SeeDocsCli`, the scanner, selects Syntax.
 
 They share the Surface, Reading, Scanner, PascalReader, Database, Project, Notes and Pages modules
 under `Src/`. The window's own modules stand under `Src/Ui/`, and the Edits and Search modules

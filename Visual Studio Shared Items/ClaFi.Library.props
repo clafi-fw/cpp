@@ -44,7 +44,7 @@
             <LanguageStandard>stdcpp20</LanguageStandard>
             <ConformanceMode>true</ConformanceMode>
             <ScanSourceForModuleDependencies>true</ScanSourceForModuleDependencies>
-            <BuildStlModules Condition="'$(ClaFiLibrary)' == ''">true</BuildStlModules>
+            <BuildStlModules Condition="'$(ClaFiLibrary)' == 'Common'">true</BuildStlModules>
             <MultiProcessorCompilation>true</MultiProcessorCompilation>
             <IntrinsicFunctions>true</IntrinsicFunctions>
             <FunctionLevelLinking>true</FunctionLevelLinking>

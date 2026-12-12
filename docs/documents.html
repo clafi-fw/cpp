@@ -309,8 +309,13 @@
         <header><h1>Documents</h1></header>
         <main>
 <h2 id="application">Building a document browser</h2>
-<p>A document browser uses one file format across a set of filesystem folders. Import
-<code>ClaFi.Documents</code> and derive a <code>DocumentsFolder</code> to define the format,
+<p>A document browser uses one file format across a set of filesystem folders. List
+<code>DocumentPages</code> in <code>&lt;target&gt;.bricks.txt</code> and import
+<code>ClaFi.Documents</code>. This brick includes <code>Browser</code>. For a browser with
+application-defined pages, select <code>Browser</code> alone and import <code>ClaFi.Browser</code>.
+The common library supplies <code>ClaFi.Documents.Folder</code>, <code>ClaFi.Documents.List</code>
+and <code>ClaFi.Documents.TextFile</code> independently of both bricks.</p>
+<p>Derive a <code>DocumentsFolder</code> to define the format,
 icons, and what counts as an edited file. Keep the folder alive while the browser runs. Pass it to
 <code>DocumentsApplication::run</code> as the primary folder and format for all the browser's storages.
 The application constructor adds storage settings to the root schema.</p>

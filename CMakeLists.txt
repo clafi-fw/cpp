@@ -498,12 +498,10 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${whatsclip_dir}/Pages/WhatsClip_PicturePage.cppm"
         "${whatsclip_dir}/Pages/WhatsClip_TextPreviewPage.cppm"
         "${whatsclip_dir}/Pages/WhatsClip_TextPage.cppm")
-    target_link_libraries(WhatsClip_Lib PUBLIC ClaFi)
     clafi_app_version(WhatsClip_Lib "${CMAKE_CURRENT_SOURCE_DIR}/Tools/WhatsClip/version.txt")
 
     add_executable(WhatsClip "${whatsclip_dir}/WhatsClip_Wayland.cpp")
-    clafi_application(WhatsClip "Tools/WhatsClip")
-    target_link_libraries(WhatsClip PRIVATE WhatsClip_Lib)
+    clafi_application(WhatsClip "Tools/WhatsClip" MODULE_LIBRARY WhatsClip_Lib)
 
     # **SeeDocs**, the window over a project's database: the surface as a tree, and the page
     # of whatever is picked, as the documentation it is to become. It shares the Surface, Scanner,
@@ -748,10 +746,8 @@ target_sources(SeeDocsCli PRIVATE FILE_SET CXX_MODULES FILES
     "${seedocs_cli_dir}/SeeDocs_App.ScanCache.cppm"
     "${seedocs_cli_dir}/SeeDocs_App.Scanner.cppm"
     "${seedocs_cli_dir}/SeeDocs_App.Surface.cppm")
-if(CLAFI_PLATFORM STREQUAL "wayland")
-    clafi_application(SeeDocsCli "Tools/SeeDocs")
-else()
-    target_link_libraries(SeeDocsCli PRIVATE ClaFi)
+clafi_application(SeeDocsCli "Tools/SeeDocs")
+if(CLAFI_PLATFORM STREQUAL "none")
     # Module initializers bring in UI objects. Discard unused functions that call the platform.
     target_link_options(SeeDocsCli PRIVATE "LINKER:--gc-sections")
 endif()

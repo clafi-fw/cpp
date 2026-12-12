@@ -620,12 +620,34 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 the application project. Use the project name on Windows and the executable target
                 name in CMake. The build resolves dependencies and compiles the selected element
                 declarations into the application.</p>
-            <p>For a grid, add <code>Grids</code> to the file and import
-                <code>ClaFi.Controls.Grids</code>. In Visual Studio add
-                <code>ClaFiGrids.vcxproj</code> to the solution alongside <code>ClaFi.vcxproj</code>.
-                Set the application to depend on ClaFiGrids under <em>Project Dependencies</em>
-                so the IDE builds it first. CMake links the selected libraries through
-                <code>clafi_application</code>.</p>
+            <p>Import the modules you use. The <code>ClaFi</code> module exports common controls.
+                For example, list <code>CodeEditor</code> to use <code>CodeBox</code>. The build
+                includes <code>Syntax</code> automatically.</p>
+            <table>
+                <tr><th>Brick</th><th>Example import</th><th>Libraries</th></tr>
+                <tr><td>Syntax</td><td><code>ClaFi.Core.Syntax.Lexer</code></td><td>ClaFiSyntax</td></tr>
+                <tr><td>CodeEditor</td><td><code>ClaFi.Controls.CodeBox</code> or
+                    <code>ClaFi.Controls.CodeBlock</code></td><td>ClaFiCodeEditor, ClaFiSyntax</td></tr>
+                <tr><td>HexView</td><td><code>ClaFi.Controls.HexView</code></td><td>ClaFiHexView</td></tr>
+                <tr><td>Grids</td><td><code>ClaFi.Controls.Grids</code></td><td>ClaFiGrids</td></tr>
+                <tr><td>Browser</td><td><code>ClaFi.Browser</code></td><td>ClaFiBrowser</td></tr>
+                <tr><td>DocumentPages</td><td><code>ClaFi.Documents</code></td>
+                    <td>ClaFiDocumentPages, ClaFiBrowser</td></tr>
+                <tr><td>PathArt</td><td><code>ClaFi.PathArt.Scenes</code></td><td>ClaFiPathArt</td></tr>
+                <tr><td>PathArtControls</td><td><code>ClaFi.PathArt.Controls.SceneOptions</code></td>
+                    <td>ClaFiPathArt</td></tr>
+                <tr><td>FpsChart</td><td><code>ClaFi.Diagnostic.FpsChart</code></td>
+                    <td>Compiled into the application</td></tr>
+            </table>
+            <p>In Visual Studio, add the listed library projects alongside <code>ClaFi.vcxproj</code>.
+                Under <em>Project Dependencies</em>, set the application to depend on those libraries.
+                Set ClaFiCodeEditor to depend on ClaFiSyntax and ClaFiDocumentPages to depend on
+                ClaFiBrowser when using those projects. Command-line MSBuild and CMake resolve
+                these dependencies from the brick declarations.</p>
+            <p>Enable the diagnostic window and its FPS page with <code>-p:ClaFiDiagnostic=true</code>
+                in MSBuild or <code>-DCLAFI_DIAGNOSTIC=ON</code> in CMake. This selects
+                <code>FpsChart</code> and <code>Grids</code>. The chart alone needs only
+                <code>FpsChart</code>.</p>
             <p>MSBuild places the libraries under <code>build</code> in the clone and the application
                 under <code>build</code> in the project folder. Use <code>-p:ClaFiBuildRoot=...</code>
                 to put both under a separate build directory. Use the same CMake build directory

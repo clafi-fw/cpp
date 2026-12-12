@@ -34,6 +34,47 @@ clafi_brick(Grids LIBRARY
     PROVIDES Grid GridHeader GridRow GridCell
     REQUIRES Divider SectionHeader SelectionIndicator)
 
+clafi_brick(Syntax LIBRARY
+    SOURCES Y-Core/Syntax/*.cppm Y-Core/Syntax/*.cpp)
+
+clafi_brick(CodeEditor LIBRARY
+    SOURCES Controls/Controls.CodeBox.cppm Controls/Controls.CodeBox.cpp
+            Controls/Controls.CodeBlock.cppm Controls/Controls.CodeBlock.cpp
+    DEPENDS Syntax
+    REQUIRES TextBox Tooltip CodeBlock)
+
+clafi_brick(HexView LIBRARY
+    SOURCES Controls/Controls.HexView.cppm Controls/Controls.HexView.cpp
+    REQUIRES SelectedText)
+
+clafi_brick(Browser LIBRARY
+    SOURCES Controls/Browser/*.cppm Controls/Browser/*.cpp
+    REQUIRES ToolButton Button Page ToolBar)
+
+clafi_brick(DocumentPages LIBRARY
+    SOURCES Controls/Documents/Documents.Application.cppm
+            Controls/Documents/Documents.BasePage.cppm
+            Controls/Documents/Documents.Browser.cppm Controls/Documents/Documents.Browser.cpp
+            Controls/Documents/Documents.HomePage.cppm Controls/Documents/Documents.HomePage.cpp
+            Controls/Documents/Documents.Page.cppm Controls/Documents/Documents.Page.cpp
+            Controls/Documents/Documents.Utils.cppm Controls/Documents/Documents.Utils.cpp
+            Controls/Documents/Documents_Facade.cppm
+    DEPENDS Browser
+    REQUIRES Dialog ToolBar Page Section Menu Button)
+
+clafi_brick(PathArt LIBRARY
+    SOURCES PathArt/*.cppm PathArt/*.cpp
+            PathArt/Effects/*.cppm PathArt/Effects/*.cpp
+            PathArt/Scenes/*.cppm PathArt/Scenes/*.cpp
+            PathArt/Scenes/*/*.cppm PathArt/Scenes/*/*.cpp
+            PathArt/Sprites/*.cppm PathArt/Sprites/*.cpp
+            PathArt/Themes/*.cppm)
+
+clafi_brick(PathArtControls
+    SOURCES PathArt/Controls/*.cppm PathArt/Controls/*.cpp
+    DEPENDS PathArt
+    REQUIRES ToolButton Divider)
+
 clafi_brick(FpsChart
     SOURCES Diagnostic/Diagnostic.Benchmark.cppm Diagnostic/Diagnostic.FpsChart.cppm)
 
@@ -64,13 +105,28 @@ function(clafi_visit brick)
     set(selected "${selected}" PARENT_SCOPE)
 endfunction()
 
-function(clafi_element_ids result)
+function(clafi_library_dependencies brick result)
+    set(libraries "")
+    foreach(dependency IN LISTS ${brick}_DEPENDS)
+        if(NOT ${dependency}_LIBRARY)
+            message(FATAL_ERROR "ClaFi library '${brick}' needs a library for '${dependency}'")
+        endif()
+        list(APPEND libraries "ClaFi${dependency}")
+    endforeach()
+    set(${result} "${libraries}" PARENT_SCOPE)
+endfunction()
+
+function(clafi_element_field field)
     set(ids "")
     foreach(token IN LISTS ARGN)
         list(APPEND ids "ElementId{ L\"${token}\" }")
     endforeach()
-    list(JOIN ids ", " values)
-    set(${result} "${values}" PARENT_SCOPE)
+    if(ids)
+        list(JOIN ids ", " values)
+        set(${field}_field "                .${field} = { ${values} },\n" PARENT_SCOPE)
+    else()
+        set(${field}_field "" PARENT_SCOPE)
+    endif()
 endfunction()
 
 function(clafi_select selection output)
@@ -104,13 +160,12 @@ function(clafi_select selection output)
             list(APPEND sources ${${brick}_units})
         endif()
         if(${brick}_PROVIDES OR ${brick}_REQUIRES)
-            clafi_element_ids(provided ${${brick}_PROVIDES})
-            clafi_element_ids(required ${${brick}_REQUIRES})
+            clafi_element_field(provided ${${brick}_PROVIDES})
+            clafi_element_field(required ${${brick}_REQUIRES})
             string(APPEND elements
                 "            {\n"
                 "                .owner = L\"${brick}\",\n"
-                "                .provided = { ${provided} },\n"
-                "                .required = { ${required} },\n"
+                "${provided_field}${required_field}"
                 "            },\n")
         endif()
     endforeach()
@@ -139,23 +194,42 @@ function(clafi_application target directory)
     file(GLOB selection_file CONFIGURE_DEPENDS "${selection}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${selection_file})
     set(output "${CMAKE_CURRENT_BINARY_DIR}/bricks/${target}")
+    # Platform-free executables cannot link a diagnostic window. ClaFiSelection compiles it.
+    get_target_property(target_type ${target} TYPE)
+    if(CLAFI_PLATFORM STREQUAL "none" AND target_type STREQUAL "EXECUTABLE")
+        set(CLAFI_DIAGNOSTIC OFF)
+    endif()
     clafi_select("${selection}" "${output}")
-    target_link_libraries(${target} PRIVATE ${clafi_selected_libraries} ClaFi)
+
+    # An application can expose its modules through a library for other entry points.
+    cmake_parse_arguments(PARSE_ARGV 2 app "" "MODULE_LIBRARY" "")
+    if(app_MODULE_LIBRARY)
+        target_link_libraries(${app_MODULE_LIBRARY} PUBLIC ${clafi_selected_libraries} ClaFi)
+        target_link_libraries(${target} PRIVATE ${app_MODULE_LIBRARY})
+    else()
+        target_link_libraries(${target} PRIVATE ${clafi_selected_libraries} ClaFi)
+    endif()
     target_include_directories(${target} PRIVATE "${output}")
     clafi_add_units(${target} PRIVATE ${clafi_selected_sources})
 endfunction()
 
 if(CMAKE_SCRIPT_MODE_FILE)
-    if(CLAFI_LIBRARY)
+    if(CLAFI_LIBRARY STREQUAL "Common")
+        list(APPEND clafi_brick_sources "${clafi_application_source}")
+        list(JOIN clafi_brick_sources "\n" exclusions)
+        file(CONFIGURE OUTPUT "${CLAFI_OUTPUT}/Excluded.txt" CONTENT "${exclusions}\n" @ONLY)
+        return()
+    elseif(CLAFI_LIBRARY)
         if(NOT ${CLAFI_LIBRARY}_LIBRARY)
             message(FATAL_ERROR "Unknown ClaFi library '${CLAFI_LIBRARY}'")
         endif()
         set(clafi_selected_sources "${${CLAFI_LIBRARY}_units}")
+        clafi_library_dependencies("${CLAFI_LIBRARY}" clafi_selected_libraries)
     else()
         clafi_select("${CLAFI_SELECTION}" "${CLAFI_OUTPUT}")
-        list(JOIN clafi_selected_libraries "\n" libraries)
-        file(CONFIGURE OUTPUT "${CLAFI_OUTPUT}/Libraries.txt" CONTENT "${libraries}" @ONLY)
     endif()
+    list(JOIN clafi_selected_libraries "\n" libraries)
+    file(CONFIGURE OUTPUT "${CLAFI_OUTPUT}/Libraries.txt" CONTENT "${libraries}" @ONLY)
     list(JOIN clafi_selected_sources "\n" sources)
     file(CONFIGURE OUTPUT "${CLAFI_OUTPUT}/Sources.txt" CONTENT "${sources}\n" @ONLY)
 endif()

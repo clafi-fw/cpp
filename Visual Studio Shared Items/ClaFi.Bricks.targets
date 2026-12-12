@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <Import Project="ClaFi.Build.props" Condition="'$(ClaFiLibrary)' == ''" />
-    <ItemGroup>
+    <ItemGroup Condition="'$(ClaFiLibrary)' != 'Common'">
         <ProjectReference Include="$(MSBuildThisFileDirectory)ClaFi.vcxproj">
             <Project>{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}</Project>
             <LinkLibraryDependencies Condition="'$(ClaFiLibrary)' != ''">false</LinkLibraryDependencies>
         </ProjectReference>
     </ItemGroup>
-    <ItemDefinitionGroup>
+    <ItemDefinitionGroup Condition="'$(ClaFiLibrary)' != 'Common'">
         <ClCompile>
             <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..\Source\Controls;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
         </ClCompile>
@@ -24,14 +24,22 @@
             <ClaFiBrickDir>$(IntDir)bricks</ClaFiBrickDir>
         </PropertyGroup>
         <Exec Command="&quot;$(ClaFiCMake)&quot; &quot;-DCLAFI_SELECTION=$(ClaFiSelection)&quot; &quot;-DCLAFI_OUTPUT=$(ClaFiBrickDir)&quot; -DCLAFI_DIAGNOSTIC=$(ClaFiDiagnosticEnabled) -DCLAFI_LIBRARY=$(ClaFiLibrary) -P &quot;$(ClaFiResolver)&quot;" />
-        <ReadLinesFromFile File="$(ClaFiBrickDir)\Sources.txt">
+        <ReadLinesFromFile File="$(ClaFiBrickDir)\Excluded.txt" Condition="'$(ClaFiLibrary)' == 'Common'">
+            <Output TaskParameter="Lines" ItemName="ClaFiExcludedSource" />
+        </ReadLinesFromFile>
+        <ItemGroup Condition="'$(ClaFiLibrary)' == 'Common'">
+            <ClCompile Remove="@(ClaFiExcludedSource)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+        </ItemGroup>
+        <ReadLinesFromFile File="$(ClaFiBrickDir)\Sources.txt" Condition="'$(ClaFiLibrary)' != 'Common'">
             <Output TaskParameter="Lines" ItemName="ClaFiBrickSource" />
         </ReadLinesFromFile>
-        <ReadLinesFromFile File="$(ClaFiBrickDir)\Libraries.txt" Condition="'$(ClaFiLibrary)' == ''">
+        <ReadLinesFromFile File="$(ClaFiBrickDir)\Libraries.txt" Condition="'$(ClaFiLibrary)' != 'Common'">
             <Output TaskParameter="Lines" ItemName="ClaFiSelectedLibrary" />
         </ReadLinesFromFile>
-        <ItemGroup>
-            <ProjectReference Include="@(ClaFiSelectedLibrary->'$(MSBuildThisFileDirectory)%(Identity).vcxproj')" />
+        <ItemGroup Condition="'$(ClaFiLibrary)' != 'Common'">
+            <ProjectReference Include="@(ClaFiSelectedLibrary->'$(MSBuildThisFileDirectory)%(Identity).vcxproj')">
+                <LinkLibraryDependencies Condition="'$(ClaFiLibrary)' != ''">false</LinkLibraryDependencies>
+            </ProjectReference>
             <ClCompile Include="@(ClaFiBrickSource)">
                 <AdditionalIncludeDirectories>$(ClaFiBrickDir);%(ClCompile.AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
             </ClCompile>

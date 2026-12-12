@@ -21,16 +21,24 @@ requirements after registering every owner.
 
 ## Static libraries
 
-ClaFi owns the common modules and ClaFiGrids owns the units of the Grids brick. The resolver
-lists a `LIBRARY` brick in the libraries to link. Other selected units go into the application
-alongside `Application.Bricks.cpp`. Each application has its own element order even when the
-library files are identical.
+ClaFi owns the common modules. Each `LIBRARY` brick builds a static library named ClaFi followed
+by the brick name. A library can depend on other libraries. The application links all selected
+libraries and compiles the remaining units alongside `Application.Bricks.cpp`. Each application
+has its own element order even when the library files are identical.
 
-MSBuild reads the common sources from `ClaFi.vcxitems` in `ClaFi.vcxproj`. This project also
-compiles the standard library modules. The resolver supplies `Sources.txt` to ClaFiGrids and
-both `Sources.txt` and `Libraries.txt` to applications. The latter file supplies project references.
-The solution's project dependencies tell the IDE to schedule ClaFiGrids before a grid consumer.
-The command line can build each application project directly.
+- Syntax includes the lexer and language definitions. The Pascal definitions use the indentation
+  rules. CodeEditor adds CodeBox and CodeBlock. HexView reads bytes independently of either.
+- Browser supplies navigation. DocumentPages adds the document browser, pages and path utilities.
+  The theme picker uses Folder and List from the common library. SeeDocsCli uses TextFile.
+- PathArt supplies the scenes, themes, sprites and effects. PathArtControls adds SceneOptions.
+  MillScene and MillSceneCli share the scene library. Only the window builds SceneOptions.
+
+MSBuild keeps the source entries in `ClaFi.vcxitems` visible in the IDE. Before module scanning,
+`ClaFi.vcxproj` removes the files in the resolver's `Excluded.txt` from its compile list. This
+project also compiles the standard library modules. The resolver supplies `Sources.txt` and
+`Libraries.txt` to each brick library and application. The latter file supplies project references.
+Library references give the compiler access to modules. Each archive holds only its own objects.
+The solution's project dependencies tell the IDE which libraries to schedule first.
 
 `ClaFi.Build.props` separates outputs by toolset, SDK, platform, configuration, diagnostics and
 whole program optimization. A global `OutDir` or `IntDir` controls the application. Each library sets
@@ -38,8 +46,12 @@ those properties locally so its objects and module files stay together across ap
 
 CMake uses a binary subdirectory for each library configuration. Ninja builds the consumer
 module files on first import. A second target may import additional modules from the common
-library. With the platform set to `none`, build `ClaFiSelection` to compile the optional units and
-the application table as well as both libraries.
+library. WhatsClip compiles its pages in WhatsClip_Lib. The `MODULE_LIBRARY` argument makes
+the selected libraries available to those pages and to the executable that imports them.
+
+With the platform set to `none`, build `ClaFiSelection` to compile all the bricks and the
+application table. With diagnostics enabled, this target also compiles the diagnostic window.
+Platform-free executables skip the window because its initializers depend on platform services.
 
 The platform-free SeeDocsCli build reaches FormContext through the module initializers for
 TextEngine.Types and DrawIconEvent. The scanner uses no windows. The linker discards unused

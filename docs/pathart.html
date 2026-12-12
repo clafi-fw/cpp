@@ -138,6 +138,10 @@
         <main>
             <p>PathArt draws animated scenes into a ClaFi canvas. MillScene and ChaseScene use a
             shared collection of palettes with default weather effects.</p>
+            <p>List <code>PathArt</code> in <code>&lt;target&gt;.bricks.txt</code> to render scenes.
+            Import <code>ClaFi.PathArt.Scene</code> for the base class and
+            <code>ClaFi.PathArt.Scenes</code> for <code>createScenes()</code>. For a scene options
+            panel, list <code>PathArtControls</code>. It includes <code>PathArt</code>.</p>
 
             <p>A <code>SceneLayer</code> can cache stationary artwork on the CPU and move it by
             the offset passed to <code>draw()</code>. Its default sampling rounds to the nearest

@@ -533,6 +533,11 @@ When the user opens a hit, call <code>hideList()</code>.</p>
 
 <h3 id="codebox-folding">CodeBox Folding</h3>
 
+<p>List <code>CodeEditor</code> in <code>&lt;target&gt;.bricks.txt</code> and import
+<code>ClaFi.Controls.CodeBox</code>. This brick includes <code>Syntax</code>. For tokenization
+alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
+<code>ClaFi.Core.Syntax.Languages</code>.</p>
+
 <p><code>CodeBox</code> uses the language's block boundaries to show gutter chevrons. A collapsed
 block marks its opening line with an ellipsis and hides the lines through its closer.
 Searches and copies still use the full source. The gutter's context menu offers

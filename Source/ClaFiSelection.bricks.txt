@@ -1,2 +1,6 @@
 Grids
 FpsChart
+CodeEditor
+HexView
+DocumentPages
+PathArtControls
