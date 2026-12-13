@@ -43,6 +43,9 @@
     <ClCompile Include="Src\Pages\ScriptPage.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Pages\ScriptProperties.cpp">
+      <Filter>Src\Pages</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Pages\ScriptSearchPage.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>

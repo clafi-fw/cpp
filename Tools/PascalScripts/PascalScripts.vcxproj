@@ -211,6 +211,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Src\Pages\ScriptPage.cpp" />
+    <ClCompile Include="Src\Pages\ScriptProperties.cpp" />
     <ClCompile Include="Src\Pages\ScriptSearchPage.cpp" />
     <ClCompile Include="Src\Pages\ScriptSearchPage.cppm" />
     <ClCompile Include="..\..\Showcase\Shared\StarterTheme.cppm" />

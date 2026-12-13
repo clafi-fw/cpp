@@ -53,9 +53,16 @@ namespace PascalScripts_App
 
     std::optional<std::wstring> readScriptText(const std::filesystem::path& path)
     {
+        std::error_code error;
+        return readScriptText(path, error);
+    }
+
+    std::optional<std::wstring> readScriptText(const std::filesystem::path& path,
+        std::error_code& error)
+    {
         const Documents::TextFileFallback fallback = isGrandSmetaMacro(path)
             ? k_legacyMacroEncoding : Documents::TextFileFallback::None;
-        return Documents::readTextFile(path, fallback);
+        return Documents::readTextFile(path, fallback, error);
     }
 
     bool ScriptsFolder::readDocument(const std::filesystem::path& path,

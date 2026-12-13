@@ -687,6 +687,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${pascalscripts_dir}/Src/PascalScripts_Wayland.cpp"
         "${pascalscripts_dir}/Src/Pages/ScriptSearchPage.cpp"
         "${pascalscripts_dir}/Src/Pages/ScriptPage.cpp"
+        "${pascalscripts_dir}/Src/Pages/ScriptProperties.cpp"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Language.cpp"
         "${pascalscripts_dir}/Src/Util/PascalScripts_App.Scripts.cpp")
     target_sources(PascalScripts PRIVATE FILE_SET CXX_MODULES FILES

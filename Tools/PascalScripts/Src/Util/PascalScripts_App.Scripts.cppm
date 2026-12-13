@@ -14,6 +14,8 @@ namespace PascalScripts_App
     using namespace ::ClaFi;
 
     export [[nodiscard]] std::optional<std::wstring> readScriptText(const std::filesystem::path&);
+    export [[nodiscard]] std::optional<std::wstring> readScriptText(const std::filesystem::path&,
+        std::error_code&);
 
     // The folder the scripts stand in. A script is a text file, and the tab keeps it as text.
     export class ScriptsFolder : public Documents::DocumentsFolder

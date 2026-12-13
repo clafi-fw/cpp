@@ -13,6 +13,7 @@ import ClaFi.Documents.HomePage;
 import ClaFi.Documents.List;
 import ClaFi.Controls.AppButton;
 import ClaFi.Controls.Base.ButtonBase;
+import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.SearchBox;
 import ClaFi.Core.Foundation;
@@ -34,6 +35,7 @@ namespace PascalScripts_App
         template<typename... Args>
         explicit ScriptsBrowser(const CreateParams&, Args&&...);
     protected:
+        Documents::DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent) override;
         void initPageData(Browser::PageData&) override;
         void showPage(Browser::BrowserTab&) override;
     private:

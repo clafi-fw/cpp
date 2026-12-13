@@ -29,6 +29,14 @@ namespace PascalScripts_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
+    export class ScriptEditor : public CodeBox
+    {
+    public:
+        using CodeBox::CodeBox;
+    public:
+        void replaceTitleBlock(std::size_t oldLength, std::wstring_view replacement);
+    };
+
     // One script, edited in place: the box on the page, over the file the page stands for.
     export class ScriptPage : public Documents::DocumentPage
     {
@@ -41,7 +49,7 @@ namespace PascalScripts_App
         void selectHit(std::size_t offset);
         [[nodiscard]] std::wstring_view selectedWords() const;
         [[nodiscard]] SearchResult& found() { return m_found; }
-        [[nodiscard]] CodeBox& editor() { return m_box; }
+        [[nodiscard]] ScriptEditor& editor() { return m_box; }
     private:
         // Holds its own layout: a text per caret move would crowd the shared layout cache.
         using CaretReadout = WithTextLayout<Label>;
@@ -60,7 +68,7 @@ namespace PascalScripts_App
         ) };
         SearchResult m_found{ m_searcher, m_scrollBox };   // what the search finds in the script
         // The script, read as Pascal.
-        CodeBox& m_box{ m_scrollBox.createBody<CodeBox>(
+        ScriptEditor& m_box{ m_scrollBox.createBody<ScriptEditor>(
             Syntax::Languages::Pascal,
             Padding{ 12.0f }
         ) };

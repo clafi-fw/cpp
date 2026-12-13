@@ -10,6 +10,7 @@ import ClaFi.Core.DomEngine;
 // The std::wstring serializer: without it the node's set and get read a string as a sequence.
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.TextEngine.History;
 import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -23,6 +24,23 @@ namespace PascalScripts_App
 {
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
+
+    void ScriptEditor::replaceTitleBlock(const std::size_t oldLength,
+        const std::wstring_view replacement)
+    {
+        // Keep a selection in the script on the same text when the header grows or shrinks.
+        const auto afterEdit = [oldLength, length = replacement.size()](const std::size_t pos) {
+            return pos < oldLength ? std::min(pos, length) : length + (pos - oldLength);
+        };
+        const TextRange before = selection();
+        const std::size_t start = afterEdit(before.start);
+        const EditSelection landing = {
+            .range = { start, afterEdit(before.end()) - start },
+            .caretOnLeft = caretPos() == before.start
+        };
+        applyEdit({ 0, oldLength }, Text{ replacement }, EditKind::Replace,
+            Text{ L"Edit title block" }, landing);
+    }
 
     void ScriptPage::restoreViewState()
     {
