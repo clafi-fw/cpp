@@ -14,7 +14,6 @@ import ClaFi.App.WindowApplication;
 import ClaFi.App.ThemeIcon;
 
 import ClaFi.Core.AppTheme_Theme;
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.UpdateCheck;
@@ -74,7 +73,6 @@ namespace Themes_App
     {
         return {
             Dom::Dt::Value{ k_previewInAppAttrName, false },
-            Dom::Dt::Value{ k_previewColorModeAttrName, ColorMode::Dark },
             Dom::Dt::Value{ k_codeContentAttrName, CodeContent::Full }
         };
     }

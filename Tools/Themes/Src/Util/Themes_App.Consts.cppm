@@ -8,11 +8,8 @@ namespace Themes_App
 {
     using namespace ClaFi;
 
-    // One toggle for the whole application rather than one per tab, so it is named in the root
-    // config section and every page reads the same node.
+    // All tabs share the application's preview toggle.
     export constexpr std::wstring_view k_previewInAppAttrName{ L"PreviewInApp" };
-    // The mode every preview shows a theme in, application wide for the same reason.
-    export constexpr std::wstring_view k_previewColorModeAttrName{ L"PreviewColorMode" };
 
     // The amount of theme data shown on the file format tabs.
     export constexpr std::wstring_view k_codeContentAttrName{ L"CodeContent" };

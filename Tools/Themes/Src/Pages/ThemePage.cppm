@@ -138,8 +138,7 @@ namespace Themes_App
     protected:
         const AppTheme* selectedTheme() override { return &m_editTheme; }
         void visibilityChanged() override;
-        // The pigment grid reads every element in the preview's mode.
-        void previewColorModeChanged() override;
+        void invalidatePreview() override;
     private:
         using Base = WithPreview<Documents::DocumentPage>;
         using ViewTabs = std::array<Tab*, static_cast<std::size_t>(ThemeView::Count)>;

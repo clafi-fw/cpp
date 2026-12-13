@@ -21,12 +21,16 @@ import ClaFi.Icons.SideBar;
 import ClaFi.Icons.SunIcon;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.DomEngine;
+import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 
@@ -40,14 +44,6 @@ namespace Themes_App
     export template<typename T>
         concept IsDocumentsPage = std::derived_from<T, Documents::DocumentsBasePage>;
 
-    // The preview choices, application wide - outside the template, where a static is per page.
-    class PreviewState
-    {
-    public:
-        inline static bool s_inApp{ false };
-        inline static ColorMode s_colorMode{ ColorMode::Dark };
-    };
-
     // A page with the preview beside it: its buttons on the right of the bar, and its panel.
     export template<IsDocumentsPage PageBase>
     class WithPreview : public PageBase
@@ -59,16 +55,14 @@ namespace Themes_App
         [[nodiscard]] ThemesManager& themesManager() const { return m_themes; }
         void restoreViewState() override;
     protected:
-        // The mode every preview shows a theme in. It belongs to no theme, so moving it edits none.
-        [[nodiscard]] static ColorMode previewColorMode() { return PreviewState::s_colorMode; }
-        // What a page draws from the preview mode on top of the preview itself.
-        virtual void previewColorModeChanged() {}
-        void invalidatePreview();
+        virtual void invalidatePreview();
         // Shows the page the node names, and the sizes note where the node edits sizes.
         void showPreview(const NodePreview&);
         virtual const AppTheme* selectedTheme() { return nullptr; }
         void visibilityChanged() override;
     private:
+        [[nodiscard]] bool previewInApp() const;
+        void refreshColorMode(AnimationMode = AnimationMode::On);
         // The note stands while the node edits sizes and the application is not previewing them.
         void refreshSizesNote();
     private:
@@ -82,25 +76,25 @@ namespace Themes_App
 
         bool m_showSizesNote{};
 
-        ToolButton& m_previewDarkButton{ m_rightToolBar.add<ToolButton>(
+        ToolButton& m_darkModeButton{ m_rightToolBar.add<ToolButton>(
             ShowSelectionOnSurface::Yes,
             IconSize{ 20.0f },
             ButtonViewMode::IconOnly,
             Control::OnDrawIcon{ Icons::MoonIcon::draw },
-            TooltipText{ L"Preview in dark mode" },
+            TooltipText{ L"Use dark mode" },
             Tag{ ColorMode::Dark }
         ) };
 
-        ToolButton& m_previewLightButton{ m_rightToolBar.add<ToolButton>(
+        ToolButton& m_lightModeButton{ m_rightToolBar.add<ToolButton>(
             ShowSelectionOnSurface::Yes,
             IconSize{ 20.0f },
             ButtonViewMode::IconOnly,
             Control::OnDrawIcon{ Icons::SunIcon::draw },
-            TooltipText{ L"Preview in light mode" },
+            TooltipText{ L"Use light mode" },
             Tag{ ColorMode::Light }
         ) };
 
-        Divider& m_previewModeDivider{ m_rightToolBar.add<Divider>(
+        Divider& m_colorModeDivider{ m_rightToolBar.add<Divider>(
             Padding{ 4.0f }
         ) };
         ToolButton& m_previewInAppButton{ m_rightToolBar.add<ToolButton>(
@@ -122,6 +116,10 @@ namespace Themes_App
         PreviewPanel& m_previewPanel{ this->template createRightBar<PreviewPanel>(
             Elements::Page
         ) };
+
+        ScopedEventConnection m_colorModeConnection{};
+        ScopedEventConnection m_systemColorModeConnection{};
+        ScopedEventConnection m_appMenuConnection{};
     };
 
 
@@ -136,16 +134,18 @@ namespace Themes_App
         m_themes{ *Props::require<ThemesManager*>(args...) }
     {
         m_previewInAppButton.onClick([this](ClickEvent& event) {
-            PreviewState::s_inApp = !PreviewState::s_inApp;
-            (this->settings().appConfig() / k_previewInAppAttrName).set(PreviewState::s_inApp);
+            const bool inApp = !previewInApp();
+            (this->settings().appConfig() / k_previewInAppAttrName).set(inApp);
             invalidatePreview();
-            if (!PreviewState::s_inApp)
+            if (!inApp)
+            {
                 themesManager().restoreSelectedTheme();
+            }
             refreshSizesNote();
             event.control->invalidateState();
         });
-        m_previewInAppButton.onGetState([](GetStateEvent& event) {
-            event.state.selected = PreviewState::s_inApp;
+        m_previewInAppButton.onGetState([this](GetStateEvent& event) {
+            event.state.selected = previewInApp();
         });
 
         m_previewInSidebarButton.onClick([this](ClickEvent& event) {
@@ -157,22 +157,37 @@ namespace Themes_App
             event.state.selected = m_previewPanel.visible();
         });
 
-        for (ToolButton* button : { &m_previewDarkButton, &m_previewLightButton })
+        for (ToolButton* button : { &m_darkModeButton, &m_lightModeButton })
         {
             button->onClick([this](ClickEvent& event) {
-                PreviewState::s_colorMode = event.control->tag<ColorMode>();
-                (this->settings().appConfig() / k_previewColorModeAttrName)
-                    .set(PreviewState::s_colorMode);
-                m_previewDarkButton.invalidateState();
-                m_previewLightButton.invalidateState();
-                invalidatePreview();
-                previewColorModeChanged();
+                themesManager().setColorMode(event.control->tag<ColorMode>() == ColorMode::Dark
+                    ? ColorModeSetting::Dark
+                    : ColorModeSetting::Light);
             });
-            button->onGetState([](GetStateEvent& event) {
+            button->onGetState([this](GetStateEvent& event) {
                 event.state.selected =
-                    event.control.tag<ColorMode>() == PreviewState::s_colorMode;
+                    event.control.tag<ColorMode>() == themesManager().resolvedColorMode();
             });
         }
+
+        m_colorModeConnection = this->appContext().colorMode().connectEvent(
+            [this](Dom::ChangeEvent&) {
+                refreshColorMode();
+            });
+        m_systemColorModeConnection = Platform::events().connect<SystemColorModeEvent>(
+            [this](SystemColorModeEvent&) {
+                if (this->appContext().colorMode().get() == ColorModeSetting::Auto)
+                {
+                    refreshColorMode();
+                }
+            });
+        // The application menu restores the saved theme when it closes.
+        m_appMenuConnection = appMenuAction().onClick([this](ActionClickEvent& event) {
+            if (&event.form == &this->form() && this->visible() && previewInApp())
+            {
+                invalidatePreview();
+            }
+        });
 
         showPreview({});
     }
@@ -181,10 +196,6 @@ namespace Themes_App
     void WithPreview<PageBase>::restoreViewState()
     {
         PageBase::restoreViewState();
-        PreviewState::s_inApp = (this->settings().appConfig() / k_previewInAppAttrName)
-            .template get<bool>();
-        PreviewState::s_colorMode = (this->settings().appConfig() / k_previewColorModeAttrName)
-            .template get<ColorMode>();
         const bool previewVisible = (this->tabConfig() / L"Preview").template get<bool>();
         m_previewPanel.setVisible(previewVisible);
         refreshSizesNote();
@@ -197,21 +208,23 @@ namespace Themes_App
     void WithPreview<PageBase>::invalidatePreview()
     {
         const AppTheme* theme = selectedTheme();
-        m_previewPanel.setTheme(theme, previewColorMode());
+        m_previewPanel.setTheme(theme, themesManager().resolvedColorMode());
 
         // The tab carries the same theme in its icon.
         this->tab().invalidate();
 
-        if (PreviewState::s_inApp)
+        if (previewInApp())
         {
             if (theme)
             {
-                themesManager().applyTheme(*theme, previewColorMode());
+                themesManager().applyTheme(*theme);
             }
             this->form().invalidate();
         }
         else if (m_previewPanel.visible())
+        {
             m_previewPanel.invalidate();
+        }
     }
 
     template<IsDocumentsPage PageBase>
@@ -222,35 +235,45 @@ namespace Themes_App
         refreshSizesNote();
     }
 
-    // A page coming into view is a point at which the preview has moved: the tab before it stood
-    // for another theme. The panel reads what invalidatePreview takes, so it is asked for whether
-    // or not the application is previewing too - otherwise the panel keeps the theme the page
-    // before it left there until the next preview settles.
     template<IsDocumentsPage PageBase>
     void WithPreview<PageBase>::visibilityChanged()
     {
         if (!this->visible())
-            return;
-
-        // The preview settings are the application's, so another tab may have moved them while
-        // this one was off screen, and a button's state is only asked again when it is told to.
-        for (ToolButton* button : {
-            &m_previewInAppButton,
-            &m_previewDarkButton,
-            &m_previewLightButton })
         {
-            button->invalidateState(AnimationMode::Off);
+            return;
         }
 
-        if (!PreviewState::s_inApp)
+        m_previewInAppButton.invalidateState(AnimationMode::Off);
+        if (!previewInApp())
+        {
             themesManager().restoreSelectedTheme();
+        }
         refreshSizesNote();
+        refreshColorMode(AnimationMode::Off);
+    }
+
+    template<IsDocumentsPage PageBase>
+    bool WithPreview<PageBase>::previewInApp() const
+    {
+        return (this->settings().appConfig() / k_previewInAppAttrName).template get<bool>();
+    }
+
+    template<IsDocumentsPage PageBase>
+    void WithPreview<PageBase>::refreshColorMode(const AnimationMode animation)
+    {
+        if (!this->visible())
+        {
+            return;
+        }
+
+        m_darkModeButton.invalidateState(animation);
+        m_lightModeButton.invalidateState(animation);
         invalidatePreview();
     }
 
     template<IsDocumentsPage PageBase>
     void WithPreview<PageBase>::refreshSizesNote()
     {
-        m_previewPanel.setSizesNoteVisible(m_showSizesNote && !PreviewState::s_inApp);
+        m_previewPanel.setSizesNoteVisible(m_showSizesNote && !previewInApp());
     }
 }

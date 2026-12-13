@@ -129,10 +129,6 @@ namespace Themes_App
 
     void ThemePage::visibilityChanged()
     {
-        if (visible())
-        {
-            previewColorModeChanged();
-        }
         Base::visibilityChanged();
         // The answer is the application's, so another theme tab may have moved it while this page
         // was off screen, and the document this page holds would state the choice it was left
@@ -141,10 +137,11 @@ namespace Themes_App
             generateCode();
     }
 
-    void ThemePage::previewColorModeChanged()
+    void ThemePage::invalidatePreview()
     {
         m_darkModeFloorSlider.setBase(elementColor(Elements::Page.token));
         m_pigmentGrid.invalidate();
+        Base::invalidatePreview();
     }
 
     void ThemePage::anchorChanged(const EditPhase phase)
@@ -303,7 +300,7 @@ namespace Themes_App
             elementColor(Elements::Section.token),
             editColors().*descriptor.effect,
             channel,
-            previewColorMode(),
+            themesManager().resolvedColorMode(),
             editColors().darkModeFloor
         );
     }
@@ -382,7 +379,6 @@ namespace Themes_App
     void ThemePage::updateSamples()
     {
         m_tabIcon = ThemeIconColors{ m_editTheme };
-        previewColorModeChanged();
         invalidatePreview();
     }
 
@@ -511,19 +507,19 @@ namespace Themes_App
 
     Hsl ThemePage::elementColor(const std::wstring_view style)
     {
-        return restingSurface(m_editTheme, style, previewColorMode());
+        return restingSurface(m_editTheme, style, themesManager().resolvedColorMode());
     }
 
     Hsl ThemePage::elementTextColor(const std::wstring_view style)
     {
-        return restingInk(m_editTheme, style, previewColorMode());
+        return restingInk(m_editTheme, style, themesManager().resolvedColorMode());
     }
 
     // The seed BakedColors::windowShadow takes: a stroke starts at the style's surface and its
     // resting stroke rules move it, and a shadow rule naming no hue keeps the stroke's.
     Hsl ThemePage::bareShadow(const std::wstring_view style)
     {
-        const Hsl stroke = restingStroke(m_editTheme, style, previewColorMode());
+        const Hsl stroke = restingStroke(m_editTheme, style, themesManager().resolvedColorMode());
         return { stroke.hue, 0.0f, 0.0f };
     }
 
@@ -532,7 +528,7 @@ namespace Themes_App
         const RuleChannel channel)
     {
         const bool shadow = rule.output == PaintChannel::Shadow;
-        const ColorMode mode = shadow ? ColorMode::Dark : previewColorMode();
+        const ColorMode mode = shadow ? ColorMode::Dark : themesManager().resolvedColorMode();
         Hsl result{};
         if (shadow)
             result = bareShadow(style);
