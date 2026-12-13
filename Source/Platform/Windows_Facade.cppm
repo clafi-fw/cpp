@@ -389,10 +389,17 @@ namespace ClaFi
 
     void Platform::shellExecute(const IForm* form, const std::wstring_view file, const std::wstring_view params)
     {
+        std::filesystem::path target = file;
+        std::error_code error;
+        if (target.is_absolute() && target.has_filename()
+            && std::filesystem::is_directory(target, error))
+        {
+            // A trailing separator keeps the shell from appending .exe to the folder name.
+            target /= L"";
+        }
         ::ShellExecuteW(
             form ? static_cast<const PlatformImplementation::Windows::FormWindow&>(form->wnd_window()).handle() : nullptr,
-            L"", file.data(), params.data(), nullptr, SW_NORMAL);
-
+            L"", target.c_str(), params.data(), nullptr, SW_NORMAL);
     }
 
     namespace
