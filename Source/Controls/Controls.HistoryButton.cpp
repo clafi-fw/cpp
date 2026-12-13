@@ -15,9 +15,9 @@ namespace ClaFi::Controls
 {
     void HistoryButton::dropdown(DropdownEvent& event)
     {
-        // The history is the one the face's click would act on: the same walk, from the strip.
+        // The history is the one the face's click would act on: the same walk, from the button.
         const Action& action = actionOf(m_direction);
-        Control* subject = action.subject(event.form, event.control);
+        Control* subject = action.subject(event.form, &event.button());
         if (!subject)
             return;
         GetEditHistoryEvent request{};
@@ -28,7 +28,9 @@ namespace ClaFi::Controls
         IEditHistory& history = *request.history;
         const bool undoing = m_direction == HistoryDirection::Undo;
         const std::size_t depth = undoing ? history.undoDepth() : history.redoDepth();
-        StepsMenu menu{ *event.control, action.text() };
+        // A menu on the owner form would dismiss the editor whose history it shows.
+        const bool editing = event.form.activePopup() == &subject->form();
+        StepsMenu menu{ editing ? *subject : *event.control, action.text() };
         for (std::size_t i = 0; i != depth; ++i)
         {
             Text step{};
@@ -39,7 +41,7 @@ namespace ClaFi::Controls
             menu.add(step);
         }
 
-        const std::size_t taken = menu.executeUnder(event.button());
+        const std::size_t taken = menu.executeUnder(editing ? *subject : event.button());
         if (taken == 0)
             return;
         if (undoing)

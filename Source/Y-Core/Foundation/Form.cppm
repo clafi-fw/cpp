@@ -312,6 +312,8 @@ namespace ClaFi
         [[nodiscard]] FormBase* popupTargetForm();
         [[nodiscard]] FormBase& rootForm();
         FormBase* activePopup() const { return m_activePopup; }
+        // The text control handling commands while this popup edits in place. See Control-Foundation
+        [[nodiscard]] virtual Control* inPlaceEditor() { return nullptr; }
         void closeActivePopup();
         bool isKeyboardClick() const { return m_isKeyboardClick; }
         void close();
@@ -561,6 +563,8 @@ namespace ClaFi
         void dropActivePopup();
         SearchControlResult controlAt(Control&, PointInControl, FloatRect clipRect);
         SearchControlResult controlAt(PointInForm);
+        // Whether a press behind the active popup can proceed. The popup can veto dismissal.
+        [[nodiscard]] bool allowPopupPress(const Control* hit);
         // Where the search meets the pointer: held in from a maximized or fullscreen window's edge.
         [[nodiscard]] PointInForm searchPoint(PointInForm) const;
     private:

@@ -359,6 +359,18 @@ control, so its slot is what tells it from the other one.
 The first move a form hears since the pointer came in only hit-tests and turns nothing on: Win32
 sends a window that appears under a still pointer a move, and a Wayland enter arrives as one.
 
+## Actions during in-place editing
+
+An in-place editor runs in a popup. The owner form used to dismiss it on the press, before the
+button could run its action on release. A button with MouseFocus::Keep now defers dismissal to
+Action::invoke. The attachment answers the press query so a tab or another control with the
+same focus policy still dismisses the editor normally.
+
+Action::entryControls asks the editor first for both state and invocation. A disabled claim
+ends the search. If the command belongs to the owner, accepting the edit can rebuild the list
+or remove the button. Check that the button survived and resolve again before moving focus.
+The history drop-down opens on the editor so it can read the same steps the button would undo.
+
 ## AppActions
 
 The framework's own commands are declared above Core, in ClaFi.StdActions, because an action

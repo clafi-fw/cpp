@@ -231,6 +231,9 @@ namespace ClaFi::Controls
         // window going away, it can be refused. A refused value keeps the editor up with the
         // reason over it, which is what stops an edit being lost to a click.
         [[nodiscard]] bool readyToClose() override;
+        [[nodiscard]] Control* inPlaceEditor() override { return visible() ? &content().body() : nullptr; }
+    protected:
+        [[nodiscard]] bool keepsPopupOpenForClick(const Control&) const override;
     };
 
     // Runs an in-place editor, and says whether one is already on screen.

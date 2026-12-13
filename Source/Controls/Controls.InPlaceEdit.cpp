@@ -573,6 +573,11 @@ namespace ClaFi::Controls
         return false;
     }
 
+    bool InPlaceEditForm::keepsPopupOpenForClick(const Control& control) const
+    {
+        return Action::keepsInPlaceEdit(control);
+    }
+
     // InPlaceEdit
 
     EditResult InPlaceEdit::run(const EditTarget& target, const Text& source, AcceptEditFunc accept)

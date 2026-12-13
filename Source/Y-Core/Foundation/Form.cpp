@@ -966,16 +966,11 @@ namespace ClaFi
         if (Control* firstHotItem = Input::hoveredControl())
         {
             if (m_activePopup && m_activePopup->m_popupTarget != &firstHotItem->popupOwner()
-                && !m_activePopup->keepsPopupOpenForClick(*firstHotItem))
+                && !allowPopupPress(firstHotItem))
             {
-                closeActivePopup();
-                // A popup can refuse dismissal. Drop both halves of the click in that case
-                // so the control behind it doesn't act on the release.
-                if (m_activePopup)
-                {
-                    m_downItem = nullptr;
-                    return;
-                }
+                // Refusing dismissal drops both halves of the click.
+                m_downItem = nullptr;
+                return;
             }
             Input::setMouseDown(*this, handled);
             if (handled.propagationStopped)
@@ -1075,11 +1070,9 @@ namespace ClaFi
         // The same question a single press asks, and for the same reason. A double click that
         // reached the form behind an open popup would act on a control the popup is sitting on
         // top of; one the popup refuses to go for is the whole of the gesture.
-        if (m_activePopup)
+        if (m_activePopup && !allowPopupPress(controlAt(pt).control))
         {
-            closeActivePopup();
-            if (m_activePopup)
-                return;
+            return;
         }
 
         bool handled = false;
@@ -1101,11 +1094,9 @@ namespace ClaFi
     {
         // The third press is a press whatever else it is, so everything the second one settles is
         // settled here the same way - see wnd_doubleClick.
-        if (m_activePopup)
+        if (m_activePopup && !allowPopupPress(controlAt(pt).control))
         {
-            closeActivePopup();
-            if (m_activePopup)
-                return;
+            return;
         }
 
         bool handled = false;
@@ -2741,6 +2732,16 @@ namespace ClaFi
                 return over;
         }
         return controlAt(m_content, searched, m_content.boundsInParent());
+    }
+
+    bool FormBase::allowPopupPress(const Control* hit)
+    {
+        if (hit && m_activePopup->keepsPopupOpenForClick(*hit))
+        {
+            return true;
+        }
+        closeActivePopup();
+        return !m_activePopup;
     }
 
     // **A pointer pushed against the edge of a maximized or fullscreen window meets what stands

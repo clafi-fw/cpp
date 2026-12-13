@@ -89,6 +89,30 @@ namespace ClaFi
     {
     }
 
+    namespace
+    {
+        struct KeepInPlaceEditEvent : Event
+        {
+            bool keep{};
+        };
+
+        // A press on a split button's strip follows the focus policy of the whole button.
+        const Control* keepButton(const Control* control)
+        {
+            while (control && control->mouseFocus() == MouseFocus::Parent)
+            {
+                control = control->parent();
+            }
+            return control && control->mouseFocus() == MouseFocus::Keep ? control : nullptr;
+        }
+
+        Control* commandEditor(FormBase& form, const Control* presenter)
+        {
+            FormBase* popup = form.activePopup();
+            return popup && keepButton(presenter) ? popup->inPlaceEditor() : nullptr;
+        }
+    }
+
     // Action
 
     Action::~Action()
@@ -170,6 +194,25 @@ namespace ClaFi
         if (!resolve(form, subject, presenter).enabled)
             return false;
 
+        Control* editor = commandEditor(form, presenter);
+        if (editor && (!subject || &subject->form() != &editor->form()))
+        {
+            // Accepting the text may rebuild the controls. Stop if the editor refuses or the
+            // button goes away, and check availability again before delivering the click.
+            ScopedEventConnection gone{ presenter->onDestroy([&presenter](DestroyEvent&) {
+                presenter = nullptr;
+            }) };
+            form.closeActivePopup();
+            if (form.activePopup() || !presenter || !resolve(form, subject, presenter).enabled)
+            {
+                return false;
+            }
+            if (subject)
+            {
+                subject->trySetFocus();
+            }
+        }
+
         ActionClickEvent event{ *this, subject, presenter, form, stamp };
         if (subject)
             subject->emitEvent(event);
@@ -196,6 +239,18 @@ namespace ClaFi
         if (it->holdsWords)
             it->control->text().clear();
         m_attachments.erase(it);
+    }
+
+    bool Action::keepsInPlaceEdit(const Control& control)
+    {
+        const Control* button = keepButton(&control);
+        if (!button)
+        {
+            return false;
+        }
+        KeepInPlaceEditEvent event{};
+        button->emitEvent(event);
+        return event.keep;
     }
 
     Control* Action::presenterIn(const FormBase& form) const
@@ -278,42 +333,24 @@ namespace ClaFi
 
     Action::EntryControls Action::entryControls(FormBase& form, Control* presenter)
     {
-        // Four answers to "where is the user", nearest first, because no single one of them is
-        // right for every form a command can be raised from.
-        //
-        // **The presenter is the first**, when there is one and it is the one asking. A control
-        // showing a command stands, by construction, somewhere in the tree that command is about -
-        // a page's own toolbar button stands in the page - and the focus need never have been
-        // there. Without it a document command reads as unavailable until the user happens to
-        // touch the document, and then turns available under its own press, which is the state
-        // and the click disagreeing about the same question.
-        //
-        // It costs nothing where it is not the answer: a chain on which nothing claims falls
-        // straight through to the ones below, which is what a presenter outside its subject - a
-        // menu item over a text box - does every time.
-        //
-        // The focus is the second, at the control it is on - Input::focusDelegate, the item a
-        // container holding the focus answers for. A key reaches that item first, and an action
-        // has to agree: walked from the holder, a box on a page would never hear its own Ctrl+A.
-        //
-        // It is only usable when it is in this form: there is one focus for the whole
-        // application, so a form that never took it sees a control in another window. An
-        // in-place editor took it, and a command typed into one acts there.
-        Control* focused = Input::focusDelegate();
-        if (focused && &focused->form() != &form)
-            focused = nullptr;
+        // A Keep button asks the editor first, even when the editor disables the command.
+        // Falling through on a disabled Delete would remove the item whose text is being edited.
+        Control* editor = commandEditor(form, presenter);
 
-        // What a popup was opened **on** is the third, and for a menu it is **the** answer: the
-        // focus moves into the menu so that its items can be walked, and a menu item is never what
-        // the command is about. It is the more precise answer anyway - a context menu acts on the
-        // control it was raised from, whether or not the focus ever reached it. A popup opened on
-        // a line of another popup - a list beside a menu - reaches on through that one to what
-        // it was opened on, down to the form that is no popup.
-        //
+        // A page can answer for its own toolbar before the focus has ever been on that page.
+        // When the presenter has no answer, follow the focus just as a shortcut would. While
+        // the editor has the focus, its target supplies that path through the owner form.
+        Control* focused = editor ? form.activePopup()->popupTarget() : Input::focusDelegate();
+        if (focused && &focused->form() != &form)
+        {
+            focused = nullptr;
+        }
+
+        // A menu takes the focus, so ask what it opened on too, through any enclosing menus.
         // The root's focus delegate is the last, for a form that is neither: the focus is in
         // another window, and this is what this one was last in.
-        EntryControls entries{ presenter, focused };
-        std::size_t count = 2;
+        EntryControls entries{ editor, presenter, focused };
+        std::size_t count = 3;
         for (FormBase* at = &form; at && count + 1 < entries.size(); at = at->popupTargetForm())
         {
             if (Control* target = at->popupTarget())
@@ -354,6 +391,13 @@ namespace ClaFi
         // whatever routes it - a strip's goes to the button it is part of - and connecting here
         // as well would run the command twice off one press. An Opener's press opens the
         // command's list, which the presenter does for itself.
+        // Only a button that delivers a command defers outside dismissal until the click.
+        if (role == PresenterRole::Button)
+        {
+            connections.push_back(presenter.connectEvent([](KeepInPlaceEditEvent& event) {
+                event.keep = true;
+            }));
+        }
         const bool delivers = role == PresenterRole::Button || role == PresenterRole::Line;
         if (delivers)
             connections.push_back(presenter.onClick([this, control](ClickEvent& event) {

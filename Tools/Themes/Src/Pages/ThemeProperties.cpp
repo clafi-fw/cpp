@@ -392,15 +392,14 @@ namespace Themes_App
 
         void ThemePropertiesPanel::getCommandState(GetActionStateEvent& event)
         {
-            if (m_newItem && std::ranges::find(s_commands, &event.action) != s_commands.end())
-            {
-                event.claim({ .enabled = false });
-                return;
-            }
             const bool selected = !m_list.selection().empty();
             if (&event.action == &s_add)
             {
                 event.claim({ .enabled = !m_readOnly });
+            }
+            else if (m_newItem && std::ranges::find(s_commands, &event.action) != s_commands.end())
+            {
+                event.claim({ .enabled = false });
             }
             else if (&event.action == &StdActions::copy)
             {
@@ -434,6 +433,10 @@ namespace Themes_App
             else if (&event.action == &s_add || &event.action == &StdActions::rename
                 || &event.action == &StdActions::cut || &event.action == &StdActions::del)
             {
+                if (&event.action == &s_add)
+                {
+                    m_list.setFocus();
+                }
                 m_pending = &event.action;
                 m_editTimer.start(MilliSeconds{ 0u });
             }

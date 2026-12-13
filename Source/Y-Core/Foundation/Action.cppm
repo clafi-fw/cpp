@@ -158,6 +158,8 @@ namespace ClaFi
         void attach(RichControl& presenter, PresenterRole role = PresenterRole::Button);
         void detach(const Control& presenter);
         [[nodiscard]] std::size_t attachedCount() const { return m_attachments.size(); }
+        // Whether this press leaves the editor open for a button's command. See Control-Foundation
+        [[nodiscard]] static bool keepsInPlaceEdit(const Control&);
         // The first presenter standing in the form, or null where none does.
         [[nodiscard]] Control* presenterIn(const FormBase&) const;
     public:
@@ -171,9 +173,8 @@ namespace ClaFi
         void invalidateText();
     private:
         using ConnectionCollection = std::vector<EventConnection>;
-        // The presenter, the focus, what each popup down the stack was opened on, and the
-        // form's current item; a slot with nothing in it is null.
-        using EntryControls = std::array<Control*, 8>;
+        // The editor, presenter, focus, popup targets and the form's current item.
+        using EntryControls = std::array<Control*, 9>;
 
         // One presenter, and what was connected on it. The connections are plain, never scoped:
         // the only path that drops them without disconnecting is a presenter being destroyed,
@@ -204,7 +205,7 @@ namespace ClaFi
         // erase from the vector that emit is walking.
         void dropAttachment(const Control&);
     private:
-        static constexpr std::size_t k_presenterChannels = 6;
+        static constexpr std::size_t k_presenterChannels = 7;
     private:
         Text m_text{};
         TooltipText m_tooltipText{};

@@ -525,11 +525,10 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             <code>std::logic_error</code>.</div>
 
             <h3 id="state">State</h3>
-            <p>An action's state is <code>ActionState</code>: <code>enabled</code> and <code>selected</code>. It is
-            computed by asking in this order, and the last state reported is used:</p>
+            <p>An action's state consists of <code>enabled</code> and <code>selected</code>.
+            ClaFi resolves the state in this order.</p>
             <ol>
-                <li>The first control that claims the action, walking up from the focused control, supplies the
-                state.</li>
+                <li>The first control to <a href="#resolving">claim the action</a> supplies its state.</li>
                 <li>If no control claims it, the action's own <code>GetActionStateEvent</code> handler supplies the
                 state.</li>
                 <li>If neither supplies one, the action is enabled if it has anything to run.</li>
@@ -558,9 +557,9 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             <code>Control</code>.</p>
 
             <h3 id="claiming">Claiming</h3>
-            <p><code>GetActionStateEvent</code> is asked of every control, starting at the focused one and moving up
-            the parent chain. <strong>A control claims the action to report that the action applies to it</strong>,
-            and the first control that claims is the subject, which is also the control that receives the click.</p>
+            <p>A control claims an action by calling <code>claim</code> in its
+            <code>GetActionStateEvent</code> handler. The first control to claim the action becomes its
+            subject and receives the click.</p>
             <p>The claim is a separate statement from the state it reports:</p>
 <pre>event.<span class="fn">claim</span>({ .enabled = <span class="fn">hasSelection</span>() });</pre>
             <div class="rules-grid">
@@ -749,12 +748,17 @@ view.<span class="fn">onGetActionState</span>([&amp;](<span class="tp">GetAction
             <h2 id="internals">How It Works</h2>
 
             <h3 id="resolving">Resolving the Subject</h3>
-            <p>The search starts at the control the focus is on and continues up the parent chain - the same path a
-            key takes. Where a container holds the focus for an item inside it, the search starts at that item, so a
-            text box on a page claims Select All ahead of the page. Each control is asked
-            <code>GetActionStateEvent</code>, and the first control that claims ends the search. A control with no
-            handler for that event is skipped without an event being built, so a form of ordinary controls costs one
-            pointer chase per level.</p>
+            <p>For a button with <code>MouseFocus::Keep</code>, ClaFi first asks any in-place editor
+            open on the same form. Cut, Copy, Paste and Delete work on the text and leave the editor
+            open. The editor can disable a command. For example, with no text selected, Delete stays
+            disabled even when the list could delete the item.</p>
+            <p>ClaFi then searches up from the presenter and from the focused control. While the editor
+            holds the focus, the second search starts at the item being edited. The first control to
+            claim <code>GetActionStateEvent</code> ends the search.</p>
+            <p>When the command belongs to a control outside the editor, ClaFi asks the editor to
+            finish first. A refused edit cancels the command. After acceptance ClaFi checks the
+            command again and focuses its subject if it can take focus. For example, Add in the
+            Required elements list finishes the current name before starting the next one.</p>
             <p>The search runs when a state is invalidated, not once per frame, and again when the action is run.
             Nothing is stored, so two calls a frame apart may return a different state, because the state belongs to
             whatever control the user is in now.</p>
