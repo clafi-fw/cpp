@@ -635,6 +635,8 @@ namespace ClaFi::Documents
             Spacing{ 8.0f }
         ) }
     {
+        pageControl().setRadius(0.0f);
+        pageControl().setBorder(Thickness::None);
         pageControl().setPageSizing(PageSizing::WidestPage);
         strip().addTab(L"General", Page{ m_generalPage }).select();
     }
@@ -898,6 +900,8 @@ namespace ClaFi::Documents
         const std::wstring title = std::format(L"{} - {} properties", fileName,
             capitalized(target.storage.kind().noun));
         PropertiesDialog dialog{ owner, title, readOnly };
+        dialog.fields().setPadding(0.0f);
+        dialog.fields().setRadius(0.0f);
         DocumentPropertiesPanel& panel = createDocumentPropertiesPanel(dialog.fields());
         addFileProperties(panel.generalPage(), target, fileName);
         if (!panel.readProperties(target, owner))
