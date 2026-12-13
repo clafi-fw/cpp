@@ -71,9 +71,11 @@ namespace ClaFi::Documents
         };
     private:
         [[nodiscard]] std::wstring tilePagePath(std::wstring_view fileName) const;
+        [[nodiscard]] const DocumentTile* availableTile() const;
         [[nodiscard]] DocumentsFolder* selectedStorage() const;
         [[nodiscard]] DocumentsFolder* folderToExplore() const;
         void editStorage(DocumentsFolder*);
+        void showProperties();
         [[nodiscard]] bool canDeleteSelectedFiles() const;
         // Asks for the tile under `fileName` to be renamed once the pass that lays it out has run.
         void renameAfterAlign(std::wstring_view fileName);
@@ -218,14 +220,11 @@ namespace ClaFi::Documents
             event.stopPropagation();
         });
         m_propertiesButton.onGetState([this](GetStateEvent& event) {
-            event.state.enabled = selectedStorage() != nullptr;
+            event.state.enabled = availableTile() != nullptr;
             event.stopPropagation();
         });
         m_propertiesButton.onClick([this](ClickEvent&) {
-            if (DocumentsFolder* storage = selectedStorage())
-            {
-                editStorage(storage);
-            }
+            showProperties();
         });
     }
 

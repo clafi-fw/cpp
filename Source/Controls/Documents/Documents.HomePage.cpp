@@ -163,11 +163,16 @@ namespace ClaFi::Documents
         return browser.documentPath(storageFolder(), fileName);
     }
 
-    DocumentsFolder* DocumentsHomePageBase::selectedStorage() const
+    const DocumentTile* DocumentsHomePageBase::availableTile() const
     {
         const DocumentTile* tile = m_tiles ? m_tiles->currentTile() : nullptr;
-        DocumentsFolder* storage = tile ? tile->storage() : nullptr;
-        return storage && storage->available() ? storage : nullptr;
+        return tile && tile->folder().available() ? tile : nullptr;
+    }
+
+    DocumentsFolder* DocumentsHomePageBase::selectedStorage() const
+    {
+        const DocumentTile* tile = availableTile();
+        return tile ? tile->storage() : nullptr;
     }
 
     DocumentsFolder* DocumentsHomePageBase::folderToExplore() const
@@ -180,6 +185,25 @@ namespace ClaFi::Documents
         auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
         Control& button = storage ? m_propertiesButton : static_cast<Control&>(m_newButton);
         browser.editStorage(button, storage);
+    }
+
+    void DocumentsHomePageBase::showProperties()
+    {
+        const DocumentTile* tile = availableTile();
+        if (!tile)
+        {
+            return;
+        }
+        if (DocumentsFolder* storage = tile->storage())
+        {
+            editStorage(storage);
+            return;
+        }
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        browser.showDocumentProperties(m_propertiesButton, {
+            .storage = tile->folder(),
+            .file = tile->path()
+        });
     }
 
     bool DocumentsHomePageBase::canDeleteSelectedFiles() const

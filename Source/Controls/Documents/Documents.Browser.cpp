@@ -21,9 +21,12 @@ import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.MessageDialog;
+import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.TabbedBox;
+import ClaFi.Controls.TabStrip;
 import ClaFi.Controls.TextBox;
 
 import ClaFi.Icons.HomeIcon;
@@ -74,7 +77,74 @@ namespace ClaFi::Documents
         using StorageSettings = Dom::Sequence<Dom::Section>;
         using StoragePathValidator = std::function<std::wstring(std::filesystem::path&)>;
         using ReadOnlyLocation = std::function<bool(const std::filesystem::path&)>;
-        using StoragePropertiesForm = Form<PanelBase>;
+        using PropertiesForm = Form<PanelBase>;
+
+        void addFileProperty(StackPanel& page, const std::wstring_view caption, Text value)
+        {
+            constexpr float k_captionWidth = 72.0f;
+            constexpr float k_maxValueWidth = 360.0f;
+            Panel& row = page.add<Panel>(Spacing{ 8.0f });
+            row.createLeftBar<Label>(
+                Text{ caption },
+                TextFormat{ InkGrade::Muted },
+                MinSize{ k_captionWidth, 0.0f },
+                MaxSize{ k_captionWidth, k_maxFloat },
+                VerticalAlign::Top
+            );
+            row.createBody<LabelWithTextLayout>(
+                std::move(value),
+                MaxSize{ k_maxValueWidth, k_maxFloat },
+                WordWrap::Yes
+            );
+        }
+
+        void addFileProperties(StackPanel& page, const DocumentPropertiesTarget& target,
+            const std::wstring_view fileName)
+        {
+            const std::filesystem::path& file = target.file;
+            const AppContext& context = page.appContext();
+            addFileProperty(page, L"File", context.fileLink(file, fileName));
+            if (!file.empty())
+            {
+                addFileProperty(page, L"Folder", context.fileLink(file.parent_path()));
+            }
+            Text storage{ target.storage.name() };
+            if (!target.storage.available())
+            {
+                storage << L" (disconnected)";
+            }
+            else if (target.storage.readOnly())
+            {
+                storage << L" (read-only)";
+            }
+            addFileProperty(page, L"Storage", std::move(storage));
+            if (file.empty())
+            {
+                return;
+            }
+
+            std::error_code error;
+            const std::uintmax_t bytes = std::filesystem::file_size(file, error);
+            if (error)
+            {
+                addFileProperty(page, L"Status",
+                    Text{ L"Could not read file properties. ", errorDescription(error) });
+                return;
+            }
+            addFileProperty(page, L"Size",
+                Text{ std::to_wstring(bytes), bytes == 1 ? L" byte" : L" bytes" });
+            const std::filesystem::file_time_type modified =
+                std::filesystem::last_write_time(file, error);
+            if (error)
+            {
+                addFileProperty(page, L"Modified",
+                    Text{ L"Could not read the modification time. ", errorDescription(error) });
+                return;
+            }
+            addFileProperty(page, L"Modified", Text{
+                std::format(L"{:%F %T} UTC", std::chrono::floor<std::chrono::seconds>(modified))
+            });
+        }
 
         PromptBox& addStorageField(Panel& panel, const std::wstring_view value)
         {
@@ -88,7 +158,20 @@ namespace ClaFi::Documents
             );
         }
 
-        class StoragePropertiesDialog final : public StoragePropertiesForm
+        class PropertiesDialog : public PropertiesForm
+        {
+        public:
+            PropertiesDialog(Control& owner, std::wstring_view title, bool readOnly = false);
+        public:
+            [[nodiscard]] Panel& fields() { return m_fields; }
+            [[nodiscard]] Button& acceptButton() { return m_acceptButton; }
+        private:
+            Panel& m_fields;
+            StackPanel& m_answers;
+            Button& m_acceptButton;
+        };
+
+        class StoragePropertiesDialog final : public PropertiesDialog
         {
         public:
             StoragePropertiesDialog(Control& owner, std::wstring_view title,
@@ -114,7 +197,6 @@ namespace ClaFi::Documents
             std::filesystem::path m_acceptedLocation{};
             std::wstring m_acceptedName{};
             bool m_useFolderName;
-            Panel& m_content;
             Panel& m_nameField;
             PromptBox& m_name;
             Panel& m_locationField;
@@ -123,7 +205,6 @@ namespace ClaFi::Documents
             CheckBox& m_readOnly;
             bool m_userReadOnly;
             bool m_requiresReadOnly{};
-            Button* m_ok{};
             bool m_browsing{ false };
         };
 
@@ -150,13 +231,10 @@ namespace ClaFi::Documents
             RadioButton* m_delete{};
         };
 
-        StoragePropertiesDialog::StoragePropertiesDialog(Control& owner,
-            const std::wstring_view title, const std::filesystem::path& location,
-            const std::wstring_view name,
-            const std::filesystem::path& startFolder, const bool readOnly,
-            StoragePathValidator validate, ReadOnlyLocation readOnlyLocation)
+        PropertiesDialog::PropertiesDialog(Control& owner, const std::wstring_view title,
+            const bool readOnly)
             :
-            StoragePropertiesForm{
+            PropertiesForm{
                 owner.appContext(),
                 WindowRole::Menu,
                 &owner,
@@ -166,25 +244,58 @@ namespace ClaFi::Documents
                 Padding{ 0.0f },
                 Spacing{ 0.0f }
             },
-            m_validate{ std::move(validate) },
-            m_readOnlyLocation{ std::move(readOnlyLocation) },
-            m_startFolder{ startFolder },
-            m_useFolderName{ name.empty() },
-            m_content{ createBody<Panel>(Elements::Page, Padding{ 12.0f }, Spacing{ 8.0f }) },
-            m_nameField{ m_content.createTopBar<Panel>(Spacing{ 4.0f }) },
-            m_name{ addStorageField(m_nameField, name.empty() ? storageName(location) : name) },
-            m_locationField{ m_content.createBody<Panel>(Spacing{ 4.0f }) },
-            m_locationRow{ m_locationField.createBody<Panel>(Spacing{ 8.0f }) },
-            m_location{ addStorageField(m_locationRow, location.wstring()) },
-            m_readOnly{ m_content.createBottomBar<CheckBox>(L"Read-only") },
-            m_userReadOnly{ readOnly },
-            m_requiresReadOnly{ m_readOnlyLocation(location) }
+            m_fields{ createBody<Panel>(Elements::Page, Padding{ 12.0f }, Spacing{ 8.0f }) },
+            m_answers{ createBottomBar<StackPanel>(
+                Orientation::Horizontal,
+                ItemSizing::Equal,
+                Spacing{ 8.0f },
+                Padding{ 12.0f, 8.0f }
+            ) },
+            m_acceptButton{ m_answers.add<Button>(
+                readOnly ? L"Close" : L"OK",
+                HorizontalTextAnchor::Center
+            ) }
         {
             setAutoFit(AutoFit::Yes);
             setDropdownClearance(1.0f);
             setPlacement(FormPlacement::BottomLeft, owner.boundsInForm());
             setWindowTitle(title);
-            createTopBar<DialogTitle>(TitleButtons::Close, Text{ title });
+            createTopBar<DialogTitle>(
+                TitleButtons::Close,
+                Text{ title },
+                MaxSize{ 480.0f, k_maxFloat },
+                Padding{ 8.0f, 0.0f }
+            );
+            if (!readOnly)
+            {
+                m_answers.add<Button>(L"Cancel", HorizontalTextAnchor::Center,
+                    OnClick{ [](ClickEvent& event) {
+                        event.closeForm();
+                    } });
+            }
+            m_acceptButton.makeCurrentItem();
+        }
+
+        StoragePropertiesDialog::StoragePropertiesDialog(Control& owner,
+            const std::wstring_view title, const std::filesystem::path& location,
+            const std::wstring_view name,
+            const std::filesystem::path& startFolder, const bool readOnly,
+            StoragePathValidator validate, ReadOnlyLocation readOnlyLocation)
+            :
+            PropertiesDialog{ owner, title },
+            m_validate{ std::move(validate) },
+            m_readOnlyLocation{ std::move(readOnlyLocation) },
+            m_startFolder{ startFolder },
+            m_useFolderName{ name.empty() },
+            m_nameField{ fields().createTopBar<Panel>(Spacing{ 4.0f }) },
+            m_name{ addStorageField(m_nameField, name.empty() ? storageName(location) : name) },
+            m_locationField{ fields().createBody<Panel>(Spacing{ 4.0f }) },
+            m_locationRow{ m_locationField.createBody<Panel>(Spacing{ 8.0f }) },
+            m_location{ addStorageField(m_locationRow, location.wstring()) },
+            m_readOnly{ fields().createBottomBar<CheckBox>(L"Read-only") },
+            m_userReadOnly{ readOnly },
+            m_requiresReadOnly{ m_readOnlyLocation(location) }
+        {
             m_nameField.createTopBar<Label>(L"Name");
             m_locationField.createTopBar<Label>(L"Location");
             m_locationRow.createRightBar<Button>(
@@ -194,24 +305,13 @@ namespace ClaFi::Documents
                 } }
             );
 
-            StackPanel& answers = createBottomBar<StackPanel>(
-                Orientation::Horizontal,
-                ItemSizing::Equal,
-                Spacing{ 8.0f },
-                Padding{ 12.0f, 8.0f }
-            );
-            m_ok = &answers.add<Button>(L"OK", HorizontalTextAnchor::Center);
-            m_ok->onGetState([this](GetStateEvent& event) {
+            acceptButton().onGetState([this](GetStateEvent& event) {
                 event.state.enabled = hasLocation();
                 event.stopPropagation();
             });
-            m_ok->onClick([this](ClickEvent&) {
+            acceptButton().onClick([this](ClickEvent&) {
                 accept();
             });
-            answers.add<Button>(L"Cancel", HorizontalTextAnchor::Center,
-                OnClick{ [](ClickEvent& event) {
-                    event.closeForm();
-                } });
             m_name.onTextEdit([this](TextEditEvent&) {
                 m_useFolderName = m_name.text().plainText().find_first_not_of(L" \t\r\n")
                     == std::wstring_view::npos;
@@ -235,7 +335,7 @@ namespace ClaFi::Documents
 
         bool StoragePropertiesDialog::readyToClose()
         {
-            return !m_browsing && StoragePropertiesForm::readyToClose();
+            return !m_browsing && PropertiesDialog::readyToClose();
         }
 
         void StoragePropertiesDialog::nestedKeyDown(KeyDownEvent& event)
@@ -247,7 +347,7 @@ namespace ClaFi::Documents
                 accept();
                 return;
             }
-            StoragePropertiesForm::nestedKeyDown(event);
+            PropertiesDialog::nestedKeyDown(event);
         }
 
         bool StoragePropertiesDialog::hasLocation() const
@@ -265,7 +365,7 @@ namespace ClaFi::Documents
                 m_name.text() = Text{ storageName(location) };
                 m_name.invalidateFormAlign();
             }
-            m_ok->invalidateState();
+            acceptButton().invalidateState();
         }
 
         void StoragePropertiesDialog::browse()
@@ -525,6 +625,29 @@ namespace ClaFi::Documents
         }
     }
 
+    DocumentPropertiesPanel::DocumentPropertiesPanel(const CreateParams& params)
+        :
+        TabbedBox{ params, TabsOrientation::HorizontalTop, MinSize{ 400.0f, 0.0f } },
+        m_generalPage{ pageControl().add<StackPanel>(
+            Orientation::Vertical,
+            Padding{ 12.0f },
+            Spacing{ 8.0f }
+        ) }
+    {
+        pageControl().setPageSizing(PageSizing::WidestPage);
+        strip().addTab(L"General", Page{ m_generalPage }).select();
+    }
+
+    bool DocumentPropertiesPanel::readProperties(const DocumentPropertiesTarget&, Control&)
+    {
+        return true;
+    }
+
+    bool DocumentPropertiesPanel::writeProperties(const DocumentPropertiesTarget&, Control&)
+    {
+        return true;
+    }
+
     DocumentsBrowserBase::~DocumentsBrowserBase()
     {
         // The pages go while the browser still stands: a page reaches the tab it was built on
@@ -763,6 +886,53 @@ namespace ClaFi::Documents
         }
         storage.detach();
         storageChanged({});
+    }
+
+    void DocumentsBrowserBase::showDocumentProperties(Control& owner,
+        const DocumentPropertiesTarget target)
+    {
+        const bool readOnly = !target.storage.canWriteFile(target.file);
+        const std::wstring fileName = target.file.empty() && target.page
+            ? target.page->pageData().name : target.file.filename().wstring();
+        const std::wstring title = std::format(L"{} - {} properties", fileName,
+            capitalized(target.storage.kind().noun));
+        PropertiesDialog dialog{ owner, title, readOnly };
+        DocumentPropertiesPanel& panel = createDocumentPropertiesPanel(dialog.fields());
+        addFileProperties(panel.generalPage(), target, fileName);
+        if (!panel.readProperties(target, owner))
+        {
+            return;
+        }
+        dialog.acceptButton().onClick([&target, &panel, readOnly](ClickEvent& event) {
+            if (readOnly)
+            {
+                event.closeForm();
+                return;
+            }
+            Control& button = *event.control;
+            std::error_code error;
+            if (!target.storage.canWriteFile(target.file, error))
+            {
+                const Text file = button.appContext().fileLink(target.file);
+                Text message{ L"Could not save properties for ", file, L"." };
+                if (error)
+                {
+                    message << L" " << errorDescription(error);
+                }
+                ContextMessage::show(button, std::move(message));
+                return;
+            }
+            if (panel.writeProperties(target, button))
+            {
+                event.closeForm();
+            }
+        });
+        dialog.execute();
+    }
+
+    DocumentPropertiesPanel& DocumentsBrowserBase::createDocumentPropertiesPanel(Panel& parent)
+    {
+        return parent.createBody<DocumentPropertiesPanel>();
     }
 
     std::optional<std::wstring> DocumentsBrowserBase::canonicalPagePath(

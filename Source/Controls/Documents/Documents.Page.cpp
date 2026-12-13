@@ -156,6 +156,16 @@ namespace ClaFi::Documents
         StdActions::redo.invalidateState();
     }
 
+    void DocumentPage::showProperties()
+    {
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        browser.showDocumentProperties(m_propertiesButton, {
+            .storage = storageFolder(),
+            .file = documentFile(),
+            .page = this
+        });
+    }
+
     bool DocumentPage::canWriteBack(std::error_code& error) const
     {
         return canSaveEdits() && storageFolder().canWriteFile(documentFile(), error);

@@ -302,6 +302,7 @@
             <li><div class="nav-item-wrapper"><a href="#application">Building a document browser</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#storages">Document storages</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#storage-ids">Storage IDs and document addresses</a></div></li>
+            <li><div class="nav-item-wrapper"><a href="#properties">Document properties</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#files">Working with files</a></div></li>
         </ul>
     </nav>
@@ -359,6 +360,36 @@ Back and Forward history keep the same address in each visit's <code>Url</code> 
 <p>Changing a storage's display name preserves its ID. Replacing its location assigns a new ID.
 A tab or history entry that refers to the disconnected storage reserves the old ID, so its address
 continues to identify the original storage.</p>
+
+<h2 id="properties">Document properties</h2>
+<p>Properties opens a window for the current document tile or the document in the editor.
+The title includes the filename and extension. On the browser home page, Properties opens the
+current storage's settings.</p>
+<p>The General tab shows links to the file and its folder, the storage name, the file size in
+bytes and the last modification time in UTC. These values describe the file on disk. Unsaved
+edits leave them unchanged.</p>
+<p>Derive a panel from <code>DocumentPropertiesPanel</code>, a <code>TabbedBox</code>.
+Override <code>DocumentsBrowserBase::createDocumentPropertiesPanel</code> to create one panel
+per window. For a panel named <code>ReportProperties</code>, return
+<code>parent.createBody&lt;ReportProperties&gt;()</code>. General opens first.
+Use <code>generalPage()</code> to append controls in <code>readProperties</code>.
+To add a tab, create its page and associate it with a tab in the strip.</p>
+<pre><code>Panel&amp; details = pageControl().add&lt;Panel&gt;();
+strip().addTab(L"Details", Page{ details });</code></pre>
+<p>Both panel methods receive a <code>DocumentPropertiesTarget</code>. Its <code>storage</code>
+and <code>file</code> identify the document. From the editor, <code>page</code> points to the
+open <code>DocumentPage</code>. Use <code>page-&gt;documentNode()</code> to include unsaved edits.
+From a tile, <code>page</code> is null. Use the target only while the window is open.</p>
+<ul>
+    <li>Override <code>readProperties</code> to fill the controls before the window opens.
+    Return <code>false</code> to cancel opening. Use <code>owner</code> for a read error.</li>
+    <li>Override <code>writeProperties</code> to validate and apply the values on OK.
+    Return <code>false</code> to keep the window open. Use <code>acceptButton</code> for a
+    write error. Cancel and dismissal skip this method.</li>
+</ul>
+<p>When <code>storage.canWriteFile(file)</code> is false, present the values as read-only.
+The window offers Close and skips <code>writeProperties</code>. The browser checks permission
+again on OK. The application chooses how to store the values.</p>
 
 <h2 id="files">Working with files</h2>
 <p>Populate <code>DocumentsFolder::templates()</code> with a <code>DocumentTemplate</code> for each

@@ -12,6 +12,9 @@ import ClaFi.Browser.PageData;
 import ClaFi.Browser.Settings;
 
 import ClaFi.Controls.InPlaceEdit;
+import ClaFi.Controls.Panel;
+import ClaFi.Controls.Stack;
+import ClaFi.Controls.TabbedBox;
 
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.DomEngine;
@@ -37,6 +40,27 @@ namespace ClaFi::Documents
     export template<typename T>
         concept IsDocumentPage = std::derived_from<T, DocumentPage>;
 
+    export struct DocumentPropertiesTarget
+    {
+        DocumentsFolder& storage;
+        std::filesystem::path file;
+        DocumentPage* page{}; // set when the editor opened the window
+    };
+
+    // General shows the file properties. Applications can add tabs. See Documents
+    export class DocumentPropertiesPanel : public TabbedBox
+    {
+    public:
+        explicit DocumentPropertiesPanel(const CreateParams&);
+    public:
+        [[nodiscard]] StackPanel& generalPage() { return m_generalPage; }
+        [[nodiscard]] virtual bool readProperties(const DocumentPropertiesTarget&, Control& owner);
+        [[nodiscard]] virtual bool writeProperties(const DocumentPropertiesTarget&,
+            Control& acceptButton);
+    private:
+        StackPanel& m_generalPage;
+    };
+
     // A browser over a folder of documents; DocumentsBrowser names its pages. See Documents
     export class DocumentsBrowserBase : public BrowserControl
     {
@@ -55,7 +79,9 @@ namespace ClaFi::Documents
         [[nodiscard]] std::wstring documentPath(const DocumentsFolder&, std::wstring_view fileName) const;
         void editStorage(Control& owner, DocumentsFolder* storage);
         void removeStorage(Control& owner, DocumentsFolder& storage);
+        void showDocumentProperties(Control& owner, DocumentPropertiesTarget target);
     protected:
+        virtual DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent);
         [[nodiscard]] std::optional<std::wstring> canonicalPagePath(std::wstring_view) const override;
         void initPageData(PageData&) override;
         void fetchSubItems(PageData&) override;

@@ -5,6 +5,7 @@ import ClaFi.Documents.Folder;
 import ClaFi.Documents.Utils;
 
 import ClaFi.Icons.MessageIcons;
+import ClaFi.Icons.PropertiesIcon;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Divider;
@@ -51,6 +52,7 @@ namespace ClaFi::Documents
     protected:
         static constexpr IconSize k_toolButtonIconSize{ 18.0f };
     private:
+        void showProperties();
         [[nodiscard]] bool canWriteBack(std::error_code&) const;
         [[nodiscard]] bool canSaveAs() const;
         // Writes the page's work to its own file, and answers whether it got there.
@@ -66,9 +68,7 @@ namespace ClaFi::Documents
         // answers whether they said to write over it.
         [[nodiscard]] bool confirmReplacing(Control& initiator, const std::filesystem::path& file) const;
     private:
-        // Save on the face, Save as behind the strip. Both are StdActions, so the page answers for
-        // them once and the keys reach the same answer the button does. Mouse only, like every
-        // button on this bar: a press leaves the caret in the editor.
+        // A mouse press on either Save action leaves the caret in the editor.
         SplitButton& m_saveButton{ toolBar().add<SplitButton>(
             StdActions::save,
             ButtonViewMode::LeftIcon,
@@ -76,7 +76,14 @@ namespace ClaFi::Documents
             NavigationReach::No,
             MouseFocus::Keep
         ) };
-        Divider& m_dividerAfterSave{ toolBar().add<Divider>(Padding{ 4.0f }) };
+        ToolButton& m_propertiesButton{ toolBar().add<ToolButton>(
+            k_toolButtonIconSize,
+            ButtonViewMode::LeftIcon,
+            Button::OnDrawIcon{ Icons::PropertiesIcon::draw },
+            MouseFocus::Keep,
+            L"Properties"
+        ) };
+        Divider& m_dividerBeforeHistory{ toolBar().add<Divider>(Padding{ 4.0f }) };
         // The strips list the steps the history holds.
         HistoryButton& m_undoButton{ toolBar().add<HistoryButton>(
             HistoryDirection::Undo,
@@ -111,6 +118,9 @@ namespace ClaFi::Documents
         // The second half of the button **is** Save as: behind the strip the command names itself
         // in the strip's tooltip and runs off one press.
         m_saveButton.dropdownAction(StdActions::saveAs);
+        m_propertiesButton.onClick([this](ClickEvent&) {
+            showProperties();
+        });
 
         onGetActionState([this](GetActionStateEvent& event) {
             if (&event.action == &StdActions::save)
