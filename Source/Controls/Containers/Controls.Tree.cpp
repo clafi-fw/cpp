@@ -1,6 +1,7 @@
 module ClaFi.Controls.Tree;
 
 import ClaFi.Controls.Menu;
+import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.Expander;
@@ -183,15 +184,7 @@ namespace ClaFi::Controls
 
     float TreeView::dropLineInset(const Control& row) const
     {
-        std::size_t level = 0;
-        for (const Control* part = row.parent(); part && part != this; part = part->parent())
-        {
-            if (part->isHostedAsBody())
-            {
-                ++level;
-            }
-        }
-        return row.scaledPadding().x + TreeRows::textLead(scaler(), level);
+        return row.scaledPadding().x + TreeRows::textLead(scaler(), rowLevel(row));
     }
 
     Control* TreeView::groupEndDropTarget(Control& row, const std::span<Control* const> items)
@@ -297,6 +290,84 @@ namespace ClaFi::Controls
         std::erase_if(m_nodes, [item](const TreeNode* node) {
             return node == item;
         });
+    }
+
+    StackViewBase::DropMarkers TreeView::dropMarkers(const Control& target, const DropZone zone) const
+    {
+        if (zone != DropZone::Inside)
+        {
+            return {
+                .frameRow = &dropParentRow(target, zone),
+                .slotRow = &target,
+                .lineInset = dropLineInset(target)
+            };
+        }
+        // A node's bounds end after its visible descendants, even when the last child is a branch.
+        const auto branch = std::ranges::find(m_nodes, target.parent());
+        return {
+            .frameRow = &target,
+            .slotRow = branch == m_nodes.end() ? &target : *branch,
+            .lineInset = target.scaledPadding().x + TreeRows::textLead(scaler(), rowLevel(target) + 1)
+        };
+    }
+
+    void TreeView::writeDefaultDropHint(Text& text, const Control& source, const Control& target,
+        const DropZone zone) const
+    {
+        const std::wstring sourceName = rowName(source);
+        const std::wstring parentName = rowName(dropParentRow(target, zone));
+        text << L"Move " << ColoredText{ InkColor::Spot, sourceName }
+            << L" to " << ColoredText{ InkColor::Spot, parentName };
+    }
+
+    const Control& TreeView::dropParentRow(const Control& target, const DropZone zone) const
+    {
+        if (zone == DropZone::Inside)
+        {
+            return target;
+        }
+        for (const Control* part = target.parent(); part && part != this; part = part->parent())
+        {
+            if (part->isHostedAsBody())
+            {
+                const auto owner = std::ranges::find(m_nodes, part->parent());
+                if (owner != m_nodes.end())
+                {
+                    return (*owner)->header();
+                }
+            }
+        }
+        return *this;
+    }
+
+    std::size_t TreeView::rowLevel(const Control& row) const
+    {
+        std::size_t level = 0;
+        for (const Control* part = row.parent(); part && part != this; part = part->parent())
+        {
+            if (part->isHostedAsBody())
+            {
+                ++level;
+            }
+        }
+        return level;
+    }
+
+    std::wstring TreeView::rowName(const Control& row) const
+    {
+        if (&row == this)
+        {
+            return L"Root";
+        }
+        Text buffer;
+        AdjustChildTextEvent event{ formContext(), row, buffer, EventPhase::Paint };
+        adjustChildText(event);
+        std::wstring name = typedForm(event.result());
+        if (name.empty())
+        {
+            return L"item";
+        }
+        return name;
     }
 
     // Claiming says this tree is what the command acts on; what it claims says whether there is

@@ -636,17 +636,6 @@ namespace Themes_App
         const TreeEntry* source = entryAt(event.items.front());
         const TreeEntry* target = entryAt(&event.target);
         event.allowed = source && target && acceptsDrop(source->name, *target, event.zone);
-        if (event.allowed && event.zone == DropZone::Inside)
-        {
-            if (target->elementPage)
-            {
-                event.hint << L"Move inside " << target->name;
-            }
-            else
-            {
-                event.hint << L"Move to root";
-            }
-        }
     }
 
     void DesignPage::dropElements(const ItemsDropEvent& event)

@@ -878,13 +878,14 @@ styles used only by other applications and any styles named by <code>base</code>
 <code>standsOn</code>.</p>
 
 <p>The Themes editor shows this tree under <strong>Elements</strong>. Use <strong>Add root
-element</strong> on Elements or <strong>Add child element</strong> on an element. Drop on a highlighted
-row to set it as the Base and append the element to its children. Hover there for half a second to
-open a collapsed branch. The dragged row follows the pointer from the point you grabbed.
-The badge below it names the new Base, such as
-&ldquo;Move inside AnyNonWindow&rdquo;. At an insertion line it says &ldquo;Move here&rdquo;.
-Drop at the line above a row to insert the element before it. The line
-starts at that row's icon, showing its level even where a branch ends. The bottom edge of the
+element</strong> on Elements or <strong>Add child element</strong> on an element. The dragged row
+follows the pointer from the point you grabbed. The badge names the element and its proposed
+parent, for example &ldquo;Move Button to AnyNonWindow&rdquo;. Both names use the Spot color.
+A frame marks the parent. A line from the new row's icon column marks the insertion point.</p>
+
+<p>Drop on the middle of a row to set it as the Base and append the element to its children.
+Hover there for half a second to open a collapsed branch. Drop at the top of a row to insert
+the element before it under the same parent. The bottom edge of the
 final row also accepts an insertion after it. <code>AnyElement</code> stays at the root. In a theme without
 <code>AnyElement</code>, dropping inside Elements makes the dragged element a root. Deleting an element
 promotes its children to its parent. Undo and Redo cover these edits. The element page shows

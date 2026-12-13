@@ -870,14 +870,19 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             <code>DropZone</code>. Set <code>allowed</code> to accept the position. The top 30% offers
             <code>Before</code> and the rest of the row offers <code>Inside</code>. At the end of a
             group, the bottom 15% offers <code>Before</code> on the next outer row, or <code>After</code>
-            on the final row. The overlay highlights the parent row for <code>Inside</code> and draws
-            an insertion line at the destination row's icon column in a tree.
+            on the final row. In a tree, a frame marks the proposed parent and a line marks the
+            insertion point at the new row's icon column. For <code>Inside</code>, the line follows
+            the target's visible descendants. For <code>Before</code> and <code>After</code>, the
+            frame marks the target's parent. At the top level, the frame surrounds the tree
+            and the parent name is &ldquo;Root&rdquo;. An insertion point outside the view places
+            the line at the visible edge.
             The pointer holds a translucent snapshot of the pressed row at the original click point.
             The action badge below the row stays aligned with the pointer as the window grows
             to fit the hint and its shadow. The badge shows an arrow entering a box for <code>Inside</code>
-            or an arrow between two rows for insertion. Supply the label in
-            <code>CanDropItemsEvent::hint</code>. The default is
-            &ldquo;Move here&rdquo;. A rejected destination shows only the rejection icon.
+            or an arrow between two rows for insertion. A tree shows &ldquo;Move
+            <var>source</var> to <var>parent</var>&rdquo; with both names in the Spot color.
+            Other stacks show &ldquo;Move here&rdquo;. Set <code>CanDropItemsEvent::hint</code>
+            to supply a custom label. A rejected destination shows only the rejection icon.
             Apply the model edit in <code>onItemsDrop</code>.
             Escape cancels the gesture.</p>
             <p>A control that accepts drops can call <code>FormBase::controlUnderPointer()</code>

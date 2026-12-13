@@ -171,6 +171,12 @@ namespace ClaFi::Controls
     private:
         using Nodes = std::vector<TreeNode*>;
     private:
+        [[nodiscard]] DropMarkers dropMarkers(const Control& target, DropZone) const override;
+        void writeDefaultDropHint(Text&, const Control& source, const Control& target,
+            DropZone) const override;
+        [[nodiscard]] const Control& dropParentRow(const Control& target, DropZone) const;
+        [[nodiscard]] std::size_t rowLevel(const Control& row) const;
+        [[nodiscard]] std::wstring rowName(const Control& row) const;
         // Builds a node into the rows given and keeps it on the list every bulk operation walks.
         template<typename NodesContainer, typename... Args>
         TreeNode& createNode(NodesContainer&, std::size_t level, Args&&...);

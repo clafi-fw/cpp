@@ -397,6 +397,13 @@ namespace ClaFi::Controls
         // than the last PreviewEvent did.
         [[nodiscard]] Control* previewItem() const { return m_previewItem; }
     protected:
+        struct DropMarkers
+        {
+            const Control* frameRow{};
+            const Control* slotRow{};
+            float lineInset{};
+        };
+    protected:
         void nestedDrag(DragEvent&) override;
         void nestedPressUp(PressUpEvent&) override;
         void nestedKeyDown(KeyDownEvent&) override;
@@ -430,6 +437,9 @@ namespace ClaFi::Controls
             UiTimer hoverTimer{};
         };
     private:
+        [[nodiscard]] virtual DropMarkers dropMarkers(const Control& target, DropZone) const;
+        virtual void writeDefaultDropHint(Text&, const Control& source, const Control& target,
+            DropZone) const;
         void enableZoneDrop();
         [[nodiscard]] Control* dropItemAt(Control* hit);
         void updateDropTarget();

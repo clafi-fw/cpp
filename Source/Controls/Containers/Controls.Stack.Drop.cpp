@@ -153,22 +153,39 @@ namespace ClaFi::Controls
         {
             return;
         }
-        const Control& target = *m_zoneDrag->target;
-        const FloatRect row = target.boundsInForm();
+        const DropMarkers markers = dropMarkers(*m_zoneDrag->target, m_zoneDrag->zone);
         const Color accent = event.accentRgb(InkGrade::Strong);
         const float stroke = std::max(1.0f, event.scale(1.0f));
-        if (m_zoneDrag->zone == DropZone::Inside)
+        if (markers.frameRow == this)
         {
+            event.canvas().drawRectangle(event.viewport(), accent, stroke);
+        }
+        else if (markers.frameRow)
+        {
+            const FloatRect row = markers.frameRow->boundsInForm();
             event.canvas().fillRectangle(row, accent.withOpacity(0.18f));
             event.canvas().drawRectangle(row, accent, stroke);
         }
-        else
+        if (markers.slotRow)
         {
+            const FloatRect row = markers.slotRow->boundsInForm();
             const float radius = event.scale(2.5f);
-            const float y = m_zoneDrag->zone == DropZone::Before
-                ? row.top + stroke : row.bottom - stroke;
-            const FloatPoint start = { row.left + std::max(radius, dropLineInset(target)), y };
-            event.canvas().drawLine(start, { row.right, y }, accent, stroke * 2.0f);
+            FloatPoint start = {
+                row.left + std::max(radius, markers.lineInset),
+                m_zoneDrag->zone == DropZone::Before ? row.top + stroke : row.bottom - stroke
+            };
+            if (markers.frameRow)
+            {
+                const FloatRect view = event.viewport();
+                // A branch can extend past the viewport. Keep the ray inside the scroll fade.
+                if (start.y < view.top || start.y > view.bottom)
+                {
+                    const float margin = std::min(radius * 2.0f, view.height() * 0.5f);
+                    start.y = std::clamp(start.y, view.top + margin, view.bottom - margin);
+                }
+                start.x = std::min(start.x, view.right - radius * 2.0f);
+            }
+            event.canvas().drawLine(start, { row.right, start.y }, accent, stroke * 2.0f);
             event.canvas().fillCircle(start, radius, accent);
         }
     }
@@ -183,12 +200,19 @@ namespace ClaFi::Controls
         static const Text rejected{ InTextIcon{ Icons::RowIcons::Size, Icons::ErrorIcon::draw } };
         if (m_zoneDrag->target)
         {
-            static const Text moveHere{ L"Move here" };
             event.text = Text{
                 InTextIcon{ Icons::RowIcons::Size, drawDropAction, Tag{ m_zoneDrag->zone } },
                 Space{ Icons::RowIcons::Gap }
             };
-            event.text << (m_zoneDrag->hint.empty() ? moveHere : m_zoneDrag->hint);
+            if (m_zoneDrag->hint.empty())
+            {
+                writeDefaultDropHint(event.text, *m_zoneDrag->items.front(), *m_zoneDrag->target,
+                    m_zoneDrag->zone);
+            }
+            else
+            {
+                event.text << m_zoneDrag->hint;
+            }
         }
         else
         {
@@ -202,6 +226,25 @@ namespace ClaFi::Controls
     Control* StackViewBase::groupEndDropTarget(Control& row, std::span<Control* const>)
     {
         return nextVisibleSiblingOf(row) ? nullptr : &row;
+    }
+
+    StackViewBase::DropMarkers StackViewBase::dropMarkers(const Control& target,
+        const DropZone zone) const
+    {
+        if (zone == DropZone::Inside)
+        {
+            return { .frameRow = &target };
+        }
+        return {
+            .slotRow = &target,
+            .lineInset = dropLineInset(target)
+        };
+    }
+
+    void StackViewBase::writeDefaultDropHint(Text& text, const Control&, const Control&,
+        DropZone) const
+    {
+        text << L"Move here";
     }
 
     void StackViewBase::enableZoneDrop()
