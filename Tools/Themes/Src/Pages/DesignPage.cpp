@@ -254,6 +254,12 @@ namespace Themes_App
 
     void DesignPage::buildTree()
     {
+        constexpr float k_minTreeWidth = 128.0f;
+        constexpr float k_minPageWidth = 160.0f;
+        m_treeScroll.setMinSize(MinSize{ k_minTreeWidth, 0.0f });
+        m_pages.setMinSize(MinSize{ k_minPageWidth, 0.0f });
+        createSplitter(PanelSlot::Left);
+
         constexpr std::wstring_view k_paletteTitle{ L"Palette" };
         writePageTitle(m_paletteTitle.text(), PageKind::Palette, k_paletteTitle);
 
@@ -274,10 +280,19 @@ namespace Themes_App
             .node = &root
         });
 
-        Panel& topBar = m_elementsPage.createTopBar<Panel>(Padding{ 12.0f, 8.0f });
-        Label& title = topBar.createBody<Label>(VerticalTextAnchor::Center);
+        buildCatalog();
+        pickPage(k_paletteToken);
+    }
+
+    void DesignPage::buildCatalog()
+    {
+        StackPanel& header = m_elementsPage.createTopBar<StackPanel>(
+            Orientation::Vertical, Padding{ 12.0f, 8.0f }, Spacing{ 8.0f }
+        );
+        Panel& titleBar = header.add<Panel>();
+        Label& title = titleBar.createBody<Label>(VerticalTextAnchor::Center);
         writePageTitle(title.text(), PageKind::Folder, k_elementsAnchor);
-        ToolButton& addButton = topBar.createRightBar<ToolButton>(
+        ToolButton& addButton = titleBar.createRightBar<ToolButton>(
             IconSize{ 18.0f },
             ButtonViewMode::IconOnly,
             OnDrawIcon{ Icons::PlusMark::draw },
@@ -286,14 +301,9 @@ namespace Themes_App
         addButton.onClick([this](ClickEvent&) {
             addStyle({});
         });
-        buildCatalog();
-        pickPage(k_paletteToken);
-    }
 
-    void DesignPage::buildCatalog()
-    {
-        StackPanel& options = m_elementsPage.createTopBar<StackPanel>(
-            Orientation::Horizontal, Padding{ 12.0f, 4.0f }, Spacing{ 8.0f }
+        StackPanel& options = header.add<StackPanel>(
+            Orientation::HorizontalWrap, HorizontalAlign::Left, Spacing{ 8.0f }
         );
         options.add<Label>(Text{ L"Required styles" }, VerticalTextAnchor::Center);
         TextItems choices{};
@@ -308,8 +318,8 @@ namespace Themes_App
         applications.onChange([this, &applications](ComboBoxChangeEvent&) {
             showRequirements(applications.itemIndex().value_or(0ull));
         });
-        m_elementsPage.createTopBar<Label>(
-            Padding{ 12.0f, 8.0f }, WordWrap::Yes,
+        header.add<Label>(
+            WordWrap::Yes,
             Text{ L"Select a style to edit it or add it to this theme. "
                 L"Drag an element onto a tree row to set its base, or between rows to reorder it." }
         );
