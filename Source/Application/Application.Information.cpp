@@ -293,17 +293,16 @@ namespace ClaFi
             if (!themeRequirements.empty())
             {
                 nextParagraph(k_paragraphGap) << StyledText{ TextStyles::SubHeading, L"Theme compatibility" };
-                const auto paragraphIndex = [&text](){
-                    return static_cast<std::size_t>(std::ranges::count(text.plainText(), k_endLine));
-                };
-                const std::size_t opener = paragraphIndex();
-                for (const std::wstring_view name : themeRequirements)
+                const std::size_t opener = static_cast<std::size_t>(
+                    std::ranges::count(text.plainText(), k_endLine));
+                nextParagraph({ 0.0f }) << themeRequirements.front();
+                for (const std::wstring_view name : themeRequirements.subspan(1))
                 {
-                    nextParagraph({ 0.0f }) << name;
+                    text << L", " << name;
                 }
                 blocks.push_back({
                     .opener = opener,
-                    .closer = paragraphIndex(),
+                    .closer = opener + 1,
                 });
             }
             nextParagraph(k_paragraphGap) << builtWithClaFi();
