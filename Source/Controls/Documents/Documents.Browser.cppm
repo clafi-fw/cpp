@@ -58,6 +58,9 @@ namespace ClaFi::Documents
         [[nodiscard]] virtual bool hasUnsavedEdits() const { return false; }
         [[nodiscard]] virtual bool writeProperties(const DocumentPropertiesTarget&,
             Control& acceptButton);
+    protected:
+        // Call after an edit so Save reflects hasUnsavedEdits().
+        void propertiesChanged();
     private:
         StackPanel& m_generalPage;
     };

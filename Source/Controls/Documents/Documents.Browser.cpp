@@ -46,6 +46,7 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.Url;
@@ -170,6 +171,11 @@ namespace ClaFi::Documents
             Panel& m_fields;
             StackPanel& m_answers;
             Button& m_acceptButton;
+        };
+
+        struct PropertiesChangedEvent : public EventOf<DocumentPropertiesPanel>
+        {
+            using EventOf<DocumentPropertiesPanel>::EventOf;
         };
 
         class DocumentPropertiesDialog final : public PropertiesDialog
@@ -303,6 +309,13 @@ namespace ClaFi::Documents
             const DocumentPropertiesTarget& target)
         {
             m_filePanel = &panel;
+            acceptButton().onGetState([&panel](GetStateEvent& event) {
+                event.state.enabled = panel.hasUnsavedEdits();
+                event.stopPropagation();
+            });
+            panel.connectEvent([this](PropertiesChangedEvent&) {
+                acceptButton().invalidateState();
+            });
             acceptButton().onClick([&target, &panel](ClickEvent& event) {
                 Control& button = *event.control;
                 std::error_code error;
@@ -702,6 +715,11 @@ namespace ClaFi::Documents
     bool DocumentPropertiesPanel::writeProperties(const DocumentPropertiesTarget&, Control&)
     {
         return true;
+    }
+
+    void DocumentPropertiesPanel::propertiesChanged()
+    {
+        emitEvent<PropertiesChangedEvent>(*this);
     }
 
     DocumentsBrowserBase::~DocumentsBrowserBase()

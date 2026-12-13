@@ -413,7 +413,11 @@ namespace PascalScripts_App
                 addField(key, readOnly);
             }
             readLines();
-            if (target.page && !readOnly)
+            if (readOnly)
+            {
+                return true;
+            }
+            if (target.page)
             {
                 ScriptEditor& editor = static_cast<ScriptPage&>(*target.page).editor();
                 m_liveHeader = m_script.substr(0, headerLength());
@@ -421,6 +425,15 @@ namespace PascalScripts_App
                 {
                     field.box.onTextEdit([this, &editor, &field](TextEditEvent&) {
                         updateEditor(editor, field.box);
+                    });
+                }
+            }
+            else
+            {
+                for (const TitleField& field : m_entries)
+                {
+                    field.box.onTextEdit([this](TextEditEvent&) {
+                        propertiesChanged();
                     });
                 }
             }
