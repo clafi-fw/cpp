@@ -233,9 +233,11 @@
     <None Include="Src\PascalScripts_Wayland.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <CopyFileToFolders Include="Language.cfg">
-      <DestinationFolders>$(OutDir)</DestinationFolders>
-    </CopyFileToFolders>
+    <CustomBuild Include="Language.cfg">
+      <Command>if not exist "$(TargetDir)Language.cfg" copy "%(FullPath)" "$(TargetDir)Language.cfg"</Command>
+      <Outputs>$(TargetDir)Language.cfg</Outputs>
+      <LinkObjects>false</LinkObjects>
+    </CustomBuild>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="resource.h" />
@@ -249,4 +251,9 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemDefinitionGroup>
+    <CoreCppClean>
+      <FilesExcludedFromClean>%(FilesExcludedFromClean);$(TargetDir)Language.cfg</FilesExcludedFromClean>
+    </CoreCppClean>
+  </ItemDefinitionGroup>
 </Project>

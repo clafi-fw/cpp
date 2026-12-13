@@ -77,7 +77,7 @@
     <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
-    <CopyFileToFolders Include="Language.cfg" />
+    <CustomBuild Include="Language.cfg" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="PascalScripts.rc">

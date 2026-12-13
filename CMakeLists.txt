@@ -702,21 +702,11 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     clafi_application(PascalScripts "Tools/PascalScripts")
     clafi_app_version(PascalScripts "${pascalscripts_dir}/version.txt")
 
-    # **What a script is**, read from beside the executable when the config folder holds no copy of
-    # its own. Copied whenever it changes, as Visual Studio's CopyFileToFolders does, and not only
-    # when the executable is linked again.
-    if(CMAKE_RUNTIME_OUTPUT_DIRECTORY)
-        set(pascalscripts_language "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Language.cfg")
-    else()
-        set(pascalscripts_language "${CMAKE_CURRENT_BINARY_DIR}/Language.cfg")
-    endif()
-    add_custom_command(
-        OUTPUT "${pascalscripts_language}"
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                "${pascalscripts_dir}/Language.cfg" "${pascalscripts_language}"
-        DEPENDS "${pascalscripts_dir}/Language.cfg"
+    # Users can edit Language.cfg beside the executable. Keep it out of the clean target.
+    add_custom_target(PascalScripts_Language
+        COMMAND "${CMAKE_COMMAND}" "-DOUTPUT_DIR=$<TARGET_FILE_DIR:PascalScripts>"
+                -P "${pascalscripts_dir}/CopyLanguage.cmake"
         VERBATIM)
-    add_custom_target(PascalScripts_Language DEPENDS "${pascalscripts_language}")
     add_dependencies(PascalScripts PascalScripts_Language)
 endif()
 
