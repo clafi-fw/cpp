@@ -14,19 +14,23 @@ import ClaFi.Controls.Base.Container;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Button;
+import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
-import ClaFi.Controls.Menu;
 import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
+import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TabbedBox;
 import ClaFi.Controls.TabStrip;
 import ClaFi.Controls.TextBox;
 
+import ClaFi.Icons.OpenChevron;
+
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Foundation;
@@ -34,7 +38,9 @@ import ClaFi.Core.Syntax.Completion;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
+import ClaFi.Core.System.Csv;
 import ClaFi.Core.System.Events;
+import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.Core.TextEngine.Text;
@@ -124,65 +130,200 @@ namespace PascalScripts_App
             std::vector<TitleLine> m_lines{};
         };
 
-        [[nodiscard]] std::wstring toggleValue(const std::wstring_view text,
-            const std::wstring_view choice)
+        class TitlePicker : public Panel
         {
-            std::wstring result;
-            bool found = false;
-            for (const auto part : std::views::split(text, L','))
-            {
-                const std::wstring_view value = trimmed({ part.begin(), part.end() });
-                if (sameName(value, choice))
-                {
-                    found = true;
-                }
-                else if (!value.empty())
-                {
-                    if (!result.empty())
-                    {
-                        result += L", ";
-                    }
-                    result += value;
-                }
-            }
-            if (!found)
-            {
-                if (!result.empty())
-                {
-                    result += L", ";
-                }
-                result += choice;
-            }
-            return result;
+        public:
+            TitlePicker(const CreateParams&, const Syntax::TitleKey& key, bool readOnly,
+                const TooltipText& help);
+        public:
+            [[nodiscard]] PromptBox& box() { return m_box; }
+        protected:
+            void nestedKeyDown(KeyDownEvent&) override;
+        private:
+            void showDropdown();
+        private:
+            const Syntax::TitleKey& m_key;
+            PromptBox& m_box;
+            ToolButton& m_button;
+        };
+
+        class TitleOptions : public StackPanel
+        {
+        public:
+            TitleOptions(const CreateParams&, PromptBox& box, const Syntax::TitleKey& key);
+        private:
+            void addOption(const std::wstring& name, std::wstring_view hint);
+            [[nodiscard]] bool contains(std::wstring_view name) const;
+            void toggle(const std::wstring& name);
+            void setValue(std::wstring_view value);
+        private:
+            PromptBox& m_box;
+            bool m_list;
+            std::vector<std::wstring> m_values{};
+        };
+
+        TitlePicker::TitlePicker(const CreateParams& params, const Syntax::TitleKey& key,
+            const bool readOnly, const TooltipText& help)
+            :
+            Panel{
+                params, Elements::Section, Border{ Thickness::Thin }, Spacing{ 0.0f },
+                MinSize{ 280.0f, 0.0f }, MaxSize{ 360.0f, k_maxFloat }
+            },
+            m_key{ key },
+            m_box{ createBody<PromptBox>(
+                Padding{ 6.0f, 4.0f }, WordWrap::Yes,
+                readOnly ? ReadOnly::Yes : ReadOnly::No, help
+            ) },
+            m_button{ createRightBar<ToolButton>(
+                FixedSize{ 22.0f }, VerticalAlign::Center,
+                ButtonViewMode::IconOnly, IconSize{ 10.0f },
+                NavigationReach::No, MouseFocus::Keep,
+                ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawDown },
+                TooltipText{ L"Show available values" }
+            ) }
+        {
+            m_button.onClick([this](ClickEvent&) {
+                showDropdown();
+            });
         }
 
-        void chooseValue(Control& button, PromptBox& box, const Syntax::TitleKey& key)
+        void TitlePicker::nestedKeyDown(KeyDownEvent& event)
         {
-            const std::wstring_view text = box.text().plainText();
-            Menu menu{ button };
+            if (event.key == Keys::F4 || (event.key == Keys::Down && event.modifiers.alt))
+            {
+                event.handled = true;
+                showDropdown();
+                return;
+            }
+            Panel::nestedKeyDown(event);
+        }
+
+        void TitlePicker::showDropdown()
+        {
+            using List = ScrollBoxWith<TitleOptions>;
+            Form<List> popup = form().createPopup<List>(
+                &m_button,
+                HostProps{
+                    Elements::Dropdown, ScrollBars::Auto, MaxSize{ 420.0f, 320.0f },
+                    ClickTarget::Self, MouseFocus::Keep
+                },
+                BodyProps{ m_box, m_key }
+            );
+            popup.setDropdownClearance(1.0f);
+            popup.setPlacement(FormPlacement::BottomLeft, boundsInForm());
+            popup.setMinWidth(scaledWidth() / form().scaler().factor());
+            popup.execute();
+        }
+
+        TitleOptions::TitleOptions(const CreateParams& params, PromptBox& box,
+            const Syntax::TitleKey& key)
+            :
+            StackPanel{
+                params, Orientation::Vertical, FocusScope::Yes, NavigationReach::Yes,
+                MouseFocus::Self, Padding{ 4.0f }, VerticalAlign::Top
+            },
+            m_box{ box },
+            m_list{ key.list }
+        {
+            params.form.setAutoFit(AutoFit::Yes);
+            const std::wstring value{ trimmed(box.text().plainText()) };
+            if (m_list)
+            {
+                for (const std::wstring& item : CsvParser::parse<std::wstring>(value))
+                {
+                    const std::wstring_view name = trimmed(item);
+                    if (!name.empty() && !contains(name))
+                    {
+                        m_values.emplace_back(name);
+                    }
+                }
+            }
+            else
+            {
+                m_values.push_back(value);
+                addOption({}, L"Remove this property from the title block");
+            }
             for (const Syntax::CompletionEntry& choice : key.values)
             {
-                const auto matches = [&choice](const auto part) {
-                    return sameName(trimmed({ part.begin(), part.end() }), choice.name);
-                };
-                const bool selected = key.list
-                    ? std::ranges::any_of(std::views::split(text, L','), matches)
-                    : sameName(trimmed(text), choice.name);
-                menu.add(
-                    Text{ choice.name },
-                    TooltipText{ choice.hint },
-                    MenuItem::OnGetState{ [selected](GetStateEvent& event) {
-                        event.state.selected = selected;
-                    } },
-                    MenuItem::OnClick{ [&box, &key, &choice, text](ClickEvent&) {
-                        const std::wstring result = key.list
-                            ? toggleValue(text, choice.name) : choice.name;
-                        box.selectAll();
-                        box.replaceSelectedText(result);
-                    } }
-                );
+                addOption(choice.name, choice.hint);
             }
-            menu.executeUnder(button);
+            // Keep values from the script available even when the language does not list them.
+            for (const std::wstring& name : m_values)
+            {
+                if (!name.empty() && std::ranges::none_of(key.values,
+                    [&name](const Syntax::CompletionEntry& choice) {
+                        return sameName(name, choice.name);
+                    }))
+                {
+                    addOption(name, {});
+                }
+            }
+            if (controls().empty())
+            {
+                add<Label>(L"Not set", Padding{ 6.0f, 4.0f });
+            }
+        }
+
+        void TitleOptions::addOption(const std::wstring& name, const std::wstring_view hint)
+        {
+            ButtonBase& option = m_list
+                ? static_cast<ButtonBase&>(add<CheckBox>())
+                : static_cast<ButtonBase&>(add<RadioButton>());
+            option.text() = Text{ name.empty() ? L"Not set" : name };
+            option.tooltipText() = TooltipText{ hint };
+            option.onGetState([this, name](GetStateEvent& event) {
+                event.state.selected = contains(name);
+                event.state.enabled = m_box.readOnly() == ReadOnly::No;
+                event.stopPropagation();
+            });
+            option.onClick([this, name, &option](ClickEvent& event) {
+                if (m_list)
+                {
+                    toggle(name);
+                    option.invalidateState();
+                }
+                else
+                {
+                    if (!contains(name))
+                    {
+                        setValue(name);
+                    }
+                    event.closeForm();
+                }
+            });
+            if (!m_list && contains(name))
+            {
+                option.makeCurrentItem();
+            }
+        }
+
+        bool TitleOptions::contains(const std::wstring_view name) const
+        {
+            return std::ranges::any_of(m_values, [name](const std::wstring& value) {
+                return sameName(value, name);
+            });
+        }
+
+        void TitleOptions::toggle(const std::wstring& name)
+        {
+            if (!std::erase_if(m_values, [&name](const std::wstring& value) {
+                return sameName(value, name);
+            }))
+            {
+                m_values.push_back(name);
+            }
+            CsvBuilder csv;
+            for (std::size_t i = 0; i < m_values.size(); ++i)
+            {
+                csv << (i == 0 ? m_values[i] : L" " + m_values[i]);
+            }
+            setValue(csv.str());
+        }
+
+        void TitleOptions::setValue(const std::wstring_view value)
+        {
+            m_box.selectAll();
+            m_box.replaceSelectedText(value);
         }
 
         [[nodiscard]] std::optional<std::wstring> readFile(const std::filesystem::path& file,
@@ -288,21 +429,17 @@ namespace PascalScripts_App
                 MaxSize{ k_captionWidth, k_maxFloat },
                 VerticalTextAnchor::Center
             );
+            if (key.list || !key.values.empty())
+            {
+                TitlePicker& picker = row.createBody<TitlePicker>(key, readOnly, help);
+                m_entries.push_back({ key, picker.box() });
+                return;
+            }
             PromptBox& box = row.createBody<PromptBox>(
                 Elements::Section, Border{ Thickness::Thin }, Padding{ 6.0f, 4.0f },
                 MinSize{ 280.0f, 0.0f }, MaxSize{ 360.0f, k_maxFloat },
                 WordWrap::Yes, readOnly ? ReadOnly::Yes : ReadOnly::No, help
             );
-            if (!readOnly && !key.values.empty())
-            {
-                row.createRightBar<ToolButton>(
-                    Text{ L"…" },
-                    TooltipText{ key.list ? L"Add or remove a value" : L"Choose a value" },
-                    ToolButton::OnClick{ [&box, &key](ClickEvent& event) {
-                        chooseValue(*event.control, box, key);
-                    } }
-                );
-            }
             m_entries.push_back({ key, box });
         }
 
