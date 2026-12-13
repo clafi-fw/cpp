@@ -7,7 +7,14 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // A theme: its palette, and the style every element wears. See AppTheme
+    export using RequiredElements = std::vector<std::wstring>;
+
+    export struct ThemeProperties
+    {
+        RequiredElements requiredElements{};
+    };
+
+    // The properties, palette and element styles of a theme. See AppTheme
     export class AppTheme
     {
     public:
@@ -15,6 +22,7 @@ namespace ClaFi
         [[nodiscard]] const ControlStyleList& styleList() const { return styles.list; }
         void setStyleList(const ControlStyleList& value) { styles.list = value; }
     public:
+        ThemeProperties properties{};
         ThemeColors colors{};
         ThemeStyles styles{};
     };

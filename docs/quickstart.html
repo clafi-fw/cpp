@@ -652,9 +652,10 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 <code>clafi_brick(Badges PROVIDES Badge)</code> alongside the other bricks in
                 <code>Source/Bricks.cmake</code>. List <code>Badges</code> in the application's
                 selection and include <code>Badge</code> in its
-                <a href="color.html#application-themes">default theme</a>. Rebuild Themes to see the
-                style in its catalog. To list a new application there, add the relative path to its
-                selection file in <code>Tools/Themes/Themes.catalog.txt</code>.</p>
+                <a href="color.html#application-themes">default theme</a>. To prepare a theme in Themes, copy the line under
+                <strong>Theme compatibility</strong> on the application's Information page.
+                In the theme's <strong>Properties</strong> window, select
+                <strong>Required elements</strong> and click <strong>Paste</strong>.</p>
             <p>In Visual Studio, add the listed library projects alongside <code>ClaFi.vcxproj</code>.
                 Under <em>Project Dependencies</em>, set the application to depend on those libraries.
                 Set ClaFiCodeEditor to depend on ClaFiSyntax and ClaFiDocumentPages to depend on

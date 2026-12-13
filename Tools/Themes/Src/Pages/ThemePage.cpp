@@ -5,6 +5,7 @@ import Themes_App.CodeOptions;
 import Themes_App.Consts;
 import Themes_App.DesignPage;
 import Themes_App.ElementPage;
+import Themes_App.Elements;
 import Themes_App.HueRuleControl;
 import Themes_App.RuleSlider;
 import Themes_App.Palette.Controls;
@@ -121,10 +122,27 @@ namespace Themes_App
         CodeOptions::restore(settings().appConfig());
         const auto& themeNode = documentNode().as<Dom::Value<AppTheme>>();
         UserTheme::loadTheme(themeNode, m_editTheme);
+        if (addMissingElements(m_editTheme))
+        {
+            storeViewState();
+        }
         showEditTheme();
         // The theme as the controls now show it, palette hues included, is where undo bottoms out.
         m_history.reset(m_editTheme);
         restoreView();
+    }
+
+    void ThemePage::setRequiredElements(const RequiredElements& required)
+    {
+        m_editTheme.properties.requiredElements = required;
+        addMissingElements(m_editTheme);
+        m_designPage.rebuildRules();
+        edited(EditPhase::Settled, changeStepName(L"Required elements"));
+        if (visible())
+        {
+            updateSamples();
+            generateCode();
+        }
     }
 
     void ThemePage::visibilityChanged()
@@ -465,8 +483,10 @@ namespace Themes_App
     void ThemePage::designPagePicked()
     {
         showPreview(m_designPage.pickedPreview());
-        if (m_showingAnchor)
+        if (m_showingAnchor || !visible())
+        {
             return;
+        }
 
         const Browser::HistoryEntry entry = Input::mouse().active()
             ? Browser::HistoryEntry::Push

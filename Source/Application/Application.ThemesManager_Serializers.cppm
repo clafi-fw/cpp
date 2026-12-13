@@ -201,8 +201,17 @@ namespace ClaFi // AppTheme serializers
         );
     }
 
-    export constexpr auto serializedFields(const AppTheme&) {
+    export constexpr auto serializedFields(const ThemeProperties&)
+    {
         return std::make_tuple(
+            SerializedField{ L"RequiredElements", &ThemeProperties::requiredElements }
+        );
+    }
+
+    export constexpr auto serializedFields(const AppTheme&)
+    {
+        return std::make_tuple(
+            SerializedField{ L"Properties", &AppTheme::properties },
             SerializedField{ L"Colors", &AppTheme::colors },
             SerializedField{ L"Styles", &AppTheme::styleList, &AppTheme::setStyleList }
         );

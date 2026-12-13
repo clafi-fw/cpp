@@ -14,6 +14,7 @@ import ClaFi.Browser.Control;
 import ClaFi.Browser.PageData;
 
 import ClaFi.Controls.AppButton;
+import ClaFi.Controls.Panel;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.DrawIconEvent;
 
@@ -36,6 +37,7 @@ namespace Themes_App
     protected:
         Documents::DocumentsHomePageBase& createHomePage(BrowserTab& tab) override;
         Documents::DocumentPage& createDocumentPage(BrowserTab& tab) override;
+        Documents::DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent) override;
         void drawTabIcon(BrowserTab&, DrawIconEvent&) override;
         void saveViewState(BrowserTab&) override;
     private:

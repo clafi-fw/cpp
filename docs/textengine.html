@@ -768,6 +768,12 @@ monospace style this way, and the text passed to it states no style of its own:<
 window, supply <code>OverTextAnswer::format</code>. An in-place editor reads the format through
 <code>EditTarget::textFormat</code>.</p>
 
+<p>By default, an in-place editor skips the acceptance callback if the user leaves the text
+untouched. To let the user accept a generated name without typing, set
+<code>EditTarget::offerUnchanged</code> to <code>true</code>. A <code>WithInPlaceEdit</code>
+control can override <code>offerUnchangedText()</code> to return <code>true</code>.
+Escape still cancels the edit.</p>
+
 <h3 id="drawing">Drawing and Measuring</h3>
 
 <p>The engine builds the layout. A control passes it a text, a rectangle, the colors it resolved,

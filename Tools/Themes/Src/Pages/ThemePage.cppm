@@ -132,6 +132,7 @@ namespace Themes_App
         explicit ThemePage(const CreateParams&, Args&&...);
     public:
         void restoreViewState() override;
+        void setRequiredElements(const RequiredElements&);
         // The theme this page's tab stands for - what its icon is drawn from, edits and all.
         [[nodiscard]] const AppTheme& tabTheme() const { return m_editTheme; }
         [[nodiscard]] const ThemeIconColors& tabIcon() const { return m_tabIcon; }

@@ -1,6 +1,0 @@
-../../Showcase/MillScene/MillScene.bricks.txt
-../PascalScripts/PascalScripts.bricks.txt
-../SeeDocs/SeeDocs.bricks.txt
-../../Showcase/TextEngine/TextEngine.bricks.txt
-Themes.bricks.txt
-../WhatsClip/WhatsClip.bricks.txt

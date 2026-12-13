@@ -230,6 +230,7 @@ namespace ClaFi::Controls
     void InPlaceEditRoot::setTarget(const EditTarget& target, const Text& source, AcceptEditFunc accept)
     {
         m_accept = std::move(accept);
+        m_offerUnchanged = target.offerUnchanged;
 
         PromptBox& box = body();
         box.setHorizontalTextAnchor(target.textAnchor);
@@ -327,11 +328,8 @@ namespace ClaFi::Controls
             return true;
         }
 
-        // **An untouched box has nothing to offer either**: it still holds the value it opened
-        // with, and a sink asked to take its own value back would read a value typed where none
-        // was. The edit ends as Escape ends it. Undone back to the start reads as untouched, and
-        // the keys that opened the editor are the first edit - see EditTarget.
-        if (!body().canUndo())
+        // Undoing every edit also leaves the original value untouched.
+        if (!m_offerUnchanged && !body().canUndo())
         {
             m_settled = true;
             m_result = EditResult::Canceled;

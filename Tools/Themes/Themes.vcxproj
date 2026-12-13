@@ -80,11 +80,6 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
-  <ItemDefinitionGroup>
-    <ClCompile>
-      <AdditionalIncludeDirectories>$(IntDir)bricks;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-    </ClCompile>
-  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
@@ -232,6 +227,7 @@
     <ClCompile Include="Src\Pages\MetricsGrid.cpp" />
     <ClCompile Include="Src\Pages\MetricsGrid.cppm" />
     <ClCompile Include="Src\Pages\ThemePage.cpp" />
+    <ClCompile Include="Src\Pages\ThemeProperties.cpp" />
     <ClCompile Include="Src\Pages\ThemePage.cppm" />
     <ClCompile Include="Src\Pages\WithPreview.cppm" />
     <ClCompile Include="Src\Previews\CalloutsPreview.cpp" />
@@ -278,8 +274,8 @@
     <ClCompile Include="Src\Util\Themes_App.CodeOptions.cpp" />
     <ClCompile Include="Src\Util\Themes_App.CodeOptions.cppm" />
     <ClCompile Include="Src\Util\Themes_App.Consts.cppm" />
-    <ClCompile Include="Src\Util\Themes_App.StyleCatalog.cpp" />
-    <ClCompile Include="Src\Util\Themes_App.StyleCatalog.cppm" />
+    <ClCompile Include="Src\Util\Themes_App.Elements.cpp" />
+    <ClCompile Include="Src\Util\Themes_App.Elements.cppm" />
     <ClCompile Include="Src\Util\Themes_App.FloorSlider.cpp" />
     <ClCompile Include="Src\Util\Themes_App.FloorSlider.cppm" />
     <ClCompile Include="Src\Util\Themes_App.HueRuleControl.cppm" />

@@ -4,7 +4,6 @@ import ClaFiApps.ArticleTheme;
 
 import Themes_App.ThemeToCppCode;
 import Themes_App.Consts;
-import Themes_App.StyleCatalog;
 import Themes_App.ThemesBrowser;
 
 import ClaFi.Documents.Folder;
@@ -13,6 +12,7 @@ import ClaFi.App.ApplicationProperties;
 import ClaFi.App.WindowApplication;
 import ClaFi.App.ThemeIcon;
 
+import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
@@ -42,7 +42,11 @@ namespace Themes_App
                 .repository = L"clafi-fw/cpp",
                 .tagPrefix = L"Themes-v"
             },
-            .elements = { editorElements() },
+            .elements = { ElementDeclarations{
+                .owner = L"Themes",
+                .provided = { k_testee, k_bestee },
+                .local = { k_stylePreview }
+            } },
             .defaultTheme = { L"Default", ClaFiApps::articleTheme() },
             .linkScheme = k_themesLinkScheme,
             .linkHandler = [](const Url& url, IForm* source, InputStamp) {

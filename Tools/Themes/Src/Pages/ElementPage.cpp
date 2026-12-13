@@ -261,6 +261,7 @@ namespace Themes_App
     void ElementPage::bind(PageBinding binding)
     {
         m_binding = std::move(binding);
+        m_deleteStyleButton.invalidateState();
         if (m_binding.styles)
         {
             m_names = m_binding.styleNames ? m_binding.styleNames() : SetNames{};

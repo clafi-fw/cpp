@@ -24,7 +24,7 @@ namespace ClaFi::Controls
     {
         Accepted,   // the sink was offered the text and did not refuse it
         Refused,    // the sink was offered the text and would not have it
-        Canceled   // Escape, or nothing edited; the sink was never asked
+        Canceled   // Escape, or an untouched value the target did not ask for
     };
 
     // The text the user is committing, and the sink's answer to it. See Controls
@@ -105,6 +105,8 @@ namespace ClaFi::Controls
         Suggester* suggester{ nullptr };
         // What the covered text is laid out over, or none. The editor lays its own out the same.
         const TextFormat* textFormat{ nullptr };
+        // Offer the initial value even without typing, for example when naming a new item.
+        bool offerUnchanged{ false };
     };
 
     // A text box that can refuse the value typed into it and say why. See Controls
@@ -201,6 +203,7 @@ namespace ClaFi::Controls
         // tidy-up offer running a sink that has already refused.
         bool m_settled{ false };
         bool m_asked{ false };
+        bool m_offerUnchanged{ false };
         // What the list is filled from: the target's own, or one made over the items it named.
         std::unique_ptr<Suggester> m_itemsSuggester{};
         Suggester* m_suggester{ nullptr };
@@ -308,6 +311,8 @@ namespace ClaFi::Controls
         /// up. The default raises AcceptEditEvent; a control that takes the value itself answers
         /// here instead.
         virtual void acceptEditorText(AcceptEditEvent&);
+        // Whether to offer the initial value when the user has made no edits.
+        [[nodiscard]] virtual bool offerUnchangedText() const { return false; }
         /// How far the editor may grow, measured on the **text** rather than on the window. The
         /// default is this control's own text rect width and no limit in height - floor and
         /// ceiling one number - which is what keeps a caption that **wraps** wrapped: the rect the
@@ -430,7 +435,8 @@ namespace ClaFi::Controls
             .readOnly = mode == EditorMode::ReadOnly ? ReadOnly::Yes : ReadOnly::No,
             .typed = typed,
             .suggestions = editorSuggestions(),
-            .textFormat = this->textFormat()
+            .textFormat = this->textFormat(),
+            .offerUnchanged = offerUnchangedText()
         };
         // The call below runs a message loop and returns only once the editor is gone, so a local
         // outlives every read of it.

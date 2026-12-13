@@ -51,6 +51,10 @@ keys that opened the editor already leave behind them, and which undoing every e
 chosen over comparing the text against the one handed in, which would have read a value retyped
 as the same as one never typed. A sink that wants a retyped value to count still gets it.
 
+When adding a required element, Themes supplies a unique initial name. Enter accepts that name
+and Escape drops the pending entry. EditTarget::offerUnchanged lets the editor distinguish those
+two endings for a new item. Existing values keep the default behavior.
+
 ## SuggestionList
 
 Keys reach the list through the ordinary forward chain - the form under the editor forwards to the

@@ -80,6 +80,9 @@
     <ClCompile Include="Src\Pages\ThemePage.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Pages\ThemeProperties.cpp">
+      <Filter>Src\Pages</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Pages\ThemePage.cppm">
       <Filter>Src\Pages</Filter>
     </ClCompile>
@@ -197,10 +200,10 @@
     <ClCompile Include="Src\Util\Themes_App.Consts.cppm">
       <Filter>Src\Util</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Util\Themes_App.StyleCatalog.cpp">
+    <ClCompile Include="Src\Util\Themes_App.Elements.cpp">
       <Filter>Src\Util</Filter>
     </ClCompile>
-    <ClCompile Include="Src\Util\Themes_App.StyleCatalog.cppm">
+    <ClCompile Include="Src\Util\Themes_App.Elements.cppm">
       <Filter>Src\Util</Filter>
     </ClCompile>
     <ClCompile Include="Src\Util\Themes_App.FloorSlider.cpp">

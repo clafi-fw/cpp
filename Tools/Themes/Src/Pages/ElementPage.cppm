@@ -494,9 +494,15 @@ namespace Themes_App
             if (m_binding.onAddChild)
                 m_binding.onAddChild();
         });
+        m_deleteStyleButton.onGetState([this](GetStateEvent& event) {
+            event.state.enabled = static_cast<bool>(m_binding.onDeleteStyle);
+            event.stopPropagation();
+        });
         m_deleteStyleButton.onClick([this](ClickEvent&) {
             if (m_binding.onDeleteStyle)
+            {
                 m_binding.onDeleteStyle();
+            }
         });
         m_standsOnPick.onChange([this](ComboBoxChangeEvent&) {
             standsOnPicked();

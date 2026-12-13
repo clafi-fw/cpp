@@ -684,11 +684,25 @@ other groups that require it.</p>
 Grids needs this style in its default theme. MillScene needs it when the diagnostic window
 brings in Grids. Each style counts once, even when several bricks require it.</p>
 
-<p>In Themes, open <strong>Design</strong> and find <strong>Required styles</strong> under
-<strong>Elements</strong>. Choose <strong>All styles</strong> for the catalog or select an
-application to see the styles its bricks require. Each row names the owner. Select an existing
-style to edit it or choose <strong>Add</strong> to insert a missing style. Changing the selection
-leaves the document intact. Saving the theme and exporting C++ preserve styles outside the list.</p>
+<p>To set the required elements of a theme, open the application's <strong>Information</strong>
+page. Expand <strong>Theme compatibility</strong> and copy the comma-separated line. In Themes,
+open <strong>Properties</strong>, select <strong>Required elements</strong> and click
+<strong>Paste</strong>. Paste adds the names missing from the list.</p>
+
+<p>Every name in the list is required. Use the checkboxes to select one or more names. The
+toolbar and context menu let you add a name, cut or copy the selection, paste names, rename a
+single selection or delete the selected names. Copy and Cut put the names on one comma-separated
+line in list order.</p>
+
+<p><strong>Add</strong> selects a unique name at the end of the list, starting with
+<strong>New element</strong>. Press Enter to keep the name or type a replacement.
+<strong>Rename</strong> edits the selected name in place. Escape cancels the addition or rename.</p>
+
+<p>From a file tile, click <strong>Save</strong> to write the file. From an open theme, close
+Properties to apply the list as one undoable edit, then save the theme. Each missing element starts
+at the root of <strong>Elements</strong>. Existing elements keep their settings and their place in
+the tree. You can move and edit a required element. To rename or delete one, first remove its name
+from the list. Removing or renaming a list entry leaves the original element in the theme.</p>
 
 <p>Every windowed application discovers readable <code>.clafitheme</code> files in a
 <code>Themes</code> folder beside its executable and in a <code>Themes</code> folder inside its
@@ -715,9 +729,8 @@ names stable across releases.</li>
 <p>When a saved theme is unavailable or filtered out, the application uses its default and
 keeps the saved path.</p>
 
-<p>The Themes editor writes its default theme into each new file. A file without a
-<code>Styles</code> list supplies no styles. The editor saves and exports the full document,
-including styles outside its own selection.</p>
+<p>The Themes editor writes its default theme into each new file. It saves and exports the full
+document, including styles outside its own selection.</p>
 
 <p>To edit files from another application's <code>Themes</code> folder, add that folder as a
 document storage in the Themes editor and open the file from that storage.</p>
@@ -728,6 +741,14 @@ module. Add it to the application's build, import it, and call the exported fact
 <code>AppTheme</code> in <code>defaultTheme</code> or <code>additionalThemes</code>.</p>
 
 <h2 id="theming">What a Theme Owns</h2>
+
+<h3 id="theme-properties">Theme properties</h3>
+
+<p><code>AppTheme::properties</code> holds a <code>ThemeProperties</code> value. Its
+<code>requiredElements</code> vector is stored as an array of names in
+<code>Properties/RequiredElements</code> in the theme file. When pasting, the editor trims
+surrounding whitespace and skips empty and repeated names. An empty list protects no elements.
+Applications check compatibility against the styles in the theme and their own element tables.</p>
 
 <h3 id="palette">The palette</h3>
 

@@ -1,7 +1,7 @@
 module Themes_App.StyleStatesPreview;
 
 import Themes_App.Consts;
-import Themes_App.StyleCatalog;
+import Themes_App.Elements;
 
 import ClaFi.Application.ThemesManager_Elements;
 
@@ -103,7 +103,7 @@ namespace Themes_App
             ? std::wstring_view{ style->standsOn } : std::wstring_view{};
         m_background = restingColors(theme, background, mode);
         const ControlMetrics metrics = resolveControlMetrics(theme.styles, name,
-            catalogMetricsRule(name));
+            editorMetricsRule(appContext().elements(), name));
         if (metrics != m_sampleMetrics)
         {
             m_sampleMetrics = metrics;

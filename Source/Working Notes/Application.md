@@ -23,10 +23,13 @@ The public identifier is a token. Each table assigns its own indices.
 Article owns the DoDont control and provides Do and Dont. Article and CodeEditor both depend
 on CodeBlockStyle, so SeeDocs can require CodeBlock without linking the editor controls.
 
-Themes.catalog.txt lists the selections the editor can inspect. The build generates the full
-catalog and one set of declarations per selection. Reading another application's requirements
-does not add its sources or libraries to Themes. The editor uses a local binding to preview
-document styles outside its own table.
+The Information page lists the names from the running application's element table on one
+comma-separated line. In Themes, Paste appends new names to the Required elements list.
+The checkboxes show the StackView selection. The editor saves all names in the list, in order,
+as the Properties/RequiredElements array.
+It creates missing styles at the root and keeps each existing style's base. The editor looks up
+metrics in its own element table. It uses standard metrics and a local preview binding for
+styles outside that table.
 
 ## Static libraries
 

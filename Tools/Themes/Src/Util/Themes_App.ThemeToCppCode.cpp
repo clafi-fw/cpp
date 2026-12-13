@@ -573,6 +573,16 @@ namespace Themes_App
 
     void CppCodeGenerator::build()
     {
+        write(L"theme.properties.requiredElements = {");
+        for (const std::wstring& name : m_theme.properties.requiredElements)
+        {
+            newLine().indent(1ull).write(wideLiteral(name)).write(L",");
+        }
+        if (!m_theme.properties.requiredElements.empty())
+        {
+            newLine();
+        }
+        write(L"}").closeLine();
         paletteMembers();
         floatMember(L"darkModeFloor", m_theme.colors.darkModeFloor);
         colorMember(L"accent", m_theme.colors.accent);

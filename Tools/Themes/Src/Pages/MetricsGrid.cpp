@@ -1,6 +1,6 @@
 module Themes_App.MetricsGrid;
 
-import Themes_App.StyleCatalog;
+import Themes_App.Elements;
 
 import ClaFi.Application.ThemesManager_Elements;
 import ClaFi.Application.ThemesManager_Serializers;
@@ -13,6 +13,7 @@ import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Styles;
+import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;
 import ClaFi.Core.TextEngine.Text;
@@ -59,7 +60,7 @@ namespace Themes_App
     {
         m_styles = &styles;
         m_style = style;
-        m_metricsRule = catalogMetricsRule(style);
+        m_metricsRule = editorMetricsRule(appContext().elements(), style);
         m_singleSize = m_metricsRule == ElementMetricsRule::FixedSquare
             || m_metricsRule == ElementMetricsRule::SquareMinimum;
         m_styleName = std::move(styleName);
