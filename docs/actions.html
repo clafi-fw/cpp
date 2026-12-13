@@ -474,11 +474,14 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
                 <tr><td>-</td><td>A click on the presenter runs the action.</td></tr>
                 <tr><td><code>shortcut()</code></td><td>The key the presenter shows in the tooltip's caption line, and that a menu line prints at its end.</td></tr>
             </table>
-            <div class="info"><strong>A tooltip has a caption and a body.</strong> The caption and the key
-            appear in one bold line above the body, and the <code>TooltipText</code> is the body below it. The
-            presenter states the caption and the key: a button states its own caption and the key that runs
-            it, and a menu line states neither because the line prints both. A tooltip appears when either
-            part is present; a button that draws its caption and has no key and no body shows none.</div>
+            <div class="info"><strong>A tooltip has a caption and a body.</strong> A button shows its
+            caption and shortcut in bold above the body. A menu line displays both in the menu
+            itself. Either part of a tooltip can appear on its own.</div>
+            <p>The presenter's own tooltip body takes precedence over the action's
+            <code>TooltipText</code>. If both are empty, the action receives the presenter's
+            <code>AdjustTooltipEvent</code>. It can supply a body in <code>event.text</code> or
+            a caption alone in <code>event.header.caption</code>.
+            Call <code>invalidateState()</code> when the answer changes to refresh a visible tooltip.</p>
             <div class="info"><strong>A control's own text takes precedence.</strong> The action
             supplies text only to a presenter that has none. A presenter that sets its own text keeps it. The
             decision is made when the two attach: a control given the action as a property attaches once its own
@@ -491,7 +494,7 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             <table>
                 <tr><th>Role</th><th>What the presenter does</th></tr>
                 <tr><td><code>Button</code></td><td>Delivers the click, and shows only the command's face: the icon, and the name where the control has no text of its own. Its tooltip states the caption and the key over the body.</td></tr>
-                <tr><td><code>Line</code></td><td>Delivers the click, and writes the name and the key itself - a menu line. Its tooltip carries a stated <code>TooltipText</code> as the body and no caption, since the line already shows both.</td></tr>
+                <tr><td><code>Line</code></td><td>Delivers the click and displays the command name and shortcut. It adds neither to the tooltip.</td></tr>
                 <tr><td><code>Display</code></td><td>Shows the command without delivering it. A split button's face uses this role: its press belongs to the button that routes it.</td></tr>
                 <tr><td><code>Opener</code></td><td>Writes the name itself and opens the command's own list instead of delivering the command - the line a menu shows for a command holding commands, see <a href="#holding">below</a>. Its tooltip is that of a Line.</td></tr>
             </table>
@@ -680,10 +683,12 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             than the command keeps the key.</strong> A text box with nothing selected deletes forward, by a
             character or by a word, so it handles that key itself. The action removes the selection; its menu
             item and its toolbar button run the command.</div>
-            <div class="info"><strong>Undo and redo state only the direction.</strong> What one step is, and how
-            many steps there are, belong to the subject: a text box keeps its own history and reports whether there
-            is anything to undo or redo. A control that keeps no history claims neither action, so the keys fall
-            through to whatever does.</div>
+            <div class="info"><strong>Undo and Redo show the next step after the command name.</strong>
+            A button's tooltip reads, for example, <strong>Undo Type Alpha (Ctrl+Z)</strong>.
+            The control that claims the command supplies its <code>IEditHistory</code> through
+            <code>GetEditHistoryEvent</code>. The step matches the first item in the
+            <code>HistoryButton</code> list. A control without a history leaves both commands for
+            another control to claim.</div>
             <p>They are ordinary objects. Translate them, give them icons, or clear their shortcuts by writing to
             them:</p>
 <pre><span class="tp">StdActions</span>::copy.<span class="fn">text</span>().<span class="fn">clear</span>();

@@ -386,7 +386,11 @@ namespace ClaFi::Controls
         if (showsCaption() && shortcut.empty() && event.text.empty())
             return;
 
-        event.header.caption = text();
+        // A handler can supply the whole caption for a tooltip without a body.
+        if (event.header.caption.empty() || !event.text.empty())
+        {
+            event.header.caption = text();
+        }
         event.header.shortcut = shortcut;
     }
 

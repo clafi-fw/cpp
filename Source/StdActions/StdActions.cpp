@@ -12,7 +12,9 @@ import ClaFi.Icons.UndoIcon;
 import ClaFi.Icons.WipeIcon;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.Foundation.EditHistory;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 
 namespace ClaFi::StdActions
@@ -63,18 +65,64 @@ namespace ClaFi::StdActions
         Text{ L"Clear" },
         Action::OnDrawIcon{ Icons::WipeIcon::draw }
     };
-    // Which direction to travel along the subject's own history, and no more than that: what a
-    // step is, and how many of them there are, belongs to whatever kept it.
+
+    namespace
+    {
+        void writeHistoryTooltip(const Action& action, AdjustTooltipEvent& event)
+        {
+            if (!event.header.caption.empty() || !event.control.enabled())
+            {
+                return;
+            }
+
+            // The subject lookup takes the same mutable presenter as a click.
+            Control& presenter = const_cast<Control&>(event.control);
+            const Control* subject = action.subject(presenter.form(), &presenter);
+            if (!subject)
+            {
+                return;
+            }
+
+            GetEditHistoryEvent request{};
+            subject->emitEvent(request);
+            const IEditHistory* history = request.history;
+            if (!history)
+            {
+                return;
+            }
+
+            Text step{};
+            if (&action == &undo && history->undoDepth() != 0)
+            {
+                history->writeUndoStep(0, step);
+            }
+            else if (&action == &redo && history->redoDepth() != 0)
+            {
+                history->writeRedoStep(0, step);
+            }
+            if (!step.empty())
+            {
+                event.header.caption << action.text() << L" " << step;
+            }
+        }
+    }
+
     Action undo{
         Text{ L"Undo" },
         Shortcut{ L'Z', { .ctrl = true } },
-        Action::OnDrawIcon{ Icons::UndoIcon::draw }
+        Action::OnDrawIcon{ Icons::UndoIcon::draw },
+        OnEvent{ [](AdjustTooltipEvent& event) {
+            writeHistoryTooltip(undo, event);
+        } }
     };
     Action redo{
         Text{ L"Redo" },
         Shortcut{ L'Y', { .ctrl = true } },
         Shortcut{ L'Z', { .shift = true, .ctrl = true } },
-        Action::OnDrawIcon{ Icons::RedoIcon::draw }
+        Action::OnDrawIcon{ Icons::RedoIcon::draw },
+        OnEvent{ [](AdjustTooltipEvent& event) {
+            writeHistoryTooltip(redo, event);
+        } }
     };
 
     Action save{

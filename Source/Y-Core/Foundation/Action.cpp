@@ -131,12 +131,17 @@ namespace ClaFi
         // Whatever the presenter said of itself wins: an action supplies the body for a presenter
         // with none, and one that spells its own is stating an exception.
         if (!event.text.empty())
+        {
             return;
-
-        // **The body alone.** The caption and the key stand over it, stated by the presenter for
-        // the role it takes: a button writes both into the header, and a Line writes them into its
-        // own text and leaves the body to the action - see Control-Foundation#action-tooltip.
-        event.text << m_tooltipText;
+        }
+        if (m_tooltipText.empty())
+        {
+            emitEvent(event);
+        }
+        else
+        {
+            event.text << m_tooltipText;
+        }
     }
 
     Shortcut Action::shortcut() const
@@ -265,8 +270,15 @@ namespace ClaFi
 
     void Action::invalidateState()
     {
+        const bool dynamicTooltip = hasEventListeners<AdjustTooltipEvent>();
         for (const Attachment& attachment : m_attachments)
+        {
             attachment.control->invalidateState();
+            if (dynamicTooltip)
+            {
+                attachment.control->invalidateTooltip();
+            }
+        }
     }
 
     void Action::invalidate() const
