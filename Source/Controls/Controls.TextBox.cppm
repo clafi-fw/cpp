@@ -229,6 +229,8 @@ namespace ClaFi::Controls
         void setTypingStyle(const TextLayer&, const Text& what);
         // Where Home takes a caret with Ctrl up: the start of the row it stands on.
         [[nodiscard]] virtual std::size_t rowHome(CaretHit) const;
+        // A field may refuse a paste before it changes the selection or the history. See Controls
+        [[nodiscard]] virtual bool acceptPaste(const Text&) { return true; }
         // A paste has gone in over that range of the text, as one edit of its own.
         virtual void textPasted(const TextRange&) {}
     private:
@@ -437,7 +439,7 @@ namespace ClaFi::Controls
             if (plain.has_value())
                 pasted = Text{ plain.value() };
         }
-        if (!pasted.has_value() || m_readOnly == ReadOnly::Yes)
+        if (!pasted.has_value() || m_readOnly == ReadOnly::Yes || !acceptPaste(*pasted))
             return;
 
         const std::size_t start = std::min(ensureCaret().start, text().plainText().size());

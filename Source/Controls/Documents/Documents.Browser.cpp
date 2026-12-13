@@ -24,6 +24,7 @@ import ClaFi.Controls.MessageDialog;
 import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.RadioButton;
+import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TabbedBox;
 import ClaFi.Controls.TabStrip;
@@ -82,8 +83,7 @@ namespace ClaFi::Documents
         void addFileProperty(StackPanel& page, const std::wstring_view caption, Text value)
         {
             constexpr float k_captionWidth = 72.0f;
-            constexpr float k_maxValueWidth = 360.0f;
-            Panel& row = page.add<Panel>(Spacing{ 8.0f });
+            Panel& row = page.add<Panel>(Spacing{ 8.0f }, VerticalAlign::Top);
             row.createLeftBar<Label>(
                 Text{ caption },
                 TextFormat{ InkGrade::Muted },
@@ -94,7 +94,6 @@ namespace ClaFi::Documents
             row.createBody<LabelWithTextLayout>(
                 value.firstLink() ? ClickTarget::Self : ClickTarget::Parent,
                 std::move(value),
-                MaxSize{ k_maxValueWidth, k_maxFloat },
                 WordWrap::Yes
             );
         }
@@ -170,6 +169,12 @@ namespace ClaFi::Documents
             Panel& m_fields;
             StackPanel& m_answers;
             Button& m_acceptButton;
+        };
+
+        class DocumentPropertiesDialog final : public PropertiesDialog
+        {
+        public:
+            DocumentPropertiesDialog(Control& owner, std::wstring_view title, bool readOnly);
         };
 
         class StoragePropertiesDialog final : public PropertiesDialog
@@ -275,6 +280,18 @@ namespace ClaFi::Documents
                     } });
             }
             m_acceptButton.makeCurrentItem();
+        }
+
+        DocumentPropertiesDialog::DocumentPropertiesDialog(Control& owner,
+            const std::wstring_view title, const bool readOnly)
+            :
+            PropertiesDialog{ owner, title, readOnly }
+        {
+            setPreferredSize({ 524.0f, 380.0f });
+            setMinSize({ 400.0f, 220.0f });
+            setUserResizable(true);
+            fields().setPadding(0.0f);
+            fields().setRadius(0.0f);
         }
 
         StoragePropertiesDialog::StoragePropertiesDialog(Control& owner,
@@ -628,9 +645,10 @@ namespace ClaFi::Documents
 
     DocumentPropertiesPanel::DocumentPropertiesPanel(const CreateParams& params)
         :
-        TabbedBox{ params, TabsOrientation::HorizontalTop, MinSize{ 400.0f, 0.0f } },
-        m_generalPage{ pageControl().add<StackPanel>(
+        TabbedBox{ params, TabsOrientation::HorizontalTop },
+        m_generalPage{ pageControl().add<ScrollBox>(ScrollBars::Auto).createBody<StackPanel>(
             Orientation::Vertical,
+            VerticalAlign::Top,
             Padding{ 12.0f },
             Spacing{ 8.0f }
         ) }
@@ -638,7 +656,7 @@ namespace ClaFi::Documents
         pageControl().setRadius(0.0f);
         pageControl().setBorder(Thickness::None);
         pageControl().setPageSizing(PageSizing::WidestPage);
-        strip().addTab(L"General", Page{ m_generalPage }).select();
+        strip().addTab(L"General", Page{ m_generalPage.parentAs<ScrollBox>() }).select();
     }
 
     bool DocumentPropertiesPanel::readProperties(const DocumentPropertiesTarget&, Control&)
@@ -899,9 +917,7 @@ namespace ClaFi::Documents
             ? target.page->pageData().name : target.file.filename().wstring();
         const std::wstring title = std::format(L"{} - {} properties", fileName,
             capitalized(target.storage.kind().noun));
-        PropertiesDialog dialog{ owner, title, readOnly };
-        dialog.fields().setPadding(0.0f);
-        dialog.fields().setRadius(0.0f);
+        DocumentPropertiesDialog dialog{ owner, title, readOnly };
         DocumentPropertiesPanel& panel = createDocumentPropertiesPanel(dialog.fields());
         addFileProperties(panel.generalPage(), target, fileName);
         if (!panel.readProperties(target, owner))

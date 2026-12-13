@@ -130,6 +130,15 @@ namespace PascalScripts_App
             std::vector<TitleLine> m_lines{};
         };
 
+        class TitleInput : public PromptBox
+        {
+        public:
+            TitleInput(const CreateParams&, bool readOnly, const TooltipText& help);
+        protected:
+            void charPress(CharPressEvent&) override;
+            [[nodiscard]] bool acceptPaste(const Text&) override;
+        };
+
         class TitlePicker : public Panel
         {
         public:
@@ -162,18 +171,41 @@ namespace PascalScripts_App
             std::vector<std::wstring> m_values{};
         };
 
+        TitleInput::TitleInput(const CreateParams& params, const bool readOnly,
+            const TooltipText& help)
+            :
+            PromptBox{
+                params, Padding{ 6.0f, 4.0f }, WordWrap::No,
+                readOnly ? ReadOnly::Yes : ReadOnly::No, help
+            }
+        {
+        }
+
+        void TitleInput::charPress(CharPressEvent& event)
+        {
+            if (event.character() != Keys::Return)
+            {
+                PromptBox::charPress(event);
+            }
+        }
+
+        bool TitleInput::acceptPaste(const Text& value)
+        {
+            if (value.plainText().find_first_of(L"\r\n") == std::wstring::npos)
+            {
+                return true;
+            }
+            setRefusal(L"Enter the value on one line.");
+            showRefusal();
+            return false;
+        }
+
         TitlePicker::TitlePicker(const CreateParams& params, const Syntax::TitleKey& key,
             const bool readOnly, const TooltipText& help)
             :
-            Panel{
-                params, Elements::Section, Border{ Thickness::Thin }, Spacing{ 0.0f },
-                MinSize{ 280.0f, 0.0f }, MaxSize{ 360.0f, k_maxFloat }
-            },
+            Panel{ params, Elements::Section, Border{ Thickness::Thin }, Spacing{ 0.0f } },
             m_key{ key },
-            m_box{ createBody<PromptBox>(
-                Padding{ 6.0f, 4.0f }, WordWrap::Yes,
-                readOnly ? ReadOnly::Yes : ReadOnly::No, help
-            ) },
+            m_box{ createBody<ScrollBox>(ScrollBars::None).createBody<TitleInput>(readOnly, help) },
             m_button{ createRightBar<ToolButton>(
                 FixedSize{ 22.0f }, VerticalAlign::Center,
                 ButtonViewMode::IconOnly, IconSize{ 10.0f },
@@ -345,9 +377,7 @@ namespace PascalScripts_App
             DocumentPropertiesPanel{ params },
             m_block{ block },
             m_tabs{ std::move(tabs) },
-            m_scroll{ pageControl().add<ScrollBox>(
-                ScrollBars::Vertical, MaxSize{ k_maxFloat, 400.0f }
-            ) },
+            m_scroll{ pageControl().add<ScrollBox>(ScrollBars::Vertical) },
             m_fields{ m_scroll.createBody<StackPanel>(
                 Orientation::Vertical, VerticalAlign::Top, Padding{ 12.0f }, Spacing{ 8.0f }
             ) },
@@ -435,11 +465,9 @@ namespace PascalScripts_App
                 m_entries.push_back({ key, picker.box() });
                 return;
             }
-            PromptBox& box = row.createBody<PromptBox>(
-                Elements::Section, Border{ Thickness::Thin }, Padding{ 6.0f, 4.0f },
-                MinSize{ 280.0f, 0.0f }, MaxSize{ 360.0f, k_maxFloat },
-                WordWrap::Yes, readOnly ? ReadOnly::Yes : ReadOnly::No, help
-            );
+            PromptBox& box = row.createBody<ScrollBox>(
+                Elements::Section, Border{ Thickness::Thin }, ScrollBars::None
+            ).createBody<TitleInput>(readOnly, help);
             m_entries.push_back({ key, box });
         }
 
