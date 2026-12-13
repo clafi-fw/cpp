@@ -92,6 +92,7 @@ namespace ClaFi::Documents
                 VerticalAlign::Top
             );
             row.createBody<LabelWithTextLayout>(
+                value.firstLink() ? ClickTarget::Self : ClickTarget::Parent,
                 std::move(value),
                 MaxSize{ k_maxValueWidth, k_maxFloat },
                 WordWrap::Yes
