@@ -462,7 +462,7 @@ namespace ClaFi
             { return target.boundsInForm(); }
         [[nodiscard]] virtual bool keepsPopupOpenForClick(const Control&) const { return false; }
         // Whether the owner can dismiss this popup on an outside press or a focus change.
-        void setDismissOnOutsideClick(bool value) { m_dismissOnOutsideClick = value; }
+        [[nodiscard]] virtual bool dismissOnOutsideClick() const { return true; }
         void rememberPlacementTarget();
         // Whether the user may size this window and drag it by its title while it is still sized
         // by its content. See Control-Foundation
@@ -638,7 +638,6 @@ namespace ClaFi
         // keeps the window around its content, and the first frame gesture fixes both the size and
         // the place. See setUserResizable.
         bool m_userResizable{};
-        bool m_dismissOnOutsideClick{ true };
         // The form follows the control it was placed on until the user moves or sizes it.
         bool m_followsTarget{ true };
         // **The popup this form is holding through a frame gesture.** The system's move or size

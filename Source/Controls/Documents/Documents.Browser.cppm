@@ -55,6 +55,7 @@ namespace ClaFi::Documents
     public:
         [[nodiscard]] StackPanel& generalPage() { return m_generalPage; }
         [[nodiscard]] virtual bool readProperties(const DocumentPropertiesTarget&, Control& owner);
+        [[nodiscard]] virtual bool hasUnsavedEdits() const { return false; }
         [[nodiscard]] virtual bool writeProperties(const DocumentPropertiesTarget&,
             Control& acceptButton);
     private:

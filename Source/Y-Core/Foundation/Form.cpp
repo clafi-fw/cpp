@@ -562,7 +562,7 @@ namespace ClaFi
             return;
 
         // An explicit close request still reaches readyToClose even when outside clicks do not.
-        if (!m_activePopup->m_dismissOnOutsideClick || !m_activePopup->readyToClose())
+        if (!m_activePopup->dismissOnOutsideClick() || !m_activePopup->readyToClose())
         {
             return;
         }

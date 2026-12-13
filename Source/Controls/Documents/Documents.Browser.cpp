@@ -172,18 +172,16 @@ namespace ClaFi::Documents
             Button& m_acceptButton;
         };
 
-        enum class DocumentPropertiesMode
-        {
-            File,
-            ReadOnlyFile,
-            Editor
-        };
-
         class DocumentPropertiesDialog final : public PropertiesDialog
         {
         public:
-            DocumentPropertiesDialog(Control& owner, std::wstring_view title,
-                DocumentPropertiesMode);
+            DocumentPropertiesDialog(Control& owner, std::wstring_view title, bool closeOnly);
+        public:
+            void saveOnAccept(DocumentPropertiesPanel& panel, const DocumentPropertiesTarget&);
+        protected:
+            [[nodiscard]] bool dismissOnOutsideClick() const override;
+        private:
+            const DocumentPropertiesPanel* m_filePanel{};
         };
 
         class StoragePropertiesDialog final : public PropertiesDialog
@@ -281,27 +279,54 @@ namespace ClaFi::Documents
                 MaxSize{ 480.0f, k_maxFloat },
                 Padding{ 8.0f, 0.0f }
             );
-            if (!closeOnly)
-            {
-                m_answers.add<Button>(L"Cancel", HorizontalTextAnchor::Center,
-                    OnClick{ [](ClickEvent& event) {
-                        event.closeForm();
-                    } });
-            }
+            Button& dismiss = closeOnly ? m_acceptButton
+                : m_answers.add<Button>(L"Cancel", HorizontalTextAnchor::Center);
+            dismiss.onClick([](ClickEvent& event) {
+                event.closeForm();
+            });
             m_acceptButton.makeCurrentItem();
         }
 
         DocumentPropertiesDialog::DocumentPropertiesDialog(Control& owner,
-            const std::wstring_view title, const DocumentPropertiesMode mode)
+            const std::wstring_view title, const bool closeOnly)
             :
-            PropertiesDialog{ owner, title, L"Save", mode != DocumentPropertiesMode::File }
+            PropertiesDialog{ owner, title, L"Save", closeOnly }
         {
-            setDismissOnOutsideClick(mode == DocumentPropertiesMode::Editor);
             setPreferredSize({ 524.0f, 380.0f });
             setMinSize({ 400.0f, 220.0f });
             setUserResizable(true);
             fields().setPadding(0.0f);
             fields().setRadius(0.0f);
+        }
+
+        void DocumentPropertiesDialog::saveOnAccept(DocumentPropertiesPanel& panel,
+            const DocumentPropertiesTarget& target)
+        {
+            m_filePanel = &panel;
+            acceptButton().onClick([&target, &panel](ClickEvent& event) {
+                Control& button = *event.control;
+                std::error_code error;
+                if (!target.storage.canWriteFile(target.file, error))
+                {
+                    const Text file = button.appContext().fileLink(target.file);
+                    Text message{ L"Could not save properties for ", file, L"." };
+                    if (error)
+                    {
+                        message << L" " << errorDescription(error);
+                    }
+                    ContextMessage::show(button, std::move(message));
+                    return;
+                }
+                if (panel.writeProperties(target, button))
+                {
+                    event.closeForm();
+                }
+            });
+        }
+
+        bool DocumentPropertiesDialog::dismissOnOutsideClick() const
+        {
+            return !m_filePanel || !m_filePanel->hasUnsavedEdits();
         }
 
         StoragePropertiesDialog::StoragePropertiesDialog(Control& owner,
@@ -922,44 +947,22 @@ namespace ClaFi::Documents
     void DocumentsBrowserBase::showDocumentProperties(Control& owner,
         const DocumentPropertiesTarget target)
     {
-        const DocumentPropertiesMode mode = target.page ? DocumentPropertiesMode::Editor
-            : target.storage.canWriteFile(target.file) ? DocumentPropertiesMode::File
-            : DocumentPropertiesMode::ReadOnlyFile;
+        const bool closeOnly = target.page || !target.storage.canWriteFile(target.file);
         const std::wstring fileName = target.file.empty() && target.page
             ? target.page->pageData().name : target.file.filename().wstring();
         const std::wstring title = std::format(L"{} - {} properties", fileName,
             capitalized(target.storage.kind().noun));
-        DocumentPropertiesDialog dialog{ owner, title, mode };
+        DocumentPropertiesDialog dialog{ owner, title, closeOnly };
         DocumentPropertiesPanel& panel = createDocumentPropertiesPanel(dialog.fields());
         addFileProperties(panel.generalPage(), target, fileName);
         if (!panel.readProperties(target, owner))
         {
             return;
         }
-        dialog.acceptButton().onClick([&target, &panel, mode](ClickEvent& event) {
-            if (mode != DocumentPropertiesMode::File)
-            {
-                event.closeForm();
-                return;
-            }
-            Control& button = *event.control;
-            std::error_code error;
-            if (!target.storage.canWriteFile(target.file, error))
-            {
-                const Text file = button.appContext().fileLink(target.file);
-                Text message{ L"Could not save properties for ", file, L"." };
-                if (error)
-                {
-                    message << L" " << errorDescription(error);
-                }
-                ContextMessage::show(button, std::move(message));
-                return;
-            }
-            if (panel.writeProperties(target, button))
-            {
-                event.closeForm();
-            }
-        });
+        if (!closeOnly)
+        {
+            dialog.saveOnAccept(panel, target);
+        }
         dialog.execute();
     }
 

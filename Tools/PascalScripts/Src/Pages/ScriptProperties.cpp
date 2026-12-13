@@ -110,6 +110,7 @@ namespace PascalScripts_App
         public:
             [[nodiscard]] bool readProperties(const DocumentPropertiesTarget&,
                 Control& owner) override;
+            [[nodiscard]] bool hasUnsavedEdits() const override;
             [[nodiscard]] bool writeProperties(const DocumentPropertiesTarget&,
                 Control& acceptButton) override;
         private:
@@ -424,6 +425,13 @@ namespace PascalScripts_App
                 }
             }
             return true;
+        }
+
+        bool ScriptPropertiesPanel::hasUnsavedEdits() const
+        {
+            return std::ranges::any_of(m_entries, [](const TitleField& field) {
+                return trimmed(field.box.text().plainText()) != field.original.value_or(L"");
+            });
         }
 
         bool ScriptPropertiesPanel::writeProperties(const DocumentPropertiesTarget& target,

@@ -367,7 +367,7 @@ The title includes the filename and extension. Drag an edge to resize the window
 opens, it requests the same size, regardless of the document or the length of its fields.
 On the browser home page, Properties opens the current storage's settings.</p>
 <p>From the file list, Save writes the changes to the file. Cancel discards them.
-Clicking outside the window leaves it open with the changes in place.</p>
+Clicking outside closes the window only when it has no unsaved changes.</p>
 <p>From the editor, changes apply immediately to the open document and can be undone there.
 Close leaves those edits in the document. Use the editor's Save command to write the file.</p>
 <p>The General tab shows links to the file and its folder, the storage name, the file size in
@@ -381,13 +381,17 @@ Use <code>generalPage()</code> to append controls in <code>readProperties</code>
 To add a tab, create its page and associate it with a tab in the strip.</p>
 <pre><code>Panel&amp; details = pageControl().add&lt;Panel&gt;();
 strip().addTab(L"Details", Page{ details });</code></pre>
-<p>Both panel methods receive a <code>DocumentPropertiesTarget</code>. Its <code>storage</code>
+<p><code>readProperties</code> and <code>writeProperties</code> receive a
+<code>DocumentPropertiesTarget</code>. Its <code>storage</code>
 and <code>file</code> identify the document. From the editor, <code>page</code> points to the
 open <code>DocumentPage</code>. Use <code>page-&gt;documentNode()</code> to include unsaved edits.
 From a tile, <code>page</code> is null. Use the target only while the window is open.</p>
 <ul>
     <li>Override <code>readProperties</code> to fill the controls before the window opens.
     Return <code>false</code> to cancel opening. Use <code>owner</code> for a read error.</li>
+    <li>For editable file properties, override <code>hasUnsavedEdits</code> to return
+    <code>true</code> while the values differ from those loaded by <code>readProperties</code>.
+    The default is <code>false</code>.</li>
     <li>For a file tile, override <code>writeProperties</code> to validate and write the values
     on Save. Return <code>false</code> to keep the window open. Use <code>acceptButton</code>
     to report a write error.</li>
