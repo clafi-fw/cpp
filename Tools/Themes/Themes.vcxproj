@@ -216,6 +216,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Src\Pages\DesignPage.cpp" />
+    <ClCompile Include="..\Shared\BasesTree.cppm" />
+    <ClCompile Include="..\Shared\BasesTree.cpp" />
     <ClCompile Include="..\..\Showcase\Shared\ArticleTheme.cppm" />
     <ClCompile Include="..\..\Showcase\Shared\ArticleTheme.cpp" />
     <ClCompile Include="..\..\Showcase\Shared\StarterTheme.cppm" />

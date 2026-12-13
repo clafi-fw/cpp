@@ -1,9 +1,4 @@
-module SeeDocs_App.Ui.BasesTree;
-
-import SeeDocs_App.Ui.Icons;
-import SeeDocs_App.Ui.PageText;
-import SeeDocs_App.Pages;
-import SeeDocs_App.Surface;
+module ClaFiApps.BasesTree;
 
 import ClaFi.Controls.Base.Container;
 import ClaFi.Controls.Base.DropdownControlBase;
@@ -18,20 +13,20 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
-namespace SeeDocs_App::Ui
+namespace ClaFiApps
 {
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
     namespace
     {
-        // What a base's list says while no type the surface has stands on the base.
         constexpr std::wstring_view k_noDerived = L"No derived types";
         // After a crumb whose bases are left out.
         constexpr std::wstring_view k_ellipsis = L"\u2026";
@@ -40,17 +35,6 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] Text ellipsisText(const StyleSheet& styles)
         {
             return Text{ styles, ColoredText{ InkGrade::Muted, k_ellipsis } };
-        }
-
-        // The page a crumb names: the link its words carry; empty for a base with no page.
-        [[nodiscard]] std::wstring_view targetOf(const BaseNode& node)
-        {
-            for (const Run& run : node.text)
-            {
-                if (!run.link.empty())
-                    return run.link;
-            }
-            return {};
         }
 
         // A line's center where a stroke that wide covers whole pixels.
@@ -69,31 +53,21 @@ namespace SeeDocs_App::Ui
         }
     }
 
-    // BaseLinkEvent
-
-    BaseLinkEvent::BaseLinkEvent(std::wstring linkTarget)
-        :
-        ::ClaFi::Event{},
-        target{ std::move(linkTarget) }
-    {
-    }
-
     // BaseLinkContextPopupEvent
 
-    BaseLinkContextPopupEvent::BaseLinkContextPopupEvent(Control& owner, std::wstring_view linkTarget,
-        ContextPopupEvent& request)
+    BaseLinkContextPopupEvent::BaseLinkContextPopupEvent(Control& owner,
+        const std::wstring_view linkTarget, ContextPopupEvent& request)
         :
         ::ClaFi::Event{},
         crumb{ owner },
-        target{ std::move(linkTarget) },
+        target{ linkTarget },
         popup{ request }
     {
     }
 
     // BaseCrumb
 
-    BaseCrumb::BaseCrumb(const CreateParams& params, const BaseNode& node,
-        const StyleSheet& styles, const std::optional<Color> nameColor)
+    BaseCrumb::BaseCrumb(const CreateParams& params, const BaseNode& node)
         :
         DropdownControlBase{
             params,
@@ -103,17 +77,11 @@ namespace SeeDocs_App::Ui
             SecondaryPartPlacement::Left,
             Elements::Button,
             ShowSelectionOnSurface::Yes,
-            //Padding{ 4.0f },
-            // The bar narrows its crumbs itself, so only the height is held: a button's.
             MinSize{ 0.0f, params.styleMetrics(params.indices().button).minSize.y },
-            // One line, cut short where the bar narrows it.
             WordWrap::No,
-            // Level with the middle of the run it stands in, a column of bases beside it included.
             VerticalAlign::Center
         },
-        m_node{ node },
-        m_styles{ styles },
-        m_nameColor{ nameColor }
+        m_node{ node }
     {
     }
 
@@ -126,43 +94,31 @@ namespace SeeDocs_App::Ui
 
     void BaseCrumb::adjustMainText(AdjustTextEvent& event) const
     {
-        Text spelling{ m_styles };
-        if (m_nameColor)
-            writeRuns(spelling, m_node.text, *m_nameColor);
-        else
-            writeRuns(spelling, m_node.text);
-        event.text = spelling;
+        event.text = m_node.text;
     }
 
-    // The types standing directly on the base, the one the way up came through marked and entered
-    // on, so the keys start from where the bar is - as a path crumb's list marks the page the path
-    // goes on to.
     void BaseCrumb::showDropdown(Control& initiator)
     {
         Menu menu{ initiator };
         menu.setPlaceHolderText(Text{ k_noDerived });
-        for (const Type* type : m_node.derived)
+        for (const DerivedType& type : m_node.derived)
         {
-            const RowIcon icon = rowIconOf(*type);
             MenuItem& line = menu.add(
-                Text{ type->name },
-                OnDrawIcon{ [icon](DrawIconEvent& event) {
-                    drawRowIcon(event, icon);
-                } },
-                OnClick{ [this, type](ClickEvent&) {
-                    BaseLinkEvent linkEvent{ typeLink(*type) };
+                Text{ type.name },
+                OnDrawIcon{ type.drawIcon },
+                OnClick{ [this, target = type.target](ClickEvent& event) {
+                    LinkClickEvent linkEvent{ *this, target, event.stamp };
                     emitEvent(linkEvent);
                 } }
             );
-            if (type != m_node.from)
+            if (!type.current)
                 continue;
             line.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
             line.onGetState([](GetStateEvent& event) {
                 event.state.selected = true;
             });
             line.makeCurrentItem();
-            // Once the list has its window: the pass that measures it has no scroll range to spend
-            // a scroll on - see BreadCrumbBarItem::showDropdown.
+            // The scroll range is available after the menu has its window.
             menu.onAligned([&line, scrolled = false](FormAlignedEvent&) mutable {
                 if (scrolled)
                     return;
@@ -170,26 +126,17 @@ namespace SeeDocs_App::Ui
                 line.scrollIntoView();
             });
         }
-        // The list hangs from the mark that drops it, ending where the mark does - a path crumb's
-        // list mirrored.
         menu.executeUnder(*secondaryPart(), FormPlacement::BottomRight);
     }
 
-    void BaseCrumb::adjustPaint(AdjustPaintEvent& event)
-    {
-        DropdownControlBase::adjustPaint(event);
-    }
-
-    // A click on the crumb's face opens the page of the base it names. A click on the strip is a
-    // nested one, and the base drops the list from it.
     void BaseCrumb::click(ClickEvent& event)
     {
         DropdownControlBase::click(event);
-        const std::wstring_view target = targetOf(m_node);
-        if (target.empty())
-            return;
-        BaseLinkEvent linkEvent{ std::wstring{ target } };
-        emitEvent(linkEvent);
+        if (const std::optional<std::wstring_view> target = m_node.text.firstLink())
+        {
+            LinkClickEvent linkEvent{ *this, std::wstring{ *target }, event.stamp };
+            emitEvent(linkEvent);
+        }
     }
 
     DropdownMarkTurn BaseCrumb::dropdownMarkTurn() const
@@ -200,26 +147,25 @@ namespace SeeDocs_App::Ui
 
     // BasesTree
 
-    void BasesTree::setBases(const BaseNodes& value, const StyleSheet& styles)
+    void BasesTree::setBases(BaseNodes bases, const StyleSheet& styles)
     {
         clear();
-        m_bases = value;
+        m_bases = std::move(bases);
         m_styles = &styles;
         addCrumbs(m_bases, nullptr);
     }
 
     void BasesTree::clear()
     {
-        m_bases = {};
         m_crumbsMap.clear();
         m_parentCrumbs.clear();
         m_links.clear();
         m_branches.clear();
         m_trunks.clear();
         m_ellipses.clear();
-        m_colorCodes.clear();
         while (!controls().empty())
             controls().back()->deleteSelf();
+        m_bases.clear();
     }
 
     ScaledSize BasesTree::calculateContent(AlignEvent& event)
@@ -330,7 +276,8 @@ namespace SeeDocs_App::Ui
         Placing placing = {
             .wallX = wallX,
             .spacing = event.scaledSpacing(),
-            .ellipsisSize = measureText(event, { k_maxFloat, k_maxFloat }, ellipsisText(*m_styles)),
+            .ellipsisSize = measureText(event, { k_maxFloat, k_maxFloat },
+                ellipsisText(*m_styles)),
         };
         for (const CrumbsMap::value_type& entry : m_crumbsMap)
             placing.rowHeight = std::max(placing.rowHeight, entry.second->scaledHeight());
@@ -338,6 +285,8 @@ namespace SeeDocs_App::Ui
         // Every crumb wears the same strip, so one says where a base stacked under a crumb starts.
         const BaseCrumb& firstCrumb = crumbOf(m_bases.front());
         placing.indent = firstCrumb.markCenterX(event.formContext()) + placing.spacing.x;
+        // Leave the dropdown mark and enough of the face to follow the link.
+        placing.minCrumbWidth = 2.0f * placing.indent;
         placing.clearance = placing.spacing.x / 2.0f;
         m_cornerRadius = placing.spacing.x / 2.0f;
         placeDirectBases(event, placing);
@@ -347,23 +296,21 @@ namespace SeeDocs_App::Ui
         };
     }
 
-    // The direct bases hang from the title's icon: their trunk runs under its center, in the
-    // padding the head gives the tree, from the tree's top edge.
     void BasesTree::placeDirectBases(AlignEvent& event, Placing& placing)
     {
-        const float trunkX = event.scale(k_titleIconSize / 2.0f) - event.scaledPadding().x;
-        const float topY = -event.scaledPadding().y;
+        const float trunkX = event.scale(m_titleIconSize / 2.0f);
+        const float x = trunkX + placing.spacing.x;
         Lines stubs;
         int previousRow = -1;
         for (const BaseNode& node : m_bases)
         {
-            const int row = freeRow(placing, crumbRoom(placing, node), 0.0f, trunkX, previousRow);
-            put(placing, node, row, 0.0f);
-            addStub(placing, stubs, trunkX, row, 0.0f);
+            const int row = freeRow(placing, crumbRoom(placing, node), x, trunkX, previousRow);
+            put(placing, node, row, x);
+            addStub(placing, stubs, trunkX, row, x);
             previousRow = row;
             placeBases(event, placing, node);
         }
-        addTrunk(placing, stubs, trunkX, topY, 0, previousRow);
+        addTrunk(placing, stubs, trunkX, 0.0f, 0, previousRow);
     }
 
     // A crumb's first base continues its row where the way up fits before the wall and nothing
@@ -374,8 +321,21 @@ namespace SeeDocs_App::Ui
         const BaseCrumb& parentCrumb = crumbOf(parent);
         const int parentRow = rowOf(placing, parentCrumb);
         const float parentRightX = parentCrumb.topLeft().x + parentCrumb.scaledWidth();
-        const float trunkX = parentCrumb.topLeft().x + parentCrumb.markCenterX(event.formContext());
+        const float parentX = parentCrumb.topLeft().x;
+        const float parentBottomY = parentCrumb.topLeft().y + parentCrumb.scaledHeight();
+        const float trunkX = parentX + parentCrumb.markCenterX(event.formContext());
         const float x = trunkX + placing.spacing.x;
+        // A single chain can continue straight down when another indent would hide the link.
+        if (parent.bases.size() == 1 && x + placing.minCrumbWidth > placing.wallX)
+        {
+            const BaseNode& base = parent.bases.front();
+            const int row = freeRow(placing, crumbRoom(placing, base), parentX, trunkX, parentRow);
+            put(placing, base, row, parentX);
+            m_links.push_back({ { trunkX, parentBottomY }, { trunkX, crumbOf(base).topLeft().y } });
+            placeBases(event, placing, base);
+            return;
+        }
+
         Lines stubs;
         int previousRow = parentRow;
         bool first = true;
@@ -398,7 +358,6 @@ namespace SeeDocs_App::Ui
         }
         if (stubs.empty())
             return;
-        const float parentBottomY = parentCrumb.topLeft().y + parentCrumb.scaledHeight();
         addTrunk(placing, stubs, trunkX, parentBottomY, parentRow + 1, previousRow);
     }
 
@@ -454,7 +413,14 @@ namespace SeeDocs_App::Ui
     void BasesTree::put(Placing& placing, const BaseNode& base, const int row, const float x)
     {
         const float y = static_cast<float>(row) * placing.rowPitch;
-        setControlScaledPosition(crumbOf(base), { x, y });
+        BaseCrumb& crumb = crumbOf(base);
+        const float overflow = x + crumbRoom(placing, base) - placing.wallX;
+        if (overflow > 0.0f)
+        {
+            const float width = std::max(placing.minCrumbWidth, crumb.scaledWidth() - overflow);
+            setControlScaledWidth(crumb, std::min(width, crumb.scaledWidth()));
+        }
+        setControlScaledPosition(crumb, { x, y });
         const float rightX = x + crumbRoom(placing, base);
         takeSpan(placing, row, { x, rightX });
         placing.rightX = std::max(placing.rightX, rightX);
@@ -539,27 +505,22 @@ namespace SeeDocs_App::Ui
     {
         for (const BaseNode& base : bases)
         {
-            std::optional<Color> nameColor;
-            if (base.repeated)
-                nameColor = m_colorCodes.colorOf(base.spelling);
-            BaseCrumb& newCrumb = add<BaseCrumb>(base, *m_styles, nameColor);
+            BaseCrumb& newCrumb = add<BaseCrumb>(base);
             m_crumbsMap.emplace(&base, &newCrumb);
             if (parentCrumb)
                 m_parentCrumbs.emplace(&newCrumb, parentCrumb);
 
             newCrumb.onContextPopup([this, &newCrumb](ContextPopupEvent& event) {
-                // event.control could also be the dropdown button - it's "onNestedContextPopup" actually
-                //BaseCrumb* crumb = static_cast<BaseCrumb*>(event.control);
-                std::wstring_view target = targetOf(newCrumb.node());
-                if (target.empty())
-                    return;
-                BaseLinkContextPopupEvent linkEvent{ newCrumb, target, event };
-                emitEvent(linkEvent);
-                });
-            newCrumb.onBaseLink([this](BaseLinkEvent& event) {
-                // re-emitting the crumb's event
+                const std::optional<std::wstring_view> target = newCrumb.node().text.firstLink();
+                if (target)
+                {
+                    BaseLinkContextPopupEvent linkEvent{ newCrumb, *target, event };
+                    emitEvent(linkEvent);
+                }
+            });
+            newCrumb.onBaseLink([this](LinkClickEvent& event) {
                 emitEvent(event);
-                });
+            });
             addCrumbs(base.bases, &newCrumb);
         }
     }

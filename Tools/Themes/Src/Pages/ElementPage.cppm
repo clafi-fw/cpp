@@ -5,7 +5,8 @@ import Themes_App.MetricsGrid;
 import Themes_App.PageKinds;
 import Themes_App.RuleSlider;
 
-import ClaFi.Icons.PlusMark;
+import ClaFiApps.BasesTree;
+
 import ClaFi.Icons.HueIcon;
 import ClaFi.Icons.LightnessIcon;
 import ClaFi.Icons.PlusMark;
@@ -26,6 +27,7 @@ import ClaFi.Controls.StackView;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.ToolBar;
 import ClaFi.Controls.ToolBarBox;
+import ClaFi.Controls.Tree;
 
 import ClaFi.StdActions;
 
@@ -83,7 +85,7 @@ namespace Themes_App
         std::function<void(EditPhase, const Text& what, const RuleSelection& at)>;
     // The color a rule of the list is applied to, which its value ramps are drawn from.
     export using OnGetListRuleBase = std::function<RuleBase(const ColorRule&, RuleChannel)>;
-    // The theme's styles as the tree lists them, asked for as a page's rows are built.
+    // The theme's styles in tree order.
     export using OnGetStyleNames = std::function<SetNames()>;
     export using OnElementCommand = std::function<void()>;
     export using OnFollowElementLink = std::function<void(LinkClickEvent&)>;
@@ -173,6 +175,13 @@ namespace Themes_App
             const ColorRule&) const;
         void dropRule(std::size_t level, std::size_t rule);
         void restoreRule(std::size_t level, std::size_t rule);
+        void buildHierarchy();
+        [[nodiscard]] StyleChain derivedStyles(std::wstring_view base,
+            std::wstring_view exclude = {}) const;
+        template<typename Holder>
+        void addDerivedRows(Holder&, std::wstring_view base);
+        [[nodiscard]] static Text derivedRowText(const ControlStyle&);
+        void openDerived(ClickEvent&, std::wstring_view name);
         void showFacts();
         void standsOnPicked();
         void seedPicked();
@@ -190,7 +199,7 @@ namespace Themes_App
             std::size_t rule) const;
         void rulesChanged(EditPhase, const Text& what, const RuleSelection& at);
     private:
-        static constexpr float k_pagePadding = 24.0f;    // at the sides of the page's parts
+        static constexpr float k_pagePadding = 12.0f;    // at the sides of the page's parts
         static constexpr float k_headPadding = 12.0f;    // above and below the parts
         static constexpr float k_sectionSpacing = 18.0f; // between the parts down the page
         static constexpr float k_headerSpacing = 6.0f;   // between a section's header and its body
@@ -207,22 +216,21 @@ namespace Themes_App
         Groups m_groups{}; // one per base of the chain, the nearest first
         std::set<std::wstring> m_shutBases{}; // the bases whose groups stay shut through rebuilds
         InheritedRows m_inheritedRows{}; // one per rule of a base, dropped ones too
-        SetNames m_names{}; // the styles as the tree names them, read as the rows are built
+        SetNames m_names{};
         TextItems m_standsOnItems{}; // none, then the styles the style may stand on
         TextItems m_seedItems{}; // none, then the pigments
         std::vector<std::wstring> m_standsOnTokens{}; // the style each stands-on item stands for
         bool m_showingFacts{ false }; // set while showFacts puts the picks on, which is no edit
 
-        Panel& m_topBar{ createTopBar<Panel>(
-            Padding{ 12.0f, 8.0f }
+        StackPanel& m_topBar{ createTopBar<StackPanel>(
+            Orientation::HorizontalWrap, Padding{ k_pagePadding, 8.0f }, Spacing{ 8.0f }
         ) };
 
-        Label& m_title{ m_topBar.createBody<Label>(
-            VerticalTextAnchor::Center
+        Label& m_title{ m_topBar.add<Label>(
+            HorizontalAlign::Fill, VerticalTextAnchor::Center
         ) };
 
-        // Reset and Delete style act on the whole style, so they stand with its title.
-        ToolBar& m_styleTools{ m_topBar.createRightBar<ToolBar>() };
+        ToolBar& m_styleTools{ m_topBar.add<ToolBar>(HorizontalAlign::Right) };
 
         ToolButton& m_resetButton{ m_styleTools.add<ToolButton>(
             IconSize{ 18.0f },
@@ -264,27 +272,13 @@ namespace Themes_App
             }
         ) };
 
+        ClaFiApps::BasesTree& m_bases{ m_pageBox.body().add<ClaFiApps::BasesTree>(
+            k_titleIconSize
+        ) };
+
         StackPanel& m_facts{ m_pageBox.body().add<StackPanel>(
             Orientation::HorizontalWrap,
             Spacing{ 12.0f }
-        ) };
-
-        StackPanel& m_baseFact{ m_facts.add<StackPanel>(
-            Orientation::Horizontal,
-            HorizontalAlign::Left,
-            Elements::Field,
-            Padding{ 6.0f, 4.0f },
-            Spacing{ 8.0f }
-        ) };
-
-        Label& m_baseLabel{ m_baseFact.add<Label>(
-            Text{ ColoredText{ InkGrade::Muted, L"Base" } },
-            VerticalTextAnchor::Center
-        ) };
-
-        LabelWithTextLayout& m_baseName{ m_baseFact.add<LabelWithTextLayout>(
-            ClickTarget::Self,
-            VerticalTextAnchor::Center
         ) };
 
         StackPanel& m_standsOnFact{ m_facts.add<StackPanel>(
@@ -318,6 +312,22 @@ namespace Themes_App
 
         ComboBox& m_seedPick{ m_seedFact.add<ComboBox>(
             m_seedItems
+        ) };
+
+        Expander& m_derivedSection{ m_pageBox.body().add<Expander>(
+            VerticalAlign::Top,
+            ExpanderViewMode::Ellipsis,
+            Padding{ 0.0f },
+            Spacing{ k_headerSpacing },
+            HeaderText{ StyledText{ TextStyles::Heading, L"Derived types" } }
+        ) };
+
+        TreeView& m_derivedTree{ m_derivedSection.createBody<TreeView>(
+            Padding{ 4.0f },
+            HorizontalAlign::Left,
+            FocusScope::No,
+            NavigationReach::No,
+            MouseFocus::Parent
         ) };
 
         Expander& m_rulesSection{ m_pageBox.body().add<Expander>(
@@ -460,7 +470,7 @@ namespace Themes_App
             if (&event.action == &StdActions::del)
                 deleteSelectedRules();
         });
-        m_baseName.onLinkClick([this](LinkClickEvent& event) {
+        m_bases.onBaseLink([this](LinkClickEvent& event) {
             if (m_binding.onFollowElementLink)
             {
                 m_binding.onFollowElementLink(event);
@@ -497,5 +507,31 @@ namespace Themes_App
         // A show enters the page in its body, past the title and its tools; the body stands on
         // its first rule, past the facts - see selectFirstRule.
         setCurrentItem(m_pageBox);
+    }
+
+    template<typename Holder>
+    void ElementPage::addDerivedRows(Holder& holder, const std::wstring_view base)
+    {
+        // Each style has one base, so a cycle can only return to the page's own style.
+        for (const ControlStyle* style : derivedStyles(base, m_binding.style))
+        {
+            const auto open = [this, name = style->name](ClickEvent& event) {
+                openDerived(event, name);
+            };
+            if (derivedStyles(style->name, m_binding.style).empty())
+            {
+                holder.addItem(derivedRowText(*style)).onClick(open);
+                continue;
+            }
+
+            HeaderText header{};
+            header << derivedRowText(*style);
+            TreeNode& node = holder.addNode(std::move(header));
+            node.header().onClick(open);
+            node.header().setExpanded(false);
+            node.onFetchRows([this, name = style->name](FetchRowsEvent& event) {
+                addDerivedRows(event.node, name);
+            });
+        }
     }
 }

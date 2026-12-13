@@ -503,6 +503,8 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     add_executable(WhatsClip "${whatsclip_dir}/WhatsClip_Wayland.cpp")
     clafi_application(WhatsClip "Tools/WhatsClip" MODULE_LIBRARY WhatsClip_Lib)
 
+    set(shared_tools_dir "${CMAKE_CURRENT_SOURCE_DIR}/Tools/Shared")
+
     # **SeeDocs**, the window over a project's database: the surface as a tree, and the page
     # of whatever is picked, as the documentation it is to become. It shares the Surface, Scanner,
     # Database, Project, Notes and Pages modules with SeeDocsCli at the end of this file,
@@ -511,9 +513,9 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     add_executable(SeeDocs
         "${starter_theme_dir}/ArticleTheme.cpp"
         "${starter_theme_dir}/StarterTheme.cpp"
+        "${shared_tools_dir}/BasesTree.cpp"
         "${seedocs_dir}/Ui/SeeDocs_Wayland.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.AppIcon.cpp"
-        "${seedocs_dir}/Ui/SeeDocs_App.Ui.BasesTree.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Browser.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.ArticleEditor.cpp"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Editing.cpp"
@@ -549,8 +551,8 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     target_sources(SeeDocs PRIVATE FILE_SET CXX_MODULES FILES
         "${starter_theme_dir}/ArticleTheme.cppm"
         "${starter_theme_dir}/StarterTheme.cppm"
+        "${shared_tools_dir}/BasesTree.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.AppIcon.cppm"
-        "${seedocs_dir}/Ui/SeeDocs_App.Ui.BasesTree.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Browser.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.ArticleEditor.cppm"
         "${seedocs_dir}/Ui/SeeDocs_App.Ui.Editing.cppm"
@@ -593,6 +595,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     add_executable(Themes
         "${starter_theme_dir}/ArticleTheme.cpp"
         "${starter_theme_dir}/StarterTheme.cpp"
+        "${shared_tools_dir}/BasesTree.cpp"
         "${themes_dir}/Themes_Main.cpp"
         "${themes_dir}/Themes_Icon.cpp"
         "${themes_dir}/Themes_Wayland.cpp"
@@ -627,6 +630,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
     target_sources(Themes PRIVATE FILE_SET CXX_MODULES FILES
         "${starter_theme_dir}/ArticleTheme.cppm"
         "${starter_theme_dir}/StarterTheme.cppm"
+        "${shared_tools_dir}/BasesTree.cppm"
         "${themes_dir}/Themes_Main.cppm"
         "${themes_dir}/Themes_Icon.cppm"
         "${themes_dir}/Themes_BrowserControl.cppm"

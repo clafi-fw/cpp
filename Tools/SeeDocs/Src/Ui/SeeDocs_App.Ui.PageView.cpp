@@ -1,7 +1,6 @@
 module SeeDocs_App.Ui.PageView;
 
 import SeeDocs_App.Ui.ArticleEditor;
-import SeeDocs_App.Ui.BasesTree;
 import SeeDocs_App.Ui.Editing;
 import SeeDocs_App.Edits;
 import SeeDocs_App.Ui.ExternalEditors;
@@ -9,6 +8,8 @@ import SeeDocs_App.Ui.Icons;
 import SeeDocs_App.Ui.PageText;
 import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
+
+import ClaFiApps.BasesTree;
 
 import ClaFi.Browser.Actions;
 
@@ -52,6 +53,36 @@ namespace SeeDocs_App::Ui
 
     namespace
     {
+        [[nodiscard]] ClaFiApps::BaseNodes baseCrumbs(const BaseNodes& bases,
+            const StyleSheet& styles, ColorCodes<std::wstring>& colors)
+        {
+            ClaFiApps::BaseNodes crumbs{};
+            crumbs.reserve(bases.size());
+            for (const BaseNode& base : bases)
+            {
+                ClaFiApps::BaseNode& crumb = crumbs.emplace_back();
+                crumb.text = Text{ styles };
+                if (base.repeated)
+                    writeRuns(crumb.text, base.text, colors.colorOf(base.spelling));
+                else
+                    writeRuns(crumb.text, base.text);
+                for (const Type* type : base.derived)
+                {
+                    crumb.derived.push_back({
+                        .name = type->name,
+                        .target = typeLink(*type),
+                        .drawIcon = [icon = rowIconOf(*type)](DrawIconEvent& event) {
+                            drawRowIcon(event, icon);
+                        },
+                        .current = type == base.from
+                    });
+                }
+                crumb.bases = baseCrumbs(base.bases, styles, colors);
+                crumb.basesLeftOut = base.basesLeftOut;
+            }
+            return crumbs;
+        }
+
         // Whether a page built again can take the controls of the one shown: the same sections,
         // the same rows in the same groups, and a footnote and a hint's comment where there were.
 
@@ -674,21 +705,19 @@ namespace SeeDocs_App::Ui
     {
         if (m_page.bases.empty())
             return;
-        BasesTree& tree = m_pageBox.body().add<BasesTree>(Padding{ k_basesIndent, 0.0f });
-        tree.onBaseLink([this, &tree](BaseLinkEvent& event) {
+        auto& tree = m_pageBox.body().add<ClaFiApps::BasesTree>(k_titleIconSize);
+        tree.onBaseLink([this, &tree](LinkClickEvent& event) {
             later([this, &tree, target = event.target]() {
                 open(target, tree);
             });
         });
-        tree.onBaseLinkContextPopup([this](BaseLinkContextPopupEvent& event) {
+        tree.onBaseLinkContextPopup([this](ClaFiApps::BaseLinkContextPopupEvent& event) {
             showLinkMenu(event.crumb, event.target, event.popup);
         });
         m_parts.push_back(&tree);
-        // The crumbs are built again on every render, because each holds the base it names by
-        // reference: a page refreshed in place takes a new set of bases, and the crumbs of the old
-        // set must not outlive it.
         m_renders.push_back([this, &tree]() {
-            tree.setBases(m_page.bases, *m_styles);
+            ColorCodes<std::wstring> colors{};
+            tree.setBases(baseCrumbs(m_page.bases, *m_styles, colors), *m_styles);
         });
     }
 

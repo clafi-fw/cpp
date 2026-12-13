@@ -1,35 +1,43 @@
 module;
 #include "../Y-Core/System/EventBindings.h"
-export module SeeDocs_App.Ui.BasesTree;
-
-import SeeDocs_App.Pages;
+export module ClaFiApps.BasesTree;
 
 import ClaFi.Controls.Base.Container;
 import ClaFi.Controls.Base.DropdownControlBase;
 
-import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.StyleSheet;
+import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
 
-namespace SeeDocs_App::Ui
+namespace ClaFiApps
 {
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
-    // A base's crumb, or a line of the list behind its mark, was chosen.
-    export class BaseLinkEvent : public ::ClaFi::Event
+    export struct DerivedType
     {
-    public:
-        explicit BaseLinkEvent(std::wstring linkTarget);
-    public:
-        const std::wstring target;   // a type's qualified name
+        std::wstring name{};
+        std::wstring target{};
+        DrawIconFunc drawIcon{};
+        bool current{};
     };
+
+    export struct BaseNode
+    {
+        Text text{};
+        std::vector<DerivedType> derived{};
+        std::vector<BaseNode> bases{};
+        bool basesLeftOut{};
+    };
+
+    export using BaseNodes = std::vector<BaseNode>;
 
     // A menu was asked for on a base's crumb.
     export class BaseLinkContextPopupEvent : public ::ClaFi::Event
@@ -43,53 +51,40 @@ namespace SeeDocs_App::Ui
         ContextPopupEvent& popup;
     };
 
-    export class BasesTree;
-
-    /// One base on the bar: its spelling, and behind the mark before it the types standing on it.
     class BaseCrumb : public DropdownControlBase
     {
     public:
-        BaseCrumb(const CreateParams&, const BaseNode&, const StyleSheet&,
-            std::optional<Color> nameColor);
+        BaseCrumb(const CreateParams&, const BaseNode&);
     public:
-        DECLARE_EVENT(BaseLinkEvent, OnBaseLink, onBaseLink);
+        DECLARE_EVENT(LinkClickEvent, OnBaseLink, onBaseLink)
     public:
         std::wstring_view diagnosticText() const override { return L"BaseCrumb"; }
-        const BaseNode& node() const { return m_node; }
-        // The mark's center, from the crumb's left edge: where a line to the bases under it leaves.
+        [[nodiscard]] const BaseNode& node() const { return m_node; }
         [[nodiscard]] float markCenterX(const FormContext&) const;
     protected:
         void adjustMainText(AdjustTextEvent&) const override;
         void showDropdown(Control& initiator) override;
-        void adjustPaint(AdjustPaintEvent&) override;
         void click(ClickEvent&) override;
-        /// The mark sits on the crumb's face, as a path crumb's does.
         [[nodiscard]] Ink dropdownMarkInk() const override { return InkWell::textInk(); }
-        /// The mark points back toward the type the way up came from, and turns down into its list.
         [[nodiscard]] DropdownMarkTurn dropdownMarkTurn() const override;
     private:
         const BaseNode& m_node;
-        const StyleSheet& m_styles;   // what the base's spelling is set in
-        const std::optional<Color> m_nameColor;   // the base's code, where it stands more than once
     };
 
     using BaseSpan = std::span<const BaseNode>;
 
-    // A type's bases as crumbs joined by lines, a way up turning down where its row ends.
+    // Each base links to its page and lists its direct descendants in a dropdown.
     export class BasesTree : public ContainerBase
     {
     public:
-        template <typename... Args>
-        explicit BasesTree(const CreateParams&, Args&&...);
+        template<typename... Args>
+        explicit BasesTree(const CreateParams&, float titleIconSize, Args&&...);
     public:
-        // Connects a handler raised when a crumb or a line of its list is chosen.
-        DECLARE_EVENT(BaseLinkEvent, OnBaseLink, onBaseLink);
-        // Connects a handler raised when a menu is asked for on a crumb.
-        DECLARE_EVENT(BaseLinkContextPopupEvent, OnBaseLinkContextPopup, onBaseLinkContextPopup);
+        DECLARE_EVENT(LinkClickEvent, OnBaseLink, onBaseLink)
+        DECLARE_EVENT(BaseLinkContextPopupEvent, OnBaseLinkContextPopup, onBaseLinkContextPopup)
     public:
-        // The crumbs of the bases, their words set in the sheet's styles; the sheet outlives them.
-        virtual void setBases(const BaseNodes&, const StyleSheet&);
-        virtual void clear();
+        void setBases(BaseNodes, const StyleSheet& = StyleSheet::application());
+        void clear();
     protected:
         ScaledSize calculateContent(AlignEvent&) override;
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
@@ -104,28 +99,27 @@ namespace SeeDocs_App::Ui
         // A line's two ends, in the tree's content coordinates.
         struct Line
         {
-            FloatPoint from;
-            FloatPoint to;
+            FloatPoint from{};
+            FloatPoint to{};
         };
         // The line down from a crumb to the bases stacked under it, turning into the last of them.
         struct Trunk
         {
-            FloatPoint top;
-            float bottomY;   // the last stacked base's row center
-            float endX;      // where the turn meets that base
+            FloatPoint top{};
+            float bottomY{};   // the last stacked base's row center
+            float endX{};      // where the turn meets that base
         };
         // The room a crumb or a line takes on a row.
         struct Span
         {
-            float left;
-            float right;
+            float left{};
+            float right{};
         };
         using Lines = std::vector<Line>;
         using Trunks = std::vector<Trunk>;
         using RowSpans = std::vector<Span>;
         using Rows = std::vector<RowSpans>;
         using Ellipses = std::vector<FloatRect>;
-        using ColorCodesBySpelling = ColorCodes<std::wstring>;
         // One placing of the crumbs: the room it may use, and what every row holds so far.
         struct Placing
         {
@@ -134,6 +128,7 @@ namespace SeeDocs_App::Ui
             float rowHeight{ 0.0f };   // a crumb's
             float rowPitch{ 0.0f };    // from one row's top to the next
             float indent{ 0.0f };      // from a crumb's left to a base stacked under it
+            float minCrumbWidth{};
             float clearance{ 0.0f };   // a crumb keeps this much from what it is not joined to
             ScaledSize ellipsisSize{};   // of the mark after a crumb whose bases are left out
             Rows rows{};
@@ -151,7 +146,7 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] int freeRow(const Placing&, float width, float x, float trunkX,
             int previousRow) const;
         [[nodiscard]] float requiredWidth(const Placing&, const BaseNode&) const;
-        // The room a crumb takes on its row: its width, plus its ellipsis where bases are left out.
+        // Includes the ellipsis when the same base has its own branch elsewhere.
         [[nodiscard]] float crumbRoom(const Placing&, const BaseNode&) const;
         void put(Placing&, const BaseNode&, int row, float x);
         void addLink(Placing&, float fromX, float toX, int row);
@@ -170,28 +165,30 @@ namespace SeeDocs_App::Ui
         // On the nearest row past fromTopY the way downward says, the crumb nearest lineX.
         [[nodiscard]] BaseCrumb* crumbNearLine(float fromTopY, bool downward, float lineX);
     private:
-        BaseSpan m_bases{};
-        const StyleSheet* m_styles{ &StyleSheet::application() };   // what the crumbs are set in
+        const float m_titleIconSize;
+        BaseNodes m_bases{};
+        const StyleSheet* m_styles{ &StyleSheet::application() };
         CrumbsMap m_crumbsMap{};
         ParentCrumbsMap m_parentCrumbs{};   // each to the crumb it is a base of
-        Lines m_links{};      // between row neighbors
+        Lines m_links{};
         Lines m_branches{};   // the stubs a trunk runs on past, each leaving it with a turn
         Trunks m_trunks{};
         Ellipses m_ellipses{};   // after the crumbs whose bases are left out
-        ColorCodesBySpelling m_colorCodes{};   // worn by the bases standing more than once
         float m_cornerRadius{ 0.0f };   // of a trunk's turn
     };
 
-    template <typename ... Args>
-    BasesTree::BasesTree(const CreateParams& params, Args&&... args)
+    template<typename... Args>
+    BasesTree::BasesTree(const CreateParams& params, const float titleIconSize, Args&&... args)
         :
         ContainerBase{
             params,
+            Padding{ 0.0f },
             Spacing{ 8.0f },
             HorizontalAlign::Fill,
             VerticalAlign::Top,
             std::forward<Args>(args)...
-        }
+        },
+        m_titleIconSize{ titleIconSize }
     {
     }
 }

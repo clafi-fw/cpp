@@ -4,24 +4,31 @@ import Themes_App.ApplyToControl;
 import Themes_App.Consts;
 import Themes_App.HueRuleControl;
 import Themes_App.MetricsGrid;
+import Themes_App.PageKinds;
 import Themes_App.RuleSlider;
 import Themes_App.RuleText;
 import Themes_App.Utils;
 import Themes_App.ValueRuleControl;
 
+import ClaFiApps.BasesTree;
+
 import ClaFi.Application.ThemesManager_Serializers;
 
 import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Controls.ComboBox;
+import ClaFi.Controls.Expander;
 import ClaFi.Controls.Grids;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.StackView;
 import ClaFi.Controls.TextItems;
+import ClaFi.Controls.Tree;
+import ClaFi.Icons.RowIcons;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Styles;
+import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;
@@ -256,6 +263,8 @@ namespace Themes_App
         m_binding = std::move(binding);
         if (m_binding.styles)
         {
+            m_names = m_binding.styleNames ? m_binding.styleNames() : SetNames{};
+            buildHierarchy();
             m_metricsGrid.bind(*m_binding.styles, m_binding.style,
                 [this](const std::wstring_view token) {
                     return nameOf(token);
@@ -267,9 +276,7 @@ namespace Themes_App
         rebuild();
     }
 
-    // **The rows name rules by their place in the list**, so they are built afresh whenever a place
-    // moves. The names are read once per build: a page is built after every change to the
-    // styles.
+    // Structural edits replace the pages. Rule edits preserve the open branches.
     void ElementPage::rebuild()
     {
         for (Grids::RowContainer* row : m_ruleRows)
@@ -281,7 +288,6 @@ namespace Themes_App
         m_inheritedRows.clear();
         if (!m_binding.styles)
             return;
-        m_names = m_binding.styleNames ? m_binding.styleNames() : SetNames{};
         showFacts();
         if (const ColorRules* list = rules())
         {
@@ -754,19 +760,78 @@ namespace Themes_App
         m_rebuildTimer.start(MilliSeconds{ 0u });
     }
 
+    void ElementPage::buildHierarchy()
+    {
+        ClaFiApps::BaseNodes bases{};
+        ClaFiApps::BaseNodes* next = &bases;
+        const StyleChain chain = m_binding.styles->chainOf(m_binding.style);
+        for (const ControlStyle* child : chain)
+        {
+            if (child->base.empty())
+                break;
+            // Keep a missing base visible. A repeated base ends a cycle in a loaded theme.
+            if (child == chain.back() && m_binding.styles->of(child->base))
+                break;
+            ClaFiApps::BaseNode& base = next->emplace_back();
+            writeElementLink(base.text, child->base);
+            for (const ControlStyle* style : derivedStyles(child->base))
+            {
+                base.derived.push_back({
+                    .name = style->name,
+                    .target = Url{ {}, style->name }.str(),
+                    .drawIcon = [](DrawIconEvent& event) {
+                        drawPageIcon(event, PageKind::Style);
+                    },
+                    .current = style == child
+                });
+            }
+            next = &base.bases;
+        }
+        m_bases.setVisible(!bases.empty());
+        m_bases.setBases(std::move(bases));
+
+        while (!m_derivedTree.controls().empty())
+            m_derivedTree.controls().back()->deleteSelf();
+        addDerivedRows(m_derivedTree, m_binding.style);
+        m_derivedSection.setVisible(!m_derivedTree.controls().empty());
+    }
+
+    StyleChain ElementPage::derivedStyles(const std::wstring_view base,
+        const std::wstring_view exclude) const
+    {
+        StyleChain result{};
+        for (const ControlStyle& style : m_binding.styles->list)
+        {
+            if (style.base != base || style.name.empty() || style.name == exclude)
+                continue;
+            // A file can repeat a name. Follow the same declaration as chainOf.
+            if (m_binding.styles->of(style.name) == &style)
+                result.push_back(&style);
+        }
+        return result;
+    }
+
+    Text ElementPage::derivedRowText(const ControlStyle& style)
+    {
+        return Text{
+            pageIcon(PageKind::Style, Icons::RowIcons::Size),
+            Space{ Icons::RowIcons::Gap },
+            style.name
+        };
+    }
+
+    void ElementPage::openDerived(ClickEvent& event, const std::wstring_view name)
+    {
+        if (m_binding.onFollowElementLink)
+        {
+            LinkClickEvent link{ *event.control, Url{ {}, name }.str(), event.stamp };
+            m_binding.onFollowElementLink(link);
+        }
+    }
+
     void ElementPage::showFacts()
     {
         const ControlStyle* stated = shownStyle();
-        Text baseName;
-        if (stated && !stated->base.empty())
-        {
-            writeElementLink(baseName, stated->base);
-        }
-        else
-        {
-            baseName << ColoredText{ InkGrade::Muted, L"none" };
-        }
-        m_baseName.text() = std::move(baseName);
         m_showingFacts = true;
         m_standsOnItems.clear();
         m_standsOnTokens.clear();
