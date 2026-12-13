@@ -161,7 +161,8 @@ namespace ClaFi::Documents
         class PropertiesDialog : public PropertiesForm
         {
         public:
-            PropertiesDialog(Control& owner, std::wstring_view title, bool readOnly = false);
+            PropertiesDialog(Control& owner, std::wstring_view title, const wchar_t* action,
+                bool closeOnly = false);
         public:
             [[nodiscard]] Panel& fields() { return m_fields; }
             [[nodiscard]] Button& acceptButton() { return m_acceptButton; }
@@ -171,10 +172,18 @@ namespace ClaFi::Documents
             Button& m_acceptButton;
         };
 
+        enum class DocumentPropertiesMode
+        {
+            File,
+            ReadOnlyFile,
+            Editor
+        };
+
         class DocumentPropertiesDialog final : public PropertiesDialog
         {
         public:
-            DocumentPropertiesDialog(Control& owner, std::wstring_view title, bool readOnly);
+            DocumentPropertiesDialog(Control& owner, std::wstring_view title,
+                DocumentPropertiesMode);
         };
 
         class StoragePropertiesDialog final : public PropertiesDialog
@@ -238,7 +247,7 @@ namespace ClaFi::Documents
         };
 
         PropertiesDialog::PropertiesDialog(Control& owner, const std::wstring_view title,
-            const bool readOnly)
+            const wchar_t* action, const bool closeOnly)
             :
             PropertiesForm{
                 owner.appContext(),
@@ -258,7 +267,7 @@ namespace ClaFi::Documents
                 Padding{ 12.0f, 8.0f }
             ) },
             m_acceptButton{ m_answers.add<Button>(
-                readOnly ? L"Close" : L"OK",
+                closeOnly ? L"Close" : action,
                 HorizontalTextAnchor::Center
             ) }
         {
@@ -272,7 +281,7 @@ namespace ClaFi::Documents
                 MaxSize{ 480.0f, k_maxFloat },
                 Padding{ 8.0f, 0.0f }
             );
-            if (!readOnly)
+            if (!closeOnly)
             {
                 m_answers.add<Button>(L"Cancel", HorizontalTextAnchor::Center,
                     OnClick{ [](ClickEvent& event) {
@@ -283,10 +292,11 @@ namespace ClaFi::Documents
         }
 
         DocumentPropertiesDialog::DocumentPropertiesDialog(Control& owner,
-            const std::wstring_view title, const bool readOnly)
+            const std::wstring_view title, const DocumentPropertiesMode mode)
             :
-            PropertiesDialog{ owner, title, readOnly }
+            PropertiesDialog{ owner, title, L"Save", mode != DocumentPropertiesMode::File }
         {
+            setDismissOnOutsideClick(mode == DocumentPropertiesMode::Editor);
             setPreferredSize({ 524.0f, 380.0f });
             setMinSize({ 400.0f, 220.0f });
             setUserResizable(true);
@@ -300,7 +310,7 @@ namespace ClaFi::Documents
             const std::filesystem::path& startFolder, const bool readOnly,
             StoragePathValidator validate, ReadOnlyLocation readOnlyLocation)
             :
-            PropertiesDialog{ owner, title },
+            PropertiesDialog{ owner, title, L"OK" },
             m_validate{ std::move(validate) },
             m_readOnlyLocation{ std::move(readOnlyLocation) },
             m_startFolder{ startFolder },
@@ -912,20 +922,22 @@ namespace ClaFi::Documents
     void DocumentsBrowserBase::showDocumentProperties(Control& owner,
         const DocumentPropertiesTarget target)
     {
-        const bool readOnly = !target.storage.canWriteFile(target.file);
+        const DocumentPropertiesMode mode = target.page ? DocumentPropertiesMode::Editor
+            : target.storage.canWriteFile(target.file) ? DocumentPropertiesMode::File
+            : DocumentPropertiesMode::ReadOnlyFile;
         const std::wstring fileName = target.file.empty() && target.page
             ? target.page->pageData().name : target.file.filename().wstring();
         const std::wstring title = std::format(L"{} - {} properties", fileName,
             capitalized(target.storage.kind().noun));
-        DocumentPropertiesDialog dialog{ owner, title, readOnly };
+        DocumentPropertiesDialog dialog{ owner, title, mode };
         DocumentPropertiesPanel& panel = createDocumentPropertiesPanel(dialog.fields());
         addFileProperties(panel.generalPage(), target, fileName);
         if (!panel.readProperties(target, owner))
         {
             return;
         }
-        dialog.acceptButton().onClick([&target, &panel, readOnly](ClickEvent& event) {
-            if (readOnly)
+        dialog.acceptButton().onClick([&target, &panel, mode](ClickEvent& event) {
+            if (mode != DocumentPropertiesMode::File)
             {
                 event.closeForm();
                 return;

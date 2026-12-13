@@ -34,7 +34,8 @@ namespace PascalScripts_App
     public:
         using CodeBox::CodeBox;
     public:
-        void replaceTitleBlock(std::size_t oldLength, std::wstring_view replacement);
+        void replaceTitleBlock(std::size_t oldLength, std::wstring_view replacement,
+            bool continueEdit = false);
     };
 
     // One script, edited in place: the box on the page, over the file the page stands for.

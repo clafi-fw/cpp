@@ -26,11 +26,24 @@ namespace PascalScripts_App
     using namespace ::ClaFi::Controls;
 
     void ScriptEditor::replaceTitleBlock(const std::size_t oldLength,
-        const std::wstring_view replacement)
+        const std::wstring_view replacement, const bool continueEdit)
     {
-        // Keep a selection in the script on the same text when the header grows or shrinks.
-        const auto afterEdit = [oldLength, length = replacement.size()](const std::size_t pos) {
-            return pos < oldLength ? std::min(pos, length) : length + (pos - oldLength);
+        // Keep the unchanged parts of the header out of each keystroke's undo record.
+        const std::wstring_view script = text().plainText();
+        const std::wstring_view original = script.substr(0, oldLength);
+        const auto mismatch = std::ranges::mismatch(original, replacement);
+        const std::size_t prefix = mismatch.in1 - original.begin();
+        std::size_t end = original.size();
+        std::size_t newEnd = replacement.size();
+        while (end > prefix && newEnd > prefix && original[end - 1] == replacement[newEnd - 1])
+        {
+            --end;
+            --newEnd;
+        }
+
+        // Keep the editor selection on the same text as the header grows or shrinks.
+        const auto afterEdit = [end, newEnd](const std::size_t pos) {
+            return pos < end ? std::min(pos, newEnd) : newEnd + (pos - end);
         };
         const TextRange before = selection();
         const std::size_t start = afterEdit(before.start);
@@ -38,7 +51,8 @@ namespace PascalScripts_App
             .range = { start, afterEdit(before.end()) - start },
             .caretOnLeft = caretPos() == before.start
         };
-        applyEdit({ 0, oldLength }, Text{ replacement }, EditKind::Replace,
+        applyEdit({ prefix, end - prefix }, Text{ replacement.substr(prefix, newEnd - prefix) },
+            continueEdit ? EditKind::Automatic : EditKind::Replace,
             Text{ L"Edit title block" }, landing);
     }
 

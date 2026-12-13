@@ -561,9 +561,11 @@ namespace ClaFi
             // A popup's popup refused to close, so we cannot either
             return;
 
-        // The popup gets to refuse. Everything that closes one from outside comes through here
-        if (!m_activePopup->readyToClose())
+        // An explicit close request still reaches readyToClose even when outside clicks do not.
+        if (!m_activePopup->m_dismissOnOutsideClick || !m_activePopup->readyToClose())
+        {
             return;
+        }
 
         // Read **afterwards**, both of them. readyToClose is allowed to act, and what it runs may
         // have taken the popup down already - a popup that hides itself clears this pointer on

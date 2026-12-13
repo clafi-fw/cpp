@@ -116,7 +116,9 @@ namespace PascalScripts_App
             void addField(const Syntax::TitleKey& key, bool readOnly);
             void readLines();
             void readLine(std::wstring_view line, TextRange range);
-            [[nodiscard]] std::wstring editedHeader(std::size_t length) const;
+            [[nodiscard]] std::size_t headerLength() const;
+            [[nodiscard]] std::optional<std::wstring> editedHeader() const;
+            void updateEditor(ScriptEditor&, PromptBox& box);
             [[nodiscard]] bool saveFile(const DocumentPropertiesTarget&, Control& acceptButton,
                 std::size_t length, std::wstring_view header);
         private:
@@ -128,6 +130,9 @@ namespace PascalScripts_App
             std::wstring m_script{};
             std::vector<TitleField> m_entries{};
             std::vector<TitleLine> m_lines{};
+            std::wstring m_liveHeader{};
+            PromptBox* m_lastBox{};
+            std::size_t m_lastDepth{};
         };
 
         class TitleInput : public PromptBox
@@ -191,7 +196,7 @@ namespace PascalScripts_App
 
         bool TitleInput::acceptPaste(const Text& value)
         {
-            if (value.plainText().find_first_of(L"\r\n") == std::wstring::npos)
+            if (value.plainText().find_first_of(L"\r\n\0", 0, 3) == std::wstring::npos)
             {
                 return true;
             }
@@ -407,36 +412,55 @@ namespace PascalScripts_App
                 addField(key, readOnly);
             }
             readLines();
+            if (target.page && !readOnly)
+            {
+                ScriptEditor& editor = static_cast<ScriptPage&>(*target.page).editor();
+                m_liveHeader = m_script.substr(0, headerLength());
+                for (const TitleField& field : m_entries)
+                {
+                    field.box.onTextEdit([this, &editor, &field](TextEditEvent&) {
+                        updateEditor(editor, field.box);
+                    });
+                }
+            }
             return true;
         }
 
         bool ScriptPropertiesPanel::writeProperties(const DocumentPropertiesTarget& target,
             Control& acceptButton)
         {
-            for (const TitleField& field : m_entries)
+            const std::optional<std::wstring> header = editedHeader();
+            if (!header)
             {
-                const std::wstring_view value = field.box.text().plainText();
-                if (value.find_first_of(L"\r\n") != value.npos || value.find(L'\0') != value.npos)
-                {
-                    m_tab.select();
-                    field.box.setRefusal(L"Enter the value on one line.");
-                    field.box.showRefusal();
-                    return false;
-                }
+                return false;
             }
-            const std::size_t length = m_lines.empty() ? 0 : m_lines.back().line.end();
-            const std::wstring header = editedHeader(length);
-            if (std::wstring_view{ m_script }.substr(0, length) == header)
+            const std::size_t length = headerLength();
+            if (std::wstring_view{ m_script }.substr(0, length) == *header)
             {
                 return true;
             }
-            if (target.page)
-            {
-                static_cast<ScriptPage&>(*target.page).editor().replaceTitleBlock(length, header);
-                return true;
-            }
+            return saveFile(target, acceptButton, length, *header);
+        }
 
-            return saveFile(target, acceptButton, length, header);
+        void ScriptPropertiesPanel::updateEditor(ScriptEditor& editor, PromptBox& box)
+        {
+            std::optional<std::wstring> header = editedHeader();
+            if (!header || *header == m_liveHeader)
+            {
+                return;
+            }
+            if (!editor.text().plainText().starts_with(m_liveHeader))
+            {
+                box.setRefusal(L"The title block changed. Reopen Properties to edit it.");
+                box.showRefusal();
+                return;
+            }
+            // A typing run in the field is one undo step in the script as well.
+            const bool continueEdit = m_lastBox == &box && m_lastDepth == box.undoDepth();
+            editor.replaceTitleBlock(m_liveHeader.size(), *header, continueEdit);
+            m_liveHeader = std::move(*header);
+            m_lastBox = &box;
+            m_lastDepth = box.undoDepth();
         }
 
         void ScriptPropertiesPanel::addField(const Syntax::TitleKey& key, const bool readOnly)
@@ -524,10 +548,26 @@ namespace PascalScripts_App
             }
         }
 
-        std::wstring ScriptPropertiesPanel::editedHeader(const std::size_t length) const
+        std::size_t ScriptPropertiesPanel::headerLength() const
         {
-            // Change only the values. The spelling, spacing and intervening comments stay put.
-            std::wstring header = m_script.substr(0, length);
+            return m_lines.empty() ? 0 : m_lines.back().line.end();
+        }
+
+        std::optional<std::wstring> ScriptPropertiesPanel::editedHeader() const
+        {
+            for (const TitleField& field : m_entries)
+            {
+                const std::wstring_view value = field.box.text().plainText();
+                if (value.find_first_of(L"\r\n\0", 0, 3) != value.npos)
+                {
+                    m_tab.select();
+                    field.box.setRefusal(L"Enter the value on one line.");
+                    field.box.showRefusal();
+                    return std::nullopt;
+                }
+            }
+            // The ranges refer to the original script, even after several live edits.
+            std::wstring header = m_script.substr(0, headerLength());
             for (const TitleLine& line : std::views::reverse(m_lines))
             {
                 const std::wstring_view value = trimmed(line.field.box.text().plainText());
