@@ -20,6 +20,10 @@ namespace ClaFi
 {
     export class Action;
 
+    struct ActionTargetChangeEvent : Event
+    {
+    };
+
     // A key and the modifiers held with it. See Control-Foundation
     export struct Shortcut
     {
@@ -176,18 +180,14 @@ namespace ClaFi
         // The editor, presenter, focus, popup targets and the form's current item.
         using EntryControls = std::array<Control*, 9>;
 
-        // One presenter, and what was connected on it. The connections are plain, never scoped:
-        // the only path that drops them without disconnecting is a presenter being destroyed,
-        // and unwiring a dispatcher from inside its own emit would invalidate the iteration that
-        // is calling the handler.
-        //
-        // A handler may capture the presenter's address but never an attachment's: attachments
-        // live in a vector, and taking another moves the ones already there.
+        // Handlers capture the presenter because adding another attachment can move this one.
         struct Attachment
         {
             RichControl* control{};
             bool holdsWords{}; // the presenter's text is this action's - see connectPresenter
+            // Disconnecting during the presenter's own destroy event would break its dispatch.
             ConnectionCollection connections{};
+            ScopedEventConnection actionTargetChange{}; // the form can outlive the presenter
         };
 
         using AttachmentCollection = std::vector<Attachment>;

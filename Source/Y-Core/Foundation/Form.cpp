@@ -786,11 +786,23 @@ namespace ClaFi
     void FormBase::setVisible(bool value)
     {
         if (value == m_visible)
+        {
             return;
+        }
+        const bool wasEditor = inPlaceEditor() != nullptr;
         m_visible = value;
         if (m_visible)
+        {
             stateFrame();
+        }
         updateVisibility();
+
+        // Accepting an edit can move focus while the editor still answers toolbar commands.
+        if (m_popupTargetForm && wasEditor != (inPlaceEditor() != nullptr))
+        {
+            ActionTargetChangeEvent event{};
+            m_popupTargetForm->emitEvent(event);
+        }
     }
 
     IPlatformWindow& FormBase::wnd_window()

@@ -379,6 +379,15 @@ namespace ClaFi
         ConnectionCollection& connections = attachment.connections;
         connections.reserve(k_presenterChannels);
 
+        if (presenter.parent() && keepButton(control))
+        {
+            attachment.actionTargetChange = presenter.form().connectEvent<ActionTargetChangeEvent>(
+                [control](ActionTargetChangeEvent&) {
+                    control->invalidateState();
+                    control->invalidateTooltip();
+                });
+        }
+
         // The control's own text wins. An action supplies the words for a presenter that has
         // none of its own, written here and again by invalidateText, and a presenter that
         // spells its own text is stating an exception.

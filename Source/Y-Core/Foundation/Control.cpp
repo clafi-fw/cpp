@@ -1,6 +1,7 @@
 module ClaFi.Core.Foundation;
 
 import :Form;
+import :Action;
 import :Tooltip;
 import :Input;
 import :SearchResult;
@@ -2924,7 +2925,16 @@ namespace ClaFi
         // focus back to the box it was dropped from, which held it all along, and a tooltip that
         // went down with the list stays down.
         if (Input::focusDelegate() != previousDelegate)
+        {
             Tooltip::focusedControlChanged();
+
+            // An outside press can pick another item after the editor returns focus to the list.
+            if (!event.form.activePopup())
+            {
+                ActionTargetChangeEvent change{};
+                event.form.emitEvent(change);
+            }
+        }
     }
 
     // **It carries no gesture.** The keys held and the device that acted last are for the input

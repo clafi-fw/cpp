@@ -471,6 +471,7 @@ namespace Themes_App
             if (m_newItem)
             {
                 std::exchange(m_newItem, nullptr)->deleteSelf();
+                m_page.topBar()->invalidateChildrenStates();
             }
         }
 
