@@ -424,13 +424,18 @@ namespace ClaFi::PathArt::HighWire
             const float radius = std::hypot(halfWidth * facingViewer, .5f * (forward - rear) * heading);
             return std::pair{ FloatPoint{ middle - radius, y }, FloatPoint{ middle + radius, y } };
         };
+
+        // The cheek comes forward as the chin and mouth turn away from the silhouette.
+        const float front = std::max(0.0f, facingViewer);
+        const float turn = 2 * heading * front;
+        const float oblique = turn * turn;
         const auto [leftBrow, rightBrow] = section(10.85f, -7.3f, 12, -131.5f);
         const auto [leftTemple, rightTemple] = section(10.75f, -7.1f, 11.8f, -129.8f);
-        const auto [leftSocket, rightSocket] = section(10.3f, -6.4f, 11.6f, -127.9f);
-        const auto [leftCheek, rightCheek] = section(9.5f, -5.2f, 11.44f, -126.14f);
-        const auto [leftJaw, rightJaw] = section(8.1f, -3.2f, 11.32f, -123.25f);
-        const FloatPoint chin = project(0, 10.05f, -118.15f);
-        const auto [leftChin, rightChin] = section(4.3f, 1.2f, 11.57f, chin.y);
+        const auto [leftSocket, rightSocket] = section(10.3f, -6.4f, 11.6f - .35f * oblique, -127.9f);
+        const auto [leftCheek, rightCheek] = section(9.5f, -5.2f, 11.44f + .3f * oblique, -126.14f);
+        const auto [leftJaw, rightJaw] = section(8.1f, -3.2f - 1.8f * oblique, 11.32f + .35f * oblique, -123.25f);
+        const FloatPoint chin = project(0, 10.05f - 1.9f * oblique, -118.15f - .65f * oblique);
+        const auto [leftChin, rightChin] = section(4.3f, 1.2f + 1.55f * oblique, 11.57f - 1.25f * oblique, chin.y);
         PixelPath face;
         face.moveTo(leftBrow);
         face.cubicTo({ leftBrow.x, -138 }, { rightBrow.x, -138 }, rightBrow);
@@ -439,12 +444,17 @@ namespace ClaFi::PathArt::HighWire
         face.cubicTo(leftChin, leftJaw, leftCheek);
         face.cubicTo(leftSocket, leftTemple, leftBrow);
         face.close();
-        fillShape(frame, face, SolidColor{ skin });
+        const auto complexion = LinearGradient::Simple({ 0, -126.5f }, { 0, chin.y },
+            skin, Color::between(skin, 0xFF412731, .13f * front));
+        fillShape(frame, face, complexion);
 
-        const FloatPoint lipSeam = project(0, 12.05f, -122.25f);
+        const auto mouth = [&](float depth, float y) {
+            return project(0, depth - 1.3f * oblique, y);
+        };
+        const FloatPoint lipSeam = mouth(12.05f, -122.25f - .3f * oblique);
         constexpr float k_bridgeDepth{ 11.65f };
         const FloatPoint noseTip = project(0, 14.35f, -125.95f);
-        const FloatPoint noseBase = project(0, 12.35f, -125.12f);
+        const FloatPoint noseBase = project(0, 12.35f - .66f * oblique, -125.12f);
 
         // The projected ridge forms the silhouette wherever it extends beyond the cheek.
         PixelPath ridge;
@@ -452,47 +462,65 @@ namespace ClaFi::PathArt::HighWire
         ridge.quadTo(project(0, k_bridgeDepth, -129.2f), project(0, 14.1f, -126.55f));
         ridge.quadTo(project(0, 14.55f, -126.1f), noseTip);
         ridge.quadTo(project(0, 14.16f, -125.55f), noseBase);
-        ridge.quadTo(project(0, 11.9f, -124.55f), project(0, 12.4f, -123.3f));
-        ridge.quadTo(project(0, 12.85f, -122.65f), lipSeam);
-        ridge.quadTo(project(0, 12.35f, -121.35f), project(0, 11.48f, -121));
-        ridge.quadTo(project(0, 10.95f, -120.55f), project(0, 10.8f, -119.9f));
+        ridge.quadTo(mouth(11.9f, -124.55f), mouth(12.4f, -123.3f));
+        ridge.quadTo(mouth(12.85f, -122.65f), lipSeam);
+        ridge.quadTo(mouth(12.35f, -121.35f), mouth(11.48f, -121));
+        ridge.quadTo(mouth(10.95f, -120.55f), mouth(10.8f, -119.9f));
         ridge.lineTo(project(0, 7, -119.9f));
         ridge.lineTo(project(0, 7, -131.5f));
         ridge.close();
-        fillShape(frame, ridge, SolidColor{ skin });
+        fillShape(frame, ridge, complexion);
 
-        const Color shadow = Color::between(skin, 0xFF382632, .55f);
-        const float front = smoothStep(0, .82f, facingViewer);
-        if (front > 0)
+        const float noseVisibility = smoothStep(.2f, .74f, facingViewer);
+        if (noseVisibility > 0)
         {
-            const FloatPoint bridge = project(-.38f, k_bridgeDepth, -128.65f);
+            const Color shadow = Color::between(skin, 0xFF382632, .55f);
+            const FloatPoint bridge = project(0, 10.82f, -128.8f);
+            const FloatPoint tip = project(0, 13.36f, -126.08f);
+            const FloatPoint radius{ .25f, 0 };
+            // The far nostril disappears behind the tip as the nose turns into profile.
+            const auto wing = [&](float side) {
+                return FloatPoint::between(project(side * 1.38f, 11.12f, -125.6f),
+                    tip + FloatPoint{ side * .08f, .37f }, smoothStep(.12f, .68f, side * heading));
+            };
+            const FloatPoint left = wing(-1);
+            const FloatPoint right = wing(1);
             PixelPath nose;
             nose.moveTo(bridge);
-            nose.quadTo(project(-.54f, 12.35f, -127.35f), project(-1.04f, 13.3f, -125.77f));
-            nose.quadTo(project(-1.25f, 12.45f, -125.1f), noseBase);
-            nose.quadTo(project(.62f, 12.35f, -125), project(1.05f, 12.35f, -125.42f));
-            nose.quadTo(project(.18f, 12.45f, -125.35f), project(-.28f, 13.3f, -125.77f));
-            nose.quadTo(project(-.26f, 12.35f, -126.85f), bridge);
+            nose.cubicTo(project(-.14f, 11.14f, -127.18f), tip - radius + FloatPoint{ 0, -.68f }, tip - radius);
+            nose.quadTo(FloatPoint::between(tip - radius, left, .16f) + FloatPoint{ 0, .38f }, left);
+            nose.quadTo(FloatPoint::between(left, noseBase, .64f) + FloatPoint{ 0, .22f }, noseBase);
+            nose.quadTo(FloatPoint::between(right, noseBase, .64f) + FloatPoint{ 0, .22f }, right);
+            nose.quadTo(FloatPoint::between(tip + radius, right, .16f) + FloatPoint{ 0, .38f }, tip + radius);
+            nose.cubicTo(tip + radius + FloatPoint{ 0, -.68f }, project(.14f, 11.14f, -127.18f), bridge);
             nose.close();
-            fillShape(frame, nose, SolidColor{ shadow.withOpacity(.84f * front) });
+            fillShape(frame, nose, LinearGradient::Simple(bridge, noseBase,
+                shadow.withOpacity(.18f * noseVisibility), shadow.withOpacity(.7f * noseVisibility)));
         }
 
-        const float lipVisibility = smoothStep(-.18f, .28f, facingViewer);
+        const float lipVisibility = smoothStep(-.18f, 0, facingViewer);
         if (lipVisibility > 0)
         {
             const auto corner = [&](float side) {
-                const float visible = smoothStep(-.1f, .65f, facingViewer - .48f * side * heading);
-                return FloatPoint::between(lipSeam, project(2.45f * side, 9.7f, -122.28f), visible);
+                const float visible = smoothStep(-.1f, .65f, 1.65f * facingViewer - .48f * side * heading);
+                const FloatPoint edge = project(3.28f * side, 9.7f - .15f * oblique, lipSeam.y - .03f - .12f * front);
+                return side * (edge.x - lipSeam.x) > 0 ? FloatPoint::between(lipSeam, edge, visible) : lipSeam;
             };
             const FloatPoint left = corner(-1);
             const FloatPoint right = corner(1);
+            const auto upperLip = [&](FloatPoint edge) {
+                const float curve = smoothStep(0, 1.5f, std::abs(edge.x - lipSeam.x));
+                return FloatPoint::between(edge, lipSeam, .64f) + FloatPoint{ 0, -.2f - .25f * front * curve };
+            };
             PixelPath lips;
             lips.moveTo(left);
-            lips.quadTo(FloatPoint::between(left, lipSeam, .64f) + FloatPoint{ 0, -.2f }, lipSeam);
-            lips.quadTo(FloatPoint::between(right, lipSeam, .64f) + FloatPoint{ 0, -.2f }, right);
-            lips.quadTo(lipSeam + FloatPoint{ 0, .86f }, left);
+            lips.quadTo(upperLip(left), lipSeam);
+            lips.quadTo(upperLip(right), right);
+            lips.quadTo(lipSeam + FloatPoint{ 0, .86f + .67f * front }, left);
             lips.close();
-            fillShape(frame, lips, SolidColor{ Color(0xFF382632).withOpacity(.79f * lipVisibility) });
+            // Match the profile color even as the shading beneath the lips changes.
+            const Color lipstick = Color::between(skin, 0xFF382632, .34f);
+            fillShape(frame, lips, SolidColor{ lipstick.withOpacity(lipVisibility) });
         }
 
         const float pulse = .82f + .18f * (breeze / 2.25f);
@@ -527,7 +555,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
 
-            const float opening = blink * (farSide > 0 ? std::min(visibility, width / 1.8f) : visibility);
+            const float opening = blink * (farSide > 0 ? std::min(visibility, width / 2) : visibility);
             const FloatPoint middle = FloatPoint::between(inner, outer, .5f);
             const FloatPoint upperLid = middle + FloatPoint{ 0, -1.96f * opening };
             const FloatPoint lowerLid = middle + FloatPoint{ 0, 1.52f * opening };
