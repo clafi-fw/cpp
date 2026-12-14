@@ -152,7 +152,7 @@ namespace ClaFi::PathArt::HighWire
         const float billow = smoothStep(.15f, .85f, .5f - .5f * std::cos(angle));
         const float gustEnvelope = .5f + .5f * std::sin(.5f * angle + 1.7f);
         const float waveAmplitude = billow * (4.2f + 2.0f * gustEnvelope);
-        const auto leftEdgeBase = [&](float v) {
+        const auto leftEdgeBase = [&](float u, float v) {
             if (v < .24f)
             {
                 return quad({ -6, k_waistY }, { -11, -79 }, { -14, -70 }, v / .24f);
@@ -161,14 +161,17 @@ namespace ClaFi::PathArt::HighWire
             {
                 return quad({ -14, -70 }, { -21, -52 }, { -31, -41 }, (v - .24f) / .43f);
             }
-            const FloatPoint relaxed = quad({ -31, -41 }, { -39, -32.2f }, { -56, -28 }, (v - .67f) / .33f);
+            const float t = (v - .67f) / .33f;
+            const FloatPoint relaxed = quad({ -31, -41 }, { -39, -32.2f }, { -56, -28 }, t);
             const FloatPoint raised = v < .86f
                 ? cubic({ -31, -41 }, { -38, -35 }, { -38, -39 }, { -47, -37 }, (v - .67f) / .19f)
                 : quad({ -47, -37 }, { -50, -30 }, { -56, -28 }, (v - .86f) / .14f);
-            return mix(relaxed, raised, billow);
+            const FloatPoint outline = cubic({ -31, -41 }, { -38, -33.3f }, { -48, -38 }, { -56, -28 }, t);
+            const float edgeShare = smoothStep(.08f, 0, u);
+            return mix(relaxed, mix(raised, outline, edgeShare), billow);
         };
-        const auto leftEdge = [&](float v) {
-            const FloatPoint base = leftEdgeBase(v);
+        const auto leftEdge = [&](float u, float v) {
+            const FloatPoint base = leftEdgeBase(u, v);
             const float wave = waveAmplitude *
                 std::sin(std::numbers::pi_v<float> * v) *
                 std::sin(2.0f * std::numbers::pi_v<float> * v - 1.75f * angle + .6f);
@@ -197,7 +200,7 @@ namespace ClaFi::PathArt::HighWire
             return cubic({ 2, -29 }, { 9, -28 }, { 14, -36 }, { 21, -32 }, (u - .75f) / .25f);
         };
         const auto drape = [&](float u, float v) {
-            FloatPoint p = mix(leftEdge(v), rightEdge(v), u) +
+            FloatPoint p = mix(leftEdge(u, v), rightEdge(v), u) +
                    (hemEdge(u) - mix({ -56, -28 }, { 21, -32 }, u)) * smoothStep(0, 1, v);
             // Slightly narrower A-line toward the hem.
             p.x *= 1 - (k_narrowerSilhouette ? .10f : 0.0f) * smoothStep(0, 1, v);
