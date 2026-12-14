@@ -541,13 +541,15 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
-                  const float tilt, const float stabilize, const float blink, const Color skin)
+                  const float profileTilt, const float stabilize, const float blink, const Color skin)
     {
         const float c = std::cos(yaw);
         const float side = c >= 0 ? 1.0f : -1.0f;
         const float profile = smoothStep(0, 1, std::abs(c));
         const float center = .5f * (neckline.left.x + neckline.right.x);
         const float shift = center - 1.8f * c;
+        // The next pass mirrors the figure, so the tilt must reverse during the turn.
+        const float tilt = profileTilt * c;
         const Matrix3x2 headTilt = Matrix3x2::Translation(0, -113.5f) * Matrix3x2::RotationDeg(tilt) *
                                    Matrix3x2::Translation(0, 113.5f);
         const Matrix3x2 steady = Matrix3x2::Translation(0, -113.5f) * Matrix3x2::RotationDeg(stabilize) *
