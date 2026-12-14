@@ -122,7 +122,10 @@ namespace ClaFi::PathArt
         constexpr float k_cloudHazeDepth{ 0.12f };
         // The rows of a picture worked out together on one core, and laid in as one.
         constexpr int k_bandRows{ 32 };
-        constexpr int k_glowPointStep{ 4 };
+        // A wider grid can miss an island's glow as it moves between samples.
+        constexpr int k_glowPointStep{ 2 };
+        // Sample the middle of each half pixel where the globe compresses the lights most.
+        constexpr float k_lightSampleOffset{ 0.25f };
         // The most pixels between a layer's points; a band starts a whole number of them down.
         constexpr int k_coarsestPointStep{ 8 };
         static_assert(k_bandRows % k_coarsestPointStep == 0);
@@ -3024,22 +3027,23 @@ namespace ClaFi::PathArt
             }
         }
 
-        // Where a row of points looks at the ground, how dark it is there, and how far it faces
-        // the viewer.
-        struct GroundRow
+        struct GroundPositions
         {
             std::vector<float> longitudes;
             std::vector<float> latitudes;
+        };
+
+        struct GroundRow
+        {
+            GroundPositions positions;
             std::vector<float> footprints;
             std::vector<float> darkness;
             std::vector<float> depths;
         };
 
-        // **A row of points `step` pixels apart, from the pixel center `firstPixelX` on**: the
-        // ground under each is worked out only where it lies in the night, and where `wanted`
-        // holds a share above 0 under it, if `wanted` is given. Elsewhere the darkness is 0.
         void lookAtGround(const LightsPicture& picture, const float pixelY, const float firstPixelX,
-            const int step, const std::uint8_t* wanted, GroundRow& points)
+            const int step, const std::uint8_t* wanted, GroundRow& points,
+            GroundPositions* outerSample = nullptr)
         {
             const __m256 zero = _mm256_setzero_ps();
             const __m256 spin = _mm256_set1_ps(picture.ground.spin);
@@ -3068,43 +3072,69 @@ namespace ClaFi::PathArt
                 _mm256_storeu_ps(points.darkness.data() + x, dark);
                 _mm256_storeu_ps(points.depths.data() + x, lanes.depth);
                 if (_mm256_movemask_ps(_mm256_cmp_ps(dark, zero, _CMP_GT_OQ)) == 0)
+                {
                     continue;
-                _mm256_storeu_ps(points.longitudes.data() + x,
-                    _mm256_sub_ps(quickAngle(lanes.x, lanes.z), spin));
-                _mm256_storeu_ps(points.latitudes.data() + x,
-                    quickAngle(lanes.y, lanes.aroundAxis));
+                }
+                const __m256 depth = _mm256_max_ps(lanes.depth, _mm256_set1_ps(k_leastSpanDepth));
+                // Only the glow map uses texels that narrow toward the poles.
+                const __m256 projectedArea = outerSample ? depth : _mm256_max_ps(
+                    _mm256_mul_ps(lanes.depth, lanes.aroundAxis), _mm256_set1_ps(k_leastSpanDepth));
                 _mm256_storeu_ps(points.footprints.data() + x, _mm256_div_ps(pointArc,
-                    _mm256_sqrt_ps(_mm256_max_ps(lanes.depth, _mm256_set1_ps(k_leastSpanDepth)))));
+                    _mm256_sqrt_ps(projectedArea)));
+                const auto storePosition = [&](GroundPositions& positions, __m256 y, __m256 z,
+                    __m256 aroundAxis) {
+                    _mm256_storeu_ps(positions.longitudes.data() + x,
+                        _mm256_sub_ps(quickAngle(lanes.x, z), spin));
+                    _mm256_storeu_ps(positions.latitudes.data() + x, quickAngle(y, aroundAxis));
+                };
+                if (!outerSample)
+                {
+                    storePosition(points.positions, lanes.y, lanes.z, lanes.aroundAxis);
+                    continue;
+                }
+                // Changing depth before taking the angles moves the samples along the radius.
+                const __m256 offset = _mm256_min_ps(lanes.depth, _mm256_div_ps(
+                    _mm256_mul_ps(pointArc, _mm256_set1_ps(k_lightSampleOffset)), depth));
+                const auto sampleAt = [&](GroundPositions& positions, __m256 towardViewer) {
+                    const __m256 y = _mm256_fnmadd_ps(towardViewer, row.tipSine, lanes.y);
+                    const __m256 z = _mm256_fmadd_ps(towardViewer, row.tipCosine, lanes.z);
+                    storePosition(positions, y, z, _mm256_sqrt_ps(_mm256_fmadd_ps(lanes.x,
+                        lanes.x, _mm256_mul_ps(z, z))));
+                };
+                sampleAt(points.positions, offset);
+                sampleAt(*outerSample, _mm256_sub_ps(zero, offset));
             }
         }
 
-        // **The towns' lights laid over a band**: each pixel reads the tiny lights on the ground
-        // under it where the land covers it - see NightLights readLights - and they whiten where
-        // they crowd. The glow is read at points k_glowPointStep pixels apart, on the canvas's
-        // rows and columns, and spread between them, and spills a little past the coast. Both
-        // fade toward the limb. `landCover` holds the band's rows `stride` apart.
+        // The glow can cross the coast. The individual lights take the land's coverage.
         void layNightLights(const LightsPicture& picture,
             const std::span<const std::uint8_t> landCover, const int stride, const int top,
             const int left, Bitmap& band)
         {
             const int width = band.width();
             const std::size_t length = static_cast<std::size_t>(stride);
-            const auto groundRowOf = [](std::size_t points) {
+            const auto positionsOf = [](std::size_t count) {
+                return GroundPositions{
+                    .longitudes = std::vector<float>(count),
+                    .latitudes = std::vector<float>(count)
+                };
+            };
+            const auto groundRowOf = [&](std::size_t points) {
                 return GroundRow{
-                    .longitudes = std::vector<float>(points),
-                    .latitudes = std::vector<float>(points),
+                    .positions = positionsOf(points),
                     .footprints = std::vector<float>(points),
                     .darkness = std::vector<float>(points),
                     .depths = std::vector<float>(points)
                 };
             };
             GroundRow pixels = groundRowOf(length);
-            std::vector<float> lights(length);
+            GroundPositions outerSample = positionsOf(length);
+            std::vector<float> innerLights(length);
+            std::vector<float> outerLights(length);
             // The glow's points start at the column of a whole step at or before the band's.
             const int firstGlowColumn = left / k_glowPointStep * k_glowPointStep;
-            // The last group of 8 pixels reads up to 3 points past the one under the band's end.
-            const std::size_t glowPointCount = groupedLength(
-                (left + width - firstGlowColumn) / k_glowPointStep + 4);
+            // The last group loads eight samples even when the band ends inside the group.
+            const std::size_t glowPointCount = groupedLength(width / k_glowPointStep + 8);
             const float firstGlowX = static_cast<float>(firstGlowColumn) + 0.5f;
             GroundRow glowPoints = groundRowOf(glowPointCount);
             std::array<std::vector<float>, 2> glowRows = {
@@ -3122,8 +3152,8 @@ namespace ClaFi::PathArt
                 lookAtGround(picture, static_cast<float>(pointRow) + 0.5f, firstGlowX,
                     k_glowPointStep, nullptr, glowPoints);
                 picture.lights->readGlow(LightQuery{
-                    .longitudes = glowPoints.longitudes,
-                    .latitudes = glowPoints.latitudes,
+                    .longitudes = glowPoints.positions.longitudes,
+                    .latitudes = glowPoints.positions.latitudes,
                     .footprints = glowPoints.footprints,
                     .darkness = glowPoints.darkness
                 }, glowRows[replaced]);
@@ -3143,9 +3173,8 @@ namespace ClaFi::PathArt
                     one);
                 return _mm256_sub_ps(one, _mm256_div_ps(one, series));
             };
-            // Eight consecutive pixels share four adjacent glow samples. Their weights repeat
-            // every eight pixels because the glow grid divides the group evenly.
-            static_assert(k_glowPointStep == 4);
+            // The interpolation weights repeat every eight pixels, even for an odd left edge.
+            static_assert(k_glowPointStep == 2);
             const __m256 glowPlace = _mm256_mul_ps(_mm256_add_ps(
                 _mm256_set1_ps(static_cast<float>(left - firstGlowColumn)), laneOffsets()),
                 _mm256_set1_ps(1.0f / k_glowPointStep));
@@ -3162,13 +3191,18 @@ namespace ClaFi::PathArt
                     continue;
                 const std::uint8_t* covers = landCover.data()
                     + static_cast<std::ptrdiff_t>(y) * stride;
-                lookAtGround(picture, pixelY, firstPixelX, 1, covers, pixels);
-                picture.lights->readLights(LightQuery{
-                    .longitudes = pixels.longitudes,
-                    .latitudes = pixels.latitudes,
-                    .footprints = pixels.footprints,
-                    .darkness = pixels.darkness
-                }, lights);
+                lookAtGround(picture, pixelY, firstPixelX, 1, covers, pixels, &outerSample);
+                const auto readLights = [&](const GroundPositions& positions,
+                    std::span<float> lights) {
+                    picture.lights->readLights(LightQuery{
+                        .longitudes = positions.longitudes,
+                        .latitudes = positions.latitudes,
+                        .footprints = pixels.footprints,
+                        .darkness = pixels.darkness
+                    }, lights);
+                };
+                readLights(pixels.positions, innerLights);
+                readLights(outerSample, outerLights);
                 const int upperGlowRow = pixelRow / k_glowPointStep * k_glowPointStep;
                 const std::vector<float>& upperGlow = glowRowAt(upperGlowRow);
                 const std::vector<float>& lowerGlow = glowRowAt(upperGlowRow + k_glowPointStep);
@@ -3179,31 +3213,41 @@ namespace ClaFi::PathArt
                 {
                     const std::size_t at = static_cast<std::size_t>(x);
                     const auto spreadOf = [&](const std::vector<float>& points) {
-                        const __m256 samples = _mm256_broadcast_ps(
-                            reinterpret_cast<const __m128*>(points.data() + x / k_glowPointStep));
-                        const __m256 first = _mm256_permutevar_ps(samples, before);
-                        const __m256 next = _mm256_permutevar_ps(samples, after);
+                        const __m256 samples = _mm256_loadu_ps(points.data() + x / k_glowPointStep);
+                        const __m256 first = _mm256_permutevar8x32_ps(samples, before);
+                        const __m256 next = _mm256_permutevar8x32_ps(samples, after);
                         return _mm256_fmadd_ps(_mm256_sub_ps(next, first), acrossShare, first);
                     };
                     const __m256 upper = spreadOf(upperGlow);
                     const __m256 glow = _mm256_fmadd_ps(_mm256_sub_ps(spreadOf(lowerGlow), upper),
                         glowDown, upper);
-                    const __m256 light = _mm256_loadu_ps(lights.data() + at);
-                    const __m256 lit = _mm256_cmp_ps(_mm256_add_ps(light, glow), zero, _CMP_GT_OQ);
+                    const __m256 inner = _mm256_loadu_ps(innerLights.data() + at);
+                    const __m256 outer = _mm256_loadu_ps(outerLights.data() + at);
+                    const __m256 lit = _mm256_cmp_ps(_mm256_add_ps(_mm256_add_ps(inner, outer),
+                        glow), zero, _CMP_GT_OQ);
                     if (_mm256_movemask_ps(lit) == 0)
+                    {
                         continue;
+                    }
                     const __m256 limbFade = smoothStep8(0.02f, 0.12f,
                         _mm256_loadu_ps(pixels.depths.data() + at));
                     const __m256 cover = _mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(
                         _mm_loadl_epi64(reinterpret_cast<const __m128i*>(covers + x)))),
                         _mm256_set1_ps(1.0f / 255.0f));
-                    const __m256 lightShare = _mm256_mul_ps(_mm256_mul_ps(shownShare(light),
-                        limbFade), cover);
+                    // A saturated light in one sample covers only half the pixel.
+                    const __m256 innerShare = shownShare(inner);
+                    const __m256 outerShare = shownShare(outer);
+                    const __m256 halfCover = _mm256_mul_ps(_mm256_set1_ps(0.5f),
+                        _mm256_mul_ps(limbFade, cover));
+                    const __m256 lightShare = _mm256_mul_ps(halfCover,
+                        _mm256_add_ps(innerShare, outerShare));
+                    const __m256 coreShare = _mm256_fmadd_ps(innerShare, smoothStep8(
+                        k_whiteningLight, k_whitestLight, inner), _mm256_mul_ps(outerShare,
+                            smoothStep8(k_whiteningLight, k_whitestLight, outer)));
                     layEight(row, x, width, glowColor, _mm256_mul_ps(shownShare(glow), limbFade));
                     layEight(row, x, width, lightColor, lightShare);
-                    layEight(row, x, width, coreColor, _mm256_mul_ps(_mm256_mul_ps(smoothStep8(
-                        k_whiteningLight, k_whitestLight, light), _mm256_set1_ps(k_whitestShare)),
-                        lightShare));
+                    layEight(row, x, width, coreColor, _mm256_mul_ps(_mm256_mul_ps(coreShare,
+                        _mm256_set1_ps(k_whitestShare)), halfCover));
                 }
             }
         }

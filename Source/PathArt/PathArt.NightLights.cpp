@@ -44,8 +44,11 @@ namespace ClaFi::PathArt
         constexpr float k_dimmestLight{ 0.15f };
         constexpr float k_lightRise{ 2.8f };
         constexpr float k_meanLight{ k_dimmestLight + k_lightRise / 7.0f };
-        // What a tent one pixel in radius lays, in pixels.
-        constexpr float k_tentVolume{ k_pi / 3.0f };
+        constexpr float k_cellMargin{ 0.1f };
+        constexpr float k_lightRadius{ std::numbers::sqrt2_v<float> };
+        constexpr float k_lightPeak{ 2.0f / 3.0f };
+        // The integral of peak * (1 - r^2 / radius^2)^3 over the disc.
+        constexpr float k_lightVolume{ k_lightPeak * k_pi * k_lightRadius * k_lightRadius / 4.0f };
         // The darkness over which a tiny light switches on.
         constexpr float k_switchingDarkness{ 0.12f };
         // How much earlier the densest lights switch on, as a share of the night's falling.
@@ -307,14 +310,7 @@ namespace ClaFi::PathArt
         m_texels.resize(m_texels.size() + k_readPadding, 0);
     }
 
-    // **Each pixel takes the tiny lights of the 4 cells nearest it**, at the two levels of cells
-    // whose cells stand about k_cellPixels across, the coarser taking over across the middle of
-    // the octave between them. A cell holds one light at a spot of its own, lit with the chance
-    // the light there gives it, brighter past a chance of 1, so a pixel gathers the kept light on
-    // average at every level. A light lays a tent a pixel in radius, and switches on at a
-    // darkness of its own, the densest lights first. 8 pixels are read at a time, at the finest
-    // pair of levels any of them needs, and 8 with no light in the texels about them are passed
-    // over. See PathArt#nightlights-readlights
+    // Eight points share a pair of cell levels. See PathArt#nightlights-readlights
     void NightLights::readLights(const LightQuery& query, const std::span<float> lights) const
     {
         const KeptLight kept = { m_texels.data(), m_tileStarts.data(), m_levels };
@@ -1328,11 +1324,7 @@ namespace ClaFi::PathArt
                 _mm256_cvttps_epi32(_mm256_floor_ps(places[0])));
         }
 
-        // **A cell's row and column are counted from the equator and the 0th meridian**, the
-        // columns a row's cosine apart, so the cells stand about square; the columns west of it
-        // are counted on from the east's, as many as the circle of latitude holds. The two rows
-        // and the two columns nearest each pixel are read. A cell's hash places its light and
-        // draws whether it stands and how bright, and another draws when it switches on.
+        // The column count follows the cosine of latitude to keep the cells roughly square.
         __m256 lightsOfLevel(const KeptLight& kept, const int cellLevel, const PointLanes& points,
             const __m256 inverseFootprints)
         {
@@ -1344,16 +1336,26 @@ namespace ClaFi::PathArt
                 k_lightLevels - 1);
             const __m256 cell = _mm256_set1_ps(cellSize);
             const __m256 perCell = _mm256_set1_ps(1.0f / cellSize);
-            const __m256 cellsPerPixel = _mm256_mul_ps(cell, inverseFootprints);
-            const __m256 chancePerLight = _mm256_mul_ps(_mm256_mul_ps(cellsPerPixel, cellsPerPixel),
-                _mm256_set1_ps(1.0f / (k_tentVolume * k_meanLight)));
+            const __m256 cellWidth = _mm256_mul_ps(cell, inverseFootprints);
+            const __m256 chancePerLight = _mm256_mul_ps(_mm256_mul_ps(cellWidth, cellWidth),
+                _mm256_set1_ps(1.0f / (k_lightVolume * k_meanLight)));
+            // A light in the third cell is at least half a cell plus its margin away.
+            const __m256 needsThird = _mm256_cmp_ps(cellWidth,
+                _mm256_set1_ps(k_lightRadius / (0.5f + k_cellMargin)), _CMP_LT_OQ);
+            const bool includeThird = _mm256_movemask_ps(
+                _mm256_and_ps(points.dark, needsThird)) != 0;
+            const std::size_t neighborCount = includeThird ? 3 : 2;
             const __m256 rowPlace = _mm256_mul_ps(points.latitudes, perCell);
             const __m256 rowFloor = _mm256_floor_ps(rowPlace);
             const __m256 rowStep = _mm256_blendv_ps(one, _mm256_set1_ps(-1.0f),
                 _mm256_cmp_ps(_mm256_sub_ps(rowPlace, rowFloor), half, _CMP_LT_OQ));
-            const std::array<__m256, 2> rows = { rowFloor, _mm256_add_ps(rowFloor, rowStep) };
+            const std::array<__m256, 3> rows = {
+                rowFloor,
+                _mm256_add_ps(rowFloor, rowStep),
+                _mm256_sub_ps(rowFloor, rowStep)
+            };
             __m256 sum = zero;
-            for (const __m256 row : rows)
+            for (const __m256 row : std::span{ rows }.first(neighborCount))
             {
                 const __m256 rowLatitude = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(
                     _mm256_add_ps(row, half), cell), _mm256_set1_ps(-90.0f)),
@@ -1372,11 +1374,12 @@ namespace ClaFi::PathArt
                     _mm256_cvttps_epi32(row), _mm256_set1_epi32(static_cast<int>(0x85EBCA77u))),
                     _mm256_set1_epi32(static_cast<int>(static_cast<std::uint32_t>(cellLevel)
                         * 0xC2B2AE3Du))));
-                const std::array<__m256, 2> columns = {
+                const std::array<__m256, 3> columns = {
                     columnFloor,
-                    _mm256_add_ps(columnFloor, columnStep)
+                    _mm256_add_ps(columnFloor, columnStep),
+                    _mm256_sub_ps(columnFloor, columnStep)
                 };
-                for (const __m256 column : columns)
+                for (const __m256 column : std::span{ columns }.first(neighborCount))
                 {
                     const __m256 wrapped = _mm256_add_ps(column, _mm256_and_ps(cellsRound,
                         _mm256_cmp_ps(column, zero, _CMP_LT_OQ)));
@@ -1384,8 +1387,8 @@ namespace ClaFi::PathArt
                         _mm256_cvttps_epi32(wrapped),
                         _mm256_set1_epi32(static_cast<int>(0x9E3779B1u))), rowBits));
                     const std::array<__m256, 2> spotPlace = unitPairLanes(spot);
-                    const __m256 spread = _mm256_set1_ps(0.8f);
-                    const __m256 margin = _mm256_set1_ps(0.1f);
+                    const __m256 spread = _mm256_set1_ps(1.0f - 2.0f * k_cellMargin);
+                    const __m256 margin = _mm256_set1_ps(k_cellMargin);
                     const __m256 pointAcross = _mm256_mul_ps(_mm256_add_ps(column,
                         _mm256_fmadd_ps(spotPlace[0], spread, margin)), cell);
                     const __m256 pointLatitude = _mm256_mul_ps(_mm256_add_ps(row,
@@ -1396,16 +1399,34 @@ namespace ClaFi::PathArt
                         pointLatitude), inverseFootprints);
                     const __m256 squaredOffset = _mm256_fmadd_ps(offsetAcross, offsetAcross,
                         _mm256_mul_ps(offsetDown, offsetDown));
-                    if (_mm256_movemask_ps(_mm256_cmp_ps(squaredOffset, one, _CMP_LT_OQ)) == 0)
+                    const __m256 falloff = _mm256_max_ps(zero, _mm256_fnmadd_ps(squaredOffset,
+                        _mm256_set1_ps(1.0f / (k_lightRadius * k_lightRadius)), one));
+                    const __m256 inReach = _mm256_and_ps(points.dark,
+                        _mm256_cmp_ps(falloff, zero, _CMP_GT_OQ));
+                    if (_mm256_movemask_ps(inReach) == 0)
+                    {
                         continue;
+                    }
                     const __m256 light = nearestLightAt(kept, lightLevel,
                         _mm256_mul_ps(pointAcross, perRowCosine), pointLatitude);
                     const __m256 chance = _mm256_mul_ps(light, chancePerLight);
                     const __m256i drawn = mixedLanes(_mm256_xor_si256(spot,
                         _mm256_set1_epi32(static_cast<int>(0xB5297A4Du))));
-                    const __m256 standing = _mm256_cmp_ps(unitLanes(drawn), chance, _CMP_LT_OQ);
-                    if (_mm256_movemask_ps(standing) == 0)
+                    // The cell's projected area changes as it moves. Fade across the cutoff.
+                    const __m256 threshold = unitLanes(drawn);
+                    const __m256 halfWidth = _mm256_mul_ps(_mm256_set1_ps(0.2f),
+                        _mm256_max_ps(zero, _mm256_min_ps(chance, _mm256_sub_ps(one, chance))));
+                    const __m256 excess = _mm256_sub_ps(
+                        _mm256_add_ps(chance, halfWidth), threshold);
+                    if (_mm256_movemask_ps(_mm256_and_ps(inReach,
+                        _mm256_cmp_ps(excess, zero, _CMP_GT_OQ))) == 0)
+                    {
                         continue;
+                    }
+                    const __m256 fadeWidth = _mm256_max_ps(_mm256_add_ps(halfWidth, halfWidth),
+                        _mm256_set1_ps(std::numeric_limits<float>::epsilon()));
+                    const __m256 presence = _mm256_min_ps(one, _mm256_mul_ps(
+                        _mm256_max_ps(zero, excess), _mm256_rcp_ps(fadeWidth)));
                     const __m256i switchBits = mixedLanes(_mm256_xor_si256(drawn,
                         _mm256_set1_epi32(static_cast<int>(0xE6546B64u))));
                     const __m256 switchAt = _mm256_mul_ps(unitLanes(switchBits),
@@ -1418,11 +1439,11 @@ namespace ClaFi::PathArt
                     const __m256 brightness = _mm256_fmadd_ps(_mm256_mul_ps(_mm256_mul_ps(
                         drawSquared, drawSquared), drawSquared), _mm256_set1_ps(k_lightRise),
                         _mm256_set1_ps(k_dimmestLight));
-                    const __m256 tent = _mm256_max_ps(zero, _mm256_sub_ps(one,
-                        _mm256_sqrt_ps(squaredOffset)));
+                    const __m256 weight = _mm256_mul_ps(_mm256_mul_ps(falloff, falloff),
+                        _mm256_mul_ps(falloff, _mm256_set1_ps(k_lightPeak)));
                     const __m256 laid = _mm256_mul_ps(_mm256_mul_ps(brightness,
-                        _mm256_max_ps(one, chance)), _mm256_mul_ps(tent, switchedOn));
-                    sum = _mm256_add_ps(sum, _mm256_and_ps(laid, standing));
+                        _mm256_max_ps(one, chance)), _mm256_mul_ps(weight, switchedOn));
+                    sum = _mm256_fmadd_ps(laid, presence, sum);
                 }
             }
             return sum;
