@@ -496,11 +496,11 @@
                     <code>restoreFormPlacement</code>, <code>storeFormPlacement</code>, <code>addFormToSession</code>,
                     <code>keyName</code>, <code>keyModifiers</code>, <code>beep</code>, <code>globalScaleFactor</code>,
                     <code>caretBlinkTime</code>, <code>processCpuTime</code>, <code>setCursor</code>, <code>cursor</code>,
-                    <code>getCursorInfo</code>, <code>shellExecute</code>, <code>pickFolder</code>,
-                    <code>pickSaveFile</code>, <code>appDataPath</code>,
+                    <code>getCursorInfo</code>, <code>shellExecute</code>, <code>openFolder</code>,
+                    <code>pickFolder</code>, <code>pickSaveFile</code>, <code>appDataPath</code>,
                     <code>documentsPath</code>, <code>executablePath</code>, <code>executableDirectory</code>, <code>debugOutput</code>, <code>systemColorMode</code>, <code>events</code></td>
-                    <td>Each platform supplies the bodies in its own unit - <code>Wayland.Platform.cpp</code>, an
-                    implementation unit of the Context module, and <code>Windows_Facade.cppm</code>. A static that
+                    <td>Wayland supplies the definitions in <code>Wayland.Platform.cpp</code>. Windows uses
+                    <code>Windows_Facade.cppm</code> and <code>Windows.OpenFolder.cpp</code>. A static that
                     needs the display server reaches it through a standing pointer - see
                     <a href="#standing">The Standing Pointer</a>.</td></tr>
                 <tr><td>Two virtuals</td><td><code>createWindow(IForm&amp;, WindowRole, IForm* parentForm)</code>,
@@ -520,6 +520,12 @@
             the OLE apartment the windows manager opens. The derived class therefore declares the clipboard where
             the order requires it and passes the base its address before the clipboard is constructed. A reference
             may be bound that early because nothing reads through it until the platform is fully constructed.</p>
+
+            <p><code>Platform::openFolder(form, folder, selectedFiles)</code> opens a directory in the desktop's
+            file manager. Pass the owning form pointer or <code>nullptr</code> and the absolute folder path.
+            The optional <code>selectedFiles</code> span holds absolute paths of files in that folder.
+            On Windows, File Explorer selects those files. If the selection fails, the folder still opens.
+            On Wayland, the file manager opens the folder without selecting files.</p>
 
             <h3 id="display-platform">The Platform Built for the Display Server</h3>
             <p><code>Win32Platform</code> and <code>WaylandPlatform</code> are the owners. Each derives from

@@ -28,6 +28,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
@@ -178,6 +179,29 @@ namespace ClaFi::Documents
     DocumentsFolder* DocumentsHomePageBase::folderToExplore() const
     {
         return m_storageTiles ? selectedStorage() : &storageFolder();
+    }
+
+    void DocumentsHomePageBase::openFolder()
+    {
+        const DocumentsFolder* storage = folderToExplore();
+        if (!storage || !storage->available())
+        {
+            return;
+        }
+
+        FilePaths selectedFiles;
+        if (!m_storageTiles && m_tiles)
+        {
+            for (const Control* item : m_tiles->view().selection())
+            {
+                selectedFiles.push_back(static_cast<const DocumentTile*>(item)->path());
+            }
+            if (const DocumentTile* tile = availableTile(); selectedFiles.empty() && tile)
+            {
+                selectedFiles.push_back(tile->path());
+            }
+        }
+        Platform::openFolder(&form(), storage->directory(), selectedFiles);
     }
 
     void DocumentsHomePageBase::editStorage(DocumentsFolder* storage)

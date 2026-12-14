@@ -24,7 +24,6 @@ import ClaFi.StdActions;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
@@ -74,6 +73,7 @@ namespace ClaFi::Documents
         [[nodiscard]] const DocumentTile* availableTile() const;
         [[nodiscard]] DocumentsFolder* selectedStorage() const;
         [[nodiscard]] DocumentsFolder* folderToExplore() const;
+        void openFolder();
         void editStorage(DocumentsFolder*);
         void showProperties();
         [[nodiscard]] bool canDeleteSelectedFiles() const;
@@ -207,10 +207,7 @@ namespace ClaFi::Documents
         });
 
         m_exploreButton.onClick([this](ClickEvent&) {
-            if (const DocumentsFolder* storage = folderToExplore())
-            {
-                Platform::shellExecute(form(), storage->directory().wstring());
-            }
+            openFolder();
         });
         m_exploreButton.onGetState([this](GetStateEvent& event) {
             std::error_code errorCode;

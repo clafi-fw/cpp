@@ -344,6 +344,12 @@ namespace ClaFi
         ::waitpid(outer, &status, 0);
     }
 
+    void Platform::openFolder(const IForm* form, const std::filesystem::path& folder,
+        std::span<const std::filesystem::path>)
+    {
+        shellExecute(form, folder.wstring());
+    }
+
     namespace
     {
         using PlatformImplementation::Linux::FileChooserAction;
