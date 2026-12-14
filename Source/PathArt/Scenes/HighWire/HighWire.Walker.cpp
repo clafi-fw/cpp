@@ -442,13 +442,14 @@ namespace ClaFi::PathArt::HighWire
         fillShape(frame, face, SolidColor{ skin });
 
         const FloatPoint lipSeam = project(0, 12.05f, -122.25f);
+        constexpr float k_bridgeDepth{ 11.65f };
         const FloatPoint noseTip = project(0, 14.35f, -125.95f);
         const FloatPoint noseBase = project(0, 12.35f, -125.12f);
 
         // The projected ridge forms the silhouette wherever it extends beyond the cheek.
         PixelPath ridge;
         ridge.moveTo(project(0, 12, -131.5f));
-        ridge.quadTo(project(0, 11.65f, -129.2f), project(0, 14.1f, -126.55f));
+        ridge.quadTo(project(0, k_bridgeDepth, -129.2f), project(0, 14.1f, -126.55f));
         ridge.quadTo(project(0, 14.55f, -126.1f), noseTip);
         ridge.quadTo(project(0, 14.16f, -125.55f), noseBase);
         ridge.quadTo(project(0, 11.9f, -124.55f), project(0, 12.4f, -123.3f));
@@ -464,7 +465,7 @@ namespace ClaFi::PathArt::HighWire
         const float front = smoothStep(0, .82f, facingViewer);
         if (front > 0)
         {
-            const FloatPoint bridge = project(-.38f, 11.65f, -128.65f);
+            const FloatPoint bridge = project(-.38f, k_bridgeDepth, -128.65f);
             PixelPath nose;
             nose.moveTo(bridge);
             nose.quadTo(project(-.54f, 12.35f, -127.35f), project(-1.04f, 13.3f, -125.77f));
@@ -498,8 +499,18 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_eyeY{ -129.35f };
         for (const float side : { -1.0f, 1.0f })
         {
-            // When a corner rotates out of sight, the visible lid ends at the tangent to the socket.
+            const float farSide = std::max(0.0f, side * heading);
+            const float foreshortening = farSide * farSide;
             const auto eyePoint = [&](float across, float forward, float y) {
+                if (farSide > 0)
+                {
+                    // Foreshorten the far eye against the bridge of the nose.
+                    const float eyeDepth = std::lerp(forward, 10.5f, .8f * foreshortening);
+                    const float x = across * facingViewer + eyeDepth * farSide;
+                    return FloatPoint{ side * std::max(x, k_bridgeDepth * farSide), y };
+                }
+
+                // The near lid ends at the tangent to the socket as she turns away.
                 const float depth = forward * facingViewer - side * across * heading;
                 if (depth > 0)
                 {
@@ -509,19 +520,21 @@ namespace ClaFi::PathArt::HighWire
             };
             const FloatPoint inner = eyePoint(2.55f, 9.45f, k_eyeY + .15f);
             const FloatPoint outer = eyePoint(6.75f, 7.1f, k_eyeY - .15f);
-            const float visibility = smoothStep(.05f, 1.65f, side * (outer.x - inner.x));
+            const float width = side * (outer.x - inner.x);
+            const float visibility = smoothStep(.05f, farSide > 0 ? 1.35f : 1.65f, width);
             if (visibility <= 0)
             {
                 continue;
             }
 
-            const float opening = blink * visibility;
+            const float opening = blink * (farSide > 0 ? std::min(visibility, width / 1.8f) : visibility);
             const FloatPoint middle = FloatPoint::between(inner, outer, .5f);
             const FloatPoint upperLid = middle + FloatPoint{ 0, -1.96f * opening };
             const FloatPoint lowerLid = middle + FloatPoint{ 0, 1.52f * opening };
             if (opening > 0)
             {
-                drawGlow(frame, middle, 2.68f * visibility, Color(0xFFFFC451).withOpacity(.58f * pulse * opening));
+                drawGlow(frame, middle, 2.68f * visibility, Color(0xFFFFC451).withOpacity(.58f * pulse * opening),
+                    1 + 1.4f * foreshortening);
                 PixelPath eye;
                 eye.moveTo(inner);
                 eye.quadTo(upperLid, outer);
