@@ -411,12 +411,37 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawFaceDetails(const SceneFrame& frame, const float heading, const float facingViewer,
-        const FloatPoint lipSeam, const float breeze, const float blink, const Color skin)
+    void drawFace(const SceneFrame& frame, const float heading, const float facingViewer,
+        const float breeze, const float blink, const Color skin)
     {
         const auto project = [&](float across, float forward, float y) {
             return FloatPoint{ across * facingViewer + forward * heading, y };
         };
+
+        // The projected edges of each horizontal ellipse trace both sides of the face at every yaw.
+        const auto section = [&](float halfWidth, float rear, float forward, float y) {
+            const float middle = .5f * (forward + rear) * heading;
+            const float radius = std::hypot(halfWidth * facingViewer, .5f * (forward - rear) * heading);
+            return std::pair{ FloatPoint{ middle - radius, y }, FloatPoint{ middle + radius, y } };
+        };
+        const auto [leftBrow, rightBrow] = section(10.85f, -7.3f, 12, -131.5f);
+        const auto [leftTemple, rightTemple] = section(10.75f, -7.1f, 11.8f, -129.8f);
+        const auto [leftSocket, rightSocket] = section(10.3f, -6.4f, 11.6f, -127.9f);
+        const auto [leftCheek, rightCheek] = section(9.5f, -5.2f, 11.44f, -126.14f);
+        const auto [leftJaw, rightJaw] = section(8.1f, -3.2f, 11.32f, -123.25f);
+        const FloatPoint chin = project(0, 10.05f, -118.15f);
+        const auto [leftChin, rightChin] = section(4.3f, 1.2f, 11.57f, chin.y);
+        PixelPath face;
+        face.moveTo(leftBrow);
+        face.cubicTo({ leftBrow.x, -138 }, { rightBrow.x, -138 }, rightBrow);
+        face.cubicTo(rightTemple, rightSocket, rightCheek);
+        face.cubicTo(rightJaw, rightChin, chin);
+        face.cubicTo(leftChin, leftJaw, leftCheek);
+        face.cubicTo(leftSocket, leftTemple, leftBrow);
+        face.close();
+        fillShape(frame, face, SolidColor{ skin });
+
+        const FloatPoint lipSeam = project(0, 12.05f, -122.25f);
         const FloatPoint noseTip = project(0, 14.35f, -125.95f);
         const FloatPoint noseBase = project(0, 12.35f, -125.12f);
 
@@ -439,14 +464,14 @@ namespace ClaFi::PathArt::HighWire
         const float front = smoothStep(0, .82f, facingViewer);
         if (front > 0)
         {
-            const FloatPoint bridge = project(-.45f, 11.7f, -128.65f);
+            const FloatPoint bridge = project(-.38f, 11.65f, -128.65f);
             PixelPath nose;
             nose.moveTo(bridge);
-            nose.quadTo(project(-.56f, 12.4f, -127.3f), project(-1.18f, 13.6f, -125.78f));
-            nose.quadTo(project(-1.38f, 13.5f, -124.95f), noseBase);
-            nose.quadTo(project(.62f, 12.2f, -125.0f), project(1.05f, 11.7f, -125.42f));
-            nose.quadTo(project(-.1f, 12.7f, -125.25f), noseTip + project(-.48f, 0, .45f * facingViewer));
-            nose.quadTo(project(-.46f, 12.5f, -126.85f), bridge);
+            nose.quadTo(project(-.54f, 12.35f, -127.35f), project(-1.04f, 13.3f, -125.77f));
+            nose.quadTo(project(-1.25f, 12.45f, -125.1f), noseBase);
+            nose.quadTo(project(.62f, 12.35f, -125), project(1.05f, 12.35f, -125.42f));
+            nose.quadTo(project(.18f, 12.45f, -125.35f), project(-.28f, 13.3f, -125.77f));
+            nose.quadTo(project(-.26f, 12.35f, -126.85f), bridge);
             nose.close();
             fillShape(frame, nose, SolidColor{ shadow.withOpacity(.84f * front) });
         }
@@ -470,23 +495,33 @@ namespace ClaFi::PathArt::HighWire
         }
 
         const float pulse = .82f + .18f * (breeze / 2.25f);
-        const float eyeY = -128.55f - .8f * heading * heading;
+        constexpr float k_eyeY{ -129.35f };
         for (const float side : { -1.0f, 1.0f })
         {
-            const float depth = 8.3f * facingViewer - side * 4.65f * heading;
-            if (depth <= 0)
+            // When a corner rotates out of sight, the visible lid ends at the tangent to the socket.
+            const auto eyePoint = [&](float across, float forward, float y) {
+                const float depth = forward * facingViewer - side * across * heading;
+                if (depth > 0)
+                {
+                    return project(side * across, forward, y);
+                }
+                return FloatPoint{ std::copysign(std::hypot(across, forward), heading), y };
+            };
+            const FloatPoint inner = eyePoint(2.55f, 9.45f, k_eyeY + .15f);
+            const FloatPoint outer = eyePoint(6.75f, 7.1f, k_eyeY - .15f);
+            const float visibility = smoothStep(.05f, 1.65f, side * (outer.x - inner.x));
+            if (visibility <= 0)
             {
                 continue;
             }
-            const float visibility = smoothStep(0, 4.65f, depth);
-            const FloatPoint inner = project(2.55f * side, 9.45f, eyeY + .15f);
-            const FloatPoint outer = project(6.75f * side, 7.1f, eyeY - .15f);
+
+            const float opening = blink * visibility;
             const FloatPoint middle = FloatPoint::between(inner, outer, .5f);
-            const FloatPoint upperLid = middle + FloatPoint{ 0, -1.96f * blink };
-            const FloatPoint lowerLid = middle + FloatPoint{ 0, 1.52f * blink };
-            if (blink > 0)
+            const FloatPoint upperLid = middle + FloatPoint{ 0, -1.96f * opening };
+            const FloatPoint lowerLid = middle + FloatPoint{ 0, 1.52f * opening };
+            if (opening > 0)
             {
-                drawGlow(frame, middle, 2.68f, Color(0xFFFFC451).withOpacity(.58f * pulse * blink * visibility));
+                drawGlow(frame, middle, 2.68f * visibility, Color(0xFFFFC451).withOpacity(.58f * pulse * opening));
                 PixelPath eye;
                 eye.moveTo(inner);
                 eye.quadTo(upperLid, outer);
@@ -499,8 +534,8 @@ namespace ClaFi::PathArt::HighWire
             lid.quadTo(upperLid, outer);
             strokeShape(frame, lid, SolidColor{ Color(0xFF493239).withOpacity(.88f * visibility) }, .43f);
             PixelPath brow;
-            brow.moveTo(project(2.65f * side, 9.25f, eyeY - 1.84f));
-            brow.quadTo(project(4.55f * side, 8.65f, eyeY - 2.70f), project(6.95f * side, 6.9f, eyeY - 2.20f));
+            brow.moveTo(eyePoint(2.65f, 9.25f, k_eyeY - 1.84f));
+            brow.quadTo(eyePoint(4.55f, 8.65f, k_eyeY - 2.70f), eyePoint(6.95f, 6.9f, k_eyeY - 2.20f));
             strokeShape(frame, brow, SolidColor{ Color(0xFF493239).withOpacity(.80f * visibility) }, .55f);
         }
     }
@@ -525,9 +560,10 @@ namespace ClaFi::PathArt::HighWire
             return FloatPoint{ side * std::lerp(fx, sx, profile), std::lerp(fy, sy, profile) };
         };
         const float facingViewer = std::sin(yaw);
+        const float front = std::max(0.0f, facingViewer);
         const float back = std::max(0.0f, -facingViewer);
         const float bunX = -12.6f * c;
-        const float bunY = -132.2f + 6.4f * profile + 6.5f * back;
+        const float bunY = -125.8f - 6.4f * front * front;
         // Two long S-curves and one short nape wisp make the chignon.
         if (std::abs(c) > .2f)
         {
@@ -561,51 +597,54 @@ namespace ClaFi::PathArt::HighWire
         fillShape(f, neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
             Color::between(skin, 0xFF49343D, .40f * (1 - smoothStep(0, .65f, back))), skin));
 
-        const float front = std::max(0.0f, facingViewer);
-        const float threeQuarterView = 2 * c * front;
-        const FloatPoint eyeSocketInset = { side * .62f * threeQuarterView * threeQuarterView, 0 };
-        const FloatPoint lipSeam = { 12.05f * c, -122.25f };
-        const FloatPoint chin = lipSeam + FloatPoint{ -2.0f * c, 4.1f };
-        const FloatPoint lowerCheek = point(11.15f, -121, 4.8f, -119.55f);
-        const FloatPoint jawAngle = point(-2.95f, -123.5f, -4.8f, -119.55f);
-        // Both jaw arcs meet horizontally at the chin, the lowest point of the face at every yaw.
-        const auto chinTangent = [&](FloatPoint cheek) {
-            return FloatPoint{ std::lerp(cheek.x, chin.x, .32f), chin.y };
-        };
-        PixelPath face;
-        face.moveTo(point(-7.3f, -132.4f, -11.3f, -131));
-        face.cubicTo(point(-6, -136, -10.7f, -136), point(10.6f, -138, 10.7f, -136),
-            point(12, -131.5f, 11.3f, -131));
-        face.cubicTo(point(11.91f, -130.86f, 11.3f, -130.08f) - eyeSocketInset * .12f,
-            point(11.82f, -130.09f, 11.15f, -129.11f) - eyeSocketInset,
-            point(11.73f, -129.25f, 10.87f, -128.12f) - eyeSocketInset);
-        face.cubicTo(point(11.63f, -128.27f, 10.54f, -126.97f) - eyeSocketInset,
-            point(11.53f, -127.2f, 10.03f, -125.8f), point(11.44f, -126.14f, 9.4f, -124.69f));
-        face.cubicTo(point(11.29f, -124.17f, 8.23f, -122.64f), point(11.18f, -122.25f, 6.6f, -120.77f),
-            lowerCheek);
-        face.quadTo(chinTangent(lowerCheek), chin);
-        face.quadTo(chinTangent(jawAngle), jawAngle);
-        face.quadTo(point(-6.9f, -126.8f, -11.3f, -124.05f), point(-7.3f, -132.4f, -11.3f, -131));
-        face.close();
-        fillShape(f, face, SolidColor{ skin });
-        drawFaceDetails(f, c, facingViewer, lipSeam, breeze, blink, skin);
-        const auto fringe = [&](float x, float y, float frontX, float frontY, float sweep) {
-            const float drop = side * frontX > 0 ? sweep * front : 0;
-            return point(x, y, frontX, frontY + drop);
-        };
+        drawFace(f, c, facingViewer, breeze, blink, skin);
+
+        const float threeQuarterView = 2 * c * facingViewer;
+        const FloatPoint farEdge = point(12, -134, 11.5f, -128.7f) +
+            FloatPoint{ side * .54f * threeQuarterView * threeQuarterView, 0 };
         PixelPath hair;
-        hair.moveTo(point(12, -134, 11.5f, -128.7f));
+        hair.moveTo(farEdge);
         hair.cubicTo(point(6, -146, 12, -147.2f), point(-5, -143, -12, -147.2f),
                      point(-8.5f, -136, -11.5f, -128.7f));
-        hair.quadTo(fringe(-12, -132, -10.7f, -131.6f + 7 * back, 4.2f),
-            fringe(-13, -126, -8.2f, -133 + 10 * back, 5.9f));
-        hair.quadTo(fringe(-11, -120, -5, -133.4f + 12 * back, 5.3f),
-            point(-5.2f, -122, -1.8f * side * front, -133.2f + 14.1f * back));
-        hair.quadTo(fringe(0, -125, 5, -133.4f + 12 * back, 5.3f),
-            fringe(1, -132, 8.2f, -133 + 10 * back, 5.9f));
-        hair.quadTo(fringe(7, -131.6f, 10.7f, -131.6f + 7 * back, 4.2f), point(12, -134, 11.5f, -128.7f));
+        if (back > 0)
+        {
+            const auto hairline = [&](float x, float y, float rearX, float rearY) {
+                return FloatPoint{
+                    side * std::lerp(x, rearX, back),
+                    std::lerp(y, rearY, back),
+                };
+            };
+            const FloatPoint napeCenter = {
+                -5.2f * c * (1 - back),
+                -122 + 3.9f * back,
+            };
+            const FloatPoint temple = {
+                c + 8 * side * back * (2 - back),
+                -132 + 11 * back * back,
+            };
+            hair.quadTo(hairline(-12, -132, -11.5f, -124), hairline(-13, -126, -8, -121));
+            hair.quadTo(hairline(-11, -120, -4.5f, -118.1f), napeCenter);
+            hair.quadTo(hairline(0, -125, 4.5f, -118.1f), temple);
+            hair.quadTo(hairline(7, -131.6f, 11.5f, -124), farEdge);
+        }
+        else
+        {
+            const auto farFringe = [&](float x, float y) {
+                return FloatPoint::between({ side * x, y }, farEdge, profile);
+            };
+            const FloatPoint part = FloatPoint::between({ -2.8f, -134.6f }, farEdge, profile);
+            hair.quadTo(point(-12, -132, -11.5f, -127.5f), point(-13, -126, -10.6f, -126));
+            hair.quadTo(point(-11, -120, -10, -127.4f), point(-5.2f, -122, -9.9f, -129.4f));
+            hair.quadTo(point(0, -125, -9.7f, -131.1f), point(1, -132, -8.7f, -132.4f));
+            hair.quadTo(point(7, -131.6f, -5.4f, -132.9f - .8f * side), part);
+            hair.quadTo(farFringe(5.4f, -132.9f + .8f * side), farFringe(8.7f, -132.4f));
+            hair.quadTo(farFringe(9.7f, -131.1f), farFringe(9.9f, -129.4f));
+            hair.quadTo(farFringe(10, -127.4f), farFringe(10.6f, -126));
+            hair.quadTo(farFringe(11.5f, -127.5f), farEdge);
+        }
         hair.close();
         fillShape(f, hair, SolidColor{ 0xFF382C35 });
+
         if (back > 0)
         {
             fillOval(f, { bunX, bunY }, 6.0f, 5.3f,
