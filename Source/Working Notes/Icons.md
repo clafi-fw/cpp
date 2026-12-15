@@ -33,25 +33,9 @@ sixteen pixels is one aliased spike.
 
 ## PropertiesIcon
 
-The Documents home page's Properties button wore `GearIcon` while no icon stood for the command.
-The gear is the Settings mark, so the app menu's Settings page and a storage's Properties popup
-shared one face inside one application.
-
-The first answer was a sheet with two fields inside it. Oj dropped the frame on 2026-11-25: the
-outline spent the room a row could have stood in, and the page it made read as a document rather
-than as the fields. The icon is now three rows alone, each key and value a filled rounded
-rectangle, and they take the whole square the sheet was using.
-
-Four shapes were tried first, each at 16, 18, 24, 32 and 64 design units on light and dark: a page
-with a heading rule (read as a document), a page with a filled title bar (read as a window, which
-is `DialogIcon`'s meaning in this framework), a page of three rows (the frame closed them into a
-block of text at 18), and sliders (read as Settings, the mark the change exists to leave alone).
-The mocks are in `Agent/sessions/Properties Icon/`.
-
-What the small size decided: rows 0.14 of the square tall with 0.30 between their centers, so the
-gap between two of them stays wider than a row is tall at 18; and a key about half the length of
-its value, the two separated by two pixels at that size - below that they merge and the row reads
-as one thick line.
+The three key and value rows resembled a list when the View button appeared next to
+Properties. The folded sheet and accent check distinguish Properties from the rows in
+List and Details. The surface stroke under the check clears the sheet's right edge.
 
 ## SlidersIcon
 

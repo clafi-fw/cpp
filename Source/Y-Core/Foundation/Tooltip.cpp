@@ -95,9 +95,14 @@ namespace ClaFi
     {
         if (s_overTextCurrent && s_overTextCurrent->m_overTextControl == &value)
             overTextChanged();
-        if (control() != &value)
-            return;
-        s_current->showOrHide(&value);
+        // An asynchronous answer can arrive after the delay expired with no text to show.
+        // Leave a running delay, a dismissed tooltip and another control's answer alone.
+        const Control* shown = control();
+        if (shown == &value || (!shown && s_current && !s_current->m_timer.isActive()
+            && pointedControl() == &value && &s_current->m_ownerForm == &value.form()))
+        {
+            s_current->showOrHide(&value);
+        }
     }
 
     // **The hover has its say while the mouse drives.** The hover moves without the pointer moving:

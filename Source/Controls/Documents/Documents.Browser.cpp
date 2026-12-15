@@ -820,8 +820,8 @@ namespace ClaFi::Documents
     {
         using namespace Dom::Dt;
         return {
-            Value{ k_storageListMode, L"Tiles" },
-            Value{ k_fileListMode, L"Tiles" },
+            Value{ k_storageListMode, listViewModeName(k_defaultDocumentListViewMode) },
+            Value{ k_fileListMode, listViewModeName(k_defaultDocumentListViewMode) },
             Value{ k_primaryRemoved, false },
             Value{ k_primaryReadOnly, false },
             Value{ k_primaryName, L"" },
@@ -1296,7 +1296,7 @@ namespace ClaFi::Documents
                 }
             }
         }
-        return DocumentListViewMode::Tiles;
+        return k_defaultDocumentListViewMode;
     }
 
     void DocumentsBrowserBase::saveListViewMode(const bool storages, const DocumentListViewMode mode)

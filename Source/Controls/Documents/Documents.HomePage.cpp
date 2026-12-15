@@ -29,6 +29,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -78,7 +79,11 @@ namespace ClaFi::Documents
         view.connectEvent([this](DocumentListViewModeChangeEvent& event) {
             const DocumentListViewMode mode = event.sender().listViewMode();
             auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+            m_viewButton.invalidate();
             browser.saveListViewMode(m_storageTiles != nullptr, mode);
+        });
+        m_viewButton.onDrawIcon([this](DrawIconEvent& event) {
+            drawListViewIcon(event, m_tiles->listViewMode());
         });
         m_viewButton.onDropdown([this](DropdownEvent&) {
             showViewMenu();
@@ -204,21 +209,28 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::showViewMenu()
     {
         Menu menu{ m_viewButton };
+        const DocumentListViewMode current = m_tiles->listViewMode();
         for (const DocumentListViewMode mode : k_documentListViewModes)
         {
             MenuItem& item = menu.add(
-                ButtonViewMode::TextLabel,
-                IndicatorVisibility::Always,
-                IndicatorStyle::Radio,
+                k_buttonIconSize,
+                Button::OnDrawIcon{ [mode](DrawIconEvent& event) {
+                    drawListViewIcon(event, mode);
+                } },
                 Text{ listViewModeName(mode) },
                 OnClick{ [this, mode](ClickEvent&) {
                     m_tiles->setListViewMode(mode);
                 } }
             );
-            item.onGetState([this, mode](GetStateEvent& event) {
-                event.state.selected = m_tiles->listViewMode() == mode;
-                event.stopPropagation();
-            });
+            if (mode == current)
+            {
+                item.setIndicatorVisibility(IndicatorVisibility::Always);
+                item.onGetState([](GetStateEvent& event) {
+                    event.state.selected = true;
+                    event.stopPropagation();
+                });
+                menu.focusOnShow(item);
+            }
         }
         menu.executeUnder(m_viewButton);
     }

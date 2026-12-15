@@ -3,6 +3,7 @@ module ClaFi.Documents.List;
 import ClaFi.Documents.Folder;
 
 import ClaFi.Icons.FolderIcon;
+import ClaFi.Icons.ListViews;
 
 import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Base.Container;
@@ -58,6 +59,7 @@ namespace ClaFi::Documents
         struct DocumentListLayout
         {
             std::wstring_view name;
+            void (*drawIcon)(DrawIconEvent&);
             Orientation orientation;
             ItemSizing sizing;
             LaneSize laneSize;
@@ -65,39 +67,43 @@ namespace ClaFi::Documents
             DocumentItemLayout item;
         };
 
-        constexpr DocumentListLayout k_tiles{
-            L"Tiles", Orientation::HorizontalWrap, ItemSizing::EqualFit, {}, 4.0f,
+        constexpr DocumentListLayout k_largeIcons{
+            L"Large icons", Icons::ListViews::drawLargeIcons,
+            Orientation::HorizontalWrap, ItemSizing::EqualFit, {}, 4.0f,
             { ButtonViewMode::TopCenterIcon, IconSize{ 102.4f, 64.0f },
                 IndicatorPlacement::TopLeftIn, DocumentCaption::Wrapped }
         };
         constexpr DocumentListLayout k_list{
-            L"List", Orientation::Vertical, ItemSizing::Natural, {}, 1.0f,
+            L"List", Icons::ListViews::drawList,
+            Orientation::HorizontalWrap, ItemSizing::EqualFit, {}, 1.0f,
             { ButtonViewMode::LeftIcon, IconSize{ 18.0f },
-                IndicatorPlacement::LeftCenter, DocumentCaption::SingleLine }
-        };
-        constexpr DocumentListLayout k_summary{
-            L"Summary", Orientation::HorizontalWrap, ItemSizing::EqualFit, LaneSize{ 2 }, 4.0f,
-            { ButtonViewMode::LeftIcon, IconSize{ 36.0f },
-                IndicatorPlacement::LeftCenter, DocumentCaption::Description, 280.0f }
+                IndicatorPlacement::LeftCenter, DocumentCaption::SingleLine, 200.0f }
         };
         constexpr DocumentListLayout k_details{
-            L"Details", Orientation::Vertical, ItemSizing::Natural, {}, 1.0f,
+            L"Details", Icons::ListViews::drawDetails,
+            Orientation::Vertical, ItemSizing::Natural, {}, 1.0f,
             { ButtonViewMode::LeftIcon, IconSize{ 18.0f },
                 IndicatorPlacement::LeftCenter, DocumentCaption::Columns }
+        };
+        constexpr DocumentListLayout k_tiles{
+            L"Tiles", Icons::ListViews::drawTiles,
+            Orientation::HorizontalWrap, ItemSizing::EqualFit, {}, 4.0f,
+            { ButtonViewMode::LeftIcon, IconSize{ 36.0f },
+                IndicatorPlacement::LeftCenter, DocumentCaption::Description, 280.0f }
         };
 
         [[nodiscard]] const DocumentListLayout& layoutFor(const DocumentListViewMode mode)
         {
             switch (mode)
             {
-                case DocumentListViewMode::Tiles:
-                    return k_tiles;
+                case DocumentListViewMode::LargeIcons:
+                    return k_largeIcons;
                 case DocumentListViewMode::List:
                     return k_list;
-                case DocumentListViewMode::Summary:
-                    return k_summary;
                 case DocumentListViewMode::Details:
                     return k_details;
+                case DocumentListViewMode::Tiles:
+                    return k_tiles;
             }
             noReach("Unknown document list view mode");
         }
@@ -119,6 +125,17 @@ namespace ClaFi::Documents
             return data.modified + L" UTC   " + data.size + L" bytes";
         }
 
+        // The column header and the list's tooltip use the same row to measure the columns.
+        [[nodiscard]] const DocumentTile* columnSample(IDocumentTiles& list)
+        {
+            if (const DocumentTile* current = list.currentTile())
+            {
+                return current;
+            }
+            const DocumentTiles items = list.tiles();
+            return items.empty() ? nullptr : items.front();
+        }
+
         void drawField(PaintEvent& event, const FloatRect& bounds, const std::wstring_view value,
             const HorizontalTextAnchor anchor, const InkGrade ink)
         {
@@ -137,6 +154,11 @@ namespace ClaFi::Documents
     std::wstring_view listViewModeName(const DocumentListViewMode mode)
     {
         return layoutFor(mode).name;
+    }
+
+    void drawListViewIcon(DrawIconEvent& event, const DocumentListViewMode mode)
+    {
+        layoutFor(mode).drawIcon(event);
     }
 
     DocumentTile::~DocumentTile() = default;
@@ -209,9 +231,10 @@ namespace ClaFi::Documents
         }
     }
 
-    FloatRect DocumentTile::descriptionBounds() const
+    FloatRect DocumentTile::secondaryBounds() const
     {
-        if (m_layout->caption != DocumentCaption::Description || storage())
+        if (m_layout->caption != DocumentCaption::Description
+            && !(storage() && m_layout->caption == DocumentCaption::Columns))
         {
             return {};
         }
@@ -222,29 +245,32 @@ namespace ClaFi::Documents
     void DocumentTile::mouseMove(MouseMoveEvent& event)
     {
         Base::mouseMove(event);
-        // Crossing from the icon to the description keeps the pointer on the same control.
-        const bool overDescription = descriptionBounds().contains(event.posOnForm);
-        if (overDescription != m_overDescription)
+        // Crossing from the icon to the second field keeps the pointer on the same control.
+        const bool overSecondary = secondaryBounds().contains(event.posOnForm);
+        if (overSecondary != m_overSecondary)
         {
-            m_overDescription = overDescription;
+            m_overSecondary = overSecondary;
             Tooltip::hoveredZoneChanged();
         }
     }
 
     bool DocumentTile::overTextAnswer(OverTextAnswer& answer)
     {
-        if (!m_metadata || !m_metadata->summaryReady || isTextHovered())
+        if (isTextHovered() || (!storage()
+            && (!m_metadata || m_metadata->caption == DocumentMetadata::Caption::Unread)))
         {
             return Base::overTextAnswer(answer);
         }
-        const FloatRect bounds = descriptionBounds();
+        const FloatRect bounds = secondaryBounds();
         if (bounds.empty() || !bounds.contains(form().mousePos()))
         {
             return Base::overTextAnswer(answer);
         }
 
         const FormContext& context = formContext();
-        const Text text{ ColoredText{ InkGrade::Muted, m_metadata->description } };
+        const Text text = storage()
+            ? Text{ ColoredText{ InkGrade::Muted, storage()->directory().wstring() } }
+            : Text{ ColoredText{ InkGrade::Muted, m_metadata->secondLine } };
         if (!textEngine().isTextTrimmed(context, text, bounds.dimensions(), false))
         {
             return false;
@@ -260,43 +286,16 @@ namespace ClaFi::Documents
 
     void DocumentTile::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        const bool summary = m_layout->caption == DocumentCaption::Description;
-        if (event.placement == FormPlacement::OverText || !m_metadata
-            || (!summary && m_layout->caption != DocumentCaption::Columns))
+        if (m_list && event.placement != FormPlacement::OverText)
         {
-            Base::nestedAdjustTooltip(event);
-            return;
-        }
-        const DocumentMetadata& data = *m_metadata;
-        if (!summary && data.detailsReady)
-        {
-            event.text << fileSummary(data);
-        }
-        const auto report = [&](const wchar_t* operation, const std::error_code& error) {
-            if (error)
-            {
-                if (!event.text.empty())
-                {
-                    event.text << k_endLine;
-                }
-                event.text << operation << appContext().fileLink(path()) << L". " << errorDescription(error);
-            }
-        };
-        if (summary)
-        {
-            report(L"Could not read the description of ", data.descriptionError);
-        }
-        if (!summary || data.summaryReady)
-        {
-            report(L"Could not read the size of ", data.sizeError);
-            report(L"Could not read the modification time of ", data.timeError);
+            m_list->addTooltip(*this, event.text);
         }
         Base::nestedAdjustTooltip(event);
     }
 
     void DocumentTile::initializeLayout()
     {
-        applyItemLayout(k_tiles.item);
+        applyItemLayout(layoutFor(k_defaultDocumentListViewMode).item);
     }
 
     void DocumentTile::applyItemLayout(const DocumentItemLayout& layout)
@@ -383,7 +382,7 @@ namespace ClaFi::Documents
         const DocumentMetadata& data = *m_metadata;
         if (m_layout->caption == DocumentCaption::Description)
         {
-            drawField(event, regions.secondary, data.description, left, InkGrade::Muted);
+            drawField(event, regions.secondary, data.secondLine, left, InkGrade::Muted);
             return;
         }
         drawField(event, regions.secondary, data.modified, left, InkGrade::Muted);
@@ -435,15 +434,10 @@ namespace ClaFi::Documents
 
     void DocumentListHeader::paintOwnText(PaintEvent& event)
     {
-        const DocumentTile* item = m_items.currentTile();
+        const DocumentTile* item = columnSample(m_items);
         if (!item)
         {
-            const DocumentTiles items = m_items.tiles();
-            if (items.empty())
-            {
-                return;
-            }
-            item = items.front();
+            return;
         }
         FloatRect bounds = item->boundsInForm();
         bounds.offset(event.controlBounds().left - boundsInForm().left, 0.0f);
@@ -462,28 +456,30 @@ namespace ClaFi::Documents
             std::size_t index{};
             std::filesystem::path path{};
             DocumentMetadata data{};
+            bool readDescription{};
+            bool readDetails{};
         };
         using Entries = std::vector<Entry>;
     public:
-        MetadataReader(Entries jobs, DocumentDescriptionReader reader, bool summary);
+        MetadataReader(Entries jobs, DocumentDescriptionReader reader, DocumentListViewMode mode);
         [[nodiscard]] Entries takeReady();
         [[nodiscard]] bool finished() const;
-        void cancelUnless(bool summary);
+        void cancelUnless(DocumentListViewMode mode);
     private:
-        static void read(Entry&, const DocumentDescriptionReader&, bool summary);
+        static void read(Entry&, const DocumentDescriptionReader&);
     private:
         std::mutex m_mutex{};
         Entries m_ready{};
-        const bool m_summary;
+        const DocumentListViewMode m_mode;
         std::atomic<bool> m_finished{};
         std::jthread m_worker;
     };
 
     DocumentsListBase::MetadataReader::MetadataReader(Entries jobs,
-        DocumentDescriptionReader reader, const bool summary)
+        DocumentDescriptionReader reader, const DocumentListViewMode mode)
         :
-        m_summary{ summary },
-        m_worker{ [this, jobs = std::move(jobs), reader = std::move(reader), summary](
+        m_mode{ mode },
+        m_worker{ [this, jobs = std::move(jobs), reader = std::move(reader)](
             const std::stop_token stop) mutable {
             for (Entry& entry : jobs)
             {
@@ -491,7 +487,7 @@ namespace ClaFi::Documents
                 {
                     break;
                 }
-                read(entry, reader, summary);
+                read(entry, reader);
                 const std::lock_guard lock{ m_mutex };
                 m_ready.push_back(std::move(entry));
             }
@@ -511,23 +507,23 @@ namespace ClaFi::Documents
         return m_finished;
     }
 
-    void DocumentsListBase::MetadataReader::cancelUnless(const bool summary)
+    void DocumentsListBase::MetadataReader::cancelUnless(const DocumentListViewMode mode)
     {
-        if (summary != m_summary)
+        if (mode != m_mode)
         {
             m_worker.request_stop();
         }
     }
 
     void DocumentsListBase::MetadataReader::read(Entry& entry,
-        const DocumentDescriptionReader& reader, const bool summary)
+        const DocumentDescriptionReader& reader)
     {
         DocumentMetadata& data = entry.data;
-        if (summary && reader)
+        if (entry.readDescription && reader)
         {
             try
             {
-                data.description = reader(entry.path, data.descriptionError);
+                data.secondLine = reader(entry.path, data.descriptionError);
             }
             catch (const std::system_error& error)
             {
@@ -538,7 +534,7 @@ namespace ClaFi::Documents
                 data.descriptionError = std::make_error_code(std::errc::io_error);
             }
         }
-        if (!data.detailsReady && (!summary || data.description.empty()))
+        if (entry.readDetails || (!data.detailsReady && data.secondLine.empty()))
         {
             const std::uintmax_t bytes = std::filesystem::file_size(entry.path, data.sizeError);
             data.size = data.sizeError ? L"-" : std::to_wstring(bytes);
@@ -548,13 +544,17 @@ namespace ClaFi::Documents
                 : std::format(L"{:%F %T}", std::chrono::floor<std::chrono::seconds>(modified));
             data.detailsReady = true;
         }
-        if (summary)
+        if (entry.readDescription)
         {
-            if (data.description.empty())
+            if (data.secondLine.empty())
             {
-                data.description = fileSummary(data);
+                data.secondLine = fileSummary(data);
+                data.caption = DocumentMetadata::Caption::FileInfo;
             }
-            data.summaryReady = true;
+            else
+            {
+                data.caption = DocumentMetadata::Caption::Description;
+            }
         }
     }
 
@@ -628,8 +628,11 @@ namespace ClaFi::Documents
         panel.setLaneSize(layout.laneSize);
         panel.setSpacing(layout.spacing);
         const DocumentTiles items = tiles();
+        m_descriptionReader = items.empty() || items.front()->storage()
+            ? DocumentDescriptionReader{} : items.front()->folder().descriptionReader();
         for (DocumentTile* item : items)
         {
+            item->m_list = this;
             item->applyItemLayout(layout.item);
         }
         invalidateFormAlign();
@@ -637,21 +640,135 @@ namespace ClaFi::Documents
         readMetadata(items);
     }
 
+    struct DocumentsListBase::TooltipFields
+    {
+        bool description;
+        bool modified;
+        bool size;
+        bool location;
+        bool access;
+    };
+
+    DocumentsListBase::TooltipFields DocumentsListBase::tooltipFields()
+    {
+        // A field belongs to every hint in the list even when a row repeats its value.
+        const bool tilesView = m_listViewMode == DocumentListViewMode::Tiles;
+        bool secondaryColumn = false;
+        bool lastColumn = false;
+        if (m_listViewMode == DocumentListViewMode::Details)
+        {
+            if (const DocumentTile* sample = columnSample(*this))
+            {
+                AdjustTextRectEvent bounds{ formContext(), *sample, sample->boundsInForm() };
+                const DocumentTile::TextRegions regions = sample->textRegions(bounds);
+                secondaryColumn = !regions.secondary.empty();
+                lastColumn = !regions.last.empty();
+            }
+        }
+        return {
+            .description = m_descriptionReader && !tilesView,
+            .modified = !secondaryColumn,
+            .size = !lastColumn,
+            .location = !tilesView && !secondaryColumn,
+            .access = !lastColumn
+        };
+    }
+
+    void DocumentsListBase::addTooltip(DocumentTile& item, Text& hint)
+    {
+        const TooltipFields fields = tooltipFields();
+        if (const DocumentsFolder* storage = item.storage())
+        {
+            addStorageTooltip(*storage, hint, fields);
+        }
+        else
+        {
+            addFileTooltip(item, hint, fields);
+        }
+    }
+
+    void DocumentsListBase::addStorageTooltip(const DocumentsFolder& storage, Text& hint,
+        const TooltipFields& fields) const
+    {
+        if (fields.location)
+        {
+            hint << appContext().fileLink(storage.directory());
+        }
+        if (fields.access)
+        {
+            if (fields.location)
+            {
+                hint << k_endLine;
+            }
+            hint << (storage.readOnly() ? L"Read-only" : L"Read-write");
+        }
+    }
+
+    void DocumentsListBase::addFileTooltip(DocumentTile& item, Text& hint, const TooltipFields& fields)
+    {
+        const DocumentMetadata* data = item.m_metadata.get();
+        if (!data || !data->detailsReady || data->caption == DocumentMetadata::Caption::Unread)
+        {
+            // The active batch checks for new requests when it finishes.
+            if (!item.m_tooltipRequested && (fields.description || fields.modified || fields.size))
+            {
+                item.m_tooltipRequested = true;
+                if (!m_reader)
+                {
+                    readMetadata(tiles());
+                }
+            }
+            return;
+        }
+        if (fields.description && !data->descriptionError)
+        {
+            if (data->caption == DocumentMetadata::Caption::Description)
+            {
+                hint << data->secondLine;
+            }
+            else
+            {
+                hint << L"No description";
+            }
+        }
+        // In Details the size column disappears first. A hidden time always hides the size too.
+        if (fields.size && (!data->sizeError || (fields.modified && !data->timeError)))
+        {
+            if (!hint.empty())
+            {
+                hint << k_endLine;
+            }
+            hint << (fields.modified ? fileSummary(*data) : data->size + L" bytes");
+        }
+        const auto report = [&](const wchar_t* operation, const std::error_code& error) {
+            if (error)
+            {
+                if (!hint.empty())
+                {
+                    hint << k_endLine;
+                }
+                hint << operation << appContext().fileLink(item.path()) << L". " << errorDescription(error);
+            }
+        };
+        report(L"Could not read the description of ", data->descriptionError);
+        report(L"Could not read the size of ", data->sizeError);
+        report(L"Could not read the modification time of ", data->timeError);
+    }
+
     void DocumentsListBase::readMetadata(const DocumentTiles& items)
     {
-        const bool summary = m_listViewMode == DocumentListViewMode::Summary;
-        if (items.empty() || (!summary && m_listViewMode != DocumentListViewMode::Details))
+        const bool tilesView = m_listViewMode == DocumentListViewMode::Tiles;
+        if (items.empty())
         {
             return;
         }
         if (m_reader)
         {
             // Let the active file operation finish off the UI thread before scheduling the new fields.
-            m_reader->cancelUnless(summary);
+            m_reader->cancelUnless(m_listViewMode);
             return;
         }
         MetadataReader::Entries jobs;
-        DocumentDescriptionReader reader{};
         for (std::size_t index = 0; index < items.size(); ++index)
         {
             const DocumentTile& item = *items[index];
@@ -660,15 +777,16 @@ namespace ClaFi::Documents
                 continue;
             }
             const DocumentMetadata* data = item.m_metadata.get();
-            if (data && (summary ? data->summaryReady : data->detailsReady))
+            const bool readDetails = (m_listViewMode == DocumentListViewMode::Details || item.m_tooltipRequested)
+                && (!data || !data->detailsReady);
+            const bool readDescription = (tilesView || item.m_tooltipRequested)
+                && (!data || data->caption == DocumentMetadata::Caption::Unread);
+            if (!readDetails && !readDescription)
             {
                 continue;
             }
-            if (summary && jobs.empty())
-            {
-                reader = item.folder().descriptionReader();
-            }
-            jobs.push_back({ index, item.path(), data ? *data : DocumentMetadata{} });
+            jobs.push_back({ index, item.path(), data ? *data : DocumentMetadata{},
+                readDescription || !m_descriptionReader, readDetails });
         }
         if (jobs.empty())
         {
@@ -682,7 +800,7 @@ namespace ClaFi::Documents
                 std::rotate(jobs.begin(), first, jobs.end());
             }
         }
-        m_reader.reset(new MetadataReader{ std::move(jobs), std::move(reader), summary });
+        m_reader.reset(new MetadataReader{ std::move(jobs), m_descriptionReader, m_listViewMode });
         m_readTimer.start(MilliSeconds{ 16u });
     }
 
@@ -705,7 +823,7 @@ namespace ClaFi::Documents
                     item.m_metadata = std::make_unique<DocumentMetadata>(std::move(entry.data));
                     item.invalidateTooltip();
                     item.invalidate();
-                    if (item.m_overDescription && Input::hoveredControl() == &item)
+                    if (item.m_overSecondary && Input::hoveredControl() == &item)
                     {
                         Tooltip::hoveredZoneChanged();
                     }

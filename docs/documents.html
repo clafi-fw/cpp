@@ -338,17 +338,32 @@ document tile or result row can be found again when its position in the list cha
 <h2 id="views">List views</h2>
 <p>Choose <strong>View</strong> on the browser home page or inside a storage. The browser
 remembers one choice for the storage list and another for file lists. A change keeps the
-current item and selection.</p>
+current item and selection. The View button shows the current layout's icon. When the menu
+opens, the checked choice has keyboard focus.</p>
 <ul>
-    <li><strong>Tiles</strong> shows the preview above a centered, wrapping name. This is the default.</li>
-    <li><strong>List</strong> shows an icon and a name on each row.</li>
-    <li><strong>Summary</strong> shows a name and a second line beside the icon, in one or two
-    columns. The second line gives the storage location or the file description. Files without
-    a description show their modification time and size. Point at a clipped description to
-    read the full text.</li>
+    <li><strong>Large icons</strong> shows a preview above a centered name that can wrap.
+    This is the default.</li>
+    <li><strong>List</strong> shows a small icon beside a single-line name. Items fill each
+    row from left to right and wrap to the next row.</li>
     <li><strong>Details</strong> aligns the names, modification times in UTC and sizes in bytes.
     Storage rows show the location and read-only status. Secondary columns disappear as the
-    list narrows. The tooltip includes the hidden values.</li>
+    list narrows.</li>
+    <li><strong>Tiles</strong> shows a name and a second line beside a larger icon.
+    Each row fits as many equal-width tiles as the available space allows. The second line
+    gives the storage location or the file description. Files without a description show their
+    modification time and size. Point at a clipped description or storage location to read
+    the full text.</li>
+</ul>
+<p>The list chooses the same tooltip fields for every item. The name heads the tooltip.
+The body shows the fields the current layout omits, even when a value repeats text in the row.
+If the layout shows every field, the list omits the tooltip.</p>
+<ul>
+    <li><strong>Large icons</strong> and <strong>List</strong> show the description, modification
+    time and size for files, or the location and access mode for storage folders.</li>
+    <li><strong>Details</strong> shows the file description and any columns hidden at the current
+    list width. For storage folders it shows only the hidden columns.</li>
+    <li><strong>Tiles</strong> shows the modification time and size for every file, including files
+    that already show them on the second line. Storage tooltips show the access mode.</li>
 </ul>
 <p>Pass a <code>DocumentListViewMode</code> when creating a list or change the mode on the
 existing list. A standalone list can use the same modes without a browser.</p>
@@ -356,15 +371,19 @@ existing list. A standalone list can use the same modes without a browser.</p>
 auto&amp; files = panel.createBody&lt;DocumentsList&gt;(&amp;folder, DocumentListViewMode::List);
 files.setListViewMode(DocumentListViewMode::Details);</code></pre>
 <p>Read <code>listViewMode()</code> on the list. An item's <code>viewMode()</code> reports the
-button layout chosen by the list. For example, List and Details both use
+button layout chosen by the list. List, Details and Tiles all use
 <code>ButtonViewMode::LeftIcon</code>. A document item has no public mode setter and does
 not accept a button mode at construction. The list raises
 <code>DocumentListViewModeChangeEvent</code> once per change. A change during an in-place
 rename takes effect after the editor closes.</p>
-<p>Override <code>DocumentsFolder::descriptionReader()</code> to supply a file description for
-Summary. Return a callable that takes the file path and an error code by reference. It runs on a
-worker thread. Capture the settings it needs by value and keep UI access on the UI thread.
-Return an empty string to use the file information. Set the error code on failure.</p>
+<p>Override <code>DocumentsFolder::descriptionReader()</code> to supply descriptions.
+Tiles reads descriptions for the list. The other views request them on demand. All views
+reuse the results until the list is rebuilt. Without a reader, the list omits the description
+field from all tooltips. With a reader, an empty description appears as <strong>No
+description</strong> in tooltips that include this field.</p>
+<p>Return a callable that takes the file path and an error code by reference. It runs on a worker
+thread. Capture the settings it needs by value and keep UI access on the UI thread.
+Return an empty string if the file has no description. Set the error code on failure.</p>
 
 <h2 id="storages">Document storages</h2>
 <p>Override <code>DocumentsFolder::defaultStorages()</code> to supply additional folders at startup.

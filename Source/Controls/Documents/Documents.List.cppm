@@ -33,31 +33,40 @@ namespace ClaFi::Documents
     // How a document list arranges its items and their fields. See Documents
     export enum class DocumentListViewMode
     {
-        Tiles,
+        LargeIcons,
         List,
-        Summary,
-        Details
+        Details,
+        Tiles
     };
 
+    export constexpr DocumentListViewMode k_defaultDocumentListViewMode = DocumentListViewMode::LargeIcons;
     export constexpr std::array k_documentListViewModes{
-        DocumentListViewMode::Tiles,
+        DocumentListViewMode::LargeIcons,
         DocumentListViewMode::List,
-        DocumentListViewMode::Summary,
-        DocumentListViewMode::Details
+        DocumentListViewMode::Details,
+        DocumentListViewMode::Tiles
     };
 
     export [[nodiscard]] std::wstring_view listViewModeName(DocumentListViewMode);
+    export void drawListViewIcon(DrawIconEvent&, DocumentListViewMode);
 
     struct DocumentItemLayout;
     struct DocumentMetadata
     {
-        std::wstring description{};
+        enum class Caption
+        {
+            Unread,
+            Description,
+            FileInfo
+        };
+
+        std::wstring secondLine{};
         std::wstring modified{};
         std::wstring size{};
         std::error_code descriptionError{};
         std::error_code timeError{};
         std::error_code sizeError{};
-        bool summaryReady{};
+        Caption caption{ Caption::Unread };
         bool detailsReady{};
     };
 
@@ -97,6 +106,8 @@ namespace ClaFi::Documents
     {
         const StorageTiles* tiles{};
     };
+
+    export class DocumentsListBase;
 
     // One file or storage in a document list. See Documents
     export class DocumentTile : public WithInPlaceEdit<ButtonSurface>
@@ -140,13 +151,15 @@ namespace ClaFi::Documents
         void initializeLayout();
         void applyItemLayout(const DocumentItemLayout&);
         [[nodiscard]] TextRegions textRegions(AdjustTextRectEvent&) const;
-        [[nodiscard]] FloatRect descriptionBounds() const;
+        [[nodiscard]] FloatRect secondaryBounds() const;
         void drawFields(PaintEvent&, const TextRegions&, bool header) const;
     private:
         const DocumentTileData m_data;
         const DocumentItemLayout* m_layout{};
         std::unique_ptr<DocumentMetadata> m_metadata{};
-        bool m_overDescription{};
+        DocumentsListBase* m_list{};
+        bool m_tooltipRequested{};
+        bool m_overSecondary{};
     };
 
     export using DocumentTiles = std::vector<DocumentTile*>;
@@ -164,17 +177,10 @@ namespace ClaFi::Documents
     DocumentTile& addStorageTile(Parent& parent, const StorageTile& storage,
         const DocumentMenuHandler& menu)
     {
-        TooltipText hint;
-        hint << parent.appContext().fileLink(storage.folder->directory());
-        if (storage.folder->readOnly())
-        {
-            hint << L" (read-only)";
-        }
         DocumentTile& tile = parent.template add<DocumentTile>(
             DocumentTileData{ storage.folder, std::filesystem::path{ storage.id }, true },
             IndicatorStyle::Check,
-            Text{ storage.folder->name() },
-            std::move(hint)
+            Text{ storage.folder->name() }
         );
         if (menu)
         {
@@ -244,7 +250,7 @@ namespace ClaFi::Documents
         ~DocumentsListBase() override;
     public:
         // The layout of the whole list. See Documents#documentlistviewmode
-        DECLARE_PROPERTY_STORAGE(DocumentListViewMode, listViewMode, DocumentListViewMode::Tiles)
+        DECLARE_PROPERTY_STORAGE(DocumentListViewMode, listViewMode, k_defaultDocumentListViewMode)
     public:
         // Raised once after the new layout has been applied to every item.
         DECLARE_EVENT(DocumentListViewModeChangeEvent, OnListViewModeChange, onListViewModeChange)
@@ -261,9 +267,11 @@ namespace ClaFi::Documents
         void finishRebuild(std::wstring_view fileName);
         [[nodiscard]] virtual StackPanelBase& itemPanel() { return *this; }
     private:
+        friend class DocumentTile;
         using StackView::setOrientation;
         using StackView::setItemSizing;
         using StackView::setLaneSize;
+        struct TooltipFields;
         class MetadataReader;
         struct StopReader
         {
@@ -272,10 +280,15 @@ namespace ClaFi::Documents
     private:
         void applyLayout();
         void readMetadata(const DocumentTiles&);
+        [[nodiscard]] TooltipFields tooltipFields();
+        void addTooltip(DocumentTile&, Text&);
+        void addFileTooltip(DocumentTile&, Text&, const TooltipFields&);
+        void addStorageTooltip(const DocumentsFolder&, Text&, const TooltipFields&) const;
         void collectMetadata();
         void rememberPosition(const DocumentTiles&);
         void restorePosition();
     private:
+        DocumentDescriptionReader m_descriptionReader{};
         std::unique_ptr<MetadataReader, StopReader> m_reader{};
         UiTimer m_readTimer{};
         UiTimer m_changeTimer{};

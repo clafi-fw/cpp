@@ -148,6 +148,8 @@ namespace ClaFi::Documents
             L"Properties"
         ) };
         ToolbarMenuButton& m_viewButton{ toolBar().add<ToolbarMenuButton>(
+            k_buttonIconSize,
+            ButtonViewMode::LeftIcon,
             MouseFocus::Keep,
             TooltipText{ L"Choose how to display the list" },
             Text{ L"View" }
