@@ -20,7 +20,7 @@ import ClaFi.Core.Context.DrawIconEvent;
 namespace ClaFi::Controls
 {
 
-    // The selection mark. A mouse click on it is its button's - see ButtonBase::nestedClick.
+    // The selection mark. A mouse click on it is its button's - see ButtonSurface::nestedClick.
     class SelectionIndicator : public Control
     {
     public:
@@ -28,14 +28,14 @@ namespace ClaFi::Controls
         ClickTarget clickTarget() const override { return ClickTarget::Self; }
     };
 
-    // ButtonBase
+    // ButtonSurface
 
-    ButtonBase::~ButtonBase()
+    ButtonSurface::~ButtonSurface()
     {
         releaseChildren();
     }
 
-    void ButtonBase::setIndicatorVisibility(const IndicatorVisibility value)
+    void ButtonSurface::setIndicatorVisibility(const IndicatorVisibility value)
     {
         if (value == m_indicatorVisibility)
             return;
@@ -44,7 +44,7 @@ namespace ClaFi::Controls
         applyIndicatorVisibility();
     }
 
-    void ButtonBase::setIndicatorStyle(const IndicatorStyle value)
+    void ButtonSurface::setIndicatorStyle(const IndicatorStyle value)
     {
         if (value == m_indicatorStyle)
             return;
@@ -52,7 +52,7 @@ namespace ClaFi::Controls
         m_indicatorStyle = value;
     }
 
-    void ButtonBase::setShowSelectionOnSurface(const ShowSelectionOnSurface value)
+    void ButtonSurface::setShowSelectionOnSurface(const ShowSelectionOnSurface value)
     {
         if (m_showSelectionOnSurface == value)
             return;
@@ -62,34 +62,36 @@ namespace ClaFi::Controls
             invalidate();
     }
 
-    void ButtonBase::setIndicatorPlacement(const IndicatorPlacement value)
+    void ButtonSurface::applyButtonLayout(const ButtonViewMode mode, const IconSize size,
+        const IndicatorPlacement placement)
     {
-        if (value == m_indicatorPlacement)
+        if (mode == m_viewMode && size == m_iconSize && placement == m_indicatorPlacement)
+        {
             return;
-
-        m_indicatorPlacement = value;
+        }
+        m_viewMode = mode;
+        m_iconSize = size;
+        m_indicatorPlacement = placement;
         invalidateFormAlign();
+        invalidate();
     }
 
-    void ButtonBase::setIconSize(IconSize value)
+    void ButtonBase::setViewMode(const ButtonViewMode mode)
     {
-        if (value == m_iconSize)
-            return;
-
-        m_iconSize = value;
-        invalidateFormAlign();
+        applyButtonLayout(mode, iconSize(), indicatorPlacement());
     }
 
-    void ButtonBase::setViewMode(ButtonViewMode value)
+    void ButtonBase::setIconSize(const IconSize size)
     {
-        if (value == m_viewMode)
-            return;
-
-        m_viewMode = value;
-        invalidateFormAlign();
+        applyButtonLayout(viewMode(), size, indicatorPlacement());
     }
 
-    void ButtonBase::setEndIcon(EndIcon value)
+    void ButtonBase::setIndicatorPlacement(const IndicatorPlacement placement)
+    {
+        applyButtonLayout(viewMode(), iconSize(), placement);
+    }
+
+    void ButtonSurface::setEndIcon(EndIcon value)
     {
         if (value == m_endIcon)
             return;
@@ -98,12 +100,12 @@ namespace ClaFi::Controls
         invalidateFormAlign();
     }
 
-    ControlSpan ButtonBase::controls()
+    ControlSpan ButtonSurface::controls()
     {
         return m_childCount ? ControlSpan{ m_children.data(), m_childCount } : RichControl::controls();
     }
 
-    void ButtonBase::adjustChildMetrics(AdjustMetricsEvent& event) const
+    void ButtonSurface::adjustChildMetrics(AdjustMetricsEvent& event) const
     {
         if (&event.control != m_indicator)
         {
@@ -135,7 +137,7 @@ namespace ClaFi::Controls
         }
     }
 
-    void ButtonBase::adjustChildPaint(AdjustPaintEvent& event)
+    void ButtonSurface::adjustChildPaint(AdjustPaintEvent& event)
     {
         RichControl::adjustChildPaint(event);
         if (&event.control() != m_indicator)
@@ -153,7 +155,7 @@ namespace ClaFi::Controls
         event.setParentHotAmount(1.0f);
     }
 
-    void ButtonBase::paintChildSurface(PaintEvent& event)
+    void ButtonSurface::paintChildSurface(PaintEvent& event)
     {
         if (&event.control() == m_indicator && m_indicatorStyle == IndicatorStyle::Custom)
             return;
@@ -161,7 +163,7 @@ namespace ClaFi::Controls
     }
 
     // The mark goes over the box's ring, so it is drawn after the frame.
-    void ButtonBase::paintChildFrame(PaintEvent& event)
+    void ButtonSurface::paintChildFrame(PaintEvent& event)
     {
         if (&event.control() != m_indicator)
         {
@@ -219,7 +221,7 @@ namespace ClaFi::Controls
         }
     }
 
-    void ButtonBase::adjustPaint(AdjustPaintEvent& event)
+    void ButtonSurface::adjustPaint(AdjustPaintEvent& event)
     {
         RichControl::adjustPaint(event);
         // Told to the event rather than taken out of the color rules: Button assigns its whole
@@ -228,13 +230,13 @@ namespace ClaFi::Controls
             event.dropSelectedSurface();
     }
 
-    void ButtonBase::paintSurface(PaintEvent& event)
+    void ButtonSurface::paintSurface(PaintEvent& event)
     {
         RichControl::paintSurface(event);
         paintIconLayer(event);
     }
 
-    void ButtonBase::paintIconLayer(PaintEvent& event)
+    void ButtonSurface::paintIconLayer(PaintEvent& event)
     {
         if (!showsIcon())
             return;
@@ -249,19 +251,19 @@ namespace ClaFi::Controls
         drawIcon(event2);
     }
 
-    void ButtonBase::paintOwnText(PaintEvent& event)
+    void ButtonSurface::paintOwnText(PaintEvent& event)
     {
         if (m_viewMode != ButtonViewMode::IconOnly)
             RichControl::paintOwnText(event);
     }
 
-    void ButtonBase::searchTexts(const SearchTextVisitor& visit)
+    void ButtonSurface::searchTexts(const SearchTextVisitor& visit)
     {
         if (m_viewMode != ButtonViewMode::IconOnly)
             RichControl::searchTexts(visit);
     }
 
-    FloatRect ButtonBase::iconRect(const PaintEvent& event) const
+    FloatRect ButtonSurface::iconRect(const PaintEvent& event) const
     {
         FloatRect result = event.controlBounds().toFloat();
         result.inflate(-event.padding());
@@ -295,7 +297,7 @@ namespace ClaFi::Controls
         return result;
     }
 
-    void ButtonBase::adjustTextRect(AdjustTextRectEvent& event) const
+    void ButtonSurface::adjustTextRect(AdjustTextRectEvent& event) const
     {
         adjustForSideParts(event.spacing, event.scale(m_iconSize.x), event.textBounds);
         switch (m_viewMode)
@@ -319,7 +321,7 @@ namespace ClaFi::Controls
         RichControl::adjustTextRect(event);
     }
 
-    void ButtonBase::adjustText(AdjustTextEvent& event) const
+    void ButtonSurface::adjustText(AdjustTextEvent& event) const
     {
         RichControl::adjustText(event);
 
@@ -333,7 +335,7 @@ namespace ClaFi::Controls
         event.text << FlexSpace{ k_endIconGap } << mark;
     }
 
-    float ButtonBase::endIconSize() const
+    float ButtonSurface::endIconSize() const
     {
         switch (m_endIcon)
         {
@@ -347,7 +349,7 @@ namespace ClaFi::Controls
         return 0.0f;
     }
 
-    void ButtonBase::drawEndIcon(DrawIconEvent& event, EndIcon kind)
+    void ButtonSurface::drawEndIcon(DrawIconEvent& event, EndIcon kind)
     {
         switch (kind)
         {
@@ -362,12 +364,12 @@ namespace ClaFi::Controls
         }
     }
 
-    bool ButtonBase::showsCaption() const
+    bool ButtonSurface::showsCaption() const
     {
         return m_viewMode != ButtonViewMode::IconOnly;
     }
 
-    void ButtonBase::nestedAdjustTooltip(AdjustTooltipEvent& event)
+    void ButtonSurface::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
         RichControl::nestedAdjustTooltip(event);
 
@@ -401,7 +403,7 @@ namespace ClaFi::Controls
     // its content: a button measuring words it never shows comes out as tall as they are wrapped
     // in its own width - three lines for a three-word tooltip - and spills out of the bar it
     // stands in.
-    ScaledSize ButtonBase::measureText(AlignEvent& event, ScaledSize maxDimensions,
+    ScaledSize ButtonSurface::measureText(AlignEvent& event, ScaledSize maxDimensions,
         const Text& text)
     {
         if (m_viewMode == ButtonViewMode::IconOnly)
@@ -435,7 +437,7 @@ namespace ClaFi::Controls
         return RichControl::measureText(event, maxDimensions, text);
     }
 
-    void ButtonBase::calculateChildren(FormBase& form)
+    void ButtonSurface::calculateChildren(FormBase& form)
     {
         if (m_indicator)
         {
@@ -446,7 +448,7 @@ namespace ClaFi::Controls
     }
 
     // An icon-only button lays no text out, so its icon stands where the text would.
-    ScaledSize ButtonBase::calculateContent(AlignEvent& event)
+    ScaledSize ButtonSurface::calculateContent(AlignEvent& event)
     {
         if (m_viewMode == ButtonViewMode::IconOnly)
             return contentAroundText(event, event.scale(m_iconSize));
@@ -455,7 +457,7 @@ namespace ClaFi::Controls
 
     // **The icon and the indicator around the words**, in the measuring pass and the align pass
     // alike. See Controls-Base
-    ScaledSize ButtonBase::contentAroundText(AlignEvent& event,
+    ScaledSize ButtonSurface::contentAroundText(AlignEvent& event,
         const ScaledSize text) const
     {
         const ScaledSize scaledIconSize = event.scale(m_iconSize);
@@ -511,7 +513,7 @@ namespace ClaFi::Controls
         return result;
     }
 
-    void ButtonBase::alignContent(AlignEvent& event, ScaledPosition position, ScaledSize& dimensions)
+    void ButtonSurface::alignContent(AlignEvent& event, ScaledPosition position, ScaledSize& dimensions)
     {
         if (m_indicator && m_indicator->visible())
         {
@@ -536,13 +538,13 @@ namespace ClaFi::Controls
         RichControl::alignContent(event, position, dimensions);
     }
 
-    void ButtonBase::nestedPressDown(PressDownEvent& event)
+    void ButtonSurface::nestedPressDown(PressDownEvent& event)
     {
         injectCtrl(event);
         RichControl::nestedPressDown(event);
     }
 
-    void ButtonBase::nestedPressUp(PressUpEvent& event)
+    void ButtonSurface::nestedPressUp(PressUpEvent& event)
     {
         // TODO: make PressUpEvent a ClickEventBase so this can go through injectCtrl
         if (&event.control == m_indicator)
@@ -553,7 +555,7 @@ namespace ClaFi::Controls
         RichControl::nestedPressUp(event);
     }
 
-    void ButtonBase::click(ClickEvent& event)
+    void ButtonSurface::click(ClickEvent& event)
     {
         injectCtrl(event);
         RichControl::click(event);
@@ -562,7 +564,7 @@ namespace ClaFi::Controls
     // The mark takes the mouse click on it, and the button's own click is raised from here with
     // Ctrl set. The walk goes on up with Ctrl set too, so a stack above reads a toggle of this
     // item. A handler that stops the button's click spends the whole click.
-    void ButtonBase::nestedClick(NestedClickEvent& event)
+    void ButtonSurface::nestedClick(NestedClickEvent& event)
     {
         if (&event.clickedControl == m_indicator)
         {
@@ -581,7 +583,7 @@ namespace ClaFi::Controls
 
     // A double click on the mark is spent here, which keeps a host that opens on a double click
     // from opening when its mark is pressed twice.
-    void ButtonBase::nestedDoubleClick(NestedDoubleClickEvent& event)
+    void ButtonSurface::nestedDoubleClick(NestedDoubleClickEvent& event)
     {
         if (&event.clickedControl == m_indicator)
         {
@@ -592,20 +594,20 @@ namespace ClaFi::Controls
     }
 
     // A key or a call from code leaves the pointer wherever it rests, so only a press reads it.
-    void ButtonBase::nestedControlFocusing(FocusEvent& event)
+    void ButtonSurface::nestedControlFocusing(FocusEvent& event)
     {
         if (event.byMouse)
             injectCtrl(event);
         RichControl::nestedControlFocusing(event);
     }
 
-    Control& ButtonBase::addChild(ControlPtr&& control)
+    Control& ButtonSurface::addChild(ControlPtr&& control)
     {
         if (!control)
-            noReach("ButtonBase::addChild was given an empty control");
+            noReach("ButtonSurface::addChild was given an empty control");
 
         if (m_childCount == k_maxChildren)
-            noReach("ButtonBase has room for one child besides the selection indicator");
+            noReach("ButtonSurface has room for one child besides the selection indicator");
 
         Control& result = *control;
         m_children[m_childCount] = std::move(control);
@@ -613,10 +615,10 @@ namespace ClaFi::Controls
         return result;
     }
 
-    Control& ButtonBase::insertIndicator()
+    Control& ButtonSurface::insertIndicator()
     {
         if (m_childCount == k_maxChildren)
-            noReach("ButtonBase has room for one child besides the selection indicator");
+            noReach("ButtonSurface has room for one child besides the selection indicator");
 
         // A derived class may have registered its child before the indicator was ever asked for,
         // so make room at the front rather than appending.
@@ -628,7 +630,7 @@ namespace ClaFi::Controls
         return *m_children[0];
     }
 
-    void ButtonBase::applyIndicatorVisibility()
+    void ButtonSurface::applyIndicatorVisibility()
     {
         if (m_indicatorVisibility == IndicatorVisibility::None)
         {
@@ -646,7 +648,7 @@ namespace ClaFi::Controls
             m_indicator->invalidate();
     }
 
-    void ButtonBase::injectCtrl(ClickEventBase& event)
+    void ButtonSurface::injectCtrl(ClickEventBase& event)
     {
         if (!m_indicator)
             return;
@@ -669,12 +671,12 @@ namespace ClaFi::Controls
         event.control = this;
     }
 
-    bool ButtonBase::indicatorPointedAt() const
+    bool ButtonSurface::indicatorPointedAt() const
     {
         return m_indicator && Input::mouse().active() && m_indicator->isHovered();
     }
 
-    void ButtonBase::adjustForIndicator(ScaledSpacing spacing, FloatRect& rect) const
+    void ButtonSurface::adjustForIndicator(ScaledSpacing spacing, FloatRect& rect) const
     {
         switch (m_indicatorVisibility)
         {
@@ -696,7 +698,7 @@ namespace ClaFi::Controls
         }
     }
 
-    void ButtonBase::adjustForSideParts(ScaledSpacing spacing, const float iconWidth,
+    void ButtonSurface::adjustForSideParts(ScaledSpacing spacing, const float iconWidth,
         FloatRect& rect) const
     {
         adjustForIndicator(spacing, rect);

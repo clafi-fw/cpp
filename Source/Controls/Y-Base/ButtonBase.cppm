@@ -14,13 +14,14 @@ import ClaFi.StdLib;
 namespace ClaFi::Controls
 {
 
-    // A control that answers a click, with a face, an icon and a selection indicator.
-    export class ButtonBase : public RichControl
+    // A button surface with a caption, an icon and a selection indicator. See Controls-Base
+    export class ButtonSurface : public RichControl
     {
-    public:
+    protected:
         template <typename... Args>
-        explicit ButtonBase(const CreateParams&, Args&&... args);
-        ~ButtonBase() override;
+        explicit ButtonSurface(const CreateParams&, Args&&... args);
+    public:
+        ~ButtonSurface() override;
     public:
         // Whether the button shows its selection indicator, and when.
         DECLARE_WRITABLE_PROPERTY(IndicatorVisibility, indicatorVisibility, setIndicatorVisibility, IndicatorVisibility::None)
@@ -29,24 +30,20 @@ namespace ClaFi::Controls
         // Whether the selection is shown on the button's surface as well.
         DECLARE_WRITABLE_PROPERTY(ShowSelectionOnSurface, showSelectionOnSurface, setShowSelectionOnSurface, ShowSelectionOnSurface::No)
         // Where the indicator sits.
-        DECLARE_WRITABLE_PROPERTY(IndicatorPlacement, indicatorPlacement, setIndicatorPlacement, IndicatorPlacement::LeftCenter)
-        // The design size the button draws its icon at.
-        DECLARE_WRITABLE_PROPERTY(IconSize, iconSize, setIconSize, 16.0f)
+        DECLARE_PROPERTY(IndicatorPlacement, indicatorPlacement, IndicatorPlacement::LeftCenter)
+        DECLARE_PROPERTY(IconSize, iconSize, 16.0f) // the icon size in design units
         // How the button lays its icon out against its text.
-        DECLARE_WRITABLE_PROPERTY(ButtonViewMode, viewMode, setViewMode, ButtonViewMode::TextLabel)
+        DECLARE_PROPERTY(ButtonViewMode, viewMode, ButtonViewMode::TextLabel)
         // The icon at the end of the line. See Controls-Base
         DECLARE_WRITABLE_PROPERTY(EndIcon, endIcon, setEndIcon, EndIcon::None)
     public:
-        std::wstring_view diagnosticText() const override { return  L"ButtonBase"; }
+        std::wstring_view diagnosticText() const override { return  L"ButtonSurface"; }
         void setIndicatorVisibility(const IndicatorVisibility value);
         void setIndicatorStyle(const IndicatorStyle value);
         void setShowSelectionOnSurface(const ShowSelectionOnSurface value);
-        void setIndicatorPlacement(const IndicatorPlacement value);
-        void setIconSize(IconSize);
-        void setViewMode(ButtonViewMode);
         void setEndIcon(EndIcon);
     protected:
-
+        void applyButtonLayout(ButtonViewMode, IconSize, IndicatorPlacement);
         ControlSpan controls() override;
         // The selection indicator, and nullptr while none has been asked for.
         [[nodiscard]] const Control* indicator() const { return m_indicator; }
@@ -97,14 +94,14 @@ namespace ClaFi::Controls
         void adjustForSideParts(ScaledSpacing spacing, float iconWidth, FloatRect& rect) const;
         [[nodiscard]] bool showsIcon() const { return m_viewMode != ButtonViewMode::TextLabel; }
     private:
-        
+
         // Both of them depend on text size - making them const is wrong:
         // How large the end icon is drawn, in design units.
         static constexpr float k_endIconSize = 18.0f;
         static constexpr float k_listMarkSize = 12.0f;   // the list mark, which is a chevron
         // The least room left between the caption and the end icon.
         static constexpr float k_endIconGap = 8.0f;
-        
+
         static constexpr std::size_t k_maxChildren = 2;
         using ChildArray = std::array<ControlPtr, k_maxChildren>;
         // Occupied slots always form a prefix, so controls() never hands out an empty ControlPtr.
@@ -119,14 +116,20 @@ namespace ClaFi::Controls
     //-------------------------------------------------------------------------
 
 
-    // ButtonBase
-    //
-    // The constructor is the one definition that has to stay here: it is a template, so every
-    // caller instantiates it from this interface. Every other body lives in ButtonBase.cpp, which
-    // keeps edits to them from rebuilding the modules that import this one.
+    // A button whose owner can change its icon layout. See Controls-Base
+    export class ButtonBase : public ButtonSurface
+    {
+    public:
+        template<typename... Args>
+        explicit ButtonBase(const CreateParams&, Args&&...);
+    public:
+        void setViewMode(ButtonViewMode);
+        void setIconSize(IconSize);
+        void setIndicatorPlacement(IndicatorPlacement);
+    };
 
     template<typename ...Args>
-    ButtonBase::ButtonBase(const CreateParams& params, Args&& ...args)
+    ButtonSurface::ButtonSurface(const CreateParams& params, Args&& ...args)
         :
         RichControl{ params, std::forward<Args>(args)... },
         INIT_PROPERTY(indicatorVisibility),
@@ -140,4 +143,10 @@ namespace ClaFi::Controls
         applyIndicatorVisibility();
     }
 
-} // of namespace ClaFi
+    template<typename... Args>
+    ButtonBase::ButtonBase(const CreateParams& params, Args&&... args)
+        :
+        ButtonSurface{ params, std::forward<Args>(args)... }
+    {
+    }
+}

@@ -12,6 +12,7 @@ import ClaFi.Browser.PageData;
 
 import ClaFi.Icons.DeleteIcon;
 
+import ClaFi.Controls.Button;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Menu;
@@ -35,6 +36,11 @@ import ClaFi.StdLib;
 namespace ClaFi::Documents
 {
     using namespace Controls;
+
+    void DocumentsHomePageBase::restoreListViewMode()
+    {
+        m_tiles->setListViewMode(savedListViewMode());
+    }
 
     void DocumentsHomePageBase::selectItemByPagePath(const std::wstring_view value)
     {
@@ -69,6 +75,14 @@ namespace ClaFi::Documents
         m_tiles = &tiles;
         documentsRebuilt();
         StackView& view = tiles.view();
+        view.connectEvent([this](DocumentListViewModeChangeEvent& event) {
+            const DocumentListViewMode mode = event.sender().listViewMode();
+            auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+            browser.saveListViewMode(m_storageTiles != nullptr, mode);
+        });
+        m_viewButton.onDropdown([this](DropdownEvent&) {
+            showViewMenu();
+        });
 
         // Answered by the page, not by the button: the toolbar button, the Delete key and a menu
         // item carrying the same action all land here, and the selection they act on is this
@@ -132,6 +146,12 @@ namespace ClaFi::Documents
         });
     }
 
+    DocumentListViewMode DocumentsHomePageBase::savedListViewMode() const
+    {
+        const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+        return browser.savedListViewMode(m_storageTiles != nullptr);
+    }
+
     DocumentEditHandler DocumentsHomePageBase::editHandler()
     {
         return [this](DocumentTile& tile, AcceptEditEvent& event) {
@@ -179,6 +199,28 @@ namespace ClaFi::Documents
     DocumentsFolder* DocumentsHomePageBase::folderToExplore() const
     {
         return m_storageTiles ? selectedStorage() : &storageFolder();
+    }
+
+    void DocumentsHomePageBase::showViewMenu()
+    {
+        Menu menu{ m_viewButton };
+        for (const DocumentListViewMode mode : k_documentListViewModes)
+        {
+            MenuItem& item = menu.add(
+                ButtonViewMode::TextLabel,
+                IndicatorVisibility::Always,
+                IndicatorStyle::Radio,
+                Text{ listViewModeName(mode) },
+                OnClick{ [this, mode](ClickEvent&) {
+                    m_tiles->setListViewMode(mode);
+                } }
+            );
+            item.onGetState([this, mode](GetStateEvent& event) {
+                event.state.selected = m_tiles->listViewMode() == mode;
+                event.stopPropagation();
+            });
+        }
+        menu.executeUnder(m_viewButton);
     }
 
     void DocumentsHomePageBase::openFolder()

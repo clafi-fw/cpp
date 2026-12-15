@@ -9,6 +9,7 @@ import ClaFi.Documents.Folder;
 import ClaFi.Documents.List;
 
 import ClaFi.Controls.Base.StackBase;
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Expander;
 import ClaFi.Controls.InPlaceEdit;
@@ -40,6 +41,7 @@ namespace ClaFi
     {
     public:
         template<typename... Args>
+            requires IsDocumentItemArgs<Args...>
         explicit ThemeTile(const CreateParams&, Args&&...);
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"ThemeTile"; }
@@ -55,21 +57,17 @@ namespace ClaFi
     };
 
     // The theme files and storage folders as tiles. See Application
-    export class ThemesList : public StackView, public DocumentsFolder::IListener,
-        public IDocumentTiles
+    export class ThemesList : public DocumentsListBase, public DocumentsFolder::IListener
     {
     public:
         template<typename... Args>
+            requires IsDocumentListArgs<Args...>
         explicit ThemesList(const CreateParams&, Args&&...);
         ~ThemesList() override;
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"ThemesList"; }
-        [[nodiscard]] StackView& view() override { return *this; }
         [[nodiscard]] DocumentTiles tiles() override;
         [[nodiscard]] DocumentTile* tileByFileName(std::wstring_view) override;
-        [[nodiscard]] DocumentTile* currentTile() const override;
-        [[nodiscard]] std::wstring currentFileName() const override;
-        void setCurrentFileName(std::wstring_view) override;
         // Opens the user group as well: the file named is the user's, and a tile made into a
         // closed group is never laid out, so it has no rect to be scrolled to or renamed over.
         void selectFileNameAfterRebuild(std::wstring_view) override;
@@ -80,6 +78,7 @@ namespace ClaFi
         // list was on. See Application
         void rebuild() override;
     protected:
+        [[nodiscard]] StackPanelBase& itemPanel() override { return m_userTiles; }
         void documentsFolderChanged() override { rebuild(); }
     private:
         // **A group is a section that can be put away.** Each expander heads the panel its tiles
@@ -115,10 +114,7 @@ namespace ClaFi
                 HeaderText{ ColoredText{ InkGrade::Strong, m_storages ? L"Storages" : L"Additional Themes" } }
             },
             BodyProps{
-                Orientation::HorizontalWrap,
-                ItemSizing::Equal,
                 Padding{ 12.0f, 4.0f },
-                Spacing{ 4.0f },
                 PlaceHolderText{ ColoredText{ InkGrade::Subtle, L"No items" } }
             }
         ) };
@@ -134,6 +130,7 @@ namespace ClaFi
     // ThemeTile
 
     template<typename ...Args>
+        requires IsDocumentItemArgs<Args...>
     ThemeTile::ThemeTile(const CreateParams& params, Args&&... args)
         :
         DocumentTile{ params, std::forward<Args>(args)... },
@@ -146,9 +143,10 @@ namespace ClaFi
     // ThemesList
 
     template<typename... Args>
+        requires IsDocumentListArgs<Args...>
     ThemesList::ThemesList(const CreateParams& params, Args&&... args)
         :
-        StackView{
+        DocumentsListBase{
             params,
             Orientation::Vertical,
             Spacing{ k_groupSpacing },

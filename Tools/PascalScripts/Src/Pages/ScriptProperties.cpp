@@ -36,7 +36,6 @@ import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Syntax.Completion;
 import ClaFi.Core.Syntax.Languages;
-import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.Csv;
 import ClaFi.Core.System.Events;
@@ -55,37 +54,11 @@ namespace PascalScripts_App
 
     namespace
     {
-        constexpr std::wstring_view k_blanks = L" \t\u00A0";
         using BrowserTabs = ContainerBase::ControlsAs<Browser::BrowserTab>;
-
-        [[nodiscard]] std::wstring_view trimmed(const std::wstring_view text)
-        {
-            const std::size_t start = text.find_first_not_of(k_blanks);
-            if (start == text.npos)
-            {
-                return text.substr(text.size());
-            }
-            return text.substr(start, text.find_last_not_of(k_blanks) + 1 - start);
-        }
 
         [[nodiscard]] bool sameName(const std::wstring_view left, const std::wstring_view right)
         {
             return Syntax::completionNamesEqual(Syntax::Languages::Pascal, left, right);
-        }
-
-        [[nodiscard]] bool commentsOnly(const std::wstring_view line, const Syntax::Tokens& tokens)
-        {
-            std::size_t pos = 0;
-            for (const Syntax::Token& token : tokens)
-            {
-                if (token.kind != Syntax::TokenKind::Comment
-                    || line.find_first_not_of(k_blanks, pos) < token.range.start)
-                {
-                    return false;
-                }
-                pos = token.range.end();
-            }
-            return line.find_first_not_of(k_blanks, pos) == line.npos;
         }
 
         struct TitleField
@@ -116,7 +89,6 @@ namespace PascalScripts_App
         private:
             void addField(const Syntax::TitleKey& key, bool readOnly);
             void readLines();
-            void readLine(std::wstring_view line, TextRange range);
             [[nodiscard]] std::size_t headerLength() const;
             [[nodiscard]] std::optional<std::wstring> editedHeader() const;
             void updateEditor(ScriptEditor&, PromptBox& box);
@@ -264,12 +236,12 @@ namespace PascalScripts_App
             m_list{ key.list }
         {
             params.form.setAutoFit(AutoFit::Yes);
-            const std::wstring value{ trimmed(box.text().plainText()) };
+            const std::wstring value{ trimTitleValue(box.text().plainText()) };
             if (m_list)
             {
                 for (const std::wstring& item : CsvParser::parse<std::wstring>(value))
                 {
-                    const std::wstring_view name = trimmed(item);
+                    const std::wstring_view name = trimTitleValue(item);
                     if (!name.empty() && !contains(name))
                     {
                         m_values.emplace_back(name);
@@ -443,7 +415,7 @@ namespace PascalScripts_App
         bool ScriptPropertiesPanel::hasUnsavedEdits() const
         {
             return std::ranges::any_of(m_entries, [](const TitleField& field) {
-                return trimmed(field.box.text().plainText()) != field.original.value_or(L"");
+                return trimTitleValue(field.box.text().plainText()) != field.original.value_or(L"");
             });
         }
 
@@ -518,53 +490,21 @@ namespace PascalScripts_App
 
         void ScriptPropertiesPanel::readLines()
         {
-            const std::wstring_view script = m_script;
-            Syntax::LineState state{};
-            Syntax::StateStrings strings;
-            Syntax::Tokens tokens;
-            std::size_t pos = 0;
-            while (pos < script.size())
+            for (const ScriptTitleEntry& entry : scriptTitleEntries(m_script, m_block.prefix))
             {
-                const std::size_t end = script.find(L'\n', pos);
-                const std::wstring_view line = script.substr(pos, end - pos);
-                const std::size_t next = end == script.npos ? script.size() : end + 1;
-                const bool inComment = state.mode != 0;
-                tokens.clear();
-                state = Syntax::lexLine(Syntax::Languages::Pascal, line, state, strings, &tokens);
-                if (!commentsOnly(line, tokens))
+                for (TitleField& field : m_entries)
                 {
-                    break;
-                }
-                if (!inComment && line.starts_with(m_block.prefix))
-                {
-                    readLine(line, { pos, next - pos });
-                }
-                pos = next;
-            }
-        }
-
-        void ScriptPropertiesPanel::readLine(const std::wstring_view line, const TextRange range)
-        {
-            const std::size_t start = m_block.prefix.size();
-            const std::size_t equals = line.find(L'=', start);
-            if (equals == line.npos)
-            {
-                return;
-            }
-            const std::wstring_view name = trimmed(line.substr(start, equals - start));
-            for (TitleField& field : m_entries)
-            {
-                if (sameName(name, field.key.entry.name))
-                {
-                    const std::wstring_view value = trimmed(line.substr(equals + 1));
-                    if (!field.original)
+                    if (sameName(entry.name, field.key.entry.name))
                     {
-                        field.original = value;
-                        field.box.text() = Text{ value };
+                        if (!field.original)
+                        {
+                            field.original = entry.value;
+                            field.box.text() = Text{ entry.value };
+                        }
+                        const std::size_t offset = entry.value.data() - m_script.data();
+                        m_lines.push_back({ field, entry.line, { offset, entry.value.size() } });
+                        break;
                     }
-                    const std::size_t offset = value.data() - m_script.data();
-                    m_lines.push_back({ field, range, { offset, value.size() } });
-                    return;
                 }
             }
         }
@@ -591,7 +531,7 @@ namespace PascalScripts_App
             std::wstring header = m_script.substr(0, headerLength());
             for (const TitleLine& line : std::views::reverse(m_lines))
             {
-                const std::wstring_view value = trimmed(line.field.box.text().plainText());
+                const std::wstring_view value = trimTitleValue(line.field.box.text().plainText());
                 if (value == *line.field.original)
                 {
                     continue;
@@ -607,7 +547,7 @@ namespace PascalScripts_App
             }
             for (const TitleField& field : m_entries)
             {
-                const std::wstring_view value = trimmed(field.box.text().plainText());
+                const std::wstring_view value = trimTitleValue(field.box.text().plainText());
                 if (!field.original && !value.empty())
                 {
                     if (!header.empty() && header.back() != L'\n')

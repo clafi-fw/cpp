@@ -10,6 +10,11 @@ import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.DomEngine;
 // The std::wstring serializer: without it the node's set and get read a string as a sequence.
 import ClaFi.Core.Dom_StdSerializers;
+import ClaFi.Core.Syntax.Completion;
+import ClaFi.Core.Syntax.Languages;
+import ClaFi.Core.Syntax.Lexer;
+import ClaFi.Core.Syntax.Types;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -20,6 +25,23 @@ namespace PascalScripts_App
 
     namespace
     {
+        constexpr std::wstring_view k_blanks = L" \t\u00A0";
+
+        [[nodiscard]] bool commentsOnly(const std::wstring_view line, const Syntax::Tokens& tokens)
+        {
+            std::size_t pos = 0;
+            for (const Syntax::Token& token : tokens)
+            {
+                if (token.kind != Syntax::TokenKind::Comment
+                    || line.find_first_not_of(k_blanks, pos) < token.range.start)
+                {
+                    return false;
+                }
+                pos = token.range.end();
+            }
+            return line.find_first_not_of(k_blanks, pos) == line.npos;
+        }
+
 #ifdef _WIN32
         constexpr auto k_legacyMacroEncoding = Documents::TextFileFallback::WindowsAnsi;
 #else
@@ -63,6 +85,77 @@ namespace PascalScripts_App
         const Documents::TextFileFallback fallback = isGrandSmetaMacro(path)
             ? k_legacyMacroEncoding : Documents::TextFileFallback::None;
         return Documents::readTextFile(path, fallback, error);
+    }
+
+    std::wstring_view trimTitleValue(const std::wstring_view text)
+    {
+        const std::size_t start = text.find_first_not_of(k_blanks);
+        if (start == text.npos)
+        {
+            return text.substr(text.size());
+        }
+        return text.substr(start, text.find_last_not_of(k_blanks) + 1 - start);
+    }
+
+    std::vector<ScriptTitleEntry> scriptTitleEntries(const std::wstring_view script,
+        const std::wstring_view prefix)
+    {
+        std::vector<ScriptTitleEntry> entries;
+        Syntax::LineState state{};
+        Syntax::StateStrings strings;
+        Syntax::Tokens tokens;
+        std::size_t pos = 0;
+        while (pos < script.size())
+        {
+            const std::size_t end = script.find(L'\n', pos);
+            const std::wstring_view line = script.substr(pos, end - pos);
+            const std::size_t next = end == script.npos ? script.size() : end + 1;
+            const bool inComment = state.mode != 0;
+            tokens.clear();
+            state = Syntax::lexLine(Syntax::Languages::Pascal, line, state, strings, &tokens);
+            if (!commentsOnly(line, tokens))
+            {
+                break;
+            }
+            if (!inComment && line.starts_with(prefix))
+            {
+                const std::size_t equals = line.find(L'=', prefix.size());
+                if (equals != line.npos)
+                {
+                    entries.push_back({
+                        trimTitleValue(line.substr(prefix.size(), equals - prefix.size())),
+                        trimTitleValue(line.substr(equals + 1)),
+                        { pos, next - pos }
+                    });
+                }
+            }
+            pos = next;
+        }
+        return entries;
+    }
+
+    Documents::DocumentDescriptionReader ScriptsFolder::descriptionReader() const
+    {
+        const Syntax::TitleBlock& block = m_language.titleBlock();
+        if (block.prefix.empty() || !std::ranges::any_of(block.keys, [](const Syntax::TitleKey& key) {
+            return Syntax::completionNamesEqual(Syntax::Languages::Pascal, key.entry.name, L"Description");
+        }))
+        {
+            return {};
+        }
+        return [prefix = block.prefix](const std::filesystem::path& path, std::error_code& error) {
+            if (const std::optional<std::wstring> script = readScriptText(path, error))
+            {
+                for (const ScriptTitleEntry& entry : scriptTitleEntries(*script, prefix))
+                {
+                    if (Syntax::completionNamesEqual(Syntax::Languages::Pascal, entry.name, L"Description"))
+                    {
+                        return std::wstring{ entry.value };
+                    }
+                }
+            }
+            return std::wstring{};
+        };
     }
 
     bool ScriptsFolder::readDocument(const std::filesystem::path& path,

@@ -96,7 +96,8 @@ namespace ClaFi::Controls
     export enum class ItemSizing
     {
         Natural,   // every item is the size it calculated for itself
-        Equal      // the lane divided evenly, every item handed the same share of it
+        Equal,     // the lane divided evenly, every item handed the same share of it
+        EqualFit   // equal shares that can shrink to fit a narrow wrapping lane
     };
 
     // Whether the user may carry an item to another place among its siblings. See Item-Containers
@@ -141,7 +142,7 @@ namespace ClaFi::Controls
         // Which way a lane runs, and whether the stack wraps into further lanes.
         DECLARE_WRITABLE_PROPERTY(Orientation, orientation, setOrientation, Orientation::VerticalWrap)
         // How many items one lane takes, and how that count is read.
-        DECLARE_PROPERTY(LaneSize, laneSize, LaneSize{})
+        DECLARE_WRITABLE_PROPERTY(LaneSize, laneSize, setLaneSize, LaneSize{})
         // How a lane sizes the items in it.
         DECLARE_WRITABLE_PROPERTY(ItemSizing, itemSizing, setItemSizing, ItemSizing::Natural)
         // Whether the user may carry an item to another place among its siblings.
@@ -154,6 +155,7 @@ namespace ClaFi::Controls
     public:
         std::wstring_view diagnosticText() const override { return L"Stack"; }
         void setOrientation(Orientation);
+        void setLaneSize(LaneSize);
         void setItemSizing(ItemSizing);
         TraversalOrder traversalOrder() const override;
         // Puts items, given in their order, at `to` and after. See Item-Containers
@@ -547,6 +549,17 @@ namespace ClaFi::Controls
         invalidateFormAlign();
     }
 
+    void StackPanelBase::setLaneSize(const LaneSize value)
+    {
+        if (m_laneSize.value == value.value && m_laneSize.sizing == value.sizing)
+        {
+            return;
+        }
+        m_laneSize = value;
+        m_wrapLengthInDesign = 0.0f;
+        invalidateFormAlign();
+    }
+
     void StackPanelBase::setItemSizing(ItemSizing value)
     {
         if (m_itemSizing == value)
@@ -764,7 +777,11 @@ namespace ClaFi::Controls
             : 0.0f;
         // Every lane holds perLane shares, so the length is the longest lane's - stretched to what
         // the stack was granted where it fills.
-        const float evenMain = fillsMain() ? std::max(longestLane, limitMain) : longestLane;
+        float evenMain = fillsMain() ? std::max(longestLane, limitMain) : longestLane;
+        if (m_itemSizing == ItemSizing::EqualFit)
+        {
+            evenMain = std::min(evenMain, limitMain);
+        }
 
         const float crossSpacing = crossOf(event.scaledSpacing());
         const float crossSlack = surplusOver(limitCross, crossTotal + (lanesRunAcross()
@@ -1037,7 +1054,7 @@ namespace ClaFi::Controls
     // only way to have one.
     bool StackPanelBase::dividesEvenly() const
     {
-        return m_itemSizing == ItemSizing::Equal;
+        return m_itemSizing == ItemSizing::Equal || m_itemSizing == ItemSizing::EqualFit;
     }
 
     // **A lane with one is as long as it was granted**, not as long as it measured - there is no

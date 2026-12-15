@@ -5,6 +5,7 @@ export module ClaFi.Controls.ComboBox;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Base.DropdownControlBase;
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.StackView;
@@ -133,8 +134,9 @@ namespace ClaFi::Controls
     // ComboBoxItemControl
 
     // One line of the combo box's popup list.
-    export class ComboBoxItemControl : public Button
+    export class ComboBoxItemControl : public ButtonSurface
     {
+        friend class ComboBoxDropdownStack;
     public:
         ComboBoxItemControl(const CreateParams&, ComboBox&, std::size_t itemIndex);
         // Which of the combo box's items this control stands for. The dropdown reads it back off
@@ -146,9 +148,8 @@ namespace ClaFi::Controls
         void adjustText(AdjustTextEvent&) const override;
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void click(ClickEvent&) override;
-        ScaledSize calculateContent(AlignEvent& event) override {
-            return Button::calculateContent(event);
-        }
+    private:
+        void applyItemsViewMode();
     private:
         ComboBox& m_comboBox;
         std::size_t m_itemIndex;
@@ -168,6 +169,7 @@ namespace ClaFi::Controls
     private:
         ComboBox& m_comboBox;
         ScopedEventConnection m_aligned{};
+        ScopedEventConnection m_modeChanged{};
         bool m_scrolledToCurrent{ false };
     };
 
@@ -192,6 +194,8 @@ namespace ClaFi::Controls
     public:
         // Which editor the face opens, if any. See UI-Types#combobox-editormode
         DECLARE_PROPERTY_STORAGE(EditorMode, editorMode, EditorMode::None)
+        // The layout of every item in the dropdown. See Controls#combobox
+        DECLARE_WRITABLE_PROPERTY(ItemsViewMode, itemsViewMode, setItemsViewMode, ItemsViewMode{ ButtonViewMode::TextLabel })
     public:
         // The combo box has settled on a different item.
         DECLARE_EVENT(ComboBoxChangeEvent, OnChange, onChange)
@@ -205,6 +209,7 @@ namespace ClaFi::Controls
         // The text typed over the face, before it is looked up among the items. See Controls
         DECLARE_EVENT(ComboBoxAcceptTextEvent, OnAcceptText, onAcceptText)
     public:
+        void setItemsViewMode(ItemsViewMode);
         [[nodiscard]] EditorMode editorMode() const override { return m_editorMode; }
     protected:
         // Whether a press on the face drops the list rather than opening the editor.
@@ -237,13 +242,16 @@ namespace ClaFi::Controls
         [[nodiscard]] std::wstring valueText() const;
         [[nodiscard]] ItemIndexValue lookUpItem(std::wstring_view typed) const;
     private:
+        struct ItemsViewModeChangeEvent : Event
+        {
+        };
+    private:
         inline static constexpr IconSize s_defaultIconSize{ 16.0f, 16.0f };
         inline static constexpr DropdownMaxSize s_defaultDropdownMaxSize{ k_maxFloat, k_maxFloat };
         inline static constexpr ButtonViewMode s_defaultViewMode = ButtonViewMode::TextLabel;
         ItemIndexValue m_previewedItemIndex;
         PlaceHolderText m_placeHolderText{};
         IconSize m_itemsIconSize{ s_defaultIconSize };
-        ButtonViewMode m_itemsViewMode{ s_defaultViewMode };
         ItemsLaneSize m_itemsLaneSize;
         DropdownMaxSize m_dropdownMaxSize;
     };
@@ -300,19 +308,25 @@ namespace ClaFi::Controls
 
     ComboBoxItemControl::ComboBoxItemControl(const CreateParams& params, ComboBox& comboBox, std::size_t itemIndex)
         :
-        Button{ params,
-            //IndicatorVisibility::Hover,
-            // Not a tool, so not a ToolButton - but it wears the same look, and the element and
-            // the metrics are the whole of that look.
+        ButtonSurface{
+            params,
+            NavigationReach::Yes,
+            MouseFocus::Self,
+            ClickTarget::Self,
             Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
-            comboBox.m_itemsViewMode,
+            comboBox.itemsViewMode().value,
             comboBox.m_itemsIconSize,
             Tag{ itemIndex }
         },
         m_comboBox{ comboBox },
         m_itemIndex{ itemIndex }
     {
+    }
+
+    void ComboBoxItemControl::applyItemsViewMode()
+    {
+        applyButtonLayout(m_comboBox.itemsViewMode().value, m_comboBox.m_itemsIconSize, indicatorPlacement());
     }
 
     void ComboBoxItemControl::drawIcon(DrawIconEvent& event)
@@ -329,7 +343,7 @@ namespace ClaFi::Controls
     void ComboBoxItemControl::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
         event.text << m_comboBox.items()[m_itemIndex].tooltipText();
-        Button::nestedAdjustTooltip(event);
+        ButtonSurface::nestedAdjustTooltip(event);
     }
 
     void ComboBoxItemControl::click(ClickEvent& event)
@@ -366,6 +380,13 @@ namespace ClaFi::Controls
                 recordPreviewItem(newItem);
             }
         }
+        m_modeChanged = comboBox.connectEvent([this](ComboBox::ItemsViewModeChangeEvent&) {
+            for (ComboBoxItemControl& item : controlsAs<ComboBoxItemControl>())
+            {
+                item.applyItemsViewMode();
+            }
+            m_scrolledToCurrent = false;
+        });
         // Sized by its items, so a bar the list needs is room the window grows by.
         // See Controls#combobox
         params.form.setAutoFit(AutoFit::Yes);
@@ -519,12 +540,11 @@ namespace ClaFi::Controls
         },
         TextItemsContainer{ ownItems, sharedItems, std::forward<Args>(args)... },
         INIT_PROPERTY(editorMode),
+        INIT_PROPERTY(itemsViewMode),
         // The face shows the prompt while the list has no selection.
         m_placeHolderText{ READ_PROPERTY(PlaceHolderText, PlaceHolderText{}) },
         // The size the items of the popup list draw their icons at.
         m_itemsIconSize{ READ_PROPERTY(ItemsIconSize, s_defaultIconSize) },
-        // How those items lay an icon out against their text.
-        m_itemsViewMode{ READ_PROPERTY(ItemsViewMode, s_defaultViewMode).value },
         // How many items one lane of the popup list takes, and how that count is read.
         m_itemsLaneSize{ READ_PROPERTY(ItemsLaneSize, ItemsLaneSize{}) },
         // How large that list may become.

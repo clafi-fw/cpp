@@ -46,12 +46,14 @@ namespace ClaFi::Documents
         template<typename... Args>
         explicit DocumentsHomePageBase(const CreateParams&, Args&&...);
     public:
+        void restoreListViewMode();
         void selectItemByPagePath(std::wstring_view);
         void rebuildStorageTiles(std::wstring_view selection);
     protected:
         std::wstring pathToOpen() override;
         // Works the page over these tiles from here on. Called once, by the page that built them.
         void connectTiles(IDocumentTiles&);
+        [[nodiscard]] DocumentListViewMode savedListViewMode() const;
         // What the tiles are built with: a name typed over a tile is put on its file, and a
         // tile's menu carries Rename, Delete, Open and Open in new tab.
         [[nodiscard]] DocumentEditHandler editHandler();
@@ -61,7 +63,7 @@ namespace ClaFi::Documents
         // waiting to be named on. A derived page adds what it owes, after this.
         virtual void documentsRebuilt();
     private:
-        class NewButton : public SplitButton
+        class ToolbarMenuButton : public SplitButton
         {
         public:
             using SplitButton::SplitButton;
@@ -73,6 +75,7 @@ namespace ClaFi::Documents
         [[nodiscard]] const DocumentTile* availableTile() const;
         [[nodiscard]] DocumentsFolder* selectedStorage() const;
         [[nodiscard]] DocumentsFolder* folderToExplore() const;
+        void showViewMenu();
         void openFolder();
         void editStorage(DocumentsFolder*);
         void showProperties();
@@ -114,7 +117,7 @@ namespace ClaFi::Documents
         std::wstring m_fileNameToRename{};
         UiTimer m_renameTimer{};
 
-        NewButton& m_newButton{ toolBar().add<NewButton>(
+        ToolbarMenuButton& m_newButton{ toolBar().add<ToolbarMenuButton>(
             k_buttonIconSize,
             ButtonViewMode::LeftIcon,
             Button::OnDrawIcon{ Icons::PlusMark::draw },
@@ -143,6 +146,11 @@ namespace ClaFi::Documents
             Button::OnDrawIcon{ Icons::PropertiesIcon::draw },
             MouseFocus::Keep,
             L"Properties"
+        ) };
+        ToolbarMenuButton& m_viewButton{ toolBar().add<ToolbarMenuButton>(
+            MouseFocus::Keep,
+            TooltipText{ L"Choose how to display the list" },
+            Text{ L"View" }
         ) };
     };
 
@@ -239,6 +247,7 @@ namespace ClaFi::Documents
             },
             BodyProps{
                 &storageFolder(),
+                savedListViewMode(),
                 DocumentStorageView{ &storageFolder(), primaryStorage() },
                 StorageTilesView{ storageTiles() },
                 storageTiles() ? SelectionMode::None : SelectionMode::Multi,
@@ -250,6 +259,7 @@ namespace ClaFi::Documents
         m_list{ m_listBox.body() }
     {
         setCurrentItem(m_listBox);
+        m_listBox.template createTopBar<DocumentListHeader>(m_list);
         connectTiles(m_list);
     }
 }

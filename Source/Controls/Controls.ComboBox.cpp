@@ -42,6 +42,16 @@ namespace ClaFi::Controls
 
     // ComboBox
 
+    void ComboBox::setItemsViewMode(const ItemsViewMode value)
+    {
+        if (m_itemsViewMode.value == value.value)
+        {
+            return;
+        }
+        m_itemsViewMode = value;
+        emitEvent<ItemsViewModeChangeEvent>();
+    }
+
     bool ComboBox::dropOnPrimaryPress() const
     {
         // Where a value is typed on the face, the strip keeps the list. Without a strip the face

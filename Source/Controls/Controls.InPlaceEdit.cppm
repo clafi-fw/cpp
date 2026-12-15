@@ -269,11 +269,12 @@ namespace ClaFi::Controls
         /// user cannot see the end of. A request that arrives while one is up is dropped: the user
         /// is typing a name somewhere else, and the one they asked for before that is not the one
         /// in front of them.
-        [[nodiscard]] static bool isRunning() { return s_editorOnScreen; }
+        [[nodiscard]] static bool isRunning() { return s_target != nullptr; }
+        [[nodiscard]] static bool isEditing(const Control& control) { return s_target == &control; }
     private:
         // Whether an editor is on screen. There is one of these for the application, because
         // there is one caret and one focus for it - see isRunning.
-        inline static bool s_editorOnScreen{ false };
+        inline static const Control* s_target{};
     };
 
     /// A control's own text given an in-place editor, and the gestures that open one. See Controls

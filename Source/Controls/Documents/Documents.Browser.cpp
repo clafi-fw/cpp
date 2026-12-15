@@ -70,6 +70,8 @@ namespace ClaFi::Documents
         constexpr std::wstring_view k_storages = L"DocumentStorages";
         constexpr std::wstring_view k_primaryRemoved = L"PrimaryStorageRemoved";
         constexpr std::wstring_view k_primaryReadOnly = L"PrimaryStorageReadOnly";
+        constexpr std::wstring_view k_storageListMode = L"StorageListViewMode";
+        constexpr std::wstring_view k_fileListMode = L"FileListViewMode";
         constexpr std::wstring_view k_primaryName = L"PrimaryStorageName";
         constexpr std::wstring_view k_name = L"Name";
         constexpr std::wstring_view k_location = L"Location";
@@ -575,6 +577,8 @@ namespace ClaFi::Documents
         public:
             BrowserStorage(DocumentsFolder& source, const std::filesystem::path&, bool readOnly);
         public:
+            [[nodiscard]] DocumentDescriptionReader descriptionReader() const override
+                { return m_source.descriptionReader(); }
             void checkNameShape(AcceptEditEvent&, std::wstring_view stem) const override;
             bool readDocument(const std::filesystem::path&, Dom::DomNodeBase&) const override;
             bool writeDocument(const Dom::DomNodeBase&, const std::filesystem::path&) const override;
@@ -816,6 +820,8 @@ namespace ClaFi::Documents
     {
         using namespace Dom::Dt;
         return {
+            Value{ k_storageListMode, L"Tiles" },
+            Value{ k_fileListMode, L"Tiles" },
             Value{ k_primaryRemoved, false },
             Value{ k_primaryReadOnly, false },
             Value{ k_primaryName, L"" },
@@ -1205,7 +1211,10 @@ namespace ClaFi::Documents
             if (tabPage)
                 tabPage->restoreViewState();
         }
-
+        else if (needTag == k_homePageTag)
+        {
+            static_cast<DocumentsHomePageBase&>(*tabPage).restoreListViewMode();
+        }
         tab.setPage(tabPage);
     }
 
@@ -1270,6 +1279,34 @@ namespace ClaFi::Documents
         if (!std::filesystem::is_regular_file(result, errorCode))
             return {};
         return result;
+    }
+
+    DocumentListViewMode DocumentsBrowserBase::savedListViewMode(const bool storages) const
+    {
+        const Dom::DomNodeBase* node = settings().appConfig().child(
+            storages ? k_storageListMode : k_fileListMode);
+        if (node)
+        {
+            const std::wstring value = node->get<std::wstring>();
+            for (const DocumentListViewMode mode : k_documentListViewModes)
+            {
+                if (listViewModeName(mode) == value)
+                {
+                    return mode;
+                }
+            }
+        }
+        return DocumentListViewMode::Tiles;
+    }
+
+    void DocumentsBrowserBase::saveListViewMode(const bool storages, const DocumentListViewMode mode)
+    {
+        Dom::DomNodeBase* node = settings().appConfig().child(
+            storages ? k_storageListMode : k_fileListMode);
+        if (node && savedListViewMode(storages) != mode)
+        {
+            node->set(listViewModeName(mode));
+        }
     }
 
     bool DocumentsBrowserBase::isStoragePage(const PageData& data)

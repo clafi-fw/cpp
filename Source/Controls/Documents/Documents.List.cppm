@@ -4,7 +4,9 @@ export module ClaFi.Documents.List;
 
 import ClaFi.Documents.Folder;
 
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Button;
+import ClaFi.Controls.Label;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.StackView;
@@ -18,6 +20,7 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
+import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.Context.AppContext;
@@ -26,6 +29,53 @@ import ClaFi.StdLib;
 namespace ClaFi::Documents
 {
     using namespace Controls;
+
+    // How a document list arranges its items and their fields. See Documents
+    export enum class DocumentListViewMode
+    {
+        Tiles,
+        List,
+        Summary,
+        Details
+    };
+
+    export constexpr std::array k_documentListViewModes{
+        DocumentListViewMode::Tiles,
+        DocumentListViewMode::List,
+        DocumentListViewMode::Summary,
+        DocumentListViewMode::Details
+    };
+
+    export [[nodiscard]] std::wstring_view listViewModeName(DocumentListViewMode);
+
+    struct DocumentItemLayout;
+    struct DocumentMetadata
+    {
+        std::wstring description{};
+        std::wstring modified{};
+        std::wstring size{};
+        std::error_code descriptionError{};
+        std::error_code timeError{};
+        std::error_code sizeError{};
+        bool summaryReady{};
+        bool detailsReady{};
+    };
+
+    export template<typename... Args>
+    concept IsDocumentListArgs = ((!std::same_as<std::decay_t<Args>, ButtonViewMode>
+        && !std::same_as<std::decay_t<Args>, ItemsViewMode>
+        && !std::same_as<std::decay_t<Args>, Orientation>
+        && !std::same_as<std::decay_t<Args>, LaneSize>
+        && !std::same_as<std::decay_t<Args>, ItemSizing>) && ...);
+
+    export template<typename... Args>
+    concept IsDocumentItemArgs = ((!std::same_as<std::decay_t<Args>, ButtonViewMode>
+        && !std::same_as<std::decay_t<Args>, ItemsViewMode>
+        && !std::same_as<std::decay_t<Args>, DocumentListViewMode>
+        && !std::same_as<std::decay_t<Args>, IndicatorPlacement>
+        && !std::same_as<std::decay_t<Args>, IconSize>
+        && !std::same_as<std::decay_t<Args>, HorizontalTextAnchor>
+        && !std::same_as<std::decay_t<Args>, WordWrap>) && ...);
 
     // What a tile stands for, stated when it is built.
     export struct DocumentTileData
@@ -48,12 +98,16 @@ namespace ClaFi::Documents
         const StorageTiles* tiles{};
     };
 
-    // A document in the list: its mark over its name, which is the file's. See Documents
-    export class DocumentTile : public WithInPlaceEdit<Button>
+    // One file or storage in a document list. See Documents
+    export class DocumentTile : public WithInPlaceEdit<ButtonSurface>
     {
+        friend class DocumentsListBase;
+        friend class DocumentListHeader;
     public:
         template<typename... Args>
+            requires IsDocumentItemArgs<Args...>
         explicit DocumentTile(const CreateParams&, Args&&...);
+        ~DocumentTile() override;
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"DocumentTile"; }
         [[nodiscard]] DocumentsFolder& folder() const { return *m_data.folder; }
@@ -64,10 +118,35 @@ namespace ClaFi::Documents
     protected:
         [[nodiscard]] EditorMode editorMode() const override;
         void drawIcon(DrawIconEvent&) override;
+        [[nodiscard]] bool usesPreviewSurface() const;
+        [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect& textRect) const override;
+        ScaledSize contentAroundText(AlignEvent&, ScaledSize text) const override;
+        void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
+        void adjustTextRect(AdjustTextRectEvent&) const override;
+        void paintOwnText(PaintEvent&) override;
+        void mouseMove(MouseMoveEvent&) override;
+        [[nodiscard]] bool overTextAnswer(OverTextAnswer&) override;
+        void nestedAdjustTooltip(AdjustTooltipEvent&) override;
     private:
-        using Base = WithInPlaceEdit<Button>;
+        using Base = WithInPlaceEdit<ButtonSurface>;
+
+        struct TextRegions
+        {
+            FloatRect name{};
+            FloatRect secondary{};
+            FloatRect last{};
+        };
+    private:
+        void initializeLayout();
+        void applyItemLayout(const DocumentItemLayout&);
+        [[nodiscard]] TextRegions textRegions(AdjustTextRectEvent&) const;
+        [[nodiscard]] FloatRect descriptionBounds() const;
+        void drawFields(PaintEvent&, const TextRegions&, bool header) const;
     private:
         const DocumentTileData m_data;
+        const DocumentItemLayout* m_layout{};
+        std::unique_ptr<DocumentMetadata> m_metadata{};
+        bool m_overDescription{};
     };
 
     export using DocumentTiles = std::vector<DocumentTile*>;
@@ -112,6 +191,8 @@ namespace ClaFi::Documents
     public:
         virtual ~IDocumentTiles() = default;
     public:
+        [[nodiscard]] virtual DocumentListViewMode listViewMode() const = 0;
+        virtual void setListViewMode(DocumentListViewMode) = 0;
         // The view the tiles stand in - the selection, the current item, the clicks.
         [[nodiscard]] virtual StackView& view() = 0;
         // Every tile, in the order it is listed.
@@ -136,22 +217,88 @@ namespace ClaFi::Documents
         IDocumentTiles& tiles;   // the tiles that were rebuilt
     };
 
-    // The documents in the folder, a tile each - the view alone, with no box. See Documents
-    export class DocumentsList : public StackView, public DocumentsFolder::IListener,
-        public IDocumentTiles
+    export struct DocumentListViewModeChangeEvent : public EventOf<IDocumentTiles>
+    {
+        using EventOf<IDocumentTiles>::EventOf;
+    };
+
+    // The fixed headings of a document list in Details mode.
+    export class DocumentListHeader : public Label
+    {
+    public:
+        DocumentListHeader(const CreateParams&, IDocumentTiles&);
+    protected:
+        void paintOwnText(PaintEvent&) override;
+    private:
+        void updateVisibility();
+    private:
+        IDocumentTiles& m_items;
+        ScopedEventConnection m_modeChanged{};
+        ScopedEventConnection m_rebuilt{};
+    };
+
+    // The common layout and selection of document lists. See Documents
+    export class DocumentsListBase : public StackView, public IDocumentTiles
+    {
+    public:
+        ~DocumentsListBase() override;
+    public:
+        // The layout of the whole list. See Documents#documentlistviewmode
+        DECLARE_PROPERTY_STORAGE(DocumentListViewMode, listViewMode, DocumentListViewMode::Tiles)
+    public:
+        // Raised once after the new layout has been applied to every item.
+        DECLARE_EVENT(DocumentListViewModeChangeEvent, OnListViewModeChange, onListViewModeChange)
+    public:
+        [[nodiscard]] DocumentListViewMode listViewMode() const override { return m_listViewMode; }
+        void setListViewMode(DocumentListViewMode) override;
+        [[nodiscard]] StackView& view() override { return *this; }
+        [[nodiscard]] DocumentTile* currentTile() const override;
+        [[nodiscard]] std::wstring currentFileName() const override;
+        void setCurrentFileName(std::wstring_view) override;
+    protected:
+        template<typename... Args>
+        explicit DocumentsListBase(const CreateParams&, Args&&...);
+        void finishRebuild(std::wstring_view fileName);
+        [[nodiscard]] virtual StackPanelBase& itemPanel() { return *this; }
+    private:
+        using StackView::setOrientation;
+        using StackView::setItemSizing;
+        using StackView::setLaneSize;
+        class MetadataReader;
+        struct StopReader
+        {
+            void operator()(MetadataReader*) const;
+        };
+    private:
+        void applyLayout();
+        void readMetadata(const DocumentTiles&);
+        void collectMetadata();
+        void rememberPosition(const DocumentTiles&);
+        void restorePosition();
+    private:
+        std::unique_ptr<MetadataReader, StopReader> m_reader{};
+        UiTimer m_readTimer{};
+        UiTimer m_changeTimer{};
+        std::optional<DocumentListViewMode> m_pendingMode{};
+        bool m_changingMode{};
+        bool m_trackingPosition{};
+        ScopedEventConnection m_aligned{};
+        std::wstring m_anchorName{};
+        float m_anchorOffset{};
+    };
+
+    // A flat list of files or storage folders. See Documents
+    export class DocumentsList : public DocumentsListBase, public DocumentsFolder::IListener
     {
     public:
         template<typename... Args>
+            requires IsDocumentListArgs<Args...>
         explicit DocumentsList(const CreateParams&, Args&&...);
         ~DocumentsList() override;
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"DocumentsList"; }
-        [[nodiscard]] StackView& view() override { return *this; }
         [[nodiscard]] DocumentTiles tiles() override;
         [[nodiscard]] DocumentTile* tileByFileName(std::wstring_view) override;
-        [[nodiscard]] DocumentTile* currentTile() const override;
-        [[nodiscard]] std::wstring currentFileName() const override;
-        void setCurrentFileName(std::wstring_view) override;
         void selectFileNameAfterRebuild(std::wstring_view) override;
         // Builds every tile from the folder as it stands now, and comes back to the file the list
         // was on.
@@ -177,58 +324,56 @@ namespace ClaFi::Documents
     //-----------------------------------------------------------------------------
 
 
-    // A tile is as wide as its picture's slot and a name wraps into that width, so the slot is
-    // wider than the mark it centers - room for a short name on one line.
-    constexpr float k_documentTileIconHeight{ 64.0f };
-    constexpr float k_documentTileIconWidth{ k_documentTileIconHeight * 1.6f };
-    constexpr IconSize k_documentTileIconSize{ k_documentTileIconWidth, k_documentTileIconHeight };
-    constexpr float k_documentTilePadding{ 4.0f };
-    constexpr float k_tileSpacing{ 4.0f };
-
-    // DocumentTile
-
     template<typename... Args>
+        requires IsDocumentItemArgs<Args...>
     DocumentTile::DocumentTile(const CreateParams& params, Args&&... args)
         :
         Base{
             params,
-            // Not a tool, so not a ToolButton - but it wears the same look, and the element and
-            // the metrics are the whole of that look.
+            NavigationReach::Yes,
+            MouseFocus::Self,
+            ClickTarget::Self,
             Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
             IndicatorVisibility::Hover,
-            IndicatorPlacement::TopLeftIn,
-            ButtonViewMode::TopCenterIcon,
-            k_documentTileIconSize,
-            HorizontalTextAnchor::Center,
-            // Every line of a name that wraps centered under the mark, not the block alone.
-            TextFormat{ TextAlign::Center },
-            // A tile takes the share of the lane it is handed, so every tile comes out the same
-            // width whatever it is called, and a long name wraps under the mark rather than
-            // widening the tile.
             HorizontalAlign::Fill,
             std::forward<Args>(args)...
         },
-        // The folder that owns the file or storage outlives the tile.
+        // The file or storage represented by this item.
         m_data{ REQUIRE_PROPERTY(DocumentTileData) }
     {
-        setPadding(k_documentTilePadding);
+        initializeLayout();
+    }
+
+    template<typename... Args>
+    DocumentsListBase::DocumentsListBase(const CreateParams& params, Args&&... args)
+        :
+        StackView{ params, std::forward<Args>(args)... },
+        INIT_PROPERTY(listViewMode)
+    {
+        m_readTimer.onTick([this](TimerEvent&) {
+            collectMetadata();
+        });
+        m_changeTimer.onTick([this](TimerEvent&) {
+            if (m_pendingMode)
+            {
+                setListViewMode(*m_pendingMode);
+            }
+        });
     }
 
     // DocumentsList
 
     template<typename... Args>
+        requires IsDocumentListArgs<Args...>
     DocumentsList::DocumentsList(const CreateParams& params, Args&&... args)
         :
-        StackView{
+        DocumentsListBase{
             params,
-            Orientation::HorizontalWrap,
-            ItemSizing::Equal,
             // Top, not Fill: a body that fills is handed the viewport, and a wrapping stack shares
             // that height out among its lanes. Aligned Top the list keeps the height it measured.
             VerticalAlign::Top,
             Padding{ 12.0f, 4.0f },
-            Spacing{ k_tileSpacing },
             PlaceHolderText{ ColoredText{
                 InkGrade::Subtle,
                 L"No ",

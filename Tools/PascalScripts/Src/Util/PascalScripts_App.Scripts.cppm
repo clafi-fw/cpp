@@ -6,6 +6,7 @@ import ClaFi.Documents.Folder;
 
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.DomEngine;
+import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
 
@@ -16,6 +17,18 @@ namespace PascalScripts_App
     export [[nodiscard]] std::optional<std::wstring> readScriptText(const std::filesystem::path&);
     export [[nodiscard]] std::optional<std::wstring> readScriptText(const std::filesystem::path&,
         std::error_code&);
+
+    export struct ScriptTitleEntry
+    {
+        std::wstring_view name;
+        std::wstring_view value;
+        TextRange line;
+    };
+
+    export [[nodiscard]] std::wstring_view trimTitleValue(std::wstring_view);
+    // The entries refer to the supplied script, including the line ending in each line range.
+    export [[nodiscard]] std::vector<ScriptTitleEntry> scriptTitleEntries(
+        std::wstring_view script, std::wstring_view prefix);
 
     // The folder the scripts stand in. A script is a text file, and the tab keeps it as text.
     export class ScriptsFolder : public Documents::DocumentsFolder
@@ -28,6 +41,7 @@ namespace PascalScripts_App
         // What a script is - the templates the folder offers and the names a page completes to.
         [[nodiscard]] const Language& language() const { return m_language; }
         [[nodiscard]] std::span<const Documents::StorageDefault> defaultStorages() const override { return m_language.defaultStorages(); }
+        [[nodiscard]] Documents::DocumentDescriptionReader descriptionReader() const override;
         [[nodiscard]] bool readDocument(const std::filesystem::path&,
             Dom::DomNodeBase& into) const override;
         [[nodiscard]] bool writeDocument(const Dom::DomNodeBase&,

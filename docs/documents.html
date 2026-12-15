@@ -300,6 +300,7 @@
         <div class="sidebar-header"><a href="index.html">ClaFi Manuals</a></div>
         <ul>
             <li><div class="nav-item-wrapper"><a href="#application">Building a document browser</a></div></li>
+            <li><div class="nav-item-wrapper"><a href="#views">List views</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#storages">Document storages</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#storage-ids">Storage IDs and document addresses</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#properties">Document properties</a></div></li>
@@ -333,6 +334,37 @@ Back and Forward restore the visit's current control and scroll offsets after la
 scroll animation. Focus in the search box stays there during navigation. A custom page can give
 dynamic controls stable names with <code>BrowserPage::identifyHistoryControl</code>, so a
 document tile or result row can be found again when its position in the list changes.</p>
+
+<h2 id="views">List views</h2>
+<p>Choose <strong>View</strong> on the browser home page or inside a storage. The browser
+remembers one choice for the storage list and another for file lists. A change keeps the
+current item and selection.</p>
+<ul>
+    <li><strong>Tiles</strong> shows the preview above a centered, wrapping name. This is the default.</li>
+    <li><strong>List</strong> shows an icon and a name on each row.</li>
+    <li><strong>Summary</strong> shows a name and a second line beside the icon, in one or two
+    columns. The second line gives the storage location or the file description. Files without
+    a description show their modification time and size. Point at a clipped description to
+    read the full text.</li>
+    <li><strong>Details</strong> aligns the names, modification times in UTC and sizes in bytes.
+    Storage rows show the location and read-only status. Secondary columns disappear as the
+    list narrows. The tooltip includes the hidden values.</li>
+</ul>
+<p>Pass a <code>DocumentListViewMode</code> when creating a list or change the mode on the
+existing list. A standalone list can use the same modes without a browser.</p>
+<pre><code>using namespace ClaFi::Documents;
+auto&amp; files = panel.createBody&lt;DocumentsList&gt;(&amp;folder, DocumentListViewMode::List);
+files.setListViewMode(DocumentListViewMode::Details);</code></pre>
+<p>Read <code>listViewMode()</code> on the list. An item's <code>viewMode()</code> reports the
+button layout chosen by the list. For example, List and Details both use
+<code>ButtonViewMode::LeftIcon</code>. A document item has no public mode setter and does
+not accept a button mode at construction. The list raises
+<code>DocumentListViewModeChangeEvent</code> once per change. A change during an in-place
+rename takes effect after the editor closes.</p>
+<p>Override <code>DocumentsFolder::descriptionReader()</code> to supply a file description for
+Summary. Return a callable that takes the file path and an error code by reference. It runs on a
+worker thread. Capture the settings it needs by value and keep UI access on the UI thread.
+Return an empty string to use the file information. Set the error code on failure.</p>
 
 <h2 id="storages">Document storages</h2>
 <p>Override <code>DocumentsFolder::defaultStorages()</code> to supply additional folders at startup.

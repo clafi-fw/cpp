@@ -19,7 +19,9 @@ namespace ClaFi::Controls
     {
     public:
         template<typename... Args>
-            requires (sizeof...(Args) > 0 && !std::is_same_v<std::decay_t<std::tuple_element_t<0, std::tuple<Args...>>>, TextItem>)
+            requires (sizeof...(Args) > 0 && (!std::same_as<std::decay_t<Args>, ButtonViewMode> && ...)
+                && (!std::same_as<std::decay_t<Args>, ItemsViewMode> && ...)
+                && !std::is_same_v<std::decay_t<std::tuple_element_t<0, std::tuple<Args...>>>, TextItem>)
         explicit TextItem(Args&&...);
         TextItem(const TextItem&) = default;
     public:
@@ -28,8 +30,6 @@ namespace ClaFi::Controls
         DECLARE_REF_PROPERTY(PlaceHolderText, placeHolderText, PlaceHolderText{})
         DECLARE_REF_PROPERTY(TooltipText, tooltipText, TooltipText{}) // the item's tooltip
         DECLARE_PROPERTY(Tag, tag, Tag{}) // whatever the caller hangs on the item
-    private:
-    private:
     };
 
     // TextItems
@@ -86,7 +86,9 @@ namespace ClaFi::Controls
     // TextItem
 
     template<typename ...Args>
-        requires (sizeof...(Args) > 0 && !std::is_same_v<std::decay_t<std::tuple_element_t<0, std::tuple<Args...>>>, TextItem>)
+        requires (sizeof...(Args) > 0 && (!std::same_as<std::decay_t<Args>, ButtonViewMode> && ...)
+            && (!std::same_as<std::decay_t<Args>, ItemsViewMode> && ...)
+            && !std::is_same_v<std::decay_t<std::tuple_element_t<0, std::tuple<Args...>>>, TextItem>)
     TextItem::TextItem(Args && ... args)
         :
         INIT_PROPERTY(text),

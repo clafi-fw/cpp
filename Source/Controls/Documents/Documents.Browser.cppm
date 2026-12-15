@@ -68,6 +68,7 @@ namespace ClaFi::Documents
     // A browser over a folder of documents; DocumentsBrowser names its pages. See Documents
     export class DocumentsBrowserBase : public BrowserControl
     {
+        friend class DocumentsHomePageBase;
     public:
         using WritableStorages = std::vector<DocumentsFolder*>;
     public:
@@ -119,6 +120,8 @@ namespace ClaFi::Documents
         };
         using StorageEntries = std::vector<StorageEntry>;
     private:
+        [[nodiscard]] DocumentListViewMode savedListViewMode(bool storages) const;
+        void saveListViewMode(bool storages, DocumentListViewMode);
         [[nodiscard]] static bool isStoragePage(const PageData&);
         [[nodiscard]] const StorageEntry* storageEntry(std::wstring_view id) const;
         [[nodiscard]] const StorageDefault* storageDefault(const std::filesystem::path&) const;

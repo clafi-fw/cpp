@@ -32,6 +32,10 @@ namespace ClaFi::Documents
     };
 
     export using DocumentTemplates = std::vector<DocumentTemplate>;
+    // A worker calls this with the file path. Capture any format settings by value.
+    export using DocumentDescriptionReader =
+        std::function<std::wstring(const std::filesystem::path&, std::error_code&)>;
+
     export using FilePaths = std::vector<std::filesystem::path>;
 
     // A folder the application offers on the browser's home page. See Documents
@@ -70,6 +74,7 @@ namespace ClaFi::Documents
         [[nodiscard]] const DocumentKind& kind() const { return m_kind; }
         // The application's default folders, in display order. See Documents
         [[nodiscard]] virtual std::span<const StorageDefault> defaultStorages() const { return {}; }
+        [[nodiscard]] virtual DocumentDescriptionReader descriptionReader() const { return {}; }
         [[nodiscard]] bool available() const { return m_available; }
         [[nodiscard]] bool readOnly() const { return m_readOnly; }
         void setReadOnly(bool readOnly);

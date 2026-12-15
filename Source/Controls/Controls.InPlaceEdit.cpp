@@ -586,11 +586,11 @@ namespace ClaFi::Controls
         // OverText is placed by the text rather than by the box, so what it is given is where
         // the text being replaced is drawn - see FormControlBase::textOrigin.
         editor.setPlacement(FormPlacement::OverText, target.textRect);
-        s_editorOnScreen = true;
+        s_target = &target.control;
         editor.execute();
         // **Cleared as the window goes**, not as this call returns: the tidy-up offer below runs a
         // sink with nothing on screen, and a sink is free to ask for an editor of its own.
-        s_editorOnScreen = false;
+        s_target = nullptr;
 
         // The endings **nobody drove** end here, and only here: a loop that stopped underneath the
         // editor, an owner form that went away. Everything the user actually did - Enter, a

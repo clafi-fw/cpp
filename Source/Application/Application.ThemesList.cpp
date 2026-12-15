@@ -8,6 +8,7 @@ import ClaFi.Documents.List;
 
 import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Controls.Base.StackBase;
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Expander;
 import ClaFi.Controls.InPlaceEdit;
@@ -32,6 +33,11 @@ namespace ClaFi
 
     void ThemeTile::drawIcon(DrawIconEvent& event)
     {
+        if (!usesPreviewSurface())
+        {
+            drawThemeIcon(event, m_iconColors);
+            return;
+        }
         drawThemeIconOnly(event.canvas(), event.iconRect(),
             m_iconColors.sample(colorModeOf(event.lightness()))
             );
@@ -39,6 +45,11 @@ namespace ClaFi
 
     void ThemeTile::paintSurface(PaintEvent& event)
     {
+        if (!usesPreviewSurface())
+        {
+            DocumentTile::paintSurface(event);
+            return;
+        }
         const FloatRect rect = event.controlBounds();
         drawThemeBackground(event.canvas(), rect, event.scaleF(4.0f),
             m_iconColors.sample(colorModeOf(event.lightness())),
@@ -53,8 +64,10 @@ namespace ClaFi
     void ThemeTile::adjustChildPaint(AdjustPaintEvent& event)
     {
         DocumentTile::adjustChildPaint(event);
-        if (&event.control() != indicator())
+        if (!usesPreviewSurface() || &event.control() != indicator())
+        {
             return;
+        }
         const ThemeSampleColors& sample = m_iconColors.sample(colorModeOf(event.lightness()));
         event.setSurfaceHsl(sample.titleHsl);
     }
@@ -87,24 +100,6 @@ namespace ClaFi
             }
         }
         return nullptr;
-    }
-
-    DocumentTile* ThemesList::currentTile() const
-    {
-        return static_cast<DocumentTile*>(currentItem());
-    }
-
-    std::wstring ThemesList::currentFileName() const
-    {
-        if (const DocumentTile* tile = currentTile())
-            return tile->fileName();
-        return {};
-    }
-
-    void ThemesList::setCurrentFileName(const std::wstring_view fileName)
-    {
-        if (DocumentTile* tile = tileByFileName(fileName))
-            setCurrentItem(*tile);
     }
 
     void ThemesList::selectFileNameAfterRebuild(const std::wstring_view fileName)
@@ -153,11 +148,7 @@ namespace ClaFi
             }
         }
 
-        // A tile is as many lines of name as it needs inside a fixed width, so a list built
-        // afresh is a new height. See the deferred-request rule: ask, do not lay out from here.
-        form().invalidateAlign();
-        setCurrentFileName(fileNameToStandOn);
-        emitEvent<DocumentsRebuiltEvent>(*this);
+        finishRebuild(fileNameToStandOn);
     }
 
     ThemeTile& ThemesList::addTile(StackPanel& group, const UserTheme& theme)
