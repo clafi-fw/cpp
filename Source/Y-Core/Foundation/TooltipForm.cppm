@@ -105,6 +105,7 @@ namespace ClaFi
         [[nodiscard]] bool shows(const AdjustTooltipEvent&) const;
         void setControl(Control&, const AdjustTooltipEvent&); // the answer becomes the label's text
     private:
+        [[nodiscard]] bool showsText(const Control&, const Text&);
         [[nodiscard]] Text composeText(const AdjustTooltipEvent&) const;
     private:
         TooltipHeader m_header{};
@@ -251,6 +252,38 @@ namespace ClaFi
     bool TooltipForm::shows(const AdjustTooltipEvent& event) const
     {
         return m_maxLines == event.maxLines && m_header == event.header && m_body == event.text;
+    }
+
+    bool TooltipForm::showsText(const Control& target, const Text& text)
+    {
+        if (!visible() || !control() || hasDragPreview() || text.plainText().empty())
+        {
+            return false;
+        }
+        // A container can answer for the control under the pointer.
+        const Control* owner = &target;
+        while (owner && owner != control())
+        {
+            owner = owner->parent();
+        }
+        if (!owner)
+        {
+            return false;
+        }
+
+        const TooltipLabel& label = content();
+        const std::wstring_view words = text.plainText();
+        const std::size_t start = label.text().plainText().find(words);
+        if (start == std::wstring::npos)
+        {
+            return false;
+        }
+        // A tooltip updated in place may still have the previous answer's bounds.
+        wnd_beforePaint();
+        // A preview can end before the matching words, or fade its final line.
+        const FloatRect bounds = label.textBounds(context(), label.boundsInForm());
+        TextLayout& layout = label.syncedLayout(context(), bounds);
+        return !layout.isTrimmed() || layout.getCaretRect({ start + words.size(), true }).bottom < bounds.height();
     }
 
     void TooltipForm::setControl(Control& control, const AdjustTooltipEvent& event)

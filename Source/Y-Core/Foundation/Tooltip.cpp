@@ -444,12 +444,20 @@ namespace ClaFi
                 updatePosition(*it, event.anchorRect);
                 form.show();
                 s_current = this;
-                return;
+                break;
             }
-            else
-                it = it->parent();
+            it = it->parent();
         }
-        form.setControl(nullptr);
+        if (!it)
+        {
+            form.setControl(nullptr);
+        }
+
+        // The overflow delay may already have expired when a tooltip arrives or changes.
+        if (m_overTextControl && (!m_overTextTimer.isActive() || m_overTextForm->control() == m_overTextControl))
+        {
+            showOrHideOverText();
+        }
     }
 
     bool Tooltip::stillVisible() const
@@ -500,10 +508,22 @@ namespace ClaFi
         Control* control = m_overTextControl;
         if (!control || !m_overTextForm)
             return;
+        // If this timer ran first, showOrHide will finish the decision after the rich tooltip answers.
+        if (m_timer.isActive())
+        {
+            m_overTextForm->setControl(nullptr);
+            return;
+        }
         OverTextAnswer answer{};
         if (!control->overTextAnswer(answer))
         {
             stopOverText();
+            return;
+        }
+        if (m_form->showsText(*control, answer.text))
+        {
+            // Keep the hover target so a changed tooltip can reveal the text again.
+            m_overTextForm->setControl(nullptr);
             return;
         }
         // **The control's own layout, uncut**, broken where the control broke it. A text that has

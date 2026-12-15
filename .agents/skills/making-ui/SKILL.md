@@ -13,6 +13,15 @@ When a UI message names a file or folder, make its path clickable with
 If the target is missing, show the full path. Make the deepest existing folder in that path
 clickable and leave the remaining text plain.
 
+## Tooltips and clipped text
+
+Show clipped text only once. If a rich tooltip already displays the full text in its
+caption or body, suppress the automatic overflow hint for that text. Keep the overflow
+hint for any clipped field the tooltip does not show in full.
+
+Use the framework's `overTextAnswer` for clipped fields. Let the shared tooltip code
+check the displayed text, including changes that arrive after the initial hover.
+
 ## Platform errors
 
 Capture the original platform error as soon as an operation fails, before cleanup or another
