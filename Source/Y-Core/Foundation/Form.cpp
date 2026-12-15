@@ -1587,8 +1587,15 @@ namespace ClaFi
         // takes the focus and gives it back, and the owner held it from the start of that gesture;
         // taking it down here closed a message box on the very click that began to move it.
         if (m_frameHeldPopup && m_activePopup != m_frameHeldPopup)
+        {
             m_frameHeldPopup = nullptr;
-        closeActivePopup();
+        }
+
+        // Wayland can restore focus after the owner has opened a popup with a dialog's result.
+        if (!isWindowFocused())
+        {
+            closeActivePopup();
+        }
     }
 
     void FormBase::wnd_fullscreenChanged()
