@@ -12,6 +12,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 import ClaFi.Controls.TextItems;
 import ClaFi.StdActions;
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
@@ -319,7 +320,8 @@ namespace SeeDocs_App::Ui
             {
                 m_status = &add<LabelWithTextLayout>(WordWrap::Yes);
             }
-            m_status->text() = Text{ operation, appContext().fileLink(file) };
+            const MessageIcon icon = reason.empty() ? MessageIcon::None : MessageIcon::Error;
+            m_status->text() = Text{ Icons::messageText(icon, operation), appContext().fileLink(file) };
             if (!reason.empty())
             {
                 m_status->text() << L". " << reason;

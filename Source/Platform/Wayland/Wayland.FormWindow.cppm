@@ -119,7 +119,7 @@ namespace ClaFi::PlatformImplementation::Wayland
 
     void FormWindow::beginFileDrag(const FileDragEvent& drag, const InputStamp stamp)
     {
-        display().beginFileDrag(surface(), drag, stamp);
+        display().beginFileDrag(surface(), drag, stamp, static_cast<float>(scale120()) / k_scaleUnit);
     }
 
     void FormWindow::onFileDrag(const IntPoint point, FileDragEvent& event)

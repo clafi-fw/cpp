@@ -38,7 +38,10 @@ import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Tree;
 
 import ClaFi.Icons.CopyIcon;
+import ClaFi.Icons.ErrorIcon;
 import ClaFi.Icons.HomeIcon;
+import ClaFi.Icons.MessageIcons;
+import ClaFi.Icons.PasteIcon;
 import ClaFi.Icons.RefreshIcon;
 import ClaFi.Icons.RenameIcon;
 import ClaFi.Icons.RowIcons;
@@ -151,7 +154,8 @@ namespace ClaFi::Documents
             if (error)
             {
                 addFileProperty(page, L"Status",
-                    Text{ L"Could not read file properties. ", errorDescription(error) });
+                    Text{ Icons::messageText(MessageIcon::Error, L"Could not read file properties. "),
+                        errorDescription(error) });
                 return;
             }
             addFileProperty(page, L"Size",
@@ -161,7 +165,8 @@ namespace ClaFi::Documents
             if (error)
             {
                 addFileProperty(page, L"Modified",
-                    Text{ L"Could not read the modification time. ", errorDescription(error) });
+                    Text{ Icons::messageText(MessageIcon::Error, L"Could not read the modification time. "),
+                        errorDescription(error) });
                 return;
             }
             addFileProperty(page, L"Modified", Text{
@@ -347,7 +352,8 @@ namespace ClaFi::Documents
                 if (!target.storage.canWriteFile(target.file, error))
                 {
                     const Text file = button.appContext().fileLink(target.file);
-                    Text message{ L"Could not save properties for ", file, L"." };
+                    Text message = Icons::messageText(MessageIcon::Error, L"Could not save properties for ");
+                    message << file << L".";
                     if (error)
                     {
                         message << L" " << errorDescription(error);
@@ -1553,8 +1559,8 @@ namespace ClaFi::Documents
             std::filesystem::remove_all(path, error);
             if (error)
             {
-                ContextMessage::show(owner, Text{ L"Could not delete ", owner.appContext().fileLink(path),
-                    L". ", errorDescription(error) });
+                ContextMessage::show(owner, Text{ Icons::messageText(MessageIcon::Error, L"Could not delete "),
+                    owner.appContext().fileLink(path), L". ", errorDescription(error) });
                 return;
             }
         }
@@ -1656,6 +1662,19 @@ namespace ClaFi::Documents
         {
             BrowserControl::nestedKeyDown(event);
         }
+    }
+
+    void DocumentsBrowserBase::nestedAdjustTooltip(AdjustTooltipEvent& event)
+    {
+        if (m_desktopHint.empty())
+        {
+            BrowserControl::nestedAdjustTooltip(event);
+            return;
+        }
+        event.text = m_desktopHint;
+        event.placement = FormPlacement::BottomLeft;
+        event.anchorRect = FloatRect::FromDimensions(m_hintPosition, {});
+        event.hideOnUserInput = false;
     }
 
     DocumentPropertiesPanel& DocumentsBrowserBase::createDocumentPropertiesPanel(Panel& parent)
@@ -2056,16 +2075,57 @@ namespace ClaFi::Documents
 
     void DocumentsBrowserBase::fileDrag(FileDragEvent& event)
     {
+        if (event.phase != FileDragPhase::Over)
+        {
+            m_desktopSourceName.clear();
+            if (!m_desktopHint.empty())
+            {
+                m_desktopHint.clear();
+                if (Tooltip::control() == this)
+                {
+                    Tooltip::stopAndHide();
+                }
+            }
+        }
         if (event.phase == FileDragPhase::Leave)
         {
             setDropTarget(nullptr);
             return;
         }
         const Path directory = dropFolder(form().controlAtPoint(event.position), event, true);
-        if (!directory.empty() && event.phase == FileDragPhase::Drop)
+        if (event.phase == FileDragPhase::Drop)
         {
-            finishDrop(event, directory);
+            if (!directory.empty())
+            {
+                finishDrop(event, directory);
+            }
+            return;
         }
+        if (!event.ask && m_desktopSourceName.empty() && !event.files.empty())
+        {
+            m_desktopSourceName = dragSourceName(event.files);
+        }
+        if (event.nativeHint)
+        {
+            if (!directory.empty())
+            {
+                *event.nativeHint = dropInstruction(event, m_desktopSourceName) + dropTargetName(directory);
+            }
+            return;
+        }
+        const bool start = m_desktopHint.empty();
+        m_desktopHint = dropHint(event, m_desktopSourceName, directory);
+        m_hintPosition = event.position;
+        if (event.image.empty())
+        {
+            m_hintPosition.y += form().scaler().scale(24.0f);
+        }
+        else if (start || Tooltip::control() != this)
+        {
+            form().tooltip().showDragPreview(*this, event.image, event.hotspot.toFloat());
+            return;
+        }
+        form().tooltip().showRightNow(*this);
     }
 
     bool DocumentsBrowserBase::canDropMove(const FileDragEvent& event, const Path& directory) const
@@ -2114,6 +2174,35 @@ namespace ClaFi::Documents
             }
         }
         return std::to_wstring(files.size()) + (folders ? L" folders" : L" files");
+    }
+
+    std::wstring DocumentsBrowserBase::dropInstruction(const FileDragEvent& event, const std::wstring_view source)
+    {
+        if (event.ask)
+        {
+            return L"Paste options in ";
+        }
+        std::wstring text = event.action == FileDropAction::Move ? L"Move " : L"Copy ";
+        if (!source.empty())
+        {
+            text += source;
+            text += L" ";
+        }
+        return text + L"to ";
+    }
+
+    Text DocumentsBrowserBase::dropHint(const FileDragEvent& event, const std::wstring_view source,
+        const Path& directory)
+    {
+        if (directory.empty())
+        {
+            return Text{ InTextIcon{ Icons::RowIcons::Size, Icons::ErrorIcon::draw } };
+        }
+        const auto icon = event.ask ? Icons::PasteIcon::draw
+            : event.action == FileDropAction::Move ? Icons::RowIcons::drawMoveInto : Icons::CopyIcon::draw;
+        Text text{ InTextIcon{ Icons::RowIcons::Size, icon }, Space{ Icons::RowIcons::Gap } };
+        text << dropInstruction(event, source) << appContext().fileLink(directory, dropTargetName(directory));
+        return text;
     }
 
     std::wstring DocumentsBrowserBase::dropTargetName(const Path& directory) const
@@ -2333,12 +2422,13 @@ namespace ClaFi::Documents
         std::optional<Transfer::FileSelection> files = Transfer::take<Transfer::FileList>(*offer);
         if (!files)
         {
-            Text message{ L"Could not read the file list from the clipboard." };
+            Text message = Icons::messageText(MessageIcon::Error,
+                L"Could not read the file list from the clipboard.");
             if (offer->readError())
             {
                 message << L" " << errorDescription(offer->readError());
             }
-            ContextMessage::show(owner, std::move(message));
+            ContextMessage::show(*this, std::move(message));
             return;
         }
         if (files->cut && (generation != m_cutGeneration || m_cutFiles.empty())
@@ -2448,13 +2538,14 @@ namespace ClaFi::Documents
         DocumentsFolder* destination = writableFolder(directory, error);
         if (!destination)
         {
-            Text message{ L"Choose a folder in a writable storage. Cannot use ",
-                appContext().fileLink(directory), L"." };
+            Text message = Icons::messageText(MessageIcon::Error, L"Cannot use ");
+            message << appContext().fileLink(directory, storageName(directory))
+                << L". Choose a folder in a writable storage.";
             if (error)
             {
                 message << L" " << errorDescription(error);
             }
-            ContextMessage::show(owner, std::move(message));
+            ContextMessage::show(*this, std::move(message));
             return {};
         }
         const auto containsStorage = [this](const Path& path) {
@@ -2468,15 +2559,16 @@ namespace ClaFi::Documents
             {
                 failures << k_endLine;
             }
-            failures << (move ? L"Could not move " : L"Could not copy ") << appContext().fileLink(path)
-                << L". " << reason;
+            failures << Icons::messageText(MessageIcon::Error, move ? L"Could not move " : L"Could not copy ")
+                << appContext().fileLink(path, storageName(path)) << L". " << reason;
         };
         TransferItems items;
         std::map<std::pair<bool, bool>, Conflict> choices;
         PageData* parent = folderPage(*destination);
         if (!parent)
         {
-            ContextMessage::show(owner, Text{ L"The destination storage is unavailable." });
+            ContextMessage::show(*this, Icons::messageText(MessageIcon::Error,
+                L"The destination storage is unavailable."));
             return {};
         }
         FilePaths completed;
@@ -2663,8 +2755,10 @@ namespace ClaFi::Documents
                         {
                             failures << k_endLine;
                         }
-                        failures << L"Saved " << appContext().fileLink(item.target)
-                            << L" but could not finish cleanup at " << appContext().fileLink(item.result.failedPath)
+                        const Path& failed = item.result.failedPath;
+                        failures << Icons::messageText(MessageIcon::Error, L"Saved ")
+                            << appContext().fileLink(item.target, storageName(item.target))
+                            << L" but could not finish cleanup at " << appContext().fileLink(failed, storageName(failed))
                             << L". " << errorDescription(item.result.error);
                     }
                     else
@@ -2682,7 +2776,7 @@ namespace ClaFi::Documents
         }
         if (!failures.empty())
         {
-            ContextMessage::show(owner, std::move(failures));
+            ContextMessage::show(*this, std::move(failures));
         }
         return completed;
     }
@@ -3014,7 +3108,9 @@ namespace ClaFi::Documents
         const std::filesystem::file_time_type modified = std::filesystem::last_write_time(path, error);
         if (error)
         {
-            addFileProperty(fields, L"Status", Text{ L"Could not read the modification time. ", errorDescription(error) });
+            addFileProperty(fields, L"Status",
+                Text{ Icons::messageText(MessageIcon::Error, L"Could not read the modification time. "),
+                    errorDescription(error) });
         }
         else
         {

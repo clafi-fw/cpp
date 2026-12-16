@@ -13,6 +13,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Base.PanelBase;
 
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.Foundation;
 
 import ClaFi.Core.Transfer.Offer;
@@ -406,7 +407,9 @@ namespace ClaFi::Tools::WhatsClip
 
     Text clipboardReadFailure(const std::error_code& error)
     {
-        return error ? Text{ L"Could not read the clipboard format. ", errorDescription(error) }
+        return error
+            ? Text{ Icons::messageText(MessageIcon::Error, L"Could not read the clipboard format. "),
+                errorDescription(error) }
             : Text{ ColoredText{ InkGrade::Muted, L"The clipboard did not answer for this format." } };
     }
 }

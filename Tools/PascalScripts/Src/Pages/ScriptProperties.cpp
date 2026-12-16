@@ -26,6 +26,7 @@ import ClaFi.Controls.TabbedBox;
 import ClaFi.Controls.TabStrip;
 import ClaFi.Controls.TextBox;
 
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Icons.OpenChevron;
 
 import ClaFi.Core.AppTheme_Elements;
@@ -343,7 +344,7 @@ namespace PascalScripts_App
             std::optional<std::wstring> script = readScriptText(file, error);
             if (!script)
             {
-                ContextMessage::show(owner, Text{ L"Could not read ",
+                ContextMessage::show(owner, Text{ Icons::messageText(MessageIcon::Error, L"Could not read "),
                     owner.appContext().fileLink(file), L". ", errorDescription(error) });
             }
             return script;
@@ -581,7 +582,8 @@ namespace PascalScripts_App
             std::error_code error;
             if (!target.storage.saveDocument(node, target.file, error))
             {
-                Text message{ L"Could not save ", file, L"." };
+                Text message = Icons::messageText(MessageIcon::Error, L"Could not save ");
+                message << file << L".";
                 if (error)
                 {
                     message << L" " << errorDescription(error);

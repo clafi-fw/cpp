@@ -3,8 +3,10 @@ module;
 module ClaFi.Platform.Wayland.Display;
 
 import ClaFi.Platform.Wayland.DataTransfer;
+import ClaFi.Platform.Wayland.ShmBuffer;
 
 import ClaFi.Core.Context.FormContext;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
@@ -17,9 +19,50 @@ namespace ClaFi::PlatformImplementation::Wayland
         constexpr std::uint32_t k_copy = WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
         constexpr std::uint32_t k_move = WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
         constexpr std::uint32_t k_ask = WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK;
+
+        void showDragIcon(wl_surface* surface, ShmBuffers& buffers, const FileDragEvent& drag, const float scale)
+        {
+            const Graphics::Bitmap& image = drag.image;
+            const IntSize size = buffers.size();
+            ShmBuffers::Frame* frame = buffers.freeFrame();
+            if (!frame)
+            {
+                return;
+            }
+            // The compositor takes premultiplied pixels. Tile snapshots have opaque backgrounds.
+            constexpr ColorByte k_alpha = 140;
+            const auto channel = [](const ColorByte value) {
+                return static_cast<ColorByte>((value * k_alpha + 127) / 255);
+            };
+            Color* destination = static_cast<Color*>(frame->pixels);
+            for (int y = 0; y < size.y; ++y)
+            {
+                const Color* row = image.data() + (y * image.height() / size.y) * image.stride();
+                for (int x = 0; x < size.x; ++x)
+                {
+                    const Color pixel = row[x * image.width() / size.x];
+                    *destination = Color{ channel(pixel.red), channel(pixel.green), channel(pixel.blue), k_alpha };
+                    ++destination;
+                }
+            }
+
+            const IntPoint offset = -(drag.hotspot.toFloat() * (1.0f / scale)).toInt();
+            if (::wl_surface_get_version(surface) >= WL_SURFACE_OFFSET_SINCE_VERSION)
+            {
+                ::wl_surface_offset(surface, offset.x, offset.y);
+                ::wl_surface_attach(surface, frame->handle, 0, 0);
+            }
+            else
+            {
+                ::wl_surface_attach(surface, frame->handle, offset.x, offset.y);
+            }
+            ::wl_surface_damage(surface, 0, 0, size.x, size.y);
+            ::wl_surface_commit(surface);
+        }
     }
 
-    void DisplayManager::beginFileDrag(wl_surface* origin, const FileDragEvent& drag, const InputStamp stamp)
+    void DisplayManager::beginFileDrag(wl_surface* origin, const FileDragEvent& drag, const InputStamp stamp,
+        const float scale)
     {
         if (!m_dataDevice || !origin || stamp.empty() || m_dragSource || drag.files.empty())
         {
@@ -43,7 +86,24 @@ namespace ClaFi::PlatformImplementation::Wayland
             const std::uint32_t actions = (drag.canCopy ? k_copy : 0) | (drag.canMove ? k_move : 0);
             ::wl_data_source_set_actions(m_dragSource, drag.ask ? actions | k_ask : actions);
         }
-        ::wl_data_device_start_drag(m_dataDevice, m_dragSource, origin, nullptr, stamp.serial);
+        ShmBuffers buffers{ m_shm };
+        buffers.useAlphaChannel(true);
+        if (m_shm && !drag.image.empty())
+        {
+            const auto length = [scale](const int pixels) {
+                return std::max(1, static_cast<int>(std::lround(pixels / scale)));
+            };
+            if (buffers.resize({ length(drag.image.width()), length(drag.image.height()) }))
+            {
+                m_dragIcon = ::wl_compositor_create_surface(m_compositor);
+            }
+        }
+        ::wl_data_device_start_drag(m_dataDevice, m_dragSource, origin, m_dragIcon, stamp.serial);
+        if (m_dragIcon)
+        {
+            // The drag owns the surface role before its first commit. This frame is never reused.
+            showDragIcon(m_dragIcon, buffers, drag, scale);
+        }
     }
 
     void DisplayManager::onDragSend(void* data, wl_data_source* source, const char* mime, const std::int32_t fd)
@@ -68,6 +128,10 @@ namespace ClaFi::PlatformImplementation::Wayland
             manager.m_dragFiles.clear();
             manager.m_askSource = false;
             manager.m_dragSource = nullptr;
+            if (manager.m_dragIcon)
+            {
+                ::wl_surface_destroy(std::exchange(manager.m_dragIcon, nullptr));
+            }
         }
         ::wl_data_source_destroy(source);
     }

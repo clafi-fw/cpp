@@ -22,6 +22,17 @@ hint for any clipped field the tooltip does not show in full.
 Use the framework's `overTextAnswer` for clipped fields. Let the shared tooltip code
 check the displayed text, including changes that arrive after the initial hover.
 
+## Messages
+
+Always show an error icon with messages that begin with "Could not", "Couldn't" or "Couldn’t".
+Use `MessageIcon::Error` for dialogs, bars and notices. For inline text and context messages,
+start the text with `Icons::messageText(MessageIcon::Error, ...)` and append any links and
+details. If the control already supplies the error icon, leave the text undecorated.
+
+For a message about the whole window, pass the form's content to `ContextMessage::show`.
+This centers the message over the window. For a message about a particular control, pass that
+control so the message appears beside it.
+
 ## Platform errors
 
 Capture the original platform error as soon as an operation fails, before cleanup or another

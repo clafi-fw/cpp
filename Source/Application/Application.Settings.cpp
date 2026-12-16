@@ -4,6 +4,7 @@ import ClaFi.App.ThemePick;
 import ClaFi.Application.ThemesManager;
 
 import ClaFi.Icons.DeleteIcon;
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Icons.MoonIcon;
 import ClaFi.Icons.SunIcon;
 import ClaFi.Icons.SunMoonIcon;
@@ -254,7 +255,7 @@ namespace ClaFi
         }
         catch (const std::system_error& failure)
         {
-            ContextMessage::show(owner, Text{ L"Could not store settings in ",
+            ContextMessage::show(owner, Text{ Icons::messageText(MessageIcon::Error, L"Could not store settings in "),
                 context.fileLink(context.configFolder()), L". ", errorDescription(failure.code()) });
             return false;
         }
@@ -896,7 +897,7 @@ namespace ClaFi
         appContext().deleteConfigFolder(error);
         if (error)
         {
-            ContextMessage::show(m_keepSettings, Text{ L"Could not delete ",
+            ContextMessage::show(m_keepSettings, Text{ Icons::messageText(MessageIcon::Error, L"Could not delete "),
                 appContext().fileLink(appContext().configFolder()), L". ", errorDescription(error) });
         }
     }

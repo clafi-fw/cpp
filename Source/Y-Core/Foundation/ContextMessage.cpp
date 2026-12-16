@@ -41,10 +41,9 @@ namespace ClaFi
         if (s_control != &about)
             return false;
         event.text << s_text;
-        // Under the whole control rather than at the pointer: the pointer is not what raised
-        // this, and it may be anywhere, including nowhere near the control being spoken about.
-        event.placement = FormPlacement::BottomLeft;
-        event.anchorRect = about.boundsInForm();
+        const bool wholeForm = !about.parent();
+        event.placement = wholeForm ? FormPlacement::Center : FormPlacement::BottomLeft;
+        event.anchorRect = wholeForm ? about.form().geometry() : about.boundsInForm();
         return true;
     }
 

@@ -21,6 +21,7 @@ import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Timer;
@@ -94,6 +95,7 @@ namespace ClaFi::Documents
         void paintOverlay(PaintEvent&) override;
         void pathChanged(const PageData*) override;
         void nestedKeyDown(KeyDownEvent&) override;
+        void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         virtual DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent);
         [[nodiscard]] std::optional<std::wstring> canonicalPagePath(std::wstring_view) const override;
         void initPageData(PageData&) override;
@@ -141,6 +143,9 @@ namespace ClaFi::Documents
         [[nodiscard]] bool canDropMove(const FileDragEvent&, const std::filesystem::path&) const;
         [[nodiscard]] const DocumentsFolder* storageForPath(const std::filesystem::path&) const;
         [[nodiscard]] static std::wstring dragSourceName(const FilePaths&);
+        [[nodiscard]] static std::wstring dropInstruction(const FileDragEvent&, std::wstring_view source);
+        [[nodiscard]] Text dropHint(const FileDragEvent&, std::wstring_view source,
+            const std::filesystem::path& directory);
         [[nodiscard]] std::wstring dropTargetName(const std::filesystem::path&) const;
         void finishDrop(FileDragEvent&, const std::filesystem::path&);
         void setFileClipboard(FilePaths paths, bool cut, InputStamp);
@@ -194,6 +199,9 @@ namespace ClaFi::Documents
         Control* m_dropTarget{};
         ScopedEventConnection m_targetGone{};
         ScopedEventConnection m_fileDrag{};
+        std::wstring m_desktopSourceName{};
+        Text m_desktopHint{};
+        FloatPoint m_hintPosition{};
         UiTimer m_expandTimer{};
         UiTimer m_storageRefresh{};
         FolderTree* m_tree{};

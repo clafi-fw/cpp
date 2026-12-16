@@ -116,7 +116,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // Transfer::Clipboard - but the device and its listener live here, because a listener has
         // to be on the device before the first selection event arrives and nothing above this
         // layer exists that early.
-        void beginFileDrag(wl_surface*, const FileDragEvent&, InputStamp);
+        void beginFileDrag(wl_surface*, const FileDragEvent&, InputStamp, float scale);
         [[nodiscard]] wl_data_device* dataDevice() const { return m_dataDevice; }
         [[nodiscard]] wl_data_device_manager* dataDeviceManager() const { return m_dataDeviceManager; }
         // **The selection as the compositor states it**: the offer object, and the MIME names it
@@ -440,6 +440,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         std::vector<std::string> m_selectionMimeTypes;
         SelectionHandler m_selectionHandler{};
         wl_data_source* m_dragSource{};
+        wl_surface* m_dragIcon{};
         std::vector<std::filesystem::path> m_dragFiles{};
         bool m_askSource{};
         bool m_askOffered{};
@@ -617,7 +618,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // parent is a protocol error.
         if (m_dragSource)
         {
-            ::wl_data_source_destroy(m_dragSource);
+            onDragEnd(this, m_dragSource);
         }
         if (m_dragOffer)
             ::wl_data_offer_destroy(m_dragOffer);

@@ -618,7 +618,7 @@ namespace SeeDocs_App::Ui
 
     void Workspace::refuse(const std::wstring_view title, const Text& message)
     {
-        MessageDialog dialog{ m_asker, title, message, MessageIcon::Warning };
+        MessageDialog dialog{ m_asker, title, message, MessageIcon::Error };
         dialog.add(DialogAnswer::Ok);
         dialog.execute();
     }

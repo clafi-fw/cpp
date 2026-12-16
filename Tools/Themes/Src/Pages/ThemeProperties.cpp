@@ -25,6 +25,7 @@ import ClaFi.Controls.StackView;
 import ClaFi.Controls.TabbedBox;
 import ClaFi.Controls.TabStrip;
 import ClaFi.Controls.ToolBar;
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Icons.PlusMark;
 import ClaFi.StdActions;
 
@@ -67,7 +68,8 @@ namespace Themes_App
             {
                 return true;
             }
-            Text message{ L"Could not read ", owner.appContext().fileLink(file), L"." };
+            Text message = Icons::messageText(MessageIcon::Error, L"Could not read ");
+            message << owner.appContext().fileLink(file) << L".";
             if (error)
             {
                 message << L" " << errorDescription(error);
@@ -291,7 +293,8 @@ namespace Themes_App
             std::error_code error;
             if (!target.storage.saveDocument(current, target.file, error))
             {
-                Text message{ L"Could not save ", file, L"." };
+                Text message = Icons::messageText(MessageIcon::Error, L"Could not save ");
+                message << file << L".";
                 if (error)
                 {
                     message << L" " << errorDescription(error);

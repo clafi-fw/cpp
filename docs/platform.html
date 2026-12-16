@@ -839,10 +839,21 @@ if (Transfer::Offer* offer = formContext().clipboard().offer())
             <code>FileDropAction</code>. Leave it at <code>None</code> to refuse the drop.
             Clear the highlight on <code>Leave</code> or <code>Drop</code>. On a drop, validate
             <code>event.files</code> and report the action only after the transfer succeeds.</p>
+            <p>During <code>Over</code>, check <code>event.nativeHint</code>. If it has a value,
+            assign a short description of the action and destination to
+            <code>*event.nativeHint</code>. Windows displays the description with the drag image.
+            Leave the string empty for the standard action label. If the optional has no value,
+            the form can show its own hint at <code>event.position</code>. When a Windows drag
+            returns to a window on its source thread, <code>event.image</code> and
+            <code>event.hotspot</code> carry the original preview if the source supplied one.
+            Show it with the hint. Hide both on <code>Leave</code> and before handling
+            <code>Drop</code>.</p>
             <p>To start a desktop drag, pass a <code>FileDragEvent</code> and the initiating
             press stamp to <code>IPlatformWindow::beginFileDrag</code>. Set <code>files</code>,
             <code>canCopy</code> and <code>canMove</code>. Set <code>ask</code> for a right-button
-            drag. End the local drag first. Windows runs an OLE drag loop. When a drop opens a
+            drag. To keep the tile under the pointer, set <code>image</code> to a bitmap of the
+            tile and <code>hotspot</code> to the pointer offset in pixels from its top left.
+            End the local drag first. Windows runs an OLE drag loop. When a drop opens a
             menu or confirmation, the receiving window requests focus and the popup appears above
             the source window. Wayland uses the seat’s data device and the press serial. It can
             supply the paths only at drop time. Neither operation changes the clipboard.</p>

@@ -334,7 +334,9 @@ namespace ClaFi
         TooltipForm& form = *m_form;
         if (form.hasDragPreview())
         {
-            const FloatPoint origin = m_ownerForm.mousePos() - form.dragHotspot();
+            // During a desktop drag the drop target receives positions instead of mouse moves.
+            const FloatPoint pointer = anchorRect.empty() ? anchorRect.topLeft() : m_ownerForm.mousePos();
+            const FloatPoint origin = pointer - form.dragHotspot();
             form.setPlacementRect(FloatRect::FromDimensions(origin, {}));
             return;
         }

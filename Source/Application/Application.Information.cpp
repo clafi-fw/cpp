@@ -9,6 +9,7 @@ import ClaFi.Controls.Spacer;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.AppContext;
@@ -241,7 +242,8 @@ namespace ClaFi
                 case UpdateState::Newer:
                     break;
                 case UpdateState::Failed:
-                    words << L"Could not check for updates. " << updates.failure();
+                    words << Icons::messageText(MessageIcon::Error, L"Could not check for updates. ")
+                        << updates.failure();
                     break;
             }
             if (!updates.newerVersion().empty())

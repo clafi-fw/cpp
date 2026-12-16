@@ -13,6 +13,7 @@ import ClaFi.Controls.Label;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.StackView;
 
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
@@ -820,7 +821,8 @@ namespace ClaFi::Documents
                 {
                     hint << k_endLine;
                 }
-                hint << operation << appContext().fileLink(item.path()) << L". " << errorDescription(error);
+                hint << Icons::messageText(MessageIcon::Error, operation)
+                    << appContext().fileLink(item.path()) << L". " << errorDescription(error);
             }
         };
         report(L"Could not read the description of ", data->descriptionError);

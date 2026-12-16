@@ -201,6 +201,9 @@ namespace ClaFi
         bool canCopy{};
         bool canMove{};
         FileDropAction action{};
+        Graphics::Bitmap image{};
+        IntPoint hotspot{};
+        std::optional<std::wstring> nativeHint{};
     };
 
     export class IPlatformWindow;

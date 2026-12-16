@@ -10,11 +10,7 @@ import ClaFi.Browser.Actions;
 import ClaFi.Browser.Control;
 import ClaFi.Browser.PageData;
 
-import ClaFi.Icons.CopyIcon;
 import ClaFi.Icons.DeleteIcon;
-import ClaFi.Icons.ErrorIcon;
-import ClaFi.Icons.PasteIcon;
-import ClaFi.Icons.RowIcons;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.InPlaceEdit;
@@ -26,6 +22,7 @@ import ClaFi.Controls.StackView;
 
 import ClaFi.StdActions;
 
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Foundation;
@@ -57,7 +54,8 @@ namespace ClaFi::Documents
         m_exploreButton.invalidateState();
         if (name.empty())
         {
-            Text message{ L"Could not create a folder in ", appContext().fileLink(storageFolder().directory()), L"." };
+            Text message = Icons::messageText(MessageIcon::Error, L"Could not create a folder in ");
+            message << appContext().fileLink(storageFolder().directory()) << L".";
             if (error)
             {
                 message << L" " << errorDescription(error);
@@ -140,10 +138,6 @@ namespace ClaFi::Documents
                 return;
             }
             m_dragSourceGone = event.control().onDestroy([this](DestroyEvent&) {
-                if (Tooltip::control() == this)
-                {
-                    Tooltip::stopAndHide();
-                }
                 resetDrag();
             });
             m_drag.local = true;
@@ -154,6 +148,14 @@ namespace ClaFi::Documents
             }
             m_drag.canMove = true;
             m_drag.canCopy = true;
+
+            const Graphics::IBackend* backend = form().context().canvas().backend();
+            IntRect rect = event.control().visibleRectInForm().rounded();
+            if (backend && rect.intersectWith(IntRect::FromDimensions({}, backend->size())))
+            {
+                m_drag.image = backend->capturePixels(rect);
+                m_drag.hotspot = (event.startPos() - rect.toFloat().topLeft()).toInt();
+            }
         }
         event.lockHoveredControl();
         if (m_dragCancelled)
@@ -174,17 +176,9 @@ namespace ClaFi::Documents
         m_handoffTimer.stop();
         m_drag.modifiers = Platform::keyModifiers();
         m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_drag, false);
-        if (start)
+        if (start || Tooltip::control() != this)
         {
-            const Graphics::IBackend* backend = form().context().canvas().backend();
-            IntRect rect = event.control().visibleRectInForm().rounded();
-            Graphics::Bitmap snapshot;
-            if (backend && rect.intersectWith(IntRect::FromDimensions({}, backend->size())))
-            {
-                snapshot = backend->capturePixels(rect);
-            }
-            form().tooltip().showDragPreview(*this, std::move(snapshot),
-                event.startPos() - rect.toFloat().topLeft());
+            form().tooltip().showDragPreview(*this, m_drag.image, m_drag.hotspot.toFloat());
         }
         else
         {
@@ -260,27 +254,8 @@ namespace ClaFi::Documents
             DocumentsBasePage::nestedAdjustTooltip(event);
             return;
         }
-        if (m_dropFolder.empty())
-        {
-            event.text = Text{ InTextIcon{ Icons::RowIcons::Size, Icons::ErrorIcon::draw } };
-        }
-        else
-        {
-            const bool move = m_drag.action == FileDropAction::Move;
-            const auto icon = m_drag.ask ? Icons::PasteIcon::draw
-                : move ? Icons::RowIcons::drawMoveInto : Icons::CopyIcon::draw;
-            event.text = Text{ InTextIcon{ Icons::RowIcons::Size, icon }, Space{ Icons::RowIcons::Gap } };
-            if (m_drag.ask)
-            {
-                event.text << L"Paste options in ";
-            }
-            else
-            {
-                event.text << (move ? L"Move " : L"Copy ") << m_dragSourceName << L" to ";
-            }
-            const auto& browser = static_cast<const DocumentsBrowserBase&>(tab().browserControl());
-            event.text << appContext().fileLink(m_dropFolder, browser.dropTargetName(m_dropFolder));
-        }
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        event.text = browser.dropHint(m_drag, m_dragSourceName, m_dropFolder);
         event.placement = FormPlacement::Mouse;
         event.anchorRect = FloatRect::FromDimensions(form().mousePos(), {});
         event.hideOnUserInput = false;
@@ -687,13 +662,15 @@ namespace ClaFi::Documents
             return;
         }
         const auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
-        FileDragEvent drag = m_drag;
+        FileDragEvent drag = std::exchange(m_drag, {});
         const InputStamp stamp = m_dragStamp;
         drag.canMove = std::ranges::all_of(drag.files, [&](const std::filesystem::path& path) {
             return browser.canMoveFrom(path) && !browser.openAt(path);
         });
         FormBase& owner = form();
-        m_dragCancelled = true;
+        // The tile can consume the release before the page receives it.
+        m_dragSourceGone = {};
+        resetDrag();
         // The system can consume the real release or deliver it to another window.
         if (drag.ask)
         {
@@ -708,6 +685,10 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::resetDrag()
     {
+        if (Tooltip::control() == this)
+        {
+            Tooltip::stopAndHide();
+        }
         static_cast<DocumentsBrowserBase&>(tab().browserControl()).setDropTarget(nullptr);
         m_handoffTimer.stop();
         m_drag = {};
@@ -838,7 +819,8 @@ namespace ClaFi::Documents
         m_exploreButton.invalidateState();
         if (fileName.empty())
         {
-            Text message{ L"Could not create the document in ", appContext().fileLink(storageFolder().directory()), L"." };
+            Text message = Icons::messageText(MessageIcon::Error, L"Could not create the document in ");
+            message << appContext().fileLink(storageFolder().directory()) << L".";
             if (error)
                 message << L" " << errorDescription(error);
             ContextMessage::show(m_newButton, std::move(message));
@@ -912,7 +894,8 @@ namespace ClaFi::Documents
             {
                 if (!failures.empty())
                     failures << k_endLine;
-                failures << L"Could not delete " << appContext().fileLink(file) << L".";
+                failures << Icons::messageText(MessageIcon::Error, L"Could not delete ")
+                    << appContext().fileLink(file) << L".";
                 if (error)
                     failures << L" " << errorDescription(error);
             }

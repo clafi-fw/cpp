@@ -13,6 +13,7 @@ import ClaFi.Controls.Grids;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Stack;
 
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
@@ -427,7 +428,8 @@ namespace PascalScripts_App
         std::error_code error;
         if (path.empty() || !std::filesystem::is_regular_file(file.path, error))
         {
-            Text message{ L"Could not open ", appContext().fileLink(file.path), L"." };
+            Text message = Icons::messageText(MessageIcon::Error, L"Could not open ");
+            message << appContext().fileLink(file.path) << L".";
             if (error)
             {
                 message << L" " << errorDescription(error);

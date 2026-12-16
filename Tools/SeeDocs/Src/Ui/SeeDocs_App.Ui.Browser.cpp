@@ -31,6 +31,7 @@ import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.SearchBox;
 import ClaFi.Controls.Tree;
 
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Icons.RefreshIcon;
 import ClaFi.Icons.RowIcons;
 
@@ -576,7 +577,7 @@ namespace SeeDocs_App::Ui
         }
         message << L" Rescan the project to bring its pages up to date.";
         goneSource = notices().post(Notice{
-            .icon = MessageIcon::Warning,
+            .icon = path.empty() ? MessageIcon::Warning : MessageIcon::Error,
             .title = std::wstring{ k_openInEditorCaption },
             .message = std::move(message),
             .answers = {
@@ -2032,7 +2033,8 @@ namespace SeeDocs_App::Ui
                 const std::wstring refusal = refusalOf(name, {}, nullptr);
                 if (!refusal.empty())
                 {
-                    view.showText(Text{ L"Could not open the article. ", refusal });
+                    view.showText(Text{ Icons::messageText(MessageIcon::Error,
+                        L"Could not open the article. "), refusal });
                     return;
                 }
             }
