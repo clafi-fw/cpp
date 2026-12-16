@@ -1016,16 +1016,15 @@ namespace ClaFi::Documents
         const std::wstring_view caption, const std::filesystem::path& directory)
     {
         const InTextIcon icon{ 16.0f, drawStorageIcon };
-        bool hasChildren = true;
-        if (path == m_target || m_expanded.contains(path))
+        bool hasChildren = false;
+        if (!parent || path == m_target || m_expanded.contains(path))
         {
             hasChildren = !watch(path).empty();
         }
-        else if (parent)
+        else
         {
             std::error_code error;
             using Iterator = std::filesystem::directory_iterator;
-            hasChildren = false;
             for (Iterator child{ directory, error }; !error && child != Iterator{}; child.increment(error))
             {
                 std::error_code statusError;
