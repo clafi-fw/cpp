@@ -1610,7 +1610,7 @@ namespace ClaFi::Documents
         if (m_tree)
         {
             closeAddress();
-            const bool inFolder = page && isFolderPage(*page);
+            const bool inFolder = page && (isHomePage(*page) || isFolderPage(*page));
             m_foldersButton->setVisible(inFolder);
             leftBar()->setVisible(inFolder && m_showFolderTree);
             m_tree->follow(inFolder ? page : nullptr);
