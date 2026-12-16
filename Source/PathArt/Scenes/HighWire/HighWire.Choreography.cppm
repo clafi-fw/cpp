@@ -60,7 +60,10 @@ namespace ClaFi::PathArt::HighWire
         double endTime{};
         std::vector<int> heldSteps;
         std::vector<WalkBeat> beats;
+        std::optional<WalkerPose> turnStance{};
 
+        void turnBefore(float seconds, float limit);
+        [[nodiscard]] float turnX() const { return turnStance ? turnStance->bodyX : endX; }
         [[nodiscard]] float distanceAt(float stride) const;
         [[nodiscard]] float forwardXAt(float seconds) const;
         [[nodiscard]] float forwardXAt(float seconds, bool& inTurnStepTurn) const;

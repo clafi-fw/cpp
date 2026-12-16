@@ -107,7 +107,8 @@ namespace ClaFi::PathArt::HighWire
         return x;
     }
 
-    WalkerPose pivotPose(const float center, const float time, const bool reflected)
+    WalkerPose pivotPose(const float center, const float time, const bool reflected,
+        const std::optional<WalkerPose>& stance = {})
     {
         constexpr float pi = std::numbers::pi_v<float>;
         const auto ease = [&](float start, float end) {
@@ -123,11 +124,14 @@ namespace ClaFi::PathArt::HighWire
         };
         const float farToe = k_soleLength - .25f * k_strideLength;
         const float nearToe = k_soleLength + .25f * k_strideLength;
-        const float load = .5f - .5f * ease(0, .48f) + ease(1.52f, 1.92f) - .5f * ease(3.02f, 3.48f);
+        const float farStart = stance ? stance->farFoot.ballX - center : farToe;
+        const float nearStart = stance ? stance->nearFoot.ballX - center : nearToe;
+        const float initialLoad = stance ? stance->farFoot.load : .5f;
+        const float load = initialLoad * (1 - ease(0, .48f)) + ease(1.52f, 1.92f) - .5f * ease(3.02f, 3.48f);
         return {
-            .farFoot = { center + side * std::lerp(farToe, -farToe, ease(.48f, 1.52f)), 6.8f * lift(.48f, 1.52f),
+            .farFoot = { center + side * std::lerp(farStart, -farToe, ease(.48f, 1.52f)), 6.8f * lift(.48f, 1.52f),
                          yaw(ease(.48f, 1.52f)), load, 0 },
-            .nearFoot = { center + side * std::lerp(nearToe, -nearToe, ease(1.92f, 3.02f)),
+            .nearFoot = { center + side * std::lerp(nearStart, -nearToe, ease(1.92f, 3.02f)),
                           6.2f * lift(1.92f, 3.02f), yaw(ease(.62f, 2.58f)), 1 - load, 1.4f * lift(.56f, 1.9f) },
             .bodyX = center + side * 14 * (ease(0, 1.35f) - ease(1.74f, 3.23f)),
             .headYaw = yaw(ease(.02f, 1.64f)),
@@ -171,6 +175,47 @@ namespace ClaFi::PathArt::HighWire
         const float progress = beat.action == WalkAction::TurnStepTurn
             ? smoothStep(k_turnedStepStart, k_turnedStepEnd, phase) : smoothStep(0, 1, phase);
         return .5f * std::lerp(static_cast<float>(beat.fromStep), static_cast<float>(beat.toStep), progress);
+    }
+
+    void WirePass::turnBefore(const float seconds, const float limit)
+    {
+        float beatStart = 0;
+        for (const WalkBeat& beat : beats)
+        {
+            const float beatEnd = beatStart + beat.duration;
+            if (beatEnd > seconds && beat.action == WalkAction::Walk && beat.toStep > beat.fromStep
+                && distanceAt(.5f * beat.toStep) > limit)
+            {
+                // Finish the footfall in progress, then use the last landing that fits.
+                const float phase = std::max(0.0f, (seconds - beatStart) / beat.duration);
+                const int nextStep = static_cast<int>(std::ceil(2 * strideAt(beat, phase)));
+                int step = beat.toStep;
+                while (step > nextStep && distanceAt(.5f * step) > limit)
+                {
+                    --step;
+                }
+                // Invert the beat's easing to reach double support without retiming earlier steps.
+                float lower = phase;
+                float upper = 1;
+                for (int i = 0; i < 24; ++i)
+                {
+                    const float middle = std::midpoint(lower, upper);
+                    if (strideAt(beat, middle) < .5f * step)
+                    {
+                        lower = middle;
+                    }
+                    else
+                    {
+                        upper = middle;
+                    }
+                }
+                const float landing = std::max(seconds, beatStart + upper * beat.duration);
+                turnStance = poseAt(landing);
+                walkSeconds = landing;
+                return;
+            }
+            beatStart = beatEnd;
+        }
     }
 
     float WirePass::forwardXAt(const float seconds) const
@@ -233,6 +278,10 @@ namespace ClaFi::PathArt::HighWire
         if (seconds <= 0)
         {
             return pivotPose(startX, k_pivotSeconds + seconds, true);
+        }
+        if (turnStance && seconds >= walkSeconds)
+        {
+            return pivotPose(turnX(), seconds - walkSeconds, false, turnStance);
         }
         float localTime = seconds;
         for (const WalkBeat& beat : beats)

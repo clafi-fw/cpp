@@ -89,6 +89,7 @@ namespace ClaFi::PathArt
         {
             FollowAxis bodyX;
             FollowAxis facingX;
+            float relativeWalkerX{};
         };
 
         struct SwayPhase

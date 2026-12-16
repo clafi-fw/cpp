@@ -104,6 +104,23 @@ namespace ClaFi::PathArt
             return (zoom - k_minZoom) / (k_maxZoom - k_minZoom);
         }
 
+        float keepWalkerInFrame(const float pan, const float walkerX, const float halfWidth, const float cityHeight)
+        {
+            // A backward step can carry her out of a close shot while the camera holds through a feint.
+            const float armReach = std::min(halfWidth, .055f * cityHeight);
+            const float travel = halfWidth - armReach;
+            const float offset = pan - walkerX;
+            const float excess = std::abs(offset) - travel;
+            if (excess <= 0)
+            {
+                return pan;
+            }
+            // Match the pan speed at the boundary, then ease into the last tenth of the margin.
+            const float easingDistance = .1f * armReach;
+            const float distance = travel + easingDistance * excess / (easingDistance + excess);
+            return walkerX + std::copysign(distance, offset);
+        }
+
         FloatPoint limitedCameraAim(const FloatPoint aim)
         {
             constexpr FloatPoint limit{ .48f, .41f };
@@ -592,7 +609,13 @@ namespace ClaFi::PathArt
             const FloatRect panBounds = FloatRect::FromDimensions(center - panSize * .5f, panSize);
             const float left = std::min(0.0f, panBounds.left + halfWidth + margin - middle);
             const float right = std::max(0.0f, panBounds.right - margin - halfWidth - middle);
-            const float trackingPan = std::clamp(target, left, right) * followPanShare(framing.zoom);
+            float trackingPan = std::clamp(target, left, right) * followPanShare(framing.zoom);
+            if (m_followCamera)
+            {
+                const float walkerX = m_followCamera->relativeWalkerX * rooftops.walkHalfWidth * rooftops.scale;
+                const float pan = keepWalkerInFrame(trackingPan, walkerX, halfWidth, rooftops.height * rooftops.scale);
+                trackingPan = std::clamp(pan, left, right);
+            }
             const float turnShift = (m_followDragX * m_visibleFollowReturnShare - framing.aim.x)
                 * bounds.width() * turn.a * scale * framing.zoom;
             followShiftX = turnShift - matrix.a * trackingPan;
@@ -815,6 +838,7 @@ namespace ClaFi::PathArt
             m_followCamera->bodyX.advance(relativeX, seconds, animation.followResponseRate);
             m_followCamera->facingX.advance(facingX, seconds, animation.followResponseRate);
         }
+        m_followCamera->relativeWalkerX = walkerXAt(m_wireWalk, rooftops, animation.time, animation.cycle) / rooftops.walkHalfWidth;
         return m_followCamera->bodyX.position * rooftops.walkHalfWidth + m_followCamera->facingX.position * leadDistance;
     }
 
