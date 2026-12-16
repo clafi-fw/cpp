@@ -29,6 +29,8 @@ namespace ClaFi::Controls
         explicit FoldingTextBox(const CreateParams&, GutterStyle, Args&&...);
         // Order blocks by opener, with the outermost block first for a shared opener.
         [[nodiscard]] virtual const FoldBlocks& foldBlocks() const = 0;
+        // Called only for a collapsed block whose opening line is visible.
+        [[nodiscard]] virtual std::wstring foldClosingTag(const FoldBlock&) const;
         virtual void paintBehindText(PaintEvent&, TextLayout&, FloatPoint) {}
         virtual void foldsChanged() {}
         void resetFolds() const;
@@ -80,6 +82,7 @@ namespace ClaFi::Controls
         const GutterStyle m_gutterStyle;
         mutable FoldBlocks m_collapsedBlocks{};
         mutable std::map<std::wstring, Text> m_closingTags{};
+        mutable std::unordered_map<std::size_t, const Text*> m_tagsByOpener{};
         mutable std::vector<TextRange> m_hiddenLines{};
         mutable FoldMarker m_pointedFold{};
         bool m_pointerInGutter{ false };

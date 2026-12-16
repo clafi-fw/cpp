@@ -44,7 +44,7 @@ namespace ClaFi::Controls
 
         // An edit that touches a collapsed block opens it. Later blocks move with their lines.
         std::erase_if(m_collapsedBlocks, [&](const FoldBlock& block){
-            return firstEditedLine <= block.closer && lastEditedLine >= block.opener;
+            return firstEditedLine < block.hiddenLines().end() && lastEditedLine >= block.opener;
         });
         for (FoldBlock& block : m_collapsedBlocks)
         {
@@ -87,7 +87,8 @@ namespace ClaFi::Controls
             }
 
             previousOpener = block.opener;
-            if (lineToKeepOpen && block.opener <= *lineToKeepOpen && *lineToKeepOpen <= block.closer)
+            if (lineToKeepOpen && block.opener <= *lineToKeepOpen
+                && *lineToKeepOpen < block.hiddenLines().end())
             {
                 continue;
             }
@@ -436,6 +437,11 @@ namespace ClaFi::Controls
         canvas.popClip();
     }
 
+    std::wstring FoldingTextBox::foldClosingTag(const FoldBlock& block) const
+    {
+        return block.closingTag;
+    }
+
     float FoldingTextBox::closingTagWidth(const FormContext& context, const Text& tag) const
     {
         return std::ceil(textEngine().measureText(context, tag, { k_maxFloat, k_maxFloat },
@@ -471,9 +477,10 @@ namespace ClaFi::Controls
         }
 
         float tagWidth = 0.0f;
-        if (!block.closingTag.empty())
+        const auto tag = m_tagsByOpener.find(block.opener);
+        if (tag != m_tagsByOpener.end())
         {
-            const float width = closingTagWidth(context, m_closingTags.at(block.closingTag));
+            const float width = closingTagWidth(context, *tag->second);
             const float tagRight = firstDotX + 3.0f * dotStep + width;
             if (!wordWrap() || tagRight <= boundsInForm().right)
             {
@@ -494,7 +501,7 @@ namespace ClaFi::Controls
             }
         }
         return {
-            .hiddenLines = { block.opener + 1, block.closer - block.opener },
+            .hiddenLines = block.hiddenLines(),
             .bounds = { origin.x + left, origin.y + caret.top, right, origin.y + caret.bottom },
             .firstDotX = firstDotX,
             .tagWidth = tagWidth,
@@ -570,7 +577,7 @@ namespace ClaFi::Controls
             }
             if (marker.tagWidth > 0.0f)
             {
-                const Text& tag = m_closingTags.at(block->closingTag);
+                const Text& tag = *m_tagsByOpener.at(block->opener);
                 const FloatRect bounds = FloatRect::FromDimensions({ dot.x, marker.bounds.top },
                     { marker.tagWidth, marker.bounds.height() });
                 textEngine().drawText(context, bounds, tag,
@@ -591,20 +598,24 @@ namespace ClaFi::Controls
             }
         }
         m_hiddenLines.clear();
+        m_tagsByOpener.clear();
         m_closingTags.clear();
         for (const FoldBlock& block : m_collapsedBlocks)
         {
+            const TextRange hidden = block.hiddenLines();
             if (!m_hiddenLines.empty() && m_hiddenLines.back().end() > block.opener)
             {
                 TextRange& last = m_hiddenLines.back();
-                last.length = std::max(last.end(), block.closer + 1) - last.start;
+                last.length = std::max(last.end(), hidden.end()) - last.start;
             }
             else
             {
-                m_hiddenLines.push_back({ block.opener + 1, block.closer - block.opener });
-                if (!block.closingTag.empty())
+                m_hiddenLines.push_back(hidden);
+                const std::wstring text = foldClosingTag(block);
+                if (!text.empty())
                 {
-                    m_closingTags.try_emplace(block.closingTag, block.closingTag);
+                    const auto tag = m_closingTags.try_emplace(text, text).first;
+                    m_tagsByOpener.emplace(block.opener, &tag->second);
                 }
             }
         }
@@ -634,7 +645,7 @@ namespace ClaFi::Controls
             const std::size_t line = caretLineColumn().line - 1;
             const auto block = std::ranges::find_if(m_collapsedBlocks,
                 [line](const FoldBlock& candidate){
-                    return candidate.opener < line && line <= candidate.closer;
+                    return candidate.opener < line && line < candidate.hiddenLines().end();
                 });
             if (block != m_collapsedBlocks.end())
             {
@@ -658,7 +669,7 @@ namespace ClaFi::Controls
 
         const std::size_t line = caretLineColumn().line - 1;
         if (std::erase_if(m_collapsedBlocks, [line](const FoldBlock& block){
-            return block.opener < line && line <= block.closer;
+            return block.opener < line && line < block.hiddenLines().end();
         }) != 0)
         {
             updateHiddenLines();

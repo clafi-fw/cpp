@@ -522,15 +522,25 @@ namespace ClaFi::Controls
         TextBox::adjustContextPopup(event);
     }
 
+    std::wstring_view CodeBox::foldingText() const
+    {
+        return text().plainText();
+    }
+
     const FoldBlocks& CodeBox::foldBlocks() const
     {
         if (m_blocksStale)
         {
-            const Syntax::IndentLines lines{ m_lines, text().plainText() };
-            m_blocks = Syntax::sourceBlocks(m_lines.language(), lines);
+            const Syntax::IndentLines lines{ m_lines, foldingText() };
+            m_blocks = Syntax::sourceBlocks(m_lines.language(), lines, &m_parentBlocks);
             m_blocksStale = false;
         }
         return m_blocks;
+    }
+
+    std::wstring CodeBox::foldClosingTag(const FoldBlock& block) const
+    {
+        return Syntax::foldClosingTag(block, m_parentBlocks);
     }
 
     void CodeBox::paintBehindText(PaintEvent& event, TextLayout& layout, const FloatPoint origin)
@@ -576,7 +586,8 @@ namespace ClaFi::Controls
         {
             const Syntax::SourceBlock& block = m_blocks[index];
             if (block.closer <= firstShown || block.opener >= lastShown
-                || isLineHidden(block.opener) || isLineHidden(block.closer))
+                || isLineHidden(block.opener) || isLineHidden(block.opener + 1)
+                || isLineHidden(block.closer))
             {
                 continue;
             }

@@ -1,7 +1,9 @@
 module ClaFi.Core.Syntax.Languages;
 
+import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
@@ -675,10 +677,30 @@ namespace ClaFi::Syntax
             constexpr std::uint8_t Tag = Mode::FirstLanguageMode;
             constexpr std::uint8_t CData = Mode::FirstLanguageMode + 1;
             constexpr std::uint8_t Instruction = Mode::FirstLanguageMode + 2;
+            constexpr std::uint8_t AttributeValue = Mode::FirstLanguageMode + 3;
         }
 
         // The longest entity a document is likely to spell, past which an ampersand is text.
         constexpr std::size_t k_entityMax = 10;
+
+        void takeAttributeValue(Scan& scan, const std::size_t start, const wchar_t quote)
+        {
+            const std::size_t close = scan.line.find(quote, scan.index);
+            if (close == std::wstring_view::npos)
+            {
+                scan.state = {
+                    .mode = XmlMode::AttributeValue,
+                    .aux = static_cast<std::uint8_t>(quote),
+                };
+                scan.index = scan.line.size();
+            }
+            else
+            {
+                scan.state = { .mode = XmlMode::Tag };
+                scan.index = close + 1;
+            }
+            scan.emit(start, scan.index, TokenKind::String);
+        }
 
         // One step inside a tag: its closer, an attribute, its equals sign, its value.
         void continueTag(Scan& scan)
@@ -706,7 +728,9 @@ namespace ClaFi::Syntax
             }
             if (current == L'"' || current == L'\'')
             {
-                scan.takeQuoted(scan.index, scan.index, current, L'\0');
+                const std::size_t start = scan.index;
+                ++scan.index;
+                takeAttributeValue(scan, start, current);
                 return;
             }
             if (isNameStart(current, scan.language))
@@ -726,6 +750,9 @@ namespace ClaFi::Syntax
         {
             case XmlMode::Tag:
                 continueTag(scan);
+                return true;
+            case XmlMode::AttributeValue:
+                takeAttributeValue(scan, scan.index, scan.state.aux);
                 return true;
             case XmlMode::CData:
                 takeToCloser(scan, scan.index, L"]]>", TokenKind::String, XmlMode::CData);
@@ -803,6 +830,97 @@ namespace ClaFi::Syntax
             && (std::iswalpha(body[1]) != 0 || body[1] == L'!')
             && body.find(L'>') != std::wstring_view::npos;
         return opensAsMarkup ? Claim::Likely : Claim::None;
+    }
+
+    SourceBlocks xmlBlocks(const SourceLines& lines)
+    {
+        struct XmlTag
+        {
+            std::size_t line{ 0 };
+            TextRange range{};
+            std::wstring_view name{};
+        };
+
+        SourceBlocks blocks;
+        std::vector<XmlTag> open;
+        // A stray end tag must not discard open elements or scan the whole stack.
+        std::unordered_map<std::wstring_view, std::size_t> openCountByName;
+        XmlTag tag;
+        bool closing = false;
+        for (std::size_t line = 0; line != lines.count(); ++line)
+        {
+            const std::wstring_view text = lines.text(line);
+            std::size_t closingEnd = 0;
+            for (const Token& token : lines.tokens(line))
+            {
+                if (token.kind == TokenKind::Tag)
+                {
+                    tag.name = text.substr(token.range.start, token.range.length);
+                    continue;
+                }
+                if (token.kind != TokenKind::Punctuation)
+                {
+                    continue;
+                }
+
+                const std::wstring_view mark = text.substr(token.range.start, token.range.length);
+                if (mark == L"<" || mark == L"</")
+                {
+                    tag = { .line = line, .range = token.range };
+                    closing = mark == L"</";
+                    continue;
+                }
+                if (mark != L">" || tag.name.empty())
+                {
+                    continue;
+                }
+
+                if (!closing)
+                {
+                    tag.range.length = tag.line == line
+                        ? token.range.end() - tag.range.start
+                        : trimmed(lines.text(tag.line).substr(tag.range.start)).size();
+                    open.push_back(tag);
+                    ++openCountByName[tag.name];
+                    continue;
+                }
+                if (!openCountByName.contains(tag.name))
+                {
+                    continue;
+                }
+
+                // HTML clipboard fragments can contain elements without end tags, such as img.
+                XmlTag opener;
+                do
+                {
+                    opener = open.back();
+                    open.pop_back();
+                    const auto count = openCountByName.find(opener.name);
+                    if (--count->second == 0)
+                    {
+                        openCountByName.erase(count);
+                    }
+                }
+                while (opener.name != tag.name);
+
+                if (opener.line == line)
+                {
+                    continue;
+                }
+
+                keepLineForTrailingText(blocks, line,
+                    text.substr(closingEnd, tag.range.start - closingEnd));
+                closingEnd = token.range.end();
+                blocks.push_back({
+                    .opener = opener.line,
+                    .closer = line,
+                    .openingTag = opener.range,
+                    .closingTag = std::format(L"</{}>", tag.name),
+                });
+            }
+            keepLineForTrailingText(blocks, line, text.substr(closingEnd));
+        }
+        return blocks;
     }
 
 

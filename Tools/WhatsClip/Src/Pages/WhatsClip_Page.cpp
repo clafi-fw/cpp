@@ -264,6 +264,17 @@ namespace ClaFi::Tools::WhatsClip
         return *m_stripBars;
     }
 
+    std::wstring_view TextPageBody::foldingText() const
+    {
+        // Read a CR as whitespace. A break inserted after a NUL changes the line offsets.
+        const std::wstring_view shown = text().plainText();
+        if (readText && readText->size() == shown.size())
+        {
+            return *readText;
+        }
+        return shown;
+    }
+
     void TextPageBase::showText(Text&& value, const Transfer::Format& format)
     {
         // Kept for the box's question, which comes when its layout takes the text and not now.
@@ -274,14 +285,14 @@ namespace ClaFi::Tools::WhatsClip
     void TextPageBase::showText(Text&& value)
     {
         m_formatName.clear();
-        m_readText.reset();
+        body().readText.reset();
         placeText(std::move(value));
     }
 
     std::optional<DecodedText> TextPageBase::decode(const std::string_view bytes,
         const Transfer::Format& format)
     {
-        m_readText.reset();
+        body().readText.reset();
         if (bytes.empty())
             return std::nullopt;
 
@@ -297,8 +308,9 @@ namespace ClaFi::Tools::WhatsClip
         DecodedText decoded = m_encodingPick.decode(name, content);
         if (terminatorWidth == 0)
             cutTrailingNuls(decoded);
-        m_readText = decoded.text;
-        return withControlsMarked(decoded);
+        DecodedText marked = withControlsMarked(decoded);
+        body().readText = std::move(decoded.text);
+        return marked;
     }
 
     bool TextPageBase::isBinary(const std::string_view bytes, const Transfer::Format& format) const
@@ -364,8 +376,8 @@ namespace ClaFi::Tools::WhatsClip
     void TextPageBase::answerLanguage(DetectLanguageEvent& event)
     {
         // A detector trims the CR a CRLF line ends with, and would not trim its stand-in.
-        const std::wstring_view text = m_readText.has_value()
-            ? std::wstring_view{ m_readText.value() }
+        const std::wstring_view text = body().readText.has_value()
+            ? std::wstring_view{ body().readText.value() }
             : event.text;
         event.language = m_languagePick.detect(m_formatName, text);
     }

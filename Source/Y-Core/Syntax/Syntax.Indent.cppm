@@ -83,9 +83,15 @@ namespace ClaFi::Syntax
     // The rule of a language that states none: a level per bracket left open.
     export [[nodiscard]] LineIndent bracketIndent(const SourceLines&, std::size_t line,
         std::size_t width);
-    // The blocks a text opens and closes over more than one line, in the order they open - the
-    // language's reading, or its braces and square brackets where it states none.
-    export [[nodiscard]] SourceBlocks sourceBlocks(const Language&, const SourceLines&);
+    // The parent blocks that close on a fold's last line, indexed by that line.
+    export using ParentBlocks = std::unordered_map<std::size_t, SourceBlocks>;
+    // At most one fold per opening line, ordered by line. See Syntax#sourceblocks
+    export [[nodiscard]] SourceBlocks sourceBlocks(const Language&, const SourceLines&,
+        ParentBlocks* parents = nullptr);
+    // Check the text after a closer, up to the next closer or the line's end. See Syntax#blockreader
+    export void keepLineForTrailingText(SourceBlocks&, std::size_t line, std::wstring_view text);
+    // The folded block's closing text and the parent closers hidden with it.
+    export [[nodiscard]] std::wstring foldClosingTag(const SourceBlock&, const ParentBlocks&);
     // The reading of a language that states none: a brace or a square bracket closed lower down.
     export [[nodiscard]] SourceBlocks bracketBlocks(const SourceLines&);
     // Whether the line's first word ends at `end`, or its first character is a mark standing

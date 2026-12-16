@@ -1333,6 +1333,8 @@ namespace ClaFi::Syntax
             for (std::size_t line = 0; line != m_lines.count(); ++line)
             {
                 const std::size_t count = wordsOf(line).size();
+                const std::wstring_view text = m_lines.text(line);
+                std::size_t closingEnd = 0;
                 for (std::size_t index = 0; index != count; ++index)
                 {
                     const Place place = { line, index };
@@ -1342,23 +1344,28 @@ namespace ClaFi::Syntax
                             continue;
                         const Place opener = open.back();
                         open.pop_back();
-                        if (opener.line != line)
+                        if (opener.line == line)
                         {
-                            const PascalWord& opening = wordAt(opener);
-                            const PascalWord& word = wordAt(place);
-                            const std::wstring_view text = m_lines.text(line).substr(word.start);
-                            std::size_t end = word.text.size();
-                            if (end < text.size() && (text[end] == L';' || text[end] == L'.'))
-                            {
-                                ++end;
-                            }
-                            result.push_back({
-                                .opener = opener.line,
-                                .closer = line,
-                                .openingTag = { opening.start, opening.text.size() },
-                                .closingTag = std::wstring{ text.substr(0, end) },
-                            });
+                            continue;
                         }
+
+                        const PascalWord& opening = wordAt(opener);
+                        const PascalWord& word = wordAt(place);
+                        keepLineForTrailingText(result, line,
+                            text.substr(closingEnd, word.start - closingEnd));
+                        closingEnd = word.start + word.text.size();
+                        if (closingEnd < text.size()
+                            && (text[closingEnd] == L';' || text[closingEnd] == L'.'))
+                        {
+                            ++closingEnd;
+                        }
+                        result.push_back({
+                            .opener = opener.line,
+                            .closer = line,
+                            .openingTag = { opening.start, opening.text.size() },
+                            .closingTag = std::wstring{
+                                text.substr(word.start, closingEnd - word.start) },
+                        });
                         continue;
                     }
                     if (!opensAny(place))
@@ -1368,6 +1375,7 @@ namespace ClaFi::Syntax
                         continue;
                     open.push_back(place);
                 }
+                keepLineForTrailingText(result, line, text.substr(closingEnd));
             }
             return result;
         }

@@ -167,12 +167,21 @@ namespace ClaFi::Tools::WhatsClip
         StackPanel* m_stripBars{ nullptr };    // null until a page asks - see stripBars
     };
 
-    // Bases for both: TextPage and TextPreviewPage
-    // TextPreviewPage involuntary shares Syntax abilities, though did not ask for them
-    export class TextPageBase : public WithBody<RepresentationPage, CodeBox>
+    class TextPageBody : public CodeBox
     {
     public:
-        using Base = WithBody<RepresentationPage, CodeBox>;
+        using CodeBox::CodeBox;
+        // The decoded text before control characters receive their display marks.
+        std::optional<std::wstring> readText{};
+    protected:
+        [[nodiscard]] std::wstring_view foldingText() const override;
+    };
+
+    // The text and text preview pages share the language and encoding controls.
+    export class TextPageBase : public WithBody<RepresentationPage, TextPageBody>
+    {
+    public:
+        using Base = WithBody<RepresentationPage, TextPageBody>;
     public:
         template<typename... HProps, typename... BProps>
         TextPageBase(const CreateParams&, const PickLists&, HostProps<HProps...>&&,
@@ -233,8 +242,6 @@ namespace ClaFi::Tools::WhatsClip
         // The name of the format whose bytes the text is - empty for a standard format, which
         // carries none, and for a text decoded from the bytes rather than read as them.
         std::wstring m_formatName{};
-        // What decode read, before its stand-ins - the text a language is judged by.
-        std::optional<std::wstring> m_readText{};
         EncodingPick& m_encodingPick;
         LanguagePick& m_languagePick;
         CheckBox& m_wrapCheck;

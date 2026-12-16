@@ -42,6 +42,7 @@ namespace ClaFi::Syntax
     [[nodiscard]] LineIndent pascalIndent(const SourceLines&, std::size_t line, std::size_t width);
     // The blocks a Pascal text opens and closes, defined beside its hook. See Syntax#blockreader
     [[nodiscard]] SourceBlocks pascalBlocks(const SourceLines&);
+    [[nodiscard]] SourceBlocks xmlBlocks(const SourceLines&);
 
     // Every table is written in code unit order, which is what a bisection reads it in, and the
     // assertion beside it is what catches a word put in out of place.
@@ -226,6 +227,7 @@ namespace ClaFi::Syntax
             .numbers = false,
             .hook = xmlHook,
             .detect = xmlDetector,
+            .blocks = xmlBlocks,
         };
 
         // A line's first character says what the line is, so the hook takes every line whole and

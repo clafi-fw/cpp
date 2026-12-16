@@ -58,15 +58,110 @@ namespace ClaFi::Syntax
             return L'}';
         }
 
-        // Outer blocks first where two open on one line, so the last block found holding a line
-        // is the innermost one.
-        void sortByOpener(SourceBlocks& blocks)
+        void appendClosingTag(std::wstring& text, const std::wstring_view tag)
         {
+            // An inner comma separates items hidden by the fold.
+            if (text.ends_with(L','))
+            {
+                text.pop_back();
+            }
+            if (!text.empty() && !tag.empty() && std::iswalpha(tag.front()))
+            {
+                text.push_back(L' ');
+            }
+            text.append(tag);
+        }
+
+        void appendOuterBlock(SourceBlock& group, const SourceBlock& outer)
+        {
+            group.closer = outer.closer;
+            if (group.openingTag.length == 0)
+            {
+                group.openingTag = outer.openingTag;
+            }
+            else if (outer.openingTag.length != 0)
+            {
+                const std::size_t start = std::min(group.openingTag.start, outer.openingTag.start);
+                const std::size_t end = std::max(group.openingTag.end(), outer.openingTag.end());
+                group.openingTag = { start, end - start };
+            }
+
+            appendClosingTag(group.closingTag, outer.closingTag);
+        }
+
+        void groupByOpener(SourceBlocks& blocks, ParentBlocks* parents)
+        {
+            if (parents)
+            {
+                parents->clear();
+            }
+            if (blocks.empty())
+            {
+                return;
+            }
+            // Read children before parents, including within a single opening line.
             std::ranges::sort(blocks, [](const SourceBlock& left, const SourceBlock& right){
                 if (left.opener != right.opener)
-                    return left.opener < right.opener;
-                return left.closer > right.closer;
+                {
+                    return left.opener > right.opener;
+                }
+                if (left.closer != right.closer)
+                {
+                    return left.closer < right.closer;
+                }
+                return left.openingTag.start > right.openingTag.start;
             });
+
+            std::unordered_set<std::size_t> openingLines;
+            std::unordered_set<std::size_t> hiddenClosingLines;
+            auto fold = blocks.begin();
+            for (auto first = blocks.begin(); first != blocks.end();)
+            {
+                const auto after = std::find_if(std::next(first), blocks.end(),
+                    [first](const SourceBlock& block){
+                        return block.opener != first->opener;
+                    });
+                const SourceBlock& outer = *std::prev(after);
+                const std::size_t closer = outer.closer;
+                openingLines.insert(first->opener);
+                const bool keepClosingLine = outer.keepClosingLine || openingLines.contains(closer);
+                if (keepClosingLine && closer == first->opener + 1)
+                {
+                    // Both lines stay visible, so this block has nothing to fold.
+                    first = after;
+                    continue;
+                }
+
+                for (auto next = first; next != after; ++next)
+                {
+                    // Keep the original closers, since blocks opened together can end apart.
+                    if (parents && hiddenClosingLines.contains(next->closer))
+                    {
+                        (*parents)[next->closer].push_back(*next);
+                    }
+                    if (keepClosingLine && next->closer == closer)
+                    {
+                        next->closingTag.clear();
+                    }
+                    if (next != first)
+                    {
+                        appendOuterBlock(*first, *next);
+                    }
+                }
+                first->keepClosingLine = keepClosingLine;
+                if (parents && !keepClosingLine)
+                {
+                    hiddenClosingLines.insert(closer);
+                }
+                if (fold != first)
+                {
+                    *fold = std::move(*first);
+                }
+                ++fold;
+                first = after;
+            }
+            blocks.erase(fold, blocks.end());
+            std::ranges::reverse(blocks);
         }
 
         // What a block opened by the bracket is closed with. A parenthesis opens no block.
@@ -491,11 +586,48 @@ namespace ClaFi::Syntax
         return result;
     }
 
-    SourceBlocks sourceBlocks(const Language& language, const SourceLines& lines)
+    SourceBlocks sourceBlocks(const Language& language, const SourceLines& lines,
+        ParentBlocks* parents)
     {
         SourceBlocks blocks = language.blocks ? language.blocks(lines) : bracketBlocks(lines);
-        sortByOpener(blocks);
+        groupByOpener(blocks, parents);
         return blocks;
+    }
+
+    void keepLineForTrailingText(SourceBlocks& blocks, const std::size_t line,
+        const std::wstring_view text)
+    {
+        if (blocks.empty() || blocks.back().closer != line
+            || text.find_first_not_of(L" \t\r\n\v\f") == std::wstring_view::npos)
+        {
+            return;
+        }
+        // Readers append blocks in closing order. A later closer still encloses this text.
+        for (auto block = blocks.rbegin(); block != blocks.rend(); ++block)
+        {
+            if (block->closer != line || block->keepClosingLine)
+            {
+                break;
+            }
+            block->keepClosingLine = true;
+        }
+    }
+
+    std::wstring foldClosingTag(const SourceBlock& block, const ParentBlocks& parents)
+    {
+        std::wstring text = block.closingTag;
+        const auto line = parents.find(block.closer);
+        if (line != parents.end())
+        {
+            for (const SourceBlock& parent : line->second)
+            {
+                if (parent.opener < block.opener)
+                {
+                    appendClosingTag(text, parent.closingTag);
+                }
+            }
+        }
+        return text;
     }
 
     SourceBlocks bracketBlocks(const SourceLines& lines)
@@ -509,6 +641,8 @@ namespace ClaFi::Syntax
         {
             brackets.clear();
             appendBrackets(lines, line, brackets);
+            const std::wstring_view text = lines.text(line);
+            std::size_t closingEnd = 0;
             for (const Bracket& bracket : brackets)
             {
                 if (opensBracket(bracket.value))
@@ -520,26 +654,31 @@ namespace ClaFi::Syntax
                     continue;
                 const Bracket opener = open.back();
                 open.pop_back();
-                if (opener.line != line && opener.value != L'(')
+                if (opener.value == L'(' || opener.line == line)
                 {
-                    const std::wstring_view text = lines.text(line).substr(bracket.index);
-                    std::size_t end = 1;
-                    while (end < text.size() && text[end] == L')')
-                    {
-                        ++end;
-                    }
-                    if (end < text.size() && (text[end] == L';' || text[end] == L','))
-                    {
-                        ++end;
-                    }
-                    blocks.push_back({
-                        .opener = opener.line,
-                        .closer = line,
-                        .openingTag = { opener.index, 1 },
-                        .closingTag = std::wstring{ text.substr(0, end) },
-                    });
+                    continue;
                 }
+
+                const std::size_t start = bracket.index;
+                keepLineForTrailingText(blocks, line, text.substr(closingEnd, start - closingEnd));
+                closingEnd = start + 1;
+                while (closingEnd < text.size() && text[closingEnd] == L')')
+                {
+                    ++closingEnd;
+                }
+                if (closingEnd < text.size()
+                    && (text[closingEnd] == L';' || text[closingEnd] == L','))
+                {
+                    ++closingEnd;
+                }
+                blocks.push_back({
+                    .opener = opener.line,
+                    .closer = line,
+                    .openingTag = { opener.index, 1 },
+                    .closingTag = std::wstring{ text.substr(start, closingEnd - start) },
+                });
             }
+            keepLineForTrailingText(blocks, line, text.substr(closingEnd));
         }
         return blocks;
     }

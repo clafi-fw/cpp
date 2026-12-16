@@ -166,7 +166,10 @@ namespace ClaFi::Controls
         // A paste of several lines moved as one block to where the language places it.
         void textPasted(const TextRange&) override;
         void adjustContextPopup(AdjustContextPopupEvent&) override;
+        // The text read for folding, with the displayed text's offsets and line breaks.
+        [[nodiscard]] virtual std::wstring_view foldingText() const;
         [[nodiscard]] const FoldBlocks& foldBlocks() const override;
+        [[nodiscard]] std::wstring foldClosingTag(const FoldBlock&) const override;
         void paintBehindText(PaintEvent&, TextLayout&, FloatPoint origin) override;
         void foldsChanged() override;
     private:
@@ -292,6 +295,7 @@ namespace ClaFi::Controls
         // Whether the key before this one was Escape, which hands a Tab on to the form.
         bool m_tabLeaves{ false };
         mutable Syntax::SourceBlocks m_blocks{};
+        mutable Syntax::ParentBlocks m_parentBlocks{};
         mutable bool m_blocksStale{ true };
         ScopedEventConnection m_formAligned{};
         ScopedEventConnection m_formMoved{};

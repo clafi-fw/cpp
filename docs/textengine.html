@@ -548,7 +548,52 @@ clicked line.</p>
 
 <p><strong>Source code.</strong> <code>CodeBox</code> takes the block boundaries and closing
 text from the language. A folded C++ class shows <code>{ ... };</code> and a folded function
-shows <code>{ ... }</code>. List <code>CodeEditor</code> in
+shows <code>{ ... }</code>. JSON objects and arrays fold when their braces or square brackets
+span lines.</p>
+
+<p>Multiline blocks that start on the same line share one chevron. Folding the line
+collapses the outermost block. The ellipsis is followed by the hidden closing brackets,
+keywords or tags in order from the innermost block out. For example, JSON shows
+<code>[{ ... }]</code>, C++ shows <code>{{ ... }};</code>, Pascal shows
+<code>begin begin ... end; end;</code> and XML shows
+<code>&lt;a&gt;&lt;b&gt; ... &lt;/b&gt;&lt;/a&gt;</code>.</p>
+
+<p>When text follows a closing marker on the same line, the whole line stays visible.
+This includes comments, statements and other blocks. For example, folding
+<code>&lt;a&gt;</code> leaves <code>&lt;/a&gt; more text</code> visible. It hides
+<code>more text&lt;/a&gt;</code> because that text is inside the element.
+Trailing whitespace, attached punctuation and matching parent closers alone allow the
+line to fold.</p>
+
+<p>Folding the first of two JSON objects joined by <code>}, {</code> leaves the second
+object's chevron available. Each closing marker on a visible line appears only there.
+A block with no lines to hide has no chevron.</p>
+
+<p>When a fold hides the closing line of an expanded parent, the parent's closing text
+appears beside the ellipsis. For example, if a JSON array opens above an object
+and both close on the same line, folding the object shows <code>{ ... }]</code>.
+Folding the array shows <code>[ ... ]</code>.</p>
+
+<p><code>Syntax::sourceBlocks</code> returns at most one fold per opening line, in line order.
+The <code>openingTag</code> range spans the opening markers on that line.
+The <code>closingTag</code> string includes the outer block's trailing punctuation.
+Commas between hidden items are omitted. To collect parents that share a closing line,
+declare <code>Syntax::ParentBlocks parents</code> and pass <code>&amp;parents</code> as the
+third argument to <code>Syntax::sourceBlocks</code>.
+<code>Syntax::foldClosingTag(block, parents)</code> returns the text to show beside the
+ellipsis for that block.</p>
+
+<p>In a custom block reader, append multiline blocks in the order they close.
+Call <code>Syntax::keepLineForTrailingText(blocks, line, text)</code> with the text after
+each closing marker and its punctuation, up to the next matched closing marker or the
+end of the line. Make the call before appending the next block.</p>
+
+<p>In a <code>CodeBox</code> that displays marks for control characters, override
+<code>foldingText()</code> to supply the original text for folding. Its character offsets
+and line breaks must match the displayed text. WhatsClip uses this to treat a marked
+carriage return at the end of a line as whitespace.</p>
+
+<p>List <code>CodeEditor</code> in
 <code>&lt;target&gt;.bricks.txt</code> and import
 <code>ClaFi.Controls.CodeBox</code>. This brick includes <code>Syntax</code>. For tokenization
 alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
@@ -566,9 +611,12 @@ also draws a vertical rule. <code>None</code> reserves no gutter space.</li>
 <li>Override <code>foldBlocks() const</code> to return a <code>const FoldBlocks&amp;</code>.
 Each <code>FoldBlock</code> holds two zero-based paragraph indices. For example,
 <code>{ 2, 5 }</code> keeps paragraph 2 visible and hides paragraphs 3 through 5.
-Set <code>closingTag</code> to draw text after the ellipsis. To include the opening tag in
-the hover area, set <code>openingTag</code> to its range within the opening paragraph.
-Both fields default to empty.
+Set <code>keepClosingLine</code> to keep paragraph 5 visible too.
+<code>hiddenLines()</code> returns the range of paragraphs the fold hides.
+Set <code>closingTag</code> to draw text after the ellipsis. Override
+<code>foldClosingTag</code> to build that text when a collapsed block's marker is visible.
+To include the opening tag in the hover area, set <code>openingTag</code> to its range within
+the opening paragraph. Both fields default to empty.
 Sort by <code>opener</code>, with the largest <code>closer</code> first for a shared opener.</li>
 <li>Call <code>collapseBlocks()</code> after setting the text and blocks to start folded.
 Pass a paragraph index to keep its enclosing blocks open.</li>
