@@ -91,6 +91,7 @@ namespace ClaFi::PathArt
         };
 
         constexpr float k_wideCameraCoverage{ 2.0f };
+        constexpr float k_minPaneScale{ 1 / k_wideCameraCoverage };
         constexpr float k_turnSideMargin{ .52f };
         constexpr std::chrono::seconds k_followReleaseDelay{ 3 };
         constexpr float k_followReturnSeconds{ 3.0f };
@@ -917,6 +918,12 @@ namespace ClaFi::PathArt
 
     float HighWireScene::followPanY(const Avenue& walkerView, const AnimationFrame& animation, const FloatRect& pane)
     {
+        // The divider clips the rooftop view during a switch. Keep the camera at its chosen height.
+        if (1 - m_cameraProgress < k_minPaneScale)
+        {
+            m_followCorrectionY = {};
+            return 0;
+        }
         const auto [crown, soles] = walkerVerticalSpanOnCanvas(m_wireWalk, walkerView, animation.time, animation.cycle);
         if (crown >= pane.top && soles <= pane.bottom)
         {
@@ -949,7 +956,7 @@ namespace ClaFi::PathArt
     float HighWireScene::cameraPaneScale(const CameraPosition position) const
     {
         const float share = position == CameraPosition::TheAvenue ? m_cameraProgress : 1 - m_cameraProgress;
-        return std::max(share, 1 / k_wideCameraCoverage);
+        return std::max(share, k_minPaneScale);
     }
 
     void HighWireScene::setCameraView(const CameraPosition position, const bool split)
