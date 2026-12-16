@@ -170,17 +170,19 @@ namespace ClaFi::Documents
 
     std::wstring DocumentTile::stem() const
     {
-        return path().stem().wstring();
+        return isSubfolder() ? fileName() : path().stem().wstring();
     }
 
     EditorMode DocumentTile::editorMode() const
     {
-        return !storage() && folder().canWriteFile(path()) ? Base::editorMode() : EditorMode::None;
+        const bool writable = isSubfolder() ? folder().canChangeFolder(path())
+            : !storage() && folder().canWriteFile(path());
+        return writable ? Base::editorMode() : EditorMode::None;
     }
 
     void DocumentTile::drawIcon(DrawIconEvent& event)
     {
-        if (storage())
+        if (storage() || isSubfolder())
         {
             drawStorageIcon(event);
             return;
@@ -458,6 +460,7 @@ namespace ClaFi::Documents
             DocumentMetadata data{};
             bool readDescription{};
             bool readDetails{};
+            bool subfolder{};
         };
         using Entries = std::vector<Entry>;
     public:
@@ -519,7 +522,12 @@ namespace ClaFi::Documents
         const DocumentDescriptionReader& reader)
     {
         DocumentMetadata& data = entry.data;
-        if (entry.readDescription && reader)
+        if (entry.subfolder)
+        {
+            data.secondLine = L"Folder";
+            data.caption = DocumentMetadata::Caption::Description;
+        }
+        else if (entry.readDescription && reader)
         {
             try
             {
@@ -536,8 +544,11 @@ namespace ClaFi::Documents
         }
         if (entry.readDetails || (!data.detailsReady && data.secondLine.empty()))
         {
-            const std::uintmax_t bytes = std::filesystem::file_size(entry.path, data.sizeError);
-            data.size = data.sizeError ? L"-" : std::to_wstring(bytes);
+            if (!entry.subfolder)
+            {
+                const std::uintmax_t bytes = std::filesystem::file_size(entry.path, data.sizeError);
+                data.size = data.sizeError ? L"-" : std::to_wstring(bytes);
+            }
             const std::filesystem::file_time_type modified =
                 std::filesystem::last_write_time(entry.path, data.timeError);
             data.modified = data.timeError ? L"-"
@@ -720,6 +731,15 @@ namespace ClaFi::Documents
             }
             return;
         }
+        if (item.isSubfolder())
+        {
+            hint << appContext().fileLink(item.path());
+            if (fields.modified)
+            {
+                hint << k_endLine << (data->timeError ? errorDescription(data->timeError) : data->modified + L" UTC");
+            }
+            return;
+        }
         if (fields.description && !data->descriptionError)
         {
             if (data->caption == DocumentMetadata::Caption::Description)
@@ -786,7 +806,7 @@ namespace ClaFi::Documents
                 continue;
             }
             jobs.push_back({ index, item.path(), data ? *data : DocumentMetadata{},
-                readDescription || !m_descriptionReader, readDetails });
+                readDescription || !m_descriptionReader, readDetails, item.isSubfolder() });
         }
         if (jobs.empty())
         {
@@ -948,6 +968,7 @@ namespace ClaFi::Documents
         }
         else
         {
+            addFolderTiles(*this, m_folder, m_editDocument, m_tileMenu);
             for (const std::filesystem::path& file : m_folder.files())
             {
                 addTile(file);

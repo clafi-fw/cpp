@@ -285,6 +285,10 @@ namespace ClaFi::Browser
         BrowserSettings& settings() const { return *m_settings; }
     protected:
         ControlsAs<BrowserTab> tabs() const { return m_tabs.controlsAs<BrowserTab>(); }
+        [[nodiscard]] PageControl& addressBar() { return m_addressBar; }
+        [[nodiscard]] BreadCrumbBar& crumbs() { return m_breadCrumbBar; }
+        [[nodiscard]] StackPanel& navigationBar() { return m_navigationBar; }
+        virtual void pathChanged(const PageData*) {}
         PageControl& pageControl() const { return m_pageControl; }
         // The page on screen, and nothing when no tab is selected.
         [[nodiscard]] BrowserPage* currentPage();
@@ -339,6 +343,9 @@ namespace ClaFi::Browser
         // Gives a page itself a new name - what it stands for is renamePage's business - and puts
         // the tree right: every tab and history entry at or under it follows to the new path.
         void renamePageData(PageData&, std::wstring_view newName);
+        // Whether anything still reaches this page, which is what keeps one the fetch did not name
+        // standing in the tree.
+        [[nodiscard]] bool isPageInUse(const PageData&) const;
         // Whether this tab may leave the page it is on. Asked before anything moves, so a browser
         // holding work that is not saved can put the question to the user and answer no.
         //
@@ -458,9 +465,6 @@ namespace ClaFi::Browser
         void ensureSubItems(PageData&);
         // Frees the sub-items a fetch of this page did not name.
         void dropGoneSubItems(PageData&);
-        // Whether anything still reaches this page, which is what keeps one the fetch did not name
-        // standing in the tree.
-        [[nodiscard]] bool isPageInUse(const PageData&) const;
     private:
         static constexpr float k_navigationIconSize{ 18.0f };   // the navigation bar's buttons
         PageData m_homePageData{ nullptr, ConfigNames::HomePage };
@@ -531,8 +535,8 @@ namespace ClaFi::Browser
             Radius{ 0.0f },
             Elements::ToolBar
         ) };
-        BreadCrumbBar& m_breadCrumbBar{ m_breadCrumbArea.createBody<BreadCrumbBar>(
-        ) };
+        PageControl& m_addressBar{ m_breadCrumbArea.createBody<PageControl>() };
+        BreadCrumbBar& m_breadCrumbBar{ m_addressBar.add<BreadCrumbBar>() };
         StackPanel& m_navigationBar{ m_breadCrumbArea.createLeftBar<StackPanel>(
             Orientation::Horizontal
         ) };

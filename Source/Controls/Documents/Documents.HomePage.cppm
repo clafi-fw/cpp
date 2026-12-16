@@ -46,16 +46,17 @@ namespace ClaFi::Documents
         template<typename... Args>
         explicit DocumentsHomePageBase(const CreateParams&, Args&&...);
     public:
+        void createNewFolder();
         void restoreListViewMode();
         void selectItemByPagePath(std::wstring_view);
         void rebuildStorageTiles(std::wstring_view selection);
     protected:
+        void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
         std::wstring pathToOpen() override;
         // Works the page over these tiles from here on. Called once, by the page that built them.
         void connectTiles(IDocumentTiles&);
         [[nodiscard]] DocumentListViewMode savedListViewMode() const;
-        // What the tiles are built with: a name typed over a tile is put on its file, and a
-        // tile's menu carries Rename, Delete, Open and Open in new tab.
+        // The handlers for tile renames and context menus.
         [[nodiscard]] DocumentEditHandler editHandler();
         [[nodiscard]] DocumentMenuHandler menuHandler();
         [[nodiscard]] const StorageTiles* storageTiles() const { return m_storageTiles; }
@@ -88,6 +89,7 @@ namespace ClaFi::Documents
         void acceptTileEdit(DocumentTile&, AcceptEditEvent&);
         // The commands a tile offers, raised on the tile they are about.
         void showTileMenu(DocumentTile&, ContextPopupEvent&);
+        void transferFiles(const FilePaths&, DocumentTransfer);
         // Runs Open on the tile the list stands on. The stamp is the press behind the gesture.
         void openDocument(Control& presenter, InputStamp);
         void openTileInNewTab(const DocumentTile&);
@@ -100,8 +102,7 @@ namespace ClaFi::Documents
         // The file to stand on once the selection has gone: the first one left standing after it,
         // and the last one before it where the selection runs to the end of the list.
         [[nodiscard]] std::wstring fileNameAfterDeleting();
-        // Answers whether the deletion may run. Asked once for the whole selection, and only
-        // where something selected holds work - a file that holds none goes without a question.
+        // A selection with folders or edited documents requires one confirmation.
         [[nodiscard]] bool confirmDeleting(Control& initiator);
     private:
         static constexpr IconSize k_buttonIconSize{ 18.0f };
@@ -122,6 +123,13 @@ namespace ClaFi::Documents
             ButtonViewMode::LeftIcon,
             Button::OnDrawIcon{ Icons::PlusMark::draw },
             m_storageTiles ? Text{ L"Add storage" } : Text{ L"New ", folder().kind().noun }
+        ) };
+        Button& m_newFolderButton{ toolBar().add<ToolButton>(
+            k_buttonIconSize,
+            ButtonViewMode::LeftIcon,
+            Button::OnDrawIcon{ drawStorageIcon },
+            TooltipText{ L"Create a folder here (Ctrl+Shift+N)" },
+            L"New folder"
         ) };
         Divider& m_dividerAfterNew{ toolBar().add<Divider>(Padding{ 4.0f }) };
         // The words and the icon come from the action. Mouse only leaves the focus, and with it
@@ -209,6 +217,14 @@ namespace ClaFi::Documents
         m_newButton.onGetState([this](GetStateEvent& event) {
             event.state.enabled = m_storageTiles || storageFolder().canWrite();
             event.stopPropagation();
+        });
+        m_newFolderButton.setVisible(!m_storageTiles);
+        m_newFolderButton.onGetState([this](GetStateEvent& event) {
+            event.state.enabled = !m_storageTiles && storageFolder().canWrite();
+            event.stopPropagation();
+        });
+        m_newFolderButton.onClick([this](ClickEvent&) {
+            createNewFolder();
         });
         // Connected here rather than given to the timer as a construction property: MSVC rejects
         // a this-capturing lambda in a default member initializer.

@@ -70,7 +70,8 @@ namespace ClaFi
             return;
         }
         m_changeHandle = ::FindFirstChangeNotificationW(
-            m_path.c_str(), FALSE, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME);
+            m_path.c_str(), FALSE,
+            FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME);
         if (m_changeHandle == INVALID_HANDLE_VALUE)
         {
             return;

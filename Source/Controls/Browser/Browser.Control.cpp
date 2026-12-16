@@ -847,6 +847,7 @@ namespace ClaFi::Browser
             initPageData(newPageData);
         };
 
+        m_addressBar.setCurrentItem(m_breadCrumbBar);
         m_tabs.setOverlayHost(m_title);
 
         m_tabs.onCurrentItemChange([this](CurrentItemChangeEvent&) {
@@ -1455,6 +1456,7 @@ namespace ClaFi::Browser
     void BrowserControl::pagePathChanged()
     {
         m_breadCrumbBar.createItems(m_selectedPageData);
+        pathChanged(m_selectedPageData);
         m_upButton.invalidateState();
         invalidateFormAlign();
     }

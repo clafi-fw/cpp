@@ -33,6 +33,7 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -43,26 +44,42 @@ namespace ClaFi::Documents
     {
         constexpr float k_maxSaveAsFieldWidth = 520.0f;
 
+        void addDestination(TextItems& destinations, const AppContext& context, const DocumentsFolder& folder)
+        {
+            const Text path = context.fileLink(folder.directory());
+            TooltipText hint;
+            hint << path;
+            destinations.emplace_back(
+                Text{ folder.name(), k_endLine, ColoredText{ InkGrade::Muted, path } },
+                std::move(hint)
+            );
+        }
+
         class SaveAsDialog final : public PromptDialog
         {
         public:
             SaveAsDialog(Control& owner, std::wstring_view title, std::wstring_view name,
-                TextItems&& destinations, ItemIndexValue initialDestination);
+                TextItems& destinations, ItemIndexValue initialDestination, const DocumentsBrowserBase& browser,
+                DocumentsBrowserBase::WritableStorages& folders);
         public:
             [[nodiscard]] ItemIndexValue destination() const { return m_destination.itemIndex(); }
+            [[nodiscard]] bool readyToClose() override;
         private:
+            bool m_browsing{};
             Panel& m_fields;
+            Panel& m_row;
             ComboBox& m_destination;
         };
 
         SaveAsDialog::SaveAsDialog(Control& owner, const std::wstring_view title,
-            const std::wstring_view name, TextItems&& destinations,
-            const ItemIndexValue initialDestination)
+            const std::wstring_view name, TextItems& destinations, const ItemIndexValue initialDestination,
+            const DocumentsBrowserBase& browser, DocumentsBrowserBase::WritableStorages& folders)
             :
             PromptDialog{ owner, title, name },
             m_fields{ messagePanel().createTopBar<Panel>(Spacing{ 4.0f }) },
-            m_destination{ m_fields.createBody<ComboBox>(
-                std::move(destinations),
+            m_row{ m_fields.createBody<Panel>(Spacing{ 8.0f }) },
+            m_destination{ m_row.createBody<ComboBox>(
+                destinations,
                 Elements::Button,
                 ButtonViewMode::LeftIcon,
                 ItemsViewMode{ ButtonViewMode::LeftIcon },
@@ -78,6 +95,40 @@ namespace ClaFi::Documents
             box().setMaxSize({ k_maxSaveAsFieldWidth, k_maxFloat });
             m_fields.createTopBar<Label>(L"Save in");
             m_fields.createBottomBar<Label>(L"Name");
+            Button& browse = m_row.createRightBar<Button>(L"Browse...", VerticalAlign::Center);
+            browse.onClick([this, &folders, &browser, &destinations, &browse](ClickEvent&) {
+                const std::filesystem::path start = folders[destination().value_or(0)]->directory();
+                m_browsing = true;
+                const std::optional<std::filesystem::path> path = Platform::pickFolder(
+                    &rootForm(), L"Save in folder", start);
+                m_browsing = false;
+                if (!path)
+                {
+                    return;
+                }
+                std::error_code error;
+                DocumentsFolder* folder = browser.writableFolder(*path, error);
+                if (!folder)
+                {
+                    Text message{ L"Choose a folder in a writable storage. Cannot save in ",
+                        appContext().fileLink(*path), L"." };
+                    if (error)
+                    {
+                        message << L" " << errorDescription(error);
+                    }
+                    ContextMessage::show(browse, std::move(message));
+                    return;
+                }
+                const auto found = std::ranges::find(folders, folder);
+                const std::size_t index = found - folders.begin();
+                if (found == folders.end())
+                {
+                    folders.push_back(folder);
+                    addDestination(destinations, appContext(), *folder);
+                }
+                m_destination.setItemIndex(index);
+                m_destination.invalidateFormAlign();
+            });
             m_destination.onDrawItemIcon([](DrawItemIconEvent& event) {
                 drawStorageIcon(event);
             });
@@ -92,6 +143,11 @@ namespace ClaFi::Documents
             {
                 m_destination.makeCurrentItem();
             }
+        }
+
+        bool SaveAsDialog::readyToClose()
+        {
+            return !m_browsing && PromptDialog::readyToClose();
         }
     }
 
@@ -214,7 +270,11 @@ namespace ClaFi::Documents
     std::wstring DocumentPage::saveAsFile(Control& initiator) const
     {
         const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
-        const DocumentsBrowserBase::WritableStorages storages = browser.writableStorages();
+        DocumentsBrowserBase::WritableStorages storages = browser.writableStorages();
+        if (storageFolder().canWrite() && std::ranges::find(storages, &storageFolder()) == storages.end())
+        {
+            storages.insert(storages.begin(), &storageFolder());
+        }
         if (storages.empty())
         {
             ContextMessage::show(initiator, Text{ L"Add or enable a writable storage to save a copy." });
@@ -229,25 +289,21 @@ namespace ClaFi::Documents
         ItemIndexValue initialDestination{};
         for (DocumentsFolder* storage : storages)
         {
-            const Text path = appContext().fileLink(storage->directory());
             if (storage == &storageFolder() || storages.size() == 1)
             {
                 initialDestination = destinations.size();
             }
-            TooltipText hint;
-            hint << path;
-            destinations.emplace_back(
-                Text{ storage->name(), k_endLine, ColoredText{ InkGrade::Muted, path } },
-                std::move(hint)
-            );
+            addDestination(destinations, appContext(), *storage);
         }
         DocumentsFolder* storage{};
         SaveAsDialog dialog{
             initiator,
             title,
             currentStem,
-            std::move(destinations),
-            initialDestination
+            destinations,
+            initialDestination,
+            browser,
+            storages
         };
         dialog.onAccept([this, &dialog, &storages, &storage](AcceptEditEvent& event) {
             const ItemIndexValue destination = dialog.destination();

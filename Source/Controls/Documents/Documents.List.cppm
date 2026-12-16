@@ -92,6 +92,7 @@ namespace ClaFi::Documents
         DocumentsFolder* folder;        // the folder the file stands in, which draws the mark
         std::filesystem::path path;     // the file the tile stands for
         bool storage{ false };
+        bool subfolder{ false };
     };
 
     export struct StorageTile
@@ -109,7 +110,7 @@ namespace ClaFi::Documents
 
     export class DocumentsListBase;
 
-    // One file or storage in a document list. See Documents
+    // One file, folder or storage in a document list. See Documents
     export class DocumentTile : public WithInPlaceEdit<ButtonSurface>
     {
         friend class DocumentsListBase;
@@ -124,6 +125,7 @@ namespace ClaFi::Documents
         [[nodiscard]] DocumentsFolder& folder() const { return *m_data.folder; }
         [[nodiscard]] const std::filesystem::path& path() const { return m_data.path; }
         [[nodiscard]] DocumentsFolder* storage() const { return m_data.storage ? m_data.folder : nullptr; }
+        [[nodiscard]] bool isSubfolder() const { return m_data.subfolder; }
         [[nodiscard]] std::wstring fileName() const;
         [[nodiscard]] std::wstring stem() const;
     protected:
@@ -189,6 +191,32 @@ namespace ClaFi::Documents
             });
         }
         return tile;
+    }
+
+    export template<typename Parent>
+    void addFolderTiles(Parent& panel, DocumentsFolder& folder, const DocumentEditHandler& edit,
+        const DocumentMenuHandler& menu)
+    {
+        for (const std::filesystem::path& path : folder.subfolders())
+        {
+            DocumentTile& tile = panel.template add<DocumentTile>(
+                DocumentTileData{ .folder = &folder, .path = path, .subfolder = true },
+                IndicatorStyle::Check,
+                Text{ path.filename().wstring() }
+            );
+            if (edit)
+            {
+                tile.onAcceptEdit([edit, &tile](AcceptEditEvent& event) {
+                    edit(tile, event);
+                });
+            }
+            if (menu)
+            {
+                tile.onContextPopup([menu, &tile](ContextPopupEvent& event) {
+                    menu(tile, event);
+                });
+            }
+        }
     }
 
     // What a home page works over: tiles keyed by file name, in a view. See Documents
@@ -300,7 +328,7 @@ namespace ClaFi::Documents
         float m_anchorOffset{};
     };
 
-    // A flat list of files or storage folders. See Documents
+    // The contents of a folder or the list of storages. See Documents
     export class DocumentsList : public DocumentsListBase, public DocumentsFolder::IListener
     {
     public:

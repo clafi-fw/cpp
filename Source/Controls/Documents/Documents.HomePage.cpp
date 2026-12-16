@@ -38,6 +38,29 @@ namespace ClaFi::Documents
 {
     using namespace Controls;
 
+    void DocumentsHomePageBase::createNewFolder()
+    {
+        if (m_storageTiles || !storageFolder().canWrite())
+        {
+            return;
+        }
+        std::error_code error;
+        const std::wstring name = storageFolder().createFolder(error);
+        m_exploreButton.invalidateState();
+        if (name.empty())
+        {
+            Text message{ L"Could not create a folder in ", appContext().fileLink(storageFolder().directory()), L"." };
+            if (error)
+            {
+                message << L" " << errorDescription(error);
+            }
+            ContextMessage::show(m_newFolderButton, std::move(message));
+            return;
+        }
+        m_tiles->selectFileNameAfterRebuild(name);
+        m_fileNameToRename = name;
+    }
+
     void DocumentsHomePageBase::restoreListViewMode()
     {
         m_tiles->setListViewMode(savedListViewMode());
@@ -51,6 +74,7 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::rebuildStorageTiles(const std::wstring_view selection)
     {
         m_newButton.invalidateState();
+        m_newFolderButton.invalidateState();
         m_exploreButton.invalidateState();
         if (!m_storageTiles || !m_tiles)
         {
@@ -61,6 +85,20 @@ namespace ClaFi::Documents
             m_tiles->selectFileNameAfterRebuild(selection);
         }
         m_tiles->rebuild();
+    }
+
+    void DocumentsHomePageBase::alignContent(AlignEvent& event, const ScaledPosition position, ScaledSize& size)
+    {
+        const Control* actions = topPanel().rightBar();
+        const float room = size.x - (actions && actions->visible() ? actions->scaledWidth() : 0.0f);
+        const auto mode = [&](const float width) {
+            return room < event.scale(width) ? ButtonViewMode::IconOnly : ButtonViewMode::LeftIcon;
+        };
+        m_propertiesButton.setViewMode(mode(480.0f));
+        m_viewButton.setViewMode(mode(410.0f));
+        m_newFolderButton.setViewMode(mode(350.0f));
+        m_newButton.setViewMode(mode(285.0f));
+        DocumentsBasePage::alignContent(event, position, size);
     }
 
     // **The tile the user is on**, which a right click has just moved the current item to, so the
@@ -74,6 +112,23 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::connectTiles(IDocumentTiles& tiles)
     {
         m_tiles = &tiles;
+        if (!m_storageTiles)
+        {
+            body()->onContextPopup([this](ContextPopupEvent& event) {
+                event.stopPropagation();
+                Menu menu{ *event.control };
+                if (storageFolder().canWrite())
+                {
+                    menu.add(L"New folder", MenuItem::OnClick{ [this](ClickEvent&) {
+                        createNewFolder();
+                    } });
+                }
+                menu.add(L"Refresh", MenuItem::OnClick{ [this](ClickEvent&) {
+                    storageFolder().refresh();
+                } });
+                menu.execute();
+            });
+        }
         documentsRebuilt();
         StackView& view = tiles.view();
         view.connectEvent([this](DocumentListViewModeChangeEvent& event) {
@@ -278,6 +333,11 @@ namespace ClaFi::Documents
             return;
         }
         auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        if (tile->isSubfolder())
+        {
+            browser.showFolderProperties(m_propertiesButton, tile->folder(), tile->path());
+            return;
+        }
         browser.showDocumentProperties(m_propertiesButton, {
             .storage = tile->folder(),
             .file = tile->path()
@@ -293,7 +353,10 @@ namespace ClaFi::Documents
         const auto& selection = m_tiles->view().selection();
         return storageFolder().canWrite() && !selection.empty()
             && std::ranges::all_of(selection, [this](const Control* item) {
-                return storageFolder().canWriteFile(static_cast<const DocumentTile*>(item)->path());
+                const auto& tile = static_cast<const DocumentTile&>(*item);
+                const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+                return tile.isSubfolder() ? browser.canChangeFolder(storageFolder(), tile.path())
+                    : storageFolder().canWriteFile(tile.path());
             });
     }
 
@@ -317,15 +380,27 @@ namespace ClaFi::Documents
             return;
         // **The focus**, not just the current item: the focus is still on the button that made the
         // document, which is where it would go back to when the editor closes.
-        tile->setFocus();
-        tile->openEditor();
+        if (tile->trySetFocus())
+        {
+            tile->openEditor();
+        }
     }
 
     void DocumentsHomePageBase::acceptTileEdit(DocumentTile& tile, AcceptEditEvent& event)
     {
-        const std::wstring newName = storageFolder().renameFile(tile.path(), event);
-        if (newName.empty())
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        Browser::PageData* data = browser.findPageData(tilePagePath(tile.fileName()));
+        if (!data || tile.isSubfolder() != browser.isFolderPage(*data))
+        {
+            event.refuse(L"This item is unavailable.");
             return;
+        }
+        const std::wstring newName = browser.renamePage(*data, event);
+        if (newName.empty())
+        {
+            return;
+        }
+        browser.renamePageData(*data, newName);
         // **The file is renamed and this tile still says otherwise** until the folder reports, and
         // the watch behind that waits out a quiet period first. The rebuild replaces this tile
         // with one that reads the same.
@@ -338,10 +413,6 @@ namespace ClaFi::Documents
         m_tiles->selectFileNameAfterRebuild(newName);
     }
 
-    // **The menu names four commands and settles none of them.** Rename is answered by the tile,
-    // against the caption that is the file's name; Delete by the page, against the selection;
-    // Open and Open in new tab by the browser, against the path this page names for whichever
-    // tile is current.
     void DocumentsHomePageBase::showTileMenu(DocumentTile& tile, ContextPopupEvent& event)
     {
         Menu menu{ tile };
@@ -352,10 +423,116 @@ namespace ClaFi::Documents
         menu.addToCommandBar(StdActions::del);
         menu.add(Browser::Actions::Open);
         menu.add(Browser::Actions::OpenInNewTab);
+        FilePaths files;
+        std::optional<DocumentTransfer> transfer;
+        if (!tile.storage() && !tile.isSubfolder())
+        {
+            // The folder picker can outlive the tiles that opened it.
+            const auto& selection = m_tiles->view().selection();
+            if (!selection.contains(&tile))
+            {
+                files.push_back(tile.path());
+            }
+            else
+            {
+                for (const Control* item : selection)
+                {
+                    const auto& selected = static_cast<const DocumentTile&>(*item);
+                    if (selected.isSubfolder())
+                    {
+                        files.clear();
+                        break;
+                    }
+                    files.push_back(selected.path());
+                }
+            }
+            if (!files.empty())
+            {
+                menu.addSeparator();
+                menu.add(L"Copy to folder...", MenuItem::OnClick{ [&transfer](ClickEvent&) {
+                    transfer = DocumentTransfer::Copy;
+                } });
+                if (storageFolder().canWrite())
+                {
+                    menu.add(L"Move to folder...", MenuItem::OnClick{ [&transfer](ClickEvent&) {
+                        transfer = DocumentTransfer::Move;
+                    } });
+                }
+            }
+        }
+        menu.addSeparator();
+        menu.add(L"Properties", MenuItem::OnClick{ [this](ClickEvent&) {
+            showProperties();
+        } });
         // The tile has answered, so nothing above it raises a second menu behind this one. Said
         // before the menu runs, because a command is free to take this tile down with it.
         event.stopPropagation();
         menu.execute();
+        if (transfer)
+        {
+            transferFiles(files, *transfer);
+        }
+    }
+
+    void DocumentsHomePageBase::transferFiles(const FilePaths& files, const DocumentTransfer transfer)
+    {
+        const bool move = transfer == DocumentTransfer::Move;
+        const std::optional<std::filesystem::path> path = Platform::pickFolder(
+            &form(), move ? L"Move to folder" : L"Copy to folder", storageFolder().directory());
+        if (!path)
+        {
+            return;
+        }
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        std::error_code error;
+        DocumentsFolder* destination = browser.writableFolder(*path, error);
+        if (!destination)
+        {
+            Text message{ L"Choose a folder in a writable storage. Cannot use ", appContext().fileLink(*path), L"." };
+            if (error)
+            {
+                message << L" " << errorDescription(error);
+            }
+            ContextMessage::show(m_exploreButton, std::move(message));
+            return;
+        }
+        Text failures;
+        for (const std::filesystem::path& file : files)
+        {
+            bool open = false;
+            if (move)
+            {
+                for (const Browser::BrowserTab& tab : browser.tabs())
+                {
+                    if (tab.pageData() && browser.documentFileOf(*tab.pageData()) == file)
+                    {
+                        open = true;
+                        break;
+                    }
+                }
+            }
+            if (!open && storageFolder().transferFile(file, *destination, transfer, error))
+            {
+                continue;
+            }
+            if (!failures.empty())
+            {
+                failures << k_endLine;
+            }
+            if (open)
+            {
+                failures << L"Close " << appContext().fileLink(file) << L" before moving it.";
+            }
+            else
+            {
+                failures << (move ? L"Could not move " : L"Could not copy ") << appContext().fileLink(file)
+                    << L". " << errorDescription(error);
+            }
+        }
+        if (!failures.empty())
+        {
+            ContextMessage::show(m_exploreButton, std::move(failures));
+        }
     }
 
     // **Open is the command, and the browser answers it**, on a wait rather than from inside the
@@ -427,17 +604,38 @@ namespace ClaFi::Documents
             }
             return;
         }
-        if (!canDeleteSelectedFiles() || !confirmDeleting(initiator))
-            return;
-
-        // Taken after the question, so a selection the user kept is left standing as it was.
-        m_tiles->selectFileNameAfterRebuild(fileNameAfterDeleting());
-        Text failures;
-        for (Control* item : m_tiles->view().selection())
+        if (!canDeleteSelectedFiles())
         {
-            const std::filesystem::path& file = static_cast<DocumentTile*>(item)->path();
+            return;
+        }
+
+        // A watch can rebuild the list while the question is open. Delete only the entries
+        // the user was asked about, even if the new list selected something else.
+        struct SelectedItem
+        {
+            std::filesystem::path path;
+            bool folder;
+        };
+        std::vector<SelectedItem> selection;
+        for (const Control* item : m_tiles->view().selection())
+        {
+            const auto& tile = static_cast<const DocumentTile&>(*item);
+            selection.push_back({ tile.path(), tile.isSubfolder() });
+        }
+        const std::wstring next = fileNameAfterDeleting();
+        if (!confirmDeleting(initiator))
+        {
+            return;
+        }
+        m_tiles->selectFileNameAfterRebuild(next);
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        Text failures;
+        for (const auto& [file, folder] : selection)
+        {
             std::error_code error;
-            if (!storageFolder().deleteFile(file, error))
+            const bool removed = folder ? browser.deleteSubfolder(storageFolder(), file, error)
+                : storageFolder().deleteFile(file, error);
+            if (!removed)
             {
                 if (!failures.empty())
                     failures << k_endLine;
@@ -473,16 +671,40 @@ namespace ClaFi::Documents
         // The one edited document where there is exactly one, so the question can name it.
         // Cleared by the second, which is where a count is all that can be said.
         const DocumentTile* soleEdited{};
+        const DocumentTile* selectedFolder{};
         int selectedCount = 0;
         int editedCount = 0;
         for (Control* item : m_tiles->view().selection())
         {
             const DocumentTile* tile = static_cast<const DocumentTile*>(item);
             ++selectedCount;
+            if (tile->isSubfolder())
+            {
+                selectedFolder = tile;
+                continue;
+            }
             if (!folder().isEdited(tile->path()))
                 continue;
             soleEdited = editedCount == 0 ? tile : nullptr;
             ++editedCount;
+        }
+
+        if (selectedFolder)
+        {
+            Text message{ L"Permanently delete " };
+            if (selectedCount == 1)
+            {
+                message << appContext().fileLink(selectedFolder->path());
+            }
+            else
+            {
+                message << selectedCount << L" selected items";
+            }
+            message << L" and all folder contents, including files this app does not show?";
+            MessageDialog dialog{ initiator, L"Delete folder contents", message, MessageIcon::Warning };
+            dialog.add(DialogAnswer::Yes);
+            dialog.add(DialogAnswer::No).makeCurrentItem();
+            return dialog.execute() == DialogAnswer::Yes;
         }
 
         // Nothing selected carries any work, so there is nothing to lose and nothing to ask.

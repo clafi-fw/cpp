@@ -89,9 +89,7 @@ namespace ClaFi::Documents
     void DocumentsFolder::detach()
     {
         m_available = false;
-        m_dirWatchConnection = {};
-        m_dirWatcher.reset();
-        m_loaded = false;
+        stopWatching();
         notifyListeners();
     }
 
@@ -99,6 +97,190 @@ namespace ClaFi::Documents
     {
         update();
         return m_files;
+    }
+
+    const FilePaths& DocumentsFolder::subfolders()
+    {
+        update();
+        return m_subfolders;
+    }
+
+    FilePaths DocumentsFolder::filesInTree() const
+    {
+        FilePaths result;
+        std::error_code error;
+        if (!available() || !directoryUnchanged(error))
+        {
+            return result;
+        }
+        using Iterator = std::filesystem::recursive_directory_iterator;
+        const auto options = std::filesystem::directory_options::skip_permission_denied;
+        for (Iterator item{ m_directory, options, error }; item != Iterator{} && !error; item.increment(error))
+        {
+            std::error_code statusError;
+            const std::filesystem::file_status status = item->symlink_status(statusError);
+            if (std::filesystem::is_directory(status))
+            {
+                if (subdirectory(item->path().lexically_relative(m_directory), statusError).empty())
+                {
+                    item.disable_recursion_pending();
+                }
+            }
+            else
+            {
+                item.disable_recursion_pending();
+                if (std::filesystem::is_regular_file(status) && item->path().extension() == m_kind.extension)
+                {
+                    result.push_back(item->path());
+                }
+            }
+        }
+        std::ranges::sort(result);
+        return result;
+    }
+
+    std::filesystem::path DocumentsFolder::subdirectory(const std::filesystem::path& relative,
+        std::error_code& error) const
+    {
+        error.clear();
+        if (!available() || relative.empty() || relative.has_root_path() || !directoryUnchanged(error))
+        {
+            return {};
+        }
+        std::filesystem::path path = m_directory;
+        for (const std::filesystem::path& part : relative)
+        {
+            if (fileOf(part.wstring()).empty())
+            {
+                return {};
+            }
+            path /= part;
+            if (!std::filesystem::is_directory(std::filesystem::symlink_status(path, error)))
+            {
+                return {};
+            }
+        }
+        // A junction can look like a directory while resolving outside this storage.
+        const std::filesystem::path resolved = resolvedDirectory(path, error);
+        return !error && resolved == m_resolvedDirectory / relative ? path : std::filesystem::path{};
+    }
+
+    bool DocumentsFolder::transferFile(const std::filesystem::path& file, const DocumentsFolder& destination,
+        const DocumentTransfer transfer, std::error_code& error) const
+    {
+        error.clear();
+        const std::wstring name = file.filename().wstring();
+        const std::filesystem::path target = destination.fileOf(name);
+        if (!available() || (transfer == DocumentTransfer::Move && !canWrite())
+            || file.empty() || file != fileOf(name) || file.extension() != m_kind.extension
+            || destination.kind().extension != m_kind.extension || !directoryUnchanged(error)
+            || !std::filesystem::is_regular_file(std::filesystem::symlink_status(file, error))
+            || !destination.canWriteFile(target, error))
+        {
+            if (!error)
+            {
+                error = std::make_error_code(std::errc::operation_not_permitted);
+            }
+            return false;
+        }
+        if (transfer == DocumentTransfer::Copy)
+        {
+            return std::filesystem::copy_file(file, target, error);
+        }
+        // On some platforms rename replaces an existing file.
+        if (std::filesystem::exists(target, error))
+        {
+            error = std::make_error_code(std::errc::file_exists);
+        }
+        if (!error)
+        {
+            std::filesystem::rename(file, target, error);
+        }
+        return !error;
+    }
+
+    bool DocumentsFolder::canChangeFolder(const std::filesystem::path& path) const
+    {
+        std::error_code error;
+        return canWrite() && !path.empty() && path == subdirectory(path.filename(), error);
+    }
+
+    std::wstring DocumentsFolder::createFolder(std::error_code& error)
+    {
+        error.clear();
+        if (!canWrite() || !directoryUnchanged(error))
+        {
+            return {};
+        }
+        needDirectory(error);
+        if (error || !directoryUnchanged(error))
+        {
+            return {};
+        }
+        for (std::size_t number = 1; ; ++number)
+        {
+            const std::wstring name = number == 1 ? L"New folder" : std::format(L"New folder ({})", number);
+            if (std::filesystem::create_directory(m_directory / name, error))
+            {
+                m_loaded = false;
+                return name;
+            }
+            if (error && error != std::errc::file_exists)
+            {
+                return {};
+            }
+        }
+    }
+
+    std::wstring DocumentsFolder::renameFolder(const std::filesystem::path& path,
+        AcceptEditEvent& event) const
+    {
+        const std::wstring name{ event.text.plainText() };
+        if (name == path.filename().wstring())
+        {
+            return {};
+        }
+        const std::filesystem::path destination = fileOf(name);
+        if (destination.empty() || name.find_first_of(L"\\/:*?\"<>|\r\n") != name.npos
+            || name.back() == L'.' || name.back() == L' ')
+        {
+            event.refuse(L"Enter a valid folder name.");
+            return {};
+        }
+        std::error_code error;
+        if (!canWrite() || path.empty() || path != subdirectory(path.filename(), error))
+        {
+            event.refuse(error ? L"Could not check the folder. " + errorDescription(error)
+                : L"This folder cannot be renamed.");
+            return {};
+        }
+        const std::filesystem::file_status status = std::filesystem::symlink_status(destination, error);
+        if (error == std::errc::no_such_file_or_directory)
+        {
+            error.clear();
+        }
+        if (!error && std::filesystem::exists(status) && (!std::filesystem::is_directory(status)
+            || !std::filesystem::equivalent(path, destination, error)))
+        {
+            event.refuse(L"An item already has that name.");
+            return {};
+        }
+        if (!error)
+        {
+            std::filesystem::rename(path, destination, error);
+        }
+        if (error)
+        {
+            event.refuse(L"Could not rename the folder. " + errorDescription(error));
+            return {};
+        }
+        return name;
+    }
+
+    void DocumentsFolder::refresh()
+    {
+        m_loaded = false;
+        notifyListeners();
     }
 
     std::filesystem::path DocumentsFolder::fileOf(const std::wstring_view fileName) const
@@ -112,7 +294,7 @@ namespace ClaFi::Documents
         }
         if constexpr (std::filesystem::path::preferred_separator == L'\\')
         {
-            if (fileName.find(L':') != std::wstring_view::npos)
+            if (fileName.find(L':') != std::wstring_view::npos || fileName.back() == L'.' || fileName.back() == L' ')
             {
                 return {};
             }
@@ -381,21 +563,31 @@ namespace ClaFi::Documents
             return;
         m_loaded = true;
         m_files.clear();
+        m_subfolders.clear();
 
         std::error_code errorCode;
-        if (m_available && std::filesystem::is_directory(m_directory, errorCode))
+        if (m_available && directoryUnchanged(errorCode) && std::filesystem::is_directory(m_directory, errorCode))
         {
             const std::filesystem::directory_iterator end{};
             for (std::filesystem::directory_iterator item{ m_directory, errorCode };
                 item != end && !errorCode; item.increment(errorCode))
             {
                 std::error_code statusError;
-                if (item->is_regular_file(statusError) && item->path().extension() == m_kind.extension)
+                const std::filesystem::file_status status = item->symlink_status(statusError);
+                if (std::filesystem::is_directory(status))
+                {
+                    if (!subdirectory(item->path().filename(), statusError).empty())
+                    {
+                        m_subfolders.push_back(item->path());
+                    }
+                }
+                else if (std::filesystem::is_regular_file(status) && item->path().extension() == m_kind.extension)
                 {
                     m_files.push_back(item->path());
                 }
             }
 
+            std::ranges::sort(m_subfolders);
             using Path = std::filesystem::path;
             std::ranges::sort(m_files, [](const Path& alpha, const Path& beta) {
                 const std::wstring stemA = alpha.stem().wstring();
@@ -409,6 +601,23 @@ namespace ClaFi::Documents
         }
         // A directory that is not there reads as no files, and that is told too.
         filesRead(m_files);
+    }
+
+    void DocumentsFolder::relocate(const std::filesystem::path& directory)
+    {
+        stopWatching();
+        m_directory = directory;
+        std::error_code error;
+        m_resolvedDirectory = resolvedDirectory(directory, error);
+        watchDirectory();
+        notifyListeners();
+    }
+
+    void DocumentsFolder::stopWatching()
+    {
+        m_dirWatchConnection = {};
+        m_dirWatcher.reset();
+        m_loaded = false;
     }
 
     bool DocumentsFolder::directoryUnchanged(std::error_code& error) const
@@ -446,8 +655,7 @@ namespace ClaFi::Documents
         {
             m_dirWatcher.emplace(m_directory);
             m_dirWatchConnection = m_dirWatcher->onChange([this](DirWatchChangeEvent&) {
-                m_loaded = false;
-                notifyListeners();
+                refresh();
             });
         }
         // Whatever the list holds was read while nothing was watching, so it is read again.

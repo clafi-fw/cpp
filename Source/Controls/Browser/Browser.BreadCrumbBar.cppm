@@ -155,6 +155,7 @@ namespace ClaFi::Browser
 
     // BreadCrumbBar
 
+    // The path to the current page and menus for each step. See Browser
     export class BreadCrumbBar : public StackPanel, private IFittableList
     {
         friend BreadCrumbBarItem;
@@ -338,10 +339,8 @@ namespace ClaFi::Browser
         // A page with nothing under it right now is still a list - the strip said so - and the
         // list says what it holds rather than declining to open.
         menu.setPlaceHolderText(Text{ L"No items" });
-        for (const PageDataPtr& subItem : m_data->items)
-        {
-            PageData* target = subItem.get();
-            MenuItem& line = menu.add(
+        const auto addPage = [&bar, &menu](PageData* target) -> MenuItem& {
+            return menu.add(
                 target->displayTitle(),
                 MenuItem::OnDrawIcon{ [&bar, target](DrawIconEvent& event) {
                     bar.drawPageIcon(*target, event);
@@ -350,6 +349,30 @@ namespace ClaFi::Browser
                     bar.selectBrowserData(*target, *event.control);
                 } }
             );
+        };
+        // When the middle of the path is folded, keep each hidden ancestor reachable from
+        // the root. The first step is already in the root's own list.
+        if (!m_data->parent)
+        {
+            bool added = false;
+            for (const ControlPtr& control : bar.controls())
+            {
+                auto& crumb = static_cast<BreadCrumbBarItem&>(*control);
+                if (!crumb.visible() && crumb.m_data && crumb.m_data != m_pathSubItem)
+                {
+                    addPage(crumb.m_data);
+                    added = true;
+                }
+            }
+            if (added)
+            {
+                menu.addSeparator();
+            }
+        }
+        for (const PageDataPtr& subItem : m_data->items)
+        {
+            PageData* target = subItem.get();
+            MenuItem& line = addPage(target);
             if (target != m_pathSubItem)
                 continue;
 
@@ -493,6 +516,15 @@ namespace ClaFi::Browser
     void BreadCrumbBar::alignContent(AlignEvent& event, ScaledPosition position,
         ScaledSize& contentDimensions)
     {
+        // Reserve room for the root and the end of the path. Base the cutoff on the slot,
+        // since a hidden crumb has no measured width on the next pass.
+        const float room = contentDimensions.x - event.scale(44.0f);
+        const std::size_t tail = static_cast<std::size_t>(std::max(1.0f, room / event.scale(70.0f)));
+        for (std::size_t i = 1; i < controls().size(); ++i)
+        {
+            controls()[i]->setVisible(controls().size() - i <= tail);
+        }
+
         // Read off the crumbs as they stand, which is what alignSingleRow places: their titles'
         // widths after a measure, or what an earlier align in the same pass left them.
         float taken = 0.0f;

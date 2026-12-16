@@ -36,6 +36,7 @@ namespace PascalScripts_App
         explicit ScriptsBrowser(const CreateParams&, Args&&...);
     protected:
         Documents::DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent) override;
+        void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
         void initPageData(Browser::PageData&) override;
         void showPage(Browser::BrowserTab&) override;
     private:
@@ -53,7 +54,7 @@ namespace PascalScripts_App
         void selectAnchor(ScriptPage&, const Url&);
     private:
         SearchBox& m_search{ createCrumbBarEnd<SearchBox>(
-            MinSize{ 300.0f, 0.0f }, MaxSize{ 300.0f, k_maxFloat },
+            MinSize{ 180.0f, 0.0f }, MaxSize{ 300.0f, k_maxFloat },
             FormPlacement::BottomRight, KeyModifiers{ .alt = true }
         ) };
         std::vector<Url> m_choices{};

@@ -17,12 +17,15 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.TabbedBox;
 
 import ClaFi.Core.Context.DrawIconEvent;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Url;
 
 import ClaFi.StdLib;
 
@@ -81,16 +84,21 @@ namespace ClaFi::Documents
         [[nodiscard]] static Dom::Dt::Section storageSettingsSchema();
         [[nodiscard]] DocumentsFolder& storageFolder(const PageData&) const;
         [[nodiscard]] WritableStorages writableStorages() const;
-        [[nodiscard]] std::wstring documentPath(const DocumentsFolder&, std::wstring_view fileName) const;
+        [[nodiscard]] std::wstring documentPath(const DocumentsFolder&, std::wstring_view relativeName) const;
+        [[nodiscard]] DocumentsFolder* writableFolder(const std::filesystem::path&, std::error_code&) const;
+        [[nodiscard]] std::optional<Url> resolveAddress(std::wstring_view) const;
         void editStorage(Control& owner, DocumentsFolder* storage);
         void removeStorage(Control& owner, DocumentsFolder& storage);
         void showDocumentProperties(Control& owner, DocumentPropertiesTarget target);
     protected:
+        void pathChanged(const PageData*) override;
+        void nestedKeyDown(KeyDownEvent&) override;
         virtual DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent);
         [[nodiscard]] std::optional<std::wstring> canonicalPagePath(std::wstring_view) const override;
         void initPageData(PageData&) override;
         void fetchSubItems(PageData&) override;
         IconSize pageIconSize(PageData&) override;
+        ButtonViewMode rootCrumbViewMode() const override;
         void drawPageIcon(PageData&, DrawIconEvent&) override;
         bool canLeavePage(BrowserTab&, Control& initiator) override;
         bool canRenamePage(PageData&) override;
@@ -102,6 +110,7 @@ namespace ClaFi::Documents
         [[nodiscard]] virtual DocumentsHomePageBase& createHomePage(BrowserTab&) = 0;
         [[nodiscard]] virtual DocumentPage& createDocumentPage(BrowserTab&) = 0;
         [[nodiscard]] static bool isHomePage(const PageData&);
+        [[nodiscard]] bool isFolderPage(const PageData&) const;
         [[nodiscard]] DocumentStorageView listingView(const PageData&) const;
         [[nodiscard]] const StorageTiles* storageTilesFor(const PageData&) const;
         // Whether a page is a document: one named with the kind's extension, unless a derived
@@ -110,6 +119,8 @@ namespace ClaFi::Documents
         // The document file a page stands for, or an empty path where there is none to rename.
         [[nodiscard]] virtual std::filesystem::path documentFileOf(const PageData&) const;
     private:
+        class FolderTree;
+        using Subfolders = std::map<std::filesystem::path, std::unique_ptr<DocumentsFolder>>;
         struct StorageEntry
         {
             std::wstring id;
@@ -117,20 +128,34 @@ namespace ClaFi::Documents
             bool userReadOnly{};
             bool fromDefaults{};
             bool inactiveDefault{};
+            mutable Subfolders subfolders{};
         };
         using StorageEntries = std::vector<StorageEntry>;
     private:
+        void createExplorer(Dom::Section& config);
+        void editAddress();
+        void closeAddress();
+        void openAddress();
+        void refreshFolders();
+        [[nodiscard]] DocumentsFolder* folderAt(const StorageEntry&, const std::filesystem::path& relative,
+            std::error_code&) const;
+        [[nodiscard]] bool canChangeFolder(const DocumentsFolder&, const std::filesystem::path&) const;
+        [[nodiscard]] std::wstring renameSubfolder(PageData&, AcceptEditEvent&);
+        [[nodiscard]] bool deleteSubfolder(DocumentsFolder&, const std::filesystem::path&, std::error_code&);
+        void showFolderProperties(Control&, const DocumentsFolder&, const std::filesystem::path&);
         [[nodiscard]] DocumentListViewMode savedListViewMode(bool storages) const;
         void saveListViewMode(bool storages, DocumentListViewMode);
         [[nodiscard]] static bool isStoragePage(const PageData&);
         [[nodiscard]] const StorageEntry* storageEntry(std::wstring_view id) const;
         [[nodiscard]] const StorageDefault* storageDefault(const std::filesystem::path&) const;
-        [[nodiscard]] bool requiresReadOnly(const std::filesystem::path&) const;
+        [[nodiscard]] bool requiresReadOnly(const std::filesystem::path&,
+            const DocumentsFolder* editing = nullptr) const;
         [[nodiscard]] std::unique_ptr<DocumentsFolder> makeStorage(
             const std::filesystem::path& path, bool readOnly, std::wstring_view name = {}) const;
         StorageEntry& addStorage(BrowserSettings&, const std::filesystem::path& path,
             bool readOnly, std::wstring_view name);
         void storeStorages(Dom::Section& config) const;
+        void updateStorageAccess();
         void collectStorageTiles();
         void refreshStoragePages();
         void storageChanged(std::wstring_view selection);
@@ -144,6 +169,9 @@ namespace ClaFi::Documents
         StorageTiles m_storageTiles{};
         std::wstring m_storageToSelect{};
         UiTimer m_storageRefresh{};
+        FolderTree* m_tree{};
+        PromptBox* m_address{};
+        ScopedEventConnection m_focusChanged{};
     };
 
     export template<IsDocumentsHomePage HomePageType, IsDocumentPage DocumentPageType>

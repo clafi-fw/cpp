@@ -13,7 +13,9 @@ import ClaFi.Documents.Folder;
 import ClaFi.Documents.HomePage;
 import ClaFi.Documents.List;
 import ClaFi.StdActions;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -52,7 +54,8 @@ namespace PascalScripts_App
 
         [[nodiscard]] std::wstring queryOf(const Browser::PageData& data)
         {
-            if (!data.name.starts_with(k_searchPrefix) || data.name.find(L'.', 1) != data.name.npos)
+            if (data.fetchState == Browser::FetchState::HasChildren
+                || !data.name.starts_with(k_searchPrefix) || data.name.find(L'.', 1) != data.name.npos)
             {
                 return {};
             }
@@ -66,10 +69,19 @@ namespace PascalScripts_App
         }
     }
 
+    void ScriptsBrowser::alignContent(AlignEvent& event, const ScaledPosition position, ScaledSize& size)
+    {
+        const float width = std::clamp(size.x - event.scale(600.0f), event.scale(180.0f), event.scale(300.0f));
+        setControlScaledWidth(m_search, width);
+        Base::alignContent(event, position, size);
+    }
+
     void ScriptsBrowser::initPageData(Browser::PageData& data)
     {
         const std::wstring query = queryOf(data);
-        if (!query.empty() && data.parent)
+        std::error_code error;
+        if (!query.empty() && data.parent && (isHomePage(*data.parent)
+            || storageFolder(*data.parent).subdirectory(data.name, error).empty()))
         {
             data.title = titleOf(query, isHomePage(*data.parent) ? L"all storages"
                 : storageFolder(*data.parent).name());
@@ -101,7 +113,8 @@ namespace PascalScripts_App
                 }
                 else
                 {
-                    page.search(query, { { &storageFolder(data), data.parent->name } }, selectionChanged);
+                    page.search(query, { { &storageFolder(*data.parent), data.parent->path().substr(1) } },
+                        selectionChanged);
                 }
             }
             m_search.setSearchText(query);
@@ -290,6 +303,20 @@ namespace PascalScripts_App
                 lines.push_back({ Text{ titleOf(words, storage ? storage->folder->name() : L"all storages") } });
                 m_choices.push_back(searchUrl(storage, words));
             };
+            Documents::StorageTile current{};
+            if (Browser::BrowserPage* page = currentPage())
+            {
+                const Browser::PageData* scope = &page->pageData();
+                if (!isFolderPage(*scope))
+                {
+                    scope = scope->parent;
+                }
+                if (scope && scope->parent && scope->parent->parent && isFolderPage(*scope))
+                {
+                    current = { &storageFolder(*scope), scope->path().substr(1) };
+                    addScope(&current);
+                }
+            }
             if (local)
             {
                 addScope(local);
@@ -310,12 +337,7 @@ namespace PascalScripts_App
             searcher.setText(words, SearchSplit::Phrase);
             std::vector<NameHit> hits{};
             std::vector<TextRange> ranges{};
-            for (const auto& storage : storages)
-            {
-                if (local && local != &storage)
-                {
-                    continue;
-                }
+            const auto collectNames = [&](const Documents::StorageTile& storage) {
                 for (const auto& file : storage.folder->files())
                 {
                     std::wstring name = file.filename().wstring();
@@ -327,6 +349,21 @@ namespace PascalScripts_App
                     const TextRange range = ranges.front();
                     const int rank = range.length == name.size() ? 0 : range.start == 0 ? 1 : 2;
                     hits.push_back({ &storage, std::move(name), range, rank });
+                }
+            };
+            if (current.folder)
+            {
+                collectNames(current);
+            }
+            else if (local)
+            {
+                collectNames(*local);
+            }
+            else
+            {
+                for (const auto& storage : storages)
+                {
+                    collectNames(storage);
                 }
             }
             std::ranges::stable_sort(hits, {}, &NameHit::rank);

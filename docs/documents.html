@@ -300,6 +300,7 @@
         <div class="sidebar-header"><a href="index.html">ClaFi Manuals</a></div>
         <ul>
             <li><div class="nav-item-wrapper"><a href="#application">Building a document browser</a></div></li>
+            <li><div class="nav-item-wrapper"><a href="#folders">Navigating folders</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#views">List views</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#storages">Document storages</a></div></li>
             <li><div class="nav-item-wrapper"><a href="#storage-ids">Storage IDs and document addresses</a></div></li>
@@ -334,6 +335,37 @@ Back and Forward restore the visit's current control and scroll offsets after la
 scroll animation. Focus in the search box stays there during navigation. A custom page can give
 dynamic controls stable names with <code>BrowserPage::identifyHistoryControl</code>, so a
 document tile or result row can be found again when its position in the list changes.</p>
+
+<h2 id="folders">Navigating folders</h2>
+<p>Home lists the registered storages. Open a storage to see its immediate subfolders followed
+by documents of the application's file type. Double-click a folder or select it and press
+<strong>Enter</strong>. Middle-click a folder or document to open it in a background tab.</p>
+<p>The sidebar follows the active tab. Select a folder to open it or use the plus and minus
+buttons to expand and collapse branches. Drag the divider to resize the sidebar. The
+<strong>Folders</strong> button shows or hides it. With settings enabled the browser saves
+the width and visibility.</p>
+<ul>
+    <li>Select a name in the path bar to go to that folder. Each arrow opens a menu of the
+    items at that level. In a narrow window the Home menu also lists hidden ancestors.</li>
+    <li>Press <strong>Alt+Up</strong> to open the parent and select the item you came from.
+    Back and Forward revisit earlier locations. Press <strong>F5</strong> to refresh.</li>
+    <li>Press <strong>Ctrl+L</strong> or <strong>Alt+D</strong> to select the address.
+    Type or paste a <a href="#storage-ids">folder or document address</a> and press
+    <strong>Enter</strong> to open it. Press <strong>Esc</strong> to cancel.</li>
+</ul>
+<p>Choose <strong>New folder</strong> or press <strong>Ctrl+Shift+N</strong> in a writable
+folder. The browser creates a folder with an unused name and opens the name for editing.
+Renaming a folder updates open tabs and history entries under its address. Properties shows
+the folder path, access mode and modification time.</p>
+<p>To organize existing documents, select them and choose <strong>Copy to folder</strong>
+or <strong>Move to folder</strong> from the context menu. Choose a destination inside a
+writable storage. Close open documents before moving them. An existing file with the same
+name prevents the transfer. In <strong>Save As</strong>, choose the current writable folder,
+a writable storage, or <strong>Browse</strong> to select another folder in a writable storage.</p>
+<p><strong>Deleting a folder permanently deletes all its contents</strong>, including files
+the application does not list. The browser asks for confirmation and blocks deletion while
+a tab is open in the folder or a descendant. A folder that contains a registered storage
+cannot be renamed or deleted.</p>
 
 <h2 id="views">List views</h2>
 <p>Choose <strong>View</strong> on the browser home page or inside a storage. The browser
@@ -399,7 +431,7 @@ excluded from <code>DocumentsBrowserBase::writableStorages()</code>, which suppl
 for saving a copy. The browser also prevents deleting a storage directory that contains another
 registered, available storage.</p>
 
-<p><strong>Open folder</strong> opens the current storage in the file manager. From a document
+<p><strong>Open folder</strong> opens the current folder in the file manager. From a document
 list on Windows, File Explorer selects the checked files. If none are checked, it selects the
 current document when the list has one.</p>
 
@@ -409,6 +441,22 @@ uses <code>Storage1</code>, and each added folder takes the first free numbered 
 folder has ID <code>Storage2</code>, <code>browser.documentPath(reports, L"Report.gsps")</code>
 returns <code>/Storage2/Report.gsps</code> for navigation. Use <code>reports.fileOf(L"Report.gsps")</code>
 to obtain the filesystem path for I/O.</p>
+<p>For a nested file, <code>browser.documentPath(reports, L"Annual/Report.gsps")</code>
+returns <code>/Storage2/Annual/Report.gsps</code>. The containing folder has the address
+<code>/Storage2/Annual</code>. The editable address uses <code>Url::str()</code> to escape
+characters such as spaces and number signs. <code>resolveAddress()</code> also accepts a
+unique storage display name in the first segment or an absolute filesystem path inside
+a registered storage. An empty address or <code>/</code> opens Home.</p>
+<p><code>storageFolder(page)</code> returns the folder shown by a list or the document's
+parent folder. <code>fileOf()</code> takes a single name. Use <code>subdirectory()</code>
+to check a relative folder path. The browser skips symbolic links and directories that
+resolve outside the expected path. Subfolders inherit read-only access.</p>
+<p>For a custom list, call <code>addFolderTiles()</code> before adding file tiles.
+<code>DocumentTile::isSubfolder()</code> identifies a folder tile, whose caption includes
+the full name. <code>DocumentsFolder::subfolders()</code> and <code>files()</code> return
+the two parts of the current list. <code>filesInTree()</code> scans matching documents
+recursively. PascalScripts uses it for searches in the current folder, a storage or all
+storages. Search results include relative paths.</p>
 <p>With application settings enabled, the Reports entry in <code>DocumentStorages</code> stores
 <code>Id=Storage2</code> alongside its filesystem <code>Location</code>. In <code>OpenTabs</code>,
 a tab displaying the file has its own ID, for example <code>Id=Tab1</code>, and a

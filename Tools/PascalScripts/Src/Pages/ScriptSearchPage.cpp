@@ -191,9 +191,10 @@ namespace PascalScripts_App
         m_searcher.setText(query, SearchSplit::Phrase);
         for (const Documents::StorageTile& storage : storages)
         {
-            for (const std::filesystem::path& path : storage.folder->files())
+            for (const std::filesystem::path& path : storage.folder->filesInTree())
             {
-                m_files.push_back({ storage.folder, path, path.filename().wstring() });
+                const std::wstring relative = path.lexically_relative(storage.folder->directory()).generic_wstring();
+                m_files.push_back({ storage.folder, path, relative });
             }
         }
         m_searchTimer.onTick([this](TimerEvent&) {

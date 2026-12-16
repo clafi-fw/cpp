@@ -113,7 +113,8 @@ namespace ClaFi
         Control* item = previewItem();
         if (!item)
             item = currentItem();
-        if (!item || static_cast<const DocumentTile*>(item)->storage())
+        const auto* tile = static_cast<const DocumentTile*>(item);
+        if (!tile || tile->storage() || tile->isSubfolder())
         {
             return nullptr;
         }
@@ -139,6 +140,7 @@ namespace ClaFi
         }
         else
         {
+            addFolderTiles(m_userTiles, *m_storage.folder, m_editTheme, m_tileMenu);
             const FilePaths& files = m_storage.folder->files();
             m_storageThemes.reserve(files.size());
             for (const std::filesystem::path& path : files)

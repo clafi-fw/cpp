@@ -36,6 +36,13 @@ namespace ClaFi::Documents
     export using DocumentDescriptionReader =
         std::function<std::wstring(const std::filesystem::path&, std::error_code&)>;
 
+    // What to do with the source file after choosing a destination. See Documents
+    export enum class DocumentTransfer
+    {
+        Copy,
+        Move
+    };
+
     export using FilePaths = std::vector<std::filesystem::path>;
 
     // A folder the application offers on the browser's home page. See Documents
@@ -85,6 +92,16 @@ namespace ClaFi::Documents
         // The files in the folder, sorted by name - read from the disk on the first ask after the
         // folder has changed.
         [[nodiscard]] const FilePaths& files();
+        [[nodiscard]] const FilePaths& subfolders();
+        [[nodiscard]] FilePaths filesInTree() const;
+        [[nodiscard]] std::filesystem::path subdirectory(const std::filesystem::path& relative,
+            std::error_code&) const;
+        [[nodiscard]] bool transferFile(const std::filesystem::path&, const DocumentsFolder& destination,
+            DocumentTransfer, std::error_code&) const;
+        [[nodiscard]] bool canChangeFolder(const std::filesystem::path&) const;
+        [[nodiscard]] std::wstring createFolder(std::error_code&);
+        [[nodiscard]] std::wstring renameFolder(const std::filesystem::path&, AcceptEditEvent&) const;
+        void refresh();
         [[nodiscard]] std::filesystem::path fileOf(std::wstring_view fileName) const;
         [[nodiscard]] std::wstring fileNameOf(std::wstring_view stem) const;
         [[nodiscard]] bool canWrite() const;
@@ -125,8 +142,10 @@ namespace ClaFi::Documents
         // Whether the file still holds what one of the templates puts there.
         [[nodiscard]] bool matchesTemplate(const std::filesystem::path&) const;
         void update();
-    private:
         [[nodiscard]] bool directoryUnchanged(std::error_code&) const;
+        void relocate(const std::filesystem::path& directory);
+        void stopWatching();
+    private:
         bool needDirectory(std::error_code&);
         [[nodiscard]] std::filesystem::path newFile(std::wstring_view stem, int counter) const;
         // Puts the watch over a directory that was made after the watch was set up.
@@ -144,6 +163,7 @@ namespace ClaFi::Documents
         bool m_readOnly{ false };
         bool m_loaded{ false };
         FilePaths m_files{};
+        FilePaths m_subfolders{};
         std::set<IListener*> m_listeners{};
     };
 

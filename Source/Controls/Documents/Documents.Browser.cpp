@@ -9,15 +9,19 @@ import ClaFi.Documents.Utils;
 
 import ClaFi.App.Settings;
 
+import ClaFi.Browser.BreadCrumbBar;
 import ClaFi.Browser.Consts;
 import ClaFi.Browser.Control;
 import ClaFi.Browser.PageData;
 import ClaFi.Browser.Settings;
 
+import ClaFi.Controls.Base.ButtonBase;
+import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.DialogTitle;
+import ClaFi.Controls.Expander;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.MessageDialog;
@@ -29,8 +33,11 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.TabbedBox;
 import ClaFi.Controls.TabStrip;
 import ClaFi.Controls.TextBox;
+import ClaFi.Controls.Tree;
 
 import ClaFi.Icons.HomeIcon;
+import ClaFi.Icons.RefreshIcon;
+import ClaFi.Icons.RenameIcon;
 
 import ClaFi.StdActions;
 
@@ -48,6 +55,7 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
+import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.Url;
 import ClaFi.Core.System.UiTypes;
@@ -71,6 +79,9 @@ namespace ClaFi::Documents
         constexpr std::wstring_view k_primaryRemoved = L"PrimaryStorageRemoved";
         constexpr std::wstring_view k_primaryReadOnly = L"PrimaryStorageReadOnly";
         constexpr std::wstring_view k_storageListMode = L"StorageListViewMode";
+        constexpr std::wstring_view k_sidebarWidth = L"FolderTreeWidth";
+        constexpr std::wstring_view k_sidebarVisible = L"FolderTreeVisible";
+        constexpr float k_defaultWidth = 196.0f;
         constexpr std::wstring_view k_fileListMode = L"FileListViewMode";
         constexpr std::wstring_view k_primaryName = L"PrimaryStorageName";
         constexpr std::wstring_view k_name = L"Name";
@@ -102,7 +113,7 @@ namespace ClaFi::Documents
         }
 
         void addFileProperties(StackPanel& page, const DocumentPropertiesTarget& target,
-            const std::wstring_view fileName)
+            const std::wstring_view fileName, const std::wstring_view storageName)
         {
             const std::filesystem::path& file = target.file;
             const AppContext& context = page.appContext();
@@ -111,7 +122,7 @@ namespace ClaFi::Documents
             {
                 addFileProperty(page, L"Folder", context.fileLink(file.parent_path()));
             }
-            Text storage{ target.storage.name() };
+            Text storage{ storageName };
             if (!target.storage.available())
             {
                 storage << L" (disconnected)";
@@ -572,8 +583,32 @@ namespace ClaFi::Documents
             m_delete->invalidateState();
         }
 
+        class FolderSidebar final : public ScrollBox
+        {
+        public:
+            using ScrollBox::ScrollBox;
+        protected:
+            ScaledSize bodyExtent() const override
+            {
+                ScaledSize size = ScrollBox::bodyExtent();
+                size.x = std::max(size.x, body()->scaledWidth());
+                return size;
+            }
+
+            void scrollChildIntoView(Control& item, FloatRect rect) override
+            {
+                // Tree rows span the whole tree. Reveal the indented label and its toggle.
+                rect.left += scaler().scaleF(TreeRows::indent(item.tag().value));
+                rect.right = std::min(rect.right, rect.left + scaler().scaleF(140.0f));
+                ScrollBox::scrollChildIntoView(item, rect);
+            }
+        };
+
         class BrowserStorage final : public DocumentsFolder
         {
+        public:
+            using DocumentsFolder::relocate;
+            using DocumentsFolder::stopWatching;
         public:
             BrowserStorage(DocumentsFolder& source, const std::filesystem::path&, bool readOnly);
         public:
@@ -607,7 +642,10 @@ namespace ClaFi::Documents
         bool BrowserStorage::readDocument(const std::filesystem::path& path,
             Dom::DomNodeBase& document) const
         {
-            return m_source.readDocument(path, document);
+            std::error_code error;
+            return !path.empty() && path == fileOf(path.filename().wstring()) && directoryUnchanged(error)
+                && std::filesystem::is_regular_file(std::filesystem::symlink_status(path, error))
+                && m_source.readDocument(path, document);
         }
 
         bool BrowserStorage::writeDocument(const Dom::DomNodeBase& document,
@@ -638,6 +676,12 @@ namespace ClaFi::Documents
         {
             std::error_code error;
             return left == right || std::filesystem::equivalent(left, right, error);
+        }
+
+        [[nodiscard]] bool atOrBelow(const std::filesystem::path& path, const std::filesystem::path& ancestor)
+        {
+            return !ancestor.empty()
+                && std::mismatch(ancestor.begin(), ancestor.end(), path.begin(), path.end()).first == ancestor.end();
         }
 
         [[nodiscard]] bool isStorageId(std::wstring_view id)
@@ -695,6 +739,214 @@ namespace ClaFi::Documents
         }
     }
 
+    class DocumentsBrowserBase::FolderTree final : public TreeView, public DocumentsFolder::IListener
+    {
+    public:
+        FolderTree(const CreateParams&, DocumentsBrowserBase&);
+        ~FolderTree() override;
+    public:
+        void follow(const PageData*);
+        void rebuild();
+        void disconnect();
+    private:
+        void documentsFolderChanged() override;
+        void addBranch(TreeNode* parent, const std::wstring& path, std::wstring_view caption,
+            const std::filesystem::path& directory);
+        [[nodiscard]] const FilePaths& watch(const std::wstring& path);
+        void populate(TreeNode&, const std::wstring& path);
+        void connectRow(Control&, const std::wstring& path);
+    private:
+        DocumentsBrowserBase& m_browser;
+        std::wstring m_target{};
+        std::set<std::wstring> m_expanded{};
+        std::map<DocumentsFolder*, FilePaths> m_watched{};
+        bool m_collapsed{};
+        UiTimer m_refresh{};
+    };
+
+    DocumentsBrowserBase::FolderTree::FolderTree(const CreateParams& params, DocumentsBrowserBase& browser)
+        :
+        TreeView{ params, Padding{ 4.0f }, VerticalAlign::Top },
+        m_browser{ browser }
+    {
+        m_refresh.onTick([this](TimerEvent&) {
+            // Saving a document also raises a directory notification. Keep the tree and its
+            // keyboard focus in place when the set of child folders has not changed.
+            if (m_collapsed || std::ranges::any_of(m_watched, [](const auto& item) {
+                return item.first->subfolders() != item.second;
+            }))
+            {
+                rebuild();
+            }
+        });
+    }
+
+    DocumentsBrowserBase::FolderTree::~FolderTree()
+    {
+        disconnect();
+    }
+
+    void DocumentsBrowserBase::FolderTree::follow(const PageData* page)
+    {
+        while (page && page->parent && !m_browser.isFolderPage(*page))
+        {
+            page = page->parent;
+        }
+        m_target = page ? page->path() : std::wstring{};
+        for (const PageData* item = page; item && item->parent; item = item->parent)
+        {
+            m_expanded.insert(item->path());
+        }
+        rebuild();
+    }
+
+    void DocumentsBrowserBase::FolderTree::rebuild()
+    {
+        m_refresh.stop();
+        m_collapsed = false;
+        disconnect();
+        setCurrentItem(nullptr);
+        clearControls();
+        if (parent()->visible())
+        {
+            TreeItem& home = addItem(Text{ InTextIcon{ 16.0f, Icons::HomeIcon::drawBlock }, Space{ 6.0f }, L"Home" });
+            connectRow(home, {});
+            for (const StorageTile& storage : m_browser.m_storageTiles)
+            {
+                addBranch(nullptr, pagePathOfDocument(storage.id), storage.folder->name(),
+                    storage.folder->directory());
+            }
+        }
+        // Each live watch uses a thread on Windows. Keep only the ones a list or branch needs.
+        for (const StorageEntry& entry : m_browser.m_storages)
+        {
+            for (const auto& [relative, folder] : entry.subfolders)
+            {
+                if (folder->listeners().empty())
+                {
+                    static_cast<BrowserStorage&>(*folder).stopWatching();
+                }
+            }
+        }
+    }
+
+    void DocumentsBrowserBase::FolderTree::documentsFolderChanged()
+    {
+        m_refresh.start(MilliSeconds{ 0u });
+    }
+
+    void DocumentsBrowserBase::FolderTree::disconnect()
+    {
+        for (const auto& [folder, children] : m_watched)
+        {
+            folder->listeners().erase(this);
+        }
+        m_watched.clear();
+    }
+
+    void DocumentsBrowserBase::FolderTree::addBranch(TreeNode* parent, const std::wstring& path,
+        const std::wstring_view caption, const std::filesystem::path& directory)
+    {
+        const InTextIcon icon{ 16.0f, drawStorageIcon };
+        bool hasChildren = true;
+        if (m_expanded.contains(path))
+        {
+            hasChildren = !watch(path).empty();
+        }
+        else if (parent)
+        {
+            std::error_code error;
+            using Iterator = std::filesystem::directory_iterator;
+            hasChildren = false;
+            for (Iterator child{ directory, error }; !error && child != Iterator{}; child.increment(error))
+            {
+                std::error_code statusError;
+                if (std::filesystem::is_directory(child->symlink_status(statusError)))
+                {
+                    hasChildren = true;
+                    break;
+                }
+            }
+        }
+        if (!hasChildren)
+        {
+            Text label{ icon, Space{ 6.0f }, caption };
+            connectRow(parent ? parent->addItem(label) : addItem(label), path);
+            return;
+        }
+        HeaderText text{ icon, Space{ 6.0f }, caption };
+        TreeNode& branch = parent ? parent->addNode(text) : addNode(text);
+        branch.header().setExpanded(false);
+        branch.onFetchRows([this, path](FetchRowsEvent& event) {
+            populate(event.node, path);
+        });
+        branch.header().connectEvent<ToggleExpandedEvent>([this, path](ToggleExpandedEvent& event) {
+            if (event.expanded())
+            {
+                m_expanded.insert(path);
+            }
+            else
+            {
+                m_expanded.erase(path);
+                m_collapsed = true;
+                m_refresh.start(MilliSeconds{ 0u });
+            }
+        });
+        branch.header().setExpanded(m_expanded.contains(path));
+        connectRow(branch.header(), path);
+    }
+
+    const FilePaths& DocumentsBrowserBase::FolderTree::watch(const std::wstring& path)
+    {
+        static const FilePaths empty{};
+        PageData* page = m_browser.findPageData(path);
+        if (!page || !m_browser.isFolderPage(*page))
+        {
+            return empty;
+        }
+        DocumentsFolder& folder = m_browser.storageFolder(*page);
+        if (!folder.available())
+        {
+            return empty;
+        }
+        folder.listeners().insert(this);
+        return m_watched.try_emplace(&folder, folder.subfolders()).first->second;
+    }
+
+    void DocumentsBrowserBase::FolderTree::populate(TreeNode& node, const std::wstring& path)
+    {
+        for (const std::filesystem::path& child : watch(path))
+        {
+            const std::wstring name = child.filename().wstring();
+            addBranch(&node, path + L"/" + name, name, child);
+        }
+    }
+
+    void DocumentsBrowserBase::FolderTree::connectRow(Control& row, const std::wstring& path)
+    {
+        const std::size_t depth = std::ranges::count(path, L'/');
+        row.setTag(Tag{ depth ? depth - 1 : 0 });
+        row.onClick([this, path](ClickEvent& event) {
+            if (event.modifiers.ctrl || event.modifiers.alt)
+            {
+                m_browser.addTab(Url{ path }, SelectTab::No);
+            }
+            else
+            {
+                m_browser.goToLater(Url{ path });
+            }
+        });
+        row.onNestedMiddleClick([this, path](NestedMiddleClickEvent& event) {
+            event.stopPropagation();
+            m_browser.addTab(Url{ path }, SelectTab::No);
+        });
+        if (m_target == path)
+        {
+            setCurrentItem(row);
+            row.scrollIntoViewOnAlign();
+        }
+    }
+
     DocumentPropertiesPanel::DocumentPropertiesPanel(const CreateParams& params)
         :
         TabbedBox{ params, TabsOrientation::HorizontalTop },
@@ -730,6 +982,8 @@ namespace ClaFi::Documents
     {
         // The pages go while the browser still stands: a page reaches the tab it was built on
         // from its own destructor.
+        m_focusChanged = {};
+        m_tree = nullptr;
         clearControls();
     }
 
@@ -809,7 +1063,9 @@ namespace ClaFi::Documents
         {
             storeStorages(config);
         }
+        updateStorageAccess();
         collectStorageTiles();
+        createExplorer(config);
         m_storageRefresh.onTick([this](TimerEvent&) {
             refreshStoragePages();
         });
@@ -820,6 +1076,8 @@ namespace ClaFi::Documents
     {
         using namespace Dom::Dt;
         return {
+            Value{ k_sidebarWidth, k_defaultWidth },
+            Value{ k_sidebarVisible, true },
             Value{ k_storageListMode, listViewModeName(k_defaultDocumentListViewMode) },
             Value{ k_fileListMode, listViewModeName(k_defaultDocumentListViewMode) },
             Value{ k_primaryRemoved, false },
@@ -842,13 +1100,33 @@ namespace ClaFi::Documents
 
     DocumentsFolder& DocumentsBrowserBase::storageFolder(const PageData& data) const
     {
+        if (isHomePage(data))
+        {
+            return *m_storages.front().folder;
+        }
         const PageData* root = &data;
         while (root->parent && root->parent->parent)
         {
             root = root->parent;
         }
         const StorageEntry* entry = storageEntry(isStoragePage(*root) ? root->name : k_primaryStorageId);
-        return entry ? *entry->folder : *m_missingStorage;
+        if (!entry || !entry->folder->available())
+        {
+            return *m_missingStorage;
+        }
+        const PageData* directory = isFolderPage(data) ? &data : data.parent;
+        std::filesystem::path relative;
+        for (const PageData* part = directory; part && part->parent && part != root; part = part->parent)
+        {
+            if (entry->folder->fileOf(part->name).empty())
+            {
+                return *m_missingStorage;
+            }
+            relative = relative.empty() ? std::filesystem::path{ part->name } : part->name / relative;
+        }
+        std::error_code error;
+        DocumentsFolder* folder = folderAt(*entry, relative, error);
+        return folder ? *folder : *m_missingStorage;
     }
 
     DocumentsBrowserBase::WritableStorages DocumentsBrowserBase::writableStorages() const
@@ -865,16 +1143,139 @@ namespace ClaFi::Documents
     }
 
     std::wstring DocumentsBrowserBase::documentPath(const DocumentsFolder& storage,
-        const std::wstring_view fileName) const
+        const std::wstring_view relativeName) const
     {
+        if (!storage.available() || relativeName.empty())
+        {
+            return {};
+        }
+        const std::filesystem::path relative{ relativeName };
+        if (relative.has_root_path() || std::ranges::any_of(relative, [&storage](const auto& part) {
+            return storage.fileOf(part.wstring()).empty();
+        }))
+        {
+            return {};
+        }
         for (const StorageEntry& entry : m_storages)
         {
-            if (entry.folder.get() == &storage && storage.available() && !fileName.empty())
+            if (entry.folder.get() == &storage)
             {
-                return pagePathOfDocument(entry.id).append(L"/").append(fileName);
+                return pagePathOfDocument(entry.id).append(L"/").append(relative.generic_wstring());
+            }
+            const std::filesystem::path parent = storage.directory().lexically_relative(entry.folder->directory());
+            const auto found = entry.subfolders.find(parent);
+            if (found != entry.subfolders.end() && found->second.get() == &storage)
+            {
+                return pagePathOfDocument(entry.id).append(L"/").append((parent / relative).generic_wstring());
             }
         }
         return {};
+    }
+
+    DocumentsFolder* DocumentsBrowserBase::writableFolder(const std::filesystem::path& path,
+        std::error_code& error) const
+    {
+        error.clear();
+        const StorageEntry* closest{};
+        for (const StorageEntry& entry : m_storages)
+        {
+            if (entry.folder->available() && atOrBelow(path, entry.folder->directory())
+                && (!closest || atOrBelow(entry.folder->directory(), closest->folder->directory())))
+            {
+                closest = &entry;
+            }
+        }
+        if (!closest)
+        {
+            return nullptr;
+        }
+        const std::filesystem::path& root = closest->folder->directory();
+        DocumentsFolder* folder = path == root ? closest->folder.get()
+            : folderAt(*closest, path.lexically_relative(root), error);
+        return folder && folder->canWrite() ? folder : nullptr;
+    }
+
+    std::optional<Url> DocumentsBrowserBase::resolveAddress(std::wstring_view address) const
+    {
+        if (address.empty() || address == L"/")
+        {
+            return Url{};
+        }
+        if (address.find_first_of(L"\r\n") != address.npos || address.find(L'\0') != address.npos)
+        {
+            return std::nullopt;
+        }
+        std::wstring mapped;
+        const std::filesystem::path native{ address };
+        if (native.is_absolute())
+        {
+            for (const StorageTile& storage : m_storageTiles)
+            {
+                const std::filesystem::path& root = storage.folder->directory();
+                if (atOrBelow(native, root))
+                {
+                    if (native == root)
+                    {
+                        return Url{ pagePathOfDocument(storage.id) };
+                    }
+                    const std::wstring relative = native.lexically_relative(root).generic_wstring();
+                    mapped = Url{ pagePathOfDocument(storage.id) + L"/" + relative }.str();
+                    address = mapped;
+                    break;
+                }
+            }
+        }
+        const std::optional<Url> parsed = Url::Parse(address);
+        const bool encoded = parsed && !parsed->authority() && parsed->scheme().empty();
+        std::wstring path = encoded ? parsed->path() : std::wstring{ address };
+        std::ranges::replace(path, L'\\', L'/');
+        if (path.ends_with(L'/'))
+        {
+            path.pop_back();
+        }
+        if (!path.starts_with(L'/'))
+        {
+            path.insert(0, L"/");
+        }
+        const std::size_t separator = path.find(L'/', 1);
+        const std::wstring id = path.substr(1, separator - 1);
+        const StorageEntry* entry = storageEntry(id);
+        if (!entry)
+        {
+            for (const StorageTile& storage : m_storageTiles)
+            {
+                if (storage.folder->name() == id)
+                {
+                    if (entry)
+                    {
+                        return std::nullopt;
+                    }
+                    entry = storageEntry(storage.id);
+                }
+            }
+        }
+        if (!entry || !entry->folder->available() || entry->folder->directory().empty())
+        {
+            return std::nullopt;
+        }
+        if (separator == path.npos)
+        {
+            return Url{ pagePathOfDocument(entry->id) };
+        }
+        const std::filesystem::path relative{ path.substr(separator + 1) };
+        const DocumentsFolder& root = *entry->folder;
+        std::error_code error;
+        if (root.subdirectory(relative, error).empty())
+        {
+            const std::wstring name = relative.filename().wstring();
+            if (!name.ends_with(m_folder.kind().extension) || root.fileOf(name).empty()
+                || (!relative.parent_path().empty() && root.subdirectory(relative.parent_path(), error).empty())
+                || !std::filesystem::is_regular_file(std::filesystem::symlink_status(root.directory() / relative, error)))
+            {
+                return std::nullopt;
+            }
+        }
+        return Url{ documentPath(root, relative.generic_wstring()), encoded ? parsed->fragment() : L"" };
     }
 
     void DocumentsBrowserBase::editStorage(Control& owner, DocumentsFolder* storage)
@@ -897,8 +1298,8 @@ namespace ClaFi::Documents
             [this, storage](std::filesystem::path& selected) {
                 return storagePathError(selected, storage);
             },
-            [this](const std::filesystem::path& location) {
-                return requiresReadOnly(location);
+            [this, storage](const std::filesystem::path& location) {
+                return requiresReadOnly(location, storage);
             }
         };
         dialog.execute();
@@ -911,7 +1312,6 @@ namespace ClaFi::Documents
         {
             const StorageDefault* preset = storageDefault(path);
             storage->setName(dialog.customName().empty() && preset ? preset->name : dialog.customName());
-            storage->setReadOnly(dialog.userReadOnly() || requiresReadOnly(dialog.location()));
             if (edited != m_storages.end())
             {
                 edited->userReadOnly = dialog.userReadOnly();
@@ -978,7 +1378,18 @@ namespace ClaFi::Documents
             capitalized(target.storage.kind().noun));
         DocumentPropertiesDialog dialog{ owner, title, closeOnly };
         DocumentPropertiesPanel& panel = createDocumentPropertiesPanel(dialog.fields());
-        addFileProperties(panel.generalPage(), target, fileName);
+        const DocumentsFolder* root = &target.storage;
+        for (const StorageEntry& entry : m_storages)
+        {
+            const std::filesystem::path relative = target.storage.directory().lexically_relative(entry.folder->directory());
+            const auto found = entry.subfolders.find(relative);
+            if (found != entry.subfolders.end() && found->second.get() == &target.storage)
+            {
+                root = entry.folder.get();
+                break;
+            }
+        }
+        addFileProperties(panel.generalPage(), target, fileName, root->name());
         if (!panel.readProperties(target, owner))
         {
             return;
@@ -988,6 +1399,61 @@ namespace ClaFi::Documents
             dialog.saveOnAccept(panel, target);
         }
         dialog.execute();
+    }
+
+    void DocumentsBrowserBase::pathChanged(const PageData* page)
+    {
+        if (m_tree)
+        {
+            closeAddress();
+            m_tree->follow(page);
+        }
+    }
+
+    void DocumentsBrowserBase::nestedKeyDown(KeyDownEvent& event)
+    {
+        const KeyModifiers keys = event.modifiers;
+        if (m_address && m_address->isFocused() && event.key == Keys::Return)
+        {
+            event.handled = true;
+            openAddress();
+        }
+        else if (m_address && m_address->isFocused() && event.key == Keys::Escape)
+        {
+            event.handled = true;
+            closeAddress();
+            FocusNavigator{ form() }.enterShown(pageControl());
+        }
+        else if (!keys.shift && ((keys.ctrl && !keys.alt && event.key == L'L')
+            || (keys.alt && !keys.ctrl && event.key == L'D')))
+        {
+            event.handled = true;
+            editAddress();
+        }
+        else if (keys.ctrl && keys.shift && !keys.alt && event.key == L'N'
+            && currentPage() && currentPage()->tag().value == k_homePageTag)
+        {
+            event.handled = true;
+            if (!event.isRepeat)
+            {
+                static_cast<DocumentsHomePageBase&>(*currentPage()).createNewFolder();
+            }
+        }
+        else if (keys.empty() && event.key == Keys::F5)
+        {
+            event.handled = true;
+            refreshFolders();
+        }
+        else if (keys.alt && !keys.ctrl && !keys.shift && event.key == Keys::Up && currentPage()
+            && currentPage()->pageData().parent)
+        {
+            event.handled = true;
+            goToLater(Url{ currentPage()->pageData().parent->path() });
+        }
+        else
+        {
+            BrowserControl::nestedKeyDown(event);
+        }
     }
 
     DocumentPropertiesPanel& DocumentsBrowserBase::createDocumentPropertiesPanel(Panel& parent)
@@ -1039,16 +1505,24 @@ namespace ClaFi::Documents
             }
             data.fetchState = FetchState::HasChildren;
         }
-        else if (isDocumentPage(data))
+        else
         {
-            // The stem, whatever the extension: a derived browser's documents may carry another.
-            data.title = std::filesystem::path{ data.name }.stem().wstring();
+            // A directory may have the same suffix as a document. Keep its full name.
+            std::error_code error;
+            if (data.parent && isFolderPage(*data.parent) && (!data.name.ends_with(m_folder.kind().extension)
+                || !storageFolder(*data.parent).subdirectory(data.name, error).empty()))
+            {
+                data.fetchState = FetchState::HasChildren;
+            }
+            else if (isDocumentPage(data))
+            {
+                data.title = std::filesystem::path{ data.name }.stem().wstring();
+            }
         }
     }
 
     void DocumentsBrowserBase::fetchSubItems(PageData& data)
     {
-        // A document page is a leaf, so the home page is the only one with a list to give.
         if (isHomePage(data))
         {
             for (const StorageTile& storage : m_storageTiles)
@@ -1057,32 +1531,46 @@ namespace ClaFi::Documents
             }
             return;
         }
-        else if (!isStoragePage(data))
+        if (!isFolderPage(data))
         {
             return;
         }
-
-        // The page is left unmarked, so this is asked again on every drop: the folder is written
-        // to while the application is up, and a file added, renamed or deleted since the last
-        // drop belongs in the answer. What is named here is the whole list.
-        for (const std::filesystem::path& file : storageFolder(data).files())
+        DocumentsFolder& folder = storageFolder(data);
+        for (const std::filesystem::path& child : folder.subfolders())
+        {
+            addSubItem(data, child.filename().wstring());
+        }
+        for (const std::filesystem::path& file : folder.files())
+        {
             addSubItem(data, file.filename().wstring());
+        }
     }
 
     IconSize DocumentsBrowserBase::pageIconSize(PageData& data)
     {
-        return isHomePage(data) || isStoragePage(data) || isDocumentPage(data)
+        return isHomePage(data) || isFolderPage(data) || isDocumentPage(data)
             ? k_pageIconSize : IconSize{ 0.0f };
+    }
+
+    ButtonViewMode DocumentsBrowserBase::rootCrumbViewMode() const
+    {
+        return ButtonViewMode::IconOnly;
     }
 
     void DocumentsBrowserBase::drawPageIcon(PageData& data, DrawIconEvent& event)
     {
         if (isHomePage(data))
+        {
             Icons::HomeIcon::drawBlock(event);
-        else if (isStoragePage(data))
+        }
+        else if (isFolderPage(data))
+        {
             drawStorageIcon(event);
+        }
         else if (isDocumentPage(data))
-            storageFolder(data).drawIcon(data.name, event);
+        {
+            m_folder.drawIcon(data.name, event);
+        }
     }
 
     bool DocumentsBrowserBase::canLeavePage(BrowserTab& tab, Control& initiator)
@@ -1118,11 +1606,36 @@ namespace ClaFi::Documents
 
     bool DocumentsBrowserBase::canRenamePage(PageData& data)
     {
-        return storageFolder(data).canWriteFile(documentFileOf(data));
+        if (isFolderPage(data) && !isStoragePage(data))
+        {
+            return canChangeFolder(storageFolder(*data.parent), storageFolder(data).directory());
+        }
+        return isDocumentPage(data) && storageFolder(data).canWriteFile(documentFileOf(data));
     }
 
     std::wstring DocumentsBrowserBase::renamePage(PageData& data, AcceptEditEvent& event)
     {
+        const bool folder = isFolderPage(data) && !isStoragePage(data);
+        const std::wstring stem{ event.text.plainText() };
+        const std::wstring name = folder ? stem : m_folder.fileNameOf(stem);
+        PageData* previous = data.parent ? data.parent->findSubItem(name) : nullptr;
+        if (previous && previous != &data)
+        {
+            // A deleted item can still have a page in the browser's tree. Never give two
+            // pages the same address or release a page that an open tab still uses.
+            if (isPageInUse(*previous))
+            {
+                event.refuse(L"Close the tabs at that address before reusing its name.");
+                return {};
+            }
+            std::erase_if(data.parent->items, [previous](const PageDataPtr& item) {
+                return item.get() == previous;
+            });
+        }
+        if (folder)
+        {
+            return renameSubfolder(data, event);
+        }
         // Asked again as the name is taken, rather than trusted from the crumb that offered the
         // editor: the seconds an editor stands open are seconds for the file to have gone.
         const std::filesystem::path file = documentFileOf(data);
@@ -1154,7 +1667,7 @@ namespace ClaFi::Documents
             needTag = storageFolder(data).available() || !filePage || hasRetainedDocument
                 ? k_documentPageTag : k_homePageTag;
         }
-        else if (isHomePage(data) || isStoragePage(data))
+        else if (isHomePage(data) || isFolderPage(data))
         {
             needTag = k_homePageTag;
         }
@@ -1172,7 +1685,7 @@ namespace ClaFi::Documents
             if (tabTag != needTag || pageDataChanged)
             {
                 // Only the home page lands on an item, and only it reads this.
-                if ((tabTag == k_documentPageTag || isStoragePage(tabPage->pageData()))
+                if ((tabTag == k_documentPageTag || isFolderPage(tabPage->pageData()))
                     && needTag == k_homePageTag
                     && tabPage->pageData().parent == tab.pageData())
                     pathToSelect = tabPage->pageData().path();
@@ -1220,29 +1733,25 @@ namespace ClaFi::Documents
 
     IconSize DocumentsBrowserBase::tabIconSize(BrowserTab& tab)
     {
-        const PageData* data = tab.pageData();
-        // A tab with nothing to show keeps its caption against the tab's left edge.
-        if (!data || !(isHomePage(*data) || isStoragePage(*data) || isDocumentPage(*data)))
-            return IconSize{ 0.0f };
-        return k_pageIconSize;
+        return tab.pageData() ? pageIconSize(*tab.pageData()) : IconSize{ 0.0f };
     }
 
     void DocumentsBrowserBase::drawTabIcon(BrowserTab& tab, DrawIconEvent& event)
     {
-        const PageData* data = tab.pageData();
-        if (!data)
-            return;
-        if (isHomePage(*data))
-            Icons::HomeIcon::drawBlock(event);
-        else if (isStoragePage(*data))
-            drawStorageIcon(event);
-        else if (isDocumentPage(*data))
-            storageFolder(*data).drawIcon(data->name, event);
+        if (tab.pageData())
+        {
+            drawPageIcon(*tab.pageData(), event);
+        }
     }
 
     bool DocumentsBrowserBase::isHomePage(const PageData& data)
     {
         return data.parent == nullptr;
+    }
+
+    bool DocumentsBrowserBase::isFolderPage(const PageData& data) const
+    {
+        return data.parent && (isStoragePage(data) || data.fetchState == FetchState::HasChildren);
     }
 
     DocumentStorageView DocumentsBrowserBase::listingView(const PageData& data) const
@@ -1261,7 +1770,7 @@ namespace ClaFi::Documents
 
     bool DocumentsBrowserBase::isDocumentPage(const PageData& data) const
     {
-        return data.parent && (isHomePage(*data.parent) || isStoragePage(*data.parent))
+        return data.parent && !isFolderPage(data) && (isHomePage(*data.parent) || isFolderPage(*data.parent))
             && data.name.ends_with(m_folder.kind().extension);
     }
 
@@ -1276,9 +1785,257 @@ namespace ClaFi::Documents
         }
         std::filesystem::path result = storage.fileOf(data.name);
         std::error_code errorCode;
-        if (!std::filesystem::is_regular_file(result, errorCode))
+        if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(result, errorCode)))
             return {};
         return result;
+    }
+
+    void DocumentsBrowserBase::createExplorer(Dom::Section& config)
+    {
+        ScrollBox& sidebar = createLeftBar<FolderSidebar>(
+            Elements::Page, ScrollBars::Both, MinSize{ 100.0f, 0.0f }, PreferredSize{ k_defaultWidth, 0.0f }
+        );
+        m_tree = &sidebar.createBody<FolderTree>(*this);
+        pageControl().setMinSize(MinSize{ 300.0f, 0.0f });
+        createSplitter(PanelSlot::Left);
+        if (config.child(k_sidebarWidth))
+        {
+            const float width = (config / k_sidebarWidth).get<float>();
+            setBarExtent(PanelSlot::Left, std::isfinite(width) && width > 0.0f ? width : k_defaultWidth);
+            onBarResize([&config](BarResizeEvent& event) {
+                if (event.slot == PanelSlot::Left)
+                {
+                    (config / k_sidebarWidth).set(event.extent);
+                }
+            });
+            sidebar.setVisible((config / k_sidebarVisible).get<bool>());
+        }
+
+        ToolButton& folders = navigationBar().add<ToolButton>(
+            IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ drawStorageIcon },
+            MouseFocus::Keep, L"Folders", TooltipText{ L"Show or hide the folder tree" }
+        );
+        folders.onGetState([&sidebar](GetStateEvent& event) {
+            event.state.selected = sidebar.visible();
+            event.stopPropagation();
+        });
+        folders.onClick([this, &config, &sidebar, &folders](ClickEvent&) {
+            sidebar.setVisible(!sidebar.visible());
+            if (config.child(k_sidebarVisible))
+            {
+                (config / k_sidebarVisible).set(sidebar.visible());
+            }
+            folders.invalidateState();
+            m_tree->rebuild();
+        });
+        ToolButton& refresh = navigationBar().add<ToolButton>(
+            IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
+            MouseFocus::Keep, L"Refresh", TooltipText{ L"Refresh the folders and file list (F5)" }
+        );
+        refresh.onClick([this](ClickEvent&) {
+            refreshFolders();
+        });
+        ToolButton& address = navigationBar().add<ToolButton>(
+            IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RenameIcon::draw },
+            MouseFocus::Keep, L"Address", TooltipText{ L"Edit or copy the address (Ctrl+L)" }
+        );
+        address.onClick([this](ClickEvent&) {
+            editAddress();
+        });
+        m_address = &addressBar().add<PromptBox>(
+            Elements::Section, Padding{ 8.0f, 4.0f }, Border{ Thickness::Thin }, WordWrap::No
+        );
+        crumbs().onClick([this](ClickEvent&) {
+            editAddress();
+        });
+        m_focusChanged = form().onFocusChange([this](FormFocusChangeEvent&) {
+            if (m_address->visible() && !m_address->isFocused())
+            {
+                closeAddress();
+            }
+        });
+    }
+
+    void DocumentsBrowserBase::editAddress()
+    {
+        BrowserPage* page = currentPage();
+        if (!page)
+        {
+            return;
+        }
+        const Url url = page->tab().url();
+        m_address->setRefusal({});
+        m_address->text() = Text{ url.str().empty() ? L"/" : url.str() };
+        addressBar().setCurrentItem(*m_address);
+        m_address->setFocus();
+        m_address->selectAll();
+        m_address->invalidateFormAlign();
+    }
+
+    void DocumentsBrowserBase::closeAddress()
+    {
+        addressBar().setCurrentItem(crumbs());
+    }
+
+    void DocumentsBrowserBase::openAddress()
+    {
+        const std::optional<Url> url = resolveAddress(m_address->text().plainText());
+        if (!url)
+        {
+            m_address->setRefusal(L"Enter an existing folder or document in a registered storage.");
+            m_address->showRefusal();
+            return;
+        }
+        closeAddress();
+        FocusNavigator{ form() }.enterShown(pageControl());
+        goToLater(*url);
+    }
+
+    void DocumentsBrowserBase::refreshFolders()
+    {
+        for (const StorageEntry& entry : m_storages)
+        {
+            entry.folder->refresh();
+            for (const auto& [relative, child] : entry.subfolders)
+            {
+                child->refresh();
+            }
+        }
+        m_tree->rebuild();
+    }
+
+    DocumentsFolder* DocumentsBrowserBase::folderAt(const StorageEntry& entry,
+        const std::filesystem::path& relative, std::error_code& error) const
+    {
+        if (relative.empty())
+        {
+            return entry.folder.get();
+        }
+        const std::filesystem::path directory = entry.folder->subdirectory(relative, error);
+        if (directory.empty())
+        {
+            return nullptr;
+        }
+        std::unique_ptr<DocumentsFolder>& child = entry.subfolders[relative];
+        if (!child)
+        {
+            child = std::make_unique<BrowserStorage>(m_folder, directory,
+                requiresReadOnly(directory));
+        }
+        return child.get();
+    }
+
+    bool DocumentsBrowserBase::canChangeFolder(const DocumentsFolder& parent,
+        const std::filesystem::path& path) const
+    {
+        if (!parent.canChangeFolder(path) || requiresReadOnly(path))
+        {
+            return false;
+        }
+        return std::ranges::none_of(m_storages, [&path](const StorageEntry& entry) {
+            return entry.folder->available() && atOrBelow(entry.folder->directory(), path);
+        });
+    }
+
+    std::wstring DocumentsBrowserBase::renameSubfolder(PageData& data, AcceptEditEvent& event)
+    {
+        DocumentsFolder& parent = storageFolder(*data.parent);
+        const std::filesystem::path path = parent.fileOf(data.name);
+        if (!canChangeFolder(parent, path))
+        {
+            event.refuse(L"This folder cannot be renamed.");
+            return {};
+        }
+        const std::filesystem::path target = parent.fileOf(event.text.plainText());
+        for (const StorageEntry& entry : m_storages)
+        {
+            for (const auto& [relative, folder] : entry.subfolders)
+            {
+                if (atOrBelow(folder->directory(), target) && target != path
+                    && std::ranges::any_of(folder->listeners(), [this](const auto* listener) {
+                        return listener != m_tree;
+                    }))
+                {
+                    event.refuse(L"Close the tabs at that address before reusing its name.");
+                    return {};
+                }
+            }
+        }
+        const std::wstring name = parent.renameFolder(path, event);
+        if (name.empty())
+        {
+            return {};
+        }
+        // The next path change reconnects the tree. Release its references before replacing
+        // cached folders from an earlier visit to the destination.
+        m_tree->disconnect();
+        for (const StorageEntry& entry : m_storages)
+        {
+            std::erase_if(entry.subfolders, [&target](const auto& item) {
+                return atOrBelow(item.second->directory(), target);
+            });
+            Subfolders moved;
+            for (auto item = entry.subfolders.begin(); item != entry.subfolders.end(); )
+            {
+                const std::filesystem::path& directory = item->second->directory();
+                if (!atOrBelow(directory, path))
+                {
+                    ++item;
+                    continue;
+                }
+                const std::filesystem::path next = directory == path ? target
+                    : target / directory.lexically_relative(path);
+                static_cast<BrowserStorage&>(*item->second).relocate(next);
+                moved.emplace(next.lexically_relative(entry.folder->directory()), std::move(item->second));
+                item = entry.subfolders.erase(item);
+            }
+            entry.subfolders.merge(moved);
+        }
+        return name;
+    }
+
+    bool DocumentsBrowserBase::deleteSubfolder(DocumentsFolder& parent, const std::filesystem::path& path,
+        std::error_code& error)
+    {
+        if (!canChangeFolder(parent, path))
+        {
+            error = std::make_error_code(std::errc::operation_not_permitted);
+            return false;
+        }
+        for (const BrowserTab& tab : tabs())
+        {
+            if (tab.pageData() && atOrBelow(storageFolder(*tab.pageData()).directory(), path))
+            {
+                error = std::make_error_code(std::errc::device_or_resource_busy);
+                return false;
+            }
+        }
+        return std::filesystem::remove_all(path, error) != 0 && !error;
+    }
+
+    void DocumentsBrowserBase::showFolderProperties(Control& owner, const DocumentsFolder& parent,
+        const std::filesystem::path& path)
+    {
+        PropertiesDialog dialog{ owner, L"Folder properties", L"Close", true };
+        StackPanel& fields = dialog.fields().createBody<StackPanel>(
+            Orientation::Vertical, Spacing{ 8.0f }, MinSize{ 340.0f, 0.0f }, MaxSize{ 540.0f, k_maxFloat }
+        );
+        addFileProperty(fields, L"Folder", appContext().fileLink(path));
+        addFileProperty(fields, L"Access", Text{ parent.readOnly() || requiresReadOnly(path)
+            ? L"Read-only" : L"Read-write" });
+        std::error_code error;
+        const std::filesystem::file_time_type modified = std::filesystem::last_write_time(path, error);
+        if (error)
+        {
+            addFileProperty(fields, L"Status", Text{ L"Could not read the modification time. ", errorDescription(error) });
+        }
+        else
+        {
+            addFileProperty(fields, L"Modified", Text{
+                std::format(L"{:%F %T} UTC", std::chrono::floor<std::chrono::seconds>(modified))
+            });
+        }
+        dialog.execute();
     }
 
     DocumentListViewMode DocumentsBrowserBase::savedListViewMode(const bool storages) const
@@ -1338,11 +2095,25 @@ namespace ClaFi::Documents
         return nullptr;
     }
 
-    bool DocumentsBrowserBase::requiresReadOnly(const std::filesystem::path& path) const
+    bool DocumentsBrowserBase::requiresReadOnly(const std::filesystem::path& path,
+        const DocumentsFolder* editing) const
     {
-        const StorageDefault* preset = storageDefault(path);
-        return (preset && preset->readOnly)
-            || (m_folder.readOnly() && sameDirectory(m_folder.directory(), path));
+        if (m_folder.readOnly()
+            && (atOrBelow(path, m_folder.directory()) || sameDirectory(m_folder.directory(), path)))
+        {
+            return true;
+        }
+        for (const StorageDefault& preset : m_folder.defaultStorages())
+        {
+            if (preset.readOnly && (atOrBelow(path, preset.location) || sameDirectory(preset.location, path)))
+            {
+                return true;
+            }
+        }
+        return std::ranges::any_of(m_storages, [&path, editing](const StorageEntry& entry) {
+            return entry.userReadOnly && entry.folder->available() && entry.folder.get() != editing
+                && atOrBelow(path, entry.folder->directory());
+        });
     }
 
     std::unique_ptr<DocumentsFolder> DocumentsBrowserBase::makeStorage(
@@ -1427,6 +2198,7 @@ namespace ClaFi::Documents
                 page.rebuildStorageTiles(&page == currentPage() ? m_storageToSelect : L"");
             }
         }
+        m_tree->rebuild();
         m_storageToSelect.clear();
         StdActions::save.invalidateState();
         StdActions::saveAs.invalidateState();
@@ -1434,8 +2206,28 @@ namespace ClaFi::Documents
         StdActions::del.invalidateState();
     }
 
+    void DocumentsBrowserBase::updateStorageAccess()
+    {
+        for (const StorageEntry& entry : m_storages)
+        {
+            entry.folder->setReadOnly(entry.userReadOnly || requiresReadOnly(entry.folder->directory()));
+            for (const auto& [relative, folder] : entry.subfolders)
+            {
+                if (!entry.folder->available())
+                {
+                    folder->detach();
+                }
+                else
+                {
+                    folder->setReadOnly(requiresReadOnly(folder->directory()));
+                }
+            }
+        }
+    }
+
     void DocumentsBrowserBase::storageChanged(const std::wstring_view selection)
     {
+        updateStorageAccess();
         collectStorageTiles();
         storeStorages(settings().appConfig());
         m_storageToSelect = selection;
