@@ -86,11 +86,7 @@ namespace ClaFi
         // control, and collapsing the header takes the tiles with it. The view reaches items
         // through the whole subtree, so a tile is no less selectable for standing a level deeper.
         //
-        // VerticalAlign::Top **is what lets a group grow.** A wrapping panel measures itself before
-        // it knows the width it will be handed, so it reports one lane and wraps into as many as
-        // it needs once the width arrives - and the group holding it has to follow. A panel
-        // aligned Fill has its height dictated from outside and keeps the one lane, cutting off
-        // every row after the first.
+        // The group takes the viewport height for List and grows downwards for the other views.
         using ThemesGroup = ExpanderWith<StackPanel>;
     private:
         ThemeTile& addTile(StackPanel& group, const UserTheme&);
@@ -167,6 +163,15 @@ namespace ClaFi
         // The host's answer to a tile raising its menu, where it wants one.
         m_tileMenu{ READ_PROPERTY(DocumentMenuHandler, nullptr) }
     {
+        const auto arrangeGroup = [this]() {
+            const bool columns = listViewMode() == DocumentListViewMode::List;
+            StackView::setOrientation(columns ? Orientation::Horizontal : Orientation::Vertical);
+            m_userGroup.setVerticalAlign(columns ? VerticalAlign::Fill : VerticalAlign::Top);
+        };
+        arrangeGroup();
+        onListViewModeChange([arrangeGroup](DocumentListViewModeChangeEvent&) {
+            arrangeGroup();
+        });
         m_storage.folder->listeners().insert(this);
         onCanFocusItem([this](CanFocusItemEvent& event) {
             event.canFocus = event.item.parent() == &m_userTiles;

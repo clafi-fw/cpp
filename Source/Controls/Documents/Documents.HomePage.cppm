@@ -277,6 +277,14 @@ namespace ClaFi::Documents
         m_list{ m_listBox.body() }
     {
         setCurrentItem(m_listBox);
+        const auto updateScrollBars = [this]() {
+            m_listBox.setScrollBars(m_list.listViewMode() == DocumentListViewMode::List
+                ? ScrollBars::Horizontal : ScrollBars::Vertical);
+        };
+        updateScrollBars();
+        m_list.view().connectEvent([updateScrollBars](DocumentListViewModeChangeEvent&) {
+            updateScrollBars();
+        });
         m_listBox.template createTopBar<DocumentListHeader>(m_list);
         connectTiles(m_list);
     }

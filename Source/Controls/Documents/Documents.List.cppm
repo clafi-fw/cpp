@@ -135,6 +135,7 @@ namespace ClaFi::Documents
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect& textRect) const override;
         ScaledSize contentAroundText(AlignEvent&, ScaledSize text) const override;
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
+        void adjustText(AdjustTextEvent&) const override;
         void adjustTextRect(AdjustTextRectEvent&) const override;
         void paintOwnText(PaintEvent&) override;
         void mouseMove(MouseMoveEvent&) override;
@@ -313,7 +314,7 @@ namespace ClaFi::Documents
         void addFileTooltip(DocumentTile&, Text&, const TooltipFields&);
         void addStorageTooltip(const DocumentsFolder&, Text&, const TooltipFields&) const;
         void collectMetadata();
-        void rememberPosition(const DocumentTiles&);
+        void rememberPosition(const DocumentTiles&, DocumentListViewMode next);
         void restorePosition();
     private:
         DocumentDescriptionReader m_descriptionReader{};

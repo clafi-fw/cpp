@@ -75,9 +75,9 @@ namespace ClaFi::Documents
         };
         constexpr DocumentListLayout k_list{
             L"List", Icons::ListViews::drawList,
-            Orientation::HorizontalWrap, ItemSizing::EqualFit, {}, 1.0f,
-            { ButtonViewMode::LeftIcon, IconSize{ 18.0f },
-                IndicatorPlacement::LeftCenter, DocumentCaption::SingleLine, 200.0f }
+            Orientation::VerticalWrap, ItemSizing::Natural, {}, 1.0f,
+            { ButtonViewMode::LeftIcon, IconSize{ 16.0f },
+                IndicatorPlacement::LeftCenter, DocumentCaption::SingleLine }
         };
         constexpr DocumentListLayout k_details{
             L"Details", Icons::ListViews::drawDetails,
@@ -217,6 +217,16 @@ namespace ClaFi::Documents
         size.x = std::min(size.x, width);
     }
 
+    void DocumentTile::adjustText(AdjustTextEvent& event) const
+    {
+        Base::adjustText(event);
+        // Keep the extension out of the stored caption used by the rename editor.
+        if (m_layout->caption == DocumentCaption::SingleLine && !storage() && !isSubfolder())
+        {
+            event.text << folder().kind().extension;
+        }
+    }
+
     void DocumentTile::adjustTextRect(AdjustTextRectEvent& event) const
     {
         event.textBounds = textRegions(event).name;
@@ -305,7 +315,9 @@ namespace ClaFi::Documents
         m_layout = &layout;
         const bool wrapped = usesPreviewSurface();
         applyButtonLayout(layout.buttonViewMode, layout.iconSize, layout.indicator);
-        setPadding(4.0f);
+        const bool list = layout.caption == DocumentCaption::SingleLine;
+        setPadding(4.0f, list ? 8.0f : 4.0f);
+        setVerticalAlign(list ? VerticalAlign::Top : VerticalAlign::Fill);
         setPreferredWidth(layout.preferredWidth);
         setWordWrap(wrapped ? WordWrap::Yes : WordWrap::No);
         setHorizontalTextAnchor(wrapped ? HorizontalTextAnchor::Center : HorizontalTextAnchor::Left);
@@ -594,7 +606,7 @@ namespace ClaFi::Documents
             return;
         }
 
-        rememberPosition(items);
+        rememberPosition(items, mode);
         m_changingMode = true;
         m_listViewMode = mode;
         applyLayout();
@@ -635,6 +647,8 @@ namespace ClaFi::Documents
         const DocumentListLayout& layout = layoutFor(m_listViewMode);
         StackPanelBase& panel = itemPanel();
         panel.setOrientation(layout.orientation);
+        panel.setHorizontalAlign(m_listViewMode == DocumentListViewMode::List
+            ? HorizontalAlign::Left : HorizontalAlign::Fill);
         panel.setItemSizing(layout.sizing);
         panel.setLaneSize(layout.laneSize);
         panel.setSpacing(layout.spacing);
@@ -861,7 +875,7 @@ namespace ClaFi::Documents
         }
     }
 
-    void DocumentsListBase::rememberPosition(const DocumentTiles& items)
+    void DocumentsListBase::rememberPosition(const DocumentTiles& items, const DocumentListViewMode next)
     {
         Control* viewport = parent();
         if (!viewport || !itemPanel().visible() || !form().contentAligned())
@@ -869,31 +883,40 @@ namespace ClaFi::Documents
             return;
         }
         const std::optional<FloatPoint> position = viewport->scrollPosition();
-        if (!position || position->y == 0.0f)
+        if (!position)
         {
             return;
         }
+        const bool horizontal = m_listViewMode == DocumentListViewMode::List;
+        const bool changeAxis = horizontal != (next == DocumentListViewMode::List);
         const FloatRect clip = viewport->viewPort(form());
-        const DocumentTile* anchor{};
-        for (const DocumentTile* item : items)
+        DocumentTile* current = currentTile();
+        const bool currentVisible = current && !FloatRect::intersection(current->boundsInForm(), clip).empty();
+        if ((horizontal ? position->x : position->y) == 0.0f)
         {
-            const FloatRect rect = item->boundsInForm();
-            if (rect.bottom > clip.top && rect.top < clip.bottom)
+            // A whole folder can fit across the window but take several pages in Details.
+            if (changeAxis && currentVisible)
             {
-                if (!anchor || item == currentTile())
+                current->scrollIntoViewOnAlign();
+            }
+            return;
+        }
+        const DocumentTile* anchor = currentVisible ? current : nullptr;
+        if (!anchor)
+        {
+            for (const DocumentTile* item : items)
+            {
+                if (!FloatRect::intersection(item->boundsInForm(), clip).empty())
                 {
                     anchor = item;
+                    break;
                 }
-            }
-            if (rect.top >= clip.bottom || (anchor && anchor == currentTile()))
-            {
-                break;
             }
         }
         if (anchor)
         {
             m_anchorName = anchor->fileName();
-            m_anchorOffset = anchor->boundsInForm().top - clip.top;
+            m_anchorOffset = changeAxis ? 0.0f : anchor->boundsInForm().top - clip.top;
             if (!m_trackingPosition)
             {
                 m_trackingPosition = true;
@@ -917,7 +940,17 @@ namespace ClaFi::Documents
         {
             if (std::optional<FloatPoint> position = viewport->scrollPosition())
             {
-                position->y += anchor->boundsInForm().top - viewport->viewPort(form()).top - m_anchorOffset;
+                const FloatRect clip = viewport->viewPort(form());
+                if (m_listViewMode == DocumentListViewMode::List)
+                {
+                    position->x += anchor->boundsInForm().left - clip.left;
+                    position->y = 0.0f;
+                }
+                else
+                {
+                    position->x = 0.0f;
+                    position->y += anchor->boundsInForm().top - clip.top - m_anchorOffset;
+                }
                 viewport->setScrollPosition(*position);
             }
         }

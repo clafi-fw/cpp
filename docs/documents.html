@@ -375,8 +375,10 @@ opens, the checked choice has keyboard focus.</p>
 <ul>
     <li><strong>Large icons</strong> shows a preview above a centered name that can wrap.
     This is the default.</li>
-    <li><strong>List</strong> shows a small icon beside a single-line name. Items fill each
-    row from left to right and wrap to the next row.</li>
+    <li><strong>List</strong> fills each column from top to bottom before starting the next
+    column on the right. Each column fits its longest name, including the file extension.
+    Use the mouse wheel or the horizontal scroll bar to reach more columns.
+    Rename edits only the part before the file extension.</li>
     <li><strong>Details</strong> aligns the names, modification times in UTC and sizes in bytes.
     Storage rows show the location and read-only status. Secondary columns disappear as the
     list narrows.</li>
@@ -401,7 +403,9 @@ in Tiles still expands when the tooltip shows only the name, modification time a
     that already show them on the second line. Storage tooltips show the access mode.</li>
 </ul>
 <p>Pass a <code>DocumentListViewMode</code> when creating a list or change the mode on the
-existing list. A standalone list can use the same modes without a browser.</p>
+existing list. If you host a standalone list in a <code>ScrollBox</code>, set the box to
+<code>ScrollBars::Horizontal</code> for List and <code>ScrollBars::Vertical</code> for the
+other modes.</p>
 <pre><code>using namespace ClaFi::Documents;
 auto&amp; files = panel.createBody&lt;DocumentsList&gt;(&amp;folder, DocumentListViewMode::List);
 files.setListViewMode(DocumentListViewMode::Details);</code></pre>
