@@ -132,6 +132,7 @@ namespace ClaFi::PathArt
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
+        static constexpr bool k_defaultFollowWalker{ true };
         HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
         HighWire::HighWireTheme m_theme{ HighWire::HighWireTheme::Sunset };
         HighWire::HighWireTheme m_savedTheme{ HighWire::HighWireTheme::Sunset };
@@ -139,13 +140,14 @@ namespace ClaFi::PathArt
         CityLayers m_street{ HighWire::CameraPosition::TheAvenue, m_theme };
         HighWire::CameraPosition m_cameraPosition{ HighWire::CameraPosition::Rooftops };
         bool m_splitView{};
-        bool m_followWalker{};
+        bool m_followWalker{ k_defaultFollowWalker };
         std::optional<bool> m_followAfterDrag{};
         float m_cameraProgress{};
         float m_slideVelocity{};
         std::array<CameraFraming, 2> m_cameraFramings{};
         std::array<ZoomView, 2> m_zoomViews{};
         std::optional<FollowCamera> m_followCamera{};
+        CameraFraming m_stoppedCamera{};
         std::optional<SceneTime> m_lastSceneTime{};
         float m_followDragX{};
         float m_followDragPanX{};
