@@ -212,6 +212,7 @@ namespace ClaFi::Documents
         public:
             using ScrollBoxWith<ListType>::ScrollBoxWith;
         protected:
+            void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
             void nestedPressUp(PressUpEvent& event) override;
         };
     private:
@@ -348,6 +349,26 @@ namespace ClaFi::Documents
         });
         m_listBox.template createTopBar<DocumentListHeader>(m_list);
         connectTiles(m_list);
+    }
+
+    template<IsDocumentTiles ListType>
+    void DocumentsHomePage<ListType>::ListBox::alignContent(AlignEvent& event,
+        const ScaledPosition position, ScaledSize& size)
+    {
+        ScrollBox::alignContent(event, position, size);
+
+        ListType& list = this->body();
+        if (list.view().selectionMode() != SelectionMode::Multi)
+        {
+            return;
+        }
+
+        // Filling the selection area before layout would stretch the rows or columns.
+        const FloatRect& viewport = this->bodyRect();
+        this->setControlScaledSize(list, {
+            std::max(list.scaledWidth(), viewport.width()),
+            std::max(list.scaledHeight(), viewport.height())
+        });
     }
 
     template<IsDocumentTiles ListType>
