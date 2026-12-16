@@ -15,7 +15,8 @@ namespace ClaFi::Transfer
     {
         constexpr StandardFormat k_standardFormats[] = {
             StandardFormat::Text,
-            StandardFormat::Picture
+            StandardFormat::Picture,
+            StandardFormat::Files
         };
     }
 

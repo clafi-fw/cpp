@@ -207,7 +207,8 @@ namespace ClaFi
 
     bool Tooltip::draggingSnapshot()
     {
-        return s_current && s_current->m_form->hasDragPreview() && Input::isMouseDown();
+        return s_current && s_current->m_form->hasDragPreview()
+            && (Input::isMouseDown() || s_current->m_ownerForm.rightButtonDown());
     }
 
     void Tooltip::pointedControlChanged(const bool allowLinkHandoff)

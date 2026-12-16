@@ -342,7 +342,7 @@ namespace ClaFi::Browser
         void setPageTitle(PageData&, std::wstring title);
         // Gives a page itself a new name - what it stands for is renamePage's business - and puts
         // the tree right: every tab and history entry at or under it follows to the new path.
-        void renamePageData(PageData&, std::wstring_view newName);
+        void renamePageData(PageData&, std::wstring_view newName, PageData* newParent = nullptr);
         // Whether anything still reaches this page, which is what keeps one the fetch did not name
         // standing in the tree.
         [[nodiscard]] bool isPageInUse(const PageData&) const;

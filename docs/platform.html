@@ -812,6 +812,41 @@ source.<span class="fn">add</span>&lt;<span class="tp">Transfer</span>::<span cl
             The platform owns one clipboard per process. It constructs the clipboard before the first
             window and destroys it after the last.</p>
 
+            <p>Use <code>Transfer::FileList</code> to exchange local file and folder paths with the
+            desktop. Its <code>Transfer::FileSelection</code> contains <code>paths</code> and a
+            <code>cut</code> flag. Supply absolute paths. The receiving application checks each
+            path and decides whether to honor a move request.</p>
+<pre>Transfer::Source source;
+source.add&lt;Transfer::FileList&gt;({ .paths = paths, .cut = false });
+formContext().clipboard().set(std::move(source), stamp);
+
+if (Transfer::Offer* offer = formContext().clipboard().offer())
+{
+    if (const auto files = Transfer::take&lt;Transfer::FileList&gt;(*offer))
+    {
+        pasteFiles(files-&gt;paths, files-&gt;cut);
+    }
+}</pre>
+            <p>Windows uses Unicode <code>CF_HDROP</code> and <code>Preferred DropEffect</code>.
+            Wayland uses <code>text/uri-list</code>, <code>x-special/gnome-copied-files</code>
+            and <code>application/x-kde-cutselection</code>. The URI reader accepts local file
+            URLs. A clipboard containing only plain text does not offer a file list.</p>
+
+            <p>To receive file drags, connect <code>form().onFileDrag</code> and call
+            <code>form().window().enableFileDrops()</code>. Use
+            <code>form().controlAtPoint(event.position)</code> to find the control under the drag.
+            During <code>FileDragPhase::Over</code>, set <code>event.action</code> to an allowed
+            <code>FileDropAction</code>. Leave it at <code>None</code> to refuse the drop.
+            Clear the highlight on <code>Leave</code> or <code>Drop</code>. On a drop, validate
+            <code>event.files</code> and report the action only after the transfer succeeds.</p>
+            <p>To start a desktop drag, pass a <code>FileDragEvent</code> and the initiating
+            press stamp to <code>IPlatformWindow::beginFileDrag</code>. Set <code>files</code>,
+            <code>canCopy</code> and <code>canMove</code>. Set <code>ask</code> for a right-button
+            drag. End the local drag first. Windows runs an OLE drag loop. When a drop opens a
+            menu or confirmation, the receiving window requests focus and the popup appears above
+            the source window. Wayland uses the seat’s data device and the press serial. It can
+            supply the paths only at drop time. Neither operation changes the clipboard.</p>
+
             <p>The <code>ClaFi.StdActions.Transfer</code> module supplies two named color formats.
             Use <code>source.add&lt;Transfer::ClaFiRgb&gt;(color)</code> for a <code>Color</code> or
             <code>source.add&lt;Transfer::ClaFiHsl&gt;(hsl)</code> for an <code>Hsl</code>.

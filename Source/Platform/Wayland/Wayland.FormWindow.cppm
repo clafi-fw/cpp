@@ -25,13 +25,16 @@ namespace ClaFi::PlatformImplementation::Wayland
         // compositor swallows the real release, and a tab still in its drag would ask again on
         // every motion after the move, and be granted, the seat never having seen the release.
         void initiateWindowDrag(IntPoint, InputStamp) override;
+        void beginFileDrag(const FileDragEvent&, InputStamp) override;
+        void onFileDrag(IntPoint, FileDragEvent&) override;
     protected:
         // The compositor's close request goes to the form, which closes the way its own close
         // button does, so what happens on a close happens on every close.
         void closeRequested() override { m_form.wnd_closeRequested(); }
         void pointerMoved(IntPoint) override;
         void pointerButton(IntPoint, std::uint32_t time, InputStamp, bool down) override;
-        void pointerContextMenu(IntPoint, InputStamp) override;
+        void pointerRightButton(IntPoint, InputStamp, bool down) override;
+        void onDragModifiersChanged() override;
         void pointerMiddleButton(IntPoint, InputStamp, bool down) override;
         void pointerSideButton(IntPoint, SideButton, InputStamp) override;
         void pointerWheel(IntPoint, float delta, bool horizontal) override;
@@ -112,6 +115,17 @@ namespace ClaFi::PlatformImplementation::Wayland
             parentForm ? static_cast<Window*>(&parentForm->wnd_window()) : nullptr },
         m_form{ form }
     {
+    }
+
+    void FormWindow::beginFileDrag(const FileDragEvent& drag, const InputStamp stamp)
+    {
+        display().beginFileDrag(surface(), drag, stamp);
+    }
+
+    void FormWindow::onFileDrag(const IntPoint point, FileDragEvent& event)
+    {
+        event.position = toBufferPoint(point).toFloat();
+        m_form.wnd_fileDrag(event);
     }
 
     void FormWindow::initiateWindowDrag(IntPoint pt, InputStamp stamp)
@@ -246,12 +260,18 @@ namespace ClaFi::PlatformImplementation::Wayland
         }
     }
 
-    void FormWindow::pointerContextMenu(IntPoint pt, InputStamp stamp)
+    void FormWindow::pointerRightButton(const IntPoint pt, const InputStamp stamp, const bool down)
     {
-        // Taken by address because the pointer is what **names** the control the menu is about. A
-        // menu raised from the keyboard passes none, and the form asks the focus instead.
         PointInForm point = pt.toFloat();
-        m_form.wnd_contextMenu(&point, stamp);
+        if (!m_form.wnd_rightButton(point, stamp, down) && down)
+        {
+            m_form.wnd_contextMenu(&point, stamp);
+        }
+    }
+
+    void FormWindow::onDragModifiersChanged()
+    {
+        m_form.wnd_dragModifiersChanged();
     }
 
     void FormWindow::pointerMiddleButton(IntPoint pt, InputStamp stamp, const bool down)

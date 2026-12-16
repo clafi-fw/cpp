@@ -45,6 +45,10 @@ namespace ClaFi::Icons::RowIcons
     export void addRect(Graphics::PixelPath&, const FloatRect&);
     export void addLine(Graphics::PixelPath&, FloatPoint from, FloatPoint to);
 
+    // A drag into a destination or between two rows.
+    export void drawMoveInto(DrawIconEvent&);
+    export void drawInsert(DrawIconEvent&);
+
     // The box a folder's outline fills on the grid.
     export [[nodiscard]] FloatRect folderBox();
     // A folder: FolderIcon's outline across folderBox, in the body ink.

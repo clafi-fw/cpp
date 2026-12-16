@@ -41,7 +41,7 @@ namespace ClaFi::Controls
         bool m_settled{ true };
     };
 
-    // A short question and a row of answers, dropped under the control that raised it. See Controls
+    // A short question and a row of answers. See Controls
     export class MessageDialog : public MessageBoxBase
     {
     public:
@@ -56,8 +56,7 @@ namespace ClaFi::Controls
         DECLARE_EVENT(LinkClickEvent, OnLinkClick, onLinkClick)
         /// Adds an answer to the row. They read left to right in the order they arrive.
         Button& add(DialogAnswer);
-        /// Drops the question under the control it was raised from and runs it. Answers once it
-        /// has closed.
+        /// Shows the question under the owner by default. Returns when the dialog closes.
         OptionalDialogAnswer execute();
     private:
         OptionalDialogAnswer m_answer{};

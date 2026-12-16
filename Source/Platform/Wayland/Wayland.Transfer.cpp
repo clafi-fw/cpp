@@ -1,17 +1,12 @@
 module;
 #include "Wayland.Headers.h"
-// **For the macros**, which no module can export: SIGPIPE, SIG_IGN and SIG_ERR from the first,
-// F_SETFD and FD_CLOEXEC from the second.
-#include <cerrno>
-#include <csignal>
-#include <fcntl.h>
-
 // **An implementation unit of the module that declared** Clipboard, not of the Wayland layer. A
 // class member belongs to the module its class was declared in and must be defined there, so the
 // bodies of Clipboard:: live here whatever platform supplies them.
 module ClaFi.Core.Transfer.Clipboard;
 
 import ClaFi.Platform.Wayland.Display;
+import ClaFi.Platform.Wayland.DataTransfer;
 
 import ClaFi.Core.Transfer.Bytes;
 import ClaFi.Core.Transfer.Conversion;
@@ -32,6 +27,36 @@ namespace ClaFi::Transfer
         using PlatformImplementation::Wayland::DisplayManager;
         using PlatformImplementation::Wayland::IDisplayAccess;
         using PlatformImplementation::Wayland::SelectionOffer;
+        using PlatformImplementation::Wayland::fileUris;
+        using PlatformImplementation::Wayland::readFileUris;
+        using PlatformImplementation::Wayland::readOffer;
+        using PlatformImplementation::Wayland::writeAll;
+
+        constexpr std::string_view k_fileMime = "text/uri-list";
+        constexpr std::string_view k_gnomeMime = "x-special/gnome-copied-files";
+        constexpr std::string_view k_fileSpellings[] = { k_gnomeMime, k_fileMime };
+
+        struct GnomeFiles
+        {
+            using Content = std::string;
+            [[nodiscard]] static Format format();
+        };
+
+        struct KdeCut
+        {
+            using Content = std::string;
+            [[nodiscard]] static Format format();
+        };
+
+        Format GnomeFiles::format()
+        {
+            return Format::Custom(fromUtf8(k_gnomeMime));
+        }
+
+        Format KdeCut::format()
+        {
+            return Format::Custom(L"application/x-kde-cutselection");
+        }
 
         constexpr std::string_view k_textMime = "text/plain;charset=utf-8";
         // The short spelling, offered beside the qualified one because clients ask for both. A
@@ -58,9 +83,6 @@ namespace ClaFi::Transfer
         };
         constexpr std::string_view k_namedMimePrefix = "application/x-";
 
-        // How long a pipe may stall before the transfer is abandoned. A paste is served on the
-        // event loop, so this is the longest the application can be unresponsive for one.
-        constexpr int k_pipeTimeoutMs = 1000;
     }
 
     // **The clipboard as the compositor has it**: the source standing behind the selection this
@@ -141,6 +163,10 @@ namespace ClaFi::Transfer
                 case Format::Kind::Standard:
                     if (format.standard() == StandardFormat::Text)
                         return { std::string{ k_textMime }, std::string{ k_shortTextMime } };
+                    if (format.standard() == StandardFormat::Files)
+                    {
+                        return { std::string{ k_fileMime } };
+                    }
                     if (format.standard() == StandardFormat::Picture)
                         return { std::string{ k_bmpMime } };
 
@@ -177,89 +203,10 @@ namespace ClaFi::Transfer
             return Format::Custom(fromUtf8(mimeName));
         }
 
-        // **A reader that closes early must not kill the process.** Writing into a pipe nobody is
-        // reading raises SIGPIPE, whose default action is termination, and a paste the user
-        // abandoned does exactly that. The disposition belongs to the process, so it is set once.
-        void ignoreBrokenPipe()
-        {
-            [[maybe_unused]] static const bool s_ignored
-                = std::signal(SIGPIPE, SIG_IGN) != SIG_ERR;
-        }
-
-        [[nodiscard]] bool makePipe(int& readEnd, int& writeEnd)
-        {
-            int ends[2] = { -1, -1 };
-            if (::pipe(ends) != 0)
-                return false;
-
-            // **Not inherited by a child process.** A process started while a transfer is open
-            // would hold the write end, and the reader would wait for an end of data that never
-            // comes.
-            ::fcntl(ends[0], F_SETFD, FD_CLOEXEC);
-            ::fcntl(ends[1], F_SETFD, FD_CLOEXEC);
-            readEnd = ends[0];
-            writeEnd = ends[1];
-            return true;
-        }
-
-        [[nodiscard]] std::string readAll(const int fd, std::error_code& error)
-        {
-            std::string bytes{};
-            char buffer[4096]{};
-            while (true)
-            {
-                pollfd waiting{};
-                waiting.fd = fd;
-                waiting.events = POLLIN;
-                const int ready = ::poll(&waiting, 1, k_pipeTimeoutMs);
-                if (ready < 0 && errno == EINTR)
-                    continue;
-                if (ready <= 0)
-                {
-                    error = ready == 0 ? std::make_error_code(std::errc::timed_out)
-                        : std::error_code{ errno, std::generic_category() };
-                    return {};
-                }
-
-                const ssize_t count = ::read(fd, buffer, sizeof(buffer));
-                if (count < 0)
-                {
-                    if (errno == EINTR)
-                        continue;
-                    error = { errno, std::generic_category() };
-                    return {};
-                }
-                if (count == 0)
-                    break;
-
-                bytes.append(buffer, static_cast<std::size_t>(count));
-            }
-
-            return bytes;
-        }
-
-        void writeAll(const int fd, const std::string_view bytes)
-        {
-            std::size_t written = 0;
-            while (written < bytes.size())
-            {
-                pollfd waiting{};
-                waiting.fd = fd;
-                waiting.events = POLLOUT;
-                if (::poll(&waiting, 1, k_pipeTimeoutMs) <= 0)
-                    return;
-
-                const ssize_t count = ::write(fd, bytes.data() + written, bytes.size() - written);
-                if (count <= 0)
-                    return;
-
-                written += static_cast<std::size_t>(count);
-            }
-        }
-
         constexpr StandardFormat k_standardFormats[] = {
             StandardFormat::Text,
-            StandardFormat::Picture
+            StandardFormat::Picture,
+            StandardFormat::Files
         };
 
         // **The package's own name for what a paste asks by the platform's.** A package holds a
@@ -348,6 +295,9 @@ namespace ClaFi::Transfer
                 case StandardFormat::Text:
                     spellings = k_textSpellings;
                     break;
+                case StandardFormat::Files:
+                    spellings = k_fileSpellings;
+                    break;
                 case StandardFormat::Picture:
                     spellings = k_pictureSpellings;
                     break;
@@ -389,6 +339,13 @@ namespace ClaFi::Transfer
             {
                 case StandardFormat::Text:
                     return Payload{ fromUtf8(bytes) };
+                case StandardFormat::Files:
+                {
+                    const Format cut = KdeCut::format();
+                    auto files = readFileUris(bytes, sameIgnoringCase(toUtf8(served->name()), k_gnomeMime),
+                        std::ranges::find(m_formats, cut) != m_formats.end() && readBytes(cut) == "1");
+                    return files ? Payload{ std::move(*files) } : Payload{};
+                }
                 case StandardFormat::Picture:
                 {
                     const bool png = sameIgnoringCase(toUtf8(served->name()), k_pngMime);
@@ -422,29 +379,7 @@ namespace ClaFi::Transfer
             if (!mimeName)
                 return {};
 
-            int readEnd = -1;
-            int writeEnd = -1;
-            if (!makePipe(readEnd, writeEnd))
-            {
-                m_readError = { errno, std::generic_category() };
-                return {};
-            }
-
-            display.receiveSelection(m_offer, mimeName->c_str(), writeEnd);
-            // **The request reaches the compositor before the read.** Requests are buffered
-            // client-side, and a read waiting on a pipe whose other end was never asked for waits
-            // out the timeout and comes back empty.
-            if (::wl_display_flush(display.display()) < 0 && errno != EAGAIN)
-                m_readError = { errno, std::generic_category() };
-            ::close(writeEnd);
-
-            const std::string bytes = m_readError ? std::string{} : readAll(readEnd, m_readError);
-            ::close(readEnd);
-
-            // **No envelope.** A compositor hands over a stream that ends when the writer closes
-            // it, so the payload's length is the read's own answer and nothing is written in front
-            // of it - see the Windows twin, which cannot do that.
-            return bytes;
+            return readOffer(display, m_offer, mimeName->c_str(), m_readError);
         }
 
         const std::string* CompositorOffer::mimeNameOf(const Format& format) const
@@ -472,6 +407,8 @@ namespace ClaFi::Transfer
                     const std::wstring* text = std::any_cast<std::wstring>(&content);
                     return text ? toUtf8(*text) : std::string{};
                 }
+                case StandardFormat::Files:
+                    return fileUris(std::any_cast<const FileSelection&>(content), false);
                 case StandardFormat::Picture:
                     // TODO: a picture held in a package is not spelled yet. Is a BMP file what a
                     // copy out carries, and does it need image/png beside it to be taken - libpng
@@ -516,6 +453,12 @@ namespace ClaFi::Transfer
         // An external offer after this copy can reuse the previous offer's native handle.
         m_native->offerHandle = {};
         dropOffer();
+        if (const Payload* content = source.content(FileList::format()))
+        {
+            const FileSelection& files = std::any_cast<const FileSelection&>(*content);
+            source.add<GnomeFiles>(fileUris(files, true));
+            source.add<KdeCut>(files.cut ? "1" : "0");
+        }
         holdSource(std::move(source));
         const Source* held = heldSource();
 
@@ -523,7 +466,10 @@ namespace ClaFi::Transfer
             .target = &onSourceTarget,
             .send = &onSourceSend,
             // The designator is the protocol's own field name, which keeps its spelling.
-            .cancelled = &onSourceCancelled
+            .cancelled = &onSourceCancelled,
+            .dnd_drop_performed = [](void*, wl_data_source*) {},
+            .dnd_finished = [](void*, wl_data_source*) {},
+            .action = [](void*, wl_data_source*, std::uint32_t) {}
         };
         wl_data_source* previous = m_native->dataSource;
         m_native->dataSource
@@ -625,7 +571,6 @@ namespace ClaFi::Transfer
 
     void NativeClipboard::send(const char* mimeName, const std::int32_t fd)
     {
-        ignoreBrokenPipe();
 
         const std::string bytes = bytesFor(heldFormatForMimeName(std::string{ mimeName }));
         writeAll(fd, bytes);

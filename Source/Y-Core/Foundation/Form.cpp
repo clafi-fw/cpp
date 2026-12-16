@@ -285,6 +285,11 @@ namespace ClaFi
             const FormControlBase& going = *m_topLayer;
             if (m_downItem && going.containsNested(m_downItem))
                 m_downItem = nullptr;
+            if (m_rightButtonTarget && going.containsNested(m_rightButtonTarget))
+            {
+                m_rightButtonTarget = nullptr;
+                m_rightDragged = false;
+            }
             if (m_middleButtonTarget && going.containsNested(m_middleButtonTarget))
             {
                 m_middleButtonTarget = nullptr;
@@ -730,9 +735,23 @@ namespace ClaFi
         m_window->update();
     }
 
+    Control* FormBase::controlAtPoint(const PointInForm point)
+    {
+        return controlAt(point).control;
+    }
+
     Control* FormBase::controlUnderPointer()
     {
-        return controlAt(m_mousePos).control;
+        return controlAtPoint(m_mousePos);
+    }
+
+    Control* FormBase::dragOrigin() const
+    {
+        if (m_rightButtonTarget)
+        {
+            return m_rightButtonTarget;
+        }
+        return Input::isMouseDown() ? m_downItem : nullptr;
     }
 
     void FormBase::mouseTick(bool allowDrag)
@@ -740,10 +759,11 @@ namespace ClaFi
         // to realign stale layout
         wnd_beforePaint();
 
-        if (allowDrag && Input::isMouseDown() && m_downItem)
+        Control* pressed = dragOrigin();
+        if (allowDrag && pressed)
         {
-            DragEvent dragEvent{ *m_downItem, *this, m_mouseDownPos, m_mousePos, m_mouseDownStamp };
-            Control* control = m_downItem;
+            DragEvent dragEvent{ *pressed, *this, m_mouseDownPos, m_mousePos, m_mouseDownStamp };
+            Control* control = pressed;
             while (control && !dragEvent.propagationStopped())
             {
                 control->nestedDrag(dragEvent);
@@ -752,7 +772,13 @@ namespace ClaFi
             }
             m_mousePos = dragEvent.currentPos();
             if (dragEvent.hoveredControlLocked())
+            {
+                if (m_rightButtonTarget)
+                {
+                    m_rightDragged = true;
+                }
                 return;
+            }
         };
 
         m_appContext.animator().externalTimerTick();
@@ -878,6 +904,76 @@ namespace ClaFi
     {
         SearchControlResult searchResult = controlAt(pt);
         return searchResult.hitZone;
+    }
+
+    bool FormBase::wnd_rightButton(const PointInForm point, const InputStamp stamp, const bool down)
+    {
+        if (down)
+        {
+            Control* target = controlAtPoint(point);
+            if (!target || !target->acceptsRightDrag() || Input::isMouseDown() || m_activePopup)
+            {
+                return false;
+            }
+            Tooltip::handleUserInput(this);
+            Input::mouseActed(m_appContext);
+            m_rightButtonTarget = target;
+            m_rightDragged = false;
+            m_mouseDownPos = point;
+            m_mouseDownStamp = stamp;
+            m_mousePos = point;
+            return true;
+        }
+
+        Control* target = std::exchange(m_rightButtonTarget, nullptr);
+        if (!target)
+        {
+            return false;
+        }
+        m_mousePos = point;
+        if (!std::exchange(m_rightDragged, false))
+        {
+            PointInForm anchor = m_mouseDownPos;
+            wnd_contextMenu(&anchor, m_mouseDownStamp);
+            return true;
+        }
+
+        // A right drag never runs the left press that can change the selection.
+        PressUpHandled handled{ .preventClick = true };
+        bool scroll = false;
+        PressUpEvent event{
+            .form = *this,
+            .control = *target,
+            .handled = handled,
+            .scrollIntoView = scroll,
+            .modifiers = Platform::keyModifiers()
+        };
+        target->doPressUp(event);
+        mouseTick(point, false);
+        return true;
+    }
+
+    void FormBase::wnd_dragModifiersChanged()
+    {
+        if (Control* source = dragOrigin(); source && source->acceptsRightDrag())
+        {
+            mouseTick();
+        }
+    }
+
+    void FormBase::wnd_fileDrag(FileDragEvent& event)
+    {
+        event.action = FileDropAction::None;
+        if (event.phase != FileDragPhase::Leave)
+        {
+            if (event.phase == FileDragPhase::Drop && event.ask)
+            {
+                m_mousePos = event.position;
+                Input::mouseActed(m_appContext);
+            }
+            wnd_beforePaint();
+        }
+        emitEvent(event);
     }
 
     // **The first move since the pointer came in is an entry.** Win32 sends a window that appears
@@ -1365,9 +1461,11 @@ namespace ClaFi
         // **A key pressed during a drag goes along the pressed control's chain first.** The
         // gesture is what the key is aimed at - Escape cancels a carry - whichever control holds
         // the focus. What that walk reached is not told a second time.
-        const bool dragging = Input::isMouseDown() && m_downItem;
-        if (!event.handled && dragging)
-            dispatchKey(m_downItem, nullptr, event);
+        Control* pressed = dragOrigin();
+        if (!event.handled && pressed)
+        {
+            dispatchKey(pressed, nullptr, event);
+        }
 
         // processing focused item
         if (!event.handled)
@@ -1378,10 +1476,11 @@ namespace ClaFi
             if (control)
                 control = control->focusDelegate();
             Control* until = nullptr;
-            if (dragging && m_downItem)
+            pressed = dragOrigin();
+            if (pressed)
             {
                 until = control;
-                while (until && !until->containsNested(m_downItem))
+                while (until && !until->containsNested(pressed))
                     until = until->parent();
             }
             dispatchKey(control, until, event);
@@ -1635,6 +1734,11 @@ namespace ClaFi
     {
         if (m_downItem == item)
             m_downItem = nullptr;
+        if (m_rightButtonTarget == item)
+        {
+            m_rightButtonTarget = nullptr;
+            m_rightDragged = false;
+        }
         if (m_middleButtonTarget == item)
         {
             m_middleButtonTarget = nullptr;

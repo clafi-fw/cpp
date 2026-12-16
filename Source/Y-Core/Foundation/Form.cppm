@@ -190,6 +190,7 @@ namespace ClaFi
     public:
         DECLARE_EVENT(FormCloseEvent, OnClose, onClose)
         DECLARE_EVENT(FormClosingEvent, OnClosing, onClosing)
+        DECLARE_EVENT(FileDragEvent, OnFileDrag, onFileDrag)
         DECLARE_EVENT(FormFocusChangeEvent, OnFocusChange, onFocusChange)
         DECLARE_EVENT(FormPositionChangeEvent, OnPositionChange, onPositionChange)
         DECLARE_EVENT(FormFullscreenChangeEvent, OnFullscreenChange, onFullscreenChange)
@@ -381,6 +382,8 @@ namespace ClaFi
         [[nodiscard]] std::wstring_view configName() const { return m_configName; }
         void setConfigName(std::wstring_view value) { m_configName = value; }
         void update();
+        [[nodiscard]] Control* controlAtPoint(PointInForm);
+        [[nodiscard]] bool rightButtonDown() const { return m_rightButtonTarget != nullptr; }
         [[nodiscard]] Control* controlUnderPointer(); // hit-tests the current pointer position
         [[nodiscard]] PointInForm mousePos() const { return m_mousePos; }
         [[nodiscard]] PointInForm mouseDownPos() const { return m_mouseDownPos; }
@@ -412,6 +415,9 @@ namespace ClaFi
         void wnd_beforePaint() override;
         void wnd_paint(void* nativeContext, IntRect& dirtyRect, Graphics::Bitmap*&) override;
         HitTest wnd_hitTest(PointInForm) override;
+        bool wnd_rightButton(PointInForm, InputStamp, bool down) override;
+        void wnd_dragModifiersChanged() override;
+        void wnd_fileDrag(FileDragEvent&) override;
         void wnd_mouseMove(PointInForm) override;
         void wnd_ncMouseDown(PointInForm, InputStamp) override;
         bool wnd_systemMouseDown() override;
@@ -482,6 +488,7 @@ namespace ClaFi
         // What both of the above delegate to. They differ in nothing but how the owner form was
         // arrived at - through the control the popup stands on, or named outright.
         FormBase(AppContext&, WindowRole, FormControlBase&, FormBase* ownerForm, Control* popupTarget, FormPlacement);
+        [[nodiscard]] Control* dragOrigin() const;
         void initPlacement();
         // A setter moved what the placement reads. See Control-Foundation#formalignedevent
         void placementChanged();
@@ -696,6 +703,8 @@ namespace ClaFi
         // this is taken where the press arrives and read where a request needs it.
         InputStamp m_mouseDownStamp{};
         Control* m_downItem{};
+        Control* m_rightButtonTarget{};
+        bool m_rightDragged{};
         Control* m_middleButtonTarget{};
         InputStamp m_middleButtonStamp{};
         bool m_isKeyboardClick{};

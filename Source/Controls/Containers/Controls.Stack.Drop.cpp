@@ -16,37 +16,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    namespace
-    {
-        void drawDropAction(DrawIconEvent& event)
-        {
-            const Icons::RowIcons::Drawing drawing{ event };
-            Graphics::PixelPath destination;
-            if (event.tag() == DropZone::Inside)
-            {
-                destination.moveTo(4.0f, 4.5f);
-                destination.lineTo(4.0f, 1.5f);
-                destination.lineTo(12.5f, 1.5f);
-                destination.lineTo(12.5f, 12.5f);
-                destination.lineTo(4.0f, 12.5f);
-                destination.lineTo(4.0f, 9.5f);
-            }
-            else
-            {
-                Icons::RowIcons::addLine(destination, { 4.0f, 2.0f }, { 12.5f, 2.0f });
-                Icons::RowIcons::addLine(destination, { 4.0f, 12.0f }, { 12.5f, 12.0f });
-            }
-            drawing.stroke(destination, drawing.inks.body);
-
-            Graphics::PixelPath arrow;
-            Icons::RowIcons::addLine(arrow, { 0.75f, 7.0f }, { 9.0f, 7.0f });
-            arrow.moveTo(6.5f, 4.5f);
-            arrow.lineTo(9.0f, 7.0f);
-            arrow.lineTo(6.5f, 9.5f);
-            drawing.stroke(arrow, drawing.inks.accent);
-        }
-    }
-
     ItemsDropEvent::ItemsDropEvent(const std::span<Control* const> items, Control& target,
         const DropZone zone)
         :
@@ -201,7 +170,8 @@ namespace ClaFi::Controls
         if (m_zoneDrag->target)
         {
             event.text = Text{
-                InTextIcon{ Icons::RowIcons::Size, drawDropAction, Tag{ m_zoneDrag->zone } },
+                InTextIcon{ Icons::RowIcons::Size, m_zoneDrag->zone == DropZone::Inside
+                    ? Icons::RowIcons::drawMoveInto : Icons::RowIcons::drawInsert },
                 Space{ Icons::RowIcons::Gap }
             };
             if (m_zoneDrag->hint.empty())

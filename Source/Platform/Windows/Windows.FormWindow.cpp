@@ -42,6 +42,10 @@ namespace ClaFi
             parentForm ? static_cast<FormWindow&>(parentForm->wnd_window()).handle() : nullptr },
         m_form{ form }
     {
+        if (role == WindowRole::Menu && parentForm)
+        {
+            m_fileDropPopup = static_cast<FormWindow&>(parentForm->wnd_window()).handlingFileDrop();
+        }
         dwmEnableDarkMode();
         m_statedBounds = bounds();
         // **Made before any other window this one owns**, so it stands lowest among them: a tooltip
@@ -50,7 +54,10 @@ namespace ClaFi
             owner.appHandle(), WindowsManager::shadowClassName(), handle());
     }
 
-    FormWindow::~FormWindow() = default;
+    FormWindow::~FormWindow()
+    {
+        revokeFileDrops();
+    }
 
     double FormWindow::monitorRefreshRate(HMONITOR monitor)
     {
@@ -112,7 +119,23 @@ namespace ClaFi
             m_frameStale = false;
             reframe();
         }
+        if (m_fileDropPopup)
+        {
+            // Menus receive keyboard input through their owner. Only a drop asks for activation.
+            const HWND receiver = ::GetWindow(handle(), GW_OWNER);
+            if (receiver && ::GetForegroundWindow() != receiver)
+            {
+                ::SetForegroundWindow(receiver);
+            }
+            ::SetCursor(::LoadCursorW(nullptr, IDC_ARROW));
+        }
         Window::show();
+        if (m_fileDropPopup)
+        {
+            // Showing an owned menu can put it behind the drag source. Raise the menu alone.
+            ::SetWindowPos(handle(), HWND_TOPMOST, 0, 0, 0, 0,
+                SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE);
+        }
     }
 
     void FormWindow::update()
@@ -261,6 +284,7 @@ namespace ClaFi
             break;
 
         case WM_DESTROY:
+            revokeFileDrops();
             // PostQuitMessage is called from WindowsManager.windowDeleted();
             //if (&m_form == appContext().mainForm())
             //    ::PostQuitMessage(0);
@@ -429,8 +453,28 @@ namespace ClaFi
             break;
         }
 
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONDBLCLK:
+            m_rightCaptured = false;
+            if (m_form.wnd_rightButton(toSurface(msg.mousePos()).toFloat(), {}, true))
+            {
+                m_rightCaptured = true;
+                ::SetCapture(handle());
+                msg.handled = true;
+            }
+            break;
+
         case WM_RBUTTONUP:
             m_captionRightPressed = false;
+            if (std::exchange(m_rightCaptured, false))
+            {
+                if (::GetCapture() == handle())
+                {
+                    ::ReleaseCapture();
+                }
+                m_form.wnd_rightButton(toSurface(msg.mousePos()).toFloat(), {}, false);
+                msg.handled = true;
+            }
             break;
 
         // **A side button acts as it goes down**, and a second press inside the double-click time
@@ -655,6 +699,11 @@ namespace ClaFi
                 {}                                      // Input stamp
             );
             m_keyDownHandled = msg.handled;
+            if (!(msg.lParam & k_previousKeyDown)
+                && (msg.wParam == VK_SHIFT || msg.wParam == VK_CONTROL || msg.wParam == VK_MENU))
+            {
+                m_form.wnd_dragModifiersChanged();
+            }
             break;
         }
 
@@ -669,6 +718,10 @@ namespace ClaFi
         case WM_SYSKEYUP:
         case WM_KEYUP:
             m_form.wnd_keyUp();
+            if (msg.wParam == VK_SHIFT || msg.wParam == VK_CONTROL || msg.wParam == VK_MENU)
+            {
+                m_form.wnd_dragModifiersChanged();
+            }
             break;
 
         case WM_CHAR:

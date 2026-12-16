@@ -232,6 +232,24 @@ namespace ClaFi::Documents
         event.textBounds = textRegions(event).name;
     }
 
+    void DocumentTile::setCut(const bool cut)
+    {
+        if (m_cut != cut)
+        {
+            m_cut = cut;
+            invalidate();
+        }
+    }
+
+    void DocumentTile::paintOverlay(PaintEvent& event)
+    {
+        Base::paintOverlay(event);
+        if (m_cut)
+        {
+            event.canvas().fillRectangle(event.viewport(), event.surfaceRgb().withOpacity(0.52f));
+        }
+    }
+
     void DocumentTile::paintOwnText(PaintEvent& event)
     {
         Base::paintOwnText(event);
@@ -633,12 +651,33 @@ namespace ClaFi::Documents
             setCurrentItem(*tile);
     }
 
+    void DocumentsListBase::rememberSelection()
+    {
+        for (const Control* item : selection())
+        {
+            m_selectedNames.insert(static_cast<const DocumentTile&>(*item).fileName());
+        }
+    }
+
     void DocumentsListBase::finishRebuild(const std::wstring_view fileName)
     {
         m_readTimer.stop();
         m_reader.reset();
         applyLayout();
         setCurrentFileName(fileName);
+        if (m_selectedNames.size() > 1)
+        {
+            std::vector<Control*> selectedItems;
+            for (DocumentTile* tile : tiles())
+            {
+                if (m_selectedNames.contains(tile->fileName()))
+                {
+                    selectedItems.push_back(tile);
+                }
+            }
+            setSelection(selectedItems);
+        }
+        m_selectedNames.clear();
         emitEvent<DocumentsRebuiltEvent>(*this);
     }
 
@@ -986,6 +1025,10 @@ namespace ClaFi::Documents
     // and built again, and a document is the same document under the same name.
     void DocumentsList::rebuild()
     {
+        if (m_fileNameToSelect.empty())
+        {
+            rememberSelection();
+        }
         const std::wstring fileNameToStandOn = m_fileNameToSelect.empty()
             ? currentFileName()
             : m_fileNameToSelect;

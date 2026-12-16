@@ -49,6 +49,11 @@ namespace ClaFi::Transfer
         return Format::Of(StandardFormat::Text);
     }
 
+    Format FileList::format()
+    {
+        return Format::Of(StandardFormat::Files);
+    }
+
     Format Png::format()
     {
 #ifdef _WIN32

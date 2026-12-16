@@ -176,11 +176,8 @@ namespace ClaFi::Controls
 
     void MessageBoxBase::runDialog()
     {
-        // Under the control the question was raised from, so the answer appears where the user is
-        // looking. The target is tested rather than assumed: FormBase accepts a popup with no
-        // target at all, and a dialog raised over a control that went away while it was being
-        // filled is that.
-        if (const Control* owner = popupTarget())
+        // A question with no explicit placement opens under the control that raised it.
+        if (const Control* owner = popupTarget(); owner && placement() == FormPlacement::Default)
         {
             setDropdownClearance(1.0f);
             setPlacement(FormPlacement::BottomLeft, owner->boundsInForm());

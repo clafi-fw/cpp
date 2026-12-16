@@ -410,6 +410,7 @@ namespace ClaFi
         Default,
         ScreenRight,
         OverText,
+        Center,         // centered on the anchor
         BottomLeft,     // **under** the anchor, its **left** edge level with the anchor's
         Top,            // **above** the anchor, its **left** edge level with the anchor's
         Right,          // **beside** the anchor, off its **right** edge and level with its top

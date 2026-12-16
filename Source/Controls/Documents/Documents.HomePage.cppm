@@ -23,6 +23,7 @@ import ClaFi.Icons.PropertiesIcon;
 import ClaFi.StdActions;
 
 import ClaFi.Core.AppTheme_Elements;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Events;
@@ -42,6 +43,7 @@ namespace ClaFi::Documents
     // The commands over the folder's documents, worked over the tiles connected. See Documents
     export class DocumentsHomePageBase : public DocumentsBasePage
     {
+        friend class DocumentsBrowserBase;
     public:
         template<typename... Args>
         explicit DocumentsHomePageBase(const CreateParams&, Args&&...);
@@ -52,6 +54,12 @@ namespace ClaFi::Documents
         void rebuildStorageTiles(std::wstring_view selection);
     protected:
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
+        [[nodiscard]] bool draggingItems() const { return !m_drag.files.empty(); }
+        void nestedDrag(DragEvent&) override;
+        void nestedPressDown(PressDownEvent&) override;
+        void nestedPressUp(PressUpEvent&) override;
+        void nestedKeyDown(KeyDownEvent&) override;
+        void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         std::wstring pathToOpen() override;
         // Works the page over these tiles from here on. Called once, by the page that built them.
         void connectTiles(IDocumentTiles&);
@@ -89,6 +97,13 @@ namespace ClaFi::Documents
         void acceptTileEdit(DocumentTile&, AcceptEditEvent&);
         // The commands a tile offers, raised on the tile they are about.
         void showTileMenu(DocumentTile&, ContextPopupEvent&);
+        void resetDrag();
+        void handOffDrag();
+        void finishDrop();
+        void selectFiles(const FilePaths& paths);
+        [[nodiscard]] bool canMoveSelection() const;
+        void refreshCutItems();
+        [[nodiscard]] FilePaths selectedPaths(const DocumentTile* pressed = nullptr) const;
         void transferFiles(const FilePaths&, DocumentTransfer);
         // Runs Open on the tile the list stands on. The stamp is the press behind the gesture.
         void openDocument(Control& presenter, InputStamp);
@@ -117,6 +132,14 @@ namespace ClaFi::Documents
         // tiles may be rebuilt between the request and the tick that answers it.
         std::wstring m_fileNameToRename{};
         UiTimer m_renameTimer{};
+        ScopedEventConnection m_dragSourceGone{};
+        FileDragEvent m_drag{};
+        std::wstring m_dragSourceName{};
+        std::filesystem::path m_dropFolder{};
+        bool m_dragCancelled{};
+        InputStamp m_dragStamp{};
+        UiTimer m_handoffTimer{};
+        UiTimer m_dropTimer{};
 
         ToolbarMenuButton& m_newButton{ toolBar().add<ToolbarMenuButton>(
             k_buttonIconSize,
@@ -134,6 +157,15 @@ namespace ClaFi::Documents
         Divider& m_dividerAfterNew{ toolBar().add<Divider>(Padding{ 4.0f }) };
         // The words and the icon come from the action. Mouse only leaves the focus, and with it
         // what the action acts on, on the tiles.
+        SplitButton& m_cutButton{ toolBar().add<SplitButton>(
+            k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::cut, NavigationReach::No, MouseFocus::Keep
+        ) };
+        SplitButton& m_copyButton{ toolBar().add<SplitButton>(
+            k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::copy, NavigationReach::No, MouseFocus::Keep
+        ) };
+        Button& m_pasteButton{ toolBar().add<ToolButton>(
+            k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::paste, NavigationReach::No, MouseFocus::Keep
+        ) };
         Button& m_deleteButton{ toolBar().add<ToolButton>(
             k_buttonIconSize,
             ButtonViewMode::IconOnly,
@@ -174,6 +206,14 @@ namespace ClaFi::Documents
     public:
         // The list the page was built over, as its own type.
         [[nodiscard]] ListType& list() { return m_list; }
+    private:
+        class ListBox final : public ScrollBoxWith<ListType>
+        {
+        public:
+            using ScrollBoxWith<ListType>::ScrollBoxWith;
+        protected:
+            void nestedPressUp(PressUpEvent& event) override;
+        };
     private:
         // **The box is the page's, not the list's** - the list is the view alone. The window gives
         // the tiles the whole of its room, so what scrolls them stands here.
@@ -219,6 +259,21 @@ namespace ClaFi::Documents
             event.stopPropagation();
         });
         m_newFolderButton.setVisible(!m_storageTiles);
+        m_cutButton.setVisible(!m_storageTiles);
+        m_copyButton.setVisible(!m_storageTiles);
+        m_pasteButton.setVisible(!m_storageTiles);
+        m_cutButton.secondaryPart()->onAdjustTooltip([](AdjustTooltipEvent& event) {
+            event.text = Text{ L"Move the selection to a folder" };
+        });
+        m_copyButton.secondaryPart()->onAdjustTooltip([](AdjustTooltipEvent& event) {
+            event.text = Text{ L"Copy the selection to a folder" };
+        });
+        m_cutButton.onDropdown([this](DropdownEvent&) {
+            transferFiles(selectedPaths(), DocumentTransfer::Move);
+        });
+        m_copyButton.onDropdown([this](DropdownEvent&) {
+            transferFiles(selectedPaths(), DocumentTransfer::Copy);
+        });
         m_newFolderButton.onGetState([this](GetStateEvent& event) {
             event.state.enabled = !m_storageTiles && storageFolder().canWrite();
             event.stopPropagation();
@@ -228,6 +283,12 @@ namespace ClaFi::Documents
         });
         // Connected here rather than given to the timer as a construction property: MSVC rejects
         // a this-capturing lambda in a default member initializer.
+        m_handoffTimer.onTick([this](TimerEvent&) {
+            handOffDrag();
+        });
+        m_dropTimer.onTick([this](TimerEvent&) {
+            finishDrop();
+        });
         m_renameTimer.onTick([this](TimerEvent&) {
             renamePendingTile();
         });
@@ -258,7 +319,7 @@ namespace ClaFi::Documents
     DocumentsHomePage<ListType>::DocumentsHomePage(const CreateParams& params, Args&&... args)
         :
         DocumentsHomePageBase{ params, std::forward<Args>(args)... },
-        m_listBox{ createBody<ScrollBoxWith<ListType>>(
+        m_listBox{ createBody<ListBox>(
             HostProps{
                 ScrollBars::Vertical,
                 Elements::Page
@@ -269,7 +330,7 @@ namespace ClaFi::Documents
                 DocumentStorageView{ &storageFolder(), primaryStorage() },
                 StorageTilesView{ storageTiles() },
                 storageTiles() ? SelectionMode::None : SelectionMode::Multi,
-                DragMode::EasySelect,
+                storageTiles() ? DragMode::EasySelect : DragMode::LiveShuffle,
                 editHandler(),
                 menuHandler()
             }
@@ -287,5 +348,16 @@ namespace ClaFi::Documents
         });
         m_listBox.template createTopBar<DocumentListHeader>(m_list);
         connectTiles(m_list);
+    }
+
+    template<IsDocumentTiles ListType>
+    void DocumentsHomePage<ListType>::ListBox::nestedPressUp(PressUpEvent& event)
+    {
+        ScrollBox::nestedPressUp(event);
+        // Auto-scroll consumes the release at the edge. The page still needs the drop location.
+        if (this->template parentAs<DocumentsHomePage<ListType>>().draggingItems())
+        {
+            event.handled.propagationStopped = false;
+        }
     }
 }

@@ -357,11 +357,60 @@ the width and visibility.</p>
 folder. The browser creates a folder with an unused name and opens the name for editing.
 Renaming a folder updates open tabs and history entries under its address. Properties shows
 the folder path, access mode and modification time.</p>
-<p>To organize existing documents, select them and choose <strong>Copy to folder</strong>
-or <strong>Move to folder</strong> from the context menu. Choose a destination inside a
-writable storage. Close open documents before moving them. An existing file with the same
-name prevents the transfer. In <strong>Save As</strong>, choose the current writable folder,
-a writable storage, or <strong>Browse</strong> to select another folder in a writable storage.</p>
+<p>In <strong>Save As</strong>, choose the current writable folder, a writable storage, or
+<strong>Browse</strong> to select another folder in a writable storage.</p>
+
+<h3 id="transfers">Copying and moving</h3>
+<p>Select documents, folders, or both. A folder includes all its files and empty subfolders,
+including files the application does not display. A symbolic link, junction or unsupported file
+inside a folder prevents the transfer of that folder.</p>
+<ul>
+    <li>Press <strong>Ctrl+C</strong> to copy or <strong>Ctrl+X</strong> to cut. Open the destination
+    folder and press <strong>Ctrl+V</strong>. Cut items appear dimmed. Press <strong>Esc</strong>
+    to cancel a pending cut. The folder toolbar and context menu also offer <strong>Cut</strong>,
+    <strong>Copy</strong> and <strong>Paste</strong>.</li>
+    <li>Drag the selection onto a folder in the list or sidebar, a folder in the path bar, or a
+    folder tab. The destination lights up. Hold over a collapsed sidebar folder for half a second
+    to expand it. The preview shows the action icon and destination. An error icon alone means
+    the target cannot accept the drop. Drag from empty space to select a group of items.</li>
+    <li>With the left button, a drag moves items within a storage and copies them between
+    storages. Hold <strong>Ctrl</strong> to copy or <strong>Shift</strong> to move. The preview
+    follows changes to these keys even when the pointer stays still. The browser does not
+    create links with <strong>Alt</strong> or <strong>Ctrl+Shift</strong>.</li>
+    <li>Drag with the right button and release to choose <strong>Copy</strong>,
+    <strong>Move</strong> or <strong>Cancel</strong>. Each transfer command shows the name or
+    count of the dragged items and the destination folder name. The folder stays highlighted.
+    The menu lists the requested action first and omits unavailable actions.
+    Press <strong>Esc</strong> to cancel either drag.</li>
+    <li>Choose <strong>Copy to folder...</strong> or <strong>Move to folder...</strong>
+    from the context menu. On a wide toolbar, the arrows beside <strong>Copy</strong> and
+    <strong>Cut</strong> open the same folder picker. Select a destination in the storage tree.
+    Use <strong>New folder</strong>
+    to create and select a child of the selected folder.</li>
+</ul>
+<p>Drag out of the window to hand the selection to the desktop. Drag back to use the same
+folder targets. A selection that includes an open document, an open folder or a folder with
+open descendants is offered to other applications for copying only.</p>
+<p>Drag local files and folders from the desktop file manager onto a folder or into the open
+list. A drop from another application defaults to a copy when the source allows it. You can
+also paste local files from the file manager. Individual files must match the
+application's document type. Confirm a move requested by another application before the browser
+removes any originals. All destinations must be inside a writable storage. A read-only storage
+allows copying out. A folder containing a registered storage cannot be moved or replaced.</p>
+<p>Copying in the same folder produces a numbered name. Moving in the same folder leaves the
+item in place. Transfer confirmations and progress appear over the center of the receiving
+window. A conflict names the destination folder and the item. Choose <strong>Keep both</strong>
+to number the incoming item, <strong>Skip</strong> to leave both items in place, or
+<strong>Replace</strong> to overwrite the destination. <strong>Replacing a folder deletes
+its entire previous contents.</strong>
+Replace is available only for matching item types when the destination is writable and closed.
+<strong>Apply to all similar conflicts</strong> repeats the choice for the same kind of conflict.</p>
+<p>Copy uses the file on disk. A move updates open tabs, their history and the paths used by Save.
+The editor keeps its unsaved changes. If a folder is open through two overlapping storages, close
+the tabs under one of those addresses before moving it.</p>
+<p>Long transfers show progress. Cancel stops the remaining work and leaves completed items at
+the destination. Each cross-volume move finishes copying the item before removing the source.
+If removal fails, check both locations. The error message links to the affected path.</p>
 <p><strong>Deleting a folder permanently deletes all its contents</strong>, including files
 the application does not list. The browser asks for confirmation and blocks deletion while
 a tab is open in the folder or a descendant. A folder that contains a registered storage
@@ -529,6 +578,19 @@ and <code>deleteFile</code> for browser commands. These functions enforce a stor
 The checked overloads of <code>createFile</code>, <code>deleteFile</code>, and <code>saveDocument</code>
 also return the filesystem error to their caller. A storage policy can refuse an operation before
 the filesystem is called, leaving the code clear.</p>
+<p><code>DocumentsFolder::transferFile</code> transfers a direct document to another folder of
+the same document type. It requires an unused destination name. For a file or directory outside the
+browser, import <code>ClaFi.Core.System.FileTransfer</code>. Call
+<code>FileOperations::transfer(source, target, operation, replace, progress)</code> with absolute
+paths including the target name. The caller checks storage permissions and decides whether to
+replace an existing item. The operation runs on the calling thread. Set <code>progress.cancel</code>
+from another thread to request cancellation. Check <code>result.error</code> and
+<code>result.failedPath</code>. The <code>published</code> and <code>moved</code> fields distinguish
+a completed destination from a completed move.</p>
+<p>After moving a page to a different parent, a browser subclass can call
+<code>renamePageData(page, newName, newParent)</code>. Choose an unused name and a parent outside
+the page's subtree. The browser keeps the page object and rewrites tab and history addresses
+under its former path. Omit the parent for a rename within the same folder.</p>
 <p><code>readTextFile</code> reads UTF-8 with or without a byte order mark and folds CRLF line endings
 to LF. On Windows, pass <code>TextFileFallback::WindowsAnsi</code> to use the active ANSI code page
 when an unmarked file contains invalid UTF-8. For files known to use code page 1251, pass

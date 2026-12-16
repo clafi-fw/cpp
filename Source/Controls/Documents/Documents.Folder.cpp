@@ -3,6 +3,7 @@ module ClaFi.Documents.Folder;
 import ClaFi.Controls.InPlaceEdit;
 
 import ClaFi.Core.DomEngine;
+import ClaFi.Core.System.FileTransfer;
 import ClaFi.Core.System.DirWatch;
 import ClaFi.Core.TextEngine.Text;
 
@@ -183,19 +184,11 @@ namespace ClaFi::Documents
             }
             return false;
         }
-        if (transfer == DocumentTransfer::Copy)
-        {
-            return std::filesystem::copy_file(file, target, error);
-        }
-        // On some platforms rename replaces an existing file.
-        if (std::filesystem::exists(target, error))
-        {
-            error = std::make_error_code(std::errc::file_exists);
-        }
-        if (!error)
-        {
-            std::filesystem::rename(file, target, error);
-        }
+        FileOperations::Progress progress;
+        const FileOperations::Result result = FileOperations::transfer(file, target,
+            transfer == DocumentTransfer::Move ? FileOperations::Operation::Move : FileOperations::Operation::Copy,
+            false, progress);
+        error = result.error;
         return !error;
     }
 

@@ -11,6 +11,7 @@ export import ClaFi.Platform.Wayland.Keyboard;
 import ClaFi.Platform.Linux.Appearance;
 import ClaFi.Platform.Linux.Diagnostic;
 
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -26,6 +27,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // **Every position here is in surface coordinates** - the space the display server states,
         // which is not the space anything is drawn in. Whoever implements this converts, and
         // nothing above the platform layer sees this space at all.
+        virtual void onFileDrag(IntPoint, FileDragEvent&) {}
         virtual void onPointerMoved(IntPoint surfacePoint) = 0;
         // `time` is the server's own clock in milliseconds. It is what a run of clicks is counted
         // against, no display server counting them for a client. It is **not** the InputStamp
@@ -33,9 +35,8 @@ namespace ClaFi::PlatformImplementation::Wayland
         // the two are different numbers with different rules.
         virtual void onPointerButton(IntPoint surfacePoint, std::uint32_t time, InputStamp,
             bool down) = 0;
-        // A press asking for a menu about whatever is under the pointer. Separate from a button
-        // because it is answered on the press and no release is ever matched to it.
-        virtual void onPointerContextMenu(IntPoint surfacePoint, InputStamp) = 0;
+        virtual void onPointerRightButton(IntPoint surfacePoint, InputStamp, bool down) = 0;
+        virtual void onDragModifiersChanged() {}
         virtual void onPointerMiddleButton(IntPoint surfacePoint, InputStamp, bool down) = 0;
         // A side button pressed. Answered on the press, as the menu is.
         virtual void onPointerSideButton(IntPoint surfacePoint, SideButton, InputStamp) = 0;
@@ -115,6 +116,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // Transfer::Clipboard - but the device and its listener live here, because a listener has
         // to be on the device before the first selection event arrives and nothing above this
         // layer exists that early.
+        void beginFileDrag(wl_surface*, const FileDragEvent&, InputStamp);
         [[nodiscard]] wl_data_device* dataDevice() const { return m_dataDevice; }
         [[nodiscard]] wl_data_device_manager* dataDeviceManager() const { return m_dataDeviceManager; }
         // **The selection as the compositor states it**: the offer object, and the MIME names it
@@ -269,6 +271,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         {
             SelectionOffer offer{};
             std::vector<std::string> mimeTypes;
+            std::uint32_t actions{ WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY };
         };
         struct OutputEntry
         {
@@ -356,9 +359,11 @@ namespace ClaFi::PlatformImplementation::Wayland
         static void onDataOfferMimeType(void* data, wl_data_offer*, const char* mimeType);
         static void onDataOffered(void* data, wl_data_device*, wl_data_offer*);
         static void onSelection(void* data, wl_data_device*, wl_data_offer*);
-        // **A drag from another client**, refused. Taking no drags is said by accepting no MIME
-        // type on the enter, which is what stops a drop from ever being delivered; the offer is
-        // kept only so that it can be destroyed on the leave.
+        void visitDrag(IntPoint);
+        static void onDragActions(void*, wl_data_offer*, std::uint32_t);
+        static void onDragAction(void*, wl_data_offer*, std::uint32_t);
+        static void onDragSend(void*, wl_data_source*, const char*, std::int32_t);
+        static void onDragEnd(void*, wl_data_source*);
         static void onDragEnter(void* data, wl_data_device*, std::uint32_t serial, wl_surface*,
             wl_fixed_t x, wl_fixed_t y, wl_data_offer*);
         static void onDragLeave(void* data, wl_data_device*);
@@ -434,9 +439,16 @@ namespace ClaFi::PlatformImplementation::Wayland
         SelectionOffer m_selectionOffer{};
         std::vector<std::string> m_selectionMimeTypes;
         SelectionHandler m_selectionHandler{};
-        // A drag currently over one of this client's surfaces. Refused on arrival and destroyed
-        // on the leave.
-        wl_data_offer* m_dragOffer{ nullptr };
+        wl_data_source* m_dragSource{};
+        std::vector<std::filesystem::path> m_dragFiles{};
+        bool m_askSource{};
+        bool m_askOffered{};
+        wl_data_offer* m_dragOffer{};
+        INativeEventSink* m_dragSink{};
+        FileDragEvent m_drag{};
+        IntPoint m_dragPoint{};
+        std::uint32_t m_dragSerial{};
+        std::uint32_t m_dragAction{};
         // **Which window the pointer is over**, and where in it. A motion event names neither: it
         // carries a position and nothing else, because the surface it belongs to was settled by
         // the enter that came before it and does not change until a leave.
@@ -546,11 +558,8 @@ namespace ClaFi::PlatformImplementation::Wayland
         constexpr std::uint32_t FractionalScaleManager = 1;
         constexpr std::uint32_t AlphaModifier = 1;
         constexpr std::uint32_t IdleInhibitManager = 1;
-        // 1 carries the whole of the selection: a source naming its MIME types, an offer listing
-        // them, and set_selection against an input serial. 3 adds the drag-and-drop actions, whose
-        // events would arrive on listener slots this layer does not fill, so it is not asked for
-        // until something negotiates them.
-        constexpr std::uint32_t DataDeviceManager = 1;
+        // Version 3 negotiates the drag action and reports when the destination has finished.
+        constexpr std::uint32_t DataDeviceManager = 3;
         // 1 is the whole protocol as it stands: a device announcing the selection and the primary
         // selection, and an offer to read either from.
         constexpr std::uint32_t DataControlManager = 1;
@@ -606,6 +615,10 @@ namespace ClaFi::PlatformImplementation::Wayland
         // **Every offer before the device they arrived on**, and the device before the manager that
         // made it, for the reason every destroy in this layer states: a child outliving its
         // parent is a protocol error.
+        if (m_dragSource)
+        {
+            ::wl_data_source_destroy(m_dragSource);
+        }
         if (m_dragOffer)
             ::wl_data_offer_destroy(m_dragOffer);
         destroyOffer(m_selectionOffer);
@@ -905,6 +918,10 @@ namespace ClaFi::PlatformImplementation::Wayland
         // arrive for a surface the client destroyed itself, so a stale focus here would send the
         // next motion or the next key to freed memory - and a repeat in flight is for a key the
         // destroyed window was holding.
+        if (m_dragSink == &sink)
+        {
+            m_dragSink = nullptr;
+        }
         if (m_pointerFocus == &sink)
             m_pointerFocus = nullptr;
         if (m_keyboardFocus == &sink)
@@ -1532,10 +1549,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             break;
 
         case BTN_RIGHT:
-            // A right press is a context menu and nothing else here: the framework asks for the
-            // menu on the press rather than counting a release it would have to match up.
-            if (down)
-                manager.m_pointerFocus->onPointerContextMenu(manager.m_pointerPos, { serial });
+            manager.m_pointerFocus->onPointerRightButton(manager.m_pointerPos, { serial }, down);
             break;
 
         case BTN_MIDDLE:
@@ -1670,6 +1684,14 @@ namespace ClaFi::PlatformImplementation::Wayland
     {
         DisplayManager& manager = *static_cast<DisplayManager*>(data);
         manager.m_keyboard.setModifiers(depressed, latched, locked, group);
+        if (manager.m_dragOffer)
+        {
+            manager.visitDrag(manager.m_dragPoint);
+        }
+        else if (manager.m_pointerFocus)
+        {
+            manager.m_pointerFocus->onDragModifiersChanged();
+        }
     }
 
     void DisplayManager::onKeyboardRepeatInfo(void* data, wl_keyboard*, std::int32_t rate,
@@ -1751,7 +1773,9 @@ namespace ClaFi::PlatformImplementation::Wayland
         DisplayManager& manager = *static_cast<DisplayManager*>(data);
 
         static const wl_data_offer_listener k_dataOfferListener = {
-            .offer = &DisplayManager::onDataOfferMimeType
+            .offer = &DisplayManager::onDataOfferMimeType,
+            .source_actions = &DisplayManager::onDragActions,
+            .action = &DisplayManager::onDragAction
         };
         ::wl_data_offer_add_listener(offer, &k_dataOfferListener, data);
         manager.m_pendingOffers.push_back({ .offer = { .seat = offer }, .mimeTypes = {} });
@@ -1761,9 +1785,7 @@ namespace ClaFi::PlatformImplementation::Wayland
     // offer goes with it: an offer is valid only until it is replaced, and keeping one would be
     // reading a selection that no longer exists.
     //
-    // Every other pending offer is dropped here too. One that was never claimed has nothing left
-    // to claim it while no drag is accepted, and a client is what destroys the offers it does not
-    // use. A drag this client took would have to be held back from this sweep.
+    // A drag has already claimed its offer on enter, before the clipboard can sweep unused offers.
     void DisplayManager::onSelection(void* data, wl_data_device*, wl_data_offer* offer)
     {
         DisplayManager& manager = *static_cast<DisplayManager*>(data);
@@ -1802,41 +1824,6 @@ namespace ClaFi::PlatformImplementation::Wayland
         // and what it holds now is what the lines above have just finished writing down.
         if (manager.m_selectionHandler)
             manager.m_selectionHandler();
-    }
-
-    void DisplayManager::onDragEnter(void* data, wl_data_device*, std::uint32_t serial, wl_surface*,
-        wl_fixed_t, wl_fixed_t, wl_data_offer* offer)
-    {
-        DisplayManager& manager = *static_cast<DisplayManager*>(data);
-        if (!offer)
-            return;
-
-        // **No MIME type accepted**, which is how the protocol spells a refusal. The source is told
-        // the drag cannot be dropped here, and no drop event follows.
-        ::wl_data_offer_accept(offer, serial, nullptr);
-        manager.m_dragOffer = offer;
-        std::erase_if(manager.m_pendingOffers, [offer](const PendingOffer& pending){
-            return pending.offer.seat == offer;
-        });
-    }
-
-    void DisplayManager::onDragLeave(void* data, wl_data_device*)
-    {
-        DisplayManager& manager = *static_cast<DisplayManager*>(data);
-        if (manager.m_dragOffer)
-            ::wl_data_offer_destroy(manager.m_dragOffer);
-
-        manager.m_dragOffer = nullptr;
-    }
-
-    void DisplayManager::onDragMotion(void*, wl_data_device*, std::uint32_t, wl_fixed_t, wl_fixed_t)
-    {
-    }
-
-    // Unreachable while the enter accepts no MIME type, and defined because a listener slot left
-    // null is a crash rather than a refusal.
-    void DisplayManager::onDragDrop(void*, wl_data_device*)
-    {
     }
 
     // **The same shape as onDataOffered on a device that carries no drag.** What the offer is for

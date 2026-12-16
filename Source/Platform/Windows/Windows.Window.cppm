@@ -814,6 +814,10 @@ namespace ClaFi::PlatformImplementation::Windows
             result = screenArea.centerRect(placement.size.x, placement.size.y);
             break;
 
+        case FormPlacement::Center:
+            result = anchor.centerRect(placement.size.x, placement.size.y);
+            break;
+
         case FormPlacement::ScreenRight:
             // The width is the window's own; the height and the right edge are the room's.
             result = {

@@ -27,6 +27,7 @@ import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.Core.System.Url;
 
 import ClaFi.StdLib;
@@ -1167,9 +1168,22 @@ namespace ClaFi::Browser
         renamePageData(pageData, newName);
     }
 
-    void BrowserControl::renamePageData(PageData& pageData, const std::wstring_view newName)
+    void BrowserControl::renamePageData(PageData& pageData, const std::wstring_view newName,
+        PageData* newParent)
     {
         const std::wstring oldPath = pageData.path();
+        if (newParent && newParent != pageData.parent)
+        {
+            if (!pageData.parent || isPageUnder(*newParent, pageData) || newParent->findSubItem(newName))
+            {
+                noReach("Invalid page destination");
+            }
+            PageDataList& siblings = pageData.parent->items;
+            const auto item = std::ranges::find(siblings, &pageData, &PageDataPtr::get);
+            newParent->items.push_back(std::move(*item));
+            siblings.erase(item);
+            pageData.parent = newParent;
+        }
         pageData.rename(newName);
         // The title went with the name, and this is where a title is worked out - the same hook
         // that gave the page its first one.

@@ -152,7 +152,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // reason: overriding one of these would be overriding the conversion.
         void onPointerMoved(IntPoint surfacePoint) final;
         void onPointerButton(IntPoint surfacePoint, std::uint32_t time, InputStamp, bool down) final;
-        void onPointerContextMenu(IntPoint surfacePoint, InputStamp) final;
+        void onPointerRightButton(IntPoint surfacePoint, InputStamp, bool down) final;
         void onPointerMiddleButton(IntPoint surfacePoint, InputStamp, bool down) final;
         void onPointerSideButton(IntPoint surfacePoint, SideButton, InputStamp) final;
         void onPointerWheel(IntPoint surfacePoint, float delta, bool horizontal) final;
@@ -188,7 +188,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // above are the boundary.
         virtual void pointerMoved(IntPoint) {}
         virtual void pointerButton(IntPoint, std::uint32_t time, InputStamp, bool down) {}
-        virtual void pointerContextMenu(IntPoint, InputStamp) {}
+        virtual void pointerRightButton(IntPoint, InputStamp, bool) {}
         virtual void pointerMiddleButton(IntPoint, InputStamp, bool) {}
         virtual void pointerSideButton(IntPoint, SideButton, InputStamp) {}
         virtual void pointerWheel(IntPoint, float delta, bool horizontal) {}
@@ -1396,9 +1396,9 @@ namespace ClaFi::PlatformImplementation::Wayland
         pointerButton(toBufferPoint(surfacePoint), time, stamp, down);
     }
 
-    void Window::onPointerContextMenu(IntPoint surfacePoint, InputStamp stamp)
+    void Window::onPointerRightButton(IntPoint surfacePoint, InputStamp stamp, const bool down)
     {
-        pointerContextMenu(toBufferPoint(surfacePoint), stamp);
+        pointerRightButton(toBufferPoint(surfacePoint), stamp, down);
     }
 
     void Window::onPointerMiddleButton(IntPoint surfacePoint, InputStamp stamp, const bool down)
@@ -1962,6 +1962,14 @@ namespace ClaFi::PlatformImplementation::Wayland
 
         switch (placement.placement)
         {
+        case FormPlacement::Center:
+            ::xdg_positioner_set_anchor(positioner, XDG_POSITIONER_ANCHOR_NONE);
+            ::xdg_positioner_set_gravity(positioner, XDG_POSITIONER_GRAVITY_NONE);
+            ::xdg_positioner_set_constraint_adjustment(positioner,
+                XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X
+                | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y);
+            break;
+
         case FormPlacement::DragPreview:
             // The image may extend outside its owner. Anchor to the owner and offset to the image.
             ::xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);

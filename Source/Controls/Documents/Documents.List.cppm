@@ -128,6 +128,7 @@ namespace ClaFi::Documents
         [[nodiscard]] bool isSubfolder() const { return m_data.subfolder; }
         [[nodiscard]] std::wstring fileName() const;
         [[nodiscard]] std::wstring stem() const;
+        void setCut(bool cut);
     protected:
         [[nodiscard]] EditorMode editorMode() const override;
         void drawIcon(DrawIconEvent&) override;
@@ -136,7 +137,9 @@ namespace ClaFi::Documents
         ScaledSize contentAroundText(AlignEvent&, ScaledSize text) const override;
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
         void adjustText(AdjustTextEvent&) const override;
+        [[nodiscard]] bool acceptsRightDrag() const override { return !storage(); }
         void adjustTextRect(AdjustTextRectEvent&) const override;
+        void paintOverlay(PaintEvent&) override;
         void paintOwnText(PaintEvent&) override;
         void mouseMove(MouseMoveEvent&) override;
         [[nodiscard]] bool overTextAnswer(OverTextAnswer&) override;
@@ -158,6 +161,7 @@ namespace ClaFi::Documents
         void drawFields(PaintEvent&, const TextRegions&, bool header) const;
     private:
         const DocumentTileData m_data;
+        bool m_cut{};
         const DocumentItemLayout* m_layout{};
         std::unique_ptr<DocumentMetadata> m_metadata{};
         DocumentsListBase* m_list{};
@@ -293,6 +297,7 @@ namespace ClaFi::Documents
     protected:
         template<typename... Args>
         explicit DocumentsListBase(const CreateParams&, Args&&...);
+        void rememberSelection();
         void finishRebuild(std::wstring_view fileName);
         [[nodiscard]] virtual StackPanelBase& itemPanel() { return *this; }
     private:
@@ -325,6 +330,7 @@ namespace ClaFi::Documents
         bool m_changingMode{};
         bool m_trackingPosition{};
         ScopedEventConnection m_aligned{};
+        std::set<std::wstring> m_selectedNames{};
         std::wstring m_anchorName{};
         float m_anchorOffset{};
     };

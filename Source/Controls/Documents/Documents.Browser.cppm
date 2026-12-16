@@ -91,6 +91,7 @@ namespace ClaFi::Documents
         void removeStorage(Control& owner, DocumentsFolder& storage);
         void showDocumentProperties(Control& owner, DocumentPropertiesTarget target);
     protected:
+        void paintOverlay(PaintEvent&) override;
         void pathChanged(const PageData*) override;
         void nestedKeyDown(KeyDownEvent&) override;
         virtual DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent);
@@ -132,6 +133,28 @@ namespace ClaFi::Documents
         };
         using StorageEntries = std::vector<StorageEntry>;
     private:
+        void setDropTarget(Control*);
+        void fileDrag(FileDragEvent&);
+        [[nodiscard]] bool openAt(const std::filesystem::path&) const;
+        [[nodiscard]] bool canMoveFrom(const std::filesystem::path&) const;
+        [[nodiscard]] std::filesystem::path dropFolder(Control* hit, FileDragEvent&, bool desktop);
+        [[nodiscard]] bool canDropMove(const FileDragEvent&, const std::filesystem::path&) const;
+        [[nodiscard]] const DocumentsFolder* storageForPath(const std::filesystem::path&) const;
+        [[nodiscard]] static std::wstring dragSourceName(const FilePaths&);
+        [[nodiscard]] std::wstring dropTargetName(const std::filesystem::path&) const;
+        void finishDrop(FileDragEvent&, const std::filesystem::path&);
+        void setFileClipboard(FilePaths paths, bool cut, InputStamp);
+        void refreshCutItems();
+        [[nodiscard]] bool confirmExternalMove(Control& owner, const FilePaths&, const std::filesystem::path&);
+        void pasteFiles(Control& owner, const std::filesystem::path& directory, InputStamp);
+        [[nodiscard]] PageData* folderPage(const DocumentsFolder&);
+        [[nodiscard]] std::filesystem::path chooseDestination(Control& owner,
+            DocumentsFolder& from, DocumentTransfer);
+        [[nodiscard]] FilePaths transferItems(Control& owner, const FilePaths& sources,
+            const std::filesystem::path& directory, DocumentTransfer);
+        void followMove(const std::filesystem::path& source, const std::filesystem::path& target,
+            DocumentsFolder& destination, PageData& sourcePage, PageData& parent);
+        void selectTransferred(DocumentsFolder& destination, const FilePaths& targets);
         void createExplorer(Dom::Section& config);
         void editAddress();
         void closeAddress();
@@ -168,10 +191,18 @@ namespace ClaFi::Documents
         std::unique_ptr<DocumentsFolder> m_missingStorage{};
         StorageTiles m_storageTiles{};
         std::wstring m_storageToSelect{};
+        Control* m_dropTarget{};
+        ScopedEventConnection m_targetGone{};
+        ScopedEventConnection m_fileDrag{};
+        UiTimer m_expandTimer{};
         UiTimer m_storageRefresh{};
         FolderTree* m_tree{};
         PromptBox* m_address{};
         ScopedEventConnection m_focusChanged{};
+        ScopedEventConnection m_clipboardChanged{};
+        FilePaths m_transferSelection{};
+        FilePaths m_cutFiles{};
+        std::uint64_t m_cutGeneration{};
     };
 
     export template<IsDocumentsHomePage HomePageType, IsDocumentPage DocumentPageType>

@@ -123,6 +123,10 @@ namespace ClaFi
 
     void ThemesList::rebuild()
     {
+        if (m_fileNameToSelect.empty())
+        {
+            rememberSelection();
+        }
         const std::wstring fileNameToStandOn = m_fileNameToSelect.empty()
             ? currentFileName()
             : m_fileNameToSelect;

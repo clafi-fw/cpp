@@ -21,6 +21,8 @@ namespace ClaFi::PlatformImplementation::Windows
         FormWindow(WindowsManager& owner, IForm&, WindowRole, IForm* parentForm);
         ~FormWindow() override;
     public:
+        void enableFileDrops() override;
+        void beginFileDrag(const FileDragEvent&, InputStamp) override;
         void show() override;
         void update() override;
         void setFrame(const WindowFrame&) override;
@@ -38,6 +40,9 @@ namespace ClaFi::PlatformImplementation::Windows
         virtual void focusChanged() override;
         void fullscreenChanged(const IntRect& nextBounds) override;
     private:
+        class FileDropTarget;
+        [[nodiscard]] bool handlingFileDrop() const;
+        void revokeFileDrops();
         static bool isSystemHitTest(WPARAM);
         static bool isFrameHitTest(WPARAM);
         void dwmEnableDarkMode();
@@ -81,6 +86,9 @@ namespace ClaFi::PlatformImplementation::Windows
         // see invalidateRect.
         static constexpr UINT k_paintMessage = WM_APP + 1;
         IForm& m_form;
+        FileDropTarget* m_fileTarget{};
+        bool m_fileDropPopup{};
+        bool m_rightCaptured{};
         bool m_lockDpiChange{ false };
         // Where and when the run's second press landed. A third press counts only while it is
         // inside the system's double click time and drag box measured from that point, which are

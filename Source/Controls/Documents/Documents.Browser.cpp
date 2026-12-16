@@ -24,9 +24,11 @@ import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.Expander;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
+import ClaFi.Controls.Menu;
 import ClaFi.Controls.MessageDialog;
 import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
+import ClaFi.Controls.PromptDialog;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
@@ -35,9 +37,11 @@ import ClaFi.Controls.TabStrip;
 import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Tree;
 
+import ClaFi.Icons.CopyIcon;
 import ClaFi.Icons.HomeIcon;
 import ClaFi.Icons.RefreshIcon;
 import ClaFi.Icons.RenameIcon;
+import ClaFi.Icons.RowIcons;
 
 import ClaFi.StdActions;
 
@@ -53,7 +57,12 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
+import ClaFi.Core.Transfer.Clipboard;
+import ClaFi.Core.Transfer.Formats;
+import ClaFi.Core.Transfer.Offer;
+import ClaFi.Core.Transfer.Source;
 import ClaFi.Core.System.Events;
+import ClaFi.Core.System.FileTransfer;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.Timer;
@@ -175,11 +184,14 @@ namespace ClaFi::Documents
         class PropertiesDialog : public PropertiesForm
         {
         public:
+            using PropertiesForm::setUserResizable;
+        public:
             PropertiesDialog(Control& owner, std::wstring_view title, const wchar_t* action,
                 bool closeOnly = false);
         public:
             [[nodiscard]] Panel& fields() { return m_fields; }
             [[nodiscard]] Button& acceptButton() { return m_acceptButton; }
+            [[nodiscard]] StackPanel& answers() { return m_answers; }
         private:
             Panel& m_fields;
             StackPanel& m_answers;
@@ -583,6 +595,113 @@ namespace ClaFi::Documents
             m_delete->invalidateState();
         }
 
+        using Path = std::filesystem::path;
+
+        enum class Conflict
+        {
+            Cancel,
+            Skip,
+            KeepBoth,
+            Replace
+        };
+
+        [[nodiscard]] Conflict resolveConflict(Control& owner, Text message, const bool directory,
+            const bool canReplace, bool& applyToAll)
+        {
+            PropertiesDialog dialog{ owner, directory ? L"Folder already exists" : L"File already exists",
+                L"Keep both" };
+            dialog.setPlacement(FormPlacement::Center, owner.form().geometry());
+            if (canReplace && directory)
+            {
+                message << k_endLine << L"Replace deletes the entire destination folder, including hidden files.";
+            }
+            if (!canReplace)
+            {
+                message << k_endLine << L"This item cannot be replaced.";
+            }
+            dialog.fields().createBody<LabelWithTextLayout>(std::move(message),
+                MaxSize{ 420.0f, k_maxFloat }, WordWrap::Yes);
+            CheckBox& apply = dialog.fields().createBottomBar<CheckBox>(L"Apply to all similar conflicts");
+            apply.onGetState([&applyToAll](GetStateEvent& event) {
+                event.state.selected = applyToAll;
+                event.stopPropagation();
+            });
+            apply.onClick([&apply, &applyToAll](ClickEvent&) {
+                applyToAll = !applyToAll;
+                apply.invalidateState();
+            });
+            Conflict answer = Conflict::Cancel;
+            const auto connect = [&answer](Button& button, const Conflict choice) {
+                button.onClick([&answer, choice](ClickEvent& event) {
+                    answer = choice;
+                    event.closeForm();
+                });
+            };
+            connect(dialog.acceptButton(), Conflict::KeepBoth);
+            connect(dialog.answers().add<Button>(L"Skip", HorizontalTextAnchor::Center), Conflict::Skip);
+            if (canReplace)
+            {
+                connect(dialog.answers().add<Button>(L"Replace", HorizontalTextAnchor::Center), Conflict::Replace);
+            }
+            dialog.execute();
+            return answer;
+        }
+
+        struct TransferItem
+        {
+            Path source;
+            Path target;
+            bool replace{};
+            PageData* page{};
+            FileOperations::Result result{};
+        };
+
+        using TransferItems = std::vector<TransferItem>;
+
+        void runTransfer(Control& owner, TransferItems& items, const bool move)
+        {
+            FileOperations::Progress progress;
+            std::atomic_size_t index{};
+            const auto operation = move ? FileOperations::Operation::Move : FileOperations::Operation::Copy;
+            std::future<void> work = std::async(std::launch::async, [&]() {
+                for (TransferItem& item : items)
+                {
+                    if (progress.cancel)
+                    {
+                        break;
+                    }
+                    item.result = FileOperations::transfer(item.source, item.target, operation, item.replace, progress);
+                    ++index;
+                }
+            });
+            if (work.wait_for(std::chrono::milliseconds{ 120 }) != std::future_status::ready)
+            {
+                PropertiesDialog dialog{ owner, move ? L"Moving items" : L"Copying items", L"Cancel" };
+                dialog.setPlacement(FormPlacement::Center, owner.form().geometry());
+                Label& label = dialog.fields().createBody<Label>(MinSize{ 320.0f, 0.0f });
+                dialog.acceptButton().onClick([&dialog](ClickEvent&) {
+                    dialog.close();
+                });
+                UiTimer timer;
+                timer.onTick([&](TimerEvent&) {
+                    if (work.wait_for(std::chrono::seconds{ 0 }) == std::future_status::ready)
+                    {
+                        dialog.close();
+                        return;
+                    }
+                    label.text().clear();
+                    label.text() << std::format(L"{} of {} items completed, {} files copied, {} KiB",
+                        index.load(), items.size(), progress.files.load(), progress.bytes.load() / 1024);
+                    label.invalidateFormAlign();
+                    timer.start(MilliSeconds{ 90u });
+                });
+                timer.start(MilliSeconds{ 0u });
+                dialog.execute();
+                progress.cancel = true;
+            }
+            work.get();
+        }
+
         class FolderSidebar final : public ScrollBox
         {
         public:
@@ -609,6 +728,7 @@ namespace ClaFi::Documents
         public:
             using DocumentsFolder::relocate;
             using DocumentsFolder::stopWatching;
+            using DocumentsFolder::directoryUnchanged;
         public:
             BrowserStorage(DocumentsFolder& source, const std::filesystem::path&, bool readOnly);
         public:
@@ -680,8 +800,7 @@ namespace ClaFi::Documents
 
         [[nodiscard]] bool atOrBelow(const std::filesystem::path& path, const std::filesystem::path& ancestor)
         {
-            return !ancestor.empty()
-                && std::mismatch(ancestor.begin(), ancestor.end(), path.begin(), path.end()).first == ancestor.end();
+            return FileOperations::containsPath(ancestor, path);
         }
 
         [[nodiscard]] bool isStorageId(std::wstring_view id)
@@ -742,32 +861,45 @@ namespace ClaFi::Documents
     class DocumentsBrowserBase::FolderTree final : public TreeView, public DocumentsFolder::IListener
     {
     public:
-        FolderTree(const CreateParams&, DocumentsBrowserBase&);
+        using PickFolder = std::function<void(const std::wstring&)>;
+    public:
+        FolderTree(const CreateParams&, DocumentsBrowserBase&, PickFolder pick = {});
         ~FolderTree() override;
     public:
         void follow(const PageData*);
         void rebuild();
         void disconnect();
+        [[nodiscard]] std::wstring rowPath(Control* hit, Control*& row) const;
+        void expand(Control* row);
     private:
         void documentsFolderChanged() override;
         void addBranch(TreeNode* parent, const std::wstring& path, std::wstring_view caption,
             const std::filesystem::path& directory);
         [[nodiscard]] const FilePaths& watch(const std::wstring& path);
         void populate(TreeNode&, const std::wstring& path);
-        void connectRow(Control&, const std::wstring& path);
+        void connectRow(Control&, const std::wstring& path, TreeNode* branch = nullptr);
     private:
         DocumentsBrowserBase& m_browser;
+        PickFolder m_pick{};
         std::wstring m_target{};
         std::set<std::wstring> m_expanded{};
+        struct Row
+        {
+            std::wstring path;
+            TreeNode* branch{};
+        };
+        std::map<Control*, Row> m_rows{};
         std::map<DocumentsFolder*, FilePaths> m_watched{};
         bool m_collapsed{};
         UiTimer m_refresh{};
     };
 
-    DocumentsBrowserBase::FolderTree::FolderTree(const CreateParams& params, DocumentsBrowserBase& browser)
+    DocumentsBrowserBase::FolderTree::FolderTree(const CreateParams& params, DocumentsBrowserBase& browser,
+        PickFolder pick)
         :
         TreeView{ params, Padding{ 4.0f }, VerticalAlign::Top },
-        m_browser{ browser }
+        m_browser{ browser },
+        m_pick{ std::move(pick) }
     {
         m_refresh.onTick([this](TimerEvent&) {
             // Saving a document also raises a directory notification. Keep the tree and its
@@ -808,6 +940,7 @@ namespace ClaFi::Documents
         m_refresh.stop();
         m_collapsed = false;
         disconnect();
+        m_rows.clear();
         setCurrentItem(nullptr);
         clearControls();
         if (parent()->visible())
@@ -816,6 +949,10 @@ namespace ClaFi::Documents
             connectRow(home, {});
             for (const StorageTile& storage : m_browser.m_storageTiles)
             {
+                if (m_pick && !storage.folder->canWrite())
+                {
+                    continue;
+                }
                 addBranch(nullptr, pagePathOfDocument(storage.id), storage.folder->name(),
                     storage.folder->directory());
             }
@@ -830,6 +967,28 @@ namespace ClaFi::Documents
                     static_cast<BrowserStorage&>(*folder).stopWatching();
                 }
             }
+        }
+    }
+
+    std::wstring DocumentsBrowserBase::FolderTree::rowPath(Control* hit, Control*& row) const
+    {
+        for (Control* part = hit; part && part != this; part = part->parent())
+        {
+            if (const auto found = m_rows.find(part); found != m_rows.end())
+            {
+                row = part;
+                return found->second.path;
+            }
+        }
+        return {};
+    }
+
+    void DocumentsBrowserBase::FolderTree::expand(Control* row)
+    {
+        const auto found = m_rows.find(row);
+        if (found != m_rows.end() && found->second.branch)
+        {
+            found->second.branch->header().setExpanded(true);
         }
     }
 
@@ -896,7 +1055,7 @@ namespace ClaFi::Documents
             }
         });
         branch.header().setExpanded(m_expanded.contains(path));
-        connectRow(branch.header(), path);
+        connectRow(branch.header(), path, &branch);
     }
 
     const FilePaths& DocumentsBrowserBase::FolderTree::watch(const std::wstring& path)
@@ -925,11 +1084,19 @@ namespace ClaFi::Documents
         }
     }
 
-    void DocumentsBrowserBase::FolderTree::connectRow(Control& row, const std::wstring& path)
+    void DocumentsBrowserBase::FolderTree::connectRow(Control& row, const std::wstring& path,
+        TreeNode* branch)
     {
+        m_rows.emplace(&row, Row{ path, branch });
         const std::size_t depth = std::ranges::count(path, L'/');
         row.setTag(Tag{ depth ? depth - 1 : 0 });
         row.onClick([this, path](ClickEvent& event) {
+            if (m_pick)
+            {
+                m_target = path;
+                m_pick(path);
+                return;
+            }
             if (event.modifiers.ctrl || event.modifiers.alt)
             {
                 m_browser.addTab(Url{ path }, SelectTab::No);
@@ -940,6 +1107,10 @@ namespace ClaFi::Documents
             }
         });
         row.onNestedMiddleClick([this, path](NestedMiddleClickEvent& event) {
+            if (m_pick)
+            {
+                return;
+            }
             event.stopPropagation();
             m_browser.addTab(Url{ path }, SelectTab::No);
         });
@@ -985,6 +1156,10 @@ namespace ClaFi::Documents
     {
         // The pages go while the browser still stands: a page reaches the tab it was built on
         // from its own destructor.
+        m_expandTimer.stop();
+        m_targetGone = {};
+        m_fileDrag = {};
+        m_clipboardChanged = {};
         m_focusChanged = {};
         m_tree = nullptr;
         clearControls();
@@ -1073,6 +1248,21 @@ namespace ClaFi::Documents
             refreshStoragePages();
         });
         BrowserControl::initialize(settings);
+        m_expandTimer.onTick([this](TimerEvent&) {
+            m_tree->expand(m_dropTarget);
+        });
+        m_fileDrag = form().onFileDrag([this](FileDragEvent& event) {
+            fileDrag(event);
+        });
+        form().window().enableFileDrops();
+        m_clipboardChanged = formContext().clipboard().events()
+            .connect<Transfer::ClipboardChangeEvent>([this](Transfer::ClipboardChangeEvent&) {
+                if (!m_cutFiles.empty() && formContext().clipboard().generation() != m_cutGeneration)
+                {
+                    m_cutFiles.clear();
+                    refreshCutItems();
+                }
+            });
     }
 
     Dom::Dt::Section DocumentsBrowserBase::storageSettingsSchema()
@@ -1195,7 +1385,8 @@ namespace ClaFi::Documents
         const std::filesystem::path& root = closest->folder->directory();
         DocumentsFolder* folder = path == root ? closest->folder.get()
             : folderAt(*closest, path.lexically_relative(root), error);
-        return folder && folder->canWrite() ? folder : nullptr;
+        return folder && folder->canWrite() && static_cast<BrowserStorage&>(*folder).directoryUnchanged(error)
+            ? folder : nullptr;
     }
 
     std::optional<Url> DocumentsBrowserBase::resolveAddress(std::wstring_view address) const
@@ -1426,6 +1617,14 @@ namespace ClaFi::Documents
             event.handled = true;
             closeAddress();
             FocusNavigator{ form() }.enterShown(pageControl());
+        }
+        else if (keys.empty() && event.key == Keys::Escape && !m_cutFiles.empty())
+        {
+            if (formContext().clipboard().generation() == m_cutGeneration)
+            {
+                setFileClipboard({}, false, event.stamp);
+                event.handled = true;
+            }
         }
         else if (!keys.shift && ((keys.ctrl && !keys.alt && event.key == L'L')
             || (keys.alt && !keys.ctrl && event.key == L'D')))
@@ -1791,6 +1990,791 @@ namespace ClaFi::Documents
         if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(result, errorCode)))
             return {};
         return result;
+    }
+
+    bool DocumentsBrowserBase::openAt(const Path& path) const
+    {
+        for (const BrowserTab& tab : tabs())
+        {
+            if (!tab.pageData() || isHomePage(*tab.pageData()))
+            {
+                continue;
+            }
+            const PageData& page = *tab.pageData();
+            const DocumentsFolder& folder = storageFolder(page);
+            const Path file = isDocumentPage(page) ? folder.fileOf(page.name) : folder.directory();
+            if (FileOperations::containsPath(path, file))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool DocumentsBrowserBase::canMoveFrom(const Path& source) const
+    {
+        return !requiresReadOnly(source) && std::ranges::none_of(m_storages, [&](const StorageEntry& entry) {
+            return entry.folder->available() && FileOperations::containsPath(source, entry.folder->directory());
+        });
+    }
+
+    void DocumentsBrowserBase::paintOverlay(PaintEvent& event)
+    {
+        BrowserControl::paintOverlay(event);
+        if (m_dropTarget)
+        {
+            const FloatRect row = m_dropTarget->visibleRectInForm();
+            const Color accent = event.accentRgb(InkGrade::Strong);
+            event.canvas().fillRectangle(row, accent.withOpacity(0.18f));
+            event.canvas().drawRectangle(row, accent, std::max(1.0f, event.scale(2.0f)));
+        }
+    }
+
+    void DocumentsBrowserBase::setDropTarget(Control* target)
+    {
+        if (target == m_dropTarget)
+        {
+            return;
+        }
+        m_expandTimer.stop();
+        m_targetGone = {};
+        m_dropTarget = target;
+        if (target)
+        {
+            m_targetGone = target->onDestroy([this](DestroyEvent&) {
+                m_expandTimer.stop();
+                m_dropTarget = nullptr;
+                invalidate();
+            });
+            if (m_tree->containsNested(target))
+            {
+                m_expandTimer.start(MilliSeconds{ 500u });
+            }
+        }
+        invalidate();
+    }
+
+    void DocumentsBrowserBase::fileDrag(FileDragEvent& event)
+    {
+        if (event.phase == FileDragPhase::Leave)
+        {
+            setDropTarget(nullptr);
+            return;
+        }
+        const Path directory = dropFolder(form().controlAtPoint(event.position), event, true);
+        if (!directory.empty() && event.phase == FileDragPhase::Drop)
+        {
+            finishDrop(event, directory);
+        }
+    }
+
+    bool DocumentsBrowserBase::canDropMove(const FileDragEvent& event, const Path& directory) const
+    {
+        return event.canMove && std::ranges::none_of(event.files, [&](const Path& source) {
+            return !canMoveFrom(source) || sameDirectory(source.parent_path(), directory);
+        });
+    }
+
+    const DocumentsFolder* DocumentsBrowserBase::storageForPath(const Path& location) const
+    {
+        const DocumentsFolder* root{};
+        for (const StorageEntry& entry : m_storages)
+        {
+            if (entry.folder->available() && FileOperations::containsPath(entry.folder->directory(), location)
+                && (!root || FileOperations::containsPath(root->directory(), entry.folder->directory())))
+            {
+                root = entry.folder.get();
+            }
+        }
+        return root;
+    }
+
+    std::wstring DocumentsBrowserBase::dragSourceName(const FilePaths& files)
+    {
+        if (files.size() == 1)
+        {
+            return storageName(files.front());
+        }
+        bool folders = false;
+        bool documents = false;
+        for (const Path& file : files)
+        {
+            std::error_code error;
+            if (std::filesystem::is_directory(file, error))
+            {
+                folders = true;
+            }
+            else
+            {
+                documents = true;
+            }
+            if (error || (folders && documents))
+            {
+                return std::to_wstring(files.size()) + L" items";
+            }
+        }
+        return std::to_wstring(files.size()) + (folders ? L" folders" : L" files");
+    }
+
+    std::wstring DocumentsBrowserBase::dropTargetName(const Path& directory) const
+    {
+        const DocumentsFolder* storage = storageForPath(directory);
+        return storage && storage->directory() == directory ? storage->name() : storageName(directory);
+    }
+
+    void DocumentsBrowserBase::finishDrop(FileDragEvent& event, const Path& directory)
+    {
+        FileDropAction action = std::exchange(event.action, FileDropAction::None);
+        if (event.files.empty() || action == FileDropAction::None)
+        {
+            setDropTarget(nullptr);
+            return;
+        }
+        if (event.ask)
+        {
+            m_expandTimer.stop();
+            Menu menu{ *this };
+            const Text source = documentInQuestionText(dragSourceName(event.files));
+            const Text target = documentInQuestionText(dropTargetName(directory));
+            const FileDropAction preferred = std::exchange(action, FileDropAction::None);
+            const auto add = [&](const FileDropAction choice) {
+                const bool move = choice == FileDropAction::Move;
+                if (move ? !canDropMove(event, directory) : !event.canCopy)
+                {
+                    return;
+                }
+                MenuItem& item = menu.add(
+                    Button::OnDrawIcon{ move ? Icons::RowIcons::drawMoveInto : Icons::CopyIcon::draw },
+                    Text{ move ? L"Move " : L"Copy ", source, L" to ", target },
+                    WordWrap::Yes,
+                    MenuItem::OnClick{ [&action, choice](ClickEvent&) {
+                        action = choice;
+                    } }
+                );
+                if (choice == preferred)
+                {
+                    menu.focusOnShow(item);
+                }
+            };
+            add(preferred);
+            add(preferred == FileDropAction::Copy ? FileDropAction::Move : FileDropAction::Copy);
+            menu.addSeparator();
+            menu.add(L"Cancel", MenuItem::OnClick{ [](ClickEvent&) {} });
+            menu.execute();
+        }
+        setDropTarget(nullptr);
+        if (action == FileDropAction::None || (!event.local && action == FileDropAction::Move
+            && !confirmExternalMove(*this, event.files, directory)))
+        {
+            return;
+        }
+        const DocumentTransfer transfer = action == FileDropAction::Move
+            ? DocumentTransfer::Move : DocumentTransfer::Copy;
+        if (transferItems(*this, event.files, directory, transfer).size() == event.files.size())
+        {
+            event.action = action;
+        }
+    }
+
+    Path DocumentsBrowserBase::dropFolder(Control* hit, FileDragEvent& event, const bool desktop)
+    {
+        event.action = FileDropAction::None;
+        const KeyModifiers keys = event.modifiers;
+        const FilePaths& sources = event.files;
+        const auto reject = [this]() {
+            setDropTarget(nullptr);
+            return Path{};
+        };
+        if (!hit || !currentPage() || (sources.empty() && !desktop))
+        {
+            return reject();
+        }
+        Control* target{};
+        const PageData* page{};
+        if (m_tree->containsNested(hit))
+        {
+            const std::wstring path = m_tree->rowPath(hit, target);
+            page = path.empty() ? nullptr : findPageData(path);
+        }
+        else if (crumbs().containsNested(hit))
+        {
+            const ControlSpanC parts = childrenOf(crumbs());
+            const PageData* ancestor = &currentPage()->pageData();
+            for (const auto& part : std::views::reverse(parts))
+            {
+                if (part->containsNested(hit))
+                {
+                    page = ancestor;
+                    target = part.get();
+                    break;
+                }
+                ancestor = ancestor ? ancestor->parent : nullptr;
+            }
+        }
+        else
+        {
+            for (BrowserTab& tab : tabs())
+            {
+                if (tab.containsNested(hit))
+                {
+                    target = &tab;
+                    page = tab.pageData();
+                    break;
+                }
+            }
+        }
+        Path path;
+        if (page && isFolderPage(*page))
+        {
+            path = storageFolder(*page).directory();
+        }
+        else if (currentPage()->tag().value == k_homePageTag)
+        {
+            auto& list = static_cast<DocumentsHomePageBase&>(*currentPage());
+            for (DocumentTile* tile : list.m_tiles->tiles())
+            {
+                if ((tile->isSubfolder() || tile->storage()) && tile->containsNested(hit))
+                {
+                    target = tile;
+                    path = tile->storage() ? tile->storage()->directory() : tile->path();
+                    break;
+                }
+            }
+            if (!target && (desktop || event.ask || keys.ctrl) && !list.m_storageTiles
+                && list.m_tiles->view().parent()->containsNested(hit))
+            {
+                target = list.m_tiles->view().parent();
+                path = list.storageFolder().directory();
+            }
+        }
+        if (path.empty() || std::ranges::any_of(sources, [&](const Path& source) {
+            return FileOperations::containsPath(source, path);
+        }))
+        {
+            return reject();
+        }
+        std::error_code error;
+        if (!writableFolder(path, error))
+        {
+            return reject();
+        }
+        // Alt and Ctrl+Shift request a link, which the document browser cannot create.
+        if (!event.ask && (keys.alt || (keys.ctrl && keys.shift)))
+        {
+            return reject();
+        }
+        const bool sameStorage = event.local && !sources.empty()
+            && storageForPath(sources.front().parent_path()) == storageForPath(path);
+        const bool canMove = canDropMove(event, path);
+        bool move = !keys.ctrl && (keys.shift || (sameStorage && event.canMove) || !event.canCopy);
+        if (event.ask)
+        {
+            move = canMove && (move || !event.canCopy);
+        }
+        if (move ? !canMove : !event.canCopy)
+        {
+            return reject();
+        }
+        setDropTarget(target);
+        event.action = move ? FileDropAction::Move : FileDropAction::Copy;
+        return path;
+    }
+
+    void DocumentsBrowserBase::setFileClipboard(FilePaths paths, const bool cut, const InputStamp stamp)
+    {
+        Transfer::Source source;
+        if (!paths.empty())
+        {
+            source.add<Transfer::FileList>({ paths, cut });
+        }
+        Transfer::Clipboard& clipboard = formContext().clipboard();
+        clipboard.set(std::move(source), stamp);
+        m_cutGeneration = clipboard.generation();
+        m_cutFiles = cut && clipboard.accepts({ Transfer::FileList::format() }) ? std::move(paths) : FilePaths{};
+        refreshCutItems();
+        StdActions::paste.invalidateState();
+    }
+
+    void DocumentsBrowserBase::refreshCutItems()
+    {
+        for (BrowserTab& tab : tabs())
+        {
+            if (tab.page() && tab.page()->tag().value == k_homePageTag)
+            {
+                static_cast<DocumentsHomePageBase&>(*tab.page()).refreshCutItems();
+            }
+        }
+    }
+
+    bool DocumentsBrowserBase::confirmExternalMove(Control& owner, const FilePaths& files, const Path& directory)
+    {
+        Text message{ L"Move " };
+        const bool single = files.size() == 1;
+        const std::wstring source = dragSourceName(files);
+        message << (single ? appContext().fileLink(files.front(), source) : Text{ source });
+        message << L" to " << appContext().fileLink(directory, dropTargetName(directory))
+            << (single ? L" and remove the original?" : L" and remove the originals?");
+        MessageDialog confirm{ owner, L"Move files", std::move(message) };
+        confirm.setPlacement(FormPlacement::Center, owner.form().geometry());
+        confirm.add(DialogAnswer::Yes);
+        confirm.add(DialogAnswer::Cancel);
+        return confirm.execute() == DialogAnswer::Yes;
+    }
+
+    void DocumentsBrowserBase::pasteFiles(Control& owner, const Path& directory, const InputStamp stamp)
+    {
+        Transfer::Clipboard& clipboard = formContext().clipboard();
+        const std::uint64_t generation = clipboard.generation();
+        Transfer::Offer* offer = clipboard.offer();
+        if (!offer)
+        {
+            return;
+        }
+        std::optional<Transfer::FileSelection> files = Transfer::take<Transfer::FileList>(*offer);
+        if (!files)
+        {
+            Text message{ L"Could not read the file list from the clipboard." };
+            if (offer->readError())
+            {
+                message << L" " << errorDescription(offer->readError());
+            }
+            ContextMessage::show(owner, std::move(message));
+            return;
+        }
+        if (files->cut && (generation != m_cutGeneration || m_cutFiles.empty())
+            && !confirmExternalMove(owner, files->paths, directory))
+        {
+            return;
+        }
+        const FilePaths done = transferItems(owner, files->paths, directory,
+            files->cut ? DocumentTransfer::Move : DocumentTransfer::Copy);
+        if (files->cut && !done.empty() && clipboard.generation() == generation)
+        {
+            std::erase_if(files->paths, [&](const Path& path) {
+                return std::ranges::find(done, path) != done.end();
+            });
+            setFileClipboard(std::move(files->paths), true, stamp);
+        }
+    }
+
+    PageData* DocumentsBrowserBase::folderPage(const DocumentsFolder& folder)
+    {
+        for (const StorageEntry& entry : m_storages)
+        {
+            if (entry.folder.get() == &folder)
+            {
+                return findPageData(pagePathOfDocument(entry.id));
+            }
+            const Path relative = folder.directory().lexically_relative(entry.folder->directory());
+            const auto child = entry.subfolders.find(relative);
+            if (child != entry.subfolders.end() && child->second.get() == &folder)
+            {
+                return findPageData(documentPath(*entry.folder, relative.generic_wstring()));
+            }
+        }
+        return nullptr;
+    }
+
+    Path DocumentsBrowserBase::chooseDestination(Control& owner, DocumentsFolder& from,
+        const DocumentTransfer transfer)
+    {
+        const bool move = transfer == DocumentTransfer::Move;
+        PropertiesDialog dialog{ owner, move ? L"Move to folder" : L"Copy to folder", move ? L"Move" : L"Copy" };
+        dialog.setPreferredSize({ 420.0f, 440.0f });
+        dialog.setMinSize({ 320.0f, 260.0f });
+        dialog.setUserResizable(true);
+        DocumentsFolder* selected = from.canWrite() ? &from : nullptr;
+        Path result;
+        Button& create = dialog.fields().createBottomBar<Button>(L"New folder");
+        FolderSidebar& scroll = dialog.fields().createBody<FolderSidebar>(ScrollBars::Both);
+        FolderTree& tree = scroll.createBody<FolderTree>(*this, [&](const std::wstring& path) {
+            PageData* page = path.empty() ? nullptr : findPageData(path);
+            selected = page ? &storageFolder(*page) : nullptr;
+            create.invalidateState();
+            dialog.acceptButton().invalidateState();
+        });
+        const auto enabled = [&selected](GetStateEvent& event) {
+            event.state.enabled = selected && selected->canWrite();
+            event.stopPropagation();
+        };
+        create.onGetState(enabled);
+        dialog.acceptButton().onGetState(enabled);
+        dialog.acceptButton().onClick([&](ClickEvent& event) {
+            if (selected && selected->canWrite())
+            {
+                result = selected->directory();
+                event.closeForm();
+            }
+        });
+        create.onClick([&](ClickEvent&) {
+            if (!selected || !selected->canWrite())
+            {
+                return;
+            }
+            PromptDialog prompt{ create, L"New folder", L"New folder" };
+            prompt.onAccept([&](AcceptEditEvent& event) {
+                const Path target = selected->fileOf(event.text.plainText());
+                std::error_code error;
+                if (target.empty() || !writableFolder(selected->directory(), error))
+                {
+                    event.refuse(L"Choose a writable folder and enter a folder name.");
+                    return;
+                }
+                selected->needDirectory();
+                if (!std::filesystem::create_directory(target, error))
+                {
+                    event.refuse(error ? L"Could not create the folder. " + errorDescription(error)
+                        : L"An item with that name already exists.");
+                    return;
+                }
+                selected->refresh();
+                PageData* child = findPageData(documentPath(*selected, target.filename().wstring()));
+                selected = &storageFolder(*child);
+                tree.follow(child);
+            });
+            prompt.execute();
+        });
+        PageData* start = selected ? folderPage(from) : nullptr;
+        tree.follow(start);
+        dialog.execute();
+        return result;
+    }
+
+    FilePaths DocumentsBrowserBase::transferItems(Control& owner, const FilePaths& sources,
+        const Path& directory, const DocumentTransfer transfer)
+    {
+        const bool move = transfer == DocumentTransfer::Move;
+        std::error_code error;
+        DocumentsFolder* destination = writableFolder(directory, error);
+        if (!destination)
+        {
+            Text message{ L"Choose a folder in a writable storage. Cannot use ",
+                appContext().fileLink(directory), L"." };
+            if (error)
+            {
+                message << L" " << errorDescription(error);
+            }
+            ContextMessage::show(owner, std::move(message));
+            return {};
+        }
+        const auto containsStorage = [this](const Path& path) {
+            return std::ranges::any_of(m_storages, [&](const StorageEntry& entry) {
+                return entry.folder->available() && FileOperations::containsPath(path, entry.folder->directory());
+            });
+        };
+        Text failures;
+        const auto report = [&](const Path& path, const std::wstring_view reason) {
+            if (!failures.empty())
+            {
+                failures << k_endLine;
+            }
+            failures << (move ? L"Could not move " : L"Could not copy ") << appContext().fileLink(path)
+                << L". " << reason;
+        };
+        TransferItems items;
+        std::map<std::pair<bool, bool>, Conflict> choices;
+        PageData* parent = folderPage(*destination);
+        if (!parent)
+        {
+            ContextMessage::show(owner, Text{ L"The destination storage is unavailable." });
+            return {};
+        }
+        FilePaths completed;
+        for (const Path& source : sources)
+        {
+            const std::filesystem::file_status status = std::filesystem::symlink_status(source, error);
+            if (error)
+            {
+                report(source, errorDescription(error));
+                continue;
+            }
+            const bool folder = std::filesystem::is_directory(status);
+            const std::wstring name = source.filename().wstring();
+            Path target = destination->fileOf(name);
+            if (target.empty() || !source.is_absolute() || source != source.lexically_normal()
+                || (!folder && (!std::filesystem::is_regular_file(status)
+                    || source.extension() != m_folder.kind().extension)))
+            {
+                report(source, L"Choose a folder or a document of this application's file type.");
+                continue;
+            }
+            if (folder && FileOperations::containsPath(source, directory))
+            {
+                report(source, L"The destination is inside the source folder.");
+                continue;
+            }
+            if (std::ranges::any_of(sources, [&](const Path& other) {
+                return &other != &source && FileOperations::containsPath(other, source);
+            }))
+            {
+                report(source, L"The selection includes this item more than once.");
+                continue;
+            }
+            if (move && (containsStorage(source) || requiresReadOnly(source)))
+            {
+                report(source, L"The item is read-only or contains a registered storage.");
+                continue;
+            }
+            const bool sameFolder = sameDirectory(source.parent_path(), directory);
+            if (move && sameFolder)
+            {
+                completed.push_back(source);
+                continue;
+            }
+            const auto planned = [&](const Path& path) {
+                return std::ranges::any_of(items, [&](const TransferItem& item) {
+                    return item.target == path;
+                });
+            };
+            const std::filesystem::file_status existing = std::filesystem::symlink_status(target, error);
+            if (error && error != std::errc::no_such_file_or_directory)
+            {
+                report(target, errorDescription(error));
+                continue;
+            }
+            error.clear();
+            bool replace = false;
+            bool number = sameFolder;
+            if (!number && (std::filesystem::exists(existing) || planned(target)))
+            {
+                PageData* previous = parent->findSubItem(name);
+                const bool canReplace = !planned(target) && existing.type() == status.type()
+                    && !containsStorage(target) && !requiresReadOnly(target) && !openAt(target)
+                    && (!previous || !isPageInUse(*previous))
+                    && std::ranges::none_of(sources, [&](const Path& path) {
+                        return FileOperations::containsPath(target, path);
+                    });
+                const std::pair key{ folder, canReplace };
+                bool applyToAll = false;
+                Conflict choice;
+                if (const auto found = choices.find(key); found != choices.end())
+                {
+                    choice = found->second;
+                }
+                else
+                {
+                    Text message = appContext().fileLink(directory, destination->name());
+                    if (std::filesystem::exists(existing))
+                    {
+                        message << L" already contains " << appContext().fileLink(target, name) << L".";
+                    }
+                    else
+                    {
+                        message << L" would receive two items named " << documentInQuestionText(name) << L".";
+                    }
+                    choice = resolveConflict(owner, std::move(message), folder, canReplace, applyToAll);
+                }
+                if (choice == Conflict::Cancel)
+                {
+                    return {};
+                }
+                if (applyToAll)
+                {
+                    choices[key] = choice;
+                }
+                if (choice == Conflict::Skip)
+                {
+                    continue;
+                }
+                number = choice == Conflict::KeepBoth;
+                replace = choice == Conflict::Replace;
+            }
+            if (number)
+            {
+                target = FileOperations::numberedPath(target, folder, error);
+                while (!error && planned(target))
+                {
+                    target = FileOperations::numberedPath(target, folder, error);
+                }
+                if (error)
+                {
+                    report(source, errorDescription(error));
+                    continue;
+                }
+            }
+            PageData* previous = parent->findSubItem(target.filename().wstring());
+            if ((previous && isPageInUse(*previous)) || containsStorage(target) || requiresReadOnly(target)
+                || openAt(target))
+            {
+                report(target, L"The destination is open or protected.");
+                continue;
+            }
+            PageData* page{};
+            if (move)
+            {
+                bool blocked = false;
+                for (const StorageEntry& entry : m_storages)
+                {
+                    const Path& root = entry.folder->directory();
+                    if (!entry.folder->available() || !FileOperations::containsPath(root, source))
+                    {
+                        continue;
+                    }
+                    const Path relative = source.lexically_relative(root);
+                    const std::wstring address = documentPath(*entry.folder, relative.generic_wstring());
+                    if (entry.folder->readOnly() || address.empty())
+                    {
+                        report(source, L"The source storage is read-only or the address is invalid.");
+                        blocked = true;
+                        break;
+                    }
+                    PageData* candidate = findPageData(address);
+                    if (candidate && isPageInUse(*candidate) && page && isPageInUse(*page))
+                    {
+                        report(source, L"Close the tabs for this item in one of the overlapping storages.");
+                        blocked = true;
+                        break;
+                    }
+                    if (candidate && (!page || isPageInUse(*candidate)))
+                    {
+                        page = candidate;
+                    }
+                }
+                if (blocked)
+                {
+                    continue;
+                }
+            }
+            items.push_back({ source, target, replace, page });
+        }
+        FilePaths targets;
+        if (!items.empty())
+        {
+            if (!std::filesystem::exists(directory, error) && !error)
+            {
+                destination->needDirectory();
+            }
+            runTransfer(owner, items, move);
+            for (const TransferItem& item : items)
+            {
+                if (item.result.published)
+                {
+                    targets.push_back(item.target);
+                }
+                if (item.result.moved && item.page)
+                {
+                    followMove(item.source, item.target, *destination, *item.page, *parent);
+                }
+                if (item.result.error && item.result.error != std::errc::operation_canceled)
+                {
+                    if (item.result.published)
+                    {
+                        if (!failures.empty())
+                        {
+                            failures << k_endLine;
+                        }
+                        failures << L"Saved " << appContext().fileLink(item.target)
+                            << L" but could not finish cleanup at " << appContext().fileLink(item.result.failedPath)
+                            << L". " << errorDescription(item.result.error);
+                    }
+                    else
+                    {
+                        report(item.result.failedPath, errorDescription(item.result.error));
+                    }
+                }
+                if (move ? item.result.moved : item.result.published)
+                {
+                    completed.push_back(item.source);
+                }
+            }
+            refreshFolders();
+            selectTransferred(*destination, targets);
+        }
+        if (!failures.empty())
+        {
+            ContextMessage::show(owner, std::move(failures));
+        }
+        return completed;
+    }
+
+    void DocumentsBrowserBase::followMove(const Path& source, const Path& target,
+        DocumentsFolder& destination, PageData& sourcePage, PageData& parent)
+    {
+        const std::wstring name = target.filename().wstring();
+        if (PageData* previous = parent.findSubItem(name))
+        {
+            std::erase_if(parent.items, [previous](const PageDataPtr& item) {
+                return item.get() == previous;
+            });
+        }
+        m_tree->disconnect();
+        const PageData* sourceRoot = &sourcePage;
+        while (sourceRoot->parent && sourceRoot->parent->parent)
+        {
+            sourceRoot = sourceRoot->parent;
+        }
+        Subfolders moved;
+        for (const StorageEntry& entry : m_storages)
+        {
+            if (entry.id != sourceRoot->name)
+            {
+                continue;
+            }
+            for (auto item = entry.subfolders.begin(); item != entry.subfolders.end(); )
+            {
+                const Path& directory = item->second->directory();
+                if (FileOperations::containsPath(source, directory))
+                {
+                    const Path next = directory == source ? target : target / directory.lexically_relative(source);
+                    static_cast<BrowserStorage&>(*item->second).relocate(next);
+                    moved.emplace(next, std::move(item->second));
+                    item = entry.subfolders.erase(item);
+                }
+                else
+                {
+                    ++item;
+                }
+            }
+        }
+        for (const StorageEntry& entry : m_storages)
+        {
+            const Path& root = entry.folder->directory();
+            const auto found = entry.subfolders.find(destination.directory().lexically_relative(root));
+            if (entry.folder.get() != &destination
+                && (found == entry.subfolders.end() || found->second.get() != &destination))
+            {
+                continue;
+            }
+            for (auto& [path, folder] : moved)
+            {
+                entry.subfolders.insert_or_assign(path.lexically_relative(root), std::move(folder));
+            }
+            break;
+        }
+        if (isDocumentPage(sourcePage))
+        {
+            for (BrowserTab& tab : tabs())
+            {
+                if (tab.pageData() == &sourcePage && tab.page() && tab.page()->tag().value == k_documentPageTag)
+                {
+                    static_cast<DocumentPage&>(*tab.page()).m_storage = { &destination, false };
+                }
+            }
+        }
+        renamePageData(sourcePage, name, &parent);
+    }
+
+    void DocumentsBrowserBase::selectTransferred(DocumentsFolder& destination, const FilePaths& targets)
+    {
+        if (targets.empty())
+        {
+            return;
+        }
+        m_transferSelection = targets;
+        for (BrowserTab& tab : tabs())
+        {
+            if (!tab.page() || tab.page()->tag().value != k_homePageTag)
+            {
+                continue;
+            }
+            auto& page = static_cast<DocumentsHomePageBase&>(*tab.page());
+            if (page.m_storageTiles || page.storageFolder().directory() != destination.directory())
+            {
+                continue;
+            }
+            page.selectFiles(targets);
+            m_transferSelection.clear();
+        }
     }
 
     void DocumentsBrowserBase::createExplorer(Dom::Section& config)

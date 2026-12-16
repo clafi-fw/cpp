@@ -223,12 +223,79 @@ namespace ClaFi::Transfer
             L"CF_BITMAP"
         };
 
+        constexpr std::wstring_view k_fileSpellings[] = { L"CF_HDROP" };
+
+        struct DropEffect
+        {
+            using Content = std::string;
+            [[nodiscard]] static Format format();
+        };
+
+        Format DropEffect::format()
+        {
+            return Format::Custom(L"Preferred DropEffect");
+        }
+
+        [[nodiscard]] std::string dropBytes(const FileSelection& files)
+        {
+            DROPFILES header{};
+            header.pFiles = sizeof(header);
+            header.fWide = TRUE;
+            std::string bytes(reinterpret_cast<const char*>(&header), sizeof(header));
+            for (const std::filesystem::path& path : files.paths)
+            {
+                bytes += wideBytes(path.native());
+            }
+            bytes.append(sizeof(wchar_t), '\0');
+            return bytes;
+        }
+
+        [[nodiscard]] Payload dropFiles(const std::string_view bytes, const std::string_view effect)
+        {
+            DROPFILES header{};
+            if (bytes.size() < sizeof(header))
+            {
+                return {};
+            }
+            std::memcpy(&header, bytes.data(), sizeof(header));
+            if (header.pFiles < sizeof(header) || header.pFiles >= bytes.size() || !header.fWide)
+            {
+                return {};
+            }
+            FileSelection files;
+            DWORD action{};
+            if (effect.size() >= sizeof(action))
+            {
+                std::memcpy(&action, effect.data(), sizeof(action));
+                files.cut = action == DROPEFFECT_MOVE;
+            }
+            std::wstring names((bytes.size() - header.pFiles) / sizeof(wchar_t), L'\0');
+            std::memcpy(names.data(), bytes.data() + header.pFiles, names.size() * sizeof(wchar_t));
+            for (std::size_t start = 0; start < names.size(); )
+            {
+                const std::size_t end = names.find(L'\0', start);
+                if (end == start && !files.paths.empty())
+                {
+                    return Payload{ std::move(files) };
+                }
+                if (end == names.npos || end == start)
+                {
+                    return {};
+                }
+                files.paths.emplace_back(names.substr(start, end - start));
+                start = end + 1;
+            }
+            return {};
+        }
+
         [[nodiscard]] std::span<const std::wstring_view> spellingsOf(const StandardFormat standard)
         {
             switch (standard)
             {
                 case StandardFormat::Text:
                     return k_textSpellings;
+                case StandardFormat::Files:
+                    return k_fileSpellings;
                 case StandardFormat::Picture:
                     return k_pictureSpellings;
             }
@@ -364,6 +431,10 @@ namespace ClaFi::Transfer
                     // a placed format from a convertible one.
                     if (format.standard() == StandardFormat::Text)
                         return CF_UNICODETEXT;
+                    if (format.standard() == StandardFormat::Files)
+                    {
+                        return CF_HDROP;
+                    }
                     if (format.standard() == StandardFormat::Picture)
                         return CF_DIB;
 
@@ -384,7 +455,8 @@ namespace ClaFi::Transfer
 
         constexpr StandardFormat k_standardFormats[] = {
             StandardFormat::Text,
-            StandardFormat::Picture
+            StandardFormat::Picture,
+            StandardFormat::Files
         };
 
         // **The package's own name for what a paste asks by the platform's.** A package holds a
@@ -840,6 +912,13 @@ namespace ClaFi::Transfer
             {
                 case StandardFormat::Text:
                     return Payload{ toLf(fromWideBytes(bytes)) };
+                case StandardFormat::Files:
+                {
+                    const Format effect = DropEffect::format();
+                    const FormatList formats = advertisedFormats();
+                    return dropFiles(bytes, std::ranges::find(formats, effect) != formats.end()
+                        ? readBytes(effect) : std::string{});
+                }
                 case StandardFormat::Picture:
                 {
                     std::optional<Graphics::Bitmap> picture = isPngName(served->name())
@@ -1019,6 +1098,8 @@ namespace ClaFi::Transfer
                     const std::wstring* text = std::any_cast<std::wstring>(&content);
                     return text ? wideBytes(toCrLf(*text)) : std::string{};
                 }
+                case StandardFormat::Files:
+                    return dropBytes(std::any_cast<const FileSelection&>(content));
                 case StandardFormat::Picture:
                     // TODO: a picture held in a package is not spelled yet. Which header does a
                     // copy out carry, is the alpha written as a V5 mask, and does a PNG go
@@ -1052,6 +1133,12 @@ namespace ClaFi::Transfer
     // framework.
     void Clipboard::set(Source&& source, InputStamp)
     {
+        if (const Payload* content = source.content(FileList::format()))
+        {
+            const DWORD effect = std::any_cast<const FileSelection&>(*content).cut
+                ? DROPEFFECT_MOVE : DROPEFFECT_COPY;
+            source.add<DropEffect>(std::string{ reinterpret_cast<const char*>(&effect), sizeof(effect) });
+        }
         holdSource(std::move(source));
 
         const Source* held = heldSource();

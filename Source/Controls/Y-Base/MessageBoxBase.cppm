@@ -75,8 +75,7 @@ namespace ClaFi::Controls
                 result.makeCurrentItem();
             return result;
         }
-        // Drops the question under the control it was raised from and runs it. Returns once the
-        // dialog has closed, leaving the derived class to say what the answer was.
+        // Runs the dialog at its chosen placement, under the owner by default.
         void runDialog();
         // The user has taken the frame: the text may use the room they give it.
         void wnd_userFrameStarted() override;

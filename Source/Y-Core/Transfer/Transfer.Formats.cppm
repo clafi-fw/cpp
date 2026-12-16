@@ -9,7 +9,8 @@ namespace ClaFi::Transfer
     export enum class StandardFormat
     {
         Text,
-        Picture
+        Picture,
+        Files
     };
 
     // **Which format**, at runtime. See Transfer
@@ -57,6 +58,18 @@ namespace ClaFi::Transfer
     export struct PlainText
     {
         using Content = std::wstring;
+        [[nodiscard]] static Format format();
+    };
+
+    export struct FileSelection
+    {
+        std::vector<std::filesystem::path> paths;
+        bool cut{};
+    };
+
+    export struct FileList
+    {
+        using Content = FileSelection;
         [[nodiscard]] static Format format();
     };
 

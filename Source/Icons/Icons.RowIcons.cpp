@@ -15,6 +15,34 @@ namespace ClaFi::Icons::RowIcons
 
     namespace
     {
+        void drawDropAction(DrawIconEvent& event, const bool inside)
+        {
+            const Drawing drawing{ event };
+            Graphics::PixelPath destination;
+            if (inside)
+            {
+                destination.moveTo(4.0f, 4.5f);
+                destination.lineTo(4.0f, 1.5f);
+                destination.lineTo(12.5f, 1.5f);
+                destination.lineTo(12.5f, 12.5f);
+                destination.lineTo(4.0f, 12.5f);
+                destination.lineTo(4.0f, 9.5f);
+            }
+            else
+            {
+                addLine(destination, { 4.0f, 2.0f }, { 12.5f, 2.0f });
+                addLine(destination, { 4.0f, 12.0f }, { 12.5f, 12.0f });
+            }
+            drawing.stroke(destination, drawing.inks.body);
+
+            Graphics::PixelPath arrow;
+            addLine(arrow, { 0.75f, 7.0f }, { 9.0f, 7.0f });
+            arrow.moveTo(6.5f, 4.5f);
+            arrow.lineTo(9.0f, 7.0f);
+            arrow.lineTo(6.5f, 9.5f);
+            drawing.stroke(arrow, drawing.inks.accent);
+        }
+
         [[nodiscard]] Inks inksOf(const DrawIconEvent& event)
         {
             const Color accent = event.accentRgb(InkGrade::Strongest);
@@ -88,6 +116,16 @@ namespace ClaFi::Icons::RowIcons
     FloatRect folderBox()
     {
         return { 1.5f, 3.5f, 12.5f, 11.5f };
+    }
+
+    void drawMoveInto(DrawIconEvent& event)
+    {
+        drawDropAction(event, true);
+    }
+
+    void drawInsert(DrawIconEvent& event)
+    {
+        drawDropAction(event, false);
     }
 
     void drawFolder(const Drawing& drawing)

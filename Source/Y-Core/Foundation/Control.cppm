@@ -1323,6 +1323,8 @@ namespace ClaFi
         virtual void nestedMouseMove(const MouseMoveEvent&) {};
         virtual void nestedMouseWheel(MouseWheelEvent&) {}
         virtual void nestedMouseHWheel(MouseWheelEvent&) {}
+        // A right click still asks for the context menu until a drag claims the press.
+        [[nodiscard]] virtual bool acceptsRightDrag() const { return false; }
         virtual void nestedDrag(DragEvent&);
         //virtual void mouseDown(const MouseDownEvent&) {}
         virtual void nestedPressDown(PressDownEvent&);

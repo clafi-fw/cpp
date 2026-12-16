@@ -184,6 +184,25 @@ namespace ClaFi
         [[nodiscard]] bool operator==(const WindowFrame&) const = default;
     };
 
+    // The pointer is over the form, has left it, or has released the files.
+    export enum class FileDragPhase { Over, Leave, Drop };
+    // The action the target accepts, or None to refuse the files.
+    export enum class FileDropAction { None, Copy, Move };
+
+    // A desktop file drag over a form. See Context
+    export struct FileDragEvent : Event
+    {
+        FileDragPhase phase{ FileDragPhase::Over };
+        PointInForm position{};
+        KeyModifiers modifiers{};
+        std::vector<std::filesystem::path> files{};
+        bool local{};
+        bool ask{};
+        bool canCopy{};
+        bool canMove{};
+        FileDropAction action{};
+    };
+
     export class IPlatformWindow;
 
     export class IForm
@@ -195,6 +214,9 @@ namespace ClaFi
         virtual void wnd_beforePaint() = 0;
         virtual void wnd_paint(void* nativeContext, IntRect& dirtyRect, Graphics::Bitmap*&) = 0;
         virtual HitTest wnd_hitTest(PointInForm) = 0;
+        virtual bool wnd_rightButton(PointInForm, InputStamp, bool down) = 0;
+        virtual void wnd_dragModifiersChanged() = 0;
+        virtual void wnd_fileDrag(FileDragEvent&) = 0;
         virtual void wnd_mouseMove(PointInForm) = 0;
         virtual void wnd_ncMouseDown(PointInForm, InputStamp) = 0;
         // A press on a part of the window the **system** acts on itself - the caption it drags the
@@ -294,6 +316,8 @@ namespace ClaFi
         // a rounded corner, or one that fades - answers true, and its frames then start from
         // nothing so that a pixel nobody covered reads as absent rather than as stale.
         [[nodiscard]] virtual bool wantsAlphaChannel() const { return false; }
+        virtual void enableFileDrops() {}
+        virtual void beginFileDrag(const FileDragEvent&, InputStamp) {}
         virtual void doLoop() = 0;
         virtual void show() = 0;
         virtual void hide() = 0;

@@ -24,6 +24,7 @@ namespace ClaFi::Documents
     // A page of a documents browser: a tool bar, and the browser's questions. See Documents
     export class DocumentsBasePage : public Browser::BrowserPage
     {
+        friend class DocumentsBrowserBase;
     public:
         template<typename... Args>
         explicit DocumentsBasePage(const CreateParams&, Args&&...);

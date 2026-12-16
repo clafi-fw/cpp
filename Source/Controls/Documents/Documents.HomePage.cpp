@@ -10,7 +10,11 @@ import ClaFi.Browser.Actions;
 import ClaFi.Browser.Control;
 import ClaFi.Browser.PageData;
 
+import ClaFi.Icons.CopyIcon;
 import ClaFi.Icons.DeleteIcon;
+import ClaFi.Icons.ErrorIcon;
+import ClaFi.Icons.PasteIcon;
+import ClaFi.Icons.RowIcons;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.InPlaceEdit;
@@ -22,9 +26,13 @@ import ClaFi.Controls.StackView;
 
 import ClaFi.StdActions;
 
+import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
+import ClaFi.Core.Transfer.Clipboard;
+import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 
@@ -92,13 +100,190 @@ namespace ClaFi::Documents
         const Control* actions = topPanel().rightBar();
         const float room = size.x - (actions && actions->visible() ? actions->scaledWidth() : 0.0f);
         const auto mode = [&](const float width) {
-            return room < event.scale(width) ? ButtonViewMode::IconOnly : ButtonViewMode::LeftIcon;
+            const float buttons = m_storageTiles ? 0.0f : 150.0f;
+            return room < event.scale(width + buttons) ? ButtonViewMode::IconOnly : ButtonViewMode::LeftIcon;
         };
         m_propertiesButton.setViewMode(mode(480.0f));
         m_viewButton.setViewMode(mode(410.0f));
         m_newFolderButton.setViewMode(mode(350.0f));
         m_newButton.setViewMode(mode(285.0f));
+        const bool showPickers = room >= event.scale(380.0f);
+        m_cutButton.secondaryPart()->setVisible(showPickers);
+        m_copyButton.secondaryPart()->setVisible(showPickers);
+        m_exploreButton.setVisible(m_storageTiles || room >= event.scale(400.0f));
+        m_propertiesButton.setVisible(m_storageTiles || room >= event.scale(440.0f));
+        m_dividerAfterNew.setVisible(m_storageTiles || room >= event.scale(340.0f));
+        m_dividerAfterDelete.setVisible(m_storageTiles || room >= event.scale(340.0f));
         DocumentsBasePage::alignContent(event, position, size);
+    }
+
+    void DocumentsHomePageBase::nestedDrag(DragEvent& event)
+    {
+        DocumentsBasePage::nestedDrag(event);
+        if (m_storageTiles || event.hoveredControlLocked() || (m_drag.files.empty() && !event.pastThreshold()))
+        {
+            return;
+        }
+        const bool start = m_drag.files.empty();
+        if (start)
+        {
+            for (const DocumentTile* tile : m_tiles->tiles())
+            {
+                if (tile->containsNested(event.control()))
+                {
+                    m_drag.files = selectedPaths(tile);
+                    break;
+                }
+            }
+            if (m_drag.files.empty())
+            {
+                return;
+            }
+            m_dragSourceGone = event.control().onDestroy([this](DestroyEvent&) {
+                if (Tooltip::control() == this)
+                {
+                    Tooltip::stopAndHide();
+                }
+                resetDrag();
+            });
+            m_drag.local = true;
+            m_drag.ask = form().rightButtonDown();
+            if (!m_drag.ask)
+            {
+                m_dragSourceName = DocumentsBrowserBase::dragSourceName(m_drag.files);
+            }
+            m_drag.canMove = true;
+            m_drag.canCopy = true;
+        }
+        event.lockHoveredControl();
+        if (m_dragCancelled)
+        {
+            return;
+        }
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        if (!form().geometry().contains(event.currentPos()))
+        {
+            browser.setDropTarget(nullptr);
+            m_dragStamp = event.stamp();
+            if (!m_handoffTimer.isActive())
+            {
+                m_handoffTimer.start(MilliSeconds{ 0u });
+            }
+            return;
+        }
+        m_handoffTimer.stop();
+        m_drag.modifiers = Platform::keyModifiers();
+        m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_drag, false);
+        if (start)
+        {
+            const Graphics::IBackend* backend = form().context().canvas().backend();
+            IntRect rect = event.control().visibleRectInForm().rounded();
+            Graphics::Bitmap snapshot;
+            if (backend && rect.intersectWith(IntRect::FromDimensions({}, backend->size())))
+            {
+                snapshot = backend->capturePixels(rect);
+            }
+            form().tooltip().showDragPreview(*this, std::move(snapshot),
+                event.startPos() - rect.toFloat().topLeft());
+        }
+        else
+        {
+            form().tooltip().showRightNow(*this);
+        }
+        Platform::setCursor(CursorShape::Arrow);
+    }
+
+    void DocumentsHomePageBase::nestedPressDown(PressDownEvent& event)
+    {
+        if (!m_drag.files.empty())
+        {
+            m_dragSourceGone = {};
+            resetDrag();
+        }
+        DocumentsBasePage::nestedPressDown(event);
+    }
+
+    void DocumentsHomePageBase::nestedPressUp(PressUpEvent& event)
+    {
+        DocumentsBasePage::nestedPressUp(event);
+        if (m_drag.files.empty())
+        {
+            return;
+        }
+        m_dragSourceGone = {};
+        event.handled.preventClick = true;
+        event.scrollIntoView = false;
+        if (Tooltip::control() == this)
+        {
+            Tooltip::stopAndHide();
+        }
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        if (m_dragCancelled)
+        {
+            resetDrag();
+            return;
+        }
+        m_drag.modifiers = event.modifiers;
+        m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_drag, false);
+        m_handoffTimer.stop();
+        browser.m_expandTimer.stop();
+        if (m_dropFolder.empty())
+        {
+            resetDrag();
+            return;
+        }
+        // The folder refresh can destroy the control that is handling the release.
+        m_dropTimer.start(MilliSeconds{ 0u });
+    }
+
+    void DocumentsHomePageBase::nestedKeyDown(KeyDownEvent& event)
+    {
+        if (!m_drag.files.empty() && event.key == Keys::Escape)
+        {
+            m_dragCancelled = true;
+            m_handoffTimer.stop();
+            static_cast<DocumentsBrowserBase&>(tab().browserControl()).setDropTarget(nullptr);
+            if (Tooltip::control() == this)
+            {
+                Tooltip::stopAndHide();
+            }
+            event.handled = true;
+            return;
+        }
+        DocumentsBasePage::nestedKeyDown(event);
+    }
+
+    void DocumentsHomePageBase::nestedAdjustTooltip(AdjustTooltipEvent& event)
+    {
+        if (m_drag.files.empty() || m_dragCancelled || (!Input::isMouseDown() && !form().rightButtonDown()))
+        {
+            DocumentsBasePage::nestedAdjustTooltip(event);
+            return;
+        }
+        if (m_dropFolder.empty())
+        {
+            event.text = Text{ InTextIcon{ Icons::RowIcons::Size, Icons::ErrorIcon::draw } };
+        }
+        else
+        {
+            const bool move = m_drag.action == FileDropAction::Move;
+            const auto icon = m_drag.ask ? Icons::PasteIcon::draw
+                : move ? Icons::RowIcons::drawMoveInto : Icons::CopyIcon::draw;
+            event.text = Text{ InTextIcon{ Icons::RowIcons::Size, icon }, Space{ Icons::RowIcons::Gap } };
+            if (m_drag.ask)
+            {
+                event.text << L"Paste options in ";
+            }
+            else
+            {
+                event.text << (move ? L"Move " : L"Copy ") << m_dragSourceName << L" to ";
+            }
+            const auto& browser = static_cast<const DocumentsBrowserBase&>(tab().browserControl());
+            event.text << appContext().fileLink(m_dropFolder, browser.dropTargetName(m_dropFolder));
+        }
+        event.placement = FormPlacement::Mouse;
+        event.anchorRect = FloatRect::FromDimensions(form().mousePos(), {});
+        event.hideOnUserInput = false;
     }
 
     // **The tile the user is on**, which a right click has just moved the current item to, so the
@@ -117,6 +302,7 @@ namespace ClaFi::Documents
             body()->onContextPopup([this](ContextPopupEvent& event) {
                 event.stopPropagation();
                 Menu menu{ *event.control };
+                menu.add(StdActions::paste);
                 if (storageFolder().canWrite())
                 {
                     menu.add(L"New folder", MenuItem::OnClick{ [this](ClickEvent&) {
@@ -149,23 +335,53 @@ namespace ClaFi::Documents
         // page's.
         onGetActionState([this](GetActionStateEvent& event) {
             if (&event.action == &StdActions::del)
+            {
                 event.claim({ .enabled = canDeleteSelectedFiles() });
+            }
+            else if (!m_storageTiles && (&event.action == &StdActions::cut || &event.action == &StdActions::copy))
+            {
+                const bool available = storageFolder().available()
+                    && (m_tiles->currentTile() || !m_tiles->view().selection().empty());
+                event.claim({ .enabled = available && (&event.action == &StdActions::copy
+                    || canMoveSelection()) });
+            }
+            else if (!m_storageTiles && &event.action == &StdActions::paste)
+            {
+                event.claim({ .enabled = storageFolder().canWrite()
+                    && formContext().clipboard().accepts({ Transfer::FileList::format() }).has_value() });
+            }
         });
         onActionClick([this](ActionClickEvent& event) {
             // Under whatever presented the command, so a question about it stands where the user
             // is looking. The Delete key presents nothing, and the toolbar button is where the
             // command lives on this page.
             if (&event.action == &StdActions::del)
+            {
                 deleteSelectedFiles(event.presenter ? *event.presenter : m_deleteButton);
+            }
+            else if (!m_storageTiles && (&event.action == &StdActions::cut || &event.action == &StdActions::copy))
+            {
+                auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+                browser.setFileClipboard(selectedPaths(), &event.action == &StdActions::cut, event.stamp);
+            }
+            else if (!m_storageTiles && &event.action == &StdActions::paste)
+            {
+                auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+                browser.pasteFiles(m_pasteButton, storageFolder().directory(), event.stamp);
+            }
         });
 
         m_selectionChanged = view.onSelectionChange([](SelectionChangeEvent&) {
+            StdActions::copy.invalidateState();
+            StdActions::cut.invalidateState();
             StdActions::del.invalidateState();
         });
         m_currentItemChanged = view.onCurrentItemChange([this](CurrentItemChangeEvent&) {
             m_propertiesButton.invalidateState();
             m_exploreButton.invalidateState();
             StdActions::del.invalidateState();
+            StdActions::copy.invalidateState();
+            StdActions::cut.invalidateState();
         });
         view.connectEvent([this](DocumentsRebuiltEvent&) {
             documentsRebuilt();
@@ -228,8 +444,16 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::documentsRebuilt()
     {
+        refreshCutItems();
         for (DocumentTile* tile : m_tiles->tiles())
             identifyHistoryControl(*tile, std::wstring{ tile->fileName() });
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        if (!browser.m_transferSelection.empty()
+            && browser.m_transferSelection.front().parent_path() == storageFolder().directory())
+        {
+            selectFiles(browser.m_transferSelection);
+            browser.m_transferSelection.clear();
+        }
         if (!m_fileNameToRename.empty())
             renameAfterAlign(m_fileNameToRename);
     }
@@ -418,6 +642,9 @@ namespace ClaFi::Documents
         Menu menu{ tile };
         if (!tile.storage())
         {
+            menu.addToCommandBar(StdActions::cut);
+            menu.addToCommandBar(StdActions::copy);
+            menu.addToCommandBar(StdActions::paste);
             menu.addToCommandBar(StdActions::rename);
         }
         menu.addToCommandBar(StdActions::del);
@@ -425,39 +652,18 @@ namespace ClaFi::Documents
         menu.add(Browser::Actions::OpenInNewTab);
         FilePaths files;
         std::optional<DocumentTransfer> transfer;
-        if (!tile.storage() && !tile.isSubfolder())
+        if (!tile.storage())
         {
-            // The folder picker can outlive the tiles that opened it.
-            const auto& selection = m_tiles->view().selection();
-            if (!selection.contains(&tile))
+            files = selectedPaths(&tile);
+            menu.addSeparator();
+            menu.add(L"Copy to folder...", MenuItem::OnClick{ [&transfer](ClickEvent&) {
+                transfer = DocumentTransfer::Copy;
+            } });
+            if (canMoveSelection())
             {
-                files.push_back(tile.path());
-            }
-            else
-            {
-                for (const Control* item : selection)
-                {
-                    const auto& selected = static_cast<const DocumentTile&>(*item);
-                    if (selected.isSubfolder())
-                    {
-                        files.clear();
-                        break;
-                    }
-                    files.push_back(selected.path());
-                }
-            }
-            if (!files.empty())
-            {
-                menu.addSeparator();
-                menu.add(L"Copy to folder...", MenuItem::OnClick{ [&transfer](ClickEvent&) {
-                    transfer = DocumentTransfer::Copy;
+                menu.add(L"Move to folder...", MenuItem::OnClick{ [&transfer](ClickEvent&) {
+                    transfer = DocumentTransfer::Move;
                 } });
-                if (storageFolder().canWrite())
-                {
-                    menu.add(L"Move to folder...", MenuItem::OnClick{ [&transfer](ClickEvent&) {
-                        transfer = DocumentTransfer::Move;
-                    } });
-                }
             }
         }
         menu.addSeparator();
@@ -474,64 +680,131 @@ namespace ClaFi::Documents
         }
     }
 
+    void DocumentsHomePageBase::handOffDrag()
+    {
+        if (m_dragCancelled || m_drag.files.empty() || (!Input::isMouseDown() && !form().rightButtonDown()))
+        {
+            return;
+        }
+        const auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        FileDragEvent drag = m_drag;
+        const InputStamp stamp = m_dragStamp;
+        drag.canMove = std::ranges::all_of(drag.files, [&](const std::filesystem::path& path) {
+            return browser.canMoveFrom(path) && !browser.openAt(path);
+        });
+        FormBase& owner = form();
+        m_dragCancelled = true;
+        // The system can consume the real release or deliver it to another window.
+        if (drag.ask)
+        {
+            owner.wnd_rightButton(owner.mousePos(), stamp, false);
+        }
+        else
+        {
+            owner.wnd_mouseUp(owner.mousePos());
+        }
+        owner.window().beginFileDrag(drag, stamp);
+    }
+
+    void DocumentsHomePageBase::resetDrag()
+    {
+        static_cast<DocumentsBrowserBase&>(tab().browserControl()).setDropTarget(nullptr);
+        m_handoffTimer.stop();
+        m_drag = {};
+        m_dropFolder.clear();
+        m_dragCancelled = false;
+        m_dropTimer.stop();
+    }
+
+    void DocumentsHomePageBase::finishDrop()
+    {
+        FileDragEvent drag = std::exchange(m_drag, {});
+        const std::filesystem::path destination = std::exchange(m_dropFolder, {});
+        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        browser.finishDrop(drag, destination);
+    }
+
+    void DocumentsHomePageBase::selectFiles(const FilePaths& paths)
+    {
+        std::vector<Control*> selection;
+        for (const std::filesystem::path& path : paths)
+        {
+            if (DocumentTile* tile = m_tiles->tileByFileName(path.filename().wstring()))
+            {
+                selection.push_back(tile);
+            }
+        }
+        if (!selection.empty())
+        {
+            m_tiles->view().setCurrentItem(*selection.front());
+            m_tiles->view().setSelection(selection);
+            selection.front()->scrollIntoViewOnAlign();
+        }
+    }
+
+    bool DocumentsHomePageBase::canMoveSelection() const
+    {
+        if (m_storageTiles || !storageFolder().canWrite())
+        {
+            return false;
+        }
+        const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+        const auto movable = [&](const DocumentTile& tile) {
+            return !tile.isSubfolder() || browser.canChangeFolder(storageFolder(), tile.path());
+        };
+        const auto& selection = m_tiles->view().selection();
+        if (selection.empty())
+        {
+            const DocumentTile* tile = availableTile();
+            return tile && movable(*tile);
+        }
+        return std::ranges::all_of(selection, [&](const Control* item) {
+            return movable(static_cast<const DocumentTile&>(*item));
+        });
+    }
+
+    void DocumentsHomePageBase::refreshCutItems()
+    {
+        if (!m_storageTiles && m_tiles)
+        {
+            const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+            for (DocumentTile* tile : m_tiles->tiles())
+            {
+                tile->setCut(std::ranges::find(browser.m_cutFiles, tile->path()) != browser.m_cutFiles.end());
+            }
+        }
+    }
+
+    FilePaths DocumentsHomePageBase::selectedPaths(const DocumentTile* pressed) const
+    {
+        const auto& selection = m_tiles->view().selection();
+        if (pressed && !selection.contains(pressed))
+        {
+            return { pressed->path() };
+        }
+        FilePaths files;
+        for (const DocumentTile* tile : m_tiles->tiles())
+        {
+            if (selection.contains(tile))
+            {
+                files.push_back(tile->path());
+            }
+        }
+        if (files.empty() && availableTile())
+        {
+            files.push_back(availableTile()->path());
+        }
+        return files;
+    }
+
     void DocumentsHomePageBase::transferFiles(const FilePaths& files, const DocumentTransfer transfer)
     {
-        const bool move = transfer == DocumentTransfer::Move;
-        const std::optional<std::filesystem::path> path = Platform::pickFolder(
-            &form(), move ? L"Move to folder" : L"Copy to folder", storageFolder().directory());
-        if (!path)
-        {
-            return;
-        }
         auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
-        std::error_code error;
-        DocumentsFolder* destination = browser.writableFolder(*path, error);
-        if (!destination)
+        Control& button = transfer == DocumentTransfer::Copy ? m_copyButton : m_cutButton;
+        const std::filesystem::path path = browser.chooseDestination(button, storageFolder(), transfer);
+        if (!path.empty())
         {
-            Text message{ L"Choose a folder in a writable storage. Cannot use ", appContext().fileLink(*path), L"." };
-            if (error)
-            {
-                message << L" " << errorDescription(error);
-            }
-            ContextMessage::show(m_exploreButton, std::move(message));
-            return;
-        }
-        Text failures;
-        for (const std::filesystem::path& file : files)
-        {
-            bool open = false;
-            if (move)
-            {
-                for (const Browser::BrowserTab& tab : browser.tabs())
-                {
-                    if (tab.pageData() && browser.documentFileOf(*tab.pageData()) == file)
-                    {
-                        open = true;
-                        break;
-                    }
-                }
-            }
-            if (!open && storageFolder().transferFile(file, *destination, transfer, error))
-            {
-                continue;
-            }
-            if (!failures.empty())
-            {
-                failures << k_endLine;
-            }
-            if (open)
-            {
-                failures << L"Close " << appContext().fileLink(file) << L" before moving it.";
-            }
-            else
-            {
-                failures << (move ? L"Could not move " : L"Could not copy ") << appContext().fileLink(file)
-                    << L". " << errorDescription(error);
-            }
-        }
-        if (!failures.empty())
-        {
-            ContextMessage::show(m_exploreButton, std::move(failures));
+            static_cast<void>(browser.transferItems(button, files, path, transfer));
         }
     }
 
