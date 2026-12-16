@@ -5,7 +5,6 @@ import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
 
 import ClaFi.Controls.InPlaceEdit;
-import ClaFi.Controls.Base.WithEditMode;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;

@@ -195,8 +195,11 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         }
     {
+        // Whether to show minimize and maximize alongside the close button.
         if (READ_PROPERTY(TitleButtons, TitleButtons::All) == TitleButtons::All)
+        {
             return;
+        }
         m_minimizeButton.setVisible(false);
         m_maximizeButton.setVisible(false);
     }

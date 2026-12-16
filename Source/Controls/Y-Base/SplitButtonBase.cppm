@@ -1,24 +1,18 @@
 export module ClaFi.Controls.Base.SplitButtonBase;
 
 export import ClaFi.Controls.Base.ButtonBase;
+export import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
-import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    export enum class SecondaryPartPlacement
-    {
-        Right,
-        Bottom,
-        Left
-    };
-
+    // A button with a secondary control for a separate click. See Controls-Base
     export class SplitButtonBase : public ButtonBase
     {
     public:

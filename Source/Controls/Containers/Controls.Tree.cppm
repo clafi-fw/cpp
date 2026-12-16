@@ -77,8 +77,7 @@ namespace ClaFi::Controls
         ScaledSize measureText(AlignEvent&, ScaledSize maxDimensions, const Text&) override;
     };
 
-    // A branch of a tree: a header that is a row of its own, and under it the rows its mark opens.
-    // The rows take the ItemsOrder the node is made with, so they can be carried among themselves.
+    // A branch with a selectable header and collapsible child rows. See Controls#tree
     export class TreeNode : public Expander
     {
         friend TreeNodeHeader;
@@ -127,8 +126,9 @@ namespace ClaFi::Controls
         StackPanel& m_rows;
     };
 
-    // Rows nested in branches, each level stepped in one mark slot; a node's header is a row too.
     using TreeViewBase = SingleSelectionStackView;
+
+    // A tree of rows and expandable branches with one current row. See Controls#tree
     export class TreeView : public TreeViewBase
     {
         friend TreeItem;
@@ -271,7 +271,7 @@ namespace ClaFi::Controls
         m_level{ level },
         m_rows{ createBody<StackPanel>(
             Orientation::Vertical,
-            Props::get(ItemsOrder::Fixed, std::forward<Args>(args)...)
+            READ_PROPERTY(ItemsOrder, ItemsOrder::Fixed) // whether child rows can be reordered
         ) }
     {
         layOutHeader(params.styleMetrics(params.indices().button));

@@ -7,33 +7,11 @@ import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Props;
-import ClaFi.Core.System.UiTypes;
+export import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // Whether the control's own keys apply, or the keys travel past it. See Controls-Base
-    export enum class EditMode
-    {
-        No,
-        Yes
-    };
-
-    // Whether the user switches the edit mode, or the control stays in it. See Controls-Base
-    export enum class EditModeSwitching
-    {
-        No,    // in edit mode throughout - a box in a dialog, an editor
-        Yes    // Return and a press turn it on, Escape and leaving turn it off
-    };
-
-    // What turned the edit mode on. See Controls-Base
-    export enum class EditModeEntry
-    {
-        Key,      // Return on the control out of the mode
-        Press,    // a press, or a menu asked on the control
-        Call      // setEditMode
-    };
-
     // A control whose own keys apply in edit mode only. See Controls-Base
     export template <IsControl HostClass>
         class WithEditMode : public HostClass

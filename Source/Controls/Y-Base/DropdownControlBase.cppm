@@ -90,14 +90,6 @@ namespace ClaFi::Controls
         /// answers nothing.
         void dropDown();
     protected:
-        struct Config
-        {
-            SecondaryPartPlacement placement{ SecondaryPartPlacement::Right };
-            ButtonViewMode viewMode{ ButtonViewMode::TextLabel };
-            float dropdownWidth{ DropdownWidth{}.value };
-            // A ribbon control hands its text down to the strip and keeps only the icon on top.
-            bool textOnDropdown{ false };
-        };
         // Runs the popup. The initiator is the part of the control the press landed on.
         virtual void showDropdown(Control& initiator) = 0;
         // Whether pressing the control outside the strip opens the dropdown too. A combo box says
@@ -149,6 +141,15 @@ namespace ClaFi::Controls
         void click(ClickEvent&) override;
         void nestedClick(NestedClickEvent&) override;
         void nestedKeyDown(KeyDownEvent&) override;
+    private:
+        struct Config
+        {
+            SecondaryPartPlacement placement{ SecondaryPartPlacement::Right };
+            ButtonViewMode viewMode{ ButtonViewMode::TextLabel };
+            float dropdownWidth{ DropdownWidth{}.value };
+            // A ribbon control hands its text down to the strip and keeps only the icon on top.
+            bool textOnDropdown{ false };
+        };
     private:
         template <typename... Args>
         static Config makeConfig(const Args&...);

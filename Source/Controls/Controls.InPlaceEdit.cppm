@@ -54,8 +54,7 @@ namespace ClaFi::Controls
 
     export using AcceptEditFunc = std::function<void(AcceptEditEvent&)>;
 
-    // What an editor lists under its box for the text typed, and what a pick puts in the box.
-    // See Controls#suggestionlist
+    // Supplies suggestions and the text inserted on selection. See Controls#suggestionlist
     export class Suggester
     {
     public:

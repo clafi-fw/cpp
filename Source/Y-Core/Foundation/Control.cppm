@@ -426,8 +426,7 @@ namespace ClaFi
         const Text*& m_source;
     };
 
-    // The control's text about to be laid out, open to what the control, its host and the handlers
-    // put around it. See Control-Foundation#control-text
+    // The text a control supplies for measurement or painting. See Control-Foundation
     export class AdjustTextEvent : public AdjustTextEventBase {
     public:
         using AdjustTextEventBase::AdjustTextEventBase;
@@ -714,7 +713,7 @@ namespace ClaFi
         DECLARE_EVENT(SideClickEvent, OnSideClick, onSideClick)
         // The control being asked what state it is in.
         DECLARE_EVENT(GetStateEvent, OnGetState, onGetState)
-        // The control's text about to be laid out - its words, adjusted. See Control-Foundation
+        // Raised when the control gathers text for the current phase. See Control-Foundation
         DECLARE_EVENT(AdjustTextEvent, OnAdjustText, onAdjustText)
         // A child's text about to be laid out, adjusted by this control after the child.
         DECLARE_EVENT(AdjustChildTextEvent, OnAdjustChildText, onAdjustChildText)

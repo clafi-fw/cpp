@@ -35,6 +35,7 @@ namespace SeeDocs_App
             { L"std::wstring", L"text" },
             { L"std::wstring_view", L"text" },
             { L"std::string", L"text" },
+            { L"std::vector", L"object" },
             { L"wchar_t", L"text" },
             { L"char", L"text" },
             { L"CustomFloatPoint", L"float2" },

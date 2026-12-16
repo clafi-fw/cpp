@@ -1384,6 +1384,12 @@ in the stack and can drop a whole column out of the grid. A caption stated
 <code>WordWrap::No</code> is measured on one line at its own width instead, so a word longer
 than the icon widens the button rather than being cut.</p>
 
+<p>Controls derived from <code>DropdownControlBase</code> take their strip placement from
+<code>SecondaryPartPlacement</code> and <code>ButtonViewMode</code>. The strip sits on the
+right by default. Pass <code>SecondaryPartPlacement::Left</code> to put it on the left.
+<code>DropdownWidth</code> sets the width on either side. With <code>TopLeftIcon</code> or
+<code>TopCenterIcon</code>, the strip spans the bottom edge and carries the caption.</p>
+
 <h3 id="grid-columns">Grid columns</h3>
 
 <p>A grid is the one container whose arrangement is shared between children: every row is cut

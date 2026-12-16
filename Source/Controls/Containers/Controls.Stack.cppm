@@ -357,6 +357,7 @@ namespace ClaFi::Controls
         std::optional<Carry> m_carry{};
     };
 
+    // A stack whose caller can add, inspect and clear child controls.
     export class StackPanel : public StackPanelBase
     {
         using StackPanelBase::StackPanelBase;
@@ -367,6 +368,7 @@ namespace ClaFi::Controls
         using StackPanelBase::clearControls;
     };
 
+    // A stack that tracks the current item and handles previews and drops.
     export class StackViewBase : public StackPanelBase
     {
     public:
@@ -466,6 +468,7 @@ namespace ClaFi::Controls
         Control* m_previewItem{ nullptr };
     };
 
+    // A stack view that uses the current item as its selection.
     export class SingleSelectionStackView : public StackViewBase
     {
         using StackViewBase::StackViewBase;

@@ -115,6 +115,7 @@ namespace ClaFi::Controls
         :
         FormControlBase{ params, std::forward<Args>(args)... }
     {
+        // Text centered in the container while it is empty.
         BIND_PROPERTY_ACTION(PlaceHolderText, setPlaceHolderText(p));
     }
 

@@ -61,8 +61,7 @@ namespace ClaFi
     // them the windows draw through is the user's answer - see AppContext::backendChoice.
     export using Win32Application = WindowApplication<Win32Platform, Direct2DBackend>;
 
-    // **A console process answers on the console and needs no window machinery.** COM is opened
-    // for the platform's PNG encoder, which WIC serves.
+    // A console application that initializes COM for the Windows PNG encoder.
     export class Win32ConsoleApplication : public ConsoleApplication
     {
     public:

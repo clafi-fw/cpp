@@ -111,7 +111,7 @@ namespace ClaFi
         Button,   // delivers the click and shows nothing of the command but its face
         Line,     // delivers the click and writes the name and the key itself
         Display,  // shows the command without delivering it
-        Opener    // writes the name itself and opens the command's own list instead of delivering it
+        Opener    // shows the command name and opens its list
     };
 
 
@@ -261,32 +261,8 @@ namespace ClaFi
 
     template<typename T>
     concept IntegralOrEnum = std::is_integral_v<T> || std::is_enum_v<T>;
-    /*
 
-    Tag Struct
-        A memory - efficient container that packs pointers, enums, or multiple integers into a single uintptr_t.It maintains a size exactly equal to sizeof(void*).
-
-    Usage Reference
-    Operation   Syntax  Description
-    Store Pointer   Tag t(ptr); Stores address in value.
-    Store Multi Tag t(v1, v2);  Packs values into bit-segments.
-    Access Full t.get<T*>();    Reinterprets the entire value.
-    Access Segment  t.get<0, 2, T>();   Extracts the first of two segments.
-    Step    ++t Increments internal value by 1.
-    Post-Step   t++ Increments internal value by 1 (returns old copy).
-    Offset  t += n  Adds n bytes/units to the internal value.
-    Binary  t + n   Returns a new Tag with value + n.
-
-    Constraints
-    Alignment: Multi-value packing assumes the input values fit within the calculated segment bit-width (e.g., 32 bits for halves on a 64-bit system).
-    All arithmetic operations on Tag are byte-aligned. If Tag holds a pointer to a double, t += 1 moves the address by 1 byte, not 8.
-    Portability: Segment sizes scale automatically based on the architecture's uintptr_t width.
-
-    Technical Notes
-    Pointer Arithmetic: If the Tag holds a pointer (e.g., int*), ++tag increments by 1 byte, not sizeof(int). To increment by the type size, you must cast it back: t = t.get<int*>() + 1;.
-    Packed Data: Do not use ++ if the Tag contains packed segments (halves/quarters), as the carry bit from the low segment will bleed into the high segment, corrupting the data.
-
-    */
+    // One pointer-sized value holding an address, an integer or packed fields. See UI-Types
     export struct Tag {
         std::uintptr_t value;
 
@@ -785,4 +761,37 @@ namespace ClaFi
         ButtonViewMode value;
     };
 
+}
+
+namespace ClaFi::Controls
+{
+    // The edge of a split button that holds its secondary control.
+    export enum class SecondaryPartPlacement
+    {
+        Right,
+        Bottom,
+        Left
+    };
+
+    // Whether the control handles editing keys. See Controls-Base
+    export enum class EditMode
+    {
+        No,
+        Yes
+    };
+
+    // Whether the user can enter and leave edit mode. See Controls-Base
+    export enum class EditModeSwitching
+    {
+        No,    // stays in edit mode
+        Yes    // Return enters edit mode and Escape cancels the edit
+    };
+
+    // How the control entered edit mode. See Controls-Base
+    export enum class EditModeEntry
+    {
+        Key,      // Return
+        Press,    // a press or a context menu request
+        Call      // setEditMode
+    };
 }

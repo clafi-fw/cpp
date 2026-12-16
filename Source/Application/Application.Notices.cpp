@@ -1,7 +1,6 @@
 module ClaFi.App.Notices;
 
 import ClaFi.Controls.Base.Container;
-import ClaFi.Controls.Base.SplitButtonBase;
 import ClaFi.Controls.MessageBar;
 
 import ClaFi.Core.AppTheme_Elements;

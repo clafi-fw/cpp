@@ -399,8 +399,8 @@ Constants = [ =[ Name, Namespace, Type, Value, Constant, Declaration, Module, Fi
   `REQUIRE_PROPERTY`, which the pack has to carry, so it has no `Default`.
 - **`ValueKind`** is what a designer shows the value as: `bool`, `int`, `float`, `text`, `float2`,
   `int2`, `float4`, `int4`, `color`, `enum`, `number`, `object`, `handler` (a `std::function`, wired
-  the way an event is) or `unknown`. A `std::optional` of a kind is that kind with **`Optional`**
-  set.
+  the way an event is) or `unknown`. A `std::vector` and its aliases have kind `object`.
+  A `std::optional` of a kind is that kind with **`Optional`** set.
 - Several bindings landing on one target are one property, with the further types under
   **`Accepts`**.
 - An event's **`Name`** is its struct. The event's payload is that struct's own `Fields` entry.

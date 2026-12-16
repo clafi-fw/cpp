@@ -1,7 +1,6 @@
 module ClaFi.Controls.TextBox;
 
 import ClaFi.Controls.Menu;
-import ClaFi.Controls.Base.WithEditMode;
 import ClaFi.StdActions;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;

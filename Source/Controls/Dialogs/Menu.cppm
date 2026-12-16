@@ -44,6 +44,7 @@ namespace ClaFi::Controls
         constexpr float k_columnGap = 16.0f;
     }
 
+    // A menu button that closes the menu unless a handler stops the click.
     export class MenuItemBase: public Button
     {
     public:
@@ -117,8 +118,7 @@ namespace ClaFi::Controls
     // What makes the list a group line opens, handed the list to add to. See Controls
     export using MenuListBuilder = std::function<void(Menu& list)>;
 
-    // A line for a command that holds commands: a press opens them beside it, as a list of their
-    // own, and the menu stays up. See Controls
+    // A menu item that opens a submenu beside the current menu. See Controls
     export class MenuGroupItem : public MenuItem
     {
         friend class Menu;

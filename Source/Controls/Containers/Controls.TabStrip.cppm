@@ -125,8 +125,7 @@ namespace ClaFi::Controls
         template <typename... Args>
         explicit TabStripBase(const CreateParams&, Args&&...);
     public:
-        // What the tabs look like.
-        DECLARE_PROPERTY(TabViewMode, tabViewMode, TabViewMode::Tab)
+        DECLARE_PROPERTY(TabViewMode, tabViewMode, TabViewMode::Tab) // tabs or tool buttons
     public:
         std::wstring_view diagnosticText() const override { return L"TabStripBase"; }
         FitData fitData() const override { return { scaledWidth() }; }

@@ -9,8 +9,7 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // A process with no window: what the application is, what its command line asked for, and
-    // the console it answers on.
+    // Application properties and parsed command line for a console program.
     export class ConsoleApplication
     {
     public:

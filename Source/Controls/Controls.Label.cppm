@@ -15,6 +15,7 @@ namespace ClaFi::Controls
         Label(const CreateParams& params, Args&&...);
     };
 
+    // A label that keeps its own text layout and handles clicks on links.
     export class LabelWithTextLayout : public WithTextLayout<Label>
     {
         using WithTextLayout::WithTextLayout;
