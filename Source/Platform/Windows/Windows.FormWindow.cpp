@@ -341,11 +341,13 @@ namespace ClaFi
         // begins, before the first WM_SIZE, so the form is settled on staying where the drag puts
         // it before it is asked to lay out at a size it has not taken yet.
         case WM_ENTERSIZEMOVE:
+            m_inSizeMove = true;
             m_form.wnd_userFrameStarted();
             break;
 
         // The loop is over, and the focus it moved is back where it belongs.
         case WM_EXITSIZEMOVE:
+            m_inSizeMove = false;
             m_form.wnd_userFrameEnded();
             break;
 
@@ -746,6 +748,11 @@ namespace ClaFi
         case WM_SIZE:
             if (msg.wParam != SIZE_MINIMIZED)
             {
+                if (m_fitOnRestore)
+                {
+                    m_fitOnRestore = false;
+                    scheduleDisplayFit();
+                }
                 const IntSize client{ LOWORD(msg.lParam), HIWORD(msg.lParam) };
                 m_form.wnd_resize(surfaceSize(client), appliedFrame());
                 if (m_paintScheduled && ::IsWindowVisible(handle()))
@@ -801,18 +808,43 @@ namespace ClaFi
             msg.handled = true;
             break;
 
+        case WM_DISPLAYCHANGE:
+            scheduleDisplayFit();
+            break;
+
+        case WM_SETTINGCHANGE:
+            if (msg.wParam == SPI_SETWORKAREA)
+            {
+                scheduleDisplayFit();
+            }
+            break;
+
+        case k_fitDisplayMessage:
+            m_displayFitPosted = false;
+            fitToDisplay();
+            msg.handled = true;
+            break;
+
         case WM_DPICHANGED:
         {
             // **The scale first, then the rect.** The ring is scaled, and the resize the new rect
             // sends measures the surface with it; the form's own design follows through
             // wnd_setScalePercent and reframes once more with its new margins.
-            const IntRect& r = *(IntRect*)msg.lParam;
-            msg.result = 0;
+            msg.handled = true;
             setScaleFactor(static_cast<float>(HIWORD(msg.wParam)) / 96.0f);
-            if (!m_lockDpiChange)
-                setBounds(r);
+            if (!m_lockDpiChange && !isFullscreen() && !isMinimized() && !::IsZoomed(handle()))
+            {
+                const RECT& suggested = *reinterpret_cast<const RECT*>(msg.lParam);
+                ::SetWindowPos(handle(), nullptr, suggested.left, suggested.top,
+                    suggested.right - suggested.left, suggested.bottom - suggested.top,
+                    SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+            }
             const int newPercent = static_cast<int>(std::round(100.0f * scaleFactor()));
             m_form.wnd_setScalePercent(newPercent);
+            if (!m_lockDpiChange && !m_inSizeMove)
+            {
+                scheduleDisplayFit();
+            }
             break;
         }
         }
@@ -1081,6 +1113,40 @@ namespace ClaFi
             return;
         m_paintScheduled = true;
         ::PostMessageW(handle(), k_paintMessage, 0, 0);
+    }
+
+    // Let Windows finish moving windows and updating monitor work areas before measuring them.
+    void FormWindow::scheduleDisplayFit()
+    {
+        if (m_displayFitPosted || role() != WindowRole::Dialog || !::IsWindowVisible(handle()))
+        {
+            return;
+        }
+        m_displayFitPosted = ::PostMessageW(handle(), k_fitDisplayMessage, 0, 0) != FALSE;
+    }
+
+    void FormWindow::fitToDisplay()
+    {
+        if (!::IsWindowVisible(handle()))
+        {
+            return;
+        }
+        // The normal window needs its own check when Windows restores it.
+        const bool minimized = isMinimized();
+        m_fitOnRestore = minimized || ::IsZoomed(handle());
+        if (minimized)
+        {
+            return;
+        }
+        const IntRect current = bounds();
+        const IntRect target = boundsForDisplay(current);
+        if (target == current)
+        {
+            return;
+        }
+        stateBounds(target);
+        ::SetWindowPos(handle(), nullptr, target.left, target.top, target.width(), target.height(),
+            SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER);
     }
 
 }

@@ -203,12 +203,13 @@ namespace ClaFi::PlatformImplementation::Windows
         [[nodiscard]] float scaleFactor() const { return m_scaleFactor; }
         void setScaleFactor(float value) { m_scaleFactor = value; }
         [[nodiscard]] bool isArranged() const;
+        [[nodiscard]] IntRect boundsForDisplay(const IntRect& current);
     private:
         // Where a fullscreen window comes back to, and what a config keeps of it meanwhile.
         struct FullscreenReturn
         {
             IntRect bounds{};
-            ::WINDOWPLACEMENT placement{};
+            NormalPlacement placement{};
         };
     private:
         // The ring an ordinary window wears - what a normal rect reaches past its geometry by.
@@ -237,6 +238,7 @@ namespace ClaFi::PlatformImplementation::Windows
         bool m_userSized{ true };   // the range last stated is more than one size
         WindowFrame m_frameDesign{};
         float m_scaleFactor{ Platform::globalScaleFactor() };
+        float m_unscaledScreenMargin{};
         // The rect last asked for, which is the only record of where a window that has never
         // been shown stands - see place.
         IntRect m_placedBounds{};
@@ -778,20 +780,9 @@ namespace ClaFi::PlatformImplementation::Windows
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
-    // **Never larger than the room it may stand in. ClampTo moves** a rect inside its boundary and
-    // leaves an oversized one oversized - deliberately, since something covering a whole screen is
-    // meant to - so a size the work area cannot hold is cut here first. A window wider or taller
-    // than the work area has its title bar off the top and its edges out of reach, which no size a
-    // form asks for is worth.
-    static FloatRect heldWithin(FloatRect rect, const FloatRect& screenArea)
-    {
-        if (rect.width() > screenArea.width())
-            rect.right = rect.left + screenArea.width();
-        if (rect.height() > screenArea.height())
-            rect.bottom = rect.top + screenArea.height();
-        rect.clampTo(screenArea);
-        return rect;
-    }
+    [[nodiscard]] FloatRect heldWithin(FloatRect rect, const FloatRect& screenArea);
+    [[nodiscard]] IntRect withRing(IntRect geometry, FrameMargins band);
+    [[nodiscard]] IntRect withoutRing(IntRect windowRect, FrameMargins band);
 
     // **Where a window goes inside the rectangle it may stand in.** The room above the anchor
     // against the room below it, the flip, and holding the result inside that rectangle.
@@ -801,12 +792,8 @@ namespace ClaFi::PlatformImplementation::Windows
     // caller's business. File-local because it is Win32's alone - a display server that places
     // windows on the client's behalf answers all of this itself and is asked instead.
     static FloatRect placeWithin(const WindowPlacement& placement, const FloatRect& anchor,
-        const FloatRect& bounds)
+        const FloatRect& screenArea)
     {
-        // Where a window is allowed to stand: the work area, held off its edges by the margin
-        // the window states.
-        const FloatRect screenArea{ bounds, -placement.screenMargin };
-
         FloatRect result;
         switch (placement.placement)
         {
@@ -974,16 +961,22 @@ namespace ClaFi::PlatformImplementation::Windows
         if (SUCCEEDED(::GetDpiForMonitor(hMon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) && dpiY)
             m_scaleFactor = dpiY / 96.0f;
 
-        // What is placed is the geometry; the window rect reaches past it by the ring. A
-        // remembered geometry stands where it was, held up to the floor the content states now;
-        // a placement that would leave it wholly off screen is moved on by SetWindowPlacement.
-        // A standing window keeps its top left and takes the new size, held inside the work area.
+        m_unscaledScreenMargin = placement.screenMargin / m_scaleFactor;
+        const FloatRect screenArea = {
+            reinterpret_cast<const IntRect&>(monInfo.rcWork).toFloat(),
+            -placement.screenMargin
+        };
         FloatRect result{};
         if (remembered)
         {
             result = m_normalPlacement->geometry.toFloat();
             result.right = std::max(result.right, result.left + placement.minSize.x);
             result.bottom = std::max(result.bottom, result.top + placement.minSize.y);
+            // SetWindowPlacement can leave just a strip visible after a monitor is disconnected.
+            if (!screenArea.empty())
+            {
+                result = heldWithin(result, screenArea);
+            }
         }
         else if (standing)
         {
@@ -993,22 +986,14 @@ namespace ClaFi::PlatformImplementation::Windows
                 static_cast<float>(current.left + currentBand.left),
                 static_cast<float>(current.top + currentBand.top)
             };
-            const FloatRect screenArea{
-                reinterpret_cast<IntRect&>(monInfo.rcWork).toFloat(),
-                -placement.screenMargin
-            };
             result = heldWithin(FloatRect::FromDimensions(topLeft, placement.size), screenArea);
         }
         else
-            result = placeWithin(
-                placement, anchor, reinterpret_cast<IntRect&>(monInfo.rcWork).toFloat());
+        {
+            result = placeWithin(placement, anchor, screenArea);
+        }
         m_standsAbove = onAnchor && !remembered && result.bottom <= anchor.top;
-        IntRect windowRect = result.toInt();
-        const FrameMargins band = ring();
-        windowRect.left -= band.left;
-        windowRect.top -= band.top;
-        windowRect.right += band.right;
-        windowRect.bottom += band.bottom;
+        const IntRect windowRect = withRing(result.toInt(), ring());
         // The scale of wherever it lands reaches the form through WM_DPICHANGED, which the move
         // below sends while this call runs - see FormWindow::wndProc.
         // **A placement that agrees with the window is the negotiation settling**, and stating it
@@ -1159,13 +1144,14 @@ namespace ClaFi::PlatformImplementation::Windows
             // A window not shown stands on no monitor yet, and its first placement is to come.
             if (!::IsWindowVisible(handle()))
                 return;
-            FullscreenReturn standing{ .bounds = bounds() };
-            standing.placement.length = sizeof ::WINDOWPLACEMENT;
+            const FullscreenReturn standing = {
+                .bounds = bounds(),
+                .placement = normalPlacement()
+            };
             ::MONITORINFO monInfo{};
             monInfo.cbSize = sizeof ::MONITORINFO;
             const ::HMONITOR hMon = ::MonitorFromWindow(handle(), MONITOR_DEFAULTTONEAREST);
-            if (!::GetWindowPlacement(handle(), &standing.placement)
-                || !::GetMonitorInfoW(hMon, &monInfo))
+            if (standing.placement.geometry.empty() || !::GetMonitorInfoW(hMon, &monInfo))
             {
                 return;
             }
@@ -1217,26 +1203,28 @@ namespace ClaFi::PlatformImplementation::Windows
     // fullscreen window answers with the placement it comes back to.
     NormalPlacement Window::normalPlacement() const
     {
-        ::WINDOWPLACEMENT pl;
-        memzero(pl);
-        pl.length = sizeof ::WINDOWPLACEMENT;
         if (m_fullscreenReturn)
-            pl = m_fullscreenReturn->placement;
-        else
-            ::GetWindowPlacement(handle(), &pl);
+        {
+            NormalPlacement placement = m_fullscreenReturn->placement;
+            placement.alwaysOnTop = isAlwaysOnTop();
+            return placement;
+        }
 
-        IntRect geometry = reinterpret_cast<const IntRect&>(pl.rcNormalPosition);
-        const IntPoint workspace = workspaceOffset(handle(), geometry);
-        geometry.offset(workspace.x, workspace.y);
-        const FrameMargins band = normalRing();
-        geometry.left += band.left;
-        geometry.top += band.top;
-        geometry.right -= band.right;
-        geometry.bottom -= band.bottom;
+        ::WINDOWPLACEMENT placement = {};
+        placement.length = sizeof placement;
+        if (!::GetWindowPlacement(handle(), &placement))
+        {
+            return {};
+        }
 
-        const bool maximized = pl.showCmd == SW_SHOWMAXIMIZED
-            || (pl.showCmd == SW_SHOWMINIMIZED && (pl.flags & WPF_RESTORETOMAXIMIZED));
-        return { geometry, maximized, isAlwaysOnTop() };
+        IntRect normal = reinterpret_cast<const IntRect&>(placement.rcNormalPosition);
+        normal.offset(workspaceOffset(handle(), normal));
+        return {
+            .geometry = withoutRing(normal, normalRing()),
+            .maximized = placement.showCmd == SW_SHOWMAXIMIZED
+                || (placement.showCmd == SW_SHOWMINIMIZED && (placement.flags & WPF_RESTORETOMAXIMIZED)),
+            .alwaysOnTop = isAlwaysOnTop()
+        };
     }
 
     void Window::setBounds(const IntRect& value)

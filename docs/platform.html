@@ -521,6 +521,22 @@
             the order requires it and passes the base its address before the clipboard is constructed. A reference
             may be bound that early because nothing reads through it until the platform is fully constructed.</p>
 
+            <p>On Windows, <code>Platform::restoreFormPlacement</code> supplies the saved window bounds for
+            the first placement. ClaFi selects the monitor with the largest overlap, or the nearest monitor
+            if none overlap. It moves the window inside that monitor's work area and reduces the width or
+            height only as needed to fit within the screen margin.</p>
+
+            <p>When the display layout or work area changes, ClaFi checks the position and size of each
+            open dialog. A maximized window fills the work area. A fullscreen window covers the monitor
+            and keeps its return position within the work area. A minimized window stays minimized until
+            restored, when ClaFi checks its bounds.</p>
+
+            <p id="kwin-window-restore"><strong>On Wayland, KWin can reopen a window almost entirely
+            off-screen.</strong> When ClaFi requests session restoration, KWin chooses the position.
+            KWin 6.7.5 can restore the exact position of a window closed with only a strip visible,
+            even when the display layout is unchanged. To save a visible position, move the window
+            fully on-screen before closing it.</p>
+
             <p><code>Platform::openFolder(form, folder, selectedFiles)</code> opens a directory in the desktop's
             file manager. Pass the owning form pointer or <code>nullptr</code> and the absolute folder path.
             The optional <code>selectedFiles</code> span holds absolute paths of files in that folder.

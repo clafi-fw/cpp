@@ -195,6 +195,18 @@ middle of every run, and a font resolved once makes each glyph after that an arr
 add_toplevel carries no timing rule, and a name the session does not know turns restore_toplevel
 into exactly that request.
 
+## KWin session restoration
+
+On KWin 6.7.5 with one 1440 by 900 virtual output, MillScene opened at (300, 110) with a window
+840 by 680. Moving it to (-772, 90) left 68 pixels visible. Closing and relaunching restored
+(-772, 90). Moving it back to (174, 111), closing and relaunching restored (174, 111). The
+display layout stayed fixed throughout and the application wrote its own settings.
+
+**The two restores look the same to the client.** Both calls to restore_toplevel received
+the restored event and a configure for 840 by 680. Only KWin saw the positions. Limiting the
+size to the work area would leave both results unchanged. Skipping session restoration would
+also give up the position the user chose inside the work area.
+
 ## Window setFullscreen
 
 2026-11-11. The Win32 half is written without a Windows build here; Oj builds and runs it.
@@ -234,11 +246,22 @@ overhang on statedBounds, which is the same rect as the window's own at every ot
 keeps the z-order and tells the shell through ITaskbarList2::MarkFullscreenWindow instead. If a
 taskbar is ever seen over the fullscreen window, that call is the next thing to try.
 
-Left as it is, none of it seen:
-- WM_DPICHANGED on a fullscreen window still takes the rect the system suggests.
-- A display or work area change does not refit the window, and the rect kept for the way out
-  is the one from before it.
-- A minimized fullscreen window that was maximized is restored by the system's own rule.
+## Display changes on Win32
+
+**Fit the geometry before adding the resize ring.** SetWindowPlacement can accept a saved
+rectangle with only a strip on screen. The first placement and a running dialog both use
+heldWithin to keep the geometry inside the monitor's work area.
+
+**Measure after the broadcast.** WM_DISPLAYCHANGE and a change to SPI_SETWORKAREA post one
+check per dialog. A DPI change can also come from dragging a window between monitors. The
+user controls the position during that drag. A minimized window waits for restore. A maximized
+window fills the work area with its resize borders outside it and gets a second check when
+restored.
+
+**Fullscreen keeps the normal geometry in screen coordinates.** A taskbar move can change the
+offset between workspace and screen coordinates while the window is fullscreen. The display
+check fits the return geometry to the work area and the fullscreen window to the monitor.
+It preserves the maximized state and leaves the window's place in the z-order alone.
 
 ## Window setScreenHeldOn
 

@@ -80,16 +80,22 @@ namespace ClaFi::PlatformImplementation::Windows
         // The form laid out, painted, presented and shadowed for the rect the window takes next.
         void stateBounds(const IntRect&);
         void schedulePaint();
+        void scheduleDisplayFit();
+        void fitToDisplay();
     private:
         // **What the form has invalidated since the last paint**, in the surface: one rect, or the
         // whole of it after a size, a frame or a whole invalidation. The window's own record -
         // see invalidateRect.
         static constexpr UINT k_paintMessage = WM_APP + 1;
+        static constexpr UINT k_fitDisplayMessage = WM_APP + 2;
         IForm& m_form;
         FileDropTarget* m_fileTarget{};
         bool m_fileDropPopup{};
         bool m_rightCaptured{};
         bool m_lockDpiChange{ false };
+        bool m_inSizeMove{};
+        bool m_displayFitPosted{};
+        bool m_fitOnRestore{};
         // Where and when the run's second press landed. A third press counts only while it is
         // inside the system's double click time and drag box measured from that point, which are
         // the same two limits Windows itself applied to the second.
