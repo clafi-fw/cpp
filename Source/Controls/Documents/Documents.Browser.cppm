@@ -206,6 +206,8 @@ namespace ClaFi::Documents
         UiTimer m_expandTimer{};
         UiTimer m_storageRefresh{};
         FolderTree* m_tree{};
+        Control* m_foldersButton{};
+        bool m_showFolderTree{ true };
         PromptBox* m_address{};
         ScopedEventConnection m_focusChanged{};
         ScopedEventConnection m_clipboardChanged{};

@@ -1610,7 +1610,10 @@ namespace ClaFi::Documents
         if (m_tree)
         {
             closeAddress();
-            m_tree->follow(page);
+            const bool inFolder = page && isFolderPage(*page);
+            m_foldersButton->setVisible(inFolder);
+            leftBar()->setVisible(inFolder && m_showFolderTree);
+            m_tree->follow(inFolder ? page : nullptr);
         }
     }
 
@@ -2893,22 +2896,24 @@ namespace ClaFi::Documents
                     (config / k_sidebarWidth).set(event.extent);
                 }
             });
-            sidebar.setVisible((config / k_sidebarVisible).get<bool>());
+            m_showFolderTree = (config / k_sidebarVisible).get<bool>();
         }
 
         ToolButton& folders = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ drawStorageIcon },
             MouseFocus::Keep, L"Folders", TooltipText{ L"Show or hide the folder tree" }
         );
-        folders.onGetState([&sidebar](GetStateEvent& event) {
-            event.state.selected = sidebar.visible();
+        m_foldersButton = &folders;
+        folders.onGetState([this](GetStateEvent& event) {
+            event.state.selected = m_showFolderTree;
             event.stopPropagation();
         });
         folders.onClick([this, &config, &sidebar, &folders](ClickEvent&) {
-            sidebar.setVisible(!sidebar.visible());
+            m_showFolderTree = !m_showFolderTree;
+            sidebar.setVisible(m_showFolderTree);
             if (config.child(k_sidebarVisible))
             {
-                (config / k_sidebarVisible).set(sidebar.visible());
+                (config / k_sidebarVisible).set(m_showFolderTree);
             }
             folders.invalidateState();
             m_tree->rebuild();
