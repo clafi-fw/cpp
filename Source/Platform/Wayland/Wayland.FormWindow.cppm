@@ -96,7 +96,6 @@ namespace ClaFi::PlatformImplementation::Wayland
 
 namespace ClaFi::PlatformImplementation::Wayland
 {
-    constexpr std::uint32_t k_multiClickTimeMs = 400;
     constexpr int k_multiClickSlopPx = 4;
     // How far into the window an edge reaches, and how far along an edge counts as its corner.
     // **At 100%, and scaled with the window.** These are hit targets, so what matters is how big
@@ -443,7 +442,7 @@ namespace ClaFi::PlatformImplementation::Wayland
 
     int FormWindow::takeClickCount(IntPoint pt, std::uint32_t time)
     {
-        const bool inTime = time - m_lastClickTime <= k_multiClickTimeMs;
+        const bool inTime = time - m_lastClickTime <= Platform::doubleClickTime().value;
         const bool inBox =
             std::abs(pt.x - m_lastClickPos.x) <= k_multiClickSlopPx
             && std::abs(pt.y - m_lastClickPos.y) <= k_multiClickSlopPx;

@@ -347,6 +347,9 @@ namespace ClaFi::Controls
         [[nodiscard]] virtual bool clickOpensEditor() const;
         void nestedKeyDown(KeyDownEvent&) override;
         void nestedControlFocusing(FocusEvent&) override;
+        void focusChanged() override;
+        void sizeChanged() override;
+        void nestedPressDown(PressDownEvent&) override;
         void click(ClickEvent&) override;
         void nestedClick(NestedClickEvent&) override;
         void doubleClick(DoubleClickEvent&) override;
@@ -356,12 +359,11 @@ namespace ClaFi::Controls
         void connectRenameAction();
         /// Asks for the editor once the command that asked for it has unwound. See the body.
         void openEditorLater();
+        void cancelClickEdit();
     private:
-        // Empty until a command asks for the editor. It is held by the control being renamed,
-        // which is the control the editor is placed over, so it is there for exactly as long as
-        // there is anything to rename - and ~UiTimer stops a request the control did not live
-        // to answer.
+        // A rebuild destroys the timer with the control it would edit.
         UiTimer m_openRequest{};
+        bool m_waitingForDoubleClick{ false };
         // Held while the editor waits for the form's layout to settle - see openEditor. Dropped
         // there, once it has, and with this control if a rebuild takes it first.
         ScopedEventConnection m_alignedRequest{};
@@ -393,7 +395,17 @@ namespace ClaFi::Controls
     {
         // Connected here rather than given to the timer as a construction property: MSVC rejects
         // a this-capturing lambda in a default member initializer.
-        m_openRequest.onTick([this](TimerEvent&){
+        m_openRequest.onTick([this](TimerEvent&) {
+            if (std::exchange(m_waitingForDoubleClick, false))
+            {
+                FormBase& form = this->form();
+                if (!form.visible() || !form.isWindowFocused() || form.activePopup()
+                    || Input::isMouseDown() || form.rightButtonDown() || !this->enabled(true)
+                    || !this->containsNested(form.controlAtPoint(form.mouseDownPos())))
+                {
+                    return;
+                }
+            }
             const std::wstring typed = std::exchange(m_typed, {});
             openEditor(typed);
         });
@@ -403,6 +415,7 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     bool WithInPlaceEdit<HostClass>::openEditor(const std::wstring_view typed)
     {
+        cancelClickEdit();
         // **One editor at a time.** Every route here can arrive while another is already up - a
         // tick is dispatched by the loop the editor runs, and so is a key press - and false is what
         // lets the gesture that asked travel on. See InPlaceEdit::isRunning.
@@ -495,6 +508,7 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::nestedKeyDown(KeyDownEvent& event)
     {
+        cancelClickEdit();
         // **The key is answered here rather than left to StdActions::rename's shortcut.** A key the
         // control handles never reaches the shortcut scopes, and this is the control that has to
         // answer: the subject walk starts at the focused control, and a container holding the
@@ -529,19 +543,48 @@ namespace ClaFi::Controls
     }
 
     template <IsControl HostClass>
+    void WithInPlaceEdit<HostClass>::focusChanged()
+    {
+        cancelClickEdit();
+        m_doubleClicked = false;
+        HostClass::focusChanged();
+    }
+
+    template <IsControl HostClass>
+    void WithInPlaceEdit<HostClass>::sizeChanged()
+    {
+        cancelClickEdit();
+        HostClass::sizeChanged();
+    }
+
+    template <IsControl HostClass>
+    void WithInPlaceEdit<HostClass>::nestedPressDown(PressDownEvent& event)
+    {
+        cancelClickEdit();
+        HostClass::nestedPressDown(event);
+    }
+
+    template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::click(ClickEvent& event)
     {
-        // Read and cleared before anything else runs: the base may take the focus somewhere and
-        // come back, and the editor below pumps messages of its own.
+        // The click handler can move focus or run a nested message loop.
         const bool wouldOpen = !m_doubleClicked && clickOpensEditor();
         const bool opensEditor = wouldOpen && this->mayDropPopupImplicitly(event);
         m_editorRefused = wouldOpen && !opensEditor;
         m_wasCurrentBeforePress = false;
         m_doubleClicked = false;
 
+        const bool keyboardClick = event.form.isKeyboardClick();
+        if (opensEditor && !keyboardClick && editorMode() != EditorMode::None)
+        {
+            m_waitingForDoubleClick = true;
+            m_openRequest.start(Platform::doubleClickTime());
+        }
         HostClass::click(event);
-        if (opensEditor)
+        if (opensEditor && keyboardClick)
+        {
             openEditor();
+        }
     }
 
     // A click on a part of the control ends the run of presses the flags describe, as one on the
@@ -560,6 +603,7 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::doubleClick(DoubleClickEvent& event)
     {
+        cancelClickEdit();
         // A pair whose first click was refused the editor is two ordinary clicks, and the second
         // edits the way one does.
         m_doubleClicked = !m_editorRefused;
@@ -611,6 +655,16 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::openEditorLater()
     {
+        m_waitingForDoubleClick = false;
         m_openRequest.start(MilliSeconds{ 0u });
+    }
+
+    template <IsControl HostClass>
+    void WithInPlaceEdit<HostClass>::cancelClickEdit()
+    {
+        if (std::exchange(m_waitingForDoubleClick, false))
+        {
+            m_openRequest.stop();
+        }
     }
 }

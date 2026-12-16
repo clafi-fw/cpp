@@ -816,6 +816,10 @@ monospace style this way, and the text passed to it states no style of its own:<
 window, supply <code>OverTextAnswer::format</code>. An in-place editor reads the format through
 <code>EditTarget::textFormat</code>.</p>
 
+<p>When a mouse click requests an editor, <code>WithInPlaceEdit</code> waits for
+<code>Platform::doubleClickTime()</code> after the button goes up. A double click cancels
+the pending edit. F2 and the Rename command skip this delay.</p>
+
 <p>By default, an in-place editor skips the acceptance callback if the user leaves the text
 untouched. To let the user accept a generated name without typing, set
 <code>EditTarget::offerUnchanged</code> to <code>true</code>. A <code>WithInPlaceEdit</code>

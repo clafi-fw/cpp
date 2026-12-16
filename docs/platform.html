@@ -494,7 +494,8 @@
                 <tr><th>Kind</th><th>Members</th><th>Who answers</th></tr>
                 <tr><td>Statics</td><td><code>setApplicationId</code>, <code>createFormsConfigSchema</code>,
                     <code>restoreFormPlacement</code>, <code>storeFormPlacement</code>, <code>addFormToSession</code>,
-                    <code>keyName</code>, <code>keyModifiers</code>, <code>beep</code>, <code>globalScaleFactor</code>,
+                    <code>keyName</code>, <code>keyModifiers</code>, <code>doubleClickTime</code>,
+                    <code>beep</code>, <code>globalScaleFactor</code>,
                     <code>caretBlinkTime</code>, <code>processCpuTime</code>, <code>setCursor</code>, <code>cursor</code>,
                     <code>getCursorInfo</code>, <code>shellExecute</code>, <code>openFolder</code>,
                     <code>pickFolder</code>, <code>pickSaveFile</code>, <code>appDataPath</code>,
@@ -520,6 +521,10 @@
             the OLE apartment the windows manager opens. The derived class therefore declares the clipboard where
             the order requires it and passes the base its address before the clipboard is constructed. A reference
             may be bound that early because nothing reads through it until the platform is fully constructed.</p>
+
+            <p><code>Platform::doubleClickTime()</code> returns the maximum interval between the two presses
+            of a double click as <code>MilliSeconds</code>. Windows uses the system setting.
+            The Wayland client uses 400 ms.</p>
 
             <p>On Windows, <code>Platform::restoreFormPlacement</code> supplies the saved window bounds for
             the first placement. ClaFi selects the monitor with the largest overlap, or the nearest monitor

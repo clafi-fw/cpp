@@ -489,6 +489,7 @@ namespace ClaFi
         //
         static std::wstring keyName(const KeyCode key);
         static KeyModifiers keyModifiers();
+        [[nodiscard]] static MilliSeconds doubleClickTime();
         //
         static void beep(Frequency frequency = { 2400 }, MilliSeconds duration = { 8 });
         static ScaleFactor globalScaleFactor();

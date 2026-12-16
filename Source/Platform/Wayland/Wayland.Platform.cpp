@@ -249,6 +249,11 @@ namespace ClaFi
         return standingDisplay().keyModifiers();
     }
 
+    MilliSeconds Platform::doubleClickTime()
+    {
+        return { 400u };
+    }
+
     // No protocol carries this. A desktop bell belongs to the sound daemon, which is reached
     // through the session bus rather than through the display server.
     void Platform::beep(Frequency, MilliSeconds)

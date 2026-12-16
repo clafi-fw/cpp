@@ -259,6 +259,11 @@ namespace ClaFi
         };
     }
 
+    MilliSeconds Platform::doubleClickTime()
+    {
+        return { ::GetDoubleClickTime() };
+    }
+
     void Platform::beep(Frequency frequency, MilliSeconds duration)
     {
         ::Beep(frequency.value, duration.value);
