@@ -349,10 +349,15 @@ and visibility. Documents use the full width of the browser.</p>
     items at that level. In a narrow window the Home menu also lists hidden ancestors.</li>
     <li>Press <strong>Alt+Up</strong> to open the parent and select the item you came from.
     Back and Forward revisit earlier locations. Press <strong>F5</strong> to refresh.</li>
-    <li>Press <strong>Ctrl+L</strong> or <strong>Alt+D</strong> to select the address.
-    Type or paste a <a href="#storage-ids">folder or document address</a> and press
-    <strong>Enter</strong> to open it. Press <strong>Esc</strong> to cancel.</li>
+    <li>Press <strong>Ctrl+L</strong> or <strong>Alt+D</strong>, choose <strong>Address</strong>,
+    or click the empty part of the path bar to select the address. Type or paste a
+    <a href="#storage-ids">folder or document address</a>. Press <strong>Enter</strong> or
+    click outside the editor to open the edited address. If the address is invalid, the editor
+    stays open for correction. Press <strong>Esc</strong> to cancel.</li>
 </ul>
+<p>In a derived browser, <code>crumbs()</code> returns the <code>BreadCrumbBar</code>.
+The document browser uses it as the target of <code>InPlaceEdit::run</code> for the full
+address. Each editable crumb has its own editor for renaming that item.</p>
 <p>Choose <strong>New folder</strong> or press <strong>Ctrl+Shift+N</strong> in a writable
 folder. The browser creates a folder with an unused name and opens the name for editing.
 Renaming a folder updates open tabs and history entries under its address. Properties shows

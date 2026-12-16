@@ -1165,7 +1165,6 @@ namespace ClaFi::Documents
         m_targetGone = {};
         m_fileDrag = {};
         m_clipboardChanged = {};
-        m_focusChanged = {};
         m_tree = nullptr;
         clearControls();
     }
@@ -1608,7 +1607,6 @@ namespace ClaFi::Documents
     {
         if (m_tree)
         {
-            closeAddress();
             const bool inFolder = page && (isHomePage(*page) || isFolderPage(*page));
             m_foldersButton->setVisible(inFolder);
             leftBar()->setVisible(inFolder && m_showFolderTree);
@@ -1619,18 +1617,7 @@ namespace ClaFi::Documents
     void DocumentsBrowserBase::nestedKeyDown(KeyDownEvent& event)
     {
         const KeyModifiers keys = event.modifiers;
-        if (m_address && m_address->isFocused() && event.key == Keys::Return)
-        {
-            event.handled = true;
-            openAddress();
-        }
-        else if (m_address && m_address->isFocused() && event.key == Keys::Escape)
-        {
-            event.handled = true;
-            closeAddress();
-            FocusNavigator{ form() }.enterShown(pageControl());
-        }
-        else if (keys.empty() && event.key == Keys::Escape && !m_cutFiles.empty())
+        if (keys.empty() && event.key == Keys::Escape && !m_cutFiles.empty())
         {
             if (formContext().clipboard().generation() == m_cutGeneration)
             {
@@ -2931,53 +2918,37 @@ namespace ClaFi::Documents
         address.onClick([this](ClickEvent&) {
             editAddress();
         });
-        m_address = &addressBar().add<PromptBox>(
-            Elements::Section, Padding{ 8.0f, 4.0f }, Border{ Thickness::Thin }, WordWrap::No
-        );
         crumbs().onClick([this](ClickEvent&) {
             editAddress();
-        });
-        m_focusChanged = form().onFocusChange([this](FormFocusChangeEvent&) {
-            if (m_address->visible() && !m_address->isFocused())
-            {
-                closeAddress();
-            }
         });
     }
 
     void DocumentsBrowserBase::editAddress()
     {
         BrowserPage* page = currentPage();
-        if (!page)
+        if (!page || InPlaceEdit::isRunning())
         {
             return;
         }
+
+        BreadCrumbBar& bar = crumbs();
+        const FloatRect textRect = { bar.boundsInForm(), -bar.scaledPadding() };
+        const EditTarget target{
+            .control = bar,
+            .textRect = textRect,
+            .maxTextSize = { textRect.width(), 0.0f }
+        };
         const Url url = page->tab().url();
-        m_address->setRefusal({});
-        m_address->text() = Text{ url.str().empty() ? L"/" : url.str() };
-        addressBar().setCurrentItem(*m_address);
-        m_address->setFocus();
-        m_address->selectAll();
-        m_address->invalidateFormAlign();
-    }
-
-    void DocumentsBrowserBase::closeAddress()
-    {
-        addressBar().setCurrentItem(crumbs());
-    }
-
-    void DocumentsBrowserBase::openAddress()
-    {
-        const std::optional<Url> url = resolveAddress(m_address->text().plainText());
-        if (!url)
-        {
-            m_address->setRefusal(L"Enter an existing folder or document in a registered storage.");
-            m_address->showRefusal();
-            return;
-        }
-        closeAddress();
-        FocusNavigator{ form() }.enterShown(pageControl());
-        goToLater(*url);
+        const Text source{ url.str().empty() ? L"/" : url.str() };
+        InPlaceEdit::run(target, source, [this](AcceptEditEvent& event) {
+            const std::optional<Url> destination = resolveAddress(event.text.plainText());
+            if (!destination)
+            {
+                event.refuse(L"Enter an existing folder or document in a registered storage.");
+                return;
+            }
+            goToLater(*destination);
+        });
     }
 
     void DocumentsBrowserBase::refreshFolders()

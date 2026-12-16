@@ -848,7 +848,6 @@ namespace ClaFi::Browser
             initPageData(newPageData);
         };
 
-        m_addressBar.setCurrentItem(m_breadCrumbBar);
         m_tabs.setOverlayHost(m_title);
 
         m_tabs.onCurrentItemChange([this](CurrentItemChangeEvent&) {

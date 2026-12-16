@@ -285,7 +285,6 @@ namespace ClaFi::Browser
         BrowserSettings& settings() const { return *m_settings; }
     protected:
         ControlsAs<BrowserTab> tabs() const { return m_tabs.controlsAs<BrowserTab>(); }
-        [[nodiscard]] PageControl& addressBar() { return m_addressBar; }
         [[nodiscard]] BreadCrumbBar& crumbs() { return m_breadCrumbBar; }
         [[nodiscard]] StackPanel& navigationBar() { return m_navigationBar; }
         virtual void pathChanged(const PageData*) {}
@@ -535,8 +534,7 @@ namespace ClaFi::Browser
             Radius{ 0.0f },
             Elements::ToolBar
         ) };
-        PageControl& m_addressBar{ m_breadCrumbArea.createBody<PageControl>() };
-        BreadCrumbBar& m_breadCrumbBar{ m_addressBar.add<BreadCrumbBar>() };
+        BreadCrumbBar& m_breadCrumbBar{ m_breadCrumbArea.createBody<BreadCrumbBar>() };
         StackPanel& m_navigationBar{ m_breadCrumbArea.createLeftBar<StackPanel>(
             Orientation::Horizontal
         ) };

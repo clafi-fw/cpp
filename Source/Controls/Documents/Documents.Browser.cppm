@@ -162,8 +162,6 @@ namespace ClaFi::Documents
         void selectTransferred(DocumentsFolder& destination, const FilePaths& targets);
         void createExplorer(Dom::Section& config);
         void editAddress();
-        void closeAddress();
-        void openAddress();
         void refreshFolders();
         [[nodiscard]] DocumentsFolder* folderAt(const StorageEntry&, const std::filesystem::path& relative,
             std::error_code&) const;
@@ -208,8 +206,6 @@ namespace ClaFi::Documents
         FolderTree* m_tree{};
         Control* m_foldersButton{};
         bool m_showFolderTree{ true };
-        PromptBox* m_address{};
-        ScopedEventConnection m_focusChanged{};
         ScopedEventConnection m_clipboardChanged{};
         FilePaths m_transferSelection{};
         FilePaths m_cutFiles{};
