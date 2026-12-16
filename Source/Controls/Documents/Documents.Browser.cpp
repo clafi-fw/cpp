@@ -793,9 +793,12 @@ namespace ClaFi::Documents
             page = page->parent;
         }
         m_target = page ? page->path() : std::wstring{};
-        for (const PageData* item = page; item && item->parent; item = item->parent)
+        // Reveal the selected row without changing its own expansion state.
+        const PageData* ancestor = page ? page->parent : nullptr;
+        while (ancestor && ancestor->parent)
         {
-            m_expanded.insert(item->path());
+            m_expanded.insert(ancestor->path());
+            ancestor = ancestor->parent;
         }
         rebuild();
     }
@@ -849,7 +852,7 @@ namespace ClaFi::Documents
     {
         const InTextIcon icon{ 16.0f, drawStorageIcon };
         bool hasChildren = true;
-        if (m_expanded.contains(path))
+        if (path == m_target || m_expanded.contains(path))
         {
             hasChildren = !watch(path).empty();
         }
