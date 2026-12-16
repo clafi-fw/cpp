@@ -280,6 +280,7 @@
     <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.DirWatch.cpp" />
     <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.WebFetch.cpp" />
     <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.CommandRun.cpp" />
+    <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.Trash.cpp" />
     <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.Appearance.cppm" />
     <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.Appearance.cpp" />
     <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.FileChooser.cppm" />
@@ -303,6 +304,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Timer.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Transfer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.OpenFolder.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Trash.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Png.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.IconFileWriter.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.ShadowWindow.cppm" />

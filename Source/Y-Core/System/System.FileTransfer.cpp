@@ -318,6 +318,29 @@ namespace ClaFi::FileOperations
         }
     }
 
+    bool moveToTrash(const Path& path, std::error_code& error, std::wstring* nativeMessage)
+    {
+        if (nativeMessage)
+        {
+            nativeMessage->clear();
+        }
+        try
+        {
+            checkParent(path);
+            if (!std::filesystem::exists(checkedStatus(path)))
+            {
+                error = std::make_error_code(std::errc::no_such_file_or_directory);
+                return false;
+            }
+            error = trashItem(path, nativeMessage);
+        }
+        catch (const std::system_error& failure)
+        {
+            error = failure.code();
+        }
+        return !error;
+    }
+
     Result transfer(const Path& source, const Path& target, const Operation operation,
         const bool replace, Progress& progress)
     {

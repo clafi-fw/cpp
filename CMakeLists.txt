@@ -11,8 +11,7 @@
 # the showcases and the tools. It needs libwayland-dev and wayland-protocols installed -
 # the second ships no library, only the XML the bindings are generated from - xkbcommon for the
 # keyboard, the font stack's development packages: freetype2, harfbuzz, fontconfig and
-# libunibreak, and dbus-1 for the desktop's settings. Each is named per distribution where it is
-# found.
+# libunibreak, dbus-1 for desktop settings and GIO for Trash.
 #
 #   cmake -S . -B build -G Ninja -DCLAFI_PLATFORM=wayland \
 #         -DCMAKE_CXX_COMPILER=clang++-22 -DCMAKE_CXX_FLAGS=-stdlib=libc++
@@ -372,6 +371,11 @@ if(CLAFI_PLATFORM STREQUAL "wayland")
     pkg_check_modules(CLAFI_DBUS REQUIRED IMPORTED_TARGET dbus-1)
     target_include_directories(ClaFi PRIVATE ${CLAFI_DBUS_INCLUDE_DIRS})
     target_link_libraries(ClaFi PUBLIC PkgConfig::CLAFI_DBUS)
+
+    # GIO moves files and folders to the desktop Trash. Debian/Ubuntu libglib2.0-dev, Fedora glib2-devel.
+    pkg_check_modules(CLAFI_GIO REQUIRED IMPORTED_TARGET gio-2.0)
+    target_include_directories(ClaFi PRIVATE ${CLAFI_GIO_INCLUDE_DIRS})
+    target_link_libraries(ClaFi PUBLIC PkgConfig::CLAFI_GIO)
 endif()
 
 if(NOT CLAFI_PLATFORM STREQUAL "none")

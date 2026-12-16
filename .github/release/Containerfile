@@ -27,7 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libwayland-dev libxkbcommon-dev \
         libfontconfig-dev libfreetype-dev libharfbuzz-dev libpng-dev \
-        libdbus-1-dev \
+        libdbus-1-dev libglib2.0-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # libc++-NN-dev carries both the std module sources and libc++.a.

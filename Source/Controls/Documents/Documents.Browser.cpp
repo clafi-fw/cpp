@@ -539,7 +539,7 @@ namespace ClaFi::Documents
                 Text{ label, L" from ", owner.appContext().appName().plainText() }
             );
             m_delete = &choices.add<RadioButton>(
-                Text{ label, L" and delete all its content from disk" }
+                Text{ L"Also move the folder and its contents ", k_trashDestination }
             );
             m_disconnect->onGetState([this](GetStateEvent& event) {
                 event.state.selected = !m_deleteFolder;
@@ -1550,17 +1550,21 @@ namespace ClaFi::Documents
             const std::filesystem::path path = storageToDelete(storage, error);
             if (path.empty())
             {
-                Text message{ L"Cannot delete ", owner.appContext().fileLink(storage.directory()), L"." };
+                Text message{ Icons::messageText(MessageIcon::Error, L"Cannot move "),
+                    owner.appContext().fileLink(storage.directory()), L" ", k_trashDestination, L"." };
                 if (error)
+                {
                     message << L" " << errorDescription(error);
+                }
                 ContextMessage::show(owner, std::move(message));
                 return;
             }
-            std::filesystem::remove_all(path, error);
-            if (error)
+            std::wstring nativeMessage;
+            if (!FileOperations::moveToTrash(path, error, &nativeMessage))
             {
-                ContextMessage::show(owner, Text{ Icons::messageText(MessageIcon::Error, L"Could not delete "),
-                    owner.appContext().fileLink(path), L". ", errorDescription(error) });
+                ContextMessage::show(owner, Text{ Icons::messageText(MessageIcon::Error, L"Could not move "),
+                    owner.appContext().fileLink(path), L" ", k_trashDestination, L". ",
+                    nativeMessage.empty() ? errorDescription(error) : nativeMessage });
                 return;
             }
         }
@@ -3076,7 +3080,7 @@ namespace ClaFi::Documents
     }
 
     bool DocumentsBrowserBase::deleteSubfolder(DocumentsFolder& parent, const std::filesystem::path& path,
-        std::error_code& error)
+        std::error_code& error, std::wstring& nativeMessage)
     {
         if (!canChangeFolder(parent, path))
         {
@@ -3091,7 +3095,7 @@ namespace ClaFi::Documents
                 return false;
             }
         }
-        return std::filesystem::remove_all(path, error) != 0 && !error;
+        return FileOperations::moveToTrash(path, error, &nativeMessage);
     }
 
     void DocumentsBrowserBase::showFolderProperties(Control& owner, const DocumentsFolder& parent,

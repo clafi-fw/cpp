@@ -413,10 +413,18 @@ the tabs under one of those addresses before moving it.</p>
 <p>Long transfers show progress. Cancel stops the remaining work and leaves completed items at
 the destination. Each cross-volume move finishes copying the item before removing the source.
 If removal fails, check both locations. The error message links to the affected path.</p>
-<p><strong>Deleting a folder permanently deletes all its contents</strong>, including files
-the application does not list. The browser asks for confirmation and blocks deletion while
-a tab is open in the folder or a descendant. A folder that contains a registered storage
+
+<h3 id="deleting">Deleting and restoring</h3>
+<p><strong>Delete</strong> moves the selection to the Recycle Bin on Windows or Trash on Linux.
+Restore items there to return them to their original locations. If the system cannot recycle an
+item, the browser reports the error and leaves that item in place.</p>
+<p>The browser asks once if the selection includes folders or edited documents. A folder moves
+with all its contents, including files the application does not list. Close any tabs open in
+the folder or its subfolders before deleting it. A folder that contains a registered storage
 cannot be renamed or deleted.</p>
+<p>On the storage list, <strong>Delete</strong> offers to disconnect the storage. The default
+choice leaves the folder on disk. Choose the second option to move the folder and its contents
+to the Recycle Bin or Trash as well. If the move fails, the storage stays connected.</p>
 
 <h2 id="views">List views</h2>
 <p>Choose <strong>View</strong> on the browser home page or inside a storage. The browser
@@ -580,6 +588,14 @@ and <code>deleteFile</code> for browser commands. These functions enforce a stor
 The checked overloads of <code>createFile</code>, <code>deleteFile</code>, and <code>saveDocument</code>
 also return the filesystem error to their caller. A storage policy can refuse an operation before
 the filesystem is called, leaving the code clear.</p>
+<p><code>DocumentsFolder::deleteFile</code> moves one file in the storage to the Recycle Bin or
+Trash. To recycle a file or folder outside the browser, import
+<code>ClaFi.Core.System.FileTransfer</code> and call
+<code>FileOperations::moveToTrash(path, error)</code>. Supply a normalized absolute path to a
+regular file or directory. The operation rejects roots, symbolic links and paths through links.
+It runs on the calling thread and returns <code>false</code> on failure. Both functions accept
+an optional <code>std::wstring*</code> after the error code for platform details. When that
+string is empty, use <code>errorDescription(error)</code>.</p>
 <p><code>DocumentsFolder::transferFile</code> transfers a direct document to another folder of
 the same document type. It requires an unused destination name. For a file or directory outside the
 browser, import <code>ClaFi.Core.System.FileTransfer</code>. Call

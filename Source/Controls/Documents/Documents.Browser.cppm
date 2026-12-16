@@ -169,7 +169,8 @@ namespace ClaFi::Documents
             std::error_code&) const;
         [[nodiscard]] bool canChangeFolder(const DocumentsFolder&, const std::filesystem::path&) const;
         [[nodiscard]] std::wstring renameSubfolder(PageData&, AcceptEditEvent&);
-        [[nodiscard]] bool deleteSubfolder(DocumentsFolder&, const std::filesystem::path&, std::error_code&);
+        [[nodiscard]] bool deleteSubfolder(DocumentsFolder&, const std::filesystem::path&,
+            std::error_code&, std::wstring& nativeMessage);
         void showFolderProperties(Control&, const DocumentsFolder&, const std::filesystem::path&);
         [[nodiscard]] DocumentListViewMode savedListViewMode(bool storages) const;
         void saveListViewMode(bool storages, DocumentListViewMode);

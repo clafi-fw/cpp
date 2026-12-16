@@ -112,7 +112,8 @@ namespace ClaFi::Documents
         [[nodiscard]] bool saveDocument(const Dom::DomNodeBase&, const std::filesystem::path&);
         [[nodiscard]] bool saveDocument(const Dom::DomNodeBase&, const std::filesystem::path&, std::error_code&);
         [[nodiscard]] bool deleteFile(const std::filesystem::path&) const;
-        [[nodiscard]] bool deleteFile(const std::filesystem::path&, std::error_code&) const;
+        [[nodiscard]] bool deleteFile(const std::filesystem::path&, std::error_code&,
+            std::wstring* nativeMessage = nullptr) const;
         // Makes the folder where there is none yet, and answers whether it had to.
         bool needDirectory();
         // Makes a file numbered past the names taken, from the template where one is given.

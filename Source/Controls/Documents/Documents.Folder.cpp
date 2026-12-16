@@ -386,14 +386,18 @@ namespace ClaFi::Documents
         return deleteFile(path, error);
     }
 
-    bool DocumentsFolder::deleteFile(const std::filesystem::path& path, std::error_code& error) const
+    bool DocumentsFolder::deleteFile(const std::filesystem::path& path, std::error_code& error,
+        std::wstring* nativeMessage) const
     {
-        error.clear();
         if (!canWriteFile(path, error))
         {
+            if (nativeMessage)
+            {
+                nativeMessage->clear();
+            }
             return false;
         }
-        return std::filesystem::remove(path, error);
+        return FileOperations::moveToTrash(path, error, nativeMessage);
     }
 
     bool DocumentsFolder::needDirectory()

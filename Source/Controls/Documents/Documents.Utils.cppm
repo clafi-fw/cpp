@@ -5,6 +5,12 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Documents
 {
+#ifdef _WIN32
+    export constexpr std::wstring_view k_trashDestination = L"to the Recycle Bin";
+#else
+    export constexpr std::wstring_view k_trashDestination = L"to Trash";
+#endif
+
     // What a question is about, written into the sentence in the spot ink.
     export [[nodiscard]] Text documentInQuestionText(std::wstring_view subject);
     // The words with the first letter in upper case, for the start of a sentence or a title.

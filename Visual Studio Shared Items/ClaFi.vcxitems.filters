@@ -1330,6 +1330,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.OpenFolder.cpp">
       <Filter>Platform\Windows</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Trash.cpp">
+      <Filter>Platform\Windows</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.Png.cpp">
       <Filter>Platform\Windows</Filter>
     </ClCompile>
@@ -2070,6 +2073,9 @@
       <Filter>Platform\Linux</Filter>
     </None>
     <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.CommandRun.cpp">
+      <Filter>Platform\Linux</Filter>
+    </None>
+    <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.Trash.cpp">
       <Filter>Platform\Linux</Filter>
     </None>
     <None Include="$(MSBuildThisFileDirectory)..\Source\Platform\Linux\Linux.Fonts.cpp">

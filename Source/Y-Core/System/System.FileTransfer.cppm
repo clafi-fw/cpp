@@ -30,6 +30,11 @@ namespace ClaFi::FileOperations
         const std::filesystem::path& path);
     export [[nodiscard]] std::filesystem::path numberedPath(const std::filesystem::path& target,
         bool directory, std::error_code&);
+    // Leaves the item in place if the system cannot recycle it. See Transfer#movetotrash
+    export [[nodiscard]] bool moveToTrash(const std::filesystem::path&, std::error_code&,
+        std::wstring* nativeMessage = nullptr);
     export [[nodiscard]] Result transfer(const std::filesystem::path& source,
         const std::filesystem::path& target, Operation, bool replace, Progress&);
+
+    [[nodiscard]] std::error_code trashItem(const std::filesystem::path&, std::wstring* nativeMessage);
 }

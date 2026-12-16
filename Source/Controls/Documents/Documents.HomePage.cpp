@@ -304,6 +304,10 @@ namespace ClaFi::Documents
         m_viewButton.onDropdown([this](DropdownEvent&) {
             showViewMenu();
         });
+        m_deleteButton.onAdjustTooltip([this](AdjustTooltipEvent& event) {
+            event.text = m_storageTiles ? Text{ L"Remove the selected storage" }
+                : Text{ L"Move the selection ", k_trashDestination };
+        });
 
         // Answered by the page, not by the button: the toolbar button, the Delete key and a menu
         // item carrying the same action all land here, and the selection they act on is this
@@ -888,20 +892,27 @@ namespace ClaFi::Documents
         for (const auto& [file, folder] : selection)
         {
             std::error_code error;
-            const bool removed = folder ? browser.deleteSubfolder(storageFolder(), file, error)
-                : storageFolder().deleteFile(file, error);
+            std::wstring nativeMessage;
+            const bool removed = folder ? browser.deleteSubfolder(storageFolder(), file, error, nativeMessage)
+                : storageFolder().deleteFile(file, error, &nativeMessage);
             if (!removed)
             {
                 if (!failures.empty())
+                {
                     failures << k_endLine;
-                failures << Icons::messageText(MessageIcon::Error, L"Could not delete ")
-                    << appContext().fileLink(file) << L".";
+                }
+                failures << Icons::messageText(MessageIcon::Error, L"Could not move ")
+                    << appContext().fileLink(file) << L" " << k_trashDestination << L".";
                 if (error)
-                    failures << L" " << errorDescription(error);
+                {
+                    failures << L" " << (nativeMessage.empty() ? errorDescription(error) : nativeMessage);
+                }
             }
         }
         if (!failures.empty())
+        {
             ContextMessage::show(initiator, std::move(failures));
+        }
     }
 
     std::wstring DocumentsHomePageBase::fileNameAfterDeleting()
@@ -947,7 +958,7 @@ namespace ClaFi::Documents
 
         if (selectedFolder)
         {
-            Text message{ L"Permanently delete " };
+            Text message{ L"Move " };
             if (selectedCount == 1)
             {
                 message << appContext().fileLink(selectedFolder->path());
@@ -956,16 +967,18 @@ namespace ClaFi::Documents
             {
                 message << selectedCount << L" selected items";
             }
-            message << L" and all folder contents, including files this app does not show?";
-            MessageDialog dialog{ initiator, L"Delete folder contents", message, MessageIcon::Warning };
+            message << L" " << k_trashDestination << L"?" << k_endLine
+                << L"This includes all folder contents, even files this app does not show.";
+            MessageDialog dialog{ initiator, L"Delete selection", message, MessageIcon::Warning };
             dialog.add(DialogAnswer::Yes);
             dialog.add(DialogAnswer::No).makeCurrentItem();
             return dialog.execute() == DialogAnswer::Yes;
         }
 
-        // Nothing selected carries any work, so there is nothing to lose and nothing to ask.
         if (editedCount == 0)
+        {
             return true;
+        }
 
         // **One question for the whole selection, and it settles all of it.** The first line is
         // what stands to be lost - the one document by its name, several by how many of the
@@ -985,20 +998,25 @@ namespace ClaFi::Documents
             message << documentInQuestionText(subject)
                 << L" of " << selectedCount << L" have been edited.";
         }
-        message << k_endLine
-            << L"Are you sure you want to permanently delete "
-            << (soleEdited ? L"it?" : L"them?");
+        message << k_endLine << L"Move ";
+        if (selectedCount == 1)
+        {
+            message << L"it";
+        }
+        else
+        {
+            message << selectedCount << L" selected items";
+        }
+        message << L" " << k_trashDestination << L"?";
 
         MessageDialog dialog{
             initiator,
-            std::wstring{ L"Delete " }.append(soleEdited ? kind.noun : kind.nounPlural),
+            std::wstring{ L"Delete " }.append(selectedCount == 1 ? kind.noun : kind.nounPlural),
             message,
             Icons::DeleteIcon::drawDocumentDelete
         };
         dialog.add(DialogAnswer::Yes);
-        dialog.add(DialogAnswer::No);
-        // Dismissed without an answer is no, which is what makes Escape the safe way out of a
-        // question about something that cannot be brought back.
+        dialog.add(DialogAnswer::No).makeCurrentItem();
         return dialog.execute() == DialogAnswer::Yes;
     }
 }

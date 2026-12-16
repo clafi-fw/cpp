@@ -209,6 +209,7 @@ else
     check_lib libpng16.so.16         'PNG decoding'
     check_lib libz.so.1              'compression'
     check_lib libdbus-1.so.3         'the session bus'
+    check_lib libgio-2.0.so.0        'moving files to Trash'
 fi
 
 # ---------------------------------------------------------------- fonts
@@ -255,6 +256,7 @@ debian_package() {
         libpng16.so.16)         echo libpng16-16t64 libpng16-16 ;;
         libz.so.1)              echo zlib1g ;;
         libdbus-1.so.3)         echo libdbus-1-3 ;;
+        libgio-2.0.so.0)        echo libglib2.0-0t64 libglib2.0-0 ;;
     esac
 }
 
@@ -268,6 +270,7 @@ arch_package() {
         libpng16.so.16)         echo libpng ;;
         libz.so.1)              echo zlib ;;
         libdbus-1.so.3)         echo dbus ;;
+        libgio-2.0.so.0)        echo glib2 ;;
     esac
 }
 
