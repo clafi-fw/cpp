@@ -118,13 +118,7 @@ namespace ClaFiApps
                 event.state.selected = true;
             });
             line.makeCurrentItem();
-            // The scroll range is available after the menu has its window.
-            menu.onAligned([&line, scrolled = false](FormAlignedEvent&) mutable {
-                if (scrolled)
-                    return;
-                scrolled = true;
-                line.scrollIntoView();
-            });
+            line.scrollIntoViewOnAlign();
         }
         menu.executeUnder(*secondaryPart(), FormPlacement::BottomRight);
     }
@@ -163,8 +157,7 @@ namespace ClaFiApps
         m_branches.clear();
         m_trunks.clear();
         m_ellipses.clear();
-        while (!controls().empty())
-            controls().back()->deleteSelf();
+        clearControls();
         m_bases.clear();
     }
 

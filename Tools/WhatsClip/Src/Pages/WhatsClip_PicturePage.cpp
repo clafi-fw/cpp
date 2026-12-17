@@ -274,8 +274,7 @@ namespace ClaFi::Tools::WhatsClip
 
     float PicturePage::zoomOf(const float position)
     {
-        const float zoom = PictureView::k_minZoom * std::pow(PictureView::k_zoomStep, position);
-        return std::clamp(zoom, PictureView::k_minZoom, PictureView::k_maxZoom);
+        return PictureView::k_minZoom * std::pow(PictureView::k_zoomStep, position);
     }
 
     float PicturePage::positionOf(const float zoom)

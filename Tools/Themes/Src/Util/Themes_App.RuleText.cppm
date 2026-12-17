@@ -32,8 +32,6 @@ namespace Themes_App
     export [[nodiscard]] std::wstring_view inputLabel(RuleInput);
     // What a value operation does, as its tooltip names it.
     export [[nodiscard]] std::wstring_view operationName(ColorRuleOp);
-    // A label that starts what it is shown in, with a capital.
-    export [[nodiscard]] std::wstring capitalized(std::wstring_view label);
     // The channel a rule writes and, under it, the states it reads. A rule at rest keeps a blank
     // second line where asked, so every row of a grid stands at one height.
     export void writeApplyTo(Text&, const ColorRule&, RuleFace, bool secondLineAtRest);

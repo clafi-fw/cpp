@@ -164,13 +164,8 @@ namespace ClaFi::Controls
     protected:
         void previewItemChanged(PreviewEvent&) override;
     private:
-        // Brings the item the combo box is wearing into view, once the layout has settled.
-        void scrollToCurrentItem();
-    private:
         ComboBox& m_comboBox;
-        ScopedEventConnection m_aligned{};
         ScopedEventConnection m_modeChanged{};
-        bool m_scrolledToCurrent{ false };
     };
 
     // The list as it is dropped: a box that scrolls, holding the stack of items.
@@ -378,6 +373,7 @@ namespace ClaFi::Controls
                 recordCurrentItem(newItem);
                 // The combo box is already wearing this item, so reaching it asks for nothing.
                 recordPreviewItem(newItem);
+                newItem.scrollIntoViewOnAlign();
             }
         }
         m_modeChanged = comboBox.connectEvent([this](ComboBox::ItemsViewModeChangeEvent&) {
@@ -385,16 +381,12 @@ namespace ClaFi::Controls
             {
                 item.applyItemsViewMode();
             }
-            m_scrolledToCurrent = false;
+            if (Control* item = currentItem())
+                item->scrollIntoViewOnAlign();
         });
         // Sized by its items, so a bar the list needs is room the window grows by.
         // See Controls#combobox
         params.form.setAutoFit(AutoFit::Yes);
-        // **Asked of the pass that settles the form.** A pass measuring what to ask the placement
-        // for is bounded by nothing, so nothing overruns and there is nothing to scroll yet.
-        m_aligned = params.form.onAligned([this](FormAlignedEvent&) {
-            scrollToCurrentItem();
-        });
     }
 
     void ComboBoxDropdownStack::previewItemChanged(PreviewEvent& event)
@@ -403,15 +395,6 @@ namespace ClaFi::Controls
         // Every control this stack holds is one of the combo box's items, so the item the preview
         // settled on is one of them and nothing else can reach here.
         m_comboBox.previewItem(static_cast<ComboBoxItemControl&>(event.item).itemIndex());
-    }
-
-    void ComboBoxDropdownStack::scrollToCurrentItem()
-    {
-        if (m_scrolledToCurrent)
-            return;
-        m_scrolledToCurrent = true;
-        if (Control* item = currentItem())
-            item->scrollIntoView();
     }
 
     template<typename ...Args>

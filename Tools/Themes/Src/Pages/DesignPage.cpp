@@ -189,11 +189,7 @@ namespace Themes_App
         if (found == m_entries.end())
             found = m_entries.begin() + (anchor.empty() ? 0ull : k_rootIndex);
 
-        for (const TreeEntry& entry : m_entries | std::views::drop(k_rootIndex))
-        {
-            if (entry.node && entry.node->rows().containsNested(found->row))
-                entry.node->header().setExpanded(true);
-        }
+        found->row->reveal(m_tree);
         if (m_tree.currentItem() != found->row)
             m_tree.setCurrentItem(found->row);
         showPickedPage();
@@ -329,8 +325,7 @@ namespace Themes_App
             entry.page->deleteSelf();
         }
         TreeNode& root = *m_entries[k_rootIndex].node;
-        while (!root.rows().controls().empty())
-            root.rows().controls().back()->deleteSelf();
+        root.rows().clearControls();
         m_entries.resize(k_rootIndex + 1ull);
 
         m_links.clear();
@@ -555,8 +550,7 @@ namespace Themes_App
     void DesignPage::renameStyle(const std::wstring_view name, AcceptEditEvent& event)
     {
         std::wstring_view typed = event.text.plainText();
-        trimLeft(typed);
-        trimRight(typed);
+        trim(typed);
         if (typed == name)
             return;
         if (typed.empty())

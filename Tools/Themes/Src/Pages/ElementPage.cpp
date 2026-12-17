@@ -791,8 +791,7 @@ namespace Themes_App
         m_bases.setVisible(!bases.empty());
         m_bases.setBases(std::move(bases));
 
-        while (!m_derivedTree.controls().empty())
-            m_derivedTree.controls().back()->deleteSelf();
+        m_derivedTree.clearControls();
         addDerivedRows(m_derivedTree, m_binding.style);
         m_derivedSection.setVisible(!m_derivedTree.controls().empty());
     }

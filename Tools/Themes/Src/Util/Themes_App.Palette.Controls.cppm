@@ -1,15 +1,27 @@
 export module Themes_App.Palette.Controls;
 
 import Themes_App.Utils;
-//
-import ClaFi;
+
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Base.StackBase;
+import ClaFi.Controls.Button;
+import ClaFi.Controls.Divider;
+import ClaFi.Controls.Panel;
+import ClaFi.Controls.SplitButton;
+import ClaFi.Controls.Stack;
+
 import ClaFi.Core.AppTheme_Elements;
-import ClaFi.Core.Graphics.Types;
-import ClaFi.Core.Context.FormContext;
+import ClaFi.Core.AppTheme_Metrics;
+import ClaFi.Core.AppTheme_Palette;
 import ClaFi.Core.Context.DrawIconEvent;
-import ClaFi.Core.System.InkWell;
+import ClaFi.Core.Context.FormContext;
+import ClaFi.Core.Foundation;
+import ClaFi.Core.System.Events;
+import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.TextEngine.Text;
+
+import ClaFi.StdLib;
 
 namespace Themes_App
 {
@@ -62,24 +74,10 @@ namespace Themes_App
             DropDownMenu& itemsView = createBody<DropDownMenu>(m_harmonyItem);
         };
     private:
-        void dropDown(Control& dropDownButton);
-        //void nestedDoubleClick(DoubleClickEvent&) override { dropDown(m_dropDownButton); }
-        //void nestedClick(ClickEvent&) override
-        //{
-        //  //if (controller() == Controller::Keyboard) dropDown(m_dropDownButton);
-        //}
         void mapSelected() const;
     private:
         ColorHarmony& m_harmony;
         const OnSelectPaletteMap& m_onSelectPaletteMap{};
-        //RichControl& m_dropDownButton{ createRightBar<ToolButton>(
-        //  NavigationReach::No,
-        //  MouseFocus::Keep,
-        //  MinSize{ 8.0f },
-        //  OnAdjustPaint{ [](AdjustPaintEvent& event) {
-        //      event.setRoundCorners({ false, true, true, false });
-        //  } }
-        //  ) };
     };
 
 
@@ -124,7 +122,7 @@ namespace Themes_App
                 } }
                 ) };
             if (m_harmony.selectedMap() == &m_harmony.maps()[i])
-                setCurrentItem(&subItem);
+                subItem.makeCurrentItem();
         }
     }
 
@@ -133,7 +131,6 @@ namespace Themes_App
         StackPanel::nestedClick(event);
         std::size_t tagValue = event.clickedControl.tag().value;
         m_harmony.selectMap(m_harmony.maps()[tagValue]);
-        //invalidateChildrenStates();
         m_owner.mapSelected();
     }
 
@@ -160,18 +157,6 @@ namespace Themes_App
     {
         if (selected())
             invalidateState();
-
-
-        //m_dropDownButton.onClick([this](ClickEvent& params) { dropDown(*params.control);  });
-        //m_dropDownButton.onPaint([](PaintEvent& event) {
-        //  ChevronPainter::draw(
-        //      event.canvas(),
-        //      event.center(),
-        //      textInk(InkGrade::Muted).toColor(event),
-        //      event.selectedFactor(),
-        //      event.scaleFactor()
-        //  );
-        //  });
     }
 
     void ColorHarmonyItem::nestedAdjustTooltip(AdjustTooltipEvent& event)
@@ -182,22 +167,18 @@ namespace Themes_App
 
     void ColorHarmonyItem::nestedKeyDown(KeyDownEvent& event)
     {
-        switch (event.key)
+        if (event.key == Keys::Return && canDropDown())
         {
-        case Keys::Return:
-            {
-                event.handled = true;
-                showDropdown(*this);
-                //dropDown(*this);
-                return;
-            }
+            event.handled = true;
+            dropDown();
+            return;
         }
         HarmonyItemClass::nestedKeyDown(event);
     }
 
     void ColorHarmonyItem::dropdown(DropdownEvent& event)
     {
-        static_cast<SingleSelectionStackView*>(parent())->setCurrentItem(this);
+        makeCurrentItem();
         event.executeDropdown<DropDownPanel>(*this);
     }
 
@@ -218,17 +199,6 @@ namespace Themes_App
         m_harmonyItem{ harmonyItem }
     {
         text() << ColoredText{ InkGrade::Muted, harmonyItem.harmony().name() };
-    }
-
-    void ColorHarmonyItem::dropDown(Control& dropDownButton)
-    {
-        static_cast<SingleSelectionStackView*>(parent())->setCurrentItem(this);
-
-        Form<DropDownPanel> menuForm{ form().createPopup<DropDownPanel>(&dropDownButton, *this) };
-
-        menuForm.setPlacement(FormPlacement::BottomLeft, boundsInForm());
-        menuForm.body()->makeCurrentItem();
-        menuForm.execute();
     }
 
     void ColorHarmonyItem::mapSelected() const

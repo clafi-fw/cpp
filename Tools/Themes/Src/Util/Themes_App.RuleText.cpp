@@ -1,5 +1,6 @@
 module Themes_App.RuleText;
 
+import ClaFi.Documents.Utils;
 import ClaFi.Controls.InPlaceEdit;
 
 import ClaFi.Core.AppTheme_Colors;
@@ -189,14 +190,6 @@ namespace Themes_App
         return k_operationNames[static_cast<std::size_t>(operation)];
     }
 
-    std::wstring capitalized(const std::wstring_view label)
-    {
-        std::wstring result{ label };
-        if (!result.empty())
-            result.front() = static_cast<wchar_t>(std::towupper(result.front()));
-        return result;
-    }
-
     void writeApplyTo(Text& text, const ColorRule& rule, const RuleFace face,
         const bool secondLineAtRest)
     {
@@ -214,7 +207,7 @@ namespace Themes_App
     // The channel in the sub heading style on an editor, and in the muted ink on a row.
     void writeApplyToChannel(Text& text, const ColorRule& rule, const RuleFace face)
     {
-        const std::wstring channel = capitalized(channelLabel(rule.output));
+        const std::wstring channel = Documents::capitalized(channelLabel(rule.output));
         if (face == RuleFace::Editor)
             text << StyledText{ TextStyles::SubHeading, channel };
         else
@@ -281,8 +274,7 @@ namespace Themes_App
     std::optional<ColorRuleValue> typedRule(AcceptEditEvent& event, const ColorRuleValue& current)
     {
         std::wstring_view text = event.text.plainText();
-        trimLeft(text);
-        trimRight(text);
+        trim(text);
         if (text.empty())
             return std::nullopt;
 

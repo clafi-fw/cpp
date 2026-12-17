@@ -390,17 +390,7 @@ namespace ClaFi::Browser
             });
             // The list opens on it: a window is entered at its root's current item.
             line.makeCurrentItem();
-            // **Into view once the list has its window.** The pass that measures what to ask for is
-            // bounded by nothing, so nothing overruns in it and a scroll asked of it is spent on
-            // nothing; the aligned event is raised by the pass that lays the list out into the
-            // window it was given, and that is the one with a scroll range. Once: the scroll can
-            // ask for a pass of its own.
-            menu.onAligned([&line, scrolled = false](FormAlignedEvent&) mutable {
-                if (scrolled)
-                    return;
-                scrolled = true;
-                line.scrollIntoView();
-            });
+            line.scrollIntoViewOnAlign();
         }
         // The list hangs from the mark that drops it, starting where the mark does.
         menu.executeUnder(*secondaryPart());

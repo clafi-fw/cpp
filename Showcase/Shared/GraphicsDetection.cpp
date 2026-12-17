@@ -121,7 +121,6 @@ namespace ClaFiApps
             std::wstring error;
         protected:
             void paintSurface(PaintEvent&) override;
-            void nestedKeyDown(KeyDownEvent&) override;
         private:
             void beginCandidate();
             void beginMoment();
@@ -436,17 +435,6 @@ namespace ClaFiApps
             m_stopping = true;
             m_watchdog.stop();
             m_deferred.start(MilliSeconds{ 0 });
-        }
-
-        void Calibration::nestedKeyDown(KeyDownEvent& event)
-        {
-            if (event.key == Keys::Escape)
-            {
-                event.handled = true;
-                form().close();
-                return;
-            }
-            Panel::nestedKeyDown(event);
         }
     }
 

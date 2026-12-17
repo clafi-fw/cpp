@@ -2,6 +2,7 @@ export module Themes_App.Utils;
 
 import ClaFi;
 import ClaFi.App.ThemeIcon;
+import ClaFi.Controls.ColorSpelling;
 import ClaFi.Application.ThemesManager;
 import ClaFi.Diagnostic.Log;
 import ClaFi.Browser;
@@ -15,7 +16,6 @@ import ClaFi.Core.Graphics.Canvas;
 
 import ClaFi.Core.System.InkWell;
 
-import ClaFi.Core.System.Utils;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
@@ -123,10 +123,7 @@ namespace Themes_App
                 tt << L' '; // Space{ extSpace };
             else
                 tt << k_endLine;
-            std::wstring hexString = toHex(color.asUint() & 0xFFFFFF);
-            while (hexString.size() < 6ull)
-                hexString = L'0' + hexString;
-            tt << StyledText{ TextStyles::SubBody, L'#', hexString };
+            tt << StyledText{ TextStyles::SubBody, spell(color, ColorSpelling::CssHex) };
         }
         else
         {

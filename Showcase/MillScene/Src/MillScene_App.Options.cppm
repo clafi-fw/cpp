@@ -104,8 +104,6 @@ namespace MillScene_App
     // Reads what the console application renders, and names what it did not find.
     export [[nodiscard]] std::optional<RenderOptions> renderOptionsOf(const CommandLine&,
         std::wstring& error);
-    export [[nodiscard]] PathArt::SceneTime sceneTimeAt(float seconds,
-        std::chrono::seconds cycleDuration);
     // The scene `name` is offered under, or nothing where no scene goes by it.
     export [[nodiscard]] PathArt::Scene* sceneNamed(const std::wstring& name,
         PathArt::MillScene& mill, PathArt::SceneList& others);

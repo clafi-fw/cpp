@@ -472,10 +472,8 @@ namespace ClaFi::Controls
         // What the sink is offered, matched the way the sink matches it - see
         // ComboBox::acceptEditorText. Nothing typed lists nothing; the whole list is asked for
         // by the keys that drop it.
-        const std::wstring typedText = typedForm(body().text());
-        std::wstring_view typed = typedText;
-        trimLeft(typed);
-        trimRight(typed);
+        std::wstring typed = typedForm(body().text());
+        trim(typed);
         if (typed.empty())
         {
             hideSuggestions();

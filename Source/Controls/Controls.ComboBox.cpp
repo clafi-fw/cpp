@@ -14,16 +14,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    namespace
-    {
-        [[nodiscard]] std::wstring_view trimmed(std::wstring_view text)
-        {
-            trimLeft(text);
-            trimRight(text);
-            return text;
-        }
-    }
-
     ComboBoxPickEvent::ComboBoxPickEvent(const ComboBox& comboBox, const std::size_t itemIndex)
         :
         ComboBoxEventBase{ comboBox },
@@ -74,10 +64,11 @@ namespace ClaFi::Controls
     {
         // A value left as it reads names nothing new. It is read now rather than as the editor
         // opened: the editor runs a loop of its own.
-        const std::wstring typedText = typedForm(event.text);
-        const std::wstring_view typed = trimmed(typedText);
-        const std::wstring value = valueText();
-        if (typed == trimmed(value))
+        std::wstring typed = typedForm(event.text);
+        std::wstring value = valueText();
+        trim(typed);
+        trim(value);
+        if (typed == value)
             return;
 
         ComboBoxAcceptTextEvent textEvent{ *this, event };

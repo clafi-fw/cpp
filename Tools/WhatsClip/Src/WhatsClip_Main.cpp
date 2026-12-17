@@ -68,18 +68,6 @@ namespace ClaFi::Tools::WhatsClip
         constexpr ColorSpelling k_defaultColorFormat = ColorSpelling::HexRgb;
         constexpr Color k_settingsSample{ 95, 57, 41, 128 };
 
-        template<typename T>
-        [[nodiscard]] Dom::DomNodeBase& settingNode(AppContext& context, const std::wstring_view key,
-            const T& defaultValue)
-        {
-            Dom::DocumentBase& config = context.config();
-            if (Dom::DomNodeBase* node = config.child(key))
-            {
-                return *node;
-            }
-            return config.addValue(key, defaultValue);
-        }
-
         class ColorFormatRow : public StackPanel
         {
         public:
@@ -116,7 +104,7 @@ namespace ClaFi::Tools::WhatsClip
         void buildColorSettings(AppMenuPage& page)
         {
             page.addGroup(L"Color").add<ColorFormatRow>(
-                settingNode(page.appContext(), k_colorFormatKey, k_defaultColorFormat));
+                page.appContext().config() / k_colorFormatKey);
         }
 
         // The muted line under a tab's title, small against the title above it: what a preview
@@ -422,7 +410,7 @@ namespace ClaFi::Tools::WhatsClip
         :
         m_box{ box },
         m_picks{ std::move(picks) },
-        m_colorFormat{ settingNode(box.appContext(), k_colorFormatKey, k_defaultColorFormat) },
+        m_colorFormat{ box.appContext().config() / k_colorFormatKey },
         m_colorEditor{ m_box.pageControl().add<ColorEditor>(L"", m_colorFormat.get<ColorSpelling>()) },
         m_colorTab{ addReaderTab(m_colorEditor, L"Color preview") }
     {
@@ -788,7 +776,7 @@ namespace ClaFi::Tools::WhatsClip
         strip().setMinSize(MinSize{ k_minSidebarWidth, 0.0f });
         pageControl().setMinSize(MinSize{ k_minPageWidth, 0.0f });
 
-        Dom::DomNodeBase& sidebarWidth = settingNode(appContext(), k_sidebarWidthKey, k_defaultSidebarWidth);
+        Dom::DomNodeBase& sidebarWidth = appContext().config() / k_sidebarWidthKey;
         const float width = sidebarWidth.get<float>();
         setBarExtent(PanelSlot::Left, std::isfinite(width) && width > 0.0f ? width : k_defaultSidebarWidth);
         onBarResize([&sidebarWidth](BarResizeEvent& event) {

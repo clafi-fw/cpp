@@ -31,21 +31,6 @@ namespace Themes_App
     {
         constexpr std::array k_thicknessNames = enumNames(Thickness{});
 
-        [[nodiscard]] std::wstring_view trimmed(const std::wstring_view text)
-        {
-            const std::size_t first = text.find_first_not_of(L" \t");
-            if (first == std::wstring_view::npos)
-                return {};
-            const std::size_t last = text.find_last_not_of(L" \t");
-            return text.substr(first, last - first + 1);
-        }
-
-        // The shortest spelling that reads back as the same number.
-        [[nodiscard]] std::wstring numberText(const float value)
-        {
-            return std::format(L"{}", value);
-        }
-
         template <typename Tagged>
         [[nodiscard]] bool isColumn(const Grids::Column& column, const Tagged tag)
         {
@@ -221,9 +206,9 @@ namespace Themes_App
             return;
         const bool own = source.stated && source.level == 0ull;
         if (own)
-            text << numberText(*number);
+            text << floatToStr(*number);
         else
-            text << ColoredText{ InkGrade::Muted, numberText(*number) };
+            text << ColoredText{ InkGrade::Muted, floatToStr(*number) };
         if (isLength(size))
             text << ColoredText{ InkGrade::Muted, L" pt" };
     }
@@ -232,7 +217,7 @@ namespace Themes_App
     {
         event.stopPropagation();
         if (const std::optional<float> number = numberOf(size, event.column()))
-            event.text = Text{ numberText(*number) };
+            event.text = Text{ floatToStr(*number) };
     }
 
     void MetricsGrid::accept(Grids::AcceptCellTextEvent& event, const SizeRow size)
@@ -241,9 +226,10 @@ namespace Themes_App
         const std::optional<float> number = numberOf(size, event.column());
         if (!number)
             return;
-        const std::wstring typed = event.text().plainText();
+        std::wstring_view typed = event.text().plainText();
+        trim(typed);
         float value = 0.0f;
-        const std::wstring refusal = readNumber(size, trimmed(typed), value);
+        const std::wstring refusal = readNumber(size, typed, value);
         if (!refusal.empty())
         {
             event.refuse(refusal);

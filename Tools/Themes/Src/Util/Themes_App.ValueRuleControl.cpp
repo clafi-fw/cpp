@@ -217,8 +217,7 @@ namespace Themes_App
         if (!m_value)
             return;
         std::wstring_view typed = event.text.plainText();
-        trimLeft(typed);
-        trimRight(typed);
+        trim(typed);
         if (typed == typedValue(*m_value))
             return;
         if (typed.empty())

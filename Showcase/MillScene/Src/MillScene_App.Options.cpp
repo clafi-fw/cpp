@@ -193,14 +193,4 @@ namespace MillScene_App
         }
         return options;
     }
-
-    PathArt::SceneTime sceneTimeAt(const float seconds, const std::chrono::seconds cycleDuration)
-    {
-        const float totalCycles = seconds / std::chrono::duration<float>(cycleDuration).count();
-        const float wholeCycles = std::floor(totalCycles);
-        return {
-            .cycleTime = totalCycles - wholeCycles,
-            .cyclesPassed = static_cast<std::int64_t>(wholeCycles),
-        };
-    }
 }

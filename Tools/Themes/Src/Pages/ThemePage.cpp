@@ -18,6 +18,7 @@ import ClaFi.Application.ThemesManager;
 import ClaFi.Application.ThemesManager_Elements;
 
 import ClaFi.Documents.Page;
+import ClaFi.Documents.TextFile;
 
 import ClaFi.Icons.MessageIcons;
 
@@ -643,7 +644,6 @@ namespace Themes_App
             name.resize(name.size() - k_themeFileExtension.size());
         }
         name.append(L".cppm");
-        const std::string source = toUtf8(m_cppModule);
         const std::optional<std::filesystem::path> path =
             Platform::pickSaveFile(&form(), L"Export as C++", name);
         if (!path)
@@ -651,15 +651,8 @@ namespace Themes_App
             return;
         }
 
-        std::string bytes;
-        bytes.reserve(source.size());
-        for (const char character : source)
-        {
-            if (character == '\n')
-                bytes.push_back('\r');
-            bytes.push_back(character);
-        }
-        if (const std::error_code error = writeFileBytes(*path, bytes))
+        std::error_code error;
+        if (!Documents::writeTextFile(*path, m_cppModule, Documents::Utf8Bom::Omit, error))
         {
             Text message = Icons::messageText(MessageIcon::Error, L"Could not export the C++ module to ");
             message << appContext().fileLink(*path) << L". " << errorDescription(error);

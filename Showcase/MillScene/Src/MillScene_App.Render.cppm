@@ -1,10 +1,8 @@
-module;
-#include <cstdio>
-#include <fstream>
-
 export module MillScene_App.Render;
 
 import MillScene_App.Options;
+
+import ClaFi.App.CommandLine;
 
 import ClaFi.PathArt.MillScene;
 import ClaFi.PathArt.Scene;
@@ -41,24 +39,17 @@ namespace MillScene_App
             return given.parent_path() / numbered;
         }
 
-        // What went wrong, where whoever reads the files will see it: beside them, on the error
-        // stream, rather than in a window that a render never opens.
-        void report(const std::wstring& text)
-        {
-            std::fprintf(stderr, "%ls\n", text.c_str());
-        }
-
-        // **A render that fails says so beside the files it did not write.** A windowed process is
-        // given no console of its own, so the error stream is not where whoever asked for the
-        // frames is looking.
+        // Keep a copy of the error beside the requested output.
         void reportRenderFailure(const RenderOptions& options, const std::wstring& text)
         {
-            report(text);
-            // A path, and not the wide string the file system will not take from every library.
-            const std::filesystem::path failures{
-                std::filesystem::path{ options.render }.wstring() + L".error.txt" };
-            std::ofstream file{ failures };
-            file << toUtf8(text) << '\n';
+            const std::wstring line = text + L"\n";
+            writeErrorToConsole(line);
+            const std::filesystem::path failures{ options.render + L".error.txt" };
+            if (const std::error_code error = writeFileBytes(failures, toUtf8(line), std::ios::out))
+            {
+                writeErrorToConsole(L"cannot write " + failures.wstring() + L". "
+                    + errorDescription(error) + L"\n");
+            }
         }
     }
 
@@ -75,7 +66,7 @@ namespace MillScene_App
         if (!scene)
         {
             reportRenderFailure(options, L"no scene is offered under " + options.scene);
-            return 1;
+            return ExitCode::Failed;
         }
         if (scene->offersThemes())
         {
@@ -86,7 +77,7 @@ namespace MillScene_App
                 if (!theme)
                 {
                     reportRenderFailure(options, L"no theme is offered under " + options.theme);
-                    return 1;
+                    return ExitCode::Failed;
                 }
                 themeIndex = *theme;
             }
@@ -96,7 +87,7 @@ namespace MillScene_App
         else if (!options.theme.empty() && !scene->wearLocalTheme(options.theme))
         {
             reportRenderFailure(options, std::wstring{ scene->name() } + L" offers no theme named " + options.theme);
-            return 1;
+            return ExitCode::Failed;
         }
 
         Graphics::Canvas canvas{ std::make_unique<Graphics::Cpu::CpuBackend>(options.size) };
@@ -113,12 +104,11 @@ namespace MillScene_App
         };
         scene->prepare(params);
 
-        const std::chrono::seconds cycleDuration = scene->cycleDuration();
         const IntRect whole = { 0, 0, options.size.x, options.size.y };
         for (int frame = 0; frame != options.frames; ++frame)
         {
-            const float seconds = options.at + static_cast<float>(frame) * options.every;
-            const PathArt::SceneTime time = sceneTimeAt(seconds, cycleDuration);
+            const double seconds = options.at + static_cast<double>(frame) * options.every;
+            const PathArt::SceneTime time = scene->timeAt(seconds);
 
             Graphics::Bitmap* drawn = nullptr;
             canvas.beginPaint(nullptr, whole);
@@ -127,26 +117,25 @@ namespace MillScene_App
             if (!drawn)
             {
                 reportRenderFailure(options, L"the scene drew no pixels");
-                return 1;
+                return ExitCode::Failed;
             }
 
             const std::optional<std::string> png = Graphics::encodePng(*drawn);
             if (!png)
             {
                 reportRenderFailure(options, L"the pixels could not be written as a PNG");
-                return 1;
+                return ExitCode::Failed;
             }
 
             const std::filesystem::path path = framePath(options.render, frame, options.frames);
-            std::ofstream file{ path, std::ios::binary };
-            file.write(png->data(), static_cast<std::streamsize>(png->size()));
-            if (!file)
+            if (const std::error_code error = writeFileBytes(path, *png))
             {
-                reportRenderFailure(options, L"cannot write " + path.wstring());
-                return 1;
+                reportRenderFailure(options, L"cannot write " + path.wstring() + L". "
+                    + errorDescription(error));
+                return ExitCode::Failed;
             }
         }
-        return 0;
+        return ExitCode::Ok;
     }
 
     int renderLaunchFrames(const RenderOptions& options)
@@ -160,7 +149,7 @@ namespace MillScene_App
         catch (const std::exception& error)
         {
             reportRenderFailure(options, L"the render could not go on: " + fromUtf8(error.what()));
-            return 1;
+            return ExitCode::Failed;
         }
     }
 }
