@@ -10,6 +10,7 @@ import ClaFi.Documents.TextFile;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -3183,25 +3184,6 @@ namespace SeeDocs_App
             constexpr std::wstring_view TakeCached = L"take cached";
         }
 
-        using IndexTask = std::function<void(std::size_t)>;
-
-        // Runs the task for every index below the count, on as many threads as the hardware has.
-        void forEachIndex(const std::size_t count, const IndexTask& task)
-        {
-            const std::size_t hardware = std::thread::hardware_concurrency();
-            const std::size_t threads = std::min(count, std::max<std::size_t>(hardware, 1));
-            std::atomic<std::size_t> next{ 0 };
-            std::vector<std::jthread> workers;
-            workers.reserve(threads);
-            for (std::size_t i = 0; i != threads; ++i)
-            {
-                workers.emplace_back([&]() {
-                    for (std::size_t index = next++; index < count; index = next++)
-                        task(index);
-                });
-            }
-        }
-
         // What a file of the tree is to a read.
         enum class FileRole
         {
@@ -3597,15 +3579,6 @@ namespace SeeDocs_App
         using Texts = std::vector<std::optional<std::wstring>>;
         using CachedPointers = std::vector<CachedFile*>;
 
-        // Reads the files the cache gives nothing for, on every thread the hardware has.
-        void readTexts(const TreeFiles& files, const CachedPointers& cached, Texts& texts)
-        {
-            forEachIndex(files.size(), [&](const std::size_t i) {
-                if (!cached[i] && !texts[i])
-                    texts[i] = Documents::readTextFile(files[i].path);
-            });
-        }
-
         // Whether the tree's macros come out as they did for the scan before.
         [[nodiscard]] bool sameMacros(const Macros& macros, const CachedFiles& previous)
         {
@@ -3625,11 +3598,20 @@ namespace SeeDocs_App
             CacheUse& cache, StepClock& clock)
         {
             const std::size_t count = files.size();
+            if (!std::in_range<int>(count))
+                throw std::length_error{ "Too many source files" };
+            const int jobs = static_cast<int>(count);
             CachedPointers cached(count);
             for (std::size_t i = 0; i != count; ++i)
                 cached[i] = cache.unchanged(files[i]);
             Texts texts(count);
-            readTexts(files, cached, texts);
+            const auto readTexts = [&]() {
+                spreadOverCores(jobs, [&](const std::size_t i) {
+                    if (!cached[i] && !texts[i])
+                        texts[i] = Documents::readTextFile(files[i].path);
+                });
+            };
+            readTexts();
             clock.lap(Steps::ReadFiles);
 
             Macros macros;
@@ -3656,7 +3638,7 @@ namespace SeeDocs_App
                     if (!isPascal(files[i]))
                         cached[i] = nullptr;
                 }
-                readTexts(files, cached, texts);
+                readTexts();
             }
             clock.lap(Steps::GatherMacros);
 
@@ -3695,7 +3677,7 @@ namespace SeeDocs_App
                         if (files[i].role == FileRole::PascalUnit)
                             cached[i] = nullptr;
                     }
-                    readTexts(files, cached, texts);
+                    readTexts();
                 }
             }
             clock.lap(Steps::GatherSymbols);
@@ -3708,7 +3690,7 @@ namespace SeeDocs_App
                     places[i] = addSourceFile(surface, sources, files[i]);
             }
             std::vector<Surface> fragments(count);
-            forEachIndex(count, [&](const std::size_t i) {
+            spreadOverCores(jobs, [&](const std::size_t i) {
                 if (!places[i] || cached[i] || files[i].role != FileRole::PascalUnit)
                     return;
                 readPascalUnit(fragments[i], places[i]->file, *texts[i], places[i]->folder,

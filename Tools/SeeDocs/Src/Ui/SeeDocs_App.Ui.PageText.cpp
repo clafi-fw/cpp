@@ -3,9 +3,9 @@ module SeeDocs_App.Ui.PageText;
 import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.Syntax.Colorize;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
-import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -135,59 +135,6 @@ namespace SeeDocs_App::Ui
                 previous = kind;
             }
             return result;
-        }
-
-        // A token of a declaration with an ink of its own: where it stands in the whole text.
-        struct InkedRange
-        {
-            std::size_t start{ 0 };
-            std::size_t end{ 0 };
-            Ink ink{};
-        };
-
-        using InkedRanges = std::vector<InkedRange>;
-
-        // The declaration lexed in its language, a line at a time, the tokens drawn in an ink of
-        // their own in the order they stand; a kind drawn in the text's ink is left out.
-        [[nodiscard]] InkedRanges inkedTokens(const std::wstring& source,
-            const SourceLanguage language)
-        {
-            const Syntax::Language& lexer = language == SourceLanguage::Pascal
-                ? Syntax::Languages::Pascal
-                : Syntax::Languages::Cpp;
-            const Syntax::Inks inks = Syntax::defaultInks();
-            const Ink textInk{};
-            InkedRanges ranges;
-            Syntax::StateStrings strings;
-            Syntax::Tokens tokens;
-            Syntax::LineState state{};
-            std::size_t lineStart = 0;
-            while (true)
-            {
-                const std::size_t newline = source.find(k_endLine, lineStart);
-                const std::size_t lineEnd = newline == std::wstring::npos
-                    ? source.size()
-                    : newline;
-                const std::wstring_view line =
-                    std::wstring_view{ source }.substr(lineStart, lineEnd - lineStart);
-                tokens.clear();
-                state = Syntax::lexLine(lexer, line, state, strings, &tokens);
-                for (const Syntax::Token& token : tokens)
-                {
-                    const Ink& ink = inks[token.kind];
-                    if (ink == textInk)
-                        continue;
-                    const std::size_t start = lineStart + token.range.start;
-                    ranges.push_back({
-                        .start = start,
-                        .end = start + token.range.length,
-                        .ink = ink
-                    });
-                }
-                if (newline == std::wstring::npos)
-                    return ranges;
-                lineStart = newline + 1;
-            }
         }
 
         // The runs as styled, each linked run inside its link, a color given inside the link.
@@ -350,46 +297,33 @@ namespace SeeDocs_App::Ui
         text << LinkText{ std::wstring{ holderLink }, textOf(unlinked, sheetOf(text)) };
     }
 
-    // The runs are the one declaration cut round its links, and the tokens are lexed over the
-    // whole of it, so a token is clipped to the run it is written in and one reaching past the
-    // run's end goes on in the next. A linked token keeps its ink, since a color given inside a
-    // link wins over the link's accent.
+    // A token can span a link boundary. Color the whole declaration before taking the links.
     void writeSignature(Text& text, const Runs& runs, const bool links,
         const SourceLanguage language)
     {
         std::wstring source;
         for (const Run& run : runs)
             source += run.text;
-        const InkedRanges inked = inkedTokens(source, language);
+        const Syntax::Language& lexer = language == SourceLanguage::Pascal
+            ? Syntax::Languages::Pascal
+            : Syntax::Languages::Cpp;
         Text code{ sheetOf(text) };
-        std::size_t at = 0;     // where the run starts in the source
-        std::size_t next = 0;   // the first inked token not yet written out
-        for (const Run& run : runs)
+        if (links)
         {
-            const std::size_t end = at + run.text.size();
-            Text words{ sheetOf(text) };
-            std::size_t plain = at;
-            while (next < inked.size() && inked[next].start < end)
+            const Text colored = Syntax::colorize(source, lexer);
+            std::size_t at = 0;
+            for (const Run& run : runs)
             {
-                const InkedRange& range = inked[next];
-                const std::size_t start = std::max(range.start, at);
-                const std::size_t stop = std::min(range.end, end);
-                if (start > plain)
-                    words << source.substr(plain, start - plain);
-                words << ColoredText{ range.ink, source.substr(start, stop - start) };
-                plain = stop;
-                if (range.end > end)
-                    break;
-                ++next;
+                const Text words = colored.selectedText({ at, run.text.size() });
+                if (run.link.empty())
+                    code << words;
+                else
+                    code << LinkText{ run.link, words };
+                at += run.text.size();
             }
-            if (plain < end)
-                words << source.substr(plain, end - plain);
-            if (links && !run.link.empty())
-                code << LinkText{ run.link, words };
-            else
-                code << words;
-            at = end;
         }
+        else
+            Syntax::appendColorized(code, source, lexer);
         text << StyledText{ TextStyles::Code, code };
     }
 }

@@ -225,8 +225,7 @@ namespace SeeDocs_App::Ui
         }
     }
 
-    // Opened from the row up, so the row stands in the tree before it is made current. A divider
-    // has no row to show, and the item's category stands in for it.
+    // Make the row before revealing it. A divider has no row, so show its category.
     void SidebarTree::follow(const ProjectId id, const std::wstring_view item,
         const std::wstring_view folder, const ContentsModule* module, const Type* type)
     {
@@ -243,18 +242,8 @@ namespace SeeDocs_App::Ui
         if (contents.has_value())
         {
             ensureContentsRow(*rows, *apis, *contents);
-            const ItemRows& apisRows = rows->items[*apis];
-            const ContentsRows& contentsRows = rows->contents->rows();
-            std::optional<std::size_t> at = contentsRows[*contents].parent;
-            while (at.has_value())
-            {
-                apisRows.made[*at].node->header().setExpanded(true);
-                at = contentsRows[*at].parent;
-            }
-            if (apisRows.node)
-                apisRows.node->header().setExpanded(true);
-            const MadeRow& made = apisRows.made[*contents];
-            showRow(*rows, *apis, rowOf(made), made.node);
+            const MadeRow& made = rows->items[*apis].made[*contents];
+            showRow(rowOf(made), made.node);
             return;
         }
         const std::optional<std::size_t> index = itemOf(*rows, item);
@@ -266,10 +255,12 @@ namespace SeeDocs_App::Ui
         const ItemRows& itemRows = rows->items[*index];
         ensureItemRow(*rows, *index);
         if (Control* row = rowOf(itemRows))
-            showRow(*rows, *index, *row, itemRows.node);
+            showRow(*row, itemRows.node);
         else if (itemRows.parent.has_value())
-            showRow(*rows, *itemRows.parent, *rowOf(rows->items[*itemRows.parent]),
-                rows->items[*itemRows.parent].node);
+        {
+            const ItemRows& parent = rows->items[*itemRows.parent];
+            showRow(*rowOf(parent), parent.node);
+        }
         else
             followHome(id);
     }
@@ -596,13 +587,7 @@ namespace SeeDocs_App::Ui
                 itemRows.filled = true;
                 itemRows.made.assign(rows.contents->rows().size(), MadeRow{});
                 for (const std::size_t index : rows.contents->top())
-                {
                     makeContentsRow(rows, item, index, holder);
-                    const MadeRow& made = itemRows.made[index];
-                    itemRows.placed.push_back(made.node
-                        ? static_cast<Control*>(made.node)
-                        : static_cast<Control*>(made.item));
-                }
                 return;
             case SidebarKind::Category:
                 break;
@@ -691,26 +676,12 @@ namespace SeeDocs_App::Ui
         fillContentsRow(rows, item, *parent);
     }
 
-    // The current row is let go before any row is deleted where it is one of them, so it never
-    // names a dead row; a node takes everything under it down with it.
     void SidebarTree::clearRows(ProjectRows& rows)
     {
         const Control* current = currentItem();
         if (current && rows.node->rows().containsNested(current))
             setCurrentItem(nullptr);
-        for (const ItemRows& item : rows.items)
-        {
-            if (item.parent.has_value())
-                continue;
-            if (item.node)
-                item.node->deleteSelf();
-            if (item.row)
-                item.row->deleteSelf();
-            if (item.line)
-                item.line->deleteSelf();
-            for (Control* placed : item.placed)
-                placed->deleteSelf();
-        }
+        rows.node->rows().clearControls();
         rows.filled = false;
         rows.items.clear();
     }
@@ -797,17 +768,9 @@ namespace SeeDocs_App::Ui
         return std::nullopt;
     }
 
-    // Every category over the item is opened, and the project's node over them.
-    void SidebarTree::showRow(ProjectRows& rows, const std::size_t item, Control& row,
-        TreeNode* node)
+    void SidebarTree::showRow(Control& row, TreeNode* node)
     {
-        std::optional<std::size_t> at = rows.items[item].parent;
-        while (at.has_value())
-        {
-            rows.items[*at].node->header().setExpanded(true);
-            at = rows.items[*at].parent;
-        }
-        rows.node->header().setExpanded(true);
+        row.reveal(*this);
         setCurrentItem(row);
         scrollRowIntoView(row, node);
     }

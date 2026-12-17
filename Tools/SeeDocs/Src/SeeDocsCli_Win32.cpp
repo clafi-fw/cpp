@@ -8,8 +8,8 @@ import ClaFi.StdLib;
 int wmain(int argc, wchar_t** argv)
 {
     SeeDocs_App::Arguments arguments;
-    for (int i = 0; i != argc; ++i)
+    for (int i = 1; i < argc; ++i)
         arguments.emplace_back(argv[i]);
 
-    return SeeDocs_App::run(arguments);
+    return SeeDocs_App::run(std::move(arguments));
 }

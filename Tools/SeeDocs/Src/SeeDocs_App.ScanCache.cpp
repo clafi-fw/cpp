@@ -3,6 +3,7 @@ module SeeDocs_App.ScanCache;
 import SeeDocs_App.PascalReader;
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App
@@ -385,14 +386,8 @@ namespace SeeDocs_App
     // **The build is read first**, so that a file another build wrote is put aside unread.
     ScanCache readScanCache(const std::filesystem::path& path, const std::wstring_view build)
     {
-        std::error_code error;
-        const std::uintmax_t size = std::filesystem::file_size(path, error);
-        if (error)
-            return {};
         std::string bytes;
-        bytes.resize(static_cast<std::size_t>(size));
-        std::ifstream stream{ path, std::ios::binary };
-        if (!stream.read(bytes.data(), static_cast<std::streamsize>(bytes.size())))
+        if (ClaFi::readFileBytes(path, bytes))
             return {};
 
         Reader reader{ bytes };
@@ -416,11 +411,6 @@ namespace SeeDocs_App
         Writer writer;
         writer(k_signature, k_layoutVersion, cache.build, cache.mode, cache.hints, cache.symbols,
             cache.files);
-        std::ofstream stream{ path, std::ios::binary | std::ios::trunc };
-        if (!stream)
-            return false;
-        const std::string& bytes = writer.bytes();
-        stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        return static_cast<bool>(stream);
+        return !ClaFi::writeFileBytes(path, writer.bytes());
     }
 }

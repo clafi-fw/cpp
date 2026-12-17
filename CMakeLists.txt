@@ -378,20 +378,20 @@ if(CLAFI_PLATFORM STREQUAL "wayland")
     target_link_libraries(ClaFi PUBLIC PkgConfig::CLAFI_GIO)
 endif()
 
-if(NOT CLAFI_PLATFORM STREQUAL "none")
-    # **An application's version** is stated by hand in the version.txt beside its project and
-    # reaches the code as CLAFI_APP_VERSION. Editing the file configures again.
-    function(clafi_app_version target version_file)
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${version_file}")
-        file(STRINGS "${version_file}" version LIMIT_COUNT 1)
-        string(STRIP "${version}" version)
-        if(NOT version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-            message(FATAL_ERROR
-                    "${version_file} holds '${version}' - one version, major.minor.patch, is expected.")
-        endif()
-        target_compile_definitions(${target} PRIVATE "CLAFI_APP_VERSION=L\"${version}\"")
-    endfunction()
+# **An application's version** is stated by hand in the version.txt beside its project and
+# reaches the code as CLAFI_APP_VERSION. Editing the file configures again.
+function(clafi_app_version target version_file)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${version_file}")
+    file(STRINGS "${version_file}" version LIMIT_COUNT 1)
+    string(STRIP "${version}" version)
+    if(NOT version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+        message(FATAL_ERROR
+                "${version_file} holds '${version}' - one version, major.minor.patch, is expected.")
+    endif()
+    target_compile_definitions(${target} PRIVATE "CLAFI_APP_VERSION=L\"${version}\"")
+endfunction()
 
+if(NOT CLAFI_PLATFORM STREQUAL "none")
     # **The executables**, built only with a platform layer because without one there is nothing to
     # link against. The MillScene showcase's sources are excluded from the library glob above -
     # a showcase is application code that imports ClaFi, not part of it - so the files are named
@@ -749,6 +749,7 @@ target_sources(SeeDocsCli PRIVATE FILE_SET CXX_MODULES FILES
     "${seedocs_cli_dir}/SeeDocs_App.Scanner.cppm"
     "${seedocs_cli_dir}/SeeDocs_App.Surface.cppm")
 clafi_application(SeeDocsCli "Tools/SeeDocs")
+clafi_app_version(SeeDocsCli "${CMAKE_CURRENT_SOURCE_DIR}/Tools/SeeDocs/version.txt")
 if(CLAFI_PLATFORM STREQUAL "none")
     # Module initializers bring in UI objects. Discard unused functions that call the platform.
     target_link_options(SeeDocsCli PRIVATE "LINKER:--gc-sections")

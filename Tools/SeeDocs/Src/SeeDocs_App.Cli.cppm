@@ -13,5 +13,5 @@ namespace SeeDocs_App
     //
     //     SeeDocsCli scan [folder] [--out file] [--time]  writes the database
     //     SeeDocsCli check [folder]                       reports deviations, exit code 1 on errors
-    export [[nodiscard]] int run(const Arguments&);
+    export [[nodiscard]] int run(Arguments);
 }

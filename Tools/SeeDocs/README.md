@@ -11,6 +11,8 @@ use. There are two programs so far:
 ```
 SeeDocsCli scan [folder] [--out file] [--time]  writes the database, the project's Surface.cfg
 SeeDocsCli check [folder]                       reports deviations, exit code 1 on errors
+SeeDocsCli --help                               lists the commands and options
+SeeDocsCli --version                            shows the SeeDocs version
 SeeDocs [folder]                                opens the project the folder stands for
 ```
 
@@ -478,10 +480,11 @@ including at a bare caret. Undoing that step restores the previous formatting on
 or the previous style for typing.
 **Undo** and **Redo** each take one step. Their dropdown arrows let you choose several steps.
 
-**Save article** writes the Text under the project's `articles` folder. For example, the
-Content item Quick start in Guides uses `articles/Guides/Quick start.cfg`. The file has one
-`Text` entry containing its pieces and any styles of its own. Leaving the editor also saves
-edits. If another tab or application has changed the file, SeeDocs reports the conflict.
+Press Ctrl+S or click **Save article** to write the text under the project's `articles` folder.
+For example, the Content item Quick start in Guides uses `articles/Guides/Quick start.cfg`.
+The file has one `Text` entry containing its pieces and any styles of its own. Leaving the
+editor also saves edits. If another tab or application has changed the file, SeeDocs reports
+the conflict.
 
 **Export HTML** writes the current text to a standalone UTF-8 page. Title and heading styles
 at the start of a paragraph supply the HTML headings. The export retains bold, italic, inline

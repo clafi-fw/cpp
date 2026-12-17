@@ -179,6 +179,7 @@ namespace SeeDocs_App::Ui
         protected:
             void focusChanged() override;
         private:
+            void connectSave(Control&);
             void save();
             void exportHtml();
             void report(std::wstring_view operation, const std::filesystem::path&,
@@ -252,9 +253,9 @@ namespace SeeDocs_App::Ui
             });
             StackPanel& files = header.createRightBar<StackPanel>(
                 Orientation::Horizontal, Padding{ 0.0f }, Spacing{ 4.0f });
-            files.add<ToolButton>(L"Save article", Button::OnClick{ [this](ClickEvent&) {
-                save();
-            } });
+            connectSave(*this);
+            connectSave(header);
+            files.add<ToolButton>(StdActions::save, L"Save article");
             files.add<ToolButton>(L"Export HTML", EndIcon::OpensWindow, Button::OnClick{ [this](ClickEvent&) {
                 exportHtml();
             } });
@@ -265,6 +266,19 @@ namespace SeeDocs_App::Ui
             StackPanel::focusChanged();
             if (!isFocused() && m_edited)
                 save();
+        }
+
+        // The header and the editor live in separate branches of the page.
+        void ArticlePage::connectSave(Control& target)
+        {
+            target.onGetActionState([](GetActionStateEvent& event) {
+                if (&event.action == &StdActions::save)
+                    event.claim({});
+            });
+            target.onActionClick([this](ActionClickEvent& event) {
+                if (&event.action == &StdActions::save)
+                    save();
+            });
         }
 
         void ArticlePage::save()

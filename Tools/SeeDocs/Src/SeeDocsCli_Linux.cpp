@@ -16,8 +16,8 @@ import ClaFi.StdLib;
 int main(int argc, char** argv)
 {
     SeeDocs_App::Arguments arguments;
-    for (int i = 0; i != argc; ++i)
+    for (int i = 1; i < argc; ++i)
         arguments.push_back(ClaFi::fromUtf8(argv[i]));
 
-    return SeeDocs_App::run(arguments);
+    return SeeDocs_App::run(std::move(arguments));
 }

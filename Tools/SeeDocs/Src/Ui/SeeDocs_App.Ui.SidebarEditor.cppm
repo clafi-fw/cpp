@@ -4,7 +4,6 @@ import SeeDocs_App.Ui.Icons;
 import SeeDocs_App.Project;
 import SeeDocs_App.SidebarEdits;
 
-import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Panel;
@@ -52,8 +51,6 @@ namespace SeeDocs_App::Ui
         void reload();
         // Makes the item's row current, or the nearest row standing on the way to it.
         void select(IndexPath);
-    protected:
-        void nestedKeyDown(KeyDownEvent&) override;   // Delete takes the selected item out
     private:
         class AddButton;
         // A row of the editor's tree, and the item it stands for. Its controls carry it as their
@@ -70,6 +67,7 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] TreeNode& addRoot(std::wstring_view projectName);
         // Adds the kind set's caption and the set under it, set in from the caption.
         [[nodiscard]] StackPanel& addKindSet();
+        void connectDelete(Control&);
         void connectKinds();   // the kind set, each kind an answer of it, and the subgroup option
         void addKind(SidebarKind, std::wstring_view caption);
         void addSubgroupOption();   // under the kinds, for an All the APIs item
@@ -84,8 +82,7 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] const Row* rowAt(const IndexPath&) const;
         [[nodiscard]] const SidebarItem* selectedItem() const;
         void addItem(SidebarKind);   // under the selected category, else after the selected item
-        void deleteSelected();
-        [[nodiscard]] bool canDelete() const;
+        void deleteSelected(Control* presenter);
         // Whether the selected item may be of the kind.
         [[nodiscard]] bool canBeKind(SidebarKind) const;
         void setKind(SidebarKind);
@@ -111,7 +108,6 @@ namespace SeeDocs_App::Ui
         std::optional<IndexPath> m_select{};   // the row to select once the rows are built
         bool m_renameNext{ false };   // the row selected then opens its editor
         UiTimer m_rebuildTimer{};
-        Button* m_deleteButton{ nullptr };
         ScrollBox& m_treeBox{ createLeftBar<ScrollBox>(
             PreferredSize{ k_treeWidth, 0.0f },
             ScrollBars::Vertical,
@@ -143,6 +139,7 @@ namespace SeeDocs_App::Ui
         m_items{ items },
         m_root{ addRoot(projectName) }
     {
+        connectDelete(m_tree);
         connectKinds();
         m_rebuildTimer.onTick([this](TimerEvent&) {
             rebuildRows();

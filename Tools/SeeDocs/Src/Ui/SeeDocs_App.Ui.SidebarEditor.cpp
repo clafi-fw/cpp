@@ -19,6 +19,7 @@ import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Tree;
 import ClaFi.Controls.Base.ExpanderBase;
+import ClaFi.StdActions;
 
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
@@ -41,7 +42,6 @@ namespace SeeDocs_App::Ui
     namespace
     {
         constexpr std::wstring_view k_addCaption = L"Add";
-        constexpr std::wstring_view k_deleteCaption = L"Delete";
         constexpr std::wstring_view k_addTooltip = L"Add an item under the selected category, "
             L"or after the selected item";
         constexpr std::wstring_view k_deleteTooltip = L"Take the selected item out, with "
@@ -123,17 +123,8 @@ namespace SeeDocs_App::Ui
             k_addCaption,
             TooltipText{ k_addTooltip }
         );
-        Button& remove = bar.add<Button>(
-            k_deleteCaption,
-            TooltipText{ k_deleteTooltip }
-        );
-        remove.onGetState([this](GetStateEvent& event) {
-            event.state.enabled = canDelete();
-        });
-        remove.onClick([this](ClickEvent&) {
-            deleteSelected();
-        });
-        m_deleteButton = &remove;
+        Button& remove = bar.add<Button>(StdActions::del, TooltipText{ k_deleteTooltip });
+        connectDelete(remove);
         bar.setVisible(true);
     }
 
@@ -161,16 +152,17 @@ namespace SeeDocs_App::Ui
         selectionChanged();
     }
 
-    void SidebarEditor::nestedKeyDown(KeyDownEvent& event)
+    // The title bar is outside the tree. Its button acts on the tree even with focus elsewhere.
+    void SidebarEditor::connectDelete(Control& target)
     {
-        if (event.key == Keys::Delete && event.modifiers.empty() && m_tree.isFocused()
-            && canDelete())
-        {
-            deleteSelected();
-            event.handled = true;
-            return;
-        }
-        Panel::nestedKeyDown(event);
+        target.onGetActionState([this](GetActionStateEvent& event) {
+            if (&event.action == &StdActions::del)
+                event.claim({ .enabled = selectedItem() != nullptr });
+        });
+        target.onActionClick([this](ActionClickEvent& event) {
+            if (&event.action == &StdActions::del)
+                deleteSelected(event.presenter);
+        });
     }
 
     void SidebarEditor::connectKinds()
@@ -295,24 +287,11 @@ namespace SeeDocs_App::Ui
         }
         m_select.reset();
         m_tree.setCurrentItem(nullptr);
-        for (const Row& row : m_rows)
-        {
-            if (row.path.size() != 1ull)
-                continue;
-            if (row.node)
-                row.node->deleteSelf();
-            else
-                row.row->deleteSelf();
-        }
+        m_root.rows().clearControls();
         m_rows.clear();
         buildRows(m_items, m_root, {});
         tagRows();
-        m_root.header().setExpanded(true);
-        for (const Row& row : m_rows)
-        {
-            if (row.node)
-                row.node->header().setExpanded(true);
-        }
+        m_tree.expandAll();
 
         select(std::move(wanted));
         const Row* found = selectedRow();
@@ -384,7 +363,7 @@ namespace SeeDocs_App::Ui
         edit(std::move(items), true);
     }
 
-    void SidebarEditor::deleteSelected()
+    void SidebarEditor::deleteSelected(Control* presenter)
     {
         const Row* selected = selectedRow();
         const SidebarItem* item = selected ? itemAt(m_items, selected->path) : nullptr;
@@ -398,8 +377,8 @@ namespace SeeDocs_App::Ui
                 << std::to_wstring(item->items.size())
                 << (item->items.size() == 1ull ? L" item" : L" items")
                 << L". Delete it with everything under it?";
-            MessageDialog dialog{ *m_tree.currentItem(), k_deleteTitle, message,
-                MessageIcon::Question };
+            Control& owner = presenter ? *presenter : *m_tree.currentItem();
+            MessageDialog dialog{ owner, k_deleteTitle, message, MessageIcon::Question };
             dialog.add(DialogAnswer::Yes);
             dialog.add(DialogAnswer::No);
             if (dialog.execute() != DialogAnswer::Yes)
@@ -408,11 +387,6 @@ namespace SeeDocs_App::Ui
         SidebarItems items = m_items;
         m_select = deleteItem(items, path);
         edit(std::move(items), true);
-    }
-
-    bool SidebarEditor::canDelete() const
-    {
-        return selectedItem() != nullptr;
     }
 
     bool SidebarEditor::canBeKind(const SidebarKind kind) const
@@ -520,7 +494,6 @@ namespace SeeDocs_App::Ui
             answer->invalidateState();
         for (const ControlPtr& answer : m_subgroupOption->controls())
             answer->invalidateState();
-        if (m_deleteButton)
-            m_deleteButton->invalidateState();
+        StdActions::del.invalidateState();
     }
 }

@@ -7,6 +7,7 @@ import SeeDocs_App.Project;
 import SeeDocs_App.Scanner;
 import SeeDocs_App.Surface;
 
+import ClaFi.App.CommandLine;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Utils;
@@ -24,74 +25,21 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_outOption = L"--out";
         constexpr std::wstring_view k_timeOption = L"--time";
         constexpr std::wstring_view k_totalLabel = L"total";
-        constexpr int k_ok = 0;
-        constexpr int k_failed = 1;
-        constexpr int k_misused = 2;
         constexpr std::wstring_view k_unreachedWarning =
             L"no item of the sidebar reaches this article";
 
-        constexpr std::wstring_view k_usage =
-            L"SeeDocsCli - reads the design surface out of a project's sources.\n"
-            L"\n"
-            L"    SeeDocsCli scan [folder] [--out file] [--time] "
-            L"writes the project's Surface.cfg\n"
-            L"    SeeDocsCli check [folder]                      "
-            L"reports deviations, exit code 1 on errors\n"
-            L"\n"
-            L"The folder is a project's own, holding its Project.cfg; the working\n"
-            L"directory when left out. A project reads the folders of sources its Project.cfg\n"
-            L"names, as it says; a check of one with ReadAs = AnyCppAndDelphi covers its\n"
-            L"styles and articles alone. A scan with --out takes any other folder too, read as\n"
-            L"ClaFi modules; one with --time prints how long each step of the scan took, then\n"
-            L"the write of the database and the read of it SeeDocs shows a scan from.\n";
+        constexpr std::wstring_view k_description =
+            L"Reads a project's sources and checks its documentation.\n\n"
+            L"  SeeDocsCli scan [folder] [--out file] [--time]  Write the project's Surface.cfg\n"
+            L"  SeeDocsCli check [folder]                       Report issues, exit 1 on errors\n\n"
+            L"The folder containing Project.cfg defaults to the working directory.\n"
+            L"With --out, scan also accepts a source folder of ClaFi modules.\n"
+            L"For AnyCppAndDelphi projects, check covers styles and articles only.";
 
-        // The process's text goes out as UTF-8, whichever platform the console belongs to.
-        void print(const std::wstring_view text)
-        {
-            const std::string utf8 = toUtf8(text);
-            std::cout.write(utf8.data(), static_cast<std::streamsize>(utf8.size()));
-            std::cout.flush();
-        }
-
-        // What the arguments after the command say. An empty output is the project's database.
-        struct Options
-        {
-            std::filesystem::path folder;
-            std::filesystem::path output;
-            bool timed{ false };
-            bool valid{ true };
+        constexpr CommandLine::Option k_options[]{
+            { k_outOption, L"file", L"Write the scanned database to this file" },
+            { k_timeOption, {}, L"Show the time spent on each scan step and on writing and reading the database" }
         };
-
-        [[nodiscard]] Options readOptions(const Arguments& arguments)
-        {
-            Options options;
-            for (std::size_t i = 2; i < arguments.size(); ++i)
-            {
-                const std::wstring& argument = arguments[i];
-                if (argument == k_outOption)
-                {
-                    if (i + 1 >= arguments.size())
-                    {
-                        options.valid = false;
-                        break;
-                    }
-                    options.output = arguments[i + 1];
-                    ++i;
-                }
-                else if (argument == k_timeOption)
-                    options.timed = true;
-                else if (options.folder.empty())
-                    options.folder = argument;
-                else
-                    options.valid = false;
-            }
-            // Absolute, so a bare file name has a folder the writer can make sure of.
-            std::error_code error;
-            options.folder = std::filesystem::absolute(options.folder, error).lexically_normal();
-            if (!options.output.empty())
-                options.output = std::filesystem::absolute(options.output, error);
-            return options;
-        }
 
         [[nodiscard]] double seconds(const std::chrono::steady_clock::duration took)
         {
@@ -140,20 +88,20 @@ namespace SeeDocs_App
             };
         }
 
-        [[nodiscard]] int scan(const Options& options)
+        [[nodiscard]] int scan(const std::filesystem::path& folder, std::filesystem::path output,
+            const bool timed)
         {
-            const Project project = projectOf(options.folder);
-            std::filesystem::path output = options.output;
+            const Project project = projectOf(folder);
             if (output.empty() && project.folder.empty())
             {
-                print(L"No project stands for " + options.folder.wstring()
+                writeErrorToConsole(L"No project stands for " + folder.wstring()
                     + L" - name a project's folder, or the file to write with --out\n");
-                return k_misused;
+                return ExitCode::Misused;
             }
             if (output.empty())
                 output = project.databasePath();
             ScanSteps steps;
-            ScanSteps* timedSteps = options.timed ? &steps : nullptr;
+            ScanSteps* timedSteps = timed ? &steps : nullptr;
             const Surface surface = scanSources(project.sourceFolders(), project.mode,
                 project.hints, timedSteps);
             const Database database{ surface, timedSteps };
@@ -163,19 +111,19 @@ namespace SeeDocs_App
             }
             catch (const std::exception& error)
             {
-                print(output.wstring() + L" - " + fromUtf8(error.what()) + L"\n");
-                return k_failed;
+                writeErrorToConsole(output.wstring() + L" - " + fromUtf8(error.what()) + L"\n");
+                return ExitCode::Failed;
             }
-            print(std::to_wstring(classCount(surface)) + L" classes, "
+            writeToConsole(std::to_wstring(classCount(surface)) + L" classes, "
                 + std::to_wstring(surface.types().size()) + L" types, "
                 + std::to_wstring(surface.functions().size()) + L" functions -> "
                 + output.wstring() + L"\n");
-            if (options.timed)
+            if (timed)
             {
                 const Surface shown = database.surface();
-                print(stepsText(steps));
+                writeToConsole(stepsText(steps));
             }
-            return k_ok;
+            return ExitCode::Ok;
         }
 
         // The warnings about a project's own files, its sources aside, as lines and as a count.
@@ -240,56 +188,75 @@ namespace SeeDocs_App
         // **A project reading any C++ has its styles and articles checked alone**: what the checks
         // ask of the sources is the routine's. The footnotes the references reach are a project's,
         // so a folder that is none is refused.
-        [[nodiscard]] int check(const Options& options)
+        [[nodiscard]] int check(const std::filesystem::path& folder)
         {
-            const Project project = projectOf(options.folder);
+            const Project project = projectOf(folder);
             if (project.folder.empty())
             {
-                print(L"No project stands for " + options.folder.wstring() + L"\n");
-                return k_misused;
+                writeErrorToConsole(L"No project stands for " + folder.wstring() + L"\n");
+                return ExitCode::Misused;
             }
             const FileWarnings files = fileWarnings(project);
             if (project.mode == ScanMode::AnyCppAndDelphi)
             {
-                print(files.text);
-                print(project.name + L" reads any C++ and Delphi, so its sources are not checked; "
+                writeToConsole(files.text);
+                writeToConsole(project.name + L" reads any C++ and Delphi, so its sources are not checked; "
                     + std::to_wstring(files.count) + L" warnings\n");
-                return k_ok;
+                return ExitCode::Ok;
             }
             const Surface surface = scanSources(project.sourceFolders(), ScanMode::ClaFiModules,
                 project.hints);
             const Report report = checkSurface(surface, project.footnotesFolder());
-            print(formatReport(report, surface));
-            print(files.text);
-            print(L"\n" + std::to_wstring(classCount(surface)) + L" classes, "
+            writeToConsole(formatReport(report, surface));
+            writeToConsole(files.text);
+            writeToConsole(L"\n" + std::to_wstring(classCount(surface)) + L" classes, "
                 + std::to_wstring(report.errorCount()) + L" errors, "
                 + std::to_wstring(report.warningCount() + files.count) + L" warnings\n");
-            return report.errorCount() == 0 ? k_ok : k_failed;
+            return report.errorCount() == 0 ? ExitCode::Ok : ExitCode::Failed;
         }
     }
 
-    int run(const Arguments& arguments)
+    int run(Arguments arguments)
     {
-        if (arguments.size() < 2)
+        const CommandLine commandLine{ std::move(arguments), L"SeeDocsCli", CLAFI_APP_VERSION,
+            k_description, k_options };
+        if (const std::optional<int> answer = answerCommandLine(commandLine))
+            return *answer;
+
+        const std::vector<std::wstring_view> words = commandLine.positionals();
+        const std::optional<std::wstring_view> output = commandLine.value(k_outOption);
+        const bool timed = commandLine.has(k_timeOption);
+        if (words.empty() || words.size() > 2
+            || (words.front() != k_scanCommand && words.front() != k_checkCommand)
+            || (words.front() == k_checkCommand && (output || timed))
+            || (output && output->empty()))
         {
-            print(k_usage);
-            return k_misused;
+            writeErrorToConsole(commandLine.usage());
+            return ExitCode::Misused;
         }
-        const std::wstring& command = arguments[1];
-        const Options options = readOptions(arguments);
-        if (!options.valid || (command != k_scanCommand && command != k_checkCommand))
-        {
-            print(k_usage);
-            return k_misused;
-        }
+
+        const std::filesystem::path folder = words.size() == 2 ? words[1] : L".";
         std::error_code error;
-        if (!std::filesystem::is_directory(options.folder, error))
+        const std::filesystem::path project = std::filesystem::absolute(folder, error).lexically_normal();
+        if (error || !std::filesystem::is_directory(project, error))
         {
-            print(L"No such folder: " + options.folder.wstring() + L"\n");
-            return k_misused;
+            writeErrorToConsole(L"No such folder: " + folder.wstring() + L"\n");
+            return ExitCode::Misused;
         }
-        if (command == k_scanCommand)
-            return scan(options);
-        return check(options);
+        if (words.front() == k_checkCommand)
+            return check(project);
+
+        // A bare output name needs a parent folder for the database writer.
+        std::filesystem::path file;
+        if (output)
+        {
+            file = std::filesystem::absolute(*output, error);
+            if (error)
+            {
+                writeErrorToConsole(std::wstring{ *output } + L" - " + errorDescription(error) + L"\n");
+                return ExitCode::Misused;
+            }
+        }
+        return scan(project, file, timed);
     }
 }

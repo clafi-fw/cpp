@@ -176,8 +176,6 @@ namespace SeeDocs_App::Ui
             TreeDivider* line{ nullptr };  // a divider's
             bool filled{ false };          // the rows under it are made
             MadeRows made{};
-            // The rows of an All the APIs item without a subgroup, made straight in its holder.
-            std::vector<Control*> placed{};
         };
         using ItemsRows = std::vector<ItemRows>;
         // One project's rows: the heavy line over its node where a project stands above it, the
@@ -245,7 +243,7 @@ namespace SeeDocs_App::Ui
         // The row the control is or stands in, where it is one a pick opens.
         [[nodiscard]] std::optional<MenuRow> menuRowOf(const Control&) const;
         // Makes the row current, the nodes over it opened, and scrolls it into view.
-        void showRow(ProjectRows&, std::size_t item, Control& row, TreeNode* node);
+        void showRow(Control& row, TreeNode* node);
         // The row, or the node it heads with the rows under it where that node is open.
         static void scrollRowIntoView(Control& row, TreeNode* node);
         [[nodiscard]] bool holdsCurrentRow(const ProjectRows&) const;
