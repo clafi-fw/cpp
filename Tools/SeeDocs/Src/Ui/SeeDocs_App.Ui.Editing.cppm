@@ -19,9 +19,7 @@ import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
 
-// **A page's words edited where they stand**: the commands that start an edit, what a page writes
-// the words back through, words typed into the box that shows them - a hint, the project's name -
-// and a footnote's markdown typed in the footnote's place. See the README beside the project.
+// A page writes hints and footnotes through its project. See the README beside the project.
 namespace SeeDocs_App::Ui
 {
     using namespace ::ClaFi;
@@ -69,49 +67,29 @@ namespace SeeDocs_App::Ui
             std::wstring_view text) = 0;
     };
 
-    // Words typed into where they stand: Return or leaving writes them, Escape puts them back.
-    export class WordsBox : public PromptBox
+    // The box shows the saved text while the in-place editor holds the draft.
+    export class WordsBox : public WithInPlaceEdit<TextBox>
     {
     public:
         template<typename... Args>
         explicit WordsBox(const CreateParams&, Args&&...);
-    public:
-        void showWords(const Text&);   // what the box shows until edited, and Escape puts back
     protected:
-        // Writes the words typed where they belong; the reason where they were refused.
-        [[nodiscard]] virtual std::wstring writeWords(std::wstring_view words) = 0;
-        // The words a write hands on, read off what the box holds.
-        [[nodiscard]] virtual std::wstring wordsOf(const Text&) const;
-        [[nodiscard]] bool edited() const;
-        void editModeLeft(bool accepted) override;   // leaving writes, Escape puts back
-        void charPress(CharPressEvent&) override;   // a line break only where one is taken
-    private:
-        void write();
-        void putBack();
-    private:
-        Text m_shown{};
+        [[nodiscard]] bool clickOpensEditor() const override;
+        void click(ClickEvent&) override;
+        void nestedKeyDown(KeyDownEvent&) override;
+        void charPress(CharPressEvent&) override;
     };
 
-    // A hint typed into where it stands, written into the comment it was read from. Shift+Return
-    // breaks its line.
+    // A hint and the comment it is written to.
     export class HintBox : public WordsBox
     {
     public:
         using WordsBox::WordsBox;
     public:
-        // Takes edits into the comment the site names, read where it stands at each write.
         void connectSite(IPageWriter&, const CommentSite&);
     protected:
-        [[nodiscard]] std::wstring writeWords(std::wstring_view words) override;
-        // The bold, the code, the items and the paragraphs the box shows, written back as the
-        // comment marks them.
-        [[nodiscard]] std::wstring wordsOf(const Text&) const override;
-        void editModeKeyDown(KeyDownEvent&) override;
-        [[nodiscard]] bool takesLineBreaks() const override { return m_lineBreakPress; }
-    private:
-        IPageWriter* m_writer{ nullptr };
-        const CommentSite* m_site{ nullptr };
-        bool m_lineBreakPress{ false };   // the press being answered is Shift+Return
+        [[nodiscard]] bool followsLinks(KeyModifiers) const override;
+        void appendLinkTooltip(Text&) const override;
     };
 
     // One footnote on a page: its words as the page shows them, and while it is edited, its
@@ -162,7 +140,12 @@ namespace SeeDocs_App::Ui
     template<typename... Args>
     WordsBox::WordsBox(const CreateParams& params, Args&&... args)
         :
-        PromptBox{ params, EditModeSwitching::Yes, std::forward<Args>(args)... }
+        WithInPlaceEdit{
+            params,
+            ReadOnly::Yes,
+            EditModeSwitching::Yes,
+            std::forward<Args>(args)...
+        }
     {
     }
 

@@ -53,8 +53,8 @@ namespace SeeDocs_App::Ui
         // again with none while that window stands, it brings the window forward as it was left.
         void createNew(const std::filesystem::path& source = {}, InputStamp = {});
         [[nodiscard]] static ScanStamp scanned(const OpenProject&);   // when it was last scanned
-        // Names the project, the folder's name for an empty one; answers the name it goes by.
-        [[nodiscard]] std::wstring rename(OpenProject&, std::wstring_view name);
+        // An empty name uses the folder name. False if saving or reading the project failed.
+        [[nodiscard]] bool rename(OpenProject&, std::wstring_view name, Control& askedBy);
         // Reads the project's styles and sources again and shows what was read, the tabs standing.
         void rescan(OpenProject&);
         // Reads the folder written as one more source and scans again; the reason where refused.
@@ -117,9 +117,10 @@ namespace SeeDocs_App::Ui
         void orderProjects(std::span<OpenProject* const>);
         // Asks whether to make a project that reads a folder that stands for none.
         [[nodiscard]] bool confirmMaking(const std::filesystem::path& folder);
-        bool saveProperties(const Project&);
-        [[nodiscard]] std::optional<Project> readSavedProperties(const std::filesystem::path&);
-        void refuse(std::wstring_view title, const Text& message);
+        bool saveProperties(const Project&, Control& askedBy);
+        [[nodiscard]] std::optional<Project> readSavedProperties(const std::filesystem::path&,
+            Control& askedBy);
+        static void refuse(Control& askedBy, std::wstring_view title, const Text& message);
         // Writes the properties as the edit leaves them, and rereads as asked.
         void change(OpenProject&, const std::function<void(Project&)>& edit, Reread);
         // Scans the project's sources, its database and scan cache written on the writer's thread;
@@ -142,7 +143,7 @@ namespace SeeDocs_App::Ui
         WindowApplicationBase& m_application;
         FormBase& m_form;
         SurfaceBrowser& m_browser;
-        // What a question or a refusal is dropped under: the browser's app button.
+        // The app button owns questions and errors raised outside an editor.
         Control& m_asker;
         // Every project's styles, kept past a close: a text over them can outlive its page.
         StyleSheets m_styles{};

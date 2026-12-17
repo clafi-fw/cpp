@@ -660,8 +660,8 @@ tree as well.
 
 The options page is titled Project options. Under the title stand:
 
-- **The project's name**, in heading type, in a box that renames it. Return or leaving the box keeps
-  the name, Escape puts it back, and an emptied box gives the project its folder's name.
+- **The project's name.** Click the name or press Enter or F2 to edit it. Press Enter or click
+  elsewhere to save. Escape cancels the edit. Clear the name to use the folder's name.
 - **The project's folder.**
 - **How long ago it was scanned**, with a Rescan button that reads the sources and the styles
   again.
@@ -1082,15 +1082,15 @@ writes them into the sources, in either hints format, in C++ and in Delphi alike
   lines, and its tooltip the whole of it.
 - **A hint cell** opens its editor with F2, Enter or a double click, on the comment's own words -
   each paragraph and each item on one line, its types unlinked, a missing hint empty.
-- **The hint under a page's title**, and the one under each declaration of a method page, are typed
-  into where they stand, a missing one an empty box that shows `no hint`. Ctrl+click follows a link
-  there, and Escape puts back the words the page shows. The bold, the code, the items and the
-  paragraphs a box shows are written back as their marks.
-- **Enter writes the words** into the comment the hint is read from, and leaving one of those boxes
-  writes them too. Shift+Enter breaks the line, which starts a paragraph. The `See` the comment
-  ends with is kept. Words the file would not give back as written - a TODO, a separator, a `See`
-  that would reach a footnote - are not written, and neither is a file that is not UTF-8, whose
-  other characters writing would change.
+- **Page and method hints.** Click the hint under the page title or a method declaration, or
+  press Enter or F2 to edit it. An empty box shows `no hint`. Ctrl+click follows a link.
+  SeeDocs writes bold text, code, list items and paragraphs back with their Markdown marks.
+- **Saving.** Press Enter or click elsewhere to write the hint into its source comment.
+  Shift+Enter starts a paragraph. If SeeDocs refuses the edit, the editor stays open and shows
+  the reason. Correct the text or press Escape to cancel.
+- **The source comment.** SeeDocs keeps the trailing `See` reference. It rejects text that would
+  read back differently, such as a TODO, a separator or a `See` reference to a footnote.
+  SeeDocs only writes to UTF-8 files.
 - **The comment's marks.** The words are written in the comment's own marks - `//`, `///`, a
   block's opener, stars and closer, `{ }`, `(* *)`. A paragraph that reads as it did keeps its
   lines, and any other is broken at 100 columns again, opening with the `@brief` or the `<summary>`

@@ -727,7 +727,6 @@ namespace SeeDocs_App::Ui
             return;
         HintBox& box = addItemBox<HintBox>(
             m_pageBox.body(),
-            ReadOnly::Yes,
             TextFormat{ TextStyles::SubTitle },
             noHintText(*m_styles)
         );
@@ -736,7 +735,7 @@ namespace SeeDocs_App::Ui
         m_parts.push_back(&box);
         anchorItem(std::wstring{ k_leadAnchor }, {}, box);
         m_renders.push_back([this, &box]() {
-            box.showWords(textOf(m_page.lead, *m_styles));
+            box.text() = textOf(m_page.lead, *m_styles);
         });
     }
 
@@ -1099,12 +1098,12 @@ namespace SeeDocs_App::Ui
             });
             if (!signature.lead.empty() || writesHint(signature.site))
             {
-                HintBox& lead = addItemBox<HintBox>(entry, ReadOnly::Yes, noHintText(*m_styles));
+                HintBox& lead = addItemBox<HintBox>(entry, noHintText(*m_styles));
                 connectLinks(lead);
                 connectHintBox(lead, signature.site);
                 anchorItem(name, {}, lead);
                 m_renders.push_back([this, &lead, &signature]() {
-                    lead.showWords(textOf(signature.lead, *m_styles));
+                    lead.text() = textOf(signature.lead, *m_styles);
                 });
             }
             if (signature.excerpt.has_value())

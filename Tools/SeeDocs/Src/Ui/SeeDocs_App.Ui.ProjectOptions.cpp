@@ -12,6 +12,7 @@ import ClaFi.App.Settings;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.Grids;
+import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.RadioButton;
@@ -67,18 +68,6 @@ namespace SeeDocs_App::Ui
         class SourceChangeEvent : public ::ClaFi::Event
         {
             //using Event::Event;
-        };
-
-        // The project's name, typed into where it stands and kept in the project's folder.
-        class NameBox : public WordsBox
-        {
-        public:
-            NameBox(const CreateParams&, Workspace&, OpenProject&, PlaceHolderText folderName);
-        protected:
-            [[nodiscard]] std::wstring writeWords(std::wstring_view words) override;
-        private:
-            Workspace& m_workspace;
-            OpenProject& m_project;
         };
 
         class SourceRow;
@@ -220,18 +209,34 @@ namespace SeeDocs_App::Ui
     void buildProjectOptions(AppMenuPage& page, Workspace& workspace, OpenProject& project)
     {
         StackPanel& group = page.addGroup(L"Project name");
-        //StackPanel& group = page.add<StackPanel>(
-        //    Orientation::Vertical,
-        //    k_headPadding,
-        //    Spacing{ k_headSpacing }
-        //);
-        NameBox& name = group.add<NameBox>(
-            workspace,
-            project,
-            PlaceHolderText{ project.project.folderName() }
+        const ControlMetrics& button = group.styleMetrics(group.indices().button);
+        WordsBox& name = group.add<WordsBox>(
+            Elements::Section,
+            Radius{ button.radius },
+            button.padding,
+            button.border,
+            MinSize{ k_fieldWidth, 0.0f },
+            TextFormat{ TextStyles::Heading },
+            WordWrap::No,
+            VerticalTextAnchor::Center,
+            PlaceHolderText{ project.project.folderName() },
+            TooltipText{ L"Name the project. An empty name uses the folder name" }
         );
-        name.setBorder(group.styleMetrics(group.indices().button).border);
-        name.showWords(Text{ project.project.name });
+        name.text() = Text{ project.project.name };
+        name.onAcceptEdit([&workspace, &project, &name](AcceptEditEvent& event) {
+            const std::wstring& typed = event.text.plainText();
+            if (typed.find_first_of(L"\r\n") != std::wstring::npos)
+            {
+                event.refuse(L"Enter the project name on one line.");
+                return;
+            }
+            if (!workspace.rename(project, typed, event.askedBy))
+            {
+                event.refuse();
+                return;
+            }
+            name.text() = Text{ project.project.name };
+        });
         group.add<LabelWithTextLayout>(
             page.appContext().fileLink(project.project.folder),
             TextFormat{ InkGrade::Muted },
@@ -353,44 +358,6 @@ namespace SeeDocs_App::Ui
             [&workspace, &project]() {
                 workspace.setEdits(project, HintEdits::Direct);
             });
-    }
-
-    // NameBox
-
-    namespace
-    {
-        // Set as the new project dialog's boxes are, in heading type. Emptied, it shows the
-        // folder's name in its place - the name an empty one gives.
-        NameBox::NameBox(const CreateParams& params, Workspace& workspace, OpenProject& project,
-            PlaceHolderText folderName)
-            :
-            WordsBox{
-                params,
-
-                Elements::Section,
-                Radius{ params.styleMetrics(params.indices().button).radius },
-                params.styleMetrics(params.indices().button).padding,
-                MinSize{ k_fieldWidth, 0.0f },
-
-                TextFormat{ TextStyles::Heading },
-                WordWrap::No,
-                VerticalTextAnchor::Center,
-                std::move(folderName),
-                TooltipText{ L"Name the project. An empty name uses the folder name" }
-            },
-            m_workspace{ workspace },
-            m_project{ project }
-        {
-        }
-
-        // The box shows the name the project goes by afterwards, the folder's for an empty one.
-        std::wstring NameBox::writeWords(const std::wstring_view words)
-        {
-            if (!edited())
-                return {};
-            showWords(Text{ m_workspace.rename(m_project, words) });
-            return {};
-        }
     }
 
     // SourceList

@@ -246,7 +246,7 @@ namespace SeeDocs_App::Ui
             if (error)
                 message << L" " << errorDescription(error);
             writeFolder(message, m_form.appContext(), folder);
-            refuse(L"Open project", message);
+            refuse(m_asker, L"Open project", message);
             return false;
         }
 
@@ -260,7 +260,8 @@ namespace SeeDocs_App::Ui
         std::optional<Project> project = readProject(folder, error);
         if (!project && error && error != std::errc::no_such_file_or_directory)
         {
-            refuse(L"Open project", Text{ L"Could not read ", m_form.appContext().fileLink(folder / k_projectFileName),
+            refuse(m_asker, L"Open project", Text{ L"Could not read ",
+                m_form.appContext().fileLink(folder / k_projectFileName),
                 L". ", errorDescription(error) });
             return false;
         }
@@ -337,20 +338,22 @@ namespace SeeDocs_App::Ui
     // **What is shown is what was read back**, so a name the file did not take does not stand. The
     // name the project already goes by is no edit: an empty name kept in the file is what lets
     // the project follow its folder's name, and writing that name out would end it.
-    std::wstring Workspace::rename(OpenProject& open, const std::wstring_view name)
+    bool Workspace::rename(OpenProject& open, const std::wstring_view name, Control& askedBy)
     {
         const std::wstring stated{ trimmed(name) };
         if (stated == open.project.name)
-            return open.project.name;
+            return true;
         Project renamed = open.project;
         renamed.name = stated;
-        if (!saveProperties(renamed))
-            return open.project.name;
-        if (const std::optional<Project> read = readSavedProperties(open.project.folder))
-            open.project.name = read->name;
+        if (!saveProperties(renamed, askedBy))
+            return false;
+        const std::optional<Project> read = readSavedProperties(open.project.folder, askedBy);
+        if (!read)
+            return false;
+        open.project.name = read->name;
         m_browser.renameProject(open);
         writeTitle();
-        return open.project.name;
+        return true;
     }
 
     // **The surface shown is the database as scanned**, read off the document the file is written
@@ -478,7 +481,7 @@ namespace SeeDocs_App::Ui
     {
         Project changed = open.project;
         changed.sidebar = std::move(items);
-        if (!saveProperties(changed))
+        if (!saveProperties(changed, m_asker))
             return;
         if (renamedItem)
         {
@@ -498,13 +501,13 @@ namespace SeeDocs_App::Ui
                         m_form.appContext().fileLink(failure.path1()) };
                     if (!failure.path2().empty())
                         message << k_endLine << m_form.appContext().fileLink(failure.path2());
-                    refuse(L"Rename sidebar item", message);
-                    if (saveProperties(open.project))
+                    refuse(m_asker, L"Rename sidebar item", message);
+                    if (saveProperties(open.project, m_asker))
                         return;
                 }
             }
         }
-        if (std::optional<Project> read = readSavedProperties(changed.folder))
+        if (std::optional<Project> read = readSavedProperties(changed.folder, m_asker))
             changed = std::move(*read);
         open.project = std::move(changed);
         m_browser.rebindSidebar(open);
@@ -616,24 +619,25 @@ namespace SeeDocs_App::Ui
         return dialog.execute() == DialogAnswer::Yes;
     }
 
-    void Workspace::refuse(const std::wstring_view title, const Text& message)
+    void Workspace::refuse(Control& askedBy, const std::wstring_view title, const Text& message)
     {
-        MessageDialog dialog{ m_asker, title, message, MessageIcon::Error };
+        MessageDialog dialog{ askedBy, title, message, MessageIcon::Error };
         dialog.add(DialogAnswer::Ok);
         dialog.execute();
     }
 
-    bool Workspace::saveProperties(const Project& project)
+    bool Workspace::saveProperties(const Project& project, Control& askedBy)
     {
         const std::error_code error = writeProject(project);
         if (!error)
             return true;
-        refuse(L"Save project", Text{ L"Could not write ",
+        refuse(askedBy, L"Save project", Text{ L"Could not write ",
             m_form.appContext().fileLink(project.folder / k_projectFileName), L". ", errorDescription(error) });
         return false;
     }
 
-    std::optional<Project> Workspace::readSavedProperties(const std::filesystem::path& folder)
+    std::optional<Project> Workspace::readSavedProperties(const std::filesystem::path& folder,
+        Control& askedBy)
     {
         std::error_code error;
         std::optional<Project> read = readProject(folder, error);
@@ -642,7 +646,7 @@ namespace SeeDocs_App::Ui
             Text message{ L"Could not read ", m_form.appContext().fileLink(folder / k_projectFileName), L"." };
             if (error)
                 message << L" " << errorDescription(error);
-            refuse(L"Read saved project", message);
+            refuse(askedBy, L"Read saved project", message);
         }
         return read;
     }
@@ -656,7 +660,7 @@ namespace SeeDocs_App::Ui
     {
         Project changed = open.project;
         edit(changed);
-        if (!saveProperties(changed))
+        if (!saveProperties(changed, m_asker))
             return;
         if (reread == Reread::Pages)
         {
@@ -665,7 +669,7 @@ namespace SeeDocs_App::Ui
             m_browser.rebuildProjectPages(open);
             return;
         }
-        if (std::optional<Project> read = readSavedProperties(open.project.folder))
+        if (std::optional<Project> read = readSavedProperties(open.project.folder, m_asker))
             open.project = std::move(*read);
         else
             open.project = std::move(changed);

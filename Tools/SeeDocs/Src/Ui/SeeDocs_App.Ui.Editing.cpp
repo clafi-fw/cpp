@@ -16,7 +16,6 @@ import ClaFi.Icons.MessageIcons;
 
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.TextEngine.History;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.InkWell;
@@ -61,88 +60,63 @@ namespace SeeDocs_App::Ui
 
     // WordsBox
 
-    void WordsBox::showWords(const Text& words)
+    // A first click can edit even an empty box. Ctrl+click follows a link.
+    bool WordsBox::clickOpensEditor() const
     {
-        m_shown = words;
-        text() = words;
+        return !Platform::keyModifiers().ctrl && !selection().length;
     }
 
-    std::wstring WordsBox::wordsOf(const Text& words) const
+    // The press puts a caret in the read-only text for selection. A click that opens
+    // the editor leaves the caret to the editor.
+    void WordsBox::click(ClickEvent& event)
     {
-        return words.plainText();
+        if (editorMode() == EditorMode::Editable && !selection().length)
+            setEditMode(EditMode::No);
+        WithInPlaceEdit::click(event);
     }
 
-    bool WordsBox::edited() const
+    void WordsBox::nestedKeyDown(KeyDownEvent& event)
     {
-        return text().plainText() != m_shown.plainText();
-    }
-
-    void WordsBox::editModeLeft(const bool accepted)
-    {
-        PromptBox::editModeLeft(accepted);
-        if (readOnly() == ReadOnly::Yes)
+        if (event.key == Keys::Return && event.modifiers.empty() && openEditor())
+        {
+            event.handled = true;
             return;
-        if (accepted)
-            write();
-        else if (edited())
-            putBack();
+        }
+        WithInPlaceEdit::nestedKeyDown(event);
     }
 
+    // Typing can start while the click still waits for a possible double click.
     void WordsBox::charPress(CharPressEvent& event)
     {
-        if (event.character() == Keys::Return && !takesLineBreaks())
+        const wchar_t character = event.character();
+        if (std::iswprint(character) && openEditor({ &character, 1 }))
             return;
-        PromptBox::charPress(event);
-    }
-
-    // **A refused write keeps the words typed**, the reason shown under the box.
-    void WordsBox::write()
-    {
-        const std::wstring refusal = writeWords(wordsOf(text()));
-        if (refusal.empty())
-            return;
-        setRefusal(refusal);
-        showRefusal();
-    }
-
-    // An edit of the box's own, so Ctrl+Z brings the words typed back.
-    void WordsBox::putBack()
-    {
-        applyEdit({ 0, text().plainText().size() }, m_shown, EditKind::Replace);
+        WithInPlaceEdit::charPress(event);
     }
 
     // HintBox
 
     void HintBox::connectSite(IPageWriter& writer, const CommentSite& site)
     {
-        m_writer = &writer;
-        m_site = &site;
-        setReadOnly(ReadOnly::No);
+        onAcceptEdit([&writer, &site](AcceptEditEvent& event) {
+            // A successful write refreshes the page and replaces the site.
+            const CommentSite current = site;
+            const std::wstring refusal = writer.writeHint(current, markdownOf(event.text));
+            if (!refusal.empty())
+                event.refuse(refusal);
+        });
     }
 
-    // Words taken come back through the page, which is refreshed in place or built again.
-    std::wstring HintBox::writeWords(const std::wstring_view words)
+    bool HintBox::followsLinks(const KeyModifiers modifiers) const
     {
-        if (!m_writer || !m_site)
-            return {};
-        // A copy: the write refreshes the page, which moves a new site into the one this reads.
-        const CommentSite site = *m_site;
-        return m_writer->writeHint(site, words);
+        return (editorMode() == EditorMode::None || modifiers.ctrl)
+            && LabelWithTextLayout::followsLinks(modifiers);
     }
 
-    std::wstring HintBox::wordsOf(const Text& words) const
+    void HintBox::appendLinkTooltip(Text& out) const
     {
-        return markdownOf(words);
-    }
-
-    // The mode leaves a line break taken to the box, which types it.
-    void HintBox::editModeKeyDown(KeyDownEvent& event)
-    {
-        m_lineBreakPress = event.key == Keys::Return && event.modifiers.shift
-            && !event.modifiers.ctrl && !event.modifiers.alt;
-        WordsBox::editModeKeyDown(event);
-        if (m_lineBreakPress)
-            event.handled = true;
+        if (editorMode() == EditorMode::Editable)
+            out << k_endLine << ColoredText{ InkGrade::Muted, L"Ctrl+click to follow" };
     }
 
     // FootnoteSlot
