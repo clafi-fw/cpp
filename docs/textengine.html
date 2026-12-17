@@ -666,6 +666,9 @@ mouse clicks through its default <code>ClickTarget::Self</code>.</p>
 
 <h4 id="links-following">Following a link in a TextBox</h4>
 
+<p>The protected virtual function <code>TextBox::linksRequireCtrl() const</code> sets the
+gesture for following a link. Its default answer depends on <code>readOnly()</code>.</p>
+
 <table>
 <tr><th>Box</th><th>Mouse gesture that follows the link</th><th>Effect of a plain mouse click</th></tr>
 <tr><td>Read-only</td><td>Click</td><td>Follows the link.</td></tr>
@@ -673,8 +676,12 @@ mouse clicks through its default <code>ClickTarget::Self</code>.</p>
 </table>
 
 <p>The underline and hand cursor show when the mouse gesture can follow the link. A mouse drag
-that selects text leaves the selection in place. At the caret, use Return in a read-only box and
-Ctrl+Return in an editable box.</p>
+that selects text leaves the selection in place. At the caret, use Ctrl+Return when the box
+requires Ctrl and Return otherwise.</p>
+
+<p>Override <code>linksRequireCtrl()</code> when a plain click has another use. For example, a
+read-only box can return <code>true</code> while a click opens an in-place editor. The pointer,
+underline and tooltip follow the same rule.</p>
 
 <p>For a <code>#name</code> held in the box's own text, the box selects the anchor's text and brings
 its line to the top of the view. This jump stays inside the box. Other destinations, including a
@@ -705,7 +712,8 @@ it is restored.</p>
 
 <p>The tooltip normally displays the target. A <code>TextBox</code> anchors it to the link on
 the hovered line and places it above that line when there is room. For a <code>#name</code> in
-its own text, the box previews the formatted paragraph in a six-line area. An editable box appends
+its own text, the box previews the formatted paragraph in a six-line area. When
+<code>linksRequireCtrl()</code> returns <code>true</code>, the box appends
 <em>Ctrl+click to follow</em> to either the default body or a custom one.</p>
 
 <p>Use <code>onGetLinkTooltip</code> to supply a different body or placement. The control supplies

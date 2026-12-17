@@ -572,6 +572,11 @@ namespace ClaFi::Controls
         caretMoved();
     }
 
+    bool TextBox::linksRequireCtrl() const
+    {
+        return readOnly() == ReadOnly::No;
+    }
+
     void TextBox::connectEditActions()
     {
         // Answered here rather than in nestedKeyDown, so that the shortcut and a menu item carrying
@@ -652,7 +657,7 @@ namespace ClaFi::Controls
 
     bool TextBox::followsLinks(KeyModifiers modifiers) const
     {
-        return TextBoxBase::followsLinks(modifiers) && (m_readOnly == ReadOnly::Yes || modifiers.ctrl);
+        return TextBoxBase::followsLinks(modifiers) && (!linksRequireCtrl() || modifiers.ctrl);
     }
 
     bool TextBox::clickFollowsLink(const ClickEvent& event) const
@@ -719,11 +724,9 @@ namespace ClaFi::Controls
         }
     }
 
-    // A plain click places the caret here, and nothing else on screen says a link can be followed
-    // at all.
     void TextBox::appendLinkTooltip(Text& out) const
     {
-        if (m_readOnly != ReadOnly::No)
+        if (!linksRequireCtrl())
             return;
         out << L'\n';
         out << ColoredText{ InkGrade::Muted, L"Ctrl+click to follow" };

@@ -146,13 +146,11 @@ namespace ClaFi::Controls
         m_sawPress = true;
         if (event.key == Keys::Return)
             m_takeLineBreak = event.modifiers.shift;
-        // **The list's keys.** Up and Down are the list's while it is up, and Alt+Down - the key
-        // that drops a combo box's list - is the list's always. The walk reaches the box before
-        // the root, and the box would move the caret on them; left alone here, they reach the
-        // root next. F4, the other dropping key, is a key the box never takes.
+        // Leave list navigation to the root before the box moves its caret.
         const bool arrow = event.key == Keys::Up || event.key == Keys::Down;
+        const bool page = event.key == Keys::Prior || event.key == Keys::Next;
         const bool dropsList = event.key == Keys::Down && event.modifiers.alt;
-        if (dropsList || (arrow && isDroppedDown()))
+        if (dropsList || ((arrow || page) && isDroppedDown()))
             return;
         TextBox::nestedKeyDown(event);
     }
@@ -250,8 +248,7 @@ namespace ClaFi::Controls
                 m_itemsSuggester = std::make_unique<ItemsSuggester>(*target.suggestions);
                 m_suggester = m_itemsSuggester.get();
             }
-            // As long as the screen lets it, as a combo box's list is, and walked from the box:
-            // nothing is current until Down, and Up from the first line goes back to the box.
+            // The list can fill the screen. Up from the first row returns to the typed text.
             m_list.emplace(box, [this](const DropListPick& picked) {
                 takeSuggestion(picked.line);
             }, DropListOptions{
@@ -405,70 +402,38 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::nestedKeyDown(KeyDownEvent& event)
     {
-        switch (event.key)
+        const bool lineBreak = event.key == Keys::Return && event.modifiers.shift;
+        if (m_list && !lineBreak)
         {
-        case Keys::Return:
-            {
-                // Shift+Return is the box's - it breaks the line and the edit goes on. The box
-                // has already read the modifier off this same press; see PromptBox::charPress.
-                if (event.modifiers.shift)
-                    break;
-
-                event.handled = true;
-                // A row the keys are on is what Return means while the list is up. With the
-                // list up and no row current, Return means what was typed, as it always does.
-                if (suggestionsShown())
-                {
-                    if (m_list->pickCurrent(event.modifiers, event.stamp))
-                        return;
-                    hideSuggestions();
-                }
-                acceptText();
-                return;
-            }
-
-        case Keys::Escape:
+            if (event.key == Keys::F4 || (event.key == Keys::Down && event.modifiers.alt))
             {
                 event.handled = true;
-                // **With the list up, Escape takes the list down** and leaves the edit standing;
-                // the next one cancels it.
-                if (suggestionsShown())
-                {
-                    hideSuggestions();
-                    return;
-                }
-                // The one ending that does not offer the text. Every other one does, which is
-                // what makes committing the default.
-                m_settled = true;
-                m_result = EditResult::Canceled;
-                form().close();
+                showAllSuggestions();
                 return;
             }
+            if (event.key == Keys::Escape || event.key == Keys::Tab)
+                cancelSuggestionRequest();
+            m_list->handleKeyDown(event);
+            if (event.handled)
+                return;
+        }
 
-        case Keys::F4:
-        case Keys::Up:
-        case Keys::Down:
-            {
-                // The keys that drop a combo box's list drop this one whole, the filter lifted;
-                // the arrows walk it while it is up. The box leaves them to the root - see
-                // PromptBox::nestedKeyDown.
-                const bool drops = event.key == Keys::F4
-                    || (event.key == Keys::Down && event.modifiers.alt);
-                if (drops)
-                {
-                    if (!m_list.has_value())
-                        break;
-                    event.handled = true;
-                    showAllSuggestions();
-                    return;
-                }
-                if (!suggestionsShown())
-                    break;
-                event.handled = true;
-                m_list->moveCurrent(
-                    event.key == Keys::Up ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
-                return;
-            }
+        if (event.key == Keys::Return && !lineBreak)
+        {
+            // With no row current, Return offers the text as typed.
+            event.handled = true;
+            hideSuggestions();
+            acceptText();
+            return;
+        }
+        if (event.key == Keys::Escape)
+        {
+            // The first Escape closes an open list. Only a press with the list down cancels.
+            event.handled = true;
+            m_settled = true;
+            m_result = EditResult::Canceled;
+            form().close();
+            return;
         }
         Base::nestedKeyDown(event);
     }
@@ -485,9 +450,11 @@ namespace ClaFi::Controls
         body().showRefusal();
     }
 
-    bool InPlaceEditRoot::suggestionsShown() const
+    // A pending update could reopen a dismissed list or narrow one just opened in full.
+    void InPlaceEditRoot::cancelSuggestionRequest()
     {
-        return m_list.has_value() && m_list->shown();
+        m_suggestionsRequest.stop();
+        m_suggestionsWaitOnAlign = false;
     }
 
     void InPlaceEditRoot::updateSuggestions()
@@ -519,9 +486,7 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::showAllSuggestions()
     {
-        // A request still pending would narrow the list to what is typed the moment it is up.
-        m_suggestionsRequest.stop();
-        m_suggestionsWaitOnAlign = false;
+        cancelSuggestionRequest();
         showSuggestions({});
     }
 
@@ -540,9 +505,7 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::hideSuggestions()
     {
-        // A request still pending would put the list back up after the user took it down.
-        m_suggestionsRequest.stop();
-        m_suggestionsWaitOnAlign = false;
+        cancelSuggestionRequest();
         if (m_list.has_value())
             m_list->hide();
     }

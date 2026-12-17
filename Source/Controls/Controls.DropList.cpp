@@ -7,6 +7,7 @@ import ClaFi.Controls.Stack;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Events;
@@ -366,6 +367,36 @@ namespace ClaFi::Controls
         // The tooltip beside the current row goes with the list.
         Tooltip::stopAndHide();
         m_form->close();
+    }
+
+    void DropList::handleKeyDown(KeyDownEvent& event)
+    {
+        if (event.handled || !shown())
+            return;
+        switch (event.key)
+        {
+            case Keys::Up:
+            case Keys::Down:
+                event.handled = moveCurrent(event.key == Keys::Up
+                    ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
+                return;
+            case Keys::Prior:
+            case Keys::Next:
+                event.handled = moveCurrentByPage(event.key == Keys::Prior
+                    ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
+                return;
+            case Keys::Return:
+                event.handled = pickCurrent(event.modifiers, event.stamp);
+                return;
+            case Keys::Escape:
+                event.handled = true;
+                hide();
+                return;
+            case Keys::Tab:
+                // Closing restores focus to the target. Tab moves it on from there.
+                hide();
+                return;
+        }
     }
 
     bool DropList::moveCurrent(const ScrollDirection direction)

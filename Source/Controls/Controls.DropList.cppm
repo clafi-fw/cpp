@@ -5,6 +5,7 @@ import ClaFi.Controls.Divider;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Events;
@@ -158,6 +159,8 @@ namespace ClaFi::Controls
         void show(DropListLines, std::optional<std::size_t> current, FormPlacement,
             const FloatRect& anchor);
         void hide();
+        // Handles the open list's keys before the target handles its own. See Controls
+        void handleKeyDown(KeyDownEvent&);
         // Moves the current line; false where the list is down and the key is not its to take.
         bool moveCurrent(ScrollDirection);
         bool moveCurrentByPage(ScrollDirection);

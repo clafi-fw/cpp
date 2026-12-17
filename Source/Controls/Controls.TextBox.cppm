@@ -227,6 +227,8 @@ namespace ClaFi::Controls
             const std::optional<EditSelection>& landing = std::nullopt);
         [[nodiscard]] const TextLayer& typingStyle() const;
         void setTypingStyle(const TextLayer&, const Text& what);
+        // Whether following a link requires Ctrl. See Controls
+        [[nodiscard]] virtual bool linksRequireCtrl() const;
         // Where Home takes a caret with Ctrl up: the start of the row it stands on.
         [[nodiscard]] virtual std::size_t rowHome(CaretHit) const;
         // A field may refuse a paste before it changes the selection or the history. See Controls

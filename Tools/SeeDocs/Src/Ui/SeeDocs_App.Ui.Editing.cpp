@@ -107,16 +107,9 @@ namespace SeeDocs_App::Ui
         });
     }
 
-    bool HintBox::followsLinks(const KeyModifiers modifiers) const
+    bool HintBox::linksRequireCtrl() const
     {
-        return (editorMode() == EditorMode::None || modifiers.ctrl)
-            && LabelWithTextLayout::followsLinks(modifiers);
-    }
-
-    void HintBox::appendLinkTooltip(Text& out) const
-    {
-        if (editorMode() == EditorMode::Editable)
-            out << k_endLine << ColoredText{ InkGrade::Muted, L"Ctrl+click to follow" };
+        return editorMode() == EditorMode::Editable;
     }
 
     // FootnoteSlot

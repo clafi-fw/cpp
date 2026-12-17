@@ -154,70 +154,27 @@ namespace ClaFi::Controls
 
     void SearchBox::nestedKeyDown(KeyDownEvent& event)
     {
+        m_list.handleKeyDown(event);
+        if (event.handled)
+            return;
         switch (event.key)
         {
             case Keys::Return:
-            {
                 event.handled = true;
-                // The current line is what Enter means while the list is up.
-                if (m_list.pickCurrent(event.modifiers, event.stamp))
-                    return;
                 step(event.modifiers.shift ? SearchRequest::Previous : SearchRequest::Next,
                     event.modifiers);
                 return;
-            }
             case Keys::Escape:
-            {
                 event.handled = true;
-                // **Escape steps back once a press**: the list goes down, then the focus goes back,
-                // and the text stays - the search stands while what was searched is read.
-                if (m_list.shown())
-                {
-                    m_list.hide();
-                    return;
-                }
                 request(SearchRequest::End);
                 return;
-            }
-            case Keys::Up:
             case Keys::Down:
-            {
-                const ScrollDirection direction = event.key == Keys::Up
-                    ? ScrollDirection::ToBegin
-                    : ScrollDirection::ToEnd;
-                if (m_list.moveCurrent(direction))
-                {
-                    event.handled = true;
-                    return;
-                }
-                // A list taken down drops again, over the text as it stands now.
-                if (event.key == Keys::Down && hasList())
+                if (hasList())
                 {
                     event.handled = true;
                     request(SearchRequest::Search);
                     return;
                 }
-                break;
-            }
-            // **Down before the focus moves on**: a list going down hands the focus back to the
-            // field, which would take back the step Tab is about to make.
-            case Keys::Tab:
-                m_list.hide();
-                break;
-            case Keys::Prior:
-            case Keys::Next:
-            {
-                const ScrollDirection direction = event.key == Keys::Prior
-                    ? ScrollDirection::ToBegin
-                    : ScrollDirection::ToEnd;
-                if (m_list.moveCurrentByPage(direction))
-                {
-                    event.handled = true;
-                    return;
-                }
-                break;
-            }
-            default:
                 break;
         }
         Panel::nestedKeyDown(event);

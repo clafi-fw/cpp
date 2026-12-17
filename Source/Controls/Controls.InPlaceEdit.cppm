@@ -182,7 +182,7 @@ namespace ClaFi::Controls
     private:
         // Ends the edit with the text taken, or keeps the window up with the reason over it.
         void acceptText();
-        [[nodiscard]] bool suggestionsShown() const;
+        void cancelSuggestionRequest();
         // Lists the items the box's text names, or takes the list down. See Controls#suggestionlist
         void updateSuggestions();
         // Lists every item, whatever is typed - what F4 and Alt+Down ask for.

@@ -382,13 +382,15 @@ namespace ClaFi::Controls
         case Keys::Tab:
             if (shown)
             {
-                if (const std::optional<std::size_t> line = m_completionList->current())
-                {
-                    event.handled = true;
-                    m_completionTakesChar = false;
-                    takeCompletion(m_completionItems[m_completionListed[*line]]);
+                // Both keys take the completion and suppress the character that follows.
+                m_completionTakesChar = false;
+                if (event.key == Keys::Tab)
+                    event.handled = m_completionList->pickCurrent(event.modifiers, event.stamp);
+                else
+                    m_completionList->handleKeyDown(event);
+                if (event.handled)
                     return;
-                }
+                m_completionTakesChar = true;
             }
             // Tab indents in a box that can be typed into; with Ctrl or Alt held, or right after
             // Escape, it is the form's. See Controls#indents
@@ -431,22 +433,11 @@ namespace ClaFi::Controls
 
         case Keys::Up:
         case Keys::Down:
-            if (shown && event.modifiers.empty())
-            {
-                event.handled = true;
-                m_completionList->moveCurrent(
-                    event.key == Keys::Up ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
-                return;
-            }
-            break;
-
         case Keys::Prior:
         case Keys::Next:
             if (shown && event.modifiers.empty())
             {
-                event.handled = true;
-                m_completionList->moveCurrentByPage(
-                    event.key == Keys::Prior ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
+                m_completionList->handleKeyDown(event);
                 return;
             }
             break;

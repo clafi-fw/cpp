@@ -1526,8 +1526,16 @@ namespace ClaFi
                 break;
             }
 
-            FocusNavigator focusNavigator{ *this };
-            focusNavigator.formKeyDown(event);
+            // Tab can close a drop list during the key walk. Continue from the restored
+            // focus in the owner, without delivering the key to its controls a second time.
+            FormBase* scope = this;
+            if (event.key == Keys::Tab && !visible() && m_windowRole == WindowRole::Menu)
+            {
+                const Control* focused = Input::focusHolder();
+                if (focused && &focused->form() == m_popupTargetForm)
+                    scope = m_popupTargetForm;
+            }
+            FocusNavigator{ *scope }.formKeyDown(event);
         }
     }
 

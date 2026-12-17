@@ -182,66 +182,18 @@ namespace SeeDocs_App::Ui
 
     void FolderList::keyDown(KeyDownEvent& event)
     {
-        if (event.handled || m_box.readOnly() == ReadOnly::Yes)
+        if (m_box.readOnly() == ReadOnly::Yes)
             return;
-        switch (event.key)
+        m_list.handleKeyDown(event);
+        if (event.handled)
+            return;
+        if (event.key == Keys::Down)
         {
-            case Keys::Return:
-            {
-                // The line the keys are on is what Return means; with none, Return means what was
-                // typed, as it always does, with the list out of the way.
-                if (m_list.pickCurrent(event.modifiers, event.stamp))
-                {
-                    event.handled = true;
-                    return;
-                }
-                m_list.hide();
-                return;
-            }
-            case Keys::Escape:
-            {
-                if (!m_list.shown())
-                    return;
-                event.handled = true;
-                m_list.hide();
-                return;
-            }
-            case Keys::Up:
-            case Keys::Down:
-            {
-                const ScrollDirection direction = event.key == Keys::Up
-                    ? ScrollDirection::ToBegin
-                    : ScrollDirection::ToEnd;
-                if (m_list.moveCurrent(direction))
-                {
-                    event.handled = true;
-                    return;
-                }
-                // Down drops the list over the text as it stands, Alt held or not.
-                if (event.key == Keys::Down)
-                {
-                    show();
-                    event.handled = m_list.shown();
-                }
-                return;
-            }
-            case Keys::Prior:
-            case Keys::Next:
-            {
-                const ScrollDirection direction = event.key == Keys::Prior
-                    ? ScrollDirection::ToBegin
-                    : ScrollDirection::ToEnd;
-                event.handled = m_list.moveCurrentByPage(direction);
-                return;
-            }
-            // **Down before the focus moves on**: a list going down hands the focus back to the
-            // box, which would take back the step Tab is about to make.
-            case Keys::Tab:
-                m_list.hide();
-                return;
-            default:
-                return;
+            show();
+            event.handled = m_list.shown();
         }
+        else if (event.key == Keys::Return)
+            m_list.hide();
     }
 
     void FolderList::hide()

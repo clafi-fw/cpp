@@ -88,8 +88,7 @@ namespace SeeDocs_App::Ui
     public:
         void connectSite(IPageWriter&, const CommentSite&);
     protected:
-        [[nodiscard]] bool followsLinks(KeyModifiers) const override;
-        void appendLinkTooltip(Text&) const override;
+        [[nodiscard]] bool linksRequireCtrl() const override;
     };
 
     // One footnote on a page: its words as the page shows them, and while it is edited, its

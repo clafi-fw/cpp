@@ -521,71 +521,17 @@ namespace SeeDocs_App::Ui
 
         void CommandBox::nestedKeyDown(KeyDownEvent& event)
         {
-            switch (event.key)
+            m_list.handleKeyDown(event);
+            if (event.handled)
+                return;
+            if (event.key == Keys::Down)
             {
-                case Keys::Return:
-                {
-                    if (m_list.pickCurrent(event.modifiers, event.stamp))
-                    {
-                        event.handled = true;
-                        return;
-                    }
-                    m_list.hide();
-                    break;
-                }
-                case Keys::Escape:
-                {
-                    if (m_list.shown())
-                    {
-                        event.handled = true;
-                        m_list.hide();
-                        return;
-                    }
-                    break;
-                }
-                case Keys::Up:
-                case Keys::Down:
-                {
-                    const ScrollDirection direction = event.key == Keys::Up
-                        ? ScrollDirection::ToBegin
-                        : ScrollDirection::ToEnd;
-                    if (m_list.moveCurrent(direction))
-                    {
-                        event.handled = true;
-                        return;
-                    }
-                    // Down drops every suggestion, Alt held or not.
-                    if (event.key == Keys::Down)
-                    {
-                        list(Listing::Every);
-                        event.handled = true;
-                        return;
-                    }
-                    break;
-                }
-                case Keys::Prior:
-                case Keys::Next:
-                {
-                    const ScrollDirection direction = event.key == Keys::Prior
-                        ? ScrollDirection::ToBegin
-                        : ScrollDirection::ToEnd;
-                    if (m_list.moveCurrentByPage(direction))
-                    {
-                        event.handled = true;
-                        return;
-                    }
-                    break;
-                }
-                // **Down before the focus moves on**: a list going down hands the focus back to the
-                // box, which would take back the step Tab is about to make.
-                case Keys::Tab:
-                {
-                    m_list.hide();
-                    break;
-                }
-                default:
-                    break;
+                event.handled = true;
+                list(Listing::Every);
+                return;
             }
+            if (event.key == Keys::Return)
+                m_list.hide();
             TextBox::nestedKeyDown(event);
         }
 

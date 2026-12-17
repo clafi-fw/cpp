@@ -507,18 +507,18 @@ places the caret there and nothing opens. The pointer stays an I-beam over it an
 appears.
 </p>
 
-<h4>The box is one the user types into</h4>
+<h4>The box requires Ctrl</h4>
 
 <p>
-In a box the user can edit, a plain click places the caret as it does
-anywhere else in the text, because a link is a word the user may want to change. Ctrl+click follows
-it, and while Ctrl is held, a link the pointer moves onto is underlined and the pointer becomes a
-hand. The tooltip over the link states it as well: in an editable box it ends with a muted
+In an editable box, a plain click places the caret by default. Hold Ctrl to see the underline
+and hand pointer, then click to follow the link. The tooltip ends with a muted
 <em>Ctrl+click to follow</em>.
 </p>
 
 <p>
-A box meant for reading follows a link on a plain click. That is a property of the box:
+A derived box can override
+<a href="textengine.html#links-following"><code>linksRequireCtrl()</code></a> when a plain click
+opens an in-place editor. A standard read-only box follows a link on a plain click.
 </p>
 
 <pre><code><span class="tp">BodyProps</span>{ text, <span class="tp">ReadOnly</span>::Yes, <span class="tp">Padding</span>{ 16.0f } }</code></pre>

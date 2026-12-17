@@ -754,6 +754,19 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
     <span class="tp">Expander</span>::<span class="fn">nestedKeyDown</span>(event);
 }</pre>
 
+            <p><strong>A <code>DropList</code> leaves focus in its target.</strong> In the target's
+            <code>nestedKeyDown</code>, call <code>list.handleKeyDown(event)</code> before the base
+            implementation. Return if <code>event.handled</code> is set. The target decides when to
+            open a closed list and can reserve a key by handling it first.</p>
+            <ul>
+                <li>Up and Down move through the rows. Page Up and Page Down move by a page.</li>
+                <li>Enter picks the current row with the key's modifiers and input stamp. With no
+                current row, the target keeps the key.</li>
+                <li>Escape closes the list and takes the key.</li>
+                <li>Tab and Shift+Tab close the list before focus moves. The key stays unhandled
+                so the navigator can move focus from the target.</li>
+            </ul>
+
             <h3 id="own-container">A Container's Own Navigation</h3>
             <p><strong><code>navigationNeighbor(child, step)</code> controls arrow navigation among a container's
             children.</strong> It returns the child that a step from <code>child</code> lands in, holding a stop,
