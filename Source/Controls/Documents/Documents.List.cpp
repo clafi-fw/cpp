@@ -426,7 +426,7 @@ namespace ClaFi::Documents
     {
         const FloatRect rect = event.iconRect();
         const float size = std::min(rect.width(), rect.height());
-        const FloatPoint center = rect.center();
+        const FloatPoint center = event.iconCenter();
         const FloatRect folder = {
             center.x - size * 0.43f,
             center.y - size * 0.35f,

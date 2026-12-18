@@ -42,9 +42,8 @@ namespace ClaFi::Icons::GaugeIcon
 
     export void draw(DrawIconEvent& event)
     {
-        const FloatRect& iconRect = event.iconRect();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-        const float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
+        const float size = std::min(event.iconWidth(), event.iconHeight()) - strokeWidth;
         const FloatPoint pivot = event.iconCenter() + FloatPoint{ 0.0f, size * k_pivotDropShare };
         const float radius = size * 0.5f * k_radiusShare;
         Canvas& canvas = event.canvas();

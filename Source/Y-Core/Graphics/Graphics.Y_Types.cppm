@@ -285,14 +285,7 @@ namespace ClaFi::Graphics
         // Maps an axis-aligned rectangle under translation and scaling.
         [[nodiscard]] FloatRect mapRect(const FloatRect& rect) const
         {
-            FloatPoint topLeft = transform({ rect.left, rect.top });
-            FloatPoint bottomRight = transform({ rect.right, rect.bottom });
-            return {
-                (std::min)(topLeft.x, bottomRight.x),
-                (std::min)(topLeft.y, bottomRight.y),
-                (std::max)(topLeft.x, bottomRight.x),
-                (std::max)(topLeft.y, bottomRight.y)
-            };
+            return FloatRect::FromPoints(transform(rect.topLeft()), transform(rect.bottomRight()));
         }
 
         bool operator==(const Matrix3x2& o) const = default;

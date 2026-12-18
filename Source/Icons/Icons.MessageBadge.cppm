@@ -72,9 +72,9 @@ namespace ClaFi::Icons::MessageBadge
     // The square a badge is drawn in: the largest the icon rect holds, centered in it.
     static FloatRect badgeBox(const DrawIconEvent& event)
     {
-        const FloatRect& iconRect = event.iconRect();
-        const float size = std::min(iconRect.width(), iconRect.height());
-        return FloatRect::FromDimensions(iconRect.center() - FloatPoint{ size * 0.5f }, { size, size });
+        const float size = std::min(event.iconWidth(), event.iconHeight());
+        return FloatRect::FromDimensions(
+            event.iconCenter() - FloatPoint{ size * 0.5f }, { size, size });
     }
 
     static GlyphSlot glyphSlotOf(DrawIconEvent& event, const FloatRect& box)

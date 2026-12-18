@@ -51,11 +51,6 @@ namespace ClaFi::Icons::ChannelTile
 
     namespace
     {
-        FloatPoint pointOn(FloatPoint origin, float angle, float distance)
-        {
-            return { origin.x + std::cos(angle) * distance, origin.y + std::sin(angle) * distance };
-        }
-
         // The span a part covers. Arms are given in turn order, so only the wrap needs handling.
         float partEndAngle(const ArmAngles& arms, int partIndex)
         {
@@ -114,7 +109,7 @@ namespace ClaFi::Icons::ChannelTile
                 for (int step = 0; step <= k_arcSteps; ++step)
                 {
                     float turn = center.from + 0.25f * static_cast<float>(step) / k_arcSteps;
-                    outline.points[outline.count] = pointOn(center.at, turn * k_2Pi, radius);
+                    outline.points[outline.count] = pointOnCircle(center.at, radius, turn * k_2Pi);
                     outline.cut[outline.count] = false;
                     ++outline.count;
                 }
@@ -324,7 +319,8 @@ namespace ClaFi::Icons::ChannelTile
             float from = arms[i];
             float to = partEndAngle(arms, i);
             float halfSpan = (to - from) * 0.5f;
-            FloatPoint vertex = pointOn({ 0.0f, 0.0f }, from + halfSpan, halfDivider / std::sin(halfSpan));
+            const FloatPoint vertex = pointOnCircle({},
+                halfDivider / std::sin(halfSpan), from + halfSpan);
 
             Outline outline;
             buildInnerSquare(outline, size, margin);

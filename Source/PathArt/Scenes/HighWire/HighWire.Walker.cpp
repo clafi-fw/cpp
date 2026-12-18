@@ -355,7 +355,7 @@ namespace ClaFi::PathArt::HighWire
         // A sliver of lining shows on the side lifted by the turn, then disappears as the skirt settles.
         const float flare = std::abs(hem.spin);
         const Color liningColor = fabric.lining.withOpacity(.51f * flare);
-        if (liningColor.alpha != 0)
+        if (liningColor.isOpaque())
         {
             PixelPath underside;
             underside.moveTo(surface(0, 1));
@@ -377,7 +377,7 @@ namespace ClaFi::PathArt::HighWire
         // The front stitching slips out of sight just past either profile.
         const float facingViewer = std::sin(yaw);
         const Color stitching = fabric.stitching.faded(smoothStep(-.2f, 0, facingViewer));
-        if (stitching.alpha != 0)
+        if (stitching.isOpaque())
         {
             PixelPath stripe;
             stripe.moveTo(bodiceAt(5 * heading, -112));

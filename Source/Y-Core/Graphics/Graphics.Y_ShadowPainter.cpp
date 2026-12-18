@@ -139,11 +139,11 @@ namespace ClaFi::Graphics
         auto backend = std::make_unique<Cpu::CpuBackend>(surface);
         backend->setTransparentBase(true);
         Canvas canvas{ std::move(backend) };
-        const IntRect whole = { 0, 0, surface.x, surface.y };
+        const IntRect whole = IntRect::FromDimensions({}, surface);
         canvas.beginPaint(nullptr, whole);
         const FloatRect rect = FloatRect::FromDimensions(
             { static_cast<float>(extent.left), static_cast<float>(extent.top) },
-            { static_cast<float>(rectangle.x), static_cast<float>(rectangle.y) });
+            rectangle.toFloat());
         const RoundedRectangleParts silhouette{
             .bounds = rect,
             .radii = m_design.radii

@@ -17,8 +17,7 @@ namespace ClaFi::Icons::DotMark
     // meaning, which is the point: the captions beside it stay in line with the ones that do.
     export void draw(DrawIconEvent& event)
     {
-        const FloatRect& iconRect = event.iconRect();
-        const float size = std::min(iconRect.width(), iconRect.height());
+        const float size = std::min(event.iconWidth(), event.iconHeight());
         event.canvas().fillCircle(event.iconCenter(), size * k_radiusShare, event.accentRgb(InkGrade::Strongest));
     }
 }

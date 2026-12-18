@@ -36,7 +36,7 @@ namespace ClaFi::Icons::RenameIcon
         // A square, so the picture reads the same in a slot that is not one. Every share below is
         // of this square, rather than of a fixed number of design units, so the shape at 16 is the
         // shape at 24 rather than the same corner on a smaller box.
-        const FloatRect box = iconRect.centerRect(std::min(iconRect.width(), iconRect.height()));
+        const FloatRect box = iconRect.centerRect(std::min(event.iconWidth(), event.iconHeight()));
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         Canvas& canvas = event.canvas();
 

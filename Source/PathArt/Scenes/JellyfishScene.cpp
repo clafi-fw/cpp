@@ -64,12 +64,12 @@ namespace ClaFi::PathArt
         {
             const float progress = std::fmod(std::max(seconds, 0.0f) / 4, static_cast<float>(route.size()));
             const std::size_t index = static_cast<std::size_t>(progress);
-            const float t = progress - static_cast<float>(index);
+            const float t = fractionalPart(progress);
             const SwimPose& before = route[(index + route.size() - 1) % route.size()];
             const SwimPose& from = route[index];
             const SwimPose& to = route[(index + 1) % route.size()];
             const SwimPose& after = route[(index + 2) % route.size()];
-            const float blend = t * t * (3 - 2 * t);
+            const float blend = smoothStep(0.0f, 1.0f, t);
             const float outgoing = 0.5f * t * (1 - t) * (1 - t);
             const float incoming = -0.5f * t * t * (1 - t);
             const float turn = std::remainder(to.tilt - from.tilt, k_2Pi);

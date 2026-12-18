@@ -114,7 +114,7 @@ namespace ClaFi::PathArt
         auto backend = std::make_unique<Cpu::CpuBackend>(layerSize);
         backend->setTransparentBase(true);
         Canvas canvas{ std::move(backend) };
-        const IntRect whole = { 0, 0, layerSize.x, layerSize.y };
+        const IntRect whole = IntRect::FromDimensions({}, layerSize);
         canvas.beginPaint(nullptr, whole);
         const FloatPoint origin = artwork.topLeft().toFloat();
         canvas.setTransform(Matrix3x2::Translation(-origin) * toPixels);
@@ -414,7 +414,7 @@ namespace ClaFi::PathArt
         IntRect drawnArea(const Bitmap& bitmap, const int top, const int bottom)
         {
             const auto isDrawn = [](const Color& pixel) {
-                return pixel.alpha != 0;
+                return pixel.isOpaque();
             };
             IntRect area = { bitmap.width(), bottom, 0, top };
             for (int y = top; y != bottom; ++y)
@@ -437,7 +437,7 @@ namespace ClaFi::PathArt
 
         Bitmap copied(const Bitmap& bitmap, const IntRect& area)
         {
-            Bitmap result{ IntSize{ area.width(), area.height() } };
+            Bitmap result{ area.dimensions() };
             IntRect inside = area;
             if (!inside.intersectWith({ 0, 0, bitmap.width(), bitmap.height() }))
                 return {};

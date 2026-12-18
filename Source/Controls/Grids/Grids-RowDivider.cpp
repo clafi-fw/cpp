@@ -18,7 +18,7 @@ namespace ClaFi::Controls::Grids
         FloatRect fillRect = event.controlBounds();
 
         const Color surfaceRgb = event.surfaceRgb();
-        if (surfaceRgb.alpha)
+        if (surfaceRgb.isOpaque())
         {
             RoundedRectangleParts parts{
                 .bounds = FloatRect::intersection(fillRect, event.viewport()),

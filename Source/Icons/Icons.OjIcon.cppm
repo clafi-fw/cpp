@@ -22,7 +22,7 @@ namespace ClaFi
     void OjIcon::draw(Canvas& canvas, const FloatRect& rect, const Color iconColor) const
     {
         // 1. Calculate relative scaling to fit a virtual 100x100 logical grid
-        float size = std::min(rect.right - rect.left, rect.bottom - rect.top);
+        float size = std::min(rect.width(), rect.height());
         FloatPoint center = rect.center();
 
         float scale = size / 100.0f;

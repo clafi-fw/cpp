@@ -4,6 +4,7 @@ module ClaFi.PathArt.NightLights;
 
 import ClaFi.PathArt.EarthMap;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
@@ -14,7 +15,7 @@ namespace ClaFi::PathArt
     namespace
     {
         constexpr float k_pi{ std::numbers::pi_v<float> };
-        constexpr float k_degree{ k_pi / 180.0f };
+        constexpr float k_degree{ Graphics::radiansOf(1.0f) };
         // The finest level's texels round each circle of latitude.
         constexpr int k_columns{ 8192 };
         // The finest level's texels from k_north down to 61 degrees south.
@@ -478,7 +479,7 @@ namespace ClaFi::PathArt
             for (int sample = 1; sample < samples; ++sample)
             {
                 const float share = static_cast<float>(sample) / static_cast<float>(samples);
-                if (!holds(movedOn(from, { arc.x * share, arc.y * share })))
+                if (!holds(movedOn(from, arc * share)))
                     return false;
             }
             return holds(to);
@@ -596,7 +597,7 @@ namespace ClaFi::PathArt
                 {
                     const float share = (static_cast<float>(stepIndex) + 0.5f)
                         / static_cast<float>(steps);
-                    field.addAt(movedOn(path[i], { arc.x * share, arc.y * share }),
+                    field.addAt(movedOn(path[i], arc * share),
                         lightAt(along + step * (static_cast<float>(stepIndex) + 0.5f)) * step
                             / k_texelDegrees);
                 }
@@ -782,8 +783,7 @@ namespace ClaFi::PathArt
                             if (distance >= nearestArc)
                                 continue;
                             const float inward = 0.02f / std::max(distance, 1.0e-4f);
-                            if (!land.holdsBetween(town.lonLat,
-                                movedOn(onCoast, { -arc.x * inward, -arc.y * inward })))
+                            if (!land.holdsBetween(town.lonLat, movedOn(onCoast, -arc * inward)))
                             {
                                 continue;
                             }
@@ -818,12 +818,10 @@ namespace ClaFi::PathArt
                         const FloatPoint inland = { -run.y, run.x };
                         const float offset = inlandBase + 0.02f
                             * std::sin(phase + 0.5f * static_cast<float>(step));
-                        FloatPoint next = movedOn(pointAt(point),
-                            { inland.x * offset, inland.y * offset });
+                        FloatPoint next = movedOn(pointAt(point), inland * offset);
                         if (!land.holds(next))
                         {
-                            next = movedOn(pointAt(point),
-                                { inland.x * 0.015f, inland.y * 0.015f });
+                            next = movedOn(pointAt(point), inland * 0.015f);
                             if (!land.holds(next))
                                 break;
                         }

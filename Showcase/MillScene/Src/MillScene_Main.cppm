@@ -556,7 +556,7 @@ void MillSceneForm::drawScene(PathArt::Scene& scene, Graphics::Canvas& canvas, c
         static_cast<int>(std::ceil((painted.right - bounds.left) * shareX)) + 1,
         static_cast<int>(std::ceil((painted.bottom - bounds.top) * shareY)) + 1,
     };
-    if (!dirty.intersectWith({ 0, 0, renderSize.x, renderSize.y }))
+    if (!dirty.intersectWith(IntRect::FromDimensions({}, renderSize)))
         return;
 
     const FloatRect renderBounds = sceneRenderBounds(renderSize);

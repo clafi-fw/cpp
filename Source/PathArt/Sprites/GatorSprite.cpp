@@ -57,8 +57,7 @@ namespace ClaFi::PathArt
     FloatPoint gatorMouthPoint(const GatorPose& pose, const float depth)
     {
         const float midway = -pose.gape * 0.5f + 0.01f;
-        return gatorHeadToFrame(pose,
-            k_mouthBack + FloatPoint{ std::cos(midway), std::sin(midway) } * depth);
+        return gatorHeadToFrame(pose, pointOnCircle(k_mouthBack, depth, midway));
     }
 
     void drawGator(const SceneFrame& frame, const GatorPose& pose)

@@ -97,7 +97,7 @@ namespace SeeDocs_App::Ui
             const float top = bounds.top + (bounds.height() - size) / 2.0f;
             DrawIconEvent icon{
                 event.controlContext(),
-                FloatRect{ left, top, left + size, top + size },
+                FloatRect::FromDimensions({ left, top }, { size, size }),
                 event.control().tag(),
                 event.disabledAmount()
             };

@@ -316,7 +316,7 @@ namespace ClaFi::Platform::Linux
                 for (std::size_t glyphAt = run.glyphStart; glyphAt != glyphEnd; ++glyphAt)
                 {
                     const Glyph& glyph = m_glyphs[glyphAt];
-                    if (glyph.cluster < localRange.start || glyph.cluster >= end
+                    if (!localRange.contains(glyph.cluster)
                         || m_chars[glyph.cluster].tab)
                     {
                         continue;
@@ -446,12 +446,10 @@ namespace ClaFi::Platform::Linux
                     // A run has no way to reach the control it is inside, so an in text icon sees
                     // no state factors and is not faded: there is nothing here to fade it with.
                     const float top = baselineY - object.baseline * m_scaleFactor;
-                    FloatRect rect = {
-                        runX,
-                        top,
-                        runX + object.width * m_scaleFactor,
-                        top + object.height * m_scaleFactor,
-                    };
+                    const FloatRect rect = FloatRect::FromDimensions({ runX, top }, {
+                        object.width * m_scaleFactor,
+                        object.height * m_scaleFactor
+                    });
                     DrawIconEvent event{ controlContext, rect, object.tag, 0.0f };
                     object.paintLambda(event);
                     continue;

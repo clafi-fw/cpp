@@ -531,7 +531,7 @@ namespace ClaFi::Controls::Grids
         Color lineColor, Color surfaceColor) const
     {
         const float shared = m_descriptor.sharedLinePixel();
-        if (shared == 0.0f || !lineColor.alpha)
+        if (shared == 0.0f || !lineColor.isOpaque())
             return;
         // The pixel is the last of the cell above or to the left, which paints it first and in
         // full. The other cell paints over it at half, so it comes out as the mean of the two

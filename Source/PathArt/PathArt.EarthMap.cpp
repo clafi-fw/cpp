@@ -3,6 +3,7 @@ module;
 module ClaFi.PathArt.EarthMap;
 
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
@@ -13,7 +14,7 @@ namespace ClaFi::PathArt
     namespace
     {
         constexpr float k_pi{ std::numbers::pi_v<float> };
-        constexpr float k_degree{ k_pi / 180.0f };
+        constexpr float k_degree{ Graphics::radiansOf(1.0f) };
         // The detailed relief's texels round each circle of latitude.
         constexpr int k_detailedWidth{ 4096 };
         // The detailed relief's texels from pole to pole.

@@ -105,18 +105,14 @@ namespace ClaFi::PathArt
                 SolidColor{ coat.mouth });
             for (const float left : { 10.6f, 12.9f })
             {
-                const FloatRect tooth = {
-                    head.x + left,
-                    head.y + 4.5f,
-                    head.x + left + 2.2f,
-                    head.y + 4.5f + toothLength
-                };
+                const FloatRect tooth = FloatRect::FromDimensions(
+                    head + FloatPoint{ left, 4.5f }, { 2.2f, toothLength });
                 fillRoundedBox(hare, tooth, 0.7f, SolidColor{ coat.tooth });
                 PixelPath edge;
-                edge.moveTo(tooth.left, tooth.top);
-                edge.lineTo(tooth.left, tooth.bottom);
-                edge.lineTo(tooth.right, tooth.bottom);
-                edge.lineTo(tooth.right, tooth.top);
+                edge.moveTo(tooth.topLeft());
+                edge.lineTo(tooth.bottomLeft());
+                edge.lineTo(tooth.bottomRight());
+                edge.lineTo(tooth.topRight());
                 strokeShape(hare, edge, SolidColor{ coat.toothEdge }, 0.5f);
             }
         }

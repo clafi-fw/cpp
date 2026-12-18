@@ -51,7 +51,7 @@ namespace ClaFi::PathArt
         {
             const float angle = static_cast<float>(i) / static_cast<float>(k_spokes) * k_2Pi;
             spokes.moveTo(0.0f, 0.0f);
-            spokes.lineTo(std::cos(angle) * k_innerRimRadius, std::sin(angle) * k_innerRimRadius);
+            spokes.lineTo(pointOnCircle({}, k_innerRimRadius, angle));
         }
         strokeShape(turning, spokes, SolidColor{ colors.spokes }, 3.2f);
 

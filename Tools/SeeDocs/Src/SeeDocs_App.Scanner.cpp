@@ -1091,8 +1091,7 @@ namespace SeeDocs_App
             if (comment.ends_with(k_blockCommentEnd))
             {
                 comment.remove_suffix(k_blockCommentEnd.size());
-                while (comment.ends_with(L'*'))
-                    comment.remove_suffix(1);
+                comment = ClaFi::rightTrimmedView(comment, L"*");
             }
             while (comment.starts_with(L'/') || comment.starts_with(L'*'))
                 comment.remove_prefix(1);

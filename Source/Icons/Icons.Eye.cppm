@@ -38,10 +38,9 @@ namespace ClaFi::Icons::Eye
 
     void draw(DrawIconEvent& event)
     {
-        const FloatRect& iconRect = event.iconRect();
-        const FloatPoint center = iconRect.center();
-        const float halfWidth = iconRect.width() * 0.5f;
-        const float strokeWidth = std::max(1.0f, iconRect.width() * k_strokeRatio);
+        const FloatPoint center = event.iconCenter();
+        const float halfWidth = event.iconWidth() * 0.5f;
+        const float strokeWidth = std::max(1.0f, event.iconWidth() * k_strokeRatio);
 
         // The lid's circle has to pass through the corner, one half-width out, so its radius
         // follows from the offset rather than being named beside it. That is where the pixel

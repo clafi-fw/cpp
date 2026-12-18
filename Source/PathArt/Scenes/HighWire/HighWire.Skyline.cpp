@@ -77,7 +77,7 @@ namespace ClaFi::PathArt::HighWire
                 const float angle = k_2Pi * pseudoRandom(crater, 74);
                 const float distance = 31 * std::sqrt(pseudoRandom(crater, 57));
                 const float radius = .55f + 1.65f * pseudoRandom(crater, 36);
-                const FloatPoint center{ distance * std::cos(angle), distance * std::sin(angle) };
+                const FloatPoint center = pointOnCircle({}, distance, angle);
                 fillOval(moon, center, radius, .78f * radius, SolidColor{ 0x2574839E });
             }
         }

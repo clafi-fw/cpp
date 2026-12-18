@@ -47,7 +47,7 @@ namespace SeeDocs_App::Ui
             const float scale = size / k_menuGrid;
             return {
                 event.canvas(),
-                Matrix3x2::Translation(rect.center() - FloatPoint{ size * 0.5f })
+                Matrix3x2::Translation(event.iconCenter() - FloatPoint{ size * 0.5f })
                     * Matrix3x2::Scale(scale),
                 event.scaledStrokeWidth(Thickness::Thin) / scale
             };
@@ -82,10 +82,9 @@ namespace SeeDocs_App::Ui
             std::array<FloatPoint, 8ull> points{};
             for (std::size_t index = 0; index < points.size(); ++index)
             {
-                const float angle = (-90.0f + 45.0f * static_cast<float>(index))
-                    * std::numbers::pi_v<float> / 180.0f;
+                const float angle = radiansOf(-90.0f + 45.0f * static_cast<float>(index));
                 const float radius = index % 2ull == 0ull ? outer : inner;
-                points[index] = center + FloatPoint{ std::cos(angle), std::sin(angle) } * radius;
+                points[index] = pointOnCircle(center, radius, angle);
             }
             path.moveTo(points[0ull]);
             for (std::size_t index = 1; index < points.size(); ++index)
@@ -124,7 +123,7 @@ namespace SeeDocs_App::Ui
             const float bodyTop = box.relativeY(0.18f);
             const float bandBottom = 6.8f;
             PixelPath band;
-            band.moveTo(box.left, box.top);
+            band.moveTo(box.topLeft());
             band.lineTo(box.relativeX(0.40f), box.top);
             band.lineTo(box.relativeX(0.53f), bodyTop);
             band.lineTo(box.right, bodyTop);

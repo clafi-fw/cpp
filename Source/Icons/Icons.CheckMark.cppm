@@ -144,7 +144,7 @@ namespace ClaFi::Icons::CheckMark
         m_markRect = m_markRect.fitRect(1.0f, 1.0f);
         m_markRect.inflate(-padding, -padding);
         //
-        float w = m_markRect.bottom - m_markRect.top;
+        float w = m_markRect.height();
         float tmp1 = w * 0.666f;
         float tmp2 = -w * 0.1f;
         m_markY1 = -m_halfDy + tmp1 - tmp2;

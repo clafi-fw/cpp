@@ -31,10 +31,10 @@ namespace ClaFi::Icons
             float a2 = baseAngle + angleStep * toothWidthFactor;
             float a3 = baseAngle + angleStep * (0.5f - toothWidthFactor);
             float a4 = baseAngle + angleStep * 0.5f;
-            path.lineTo({ innerRadius * std::cos(a1), innerRadius * std::sin(a1) });
-            path.lineTo({ outerRadius * std::cos(a2), outerRadius * std::sin(a2) });
-            path.lineTo({ outerRadius * std::cos(a3), outerRadius * std::sin(a3) });
-            path.lineTo({ innerRadius * std::cos(a4), innerRadius * std::sin(a4) });
+            path.lineTo(pointOnCircle({}, innerRadius, a1));
+            path.lineTo(pointOnCircle({}, outerRadius, a2));
+            path.lineTo(pointOnCircle({}, outerRadius, a3));
+            path.lineTo(pointOnCircle({}, innerRadius, a4));
         }
         path.close();
 
@@ -71,21 +71,21 @@ namespace ClaFi::Icons
             float a5 = a1 + angleStep * 0.8f;  // tooth ends
 
             // Move along the inner radius
-            path.lineTo({ innerR * std::cos(a1), innerR * std::sin(a1) });
+            path.lineTo(pointOnCircle({}, innerR, a1));
 
             // Curve **up** to the tooth top
             path.quadTo(
-                { outerR * std::cos(a1), outerR * std::sin(a1) }, // Control point at corner
-                { outerR * std::cos(a3), outerR * std::sin(a3) }  // Target top edge
+                pointOnCircle({}, outerR, a1), // Control point at corner
+                pointOnCircle({}, outerR, a3)  // Target top edge
             );
 
             // Flat top of tooth
-            path.lineTo({ outerR * std::cos(a4), outerR * std::sin(a4) });
+            path.lineTo(pointOnCircle({}, outerR, a4));
 
             // Curve **down** back to the inner circle
             path.quadTo(
-                { outerR * std::cos(a5), outerR * std::sin(a5) }, // Control point at corner
-                { innerR * std::cos(a5), innerR * std::sin(a5) }  // Target inner edge
+                pointOnCircle({}, outerR, a5), // Control point at corner
+                pointOnCircle({}, innerR, a5)  // Target inner edge
             );
         }
 
@@ -94,7 +94,7 @@ namespace ClaFi::Icons
         // 2. The Hole (lift the pen!)
         for (int i = 0; i <= 32; ++i) {
             float alpha = i * (k_2Pi / 32.0f);
-            FloatPoint p = { holeR * std::cos(alpha), holeR * std::sin(alpha) };
+            FloatPoint p = pointOnCircle({}, holeR, alpha);
 
             if (i == 0) path.moveTo(p); // **Lift the pen**
             else path.lineTo(p);

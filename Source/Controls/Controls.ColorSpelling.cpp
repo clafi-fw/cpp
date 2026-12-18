@@ -152,12 +152,9 @@ namespace ClaFi::Controls
     std::optional<Color> parseColor(std::wstring_view text, const ColorSpelling spelling)
     {
         constexpr std::wstring_view whitespace = L" \t\r\n";
-        const std::size_t first = text.find_first_not_of(whitespace);
-        if (first == std::wstring_view::npos)
-        {
+        text = trimmedView(text, whitespace);
+        if (text.empty())
             return std::nullopt;
-        }
-        text = text.substr(first, text.find_last_not_of(whitespace) - first + 1);
 
         const Format format = formatOf(spelling);
         if (!text.starts_with(format.prefix))

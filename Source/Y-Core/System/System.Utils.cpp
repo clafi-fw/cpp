@@ -325,12 +325,9 @@ namespace ClaFi
     }
     void trimLeft(std::wstring& s)
     {
-        std::size_t l = s.size();
-        std::size_t i = 0;
-        while (i < l && static_cast<std::wint_t>(std::iswblank(s[i])))
-            ++i;
-        if (i)
-            s.erase(0, i);
+        std::wstring_view view = s;
+        trimLeft(view);
+        s.erase(0, s.size() - view.size());
     }
     void trimLeft(std::wstring_view& s)
     {
@@ -342,14 +339,9 @@ namespace ClaFi
     }
     void trimRight(std::wstring& s)
     {
-        if (s.empty())
-            return;
-        std::size_t l = s.size();
-        std::size_t i = l;
-        while (i && static_cast<std::wint_t>(std::iswblank(s[i - 1])))
-            --i;
-        if (i < l)
-            s.erase(i, l - i);
+        std::wstring_view view = s;
+        trimRight(view);
+        s.resize(view.size());
     }
     void trimRight(std::wstring_view& s)
     {

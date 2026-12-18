@@ -1,6 +1,7 @@
 import SeeDocs_App.Ui.Main;
 
 import ClaFi.Platform.Windows;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -12,11 +13,7 @@ namespace
     // The command line as a project's folder: the one argument, its quotes taken off.
     [[nodiscard]] std::filesystem::path folderArgument(const wchar_t* commandLine)
     {
-        std::wstring_view stated = commandLine ? commandLine : L"";
-        while (stated.starts_with(L' '))
-            stated.remove_prefix(1);
-        while (stated.ends_with(L' '))
-            stated.remove_suffix(1);
+        std::wstring_view stated = ClaFi::trimmedView(commandLine ? commandLine : L"", L" ");
         if (stated.size() >= 2 && stated.starts_with(L'"') && stated.ends_with(L'"'))
             stated = stated.substr(1, stated.size() - 2);
         return std::filesystem::path{ stated };

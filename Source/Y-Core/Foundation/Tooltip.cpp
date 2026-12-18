@@ -556,7 +556,7 @@ namespace ClaFi
         }
 
         const FloatPoint padding = event.scale(m_badgePadding);
-        const FloatPoint badgeSize{ text.x + 2.0f * padding.x, text.y + 2.0f * padding.y };
+        const FloatPoint badgeSize = text + padding * 2.0f;
         const FloatPoint inset = snapshotInset();
         m_badge = FloatRect::FromDimensions(inset + badgePosition(), badgeSize);
         const Graphics::ShadowPainter::Reach reach = form().wnd_shadowPainter().reach();

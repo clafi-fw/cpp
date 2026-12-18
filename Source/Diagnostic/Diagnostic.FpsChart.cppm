@@ -295,7 +295,7 @@ namespace ClaFi::Diagnostic
                     const float crossingY =
                         std::clamp(prevY + t * (y - prevY), plot.top, plot.bottom);
                     if (closeToBaseline)
-                        m_path.moveTo(plot.left, plot.bottom);
+                        m_path.moveTo(plot.bottomLeft());
                     else
                         m_path.moveTo(plot.left, crossingY);
                     m_path.lineTo(plot.left, crossingY);
@@ -326,7 +326,7 @@ namespace ClaFi::Diagnostic
 
         if (closeToBaseline)
         {
-            m_path.lineTo(plot.right, plot.bottom);
+            m_path.lineTo(plot.bottomRight());
             m_path.close();
             return;
         }

@@ -1169,13 +1169,14 @@ namespace ClaFi
         // the point is held to the box that character's glyph stands in.
         const FloatRect leading = charRect(p, localPos, false);
         const FloatRect trailing = charRect(p, localPos, true);
-        const float left = std::min(leading.left, trailing.left);
-        const float right = std::max(leading.left, trailing.left);
-        if (localPt.x < left || localPt.x >= right || localPt.y < leading.top
-            || localPt.y >= leading.bottom)
-        {
+        const FloatRect glyph = {
+            std::min(leading.left, trailing.left),
+            leading.top,
+            std::max(leading.left, trailing.left),
+            leading.bottom
+        };
+        if (!glyph.contains(localPt))
             return std::nullopt;
-        }
 
         const std::size_t pos = p.textStart + localPos;
         const auto above = std::upper_bound(links.begin(), links.end(), pos,
@@ -1186,7 +1187,7 @@ namespace ClaFi
             return std::nullopt;
 
         const LinkSpan& link = *std::prev(above);
-        if (pos >= link.range.end())
+        if (!link.range.contains(pos))
             return std::nullopt;
 
         return LinkHit{ link, pos };
@@ -1200,15 +1201,14 @@ namespace ClaFi
         if (links.empty())
             return result;
 
-        auto firstLink = links.begin();
+        std::size_t firstLink = 0;
         for (const ParagraphLayoutState& paragraph : m_paragraphs)
         {
             const std::size_t end = paragraph.textStart + paragraph.textLength;
-            while (firstLink != links.end() && firstLink->range.end() <= paragraph.textStart)
-                ++firstLink;
-            for (auto link = firstLink; link != links.end() && link->range.start < end; ++link)
+            advanceSpanCursor(links, firstLink, paragraph.textStart);
+            for (std::size_t i = firstLink; i < links.size() && links[i].range.start < end; ++i)
             {
-                const TextRange local = getLocalRange(link->range, paragraph.textStart, end);
+                const TextRange local = getLocalRange(links[i].range, paragraph.textStart, end);
                 for (std::size_t pos = local.start; pos < local.end(); ++pos)
                 {
                     const FloatRect leading = charRect(paragraph, pos, false);

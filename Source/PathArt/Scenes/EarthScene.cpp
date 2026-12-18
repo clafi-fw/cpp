@@ -395,7 +395,7 @@ namespace ClaFi::PathArt
         {
             FloatPoint sum = { 0.0f, 0.0f };
             for (const FloatPoint point : outline)
-                sum = { sum.x + point.x, sum.y + point.y };
+                sum += point;
             const float count = static_cast<float>(outline.size());
             const FloatPoint middle = { sum.x / count, sum.y / count };
             const bool greenland = middle.y > 59.0f && middle.x > -60.0f && middle.x < -30.0f;
@@ -2941,7 +2941,8 @@ namespace ClaFi::PathArt
             Bitmap& band, const SharesAt& sharesAt)
         {
             IntRect area = box.roundedOut();
-            if (!area.intersectWith({ left, top, left + band.width(), top + band.height() }))
+            if (!area.intersectWith(IntRect::FromDimensions({ left, top },
+                { band.width(), band.height() })))
                 return;
             const ColorLanes lanes = colorLanesOf(color);
             for (int row = area.top; row < area.bottom; ++row)
@@ -4052,9 +4053,6 @@ namespace ClaFi::PathArt
         const auto isNear = [](const Direction& direction) {
             return direction.z > 0.0f;
         };
-        const auto rimAt = [rimRadius](float angle) {
-            return FloatPoint{ rimRadius * std::cos(angle), rimRadius * std::sin(angle) };
-        };
         // The point after point `i` round the closed outline.
         const auto nextOf = [count](std::size_t i) {
             return i + 1 == count ? 0 : i + 1;
@@ -4109,14 +4107,14 @@ namespace ClaFi::PathArt
                     .enterAngle = angle,
                     .leaveAngle = angle
                 });
-                walked.push_back(rimAt(angle));
+                walked.push_back(pointOnCircle({}, rimRadius, angle));
             }
             if (toNear)
                 walked.push_back({ to.x, to.y });
             if (fromNear && !toNear)
             {
                 const float angle = crossingAngle(from, to);
-                walked.push_back(rimAt(angle));
+                walked.push_back(pointOnCircle({}, rimRadius, angle));
                 stretches.back().end = walked.size();
                 stretches.back().leaveAngle = angle;
             }
@@ -4155,7 +4153,8 @@ namespace ClaFi::PathArt
                 for (int step = 1; step < steps; ++step)
                 {
                     const float share = static_cast<float>(step) / static_cast<float>(steps);
-                    points.push_back(rimAt(stretch.leaveAngle + sweep * share));
+                    points.push_back(pointOnCircle({}, rimRadius,
+                        stretch.leaveAngle + sweep * share));
                 }
                 current = next;
             }

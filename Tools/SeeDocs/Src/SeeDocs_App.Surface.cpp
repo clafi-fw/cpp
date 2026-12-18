@@ -1400,8 +1400,7 @@ namespace SeeDocs_App
                         .anchor = anchor.empty() ? slug(bareName(name)) : std::wstring{ anchor }
                     };
                     text = std::wstring{ trimmed(std::wstring_view{ text }.substr(0, at)) };
-                    while (!text.empty() && (text.back() == L'\n' || Syntax::isBlank(text.back())))
-                        text.pop_back();
+                    text.resize(ClaFi::rightTrimmedView(text, L" \t\n").size());
                     return reference;
                 }
             }

@@ -106,8 +106,7 @@ namespace ClaFi::Tools::WhatsClip
         // a delimiter and stays. For a format read whole, whose slack the byte reading left on.
         [[nodiscard]] std::wstring_view withoutTrailingNuls(const std::wstring_view text)
         {
-            const std::size_t end = text.find_last_not_of(L'\0');
-            return end == std::wstring_view::npos ? std::wstring_view{} : text.substr(0, end + 1);
+            return rightTrimmedView(text, std::wstring_view{ L"\0", 1 });
         }
 
         // The reading cut where withoutTrailingNuls cuts its text, ending where the run began.
@@ -331,7 +330,7 @@ namespace ClaFi::Tools::WhatsClip
         if (head.size() == bytes.size())
             text = withoutTrailingNuls(text);
         else
-            text = text.substr(0, text.find_last_not_of(L'\uFFFD') + 1);
+            text = rightTrimmedView(text, L"\uFFFD");
 
         return std::ranges::any_of(text, isBinaryCharacter);
     }

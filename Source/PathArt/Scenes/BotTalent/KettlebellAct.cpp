@@ -120,10 +120,9 @@ namespace ClaFi::PathArt
             const float shineFrom = k_pi * 1.15f;
             const float shineTo = k_pi * 1.6f;
             const FloatPoint arcMiddle = { 0.0f, -k_radius - 4.0f };
-            shine.moveTo(
-                arcMiddle + FloatPoint{ std::cos(shineFrom), std::sin(shineFrom) } * 24.0f);
+            shine.moveTo(pointOnCircle(arcMiddle, 24.0f, shineFrom));
             shine.arcTo({ 24.0f, 24.0f }, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
-                arcMiddle + FloatPoint{ std::cos(shineTo), std::sin(shineTo) } * 24.0f);
+                pointOnCircle(arcMiddle, 24.0f, shineTo));
             strokeShape(bell, shine, SolidColor{ KettlebellColors::HandleShine }, 3.0f);
 
             const float baseHalf = std::sqrt(k_radius * k_radius - k_baseDepth * k_baseDepth);

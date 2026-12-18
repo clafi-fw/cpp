@@ -29,7 +29,7 @@ namespace ClaFi::PathArt
         const float driverTeeth = (angle - driver.phase) * static_cast<float>(driver.teeth) / k_2Pi;
         return {
             .teeth = teeth,
-            .center = driver.center + FloatPoint{ std::cos(angle), std::sin(angle) } * reach,
+            .center = pointOnCircle(driver.center, reach, angle),
             .phase = angle + std::numbers::pi_v<float> - pitch * (0.5f - driverTeeth),
             .spokes = spokes,
             .metal = metal,
@@ -45,9 +45,6 @@ namespace ClaFi::PathArt
         const float pitch = k_2Pi / static_cast<float>(gear.teeth);
         const float rimInner = gear.spokes > 0 ? rootRadius - 1.6f * toothSize : 0.0f;
         const FloatPoint center = gear.center;
-        const auto onCircle = [&](float distance, float angle) {
-            return center + FloatPoint{ std::cos(angle), std::sin(angle) } * distance;
-        };
 
         // The teeth outline with the rim's hole cut out of it: the rim runs the same way round,
         // so the fill rule that cuts it is even-odd.
@@ -56,14 +53,15 @@ namespace ClaFi::PathArt
         for (int i = 0; i != gear.teeth; ++i)
         {
             const float toothAngle = gear.phase + static_cast<float>(i) * pitch;
-            const FloatPoint rootBefore = onCircle(rootRadius, toothAngle - 0.3f * pitch);
+            const FloatPoint rootBefore = pointOnCircle(center, rootRadius,
+                toothAngle - 0.3f * pitch);
             if (i == 0)
                 body.moveTo(rootBefore);
             else
                 body.lineTo(rootBefore);
-            body.lineTo(onCircle(tipRadius, toothAngle - 0.16f * pitch));
-            body.lineTo(onCircle(tipRadius, toothAngle + 0.16f * pitch));
-            body.lineTo(onCircle(rootRadius, toothAngle + 0.3f * pitch));
+            body.lineTo(pointOnCircle(center, tipRadius, toothAngle - 0.16f * pitch));
+            body.lineTo(pointOnCircle(center, tipRadius, toothAngle + 0.16f * pitch));
+            body.lineTo(pointOnCircle(center, rootRadius, toothAngle + 0.3f * pitch));
         }
         body.close();
         if (rimInner > 0.0f)

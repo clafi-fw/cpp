@@ -109,8 +109,7 @@ namespace ClaFi::PathArt
         }
         m_android.left.hand = leftHand;
         m_android.right.hand = rightHand;
-        m_wandTip = rightHand
-            + FloatPoint{ std::cos(wandAngle), std::sin(wandAngle) } * k_wandLength;
+        m_wandTip = pointOnCircle(rightHand, k_wandLength, wandAngle);
 
         m_rabbitRise = easeOutBack((actTime - k_rabbitEmerges) / 0.6f);
         m_rabbitLook = 3.0f * std::sin(k_2Pi * (actTime - 4.2f) / 2.4f)

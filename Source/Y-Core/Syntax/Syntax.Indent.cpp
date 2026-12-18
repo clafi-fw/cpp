@@ -697,9 +697,7 @@ namespace ClaFi::Syntax
 
         // The line left loses its trailing blanks, and all of them where it holds nothing else.
         // A first word it ends with has just been finished, and places the line.
-        std::size_t leftEnd = leftText.size();
-        while (leftEnd != 0 && isBlank(leftText[leftEnd - 1]))
-            --leftEnd;
+        const std::size_t leftEnd = rightTrimmedView(leftText, L" \t").size();
         const std::size_t leftBlanks = leadingBlanks(leftText);
         std::wstring leftKept = leftText.substr(0, leftEnd);
         bool leftRewritten = false;

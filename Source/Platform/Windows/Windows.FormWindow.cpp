@@ -1183,7 +1183,7 @@ namespace ClaFi
         if (m_surfaceWholeDirty)
         {
             const IntSize surface = surfaceSize(m_statedBounds.dimensions());
-            dirty = { 0, 0, surface.x, surface.y };
+            dirty = IntRect::FromDimensions({}, surface);
         }
         m_surfaceDirty = {};
         m_surfaceWholeDirty = false;

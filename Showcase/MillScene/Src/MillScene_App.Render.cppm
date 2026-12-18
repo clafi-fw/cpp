@@ -104,7 +104,7 @@ namespace MillScene_App
         };
         scene->prepare(params);
 
-        const IntRect whole = { 0, 0, options.size.x, options.size.y };
+        const IntRect whole = IntRect::FromDimensions({}, options.size);
         for (int frame = 0; frame != options.frames; ++frame)
         {
             const double seconds = options.at + static_cast<double>(frame) * options.every;

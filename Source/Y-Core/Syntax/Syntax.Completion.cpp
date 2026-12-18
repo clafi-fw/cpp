@@ -209,9 +209,7 @@ namespace ClaFi::Syntax
         [[nodiscard]] bool headerBefore(const Language& language, const std::wstring_view line,
             const std::size_t nameStart)
         {
-            std::size_t end = nameStart;
-            while (end != 0 && isBlank(line[end - 1]))
-                --end;
+            const std::size_t end = rightTrimmedView(line.substr(0, nameStart), L" \t").size();
             std::size_t start = end;
             while (start != 0 && isNameChar(line[start - 1], language))
                 --start;

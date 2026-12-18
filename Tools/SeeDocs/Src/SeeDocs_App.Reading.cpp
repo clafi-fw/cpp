@@ -122,13 +122,10 @@ namespace SeeDocs_App
 
         // Where the marks closing a block start in a text: at the closer, or at the stars and the
         // blanks standing right before it - the words end there.
-        [[nodiscard]] std::size_t tailStart(const std::wstring_view text, std::size_t close)
+        [[nodiscard]] std::size_t tailStart(const std::wstring_view text, const std::size_t close)
         {
-            while (close != 0 && text[close - 1] == L'*')
-                --close;
-            while (close != 0 && Syntax::isBlank(text[close - 1]))
-                --close;
-            return close;
+            const std::wstring_view body = ClaFi::rightTrimmedView(text.substr(0, close), L"*");
+            return ClaFi::rightTrimmedView(body, L" \t").size();
         }
 
         // Moves what the words open with into the lead and what they end with into the tail,

@@ -521,15 +521,12 @@ namespace ClaFi::Syntax
         void takeClaFiValue(Scan& scan, const std::size_t from)
         {
             const std::size_t start = scan.pastBlanks(from);
-            std::size_t end = scan.line.size();
-            while (end > start && isBlank(scan.line[end - 1]))
-                --end;
-
+            const std::wstring_view value = rightTrimmedView(scan.line.substr(start), L" \t");
             scan.index = scan.line.size();
-            if (end == start)
+            if (value.empty())
                 return;
 
-            const std::wstring_view value = scan.line.substr(start, end - start);
+            const std::size_t end = start + value.size();
             if (value == L"[")
             {
                 scan.emit(start, end, TokenKind::Punctuation);
@@ -595,9 +592,8 @@ namespace ClaFi::Syntax
             return true;
         }
 
-        std::size_t keyEnd = equals;
-        while (keyEnd > scan.index && isBlank(scan.line[keyEnd - 1]))
-            --keyEnd;
+        const std::wstring_view key = scan.line.substr(scan.index, equals - scan.index);
+        const std::size_t keyEnd = scan.index + rightTrimmedView(key, L" \t").size();
 
         scan.emit(scan.index, keyEnd, TokenKind::Property);
         scan.emit(equals, equals + 1, TokenKind::Operator);

@@ -141,7 +141,7 @@ namespace ClaFi::PathArt
         {
             const FloatPoint a = m_transform.transform(from);
             const FloatPoint b = m_transform.transform(to);
-            const FloatRect box{ std::min(a.x, b.x), std::min(a.y, b.y), std::max(a.x, b.x), std::max(a.y, b.y) };
+            const FloatRect box = FloatRect::FromPoints(a, b);
             include(box.inflated(width * .5f * m_transform.getScaleFactor() + 1));
         }
 

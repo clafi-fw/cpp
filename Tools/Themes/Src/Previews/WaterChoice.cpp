@@ -18,8 +18,7 @@ namespace Themes_App
         {
             button->onClick([this](ClickEvent& event) {
                 m_water = event.control->tag<Water>();
-                m_freshWater.invalidateState();
-                m_saltWater.invalidateState();
+                invalidateChildrenStates();
             });
             button->onGetState([this](GetStateEvent& event) {
                 event.state.selected = event.control.tag<Water>() == m_water;

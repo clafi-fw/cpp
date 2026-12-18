@@ -291,7 +291,7 @@ namespace ClaFi::PathArt
         int seed = 0;
         using Branch = std::function<void(FloatPoint from, float length, float angle, int depth)>;
         const Branch branch = [&](FloatPoint from, float length, float angle, int depth) {
-            const FloatPoint to = from + FloatPoint{ std::cos(angle), std::sin(angle) } * length;
+            const FloatPoint to = pointOnCircle(from, length, angle);
             const FloatPoint bow = { std::sin(angle) * length * 0.12f, 0.0f };
             PixelPath& path = depths[static_cast<std::size_t>(depth)];
             path.moveTo(from);

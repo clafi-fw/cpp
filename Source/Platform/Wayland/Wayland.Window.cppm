@@ -1283,7 +1283,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             if (userSized() && !isLayerRole())
             {
                 input.inflate(k_resizeGrab);
-                input.intersectWith({ 0, 0, m_surfaceSize.x, m_surfaceSize.y });
+                input.intersectWith(IntRect::FromDimensions({}, m_surfaceSize));
             }
             ::wl_region_add(inputRegion, input.left, input.top, input.width(), input.height());
         }
@@ -1674,12 +1674,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         const float left = anchor.left - static_cast<float>(parentMargins.left);
         const float top = anchor.bottom - static_cast<float>(parentMargins.top)
             + m_placement.clearance;
-        return {
-            left,
-            top,
-            left + static_cast<float>(size.x),
-            top + static_cast<float>(size.y)
-        };
+        return FloatRect::FromDimensions({ left, top }, size.toFloat());
     }
 
     // **The pointer in its parent's geometry coordinates.** A popup's pointer arrives in its own
@@ -1727,14 +1722,8 @@ namespace ClaFi::PlatformImplementation::Wayland
         // event would add the same lag back.
         if (m_popupMoving)
         {
-            const float left = static_cast<float>(parent.x - m_popupGrabOffset.x);
-            const float top = static_cast<float>(parent.y - m_popupGrabOffset.y);
-            m_popupUserRect = {
-                left,
-                top,
-                left + actual.width(),
-                top + actual.height()
-            };
+            const FloatPoint origin = (parent - m_popupGrabOffset).toFloat();
+            m_popupUserRect = FloatRect::FromDimensions(origin, actual.dimensions());
             placePopupUser();
             return;
         }

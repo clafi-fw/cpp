@@ -101,18 +101,14 @@ namespace ClaFi::Icons::ColorChannelSweep
             return width / std::max(radius, 1.0f);
         }
 
-        FloatPoint pointOn(FloatPoint center, float radius, float angle)
-        {
-            return { center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius };
-        }
-
         // One segment as a single quadratic. The control point sits where the two end tangents
         // meet, which puts both ends exactly on the circle. Good to about a quarter turn - past
         // that the middle of the arc starts to sag, so k_segmentCount must stay above 4.
         void addArc(PixelPath& path, FloatPoint center, float radius, float from, float to)
         {
             float ctrlRadius = radius / std::cos((to - from) * 0.5f);
-            path.quadTo(pointOn(center, ctrlRadius, (from + to) * 0.5f), pointOn(center, radius, to));
+            path.quadTo(pointOnCircle(center, ctrlRadius, (from + to) * 0.5f),
+                pointOnCircle(center, radius, to));
         }
 
         // Overshoots the end boundary so the next segment covers the join, rather than the two
@@ -189,8 +185,8 @@ namespace ClaFi::Icons::ColorChannelSweep
             // Always sealed: the ring's joins are along the band, and a gap there would read as a
             // dashed arc rather than as a spoke.
             SegmentSpan span = sealedSpan(i, radius, ends);
-            FloatPoint startPt = pointOn(center, radius, span.from);
-            FloatPoint endPt = pointOn(center, radius, span.to);
+            FloatPoint startPt = pointOnCircle(center, radius, span.from);
+            FloatPoint endPt = pointOnCircle(center, radius, span.to);
 
             path.clear();
             path.moveTo(startPt);
@@ -222,8 +218,8 @@ namespace ClaFi::Icons::ColorChannelSweep
             SegmentSpan span = k_wedgeJoint == WedgeJoint::Spoked
                 ? spokedSpan(i, radius)
                 : sealedSpan(i, radius, ends);
-            FloatPoint startPt = pointOn(center, radius, span.from);
-            FloatPoint endPt = pointOn(center, radius, span.to);
+            FloatPoint startPt = pointOnCircle(center, radius, span.from);
+            FloatPoint endPt = pointOnCircle(center, radius, span.to);
 
             path.clear();
             path.moveTo(center);

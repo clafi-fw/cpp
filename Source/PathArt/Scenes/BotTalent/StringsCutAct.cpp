@@ -99,8 +99,7 @@ namespace ClaFi::PathArt
 
         [[nodiscard]] FloatPoint tipOf(const WandHold& hold)
         {
-            return hold.hand
-                + FloatPoint{ std::cos(hold.angle), std::sin(hold.angle) } * k_wandLength;
+            return pointOnCircle(hold.hand, k_wandLength, hold.angle);
         }
 
         // Sparkles flying from the wand's tip to a target in an arc, five in a line.

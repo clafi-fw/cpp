@@ -29,9 +29,8 @@ namespace Themes_App::FishIcon
     // The body in the strong ink and the tail in the accent, as an icon's object and its mark.
     void draw(DrawIconEvent& event)
     {
-        const FloatRect& iconRect = event.iconRect();
-        const FloatPoint center = iconRect.center();
-        const float size = std::min(iconRect.width(), iconRect.height());
+        const FloatPoint center = event.iconCenter();
+        const float size = std::min(event.iconWidth(), event.iconHeight());
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         const Color bodyColor = event.textRgb(InkGrade::Strong);
         const Color accentColor = event.accentRgb(InkGrade::Strongest);

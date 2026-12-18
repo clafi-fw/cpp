@@ -49,7 +49,7 @@ namespace ClaFi::Graphics::Cpu
         if (isSnapped && std::holds_alternative<SolidColor>(brush))
         {
             Color color = std::get<SolidColor>(brush).color;
-            if (color.alpha == 0)
+            if (!color.isOpaque())
             {
                 return;
             }
@@ -140,7 +140,7 @@ namespace ClaFi::Graphics::Cpu
         if (std::holds_alternative<SolidColor>(brush))
         {
             Color color = std::get<SolidColor>(brush).color;
-            if (color.alpha == 0)
+            if (!color.isOpaque())
             {
                 return;
             }
@@ -250,15 +250,12 @@ namespace ClaFi::Graphics::Cpu
     void RectPainter::fillCovered(const IntRect& area, const FloatRect& rect, const Brush& brush,
         const Matrix3x2* brushTransform)
     {
-        const int width = area.right - area.left;
-        const int height = area.bottom - area.top;
-        if (width <= 0 || height <= 0)
-        {
+        if (area.empty())
             return;
-        }
 
+        const int width = area.width();
         RasterBuffers& buffers = g_rasterBuffers;
-        buffers.prepareForEffect(width, height, false);
+        buffers.prepareForEffect(width, area.height(), false);
         const float leftCoverage = coverageOf(area.left, rect.left, rect.right);
         const float rightCoverage = coverageOf(area.right - 1, rect.left, rect.right);
         for (int y = area.top; y != area.bottom; ++y)

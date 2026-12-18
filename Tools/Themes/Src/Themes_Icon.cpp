@@ -149,7 +149,6 @@ namespace Themes_App::AppIcon
 
         [[nodiscard]] Corners cornersOf(const Leaf&);
         [[nodiscard]] Corners bandCorners(const Corners& leaf, const Band&);
-        [[nodiscard]] FloatPoint sweepPoint(float angle);
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
         [[nodiscard]] SweepColors mixSweep();
@@ -211,14 +210,6 @@ namespace Themes_App::AppIcon
                 FloatPoint::between(leaf[1], leaf[2], band.from),
                 leaf[2],
                 leaf[3]
-            };
-        }
-
-        FloatPoint sweepPoint(const float angle)
-        {
-            return {
-                k_sweepCenter.x + std::cos(angle) * k_wedgeReach,
-                k_sweepCenter.y + std::sin(angle) * k_wedgeReach
             };
         }
 
@@ -320,8 +311,9 @@ namespace Themes_App::AppIcon
 
                 PixelPath wedge;
                 wedge.moveTo(k_sweepCenter);
-                wedge.lineTo(sweepPoint(from));
-                wedge.lineTo(sweepPoint(from + k_wedgeAngle + k_wedgeOverlap));
+                wedge.lineTo(pointOnCircle(k_sweepCenter, k_wedgeReach, from));
+                wedge.lineTo(pointOnCircle(k_sweepCenter, k_wedgeReach,
+                    from + k_wedgeAngle + k_wedgeOverlap));
                 wedge.close();
                 canvas.drawPath(wedge, { PathDrawLayer::Fill(colors[step]) }, &transform);
             }

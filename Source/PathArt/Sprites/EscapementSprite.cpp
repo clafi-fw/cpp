@@ -37,9 +37,6 @@ namespace ClaFi::PathArt
             const float radius = 62.0f * size;
             const float pitch = k_2Pi / k_escapeWheelTeeth;
             const float rootRadius = radius * 0.82f;
-            const auto onCircle = [&](float distance, float angle) {
-                return center + FloatPoint{ std::cos(angle), std::sin(angle) } * distance;
-            };
             PixelPath wheel;
             // The rim is a hole in the wheel, and runs the same way round as the teeth: the fill
             // rule that cuts it is even-odd.
@@ -47,13 +44,14 @@ namespace ClaFi::PathArt
             for (int i = 0; i != k_escapeWheelTeeth; ++i)
             {
                 const float toothAngle = phase + static_cast<float>(i) * pitch;
-                const FloatPoint slopeFoot = onCircle(rootRadius, toothAngle - 0.75f * pitch);
+                const FloatPoint slopeFoot = pointOnCircle(center, rootRadius,
+                    toothAngle - 0.75f * pitch);
                 if (i == 0)
                     wheel.moveTo(slopeFoot);
                 else
                     wheel.lineTo(slopeFoot);
-                wheel.lineTo(onCircle(radius, toothAngle));
-                wheel.lineTo(onCircle(rootRadius, toothAngle + 0.08f * pitch));
+                wheel.lineTo(pointOnCircle(center, radius, toothAngle));
+                wheel.lineTo(pointOnCircle(center, rootRadius, toothAngle + 0.08f * pitch));
             }
             wheel.close();
             wheel.addCubicEllipse(center, rootRadius * 0.84f, rootRadius * 0.84f);
@@ -66,7 +64,7 @@ namespace ClaFi::PathArt
             for (int i = 0; i != 4; ++i)
             {
                 spokes.moveTo(center);
-                spokes.lineTo(onCircle(rootRadius * 0.86f,
+                spokes.lineTo(pointOnCircle(center, rootRadius * 0.86f,
                     phase + static_cast<float>(i) * k_2Pi / 4.0f));
             }
             strokeShape(frame, spokes, steel, 4.0f * size);

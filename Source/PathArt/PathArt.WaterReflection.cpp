@@ -81,7 +81,7 @@ namespace ClaFi::PathArt
     void paintWaterFleck(const SceneFrame& frame, const FloatPoint center, const float halfWidth,
         const float thickness, const float phase, const Color ink, const bool glowing, const Ripples* ripples)
     {
-        if (ink.alpha == 0)
+        if (!ink.isOpaque())
             return;
         const float bend = 0.18f * halfWidth * std::sin(k_2Pi * phase);
         const float upper = bend - thickness;
@@ -112,7 +112,7 @@ namespace ClaFi::PathArt
     void drawGlitterPathGlow(const SceneFrame& frame, const FloatPoint far, const FloatPoint near,
         const Color glow)
     {
-        if (glow.alpha == 0)
+        if (!glow.isOpaque())
             return;
         constexpr int k_glowCount{ 7 };
         for (int i = 0; i != k_glowCount; ++i)
@@ -383,7 +383,7 @@ namespace ClaFi::PathArt
             static_cast<int>(std::ceil(frame.width)),
             static_cast<int>(std::ceil(frame.height - top))
         };
-        const IntRect whole = { 0, 0, size.x, size.y };
+        const IntRect whole = IntRect::FromDimensions({}, size);
         auto backend = std::make_unique<Cpu::CpuBackend>(size);
         backend->setTransparentBase(true);
         m_mirrorCanvas = std::make_unique<Canvas>(std::move(backend));

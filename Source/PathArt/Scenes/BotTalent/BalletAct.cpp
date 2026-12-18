@@ -4,6 +4,7 @@ import ClaFi.PathArt.AndroidSprite;
 import ClaFi.PathArt.BotTalentAct;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
@@ -163,8 +164,8 @@ namespace ClaFi::PathArt
             m_android.pelvis = leftHip - rotated(leftHipFromPelvis, m_android.tilt);
             const FloatPoint rightHip = androidBodyToFrame(frame, m_android, AndroidBody::RightHip);
             const float raise = std::lerp(1.677f, -0.32f, tipped);
-            const FloatPoint toe = rightHip
-                + FloatPoint{ std::cos(raise), std::sin(raise) } * (k_legLength * unit);
+            const FloatPoint toe = Graphics::pointOnCircle(rightHip,
+                k_legLength * unit, raise);
             feet = {
                 androidFrameToBody(frame, m_android, ankle),
                 androidFrameToBody(frame, m_android, toe),

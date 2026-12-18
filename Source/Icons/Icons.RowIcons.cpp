@@ -92,10 +92,10 @@ namespace ClaFi::Icons::RowIcons
 
     void addRect(PixelPath& path, const FloatRect& rect)
     {
-        path.moveTo(rect.left, rect.top);
-        path.lineTo(rect.right, rect.top);
-        path.lineTo(rect.right, rect.bottom);
-        path.lineTo(rect.left, rect.bottom);
+        path.moveTo(rect.topLeft());
+        path.lineTo(rect.topRight());
+        path.lineTo(rect.bottomRight());
+        path.lineTo(rect.bottomLeft());
         path.close();
     }
 

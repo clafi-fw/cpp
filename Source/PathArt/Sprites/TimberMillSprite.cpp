@@ -188,10 +188,7 @@ namespace ClaFi::PathArt
                 + index / static_cast<float>(k_drops));
             const float angle = -2.0f - 1.6f * fall;
             const float reach = k_wheelRadius + 4.0f + 3.0f * std::sin(index * 3.1f);
-            const FloatPoint top = {
-                k_wheelCenter.x + std::cos(angle) * reach,
-                k_wheelCenter.y + std::sin(angle) * reach
-            };
+            const FloatPoint top = pointOnCircle(k_wheelCenter, reach, angle);
             drawSegment(mill, top, { top.x - 1.0f, top.y + 7.0f },
                 SolidColor{ colors.foam.faded(k_waterOpacity * (1.0f - fall * 0.6f)) }, 1.6f);
         }
@@ -416,8 +413,9 @@ namespace ClaFi::PathArt
                     middle.y + k_halfHeight
                 };
                 fillBox(house, pane, glass);
-                strokeShape(house, polygon({ { pane.left, pane.top }, { pane.right, pane.top },
-                    { pane.right, pane.bottom }, { pane.left, pane.bottom } }), windowFrame, 2.6f);
+                strokeShape(house, polygon({
+                    pane.topLeft(), pane.topRight(), pane.bottomRight(), pane.bottomLeft()
+                }), windowFrame, 2.6f);
                 strokeShape(house, segments({
                     { { middle.x, pane.top }, { middle.x, pane.bottom } },
                     { { pane.left, middle.y }, { pane.right, middle.y } }

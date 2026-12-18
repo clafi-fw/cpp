@@ -54,9 +54,9 @@ namespace ClaFi::PathArt
                 const float to = from + k_2Pi / 8.0f;
                 PixelPath wedge;
                 wedge.moveTo(middle);
-                wedge.lineTo(middle + FloatPoint{ std::cos(from), std::sin(from) } * radius);
+                wedge.lineTo(pointOnCircle(middle, radius, from));
                 wedge.arcTo({ radius, radius }, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
-                    middle + FloatPoint{ std::cos(to), std::sin(to) } * radius);
+                    pointOnCircle(middle, radius, to));
                 wedge.close();
                 fillShape(frame, wedge,
                     SolidColor{ BallColors::Wedges[static_cast<std::size_t>(i % 4)] });

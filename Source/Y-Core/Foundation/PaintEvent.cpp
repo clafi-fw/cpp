@@ -437,7 +437,7 @@ namespace ClaFi
         if (shape.bounds.empty())
             return;
         const Color color = surfaceRgb();
-        if (!color.alpha)
+        if (!color.isOpaque())
             return;
         canvas().fillPartialRoundedRectangle(shape, color);
     }
@@ -449,7 +449,7 @@ namespace ClaFi
             return;
 
         const Color color = strokeRgb();
-        if (!color.alpha || !m_borderWidth)
+        if (!color.isOpaque() || !m_borderWidth)
             return;
 
         canvas().drawPartialRoundedRectangle(shape, color, m_borderWidth);

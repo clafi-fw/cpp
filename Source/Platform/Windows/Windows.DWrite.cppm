@@ -1045,7 +1045,7 @@ namespace ClaFi::PlatformImplementation::Windows
         for (UINT32 k = 0; k != description->stringLength; ++k)
         {
             const std::size_t pos = runStart + k;
-            if (pos < m_range.start || pos >= m_range.end())
+            if (!m_range.contains(pos))
                 continue;
 
             const UINT16 first = description->clusterMap[k];

@@ -2363,7 +2363,7 @@ namespace ClaFi
                 { at.x + d.x * (radius - k_handle * radius), at.y },
                 { at.x + d.x * radius, at.y });
             clip.lineTo({ at.x + d.x * extent, at.y });
-            clip.lineTo({ at.x + d.x * extent, at.y + d.y * extent });
+            clip.lineTo(at + d * extent);
             clip.lineTo({ at.x, at.y + d.y * extent });
             clip.close();
             paintPass(nativeContext, rect, &clip, outData);
@@ -2424,7 +2424,7 @@ namespace ClaFi
         if (m_frame.border <= 0)
             return;
         const Color color = bakedColors().windowStroke(m_content.style(), windowFocusedFactor());
-        if (!color.alpha)
+        if (!color.isOpaque())
             return;
         const float width = static_cast<float>(m_frame.border);
         // Concentric with the root's corners.

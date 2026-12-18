@@ -350,7 +350,7 @@ namespace ClaFi::PathArt::Controls
                 {
                     item.onDrawIcon([this, &scene, index](DrawIconEvent& event) {
                         const FloatRect bounds = event.iconRect();
-                        const float middle = bounds.center().y;
+                        const float middle = event.iconCenter().y;
                         scene.drawCanvasChoiceIcon(event.canvas(), { bounds.left, bounds.top, bounds.right, middle },
                             index, 0, m_bindings.time());
                         scene.drawCanvasChoiceIcon(event.canvas(), { bounds.left, middle, bounds.right, bounds.bottom },

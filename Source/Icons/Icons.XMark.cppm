@@ -19,7 +19,7 @@ namespace ClaFi::Icons::XMark
         const Color color = event.textRgb(InkGrade::Strongest);
         PixelPath path;
         // Safety padding
-        FloatRect markRect = { 0.0f, 0.0f, iconRect.width(), iconRect.height() };
+        FloatRect markRect = FloatRect::FromDimensions({}, iconRect.dimensions());
         markRect.inflate(-lineWidth / 2.0f);
         path.moveTo(markRect.topLeft());
         path.lineTo(markRect.bottomRight());

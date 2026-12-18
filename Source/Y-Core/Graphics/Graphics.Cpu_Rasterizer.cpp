@@ -780,7 +780,7 @@ namespace ClaFi::Graphics::Cpu
 
             if constexpr (std::is_same_v<T, SolidColor>)
             {
-                if (brushArg.color.alpha == 0)
+                if (!brushArg.color.isOpaque())
                 {
                     return true;
                 }
@@ -1374,7 +1374,7 @@ namespace ClaFi::Graphics::Cpu
 
     void RasterBuffers::compositePointGlow(const PixelView& view, const PointGlow& p, const float* maskBase, int maskStride)
     {
-        if (p.lightSpread <= 0.0f || p.lightColor.alpha == 0)
+        if (p.lightSpread <= 0.0f || !p.lightColor.isOpaque())
         {
             return;
         }

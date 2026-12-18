@@ -96,8 +96,12 @@ namespace ClaFi::PathArt
         // Split at device pixel centers so translucent layers are composited once along a rotated edge.
         DetailCoverage detailCoverage(const FloatRect& bounds, const Matrix3x2& toDevice, const IntSize size)
         {
-            const std::array corners{ toDevice.transform(bounds.topLeft()), toDevice.transform({ bounds.right, bounds.top }),
-                toDevice.transform({ bounds.right, bounds.bottom }), toDevice.transform({ bounds.left, bounds.bottom }) };
+            const std::array corners = {
+                toDevice.transform(bounds.topLeft()),
+                toDevice.transform(bounds.topRight()),
+                toDevice.transform(bounds.bottomRight()),
+                toDevice.transform(bounds.bottomLeft())
+            };
             DetailCoverage coverage;
             const auto append = [&](const int top, const int bottom, const int left, const int right) {
                 if (left < right)
@@ -174,10 +178,10 @@ namespace ClaFi::PathArt
                 for (const IntRect& rect : rectangles)
                 {
                     const FloatRect box = rect.toFloat();
-                    mask.moveTo(box.left, box.top);
-                    mask.lineTo(box.right, box.top);
-                    mask.lineTo(box.right, box.bottom);
-                    mask.lineTo(box.left, box.bottom);
+                    mask.moveTo(box.topLeft());
+                    mask.lineTo(box.topRight());
+                    mask.lineTo(box.bottomRight());
+                    mask.lineTo(box.bottomLeft());
                     mask.close();
                 }
             }

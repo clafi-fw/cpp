@@ -583,8 +583,7 @@ namespace ClaFi::PathArt
                 w * 0.5f + std::cos(turn) * rX,
                 h * 0.2f + std::sin(turn) * rY,
             };
-            const Matrix3x2 place = Matrix3x2::Translation(m_offset.x + middle.x,
-                m_offset.y + middle.y)
+            const Matrix3x2 place = Matrix3x2::Translation(m_offset + middle)
                 * Matrix3x2::Scale((0.8f + (std::sin(turn) + 1.0f) * 0.2f) * m_objectsScale);
             drawCloud(canvas, place, Color::between(cloud, glowOnCloud,
                 celestialGlowAt(frame, m_sunPos, middle, theme().celestialGlowStrength)));
@@ -765,8 +764,8 @@ namespace ClaFi::PathArt
         m_skyImageRevision = 0;
         m_landImageRevision = 0;
         const IntSize size = m_stillLayersSize.roundOut();
-        const IntRect whole = { 0, 0, size.x, size.y };
-        const FloatRect local = { 0.0f, 0.0f, bounds.width(), bounds.height() };
+        const IntRect whole = IntRect::FromDimensions({}, size);
+        const FloatRect local = FloatRect::FromDimensions({}, bounds.dimensions());
 
         const HeldRasterClip heldClip{};
         const auto keep = [&](Bitmap& layer, const bool transparent, const auto& drawing) {

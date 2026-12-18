@@ -490,9 +490,7 @@ namespace ClaFi::Controls
 
     FloatRect HexView::contentRect(const FloatRect& bounds, const ScaledPadding padding) const
     {
-        FloatRect result = bounds;
-        result.inflate(-padding.x, -padding.y);
-        return result;
+        return bounds.inflated(-padding.x, -padding.y);
     }
 
     FloatRect HexView::contentRectInControl() const
@@ -514,12 +512,7 @@ namespace ClaFi::Controls
             + static_cast<float>(byteColumn(indexInLine, pane)) * m_charWidth;
         const float cellWidth = (pane == HexPane::Bytes ? 2.0f : 1.0f) * m_charWidth;
         const float top = content.top + static_cast<float>(line) * m_lineHeight;
-        return {
-            left,
-            top,
-            left + cellWidth,
-            top + m_lineHeight,
-        };
+        return FloatRect::FromDimensions({ left, top }, { cellWidth, m_lineHeight });
     }
 
     std::size_t HexView::pageLines() const

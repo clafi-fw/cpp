@@ -106,8 +106,7 @@ namespace ClaFi::PathArt
         if (actTime >= 1.8f)
         {
             const float swing = std::lerp(-1.45f, 0.85f, sweep);
-            rightHand = AndroidBody::RightShoulder
-                + FloatPoint{ std::cos(swing), std::sin(swing) } * 102.0f;
+            rightHand = pointOnCircle(AndroidBody::RightShoulder, 102.0f, swing);
         }
         rightHand = rightHand + FloatPoint{ 10.0f, 6.0f } * together;
         m_holdingHat = actTime >= 1.5f;

@@ -227,7 +227,7 @@ namespace SeeDocs_App
             if (found.empty())
                 return std::nullopt;
             const std::size_t start = places[found.front().start];
-            const std::size_t end = places[found.front().end() - 1] + 1;
+            const std::size_t end = places[found.front().last()] + 1;
             return WrittenPlace{ start, end - start };
         }
 

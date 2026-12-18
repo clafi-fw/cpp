@@ -518,9 +518,7 @@ namespace SeeDocs_App
                     piece.remove_prefix(Syntax::leadingBlanks(piece.substr(0, indent)));
                     result += L'\n';
                 }
-                while (!piece.empty() && Syntax::isBlank(piece.back()))
-                    piece.remove_suffix(1);
-                result += piece;
+                result += ClaFi::rightTrimmedView(piece, L" \t");
             }
             return result;
         }

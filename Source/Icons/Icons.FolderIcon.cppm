@@ -32,12 +32,12 @@ namespace ClaFi::Icons::FolderIcon
     {
         const float bodyTop = box.relativeY(k_tabHeight);
         const std::array<FloatPoint, 6ull> folder{
-            FloatPoint{ box.left, box.top },
+            box.topLeft(),
             FloatPoint{ box.relativeX(k_tabEnd), box.top },
             FloatPoint{ box.relativeX(k_slantEnd), bodyTop },
             FloatPoint{ box.right, bodyTop },
-            FloatPoint{ box.right, box.bottom },
-            FloatPoint{ box.left, box.bottom }
+            box.bottomRight(),
+            box.bottomLeft()
         };
         path.addRoundedPolygon(folder, box.width() * k_cornerRadius);
     }

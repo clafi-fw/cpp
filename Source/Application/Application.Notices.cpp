@@ -255,7 +255,7 @@ namespace ClaFi
         {
             Control& part = *shownSecondaryPart();
             const ScaledSize size = part.scaledSize();
-            setControlPlacement(part, { childArea.x - size.x, childArea.y - size.y }, size);
+            setControlPlacement(part, childArea - size, size);
         }
 
         // **A card stands until every press on it has run.** An answer may run a loop of its own -

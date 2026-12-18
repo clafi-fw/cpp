@@ -128,12 +128,10 @@ namespace ClaFi::Icons::HomeIcon
             {
                 float left = bounds.left + size * (k_windowLeft + k_windowStepX * column);
                 float top = bounds.top + size * (k_windowTop + k_windowStepY * row);
-                FloatRect window = {
-                    left,
-                    top,
-                    left + size * k_windowWidth,
-                    top + size * k_windowHeight,
-                };
+                const FloatRect window = FloatRect::FromDimensions({ left, top }, {
+                    size * k_windowWidth,
+                    size * k_windowHeight
+                });
                 event.canvas().fillRectangle(window, windowColor);
             }
         }

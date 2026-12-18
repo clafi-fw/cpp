@@ -443,8 +443,7 @@ namespace ClaFi::Controls
         const TextRange range = layout.paragraphRange(block.opener);
         const std::wstring_view plain = text().plainText();
         const std::wstring_view openingText = plain.substr(range.start, range.length);
-        const std::size_t last = openingText.find_last_not_of(L" \t\r");
-        const std::size_t length = last == std::wstring_view::npos ? 0 : last + 1;
+        const std::size_t length = rightTrimmedView(openingText, L" \t\r").size();
         const FloatRect caret = layout.getCaretRect({ range.start + length, true });
         const FormContext& context = formContext();
         const float firstDotX = origin.x + caret.left + context.scale(k_dotGap);

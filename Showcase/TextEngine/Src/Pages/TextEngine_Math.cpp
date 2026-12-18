@@ -50,7 +50,7 @@ namespace TextEngine_App
         {
             const FloatRect& box = event.iconRect();
             const float thickness = event.scaleF(1.25f);
-            const float middle = box.center().y;
+            const float middle = event.iconCenter().y;
             event.canvas().fillRectangle(
                 { box.left, middle - thickness * 0.5f, box.right, middle + thickness * 0.5f },
                 event.textRgb(InkGrade::Strongest));
@@ -83,7 +83,7 @@ namespace TextEngine_App
                 const FloatRect& box = event.iconRect();
                 const float stroke = event.scaleF(k_radicalStroke);
                 event.canvas().fillRectangle(
-                    { box.left, box.top, box.left + event.scaleF(width), box.top + stroke },
+                    FloatRect::FromDimensions(box.topLeft(), { event.scaleF(width), stroke }),
                     event.textRgb(InkGrade::Strongest));
             };
         }

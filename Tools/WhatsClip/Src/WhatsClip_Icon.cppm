@@ -457,7 +457,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_rimShade, k_rimWidth) }, &transform);
 
             path.clear();
-            constexpr float k_radians = std::numbers::pi_v<float> / 180.0f;
+            constexpr float k_radians = radiansOf(1.0f);
             path.addCircularArc(k_glassCenter, k_highlightRadius,
                 k_highlightFromDegrees * k_radians, k_highlightToDegrees * k_radians);
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_highlight, k_highlightWidth) }, &transform);

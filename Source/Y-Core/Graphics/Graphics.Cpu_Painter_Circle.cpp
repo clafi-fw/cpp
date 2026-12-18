@@ -67,7 +67,7 @@ namespace ClaFi::Graphics::Cpu
                 m_boundingBox = { pivotX, pivotY - radius, pivotX + radius, pivotY };
                 break;
             case Corner::BottomRight:
-                m_boundingBox = { pivotX, pivotY, pivotX + radius, pivotY + radius };
+                m_boundingBox = FloatRect::FromDimensions(m_pivot, { radius, radius });
                 break;
             case Corner::BottomLeft:
                 m_boundingBox = { pivotX - radius, pivotY, pivotX, pivotY + radius };
@@ -109,8 +109,9 @@ namespace ClaFi::Graphics::Cpu
 
         const IntRect pixelBounds = boundary.roundedOut();
 
-        bool hasBg = m_backGroundColor.index() != 0 || (solidBg && solidBg->color.alpha > 0);
-        bool hasBorder = m_borderWidth > 0.0f && (m_borderColor.index() != 0 || (solidBorder && solidBorder->color.alpha > 0));
+        const bool hasBg = m_backGroundColor.index() != 0 || (solidBg && solidBg->color.isOpaque());
+        const bool hasBorder = m_borderWidth > 0.0f
+            && (m_borderColor.index() != 0 || (solidBorder && solidBorder->color.isOpaque()));
 
         if (hasBg)
         {

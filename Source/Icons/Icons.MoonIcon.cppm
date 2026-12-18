@@ -36,10 +36,8 @@ namespace ClaFi::Icons::MoonIcon
             {
                 float midAngle = startAngle + step * (i + 0.5f);
                 float endAngle = startAngle + step * (i + 1);
-                path.quadTo(
-                    { center.x + std::cos(midAngle) * ctrlRadius, center.y + std::sin(midAngle) * ctrlRadius },
-                    { center.x + std::cos(endAngle) * radius, center.y + std::sin(endAngle) * radius }
-                );
+                path.quadTo(pointOnCircle(center, ctrlRadius, midAngle),
+                    pointOnCircle(center, radius, endAngle));
             }
         }
 
@@ -60,17 +58,14 @@ namespace ClaFi::Icons::MoonIcon
     export void addCrescent(PixelPath& path, FloatPoint center, float radius)
     {
         float bite = radius * k_biteRatio;
-        FloatPoint biteCenter = {
-            center.x + std::cos(k_biteAngle) * bite,
-            center.y + std::sin(k_biteAngle) * bite,
-        };
+        const FloatPoint biteCenter = pointOnCircle(center, bite, k_biteAngle);
         // Half the angle between the horns, as seen from the outer center.
         float hornAngle = std::acos(k_biteRatio * 0.5f);
         float halfTurn = k_2Pi * 0.5f;
 
         // Outer edge: the long way round, away from the cut-out.
         float outerStart = k_biteAngle + hornAngle;
-        path.moveTo(center.x + std::cos(outerStart) * radius, center.y + std::sin(outerStart) * radius);
+        path.moveTo(pointOnCircle(center, radius, outerStart));
         addArc(path, center, radius, outerStart, k_2Pi - hornAngle * 2.0f);
 
         // Inner edge: back to the first horn along the cut-out circle. Seen from its own center

@@ -280,8 +280,7 @@ namespace ClaFi::Documents
         private:
             bool m_deleteFolder{ false };
             StorageRemoval m_answer{ StorageRemoval::Cancel };
-            RadioButton* m_disconnect{};
-            RadioButton* m_delete{};
+            StackPanel& m_choices;
         };
 
         PropertiesDialog::PropertiesDialog(Control& owner, const std::wstring_view title,
@@ -525,30 +524,30 @@ namespace ClaFi::Documents
             const bool canDelete)
             :
             MessageBoxBase{ owner, L"Remove storage", owner.appContext().fileLink(storage.directory()),
-                drawDeleteFolder }
+                drawDeleteFolder },
+            m_choices{ messagePanel().createBottomBar<StackPanel>(
+                Orientation::Vertical, Spacing{ 4.0f }) }
         {
-            StackPanel& choices = messagePanel().createBottomBar<StackPanel>(
-                Orientation::Vertical, Spacing{ 4.0f });
             const std::wstring label = std::wstring{ L"Remove " }.append(storage.name());
-            m_disconnect = &choices.add<RadioButton>(
+            RadioButton& disconnect = m_choices.add<RadioButton>(
                 Text{ label, L" from ", owner.appContext().appName().plainText() }
             );
-            m_delete = &choices.add<RadioButton>(
+            RadioButton& remove = m_choices.add<RadioButton>(
                 Text{ L"Also move the folder and its contents ", k_trashDestination }
             );
-            m_disconnect->onGetState([this](GetStateEvent& event) {
+            disconnect.onGetState([this](GetStateEvent& event) {
                 event.state.selected = !m_deleteFolder;
                 event.stopPropagation();
             });
-            m_disconnect->onClick([this](ClickEvent&) {
+            disconnect.onClick([this](ClickEvent&) {
                 select(false);
             });
-            m_delete->onGetState([this, canDelete](GetStateEvent& event) {
+            remove.onGetState([this, canDelete](GetStateEvent& event) {
                 event.state.selected = m_deleteFolder;
                 event.state.enabled = canDelete;
                 event.stopPropagation();
             });
-            m_delete->onClick([this, canDelete](ClickEvent&) {
+            remove.onClick([this, canDelete](ClickEvent&) {
                 if (canDelete)
                 {
                     select(true);
@@ -561,7 +560,7 @@ namespace ClaFi::Documents
             addAnswer(DialogAnswer::Cancel, [](ClickEvent& event) {
                 event.closeForm();
             });
-            m_disconnect->makeCurrentItem();
+            disconnect.makeCurrentItem();
         }
 
         StorageRemoval StorageRemovalDialog::execute()
@@ -592,8 +591,7 @@ namespace ClaFi::Documents
         void StorageRemovalDialog::select(const bool deleteFolder)
         {
             m_deleteFolder = deleteFolder;
-            m_disconnect->invalidateState();
-            m_delete->invalidateState();
+            m_choices.invalidateChildrenStates();
         }
 
         using Path = std::filesystem::path;

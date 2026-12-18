@@ -129,9 +129,7 @@ namespace ClaFi::PathArt
 
     FloatPoint rotated(const FloatPoint point, const float angle)
     {
-        const float sine = std::sin(angle);
-        const float cosine = std::cos(angle);
-        return { point.x * cosine - point.y * sine, point.x * sine + point.y * cosine };
+        return Matrix3x2::Rotation(angle).transformVector(point);
     }
 
     float calculateSyncRotation(const float cycleTime, const int index, const float symmetryFactor)
@@ -161,11 +159,8 @@ namespace ClaFi::PathArt
             - lowerLength * lowerLength) / (2.0f * upperLength * distance);
         const float bend = std::acos(std::clamp(cosine, -1.0f, 1.0f));
         const float toEnd = std::atan2(end.y - root.y, end.x - root.x);
-        const auto jointAt = [&](float angle) {
-            return root + FloatPoint{ std::cos(angle), std::sin(angle) } * upperLength;
-        };
-        const FloatPoint jointOne = jointAt(toEnd + bend);
-        const FloatPoint jointTwo = jointAt(toEnd - bend);
+        const FloatPoint jointOne = pointOnCircle(root, upperLength, toEnd + bend);
+        const FloatPoint jointTwo = pointOnCircle(root, upperLength, toEnd - bend);
 
         FloatPoint joint = jointOne;
         switch (bendToward)
@@ -267,10 +262,10 @@ namespace ClaFi::PathArt
             return;
         }
         PixelPath path;
-        path.moveTo(box.left, box.top);
-        path.lineTo(box.right, box.top);
-        path.lineTo(box.right, box.bottom);
-        path.lineTo(box.left, box.bottom);
+        path.moveTo(box.topLeft());
+        path.lineTo(box.topRight());
+        path.lineTo(box.bottomRight());
+        path.lineTo(box.bottomLeft());
         path.close();
         fillShape(frame, path, brush);
     }
@@ -286,7 +281,7 @@ namespace ClaFi::PathArt
     void drawGlow(const SceneFrame& frame, const FloatPoint center, const float spread,
         const Color color, const float xRatio)
     {
-        if (color.alpha == 0 || spread <= 0.0f)
+        if (!color.isOpaque() || spread <= 0.0f)
             return;
         const float halfWidth = spread / xRatio;
         fillBox(frame,

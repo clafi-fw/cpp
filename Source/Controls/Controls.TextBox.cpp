@@ -700,7 +700,7 @@ namespace ClaFi::Controls
         {
             TextRange paragraph = textEngine().paragraphAt(text(), anchor->start);
             const std::wstring& plain = text().plainText();
-            if (paragraph.length && plain[paragraph.end() - 1] == L'\n')
+            if (paragraph.length && plain[paragraph.last()] == L'\n')
                 --paragraph.length;
             event.writePreview(text().selectedText(paragraph));
         }

@@ -135,7 +135,7 @@ namespace TextEngine_App
         void drawOrnament(DrawIconEvent& event)
         {
             const FloatRect& box = event.iconRect();
-            const FloatPoint center = box.center();
+            const FloatPoint center = event.iconCenter();
             const float gap = event.scaleF(13.0f);
             const Color ruleColor = event.textRgb(InkGrade::Subtle);
             const Color motifColor = event.accentRgb(InkGrade::Strong);

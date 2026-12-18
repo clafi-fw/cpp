@@ -68,7 +68,7 @@ namespace ClaFi::PathArt
     void drawSpruceShadow(const SceneFrame& frame, const FloatPoint foot, const float size,
         const Color shadow)
     {
-        if (shadow.alpha == 0)
+        if (!shadow.isOpaque())
             return;
         const SceneFrame tree = frame.within(Matrix3x2::Translation(foot)
             * Matrix3x2::Scale(size));

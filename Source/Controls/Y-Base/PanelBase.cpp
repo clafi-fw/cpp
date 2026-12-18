@@ -313,7 +313,7 @@ namespace ClaFi::Controls
 
     void PanelBase::alignContent(AlignEvent& event, ScaledPosition, ScaledSize& contentSize)
     {
-        m_contentRect = { 0, 0, contentSize.x, contentSize.y };
+        m_contentRect = FloatRect::FromDimensions({}, contentSize);
         switch (m_textPlacement)
         {
         case TextPlacement::Top:
@@ -394,7 +394,7 @@ namespace ClaFi::Controls
             alignControl(
                 rightBar(),
                 event,
-                { m_bodyRect.right, m_bodyRect.top },
+                m_bodyRect.topRight(),
                 { laidBarExtent(PanelSlot::Right, {}, event), m_bodyRect.height() }
             );
             float w = rightBar()->scaledWidth();

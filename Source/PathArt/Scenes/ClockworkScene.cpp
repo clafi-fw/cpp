@@ -447,8 +447,7 @@ namespace ClaFi::PathArt
 
         FloatPoint onDial(const Pipework& pipework, const float degrees, const float distance)
         {
-            const float angle = degrees * k_degree;
-            return pipework.gauge + FloatPoint{ std::cos(angle), std::sin(angle) } * distance;
+            return pointOnCircle(pipework.gauge, distance, degrees * k_degree);
         }
 
         void drawCornerWeb(const SceneFrame& frame)

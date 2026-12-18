@@ -3327,7 +3327,7 @@ namespace ClaFi::PathArt
                 for (int i = 0; i <= 8; ++i)
                 {
                     const float angle = firstAngle + k_2Pi / 6.0f * static_cast<float>(i) / 8.0f;
-                    wedge.lineTo(k_ballRadius * std::cos(angle), k_ballRadius * std::sin(angle));
+                    wedge.lineTo(pointOnCircle({}, k_ballRadius, angle));
                 }
                 wedge.close();
                 fillShape(ball, wedge, SolidColor{ panels[panel] });
@@ -4001,8 +4001,8 @@ namespace ClaFi::PathArt
             {
                 const float along = static_cast<float>(step) / 40.0f;
                 const float angle = 2.25f * k_2Pi * along;
-                const FloatPoint point = shellMiddle
-                    + FloatPoint{ std::cos(angle), std::sin(angle) } * (1.0f + 6.0f * along);
+                const FloatPoint point = pointOnCircle(shellMiddle,
+                    1.0f + 6.0f * along, angle);
                 if (step == 0)
                     spiral.moveTo(point);
                 else
