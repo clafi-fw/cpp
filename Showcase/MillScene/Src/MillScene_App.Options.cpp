@@ -13,6 +13,7 @@ import ClaFi.Core.Context.UpdateCheck;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace MillScene_App
@@ -22,21 +23,17 @@ namespace MillScene_App
         // The whole number `text` holds, or nothing where it holds anything else.
         std::optional<int> integerOf(const std::wstring_view text)
         {
-            const std::wstring copy{ text };
-            wchar_t* end = nullptr;
-            const long value = std::wcstol(copy.c_str(), &end, 10);
-            if (end == copy.c_str() || *end != L'\0' || value < 1 || value > 100000)
+            const auto value = ClaFi::parseNumber<int>(text, ClaFi::NumberFormat::CLocale);
+            if (!value || *value < 1 || *value > 100000)
                 return std::nullopt;
-            return static_cast<int>(value);
+            return value;
         }
 
         // The seconds `text` holds, or nothing where it holds anything else.
         std::optional<float> secondsOf(const std::wstring_view text)
         {
-            const std::wstring copy{ text };
-            wchar_t* end = nullptr;
-            const float value = std::wcstof(copy.c_str(), &end);
-            if (end == copy.c_str() || *end != L'\0' || !std::isfinite(value) || value < 0.0f)
+            const auto value = ClaFi::parseNumber<float>(text, ClaFi::NumberFormat::CLocale);
+            if (!value || !std::isfinite(*value) || *value < 0.0f)
                 return std::nullopt;
             return value;
         }

@@ -916,6 +916,18 @@ steps, not an override. A rule a style dropped is left out of the chain above it
 instead: <code>resolvedMetrics</code> walks the same chain root first, and each size a style
 states replaces the one below it.</p>
 
+<p>To find where a size came from, pass a <code>MetricSources</code> object by address to
+<code>styles.resolvedMetrics(name, &amp;sources)</code>. For example,
+<code>sources[MetricsField::Radius]</code> gives the declaring style and its level.
+Level zero names the requested style. A null style means the default applies. The style pointer
+belongs to the style table. Use <code>resolveControlMetrics(styles, name, rule, &amp;sources)</code>
+to include the element rule. The <code>adjusted</code> flag identifies fields the rule sets
+in whole or in part.</p>
+
+<p><code>ControlPaintContext::disabledRgb(color, surfaceHsl, amount)</code> blends the color
+toward the surface and preserves its alpha. With a paint context, call
+<code>context.disabledRgb(color)</code> to use its surface and disabled amount.</p>
+
 <p>To find which style dropped an inherited rule, pass the result of <code>chainOf</code>,
 the rule's level and the rule to <code>ThemeStyles::dropLevel</code>. Level zero is the
 requested style. The search stops before the rule's own level and returns the first matching

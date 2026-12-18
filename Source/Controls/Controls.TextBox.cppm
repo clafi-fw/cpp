@@ -121,6 +121,7 @@ namespace ClaFi::Controls
         void pasteClipboardText();
 
         void replaceSelectedText(std::wstring_view);
+        void replaceAllText(std::wstring_view); // one edit in the undo history
         void deleteSelectedText();
 
         // The box's own edits, and none while it is read-only. See Controls#textbox-history
@@ -452,6 +453,12 @@ namespace ClaFi::Controls
     void TextBox::replaceSelectedText(std::wstring_view sw)
     {
         applyEdit(ensureCaret(), Text{ sw }, EditKind::Replace);
+    }
+
+    void TextBox::replaceAllText(const std::wstring_view value)
+    {
+        selectAll();
+        replaceSelectedText(value);
     }
 
     void TextBox::deleteSelectedText()

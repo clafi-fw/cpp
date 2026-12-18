@@ -17,7 +17,6 @@ namespace SeeDocs_App
 
     namespace
     {
-        constexpr std::string_view k_byteOrderMark = "\xEF\xBB\xBF";
         constexpr std::wstring_view k_noteExtension = L".md";
         constexpr std::wstring_view k_lineComment = L"//";
         constexpr std::wstring_view k_newMarks = L"///";   // what a comment written new opens with
@@ -64,31 +63,14 @@ namespace SeeDocs_App
             if (error)
                 return std::nullopt;
             FileLines result;
-            if (bytes.starts_with(k_byteOrderMark))
-            {
-                result.byteOrderMark = true;
-                bytes.erase(0, k_byteOrderMark.size());
-            }
-            const std::wstring text = fromUtf8(bytes, result.utf8);
-            std::size_t start = 0;
-            while (start < text.size())
-            {
-                const std::size_t end = text.find(L'\n', start);
-                if (end == std::wstring::npos)
-                {
-                    result.lines.push_back({ .text = text.substr(start) });
-                    result.endsWithLineEnd = false;
-                    break;
-                }
-                FileLine line{ .text = text.substr(start, end - start) };
-                if (line.text.ends_with(L'\r'))
-                {
-                    line.text.pop_back();
-                    line.carriageReturn = true;
-                }
-                result.lines.push_back(std::move(line));
-                start = end + 1;
-            }
+            const Utf8Bytes input = utf8Bytes(bytes);
+            result.byteOrderMark = input.hasBom;
+            const std::wstring text = fromUtf8(input.body, result.utf8);
+            forEachLine(std::wstring_view{ text }, [&](const std::wstring_view line,
+                const std::wstring_view separator) {
+                result.lines.push_back({ std::wstring{ line }, separator.size() == 2 });
+                result.endsWithLineEnd = !separator.empty();
+            }, FinalEmptyLine::Omit);
             return result;
         }
 
@@ -107,7 +89,7 @@ namespace SeeDocs_App
             }
             std::string bytes = toUtf8(text);
             if (file.byteOrderMark)
-                bytes.insert(0, k_byteOrderMark);
+                bytes.insert(0, k_utf8Bom);
             return writeFileBytes(path, bytes);
         }
 
@@ -119,14 +101,6 @@ namespace SeeDocs_App
             if (!file.lines.empty())
                 carriageReturn = file.lines[std::min(index, file.lines.size() - 1)].carriageReturn;
             return { .text = std::move(text), .carriageReturn = carriageReturn };
-        }
-
-        [[nodiscard]] std::size_t columnsOf(const std::wstring_view line)
-        {
-            std::size_t columns = 0;
-            for (const wchar_t current : line)
-                columns += current == L'\t' ? Syntax::k_tabColumns : 1;
-            return columns;
         }
 
         [[nodiscard]] bool isBlank(const std::wstring_view line)
@@ -163,24 +137,6 @@ namespace SeeDocs_App
             while (leading < lines.size() && isBlank(lines[leading]))
                 ++leading;
             lines.erase(lines.begin(), lines.begin() + static_cast<std::ptrdiff_t>(leading));
-        }
-
-        [[nodiscard]] Lines splitLines(const std::wstring_view text)
-        {
-            Lines lines;
-            std::size_t start = 0;
-            while (start <= text.size())
-            {
-                std::size_t end = text.find(L'\n', start);
-                if (end == std::wstring_view::npos)
-                    end = text.size();
-                std::wstring_view line = text.substr(start, end - start);
-                if (line.ends_with(L'\r'))
-                    line.remove_suffix(1);
-                lines.emplace_back(line);
-                start = end + 1;
-            }
-            return lines;
         }
 
         // Footnotes
@@ -327,10 +283,12 @@ namespace SeeDocs_App
             Lines result;
             std::vector<std::wstring_view> line;
             const auto columnsWith = [&](const std::wstring_view word) {
-                std::size_t columns = columnsOf(result.empty() ? first : rest);
+                const std::wstring_view prefix = result.empty() ? first : rest;
+                constexpr auto tabs = Syntax::TabWidth::Fixed;
+                std::size_t columns = Syntax::columnAt(prefix, prefix.size(), tabs);
                 for (const std::wstring_view piece : line)
-                    columns += columnsOf(piece) + 1;
-                return columns + columnsOf(word);
+                    columns = Syntax::columnAt(piece, piece.size(), tabs, columns) + 1;
+                return Syntax::columnAt(word, word.size(), tabs, columns);
             };
             const auto flush = [&]() {
                 std::wstring text{ result.empty() ? first : rest };
@@ -1722,7 +1680,7 @@ namespace SeeDocs_App
             {
                 const std::wstring line = std::wstring{ code } + std::wstring{ spacing }
                     + std::wstring{ marks } + L" " + std::wstring{ words } + std::wstring{ tail };
-                if (columnsOf(line) <= k_lineColumns)
+                if (Syntax::columnAt(line, line.size(), Syntax::TabWidth::Fixed) <= k_lineColumns)
                     return line;
             }
             return std::nullopt;

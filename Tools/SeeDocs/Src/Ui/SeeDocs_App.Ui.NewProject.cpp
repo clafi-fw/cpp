@@ -89,23 +89,14 @@ namespace SeeDocs_App::Ui
         ) },
         m_nameGroup{ addGroup(m_column) },
         m_nameCaption{ m_nameGroup.add<Label>(Text{ L"Project name" }) },
-        // A field is drawn as an answer is: a surface of its own, at a button's radius.
-        m_nameField{ m_nameGroup.add<Panel>(
-            Elements::Section,
-            Radius{ owner.styleMetrics(owner.indices().button).radius },
-            owner.styleMetrics(owner.indices().button).padding
-        ) },
+        m_nameField{ m_nameGroup.add<Panel>() },
         m_name{ addBox<SingleLinePrompt>(m_nameField) },
         m_locationGroup{ addGroup(m_column) },
         m_locationCaption{ m_locationGroup.add<Label>(Text{ L"Where to store the project?" }) },
         m_locationRow{ m_locationGroup.add<Panel>(Spacing{ k_cellSpacing }) },
-        m_locationField{ m_locationRow.createBody<Panel>(
-            Elements::Section,
-            Radius{ owner.styleMetrics(owner.indices().button).radius },
-            owner.styleMetrics(owner.indices().button).padding
-        ) },
+        m_locationField{ m_locationRow.createBody<Panel>() },
         // Lists from a root only: the project's place is a path from one.
-        m_location{ addBox<FolderBox<SingleLinePrompt>>(m_locationField) },
+        m_location{ addBox<FolderBox>(m_locationField) },
         m_folderGroup{ addGroup(m_column) },
         m_folderCaption{ m_folderGroup.add<Label>(
             Text{ L"The project files will be created in" }
@@ -130,9 +121,8 @@ namespace SeeDocs_App::Ui
         windowTitle.append(k_titleSeparator);
         windowTitle.append(appContext().appName().plainText());
         setWindowTitle(windowTitle);
-        const Thickness border = styleMetrics(indices().button).border;
-        m_nameField.setBorder(border);
-        m_locationField.setBorder(border);
+        styleInputField(m_nameField);
+        styleInputField(m_locationField);
         m_locationRow.createRightBar<Button>(
             L"Browse",
             EndIcon::OpensWindow,
@@ -192,10 +182,8 @@ namespace SeeDocs_App::Ui
     // Return creates from either box; on an answer it runs that answer, as a click would.
     void NewProjectDialog::nestedKeyDown(KeyDownEvent& event)
     {
-        const bool inBox = m_name.isFocused() || m_location.isFocused();
-        if (event.key == Keys::Return && !event.modifiers.shift && inBox)
+        if (takePromptReturn(event, { &m_name, &m_location }))
         {
-            event.handled = true;
             create();
             return;
         }
@@ -218,13 +206,7 @@ namespace SeeDocs_App::Ui
     {
         std::filesystem::path start = location();
         std::error_code error;
-        while (!start.empty() && !std::filesystem::is_directory(start, error))
-        {
-            const std::filesystem::path parent = start.parent_path();
-            if (parent == start)
-                break;
-            start = parent;
-        }
+        start = nearestDirectory(std::move(start), error);
         const std::optional<std::filesystem::path> picked = Platform::pickFolder(this,
             k_pickTitle, start);
         if (!picked)

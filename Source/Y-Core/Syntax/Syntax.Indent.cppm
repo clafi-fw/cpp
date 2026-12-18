@@ -61,8 +61,11 @@ namespace ClaFi::Syntax
 
     // How many blanks the line opens with.
     export [[nodiscard]] std::size_t leadingBlanks(std::wstring_view line);
-    // The column a position of the line stands at, a tab reaching the next tab stop.
-    export [[nodiscard]] std::size_t columnAt(std::wstring_view line, std::size_t index);
+
+    // A tab reaches the next stop or adds a fixed number of columns.
+    export enum class TabWidth { ToNextStop, Fixed };
+    export [[nodiscard]] std::size_t columnAt(std::wstring_view line, std::size_t index,
+        TabWidth tabs = TabWidth::ToNextStop, std::size_t initialColumn = 0);
     // The column the line's first character past its blanks stands at.
     export [[nodiscard]] std::size_t indentColumns(std::wstring_view line);
     // The blanks that reach that column from the line's start, written the unit's way.

@@ -37,7 +37,7 @@ namespace ClaFi::PathArt
                 };
                 const float nearness = 1.0f + 0.12f * std::sin(angle);
                 const float size = (0.7f + 1.3f * pseudoRandom(i, 5.0f)) * frame.unit * nearness;
-                addEllipse(rocks.next(), at, size, size);
+                rocks.next().addCubicEllipse(at, size, size);
             }
             rocks.draw();
         }

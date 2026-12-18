@@ -37,11 +37,7 @@ namespace ClaFi::Controls
         MessageBoxBase{ owner, title, Text{ value }, iconPainter },
         m_acceptButton{ buildAnswers() }
     {
-        const ControlMetrics& inputMetrics = styleMetrics(indices().button);
-        box().setStyle(Elements::Section);
-        box().setBorder(inputMetrics.border);
-        box().setRadius(inputMetrics.radius);
-        box().setPadding(inputMetrics.padding);
+        styleInputField(box());
 
         // The answer is the text, so the box is where this dialog opens - not on OK, which
         // addAnswer named first. It goes after the answers for that reason: it is the last word
@@ -72,9 +68,8 @@ namespace ClaFi::Controls
         //
         // The box hands a plain Return up rather than breaking the line - see PromptBox::charPress
         // - and keeps Shift+Return for itself.
-        if (event.key == Keys::Return && !event.modifiers.shift && box().isFocused())
+        if (takePromptReturn(event, { &box() }))
         {
-            event.handled = true;
             if (!m_acceptButton.enabled())
             {
                 return;

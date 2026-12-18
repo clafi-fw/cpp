@@ -66,8 +66,6 @@ namespace ClaFi::Dom::FileFormat
         static void parseWordsAndElements(std::wstring_view& s, DomNodeBase* target, Section* sec,
             MultiTypeSequence* list, ScalarValueBase* text);
 
-        static void skipWs(std::wstring_view& s);
-        static bool match(std::wstring_view& s, wchar_t c);
         static bool matchLiteral(std::wstring_view& s, std::wstring_view literal);
         static std::wstring parseTagName(std::wstring_view& s);
         static std::wstring parseEscapedUntil(std::wstring_view& s, wchar_t terminator);
@@ -494,25 +492,6 @@ namespace ClaFi::Dom::FileFormat
         {
             text->setFromRaw(words);
         }
-    }
-
-    void Xml::skipWs(std::wstring_view& s)
-    {
-        while (!s.empty() && std::iswspace(s.front()))
-        {
-            s.remove_prefix(1);
-        }
-    }
-
-    bool Xml::match(std::wstring_view& s, wchar_t c)
-    {
-        skipWs(s);
-        if (!s.empty() && s.front() == c)
-        {
-            s.remove_prefix(1);
-            return true;
-        }
-        return false;
     }
 
     bool Xml::matchLiteral(std::wstring_view& s, std::wstring_view literal)

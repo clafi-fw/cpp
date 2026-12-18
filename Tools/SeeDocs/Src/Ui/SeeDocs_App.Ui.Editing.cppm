@@ -76,8 +76,10 @@ namespace SeeDocs_App::Ui
     protected:
         [[nodiscard]] bool clickOpensEditor() const override;
         void click(ClickEvent&) override;
-        void nestedKeyDown(KeyDownEvent&) override;
-        void charPress(CharPressEvent&) override;
+        [[nodiscard]] EditorActivation editorActivation() const override
+        {
+            return EditorActivation::Text;
+        }
     };
 
     // A hint and the comment it is written to.

@@ -242,6 +242,7 @@ namespace SeeDocs_App::Ui
         void editSidebar(const MenuRow&);
         // The row the control is or stands in, where it is one a pick opens.
         [[nodiscard]] std::optional<MenuRow> menuRowOf(const Control&) const;
+        [[nodiscard]] std::optional<MenuRow> registeredRow(const Control&) const;
         // An expanded node scrolls into view with its rows.
         void showRow(Control& row, TreeNode* node);
         [[nodiscard]] static Control* rowOf(const ItemRows&);

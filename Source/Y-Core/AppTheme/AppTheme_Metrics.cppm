@@ -37,6 +37,10 @@ namespace ClaFi
             return (m_bits & bitOf(field)) != 0u;
         }
         constexpr void add(MetricsField field) { m_bits |= bitOf(field); }
+        [[nodiscard]] constexpr std::size_t count() const
+        {
+            return static_cast<std::size_t>(std::popcount(m_bits));
+        }
         // Every size, which is what a block given whole states.
         [[nodiscard]] static constexpr MetricsFields every()
         {
@@ -130,7 +134,7 @@ namespace ClaFi
     {
     public:
         // Puts every stated size into the metrics, and leaves the rest as they are.
-        void applyTo(ControlMetrics&) const;
+        MetricsFields applyTo(ControlMetrics&) const;
         [[nodiscard]] bool empty() const { return count() == 0ull; }
         [[nodiscard]] std::size_t count() const; // how many sizes are stated
         [[nodiscard]] bool operator==(const StatedMetrics&) const = default;
@@ -222,60 +226,36 @@ namespace ClaFi
 
     // StatedMetrics
 
-    void StatedMetrics::applyTo(ControlMetrics& metrics) const
+    MetricsFields StatedMetrics::applyTo(ControlMetrics& metrics) const
     {
-        if (border)
-            metrics.border = *border;
-        if (band)
-            metrics.band = *band;
-        if (radius)
-            metrics.radius = *radius;
-        if (padding)
-            metrics.padding = *padding;
-        if (spacing)
-            metrics.spacing = *spacing;
-        if (minSize)
-            metrics.minSize = *minSize;
-        if (preferredSize)
-            metrics.preferredSize = *preferredSize;
-        if (restInset)
-        {
-            metrics.restInset = *restInset;
-        }
-        if (pressInset)
-        {
-            metrics.pressInset = *pressInset;
-        }
-        if (growIn)
-            metrics.surfaceGrowInScale = *growIn;
-        if (shadowBlur)
-            metrics.shadow.blur = *shadowBlur;
-        if (shadowOffset)
-            metrics.shadow.offset = *shadowOffset;
-        if (shadowSpread)
-            metrics.shadow.spread = *shadowSpread;
-        if (shadowOpacity)
-            metrics.shadow.opacity = *shadowOpacity;
+        MetricsFields fields;
+        const auto apply = [&](const MetricsField field, const auto& value, auto& target) {
+            if (value)
+            {
+                target = *value;
+                fields.add(field);
+            }
+        };
+        apply(MetricsField::Border, border, metrics.border);
+        apply(MetricsField::Band, band, metrics.band);
+        apply(MetricsField::Radius, radius, metrics.radius);
+        apply(MetricsField::Padding, padding, metrics.padding);
+        apply(MetricsField::Spacing, spacing, metrics.spacing);
+        apply(MetricsField::MinSize, minSize, metrics.minSize);
+        apply(MetricsField::PreferredSize, preferredSize, metrics.preferredSize);
+        apply(MetricsField::RestInset, restInset, metrics.restInset);
+        apply(MetricsField::PressInset, pressInset, metrics.pressInset);
+        apply(MetricsField::GrowIn, growIn, metrics.surfaceGrowInScale);
+        apply(MetricsField::ShadowBlur, shadowBlur, metrics.shadow.blur);
+        apply(MetricsField::ShadowOffset, shadowOffset, metrics.shadow.offset);
+        apply(MetricsField::ShadowSpread, shadowSpread, metrics.shadow.spread);
+        apply(MetricsField::ShadowOpacity, shadowOpacity, metrics.shadow.opacity);
+        return fields;
     }
 
     std::size_t StatedMetrics::count() const
     {
-        const std::array stated = {
-            border.has_value(),
-            band.has_value(),
-            radius.has_value(),
-            padding.has_value(),
-            spacing.has_value(),
-            minSize.has_value(),
-            preferredSize.has_value(),
-            restInset.has_value(),
-            pressInset.has_value(),
-            growIn.has_value(),
-            shadowBlur.has_value(),
-            shadowOffset.has_value(),
-            shadowSpread.has_value(),
-            shadowOpacity.has_value(),
-        };
-        return static_cast<std::size_t>(std::ranges::count(stated, true));
+        ControlMetrics values{};
+        return applyTo(values).count();
     }
 }

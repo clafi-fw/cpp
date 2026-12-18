@@ -282,14 +282,14 @@ namespace ClaFi::PathArt
         const float rivetRadius = 3.4f * unit;
         for (float x = inset + 22.0f * unit; x < width - inset - 10.0f * unit; x += 52.0f * unit)
         {
-            addEllipse(rivets.next(), { x, inset + 10.0f * unit }, rivetRadius, rivetRadius);
-            addEllipse(rivets.next(), { x, height - inset - 10.0f * unit }, rivetRadius,
+            rivets.next().addCubicEllipse({ x, inset + 10.0f * unit }, rivetRadius, rivetRadius);
+            rivets.next().addCubicEllipse({ x, height - inset - 10.0f * unit }, rivetRadius,
                 rivetRadius);
         }
         for (float y = inset + 62.0f * unit; y < height - inset - 40.0f * unit; y += 52.0f * unit)
         {
-            addEllipse(rivets.next(), { inset + 10.0f * unit, y }, rivetRadius, rivetRadius);
-            addEllipse(rivets.next(), { width - inset - 10.0f * unit, y }, rivetRadius,
+            rivets.next().addCubicEllipse({ inset + 10.0f * unit, y }, rivetRadius, rivetRadius);
+            rivets.next().addCubicEllipse({ width - inset - 10.0f * unit, y }, rivetRadius,
                 rivetRadius);
         }
         rivets.draw();

@@ -2,6 +2,7 @@ export module Themes_App.DialogMockup;
 
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Button;
+import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.Stack;
 
@@ -42,9 +43,6 @@ namespace Themes_App
         void adjustMetrics(AdjustMetricsEvent&) const override;
         void adjustPaint(AdjustPaintEvent&) override;
     private:
-        static void drawMinimizeMark(DrawIconEvent&);
-        static void drawMaximizeMark(DrawIconEvent&);
-    private:
         static constexpr IconSize k_titleIconSize{ 12.0f };
 
         const float m_windowFocusedFactor;
@@ -73,7 +71,9 @@ namespace Themes_App
             ButtonViewMode::IconOnly,
             k_titleIconSize,
             ShowSelectionOnSurface::No,
-            Control::OnDrawIcon{ drawMaximizeMark }
+            Control::OnDrawIcon{ [](DrawIconEvent& event) {
+                drawMaximizeMark(event, false);
+            } }
         ) };
 
         ToolButton& m_closeButton{ m_titleButtons.add<ToolButton>(

@@ -142,10 +142,11 @@ namespace ClaFi::Graphics
         std::unique_ptr<IBackend> m_backend;
     };
 
-    // Composes a transform onto the canvas for as long as it is alive. See Graphics-Types
+    // A transform for the scope, in device coordinates when called with the canvas alone.
     export class ScopedCanvasTransform
     {
     public:
+        explicit ScopedCanvasTransform(Canvas&);
         ScopedCanvasTransform(Canvas&, const Matrix3x2& local);
         ~ScopedCanvasTransform();
         ScopedCanvasTransform(const ScopedCanvasTransform&) = delete;
@@ -156,11 +157,15 @@ namespace ClaFi::Graphics
         Matrix3x2 m_restoreTo{ Matrix3x2::Identity() };
     };
 
+    // Whether the drawing stays grouped at full opacity.
+    export enum class OpacityLayer { WhenTranslucent, Always };
+
     // Holds an opacity layer open for as long as it is alive. See Graphics-Types
     export class ScopedCanvasOpacity
     {
     public:
-        ScopedCanvasOpacity(Canvas&, float opacity);
+        ScopedCanvasOpacity(Canvas&, float opacity,
+            OpacityLayer layer = OpacityLayer::WhenTranslucent);
         ~ScopedCanvasOpacity();
         ScopedCanvasOpacity(const ScopedCanvasOpacity&) = delete;
         ScopedCanvasOpacity& operator=(const ScopedCanvasOpacity&) = delete;

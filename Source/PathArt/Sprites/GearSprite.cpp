@@ -67,7 +67,7 @@ namespace ClaFi::PathArt
         }
         body.close();
         if (rimInner > 0.0f)
-            addEllipse(body, center, rimInner, rimInner);
+            body.addCubicEllipse(center, rimInner, rimInner);
         const FloatPoint corner = { radius, radius };
         const LinearGradient metal = LinearGradient::Simple(center - corner, center + corner,
             gear.metal.light, gear.metal.shade);
@@ -97,7 +97,7 @@ namespace ClaFi::PathArt
         else
         {
             PixelPath ring;
-            addEllipse(ring, center, rootRadius * 0.7f, rootRadius * 0.7f);
+            ring.addCubicEllipse(center, rootRadius * 0.7f, rootRadius * 0.7f);
             strokeShape(frame, ring, SolidColor{ GearColors::Edge.withOpacity(0.35f) },
                 1.2f * frame.unit);
         }
@@ -105,7 +105,7 @@ namespace ClaFi::PathArt
         const float hubRadius = std::max(radius * 0.24f, 7.0f * frame.unit);
         const FloatPoint hubCorner = { hubRadius, hubRadius };
         PixelPath hub;
-        addEllipse(hub, center, hubRadius, hubRadius);
+        hub.addCubicEllipse(center, hubRadius, hubRadius);
         fillShape(frame, hub, LinearGradient::Simple(center - hubCorner, center + hubCorner,
             gear.metal.light, gear.metal.shade));
         strokeShape(frame, hub, SolidColor{ GearColors::Edge.withOpacity(0.5f) }, frame.unit);

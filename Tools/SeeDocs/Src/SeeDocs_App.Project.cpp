@@ -13,6 +13,7 @@ import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.TextEngine.StyleSheet;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App
@@ -65,13 +66,7 @@ namespace SeeDocs_App
         [[nodiscard]] std::filesystem::path cleanFolder(const std::filesystem::path& folder)
         {
             std::error_code error;
-            std::filesystem::path result = std::filesystem::absolute(folder, error);
-            if (error)
-                result = folder;
-            result = result.lexically_normal();
-            if (!result.has_filename())
-                result = result.parent_path();
-            return result;
+        return normalizedFolder(folder, error);
         }
 
         // How many folders deep a path stands under the root of its volume.

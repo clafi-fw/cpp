@@ -62,8 +62,10 @@ namespace Themes_App
         void getEditorText(Text&) const override;
         void acceptEditorText(AcceptEditEvent&) override;
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect& textRect) const override;
-        void nestedKeyDown(KeyDownEvent&) override;
-        void charPress(CharPressEvent&) override;
+        [[nodiscard]] EditorActivation editorActivation() const override
+        {
+            return EditorActivation::Value;
+        }
     private:
         void changed(EditPhase);
     private:

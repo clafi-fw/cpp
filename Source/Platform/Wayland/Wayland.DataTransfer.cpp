@@ -110,9 +110,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         bool header = gnome;
         while (!bytes.empty())
         {
-            const std::size_t end = bytes.find('\n');
-            std::string_view line = bytes.substr(0, end);
-            bytes.remove_prefix(end == bytes.npos ? bytes.size() : end + 1);
+            std::string_view line = takeLine(bytes, LineBreaks::LfOnly).text;
             if (line.ends_with('\r'))
             {
                 line.remove_suffix(1);

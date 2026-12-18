@@ -207,13 +207,6 @@ namespace ClaFi::Syntax
             return subject;
         }
 
-        // Whether the word stands in one of the language's tables, under its case rule.
-        [[nodiscard]] bool listedWord(const Language& language, const Words table,
-            const std::wstring_view word)
-        {
-            return language.ignoreCase ? isListedNoCase(table, word) : isListed(table, word);
-        }
-
         // Whether the word before the name starting there opens a routine's header, so that
         // the name's brackets open no call.
         [[nodiscard]] bool headerBefore(const Language& language, const std::wstring_view line,
@@ -227,7 +220,7 @@ namespace ClaFi::Syntax
                 --start;
             if (start == end)
                 return false;
-            return listedWord(language, language.routineWords, line.substr(start, end - start));
+            return isListed(language, language.routineWords, line.substr(start, end - start));
         }
 
         // The class the subject's root stands for: a name the text declares, by its type, else
@@ -458,7 +451,7 @@ namespace ClaFi::Syntax
                     // commas are its own and count for nothing.
                     CompletionSubject callee = subjectEndingAt(language, text, tokens, pos);
                     const bool keyword = callee.size() == 1
-                        && listedWord(language, language.keywords, callee.front().name);
+                        && isListed(language, language.keywords, callee.front().name);
                     if (callee.empty() || keyword)
                     {
                         commas = 0;
@@ -538,12 +531,12 @@ namespace ClaFi::Syntax
         LineState state{};
         StateStrings strings{};
         Tokens tokens{};
-        std::size_t start = 0;
-        while (start < source.size())
+        std::wstring_view rest = source;
+        while (!rest.empty())
         {
-            const std::size_t end = source.find(L'\n', start);
-            const std::size_t next = end == source.npos ? source.size() : end + 1;
-            std::wstring_view text = source.substr(start, end - start);
+            const std::size_t start = source.size() - rest.size();
+            std::wstring_view text = takeLine(rest, LineBreaks::LfOnly).text;
+            const std::size_t next = source.size() - rest.size();
             if (text.ends_with(L'\r'))
             {
                 text.remove_suffix(1);
@@ -565,7 +558,6 @@ namespace ClaFi::Syntax
                     .value = { start + value, beforeTitleBlanks(text, value, text.size()) - value }
                 });
             }
-            start = next;
         }
         return entries;
     }

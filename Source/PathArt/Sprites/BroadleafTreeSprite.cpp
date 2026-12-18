@@ -59,8 +59,8 @@ namespace ClaFi::PathArt
 
         // One path for both, so where they overlap the shade is no darker.
         PixelPath shade;
-        addEllipse(shade, { -30.0f, -52.0f }, 16.0f, 16.0f);
-        addEllipse(shade, { -6.0f, -50.0f }, 14.0f, 14.0f);
+        shade.addCubicEllipse({ -30.0f, -52.0f }, 16.0f, 16.0f);
+        shade.addCubicEllipse({ -6.0f, -50.0f }, 14.0f, 14.0f);
         fillShape(tree, shade, SolidColor{ colors.crownShade });
     }
 }

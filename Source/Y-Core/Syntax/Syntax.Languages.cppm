@@ -21,8 +21,6 @@ namespace ClaFi::Syntax
         std::uint8_t mode);
     // The text without the blanks at either end.
     [[nodiscard]] std::wstring_view trimmed(std::wstring_view text);
-    // The line starting at `start`, its blanks trimmed, and `start` moved to the next one.
-    [[nodiscard]] std::wstring_view lineFrom(std::wstring_view text, std::size_t& start);
     // Whether the text opens with one of the words whole, whatever the case it is spelled in.
     [[nodiscard]] bool opensWithAnyWordNoCase(std::wstring_view text, Words lowerWords);
 

@@ -75,25 +75,6 @@ namespace SeeDocs_App::Ui
         WithInPlaceEdit::click(event);
     }
 
-    void WordsBox::nestedKeyDown(KeyDownEvent& event)
-    {
-        if (event.key == Keys::Return && event.modifiers.empty() && openEditor())
-        {
-            event.handled = true;
-            return;
-        }
-        WithInPlaceEdit::nestedKeyDown(event);
-    }
-
-    // Typing can start while the click still waits for a possible double click.
-    void WordsBox::charPress(CharPressEvent& event)
-    {
-        const wchar_t character = event.character();
-        if (std::iswprint(character) && openEditor({ &character, 1 }))
-            return;
-        WithInPlaceEdit::charPress(event);
-    }
-
     // HintBox
 
     void HintBox::connectSite(IPageWriter& writer, const CommentSite& site)

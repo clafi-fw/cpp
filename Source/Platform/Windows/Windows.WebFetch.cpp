@@ -68,7 +68,8 @@ namespace ClaFi
                 ::LocalFree(message);
             }
             else
-                failure += errorDescription({ static_cast<int>(code), std::system_category() });
+                failure += errorDescription(std::error_code{
+                    static_cast<int>(code), std::system_category() });
             return 0;
         }
 

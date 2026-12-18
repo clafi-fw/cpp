@@ -885,6 +885,8 @@ namespace ClaFi
         [[nodiscard]] virtual Control& popupOwner() { return *this; }
         //
         [[nodiscard]] bool visible() const { return !(cfHidden & m_flags); }
+        // Check the control and its parents up to the given ancestor, excluding that ancestor.
+        [[nodiscard]] bool visibleInTree(const Control* until = nullptr) const;
         void setVisible(const bool value);
         void toggleVisible() { setVisible(!visible()); }
         void show() { setVisible(true); }
@@ -1087,6 +1089,20 @@ namespace ClaFi
         bool containsNested(const Control&, const CheckSelf = CheckSelf::Yes) const;
         // null safe
         bool containsNested(const Control*, const CheckSelf = CheckSelf::Yes) const;
+        // Search from the descendant itself up to, but excluding, this container.
+        template<typename T, typename Predicate>
+        requires std::same_as<std::remove_const_t<T>, Control>
+        [[nodiscard]] T* findAncestor(T* descendant, Predicate&& matches) const
+        {
+            if (!containsNested(descendant))
+                return nullptr;
+            for (T* part = descendant; part != this; part = part->parent())
+            {
+                if (matches(*part))
+                    return part;
+            }
+            return nullptr;
+        }
         //
         virtual TraversalOrder traversalOrder() const { return {}; }
         virtual bool isLeaf() const { return true; }

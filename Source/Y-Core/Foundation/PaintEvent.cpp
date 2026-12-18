@@ -14,6 +14,7 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.ShadowPainter;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine.Searcher;
+import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.System.Utils;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.InkWell;
@@ -397,13 +398,7 @@ namespace ClaFi
     // solid - and a fade is a color, never an opacity.
     Color PaintEvent::disabledFormOf(Color color, const Hsl& surface, float amount) const
     {
-        if (!amount)
-            return color;
-
-        Color result = color;
-        result.blend(surface.toColor(), amount);
-        result.alpha = color.alpha;
-        return result;
+        return ControlPaintContext::disabledRgb(color, surface, amount);
     }
 
     void PaintEvent::applyDisabledFactorTo(Color& color) const

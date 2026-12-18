@@ -227,19 +227,11 @@ namespace ClaFi::Controls
 
     Control* StackViewBase::dropItemAt(Control* hit)
     {
-        if (!hit || !containsNested(hit, CheckSelf::No))
-        {
-            return nullptr;
-        }
         if (focusScope() == FocusScope::Yes)
-        {
             return itemAt(hit);
-        }
-        while (hit->parent() != this)
-        {
-            hit = hit->parent();
-        }
-        return hit;
+        return findAncestor(hit, [this](const Control& part) {
+            return part.parent() == this;
+        });
     }
 
     void StackViewBase::updateDropTarget()

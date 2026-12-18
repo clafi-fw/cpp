@@ -1154,6 +1154,14 @@ namespace ClaFi::Graphics
 
     // ScopedCanvasTransform
 
+    ScopedCanvasTransform::ScopedCanvasTransform(Canvas& canvas)
+    :
+        m_canvas{ &canvas },
+        m_restoreTo{ canvas.transform() }
+    {
+        canvas.resetTransform();
+    }
+
     ScopedCanvasTransform::ScopedCanvasTransform(Canvas& canvas, const Matrix3x2& local)
     {
         if (local == Matrix3x2::Identity())
@@ -1172,9 +1180,10 @@ namespace ClaFi::Graphics
             m_canvas->setTransform(m_restoreTo);
     }
 
-    ScopedCanvasOpacity::ScopedCanvasOpacity(Canvas& canvas, float opacity)
+    ScopedCanvasOpacity::ScopedCanvasOpacity(Canvas& canvas, const float opacity,
+        const OpacityLayer layer)
     {
-        if (opacity >= 1.0f)
+        if (layer == OpacityLayer::WhenTranslucent && opacity >= 1.0f)
             return;
 
         m_canvas = &canvas;

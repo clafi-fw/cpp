@@ -17,10 +17,6 @@ namespace ClaFi::Syntax
         // blanks between the tokens that mean something.
         const Ink textInk{};
 
-        StateStrings strings;
-        Tokens tokens;
-        LineState state{};
-
         // Where the plain run waiting to be written begins. Held rather than written per token,
         // so the plain text between two colored runs costs one append instead of one per
         // character.
@@ -42,41 +38,24 @@ namespace ClaFi::Syntax
             runOpen = false;
         };
 
-        std::size_t lineStart = 0;
-        for (;;)
-        {
-            const std::size_t newline = source.find(L'\n', lineStart);
-            const std::size_t lineEnd = newline == std::wstring_view::npos
-                ? source.size()
-                : newline;
-            const std::wstring_view line = source.substr(lineStart, lineEnd - lineStart);
+        visitTokens(language, source, [&](const Token& token) {
+            const Ink& ink = inks[token.kind];
+            if (ink == textInk)
+                return;
 
-            tokens.clear();
-            state = lexLine(language, line, state, strings, &tokens);
-            for (const Token& token : tokens)
+            const std::size_t start = token.range.start;
+            const std::size_t end = token.range.end();
+            if (runOpen && ink == runInk && start == runEnd)
             {
-                const Ink& ink = inks[token.kind];
-                if (ink == textInk)
-                    continue;
-
-                const std::size_t start = lineStart + token.range.start;
-                const std::size_t end = start + token.range.length;
-                if (runOpen && ink == runInk && start == runEnd)
-                {
-                    runEnd = end;
-                    continue;
-                }
-                closeRun();
-                runStart = start;
                 runEnd = end;
-                runInk = ink;
-                runOpen = true;
+                return;
             }
-
-            if (newline == std::wstring_view::npos)
-                break;
-            lineStart = newline + 1;
-        }
+            closeRun();
+            runStart = start;
+            runEnd = end;
+            runInk = ink;
+            runOpen = true;
+        });
 
         closeRun();
         out << source.substr(plainStart);

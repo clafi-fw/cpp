@@ -1086,6 +1086,25 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
             <p><code>FileFormatBase::saveSectionToFileOrThrow(section, path)</code> writes the section as UTF-8 and checks that the file closes successfully. An open, write or close failure throws <code>std::ios_base::failure</code>. Its <code>what()</code> names the operation and its <code>code()</code> carries the file error. <code>saveSectionToFile(section, path)</code> returns <code>false</code> for these failures. <code>Document&lt;Format&gt;::saveOrThrow()</code>
             preserves the error for callers that need to report it. The overload of
             <code>loadSectionFromFile</code> taking a <code>std::error_code&amp;</code> reports an open or read failure.</p>
+            <p>Two protected functions advance a <code>std::wstring_view</code> in a reader.
+            <code>skipWs(text)</code> consumes whitespace, including line breaks.
+            <code>match(text, character)</code> skips the same whitespace and consumes the next
+            character if it matches. On failure the view starts at the first nonblank character
+            or at the end of the input.</p>
+
+            <p>For an integer or floating-point field, <code>parseNumber&lt;T&gt;(text)</code> returns
+            an optional value and requires the entire field to parse. The default
+            <code>NumberFormat::Plain</code> accepts a decimal point and rejects a leading plus
+            or leading whitespace. <code>PointOrComma</code> also accepts a comma as the decimal
+            mark and a leading plus. <code>CLocale</code> allows leading whitespace and a sign
+            and uses the current C locale for floating-point values. Check the field's range
+            and any requirement for a finite value separately.</p>
+
+            <p>For syntax defined in ASCII, use <code>asciiLetter</code>, <code>asciiDigit</code>,
+            <code>lowerAscii</code> and <code>equalAsciiFolded</code> on byte or wide text.
+            <code>hexDigit</code> gives a digit's value or -1. For a wide string that follows
+            the case rule of <code>equalFolded</code>, take a copy with <code>lowered</code>.</p>
+
             <p>To integrate another parser, define a class that derives from <code>FileFormatBase</code>. The example below uses C++20 modules and the <code>nlohmann/json</code> library to read and write configurations.</p>
 
             <h3 id="json-implementation">Implementation (ThisApp.DomFormats.JsonNlohmann)</h3>

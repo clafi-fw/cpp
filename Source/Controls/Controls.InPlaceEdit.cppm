@@ -117,6 +117,11 @@ namespace ClaFi::Controls
         bool offerUnchanged{ false };
     };
 
+    export void styleInputField(RichControl& field);
+    // Claim Return without Shift in one of the specified fields.
+    export [[nodiscard]] bool takePromptReturn(KeyDownEvent&,
+        std::initializer_list<const Control*> fields);
+
     // A text box that can refuse the value typed into it and say why. See Controls
     export class PromptBox : public TextBox
     {
@@ -163,6 +168,41 @@ namespace ClaFi::Controls
     protected:
         void charPress(CharPressEvent&) override;
         [[nodiscard]] bool acceptPaste(const Text&) override;
+    };
+
+    // Whether an edit or an explicit request opened the list.
+    export enum class SuggestionRequest { Typed, All };
+
+    export struct PromptMatches
+    {
+        DropListLines lines;
+        std::optional<std::size_t> current{};
+    };
+
+    // A one-line prompt whose suggestions follow edits at the end of the value.
+    export class SuggestionPrompt : public SingleLinePrompt
+    {
+    public:
+        using SingleLinePrompt::SingleLinePrompt;
+    public:
+        void dropSuggestions();
+    protected:
+        [[nodiscard]] virtual PromptMatches suggestions(std::wstring_view, SuggestionRequest) = 0;
+        [[nodiscard]] virtual std::optional<std::wstring> suggestionValue(std::size_t line) = 0;
+        [[nodiscard]] virtual bool consumeEmptyDown() const { return false; }
+        [[nodiscard]] virtual const Control& suggestionAnchor() const;
+        void textEdited() override;
+        void focusChanged() override;
+        void nestedKeyDown(KeyDownEvent&) override;
+    private:
+        void showSuggestions(SuggestionRequest);
+        void takeSuggestion(std::size_t line);
+    private:
+        DropList m_list{
+            *this,
+            [this](const DropListPick& picked) { takeSuggestion(picked.line); },
+            DropListOptions{ .upFromFirst = UpFromFirst::Leaves }
+        };
     };
 
     // The root of an in-place edit form: a frame with one text box in it. The box holds a **copy**
@@ -298,6 +338,14 @@ namespace ClaFi::Controls
         inline static const Control* s_target{};
     };
 
+    // Which keys can start an in-place edit in addition to F2.
+    export enum class EditorActivation
+    {
+        Rename,   // F2
+        Value,    // also Return and printable characters except Space
+        Text      // also unmodified Return and every printable character
+    };
+
     /// A control's own text given an in-place editor, and the gestures that open one. See Controls
     export template <IsControl HostClass>
     class WithInPlaceEdit : public HostClass
@@ -372,7 +420,12 @@ namespace ClaFi::Controls
         /// A control that wants a condition of its own **on top** of the default says it with the
         /// base's answer as well, the way editorMode is written.
         [[nodiscard]] virtual bool clickOpensEditor() const;
+        [[nodiscard]] virtual EditorActivation editorActivation() const
+        {
+            return EditorActivation::Rename;
+        }
         void nestedKeyDown(KeyDownEvent&) override;
+        void charPress(CharPressEvent&) override;
         void nestedControlFocusing(FocusEvent&) override;
         void focusChanged() override;
         void sizeChanged() override;
@@ -466,13 +519,8 @@ namespace ClaFi::Controls
         if (std::exchange(m_waitingForLayout, false))
         {
             m_openRequest.stop();
-            for (const Control* host = this; host; host = host->parent())
-            {
-                if (!host->visible())
-                {
-                    return false;
-                }
-            }
+            if (!this->visibleInTree())
+                return false;
         }
         const EditorMode mode = editorMode();
         if (mode == EditorMode::None || InPlaceEdit::isRunning())
@@ -578,12 +626,29 @@ namespace ClaFi::Controls
         // that a menu line prints it.
         //
         // The editor opens from inside the press, which the focused-control walk allows for.
-        if (event.key == Keys::F2 && openEditor())
+        const EditorActivation activation = editorActivation();
+        const bool start = event.key == Keys::Return
+            && ((activation == EditorActivation::Value && editorMode() == EditorMode::Editable)
+                || (activation == EditorActivation::Text && event.modifiers.empty()));
+        if ((event.key == Keys::F2 || start) && openEditor())
         {
             event.handled = true;
             return;
         }
         HostClass::nestedKeyDown(event);
+    }
+
+    template <IsControl HostClass>
+    void WithInPlaceEdit<HostClass>::charPress(CharPressEvent& event)
+    {
+        const EditorActivation activation = editorActivation();
+        const wchar_t character = event.character();
+        const bool start = activation == EditorActivation::Text
+            || (activation == EditorActivation::Value && character != L' '
+                && editorMode() == EditorMode::Editable);
+        if (start && std::iswprint(character) && openEditor({ &character, 1 }))
+            return;
+        HostClass::charPress(event);
     }
 
     template <IsControl HostClass>

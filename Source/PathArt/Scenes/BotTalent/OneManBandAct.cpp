@@ -104,8 +104,8 @@ namespace ClaFi::PathArt
             PixelPath pegs;
             for (const float pegX : { 181.0f, 189.0f })
             {
-                addEllipse(pegs, { pegX, -14.0f }, 2.6f, 2.6f);
-                addEllipse(pegs, { pegX, 14.0f }, 2.6f, 2.6f);
+                pegs.addCubicEllipse({ pegX, -14.0f }, 2.6f, 2.6f);
+                pegs.addCubicEllipse({ pegX, 14.0f }, 2.6f, 2.6f);
             }
             fillShape(guitar, pegs, SolidColor{ GuitarColors::Peg });
             fillDisc(guitar, { 0.0f, 0.0f }, 39.5f, wood);
@@ -114,7 +114,7 @@ namespace ClaFi::PathArt
             drawGlow(guitar, { -10.0f, 10.0f }, 40.0f, GuitarColors::WoodShade);
             fillDisc(guitar, { 30.0f, 0.0f }, 12.0f, SolidColor{ GuitarColors::SoundHole });
             PixelPath rosette;
-            addEllipse(rosette, { 30.0f, 0.0f }, 14.5f, 14.5f);
+            rosette.addCubicEllipse({ 30.0f, 0.0f }, 14.5f, 14.5f);
             strokeShape(guitar, rosette, SolidColor{ GuitarColors::Rosette }, 1.6f);
             fillBox(guitar, { -22.0f, -12.0f, -16.0f, 12.0f }, SolidColor{ GuitarColors::Neck });
             PixelPath frets;

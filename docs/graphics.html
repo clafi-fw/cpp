@@ -790,9 +790,9 @@ allocates a mask the size of the window. Clip to the part that needs the shape.
 
 <h3 id="transforms">Transforms</h3>
 
-<p>The canvas carries one <code>Matrix3x2</code>, applied to everything drawn. A caller composes onto
-it rather than replacing it, through <code>ScopedCanvasTransform</code>, which restores the previous
-one when it is destroyed:</p>
+<p>The canvas applies one <code>Matrix3x2</code> to everything drawn.
+<code>ScopedCanvasTransform</code> composes a local matrix with the current transform and
+restores the previous transform when the guard goes out of scope.</p>
 
 <pre><code><span class="cm">// Grows what follows about a point. The matrix to the right applies first.</span>
 <span class="kw">const</span> <span class="tp">Matrix3x2</span> grow = <span class="tp">Matrix3x2</span>::<span class="fn">Translation</span>(origin)
@@ -801,6 +801,9 @@ one when it is destroyed:</p>
 <span class="kw">const</span> <span class="tp">ScopedCanvasTransform</span> scaled{ canvas, grow };</code></pre>
 
 <p>Nested guards apply the innermost matrix first, followed by each enclosing transform.</p>
+
+<p>For pixels already placed in device coordinates, use <code>ScopedCanvasTransform{ canvas }</code>.
+This form resets the transform to the identity for the lifetime of the guard.</p>
 
 <p><strong>A uniform scale and a translation draw the same on both backends.</strong> A rotation, a
 shear or a scale that differs between the axes agrees on both backends only as a path: the CPU
@@ -880,9 +883,9 @@ shows its own background through its own text.</p>
 <span class="fn">drawLeaves</span>(canvas, transform);
 <span class="fn">drawBlot</span>(canvas, transform);</code></pre>
 
-<p><code>ScopedCanvasOpacity</code> opens no layer at full opacity, so a caller with a factor that may
-reach 1 states it there rather than branching around the passage it guards. One shape fading on its
-own needs no layer: its color's alpha gives the same result and costs less.</p>
+<p><code>ScopedCanvasOpacity</code> skips the layer at full opacity by default. Pass
+<code>OpacityLayer::Always</code> as the third argument to keep several draws in the same layer
+even at opacity 1. For a single shape, adjust the alpha of its color.</p>
 
 <div class="info">
 Under Direct2D, text inside a layer is antialiased in grayscale; outside a layer it uses ClearType.
@@ -1173,7 +1176,8 @@ is one pixel.</p>
 <tr><td><code>arcTo(radii, rotation, size, sweep, end)</code>, <code>arcBy(radii, rotation, size, sweep, delta)</code></td><td>An elliptical arc, as SVG's <code>A</code> and <code>a</code>: the rotation in degrees, an <code>ArcSize</code> and an <code>ArcSweep</code>.</td></tr>
 <tr><td><code>close()</code></td><td>The segment back to the figure's start. A segment after it starts a new figure there.</td></tr>
 <tr><td><code>addRoundedPolygon(points, radius)</code>, <code>addRoundedPolygon(points, radii)</code></td><td>Appends a closed polygon. Each cut is limited to half the shorter adjacent edge.</td></tr>
-<tr><td><code>addEllipse(center, rx, ry)</code></td><td>Appends a closed ellipse.</td></tr>
+<tr><td><code>addEllipse(center, rx, ry)</code></td><td>Appends a closed ellipse of two arcs starting at the top.</td></tr>
+<tr><td><code>addCubicEllipse(center, rx, ry)</code></td><td>Approximates a closed ellipse with four cubic curves starting at the right edge.</td></tr>
 <tr><td><code>addCircularArc(center, radius, start, end)</code></td><td>Appends an open arc of up to one turn. Angles are in radians and increase clockwise.</td></tr>
 <tr><td><code>drawRoundedRect(w, h, r)</code>, <code>drawRoundedRect(rect, rx, ry)</code>, <code>drawCircle(center, r)</code>, <code>drawEllipse(center, rx, ry)</code></td><td>A whole figure of lines and arcs, in a path cleared first. The first rectangle is centered on the origin; the second is SVG's <code>rect</code>, each radius cut to half its own side.</td></tr>
 <tr><td><code>transform(m)</code></td><td>Every point moved through a matrix.</td></tr>
@@ -1273,8 +1277,9 @@ join into one unbroken line.</p>
 <tr><th>Guard</th><th>For as long as it lives</th></tr>
 <tr><td><code>ScopedCanvasTransform{ canvas, local }</code></td><td>Composes <code>local</code> onto the
     transform in force and puts the previous one back. An identity matrix touches nothing.</td></tr>
-<tr><td><code>ScopedCanvasOpacity{ canvas, opacity }</code></td><td>Holds an opacity layer open. Full
-    opacity opens none.</td></tr>
+<tr><td><code>ScopedCanvasTransform{ canvas }</code></td><td>Draws in device coordinates and restores the previous transform.</td></tr>
+<tr><td><code>ScopedCanvasOpacity{ canvas, opacity }</code></td><td>Groups draws in one layer. At full
+    opacity only <code>OpacityLayer::Always</code> opens the layer.</td></tr>
 <tr><td><code>ScopedCanvasImage{ canvas, index }</code></td><td>Draws into the kept image at that index,
     and puts the surface back.</td></tr>
 </table>

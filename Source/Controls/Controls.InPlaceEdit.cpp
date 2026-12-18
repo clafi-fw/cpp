@@ -106,6 +106,25 @@ namespace ClaFi::Controls
         m_refused = true;
     }
 
+    void styleInputField(RichControl& field)
+    {
+        const ControlMetrics& button = field.styleMetrics(field.indices().button);
+        field.setStyle(Elements::Section);
+        field.setBorder(button.border);
+        field.setRadius(button.radius);
+        field.setPadding(button.padding);
+    }
+
+    bool takePromptReturn(KeyDownEvent& event, std::initializer_list<const Control*> fields)
+    {
+        if (event.handled || event.key != Keys::Return || event.modifiers.shift)
+            return false;
+        event.handled = std::ranges::any_of(fields, [](const Control* field) {
+            return field && field->isFocused();
+        });
+        return event.handled;
+    }
+
     // PromptBox
 
     FloatPoint PromptBox::textOriginInForm() const
@@ -219,6 +238,72 @@ namespace ClaFi::Controls
         return false;
     }
 
+    void SuggestionPrompt::dropSuggestions()
+    {
+        if (readOnly() == ReadOnly::No)
+            showSuggestions(SuggestionRequest::All);
+    }
+
+    const Control& SuggestionPrompt::suggestionAnchor() const
+    {
+        if (isHostedAsBody())
+            return *parent();
+        return *this;
+    }
+
+    void SuggestionPrompt::textEdited()
+    {
+        SingleLinePrompt::textEdited();
+        const TextRange selected = selection();
+        if (readOnly() == ReadOnly::No && !selected.length
+            && selected.start == text().plainText().size())
+            showSuggestions(SuggestionRequest::Typed);
+        else
+            m_list.hide();
+    }
+
+    void SuggestionPrompt::focusChanged()
+    {
+        SingleLinePrompt::focusChanged();
+        if (!isFocused())
+            m_list.hide();
+    }
+
+    void SuggestionPrompt::nestedKeyDown(KeyDownEvent& event)
+    {
+        if (readOnly() == ReadOnly::No)
+        {
+            m_list.handleKeyDown(event);
+            if (event.handled)
+                return;
+            if (event.key == Keys::Down)
+            {
+                dropSuggestions();
+                event.handled = m_list.shown() || consumeEmptyDown();
+                if (event.handled)
+                    return;
+            }
+            else if (event.key == Keys::Return)
+                m_list.hide();
+        }
+        SingleLinePrompt::nestedKeyDown(event);
+    }
+
+    void SuggestionPrompt::showSuggestions(const SuggestionRequest request)
+    {
+        PromptMatches matches = suggestions(text().plainText(), request);
+        m_list.show(std::move(matches.lines), matches.current, FormPlacement::BottomLeft,
+            suggestionAnchor());
+    }
+
+    void SuggestionPrompt::takeSuggestion(const std::size_t line)
+    {
+        if (readOnly() == ReadOnly::Yes)
+            return;
+        if (const auto value = suggestionValue(line))
+            replaceAllText(*value);
+    }
+
     // InPlaceEditRoot
 
     InPlaceEditRoot::InPlaceEditRoot(const CreateParams& params)
@@ -325,9 +410,10 @@ namespace ClaFi::Controls
         });
 
         box.text() = source;
-        box.selectAll();
-        if (!target.typed.empty())
-            box.replaceSelectedText(target.typed);
+        if (target.typed.empty())
+            box.selectAll();
+        else
+            box.replaceAllText(target.typed);
     }
 
     bool InPlaceEditRoot::offerText()
@@ -386,10 +472,7 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::takeSuggestion(const std::size_t line)
     {
-        PromptBox& box = body();
-        const std::wstring taken = m_suggester->pick(line);
-        box.selectAll();
-        box.replaceSelectedText(taken);
+        body().replaceAllText(m_suggester->pick(line));
         // The edit goes on from what was picked, and the list follows it as it follows any edit.
         if (!m_suggester->pickAccepts())
             return;
@@ -522,13 +605,7 @@ namespace ClaFi::Controls
     // with what is typed; none current.
     void InPlaceEditRoot::showSuggestions(const std::wstring_view typed)
     {
-        DropListLines lines = m_suggester->suggest(typed);
-        if (lines.empty())
-        {
-            hideSuggestions();
-            return;
-        }
-        m_list->show(std::move(lines), std::nullopt, FormPlacement::BottomLeft, body());
+        m_list->show(m_suggester->suggest(typed), std::nullopt, FormPlacement::BottomLeft, body());
     }
 
     void InPlaceEditRoot::hideSuggestions()

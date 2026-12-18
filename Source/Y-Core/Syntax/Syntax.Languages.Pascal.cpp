@@ -164,13 +164,12 @@ namespace ClaFi::Syntax
             bool routine{ false };     // a line opening with procedure or function
         };
 
-        [[nodiscard]] PascalSigns readPascalSigns(const std::wstring_view text)
+        [[nodiscard]] PascalSigns readPascalSigns(std::wstring_view text)
         {
             PascalSigns signs;
-            std::size_t start = 0;
-            while (start < text.size())
+            while (!text.empty())
             {
-                const std::wstring_view line = lineFrom(text, start);
+                const std::wstring_view line = trimmed(takeLine(text).text);
                 if (line.empty())
                     continue;
 
@@ -320,25 +319,11 @@ namespace ClaFi::Syntax
         [[nodiscard]] PascalWords pascalWords(const std::wstring_view text)
         {
             PascalWords words;
-            StateStrings strings;
-            Tokens tokens;
-            LineState state;
-            std::size_t lineStart = 0;
-            while (true)
-            {
-                std::size_t lineEnd = text.find(L'\n', lineStart);
-                const bool last = lineEnd == std::wstring_view::npos;
-                if (last)
-                    lineEnd = text.size();
-
-                const std::wstring_view line = text.substr(lineStart, lineEnd - lineStart);
-                tokens.clear();
-                state = lexLine(Languages::Pascal, line, state, strings, &tokens);
-                appendLineWords(line, lineStart, tokens, words);
-                if (last)
-                    return words;
-                lineStart = lineEnd + 1;
-            }
+            visitTokenLines(Languages::Pascal, text, [&](const std::wstring_view line,
+                const std::size_t start, const Tokens& tokens) {
+                appendLineWords(line, start, tokens, words);
+            });
+            return words;
         }
 
         // Walks the words of a text once and gathers what they declare. The grammar it reads is

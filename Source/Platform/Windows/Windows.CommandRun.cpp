@@ -6,6 +6,7 @@ module ClaFi.Core.System.CommandRun;
 
 import ClaFi.Core.System.Timer;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi
@@ -37,15 +38,6 @@ namespace ClaFi
 {
     namespace
     {
-        // A command line taken apart: the program it starts, and the parameters after it.
-        struct SplitLine
-        {
-            std::wstring program{};
-            std::wstring parameters{};
-        };
-
-        [[nodiscard]] SplitLine splitLine(std::wstring_view commandLine);
-        // What the shell's refusal says of the program.
         [[nodiscard]] CommandOutcome refusalOf(DWORD error);
     }
 
@@ -96,7 +88,7 @@ namespace ClaFi
     // shell's own refusal rather than an exit code. The system shows no message of its own.
     CommandOutcome CommandRun::Impl::start(const std::wstring_view commandLine, std::error_code& error)
     {
-        const SplitLine line = splitLine(commandLine);
+        const CommandParts line = splitCommandLine(commandLine);
         if (line.program.empty())
             return CommandOutcome::NotFound;
         SHELLEXECUTEINFOW info{
@@ -132,30 +124,6 @@ namespace ClaFi
 
     namespace
     {
-        // **The program is the line's first word, as the system reads one**: the run inside the
-        // quotes where the line opens with a quote, else up to the first space. The parameters are
-        // what follows the spaces after it, passed on as written.
-        SplitLine splitLine(const std::wstring_view commandLine)
-        {
-            constexpr std::wstring_view k_spaces{ L" \t" };
-            const std::size_t start = commandLine.find_first_not_of(k_spaces);
-            if (start == std::wstring_view::npos)
-                return {};
-            const bool quoted = commandLine[start] == L'"';
-            const std::size_t first = quoted ? start + 1 : start;
-            const std::size_t last = std::min(
-                quoted ? commandLine.find(L'"', first) : commandLine.find_first_of(k_spaces, first),
-                commandLine.size()
-            );
-            const std::size_t past = quoted ? std::min(last + 1, commandLine.size()) : last;
-            const std::size_t parameters = commandLine.find_first_not_of(k_spaces, past);
-            SplitLine result{};
-            result.program = std::wstring{ commandLine.substr(first, last - first) };
-            if (parameters != std::wstring_view::npos)
-                result.parameters = std::wstring{ commandLine.substr(parameters) };
-            return result;
-        }
-
         // A name the shell cannot find is NotFound. Every other refusal is about a program it
         // found - a file nothing opens, an elevation declined - which is NotRunnable.
         CommandOutcome refusalOf(const DWORD error)

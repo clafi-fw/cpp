@@ -739,6 +739,25 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             and start keyboard navigation there. For a control that supplies its own selection state,
             call <code>menu.openOn(control)</code>. Both scroll the choice into view when the menu opens.</p>
 
+            <p>For a menu that shows a check beside the active choice, call
+            <code>menu.markCurrent(line, MenuSelection::FocusedIndicator)</code>. The indicator stays
+            visible and the row takes focus when the menu opens. The default,
+            <code>MenuSelection::Surface</code>, highlights the row's surface.</p>
+
+            <p><code>Menu::executeContext(owner, event, items, adjust, options)</code> lets
+            <code>adjust</code> edit the actions or cancel the menu by stopping the adjustment event.
+            Only actions left in the list can appear on the command bar. The default
+            <code>ContextMenuOptions</code> skips an empty list and lets the original event continue.
+            Choose <code>EmptyContextMenu::Open</code> to open an empty menu.
+            <code>ContextPropagation::StopOnMenu</code> stops the original event when a menu opens.
+            <code>StopAlways</code> stops it even if adjustment cancels the menu.</p>
+
+            <p>To find the row under a pointer, call <code>container.findAncestor(hit, matches)</code>.
+            The search tests the hit control first and stops before the container. A hit outside
+            the container gives <code>nullptr</code>. Use <code>control.visibleInTree()</code> to
+            check the control and its parents. Pass an ancestor to exclude it and its parents.
+            Focus also requires a visible form.</p>
+
             <h3 id="taking-key">Taking a Key</h3>
             <p><strong>A control takes a key in <code>nestedKeyDown</code></strong> by setting
             <code>event.handled</code>, which ends the walk before the shortcuts and the navigator receive the

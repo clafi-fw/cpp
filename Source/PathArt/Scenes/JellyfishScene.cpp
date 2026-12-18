@@ -574,7 +574,7 @@ namespace ClaFi::PathArt
             } };
             PixelPath portholes;
             for (const FloatPoint center : k_portholes)
-                addEllipse(portholes, center, 4.6f, 4.6f);
+                portholes.addCubicEllipse(center, 4.6f, 4.6f);
             constexpr std::array<FloatPoint, 5> k_hazeOffsets{ { {}, { -1.5f, -0.5f },
                 { 1.5f, 0.5f }, { -0.5f, 1.5f }, { 0.5f, -1.5f } } };
             for (const FloatPoint offset : k_hazeOffsets)
@@ -947,7 +947,7 @@ namespace ClaFi::PathArt
                 const float x = (i + pseudoRandom(i, bed.seed + 8)) * spacing;
                 const float reach = (2 + 8 * bed.parallax) * (0.35f + pseudoRandom(i, bed.seed + 9));
                 const float y = reefFloor(bed, x, height) + 2 + reach * 0.37f;
-                addEllipse(pebbles.next(), { x, y }, reach, reach * 0.27f);
+                pebbles.next().addCubicEllipse({ x, y }, reach, reach * 0.27f);
             }
             pebbles.draw();
         }
@@ -1067,7 +1067,7 @@ namespace ClaFi::PathArt
                     else
                     {
                         const float radiusY = radius * (0.74f + 0.18f * std::sin(k_2Pi * age));
-                        addEllipse(grains.next(), center, radius, radiusY);
+                        grains.next().addCubicEllipse(center, radius, radiusY);
                     }
                 });
             grains.draw();

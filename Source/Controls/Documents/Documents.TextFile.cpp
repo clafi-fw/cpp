@@ -12,8 +12,6 @@ namespace ClaFi::Documents
 
     namespace
     {
-        constexpr std::string_view k_utf8Bom = "\xEF\xBB\xBF";
-
         [[nodiscard]] std::wstring fromWindows1251(const std::string_view bytes)
         {
             // Bytes 80-BF in code-page order. C0-FF run from Cyrillic capital A to small Ya.
@@ -40,21 +38,6 @@ namespace ClaFi::Documents
                 }
             }
             return text;
-        }
-
-        [[nodiscard]] std::wstring withoutCarriageReturns(const std::wstring_view text)
-        {
-            std::wstring result{};
-            result.reserve(text.size());
-            for (std::size_t i = 0ull; i != text.size(); ++i)
-            {
-                const bool foldedEnd = text[i] == L'\r'
-                    && i + 1ull != text.size()
-                    && text[i + 1ull] == L'\n';
-                if (!foldedEnd)
-                    result.push_back(text[i]);
-            }
-            return result;
         }
 
         [[nodiscard]] std::wstring withCarriageReturns(const std::wstring_view text)
@@ -86,11 +69,9 @@ namespace ClaFi::Documents
         error = readFileBytes(path, bytes);
         if (error)
             return std::nullopt;
-        const std::string_view body{ bytes };
-        if (body.starts_with(k_utf8Bom))
-        {
-            return withoutCarriageReturns(fromUtf8(body.substr(k_utf8Bom.size())));
-        }
+        const auto [body, marked] = utf8Bytes(bytes);
+        if (marked)
+            return normalizedLineEnds<wchar_t>(fromUtf8(body));
         bool valid{};
         std::wstring text = fromUtf8(body, valid);
         if (fallback != TextFileFallback::None && !valid)
@@ -103,12 +84,12 @@ namespace ClaFi::Documents
                 {
                     return std::nullopt;
                 }
-                return withoutCarriageReturns(*decoded);
+                return normalizedLineEnds<wchar_t>(*decoded);
             }
 #endif
             text = fromWindows1251(body);
         }
-        return withoutCarriageReturns(text);
+        return normalizedLineEnds<wchar_t>(text);
     }
 
     bool writeTextFile(const std::filesystem::path& path, const std::wstring_view text, const Utf8Bom bom)

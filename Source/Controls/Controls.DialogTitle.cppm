@@ -133,7 +133,7 @@ namespace ClaFi::Controls
 
     // MinimizeButton
 
-    void MinimizeButton::drawIcon(DrawIconEvent& event)
+    export void drawMinimizeMark(DrawIconEvent& event)
     {
         float centerY = event.iconRect().centerY();
         event.canvas().drawLine(
@@ -144,6 +144,11 @@ namespace ClaFi::Controls
             );
     }
 
+    void MinimizeButton::drawIcon(DrawIconEvent& event)
+    {
+        drawMinimizeMark(event);
+    }
+
     void MinimizeButton::click(ClickEvent& event)
     {
         event.form.minimize();
@@ -151,13 +156,13 @@ namespace ClaFi::Controls
 
     // MaximizeButton
 
-    void MaximizeButton::drawIcon(DrawIconEvent& event)
+    export void drawMaximizeMark(DrawIconEvent& event, const bool maximized)
     {
         FloatRect rect = event.iconRect();
         float strokeWidth = event.scale(1.0f);
         float radius = event.scale(2.0f);
         Color strokeColor = event.textRgb(InkGrade::Strongest);
-        if (form().isMaximized())
+        if (maximized)
         {
             float shift = event.scale(1.0f);
             radius -= shift / 2.0f;
@@ -176,6 +181,11 @@ namespace ClaFi::Controls
             event.canvas().fillRoundedRectangle(rect, radius, radius, bgColor);
         }
         event.canvas().drawRoundedRectangle(rect, radius, radius, strokeColor, strokeWidth);
+    }
+
+    void MaximizeButton::drawIcon(DrawIconEvent& event)
+    {
+        drawMaximizeMark(event, form().isMaximized());
     }
 
     void MaximizeButton::click(ClickEvent& event)

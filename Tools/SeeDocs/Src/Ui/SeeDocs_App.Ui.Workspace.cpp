@@ -90,11 +90,8 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] std::filesystem::path cleanFolder(const std::filesystem::path& folder)
         {
             std::error_code error;
-            std::filesystem::path result =
-                std::filesystem::absolute(folder, error).lexically_normal();
-            if (!result.has_filename())
-                result = result.parent_path();
-            return result;
+        std::filesystem::path result = normalizedFolder(folder, error);
+        return error ? std::filesystem::path{} : result;
         }
 
         // Why the project cannot read the folder as a source, the one it replaces aside; empty

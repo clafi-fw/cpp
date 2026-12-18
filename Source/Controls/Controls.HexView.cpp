@@ -284,21 +284,9 @@ namespace ClaFi::Controls
             &StdActions::selectAll,
         };
 
-        // The second refusal, and a narrower one: this menu is the standard edit menu for a view
-        // that cannot be edited, and a handler here adjusts it rather than replacing it. Each
-        // action answers for its own state, so a command the view cannot run right now arrives
-        // disabled without anything here sorting them.
-        AdjustContextPopupEvent adjustEvent{ *this, event.form, items, event.mousePos };
-        adjustContextPopup(adjustEvent);
-        if (adjustEvent.propagationStopped())
-            return;
-
-        // **No command strip.** The strip across the top of a menu compresses a long edit menu into
-        // icons, and two commands have nothing to compress - see TextBox::nestedContextPopup, which
-        // has seven.
-        Menu menu{ *this };
-        menu.addActions(items);
-        menu.execute();
+        Menu::executeContext(*this, event, items, [this](AdjustContextPopupEvent& request) {
+            adjustContextPopup(request);
+        }, { .whenEmpty = EmptyContextMenu::Open });
     }
 
     void HexView::nestedKeyDown(KeyDownEvent& event)

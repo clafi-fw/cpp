@@ -327,13 +327,11 @@ namespace ClaFi
     // outside is its own content, as a page's stack is.
     Control& FocusNavigator::pagedContent(Control& container, Control& item) const
     {
-        for (Control* content = &item; content != &container; content = content->parent())
-        {
-            if (content->isScrolledByParent(ScrollAxis::Vertical)
-                || content->isScrolledByParent(ScrollAxis::Horizontal))
-                return *content;
-        }
-        return container;
+        Control* content = container.findAncestor(&item, [](const Control& part) {
+            return part.isScrolledByParent(ScrollAxis::Vertical)
+                || part.isScrolledByParent(ScrollAxis::Horizontal);
+        });
+        return content ? *content : container;
     }
 
     std::optional<NavigationDirection> FocusNavigator::pageDirection(Control& content,

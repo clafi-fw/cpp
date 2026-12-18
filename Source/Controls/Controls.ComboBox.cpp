@@ -114,30 +114,6 @@ namespace ClaFi::Controls
         return &items();
     }
 
-    void ComboBox::nestedKeyDown(KeyDownEvent& event)
-    {
-        // Return edits an editable combo box wherever its list is - on its strip, or behind F4 and
-        // Alt+Down when the face drops it.
-        if (event.key == Keys::Return && m_editorMode == EditorMode::Editable && openEditor())
-        {
-            event.handled = true;
-            return;
-        }
-        ComboBoxBaseClass::nestedKeyDown(event);
-    }
-
-    void ComboBox::charPress(CharPressEvent& event)
-    {
-        // A space presses the face, and a character nobody can see starts no value.
-        const wchar_t character = event.character();
-        const bool startsValue = m_editorMode == EditorMode::Editable
-            && character != L' '
-            && std::iswprint(character);
-        if (startsValue && openEditor({ &character, 1 }))
-            return;
-        ComboBoxBaseClass::charPress(event);
-    }
-
     void ComboBox::itemFaceText(const TextItem& item, Text& text, const EventPhase phase) const
     {
         adjustItemText(item, text, phase);
@@ -313,7 +289,6 @@ namespace ClaFi::Controls
             m_box.showRefusal();
             return;
         }
-        m_box.selectAll();
-        m_box.replaceSelectedText(value);
+        m_box.replaceAllText(value);
     }
 }

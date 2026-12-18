@@ -7,7 +7,6 @@ import ClaFi.Controls.Stack;
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
-import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Props;
@@ -63,29 +62,5 @@ namespace Themes_App
         Panel::adjustPaint(event);
         standOnBareColor(event);
         event.setWindowFocusedFactor(m_windowFocusedFactor);
-    }
-
-    void DialogMockup::drawMinimizeMark(DrawIconEvent& event)
-    {
-        const FloatRect& iconRect = event.iconRect();
-        const float centerY = iconRect.centerY();
-        event.canvas().drawLine(
-            { iconRect.left, centerY },
-            { iconRect.right, centerY },
-            event.textRgb(InkGrade::Strongest),
-            event.scaleF(1.0f)
-        );
-    }
-
-    void DialogMockup::drawMaximizeMark(DrawIconEvent& event)
-    {
-        const float radius = event.scale(2.0f);
-        event.canvas().drawRoundedRectangle(
-            event.iconRect(),
-            radius,
-            radius,
-            event.textRgb(InkGrade::Strongest),
-            event.scale(1.0f)
-        );
     }
 }

@@ -12,6 +12,14 @@ namespace ClaFi
         [[nodiscard]] bool operator==(const UrlParameter&) const = default;
     };
 
+    // Which characters to escape within one path segment.
+    export enum class SegmentEncoding
+    {
+        Utf8,
+        Utf8EscapeDots,
+        SeparatorsOnly
+    };
+
     // A URL reference with decoded path, query parameters and fragment. See UI-Types
     export class Url
     {
@@ -26,6 +34,12 @@ namespace ClaFi
             std::wstring_view fragment = {}, const QueryParameters& query = {},
             std::optional<std::wstring_view> authority = {});
         [[nodiscard]] static std::wstring_view schemeOf(std::wstring_view spelling);
+        [[nodiscard]] static std::wstring encodeSegment(std::wstring_view text,
+            SegmentEncoding encoding = SegmentEncoding::Utf8);
+        [[nodiscard]] static std::optional<std::wstring> decodeSegment(std::wstring_view spelling,
+            SegmentEncoding encoding = SegmentEncoding::Utf8);
+        // Keep unescaped bytes and incomplete escapes as written.
+        [[nodiscard]] static std::string decodePathBytes(std::string_view spelling);
         [[nodiscard]] const std::wstring& scheme() const { return m_scheme; }
         [[nodiscard]] const std::optional<std::wstring>& authority() const { return m_authority; }
         [[nodiscard]] const std::wstring& path() const { return m_path; }

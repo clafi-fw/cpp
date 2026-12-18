@@ -57,9 +57,7 @@ namespace Themes_App
         bool wordStart = true;
         for (const wchar_t character : name)
         {
-            if ((character >= L'a' && character <= L'z')
-                || (character >= L'A' && character <= L'Z')
-                || (character >= L'0' && character <= L'9'))
+            if (asciiLetter(character) || asciiDigit(character))
             {
                 if (wordStart)
                 {

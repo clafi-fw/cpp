@@ -53,7 +53,7 @@ namespace ClaFi::PathArt::HighWire
             railing.moveTo(width * fraction, -17);
             railing.lineTo(width * fraction, 0);
         }
-        addEllipse(railing, { width * .5f, -8.5f }, std::min(width * .14f, 4.5f), 8.5f);
+        railing.addCubicEllipse({ width * .5f, -8.5f }, std::min(width * .14f, 4.5f), 8.5f);
         strokeShape(balcony, railing, SolidColor{ iron }, 1.6f);
     }
 

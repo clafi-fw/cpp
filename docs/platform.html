@@ -536,6 +536,11 @@
             and keeps its return position within the work area. A minimized window stays minimized until
             restored, when ClaFi checks its bounds.</p>
 
+            <p>To draw the window buttons in a preview, import <code>ClaFi.Controls.DialogTitle</code>.
+            Call <code>drawMinimizeMark(event)</code> and <code>drawMaximizeMark(event, maximized)</code>
+            in the icon handlers. A maximized window shows the restore mark. The caller handles
+            the window commands.</p>
+
             <p id="kwin-window-restore"><strong>On Wayland, KWin can reopen a window almost entirely
             off-screen.</strong> When ClaFi requests session restoration, KWin chooses the position.
             KWin 6.7.5 can restore the exact position of a window closed with only a strip visible,
@@ -1235,6 +1240,20 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             <code>Offer::readError()</code> immediately after reading a format. An empty or unsupported
             format can have a clear error code. Use <code>errorDescription(code)</code> to display a
             native message with its category and number.</p>
+
+            <p>For a caught <code>std::system_error</code>, pass the exception to
+            <code>errorDescription</code> to keep the operation named in <code>what()</code>
+            along with the error category and number.</p>
+
+            <p><code>splitCommandLine(text)</code> reads a program name between double quotes or up
+            to the first space or tab. It skips spaces and tabs before each part. The returned
+            <code>CommandParts</code> holds the unquoted name in <code>program</code> and the
+            remaining text in <code>parameters</code>, including any spacing between arguments.
+            An opening quote without a closing quote extends the name to the end of the line.</p>
+
+            <p>On Linux, <code>Url::decodePathBytes</code> decodes percent escapes in the path part
+            of a file URI. It preserves arbitrary filename bytes and leaves malformed escapes
+            in place. Check the authority and path requirements of the receiving protocol separately.</p>
             <div class="warning"><strong>An animation left running after its control is destroyed is the failure
             this order prevents.</strong> The controller ticks through a callback that captures the control; a
             control destroyed without stopping its animations leaves that callback to run on the next tick. Every

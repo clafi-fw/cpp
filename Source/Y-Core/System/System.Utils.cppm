@@ -144,7 +144,130 @@ namespace ClaFi
     //}
 
 
+    export template<typename Char>
+    [[nodiscard]] constexpr Char lowerAscii(const Char value)
+    {
+        return value >= 'A' && value <= 'Z' ? static_cast<Char>(value + ('a' - 'A')) : value;
+    }
+
+    export template<typename Char>
+    [[nodiscard]] constexpr bool asciiLetter(const Char value)
+    {
+        const Char lower = lowerAscii(value);
+        return lower >= 'a' && lower <= 'z';
+    }
+
+    export template<typename Char>
+    [[nodiscard]] constexpr bool asciiDigit(const Char value)
+    {
+        return value >= '0' && value <= '9';
+    }
+
+    export template<typename Char>
+    [[nodiscard]] constexpr int hexDigit(const Char value)
+    {
+        if (asciiDigit(value))
+            return value - '0';
+        const Char lower = lowerAscii(value);
+        return lower >= 'a' && lower <= 'f' ? lower - 'a' + 10 : -1;
+    }
+
+    export [[nodiscard]] bool equalAsciiFolded(std::string_view left, std::string_view right);
+    export [[nodiscard]] bool equalAsciiFolded(std::wstring_view left, std::wstring_view right);
+    export [[nodiscard]] std::wstring lowered(std::wstring_view text);
+
+    export struct CommandParts
+    {
+        std::wstring program;
+        std::wstring parameters;
+    };
+
+    export [[nodiscard]] CommandParts splitCommandLine(std::wstring_view commandLine);
+    // On failure the result is the last path examined and error describes that path.
+    export [[nodiscard]] std::filesystem::path nearestDirectory(std::filesystem::path path,
+        std::error_code& error);
+    export [[nodiscard]] std::filesystem::path normalizedFolder(const std::filesystem::path& path,
+        std::error_code& error);
+    export [[nodiscard]] std::wstring errorDescription(const std::system_error& failure);
     export [[nodiscard]] std::wstring errorDescription(const std::error_code&);
+    export constexpr std::string_view k_utf8Bom = "\xEF\xBB\xBF";
+
+    export struct Utf8Bytes
+    {
+        std::string_view body;
+        bool hasBom;
+    };
+
+    export [[nodiscard]] constexpr Utf8Bytes utf8Bytes(const std::string_view bytes)
+    {
+        const bool marked = bytes.starts_with(k_utf8Bom);
+        return { marked ? bytes.substr(k_utf8Bom.size()) : bytes, marked };
+    }
+
+    // Whether to visit the empty line after a final separator or in an empty input.
+    export enum class FinalEmptyLine { Keep, Omit };
+
+    // Whether a carriage return before a line feed belongs to the separator.
+    export enum class LineBreaks { CrLfOrLf, LfOnly };
+
+    export template<typename Char>
+    struct LineViews
+    {
+        std::basic_string_view<Char> text;
+        std::basic_string_view<Char> separator;
+    };
+
+    // Advance the input view past one line and its separator.
+    export template<typename Char>
+    [[nodiscard]] LineViews<Char> takeLine(std::basic_string_view<Char>& input,
+        const LineBreaks breaks = LineBreaks::CrLfOrLf)
+    {
+        const std::size_t end = input.find('\n');
+        if (end == input.npos)
+        {
+            const auto line = input;
+            input.remove_prefix(input.size());
+            return { line, {} };
+        }
+        const bool crlf = breaks == LineBreaks::CrLfOrLf && end && input[end - 1] == '\r';
+        const std::size_t length = crlf ? end - 1 : end;
+        const LineViews<Char> line{ input.substr(0, length), input.substr(length, end + 1 - length) };
+        input.remove_prefix(end + 1);
+        return line;
+    }
+
+    // The visitor receives the line and its separator as views into the input.
+    export template<typename Char, typename Visitor>
+    void forEachLine(std::basic_string_view<Char> text, Visitor&& visit,
+        const FinalEmptyLine last = FinalEmptyLine::Keep,
+        const LineBreaks breaks = LineBreaks::CrLfOrLf)
+    {
+        while (!text.empty() || last == FinalEmptyLine::Keep)
+        {
+            const auto line = takeLine(text, breaks);
+            visit(line.text, line.separator);
+            if (line.separator.empty())
+                break;
+        }
+    }
+
+    export [[nodiscard]] std::vector<std::wstring> splitLines(std::wstring_view text,
+        LineBreaks breaks = LineBreaks::CrLfOrLf);
+
+    export template<typename Char>
+    [[nodiscard]] std::basic_string<Char> normalizedLineEnds(
+        const std::basic_string_view<Char> text)
+    {
+        std::basic_string<Char> result;
+        result.reserve(text.size());
+        forEachLine(text, [&](const auto line, const auto separator) {
+            result += line;
+            if (!separator.empty())
+                result += '\n';
+        });
+        return result;
+    }
+
     export [[nodiscard]] std::error_code readFileBytes(const std::filesystem::path&, std::string&);
     export void writeFileBytesOrThrow(const std::filesystem::path&, std::string_view, std::ios::openmode);
     export [[nodiscard]] std::error_code writeFileBytes(const std::filesystem::path&,
@@ -165,6 +288,63 @@ namespace ClaFi
     export void writeString(std::wostream& stream, wchar_t value);
     export void writeIndent(std::wostream& stream, wchar_t indentChar, std::size_t level);
     export void setFlag(FlagByte& flags, const FlagByte flag, const bool value);
+
+    // The signs, decimal marks and leading whitespace a complete number accepts.
+    export enum class NumberFormat
+    {
+        Plain,          // decimal point, no leading plus or whitespace
+        PointOrComma,   // either decimal mark and an optional leading plus
+        CLocale         // leading whitespace and sign, current C decimal mark
+    };
+
+    export template<typename T>
+    requires (std::integral<T> || std::floating_point<T>) && (!std::same_as<T, bool>)
+    [[nodiscard]] std::optional<T> parseNumber(std::wstring_view text,
+        const NumberFormat format = NumberFormat::Plain)
+    {
+        if (format == NumberFormat::CLocale)
+        {
+            while (!text.empty() && std::iswspace(text.front()))
+                text.remove_prefix(1);
+            if constexpr (std::floating_point<T>)
+            {
+                const std::wstring copy{ text };
+                wchar_t* end = nullptr;
+                T value;
+                if constexpr (std::same_as<T, float>)
+                    value = std::wcstof(copy.c_str(), &end);
+                else if constexpr (std::same_as<T, double>)
+                    value = std::wcstod(copy.c_str(), &end);
+                else
+                    value = std::wcstold(copy.c_str(), &end);
+                if (end == copy.data() || end != copy.data() + copy.size())
+                    return std::nullopt;
+                return value;
+            }
+        }
+        if (format != NumberFormat::Plain && text.starts_with(L'+'))
+        {
+            text.remove_prefix(1);
+            if (text.starts_with(L'-'))
+                return std::nullopt;
+        }
+        std::string bytes;
+        bytes.reserve(text.size());
+        for (const wchar_t ch : text)
+        {
+            if (static_cast<unsigned>(ch) > 127)
+                return std::nullopt;
+            const bool comma = format == NumberFormat::PointOrComma && ch == L',';
+            bytes += comma ? '.' : static_cast<char>(ch);
+        }
+        T value{};
+        const char* end = bytes.data() + bytes.size();
+        const auto result = std::from_chars(bytes.data(), end, value);
+        if (result.ec != std::errc{} || result.ptr != end)
+            return std::nullopt;
+        return value;
+    }
+
     export bool tryStrToFloat(std::wstring_view str, float& result);
     export std::wstring floatToStr(float val);
     export void trimLeft(std::wstring& s);

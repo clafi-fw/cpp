@@ -56,7 +56,7 @@ namespace ClaFi::PathArt
                 wheel.lineTo(onCircle(rootRadius, toothAngle + 0.08f * pitch));
             }
             wheel.close();
-            addEllipse(wheel, center, rootRadius * 0.84f, rootRadius * 0.84f);
+            wheel.addCubicEllipse(center, rootRadius * 0.84f, rootRadius * 0.84f);
             const FloatPoint corner = { radius, radius };
             const LinearGradient steel = LinearGradient::Simple(center - corner, center + corner,
                 EscapementColors::SteelLight, EscapementColors::SteelShade);

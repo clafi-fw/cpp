@@ -225,8 +225,10 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect&) const override;
         // The items, listed under the editor as their names are typed.
         [[nodiscard]] const TextItems* editorSuggestions() const override;
-        void nestedKeyDown(KeyDownEvent&) override;
-        void charPress(CharPressEvent&) override;
+        [[nodiscard]] EditorActivation editorActivation() const override
+        {
+            return EditorActivation::Value;
+        }
     private:
         template <typename... Args>
         ComboBox(const CreateParams&, TextItems* ownItems, TextItems* sharedItems, Args&&...);

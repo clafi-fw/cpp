@@ -33,13 +33,46 @@ namespace ClaFi::Controls
         item.scrollIntoViewOnAlign();
     }
 
-    void Menu::markCurrent(MenuItem& item)
+    void Menu::markCurrent(MenuItem& item, const MenuSelection selection)
     {
-        item.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
-        item.onGetState([](GetStateEvent& event) {
+        const bool indicator = selection == MenuSelection::FocusedIndicator;
+        if (indicator)
+            item.setIndicatorVisibility(IndicatorVisibility::Always);
+        else
+            item.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
+        item.onGetState([indicator](GetStateEvent& event) {
             event.state.selected = true;
+            if (indicator)
+                event.stopPropagation();
         });
-        openOn(item);
+        if (indicator)
+            focusOnShow(item);
+        else
+            openOn(item);
+    }
+
+    void Menu::executeContext(Control& owner, ContextPopupEvent& event, ActionList& items,
+        const std::function<void(AdjustContextPopupEvent&)>& adjust,
+        const ContextMenuOptions& options)
+    {
+        AdjustContextPopupEvent request{ owner, event.form, items, event.mousePos };
+        adjust(request);
+        if (options.propagation == ContextPropagation::StopAlways)
+            event.stopPropagation();
+        if (request.propagationStopped())
+            return;
+        if (items.empty() && options.whenEmpty == EmptyContextMenu::Skip)
+            return;
+        if (options.propagation == ContextPropagation::StopOnMenu)
+            event.stopPropagation();
+        Menu menu{ owner };
+        for (Action* command : options.commandBar)
+        {
+            if (command && std::ranges::find(items, command) != items.end())
+                menu.addToCommandBar(*command);
+        }
+        menu.addActions(items);
+        menu.execute();
     }
 
     void Menu::openGroup(MenuGroupItem& group)

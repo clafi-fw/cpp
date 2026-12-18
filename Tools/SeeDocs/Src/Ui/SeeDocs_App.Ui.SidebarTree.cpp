@@ -735,20 +735,30 @@ namespace SeeDocs_App::Ui
     // most holds the control.
     std::optional<SidebarTree::MenuRow> SidebarTree::menuRowOf(const Control& control) const
     {
+        std::optional<MenuRow> result;
+        const auto* row = findAncestor(&control, [&](const Control& part) {
+            result = registeredRow(part);
+            return result.has_value();
+        });
+        return row ? result : std::nullopt;
+    }
+
+    std::optional<SidebarTree::MenuRow> SidebarTree::registeredRow(const Control& control) const
+    {
         for (const std::unique_ptr<ProjectRows>& rows : m_projects)
         {
-            if (rows->node->header().containsNested(control))
+            if (&rows->node->header() == &control)
                 return MenuRow{ .rows = rows.get(), .kind = RowKind::Home };
             for (std::size_t i = 0; i != rows->items.size(); ++i)
             {
                 const ItemRows& item = rows->items[i];
                 const Control* row = rowOf(item);
-                if (row && row->containsNested(control))
+                if (row == &control)
                     return MenuRow{ .rows = rows.get(), .kind = RowKind::Item, .item = i };
                 for (std::size_t j = 0; j != item.made.size(); ++j)
                 {
                     const MadeRow& made = item.made[j];
-                    if ((made.item || made.node) && rowOf(made).containsNested(control))
+                    if ((made.item || made.node) && &rowOf(made) == &control)
                     {
                         return MenuRow{
                             .rows = rows.get(),

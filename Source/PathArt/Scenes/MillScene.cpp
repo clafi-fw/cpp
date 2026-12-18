@@ -1576,7 +1576,7 @@ namespace ClaFi::PathArt
                         const float depth = (y - groundY) / (frame.height - groundY);
                         const float radius = (0.4f + 2.4f * depth) * frame.unit;
                         if (const std::optional<FloatPoint> center = placeFlower({ x, y }, radius))
-                            addEllipse(specks.next(), *center, radius, radius * 0.5f);
+                            specks.next().addCubicEllipse(*center, radius, radius * 0.5f);
                     }
                     specks.draw();
                 }
@@ -1920,13 +1920,13 @@ namespace ClaFi::PathArt
             for (const float side : { -1.0f, 1.0f })
             {
                 PixelPath shape;
-                addEllipse(shape, {}, 4.5f * open + 0.5f, 4.0f);
+                shape.addCubicEllipse({}, 4.5f * open + 0.5f, 4.0f);
                 const Matrix3x2 upper = Matrix3x2::Translation(side * 4.0f * open, -3.0f)
                     * Matrix3x2::Rotation(side * 0.4f);
                 fillShape(butterfly, shape, wing, upper);
                 strokeShape(butterfly, shape, edge, 0.8f, StrokeCap::Round, upper);
                 shape.clear();
-                addEllipse(shape, {}, 3.0f * open + 0.4f, 2.6f);
+                shape.addCubicEllipse({}, 3.0f * open + 0.4f, 2.6f);
                 const Matrix3x2 lower = Matrix3x2::Translation(side * 3.0f * open, 2.0f)
                     * Matrix3x2::Rotation(-side * 0.4f);
                 fillShape(butterfly, shape, wing, lower);
@@ -2067,7 +2067,7 @@ namespace ClaFi::PathArt
                 {
                     const float angle = static_cast<float>(p) / 6.0f * k_2Pi
                         + static_cast<float>(i);
-                    addEllipse(petalRing, { x + sway + std::cos(angle) * 4.5f * unit,
+                    petalRing.addCubicEllipse({ x + sway + std::cos(angle) * 4.5f * unit,
                         y + std::sin(angle) * 3.0f * unit }, 3.0f * unit, 2.2f * unit);
                 }
                 const Color petal = petals[static_cast<std::size_t>(flower.petal)];
@@ -2112,10 +2112,10 @@ namespace ClaFi::PathArt
             const Matrix3x2 headPlace = Matrix3x2::Translation(headMiddle)
                 * Matrix3x2::Rotation(lean / tall);
             PixelPath headShape;
-            addEllipse(headShape, {}, 4.6f * scale, 13.0f * scale);
+            headShape.addCubicEllipse({}, 4.6f * scale, 13.0f * scale);
             fillShape(frame, headShape, SolidColor{ head }, headPlace);
             PixelPath headShine;
-            addEllipse(headShine, { 1.6f * scale, -2.0f * scale }, 1.6f * scale, 9.0f * scale);
+            headShine.addCubicEllipse({ 1.6f * scale, -2.0f * scale }, 1.6f * scale, 9.0f * scale);
             fillShape(frame, headShine, SolidColor{ headLight }, headPlace);
         }
 

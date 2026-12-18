@@ -433,7 +433,7 @@ namespace ClaFi::PathArt
                 { 0.78f, metal }, { 1, 0xFF48362C }
             } };
             PixelPath knob;
-            addEllipse(knob, { 0, -5 }, 9, 6);
+            knob.addCubicEllipse({ 0, -5 }, 9, 6);
             fillShape(crown, knob, knurl);
             for (int i = -3; i <= 3; ++i)
             {
@@ -450,13 +450,13 @@ namespace ClaFi::PathArt
             fillOval(frame, { -6, 2 }, 64, 43, SolidColor{ 0x92503229 });
             drawCrown(frame, { 61, -3 }, 1.5f, 1.2f, 0xFFE58948);
             PixelPath lid;
-            addEllipse(lid, {}, 62, 42);
+            lid.addCubicEllipse({}, 62, 42);
             fillShape(frame, lid, LinearGradient{ { -28, -42 }, { 22, 43 }, {
                 { 0, 0xFF5F2D23 }, { 0.19f, 0xFFE08449 }, { 0.37f, 0xFFFFBF64 },
                 { 0.62f, 0xFFB84C32 }, { 0.9f, 0xFF813D2A }, { 1, 0xFFF3A057 }
             } });
             PixelPath enamel;
-            addEllipse(enamel, { 0, -2 }, 57, 37);
+            enamel.addCubicEllipse({ 0, -2 }, 57, 37);
             fillShape(frame, enamel, RadialGradient{ { -16, -17 }, {}, 79, 63, {
                 { 0, 0xFFF39D51 }, { 0.50f, 0xFFE8793E }, { 0.86f, 0xFFBE492E },
                 { 1, 0xFF863529 }
@@ -701,7 +701,7 @@ namespace ClaFi::PathArt
             PixelPath path;
             for (const AntEllipse& ellipse : ellipses)
             {
-                addEllipse(path, ellipse.center, ellipse.radiusX, ellipse.radiusY);
+                path.addCubicEllipse(ellipse.center, ellipse.radiusX, ellipse.radiusY);
             }
             fillShape(frame, path, SolidColor{ color });
         }

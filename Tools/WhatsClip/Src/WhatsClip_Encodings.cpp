@@ -10,7 +10,6 @@ namespace ClaFi::Tools::WhatsClip
         using Bom = std::span<const unsigned char>;
 
         constexpr char32_t k_replacement = 0xFFFD;
-        constexpr auto k_utf8Bom = std::to_array<unsigned char>({ 0xEF, 0xBB, 0xBF });
         constexpr auto k_utf16LeBom = std::to_array<unsigned char>({ 0xFF, 0xFE });
 
         [[nodiscard]] unsigned char byteAt(const std::string_view bytes, const std::size_t index)
@@ -107,7 +106,7 @@ namespace ClaFi::Tools::WhatsClip
 
         bool utf8(std::wstring_view, const std::string_view bytes)
         {
-            return startsWith(bytes, k_utf8Bom) || isValidUtf8(bytes);
+            return utf8Bytes(bytes).hasBom || isValidUtf8(bytes);
         }
 
         bool anyBytes(std::wstring_view, std::string_view)
@@ -150,7 +149,7 @@ namespace ClaFi::Tools::WhatsClip
             DecodedText result{};
             result.text.reserve(bytes.size());
             result.byteStarts.reserve(bytes.size() + 1);
-            std::size_t index = bomLength(bytes, k_utf8Bom);
+            std::size_t index = bytes.size() - utf8Bytes(bytes).body.size();
             while (index != bytes.size())
             {
                 const Utf8Character character = readUtf8Character(bytes.substr(index));

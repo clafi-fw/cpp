@@ -1387,9 +1387,9 @@ namespace ClaFi::Controls
         if (m_itemsOrder != ItemsOrder::Rearrangeable || event.hoveredControlLocked()
             || !event.pastThreshold())
             return;
-        Control* child = &event.control();
-        while (child && child->parent() != this)
-            child = child->parent();
+        Control* child = findAncestor(&event.control(), [this](const Control& part) {
+            return part.parent() == this;
+        });
         if (!child || (focusScope() == FocusScope::Yes && itemAt(&event.control()) != child))
             return;
         if (canMoveItem(*child))

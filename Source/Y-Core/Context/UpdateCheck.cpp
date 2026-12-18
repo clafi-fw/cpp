@@ -357,7 +357,7 @@ namespace ClaFi
                     ++part;
                     digitSeen = false;
                 }
-                else if (chr >= L'0' && chr <= L'9')
+                else if (asciiDigit(chr))
                 {
                     const std::uint32_t digit = static_cast<std::uint32_t>(chr - L'0');
                     if (parts[part] > (std::numeric_limits<std::uint32_t>::max() - digit) / 10u)

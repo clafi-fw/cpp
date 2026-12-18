@@ -220,19 +220,12 @@ namespace ClaFi::Controls
 
         const std::optional<std::size_t> line = lineAtGutterPoint(*event.mousePos, false);
         ActionList actions{ &m_expandAll, &m_collapseAll, &m_collapseOthers };
-        AdjustContextPopupEvent adjustEvent{ *this, event.form, actions, event.mousePos };
-        TextBox::adjustContextPopup(adjustEvent);
-        event.stopPropagation();
-        if (adjustEvent.propagationStopped() || actions.empty())
-        {
-            return;
-        }
-
-        m_gutterMenuLine = line;
-        Menu menu{ *this };
-        menu.addActions(actions);
-        menu.execute();
-        m_gutterMenuLine.reset();
+        std::optional<ScopedPushPop<std::optional<std::size_t>>> activeLine;
+        Menu::executeContext(*this, event, actions, [&](AdjustContextPopupEvent& request) {
+            TextBox::adjustContextPopup(request);
+            if (!request.propagationStopped() && !actions.empty())
+                activeLine.emplace(m_gutterMenuLine, line);
+        }, { .propagation = ContextPropagation::StopAlways });
     }
 
     FloatRect FoldingTextBox::scrollHotspot() const

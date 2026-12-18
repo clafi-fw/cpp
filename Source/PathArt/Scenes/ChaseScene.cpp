@@ -1752,7 +1752,7 @@ namespace ClaFi::PathArt
                     {
                         const float radius = size * (0.6f + 0.25f
                             * pseudoRandom(i * 7 + crown, 243.0f));
-                        addEllipse(farCrowns.next(), {
+                        farCrowns.next().addCubicEllipse({
                             x + (static_cast<float>(crown - 1) * 3.4f
                                 + 2.0f * pseudoRandom(i * 7 + crown, 244.0f)) * unit,
                             top - radius * 0.7f
@@ -2266,7 +2266,7 @@ namespace ClaFi::PathArt
                     groundY + (16.0f + 14.0f * pseudoRandom(i, 125.0f)) * unit
                 };
                 const float pebbleWidth = (2.5f + 2.0f * pseudoRandom(i, 126.0f)) * unit;
-                addEllipse(pebbles.next(), pebble, pebbleWidth, 1.8f * unit);
+                pebbles.next().addCubicEllipse(pebble, pebbleWidth, 1.8f * unit);
             }
         });
         pebbles.draw();
@@ -2302,7 +2302,7 @@ namespace ClaFi::PathArt
                 {
                     const float angle = k_2Pi * static_cast<float>(petal) / 5.0f;
                     const FloatPoint out = { std::cos(angle), std::sin(angle) };
-                    addEllipse(flowerPetals, flower + out * (3.0f * unit), petalRadius,
+                    flowerPetals.addCubicEllipse(flower + out * (3.0f * unit), petalRadius,
                         petalRadius);
                 }
             }
@@ -2313,7 +2313,7 @@ namespace ClaFi::PathArt
         forEachTile(frame, 1.0f, tilePeriod, journey, [&](float tileLeft, float tileWidth) {
             for (int i = 0; i != 3; ++i)
             {
-                addEllipse(hearts.next(), flowerAt(tileLeft, tileWidth, i), 1.8f * unit,
+                hearts.next().addCubicEllipse(flowerAt(tileLeft, tileWidth, i), 1.8f * unit,
                     1.8f * unit);
             }
         });
@@ -3334,7 +3334,7 @@ namespace ClaFi::PathArt
             }
             fillDisc(ball, {}, 3.0f, SolidColor{ chase.ballBase });
             PixelPath rim;
-            addEllipse(rim, {}, k_ballRadius, k_ballRadius);
+            rim.addCubicEllipse({}, k_ballRadius, k_ballRadius);
             strokeShape(ball, rim, SolidColor{ ChaseColors::BallEdge }, 1.0f);
             fillOval(onTrail, { -5.0f, -19.0f }, 4.0f, 2.5f, SolidColor{ ChaseColors::Shine },
                 -0.5f);
@@ -3738,8 +3738,8 @@ namespace ClaFi::PathArt
             drawTrunk(onVerge, {}, 11.0f, 20.0f, theme.timber, darkTimber(theme.timber));
             fillOval(onVerge, { 0.0f, -20.0f }, 11.0f, 3.2f, SolidColor{ chase.stumpTop });
             PixelPath rings;
-            addEllipse(rings, { 0.0f, -20.0f }, 7.5f, 2.1f);
-            addEllipse(rings, { 0.0f, -20.0f }, 4.0f, 1.1f);
+            rings.addCubicEllipse({ 0.0f, -20.0f }, 7.5f, 2.1f);
+            rings.addCubicEllipse({ 0.0f, -20.0f }, 4.0f, 1.1f);
             strokeShape(onVerge, rings, SolidColor{ chase.stumpRing }, 0.7f);
             fillDisc(onVerge, { 0.3f, -20.0f }, 0.8f, SolidColor{ chase.stumpRing });
             drawSegment(onVerge, { 8.0f, -21.0f }, { 10.5f, -28.0f },

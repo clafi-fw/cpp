@@ -249,28 +249,13 @@ namespace ClaFi::Controls
             &StdActions::selectAll,
         };
 
-        // The second refusal, and a narrower one: this menu is the standard edit menu, and a
-        // handler here adjusts it rather than replacing it. Each action answers for its own
-        // state, so an item the box cannot run right now arrives disabled without anything here
-        // sorting them.
-        AdjustContextPopupEvent adjustEvent{ *this, event.form, items, event.mousePos };
-        adjustContextPopup(adjustEvent);
-        if (adjustEvent.propagationStopped())
-            return;
-
-        Menu menu{ *this };
-        // The clipboard commands go up into the strip across the top, where an icon alone
-        // says what each of them does; everything else stays a line with its name on it.
-        // Each is taken only if the list still names it, so a handler that dropped one is
-        // not answered by the strip putting it back.
-        for (Action* command : { &StdActions::cut, &StdActions::copy, &StdActions::paste, &StdActions::selectAll, &StdActions::del })
-        {
-            if (std::ranges::find(items, command) != items.end())
-                menu.addToCommandBar(*command);
-        }
-        // The list is handed over whole. Menu::add leaves out whatever the strip shows.
-        menu.addActions(items);
-        menu.execute();
+        Menu::executeContext(*this, event, items, [this](AdjustContextPopupEvent& request) {
+            adjustContextPopup(request);
+        }, {
+            .whenEmpty = EmptyContextMenu::Open,
+            .commandBar = { &StdActions::cut, &StdActions::copy, &StdActions::paste,
+                &StdActions::selectAll, &StdActions::del }
+        });
     }
 
     void TextBox::editModeKeyDown(KeyDownEvent& event)

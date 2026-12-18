@@ -47,10 +47,10 @@ namespace ClaFi::PathArt::HighWire
             case ShopKind::Records:
             {
                 fillDisc(sign, {}, 7.4f, enamel);
-                addEllipse(tube, {}, 5.6f, 5.6f);
+                tube.addCubicEllipse({}, 5.6f, 5.6f);
                 tube.moveTo(-3.9f, -.5f);
                 tube.quadTo({ -3.5f, -3.0f }, { -1.4f, -3.6f });
-                addEllipse(accent, {}, 1.5f, 1.5f);
+                accent.addCubicEllipse({}, 1.5f, 1.5f);
                 break;
             }
             case ShopKind::IceCream:
@@ -71,7 +71,7 @@ namespace ClaFi::PathArt::HighWire
                 fillRoundedBox(sign, { -9, -4.7f, 9, 4.7f }, 3.5f, enamel);
                 for (const float x : { -3.5f, 3.5f })
                 {
-                    addEllipse(tube, { x, .4f }, 2.6f, 2.3f);
+                    tube.addCubicEllipse({ x, .4f }, 2.6f, 2.3f);
                 }
                 tube.moveTo(-7.5f, -1.6f);
                 tube.lineTo(-5.9f, -.4f);
@@ -176,7 +176,7 @@ namespace ClaFi::PathArt::HighWire
                 PixelPath spectacles;
                 for (const float x : { 10.1f, 19.9f })
                 {
-                    addEllipse(spectacles, { x, -5.7f }, 3.8f, 2.7f);
+                    spectacles.addCubicEllipse({ x, -5.7f }, 3.8f, 2.7f);
                 }
                 spectacles.moveTo(13.9f, -6);
                 spectacles.quadTo({ 15, -7.4f }, { 16.1f, -6 });

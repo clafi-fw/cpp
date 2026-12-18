@@ -519,18 +519,7 @@ namespace SeeDocs_App
             m_preprocess{ preprocess },
             m_macros{ macros }
         {
-            std::size_t start = 0;
-            while (start <= text.size())
-            {
-                const std::size_t end = text.find(L'\n', start);
-                if (end == std::wstring_view::npos)
-                {
-                    m_lines.emplace_back(text.substr(start));
-                    break;
-                }
-                m_lines.emplace_back(text.substr(start, end - start));
-                start = end + 1;
-            }
+            m_lines = splitLines(text, LineBreaks::LfOnly);
             if (preprocessed())
             {
                 m_writtenLines = m_lines;

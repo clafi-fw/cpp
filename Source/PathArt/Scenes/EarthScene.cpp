@@ -4908,10 +4908,8 @@ namespace ClaFi::PathArt
             if (!band.pixels.empty())
                 views.push_back(band.pixels.pixelView(band.at, cut));
         }
-        const Matrix3x2 canvasTransform = frame.canvas.transform();
-        frame.canvas.resetTransform();
+        const ScopedCanvasTransform device{ frame.canvas };
         frame.canvas.drawPixelViews(views);
-        frame.canvas.setTransform(canvasTransform);
     }
 
     double EarthScene::secondsSinceLastFrame(const double sceneSeconds)

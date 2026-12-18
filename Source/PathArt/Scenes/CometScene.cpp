@@ -890,11 +890,9 @@ namespace ClaFi::PathArt
         });
         // Lay it over the canvas where the band stands, outside the frame's transform, its rows
         // striped over the cores. See Graphics#pixelview
-        const Matrix3x2 canvasTransform = frame.canvas.transform();
-        frame.canvas.resetTransform();
+        const ScopedCanvasTransform device{ frame.canvas };
         const PixelView bandView = pixels.pixelView(at);
         frame.canvas.drawPixelViews(std::span<const PixelView>{ &bandView, 1 });
-        frame.canvas.setTransform(canvasTransform);
     }
 
     // The ridges are kept as layers drawn through the upright frame, the reflection's included:

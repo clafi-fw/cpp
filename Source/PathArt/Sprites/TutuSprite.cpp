@@ -68,7 +68,7 @@ namespace ClaFi::PathArt
                 solid(i % 2 == 1 ? TutuColors::Frill : TutuColors::FrillShade));
         }
         PixelPath top;
-        addEllipse(top, { 0.0f, k_topY }, k_topRadius, k_topDepth);
+        top.addCubicEllipse({ 0.0f, k_topY }, k_topRadius, k_topDepth);
         fillShape(tutu, top, LinearGradient::Simple({ 0.0f, k_topY - k_topDepth },
             { 0.0f, k_topY + k_topDepth }, tinted(TutuColors::Top, look),
             tinted(TutuColors::TopShade, look)));

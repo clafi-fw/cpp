@@ -121,7 +121,7 @@ namespace ClaFi::Syntax
             const std::size_t end = endOfName(scan.line, scan.index, language);
             const std::wstring_view word = scan.line.substr(scan.index, end - scan.index);
             const auto listed = [&](const Words words){
-                return language.ignoreCase ? isListedNoCase(words, word) : isListed(words, word);
+                return isListed(language, words, word);
             };
 
             // A prefixed type standing before a parenthesis is a cast, so that rule outranks the
@@ -232,6 +232,34 @@ namespace ClaFi::Syntax
         return scan.state;
     }
 
+    void visitTokenLines(const Language& language, const std::wstring_view source,
+        const std::function<void(std::wstring_view, std::size_t, const Tokens&)>& visit)
+    {
+        StateStrings strings;
+        Tokens tokens;
+        LineState state{};
+        std::size_t start = 0;
+        forEachLine(source, [&](const std::wstring_view line, const std::wstring_view separator) {
+            tokens.clear();
+            state = lexLine(language, line, state, strings, &tokens);
+            visit(line, start, tokens);
+            start += line.size() + separator.size();
+        }, FinalEmptyLine::Keep, LineBreaks::LfOnly);
+    }
+
+    void visitTokens(const Language& language, const std::wstring_view source,
+        const std::function<void(const Token&)>& visit)
+    {
+        visitTokenLines(language, source, [&](std::wstring_view, const std::size_t start,
+            const Tokens& tokens) {
+            for (Token token : tokens)
+            {
+                token.range.start += start;
+                visit(token);
+            }
+        });
+    }
+
     Language detect(const std::span<const Language> languages, const std::wstring_view text)
     {
         const Language* found = nullptr;
@@ -268,6 +296,11 @@ namespace ClaFi::Syntax
         return std::ranges::binary_search(words, word, lessFolded);
     }
 
+    bool isListed(const Language& language, const Words words, const std::wstring_view word)
+    {
+        return language.ignoreCase ? isListedNoCase(words, word) : isListed(words, word);
+    }
+
     bool isBlank(const wchar_t value)
     {
         return value == L' ' || value == L'\t';
@@ -275,7 +308,7 @@ namespace ClaFi::Syntax
 
     bool isDigit(const wchar_t value)
     {
-        return value >= L'0' && value <= L'9';
+        return asciiDigit(value);
     }
 
     bool isNameStart(const wchar_t value, const Language& language)

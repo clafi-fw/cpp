@@ -119,14 +119,6 @@ namespace SeeDocs_App
             Compare
         };
 
-        [[nodiscard]] std::wstring lowered(const std::wstring_view text)
-        {
-            std::wstring result{ text };
-            for (wchar_t& current : result)
-                current = static_cast<wchar_t>(std::towlower(current));
-            return result;
-        }
-
         // The words one line of a comment says: its brackets, slashes and stars taken off, and
         // the mark a doc comment opens with - //! and //< - after them.
         [[nodiscard]] std::wstring_view commentWords(std::wstring_view comment)
@@ -200,7 +192,7 @@ namespace SeeDocs_App
                     && Syntax::isListedNoCase(Syntax::k_pascalParameterModifiers,
                         group.substr(0, wordEnd)))
                 {
-                    passing = lowered(group.substr(0, wordEnd));
+                    passing = ClaFi::lowered(group.substr(0, wordEnd));
                     group = trimmed(group.substr(wordEnd));
                 }
                 const std::vector<std::wstring_view> typed = piecesOf(group, L':');
@@ -243,7 +235,7 @@ namespace SeeDocs_App
                 body.remove_suffix(1);
             const std::size_t end = Syntax::endOfName(body, 0, Pascal);
             return Directive{
-                .word = lowered(body.substr(0, end)),
+                .word = ClaFi::lowered(body.substr(0, end)),
                 .rest = trimmed(body.substr(end))
             };
         }
@@ -335,7 +327,7 @@ namespace SeeDocs_App
                 symbol = definedTest(condition);
             if (symbol.empty())
                 return true;
-            const std::wstring lower = lowered(symbol);
+            const std::wstring lower = ClaFi::lowered(symbol);
             return m_symbols.contains(lower) || Syntax::isListedNoCase(k_compilerSymbols, lower);
         }
 
@@ -344,39 +336,24 @@ namespace SeeDocs_App
         void gatherFrom(const std::wstring_view text, PascalSymbols& seen, PascalSymbols& found)
         {
             Conditionals conditionals{ seen };
-            Syntax::LineState state{};
-            Syntax::StateStrings strings;
-            Syntax::Tokens lexed;
-            std::size_t start = 0;
-            while (start < text.size())
-            {
-                std::size_t end = text.find(L'\n', start);
-                if (end == std::wstring_view::npos)
-                    end = text.size();
-                const std::wstring_view line = text.substr(start, end - start);
-                lexed.clear();
-                state = Syntax::lexLine(Pascal, line, state, strings, &lexed);
-                for (const Syntax::Token& token : lexed)
+            Syntax::visitTokens(Pascal, text, [&](const Syntax::Token& token) {
+                if (token.kind != Syntax::TokenKind::Directive)
+                    return;
+                const auto directive = directiveOf(text.substr(token.range.start, token.range.length));
+                if (!directive)
+                    return;
+                if (directive->word != L"define")
                 {
-                    if (token.kind != Syntax::TokenKind::Directive)
-                        continue;
-                    const std::optional<Directive> directive =
-                        directiveOf(line.substr(token.range.start, token.range.length));
-                    if (!directive)
-                        continue;
-                    if (directive->word != L"define")
-                    {
-                        conditionals.take(*directive);
-                        continue;
-                    }
-                    const std::wstring_view symbol = leadingName(directive->rest);
-                    if (symbol.empty() || !conditionals.reading())
-                        continue;
-                    seen.insert(lowered(symbol));
-                    found.insert(lowered(symbol));
+                    conditionals.take(*directive);
+                    return;
                 }
-                start = end + 1;
-            }
+                const std::wstring_view symbol = leadingName(directive->rest);
+                if (symbol.empty() || !conditionals.reading())
+                    return;
+                const std::wstring name = ClaFi::lowered(symbol);
+                seen.insert(name);
+                found.insert(name);
+            });
         }
 
         // A declaration under the word of the section it stands in: on one line with it, or
@@ -388,18 +365,11 @@ namespace SeeDocs_App
             std::wstring result{ section };
             if (written.find(L'\n') == std::wstring_view::npos)
                 return result.append(1, L' ').append(written);
-            std::size_t start = 0;
-            while (start <= written.size())
-            {
-                std::size_t end = written.find(L'\n', start);
-                if (end == std::wstring_view::npos)
-                    end = written.size();
-                const std::wstring_view line = written.substr(start, end - start);
+            ClaFi::forEachLine(written, [&](const std::wstring_view line, std::wstring_view) {
                 result += L'\n';
                 if (!line.empty())
                     result.append(indent).append(line);
-                start = end + 1;
-            }
+            }, ClaFi::FinalEmptyLine::Keep, ClaFi::LineBreaks::LfOnly);
             return result;
         }
 
@@ -446,20 +416,7 @@ namespace SeeDocs_App
             :
             m_conditionals{ symbols }
         {
-            std::size_t start = 0;
-            while (start <= text.size())
-            {
-                const std::size_t end = text.find(L'\n', start);
-                std::wstring_view piece = end == std::wstring_view::npos
-                    ? text.substr(start)
-                    : text.substr(start, end - start);
-                if (piece.ends_with(L'\r'))
-                    piece.remove_suffix(1);
-                m_lines.emplace_back(piece);
-                if (end == std::wstring_view::npos)
-                    break;
-                start = end + 1;
-            }
+            m_lines = ClaFi::splitLines(text);
             if (!m_lines.empty() && m_lines.front().starts_with(L'\xFEFF'))
                 m_lines.front().erase(0, 1);
 
@@ -1015,11 +972,11 @@ namespace SeeDocs_App
                 }
                 else if (isWord(token, L"const") || isWord(token, L"resourcestring"))
                 {
-                    readConstants(lowered(text(*token)), nullptr, Access::Public);
+                    readConstants(ClaFi::lowered(text(*token)), nullptr, Access::Public);
                 }
                 else if (isWord(token, L"var") || isWord(token, L"threadvar"))
                 {
-                    readVariables(lowered(text(*token)), nullptr, Access::Public, false);
+                    readVariables(ClaFi::lowered(text(*token)), nullptr, Access::Public, false);
                 }
                 else if (opensRoutine(0))
                 {
@@ -2101,7 +2058,7 @@ namespace SeeDocs_App
                     return MethodType::Unknown;
                 if (type->kind != TypeKind::Alias && type->kind != TypeKind::Defined)
                     return MethodType::No;
-                const std::wstring target = lowered(type->target);
+                const std::wstring target = ClaFi::lowered(type->target);
                 if (target.starts_with(L"reference to"))
                     return MethodType::Yes;
                 const bool routine = target.starts_with(L"procedure")

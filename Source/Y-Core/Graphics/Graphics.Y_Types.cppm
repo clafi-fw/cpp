@@ -440,6 +440,8 @@ namespace ClaFi::Graphics
         // Appends an open arc in radians, clockwise for increasing angles, up to one turn.
         void addCircularArc(FloatPoint center, float radius, float startAngle, float endAngle);
         void addEllipse(FloatPoint center, float radiusX, float radiusY);
+        // Four cubic curves starting at the rightmost point.
+        void addCubicEllipse(FloatPoint center, float radiusX, float radiusY);
 
         void drawRoundedRect(float w, float h, float r);
         void drawRoundedRect(const FloatRect& rect, float radiusX, float radiusY); // as SVG's rect

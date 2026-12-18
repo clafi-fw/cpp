@@ -132,16 +132,10 @@ namespace ClaFi
         // A tooltip on screen about the hovered control, or about one it stands in, is asked again
         // in place. An unchanged answer keeps the window where it stands, and an answer the new
         // zone ends - the control's own text shown over it - takes it down.
-        for (Control* it = hovered; it && shown; it = it->parent())
-        {
-            if (it == shown)
-            {
-                s_current->showOrHide(hovered);
-                overTextChanged();
-                return;
-            }
-        }
-        pointedControlChanged();
+        if (shown && shown->containsNested(hovered))
+            s_current->showOrHide(hovered);
+        else
+            pointedControlChanged();
         overTextChanged();
     }
 
@@ -301,16 +295,13 @@ namespace ClaFi
     bool Tooltip::answersFor(Control& pointed)
     {
         const Control* shown = control();
-        Control* it = pointed.parent();
-        while (it && it != shown)
-            it = it->parent();
-        if (!it)
+        if (!shown || !shown->containsNested(pointed, CheckSelf::No))
             return false;
         // Asked as showOrHide asks it. A control between them with a tooltip of its own says that
         // instead, and the tooltip's own control may answer differently from where the pointer is.
         const TooltipForm& form = *s_current->m_form;
         Text text{};
-        for (it = &pointed; it; it = it->parent())
+        for (Control* it = &pointed; it; it = it->parent())
         {
             AdjustTooltipEvent event{ form.context(), *it, text, EventPhase::Paint };
             if (!ContextMessage::answer(*it, event))

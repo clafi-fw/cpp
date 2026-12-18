@@ -25,6 +25,9 @@ namespace ClaFi::Dom
         bool loadSectionFromFile(Section&, const std::filesystem::path&, std::error_code&) const;
         // Answers whether there was a file to read.
         bool loadSectionFromFile(Section&, const std::filesystem::path&) const;
+    protected:
+        static void skipWs(std::wstring_view& text);
+        static bool match(std::wstring_view& text, wchar_t character);
     };
 
     export template <typename Format>

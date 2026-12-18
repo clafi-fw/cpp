@@ -481,14 +481,7 @@ namespace ClaFi::Documents
                 } }
             );
             if (mode == current)
-            {
-                item.setIndicatorVisibility(IndicatorVisibility::Always);
-                item.onGetState([](GetStateEvent& event) {
-                    event.state.selected = true;
-                    event.stopPropagation();
-                });
-                menu.focusOnShow(item);
-            }
+                menu.markCurrent(item, MenuSelection::FocusedIndicator);
         }
         menu.executeUnder(m_viewButton);
     }

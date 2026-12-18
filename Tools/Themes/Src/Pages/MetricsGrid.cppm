@@ -119,7 +119,6 @@ namespace Themes_App
         [[nodiscard]] FloatPoint pairOf(SizeRow, const ControlMetrics&) const;
         void resolveSizes();
         [[nodiscard]] const Source& sourceOf(SizeRow) const;
-        [[nodiscard]] static bool states(const StatedMetrics&, SizeRow);
         static void clear(StatedMetrics&, SizeRow);
         [[nodiscard]] std::wstring_view nameOf(SizeRow) const;
         // The row the cell stands on, none while the cell is on no row of a size.

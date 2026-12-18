@@ -515,14 +515,12 @@ namespace Themes_App
 
     const DesignPage::TreeEntry* DesignPage::entryAt(const Control* control) const
     {
-        while (control && control != &m_tree)
-        {
-            const auto found = std::ranges::find(m_entries, control, &TreeEntry::row);
-            if (found != m_entries.end())
-                return &*found;
-            control = control->parent();
-        }
-        return nullptr;
+        auto entry = m_entries.end();
+        const auto* row = m_tree.findAncestor(control, [&](const Control& part) {
+            entry = std::ranges::find(m_entries, &part, &TreeEntry::row);
+            return entry != m_entries.end();
+        });
+        return row ? &*entry : nullptr;
     }
 
     void DesignPage::showPickedPage()

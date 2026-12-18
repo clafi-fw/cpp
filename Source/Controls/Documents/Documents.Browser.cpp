@@ -435,10 +435,8 @@ namespace ClaFi::Documents
 
         void StoragePropertiesDialog::nestedKeyDown(KeyDownEvent& event)
         {
-            if (event.key == Keys::Return && !event.modifiers.shift
-                && (m_name.isFocused() || m_location.isFocused()))
+            if (takePromptReturn(event, { &m_name, &m_location }))
             {
-                event.handled = true;
                 accept();
                 return;
             }
@@ -821,9 +819,7 @@ namespace ClaFi::Documents
             {
                 return false;
             }
-            return !id.empty() && std::ranges::all_of(id, [](const wchar_t digit) {
-                return digit >= L'0' && digit <= L'9';
-            });
+            return !id.empty() && std::ranges::all_of(id, asciiDigit<wchar_t>);
         }
 
         [[nodiscard]] bool savedTabsUseStorage(BrowserSettings& settings, const std::wstring_view id)
@@ -975,15 +971,15 @@ namespace ClaFi::Documents
 
     std::wstring DocumentsBrowserBase::FolderTree::rowPath(Control* hit, Control*& row) const
     {
-        for (Control* part = hit; part && part != this; part = part->parent())
-        {
-            if (const auto found = m_rows.find(part); found != m_rows.end())
-            {
-                row = part;
-                return found->second.path;
-            }
-        }
-        return {};
+        auto found = m_rows.end();
+        const auto* part = findAncestor(hit, [&](Control& candidate) {
+            found = m_rows.find(&candidate);
+            return found != m_rows.end();
+        });
+        if (!part)
+            return {};
+        row = found->first;
+        return found->second.path;
     }
 
     void DocumentsBrowserBase::FolderTree::expand(Control* row)

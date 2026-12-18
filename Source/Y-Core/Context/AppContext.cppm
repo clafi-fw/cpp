@@ -500,15 +500,9 @@ namespace ClaFi
         if (!std::filesystem::exists(target, error))
         {
             const std::wstring full = target.wstring();
-            for (;;)
-            {
-                const std::filesystem::path parent = target.parent_path();
-                if (parent.empty() || parent == target)
-                    return Text{ full };
-                target = parent;
-                if (std::filesystem::is_directory(target, error))
-                    break;
-            }
+            target = nearestDirectory(target.parent_path(), error);
+            if (error)
+                return Text{ full };
             const auto entry = m_fileLinks.emplace(target.wstring()).first;
             Text result{ LinkText{ *entry, *entry } };
             result << std::wstring_view{ full }.substr(entry->size());

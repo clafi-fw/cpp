@@ -348,9 +348,7 @@ namespace ClaFi::Dom
         [[nodiscard]] bool isLookName(std::wstring_view name)
         {
             return name.size() > 1 && name.front() == k_lookMark
-                && std::ranges::all_of(name.substr(1), [](wchar_t character) {
-                    return character >= L'0' && character <= L'9';
-                });
+                    && std::ranges::all_of(name.substr(1), asciiDigit<wchar_t>);
         }
 
         // An entry per run style stating more than its base, each named # and a number.

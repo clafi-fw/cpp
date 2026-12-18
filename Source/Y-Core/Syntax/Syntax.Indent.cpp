@@ -4,6 +4,7 @@ import ClaFi.Core.Syntax.Lines;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
@@ -412,14 +413,15 @@ namespace ClaFi::Syntax
         return count;
     }
 
-    std::size_t columnAt(const std::wstring_view line, const std::size_t index)
+    std::size_t columnAt(const std::wstring_view line, const std::size_t index,
+        const TabWidth tabs, std::size_t column)
     {
-        std::size_t column = 0;
         const std::size_t end = std::min(index, line.size());
         for (std::size_t i = 0; i != end; ++i)
         {
             if (line[i] == L'\t')
-                column = nextTabStop(column, k_tabColumns);
+                column = tabs == TabWidth::Fixed ? column + k_tabColumns
+                    : nextTabStop(column, k_tabColumns);
             else
                 ++column;
         }
@@ -456,22 +458,15 @@ namespace ClaFi::Syntax
         std::size_t tabLines = 0;
         std::size_t spaceLines = 0;
         std::optional<std::size_t> previousSpaces;
-        std::size_t lineStart = 0;
-        while (lineStart <= text.size())
-        {
-            std::size_t lineEnd = text.find(L'\n', lineStart);
-            if (lineEnd == std::wstring_view::npos)
-                lineEnd = text.size();
-            const std::wstring_view line = text.substr(lineStart, lineEnd - lineStart);
-            lineStart = lineEnd + 1;
+        forEachLine(text, [&](const std::wstring_view line, std::wstring_view) {
             if (isBlankLine(line))
-                continue;
+                return;
 
             if (line.front() == L'\t')
             {
                 ++tabLines;
                 previousSpaces.reset();
-                continue;
+                return;
             }
             std::size_t spaces = 0;
             while (spaces != line.size() && line[spaces] == L' ')
@@ -487,7 +482,7 @@ namespace ClaFi::Syntax
                     ++steps[step];
             }
             previousSpaces = spaces;
-        }
+        }, FinalEmptyLine::Keep, LineBreaks::LfOnly);
 
         if (tabLines == 0 && spaceLines == 0)
             return std::nullopt;

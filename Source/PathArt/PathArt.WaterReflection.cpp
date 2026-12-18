@@ -485,11 +485,12 @@ namespace ClaFi::PathArt
         {
             Canvas& canvas = frame.canvas;
             canvas.pushClip(water, &frame.toCanvas);
-            canvas.pushOpacity(opacity);
-            if (still)
-                still(frame);
-            moving(frame);
-            canvas.popOpacity();
+            {
+                const ScopedCanvasOpacity group{ canvas, opacity, OpacityLayer::Always };
+                if (still)
+                    still(frame);
+                moving(frame);
+            }
             canvas.popClip();
         }
     }

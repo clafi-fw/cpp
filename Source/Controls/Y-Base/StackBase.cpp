@@ -84,14 +84,9 @@ namespace ClaFi::Controls
 
     Control* StackBase::itemAt(Control* control)
     {
-        while (control && control != this)
-        {
-            if (canFocusItem(control))
-                return control;
-
-            control = control->parent();
-        }
-        return nullptr;
+        return findAncestor(control, [this](Control& part) {
+            return canFocusItem(&part);
+        });
     }
 
     bool StackBase::isNotNullAndCannotBeCurrent(Control* value)

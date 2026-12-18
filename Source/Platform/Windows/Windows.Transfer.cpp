@@ -24,6 +24,7 @@ import ClaFi.Core.Graphics.Png;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
@@ -156,27 +157,6 @@ namespace ClaFi::Transfer
             return text;
         }
 
-        [[nodiscard]] bool sameIgnoringCase(const std::wstring_view first,
-            const std::wstring_view second)
-        {
-            if (first.size() != second.size())
-                return false;
-
-            for (std::size_t i = 0; i < first.size(); ++i)
-            {
-                wchar_t left = first[i];
-                wchar_t right = second[i];
-                if (left >= L'A' && left <= L'Z')
-                    left = static_cast<wchar_t>(left - L'A' + L'a');
-                if (right >= L'A' && right <= L'Z')
-                    right = static_cast<wchar_t>(right - L'A' + L'a');
-                if (left != right)
-                    return false;
-            }
-
-            return true;
-        }
-
         // **What this layer calls the formats that have no name of their own.** A predefined format
         // answers nothing to GetClipboardFormatName, and a clipboard the user can see must not
         // look emptier than it is, so the names are this platform's to give - as they are for
@@ -305,7 +285,7 @@ namespace ClaFi::Transfer
 
         [[nodiscard]] bool isPngName(const std::wstring_view name)
         {
-            return sameIgnoringCase(name, k_pngName) || sameIgnoringCase(name, k_pngMimeName);
+            return equalAsciiFolded(name, k_pngName) || equalAsciiFolded(name, k_pngMimeName);
         }
 
         // **A format whose clipboard entry is a handle and not bytes**: a GDI bitmap, a palette, an
@@ -393,7 +373,7 @@ namespace ClaFi::Transfer
             {
                 if (known.kind() != Format::Kind::Custom)
                     continue;
-                if (sameIgnoringCase(known.name(), name))
+                if (equalAsciiFolded(known.name(), name))
                     return known;
             }
 
@@ -442,7 +422,7 @@ namespace ClaFi::Transfer
                 case Format::Kind::Custom:
                     for (const PredefinedFormat& predefined : k_predefinedFormats)
                     {
-                        if (sameIgnoringCase(predefined.name, format.name()))
+                        if (equalAsciiFolded(predefined.name, format.name()))
                             return predefined.clipFormat;
                     }
 
@@ -864,7 +844,7 @@ namespace ClaFi::Transfer
                 for (const Format& listed : m_formats)
                 {
                     if (listed.kind() == Format::Kind::Custom
-                        && sameIgnoringCase(listed.name(), spelling))
+                        && equalAsciiFolded(listed.name(), spelling))
                     {
                         return &listed;
                     }

@@ -62,17 +62,24 @@ namespace ClaFi
     }
 
     ControlMetrics resolveControlMetrics(const ThemeStyles& styles, const std::wstring_view style,
-        const ElementMetricsRule rule)
+        const ElementMetricsRule rule, MetricSources* sources)
     {
-        ControlMetrics metrics = styles.resolvedMetrics(style);
+        ControlMetrics metrics = styles.resolvedMetrics(style, sources);
         switch (rule)
         {
             case ElementMetricsRule::FixedSquare:
                 metrics.minSize.y = metrics.minSize.x;
                 metrics.maxSize = MaxSize{ metrics.minSize };
+                if (sources)
+                {
+                    (*sources)[MetricsField::MinSize].adjusted = true;
+                    (*sources)[MetricsField::MaxSize] = (*sources)[MetricsField::MinSize];
+                }
                 break;
             case ElementMetricsRule::SquareMinimum:
                 metrics.minSize.y = metrics.minSize.x;
+                if (sources)
+                    (*sources)[MetricsField::MinSize].adjusted = true;
                 break;
             case ElementMetricsRule::TooltipPadding:
             {
@@ -80,6 +87,8 @@ namespace ClaFi
                 if (!tooltip || !tooltip->metrics.padding)
                 {
                     metrics.padding = ThemeMetrics::TooltipPadding;
+                    if (sources)
+                        (*sources)[MetricsField::Padding] = { .adjusted = true };
                 }
                 break;
             }

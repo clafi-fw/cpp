@@ -60,13 +60,18 @@ namespace ClaFi
         // a faint mark up toward solid, and a fade is a color and never an opacity.
         [[nodiscard]] Color disabledRgb(Color color) const
         {
-            if (!disabledAmount)
-                return color;
+            return disabledRgb(color, surfaceHsl, disabledAmount);
+        }
 
-            Color result = color;
-            result.blend(surfaceHsl.toColor(), disabledAmount);
-            result.alpha = color.alpha;
-            return result;
+        [[nodiscard]] static Color disabledRgb(Color color, const Hsl& surface, const float amount)
+        {
+            if (amount)
+            {
+                const auto alpha = color.alpha;
+                color.blend(surface.toColor(), amount);
+                color.alpha = alpha;
+            }
+            return color;
         }
         //
         Lightness lightness{ k_darkLightness };

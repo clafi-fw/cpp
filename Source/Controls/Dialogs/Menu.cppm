@@ -141,6 +141,22 @@ namespace ClaFi::Controls
         MenuListBuilder m_buildList;
     };
 
+    // How the menu shows the selected choice when it opens.
+    export enum class MenuSelection { Surface, FocusedIndicator };
+
+    // When a built-in context menu stops the original popup event.
+    export enum class ContextPropagation { Continue, StopOnMenu, StopAlways };
+
+    // Whether to open a menu when adjustment removes all its commands.
+    export enum class EmptyContextMenu { Skip, Open };
+
+    export struct ContextMenuOptions
+    {
+        ContextPropagation propagation{ ContextPropagation::Continue };
+        EmptyContextMenu whenEmpty{ EmptyContextMenu::Skip };
+        ActionList commandBar{};
+    };
+
     // A popup list of commands, owned by the control it was opened from. See Controls
     export class Menu : public BaseMenuForm
     {
@@ -151,7 +167,10 @@ namespace ClaFi::Controls
         // Open on this control, keeping its own selection state.
         void openOn(Control&);
         // Mark this line selected and open on it.
-        void markCurrent(MenuItem&);
+        void markCurrent(MenuItem&, MenuSelection selection = MenuSelection::Surface);
+        static void executeContext(Control& owner, ContextPopupEvent&, ActionList&,
+            const std::function<void(AdjustContextPopupEvent&)>& adjust,
+            const ContextMenuOptions& options = {});
         // Every command as a line, a null as a separator, and one holding commands as a line
         // with its list beside it.
         void addActions(const ActionList&);

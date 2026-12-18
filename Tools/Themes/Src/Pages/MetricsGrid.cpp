@@ -258,19 +258,10 @@ namespace Themes_App
     std::wstring MetricsGrid::readNumber(const SizeRow size, const std::wstring_view typed,
         float& value)
     {
-        try
-        {
-            std::size_t read = 0;
-            value = std::stof(std::wstring{ typed }, &read);
-            if (read != typed.size())
-                return L"A number is expected";
-        }
-        catch (...)
-        {
+        const auto parsed = parseNumber<float>(typed, NumberFormat::CLocale);
+        if (!parsed || !std::isfinite(*parsed))
             return L"A number is expected";
-        }
-        if (!std::isfinite(value))
-            return L"A number is expected";
+        value = *parsed;
         const bool signedSize = size == SizeRow::ShadowOffset || size == SizeRow::ShadowSpread;
         if (!signedSize && value < 0.0f)
             return L"This size is a number from 0 up";
@@ -469,74 +460,29 @@ namespace Themes_App
 
     void MetricsGrid::resolveSizes()
     {
-        m_resolved = resolveControlMetrics(*m_styles, m_style, m_metricsRule);
-        const StyleChain chain = m_styles->chainOf(m_style);
-        for (std::size_t index = 0; index < m_sources.size(); ++index)
+        constexpr std::array fields{
+            MetricsField::Border, MetricsField::Band, MetricsField::Radius, MetricsField::Padding,
+            MetricsField::Spacing, MetricsField::MinSize, MetricsField::PreferredSize,
+            MetricsField::RestInset, MetricsField::PressInset, MetricsField::GrowIn,
+            MetricsField::ShadowBlur, MetricsField::ShadowOffset, MetricsField::ShadowSpread,
+            MetricsField::ShadowOpacity
+        };
+        static_assert(fields.size() == static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1);
+        MetricSources sources;
+        m_resolved = resolveControlMetrics(*m_styles, m_style, m_metricsRule, &sources);
+        for (std::size_t index = 0; index < fields.size(); ++index)
         {
+            const MetricSource& origin = sources[fields[index]];
             Source& source = m_sources[index];
-            source = {};
-            const SizeRow size = static_cast<SizeRow>(index);
-            const bool ownPadding = size == SizeRow::Padding
-                && m_metricsRule == ElementMetricsRule::TooltipPadding;
-            for (std::size_t level = 0; level < chain.size(); ++level)
-            {
-                if (ownPadding && level != 0)
-                {
-                    break;
-                }
-                if (states(chain[level]->metrics, size))
-                {
-                    source.stated = true;
-                    source.level = level;
-                    if (level != 0)
-                    {
-                        source.name = m_styleName(chain[level]->name);
-                    }
-                    break;
-                }
-            }
+            source = { .stated = origin.style != nullptr, .level = origin.level };
+            if (origin.style && origin.level != 0)
+                source.name = m_styleName(origin.style->name);
         }
     }
 
     const MetricsGrid::Source& MetricsGrid::sourceOf(const SizeRow size) const
     {
         return m_sources[static_cast<std::size_t>(size)];
-    }
-
-    bool MetricsGrid::states(const StatedMetrics& metrics, const SizeRow size)
-    {
-        switch (size)
-        {
-            case SizeRow::Border:
-                return metrics.border.has_value();
-            case SizeRow::Band:
-                return metrics.band.has_value();
-            case SizeRow::Radius:
-                return metrics.radius.has_value();
-            case SizeRow::Padding:
-                return metrics.padding.has_value();
-            case SizeRow::Spacing:
-                return metrics.spacing.has_value();
-            case SizeRow::MinSize:
-                return metrics.minSize.has_value();
-            case SizeRow::PreferredSize:
-                return metrics.preferredSize.has_value();
-            case SizeRow::RestInset:
-                return metrics.restInset.has_value();
-            case SizeRow::PressInset:
-                return metrics.pressInset.has_value();
-            case SizeRow::GrowIn:
-                return metrics.growIn.has_value();
-            case SizeRow::ShadowBlur:
-                return metrics.shadowBlur.has_value();
-            case SizeRow::ShadowOffset:
-                return metrics.shadowOffset.has_value();
-            case SizeRow::ShadowSpread:
-                return metrics.shadowSpread.has_value();
-            case SizeRow::ShadowOpacity:
-                return metrics.shadowOpacity.has_value();
-        }
-        return false;
     }
 
     void MetricsGrid::clear(StatedMetrics& metrics, const SizeRow size)

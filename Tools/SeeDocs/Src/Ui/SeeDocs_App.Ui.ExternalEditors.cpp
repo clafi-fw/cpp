@@ -25,7 +25,6 @@ import ClaFi.Core.DomEngine_Dt;
 // The std::wstring serializer, which is what makes the config's nodes readable as strings.
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.CommandRun;
@@ -164,32 +163,19 @@ namespace SeeDocs_App::Ui
         constexpr bool k_onWindows = std::filesystem::path::preferred_separator == L'\\';
 
         // A language's command line, written to the config as typed, with editors to suggest.
-        class CommandBox : public SingleLinePrompt
+        class CommandBox : public SuggestionPrompt
         {
         public:
             CommandBox(const CreateParams&, std::wstring_view key, Suggestions, TooltipText);
-        public:
-            // Every suggestion under the field, the one the box holds current.
-            void dropSuggestions() { list(Listing::Every); }
         protected:
             void textEdited() override;
-            void focusChanged() override;                 // leaving takes the list down
-            void nestedKeyDown(KeyDownEvent&) override;   // the list's keys before the box's
-        private:
-            // What a drop lists.
-            enum class Listing
-            {
-                Narrowed,   // the suggestions the text starts, none for an empty box
-                Every
-            };
-        private:
-            void list(Listing);
-            void take(std::size_t line);   // the suggestion on that line, in place of the text
+            [[nodiscard]] PromptMatches suggestions(std::wstring_view, SuggestionRequest) override;
+            [[nodiscard]] std::optional<std::wstring> suggestionValue(std::size_t line) override;
+            [[nodiscard]] bool consumeEmptyDown() const override { return true; }
         private:
             std::wstring m_key;                    // under the editors' section
             Suggestions m_suggestions;
             std::vector<std::size_t> m_listed{};   // the suggestions listed, a line each
-            DropList m_list;
         };
 
         // The mark at a field's end that drops its box's suggestions, and takes them down again.
@@ -230,22 +216,6 @@ namespace SeeDocs_App::Ui
                 text.replace(at, what.size(), replacement);
                 at = text.find(what, at + replacement.size());
             }
-        }
-
-        // The program a command line starts, as a shell reads its first word: up to the closing
-        // quote where it opens with one, else up to the first space.
-        [[nodiscard]] std::wstring programOf(const std::wstring_view commandLine)
-        {
-            const std::size_t start = Syntax::leadingBlanks(commandLine);
-            if (start == commandLine.size())
-                return {};
-            if (commandLine[start] == L'"')
-            {
-                const std::size_t close = commandLine.find(L'"', start + 1);
-                return std::wstring{ commandLine.substr(start + 1, close - start - 1) };
-            }
-            const std::size_t end = commandLine.find_first_of(L" \t", start);
-            return std::wstring{ commandLine.substr(start, end - start) };
         }
 
         [[nodiscard]] constexpr Suggestions onThisDesktop(const Suggestions windows,
@@ -305,14 +275,11 @@ namespace SeeDocs_App::Ui
                 VerticalTextAnchor::Center
             );
             Panel& field = row.add<Panel>(
-                Elements::Section,
-                Radius{ row.styleMetrics(row.indices().button).radius },
-                row.styleMetrics(row.indices().button).padding,
                 Spacing{ k_dropGap },
                 MinSize{ k_fieldWidth, 0.0f },
                 MaxSize{ k_fieldWidth, k_maxFloat }
             );
-            field.setBorder(row.styleMetrics(row.indices().button).border);
+            styleInputField(field);
             CommandBox& box = field.createBody<CommandBox>(key, suggestions, std::move(tooltip));
             field.createRightBar<DropButton>(box);
             return box;
@@ -396,7 +363,7 @@ namespace SeeDocs_App::Ui
         replaceEvery(command, k_linePlaceHolder, std::to_wstring(line));
         Run& run = runOf(language);
         run.notice.withdraw();
-        run.program = programOf(command);
+        run.program = splitCommandLine(command).program;
         run.file = file;
         run.command = std::make_unique<CommandRun>(command);
         run.command->onDone([this, language](CommandRunEvent& event) {
@@ -470,7 +437,7 @@ namespace SeeDocs_App::Ui
         CommandBox::CommandBox(const CreateParams& params, const std::wstring_view key,
             const Suggestions suggestions, TooltipText tooltip)
             :
-            SingleLinePrompt{
+            SuggestionPrompt{
                 params,
                 Padding{ 0.0f },
                 VerticalTextAnchor::Center,
@@ -478,93 +445,42 @@ namespace SeeDocs_App::Ui
                 std::move(tooltip)
             },
             m_key{ key },
-            m_suggestions{ suggestions },
-            m_list{
-                *this,
-                [this](const DropListPick& picked) {
-                    take(picked.line);
-                },
-                DropListOptions{ .upFromFirst = UpFromFirst::Leaves }
-            }
+            m_suggestions{ suggestions }
         {
             text() = Text{ commandNode(appContext(), m_key).get<std::wstring>() };
         }
 
-        // **Typing at the end narrows the list**, as an address bar does. An edit further in
-        // corrects what stands, and a list dropped over the box would be in its way.
         void CommandBox::textEdited()
         {
-            SingleLinePrompt::textEdited();
             commandNode(appContext(), m_key).set(text().plainText());
-            const TextRange selected = selection();
-            const bool atEnd = selected.length == 0
-                && selected.start == text().plainText().size();
-            if (atEnd)
-                list(Listing::Narrowed);
-            else
-                m_list.hide();
+            SuggestionPrompt::textEdited();
         }
 
-        void CommandBox::focusChanged()
+        PromptMatches CommandBox::suggestions(const std::wstring_view typed,
+            const SuggestionRequest request)
         {
-            SingleLinePrompt::focusChanged();
-            if (!isFocused())
-                m_list.hide();
-        }
-
-        void CommandBox::nestedKeyDown(KeyDownEvent& event)
-        {
-            m_list.handleKeyDown(event);
-            if (event.handled)
-                return;
-            if (event.key == Keys::Down)
-            {
-                event.handled = true;
-                list(Listing::Every);
-                return;
-            }
-            if (event.key == Keys::Return)
-                m_list.hide();
-            SingleLinePrompt::nestedKeyDown(event);
-        }
-
-        // **A whole command is not narrowed**: the text standing as a suggestion's command lists
-        // nothing, which is also what keeps a pick from dropping the list again. The list stands
-        // off the field the box fills.
-        void CommandBox::list(const Listing listing)
-        {
-            const std::wstring& typed = text().plainText();
+            PromptMatches matches;
             m_listed.clear();
-            std::optional<std::size_t> current;
             for (std::size_t i = 0; i < m_suggestions.size(); ++i)
             {
                 const Suggestion& suggestion = m_suggestions[i];
                 const bool whole = suggestion.command == typed;
-                if (listing == Listing::Narrowed
+                if (request == SuggestionRequest::Typed
                     && (typed.empty() || whole || !startsSuggestion(suggestion, typed)))
                     continue;
                 if (whole)
-                    current = m_listed.size();
+                    matches.current = m_listed.size();
                 m_listed.push_back(i);
+                matches.lines.push_back(lineOf(suggestion));
             }
-            if (m_listed.empty())
-            {
-                m_list.hide();
-                return;
-            }
-            DropListLines lines;
-            for (const std::size_t index : m_listed)
-                lines.push_back(lineOf(m_suggestions[index]));
-            m_list.show(std::move(lines), current, FormPlacement::BottomLeft, *parent());
+            return matches;
         }
 
-        // An edit as typing is, so Ctrl+Z takes it back and the config is written.
-        void CommandBox::take(const std::size_t line)
+        std::optional<std::wstring> CommandBox::suggestionValue(const std::size_t line)
         {
             if (line >= m_listed.size())
-                return;
-            selectAll();
-            replaceSelectedText(m_suggestions[m_listed[line]].command);
+                return std::nullopt;
+            return std::wstring{ m_suggestions[m_listed[line]].command };
         }
     }
 

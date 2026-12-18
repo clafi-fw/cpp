@@ -4,6 +4,7 @@ import SeeDocs_App.Surface;
 
 import ClaFi.Documents.TextFile;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App
@@ -16,24 +17,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_readMeStem = L"README";
         constexpr wchar_t k_headingMark = L'#';
         constexpr std::size_t k_titleLevel = 1;
-
-        [[nodiscard]] Lines splitLines(const std::wstring& text)
-        {
-            Lines lines;
-            std::size_t start = 0;
-            while (start <= text.size())
-            {
-                std::size_t end = text.find(L'\n', start);
-                if (end == std::wstring::npos)
-                    end = text.size();
-                std::wstring_view line = std::wstring_view{ text }.substr(start, end - start);
-                if (line.ends_with(L'\r'))
-                    line.remove_suffix(1);
-                lines.emplace_back(line);
-                start = end + 1;
-            }
-            return lines;
-        }
 
         void trimBlankLines(Lines& lines)
         {

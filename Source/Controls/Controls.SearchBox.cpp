@@ -73,11 +73,13 @@ namespace ClaFi::Controls
     {
         if (text == searchText() || !SingleLinePrompt::accepts(text))
             return;
-        m_field.selectAll();
         if (text.empty())
+        {
+            m_field.selectAll();
             m_field.deleteSelectedText();
+        }
         else
-            m_field.replaceSelectedText(text);
+            m_field.replaceAllText(text);
     }
 
     // **A count taken over a place says so**: none found there is a count like any other, since

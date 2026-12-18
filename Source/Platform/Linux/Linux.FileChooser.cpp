@@ -2,6 +2,7 @@ module;
 #include <dbus/dbus.h>
 module ClaFi.Platform.Linux.FileChooser;
 
+import ClaFi.Core.System.Url;
 import ClaFi.StdLib;
 
 namespace ClaFi::PlatformImplementation::Linux
@@ -59,7 +60,6 @@ namespace ClaFi::PlatformImplementation::Linux
         [[nodiscard]] Answer pathOfUris(DBusMessageIter& variant);
         // A file URI's path with its escapes read; nothing for a URI of any other scheme.
         [[nodiscard]] Answer pathOfUri(std::string_view uri);
-        [[nodiscard]] int hexValue(char digit);   // -1 for a character that is no hex digit
     }
 }
 
@@ -382,35 +382,7 @@ namespace ClaFi::PlatformImplementation::Linux
             const std::size_t pathStart = afterScheme.find('/');
             if (pathStart == std::string_view::npos)
                 return std::nullopt;
-            const std::string_view escaped = afterScheme.substr(pathStart);
-            std::string path;
-            path.reserve(escaped.size());
-            for (std::size_t i = 0; i < escaped.size(); ++i)
-            {
-                const char character = escaped[i];
-                const bool escape = character == '%' && i + 2 < escaped.size();
-                const int high = escape ? hexValue(escaped[i + 1]) : -1;
-                const int low = high >= 0 ? hexValue(escaped[i + 2]) : -1;
-                if (low < 0)
-                {
-                    path.push_back(character);
-                    continue;
-                }
-                path.push_back(static_cast<char>(high * 16 + low));
-                i += 2;
-            }
-            return std::filesystem::path{ path };
-        }
-
-        int hexValue(const char digit)
-        {
-            if (digit >= '0' && digit <= '9')
-                return digit - '0';
-            if (digit >= 'a' && digit <= 'f')
-                return digit - 'a' + 10;
-            if (digit >= 'A' && digit <= 'F')
-                return digit - 'A' + 10;
-            return -1;
+            return std::filesystem::path{ Url::decodePathBytes(afterScheme.substr(pathStart)) };
         }
     }
 }

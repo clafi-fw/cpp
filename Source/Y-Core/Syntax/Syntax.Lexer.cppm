@@ -124,6 +124,13 @@ namespace ClaFi::Syntax
     // Tokens are appended, in order, when a vector is given.
     export [[nodiscard]] LineState lexLine(const Language&, std::wstring_view line, LineState,
         StateStrings&, Tokens*);
+    // The line and tokens are borrowed for the call. Token offsets start at the line.
+    export void visitTokenLines(const Language&, std::wstring_view source,
+        const std::function<void(std::wstring_view, std::size_t, const Tokens&)>& visit);
+
+    // Each token range is relative to the beginning of the source.
+    export void visitTokens(const Language&, std::wstring_view source,
+        const std::function<void(const Token&)>& visit);
 
     // The language of a text: the one surest of it, the first among equals, and Language{} where
     // none claims it at all. A list's order says nothing else, so a language is added anywhere.
@@ -133,6 +140,7 @@ namespace ClaFi::Syntax
     export [[nodiscard]] bool isListed(Words, std::wstring_view word);
     // The same for a word spelled in any case, against a table written in lower case.
     export [[nodiscard]] bool isListedNoCase(Words, std::wstring_view word);
+    export [[nodiscard]] bool isListed(const Language&, Words, std::wstring_view word);
     // A space or a tab. Neither newline is one: a line never holds its own.
     export [[nodiscard]] bool isBlank(wchar_t);
     // One of the ten ASCII digits, which is what opens a number in every language here.

@@ -7,6 +7,21 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Dom
 {
+    void FileFormatBase::skipWs(std::wstring_view& text)
+    {
+        while (!text.empty() && std::iswspace(text.front()))
+            text.remove_prefix(1);
+    }
+
+    bool FileFormatBase::match(std::wstring_view& text, const wchar_t character)
+    {
+        skipWs(text);
+        if (text.empty() || text.front() != character)
+            return false;
+        text.remove_prefix(1);
+        return true;
+    }
+
     bool FileFormatBase::saveSectionToFile(const Section& section,
         const std::filesystem::path& path) const
     {
@@ -51,30 +66,8 @@ namespace ClaFi::Dom
         error = readFileBytes(path, utf8);
         if (error)
             return false;
-
-        // A file written by another editor may carry a byte order mark. It states the encoding
-        // this reader already knows, so it is dropped rather than read as a character - it
-        // would otherwise arrive as a zero-width space at the head of the first key.
-        constexpr std::string_view k_utf8Bom = "\xEF\xBB\xBF";
-        std::string_view body = utf8;
-        if (body.starts_with(k_utf8Bom))
-        {
-            body.remove_prefix(k_utf8Bom.size());
-        }
-
-        // **A file written on Windows ends its lines with CR LF.** A text stream drops the CR there
-        // and keeps it everywhere else, where it would end every value read; the reader's line
-        // end is LF alone, on every platform.
-        std::string lines;
-        lines.reserve(body.size());
-        for (std::size_t i = 0; i < body.size(); ++i)
-        {
-            const bool lineEnd = body[i] == '\r' && i + 1 < body.size() && body[i + 1] == '\n';
-            if (!lineEnd)
-                lines.push_back(body[i]);
-        }
-
-        std::wstringstream text{ fromUtf8(lines) };
+        const std::string_view body = utf8Bytes(utf8).body;
+        std::wstringstream text{ fromUtf8(normalizedLineEnds(body)) };
         readHeader(text);
         {
             auto transaction = section.startTransaction();

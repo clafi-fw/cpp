@@ -545,6 +545,13 @@ Back and Forward history keep the same address in each visit's <code>Url</code> 
 A tab or history entry that refers to the disconnected storage reserves the old ID, so its address
 continues to identify the original storage.</p>
 
+<p>When a page name can contain a slash, encode the name with <code>Url::encodeSegment</code>
+before joining it to the path. Split the path before calling <code>Url::decodeSegment</code> on
+each part. Use the same <code>SegmentEncoding</code> in both directions. The default uses UTF-8.
+<code>Utf8EscapeDots</code> also escapes dots, so a search term can end in a filename extension
+without becoming a file address. <code>SeparatorsOnly</code> escapes just percent signs and
+slashes and leaves other text as written.</p>
+
 <h2 id="properties">Document properties</h2>
 <p>Properties opens a window for the current document tile or the document in the editor.
 The title includes the filename and extension. Drag an edge to resize the window. Each time it
@@ -590,6 +597,29 @@ The window offers Close and skips <code>writeProperties</code>. The browser chec
 again on Save. The application chooses how to store the values.</p>
 
 <h2 id="files">Working with files</h2>
+
+<p><code>normalizedFolder(path, error)</code> makes a folder path absolute and simplifies it.
+If the absolute path is unavailable, the function simplifies the supplied path and reports
+the error. <code>nearestDirectory(path, error)</code> checks the path and then each parent,
+stopping at the first directory. On failure it returns the last path examined with its error.</p>
+
+<p>To edit a file while preserving its encoding and line endings, call <code>utf8Bytes(bytes)</code>.
+The result holds a view of the bytes after any UTF-8 byte order mark in <code>body</code> and
+records the mark in <code>hasBom</code>. Write <code>k_utf8Bom</code> first if the file had one.
+<code>forEachLine(view, visit)</code> passes the text and its separator to <code>visit</code> as
+two views. The separator is a line feed, a carriage return and line feed, or an empty view.</p>
+
+<p>To stop after a header or reject a line, use <code>takeLine(input)</code> while the
+input view has text. Each call advances the view past the line and its separator.
+The returned <code>LineViews</code> holds both parts in <code>text</code> and
+<code>separator</code>. Both refer to the original input.</p>
+
+<p>Pass <code>FinalEmptyLine::Omit</code> as the third argument to <code>forEachLine</code> to
+skip the empty line after a final separator and visit zero lines for an empty input.
+Pass <code>LineBreaks::LfOnly</code> as the fourth argument to <code>forEachLine</code> or
+the second argument to <code>takeLine</code> to keep carriage returns in the text. Use
+<code>normalizedLineEnds(view)</code> to replace each carriage return and line feed pair with
+one line feed. <code>splitLines</code> returns a list of wide strings.</p>
 <p>Populate <code>DocumentsFolder::templates()</code> with a <code>DocumentTemplate</code> for each
 kind of starting document the application supplies. The browser uses a sole template directly and
 offers a choice when several are registered. To create a file programmatically, call

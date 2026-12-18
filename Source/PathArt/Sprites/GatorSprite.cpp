@@ -175,7 +175,7 @@ namespace ClaFi::PathArt
         fillDisc(upper, { 147.0f, -17.0f }, 1.6f, SolidColor{ GatorColors::Pupil });
         PixelPath pores;
         for (float x = 64.0f; x < 140.0f; x += 16.0f)
-            addEllipse(pores, { x, -12.0f }, 1.4f, 1.4f);
+            pores.addCubicEllipse({ x, -12.0f }, 1.4f, 1.4f);
         fillShape(upper, pores, SolidColor{ GatorColors::Pore });
 
         // the eye on its bump, slanted as the mill gator's
@@ -191,7 +191,7 @@ namespace ClaFi::PathArt
         if (pose.lid > 0.0f)
         {
             PixelPath eyeShape;
-            addEllipse(eyeShape, eye, 8.0f, 5.4f);
+            eyeShape.addCubicEllipse(eye, 8.0f, 5.4f);
             upper.canvas.pushClip(eyeShape, &upper.toCanvas);
             fillBox(upper, { 24.0f, -40.0f, 44.0f, -38.5f + 10.5f * pose.lid },
                 SolidColor{ GatorColors::Dark });

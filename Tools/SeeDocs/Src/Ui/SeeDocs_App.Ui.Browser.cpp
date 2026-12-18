@@ -166,47 +166,6 @@ namespace SeeDocs_App::Ui
             return result;
         }
 
-        // **A query is one segment of a url**, so a slash in it is written as %2F, and a % that
-        // would read as the start of one as %25.
-        [[nodiscard]] std::wstring escapedQuery(const std::wstring_view query)
-        {
-            std::wstring result;
-            for (const wchar_t current : query)
-            {
-                if (current == L'%')
-                    result += L"%25";
-                else if (current == ConfigNames::PathSeparator)
-                    result += L"%2F";
-                else
-                    result += current;
-            }
-            return result;
-        }
-
-        [[nodiscard]] std::wstring unescapedQuery(const std::wstring_view segment)
-        {
-            std::wstring result;
-            for (std::size_t i = 0; i < segment.size(); ++i)
-            {
-                const std::wstring_view rest = segment.substr(i);
-                if (rest.starts_with(L"%2F") || rest.starts_with(L"%2f"))
-                {
-                    result += ConfigNames::PathSeparator;
-                    i += 2;
-                }
-                else if (rest.starts_with(L"%25"))
-                {
-                    result += L'%';
-                    i += 2;
-                }
-                else
-                {
-                    result += segment[i];
-                }
-            }
-            return result;
-        }
-
         // A path as a paragraph of its own, indented and in spot ink, the way SeeDocs' words quote
         // one. The indent is in effect after it until the words after it state another.
         void writePath(Text& text, const std::wstring_view path)
@@ -1303,7 +1262,8 @@ namespace SeeDocs_App::Ui
         if (segments.size() == 1 && segments.front().starts_with(k_searchPrefix))
         {
             result.searching = true;
-            result.search = unescapedQuery(segments.front().substr(k_searchPrefix.size()));
+            result.search = *Url::decodeSegment(segments.front().substr(k_searchPrefix.size()),
+                SegmentEncoding::SeparatorsOnly);
             return result;
         }
         ShownProject* project = projectOf(segments.front());
@@ -1352,7 +1312,8 @@ namespace SeeDocs_App::Ui
         if (next + 1 == segments.size() && segments[next].starts_with(k_searchPrefix))
         {
             result.searching = true;
-            result.search = unescapedQuery(segments[next].substr(k_searchPrefix.size()));
+            result.search = *Url::decodeSegment(segments[next].substr(k_searchPrefix.size()),
+                SegmentEncoding::SeparatorsOnly);
             return result;
         }
         if (next + 1 == segments.size())
@@ -2467,7 +2428,7 @@ namespace SeeDocs_App::Ui
             : std::wstring{};
         result.append(1, ConfigNames::PathSeparator);
         result.append(k_searchPrefix);
-        result.append(escapedQuery(query));
+        result.append(Url::encodeSegment(query, SegmentEncoding::SeparatorsOnly));
         return result;
     }
 

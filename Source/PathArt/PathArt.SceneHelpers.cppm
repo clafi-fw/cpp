@@ -100,8 +100,6 @@ namespace ClaFi::PathArt
         return Color::between(timber, Color{ 0, 0, 0, timber.alpha }, 0.35f);
     }
 
-    // An ellipse appended to the path, where PixelPath::drawEllipse starts a path of its own.
-    export void addEllipse(PixelPath&, FloatPoint center, float radiusX, float radiusY);
     // MillScene's four-point star appended to the path, its points `radius` from the center.
     export void addSparkle(PixelPath&, FloatPoint center, float radius);
 

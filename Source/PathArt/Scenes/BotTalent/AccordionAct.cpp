@@ -88,7 +88,8 @@ namespace ClaFi::PathArt
             for (int row = 0; row != 6; ++row)
             {
                 for (int column = 0; column != 2; ++column)
-                    addEllipse(buttons, { -halfWidth - 12.0f + static_cast<float>(column) * 6.0f,
+                    buttons.addCubicEllipse({
+                        -halfWidth - 12.0f + static_cast<float>(column) * 6.0f,
                         k_top + 6.0f + static_cast<float>(row) * 11.0f }, 1.9f, 1.9f);
             }
             fillShape(accordion, buttons, SolidColor{ AccordionColors::Button });

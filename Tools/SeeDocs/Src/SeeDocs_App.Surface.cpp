@@ -1351,9 +1351,7 @@ namespace SeeDocs_App
         for (const wchar_t current : bareName(text))
         {
             const wchar_t lower = static_cast<wchar_t>(std::towlower(current));
-            const bool letter = lower >= L'a' && lower <= L'z';
-            const bool digit = Syntax::isDigit(lower);
-            const bool keep = letter || digit;
+            const bool keep = ClaFi::asciiLetter(lower) || ClaFi::asciiDigit(lower);
             if (keep)
             {
                 if (dash && !result.empty())

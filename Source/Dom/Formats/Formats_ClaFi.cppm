@@ -297,27 +297,17 @@ namespace ClaFi::Dom::FileFormat
                 // Every line the newlines cut the value into, the last one included when it is
                 // empty: a value ending in a newline is written with an empty continuation, which
                 // is what puts that newline back on reading.
-                const std::wstring_view whole = val;
-                std::size_t lineStart = 0;
-                while (true)
-                {
-                    const std::size_t lineEnd = whole.find(L'\n', lineStart);
-                    const std::size_t lineLength = lineEnd == std::wstring_view::npos
-                        ? std::wstring_view::npos
-                        : lineEnd - lineStart;
-                    if (lineStart != 0)
+                bool first = true;
+                forEachLine(std::wstring_view{ val }, [&](const std::wstring_view line, std::wstring_view) {
+                    if (!first)
                     {
                         stream << L"\n";
                         writeIndentLocal();
                         stream << L"|";
                     }
-                    stream << L"\"" << whole.substr(lineStart, lineLength) << L"\"";
-                    if (lineEnd == std::wstring_view::npos)
-                    {
-                        break;
-                    }
-                    lineStart = lineEnd + 1;
-                }
+                    stream << L"\"" << line << L"\"";
+                    first = false;
+                }, FinalEmptyLine::Keep, LineBreaks::LfOnly);
             }
             else
             {

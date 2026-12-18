@@ -209,12 +209,7 @@ namespace SeeDocs_App::Ui
     void buildProjectOptions(AppMenuPage& page, Workspace& workspace, OpenProject& project)
     {
         StackPanel& group = page.addGroup(L"Project name");
-        const ControlMetrics& button = group.styleMetrics(group.indices().button);
         WordsBox& name = group.add<WordsBox>(
-            Elements::Section,
-            Radius{ button.radius },
-            button.padding,
-            button.border,
             MinSize{ k_fieldWidth, 0.0f },
             TextFormat{ TextStyles::Heading },
             WordWrap::No,
@@ -222,6 +217,7 @@ namespace SeeDocs_App::Ui
             PlaceHolderText{ project.project.folderName() },
             TooltipText{ L"Name the project. An empty name uses the folder name" }
         );
+        styleInputField(name);
         name.text() = Text{ project.project.name };
         name.onAcceptEdit([&workspace, &project, &name](AcceptEditEvent& event) {
             const std::wstring& typed = event.text.plainText();
@@ -606,13 +602,7 @@ namespace SeeDocs_App::Ui
             else if (!project.sources.empty())
                 start = project.readSource(project.sources.back().written);
             std::error_code error;
-            while (!std::filesystem::is_directory(start, error))
-            {
-                const std::filesystem::path parent = start.parent_path();
-                if (parent == start)
-                    break;
-                start = parent;
-            }
+        start = nearestDirectory(std::move(start), error);
             const std::optional<std::filesystem::path> picked =
                 Platform::pickFolder(&form(), k_pickTitle, start);
             if (!picked)

@@ -256,26 +256,6 @@ namespace Themes_App
         return {};
     }
 
-    // Return types over the face, the way it does over an editable combo box.
-    void ValueRuleControl::nestedKeyDown(KeyDownEvent& event)
-    {
-        if (event.key == Keys::Return && openEditor())
-        {
-            event.handled = true;
-            return;
-        }
-        ValueRuleControlBase::nestedKeyDown(event);
-    }
-
-    // A character that can start a value opens the editor with it, and a space presses the face.
-    void ValueRuleControl::charPress(CharPressEvent& event)
-    {
-        const wchar_t character = event.character();
-        if (character != L' ' && std::iswprint(character) && openEditor({ &character, 1 }))
-            return;
-        ValueRuleControlBase::charPress(event);
-    }
-
     void ValueRuleControl::changed(const EditPhase phase)
     {
         invalidate();

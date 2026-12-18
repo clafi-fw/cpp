@@ -608,6 +608,17 @@ carriage return at the end of a line as whitespace.</p>
 alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
 <code>ClaFi.Core.Syntax.Languages</code>.</p>
 
+<p><code>Syntax::visitTokens(language, source, visit)</code> calls <code>visit(token)</code>
+with each token's range in the source. To work a line at a time, use
+<code>Syntax::visitTokenLines(language, source, visit)</code>. Its callback receives the line,
+its starting offset and tokens with ranges relative to the line. The token buffer is reused.
+Both walks carry lexer state across lines. <code>Syntax::isListed(language, words, word)</code>
+looks up a word in a sorted table using the language's case rule.</p>
+
+<p><code>Syntax::columnAt(line, index)</code> counts columns up to the index. A tab advances to
+the next stop. Pass <code>Syntax::TabWidth::Fixed</code> for a tab that always adds the same width.
+When measuring a fragment, pass its starting column as the fourth argument.</p>
+
 <p><strong>Other text.</strong> Import <code>ClaFi.Controls.FoldingTextBox</code> and
 <code>ClaFi.Core.System.UiTypes</code>. Derive your control from <code>FoldingTextBox</code>.
 The common library includes this base. The Information page uses it for the initially
@@ -837,6 +848,12 @@ window, supply <code>OverTextAnswer::format</code>. An in-place editor reads the
 <code>Platform::doubleClickTime()</code> after the button goes up. A double click cancels
 the pending edit. F2 and the Rename command skip this delay.</p>
 
+<p>Override <code>editorActivation()</code> to add keyboard gestures to the default
+<code>EditorActivation::Rename</code>. In editable mode, <code>Value</code> opens the editor on
+Return or a printable character and leaves Space to the host button. <code>Text</code> accepts
+unmodified Return and all printable characters, including Space. Typing starts the edit with
+that character. The host receives any input the editor declines.</p>
+
 <p>By default, an in-place editor skips the acceptance callback if the user leaves the text
 untouched. To let the user accept a generated name without typing, set
 <code>EditTarget::offerUnchanged</code> to <code>true</code>. A <code>WithInPlaceEdit</code>
@@ -847,6 +864,19 @@ Escape still cancels the edit.</p>
 respond to the final result. An editor can open after the next layout pass. When
 <code>openEditor()</code> returns true, wait for <code>EditFinishedEvent</code> before
 discarding a provisional value. Refusing Enter keeps the editor open for correction.</p>
+
+<p>For a prompt with suggestions, derive from <code>SuggestionPrompt</code>. Return the rows and
+an optional current row in <code>PromptMatches</code> from <code>suggestions(text, request)</code>.
+An edit with the caret at the end requests <code>SuggestionRequest::Typed</code>. Down with the
+list closed and a call to <code>dropSuggestions()</code> request <code>All</code>. Return the
+chosen row's text from <code>suggestionValue(line)</code>. The prompt uses
+<code>TextBox::replaceAllText</code> to replace the value in one undo step.</p>
+
+<p>Use <code>styleInputField(field)</code> on the prompt or on the panel around it. This applies
+the Section style with the theme's button border, radius and padding. In the dialog's key handler,
+<code>takePromptReturn(event, { &amp;name, &amp;folder })</code> claims an unhandled Return without Shift
+when either field has focus. Check that the command is enabled and validate the fields before
+closing the dialog.</p>
 
 <p><code>SingleLinePrompt</code> accepts one line of text. Use <code>EditableDropdown</code>
 when the field should stay visible while the user chooses or types a value. Supply

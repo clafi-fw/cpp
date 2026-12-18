@@ -2,6 +2,7 @@ module ClaFi.Core.Dom_UiSerializers;
 
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Dom
@@ -18,18 +19,6 @@ namespace ClaFi::Dom
         {
             text += k_hexDigits[value >> 4];
             text += k_hexDigits[value & 0x0F];
-        }
-
-        // The value of one hex digit in either case, and nothing for any other character.
-        [[nodiscard]] std::optional<std::uint32_t> digitValueOf(const wchar_t digit)
-        {
-            if (digit >= L'0' && digit <= L'9')
-                return static_cast<std::uint32_t>(digit - L'0');
-            if (digit >= L'a' && digit <= L'f')
-                return static_cast<std::uint32_t>(digit - L'a' + 10);
-            if (digit >= L'A' && digit <= L'F')
-                return static_cast<std::uint32_t>(digit - L'A' + 10);
-            return std::nullopt;
         }
 
         [[nodiscard]] ColorByte byteAt(const std::uint32_t value, const std::uint32_t shift)
@@ -62,10 +51,10 @@ namespace ClaFi::Dom
         std::uint32_t value = 0u;
         for (const wchar_t digit : digits)
         {
-            const std::optional<std::uint32_t> digitValue = digitValueOf(digit);
-            if (!digitValue)
+            const int part = hexDigit(digit);
+            if (part < 0)
                 return std::nullopt;
-            value = (value << 4) | *digitValue;
+            value = (value << 4) | static_cast<std::uint32_t>(part);
         }
 
         if (digits.size() == k_opaqueDigits)

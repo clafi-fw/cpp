@@ -4,7 +4,6 @@ import SeeDocs_App.Ui.Icons;
 
 import ClaFi.Controls.DropList;
 import ClaFi.Controls.InPlaceEdit;
-import ClaFi.Controls.TextBox;
 import ClaFi.Controls.TextItems;
 
 import ClaFi.Core.Context.FormContext;
@@ -140,77 +139,13 @@ namespace SeeDocs_App::Ui
         return taken;
     }
 
-    // FolderList
-
-    // Walked as a combo box's list is: nothing is current until Down, and Up from the first line
-    // goes back to the box.
-    FolderList::FolderList(TextBox& box)
-        :
-        m_box{ box },
-        m_list{
-            box,
-            [this](const DropListPick& picked) {
-                take(picked.line);
-            },
-            DropListOptions{ .upFromFirst = UpFromFirst::Leaves }
-        }
+    PromptMatches FolderBox::suggestions(const std::wstring_view typed, SuggestionRequest)
     {
+        return { m_folders.suggest(typed) };
     }
 
-    // **Typing at the end lists**, as an address bar does. An edit further in corrects what stands,
-    // and a list dropped over the box would be in its way.
-    void FolderList::textEdited()
+    std::optional<std::wstring> FolderBox::suggestionValue(const std::size_t line)
     {
-        const TextRange selection = m_box.selection();
-        const bool atEnd = selection.length == 0
-            && selection.start == m_box.text().plainText().size();
-        if (!atEnd)
-        {
-            hide();
-            return;
-        }
-        show();
-    }
-
-    void FolderList::keyDown(KeyDownEvent& event)
-    {
-        if (m_box.readOnly() == ReadOnly::Yes)
-            return;
-        m_list.handleKeyDown(event);
-        if (event.handled)
-            return;
-        if (event.key == Keys::Down)
-        {
-            show();
-            event.handled = m_list.shown();
-        }
-        else if (event.key == Keys::Return)
-            m_list.hide();
-    }
-
-    void FolderList::hide()
-    {
-        m_list.hide();
-    }
-
-    // The list stands off the field the box fills, where it fills one, and is at least as wide.
-    void FolderList::show()
-    {
-        DropListLines lines = m_folders.suggest(m_box.text().plainText());
-        if (lines.empty())
-        {
-            hide();
-            return;
-        }
-        const Control& anchor = m_box.isHostedAsBody() ? *m_box.parent() : m_box;
-        m_list.show(std::move(lines), std::nullopt, FormPlacement::BottomLeft, anchor);
-    }
-
-    // An edit as typing is, so Ctrl+Z takes it back.
-    void FolderList::take(const std::size_t line)
-    {
-        const std::wstring taken = m_folders.pick(line);
-        m_box.selectAll();
-        m_box.replaceSelectedText(taken);
+        return m_folders.pick(line);
     }
 }

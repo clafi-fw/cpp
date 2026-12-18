@@ -196,8 +196,7 @@ namespace ClaFiApps
                 }
                 catch (const std::system_error& failure)
                 {
-                    error = fromUtf8(failure.what()) + L" (" + fromUtf8(failure.code().category().name())
-                        + L" " + std::to_wstring(failure.code().value()) + L")";
+                    error = errorDescription(failure);
                     stop();
                 }
             };
@@ -507,8 +506,7 @@ namespace ClaFiApps
         }
         catch (const std::system_error& failure)
         {
-            error = fromUtf8(failure.what()) + L" (" + fromUtf8(failure.code().category().name())
-                + L" " + std::to_wstring(failure.code().value()) + L")";
+            error = errorDescription(failure);
         }
         catch (const std::exception& failure)
         {

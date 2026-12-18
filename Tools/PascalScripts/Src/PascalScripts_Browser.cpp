@@ -36,19 +36,7 @@ namespace PascalScripts_App
         {
             std::wstring path = storage ? L"/" + storage->id : std::wstring{};
             path.append(L"/").append(k_searchPrefix);
-            const Url encoded{ L"", words };
-            // A dot in the query must not give this page a script file extension.
-            for (const wchar_t ch : std::wstring_view{ encoded.str() }.substr(1))
-            {
-                if (ch == L'.')
-                {
-                    path.append(L"%2E");
-                }
-                else
-                {
-                    path.push_back(ch);
-                }
-            }
+            path.append(Url::encodeSegment(words, SegmentEncoding::Utf8EscapeDots));
             return Url{ path };
         }
 
@@ -59,8 +47,9 @@ namespace PascalScripts_App
             {
                 return {};
             }
-            const auto url = Url::Parse(L"#" + data.name.substr(k_searchPrefix.size()));
-            return url ? url->fragment() : std::wstring{};
+            const std::wstring_view name{ data.name };
+            return Url::decodeSegment(name.substr(k_searchPrefix.size()),
+                SegmentEncoding::Utf8EscapeDots).value_or(std::wstring{});
         }
 
         [[nodiscard]] std::wstring titleOf(const std::wstring_view words, const std::wstring_view scope)
@@ -413,16 +402,11 @@ namespace PascalScripts_App
         {
             return;
         }
-        const std::string offset = toUtf8(anchor.substr(0, separator));
-        std::size_t position{};
-        const char* end = offset.data() + offset.size();
-        const auto parsed = std::from_chars(offset.data(), end, position);
-        if (parsed.ec != std::errc{} || parsed.ptr != end)
-        {
+        const auto position = parseNumber<std::size_t>(anchor.substr(0, separator));
+        if (!position)
             return;
-        }
         m_search.setSearchText(anchor.substr(separator + 1));
-        page.selectHit(position);
+        page.selectHit(*position);
         writeCount();
     }
 }

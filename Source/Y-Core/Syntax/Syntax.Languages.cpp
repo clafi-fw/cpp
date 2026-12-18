@@ -67,18 +67,6 @@ namespace ClaFi::Syntax
         return text.substr(first, last - first + 1);
     }
 
-    // The line starting at `start`, its blanks trimmed, and `start` moved to the next one.
-    std::wstring_view lineFrom(const std::wstring_view text, std::size_t& start)
-    {
-        std::size_t lineEnd = text.find(L'\n', start);
-        if (lineEnd == std::wstring_view::npos)
-            lineEnd = text.size();
-
-        const std::wstring_view line = trimmed(text.substr(start, lineEnd - start));
-        start = lineEnd + 1;
-        return line;
-    }
-
     // Whether the text opens with one of the words whole - the word, and then no letter,
     // digit or underscore - whatever the case it is spelled in.
     bool opensWithAnyWordNoCase(const std::wstring_view text,
@@ -269,13 +257,12 @@ namespace ClaFi::Syntax
             return signs.codeLines > 0 && signs.closedLines * 2 >= signs.codeLines;
         }
 
-        [[nodiscard]] CppSigns readCppSigns(const std::wstring_view text)
+        [[nodiscard]] CppSigns readCppSigns(std::wstring_view text)
         {
             CppSigns signs;
-            std::size_t start = 0;
-            while (start < text.size())
+            while (!text.empty())
             {
-                const std::wstring_view line = lineFrom(text, start);
+                const std::wstring_view line = trimmed(takeLine(text).text);
                 const std::wstring_view code = withoutLineComment(line);
                 if (code.empty())
                     continue;
@@ -513,14 +500,13 @@ namespace ClaFi::Syntax
 
         // Whether the first two lines with anything on them are ones the format reads, one of
         // them a key - the shape a section travels in without its header.
-        [[nodiscard]] bool opensAsClaFi(const std::wstring_view text)
+        [[nodiscard]] bool opensAsClaFi(std::wstring_view text)
         {
             std::size_t seen = 0;
             bool keySeen = false;
-            std::size_t start = 0;
-            while (start < text.size() && seen < 2)
+            while (!text.empty() && seen < 2)
             {
-                const std::wstring_view line = lineFrom(text, start);
+                const std::wstring_view line = trimmed(takeLine(text).text);
                 if (line.empty())
                     continue;
 

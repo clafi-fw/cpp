@@ -42,8 +42,6 @@ namespace ClaFi::Dom::FileFormat
         void saveNode(std::wostream& stream, const DomNodeBase& node, std::size_t indent = 0) const;
         static void parseValue(std::wstring_view& s, DomNodeBase* target);
 
-        static void skipWs(std::wstring_view& s);
-        static bool match(std::wstring_view& s, wchar_t c);
         static std::wstring parseString(std::wstring_view& s);
         static std::wstring parsePrimitive(std::wstring_view& s);
         static bool isJsonPrimitive(std::wstring_view sv);
@@ -294,25 +292,6 @@ namespace ClaFi::Dom::FileFormat
                 }
             }
         }
-    }
-
-    void Json::skipWs(std::wstring_view& s)
-    {
-        while (!s.empty() && std::iswspace(s.front()))
-        {
-            s.remove_prefix(1);
-        }
-    }
-
-    bool Json::match(std::wstring_view& s, wchar_t c)
-    {
-        skipWs(s);
-        if (!s.empty() && s.front() == c)
-        {
-            s.remove_prefix(1);
-            return true;
-        }
-        return false;
     }
 
     std::wstring Json::parseString(std::wstring_view& s)

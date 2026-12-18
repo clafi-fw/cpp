@@ -958,16 +958,14 @@ namespace ClaFi
         return false;
     }
 
-    // Shown, standing in nothing hidden, and in a window that is up: the focus is only ever on
-    // something on screen.
-    [[nodiscard]] static bool standsShown(const Control& control)
+    bool Control::visibleInTree(const Control* until) const
     {
-        for (const Control* level = &control; level; level = level->parent())
+        for (const Control* level = this; level && level != until; level = level->parent())
         {
             if (!level->visible())
                 return false;
         }
-        return control.form().visible();
+        return true;
     }
 
     void Control::setFocus()
@@ -978,7 +976,7 @@ namespace ClaFi
 
     bool Control::trySetFocus()
     {
-        if (!canTakeFocus() || !standsShown(*this))
+        if (!canTakeFocus() || !visibleInTree() || !form().visible())
             return false;
         setFocusUnchecked();
         return true;

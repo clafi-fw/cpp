@@ -132,19 +132,6 @@ namespace ClaFi
         }
     }
 
-    // Whether a control and every holder between it and the host listing it are shown. An
-    // overlay entry stays registered while the holder in between is hidden, and the paint walk
-    // reaches a control through its parent's children, so a rect taken from inside a hidden
-    // holder stands where no frame has drawn anything.
-    [[nodiscard]] static bool shownUpTo(const Control& control, const Control& host)
-    {
-        for (const Control* item = &control; item && item != &host; item = item->parent())
-        {
-            if (!item->visible())
-                return false;
-        }
-        return true;
-    }
     // FormPaintedEvent
 
     FormPaintedEvent::FormPaintedEvent(FormBase& form, const IntRect& dirtyRect, TimePoint startedAt,
@@ -1888,12 +1875,12 @@ namespace ClaFi
             // the keys gets it back. The target stands in where that control cannot take it - or
             // where no control of the form held it - and **unchecked**, so a target that takes no
             // focus is handed it too.
+            // Closing a suggestion list on focus loss must keep the new field focused.
+            const Control* holder = Input::focusHolder();
+            const bool inOwner = popupTargetForm && holder && holder->getForm() == popupTargetForm;
             Control* origin = popupTargetForm ? popupTargetForm->m_focusBeforePopup : nullptr;
-            if (!origin || !origin->trySetFocus())
-            {
-                if (m_popupTarget)
-                    m_popupTarget->setFocusUnchecked();
-            }
+            if (!inOwner && (!origin || !origin->trySetFocus()) && m_popupTarget)
+                m_popupTarget->setFocusUnchecked();
             if (popupTargetForm)
             {
                 if (popupTargetForm->m_activePopup == this)
@@ -2842,7 +2829,7 @@ namespace ClaFi
             for (const OverlayEntry& entry : currentControl.overlayControls())
             {
                 Control& item = *Control::overlayControlOf(entry);
-                if (!item.m_parent || !shownUpTo(item, currentControl))
+                if (!item.m_parent || !item.visibleInTree(&currentControl))
                     continue;
                 const FloatPoint step = contentOriginOfControl(item.m_parent) - contentOriginOfControl(&currentControl);
                 FloatRect itemClip = clipRect;

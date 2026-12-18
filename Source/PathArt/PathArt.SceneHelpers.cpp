@@ -10,9 +10,6 @@ namespace ClaFi::PathArt
 {
     using namespace ::ClaFi::Graphics;
 
-    // How far a cubic's controls stand from the corner of a quarter ellipse.
-    constexpr float k_quarterEllipseControl{ 0.5523f };
-
     namespace
     {
         // The brush placed the way `toCanvas` places the box it fills: moved, and scaled alike
@@ -184,27 +181,6 @@ namespace ClaFi::PathArt
                 break;
         }
         return { joint, end };
-    }
-
-    void addEllipse(PixelPath& path, const FloatPoint center, const float radiusX,
-        const float radiusY)
-    {
-        const float controlX = radiusX * k_quarterEllipseControl;
-        const float controlY = radiusY * k_quarterEllipseControl;
-        const float left = center.x - radiusX;
-        const float right = center.x + radiusX;
-        const float top = center.y - radiusY;
-        const float bottom = center.y + radiusY;
-        path.moveTo(right, center.y);
-        path.cubicTo({ right, center.y + controlY }, { center.x + controlX, bottom },
-            { center.x, bottom });
-        path.cubicTo({ center.x - controlX, bottom }, { left, center.y + controlY },
-            { left, center.y });
-        path.cubicTo({ left, center.y - controlY }, { center.x - controlX, top },
-            { center.x, top });
-        path.cubicTo({ center.x + controlX, top }, { right, center.y - controlY },
-            { right, center.y });
-        path.close();
     }
 
     void addSparkle(PixelPath& path, const FloatPoint center, const float radius)

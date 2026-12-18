@@ -1,6 +1,7 @@
 export module ClaFi.Core.Dom_StdSerializers;
 
 import ClaFi.Core.DomEngine;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 // 1. Export concepts and non-specialization interface items
@@ -78,19 +79,8 @@ namespace ClaFi::Dom
 
         static void fromWString(std::wstring_view text, double& value)
         {
-            std::string number;
-            number.reserve(text.size());
-            for (const wchar_t ch : text)
-            {
-                if (static_cast<unsigned>(ch) > 127)
-                    return;
-                number.push_back(static_cast<char>(ch));
-            }
-            double parsed{};
-            const char* end = number.data() + number.size();
-            const auto result = std::from_chars(number.data(), end, parsed);
-            if (result.ec == std::errc{} && result.ptr == end)
-                value = parsed;
+            if (const auto parsed = parseNumber<double>(text))
+                value = *parsed;
         }
     };
 

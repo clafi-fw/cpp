@@ -179,9 +179,8 @@ namespace ClaFi::Controls
             unsigned value = 0;
             for (const wchar_t digit : digits)
             {
-                constexpr std::wstring_view alphabet = L"0123456789abcdef";
-                const std::size_t number = alphabet.find(static_cast<wchar_t>(std::towlower(digit)));
-                if (number >= base)
+                const int number = hexDigit(digit);
+                if (number < 0 || static_cast<unsigned>(number) >= base)
                 {
                     return std::nullopt;
                 }

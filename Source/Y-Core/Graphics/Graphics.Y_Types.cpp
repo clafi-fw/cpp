@@ -239,6 +239,27 @@ namespace ClaFi::Graphics
         close();
     }
 
+    void PixelPath::addCubicEllipse(const FloatPoint center, const float radiusX, const float radiusY)
+    {
+        constexpr float k_quarterEllipseControl{ 0.5523f };
+        const float controlX = radiusX * k_quarterEllipseControl;
+        const float controlY = radiusY * k_quarterEllipseControl;
+        const float left = center.x - radiusX;
+        const float right = center.x + radiusX;
+        const float top = center.y - radiusY;
+        const float bottom = center.y + radiusY;
+        moveTo(right, center.y);
+        cubicTo({ right, center.y + controlY }, { center.x + controlX, bottom },
+            { center.x, bottom });
+        cubicTo({ center.x - controlX, bottom }, { left, center.y + controlY },
+            { left, center.y });
+        cubicTo({ left, center.y - controlY }, { center.x - controlX, top },
+            { center.x, top });
+        cubicTo({ center.x + controlX, top }, { right, center.y - controlY },
+            { right, center.y });
+        close();
+    }
+
     // Axis-aligned commands do not survive a general matrix - a horizontal line stops being
     // horizontal under a rotation - so each one is resolved against the running point and rewritten
     // as its unconstrained equivalent before being mapped.

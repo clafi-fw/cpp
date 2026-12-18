@@ -15,7 +15,7 @@ namespace ClaFi
     export [[nodiscard]] AppTheme themeSubset(const AppTheme&, AppElementNames names);
     export [[nodiscard]] BakedColors bake(const AppTheme&, ColorMode, const ElementTable&);
     export [[nodiscard]] ControlMetrics resolveControlMetrics(const ThemeStyles&,
-        std::wstring_view style, ElementMetricsRule);
+        std::wstring_view style, ElementMetricsRule, MetricSources* sources = nullptr);
     export [[nodiscard]] StyleMetrics resolveStyleMetrics(const AppTheme&, const ElementTable&);
 
     // The surface and ink a child inherits, including whether the ink already has its own hue.

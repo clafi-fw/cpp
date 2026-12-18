@@ -135,28 +135,6 @@ namespace Themes_App
             return std::nullopt;
         }
 
-        // A number as typed, with a point or a comma before the fraction.
-        [[nodiscard]] std::optional<float> typedNumber(const std::wstring_view text)
-        {
-            std::string narrow{};
-            for (const wchar_t character : text)
-            {
-                if (character > L'\x7F')
-                    return std::nullopt;
-                narrow.push_back(character == L',' ? '.' : static_cast<char>(character));
-            }
-            // from_chars reads a minus sign and no plus.
-            if (!narrow.empty() && narrow.front() == '+')
-                narrow.erase(0, 1);
-
-            float value = 0.0f;
-            const char* last = narrow.data() + narrow.size();
-            const std::from_chars_result result = std::from_chars(narrow.data(), last, value);
-            if (result.ec != std::errc{} || result.ptr != last)
-                return std::nullopt;
-            return value;
-        }
-
         // The values an operation reaches: the slider's two ends, read through the rule's own
         // mapping.
         struct OperationRange
@@ -307,7 +285,7 @@ namespace Themes_App
             return std::nullopt;
         }
 
-        const std::optional<float> number = typedNumber(text);
+        const std::optional<float> number = parseNumber<float>(text, NumberFormat::PointOrComma);
         if (!number.has_value())
         {
             event.refuse(L"Type a number after the mark, such as +0.02 or =0.66.");

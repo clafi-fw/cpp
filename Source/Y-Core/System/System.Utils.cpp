@@ -39,6 +39,76 @@ namespace ClaFi
         }
     }
 
+    bool equalAsciiFolded(const std::string_view left, const std::string_view right)
+    {
+        return std::ranges::equal(left, right, std::ranges::equal_to{},
+            lowerAscii<char>, lowerAscii<char>);
+    }
+
+    bool equalAsciiFolded(const std::wstring_view left, const std::wstring_view right)
+    {
+        return std::ranges::equal(left, right, std::ranges::equal_to{},
+            lowerAscii<wchar_t>, lowerAscii<wchar_t>);
+    }
+
+    CommandParts splitCommandLine(const std::wstring_view commandLine)
+    {
+        constexpr std::wstring_view k_spaces{ L" \t" };
+        const std::size_t start = commandLine.find_first_not_of(k_spaces);
+        if (start == std::wstring_view::npos)
+            return {};
+        const bool quoted = commandLine[start] == L'"';
+        const std::size_t first = quoted ? start + 1 : start;
+        const std::size_t last = std::min(
+            quoted ? commandLine.find(L'"', first) : commandLine.find_first_of(k_spaces, first),
+            commandLine.size()
+        );
+        const std::size_t past = quoted ? std::min(last + 1, commandLine.size()) : last;
+        const std::size_t parameters = commandLine.find_first_not_of(k_spaces, past);
+        CommandParts result{};
+        result.program = std::wstring{ commandLine.substr(first, last - first) };
+        if (parameters != std::wstring_view::npos)
+            result.parameters = std::wstring{ commandLine.substr(parameters) };
+        return result;
+    }
+
+    std::filesystem::path nearestDirectory(std::filesystem::path path, std::error_code& error)
+    {
+        for (;;)
+        {
+            if (std::filesystem::is_directory(path, error))
+                return path;
+            std::filesystem::path parent = path.parent_path();
+            if (parent == path)
+            {
+                if (!error)
+                    error = std::make_error_code(std::errc::not_a_directory);
+                return path;
+            }
+            path = std::move(parent);
+        }
+    }
+
+    std::filesystem::path normalizedFolder(const std::filesystem::path& path,
+        std::error_code& error)
+    {
+        std::filesystem::path result = std::filesystem::absolute(path, error);
+        if (error)
+            result = path;
+        result = result.lexically_normal();
+        return result.has_filename() ? result : result.parent_path();
+    }
+
+    static std::wstring describeError(const std::wstring_view words, const std::error_code& error)
+    {
+        return std::format(L"{} ({} {})", words, fromUtf8(error.category().name()), error.value());
+    }
+
+    std::wstring errorDescription(const std::system_error& failure)
+    {
+        return describeError(fromUtf8(failure.what()), failure.code());
+    }
+
     std::wstring errorDescription(const std::error_code& error)
     {
         if (!error)
@@ -62,7 +132,18 @@ namespace ClaFi
 #endif
         if (words.empty())
             words = fromUtf8(error.message());
-        return std::format(L"{} ({} {})", words, fromUtf8(error.category().name()), error.value());
+        return describeError(words, error);
+    }
+
+    std::vector<std::wstring> splitLines(const std::wstring_view text, const LineBreaks breaks)
+    {
+        std::vector<std::wstring> lines;
+        forEachLine(text, [&](std::wstring_view line, const std::wstring_view separator) {
+            if (breaks == LineBreaks::CrLfOrLf && separator.empty() && line.ends_with(L'\r'))
+                line.remove_suffix(1);
+            lines.emplace_back(line);
+        }, FinalEmptyLine::Keep, breaks);
+        return lines;
     }
 
     std::error_code readFileBytes(const std::filesystem::path& path, std::string& bytes)
@@ -307,6 +388,13 @@ namespace ClaFi
         return static_cast<wchar_t>(std::towlower(value));
     }
 
+    std::wstring lowered(const std::wstring_view text)
+    {
+        std::wstring result{ text };
+        std::ranges::transform(result, result.begin(), lowerUnit);
+        return result;
+    }
+
     bool equalFolded(const std::wstring_view left, const std::wstring_view right)
     {
         return std::ranges::equal(left, right, std::ranges::equal_to{}, lowerUnit, lowerUnit);
@@ -350,7 +438,7 @@ namespace ClaFi
             return std::nullopt;
         for (std::size_t i = 0; i < k_shape.size(); ++i)
         {
-            const bool digit = spelling[i] >= L'0' && spelling[i] <= L'9';
+            const bool digit = asciiDigit(spelling[i]);
             const bool fits = k_shape[i] == L'0' ? digit : spelling[i] == k_shape[i];
             if (!fits)
                 return std::nullopt;

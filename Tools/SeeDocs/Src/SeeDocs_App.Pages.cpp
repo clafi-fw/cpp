@@ -138,14 +138,6 @@ namespace SeeDocs_App
             };
         }
 
-        [[nodiscard]] std::wstring lowered(const std::wstring_view text)
-        {
-            std::wstring result;
-            for (const wchar_t current : text)
-                result += static_cast<wchar_t>(std::towlower(current));
-            return result;
-        }
-
         // Whether a folder's path lists before another's as a file manager lists the tree: folder
         // by folder by name regardless of case, a folder ahead of the folders under it.
         [[nodiscard]] bool listsBefore(std::wstring_view left, std::wstring_view right)
@@ -1605,7 +1597,7 @@ namespace SeeDocs_App
         {
             if (filter.access && access != *filter.access)
                 return false;
-            return !filter.hidden || !filter.hidden->contains(lowered(name));
+            return !filter.hidden || !filter.hidden->contains(ClaFi::lowered(name));
         }
 
         // The types standing on a base on the page's way up to it, the page's own type first;
@@ -2052,9 +2044,9 @@ namespace SeeDocs_App
         {
             NameSet names;
             for (const Property& property : type.properties)
-                names.insert(lowered(property.name));
+                names.insert(ClaFi::lowered(property.name));
             for (const Event& event : type.events)
-                names.insert(lowered(event.alias));
+                names.insert(ClaFi::lowered(event.alias));
             return names;
         }
 
@@ -2107,7 +2099,7 @@ namespace SeeDocs_App
             const std::vector<NameSet> below = namesBelow(type, bases);
             for (const AccessSection& section : k_accessSections)
             {
-                std::wstring parted = std::wstring{ section.word } + L' ' + lowered(heading);
+                std::wstring parted = std::wstring{ section.word } + L' ' + ClaFi::lowered(heading);
                 addMemberSection(page, std::move(parted), columnSet, type, bases,
                     [&](const Type& owner, const ReachedBase* reached) {
                         MemberFilter filter{ .access = section.access };
@@ -3088,44 +3080,21 @@ namespace SeeDocs_App
         {
             const Syntax::Language& lexer = lexerOf(language);
             Runs result;
-            std::wstring pending;
-            const auto linkPending = [&]() {
-                if (pending.empty())
-                    return;
-                linkNamesIn(result, code(std::move(pending)), surface, scope, {});
-                pending.clear();
-            };
-            Syntax::StateStrings strings;
-            Syntax::Tokens tokens;
-            Syntax::LineState state{};
-            std::size_t lineStart = 0;
-            while (true)
-            {
-                const std::size_t newline = written.find(L'\n', lineStart);
-                const std::size_t lineEnd = newline == std::wstring_view::npos
-                    ? written.size()
-                    : newline;
-                const std::wstring_view line = written.substr(lineStart, lineEnd - lineStart);
-                tokens.clear();
-                state = Syntax::lexLine(lexer, line, state, strings, &tokens);
-                std::size_t at = 0;
-                for (const Syntax::Token& token : tokens)
-                {
-                    if (!standsAsWritten(token.kind))
-                        continue;
-                    pending += line.substr(at, token.range.start - at);
-                    linkPending();
-                    result.push_back(code(std::wstring{
-                        line.substr(token.range.start, token.range.length) }));
-                    at = token.range.end();
-                }
-                pending += line.substr(at);
-                if (newline == std::wstring_view::npos)
-                    break;
-                pending += L'\n';
-                lineStart = newline + 1;
-            }
-            linkPending();
+        std::size_t at = 0;
+        const auto linkUntil = [&](const std::size_t end) {
+            if (end > at)
+                linkNamesIn(result, code(std::wstring{ written.substr(at, end - at) }),
+                    surface, scope, {});
+        };
+        Syntax::visitTokens(lexer, written, [&](const Syntax::Token& token) {
+            if (!standsAsWritten(token.kind))
+                return;
+            linkUntil(token.range.start);
+            result.push_back(code(std::wstring{
+                written.substr(token.range.start, token.range.length) }));
+            at = token.range.end();
+        });
+        linkUntil(written.size());
             return result;
         }
 

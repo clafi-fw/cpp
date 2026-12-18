@@ -7,22 +7,6 @@ namespace ClaFi
 {
     namespace
     {
-        [[nodiscard]] constexpr bool asciiLetter(const wchar_t character)
-        {
-            return (character >= L'a' && character <= L'z')
-                || (character >= L'A' && character <= L'Z');
-        }
-
-        [[nodiscard]] constexpr bool asciiDigit(const wchar_t character)
-        {
-            return character >= L'0' && character <= L'9';
-        }
-
-        [[nodiscard]] constexpr wchar_t lowerAscii(const wchar_t character)
-        {
-            return character >= L'A' && character <= L'Z' ? character + (L'a' - L'A') : character;
-        }
-
         [[nodiscard]] bool validScheme(const std::wstring_view scheme)
         {
             if (scheme.empty() || !asciiLetter(scheme.front()))
@@ -33,12 +17,14 @@ namespace ClaFi
             });
         }
 
-        [[nodiscard]] constexpr int hexDigit(const wchar_t character)
+        template<typename Char>
+        [[nodiscard]] int percentByte(const std::basic_string_view<Char> text)
         {
-            if (asciiDigit(character))
-                return character - L'0';
-            const wchar_t lower = lowerAscii(character);
-            return lower >= L'a' && lower <= L'f' ? lower - L'a' + 10 : -1;
+            if (text.size() < 3 || text.front() != '%')
+                return -1;
+            const int high = hexDigit(text[1]);
+            const int low = hexDigit(text[2]);
+            return high < 0 || low < 0 ? -1 : high * 16 + low;
         }
 
         [[nodiscard]] bool validSpelling(const std::wstring_view spelling)
@@ -50,8 +36,7 @@ namespace ClaFi
                     return false;
                 if (character != L'%')
                     continue;
-                if (spelling.size() - index < 3
-                    || hexDigit(spelling[index + 1]) < 0 || hexDigit(spelling[index + 2]) < 0)
+                if (percentByte(spelling.substr(index)) < 0)
                 {
                     return false;
                 }
@@ -79,9 +64,7 @@ namespace ClaFi
                 bytes.clear();
                 do
                 {
-                    const int high = hexDigit(spelling[index + 1]);
-                    const int low = hexDigit(spelling[index + 2]);
-                    bytes.push_back(static_cast<char>((high << 4) | low));
+                    bytes.push_back(static_cast<char>(percentByte(spelling.substr(index))));
                     index += 3;
                 } while (index < spelling.size() && spelling[index] == L'%');
                 result += fromUtf8(bytes);
@@ -90,14 +73,14 @@ namespace ClaFi
         }
 
         void appendEncoded(std::wstring& spelling, const std::wstring_view text,
-            const bool path = false)
+            const bool path = false, const bool escapeDots = false)
         {
             constexpr std::wstring_view k_hex = L"0123456789ABCDEF";
             constexpr std::string_view k_pathPunctuation = "/!$&'()*+,;=@";
             for (const unsigned char byte : toUtf8(text))
             {
                 const bool unreserved = asciiLetter(byte) || asciiDigit(byte)
-                    || byte == '-' || byte == '.' || byte == '_' || byte == '~';
+                    || byte == '-' || (byte == '.' && !escapeDots) || byte == '_' || byte == '~';
                 if (unreserved || (path && k_pathPunctuation.find(byte) != k_pathPunctuation.npos))
                 {
                     spelling.push_back(byte);
@@ -129,7 +112,7 @@ namespace ClaFi
         const std::wstring_view scheme = schemeOf(rest);
         if (!scheme.empty())
         {
-            std::ranges::transform(scheme, std::back_inserter(url.m_scheme), lowerAscii);
+            std::ranges::transform(scheme, std::back_inserter(url.m_scheme), lowerAscii<wchar_t>);
             rest.remove_prefix(scheme.size() + 1);
         }
         else if (rest.substr(0, rest.find_first_of(L"/?#")).find(L':') != rest.npos)
@@ -188,7 +171,7 @@ namespace ClaFi
         }
 
         Url url;
-        std::ranges::transform(scheme, std::back_inserter(url.m_scheme), lowerAscii);
+        std::ranges::transform(scheme, std::back_inserter(url.m_scheme), lowerAscii<wchar_t>);
         std::wstring& spelling = url.m_spelling;
         if (!url.m_scheme.empty())
             spelling.append(url.m_scheme).push_back(L':');
@@ -238,5 +221,67 @@ namespace ClaFi
             return {};
         const std::wstring_view scheme = spelling.substr(0, colon);
         return validScheme(scheme) ? scheme : std::wstring_view{};
+    }
+
+    std::wstring Url::encodeSegment(const std::wstring_view text, const SegmentEncoding encoding)
+    {
+        std::wstring result;
+        if (encoding != SegmentEncoding::SeparatorsOnly)
+        {
+            appendEncoded(result, text, false, encoding == SegmentEncoding::Utf8EscapeDots);
+            return result;
+        }
+        for (const wchar_t character : text)
+        {
+            if (character == L'%')
+                result += L"%25";
+            else if (character == L'/')
+                result += L"%2F";
+            else
+                result += character;
+        }
+        return result;
+    }
+
+    std::optional<std::wstring> Url::decodeSegment(const std::wstring_view spelling,
+        const SegmentEncoding encoding)
+    {
+        if (encoding != SegmentEncoding::SeparatorsOnly)
+        {
+            if (!validSpelling(spelling))
+                return std::nullopt;
+            return decoded(spelling);
+        }
+        std::wstring result;
+        for (std::size_t i = 0; i < spelling.size(); ++i)
+        {
+            const int byte = percentByte(spelling.substr(i));
+            if (byte == '/' || byte == '%')
+            {
+                result += static_cast<wchar_t>(byte);
+                i += 2;
+            }
+            else
+                result += spelling[i];
+        }
+        return result;
+    }
+
+    std::string Url::decodePathBytes(const std::string_view spelling)
+    {
+        std::string result;
+        result.reserve(spelling.size());
+        for (std::size_t i = 0; i < spelling.size(); ++i)
+        {
+            const int byte = percentByte(spelling.substr(i));
+            if (byte < 0)
+                result += spelling[i];
+            else
+            {
+                result += static_cast<char>(byte);
+                i += 2;
+            }
+        }
+        return result;
     }
 }

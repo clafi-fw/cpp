@@ -122,35 +122,10 @@ namespace ClaFi::Transfer
 
     namespace
     {
-        [[nodiscard]] bool sameIgnoringCase(const std::string_view first,
-            const std::string_view second)
-        {
-            if (first.size() != second.size())
-                return false;
-
-            for (std::size_t i = 0; i < first.size(); ++i)
-            {
-                char left = first[i];
-                char right = second[i];
-                if (left >= 'A' && left <= 'Z')
-                    left = static_cast<char>(left - 'A' + 'a');
-                if (right >= 'A' && right <= 'Z')
-                    right = static_cast<char>(right - 'A' + 'a');
-                if (left != right)
-                    return false;
-            }
-
-            return true;
-        }
-
         [[nodiscard]] std::string loweredUtf8(const std::wstring_view name)
         {
             std::wstring folded{ name };
-            for (wchar_t& letter : folded)
-            {
-                if (letter >= L'A' && letter <= L'Z')
-                    letter = static_cast<wchar_t>(letter - L'A' + L'a');
-            }
+            std::ranges::transform(folded, folded.begin(), lowerAscii<wchar_t>);
 
             return toUtf8(folded);
         }
@@ -193,7 +168,7 @@ namespace ClaFi::Transfer
             {
                 for (const std::string& candidate : mimeNamesFor(known))
                 {
-                    if (sameIgnoringCase(candidate, mimeName))
+                    if (equalAsciiFolded(candidate, mimeName))
                         return known;
                 }
             }
@@ -213,7 +188,7 @@ namespace ClaFi::Transfer
             {
                 for (const std::string& candidate : mimeNamesFor(Format::Of(standard)))
                 {
-                    if (sameIgnoringCase(candidate, mimeName))
+                    if (equalAsciiFolded(candidate, mimeName))
                         return Format::Of(standard);
                 }
             }
@@ -302,7 +277,7 @@ namespace ClaFi::Transfer
                 for (const Format& listed : m_formats)
                 {
                     if (listed.kind() == Format::Kind::Custom
-                        && sameIgnoringCase(toUtf8(listed.name()), spelling))
+                        && equalAsciiFolded(toUtf8(listed.name()), spelling))
                     {
                         return &listed;
                     }
@@ -336,13 +311,13 @@ namespace ClaFi::Transfer
                 case StandardFormat::Files:
                 {
                     const Format cut = KdeCut::format();
-                    auto files = readFileUris(bytes, sameIgnoringCase(toUtf8(served->name()), k_gnomeMime),
+                    auto files = readFileUris(bytes, equalAsciiFolded(toUtf8(served->name()), k_gnomeMime),
                         std::ranges::find(m_formats, cut) != m_formats.end() && readBytes(cut) == "1");
                     return files ? Payload{ std::move(*files) } : Payload{};
                 }
                 case StandardFormat::Picture:
                 {
-                    const bool png = sameIgnoringCase(toUtf8(served->name()), k_pngMime);
+                    const bool png = equalAsciiFolded(toUtf8(served->name()), k_pngMime);
                     std::optional<Graphics::Bitmap> picture = png
                         ? Graphics::decodePng(bytes)
                         : Graphics::decodeBmpFile(bytes);

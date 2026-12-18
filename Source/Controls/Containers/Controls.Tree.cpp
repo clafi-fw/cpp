@@ -279,14 +279,9 @@ namespace ClaFi::Controls
         ActionList items;
         if (!m_nodes.empty())
             items = { &m_expandAll, &m_collapseAll, &m_collapseOthers };
-        AdjustContextPopupEvent adjustEvent{ *event.control, event.form, items, event.mousePos };
-        adjustContextPopup(adjustEvent);
-        if (adjustEvent.propagationStopped() || items.empty())
-            return;
-        event.stopPropagation();
-        Menu menu{ *event.control };
-        menu.addActions(items);
-        menu.execute();
+        Menu::executeContext(*event.control, event, items, [this](AdjustContextPopupEvent& request) {
+            adjustContextPopup(request);
+        }, { .propagation = ContextPropagation::StopOnMenu });
     }
 
     void TreeView::nestedControlDeleted(Control* item)
@@ -331,17 +326,15 @@ namespace ClaFi::Controls
         {
             return target;
         }
-        for (const Control* part = target.parent(); part && part != this; part = part->parent())
-        {
-            if (part->isHostedAsBody())
-            {
-                const auto owner = std::ranges::find(m_nodes, part->parent());
-                if (owner != m_nodes.end())
-                {
-                    return (*owner)->header();
-                }
-            }
-        }
+        auto owner = m_nodes.end();
+        const auto* row = findAncestor(target.parent(), [&](const Control& part) {
+            if (!part.isHostedAsBody())
+                return false;
+            owner = std::ranges::find(m_nodes, part.parent());
+            return owner != m_nodes.end();
+        });
+        if (row)
+            return (*owner)->header();
         return *this;
     }
 

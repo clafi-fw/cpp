@@ -62,7 +62,7 @@ namespace ClaFi::PathArt
                     SolidColor{ BallColors::Wedges[static_cast<std::size_t>(i % 4)] });
             }
             PixelPath outline;
-            addEllipse(outline, middle, radius, radius);
+            outline.addCubicEllipse(middle, radius, radius);
             frame.canvas.pushClip(outline, &frame.toCanvas);
             drawGlow(frame, middle + FloatPoint{ 0.5f, 0.55f } * radius, 1.35f * radius,
                 BallColors::Shade);
@@ -72,7 +72,7 @@ namespace ClaFi::PathArt
             const float unit = frame.unit;
             fillDisc(frame, middle, radius * 0.15f, SolidColor{ BallColors::Hub });
             PixelPath hub;
-            addEllipse(hub, middle, radius * 0.15f, radius * 0.15f);
+            hub.addCubicEllipse(middle, radius * 0.15f, radius * 0.15f);
             strokeShape(frame, hub, SolidColor{ BallColors::Line }, 1.2f * unit);
             strokeShape(frame, outline, SolidColor{ BallColors::Line }, 1.5f * unit);
         }
