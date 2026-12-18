@@ -133,10 +133,7 @@ namespace ClaFi::Controls
 
     bool CompletionItem::inForceAt(const std::size_t pos) const
     {
-        if (!declaration)
-            return true;
-        const TextRange& range = declaration->scope;
-        return range.start <= pos && pos <= range.end();
+        return !declaration || declaration->inForceAt(pos);
     }
 
     // ParameterTooltip
@@ -584,14 +581,14 @@ namespace ClaFi::Controls
             const std::wstring_view openerText = lines.text(block.opener);
             const std::size_t column = Syntax::indentColumns(openerText);
             const CaretHit openerHit = {
-                m_lines.lineStart(block.opener) + Syntax::leadingBlanks(openerText),
+                m_lines.lineStart(block.opener) + ClaFi::leadingBlanks(openerText),
                 false,
             };
             const float x = std::floor(origin.x + layout.getCaretRect(openerHit).left) + 0.5f;
             const Color& ink = index == caretBlock ? caretGuideInk : guideInk;
             const auto crosses = [&](const std::size_t line){
                 const std::wstring_view lineText = lines.text(line);
-                return Syntax::leadingBlanks(lineText) == lineText.size()
+                return ClaFi::leadingBlanks(lineText) == lineText.size()
                     || Syntax::indentColumns(lineText) > column;
             };
 
@@ -1196,7 +1193,7 @@ namespace ClaFi::Controls
         for (std::size_t line = first; line <= last; ++line)
         {
             const std::wstring_view lineText = lines.text(line);
-            const std::wstring_view content = lineText.substr(Syntax::leadingBlanks(lineText));
+            const std::wstring_view content = lineText.substr(ClaFi::leadingBlanks(lineText));
             if (!content.empty() && !content.starts_with(marker))
             {
                 uncomment = false;
@@ -1214,7 +1211,7 @@ namespace ClaFi::Controls
         for (std::size_t line = first; line <= last; ++line)
         {
             const std::wstring_view lineText = lines.text(line);
-            const std::size_t blanks = Syntax::leadingBlanks(lineText);
+            const std::size_t blanks = ClaFi::leadingBlanks(lineText);
             if (blanks == lineText.size())
                 continue;
 

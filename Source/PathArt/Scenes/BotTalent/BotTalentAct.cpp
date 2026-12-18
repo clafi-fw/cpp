@@ -62,7 +62,7 @@ namespace ClaFi::PathArt
     {
         const float unit = frame.unit;
         const FloatPoint along = tip - hand;
-        const float length = std::hypot(along.x, along.y);
+        const float length = along.length();
         const FloatPoint direction = along * (1.0f / length);
         const FloatPoint tail = hand - direction * (8.0f * unit);
         const FloatPoint tipStart = tip - direction * (10.0f * unit);

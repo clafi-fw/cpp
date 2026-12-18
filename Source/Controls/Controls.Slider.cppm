@@ -401,12 +401,7 @@ namespace ClaFi::Controls
         }
 
         // The icon rect includes the tail below the lens.
-        DrawIconEvent iconEvent{
-            event.controlContext(),
-            Icons::Magnifier::rectForLensRadius(event.center(), size),
-            event.control().tag(),
-            event.disabledAmount()
-        };
+        DrawIconEvent iconEvent = event.iconEvent(Icons::Magnifier::rectForLensRadius(event.center(), size));
         Icons::Magnifier::draw(
             iconEvent,
             scrollDirection == ScrollDirection::ToEnd ? Icons::Magnifier::Lens::Plus : Icons::Magnifier::Lens::Minus,

@@ -58,7 +58,7 @@ namespace ClaFi::Icons::RowIcons
         // The grid is scaled to the shorter side of the rect and stands at its top left.
         [[nodiscard]] Matrix3x2 gridTransform(const FloatRect& iconRect)
         {
-            const float scale = std::min(iconRect.width(), iconRect.height()) / GridSize;
+            const float scale = iconRect.shortSide() / GridSize;
             return Matrix3x2::Translation(iconRect.topLeft()) * Matrix3x2::Scale(scale);
         }
     }
@@ -88,15 +88,6 @@ namespace ClaFi::Icons::RowIcons
     void addCircle(PixelPath& path, const FloatPoint center, const float radius)
     {
         path.addEllipse(center, radius, radius);
-    }
-
-    void addRect(PixelPath& path, const FloatRect& rect)
-    {
-        path.moveTo(rect.topLeft());
-        path.lineTo(rect.topRight());
-        path.lineTo(rect.bottomRight());
-        path.lineTo(rect.bottomLeft());
-        path.close();
     }
 
     void addLine(PixelPath& path, const FloatPoint from, const FloatPoint to)

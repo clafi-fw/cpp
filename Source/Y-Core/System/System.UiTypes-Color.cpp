@@ -457,9 +457,7 @@ namespace ClaFi
 
     Color Color::faded(const float share) const
     {
-        Color result = *this;
-        result.alpha = static_cast<ColorByte>(std::lround(alpha * share));
-        return result;
+        return withAlpha(static_cast<ColorByte>(std::lround(alpha * share)));
     }
 
     Hsl::Hsl(float hue, float saturation, float lightness, Opacity opacity)
@@ -549,7 +547,7 @@ namespace ClaFi
 
     Hsl::Hsl(const Color& color)
         :
-        opacity{ color.alpha / 255.0f }
+        opacity{ color.opacity() }
     {
         const Okhsl::Oklab lab = Okhsl::oklabOf(color);
 

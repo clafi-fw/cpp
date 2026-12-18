@@ -302,7 +302,7 @@ namespace ClaFi::Controls
         }
 
         const FloatPoint target = previousOrigin + *m_crosshairPosition * m_zoom;
-        const FloatPoint targetFraction = { target.x / m_window.x, target.y / m_window.y };
+        const FloatPoint targetFraction = target / m_window;
         // A visible target near an edge can leave less than the usual pan margin after a resize.
         const bool targetVisible = FloatRect::FromDimensions({}, m_window).contains(target);
         placeAt(previousOrigin + growth * targetFraction, targetVisible ? 0.0f : k_keepInView);
@@ -348,7 +348,7 @@ namespace ClaFi::Controls
     FloatPoint PictureView::picturePointAt(const PointInForm point) const
     {
         const FloatPoint offset = point - pointInForm({});
-        return { offset.x / m_zoom, offset.y / m_zoom };
+        return offset / m_zoom;
     }
 
     PointInForm PictureView::pointInForm(const FloatPoint picturePoint) const
@@ -701,7 +701,7 @@ namespace ClaFi::Controls
                 ? first[column.first]
                 : blendOf(first[column.first], first[column.second], second[column.first],
                     second[column.second], column.blend, row.blend);
-            if (color.alpha != 255)
+            if (!color.isFullyOpaque())
             {
                 // **A translucent pixel is laid over squares**, and what leaves here is opaque: the
                 // staging view the cache is copied into is premultiplied, and a straight color

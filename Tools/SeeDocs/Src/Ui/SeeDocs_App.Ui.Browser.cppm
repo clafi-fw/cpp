@@ -767,8 +767,8 @@ namespace SeeDocs_App::Ui
     {
         appButton().onDrawIcon(AppIcon::drawIcon);
         createSplitter(PanelSlot::Left);
-        onBarResize([this](BarResizeEvent& event) {
-            storeTreeWidth(event.extent);
+        onBarExtentChange(PanelSlot::Left, [this](const float width) {
+            storeTreeWidth(width);
         });
         m_rebuildTimer.onTick([this](TimerEvent&) {
             rebuildCurrentPage();

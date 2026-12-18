@@ -146,7 +146,7 @@ namespace ClaFi::Icons::Magnifier
         const Extent extent = extentOf(Halo::No);
         const float halfWidth = lensRadius * extent.width() * 0.5f;
         const float halfHeight = lensRadius * extent.height() * 0.5f;
-        return { center.x - halfWidth, center.y - halfHeight, center.x + halfWidth, center.y + halfHeight };
+        return FloatRect::FromCenter(center, { halfWidth, halfHeight });
     }
 
     namespace

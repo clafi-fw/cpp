@@ -13,6 +13,8 @@ namespace Themes_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
+    export [[nodiscard]] std::wstring_view operationMark(ColorRuleOp operation, float value);
+
     // The saturation and lightness every hue mark is drawn at. A rule names a hue and nothing
     // else, so two rules carrying the same hue have to read the same whatever the theme puts
     // around them. A control's face, a popup's items and an inherited row's dot draw against these.

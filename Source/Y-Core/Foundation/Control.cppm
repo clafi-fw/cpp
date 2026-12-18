@@ -784,6 +784,7 @@ namespace ClaFi
         [[nodiscard]] virtual std::optional<FloatPoint> scrollPosition() const { return {}; }
         // Sets both axes immediately and ends any scroll in flight. See Browser#visit
         virtual void setScrollPosition(FloatPoint) {}
+        [[nodiscard]] bool isFormMeasuringPlacement() const;
         // **The same question, asked all the way up**, and the one a bound carried over from the
         // last pass has to answer. One level is not enough: a lane handed down through five stacks
         // is still the content's own answer where the form at the top is measured from what it
@@ -1402,6 +1403,7 @@ namespace ClaFi
         virtual void paintOwnText(PaintEvent&);
         // Draws the text handed in; a control overriding it overrides measureText as well.
         virtual DrawTextResult drawText(PaintEvent&, const FloatRect& textBounds, const Text&);
+        DrawTextResult drawTextWithHover(PaintEvent&, const FloatRect& textBounds, const Text&, TextRange hoveredLink);
         virtual const EditProps* editProps() const { return nullptr; }
         // The texts the control shows, as a search reads them.
         virtual void searchTexts(const SearchTextVisitor&);

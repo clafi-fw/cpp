@@ -14,26 +14,9 @@ namespace TextEngine_App::AppIcon
 
     namespace
     {
-        using Corners = std::array<FloatPoint, 4>;
         using CornerRadii = std::array<float, 4>;
 
-        // The Themes app's leaf: each corner carries an offset, so no two sides are quite parallel.
-        struct Leaf
-        {
-            float left{};
-            float top{};
-            float right{};
-            float bottom{};
-            float radius{};
-            Corners offsets{};
-        };
-
-        // From a fraction of the leaf's height to its foot, so bands overlap and no seam shows.
-        struct Band
-        {
-            float from{};
-            Color color{};
-        };
+#include "../../../Tools/Artwork/PaperBands.inl"
 
         // One curve of the letter's outline, running on from where the one before it ended.
         struct Cubic
@@ -51,49 +34,9 @@ namespace TextEngine_App::AppIcon
             float height{};
         };
 
-        constexpr Color k_outlineColor{ 0xFF9B9BA2 };
         constexpr Color k_edgeColor{ 0xFFF4F5F8 };
         constexpr Color k_inkColor{ 0xFF1D1D26 };
-        constexpr float k_outlineWidth{ 0.020f };   // the line round each leaf
         constexpr float k_edgeWidth{ 0.020f };      // the light line round the letter
-
-        // Grays on the line from the keyline color to the edge color, lightest at the top band.
-        constexpr Color k_backUpper{ 0xFFF4F5F8 };
-        constexpr Color k_backLower{ 0xFFE1E2E6 };
-        constexpr Color k_frontUpper{ 0xFFECEDF0 };
-        constexpr Color k_frontMiddle{ 0xFFD9D9DE };
-        constexpr Color k_frontLower{ 0xFFC6C6CB };
-
-        constexpr Leaf k_backLeaf{
-            .left = 0.05f,
-            .top = 0.07f,
-            .right = 0.55f,
-            .bottom = 0.75f,
-            .radius = 0.085f,
-            .offsets = { FloatPoint{ 0.008f, -0.005f }, FloatPoint{ -0.006f, 0.008f },
-                         FloatPoint{ 0.005f, 0.006f }, FloatPoint{ -0.007f, -0.004f } }
-        };
-
-        constexpr Leaf k_frontLeaf{
-            .left = 0.40f,
-            .top = 0.27f,
-            .right = 0.95f,
-            .bottom = 0.90f,
-            .radius = 0.095f,
-            .offsets = { FloatPoint{ -0.007f, 0.006f }, FloatPoint{ 0.009f, -0.005f },
-                         FloatPoint{ -0.005f, -0.008f }, FloatPoint{ 0.006f, 0.005f } }
-        };
-
-        constexpr std::array<Band, 2> k_backBands{
-            Band{ .from = 0.00f, .color = k_backUpper },
-            Band{ .from = 0.45f, .color = k_backLower }
-        };
-
-        constexpr std::array<Band, 3> k_frontBands{
-            Band{ .from = 0.00f, .color = k_frontUpper },
-            Band{ .from = 0.34f, .color = k_frontMiddle },
-            Band{ .from = 0.67f, .color = k_frontLower }
-        };
 
         // WhatsClip's box, tail included, so the leaves land on the same pixels in every mark.
         constexpr Extent k_markBox{ .left = 0.033f, .top = 0.055f, .width = 0.936f, .height = 0.8834f };
@@ -142,15 +85,10 @@ namespace TextEngine_App::AppIcon
             Cubic{ { 0.5411f, 0.7263f }, { 0.5368f, 0.7253f }, { 0.5324f, 0.7242f } }
         };
 
-        [[nodiscard]] Corners cornersOf(const Leaf&);
-        [[nodiscard]] Corners bandCorners(const Corners& leaf, const Band&);
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
         void addLetter(PixelPath& path);
 
-        void fillBand(Canvas&, const Matrix3x2& transform, const Leaf&, const Band&);
-        void strokeLeaf(Canvas&, const Matrix3x2& transform, const Leaf&);
-        void drawLeaves(Canvas&, const Matrix3x2& transform);
         void drawLetter(Canvas&, const Matrix3x2& transform);
     }
 }
@@ -176,34 +114,6 @@ namespace TextEngine_App::AppIcon
 
     namespace
     {
-        Corners cornersOf(const Leaf& leaf)
-        {
-            const Corners base = {
-                FloatPoint{ leaf.left, leaf.top },
-                FloatPoint{ leaf.right, leaf.top },
-                FloatPoint{ leaf.right, leaf.bottom },
-                FloatPoint{ leaf.left, leaf.bottom }
-            };
-
-            Corners result = {};
-            for (std::size_t index = 0; index < base.size(); ++index)
-            {
-                result[index] = base[index] + leaf.offsets[index];
-            }
-
-            return result;
-        }
-
-        Corners bandCorners(const Corners& leaf, const Band& band)
-        {
-            return {
-                FloatPoint::between(leaf[0], leaf[3], band.from),
-                FloatPoint::between(leaf[1], leaf[2], band.from),
-                leaf[2],
-                leaf[3]
-            };
-        }
-
         Matrix3x2 fitTo(const FloatRect& bounds)
         {
             return Matrix3x2::FromExtent({ k_markBox.left, k_markBox.top },
@@ -217,37 +127,6 @@ namespace TextEngine_App::AppIcon
                 path.cubicTo(cubic.control1, cubic.control2, cubic.end);
 
             path.close();
-        }
-
-        void fillBand(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf, const Band& band)
-        {
-            const float top = band.from > 0.0f ? 0.0f : leaf.radius;
-            const CornerRadii radii = { top, top, leaf.radius, leaf.radius };
-
-            PixelPath path;
-            path.addRoundedPolygon(bandCorners(cornersOf(leaf), band), radii);
-            canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
-        }
-
-        void strokeLeaf(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf)
-        {
-            PixelPath path;
-            path.addRoundedPolygon(cornersOf(leaf), leaf.radius);
-            canvas.drawPath(path, { PathDrawLayer::Stroke(k_outlineColor, k_outlineWidth) }, &transform);
-        }
-
-        // A leaf takes its outline before the next covers it, so the front one draws the seam.
-        void drawLeaves(Canvas& canvas, const Matrix3x2& transform)
-        {
-            for (const Band& band : k_backBands)
-                fillBand(canvas, transform, k_backLeaf, band);
-
-            strokeLeaf(canvas, transform, k_backLeaf);
-
-            for (const Band& band : k_frontBands)
-                fillBand(canvas, transform, k_frontLeaf, band);
-
-            strokeLeaf(canvas, transform, k_frontLeaf);
         }
 
         // The edge is stroked first, so the ink covers the half of it that falls inside.

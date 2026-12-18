@@ -29,6 +29,7 @@ namespace ClaFi
         };
         using InternetHandle = std::unique_ptr<void, HandleCloser>;
     private:
+        void interrupt();
         // The status the server answered with and the body read - 0 where no answer came.
         [[nodiscard]] int fetch(std::string& body, std::wstring& failure);
         // Sends the request and reads the answer, refusing a body longer than a fetch keeps.
@@ -67,28 +68,14 @@ namespace ClaFi
 
     // WebFetch::Impl
 
-    WebFetch::Impl::Impl(WebFetch& owner)
-        :
-        m_owner{ owner }
+    void WebFetch::Impl::interrupt()
     {
-        m_thread = owner.startWorker(m_cancelled, [this](std::string& body, std::wstring& failure) {
-            return fetch(body, failure);
-        });
-    }
-
-    WebFetch::Impl::~Impl()
-    {
-        m_cancelled = true;
+        std::lock_guard<std::mutex> lock{ m_requestMutex };
+        if (m_request)
         {
-            std::lock_guard<std::mutex> lock{ m_requestMutex };
-            if (m_request != nullptr)
-            {
-                ::WinHttpCloseHandle(m_request);
-                m_request = nullptr;
-            }
+            ::WinHttpCloseHandle(m_request);
+            m_request = nullptr;
         }
-        if (m_thread.joinable())
-            m_thread.join();
     }
 
     void WebFetch::Impl::HandleCloser::operator()(const HINTERNET handle) const
@@ -147,14 +134,7 @@ namespace ClaFi
             m_request = request;
         }
         const int status = exchange(request, body, failure);
-        {
-            std::lock_guard<std::mutex> lock{ m_requestMutex };
-            if (m_request != nullptr)
-            {
-                ::WinHttpCloseHandle(m_request);
-                m_request = nullptr;
-            }
-        }
+        interrupt();
         return status;
     }
 

@@ -63,19 +63,13 @@ namespace ClaFi::Icons::HomeIcon
         // that straddles the outline, centered in whatever the caller gave.
         [[nodiscard]] FloatRect drawingBounds(const FloatRect& iconRect, float strokeWidth)
         {
-            float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
-            FloatPoint center = iconRect.center();
-            return {
-                center.x - size * 0.5f,
-                center.y - size * 0.5f,
-                center.x + size * 0.5f,
-                center.y + size * 0.5f,
-            };
+            const float halfSize = (iconRect.shortSide() - strokeWidth) * 0.5f;
+            return FloatRect::FromCenter(iconRect.center(), halfSize);
         }
 
         [[nodiscard]] float strokeWidthFor(const FloatRect& iconRect)
         {
-            return std::max(k_minStrokeWidth, std::min(iconRect.width(), iconRect.height()) * k_strokeRatio);
+            return std::max(k_minStrokeWidth, iconRect.shortSide() * k_strokeRatio);
         }
     }
 

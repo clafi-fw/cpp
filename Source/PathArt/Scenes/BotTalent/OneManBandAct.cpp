@@ -285,7 +285,7 @@ namespace ClaFi::PathArt
         const Pedal pedal = pedalAt(actTime);
         const FloatPoint toe = footboardToeAt(pedal.press);
         const FloatPoint board = toe - k_footboardHeel;
-        const FloatPoint along = board * (1.0f / std::hypot(board.x, board.y));
+        const FloatPoint along = board * (1.0f / board.length());
         const FloatPoint ankle = k_footboardHeel + along * 14.0f
             + FloatPoint{ -along.y, along.x } * AndroidBody::AnkleHeight;
         plantAndroidFeet(frame, m_android, kitToFrame(ankle),

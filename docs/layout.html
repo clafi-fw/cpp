@@ -1121,18 +1121,15 @@ the drag stops. A <code>PreferredSize</code> on the bar is where it starts.</p>
 instead, down to the bar's own floor. The stated extent is kept, so the bar comes back to it
 as the panel grows.</p>
 
-<p><strong>Keep the split through <code>OnBarResize</code>.</strong> It is raised with the slot
-and the extent, in design units, whenever a drag or a fit settles one. Store the extent, and
-hand it back with <code>setBarExtent</code> when the view is built again.
-<code>setBarExtent</code> and <code>resetBarExtent</code> raise no event, so a restored extent
-is not stored a second time.</p>
+<p><strong>Remember the split.</strong> Connect <code>onBarExtentChange</code> once per
+bar. The callback receives the extent in design units after a drag or fit. Restoring an
+extent raises no resize event. For per-tab settings, read the new tab's value on a switch
+and save changes to the current tab.</p>
 
-<pre><code><span class="fn">onBarResize</span>([<span class="kw">this</span>](<span class="tp">BarResizeEvent</span>&amp; event) {
-    <span class="fn">storeTreeWidth</span>(event.extent);
+<pre><code><span class="fn">onBarExtentChange</span>(<span class="tp">PanelSlot</span>::Left, [<span class="kw">this</span>](float width) {
+    <span class="fn">storeTreeWidth</span>(width);
 });
-
-<span class="cm">// The extent kept from the last run.</span>
-<span class="fn">setBarExtent</span>(<span class="tp">PanelSlot</span>::Left, <span class="fn">storedTreeWidth</span>());</code></pre>
+<span class="fn">restoreBarExtent</span>(<span class="tp">PanelSlot</span>::Left, <span class="fn">storedTreeWidth</span>());</code></pre>
 
 <table>
 <tr><th>Member</th><th>Does</th></tr>
@@ -1140,17 +1137,23 @@ is not stored a second time.</p>
 <tr><td><code>barExtent(slot)</code></td><td>what the bar stands at - a side bar's width, a top or bottom bar's height - in design units</td></tr>
 <tr><td><code>setBarExtent(slot, extent)</code></td><td>states the extent the bar is laid out at from the next pass on</td></tr>
 <tr><td><code>resetBarExtent(slot)</code></td><td>drops the stated extent, so the bar is what its own metrics make it</td></tr>
+<tr><td><code>restoreBarExtent(slot, extent)</code></td><td>Uses a positive extent and resets the bar otherwise. With a third argument, that fallback replaces nonpositive and nonfinite values.</td></tr>
+<tr><td><code>onBarExtentChange(slot, save)</code></td><td>Calls <code>save(extent)</code> for changes to this slot only.</td></tr>
 <tr><td><code>fitBarToContent(slot)</code></td><td>sizes the bar to what its content measures on the next pass, and keeps that as its extent - what a double click does</td></tr>
 <tr><td><code>OnBarResize</code></td><td>raised with the panel, the slot and the extent a drag or a fit settled</td></tr>
 </table>
 
-<p>On <code>Panel</code> the five members are public. A control built on
+<p>On <code>Panel</code> the bar operations are public. A control built on
 <code>PanelBase</code> calls them from its own code, and <code>OnBarResize</code> is public on
 every panel.</p>
 
 <p>The splitter responds to the mouse only - navigation passes over it and no key moves it. It
 is drawn in the <code>Divider</code> element's colors, and the pointer over it shows the resize
 arrow for its direction.</p>
+
+<p><code>MenuDialog</code> is a base for menu windows owned by a control. Pass the owner
+to its constructor. The root panel has zero padding and spacing, takes clicks and leaves
+focus to the dialog's controls. The derived dialog sets its contents and placement.</p>
 
 <h3 id="withbody">WithBody, HostProps and BodyProps</h3>
 
@@ -1310,6 +1313,8 @@ vertical one. Its ends are rounded to half its width. A section break is
 <pre><code>strip.<span class="fn">add</span>&lt;<span class="tp">Divider</span>&gt;(<span class="tp">Thickness</span>::Heavy, <span class="tp">Padding</span>{ <span class="st">8.0f</span>, <span class="st">4.0f</span> });</code></pre>
 
 <h2 id="content">Content That Sizes Itself</h2>
+<p>Use <code>Control::isFormMeasuringPlacement()</code> before reusing a width or
+viewport from the last layout. It returns false for a detached control.</p>
 
 <p>Three things in a layout measure a size of their own rather than taking one. Most of the
 remaining layout surprises come from them.</p>

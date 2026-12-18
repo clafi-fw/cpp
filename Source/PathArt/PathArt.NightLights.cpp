@@ -413,27 +413,7 @@ namespace ClaFi::PathArt
         {
             std::vector<std::vector<float>> crossings(static_cast<std::size_t>(k_rows));
             for (const std::span<const FloatPoint> outline : inhabited)
-            {
-                for (std::size_t i = 0; i != outline.size(); ++i)
-                {
-                    const FloatPoint from = outline[i];
-                    const FloatPoint to = outline[(i + 1) % outline.size()];
-                    const float lower = std::min(from.y, to.y);
-                    const float upper = std::max(from.y, to.y);
-                    const int firstRow = std::max(0, static_cast<int>(
-                        std::floor((k_north - upper) / k_texelDegrees - 0.5f)) + 1);
-                    const int lastRow = std::min(k_rows - 1, static_cast<int>(
-                        std::floor((k_north - lower) / k_texelDegrees - 0.5f)));
-                    for (int row = firstRow; row <= lastRow; ++row)
-                    {
-                        const float latitude = k_north
-                            - (static_cast<float>(row) + 0.5f) * k_texelDegrees;
-                        const float share = (latitude - from.y) / (to.y - from.y);
-                        crossings[static_cast<std::size_t>(row)].push_back(
-                            from.x + (to.x - from.x) * share);
-                    }
-                }
-            }
+                MapGrid::addCrossings(crossings, outline, k_north, k_texelDegrees);
             m_bits.assign(static_cast<std::size_t>(k_rows) * (k_columns / 64), 0);
             for (int row = 0; row != k_rows; ++row)
             {
@@ -577,7 +557,7 @@ namespace ClaFi::PathArt
 
         float arcLength(const FloatPoint arc)
         {
-            return std::hypot(arc.x, arc.y);
+            return arc.length();
         }
 
         // **A path lays its light every 50th of a degree**, shared among the texels about each
@@ -813,7 +793,7 @@ namespace ClaFi::PathArt
                         const float runLength = arcLength(run);
                         if (runLength < 1.0e-5f)
                             continue;
-                        run = { run.x / runLength, run.y / runLength };
+                        run = run / runLength;
                         // The land lies left of the way an outline runs.
                         const FloatPoint inland = { -run.y, run.x };
                         const float offset = inlandBase + 0.02f
@@ -851,7 +831,7 @@ namespace ClaFi::PathArt
                         const float runLength = arcLength(run);
                         if (runLength < 1.0e-5f)
                             continue;
-                        run = { run.x / runLength, run.y / runLength };
+                        run = run / runLength;
                         const float inlandSide = static_cast<float>(direction);
                         inlandSpokes.push_back({
                             .from = path[at],

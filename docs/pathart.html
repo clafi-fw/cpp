@@ -180,6 +180,13 @@
             pixels when the transform permits, including down to half size.
             The default, <code>ZoomDetail::Automatic</code>, draws more detail at larger scales.</p>
 
+            <p>Import <code>ClaFi.Core.System.Utils</code> for
+            <code>smoothStep(first, last, value)</code> and <code>fractionalPart(value)</code>.
+            The curve goes from zero at the first edge to one at the last and clamps outside them.
+            Use distinct edges in either order. The fraction is measured from the floor, so
+            <code>fractionalPart(-0.25)</code> returns <code>0.75f</code>. Double inputs keep their
+            precision until the fraction is converted to float.</p>
+
             <p>For motion that goes past its target and settles back, use
             <code>easeOutBack(share)</code> from <code>ClaFi.PathArt.SceneHelpers</code>.
             The input is clamped to the interval from zero to one. The result can exceed one

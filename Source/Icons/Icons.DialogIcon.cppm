@@ -46,7 +46,7 @@ namespace ClaFi::Icons::DialogIcon
 
         // A stroke lies inside its bounds, so the shape is built half a stroke in and that much
         // smaller rather than pre-inset at each point.
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 

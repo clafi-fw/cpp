@@ -177,9 +177,6 @@ namespace SeeDocs_App::Ui
             return group.add<StackPanel>(Orientation::Vertical, Padding{ k_choiceIndent, 0.0f });
         }
 
-        // One answer of a set, chosen while chosen() says so and grayed while enabled() says
-        // not; a click runs choose() and redraws every answer of the set. The mark stands where
-        // a label's text stands, as on the Settings page.
         void addChoice(StackPanel& set, const std::wstring_view caption, const std::wstring_view tooltip,
             GetStateFunc isSelectedFunc, ChooseFunc selectFunc, GetStateFunc isEnabledFunc = {})
         {
@@ -187,18 +184,8 @@ namespace SeeDocs_App::Ui
                 caption,
                 TooltipText{ tooltip },
                 Padding{ 0.0f, set.styleMetrics(set.indices().listItem).padding.y },
-                HorizontalAlign::Left,
-                RadioButton::OnGetState{ [isSelectedFunc, isEnabledFunc](GetStateEvent& event) {
-                    event.state.selected = isSelectedFunc();
-                    if (isEnabledFunc)
-                        event.state.enabled = isEnabledFunc();
-                } },
-                RadioButton::OnClick{ [isSelectedFunc, selectFunc](ClickEvent& event) {
-                    if (!isSelectedFunc())
-                        selectFunc();
-                    event.control->invalidateSiblingStates();
-                } }
-            );
+                HorizontalAlign::Left
+            ).bindChoice(isSelectedFunc, selectFunc, RepeatChoice::Skip, isEnabledFunc);
         }
     }
 

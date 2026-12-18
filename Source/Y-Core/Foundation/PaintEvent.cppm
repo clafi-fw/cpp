@@ -2,6 +2,7 @@ export module ClaFi.Core.Foundation :PaintEvent;
 
 import :Traversal;
 
+import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.Context.FormContext;
 
@@ -115,6 +116,8 @@ namespace ClaFi
         // have already had it applied, so an icon drawing in colors of its own cannot work it
         // out from them.
         [[nodiscard]] float disabledAmount() const;
+        [[nodiscard]] DrawIconEvent iconEvent(const FloatRect& bounds);
+        [[nodiscard]] DrawIconEvent iconEvent(const FloatRect& bounds, Tag);
         // What a color becomes on a control that cannot be used: see the definition.
         [[nodiscard]] Color disabledFormOf(Color) const;
         [[nodiscard]] Color disabledFormOf(Color, float amount) const;

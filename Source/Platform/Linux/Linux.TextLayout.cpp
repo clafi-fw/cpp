@@ -128,22 +128,6 @@ namespace ClaFi::Platform::Linux
             return fallback;
         }
 
-        // What an empty paragraph is styled with: the last value stated, which is the style in
-        // force where the paragraph stands, or the base font with nothing stated.
-        template <typename Span, typename Value>
-        Value lastSpanValue(const std::vector<Span>& spans, Value fallback)
-        {
-            return spans.empty() ? fallback : spans.back().value;
-        }
-
-        // The value in force at the paragraph's first character, or what an empty paragraph is
-        // styled with.
-        template <typename Span, typename Value>
-        Value leadingSpanValue(const std::vector<Span>& spans, bool isEmpty, Value fallback)
-        {
-            return isEmpty ? lastSpanValue(spans, fallback) : findSpanValue(spans, 0, fallback);
-        }
-
         template <typename Span>
         void collectEdges(const std::vector<Span>& spans, std::vector<std::size_t>& edges)
         {
@@ -374,19 +358,7 @@ namespace ClaFi::Platform::Linux
                 }, color);
             }
         };
-        if (!hitRanges.empty())
-        {
-            const Color found = controlContext.foundTextRgb();
-            for (const TextRange& hit : hitRanges)
-                fillRange(hit, found);
-        }
-        fillRange(selectionRange, controlContext.selectionRgb());
-        if (!hitRanges.empty() and selectionRange.length != 0)
-        {
-            const Color both = controlContext.selectedFoundRgb();
-            for (const TextRange& hit : hitRanges)
-                fillRange(hit.overlap(selectionRange), both);
-        }
+        drawTextHighlights(controlContext, hitRanges, selectionRange, fillRange);
 
         const float fadeWidth = controlContext.scaleF(k_lineFadeWidth);
         const Graphics::Matrix3x2& canvasTransform = canvas.transform();
@@ -507,12 +479,9 @@ namespace ClaFi::Platform::Linux
         // An empty paragraph is one placeholder character in the style in force where it stands.
         if (params.isEmpty)
         {
-            const std::wstring family = lastSpanValue(params.families, base.family);
-            FaceChain& chain = fontSet().chain(family,
-                lastSpanValue(params.weights, base.weight),
-                lastSpanValue(params.styles, base.style));
-            addTextItem(params, 0, m_textLength, chain.primary(),
-                lastSpanValue(params.sizes, base.size) * m_scaleFactor);
+            const FontRequest font = params.leadingFont();
+            FaceChain& chain = fontSet().chain(font.family, font.weight, font.style);
+            addTextItem(params, 0, m_textLength, chain.primary(), font.size);
             return;
         }
 
@@ -899,14 +868,9 @@ namespace ClaFi::Platform::Linux
 
     float HarfBuzzLayout::leadingSpaceAdvance(const BuildParams& params) const
     {
-        const BaseFont& base = params.baseFont;
-        const std::wstring family = leadingSpanValue(params.families, params.isEmpty, base.family);
-        FaceChain& chain = fontSet().chain(family,
-            leadingSpanValue(params.weights, params.isEmpty, base.weight),
-            leadingSpanValue(params.styles, params.isEmpty, base.style));
-        const float emSize = leadingSpanValue(params.sizes, params.isEmpty, base.size)
-            * m_scaleFactor;
-        return chain.primary().advance(U' ', emSize);
+        const FontRequest font = params.leadingFont();
+        FaceChain& chain = fontSet().chain(font.family, font.weight, font.style);
+        return chain.primary().advance(U' ', font.size);
     }
 
     std::size_t HarfBuzzLayout::lineAt(float y) const

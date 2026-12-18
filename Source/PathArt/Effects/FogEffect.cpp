@@ -1,6 +1,7 @@
 module ClaFi.PathArt.FogEffect;
 
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.System.Utils;
 
 namespace ClaFi::PathArt
 {

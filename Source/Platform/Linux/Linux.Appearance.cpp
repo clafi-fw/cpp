@@ -1,5 +1,5 @@
 module;
-#include <dbus/dbus.h>
+#include "Linux.SessionBus.h"
 module ClaFi.Platform.Linux.Appearance;
 
 import ClaFi.Core.System.UiTypes;
@@ -146,14 +146,9 @@ namespace ClaFi::PlatformImplementation::Linux
         void Portal::connect()
         {
             m_connectTried = true;
-            DBusError error{};
-            dbus_error_init(&error);
-            m_connection = dbus_bus_get_private(DBUS_BUS_SESSION, &error);
-            dbus_error_free(&error);
+            m_connection = openSessionBus();
             if (!m_connection)
                 return;
-            // A bus that goes away ends this reader and not the application.
-            dbus_connection_set_exit_on_disconnect(m_connection, FALSE);
             if (!dbus_connection_get_unix_fd(m_connection, &m_fd))
                 m_fd = -1;
             // Given no error to fill, this does not wait for the bus; the read's flush sends it.
@@ -184,12 +179,7 @@ namespace ClaFi::PlatformImplementation::Linux
 
         void Portal::closeConnection()
         {
-            if (!m_connection)
-                return;
-            dbus_connection_close(m_connection);
-            dbus_connection_unref(m_connection);
-            m_connection = nullptr;
-            m_fd = -1;
+            closeSessionBus(m_connection, m_fd);
             m_readSerial = 0;
         }
 

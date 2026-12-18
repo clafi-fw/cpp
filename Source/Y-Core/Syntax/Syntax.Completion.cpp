@@ -153,9 +153,7 @@ namespace ClaFi::Syntax
             const Declaration* found = nullptr;
             for (const Declaration& declaration : declarations)
             {
-                const TextRange& scope = declaration.scope;
-                const bool inForce = scope.start <= caret && caret <= scope.end();
-                if (!inForce || !completionNamesEqual(language, declaration.entry.name, name))
+                if (!declaration.inForceAt(caret) || !completionNamesEqual(language, declaration.entry.name, name))
                     continue;
                 if (!found || declaration.depth > found->depth)
                     found = &declaration;

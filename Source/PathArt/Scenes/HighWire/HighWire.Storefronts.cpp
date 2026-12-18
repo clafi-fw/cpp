@@ -312,7 +312,7 @@ namespace ClaFi::PathArt::HighWire
             }
 
             const FloatPoint top = atHeight(.5f, archedStorefront ? archCrown : windowHead);
-            const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / std::hypot(across.x, across.y));
+            const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / across.length());
             const FloatPoint bottom = top + normal * ((atHeight(.5f, .15f).y - top.y) * normal.y);
             frame.canvas.drawPath(displayWindows, { PathDrawLayer::OuterGlow(
                 displayLight.withOpacity(k_shopWindowGlowOpacity),
@@ -397,7 +397,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 // Tilt the whole cafГ© silhouette along the street-facing windowsill.
                 const FloatPoint alongStreet = counterCenter - FloatPoint{ 0, avenue.horizon };
-                counterAxis = alongStreet * (counterAxis.x / std::hypot(alongStreet.x, alongStreet.y));
+                counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
             }
             else if (shop.kind == ShopKind::Records)
             {

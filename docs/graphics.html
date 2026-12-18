@@ -1180,6 +1180,7 @@ is one pixel.</p>
 <tr><td><code>cubicTo(c1, c2, end)</code>, <code>cubicBy(d1, d2, dEnd)</code></td><td>A cubic curve.</td></tr>
 <tr><td><code>arcTo(radii, rotation, size, sweep, end)</code>, <code>arcBy(radii, rotation, size, sweep, delta)</code></td><td>An elliptical arc, as SVG's <code>A</code> and <code>a</code>: the rotation in degrees, an <code>ArcSize</code> and an <code>ArcSweep</code>.</td></tr>
 <tr><td><code>close()</code></td><td>The segment back to the figure's start. A segment after it starts a new figure there.</td></tr>
+<tr><td><code>addRect(rect)</code></td><td>Appends a closed rectangle clockwise from its top left. The current point returns to that corner.</td></tr>
 <tr><td><code>addRoundedPolygon(points, radius)</code>, <code>addRoundedPolygon(points, radii)</code></td><td>Appends a closed polygon. Each cut is limited to half the shorter adjacent edge.</td></tr>
 <tr><td><code>addEllipse(center, rx, ry)</code></td><td>Appends a closed ellipse of two arcs starting at the top.</td></tr>
 <tr><td><code>addCubicEllipse(center, rx, ry)</code></td><td>Approximates a closed ellipse with four cubic curves starting at the right edge.</td></tr>
@@ -1208,6 +1209,16 @@ order to Direct2D's own <code>operator*</code>, which matters only to code that 
 <span class="tp">FloatPoint</span> v = m.<span class="fn">transformVector</span>(vector);  <span class="cm">// a direction, translation left out</span>
 <span class="tp">FloatRect</span> r = m.<span class="fn">mapRect</span>(rect);             <span class="cm">// the upright box between the two mapped corners</span>
 <span class="kw">float</span> k = m.<span class="fn">getScaleFactor</span>();             <span class="cm">// the larger of the two axes' scales</span></code></pre>
+<p><code>rect.shortSide()</code> returns the smaller dimension.
+<code>FloatRect::FromCenter(center, halfSize)</code> takes the distance from the center to
+each edge along its axis. Pass a point for two distances or one value for a square.</p>
+<p>Divide a point by a scalar or by a point of per-axis divisors. Use nonzero divisors.
+A floating-point vector's <code>length()</code> uses <code>std::hypot</code>.
+<code>Matrix3x2::Scale(factors)</code> takes a point with one factor per axis.</p>
+<p><code>determinant()</code> gives the signed area scale. Check that the determinant is
+nonzero before inversion. Use <code>inverseAxes()</code> for vectors and
+<code>inverse()</code> for points including translation. For rotated or sheared bounds,
+transform all four corners. <code>mapRect</code> maps only two opposite corners.</p>
 <p><code>FromExtent</code> maps the source origin to the top left of the destination.
 It scales the axes independently. Both source dimensions must be nonzero.
 Use <code>fitRect</code> to preserve the aspect ratio.</p>

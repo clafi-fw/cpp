@@ -110,8 +110,6 @@ namespace ClaFi::Documents
         using StorageSettings = Dom::Sequence<Dom::Section>;
         using StoragePathValidator = std::function<std::wstring(std::filesystem::path&)>;
         using ReadOnlyLocation = std::function<bool(const std::filesystem::path&)>;
-        using PropertiesForm = Form<PanelBase>;
-
         void addFileProperty(StackPanel& page, const std::wstring_view caption, Text value)
         {
             constexpr float k_captionWidth = 72.0f;
@@ -190,10 +188,10 @@ namespace ClaFi::Documents
             );
         }
 
-        class PropertiesDialog : public PropertiesForm
+        class PropertiesDialog : public MenuDialog
         {
         public:
-            using PropertiesForm::setUserResizable;
+            using MenuDialog::setUserResizable;
         public:
             PropertiesDialog(Control& owner, std::wstring_view title, const wchar_t* action,
                 bool closeOnly = false);
@@ -276,7 +274,6 @@ namespace ClaFi::Documents
             [[nodiscard]] StorageRemoval execute();
         private:
             static void drawDeleteFolder(DrawIconEvent&);
-            void select(bool deleteFolder);
         private:
             bool m_deleteFolder{ false };
             StorageRemoval m_answer{ StorageRemoval::Cancel };
@@ -286,16 +283,7 @@ namespace ClaFi::Documents
         PropertiesDialog::PropertiesDialog(Control& owner, const std::wstring_view title,
             const wchar_t* action, const bool closeOnly)
             :
-            PropertiesForm{
-                owner.appContext(),
-                WindowRole::Menu,
-                &owner,
-                Elements::Menu,
-                ClickTarget::Self,
-                MouseFocus::Keep,
-                Padding{ 0.0f },
-                Spacing{ 0.0f }
-            },
+            MenuDialog{ owner },
             m_fields{ createBody<Panel>(Elements::Page, Padding{ 12.0f }, Spacing{ 8.0f }) },
             m_answers{ createBottomBar<DialogAnswers>(k_dialogBarPadding) },
             m_acceptButton{ m_answers.add<Button>(
@@ -535,24 +523,18 @@ namespace ClaFi::Documents
             RadioButton& remove = m_choices.add<RadioButton>(
                 Text{ L"Also move the folder and its contents ", k_trashDestination }
             );
-            disconnect.onGetState([this](GetStateEvent& event) {
-                event.state.selected = !m_deleteFolder;
-                event.stopPropagation();
-            });
-            disconnect.onClick([this](ClickEvent&) {
-                select(false);
-            });
-            remove.onGetState([this, canDelete](GetStateEvent& event) {
-                event.state.selected = m_deleteFolder;
-                event.state.enabled = canDelete;
-                event.stopPropagation();
-            });
-            remove.onClick([this, canDelete](ClickEvent&) {
-                if (canDelete)
-                {
-                    select(true);
-                }
-            });
+            disconnect.bindChoice([this]() {
+                return !m_deleteFolder;
+            }, [this]() {
+                m_deleteFolder = false;
+            }, RepeatChoice::Pick, {}, ChoiceState::Stop);
+            remove.bindChoice([this]() {
+                return m_deleteFolder;
+            }, [this]() {
+                m_deleteFolder = true;
+            }, RepeatChoice::Pick, [canDelete]() {
+                return canDelete;
+            }, ChoiceState::Stop);
             addAnswer(DialogAnswer::Ok, [this](ClickEvent& event) {
                 m_answer = m_deleteFolder ? StorageRemoval::DeleteFolder : StorageRemoval::Disconnect;
                 event.closeForm();
@@ -573,7 +555,7 @@ namespace ClaFi::Documents
         {
             drawStorageIcon(event);
             const FloatRect rect = event.iconRect();
-            const float size = std::min(rect.width(), rect.height());
+            const float size = rect.shortSide();
             const FloatPoint mark = { rect.left + size * 0.75f, rect.top + size * 0.73f };
             const float half = size * 0.18f;
             const float stroke = event.scaledStrokeWidth(Thickness::Thin);
@@ -586,12 +568,6 @@ namespace ClaFi::Documents
                 { Graphics::PathDrawLayer::Stroke(event.surfaceRgb(), stroke * 3.0f) });
             event.canvas().drawPath(cross,
                 { Graphics::PathDrawLayer::Stroke(event.inkRgb(InkWell::Red), stroke) });
-        }
-
-        void StorageRemovalDialog::select(const bool deleteFolder)
-        {
-            m_deleteFolder = deleteFolder;
-            m_choices.invalidateChildrenStates();
         }
 
         using Path = std::filesystem::path;
@@ -2888,13 +2864,9 @@ namespace ClaFi::Documents
         createSplitter(PanelSlot::Left);
         if (config.child(k_sidebarWidth))
         {
-            const float width = (config / k_sidebarWidth).get<float>();
-            setBarExtent(PanelSlot::Left, std::isfinite(width) && width > 0.0f ? width : k_defaultWidth);
-            onBarResize([&config](BarResizeEvent& event) {
-                if (event.slot == PanelSlot::Left)
-                {
-                    (config / k_sidebarWidth).set(event.extent);
-                }
+            restoreBarExtent(PanelSlot::Left, (config / k_sidebarWidth).get<float>(), k_defaultWidth);
+            onBarExtentChange(PanelSlot::Left, [&config](const float width) {
+                (config / k_sidebarWidth).set(width);
             });
             m_showFolderTree = (config / k_sidebarVisible).get<bool>();
         }
@@ -3282,10 +3254,7 @@ namespace ClaFi::Documents
         }
         m_tree->rebuild();
         m_storageToSelect.clear();
-        StdActions::save.invalidateState();
-        StdActions::saveAs.invalidateState();
-        StdActions::rename.invalidateState();
-        StdActions::del.invalidateState();
+        Action::invalidateAll({ StdActions::save, StdActions::saveAs, StdActions::rename, StdActions::del });
     }
 
     void DocumentsBrowserBase::updateStorageAccess()

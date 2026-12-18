@@ -85,11 +85,9 @@ namespace ClaFi::Browser
     template<typename ...Args>
     std::unique_ptr<Form<ContentType>> BrowserApplication<PlatformType, GpuBackend, ContentType>::createMainForm(Args && ...args)
     {
-        std::unique_ptr<Form<ContentType>> form = this->template createDialog<ContentType>(std::forward<Args>(args)...);
-
-        form->content().initialize(m_settings);
-        form->setConfigName(AppContext::k_mainFormName);
-        return form;
+        return this->template createInitializedMainForm<ContentType>([this](ContentType& content) {
+            content.initialize(m_settings);
+        }, std::forward<Args>(args)...);
     }
 
 }

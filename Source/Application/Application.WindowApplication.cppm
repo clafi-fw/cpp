@@ -73,7 +73,11 @@ namespace ClaFi
         // definition.
         template<ClassOfFormControl ControlClass, typename... Args>
         std::unique_ptr<Form<ControlClass>> createDialog(Args&&... args);
+        template<ClassOfFormControl ControlClass, typename... Args>
+        [[nodiscard]] std::unique_ptr<Form<ControlClass>> createMainForm(Args&&... args);
     protected:
+        template<ClassOfFormControl ControlClass, typename Initialize, typename... Args>
+        [[nodiscard]] std::unique_ptr<Form<ControlClass>> createInitializedMainForm(Initialize initialize, Args&&... args);
         // initialize and finalize are called from derived WindowApplication<Platform, Backend>
         // constructor and destructor, to make sure the Platform is in valid state
         // during that calls
@@ -399,6 +403,23 @@ namespace ClaFi
         // window is shown again, says FocusScope::Yes itself, in its props or its constructor.
         return std::make_unique<Form<ControlClass>>(
             m_context, WindowRole::Dialog, nullptr, std::forward<Args>(args)...);
+    }
+
+    template<ClassOfFormControl ControlClass, typename... Args>
+    std::unique_ptr<Form<ControlClass>> WindowApplicationBase::createMainForm(Args&&... args)
+    {
+        return createInitializedMainForm<ControlClass>([](ControlClass&) {
+        }, std::forward<Args>(args)...);
+    }
+
+    template<ClassOfFormControl ControlClass, typename Initialize, typename... Args>
+    std::unique_ptr<Form<ControlClass>> WindowApplicationBase::createInitializedMainForm(
+        Initialize initialize, Args&&... args)
+    {
+        std::unique_ptr<Form<ControlClass>> form = createDialog<ControlClass>(std::forward<Args>(args)...);
+        initialize(form->content());
+        form->setConfigName(AppContext::k_mainFormName);
+        return form;
     }
 
     // PlatformHolder

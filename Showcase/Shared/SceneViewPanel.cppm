@@ -115,7 +115,7 @@ namespace ClaFiApps
         {
             m_scene->dragViewIn(m_dragViewIndex, sceneMovement(m_glideSpeed * seconds), m_sceneRenderBounds);
             m_glideSpeed = m_glideSpeed * std::exp(-seconds / k_glideSlowing);
-            if (std::hypot(m_glideSpeed.x, m_glideSpeed.y) < k_glideStop)
+            if (m_glideSpeed.length() < k_glideStop)
                 m_glideSpeed = {};
         }
         for (auto it = m_pendingWheel.begin(); it != m_pendingWheel.end();)
@@ -221,7 +221,7 @@ namespace ClaFiApps
                 1.0f / 120.0f);
             releaseSpeed = moved * (1.0f / seconds);
         }
-        if (std::hypot(releaseSpeed.x, releaseSpeed.y) < k_glideStop)
+        if (releaseSpeed.length() < k_glideStop)
         {
             releaseSpeed = {};
         }

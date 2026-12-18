@@ -429,6 +429,15 @@ there, and the node is an incomplete type without them.
 
 <h2 id="reference">Reference</h2>
 
+<p><code>Color::isTransparent()</code> tests for alpha zero. Use
+<code>!color.isTransparent()</code> when partially transparent colors should draw.
+<code>isFullyOpaque()</code> tests for 255. <code>fullyOpaque()</code> returns a copy with
+alpha 255.</p>
+<p><code>opacity()</code> returns the alpha byte divided by 255 as a float.
+<code>withAlpha(byte)</code> copies the color with the exact byte.
+<code>withOpacity(value)</code> sets alpha from a fraction and truncates to a byte.
+<code>faded(share)</code> multiplies the current alpha by the share and rounds.</p>
+
 <h3 id="ref-inkwell">InkWell</h3>
 
 <p>This is the one place the framework's colors are declared, and the only set of names a caller
@@ -646,6 +655,10 @@ result if the user dismisses it. The examples below use red 95, green 57, blue 4
 </table>
 
 <h2 id="icons">Writing an Icon</h2>
+
+<p>From a control's paint pass, <code>event.iconEvent(bounds)</code> creates a
+<code>DrawIconEvent</code> with the control's tag, paint context and disabled amount.
+Use <code>event.iconEvent(bounds, tag)</code> to supply the icon's own tag.</p>
 
 <p>An icon states inks rather than colors. The choice of ink depends on what the shape means:</p>
 

@@ -3,6 +3,7 @@ module SeeDocs_App.Checks;
 import SeeDocs_App.Notes;
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App
@@ -265,8 +266,7 @@ namespace SeeDocs_App
                             + L" and a handler alias starts with On");
                     }
                     std::wstring expected = event.alias;
-                    if (!expected.empty())
-                        expected.front() = static_cast<wchar_t>(std::towlower(expected.front()));
+                    ClaFi::lowercaseFirst(expected);
                     if (event.method != expected)
                     {
                         m_report.add(Level::Error, event.place, L"connect method is " + event.method

@@ -1,11 +1,10 @@
 module Themes_App.FloorSlider;
 
+import Themes_App.RuleSlider;
 import ClaFi.Controls.Slider;
 
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.Graphics.Canvas;
-import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
@@ -24,23 +23,9 @@ namespace Themes_App
 
     void FloorSlider::paintSlot(PaintEvent& event, const FloatRect& slotRect, SlotSpan span)
     {
-        Graphics::LinearGradient ramp{
-            .startPoint = { slotRect.left, slotRect.centerY() },
-            .endPoint = { slotRect.right, slotRect.centerY() },
-        };
-        ramp.stops.reserve(k_stopCount);
-        for (std::size_t i = 0ull; i != k_stopCount; ++i)
-        {
-            const float position = static_cast<float>(i) / static_cast<float>(k_stopCount - 1ull);
-            ramp.stops.push_back({
-                position,
-                event.applyDisabledFactor(sampleAt(span.at(position), m_base))
-            });
-        }
-
-        const float radius = slotRect.height() / 2.0f;
-        event.canvas().fillRoundedRectangle(slotRect, radius, radius, Graphics::Brush{ ramp });
-        paintSlotBorder(event, slotRect, radius);
+        paintRamp(event, slotRect, span, [this](const float position) {
+            return sampleAt(position, m_base);
+        });
     }
 
     // The thumb carries the color under it, so its hole reads as the slot showing through.

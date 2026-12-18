@@ -400,22 +400,17 @@ namespace ClaFi::PathArt
         {
             constexpr float k_halfWidth{ 9.0f }; // foreshortened by the tower's turn
             constexpr float k_halfHeight{ 10.0f };
-            const float lampShare = static_cast<float>(colors.lamp.alpha) / 255.0f;
+            const float lampShare = colors.lamp.opacity();
             const SolidColor glass{ Color::between(colors.glass, colors.lamp.fullyOpaque(),
                 lampShare) };
             const SolidColor windowFrame{ darkTimber(colors.timber) };
             for (const FloatPoint middle : k_windowMiddles)
             {
-                const FloatRect pane = {
-                    middle.x - k_halfWidth,
-                    middle.y - k_halfHeight,
-                    middle.x + k_halfWidth,
-                    middle.y + k_halfHeight
-                };
+                const FloatRect pane = FloatRect::FromCenter(middle, { k_halfWidth, k_halfHeight });
                 fillBox(house, pane, glass);
-                strokeShape(house, polygon({
-                    pane.topLeft(), pane.topRight(), pane.bottomRight(), pane.bottomLeft()
-                }), windowFrame, 2.6f);
+                PixelPath paneOutline;
+                paneOutline.addRect(pane);
+                strokeShape(house, paneOutline, windowFrame, 2.6f);
                 strokeShape(house, segments({
                     { { middle.x, pane.top }, { middle.x, pane.bottom } },
                     { { pane.left, middle.y }, { pane.right, middle.y } }

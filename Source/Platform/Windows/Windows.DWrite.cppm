@@ -132,17 +132,6 @@ namespace ClaFi::PlatformImplementation::Windows
     // The lines of the layout a collapse falls in, as the draw moves them. Held the same way.
     static std::vector<LineMove> g_lineMoves;
 
-    // One font at the size a layout works in - what a tab stop interval is measured from.
-    struct FontRequest
-    {
-        std::wstring family;
-        float size;
-        FontWeight weight;
-        FontStyle style;
-
-        auto operator<=>(const FontRequest&) const = default;
-    };
-
     // The advance of a space in each font asked about so far. A document builds a layout per
     // paragraph and every paragraph of it starts in the same few fonts, so a space is measured
     // once per font rather than once per paragraph.
@@ -155,14 +144,6 @@ namespace ClaFi::PlatformImplementation::Windows
     [[nodiscard]] static ComPtr<IDWriteTextLayout> probeLayout(const FontRequest&);
     // The advance of a space in the font, in the layout's units.
     [[nodiscard]] static float spaceAdvance(const FontRequest&);
-    // The value in force at a paragraph's first character - or, for an empty paragraph, the last
-    // one stated, which is the style in force where it stands.
-    template <typename Span, typename Value>
-    [[nodiscard]] static Value leadingSpanValue(const std::vector<Span>& spans, bool isEmpty,
-        const Value& fallback);
-    // The font a paragraph starts in, at the size its layout works in.
-    [[nodiscard]] static FontRequest leadingFont(const INativeTextLayout::BuildParams&);
-
     // How far along a line of a layout its text stands.
     struct LineExtent
     {
@@ -450,31 +431,6 @@ namespace ClaFi::PlatformImplementation::Windows
         return advance;
     }
 
-    template <typename Span, typename Value>
-    Value leadingSpanValue(const std::vector<Span>& spans, bool isEmpty, const Value& fallback)
-    {
-        if (spans.empty())
-        {
-            return fallback;
-        }
-        if (isEmpty)
-        {
-            return spans.back().value;
-        }
-        return spans.front().range.start == 0 ? spans.front().value : fallback;
-    }
-
-    FontRequest leadingFont(const INativeTextLayout::BuildParams& params)
-    {
-        const BaseFont& base = params.baseFont;
-        return {
-            leadingSpanValue(params.families, params.isEmpty, base.family),
-            leadingSpanValue(params.sizes, params.isEmpty, base.size) * params.scaleFactor,
-            leadingSpanValue(params.weights, params.isEmpty, base.weight),
-            leadingSpanValue(params.styles, params.isEmpty, base.style),
-        };
-    }
-
     void DWriteLayout::build(const BuildParams& params)
     {
         // A new layout carries no drawing effects, whatever the old one carried, and is aligned
@@ -506,7 +462,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
         // The base format's own stop is 4 body ems, no whole number of columns in any font. Stated
         // ahead of the first metric read, where a setter costs nothing.
-        checkHr(m_layout->SetIncrementalTabStop(k_tabStopSpaces * spaceAdvance(leadingFont(params))));
+        checkHr(m_layout->SetIncrementalTabStop(k_tabStopSpaces * spaceAdvance(params.leadingFont())));
 
         if (params.isEmpty) {
             DWRITE_TEXT_RANGE dRange{ 0, 1 };
@@ -789,19 +745,7 @@ namespace ClaFi::PlatformImplementation::Windows
             }
             };
 
-        if (!hitRanges.empty())
-        {
-            const Color found = controlContext.foundTextRgb();
-            for (const TextRange& hit : hitRanges)
-                drawLocalRangeBg(hit, found);
-        }
-        drawLocalRangeBg(selectionRange, controlContext.selectionRgb());
-        if (!hitRanges.empty() and selectionRange.length != 0)
-        {
-            const Color both = controlContext.selectedFoundRgb();
-            for (const TextRange& hit : hitRanges)
-                drawLocalRangeBg(hit.overlap(selectionRange), both);
-        }
+        drawTextHighlights(controlContext, hitRanges, selectionRange, drawLocalRangeBg);
 
         const std::size_t signature = runSignature(colors, scripts, controlContext);
         if (!m_runsWereApplied || signature != m_appliedRuns)
@@ -1196,7 +1140,7 @@ namespace ClaFi::PlatformImplementation::Windows
 namespace ClaFi
 {
     export std::unique_ptr<INativeTextLayout> createNativeTextLayout();
-    export std::unique_ptr<INativeMonoFont> createNativeMonoFont(const MonoFontRequest&);
+    export std::unique_ptr<INativeMonoFont> createNativeMonoFont(const FontRequest&);
 
     std::unique_ptr<INativeTextLayout> createNativeTextLayout()
     {
@@ -1206,7 +1150,7 @@ namespace ClaFi
     // The face the layouts would set the request in: the system collection's first match on
     // weight and style, which is what a layout's own matching finds. A family the collection
     // does not carry answers null, and the request stays with the layouts and their fallback.
-    std::unique_ptr<INativeMonoFont> createNativeMonoFont(const MonoFontRequest& request)
+    std::unique_ptr<INativeMonoFont> createNativeMonoFont(const FontRequest& request)
     {
         using namespace PlatformImplementation::Windows;
         using Microsoft::WRL::ComPtr;
@@ -1253,13 +1197,7 @@ namespace ClaFi
         // The cell and the line are read off the probe rather than computed from the design
         // metrics, so they are the numbers a layout of the same font comes to - the cell being
         // the space advance the tab stops are already measured from.
-        const FontRequest probeRequest = {
-            request.family,
-            request.size,
-            request.weight,
-            request.style,
-        };
-        ComPtr<IDWriteTextLayout> probe = probeLayout(probeRequest);
+        ComPtr<IDWriteTextLayout> probe = probeLayout(request);
         DWRITE_TEXT_METRICS metrics;
         checkHr(probe->GetMetrics(&metrics));
         DWRITE_LINE_METRICS line{};

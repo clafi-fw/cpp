@@ -45,23 +45,8 @@ namespace ClaFi::Browser::Actions
 
     void registerAll()
     {
-        // The application's scope is one object for the whole process and outlives any single
-        // browser, and Actions::add appends unconditionally, so a second browser would otherwise
-        // register the same set behind the first one. One registration is all there is.
-        static bool registered = false;
-        if (registered)
-            return;
-        registered = true;
-
-        AppActions& actions = AppActions::get();
-        // Open and Open in new tab carry no shortcut. They are added anyway, so an application
-        // that gives one a key needs to do no more than that.
-        actions.add(Open);
-        actions.add(OpenInNewTab);
-        actions.add(back);
-        actions.add(forward);
-        actions.add(newTab);
-        actions.add(closeTab);
+        static AppActions::Group group;
+        group.registerOnce({ Open, OpenInNewTab, back, forward, newTab, closeTab });
     }
 
 }

@@ -17,14 +17,6 @@ namespace ClaFi::Documents
         return result;
     }
 
-    std::wstring capitalized(const std::wstring_view words)
-    {
-        std::wstring result{ words };
-        if (!result.empty())
-            result[0ull] = static_cast<wchar_t>(std::towupper(result[0ull]));
-        return result;
-    }
-
     std::wstring pagePathOfDocument(const std::wstring_view fileName)
     {
         if (fileName.empty())

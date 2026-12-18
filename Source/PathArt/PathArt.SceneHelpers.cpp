@@ -56,7 +56,7 @@ namespace ClaFi::PathArt
             .canvas = canvas,
             .width = bounds.width(),
             .height = bounds.height(),
-            .unit = std::min(bounds.width(), bounds.height()) / units,
+            .unit = bounds.shortSide() / units,
             .toCanvas = Matrix3x2::Translation(bounds.topLeft())
         };
     }
@@ -110,11 +110,6 @@ namespace ClaFi::PathArt
         return static_cast<float>(std::fmod(value, 1.0));
     }
 
-    float fractionalPart(const float value)
-    {
-        return value - std::floor(value);
-    }
-
     bool peekingEyesOpen(const double elapsedSeconds)
     {
         const double second = elapsedSeconds - 20.0 * std::floor(elapsedSeconds / 20.0);
@@ -144,7 +139,7 @@ namespace ClaFi::PathArt
         const float lowerLength, const BendToward bendToward)
     {
         FloatPoint toTarget = target - root;
-        float distance = std::hypot(toTarget.x, toTarget.y);
+        float distance = toTarget.length();
         const float longest = (upperLength + lowerLength) * 0.998f;
         FloatPoint end = target;
         if (distance > longest)
@@ -176,6 +171,27 @@ namespace ClaFi::PathArt
                 break;
         }
         return { joint, end };
+    }
+
+    PixelPath stoneOutline()
+    {
+        PixelPath rock;
+        rock.moveTo(-17.0f, 0.0f);
+        rock.cubicTo({ -20.0f, -9.0f }, { -14.0f, -20.0f }, { -3.0f, -22.0f });
+        rock.cubicTo({ 7.0f, -24.0f }, { 16.0f, -17.0f }, { 18.0f, -9.0f });
+        rock.cubicTo({ 20.0f, -3.0f }, { 18.0f, 0.5f }, { 14.0f, 0.5f });
+        rock.close();
+        return rock;
+    }
+
+    PixelPath stoneCrack()
+    {
+        PixelPath crack;
+        crack.moveTo(5.0f, -15.0f);
+        crack.lineTo(8.0f, -10.0f);
+        crack.lineTo(6.0f, -6.0f);
+        crack.lineTo(8.5f, -2.5f);
+        return crack;
     }
 
     void addSparkle(PixelPath& path, const FloatPoint center, const float radius)
@@ -262,11 +278,7 @@ namespace ClaFi::PathArt
             return;
         }
         PixelPath path;
-        path.moveTo(box.topLeft());
-        path.lineTo(box.topRight());
-        path.lineTo(box.bottomRight());
-        path.lineTo(box.bottomLeft());
-        path.close();
+        path.addRect(box);
         fillShape(frame, path, brush);
     }
 
@@ -281,11 +293,11 @@ namespace ClaFi::PathArt
     void drawGlow(const SceneFrame& frame, const FloatPoint center, const float spread,
         const Color color, const float xRatio)
     {
-        if (!color.isOpaque() || spread <= 0.0f)
+        if (color.isTransparent() || spread <= 0.0f)
             return;
         const float halfWidth = spread / xRatio;
         fillBox(frame,
-            { center.x - halfWidth, center.y - spread, center.x + halfWidth, center.y + spread },
+            FloatRect::FromCenter(center, { halfWidth, spread }),
             PointGlow{
                 .lightPos = center,
                 .lightColor = color,

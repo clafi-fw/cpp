@@ -5,6 +5,7 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App::Ui::AppIcon
@@ -14,20 +15,10 @@ namespace SeeDocs_App::Ui::AppIcon
 
     namespace
     {
-        using Corners = std::array<FloatPoint, 4>;
         using CornerRadii = std::array<float, 4>;
         using PointRun = std::span<const FloatPoint>;
 
-        // WhatsClip's leaf, seen only through the glass: no two of its sides are quite parallel.
-        struct Leaf
-        {
-            float left{};
-            float top{};
-            float right{};
-            float bottom{};
-            float radius{};
-            Corners offsets{};
-        };
+#include "../../../Artwork/Paper.inl"
 
         // A line of content across a leaf, from one fraction of its height to another.
         struct Line
@@ -73,22 +64,6 @@ namespace SeeDocs_App::Ui::AppIcon
 
         using Samples = std::vector<Sample>;
 
-        // The lens bends each point of the paper underneath.
-        class PathSink
-        {
-        public:
-            explicit PathSink(PixelPath& path);
-            void moveTo(FloatPoint);
-            void lineTo(FloatPoint);
-            void quadTo(FloatPoint control, FloatPoint end);
-            void close();
-        private:
-            void emit(FloatPoint);
-            PixelPath& m_path;
-            FloatPoint m_current{};
-            FloatPoint m_subpathStart{};
-        };
-
         constexpr float k_epsilon{ 0.0001f };
 
         constexpr Color k_sky = 0xFF'A079C1; // { 0xFF4FA8D8 };
@@ -99,8 +74,6 @@ namespace SeeDocs_App::Ui::AppIcon
         constexpr Color k_paperEdge{ 0xFF9DA9C0 };
         constexpr Color k_frameColor = 0xFF'38365C; //{ 0xFF3A3A44 };
         constexpr Color k_frameEdgeColor = 0xFF'CAC2D3; // { 0xFFF4F5F8 };
-        constexpr Color k_rimShade{ 0x291E1432 };
-        constexpr Color k_highlight{ 0xB8FFFFFF };
 
         constexpr Color k_StrandColor1 = 0xFF'B456F6; // FAA9D0;
         constexpr Color k_StrandColor2 = 0xFF'D46AF1;
@@ -110,26 +83,6 @@ namespace SeeDocs_App::Ui::AppIcon
 
         // WhatsClip's box, tail included, so the glass lands on the same pixels in both marks.
         constexpr Extent k_markBox{ .left = 0.033f, .top = 0.055f, .width = 0.936f, .height = 0.8834f };
-
-        constexpr Leaf k_backLeaf{
-            .left = 0.05f,
-            .top = 0.07f,
-            .right = 0.55f,
-            .bottom = 0.75f,
-            .radius = 0.085f,
-            .offsets = { FloatPoint{ 0.008f, -0.005f }, FloatPoint{ -0.006f, 0.008f },
-                         FloatPoint{ 0.005f, 0.006f }, FloatPoint{ -0.007f, -0.004f } }
-        };
-
-        constexpr Leaf k_frontLeaf{
-            .left = 0.40f,
-            .top = 0.27f,
-            .right = 0.95f,
-            .bottom = 0.90f,
-            .radius = 0.095f,
-            .offsets = { FloatPoint{ -0.007f, 0.006f }, FloatPoint{ 0.009f, -0.005f },
-                         FloatPoint{ -0.005f, -0.008f }, FloatPoint{ 0.006f, 0.005f } }
-        };
 
         constexpr float k_lineRadius{ 0.02f };
 
@@ -145,27 +98,8 @@ namespace SeeDocs_App::Ui::AppIcon
         };
 
         constexpr FloatPoint k_glassCenter{ 0.445f, 0.505f };
-        constexpr float k_glassRadius{ 0.272f };
-        constexpr float k_glassWidth{ 0.078f };
-        constexpr FloatPoint k_tailEnd{ 0.278f, 0.907f };
-        constexpr float k_tailWidth{ 0.070f };
-        constexpr float k_paperEdgeWidth{ 0.028f };
-        // The light hairline round the frame, which states its shape on a dark ground.
-        constexpr float k_frameEdgeWidth{ 0.018f };
-        constexpr float k_tailCorner{ 0.016f };   // keeps the flat end's corners off a razor
-
-        // The glass, inside the ring.
-        constexpr float k_lensRadius{ k_glassRadius - k_glassWidth * 0.5f };
         // At the lens's middle; it falls with the square of the radius to exactly 1 at the rim.
         constexpr float k_magnification{ 1.45f };
-        constexpr int k_lensSteps{ 8 };
-
-        constexpr float k_rimInset{ 0.012f };
-        constexpr float k_rimWidth{ 0.024f };
-        constexpr float k_highlightRadius{ k_lensRadius * 0.72f };
-        constexpr float k_highlightWidth{ 0.030f };
-        constexpr float k_highlightFromDegrees{ 194.4f };
-        constexpr float k_highlightToDegrees{ 255.6f };
 
         constexpr float k_strandWidth{ 0.032f };   // what a strand thins to from its line's width
         constexpr float k_taperLength{ 0.30f };
@@ -227,10 +161,13 @@ namespace SeeDocs_App::Ui::AppIcon
             Strand{ .points = k_backSkyRun, .color = k_StrandColor4, .startWidth = 0.061f }
         };
 
-        [[nodiscard]] FloatPoint lensPoint(FloatPoint);
-        [[nodiscard]] Corners cornersOf(const Leaf&);
+        [[nodiscard]] float lensDistance(const FloatPoint point)
+        {
+            return (point - k_glassCenter).length();
+        }
+
         [[nodiscard]] Corners lineCorners(const Corners& leaf, const Line&);
-        [[nodiscard]] Corners tailQuad();
+#include "../../../Artwork/Magnifier.inl"
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
         [[nodiscard]] float knotSpacing(FloatPoint from, FloatPoint to);
         [[nodiscard]] FloatPoint tangentAt(FloatPoint before, FloatPoint at, FloatPoint after,
@@ -253,7 +190,6 @@ namespace SeeDocs_App::Ui::AppIcon
         void fillLine(Canvas&, const Matrix3x2& transform, const Corners& leaf, const Line&);
         void drawLeafShape(Canvas&, const Matrix3x2& transform, const Leaf&, const PathDrawLayer&);
         void drawPaper(Canvas&, const Matrix3x2& transform);
-        void drawGlass(Canvas&, const Matrix3x2& transform);
     }
 }
 
@@ -286,82 +222,6 @@ namespace SeeDocs_App::Ui::AppIcon
 
     namespace
     {
-        PathSink::PathSink(PixelPath& path)
-            :
-            m_path{ path }
-        {
-        }
-
-        void PathSink::moveTo(const FloatPoint point)
-        {
-            m_current = point;
-            m_subpathStart = point;
-            m_path.moveTo(lensPoint(point));
-        }
-
-        void PathSink::lineTo(const FloatPoint point)
-        {
-            for (int step = 1; step <= k_lensSteps; ++step)
-                emit(FloatPoint::between(m_current, point, static_cast<float>(step) / k_lensSteps));
-
-            m_current = point;
-        }
-
-        void PathSink::quadTo(const FloatPoint control, const FloatPoint end)
-        {
-            const FloatPoint start = m_current;
-            for (int step = 1; step <= k_lensSteps; ++step)
-            {
-                const float amount = static_cast<float>(step) / k_lensSteps;
-                const FloatPoint from = FloatPoint::between(start, control, amount);
-                const FloatPoint to = FloatPoint::between(control, end, amount);
-                emit(FloatPoint::between(from, to, amount));
-            }
-
-            m_current = end;
-        }
-
-        void PathSink::close()
-        {
-            m_path.close();
-            m_current = m_subpathStart;
-        }
-
-        void PathSink::emit(const FloatPoint point)
-        {
-            m_path.lineTo(lensPoint(point));
-        }
-
-        FloatPoint lensPoint(const FloatPoint point)
-        {
-            const FloatPoint offset = point - k_glassCenter;
-            const float distance = std::hypot(offset.x, offset.y);
-            if (distance < k_epsilon)
-                return point;
-
-            const float reach = std::min(distance / k_lensRadius, 1.0f);
-            const float factor = k_magnification - (k_magnification - 1.0f) * reach * reach;
-            return k_glassCenter + offset * factor;
-        }
-
-        Corners cornersOf(const Leaf& leaf)
-        {
-            const Corners base = {
-                FloatPoint{ leaf.left, leaf.top },
-                FloatPoint{ leaf.right, leaf.top },
-                FloatPoint{ leaf.right, leaf.bottom },
-                FloatPoint{ leaf.left, leaf.bottom }
-            };
-
-            Corners result = {};
-            for (std::size_t index = 0; index < base.size(); ++index)
-            {
-                result[index] = base[index] + leaf.offsets[index];
-            }
-
-            return result;
-        }
-
         Corners lineCorners(const Corners& leaf, const Line& line)
         {
             const FloatPoint topLeft = FloatPoint::between(leaf[0], leaf[3], line.from);
@@ -377,23 +237,6 @@ namespace SeeDocs_App::Ui::AppIcon
             };
         }
 
-        Corners tailQuad()
-        {
-            const FloatPoint direction = k_tailEnd - k_glassCenter;
-            const float length = std::hypot(direction.x, direction.y);
-            const FloatPoint along = { direction.x / length, direction.y / length };
-            const FloatPoint across = FloatPoint{ -along.y, along.x } * (k_tailWidth * 0.5f);
-            // The near end sits inside the ring, which is drawn over the joint.
-            const FloatPoint near = k_glassCenter + along * k_lensRadius;
-
-            return {
-                near + across,
-                k_tailEnd + across,
-                k_tailEnd - across,
-                near - across
-            };
-        }
-
         Matrix3x2 fitTo(const FloatRect& bounds)
         {
             return Matrix3x2::FromExtent({ k_markBox.left, k_markBox.top },
@@ -402,7 +245,7 @@ namespace SeeDocs_App::Ui::AppIcon
 
         float knotSpacing(const FloatPoint from, const FloatPoint to)
         {
-            return std::max(std::sqrt(std::hypot(to.x - from.x, to.y - from.y)), k_epsilon);
+            return std::max(std::sqrt((to - from).length()), k_epsilon);
         }
 
         // The spline's tangent at a point, in the units of the span that starts or ends there.
@@ -453,8 +296,7 @@ namespace SeeDocs_App::Ui::AppIcon
 
         float widthAt(const Strand& strand, const float along)
         {
-            const float amount = std::clamp(along / k_taperLength, 0.0f, 1.0f);
-            const float eased = amount * amount * (3.0f - 2.0f * amount);
+            const float eased = smoothStep(0.0f, k_taperLength, along);
             return strand.startWidth + (k_strandWidth - strand.startWidth) * eased;
         }
 
@@ -479,14 +321,14 @@ namespace SeeDocs_App::Ui::AppIcon
             {
                 const FloatPoint before = samples[index > 0 ? index - 1 : index].point;
                 const FloatPoint after = samples[std::min(index + 1, samples.size() - 1)].point;
-                const float length = std::max(std::hypot(after.x - before.x, after.y - before.y), k_epsilon);
+                const float length = std::max((after - before).length(), k_epsilon);
                 samples[index].normal = { (before.y - after.y) / length, (after.x - before.x) / length };
 
                 if (index > 0)
                 {
                     const FloatPoint previous = samples[index - 1].point;
                     const FloatPoint current = samples[index].point;
-                    const float step = std::hypot(current.x - previous.x, current.y - previous.y);
+                    const float step = (current - previous).length();
                     samples[index].along = samples[index - 1].along + step;
                 }
             }
@@ -620,32 +462,5 @@ namespace SeeDocs_App::Ui::AppIcon
                 fillLine(canvas, transform, front, line);
         }
 
-        void drawGlass(Canvas& canvas, const Matrix3x2& transform)
-        {
-            PixelPath path;
-            path.drawCircle(k_glassCenter, k_lensRadius - k_rimInset);
-            canvas.drawPath(path, { PathDrawLayer::Stroke(k_rimShade, k_rimWidth) }, &transform);
-
-            path.clear();
-            constexpr float k_radians = radiansOf(1.0f);
-            path.addCircularArc(k_glassCenter, k_highlightRadius,
-                k_highlightFromDegrees * k_radians, k_highlightToDegrees * k_radians);
-            canvas.drawPath(path, { PathDrawLayer::Stroke(k_highlight, k_highlightWidth) }, &transform);
-
-            PixelPath ring;
-            ring.drawCircle(k_glassCenter, k_glassRadius);
-
-            PixelPath tail;
-            tail.addRoundedPolygon(tailQuad(),
-                std::array{ 0.0f, k_tailCorner, k_tailCorner, 0.0f });
-
-            // Both edges before either fill, so only the fringe outside ring and tail shows.
-            canvas.drawPath(ring,
-                { PathDrawLayer::Stroke(k_frameEdgeColor, k_glassWidth + k_frameEdgeWidth * 2.0f) }, &transform);
-            canvas.drawPath(tail,
-                { PathDrawLayer::Stroke(k_frameEdgeColor, k_frameEdgeWidth * 2.0f) }, &transform);
-            canvas.drawPath(tail, { PathDrawLayer::Fill(k_frameColor) }, &transform);
-            canvas.drawPath(ring, { PathDrawLayer::Stroke(k_frameColor, k_glassWidth) }, &transform);
-        }
     }
 }

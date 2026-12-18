@@ -108,7 +108,7 @@ namespace ClaFi::Controls
     {
         if (m_editModeIndicatorFactor <= 0.0f)
             return;
-        const float tipOpacity = tipColor.alpha / 255.0f * m_editModeIndicatorFactor;
+        const float tipOpacity = tipColor.opacity() * m_editModeIndicatorFactor;
         event.canvas().fillEdgeIndicator(
             { .bounds = event.surfaceBounds(), .radii = event.cornerRadii() },
             RectSide::Bottom,

@@ -186,12 +186,7 @@ namespace ClaFi::Controls
             const FloatRect iconBounds = FloatRect::FromDimensions(
                 { iconRight - iconSize, content.center().y - iconSize / 2.0f },
                 { iconSize, iconSize });
-            DrawIconEvent iconEvent{
-                event.controlContext(),
-                iconBounds,
-                tag(),
-                event.disabledAmount()
-            };
+            DrawIconEvent iconEvent = event.iconEvent(iconBounds, tag());
             drawEndIcon(iconEvent, endIcon());
         }
         event.canvas().popClip();

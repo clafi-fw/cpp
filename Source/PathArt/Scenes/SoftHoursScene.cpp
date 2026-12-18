@@ -690,7 +690,7 @@ namespace ClaFi::PathArt
             {
                 const ScopedCanvasTransform transform{ frame.canvas, frame.toCanvas };
                 // Apply the shadow's opacity once where the body segments overlap.
-                const ScopedCanvasOpacity opacity{ frame.canvas, color.alpha / 255.0f };
+                const ScopedCanvasOpacity opacity{ frame.canvas, color.opacity() };
                 color = color.fullyOpaque();
                 for (const AntEllipse& ellipse : ellipses)
                 {
@@ -957,7 +957,7 @@ namespace ClaFi::PathArt
             const FloatPoint tip = onDial(watch, edge, reach, sway);
             const FloatPoint shoulder = onDial(watch, edge, reach * 0.76f, sway);
             const FloatPoint axis = tip - shoulder;
-            const float length = std::max(0.01f, std::hypot(axis.x, axis.y));
+            const float length = std::max(0.01f, axis.length());
             const FloatPoint normal = FloatPoint{ -axis.y, axis.x } * (width / length);
             fillShape(frame, polygon({ tip, shoulder + normal, shoulder - axis * 0.56f,
                 shoulder - normal }), SolidColor{ 0xFF383D46 });
@@ -995,7 +995,7 @@ namespace ClaFi::PathArt
             const FloatPoint from = stops[index];
             const FloatPoint incoming = from - stops[(index + k_stopCount - 1) % k_stopCount];
             const FloatPoint travel = stops[(index + 1) % k_stopCount] - from;
-            const float distance = std::hypot(travel.x, travel.y);
+            const float distance = travel.length();
             const bool hops = index == k_stopCount / 2;
             const float arrival = *nextStop;
             const float available = arrival - k_arrivalSeconds[index];

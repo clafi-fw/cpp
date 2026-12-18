@@ -2396,7 +2396,7 @@ namespace ClaFi::PathArt
             bool wolf;
         };
         const auto closenessAt = [&](double place, double cycles) {
-            const float cycleTime = static_cast<float>(cycles - std::floor(cycles));
+            const float cycleTime = fractionalPart(cycles);
             const int episode = static_cast<int>(std::floor(cycleTime * k_episodesPerCycle));
             const float episodeTime = fractionalPart(cycleTime * k_episodesPerCycle);
             const TreeRun run = treeRunOf(static_cast<std::int64_t>(std::floor(cycles)));
@@ -3509,21 +3509,12 @@ namespace ClaFi::PathArt
             fillOval(ground, { 1.0f, 0.0f }, 17.5f * (1.0f - hop.lift / 54.0f), 1.9f,
                 SolidColor{ theme.shadow });
             const SceneFrame stone = hopping(onVerge, hop).within(Matrix3x2::Scale(k_size));
-            PixelPath rock;
-            rock.moveTo(-17.0f, 0.0f);
-            rock.cubicTo({ -20.0f, -9.0f }, { -14.0f, -20.0f }, { -3.0f, -22.0f });
-            rock.cubicTo({ 7.0f, -24.0f }, { 16.0f, -17.0f }, { 18.0f, -9.0f });
-            rock.cubicTo({ 20.0f, -3.0f }, { 18.0f, 0.5f }, { 14.0f, 0.5f });
-            rock.close();
+            const PixelPath rock = stoneOutline();
             fillShape(stone, rock, LinearGradient::Simple({ -8.0f, -21.0f }, { 10.0f, 0.0f },
                 theme.stoneLight, theme.stoneDark));
             fillOval(stone, { -5.0f, -17.0f }, 6.5f, 2.6f, SolidColor{ ChaseColors::Shine },
                 -0.25f);
-            PixelPath crack;
-            crack.moveTo(5.0f, -15.0f);
-            crack.lineTo(8.0f, -10.0f);
-            crack.lineTo(6.0f, -6.0f);
-            crack.lineTo(8.5f, -2.5f);
+            const PixelPath crack = stoneCrack();
             strokeShape(stone, crack, SolidColor{ theme.stoneCrack }, 1.0f);
             for (const float tuftX : { -15.0f, 15.0f })
             {

@@ -39,7 +39,7 @@ namespace ClaFi::Icons::BrowseUpIcon
         const FloatRect iconRect = event.iconRect();
         const Color strokeColor = event.textRgb(InkGrade::Strongest);
 
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);//std::max(1.0f, size * 0.08f);
         size -= strokeWidth;
 

@@ -83,7 +83,7 @@ namespace ClaFi::PathArt
             const FloatPoint half = rect.dimensions() * .5f;
             const float dx = std::abs(m_transform.a) * half.x + std::abs(m_transform.c) * half.y + 1;
             const float dy = std::abs(m_transform.b) * half.x + std::abs(m_transform.d) * half.y + 1;
-            return { center.x - dx, center.y - dy, center.x + dx, center.y + dy };
+            return FloatRect::FromCenter(center, { dx, dy });
         }
 
         FloatRect LayerBounds::pathBounds(const PixelPath& path, const Matrix3x2& transform, const float padding) const
@@ -151,10 +151,10 @@ namespace ClaFi::PathArt
             {
                 const FloatPoint at = m_transform.transform(center);
                 const float radius = rx * m_transform.getScaleFactor() + 1;
-                include({ at.x - radius, at.y - radius, at.x + radius, at.y + radius });
+                include(FloatRect::FromCenter(at, radius));
             }
             else
-                include(rectBounds({ center.x - rx, center.y - ry, center.x + rx, center.y + ry }));
+                include(rectBounds(FloatRect::FromCenter(center, { rx, ry })));
         }
 
         void LayerBounds::drawEllipse(const FloatPoint center, const float rx, const float ry, const Brush& brush, float)

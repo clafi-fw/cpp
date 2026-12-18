@@ -19,27 +19,10 @@ namespace PascalScripts_App::AppIcon
 
     namespace
     {
-        using Corners = std::array<FloatPoint, 4>;
         using CornerRadii = std::array<float, 4>;
         using Triangle = std::array<FloatPoint, 3>;
 
-        // The Themes app's leaf: each corner carries an offset, so no two sides are quite parallel.
-        struct Leaf
-        {
-            float left{};
-            float top{};
-            float right{};
-            float bottom{};
-            float radius{};
-            Corners offsets{};
-        };
-
-        // From a fraction of the shape's height to its foot, so bands overlap and no seam shows.
-        struct Band
-        {
-            float from{};
-            Color color{};
-        };
+#include "../../Artwork/PaperBands.inl"
 
         struct Extent
         {
@@ -66,55 +49,15 @@ namespace PascalScripts_App::AppIcon
 
         constexpr float k_epsilon{ 0.0001f };
 
-        constexpr Color k_outlineColor{ 0xFF9B9BA2 };
         constexpr Color k_edgeColor{ 0xFFF4F5F8 };
         constexpr Color k_keylineColor{ 0xFF3A3A44 };
-        constexpr float k_outlineWidth{ 0.020f };   // the line round each leaf
         constexpr float k_edgeWidth{ 0.020f };      // the light line round the arrow
         constexpr float k_keylineWidth{ 0.020f };   // the dark line inside the arrow's light one
-
-        // Grays on the line from the keyline color to the edge color, lightest at the top band.
-        constexpr Color k_backUpper{ 0xFFF4F5F8 };
-        constexpr Color k_backLower{ 0xFFE1E2E6 };
-        constexpr Color k_frontUpper{ 0xFFECEDF0 };
-        constexpr Color k_frontMiddle{ 0xFFD9D9DE };
-        constexpr Color k_frontLower{ 0xFFC6C6CB };
 
         // The Themes sweep's green, lightest at the top band as the leaves are.
         constexpr Color k_arrowUpper{ 0xFF2CC968 };
         constexpr Color k_arrowMiddle{ 0xFF00B959 };
         constexpr Color k_arrowLower{ 0xFF00A94A };
-
-        constexpr Leaf k_backLeaf{
-            .left = 0.05f,
-            .top = 0.07f,
-            .right = 0.55f,
-            .bottom = 0.75f,
-            .radius = 0.085f,
-            .offsets = { FloatPoint{ 0.008f, -0.005f }, FloatPoint{ -0.006f, 0.008f },
-                         FloatPoint{ 0.005f, 0.006f }, FloatPoint{ -0.007f, -0.004f } }
-        };
-
-        constexpr Leaf k_frontLeaf{
-            .left = 0.40f,
-            .top = 0.27f,
-            .right = 0.95f,
-            .bottom = 0.90f,
-            .radius = 0.095f,
-            .offsets = { FloatPoint{ -0.007f, 0.006f }, FloatPoint{ 0.009f, -0.005f },
-                         FloatPoint{ -0.005f, -0.008f }, FloatPoint{ 0.006f, 0.005f } }
-        };
-
-        constexpr std::array<Band, 2> k_backBands{
-            Band{ .from = 0.00f, .color = k_backUpper },
-            Band{ .from = 0.45f, .color = k_backLower }
-        };
-
-        constexpr std::array<Band, 3> k_frontBands{
-            Band{ .from = 0.00f, .color = k_frontUpper },
-            Band{ .from = 0.34f, .color = k_frontMiddle },
-            Band{ .from = 0.67f, .color = k_frontLower }
-        };
 
         constexpr std::array<Band, 3> k_arrowBands{
             Band{ .from = 0.00f, .color = k_arrowUpper },
@@ -163,8 +106,6 @@ namespace PascalScripts_App::AppIcon
         constexpr float k_smallIconSize{ 32.0f };   // logical pixels; below it, no lines
 
         [[nodiscard]] FloatPoint towards(FloatPoint from, FloatPoint to, float distance);
-        [[nodiscard]] Corners cornersOf(const Leaf&);
-        [[nodiscard]] Corners bandCorners(const Corners& leaf, const Band&);
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
         [[nodiscard]] float scaleFor(const FloatRect& bounds);
         [[nodiscard]] Matrix3x2 fitSheetTo(const FloatRect& bounds);
@@ -177,9 +118,6 @@ namespace PascalScripts_App::AppIcon
         void addSheet(PixelPath& path);
         void addFold(PixelPath& path);
 
-        void fillBand(Canvas&, const Matrix3x2& transform, const Leaf&, const Band&);
-        void strokeLeaf(Canvas&, const Matrix3x2& transform, const Leaf&);
-        void drawLeaves(Canvas&, const Matrix3x2& transform);
         void fillArrowBand(Canvas&, const Matrix3x2& transform, const Band&);
         void drawArrow(Canvas&, const Matrix3x2& transform);
         void drawSheet(Canvas&, const Matrix3x2& transform, float lineWidth, Color paper,
@@ -220,7 +158,7 @@ namespace PascalScripts_App::AppIcon
             paper.textRgb(InkGrade::Subtle),
             paper.inkRgb(InkWell::textInk(k_foldShare)));
 
-        const float iconSide = std::min(iconRect.width(), iconRect.height());
+        const float iconSide = iconRect.shortSide();
         if (event.unScale(iconSide) < k_smallIconSize)
         {
             drawArrow(canvas, fitArrowTo(transform, k_smallArrow));
@@ -250,34 +188,6 @@ namespace PascalScripts_App::AppIcon
             };
         }
 
-        Corners cornersOf(const Leaf& leaf)
-        {
-            const Corners base = {
-                FloatPoint{ leaf.left, leaf.top },
-                FloatPoint{ leaf.right, leaf.top },
-                FloatPoint{ leaf.right, leaf.bottom },
-                FloatPoint{ leaf.left, leaf.bottom }
-            };
-
-            Corners result = {};
-            for (std::size_t index = 0; index < base.size(); ++index)
-            {
-                result[index] = base[index] + leaf.offsets[index];
-            }
-
-            return result;
-        }
-
-        Corners bandCorners(const Corners& leaf, const Band& band)
-        {
-            return {
-                FloatPoint::between(leaf[0], leaf[3], band.from),
-                FloatPoint::between(leaf[1], leaf[2], band.from),
-                leaf[2],
-                leaf[3]
-            };
-        }
-
         Matrix3x2 fitTo(const FloatRect& bounds)
         {
             return Matrix3x2::FromExtent({ k_markBox.left, k_markBox.top },
@@ -286,7 +196,7 @@ namespace PascalScripts_App::AppIcon
 
         float scaleFor(const FloatRect& bounds)
         {
-            return std::min(bounds.width(), bounds.height()) / k_designSize;
+            return bounds.shortSide() / k_designSize;
         }
 
         // Scales the sheet's design square onto the rect, centered in it.
@@ -365,9 +275,8 @@ namespace PascalScripts_App::AppIcon
                 const FloatPoint previous = corners[(index + count - 1) % count];
                 const FloatPoint corner = corners[index];
                 const FloatPoint next = corners[(index + 1) % count];
-                const float previousLength = std::hypot(previous.x - corner.x,
-                    previous.y - corner.y);
-                const float nextLength = std::hypot(next.x - corner.x, next.y - corner.y);
+                const float previousLength = (previous - corner).length();
+                const float nextLength = (next - corner).length();
                 const bool square = radii[index] < k_epsilon
                     || previousLength < k_epsilon
                     || nextLength < k_epsilon;
@@ -456,37 +365,6 @@ namespace PascalScripts_App::AppIcon
             addRoundedPolygon(path, corners, radii);
         }
 
-        void fillBand(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf, const Band& band)
-        {
-            const float top = band.from > 0.0f ? 0.0f : leaf.radius;
-            const CornerRadii radii = { top, top, leaf.radius, leaf.radius };
-
-            PixelPath path;
-            path.addRoundedPolygon(bandCorners(cornersOf(leaf), band), radii);
-            canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
-        }
-
-        void strokeLeaf(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf)
-        {
-            PixelPath path;
-            path.addRoundedPolygon(cornersOf(leaf), leaf.radius);
-            canvas.drawPath(path, { PathDrawLayer::Stroke(k_outlineColor, k_outlineWidth) }, &transform);
-        }
-
-        // A leaf takes its outline before the next covers it, so the front one draws the seam.
-        void drawLeaves(Canvas& canvas, const Matrix3x2& transform)
-        {
-            for (const Band& band : k_backBands)
-                fillBand(canvas, transform, k_backLeaf, band);
-
-            strokeLeaf(canvas, transform, k_backLeaf);
-
-            for (const Band& band : k_frontBands)
-                fillBand(canvas, transform, k_frontLeaf, band);
-
-            strokeLeaf(canvas, transform, k_frontLeaf);
-        }
-
         // The band runs to the mark box on three sides, so the arrow's clip alone draws its edge.
         void fillArrowBand(Canvas& canvas, const Matrix3x2& transform, const Band& band)
         {
@@ -548,7 +426,7 @@ namespace PascalScripts_App::AppIcon
             PixelPath path;
             for (const Bar& bar : bars)
             {
-                Icons::RowIcons::addRect(path,
+                path.addRect(
                     { bar.left, bar.top, bar.right, bar.top + k_barHeight });
             }
 

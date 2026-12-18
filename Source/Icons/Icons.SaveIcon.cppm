@@ -67,7 +67,7 @@ namespace ClaFi::Icons::SaveIcon
         Canvas& canvas = event.canvas();
         FloatRect iconRect = event.iconRect();
 
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 
@@ -96,7 +96,7 @@ namespace ClaFi::Icons::SaveIcon
         Canvas& canvas = event.canvas();
         FloatRect iconRect = event.iconRect();
 
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         float strokeWidth = std::max(1.0f, size * 0.08f);
         size -= strokeWidth;
 

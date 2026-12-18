@@ -379,8 +379,7 @@ namespace MillScene_App
         }
 
         const std::unique_ptr<Form<MillSceneForm>> form =
-            this->template createDialog<MillSceneForm>(*options);
-        form->setConfigName(AppContext::k_mainFormName);
+            this->template createMainForm<MillSceneForm>(*options);
         return form->execute();
     }
 
@@ -790,7 +789,7 @@ void MillSceneForm::advanceSceneFade()
         return;
     const float seconds =
         std::chrono::duration<float>(Diagnostic::Clock::now() - *m_sceneFadeStart).count();
-    m_shownSceneShare = PathArt::smoothStep(0.0f, k_sceneFadeSeconds, seconds);
+    m_shownSceneShare = smoothStep(0.0f, k_sceneFadeSeconds, seconds);
     if (m_shownSceneShare >= 1.0f)
         m_sceneFadeStart.reset();
 }

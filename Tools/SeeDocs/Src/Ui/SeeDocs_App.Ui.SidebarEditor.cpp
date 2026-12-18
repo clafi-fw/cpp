@@ -172,26 +172,20 @@ namespace SeeDocs_App::Ui
         m_kinds.setVisible(false);
     }
 
-    // An answer of the set, chosen while the selected item is of its kind and grayed while the
-    // item cannot be; a click makes the item so and redraws the set.
     void SidebarEditor::addKind(const SidebarKind kind, const std::wstring_view caption)
     {
         m_kindSet.add<RadioButton>(
             caption,
             Padding{ 0.0f, m_kindSet.styleMetrics(m_kindSet.indices().listItem).padding.y },
-            HorizontalAlign::Left,
-            RadioButton::OnGetState{ [this, kind](GetStateEvent& event) {
-                const SidebarItem* item = selectedItem();
-                event.state.selected = item && item->kind == kind;
-                event.state.enabled = canBeKind(kind);
-            } },
-            RadioButton::OnClick{ [this, kind](ClickEvent& event) {
-                const SidebarItem* item = selectedItem();
-                if (item && item->kind != kind)
-                    setKind(kind);
-                event.control->invalidateSiblingStates();
-            } }
-        );
+            HorizontalAlign::Left
+        ).bindChoice([this, kind]() {
+            const SidebarItem* item = selectedItem();
+            return item && item->kind == kind;
+        }, [this, kind]() {
+            setKind(kind);
+        }, RepeatChoice::Skip, [this, kind]() {
+            return selectedItem() && canBeKind(kind);
+        });
     }
 
     // Set in as the kinds are, its box under their marks.

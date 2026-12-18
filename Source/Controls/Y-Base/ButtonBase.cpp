@@ -186,12 +186,7 @@ namespace ClaFi::Controls
                 // The factors handed over are this button's, not the ones on the event. The
                 // event belongs to the indicator child, which carries none of the selection,
                 // and the mark is drawn by how far pressed and selected have traveled.
-                DrawIconEvent iconEvent{
-                    event.controlContext(),
-                    event.controlBounds(),
-                    event.control().tag(),
-                    event.disabledAmount()
-                };
+                DrawIconEvent iconEvent = event.iconEvent(event.controlBounds());
                 Icons::CheckMark::draw(iconEvent, factors());
                 break;
             }
@@ -241,12 +236,7 @@ namespace ClaFi::Controls
             return;
 
         FloatRect rect = iconRect(event);
-        DrawIconEvent event2{
-            event.controlContext(),
-            rect,
-            event.control().tag(),
-            event.disabledAmount()
-        };
+        DrawIconEvent event2 = event.iconEvent(rect);
         drawIcon(event2);
     }
 

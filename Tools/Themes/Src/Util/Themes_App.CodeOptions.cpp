@@ -33,8 +33,7 @@ namespace Themes_App::CodeOptions
             // Two commands state one answer, so the one that lost the mark has to be asked again
             // as much as the one that took it. Asking an action refreshes every presenter of it,
             // on every page and in every tab.
-            onlyDifferences.invalidateState();
-            full.invalidateState();
+            Action::invalidateAll({ onlyDifferences, full });
         }
     }
 

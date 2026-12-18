@@ -59,9 +59,6 @@ namespace ClaFi::Syntax
         mutable LineTokens m_tokens{};
     };
 
-    // How many blanks the line opens with.
-    export [[nodiscard]] std::size_t leadingBlanks(std::wstring_view line);
-
     // A tab reaches the next stop or adds a fixed number of columns.
     export enum class TabWidth { ToNextStop, Fixed };
     export [[nodiscard]] std::size_t columnAt(std::wstring_view line, std::size_t index,

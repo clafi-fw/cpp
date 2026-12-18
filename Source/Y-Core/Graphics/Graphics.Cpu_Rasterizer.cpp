@@ -195,20 +195,6 @@ namespace ClaFi::Graphics::Cpu
         return _mm256_max_ps(vDx, vDyNorm);
     }
 
-    // A matrix with no area has no inverse; the infinities it answers meet the ramp's clamp.
-    [[nodiscard]] static Matrix3x2 inverted(const Matrix3x2& matrix)
-    {
-        const float invDeterminant = 1.0f / (matrix.a * matrix.d - matrix.b * matrix.c);
-        return {
-            matrix.d * invDeterminant,
-            -matrix.b * invDeterminant,
-            -matrix.c * invDeterminant,
-            matrix.a * invDeterminant,
-            (matrix.c * matrix.f - matrix.d * matrix.e) * invDeterminant,
-            (matrix.b * matrix.e - matrix.a * matrix.f) * invDeterminant,
-        };
-    }
-
     __m256i SimdEnv::loadMask(int remaining) const
     {
         if (remaining >= 8)
@@ -780,14 +766,14 @@ namespace ClaFi::Graphics::Cpu
 
             if constexpr (std::is_same_v<T, SolidColor>)
             {
-                if (!brushArg.color.isOpaque())
+                if (brushArg.color.isTransparent())
                 {
                     return true;
                 }
 
                 const __m256i vColor = _mm256_set1_epi32(
                     static_cast<int>(brushArg.color.fullyOpaque().asUint()));
-                const __m256 vBaseAlpha = _mm256_set1_ps(brushArg.color.alpha / 255.0f);
+                const __m256 vBaseAlpha = _mm256_set1_ps(brushArg.color.opacity());
                 Color* row = nullptr;
                 int cachedRow = -1;
                 walkFill(bounds, 0.0f, rule,
@@ -880,7 +866,7 @@ namespace ClaFi::Graphics::Cpu
     void RasterBuffers::compositeSolid(const PixelView& surface, Color color)
     {
         SimdEnv env;
-        const __m256 vBaseAlpha = _mm256_set1_ps(color.alpha / 255.0f);
+        const __m256 vBaseAlpha = _mm256_set1_ps(color.opacity());
         const __m256i vColorSimd = _mm256_set1_epi32(color.fullyOpaque().asUint());
         const bool useClip = hasActiveClip;
 
@@ -1347,7 +1333,7 @@ namespace ClaFi::Graphics::Cpu
         const Matrix3x2 pixelToRadii =
             Matrix3x2::Scale(1.0f / gradient.radiusX, 1.0f / gradient.radiusY)
             * Matrix3x2::Translation(-origin)
-            * inverted(brushTransform);
+            * brushTransform.inverse();
         const float focusDepth = 1.0f - (focus.x * focus.x + focus.y * focus.y);
 
         const __m256 vStepX = _mm256_set1_ps(pixelToRadii.a);
@@ -1374,19 +1360,14 @@ namespace ClaFi::Graphics::Cpu
 
     void RasterBuffers::compositePointGlow(const PixelView& view, const PointGlow& p, const float* maskBase, int maskStride)
     {
-        if (p.lightSpread <= 0.0f || !p.lightColor.isOpaque())
+        if (p.lightSpread <= 0.0f || p.lightColor.isTransparent())
         {
             return;
         }
 
         float radiusX = p.lightSpread / (p.xRatio > 0.0f ? p.xRatio : 1.0f);
         float radiusY = p.lightSpread;
-        FloatRect glowBox = {
-            p.lightPos.x - radiusX,
-            p.lightPos.y - radiusY,
-            p.lightPos.x + radiusX,
-            p.lightPos.y + radiusY,
-        };
+        const FloatRect glowBox = FloatRect::FromCenter(p.lightPos, { radiusX, radiusY });
 
         FloatRect activeBounds = view.clippedBounds();
         activeBounds.intersectWith(glowBox);
@@ -1397,7 +1378,7 @@ namespace ClaFi::Graphics::Cpu
 
         SimdEnv env;
         const __m256 vLightX = _mm256_set1_ps(p.lightPos.x);
-        const __m256 vFactor = _mm256_set1_ps(p.lightColor.alpha / 255.0f);
+        const __m256 vFactor = _mm256_set1_ps(p.lightColor.opacity());
         const __m256i vColor = _mm256_set1_epi32(p.lightColor.fullyOpaque().asUint());
 
         // --- **Hoist loop multiplier** --- [CP]

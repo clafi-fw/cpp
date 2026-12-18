@@ -29,8 +29,7 @@ namespace ClaFi::Icons::ListViews
                 ink{ event.textRgb(InkGrade::Strong) },
                 accent{ event.accentRgb(InkGrade::Strongest) },
                 m_canvas{ event.canvas() },
-                m_box{ event.iconRect().centerRect(
-                    std::min(event.iconWidth(), event.iconHeight())) }
+                m_box{ event.iconRect().centerRect(event.iconRect().shortSide()) }
             {
             }
         public:

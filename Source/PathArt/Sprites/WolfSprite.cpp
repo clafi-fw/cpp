@@ -251,7 +251,7 @@ namespace ClaFi::PathArt
             const float growth)
         {
             const FloatPoint along = front - back;
-            const FloatPoint edge = along * (1.0f / std::hypot(along.x, along.y));
+            const FloatPoint edge = along * (1.0f / along.length());
             const FloatPoint out = FloatPoint{ -edge.y, edge.x } * (upward ? -1.0f : 1.0f);
             for (const Tooth& tooth : teeth)
             {

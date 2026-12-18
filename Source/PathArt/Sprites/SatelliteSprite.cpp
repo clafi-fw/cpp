@@ -109,11 +109,7 @@ namespace ClaFi::PathArt
                     SolidColor{ lit(SatelliteColors::PanelSpar) }, 3.0f, StrokeCap::Butt);
             }
             PixelPath frameLine;
-            frameLine.moveTo(panel.topLeft());
-            frameLine.lineTo(panel.topRight());
-            frameLine.lineTo(panel.bottomRight());
-            frameLine.lineTo(panel.bottomLeft());
-            frameLine.close();
+            frameLine.addRect(panel);
             strokeShape(craft, frameLine, frameMetal, 1.2f);
         }
 

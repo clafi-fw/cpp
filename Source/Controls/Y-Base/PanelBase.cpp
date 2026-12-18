@@ -157,6 +157,16 @@ namespace ClaFi::Controls
         invalidateFormAlign();
     }
 
+    void PanelBase::restoreBarExtent(const PanelSlot slotId, const float extent, const std::optional<float> fallback)
+    {
+        if (extent > 0.0f && (!fallback || std::isfinite(extent)))
+            setBarExtent(slotId, extent);
+        else if (fallback)
+            setBarExtent(slotId, *fallback);
+        else
+            resetBarExtent(slotId);
+    }
+
     // The measurement is the next pass's to make - see keepFittedExtents, which reads it.
     void PanelBase::fitBarToContent(const PanelSlot slotId)
     {
@@ -788,4 +798,13 @@ namespace ClaFi::Controls
         return nullptr;
     }
 
+
+    MenuDialog::MenuDialog(Control& owner)
+        :
+        Form<PanelBase>{
+            owner.appContext(), WindowRole::Menu, &owner, Elements::Menu,
+            ClickTarget::Self, MouseFocus::Keep, Padding{ 0.0f }, Spacing{ 0.0f }
+        }
+    {
+    }
 }

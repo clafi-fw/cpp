@@ -158,25 +158,13 @@ namespace ClaFi::Controls
 
     void ExpanderHeader::followLink(std::wstring target, const InputStamp stamp)
     {
-        LinkClickEvent event{ *this, std::move(target), stamp };
-        event.dispatch(form(), [&](){
-            emitEvent(event);
-        });
+        LinkClickEvent::activate(*this, form(), std::move(target), stamp);
     }
 
     DrawTextResult ExpanderHeader::drawText(PaintEvent& event, const FloatRect& textBounds,
         const Text& text)
     {
-        return textEngine().drawText(
-            event.controlContext(),
-            textBounds,
-            text,
-            textAnchor(),
-            editProps(),
-            wordWrap(),
-            textFormat(),
-            m_hoveredLink ? m_hoveredLink->range : TextRange{}
-        );
+        return drawTextWithHover(event, textBounds, text, m_hoveredLink ? m_hoveredLink->range : TextRange{});
     }
 
     // **The header's own gestures open a section into view.** setExpanded leaves the view where it

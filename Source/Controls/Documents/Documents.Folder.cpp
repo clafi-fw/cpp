@@ -234,7 +234,7 @@ namespace ClaFi::Documents
             return {};
         }
         const std::filesystem::path destination = fileOf(name);
-        if (destination.empty() || name.find_first_of(L"\\/:*?\"<>|\r\n") != name.npos
+        if (destination.empty() || hasForbiddenFilenameCharacter(name) || name.find_first_of(L"\r\n") != name.npos
             || name.back() == L'.' || name.back() == L' ')
         {
             event.refuse(L"Enter a valid folder name.");

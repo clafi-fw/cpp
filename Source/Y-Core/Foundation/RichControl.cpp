@@ -2,6 +2,7 @@ module ClaFi.Core.Foundation;
 
 import :Action;
 import :Control;
+import :Form;
 import :PaintEvent;
 import :WithTextLayout;
 import ClaFi.Core.Context.AppContext;
@@ -23,6 +24,14 @@ namespace ClaFi
         target{ std::move(target) },
         stamp{ stamp }
     {
+    }
+
+    void LinkClickEvent::activate(Control& sender, FormBase& source, std::wstring target, const InputStamp stamp)
+    {
+        LinkClickEvent event{ sender, std::move(target), stamp };
+        event.dispatch(source, [&]() {
+            sender.emitEvent(event);
+        });
     }
 
     GetLinkTooltipEvent::GetLinkTooltipEvent(Control& control, std::wstring_view target,

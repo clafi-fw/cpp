@@ -598,7 +598,7 @@ namespace ClaFi::PathArt::HighWire
                         else
                         {
                             addQuad(litEndWindows, pane.topLeft(), pane.topRight(), pane.bottomRight(), pane.bottomLeft());
-                            windowGlowReach = k_windowGlowShare * std::min(pane.width(), pane.height());
+                            windowGlowReach = k_windowGlowShare * pane.shortSide();
                             if (!groupWindowGlows)
                             {
                                 drawLitWindows(frame, litEndWindows, windowGlowReach, light, lampGlow,

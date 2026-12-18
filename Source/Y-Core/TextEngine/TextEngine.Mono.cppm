@@ -14,15 +14,6 @@ namespace ClaFi
     export constexpr MonoGlyph k_noMonoGlyph = 0;
     export using MonoGlyphs = std::vector<MonoGlyph>;
 
-    // One face at one size, the size in the units a layout works in. See TextEngine-Types
-    export struct MonoFontRequest
-    {
-        std::wstring family;
-        float size;
-        FontWeight weight;
-        FontStyle style;
-    };
-
     // A monospace face at one size, as the platform answers about it. See TextEngine-Types
     export class INativeMonoFont
     {
@@ -45,7 +36,7 @@ namespace ClaFi
 
     // The platform's font for a request, or null where the request is not a monospace face.
     export [[nodiscard]] std::unique_ptr<INativeMonoFont> createNativeMonoFont(
-        const MonoFontRequest&);
+        const FontRequest&);
 
     // What a line of cells comes to, with and without its trailing whitespace.
     export struct MonoExtent

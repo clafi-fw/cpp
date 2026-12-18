@@ -16,6 +16,15 @@ namespace Themes_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
+    export class SampledSlider : public Slider
+    {
+    public:
+        using Slider::Slider;
+    protected:
+        template<typename Sample>
+        void paintRamp(PaintEvent&, const FloatRect& slotRect, SlotSpan span, Sample sample);
+    };
+
     /// Which field of a color a rule value drives. Saturation and elevation are the two a
     /// ColorRuleValue is ever pointed at, and they differ in more than the field: elevation is
     /// signed by the theme's mode, saturation is not.
@@ -56,7 +65,7 @@ namespace Themes_App
     /// bitmap each, rebuilt on every edit, is what the theme editor cannot afford - but every ramp
     /// here carries a single hue, the value driving saturation or lightness alone, so a handful of
     /// stops follow the curve as closely as pixels would and the fill is one call.
-    export class RuleSlider : public Slider
+    export class RuleSlider : public SampledSlider
     {
     public:
         template <typename... Args>
@@ -75,10 +84,6 @@ namespace Themes_App
         [[nodiscard]] Color sampleAt(float position, const Hsl& base, ColorMode,
             float lightnessFloor) const;
     private:
-        // Enough to carry the bend in an HSL to RGB curve. The ramp has one hue in it, so what a
-        // stop has to follow is a single channel's response, and nine points leave no step a reader
-        // can find at the widths a grid column runs to.
-        inline static constexpr std::size_t k_stopCount{ 9ull };
         // An arrow press over the range of 1, which is the two decimals the rule shows.
         inline static constexpr float k_step{ 0.01f };
         // The band a saturation sweep is legible in. Everything is white above it and black
@@ -97,10 +102,30 @@ namespace Themes_App
     //----------------------------------------------------------------------------
 
 
+    template<typename Sample>
+    void SampledSlider::paintRamp(PaintEvent& event, const FloatRect& slotRect, const SlotSpan span, Sample sample)
+    {
+        constexpr std::size_t k_stopCount{ 9 };
+        Graphics::LinearGradient ramp{
+            .startPoint = { slotRect.left, slotRect.centerY() },
+            .endPoint = { slotRect.right, slotRect.centerY() },
+        };
+        ramp.stops.reserve(k_stopCount);
+        for (std::size_t i = 0; i != k_stopCount; ++i)
+        {
+            const float position = static_cast<float>(i) / static_cast<float>(k_stopCount - 1);
+            ramp.stops.push_back({ position, event.applyDisabledFactor(sample(span.at(position))) });
+        }
+
+        const float radius = slotRect.height() / 2.0f;
+        event.canvas().fillRoundedRectangle(slotRect, radius, radius, Graphics::Brush{ ramp });
+        paintSlotBorder(event, slotRect, radius);
+    }
+
     template <typename... Args>
     RuleSlider::RuleSlider(const CreateParams& params, Args&&... args)
         :
-        Slider{ params, std::forward<Args>(args)... }
+        SampledSlider{ params, std::forward<Args>(args)... }
     {
     }
 
@@ -124,24 +149,9 @@ namespace Themes_App
         const RuleBase& ruleBase = *m_ruleBase;
         const Hsl base = rampColor(ruleBase.color);
 
-        Graphics::LinearGradient ramp{
-            .startPoint = { slotRect.left, slotRect.centerY() },
-            .endPoint = { slotRect.right, slotRect.centerY() },
-        };
-        ramp.stops.reserve(k_stopCount);
-        for (std::size_t i = 0ull; i != k_stopCount; ++i)
-        {
-            const float position = static_cast<float>(i) / static_cast<float>(k_stopCount - 1ull);
-            ramp.stops.push_back({
-                position,
-                event.applyDisabledFactor(sampleAt(span.at(position), base, ruleBase.colorMode,
-                    ruleBase.lightnessFloor))
-            });
-        }
-
-        const float radius = slotRect.height() / 2.0f;
-        event.canvas().fillRoundedRectangle(slotRect, radius, radius, Graphics::Brush{ ramp });
-        paintSlotBorder(event, slotRect, radius);
+        paintRamp(event, slotRect, span, [this, &base, &ruleBase](const float position) {
+            return sampleAt(position, base, ruleBase.colorMode, ruleBase.lightnessFloor);
+        });
     }
 
     // The thumb carries the color the ramp has under it, so that the hole in it reads as the

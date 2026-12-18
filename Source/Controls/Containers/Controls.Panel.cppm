@@ -24,6 +24,8 @@ namespace ClaFi::Controls
         using PanelBase::barExtent;
         using PanelBase::setBarExtent;
         using PanelBase::resetBarExtent;
+        using PanelBase::restoreBarExtent;
+        using PanelBase::onBarExtentChange;
         using PanelBase::fitBarToContent;
         using PanelBase::currentItem;
         using PanelBase::setCurrentItem;

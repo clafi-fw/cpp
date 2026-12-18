@@ -151,7 +151,7 @@ namespace ClaFi::Icons::ChannelTile
             {
                 const FloatPoint& from = outline.points[i];
                 const FloatPoint& to = outline.points[(i + 1) % outline.count];
-                lengths[i] = std::hypot(to.x - from.x, to.y - from.y);
+                lengths[i] = (to - from).length();
             }
         }
 
@@ -160,7 +160,7 @@ namespace ClaFi::Icons::ChannelTile
         [[nodiscard]] FloatPoint pointAtPosition(const Outline& outline, float position)
         {
             int index = static_cast<int>(std::floor(position)) % outline.count;
-            float fraction = position - std::floor(position);
+            float fraction = fractionalPart(position);
             const FloatPoint& from = outline.points[index];
             const FloatPoint& to = outline.points[(index + 1) % outline.count];
             return FloatPoint::between(from, to, fraction);
@@ -307,7 +307,7 @@ namespace ClaFi::Icons::ChannelTile
     void drawBlobTile(Canvas& canvas, const FloatRect& iconRect, const TileColors& colors,
         const ArmAngles& arms, float marginRatio, float dividerRatio, const CutSoftening& softening)
     {
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         Matrix3x2 transform = Matrix3x2::Translation(iconRect.center());
         float margin = size * marginRatio;
         float halfDivider = std::max(k_minDividerWidth, size * dividerRatio) * 0.5f;

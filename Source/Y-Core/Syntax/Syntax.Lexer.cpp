@@ -195,7 +195,7 @@ namespace ClaFi::Syntax
             }
 
             const wchar_t current = scan.current();
-            if (isBlank(current))
+            if (isHorizontalBlank(current))
             {
                 ++scan.index;
                 continue;
@@ -301,11 +301,6 @@ namespace ClaFi::Syntax
         return language.ignoreCase ? isListedNoCase(words, word) : isListed(words, word);
     }
 
-    bool isBlank(const wchar_t value)
-    {
-        return value == L' ' || value == L'\t';
-    }
-
     bool isNameStart(const wchar_t value, const Language& language)
     {
         return value == L'_' || std::iswalpha(value) != 0 || holds(language.nameChars, value);
@@ -399,10 +394,7 @@ namespace ClaFi::Syntax
 
     std::size_t Scan::pastBlanks(const std::size_t from) const
     {
-        std::size_t at = from;
-        while (at < line.size() && isBlank(line[at]))
-            ++at;
-        return at;
+        return from < line.size() ? from + leadingBlanks(line.substr(from)) : from;
     }
 
     void Scan::emit(const std::size_t start, const std::size_t end, const TokenKind kind)

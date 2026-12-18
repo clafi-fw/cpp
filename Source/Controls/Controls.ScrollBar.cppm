@@ -118,12 +118,7 @@ namespace ClaFi::Controls
         // marks are reached the same way - that move waits on Slider's mark, which still reads
         // controlBounds off the paint event, and DrawIconEvent cannot offer that without
         // depending on Foundation.
-        DrawIconEvent iconEvent{
-            event.controlContext(),
-            event.centerRect(size, size),
-            event.control().tag(),
-            event.disabledAmount()
-        };
+        DrawIconEvent iconEvent = event.iconEvent(event.centerRect(size, size));
         Icons::ScrollMark::draw(iconEvent, axis(), scrollDirection);
     }
 
@@ -138,7 +133,7 @@ namespace ClaFi::Controls
         else
             rect.inflate(0.0f, -event.scaler().scaled1 - margin);
         float radius = event.radius();
-        radius = std::min(radius, std::min(rect.width(), rect.height()) / 2.0f);
+        radius = std::min(radius, rect.shortSide() / 2.0f);
         event.canvas().fillRoundedRectangle(rect, radius, radius, event.surfaceRgb());
     }
 }

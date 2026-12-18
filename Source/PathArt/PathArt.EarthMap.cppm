@@ -7,6 +7,17 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
+    export namespace MapGrid
+    {
+        [[nodiscard]] constexpr float interpolate(const float from, const float to, const float share)
+        {
+            return from + (to - from) * share;
+        }
+
+        void addCrossings(std::vector<std::vector<float>>& crossings, std::span<const FloatPoint> outline,
+            float north, float rowHeight);
+    }
+
     // Which of the map's two reliefs a read gives.
     export enum class Relief
     {

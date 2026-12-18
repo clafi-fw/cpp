@@ -20,7 +20,6 @@ import ClaFi.Platform.Windows;
 
 import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.Transfer.Formats;
-import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
 import ClaFi.StdLib;
@@ -237,7 +236,6 @@ int __stdcall wWinMain(HINSTANCE hInstance, HINSTANCE, wchar_t*, int)
     };
 
     const std::unique_ptr<Form<Tools::WhatsClip::MainForm>> form =
-        app.createDialog<Tools::WhatsClip::MainForm>(std::move(picks));
-    form->setConfigName(AppContext::k_mainFormName);
+        app.createMainForm<Tools::WhatsClip::MainForm>(std::move(picks));
     return form->execute();
 }

@@ -3,7 +3,6 @@ import TextEngine_App.Main;
 import ClaFi.App.WindowApplication;
 import ClaFi.Platform.Windows;
 
-import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Graphics.Cpu.Canvas;
@@ -25,7 +24,6 @@ int __stdcall wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, wchar_t
 
     TextEngine_App::applyTextEngineDefaults(app);
     const std::unique_ptr<Form<TextEngine_App::MainForm>> form =
-        app.createDialog<TextEngine_App::MainForm>();
-    form->setConfigName(AppContext::k_mainFormName);
+        app.createMainForm<TextEngine_App::MainForm>();
     return form->execute();
 }

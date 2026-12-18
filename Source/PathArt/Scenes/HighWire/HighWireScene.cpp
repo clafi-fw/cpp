@@ -608,7 +608,7 @@ namespace ClaFi::PathArt
             constexpr float k_forwardShare{ .69f };
             const Matrix3x2& matrix = frame.toCanvas;
             // Project the pane back onto the city layers so tracking cannot pan past their edges.
-            const float determinant = matrix.a * matrix.d - matrix.b * matrix.c;
+            const float determinant = matrix.determinant();
             const float middle = (matrix.d * (pane.centerX() - matrix.e) - matrix.c * (pane.centerY() - matrix.f)) / determinant;
             const float halfWidth = .5f * (std::abs(matrix.d) * pane.width() + std::abs(matrix.c) * pane.height()) / determinant;
             const FloatRect panBounds = FloatRect::FromDimensions(center - panSize * .5f, panSize);
@@ -862,10 +862,8 @@ namespace ClaFi::PathArt
         const std::size_t viewIndex, const std::optional<float> followShiftX, const float margin, const AnimationFrame& animation)
     {
         ZoomView& view = m_zoomViews[viewIndex];
-        const Matrix3x2 cityToCanvas = frame.toCanvas * Matrix3x2::Scale(panSize.x, panSize.y);
-        const float determinant = cityToCanvas.a * cityToCanvas.d - cityToCanvas.b * cityToCanvas.c;
-        const Matrix3x2 axes{ cityToCanvas.d / determinant, -cityToCanvas.b / determinant,
-            -cityToCanvas.c / determinant, cityToCanvas.a / determinant };
+        const Matrix3x2 cityToCanvas = frame.toCanvas * Matrix3x2::Scale(panSize);
+        const Matrix3x2 axes = cityToCanvas.inverseAxes();
         const Matrix3x2 canvasToCity = axes * Matrix3x2::Translation(-cityToCanvas.e, -cityToCanvas.f);
         const FloatPoint cityHalf{ .5f * frame.width / panSize.x, .5f * frame.height / panSize.y };
         const FloatPoint paneHalf{

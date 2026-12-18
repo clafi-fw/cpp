@@ -48,13 +48,8 @@ namespace SeeDocs_App::Ui
 
         void registerAll()
         {
-            static bool registered = false;
-            if (registered)
-                return;
-            registered = true;
-            AppActions& actions = AppActions::get();
-            actions.add(editFootnote);
-            actions.add(addFootnote);
+            static AppActions::Group group;
+            group.registerOnce({ editFootnote, addFootnote });
         }
     }
 

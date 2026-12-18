@@ -49,7 +49,7 @@ namespace ClaFi::Graphics::Cpu
         if (isSnapped && std::holds_alternative<SolidColor>(brush))
         {
             Color color = std::get<SolidColor>(brush).color;
-            if (!color.isOpaque())
+            if (color.isTransparent())
             {
                 return;
             }
@@ -64,7 +64,7 @@ namespace ClaFi::Graphics::Cpu
                 return;
             }
 
-            const float finalAlpha = color.alpha / 255.0f;
+            const float finalAlpha = color.opacity();
             std::intptr_t stride = m_pixelView.stride();
 
             // **A fill larger than the cache would hold is written past the cache.** The row copy
@@ -140,7 +140,7 @@ namespace ClaFi::Graphics::Cpu
         if (std::holds_alternative<SolidColor>(brush))
         {
             Color color = std::get<SolidColor>(brush).color;
-            if (!color.isOpaque())
+            if (color.isTransparent())
             {
                 return;
             }
@@ -152,7 +152,7 @@ namespace ClaFi::Graphics::Cpu
                 return;
             }
 
-            const float baseAlpha = color.alpha / 255.0f;
+            const float baseAlpha = color.opacity();
             std::intptr_t stride = m_pixelView.stride();
 
             Color* scanLine = m_pixelView.pixelAbs(static_cast<float>(startX), static_cast<float>(startY), false);

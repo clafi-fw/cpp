@@ -28,10 +28,8 @@ namespace ClaFi::Controls
     /// taking the screen.
     export using MessageBoxBody = ScrollBoxWith<PromptBox>;
 
-    using MessageBoxForm = Form<PanelBase>;
-
     // The shell every dialog of this family is - title, middle, answers. See Controls-Base
-    export class MessageBoxBase : public MessageBoxForm
+    export class MessageBoxBase : public MenuDialog
     {
     public:
         MessageBoxBase(Control& owner, std::wstring_view title, const Text& text, MessageIcon);

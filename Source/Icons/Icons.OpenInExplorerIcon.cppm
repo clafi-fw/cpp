@@ -33,7 +33,7 @@ namespace ClaFi::Icons::OpenInExplorerIcon
 
         // A stroke lies inside its bounds, so the shape is built half a stroke in and that much
         // smaller rather than pre-inset at each point.
-        const float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
+        const float size = iconRect.shortSide() - strokeWidth;
         const Matrix3x2 transform = Matrix3x2::Translation(
             iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
 

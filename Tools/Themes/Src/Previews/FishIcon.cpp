@@ -30,7 +30,7 @@ namespace Themes_App::FishIcon
     void draw(DrawIconEvent& event)
     {
         const FloatPoint center = event.iconCenter();
-        const float size = std::min(event.iconWidth(), event.iconHeight());
+        const float size = event.iconRect().shortSide();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         const Color bodyColor = event.textRgb(InkGrade::Strong);
         const Color accentColor = event.accentRgb(InkGrade::Strongest);

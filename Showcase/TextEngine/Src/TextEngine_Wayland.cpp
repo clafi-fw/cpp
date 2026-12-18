@@ -13,7 +13,6 @@ import TextEngine_App.Main;
 import ClaFi.App.WindowApplication;
 import ClaFi.Platform.Wayland;
 
-import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
 
@@ -31,7 +30,6 @@ int main()
 
     TextEngine_App::applyTextEngineDefaults(app);
     const std::unique_ptr<Form<TextEngine_App::MainForm>> form =
-        app.createDialog<TextEngine_App::MainForm>();
-    form->setConfigName(AppContext::k_mainFormName);
+        app.createMainForm<TextEngine_App::MainForm>();
     return form->execute();
 }

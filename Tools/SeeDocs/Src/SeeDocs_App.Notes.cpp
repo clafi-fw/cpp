@@ -11,6 +11,18 @@ namespace SeeDocs_App
 {
     using namespace ClaFi;
 
+    std::wstring joinedLines(const Lines& lines)
+    {
+        std::wstring result;
+        for (std::size_t i = 0; i != lines.size(); ++i)
+        {
+            if (i != 0)
+                result += L'\n';
+            result += lines[i];
+        }
+        return result;
+    }
+
     namespace
     {
         constexpr std::wstring_view k_noteExtension = L".md";

@@ -48,6 +48,8 @@ namespace ClaFi
             std::vector<WeightSpan> weights;
             std::vector<StyleSpan> styles;
             std::vector<std::pair<std::size_t, BakedInlineObject>> inlineObjects;
+
+            [[nodiscard]] FontRequest leadingFont() const;
         };
     public:
         virtual ~INativeTextLayout() = default;
@@ -330,6 +332,7 @@ namespace ClaFi
         // The lines carried on the last visible baseline, starting with the line that fits.
         [[nodiscard]] std::span<const NativeLineMetrics> linesFrom(const ParagraphLayoutState&,
             float baseline) const;
+        [[nodiscard]] FloatRect glyphRect(const ParagraphLayoutState&, std::size_t localPos);
         // A character's leading or trailing edge as a caret rect, in the paragraph's own
         // coordinates, whichever way the paragraph was laid out.
         [[nodiscard]] FloatRect charRect(const ParagraphLayoutState&, std::size_t localPos,

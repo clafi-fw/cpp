@@ -351,16 +351,12 @@ namespace ClaFi::Documents
         });
 
         m_selectionChanged = view.onSelectionChange([](SelectionChangeEvent&) {
-            StdActions::copy.invalidateState();
-            StdActions::cut.invalidateState();
-            StdActions::del.invalidateState();
+            Action::invalidateAll({ StdActions::copy, StdActions::cut, StdActions::del });
         });
         m_currentItemChanged = view.onCurrentItemChange([this](CurrentItemChangeEvent&) {
             m_propertiesButton.invalidateState();
             m_exploreButton.invalidateState();
-            StdActions::del.invalidateState();
-            StdActions::copy.invalidateState();
-            StdActions::cut.invalidateState();
+            Action::invalidateAll({ StdActions::del, StdActions::copy, StdActions::cut });
         });
         view.connectEvent([this](DocumentsRebuiltEvent&) {
             documentsRebuilt();

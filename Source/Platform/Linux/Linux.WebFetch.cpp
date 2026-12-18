@@ -20,6 +20,7 @@ namespace ClaFi
         // Asks libcurl to abort, which it hears within a second, and joins the thread.
         ~Impl();
     private:
+        void interrupt();
         // The status the server answered with and the body read - 0 where no answer came.
         [[nodiscard]] int fetch(std::string& body, std::wstring& failure) const;
     private:
@@ -95,20 +96,9 @@ namespace ClaFi
 
     // WebFetch::Impl
 
-    WebFetch::Impl::Impl(WebFetch& owner)
-        :
-        m_owner{ owner }
+    void WebFetch::Impl::interrupt()
     {
-        m_thread = owner.startWorker(m_cancelled, [this](std::string& body, std::wstring& failure) {
-            return fetch(body, failure);
-        });
-    }
-
-    WebFetch::Impl::~Impl()
-    {
-        m_cancelled = true;
-        if (m_thread.joinable())
-            m_thread.join();
+        // The libcurl progress callback reads m_cancelled.
     }
 
     int WebFetch::Impl::fetch(std::string& body, std::wstring& failure) const

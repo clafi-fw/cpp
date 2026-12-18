@@ -185,8 +185,8 @@ namespace ClaFi::PathArt::Controls
             item.onAdjustPaint([](AdjustPaintEvent& event) {
                 event.replaceRing(1.0f);
             });
-            item.onGetState([this, index](GetStateEvent& event) {
-                event.state.selected = m_pickedLook == index;
+            item.bindChoiceState([this, index]() {
+                return m_pickedLook == index;
             });
             const auto pick = [this, &item, &looks, index]() {
                 item.makeCurrentItem();

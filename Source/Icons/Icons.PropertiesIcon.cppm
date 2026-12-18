@@ -21,7 +21,7 @@ namespace ClaFi::Icons::PropertiesIcon
     {
         const FloatRect& rect = event.iconRect();
         const float stroke = event.scaledStrokeWidth(Thickness::Thin);
-        const float size = std::min(rect.width(), rect.height()) - stroke;
+        const float size = rect.shortSide() - stroke;
         const Matrix3x2 transform = Matrix3x2::Translation(rect.centerRect(size).topLeft());
         Canvas& canvas = event.canvas();
 

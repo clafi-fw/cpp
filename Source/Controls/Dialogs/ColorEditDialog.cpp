@@ -361,8 +361,8 @@ namespace ClaFi::Controls
 
     void ColorEditor::colorChanged()
     {
-        m_color = sameHsl(m_editedHsl, m_originalHsl) ? m_original : m_editedHsl.toColor();
-        m_color.alpha = m_opacity.slider.alpha();
+        const Color rgb = sameHsl(m_editedHsl, m_originalHsl) ? m_original : m_editedHsl.toColor();
+        m_color = rgb.withAlpha(m_opacity.slider.alpha());
         m_opacity.slider.invalidate();
         m_originalSample.setVisible(edited());
         m_preview.invalidate();
@@ -400,19 +400,7 @@ namespace ClaFi::Controls
     ColorEditDialog::ColorEditDialog(Control& owner, const std::wstring_view title,
         const Color original, const ColorSpelling spelling)
         :
-        ColorEditForm{
-            owner.appContext(),
-            WindowRole::Menu,
-            &owner,
-            Elements::Menu,
-            // Clicked and hovered, never focused: the sliders and the answers carry the focus
-            // themselves, the way a message box's text and answers do.
-            ClickTarget::Self,
-            MouseFocus::Keep,
-            // The bars run up to the border, which the window draws around this root, and meet.
-            Padding{ 0.0f },
-            Spacing{ 0.0f }
-        },
+        MenuDialog{ owner },
         m_editor{ createBody<ColorEditor>(title, spelling, this) }
     {
         m_editor.setColor(original);
@@ -428,6 +416,6 @@ namespace ClaFi::Controls
         {
             placeUnder(*owner, { .matchAnchorWidth = false });
         }
-        ColorEditForm::execute();
+        MenuDialog::execute();
     }
 }

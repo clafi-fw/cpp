@@ -39,8 +39,7 @@ namespace ClaFi::PathArt
         {
             if (look.tintShare <= 0.0f)
                 return color;
-            Color toward = look.tint;
-            toward.alpha = color.alpha;
+            const Color toward = look.tint.withAlpha(color.alpha);
             return Color::between(color, toward, look.tintShare);
         }
     }

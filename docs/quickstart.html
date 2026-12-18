@@ -542,6 +542,11 @@
                 </tr>
             </table>
 
+            <p><code>app.createMainForm&lt;RootClass&gt;(...)</code> creates the window and assigns
+            the main form's configuration name. The browser application initializes its content with
+            the browser settings first. Finish building the controls before calling
+            <code>form-&gt;execute()</code>. Use <code>createDialog</code> for a separate dialog.</p>
+
             <p>A console program has no form. It reads its arguments, writes to the standard output and
             returns an exit code. Its module is the same on both platforms.</p>
 
@@ -1275,7 +1280,6 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 lines.push('    return ' + moduleNamespace() + '::' + runFunction() + '(app);');
             } else {
                 lines.push('import ClaFi.App.WindowApplication;');
-                lines.push('import ClaFi.Core.Context.AppContext;');
                 if (has('settings')) {
                     lines.push('import ClaFi.Core.DomEngine_Dt;');
                 }
@@ -1296,8 +1300,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                     lines.push('    ' + moduleNamespace() + '::connectSettings();');
                     lines.push('');
                 }
-                lines.push('    const auto form = app.createDialog<' + moduleNamespace() + '::MainForm>();');
-                lines.push('    form->setConfigName(AppContext::k_mainFormName);');
+                lines.push('    const auto form = app.createMainForm<' + moduleNamespace() + '::MainForm>();');
                 lines.push('    return form->execute();');
             }
             lines.push('}');
@@ -1327,7 +1330,6 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 lines.push('    return ' + moduleNamespace() + '::' + runFunction() + '(app);');
             } else {
                 lines.push('import ClaFi.App.WindowApplication;');
-                lines.push('import ClaFi.Core.Context.AppContext;');
                 if (has('settings')) {
                     lines.push('import ClaFi.Core.DomEngine_Dt;');
                 }
@@ -1348,8 +1350,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                     lines.push('    ' + moduleNamespace() + '::connectSettings();');
                     lines.push('');
                 }
-                lines.push('    const auto form = app.createDialog<' + moduleNamespace() + '::MainForm>();');
-                lines.push('    form->setConfigName(AppContext::k_mainFormName);');
+                lines.push('    const auto form = app.createMainForm<' + moduleNamespace() + '::MainForm>();');
                 lines.push('    return form->execute();');
             }
             lines.push('}');

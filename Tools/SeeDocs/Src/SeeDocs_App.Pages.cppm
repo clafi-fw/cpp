@@ -3,6 +3,7 @@ export module SeeDocs_App.Pages;
 import SeeDocs_App.Notes;
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.Syntax.Lexer;
 import ClaFi.StdLib;
 
 // **The reference as pages**: what a folder, a module, a type or a method says, built out of the
@@ -10,6 +11,8 @@ import ClaFi.StdLib;
 // as a file. See the README beside the project.
 namespace SeeDocs_App
 {
+    export [[nodiscard]] const ClaFi::Syntax::Language& lexerOf(SourceLanguage);
+
     // How a run of a page's words is set.
     export enum class RunStyle
     {

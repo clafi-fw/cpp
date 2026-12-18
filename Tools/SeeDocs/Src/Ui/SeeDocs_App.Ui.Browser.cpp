@@ -1547,10 +1547,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::showTreeWidth(const BrowserTab& tab)
     {
         const float width = (settings().tabConfig(tab.id()) / k_treeWidthName).get<float>();
-        if (width > 0.0f)
-            setBarExtent(PanelSlot::Left, width);
-        else
-            resetBarExtent(PanelSlot::Left);
+        restoreBarExtent(PanelSlot::Left, width);
     }
 
     void SurfaceBrowser::storeTreeWidth(const float width)
@@ -2609,8 +2606,7 @@ namespace SeeDocs_App::Ui
         else
             m_search.setResult(std::nullopt, 0);
         // A presenter keeps the answer it was last given until it is asked again.
-        StdActions::findNext.invalidateState();
-        StdActions::findPrevious.invalidateState();
+        StdActions::invalidateFind();
     }
 
     void SurfaceBrowser::openLinked(const PageData& from, const Url& url)

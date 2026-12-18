@@ -86,7 +86,7 @@ namespace ClaFi
         ScaledSize AboutBox::calculateContent(AlignEvent& event)
         {
             const float availableWidth = textWidthLimit(event);
-            if (!form().isMeasuringPlacement() && availableWidth != k_maxFloat)
+            if (!isFormMeasuringPlacement() && availableWidth != k_maxFloat)
             {
                 return FoldingTextBox::calculateContent(event);
             }
@@ -261,7 +261,7 @@ namespace ClaFi
         {
             const UpdateCheck::AnswerTime answeredAt = updates.answeredAt();
             std::wstring age = answeredAt ? ageSpelling(*answeredAt, now) : L"Never";
-            age.front() = static_cast<wchar_t>(std::towupper(age.front()));
+            uppercaseFirst(age);
             return Text{ StyledText{ TextStyles::SubBody, L"Last checked: ", age } };
         }
 

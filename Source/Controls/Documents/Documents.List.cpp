@@ -425,7 +425,7 @@ namespace ClaFi::Documents
     void drawStorageIcon(DrawIconEvent& event)
     {
         const FloatRect rect = event.iconRect();
-        const float size = std::min(rect.width(), rect.height());
+        const float size = rect.shortSide();
         const FloatPoint center = event.iconCenter();
         const FloatRect folder = {
             center.x - size * 0.43f,

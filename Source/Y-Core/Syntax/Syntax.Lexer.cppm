@@ -141,8 +141,6 @@ namespace ClaFi::Syntax
     // The same for a word spelled in any case, against a table written in lower case.
     export [[nodiscard]] bool isListedNoCase(Words, std::wstring_view word);
     export [[nodiscard]] bool isListed(const Language&, Words, std::wstring_view word);
-    // A space or a tab. Neither newline is one: a line never holds its own.
-    export [[nodiscard]] bool isBlank(wchar_t);
     export [[nodiscard]] bool isNameStart(wchar_t, const Language&);
     export [[nodiscard]] bool isNameChar(wchar_t, const Language&);
     // One past the name starting at `start`.

@@ -388,8 +388,7 @@ namespace ClaFi::Diagnostic
 
     void FpsChart::paintField(PaintEvent& event, const FloatRect& plot)
     {
-        Color field = fieldColor(event);
-        field.alpha = k_fieldAlpha;
+        const Color field = fieldColor(event).withAlpha(k_fieldAlpha);
         event.canvas().fillRectangle(plot, field);
     }
 
@@ -404,8 +403,7 @@ namespace ClaFi::Diagnostic
             m_path.lineTo(plot.right, y);
         }
 
-        Color guide{ k_guideColor };
-        guide.alpha = k_guideAlpha;
+        const Color guide = Color{ k_guideColor }.withAlpha(k_guideAlpha);
         event.canvas().drawPath(m_path, guide, event.scale(1.0f));
     }
 
@@ -415,10 +413,8 @@ namespace ClaFi::Diagnostic
         if (!m_path.isEmpty())
         {
             const Color series = seriesColor(event);
-            Color fill = series;
-            fill.alpha = k_seriesFillAlpha;
-            Color stroke = series;
-            stroke.alpha = k_seriesStrokeAlpha;
+            const Color fill = series.withAlpha(k_seriesFillAlpha);
+            const Color stroke = series.withAlpha(k_seriesStrokeAlpha);
             event.canvas().drawPath(
                 m_path,
                 {
@@ -434,8 +430,7 @@ namespace ClaFi::Diagnostic
         if (m_path.isEmpty())
             return;
 
-        Color drawLine{ k_guideColor };
-        drawLine.alpha = k_drawLineAlpha;
+        const Color drawLine = Color{ k_guideColor }.withAlpha(k_drawLineAlpha);
         event.canvas().drawPath(m_path, drawLine, event.scale(1.0f));
     }
 

@@ -22,6 +22,7 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents

@@ -25,7 +25,7 @@ namespace ClaFi::Icons::RefreshIcon
         const FloatRect iconRect = event.iconRect();
         const Color strokeColor = event.textRgb(InkGrade::Strongest);
 
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 

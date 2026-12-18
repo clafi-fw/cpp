@@ -189,10 +189,7 @@ namespace ClaFi::Controls
             color.*channel.value = static_cast<ColorByte>(value);
             text.remove_prefix(digits.size());
             if (decimal)
-            {
-                const std::size_t next = text.find_first_not_of(whitespace);
-                text.remove_prefix(next == std::wstring_view::npos ? text.size() : next);
-            }
+                text = leftTrimmedView(text, whitespace);
         }
         return text.empty() ? std::optional<Color>{ color } : std::nullopt;
     }

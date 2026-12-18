@@ -16,13 +16,12 @@ namespace Themes_App
     {
         for (RadioButton* button : { &m_freshWater, &m_saltWater })
         {
-            button->onClick([this](ClickEvent& event) {
-                m_water = event.control->tag<Water>();
-                invalidateChildrenStates();
-            });
-            button->onGetState([this](GetStateEvent& event) {
-                event.state.selected = event.control.tag<Water>() == m_water;
-            });
+            const Water water = button->tag<Water>();
+            button->bindChoice([this, water]() {
+                return m_water == water;
+            }, [this, water]() {
+                m_water = water;
+            }, RepeatChoice::Pick);
         }
     }
 }

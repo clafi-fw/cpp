@@ -104,13 +104,6 @@ namespace SeeDocs_App
 
         using TokenList = std::vector<Token>;
 
-        enum class LineKind
-        {
-            Blank,
-            CommentOnly,
-            Code
-        };
-
         // Whether a bracket counts towards the depth a type's end is looked for at: a generic's
         // angle brackets do in a type, and in a value they compare.
         enum class Angles
@@ -188,7 +181,7 @@ namespace SeeDocs_App
                     continue;
                 const std::size_t wordEnd = Syntax::endOfName(group, 0, Pascal);
                 std::wstring passing;
-                if (wordEnd < group.size() && Syntax::isBlank(group[wordEnd])
+                if (wordEnd < group.size() && ClaFi::isHorizontalBlank(group[wordEnd])
                     && Syntax::isListedNoCase(Syntax::k_pascalParameterModifiers,
                         group.substr(0, wordEnd)))
                 {
@@ -202,7 +195,7 @@ namespace SeeDocs_App
                     const std::wstring_view spelled = piecesOf(typed[1], L'=').front();
                     for (const wchar_t current : spelled)
                     {
-                        if (!Syntax::isBlank(current))
+                        if (!ClaFi::isHorizontalBlank(current))
                             type += static_cast<wchar_t>(std::towlower(current));
                     }
                 }
@@ -453,74 +446,19 @@ namespace SeeDocs_App
         std::size_t UnitText::continuationsOf(const std::size_t line) const
         {
             const Token* tail = trailingToken(line);
-            if (!tail)
-                return 0;
-            const std::size_t column = Syntax::columnAt(m_lines[line], tail->start);
-            std::size_t count = 0;
-            for (std::size_t next = line + 1; next < m_lines.size(); ++next)
-            {
-                if (m_kinds[next] != LineKind::CommentOnly
-                    || Syntax::indentColumns(m_lines[next]) != column)
-                    break;
-                ++count;
-            }
-            return count;
+            return tail ? continuationCount(m_lines, m_kinds, line, tail->start) : 0;
         }
 
         std::wstring UnitText::slice(const Token& from, const Token& to) const
         {
-            std::wstring result;
-            for (std::size_t line = from.line; line <= to.line; ++line)
-            {
-                const std::wstring_view whole = m_lines[line];
-                const std::size_t start = line == from.line ? from.start : 0;
-                const std::size_t end = line == to.line ? to.end() : whole.size();
-                std::wstring piece;
-                std::size_t at = start;
-                for (std::size_t i = m_firstTokens[line]; i != m_tokens.size(); ++i)
-                {
-                    const Token& token = m_tokens[i];
-                    if (token.line != line || token.start >= end)
-                        break;
-                    const bool cut = token.type == TokenType::Comment
-                        || token.type == TokenType::Directive;
-                    if (!cut || token.end() <= at)
-                        continue;
-                    const std::size_t cutStart = std::max(token.start, at);
-                    piece += whole.substr(at, cutStart - at);
-                    piece += L' ';
-                    at = std::min(token.end(), end);
-                }
-                piece += whole.substr(at, end - at);
-                if (!result.empty())
-                    result += L' ';
-                result += piece;
-            }
-            return foldWhitespace(result);
+            return declarationSlice(m_lines, m_tokens, m_firstTokens, from, to, SourceLanguage::Pascal, true);
         }
 
         std::wstring UnitText::written(const Token& from, const Token& to) const
         {
-            const std::wstring_view first = m_lines[from.line];
-            const std::size_t indent = Syntax::leadingBlanks(first);
-            std::wstring result;
-            for (std::size_t line = from.line; line <= to.line; ++line)
-            {
-                std::wstring_view piece = m_lines[line];
-                if (line == to.line)
-                    piece = piece.substr(0, to.end());
-                if (line == from.line)
-                {
-                    piece.remove_prefix(from.start);
-                }
-                else
-                {
-                    piece.remove_prefix(Syntax::leadingBlanks(piece.substr(0, indent)));
-                    result += L'\n';
-                }
-                result += ClaFi::rightTrimmedView(piece, L" \t");
-            }
-            return result;
+            return writtenDeclaration([this](const std::size_t line) -> std::wstring_view {
+                return m_lines[line];
+            }, from.line, to.line, from.start, to.end());
         }
 
         void UnitText::lexLine(const std::size_t index, Syntax::LineState& state,
@@ -600,7 +538,7 @@ namespace SeeDocs_App
             while (from < to)
             {
                 const wchar_t current = text[from];
-                if (Syntax::isBlank(current))
+                if (ClaFi::isHorizontalBlank(current))
                 {
                     ++from;
                     continue;
@@ -874,7 +812,7 @@ namespace SeeDocs_App
             const std::size_t first = gatherAbove(line, comment);
             std::wstring aboveWords;
             if (first != line)
-                aboveWords = wordsOf(first, line, Syntax::leadingBlanks(m_text.line(first)));
+                aboveWords = wordsOf(first, line, ClaFi::leadingBlanks(m_text.line(first)));
             comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);
             if (m_rules.seeLinks)
                 comment.reference = cutReference(comment.text, name);
@@ -1733,7 +1671,7 @@ namespace SeeDocs_App
                 std::vector<std::wstring_view> run;
                 for (; at < beforeLine && m_text.kindOf(at) == LineKind::CommentOnly; ++at)
                     run.push_back(m_text.line(at));
-                const CommentLines cut = cutComment(run, Syntax::leadingBlanks(run.front()),
+                const CommentLines cut = cutComment(run, ClaFi::leadingBlanks(run.front()),
                     SourceLanguage::Pascal, m_rules.format);
                 lines.insert(lines.end(), cut.begin(), cut.end());
             }

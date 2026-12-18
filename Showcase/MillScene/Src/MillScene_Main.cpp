@@ -95,7 +95,7 @@ namespace MillScene_App
             }
             const FloatPoint center = event.center();
             const float stroke = event.scaleF(1.5f);
-            const float radius = .5f * std::min(event.width(), event.height());
+            const float radius = .5f * event.controlBounds().shortSide();
             if constexpr (std::is_same_v<Base, CheckBox>)
             {
                 const float selected = this->selectedFactor();
@@ -335,8 +335,8 @@ namespace MillScene_App
                     button.invalidateState();
                 });
                 button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-                button.onGetState([&scene, index, option](GetStateEvent& event) {
-                    event.state.selected = scene.chosenOption(index) == option;
+                button.bindChoiceState([&scene, index, option]() {
+                    return scene.chosenOption(index) == option;
                 });
                 button.onClick([this, sceneIndex = m_shownScene, index, option](ClickEvent&) {
                     pickOption(sceneIndex, index, option);

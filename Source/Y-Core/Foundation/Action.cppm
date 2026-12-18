@@ -170,6 +170,7 @@ namespace ClaFi
         // What the action reads has changed. Asks every attached presenter for its state again,
         // and animates the difference.
         void invalidateState();
+        static void invalidateAll(std::initializer_list<std::reference_wrapper<Action>> actions);
         // Repaints every attached presenter, for an icon that draws something new.
         void invalidate() const;
         // The text changed: every presenter holding the action's words takes them again, and the
@@ -243,6 +244,14 @@ namespace ClaFi
     // The application's own scope of commands. See Control-Foundation
     export class AppActions : public Actions
     {
+    public:
+        class Group
+        {
+        public:
+            void registerOnce(std::initializer_list<std::reference_wrapper<Action>> actions);
+        private:
+            bool m_registered{ false };
+        };
     public:
         [[nodiscard]] static AppActions& get();
     private:

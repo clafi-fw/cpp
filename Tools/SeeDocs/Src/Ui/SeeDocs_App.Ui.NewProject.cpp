@@ -36,8 +36,6 @@ namespace SeeDocs_App::Ui
 
     namespace
     {
-        // What no folder's name holds, on any desktop SeeDocs runs on.
-        constexpr std::wstring_view k_forbidden = L"\\/:*?\"<>|";
         constexpr std::wstring_view k_pickTitle = L"Where to store the project";
         constexpr std::wstring_view k_title = L"New project";
         constexpr std::wstring_view k_titleSeparator = L" - ";
@@ -251,9 +249,7 @@ namespace SeeDocs_App::Ui
         const std::filesystem::path& folder) const
     {
         const bool forbidden = name == L"." || name == L".."
-            || std::ranges::any_of(name, [](const wchar_t current) {
-                return current < L' ' || k_forbidden.find(current) != std::wstring_view::npos;
-            });
+            || ClaFi::hasForbiddenFilenameCharacter(name) || ClaFi::hasControlCharacter(name);
         if (forbidden)
         {
             return L"A project's name is its folder's, so it holds none of "

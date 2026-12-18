@@ -169,6 +169,51 @@ namespace ClaFi
         return lines;
     }
 
+    std::size_t leadingBlanks(const std::wstring_view line)
+    {
+        std::size_t count = 0;
+        while (count < line.size() && isHorizontalBlank(line[count]))
+            ++count;
+        return count;
+    }
+
+    bool hasForbiddenFilenameCharacter(const std::wstring_view name)
+    {
+        return name.find_first_of(L"\\/:*?\"<>|") != name.npos;
+    }
+
+    bool hasControlCharacter(const std::wstring_view text)
+    {
+        return std::ranges::any_of(text, [](const wchar_t character) {
+            return character < L' ';
+        });
+    }
+
+    void uppercaseFirst(std::wstring& text)
+    {
+        if (!text.empty())
+            text.front() = static_cast<wchar_t>(std::towupper(text.front()));
+    }
+
+    void lowercaseFirst(std::wstring& text)
+    {
+        if (!text.empty())
+            text.front() = static_cast<wchar_t>(std::towlower(text.front()));
+    }
+
+    std::wstring capitalized(const std::wstring_view words)
+    {
+        std::wstring result{ words };
+        uppercaseFirst(result);
+        return result;
+    }
+
+    std::wstring_view leftTrimmedView(const std::wstring_view text, const std::wstring_view blanks)
+    {
+        const std::size_t first = text.find_first_not_of(blanks);
+        return first == text.npos ? std::wstring_view{} : text.substr(first);
+    }
+
     std::wstring_view rightTrimmedView(const std::wstring_view text, const std::wstring_view blanks)
     {
         const std::size_t last = text.find_last_not_of(blanks);
@@ -177,8 +222,7 @@ namespace ClaFi
 
     std::wstring_view trimmedView(const std::wstring_view text, const std::wstring_view blanks)
     {
-        const std::size_t first = text.find_first_not_of(blanks);
-        return first == text.npos ? std::wstring_view{} : rightTrimmedView(text.substr(first), blanks);
+        return rightTrimmedView(leftTrimmedView(text, blanks), blanks);
     }
 
     std::error_code readFileBytes(const std::filesystem::path& path, std::string& bytes)

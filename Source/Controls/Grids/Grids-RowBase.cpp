@@ -531,13 +531,13 @@ namespace ClaFi::Controls::Grids
         Color lineColor, Color surfaceColor) const
     {
         const float shared = m_descriptor.sharedLinePixel();
-        if (shared == 0.0f || !lineColor.isOpaque())
+        if (shared == 0.0f || lineColor.isTransparent())
             return;
         // The pixel is the last of the cell above or to the left, which paints it first and in
         // full. The other cell paints over it at half, so it comes out as the mean of the two
         // halves - each the line standing on its own cell's surface. A cell whose line the theme
         // leaves out paints nothing here, and its fill stands for its half.
-        const float lineOpacity = lineColor.alpha / 255.0f;
+        const float lineOpacity = lineColor.opacity();
         const Color pixelColor = Color::between(surfaceColor, lineColor.fullyOpaque(), lineOpacity)
             .fullyOpaque();
         const Color overColor = pixelColor.withOpacity(0.5f);

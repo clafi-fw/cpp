@@ -288,7 +288,7 @@ namespace ClaFi::Controls
         }
         event.setColorRules(event.indices().tab);
 
-        if (m_actualPageColor.isOpaque())
+        if (!m_actualPageColor.isTransparent())
         {
             // A tab becomes the page it opens, and that is both of the page's colors or neither -
             // a tab wearing the page's surface under the strip's ink is the one combination
@@ -333,9 +333,9 @@ namespace ClaFi::Controls
             // The open tab's fill covers the page's border across its mouth - see
             // TabbedBox::alignContent - so it stands at the selected factor even where the page's
             // color was already there and its rules moved nothing.
-            if (m_actualPageColor.isOpaque())
+            if (!m_actualPageColor.isTransparent())
             {
-                const float shownOpacity = tabColors.surface.alpha / 255.0f;
+                const float shownOpacity = tabColors.surface.opacity();
                 tabColors.surface.setOpacity(std::max(shownOpacity, factors().selected()));
             }
             if (visibilityFactor)

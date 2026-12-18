@@ -35,7 +35,7 @@ namespace ClaFi::PathArt
             const float acrossShare, const float radiusInFrame)
         {
             const FloatPoint across = section.outer - section.inner;
-            const float width = std::hypot(across.x, across.y);
+            const float width = across.length();
             if (width <= 0.0f)
             {
                 return;
@@ -150,7 +150,7 @@ namespace ClaFi::PathArt
             const FloatPoint point = pointOnCourse(pose.course, along);
             const FloatPoint ahead = pointOnCourse(pose.course, along + 0.002f);
             const FloatPoint step = ahead - point;
-            const float stepLength = std::hypot(step.x, step.y);
+            const float stepLength = step.length();
             const FloatPoint tangent = stepLength > 0.0f
                 ? step * (1.0f / stepLength)
                 : FloatPoint{ 1.0f, 0.0f };
@@ -242,11 +242,11 @@ namespace ClaFi::PathArt
         // along.
         const FloatPoint justBehind = pointOnCourse(pose.course, std::max(0.0f, headAlong - 0.01f));
         FloatPoint back = justBehind - head;
-        const float backLength = std::hypot(back.x, back.y);
+        const float backLength = back.length();
         back = backLength > 0.0f
             ? rotated(back * (1.0f / backLength), 0.16f)
             : FloatPoint{ -1.0f, 0.0f };
-        const float ionLength = std::hypot(tailEnd.x - head.x, tailEnd.y - head.y) * 1.25f
+        const float ionLength = (tailEnd - head).length() * 1.25f
             * retract;
         const FloatPoint ionEnd = head + back * ionLength;
         const FloatPoint across = FloatPoint{ -back.y, back.x } * (3.0f * unit);

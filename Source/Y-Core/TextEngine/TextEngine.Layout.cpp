@@ -17,6 +17,28 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    FontRequest INativeTextLayout::BuildParams::leadingFont() const
+    {
+        const auto leading = [this](const auto& spans, const auto& fallback) {
+            if (isEmpty && !spans.empty())
+                return spans.back().value;
+            for (const auto& span : spans)
+            {
+                if (span.range.contains(0))
+                    return span.value;
+                if (span.range.start > 0)
+                    break;
+            }
+            return fallback;
+        };
+        return {
+            leading(families, baseFont.family),
+            leading(sizes, baseFont.size) * scaleFactor,
+            leading(weights, baseFont.weight),
+            leading(styles, baseFont.style)
+        };
+    }
+
     // Whether a measured paragraph gives its native layout back. See TextEngine-Types#heldlayouts
     constexpr bool k_releaseNativeLayouts = false;
     // How many native layouts a layout holds between draws, when measured ones are given back.
@@ -30,17 +52,6 @@ namespace ClaFi
     {
         while (cursor != objects.size() && objects[cursor].first < pStart)
             ++cursor;
-    }
-
-    // Where advanceSpanCursor would carry a cursor from zero, found by bisection over the ends.
-    template <typename TSpan>
-    static std::size_t spanCursorAt(const std::vector<TSpan>& globalSpans, std::size_t pStart)
-    {
-        const auto reached = std::partition_point(globalSpans.begin(), globalSpans.end(),
-            [pStart](const TSpan& span){
-                return span.range.end() <= pStart;
-            });
-        return static_cast<std::size_t>(reached - globalSpans.begin());
     }
 
     // Where advanceInlineCursor would carry a cursor from zero, found by bisection.
@@ -1167,15 +1178,7 @@ namespace ClaFi
 
         // The hit names the nearest character, which past the end of a line is its last one - so
         // the point is held to the box that character's glyph stands in.
-        const FloatRect leading = charRect(p, localPos, false);
-        const FloatRect trailing = charRect(p, localPos, true);
-        const FloatRect glyph = {
-            std::min(leading.left, trailing.left),
-            leading.top,
-            std::max(leading.left, trailing.left),
-            leading.bottom
-        };
-        if (!glyph.contains(localPt))
+        if (!glyphRect(p, localPos).contains(localPt))
             return std::nullopt;
 
         const std::size_t pos = p.textStart + localPos;
@@ -1211,10 +1214,7 @@ namespace ClaFi
                 const TextRange local = getLocalRange(links[i].range, paragraph.textStart, end);
                 for (std::size_t pos = local.start; pos < local.end(); ++pos)
                 {
-                    const FloatRect leading = charRect(paragraph, pos, false);
-                    const FloatRect trailing = charRect(paragraph, pos, true);
-                    FloatRect rect{ std::min(leading.left, trailing.left), leading.top,
-                        std::max(leading.left, trailing.left), leading.bottom };
+                    FloatRect rect = glyphRect(paragraph, pos);
                     rect.offset(paragraph.bounds.topLeft());
                     rect.bottom = std::min(rect.bottom, paragraph.bounds.bottom);
                     if (rect.empty())
@@ -1513,11 +1513,7 @@ namespace ClaFi
         m_lastVisibleParagraph = 0;
         for (std::size_t index = 0; index < m_paragraphs.size(); ++index)
         {
-            while (rangeIndex < m_hiddenParagraphs.size()
-                && m_hiddenParagraphs[rangeIndex].end() <= index)
-            {
-                ++rangeIndex;
-            }
+            advanceSpanCursor(m_hiddenParagraphs, rangeIndex, index);
 
             ParagraphLayoutState& paragraph = m_paragraphs[index];
             m_shapedWidth = std::max(m_shapedWidth, paragraph.bounds.right);
@@ -1846,6 +1842,14 @@ namespace ClaFi
             top += lines[index].height;
         }
         return {};
+    }
+
+    FloatRect TextLayout::glyphRect(const ParagraphLayoutState& paragraph, const std::size_t localPos)
+    {
+        const FloatRect leading = charRect(paragraph, localPos, false);
+        const FloatRect trailing = charRect(paragraph, localPos, true);
+        return { std::min(leading.left, trailing.left), leading.top,
+            std::max(leading.left, trailing.left), leading.bottom };
     }
 
     FloatRect TextLayout::charRect(const ParagraphLayoutState& p, std::size_t localPos,

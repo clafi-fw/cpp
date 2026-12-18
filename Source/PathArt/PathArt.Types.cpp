@@ -31,8 +31,6 @@ namespace ClaFi::PathArt
         Hsl shaded{ clear };
         shaded.lightness *= 1.0f - k_foregroundShade;
         shaded.saturation *= 1.0f - k_foregroundShade;
-        Color result = shaded.toColor();
-        result.alpha = clear.alpha;
-        return result;
+        return shaded.toColor().withAlpha(clear.alpha);
     }
 }

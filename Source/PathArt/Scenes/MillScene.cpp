@@ -576,7 +576,7 @@ namespace ClaFi::PathArt
         const float a1 = 0.5f * cycleTime * k_2Pi;
         // Each cloud is lit by as much of the sun's glow as falls on its middle.
         const Color cloud = theme().cloud;
-        const Color glowOnCloud = theme().sunGlow.withOpacity(cloud.alpha / 255.0f);
+        const Color glowOnCloud = theme().sunGlow.withAlpha(cloud.alpha);
         for (const float turn : { a1, a1 + 3.1415f })
         {
             const FloatPoint middle = {
@@ -1157,8 +1157,7 @@ namespace ClaFi::PathArt
             {
                 const FloatPoint before = pointAt(frame, stream[i == 0 ? 0 : i - 1].share);
                 const FloatPoint after = pointAt(frame, stream[std::min(i + 1, last)].share);
-                const float length = std::max(0.001f, std::hypot(after.x - before.x,
-                    after.y - before.y));
+                const float length = std::max(0.001f, (after - before).length());
                 const FloatPoint along = { (after.x - before.x) / length,
                     (after.y - before.y) / length };
                 const FloatPoint middle = pointAt(frame, stream[i].share);
@@ -1972,8 +1971,7 @@ namespace ClaFi::PathArt
         void drawWaterLight(const SceneFrame& frame, const SceneTheme& theme, const float sunX,
             const Ripples& ripples)
         {
-            Color sparkleColor = theme.sunDisk;
-            sparkleColor.alpha = theme.sunGlow.alpha;
+            const Color sparkleColor = theme.sunDisk.withAlpha(theme.sunGlow.alpha);
             const FloatPoint bridgeFoot = pointAt(frame, k_bridgeFootShare);
             const FloatPoint far = { bridgeFoot.x, bridgeFoot.y + 0.008f * frame.height };
             const FloatPoint near = { sunX, 0.98f * frame.height };

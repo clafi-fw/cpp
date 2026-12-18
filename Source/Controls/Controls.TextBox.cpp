@@ -827,12 +827,7 @@ namespace ClaFi::Controls
 
     void TextBox::invalidateEditActions()
     {
-        StdActions::cut.invalidateState();
-        StdActions::copy.invalidateState();
-        StdActions::paste.invalidateState();
-        StdActions::del.invalidateState();
-        StdActions::selectAll.invalidateState();
-        StdActions::undo.invalidateState();
-        StdActions::redo.invalidateState();
+        Action::invalidateAll({ StdActions::cut, StdActions::copy, StdActions::paste, StdActions::del, StdActions::selectAll });
+        StdActions::invalidateHistory();
     }
 }

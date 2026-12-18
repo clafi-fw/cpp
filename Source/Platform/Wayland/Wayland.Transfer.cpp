@@ -527,11 +527,7 @@ namespace ClaFi::Transfer
 
     std::string NativeClipboard::bytesFor(const Format& format)
     {
-        Source* held = owner.heldSource();
-        if (!held)
-            return {};
-
-        const Payload* content = held->content(format);
+        const Payload* content = owner.heldContent(format);
         if (!content)
             return {};
 

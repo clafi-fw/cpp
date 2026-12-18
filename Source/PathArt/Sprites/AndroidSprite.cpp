@@ -205,7 +205,7 @@ namespace ClaFi::PathArt
         return {
             .brim = brimInFrame,
             .turn = std::atan2(unitAlong.y, unitAlong.x),
-            .size = k_wornHat.size * std::hypot(unitAlong.x, unitAlong.y)
+            .size = k_wornHat.size * unitAlong.length()
         };
     }
 
@@ -350,7 +350,7 @@ namespace ClaFi::PathArt
             const float lowerLength, const BendToward bendToward)
         {
             const FloatPoint toTarget = target - root;
-            const float distance = std::hypot(toTarget.x, toTarget.y);
+            const float distance = toTarget.length();
             const float growth = std::max(1.0f, distance / ((upperLength + lowerLength) * 0.998f));
             return reachToward(root, target, upperLength * growth, lowerLength * growth,
                 bendToward);
@@ -444,7 +444,7 @@ namespace ClaFi::PathArt
         void drawPointeRibbons(const SceneFrame& body, const Limb& leg)
         {
             const FloatPoint shin = leg.end - leg.joint;
-            const FloatPoint along = shin * (1.0f / std::hypot(shin.x, shin.y));
+            const FloatPoint along = shin * (1.0f / shin.length());
             const FloatPoint across = { -along.y, along.x };
             PixelPath ribbons;
             for (const float share : { 0.68f, 0.84f })
@@ -570,7 +570,7 @@ namespace ClaFi::PathArt
             drawSegment(upper, from, to, SolidColor{ JacketColors::Edge }, width);
             drawSegment(upper, from, to, SolidColor{ JacketColors::Cloth }, width - 2.8f);
             const FloatPoint span = to - from;
-            const float length = std::hypot(span.x, span.y);
+            const float length = span.length();
             if (length < 8.0f)
             {
                 return;

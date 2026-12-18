@@ -172,6 +172,11 @@ namespace ClaFi::Transfer
         return m_source.get();
     }
 
+    const Payload* Clipboard::heldContent(const Format& format)
+    {
+        return m_source ? m_source->content(format) : nullptr;
+    }
+
     void Clipboard::dropSource()
     {
         if (!m_source)

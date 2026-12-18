@@ -96,6 +96,7 @@ namespace ClaFi::Transfer
         // NativeClipboard.
         void holdSource(Source&&);
         [[nodiscard]] Source* heldSource();
+        [[nodiscard]] const Payload* heldContent(const Format&);
         void dropSource();
         void holdOffer(std::unique_ptr<Offer>);
         [[nodiscard]] Offer* heldOffer();

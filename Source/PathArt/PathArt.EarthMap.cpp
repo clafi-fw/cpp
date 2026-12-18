@@ -11,6 +11,27 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
+    void MapGrid::addCrossings(std::vector<std::vector<float>>& crossings, const std::span<const FloatPoint> outline,
+        const float north, const float rowHeight)
+    {
+        const int rowCount = static_cast<int>(crossings.size());
+        for (std::size_t i = 0; i != outline.size(); ++i)
+        {
+            const FloatPoint from = outline[i];
+            const FloatPoint to = outline[(i + 1) % outline.size()];
+            const float lower = std::min(from.y, to.y);
+            const float upper = std::max(from.y, to.y);
+            const int firstRow = std::max(0, static_cast<int>(std::floor((north - upper) / rowHeight - 0.5f)) + 1);
+            const int lastRow = std::min(rowCount - 1, static_cast<int>(std::floor((north - lower) / rowHeight - 0.5f)));
+            for (int row = firstRow; row <= lastRow; ++row)
+            {
+                const float latitude = north - (static_cast<float>(row) + 0.5f) * rowHeight;
+                const float share = (latitude - from.y) / (to.y - from.y);
+                crossings[static_cast<std::size_t>(row)].push_back(interpolate(from.x, to.x, share));
+            }
+        }
+    }
+
     namespace
     {
         constexpr float k_pi{ std::numbers::pi_v<float> };
@@ -486,11 +507,6 @@ namespace ClaFi::PathArt
             __m256 tundra;
         };
 
-        // The point `share` of the way from `from` to `to`, without std::lerp's end checks.
-        [[nodiscard]] constexpr float blend(const float from, const float to, const float share)
-        {
-            return from + (to - from) * share;
-        }
         // Gradient noise, about -1 to 1: smooth ramps between random slopes at the lattice.
         [[nodiscard]] float gradientNoise(SpacePoint, std::uint32_t seed);
         // Octaves of gradient noise, each finer and half as strong, as a share of their sum.
@@ -683,11 +699,11 @@ namespace ClaFi::PathArt
             const float shareY = eased(offsetY);
             const float shareZ = eased(offsetZ);
             const auto alongX = [&](int cornerY, int cornerZ) {
-                return blend(slopeAt(0, cornerY, cornerZ), slopeAt(1, cornerY, cornerZ), shareX);
+                return MapGrid::interpolate(slopeAt(0, cornerY, cornerZ), slopeAt(1, cornerY, cornerZ), shareX);
             };
-            const float near = blend(alongX(0, 0), alongX(1, 0), shareY);
-            const float far = blend(alongX(0, 1), alongX(1, 1), shareY);
-            return blend(near, far, shareZ);
+            const float near = MapGrid::interpolate(alongX(0, 0), alongX(1, 0), shareY);
+            const float far = MapGrid::interpolate(alongX(0, 1), alongX(1, 1), shareY);
+            return MapGrid::interpolate(near, far, shareZ);
         }
 
         float fractalNoise(const SpacePoint point, float frequency, const int octaves,
@@ -1068,7 +1084,7 @@ namespace ClaFi::PathArt
                                 - (static_cast<float>(row) + 0.5f) * 180.0f / height;
                             const float share = (latitude - from.y) / (to.y - from.y);
                             crossings[static_cast<std::size_t>(row)].push_back(
-                                from.x + (to.x - from.x) * share);
+                                MapGrid::interpolate(from.x, to.x, share));
                         }
                     }
                     point += count;

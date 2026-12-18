@@ -777,13 +777,9 @@ namespace ClaFi::Tools::WhatsClip
         pageControl().setMinSize(MinSize{ k_minPageWidth, 0.0f });
 
         Dom::DomNodeBase& sidebarWidth = appContext().config() / k_sidebarWidthKey;
-        const float width = sidebarWidth.get<float>();
-        setBarExtent(PanelSlot::Left, std::isfinite(width) && width > 0.0f ? width : k_defaultSidebarWidth);
-        onBarResize([&sidebarWidth](BarResizeEvent& event) {
-            if (event.slot == PanelSlot::Left)
-            {
-                sidebarWidth.set(event.extent);
-            }
+        restoreBarExtent(PanelSlot::Left, sidebarWidth.get<float>(), k_defaultSidebarWidth);
+        onBarExtentChange(PanelSlot::Left, [&sidebarWidth](const float width) {
+            sidebarWidth.set(width);
         });
     }
 

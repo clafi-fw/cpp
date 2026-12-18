@@ -1006,8 +1006,7 @@ namespace ClaFi::Controls
         // **Not while the form is asking for a window.** That pass is where a form finds out what
         // it wants, and one held to the size it was last given could never grow - see
         // FormBase::isMeasuringPlacement.
-        const FormBase* hostForm = getForm();
-        if (hostForm && hostForm->isMeasuringPlacement())
+        if (isFormMeasuringPlacement())
             return k_maxFloat;
         // **Not where the length is the content's own answer**, however many hosts down. A bound
         // stated there is derived from the thing it bounds: the lanes wrap, the panel comes out
@@ -1034,8 +1033,7 @@ namespace ClaFi::Controls
             return;
         // **Not while the form is asking for a window.** That pass lays the lanes out at the
         // content's own size, not at a size the window gave - see FormBase::isMeasuringPlacement.
-        const FormBase* hostForm = getForm();
-        if (hostForm && hostForm->isMeasuringPlacement())
+        if (isFormMeasuringPlacement())
             return;
         const float lengthInDesign = event.unScale(limitLength);
         if (std::abs(lengthInDesign - m_wrapLengthInDesign) < k_wrapEpsilon)

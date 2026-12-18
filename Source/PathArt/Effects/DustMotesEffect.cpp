@@ -3,6 +3,7 @@ module ClaFi.PathArt.DustMotesEffect;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 

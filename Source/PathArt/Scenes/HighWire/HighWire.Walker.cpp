@@ -218,7 +218,7 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint h{ hipX, -68 };
             const FloatPoint a{ foot.ballX - pose.bodyX - 8.6f * c, -rootHeight - 3 - foot.lift - foot.rock };
             const FloatPoint delta = a - h;
-            const float length = std::hypot(delta.x, delta.y);
+            const float length = delta.length();
             const float bend = std::sqrt(std::max(0.0f, 35 * 35 - length * length * .25f)) *
                                (.32f + .12f * foot.lift / 7) * c * (1 - pose.standing);
             return LegLine{ h, mix(h, a, .5f) + FloatPoint{ delta.y, -delta.x } * (bend / length), a };
@@ -355,7 +355,7 @@ namespace ClaFi::PathArt::HighWire
         // A sliver of lining shows on the side lifted by the turn, then disappears as the skirt settles.
         const float flare = std::abs(hem.spin);
         const Color liningColor = fabric.lining.withOpacity(.51f * flare);
-        if (liningColor.isOpaque())
+        if (!liningColor.isTransparent())
         {
             PixelPath underside;
             underside.moveTo(surface(0, 1));
@@ -377,7 +377,7 @@ namespace ClaFi::PathArt::HighWire
         // The front stitching slips out of sight just past either profile.
         const float facingViewer = std::sin(yaw);
         const Color stitching = fabric.stitching.faded(smoothStep(-.2f, 0, facingViewer));
-        if (stitching.isOpaque())
+        if (!stitching.isTransparent())
         {
             PixelPath stripe;
             stripe.moveTo(bodiceAt(5 * heading, -112));
@@ -775,7 +775,7 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint far = { farHeel - hipAcross, height(farHeel) - k_ankleHeight };
             const FloatPoint near = { nearHeel + hipAcross, height(nearHeel) - k_ankleHeight };
             const FloatPoint stance = near - far;
-            const float width = std::hypot(stance.x, stance.y);
+            const float width = stance.length();
             const float rise =
                 std::sqrt(std::max(0.0f, 4 * k_legSegmentLength * k_legSegmentLength - .25f * width * width));
             const FloatPoint pelvis =

@@ -665,8 +665,8 @@ namespace ClaFi::Controls
         if (focused <= 0.0f || m_caret < lineStart || m_caret >= lineEnd)
             return;
 
-        Color ring = event.indicatorRgb();
-        ring.alpha = static_cast<ColorByte>(static_cast<float>(ring.alpha) * focused);
+        const Color indicator = event.indicatorRgb();
+        const Color ring = indicator.withAlpha(static_cast<ColorByte>(indicator.alpha * focused));
         event.canvas().drawRectangle(byteRect(content, m_caret, m_pane), ring,
             event.borderWidth());
     }

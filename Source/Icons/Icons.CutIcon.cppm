@@ -15,7 +15,7 @@ namespace ClaFi::Icons::CutIcon
     {
         const FloatRect& iconRect = event.iconRect();
 
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 

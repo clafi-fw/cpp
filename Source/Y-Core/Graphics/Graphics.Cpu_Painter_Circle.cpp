@@ -42,12 +42,7 @@ namespace ClaFi::Graphics::Cpu
     void CirclePainter::initBoundary()
     {
         m_corner.reset();
-        m_boundingBox = {
-            m_pivot.x - m_radius,
-            m_pivot.y - m_radius,
-            m_pivot.x + m_radius,
-            m_pivot.y + m_radius,
-        };
+        m_boundingBox = FloatRect::FromCenter(m_pivot, m_radius);
     }
 
     void CirclePainter::initBoundary(Corner corner)
@@ -109,9 +104,9 @@ namespace ClaFi::Graphics::Cpu
 
         const IntRect pixelBounds = boundary.roundedOut();
 
-        const bool hasBg = m_backGroundColor.index() != 0 || (solidBg && solidBg->color.isOpaque());
+        const bool hasBg = m_backGroundColor.index() != 0 || (solidBg && !solidBg->color.isTransparent());
         const bool hasBorder = m_borderWidth > 0.0f
-            && (m_borderColor.index() != 0 || (solidBorder && solidBorder->color.isOpaque()));
+            && (m_borderColor.index() != 0 || (solidBorder && !solidBorder->color.isTransparent()));
 
         if (hasBg)
         {
@@ -169,8 +164,8 @@ namespace ClaFi::Graphics::Cpu
         Color bgColor = hasBg ? std::get<SolidColor>(m_backGroundColor).color : Color{};
         Color borderColor = hasBorder ? std::get<SolidColor>(m_borderColor).color : Color{};
 
-        const float bgAlphaScale = bgColor.alpha / 255.0f;
-        const float borderAlphaScale = borderColor.alpha / 255.0f;
+        const float bgAlphaScale = bgColor.opacity();
+        const float borderAlphaScale = borderColor.opacity();
 
         const __m256i vBgColorSimd = _mm256_set1_epi32(bgColor.fullyOpaque().asUint());
         const __m256i vBorderColorSimd = _mm256_set1_epi32(borderColor.fullyOpaque().asUint());

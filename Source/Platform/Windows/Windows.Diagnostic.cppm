@@ -8,6 +8,8 @@ import ClaFi.Diagnostic.Options;
 
 import ClaFi.StdLib;
 
+#include "../ApiError.inl"
+
 namespace ClaFi::PlatformImplementation::Windows
 {
     using Diagnostic::Options::ApiErrors;
@@ -52,15 +54,9 @@ namespace ClaFi::PlatformImplementation::Windows
 {
     void reportApiError(const std::error_code code, const std::source_location& loc)
     {
-        std::string message = std::format("ClaFi: API call failed in {} at {}:{} - {}",
-            loc.function_name(), loc.file_name(), loc.line(), code.message());
-        if constexpr (Diagnostic::Options::apiErrors() == ApiErrors::Throw)
-            throw std::system_error(code, message);
-        else
-        {
-            message += '\n';
-            ::OutputDebugStringA(message.c_str());
-        }
+        reportFailure(code, loc, [](const char* message) {
+            ::OutputDebugStringA(message);
+        });
     }
 
     void logStep(const std::wstring_view line)

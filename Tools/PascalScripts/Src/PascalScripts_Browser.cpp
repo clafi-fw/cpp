@@ -262,8 +262,7 @@ namespace PascalScripts_App
         {
             m_search.setResult(std::nullopt, 0);
         }
-        StdActions::findNext.invalidateState();
-        StdActions::findPrevious.invalidateState();
+        StdActions::invalidateFind();
     }
 
     void ScriptsBrowser::step(const bool forward)

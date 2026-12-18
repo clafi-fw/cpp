@@ -28,6 +28,7 @@ namespace ClaFi
         std::wstring target;
         InputStamp stamp;
 
+        static void activate(Control& sender, FormBase& source, std::wstring target, InputStamp);
         template<typename Notify>
         void dispatch(FormBase& source, Notify&&);
     };
@@ -440,10 +441,7 @@ namespace ClaFi
     void WithTextLayout<HostClass>::dispatchLink(std::wstring target, FormBase& source,
         const InputStamp stamp)
     {
-        LinkClickEvent event{ *this, std::move(target), stamp };
-        event.dispatch(source, [&](){
-            this->emitEvent(event);
-        });
+        LinkClickEvent::activate(*this, source, std::move(target), stamp);
     }
 
     template <IsRichControl HostClass>

@@ -682,6 +682,12 @@ namespace ClaFi
         throw std::logic_error{ "deleteControl can only be used on containers" };
     }
 
+    bool Control::isFormMeasuringPlacement() const
+    {
+        const FormBase* hostForm = getForm();
+        return hostForm && hostForm->isMeasuringPlacement();
+    }
+
     bool Control::isWidthGivenFromOutside() const
     {
         const Control* control = this;
@@ -2002,6 +2008,12 @@ namespace ClaFi
 
     DrawTextResult Control::drawText(PaintEvent& event, const FloatRect& textBounds, const Text& text)
     {
+        return drawTextWithHover(event, textBounds, text, {});
+    }
+
+    DrawTextResult Control::drawTextWithHover(PaintEvent& event, const FloatRect& textBounds, const Text& text,
+        const TextRange hoveredLink)
+    {
         return s_textEngine.drawText(
             event.controlContext(),
             textBounds,
@@ -2009,7 +2021,8 @@ namespace ClaFi
             textAnchor(),
             editProps(),
             wordWrap(),
-            textFormat()
+            textFormat(),
+            hoveredLink
         );
     }
 
@@ -2160,8 +2173,7 @@ namespace ClaFi
         if (m_textWidthInDesign <= 0.0f || !wordWrap())
             return maxWidth;
         // The guards every remembered width needs - see Item-Containers.
-        const FormBase* hostForm = getForm();
-        if (hostForm && hostForm->isMeasuringPlacement())
+        if (isFormMeasuringPlacement())
             return maxWidth;
         if (!isWidthGivenFromOutside())
             return maxWidth;
@@ -2175,8 +2187,7 @@ namespace ClaFi
             return;
         if (!isWidthGivenFromOutside())
             return;
-        const FormBase* hostForm = getForm();
-        if (hostForm && hostForm->isMeasuringPlacement())
+        if (isFormMeasuringPlacement())
             return;
         m_textWidthInDesign = widthInDesign;
         event.invalidatePass();

@@ -1,6 +1,5 @@
 module Themes_App.RuleText;
 
-import ClaFi.Documents.Utils;
 import ClaFi.Controls.InPlaceEdit;
 
 import ClaFi.Core.AppTheme_Colors;
@@ -14,6 +13,23 @@ import ClaFi.StdLib;
 
 namespace Themes_App
 {
+    [[nodiscard]] std::wstring_view operationMark(const ColorRuleOp operation,
+        const float value)
+    {
+        switch (operation)
+        {
+            case ColorRuleOp::Offset:
+                return value < 0.0f ? L"\u2212" : L"+";
+            case ColorRuleOp::Scale:
+                return L"\u00D7";
+            case ColorRuleOp::Set:
+                return L"=";
+            case ColorRuleOp::NoChange:
+                break;
+        }
+        return {};
+    }
+
     namespace
     {
         constexpr std::array<std::wstring_view, static_cast<std::size_t>(PaintChannel::Count)>
@@ -97,24 +113,6 @@ namespace Themes_App
                 text << ColoredText{ InkGrade::Muted, BoldText{ mark } };
         }
 
-        // The character a value operation is marked with, an offset's taking the sign of its value.
-        [[nodiscard]] std::wstring_view operationMark(const ColorRuleOp operation,
-            const float value)
-        {
-            switch (operation)
-            {
-                case ColorRuleOp::Offset:
-                    return value < 0.0f ? L"\u2212" : L"+";
-                case ColorRuleOp::Scale:
-                    return L"\u00D7";
-                case ColorRuleOp::Set:
-                    return L"=";
-                case ColorRuleOp::NoChange:
-                    break;
-            }
-            return {};
-        }
-
         // The operation a mark names: the marks the list shows, and what a keyboard has in their
         // place.
         [[nodiscard]] std::optional<ColorRuleOp> operationOfMark(const wchar_t mark)
@@ -185,7 +183,7 @@ namespace Themes_App
     // The channel in the sub heading style on an editor, and in the muted ink on a row.
     void writeApplyToChannel(Text& text, const ColorRule& rule, const RuleFace face)
     {
-        const std::wstring channel = Documents::capitalized(channelLabel(rule.output));
+        const std::wstring channel = ClaFi::capitalized(channelLabel(rule.output));
         if (face == RuleFace::Editor)
             text << StyledText{ TextStyles::SubHeading, channel };
         else

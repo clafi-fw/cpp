@@ -5,7 +5,6 @@ import SeeDocs_App.Surface;
 
 import ClaFi.Core.Syntax.Colorize;
 import ClaFi.Core.Syntax.Indent;
-import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
@@ -13,6 +12,7 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App::Ui
@@ -125,7 +125,7 @@ namespace SeeDocs_App::Ui
                     kind = ProseLine::Code;
                     said = std::wstring{ line.substr(1, line.size() - 2) };
                 }
-                if (Syntax::leadingBlanks(said) == said.size())
+                if (ClaFi::leadingBlanks(said) == said.size())
                     continue;
                 if (previous)
                 {
@@ -305,9 +305,7 @@ namespace SeeDocs_App::Ui
         std::wstring source;
         for (const Run& run : runs)
             source += run.text;
-        const Syntax::Language& lexer = language == SourceLanguage::Pascal
-            ? Syntax::Languages::Pascal
-            : Syntax::Languages::Cpp;
+        const Syntax::Language& lexer = lexerOf(language);
         Text code{ sheetOf(text) };
         if (links)
         {

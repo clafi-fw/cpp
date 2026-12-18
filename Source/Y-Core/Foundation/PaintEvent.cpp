@@ -14,6 +14,7 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.ShadowPainter;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine.Searcher;
+import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.System.Utils;
 import ClaFi.Core.System.UiTypes;
@@ -374,6 +375,16 @@ namespace ClaFi
         return (1.0f - m_enabledFactor) * m_disablingStrength;
     }
 
+    DrawIconEvent PaintEvent::iconEvent(const FloatRect& bounds)
+    {
+        return iconEvent(bounds, control().tag());
+    }
+
+    DrawIconEvent PaintEvent::iconEvent(const FloatRect& bounds, const Tag tag)
+    {
+        return { controlContext(), bounds, tag, disabledAmount() };
+    }
+
     // An ink this control draws, on its own surface.
     Color PaintEvent::disabledFormOf(Color color) const
     {
@@ -437,7 +448,7 @@ namespace ClaFi
         if (shape.bounds.empty())
             return;
         const Color color = surfaceRgb();
-        if (!color.isOpaque())
+        if (color.isTransparent())
             return;
         canvas().fillPartialRoundedRectangle(shape, color);
     }
@@ -449,7 +460,7 @@ namespace ClaFi
             return;
 
         const Color color = strokeRgb();
-        if (!color.isOpaque() || !m_borderWidth)
+        if (color.isTransparent() || !m_borderWidth)
             return;
 
         canvas().drawPartialRoundedRectangle(shape, color, m_borderWidth);

@@ -622,6 +622,17 @@ looks up a word in a sorted table using the language's case rule. To test a sing
 for an ASCII digit, import <code>ClaFi.Core.System.Utils</code> and call
 <code>ClaFi::asciiDigit(character)</code>.</p>
 
+<p><code>Syntax::Declaration::inForceAt(caret)</code> includes both ends of a
+declaration's scope. An ordinary text range excludes its end.</p>
+<p>In <code>ClaFi.Core.System.Utils</code>, <code>isHorizontalBlank</code> accepts a space
+or tab and <code>leadingBlanks</code> counts them at the start of a line.
+<code>leftTrimmedView(text, characters)</code> skips only the characters in the supplied set.
+<code>uppercaseFirst</code> and <code>lowercaseFirst</code> change the first character in
+place. <code>capitalized</code> returns a copy. All three accept an empty string.</p>
+<p><code>hasForbiddenFilenameCharacter(name)</code> tests for
+<code>\ / : * ? &quot; &lt; &gt; |</code>. <code>hasControlCharacter(name)</code> tests for
+characters below a space. Check device names, suffixes and duplicates separately.</p>
+
 <p><code>Syntax::columnAt(line, index)</code> counts columns up to the index. A tab advances to
 the next stop. Pass <code>Syntax::TabWidth::Fixed</code> for a tab that always adds the same width.
 When measuring a fragment, pass its starting column as the fourth argument.</p>
@@ -1121,12 +1132,15 @@ such as grid cells, implement the same behavior for each region.</p>
 Show the hand and underline for a link that can be followed with the current input. Call
 <code>Tooltip::hoveredZoneChanged()</code> when the pointer moves onto, off, or between links,
 so the tooltip is refreshed within the same control.</li>
+<li>To draw the underline with the control's text settings, call
+<code>drawTextWithHover(event, bounds, text, hoveredRange)</code>. Pass an empty range
+when the pointer is outside the link.</li>
 <li><strong>Dispatch activation.</strong> When a mouse click follows a link, stop the ordinary
-click. Construct a <code>LinkClickEvent</code> with the source control, target and input stamp.
-Call <code>event.dispatch(form(), [&amp;] { emitEvent(event); })</code>. If the
-event continues, <code>dispatch</code> passes the target, form and stamp to
-<code>AppContext::openLink</code>. Use the control's caret or selection rules to choose a link
-for a keyboard gesture and dispatch it through the same event.</li>
+click. Call <code>LinkClickEvent::activate(*this, form(), target, stamp)</code> for
+mouse and keyboard activation. It emits the event and calls <code>AppContext::openLink</code>
+unless a listener stops propagation. Pass the owner's form for a tooltip link.
+Use <code>event.dispatch(source, notify)</code> for a specialized event that needs its
+own notification sequence.</li>
 <li><strong>Answer the tooltip request.</strong> In <code>nestedAdjustTooltip</code>, construct
 <code>GetLinkTooltipEvent</code> with the hovered target, text range, original tooltip request
 and an anchor rectangle in form coordinates. It sets the initial placement above that rectangle.
@@ -1224,10 +1238,16 @@ derived during shaping.</p>
 <p><strong>The base font is the format's style over the text's Body</strong>, resolved once per bake.
 A text holding nothing is drawn in it and its caret is measured in it, and a layout uses it for every
 field that a paragraph's spans leave unstated.</p>
-<p>When reading ordered spans, start the cursor at zero and call
-<code>advanceSpanCursor(spans, cursor, position)</code> at each position. It skips spans
-ending at or before that position. Check for gaps and the end of the sequence before
-using the current span. Reset the cursor before moving backwards.</p>
+<p><code>INativeTextLayout::BuildParams::leadingFont()</code> returns a
+<code>FontRequest</code> with the size in layout units. For each attribute it uses the span
+covering character zero or the last span for an empty paragraph. Gaps use the base font.</p>
+<p>For ordered spans or <code>TextRange</code> entries, use
+<code>spanCursorAt(spans, position)</code> for a binary lookup, then
+<code>advanceSpanCursor(spans, cursor, position)</code> to move forward. Both skip entries
+ending at or before the position. Check for gaps and the end of the sequence.</p>
+<p><code>drawTextHighlights(context, hits, selection, fill)</code> calls
+<code>fill(range, color)</code> for the search hits, the selection and then their nonempty
+intersections. The renderer maps each range to visible rectangles.</p>
 
 <h3 id="hiw-cache">The layout cache</h3>
 

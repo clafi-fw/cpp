@@ -248,7 +248,7 @@ namespace ClaFi::PathArt
                     head, tail, k_color.withOpacity(0.30f * brightness), clear),
                     2.0f * trailHalfWidth);
 
-                const float tailSpeed = std::hypot(tailVelocity.x, tailVelocity.y);
+                const float tailSpeed = tailVelocity.length();
                 const FloatPoint acrossTrail = {
                     -tailVelocity.y / tailSpeed,
                     tailVelocity.x / tailSpeed
@@ -514,8 +514,8 @@ namespace ClaFi::PathArt
             {
                 const FloatPoint toLeft = leftSlope - apex;
                 const FloatPoint toRight = rightSlope - apex;
-                const float leftLength = std::hypot(toLeft.x, toLeft.y);
-                const float rightLength = std::hypot(toRight.x, toRight.y);
+                const float leftLength = toLeft.length();
+                const float rightLength = toRight.length();
                 const float cut = std::min({ peakRadius, leftLength * 0.5f, rightLength * 0.5f });
                 rock.lineTo(leftSlope);
                 if (cut > 0.0f)
@@ -561,17 +561,8 @@ namespace ClaFi::PathArt
                 Matrix3x2::Translation(base) * Matrix3x2::Scale(scale, scale));
             const Matrix3x2 flatten = Matrix3x2::Scale(1.0f, squish);
             const SceneFrame details = stone.within(flatten);
-            PixelPath rock;
-            rock.moveTo(-17.0f, 0.0f);
-            rock.cubicTo({ -20.0f, -9.0f }, { -14.0f, -20.0f }, { -3.0f, -22.0f });
-            rock.cubicTo({ 7.0f, -24.0f }, { 16.0f, -17.0f }, { 18.0f, -9.0f });
-            rock.cubicTo({ 20.0f, -3.0f }, { 18.0f, 0.5f }, { 14.0f, 0.5f });
-            rock.close();
-            PixelPath crack;
-            crack.moveTo(5.0f, -15.0f);
-            crack.lineTo(8.0f, -10.0f);
-            crack.lineTo(6.0f, -6.0f);
-            crack.lineTo(8.5f, -2.5f);
+            PixelPath rock = stoneOutline();
+            const PixelPath crack = stoneCrack();
             rock.transform(flatten); // squash the geometry while preserving the gradient angle
             fillShape(stone, rock, diagonalGradient({ 0.0f, 0.0f }, 22.0f * squish,
                 k_rockGradientSlope, light, shade));

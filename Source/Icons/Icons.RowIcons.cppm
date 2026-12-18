@@ -42,7 +42,6 @@ namespace ClaFi::Icons::RowIcons
 
     // PixelPath::drawCircle starts the path over, so a circle joining other shapes is added here.
     export void addCircle(Graphics::PixelPath&, FloatPoint center, float radius);
-    export void addRect(Graphics::PixelPath&, const FloatRect&);
     export void addLine(Graphics::PixelPath&, FloatPoint from, FloatPoint to);
 
     // A drag into a destination or between two rows.

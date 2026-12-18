@@ -35,7 +35,7 @@ namespace ClaFi::Dom
         appendHex(result, color.red);
         appendHex(result, color.green);
         appendHex(result, color.blue);
-        if (color.alpha != k_opaqueAlpha)
+        if (!color.isFullyOpaque())
             appendHex(result, color.alpha);
         return result;
     }

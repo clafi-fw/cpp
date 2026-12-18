@@ -152,7 +152,7 @@ namespace ClaFi::Icons::ColorChannelSweep
 
     void drawChannelSweep(Canvas& canvas, const FloatRect& iconRect, const BoundaryColors& colors, SweepEnds ends)
     {
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
 
         if constexpr (k_channelForm == ChannelForm::Ring)
         {

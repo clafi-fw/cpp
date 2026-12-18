@@ -234,7 +234,7 @@ namespace ClaFi::PathArt
             const FloatPoint opening)
         {
             const FloatPoint bell = jelly.position + FloatPoint{ std::sin(jelly.tilt), -std::cos(jelly.tilt) } * (34 * scale);
-            const float distance = std::hypot(bell.x - opening.x, bell.y - opening.y);
+            const float distance = (bell - opening).length();
             return smoothStep(40 + 210 * scale, 22, distance) * std::lerp(0.42f, 1.0f, flash);
         }
 
@@ -654,7 +654,7 @@ namespace ClaFi::PathArt
         {
             const SceneFrame sand = bed.within(Matrix3x2::Translation(hinge));
             fillOval(sand, { 0, -0.10f * size.y }, size.x * 0.83f, size.y * 0.20f, SolidColor{ 0x49102835 });
-            const SceneFrame shell = sand.within(Matrix3x2::Rotation(tilt) * Matrix3x2::Scale(size.x, size.y));
+            const SceneFrame shell = sand.within(Matrix3x2::Rotation(tilt) * Matrix3x2::Scale(size));
             const auto rim = [](const float angle) -> FloatPoint {
                 return { std::sin(angle), -std::cos(angle) };
             };

@@ -64,6 +64,16 @@ namespace ClaFi
     // Whether a face is upright or italic.
     export enum class FontStyle { Normal, Italic };
 
+    // The size in layout units includes the scale factor. See TextEngine-Types
+    export struct FontRequest
+    {
+        std::wstring family;
+        float size{};
+        FontWeight weight{ FontWeight::Normal };
+        FontStyle style{ FontStyle::Normal };
+        auto operator<=>(const FontRequest&) const = default;
+    };
+
     // The families a text style names. Generic, and each platform resolves them to a face of its
     // own - the framework does not know what the machine it runs on has installed. A concrete
     // family a text names - FamilyText{ L"Consolas", ... } - is passed through as written, and
@@ -150,6 +160,32 @@ namespace ClaFi
         constexpr float SubDrop = 0.16f;
     }
 
+    export template<typename Context, typename Fill>
+    void drawTextHighlights(Context& context, const std::span<const TextRange> hits,
+        const TextRange selection, Fill&& fill)
+    {
+        if (!hits.empty())
+        {
+            const Color found = context.foundTextRgb();
+            for (const TextRange& hit : hits)
+                fill(hit, found);
+        }
+        if (!selection.length)
+            return;
+
+        fill(selection, context.selectionRgb());
+        if (hits.empty())
+            return;
+
+        const Color both = context.selectedFoundRgb();
+        for (const TextRange& hit : hits)
+        {
+            const TextRange intersection = hit.overlap(selection);
+            if (intersection.length)
+                fill(intersection, both);
+        }
+    }
+
     export template<typename T>
         struct TextSpan {
         TextRange range;
@@ -157,20 +193,29 @@ namespace ClaFi
         bool operator==(const TextSpan&) const = default;
     };
 
-    // A forward walk skips spans ending at or before the next character.
-    export template<typename Span>
-    void advanceSpanCursor(const std::span<const Span> spans, std::size_t& cursor,
-        const std::size_t position)
+    template<typename Span>
+    [[nodiscard]] std::size_t spanEnd(const Span& span)
     {
-        while (cursor < spans.size() && spans[cursor].range.end() <= position)
-            ++cursor;
+        if constexpr (std::same_as<Span, TextRange>)
+            return span.end();
+        else
+            return span.range.end();
     }
 
-    export template<typename Span>
-    void advanceSpanCursor(const std::vector<Span>& spans, std::size_t& cursor,
-        const std::size_t position)
+    export template<typename Spans>
+    [[nodiscard]] std::size_t spanCursorAt(const Spans& spans, const std::size_t position)
     {
-        advanceSpanCursor(std::span{ spans }, cursor, position);
+        const auto reached = std::ranges::partition_point(spans, [position](const auto& span) {
+            return spanEnd(span) <= position;
+        });
+        return static_cast<std::size_t>(reached - spans.begin());
+    }
+
+    export template<typename Spans>
+    void advanceSpanCursor(const Spans& spans, std::size_t& cursor, const std::size_t position)
+    {
+        while (cursor < spans.size() && spanEnd(spans[cursor]) <= position)
+            ++cursor;
     }
 
     export using ColorSpan = TextSpan<ColorDef>;

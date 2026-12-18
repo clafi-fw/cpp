@@ -43,7 +43,7 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] MenuDrawing menuDrawing(DrawIconEvent& event)
         {
             const FloatRect& rect = event.iconRect();
-            const float size = std::min(rect.width(), rect.height());
+            const float size = rect.shortSide();
             const float scale = size / k_menuGrid;
             return {
                 event.canvas(),
@@ -275,11 +275,11 @@ namespace SeeDocs_App::Ui
         void drawStruct(const Drawing& drawing)
         {
             PixelPath cell;
-            addRect(cell, { 2.0f, 2.0f, 7.0f, 7.0f });
+            cell.addRect({ 2.0f, 2.0f, 7.0f, 7.0f });
             drawing.fill(cell, drawing.inks.accentTint);
 
             PixelPath cells;
-            addRect(cells, { 2.0f, 2.0f, 12.0f, 12.0f });
+            cells.addRect({ 2.0f, 2.0f, 12.0f, 12.0f });
             addLine(cells, { 7.0f, 2.0f }, { 7.0f, 12.0f });
             addLine(cells, { 2.0f, 7.0f }, { 12.0f, 7.0f });
             drawing.stroke(cells, drawing.inks.body);
@@ -289,12 +289,12 @@ namespace SeeDocs_App::Ui
         void drawUnion(const Drawing& drawing)
         {
             PixelPath shared;
-            addRect(shared, { 4.5f, 4.5f, 8.5f, 8.5f });
+            shared.addRect({ 4.5f, 4.5f, 8.5f, 8.5f });
             drawing.fill(shared, drawing.inks.accentTint);
 
             PixelPath views;
-            addRect(views, { 1.5f, 1.5f, 8.5f, 8.5f });
-            addRect(views, { 5.5f, 5.5f, 12.5f, 12.5f });
+            views.addRect({ 1.5f, 1.5f, 8.5f, 8.5f });
+            views.addRect({ 5.5f, 5.5f, 12.5f, 12.5f });
             drawing.stroke(views, drawing.inks.body);
         }
 

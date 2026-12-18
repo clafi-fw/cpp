@@ -125,7 +125,7 @@ namespace ClaFi::Graphics
         const float yy = axisX.y * axisX.y + axisY.y * axisY.y;
         const float mean = (xx + yy) * 0.5f;
         const float spread = std::hypot((xx - yy) * 0.5f, xy);
-        const float determinant = matrix.a * matrix.d - matrix.b * matrix.c;
+        const float determinant = matrix.determinant();
         const float longer = std::sqrt(mean + spread);
         const float shorter = longer > 0.0f ? std::abs(determinant * arc.p2.x * arc.p2.y) / longer : 0.0f;
         arc.p2 = { longer, shorter };
@@ -146,6 +146,25 @@ namespace ClaFi::Graphics
     FloatPoint pointOnCircle(const FloatPoint center, const float radius, const float radians)
     {
         return center + FloatPoint{ std::cos(radians), std::sin(radians) } * radius;
+    }
+
+    Matrix3x2 Matrix3x2::inverseAxes() const
+    {
+        const float area = determinant();
+        return { d / area, -b / area, -c / area, a / area };
+    }
+
+    Matrix3x2 Matrix3x2::inverse() const
+    {
+        const float reciprocal = 1.0f / determinant();
+        return {
+            d * reciprocal,
+            -b * reciprocal,
+            -c * reciprocal,
+            a * reciprocal,
+            (c * f - d * e) * reciprocal,
+            (b * e - a * f) * reciprocal
+        };
     }
 
     Matrix3x2 Matrix3x2::FromExtent(const FloatPoint origin, const FloatSize dimensions,
@@ -279,6 +298,15 @@ namespace ClaFi::Graphics
     {
         if (points.size() == radii.size())
             traceRoundedPolygon(*this, points, radii);
+    }
+
+    void PixelPath::addRect(const FloatRect& rect)
+    {
+        moveTo(rect.topLeft());
+        lineTo(rect.topRight());
+        lineTo(rect.bottomRight());
+        lineTo(rect.bottomLeft());
+        close();
     }
 
     void PixelPath::addCircularArc(const FloatPoint center, const float radius,

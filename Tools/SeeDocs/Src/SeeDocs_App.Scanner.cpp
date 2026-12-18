@@ -72,13 +72,6 @@ namespace SeeDocs_App
 
         using TokenList = std::vector<Token>;
 
-        enum class LineKind
-        {
-            Blank,
-            CommentOnly,
-            Code
-        };
-
         [[nodiscard]] std::wstring_view rightTrimmed(std::wstring_view text)
         {
             return ClaFi::rightTrimmedView(text, L" \t");
@@ -404,7 +397,7 @@ namespace SeeDocs_App
                 }
                 if (macro->takesArguments)
                 {
-                    const std::size_t open = end + Syntax::leadingBlanks(text.substr(end));
+                    const std::size_t open = end + ClaFi::leadingBlanks(text.substr(end));
                     if (open == text.size() || text[open] != L'(')
                     {
                         result.append(word, i, origin);
@@ -565,80 +558,21 @@ namespace SeeDocs_App
         std::size_t SourceText::continuationsOf(const std::size_t line) const
         {
             const Token* tail = trailingToken(line);
-            if (!tail)
-                return 0;
-            const std::size_t column = Syntax::columnAt(m_lines[line], tail->start);
-            std::size_t count = 0;
-            for (std::size_t next = line + 1; next < m_lines.size(); ++next)
-            {
-                if (m_kinds[next] != LineKind::CommentOnly
-                    || Syntax::indentColumns(m_lines[next]) != column)
-                    break;
-                ++count;
-            }
-            return count;
+            return tail ? continuationCount(m_lines, m_kinds, line, tail->start) : 0;
         }
 
         std::wstring SourceText::slice(const Token& from, const Token& to) const
         {
-            std::wstring result;
-            for (std::size_t line = from.line; line <= to.line; ++line)
-            {
-                const std::wstring_view whole = m_lines[line];
-                const std::size_t start = line == from.line ? from.start : 0;
-                const std::size_t end = line == to.line ? to.end() : whole.size();
-                std::wstring piece;
-                std::size_t at = start;
-                // Only the comments standing inside the range are cut, and preprocessed, the
-                // directives; the tokens of a line are in order, so the first past the range ends
-                // the walk.
-                for (std::size_t i = m_firstTokens[line]; i != m_tokens.size(); ++i)
-                {
-                    const Token& token = m_tokens[i];
-                    if (token.line != line || token.start >= end)
-                        break;
-                    const bool cut = token.type == TokenType::Comment
-                        || (preprocessed() && token.type == TokenType::Directive);
-                    if (!cut || token.end() <= at)
-                        continue;
-                    piece += whole.substr(at, token.start - at);
-                    at = std::min(token.end(), end);
-                }
-                piece += whole.substr(at, end - at);
-                const std::wstring_view trimmedPiece = trimmed(piece);
-                if (trimmedPiece.empty())
-                    continue;
-                if (!result.empty())
-                    result += L' ';
-                result += trimmedPiece;
-            }
-            // Blanks inside a line are folded as well, so a spelling reads the same however the
-            // source aligned it.
-            return foldWhitespace(result, L" \t");
+            return declarationSlice(m_lines, m_tokens, m_firstTokens, from, to, SourceLanguage::Cpp, preprocessed());
         }
 
         std::wstring SourceText::written(const Token& from, const Token& to) const
         {
-            const std::wstring_view first = writtenLine(from.line);
-            const std::size_t indent = Syntax::leadingBlanks(first);
             const std::size_t start = writtenRun(from.line, from.start).start;
             const std::size_t end = writtenRun(to.line, to.end() - 1).end;
-            std::wstring result;
-            for (std::size_t line = from.line; line <= to.line; ++line)
-            {
-                std::wstring_view piece = writtenLine(line);
-                if (line == to.line)
-                    piece = piece.substr(0, end);
-                if (line == from.line)
-                    piece.remove_prefix(start);
-                else
-                {
-                    piece.remove_prefix(Syntax::leadingBlanks(piece.substr(0, indent)));
-                    result += L'\n';
-                }
-                result += rightTrimmed(piece);
-            }
-            return result;
+            return writtenDeclaration([this](const std::size_t line) {
+                return writtenLine(line);
+            }, from.line, to.line, start, end);
         }
 
         void SourceText::tokenizeLine(const std::size_t index, Syntax::LineState& state,
@@ -723,7 +657,7 @@ namespace SeeDocs_App
             if (!m_blockOpen && trimmed(line).starts_with(L'#'))
             {
                 readDirective(index);
-                push(TokenType::Directive, index, Syntax::leadingBlanks(line), line.size());
+                push(TokenType::Directive, index, ClaFi::leadingBlanks(line), line.size());
                 m_directiveContinues = continues;
                 return;
             }
@@ -851,7 +785,7 @@ namespace SeeDocs_App
             while (from < to)
             {
                 const wchar_t current = text[from];
-                if (Syntax::isBlank(current))
+                if (ClaFi::isHorizontalBlank(current))
                 {
                     ++from;
                     continue;
@@ -1093,8 +1027,7 @@ namespace SeeDocs_App
                 comment.remove_suffix(k_blockCommentEnd.size());
                 comment = ClaFi::rightTrimmedView(comment, L"*");
             }
-            while (comment.starts_with(L'/') || comment.starts_with(L'*'))
-                comment.remove_prefix(1);
+            comment = ClaFi::leftTrimmedView(comment, L"/*");
             if (comment.starts_with(L'!'))
                 comment.remove_prefix(1);
             if (comment.starts_with(L'<'))
@@ -1799,7 +1732,7 @@ namespace SeeDocs_App
                             for (const std::wstring_view word : k_baseWords)
                             {
                                 if (spelled.starts_with(word) && spelled.size() > word.size()
-                                    && Syntax::isBlank(spelled[word.size()]))
+                                    && ClaFi::isHorizontalBlank(spelled[word.size()]))
                                 {
                                     spelled = trimmed(spelled.substr(word.size()));
                                     stripped = true;
@@ -3055,7 +2988,7 @@ namespace SeeDocs_App
                     first = gatherAbove(*fallback, comment);
                 }
                 if (first != end)
-                    aboveWords = wordsOf(first, end, Syntax::leadingBlanks(m_text.line(first)));
+                    aboveWords = wordsOf(first, end, ClaFi::leadingBlanks(m_text.line(first)));
             }
 
             comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);

@@ -281,6 +281,12 @@ namespace ClaFi
         }
     }
 
+    void Action::invalidateAll(const std::initializer_list<std::reference_wrapper<Action>> actions)
+    {
+        for (Action& action : actions)
+            action.invalidateState();
+    }
+
     void Action::invalidate() const
     {
         for (const Attachment& attachment : m_attachments)
@@ -498,6 +504,17 @@ namespace ClaFi
     }
 
     // AppActions
+
+    void AppActions::Group::registerOnce(const std::initializer_list<std::reference_wrapper<Action>> actions)
+    {
+        if (m_registered)
+            return;
+
+        m_registered = true;
+        AppActions& registry = AppActions::get();
+        for (Action& action : actions)
+            registry.add(action);
+    }
 
     AppActions& AppActions::get()
     {

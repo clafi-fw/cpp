@@ -110,6 +110,9 @@ namespace ClaFi::Controls
         void setBarExtent(PanelSlot slotId, float extent);
         // Drops a stated extent, so the bar in slotId is what its own metrics make it again.
         void resetBarExtent(PanelSlot slotId);
+        void restoreBarExtent(PanelSlot slotId, float extent, std::optional<float> fallback = {});
+        template<typename Save>
+        void onBarExtentChange(PanelSlot slotId, Save&& save);
         // Sizes the bar in slotId to what its content measures, and keeps that as its extent.
         void fitBarToContent(PanelSlot slotId);
         ScaledSize calculateContent(AlignEvent&) override;
@@ -221,6 +224,13 @@ namespace ClaFi::Controls
     };
 
 
+    // An owner-bound menu window with a panel for its content.
+    export class MenuDialog : public Form<PanelBase>
+    {
+    protected:
+        explicit MenuDialog(Control& owner);
+    };
+
     // A static type over a host's body slot, built from its own props bag. See Controls-Base
     export template <IsControl HostClass, IsControl BodyType>
         class WithBody : public HostClass
@@ -247,6 +257,15 @@ namespace ClaFi::Controls
         Props::ifThereIs<FixedTextWidth>([this](FixedTextWidth& p) {
             m_fixedTextWidth = p.value;
             }, std::forward<Args>(args)...);
+    }
+
+    template<typename Save>
+    void PanelBase::onBarExtentChange(const PanelSlot slotId, Save&& save)
+    {
+        onBarResize([slotId, store = std::forward<Save>(save)](BarResizeEvent& event) {
+            if (event.slot == slotId)
+                store(event.extent);
+        });
     }
 
     // WithBody

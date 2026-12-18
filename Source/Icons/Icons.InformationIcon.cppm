@@ -44,7 +44,7 @@ namespace ClaFi::Icons::InformationIcon
     {
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         const FloatRect& iconRect = event.iconRect();
-        const float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
+        const float size = iconRect.shortSide() - strokeWidth;
         const FloatRect box = iconRect.centerRect(size);
         const Color ink = event.textRgb(InkGrade::Strong);
         Canvas& canvas = event.canvas();

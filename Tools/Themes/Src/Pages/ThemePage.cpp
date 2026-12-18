@@ -391,8 +391,7 @@ namespace Themes_App
         m_history.record(m_editTheme, phase, what,
             DesignPlace{ .page = std::wstring{ m_designPage.pickedPage() }, .selection = at });
         // A presenter keeps the answer it was last given until it is told to ask again.
-        StdActions::undo.invalidateState();
-        StdActions::redo.invalidateState();
+        StdActions::invalidateHistory();
     }
 
     void ThemePage::writeUndoStep(const std::size_t i, Text& text) const
@@ -430,8 +429,7 @@ namespace Themes_App
         storeViewState();
         // A code page states the theme, and one of them may be the page showing.
         generateCode();
-        StdActions::undo.invalidateState();
-        StdActions::redo.invalidateState();
+        StdActions::invalidateHistory();
     }
 
     void ThemePage::storeViewState() const

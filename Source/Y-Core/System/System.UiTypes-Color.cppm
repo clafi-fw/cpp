@@ -39,12 +39,14 @@ namespace ClaFi
         /// @note This is extremely fast (zero divisions, zero branches in hot paths, processes channels in parallel).
         constexpr void paintOverOpaque(const Color& other) noexcept
         {
-            const std::uint32_t a = other.alpha;
-            if (a == 0) [[unlikely]] return; // Transparent source is a no-op
-            if (a == 255) [[unlikely]] {
-                *this = other; // Fully opaque source overwrites destination
+            if (other.isTransparent()) [[unlikely]]
+                return;
+            if (other.isFullyOpaque()) [[unlikely]]
+            {
+                *this = other;
                 return;
             }
+            const std::uint32_t a = other.alpha;
 
             const std::uint32_t inv_a = 255 - a;
 
@@ -80,15 +82,15 @@ namespace ClaFi
         /// @note Slightly slower than paint_over_opaque due to a dynamic integer division, but fully general.
         constexpr void paintOverGeneral(const Color& other) noexcept
         {
-            const std::uint32_t a_src = other.alpha;
-            if (a_src == 0) [[unlikely]] return;
-
-            const std::uint32_t a_dst = this->alpha;
-            if (a_src == 255 || a_dst == 0) [[unlikely]] {
+            if (other.isTransparent()) [[unlikely]]
+                return;
+            if (other.isFullyOpaque() || isTransparent()) [[unlikely]]
+            {
                 *this = other;
-                // If the source is opaque or destination is fully transparent, simply copy
                 return;
             }
+            const std::uint32_t a_src = other.alpha;
+            const std::uint32_t a_dst = alpha;
 
             const std::uint32_t inv_a_src = 255 - a_src;
 
@@ -108,13 +110,15 @@ namespace ClaFi
         }
     public:
         void clear() { blue = green = red = alpha = 0; }
-        bool isOpaque() const { return alpha != 0; }
+        [[nodiscard]] constexpr bool isTransparent() const { return alpha == 0; }
+        [[nodiscard]] constexpr bool isFullyOpaque() const { return alpha == 255; }
+        [[nodiscard]] constexpr Opacity opacity() const { return alpha / 255.0f; }
         ColorAsUint asUint() const { return std::bit_cast<const ColorAsUint>(*this); }
-        Color fullyOpaque() const { return asUint() | 0xFF000000; }
-        Color withOpacity(Opacity opacity) const {
-            Color result = *this;
-            result.alpha = static_cast<ColorByte>(255 * opacity);
-            return result;
+        [[nodiscard]] constexpr Color withAlpha(ColorByte value) const { return { red, green, blue, value }; }
+        [[nodiscard]] constexpr Color fullyOpaque() const { return withAlpha(255); }
+        [[nodiscard]] constexpr Color withOpacity(Opacity opacity) const
+        {
+            return withAlpha(static_cast<ColorByte>(255 * opacity));
         }
         [[nodiscard]] Color faded(float share) const; // this color at a share of its own alpha
         inline constexpr void blend0256(Color to, int k2_fixed)

@@ -22,7 +22,7 @@ namespace ClaFi::Icons::OpenChevron
         void drawPointing(DrawIconEvent& event, const Point point)
         {
             const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-            const float size = std::min(event.iconWidth(), event.iconHeight()) - strokeWidth;
+            const float size = event.iconRect().shortSide() - strokeWidth;
             // The arms run at 45 degrees, so the mark spans three quarters of the square.
             const float halfHeight = size * 0.19f;
             const float tip = point == Point::Up ? -halfHeight : halfHeight;

@@ -555,6 +555,22 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
     m_save.<span class="fn">invalidateState</span>();
 }</pre>
 
+            <p><code>Action::invalidateAll({ save, rename })</code> calls <code>invalidateState()</code>
+            on each action in the order given. This also refreshes dynamic tooltips.
+            <code>StdActions::invalidateFind()</code> updates the next and previous match commands.
+            <code>StdActions::invalidateHistory()</code> updates undo and redo.</p>
+
+            <p><strong>Radio buttons.</strong> Call <code>button.bindChoice(selected, pick)</code> once.
+            The first callback reads whether the choice is selected. The second applies it. Both take
+            no arguments. A click refreshes the state of the buttons in the same container.
+            The default <code>RepeatChoice::Skip</code> skips the callback for the current choice.
+            Pass <code>RepeatChoice::Pick</code> to apply it again.</p>
+            <p>The fourth argument is an optional availability test. It runs when the button reads its
+            state and again on activation. Pass <code>ChoiceState::Stop</code> as the fifth argument
+            to keep the state query from reaching the parent. Use
+            <code>bindChoiceState(selected, enabled, propagation)</code> for a control that handles
+            activation itself, such as a picker with keyboard preview.</p>
+
             <h2 id="answering">Answering an Action</h2>
             <p>A control becomes a subject by answering two events. Any control can do this; the connectors are on
             <code>Control</code>.</p>
@@ -671,6 +687,10 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             <p><code>WindowApplicationBase::initialize</code> calls <code>StdActions::registerAll()</code>,
             which puts the standard actions in the application's scope. An application that needs a
             standard key for itself clears that action's shortcut.</p>
+            <p>Keep one <code>static AppActions::Group group</code> per set of application commands.
+            <code>group.registerOnce({ open, close })</code> registers the actions in order on the
+            first call, including when registration calls back into the same group. The application
+            borrows the actions. Keep them alive while they are registered.</p>
             <p><code>StdActions::toggleComment</code> appears as <strong>Toggle comment</strong> in an
             editable <code>CodeBox</code> whose language defines a line comment. It toggles line comments
             on the selected lines or the caret line as one undo step. Its shortcut is <kbd>Ctrl+/</kbd>.</p>

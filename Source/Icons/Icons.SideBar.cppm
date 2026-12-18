@@ -24,7 +24,7 @@ namespace ClaFi::Icons::SideBar
 
         [[nodiscard]] float badgeSide(const FloatRect& iconRect)
         {
-            return std::min(iconRect.width(), iconRect.height()) * k_badgeRatio;
+            return iconRect.shortSide() * k_badgeRatio;
         }
 
         // What is left of the icon rect once the badge has been let out of it.

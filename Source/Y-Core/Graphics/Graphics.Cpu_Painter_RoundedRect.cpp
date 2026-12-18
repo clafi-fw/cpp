@@ -36,7 +36,7 @@ namespace ClaFi::Graphics::Cpu
     static CornerJoints cornerJoints(const RoundedRectangleParts& parts)
     {
         const FloatRect& bounds = parts.bounds;
-        const float cap = std::min(bounds.width(), bounds.height()) / 2.0f;
+        const float cap = bounds.shortSide() / 2.0f;
         CornerJoints result;
         
         result.radii.topLeft = std::clamp(parts.radii.topLeft, 0.0f, cap);

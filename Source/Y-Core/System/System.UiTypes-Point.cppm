@@ -25,6 +25,9 @@ namespace ClaFi
         Point<T> operator*(const Point<T2>& other) const { return { x * other.x, y * other.y }; }
         template <typename T2>
         Point<T> operator*(const T2 multiplier) const { return { x * multiplier, y * multiplier }; }
+        [[nodiscard]] constexpr Point<T> operator/(T divisor) const { return { x / divisor, y / divisor }; }
+        [[nodiscard]] constexpr Point<T> operator/(Point<T> factors) const { return { x / factors.x, y / factors.y }; }
+        [[nodiscard]] T length() const requires std::floating_point<T> { return std::hypot(x, y); }
         template <typename T2>
         Point<T> operator*=(const T2 multiplier) { return { x *= multiplier, y *= multiplier }; }
 

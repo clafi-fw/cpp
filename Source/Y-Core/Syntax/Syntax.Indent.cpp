@@ -405,14 +405,6 @@ namespace ClaFi::Syntax
 
     // Columns and stops
 
-    std::size_t leadingBlanks(const std::wstring_view line)
-    {
-        std::size_t count = 0;
-        while (count != line.size() && isBlank(line[count]))
-            ++count;
-        return count;
-    }
-
     std::size_t columnAt(const std::wstring_view line, const std::size_t index,
         const TabWidth tabs, std::size_t column)
     {
@@ -885,7 +877,7 @@ namespace ClaFi::Syntax
         std::size_t placedColumn = placeByRule(lines, anchor.value(), unit, changes);
         std::ptrdiff_t shift = static_cast<std::ptrdiff_t>(placedColumn)
             - static_cast<std::ptrdiff_t>(shapeColumn);
-        const bool firstCameBare = anchor.value() == first && !isBlank(pastedText.front());
+        const bool firstCameBare = anchor.value() == first && !isHorizontalBlank(pastedText.front());
         if (firstCameBare)
         {
             if (const std::optional<std::size_t> second = nextFilled(first + 1))

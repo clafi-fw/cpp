@@ -141,7 +141,7 @@ namespace ClaFi::PathArt
             const IntRect source{ area.left - border, area.top - border, area.right, area.bottom };
             const FloatPoint cell = (artwork.topLeft() + area.topLeft()).toFloat();
             m_bands.push_back({ copied(*drawn, source),
-                sceneCorner + FloatPoint{ cell.x / resolution, cell.y / resolution } });
+                sceneCorner + cell / resolution });
         }
         m_kept = true;
     }
@@ -322,14 +322,14 @@ namespace ClaFi::PathArt
         const ZoomDetail zoomDetail, const std::span<const IntRect> clips) const
     {
         const Matrix3x2& kept = m_sceneToPixels;
-        const float keptArea = kept.a * kept.d - kept.b * kept.c;
+        const float keptArea = kept.determinant();
         if (keptArea == 0)
             return false;
-        const Matrix3x2 pixelToScene{ kept.d / keptArea, -kept.b / keptArea, -kept.c / keptArea, kept.a / keptArea };
+        const Matrix3x2 pixelToScene = kept.inverseAxes();
         const Matrix3x2 devicePlacement = moved * pixelToScene;
         Matrix3x2 placement = devicePlacement * Matrix3x2::Scale(1.0f / m_resolution);
         const float scaleSquared = placement.a * placement.a + placement.b * placement.b;
-        const float areaScale = placement.a * placement.d - placement.b * placement.c;
+        const float areaScale = placement.determinant();
         // Bound each inverse sampling step to 2.5 source pixels, including in a zoomed-out pane.
         const float largestAxis = std::max({ placement.a, std::abs(placement.b), std::abs(placement.c), placement.d });
         if (placement.a <= 0 || placement.d <= 0 || areaScale < .4f * largestAxis
@@ -363,8 +363,7 @@ namespace ClaFi::PathArt
             const FloatPoint center = placement.transform(band.at * m_resolution + half - FloatPoint{ .5f, .5f });
             const FloatPoint extent{ placement.a * half.x + std::abs(placement.c) * half.y,
                 std::abs(placement.b) * half.x + placement.d * half.y };
-            const FloatRect bounds{ center.x - extent.x, center.y - extent.y,
-                center.x + extent.x, center.y + extent.y };
+            const FloatRect bounds = FloatRect::FromCenter(center, extent);
             const IntRect area = visiblePixels(bounds, reach);
             areas.push_back(area);
             if (!area.empty())
@@ -414,7 +413,7 @@ namespace ClaFi::PathArt
         IntRect drawnArea(const Bitmap& bitmap, const int top, const int bottom)
         {
             const auto isDrawn = [](const Color& pixel) {
-                return pixel.isOpaque();
+                return !pixel.isTransparent();
             };
             IntRect area = { bitmap.width(), bottom, 0, top };
             for (int y = top; y != bottom; ++y)

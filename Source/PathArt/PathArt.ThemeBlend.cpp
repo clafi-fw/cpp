@@ -48,9 +48,7 @@ namespace ClaFi::PathArt
         {
             Hsl gray{ color };
             gray.saturation = 0.0f;
-            Color result = gray.toColor();
-            result.alpha = color.alpha;
-            return result;
+            return gray.toColor().withAlpha(color.alpha);
         }
 
         [[nodiscard]] Color rainColorForSky(const SceneTheme& theme, const Color paleRain)

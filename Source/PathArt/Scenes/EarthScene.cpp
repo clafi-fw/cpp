@@ -397,7 +397,7 @@ namespace ClaFi::PathArt
             for (const FloatPoint point : outline)
                 sum += point;
             const float count = static_cast<float>(outline.size());
-            const FloatPoint middle = { sum.x / count, sum.y / count };
+            const FloatPoint middle = sum / count;
             const bool greenland = middle.y > 59.0f && middle.x > -60.0f && middle.x < -30.0f;
             return greenland || middle.y < -60.0f;
         }
@@ -467,27 +467,7 @@ namespace ClaFi::PathArt
         {
             std::vector<std::vector<float>> crossings(static_cast<std::size_t>(k_townGridRows));
             for (const std::span<const FloatPoint> outline : outlines)
-            {
-                for (std::size_t i = 0; i != outline.size(); ++i)
-                {
-                    const FloatPoint from = outline[i];
-                    const FloatPoint to = outline[(i + 1) % outline.size()];
-                    const float lower = std::min(from.y, to.y);
-                    const float upper = std::max(from.y, to.y);
-                    const int firstRow = std::max(0, static_cast<int>(
-                        std::floor((k_townGridNorth - upper) / k_townCellSize - 0.5f)) + 1);
-                    const int lastRow = std::min(k_townGridRows - 1, static_cast<int>(
-                        std::floor((k_townGridNorth - lower) / k_townCellSize - 0.5f)));
-                    for (int row = firstRow; row <= lastRow; ++row)
-                    {
-                        const float latitude = k_townGridNorth
-                            - (static_cast<float>(row) + 0.5f) * k_townCellSize;
-                        const float share = (latitude - from.y) / (to.y - from.y);
-                        crossings[static_cast<std::size_t>(row)].push_back(
-                            from.x + (to.x - from.x) * share);
-                    }
-                }
-            }
+                MapGrid::addCrossings(crossings, outline, k_townGridNorth, k_townCellSize);
             std::vector<std::uint8_t> land(
                 static_cast<std::size_t>(k_townGridColumns) * k_townGridRows, 0);
             for (int row = 0; row != k_townGridRows; ++row)
@@ -588,7 +568,7 @@ namespace ClaFi::PathArt
             const float across = std::cos(from.y * k_degree);
             const FloatPoint along = { (to.x - from.x) * across, to.y - from.y };
             const float inland = std::lerp(0.03f, 0.12f, pseudoRandom(seed, 82.0f))
-                / std::hypot(along.x, along.y);
+                / along.length();
             const float share = pseudoRandom(seed, 83.0f);
             return {
                 from.x + (to.x - from.x) * share - along.y * inland / across,
@@ -607,12 +587,6 @@ namespace ClaFi::PathArt
         [[nodiscard]] float viewBehindAt(const float altitude)
         {
             return std::lerp(k_viewBehind, k_leastViewBehind, altitude);
-        }
-
-        // The part of a count past its last whole number, taken in double to keep a long run exact.
-        [[nodiscard]] float fractionOf(const double count)
-        {
-            return static_cast<float>(count - std::floor(count));
         }
 
         // **Where the globe stands in a frame at an altitude**: at the lowest a cap shows, and at
@@ -1024,7 +998,7 @@ namespace ClaFi::PathArt
         {
             const std::array<GradientStop, 3> stops = nightStops();
             const auto shaded = [](const GradientStop& stop) {
-                const float nightShare = static_cast<float>(stop.color.alpha) / 255.0f;
+                const float nightShare = stop.color.opacity();
                 const Color moonlit = Color::between(stop.color, EarthSceneColors::Moonlight,
                     nightShare);
                 return Color::between(EarthSceneColors::Cloud, moonlit, nightShare);
@@ -1049,7 +1023,7 @@ namespace ClaFi::PathArt
             const auto moonlit = [](const GradientStop& stop) {
                 const Color moonlitColor = Color::between(stop.color,
                     EarthSceneColors::Moonlight, k_moonlitShareOfNight);
-                return moonlitColor.withOpacity(static_cast<float>(stop.color.alpha) / 255.0f);
+                return moonlitColor.withAlpha(stop.color.alpha);
             };
             std::vector<Color> shades;
             shades.reserve(k_nightShadeCount);
@@ -1057,7 +1031,7 @@ namespace ClaFi::PathArt
             {
                 const float position = static_cast<float>(i) / (k_nightShadeCount - 1);
                 const Color color = colorAlong(stops, position, moonlit);
-                const float alpha = static_cast<float>(color.alpha) / 255.0f;
+                const float alpha = color.opacity();
                 const auto times = [&](std::uint8_t channel) {
                     return static_cast<std::uint8_t>(std::lround(channel * alpha));
                 };
@@ -2972,13 +2946,8 @@ namespace ClaFi::PathArt
         void layGlow(const SurfaceGlow& glow, const PixelDisc& earth, const int top,
             const int left, Bitmap& band)
         {
-            const FloatRect box = {
-                glow.center.x - glow.spread.x,
-                glow.center.y - glow.spread.y,
-                glow.center.x + glow.spread.x,
-                glow.center.y + glow.spread.y
-            };
-            const __m256 whole = _mm256_set1_ps(static_cast<float>(glow.color.alpha) / 255.0f);
+            const FloatRect box = FloatRect::FromCenter(glow.center, glow.spread);
+            const __m256 whole = _mm256_set1_ps(glow.color.opacity());
             layWithin(box, glow.color, top, left, band, [&](__m256 pixelX, float pixelY) {
                 const __m256 across = _mm256_mul_ps(
                     _mm256_sub_ps(pixelX, _mm256_set1_ps(glow.center.x)),
@@ -3280,7 +3249,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] AtmospherePicture atmosphereOf(const PixelDisc& earth, const float unit,
             const FloatPoint sunAcross)
         {
-            const float sunReach = std::hypot(sunAcross.x, sunAcross.y);
+            const float sunReach = sunAcross.length();
             AtmospherePicture atmosphere = {
                 .earth = earth,
                 // The screen's y runs down.
@@ -3306,7 +3275,7 @@ namespace ClaFi::PathArt
                 const float strength = atmosphere.rings[ring].strength;
                 const auto ringStop = [&](int stop) {
                     const Color color = stops[static_cast<std::size_t>(stop)];
-                    const float opacity = static_cast<float>(color.alpha) / 255.0f * strength;
+                    const float opacity = color.opacity() * strength;
                     return color.withOpacity(std::min(1.0f, opacity));
                 };
                 for (int shade = 0; shade != k_airShadeCount; ++shade)
@@ -3514,7 +3483,7 @@ namespace ClaFi::PathArt
             .seed = 90.0f,
             .color = EarthSceneColors::Star,
             .twinklesPerCycle = k_lively,
-            .drift = { fractionOf(orbits * k_skyWidthsPerOrbit), 0.0f }
+            .drift = { fractionalPart(orbits * k_skyWidthsPerOrbit), 0.0f }
         });
         drawGlow(frame, { width, 0.0f }, 340.0f * unit,
             EarthSceneColors::SunGlare.withOpacity(0.16f * sunlit));
@@ -3536,7 +3505,7 @@ namespace ClaFi::PathArt
             .center = satellite,
             .size = size,
             .sunlit = sunlit,
-            .orbitTime = fractionOf(orbits),
+            .orbitTime = fractionalPart(orbits),
             .blinkTime = time.cycleTime * k_lively
         });
     }
@@ -3595,7 +3564,7 @@ namespace ClaFi::PathArt
             start.x - bounds.left - disc.center.x,
             start.y - bounds.top - disc.center.y
         };
-        return std::hypot(fromCenter.x, fromCenter.y) <= disc.radius;
+        return fromCenter.length() <= disc.radius;
     }
 
     // **A drag turns the globe the way the pointer goes, as a hand turns a ball**: the ground
@@ -3714,7 +3683,7 @@ namespace ClaFi::PathArt
         (view / ViewNodes::Altitude).set(m_view.altitude);
         (view / ViewNodes::Orbits).set(static_cast<float>(m_shownOrbits));
         (view / ViewNodes::EarthTurns).set(static_cast<float>(earthTurnsAt(m_shownTimeInOrbits)));
-        (view / ViewNodes::SunTurns).set(fractionOf(m_sunTurns));
+        (view / ViewNodes::SunTurns).set(fractionalPart(m_sunTurns));
         storeRotation(view.childSection(ViewNodes::OrbitTurn), m_view.orbitTurn);
         (view / ViewNodes::TrackAngle).set(m_view.trackAngle / k_degree);
         (view / ViewNodes::Hanging).set(m_view.hanging);
@@ -3944,7 +3913,7 @@ namespace ClaFi::PathArt
             .z = inView(earthAxes.z)
         };
         const ViewAngles angles = ViewAngles::Of(fromEarth);
-        const float sunAround = k_sunAround + k_2Pi * fractionOf(sunTurns);
+        const float sunAround = k_sunAround + k_2Pi * fractionalPart(sunTurns);
         const Direction sun = inView({
             std::cos(k_sunNorth) * std::sin(sunAround),
             std::sin(k_sunNorth),
@@ -3970,7 +3939,7 @@ namespace ClaFi::PathArt
     EarthScene::Rotation EarthScene::Globe::orbitAxesAt(const double orbits,
         const float altitude, const float trackAngle)
     {
-        const float around = k_2Pi * fractionOf(orbits) + k_orbitStart;
+        const float around = k_2Pi * fractionalPart(orbits) + k_orbitStart;
         const float aroundCosine = std::cos(around);
         const float aroundSine = std::sin(around);
         const float behind = viewBehindAt(altitude);
@@ -3988,7 +3957,7 @@ namespace ClaFi::PathArt
 
     EarthScene::Rotation EarthScene::Globe::earthAxesAt(const double earthTurns)
     {
-        const float earthTurn = k_2Pi * fractionOf(earthTurns) + k_earthTurnAtStart;
+        const float earthTurn = k_2Pi * fractionalPart(earthTurns) + k_earthTurnAtStart;
         const float turnCosine = std::cos(earthTurn);
         const float turnSine = std::sin(earthTurn);
         return {
@@ -4559,12 +4528,7 @@ namespace ClaFi::PathArt
     void EarthScene::addSea(GlobePicture& picture, const Globe& globe) const
     {
         const Matrix3x2& toPixels = picture.toPixels;
-        const FloatRect sphere = toPixels.mapRect({
-            globe.center.x - globe.radius,
-            globe.center.y - globe.radius,
-            globe.center.x + globe.radius,
-            globe.center.y + globe.radius
-        });
+        const FloatRect sphere = toPixels.mapRect(FloatRect::FromCenter(globe.center, globe.radius));
         const IntRect inView = FloatRect::intersection(picture.inCanvas, sphere).roundedOut();
         if (inView.empty())
             return;
@@ -4686,12 +4650,7 @@ namespace ClaFi::PathArt
     void EarthScene::addNight(GlobePicture& picture, const Globe& globe) const
     {
         const Matrix3x2& toPixels = picture.toPixels;
-        const FloatRect sphere = toPixels.mapRect({
-            globe.center.x - globe.radius,
-            globe.center.y - globe.radius,
-            globe.center.x + globe.radius,
-            globe.center.y + globe.radius
-        });
+        const FloatRect sphere = toPixels.mapRect(FloatRect::FromCenter(globe.center, globe.radius));
         const IntRect inView = FloatRect::intersection(picture.inCanvas, sphere).roundedOut();
         if (inView.empty())
             return;
@@ -4746,13 +4705,13 @@ namespace ClaFi::PathArt
         const Matrix3x2& toPixels = picture.toPixels;
         const FloatPoint pixelScale = { toPixels.a, toPixels.d };
         const IntRect inView = picture.inCanvas.roundedOut();
-        const float cloudOpacity = static_cast<float>(EarthSceneColors::Cloud.alpha) / 255.0f;
+        const float cloudOpacity = EarthSceneColors::Cloud.opacity();
         float outerRadius = 0.0f;
         for (std::size_t i = 0; i != k_cloudLayers.size(); ++i)
         {
             const CloudLayer& layer = k_cloudLayers[i];
             const float radius = globe.radius * (1.0f + layer.height);
-            const float drift = k_2Pi * fractionOf(sceneSeconds * layer.driftPerSecond / 360.0);
+            const float drift = k_2Pi * fractionalPart(sceneSeconds * layer.driftPerSecond / 360.0);
             // The layer's axis leans off the Earth's by a turn fixed to the Earth.
             const ViewAngles angles = ViewAngles::Of(globe.fromEarth
                 .after(Rotation::About({ 1.0f, 0.0f, 0.0f }, layer.axisTilt * k_degree))
@@ -4974,7 +4933,7 @@ namespace ClaFi::PathArt
             (point.x - disc.center.x) / disc.radius,
             (disc.center.y - point.y) / disc.radius
         };
-        const float reach = std::hypot(onDisc.x, onDisc.y);
+        const float reach = onDisc.length();
         if (reach > k_rimReach)
             onDisc = onDisc * (k_rimReach / reach);
         return {

@@ -252,7 +252,7 @@ namespace ClaFi::PathArt
                 const auto drawLeg = [&](const float hipX, const FloatPoint ankle) {
                     constexpr float k_legLength{ 5.4f };
                     const FloatPoint towardHip = FloatPoint{ hipX, -6.4f } - ankle;
-                    const FloatPoint hip = ankle + towardHip * (k_legLength / std::hypot(towardHip.x, towardHip.y));
+                    const FloatPoint hip = ankle + towardHip * (k_legLength / towardHip.length());
                     drawSegment(frame, hip, ankle, wool, 1.9f);
                     drawSegment(frame, ankle, ankle + FloatPoint{ 1.3f * bodyFacing, 0.1f }, wool, 1.8f);
                 };
@@ -394,7 +394,7 @@ namespace ClaFi::PathArt
 
         void drawBeam(const SceneFrame& tower, const FloatPoint direction, const float glowRadius)
         {
-            const float length = std::hypot(direction.x, direction.y);
+            const float length = direction.length();
             const SceneFrame beam = tower.within(Matrix3x2::Translation(k_lamp)
                 * Matrix3x2::Rotation(std::atan2(direction.y, direction.x)));
             const float radius = length * 0.51f;
@@ -673,7 +673,7 @@ namespace ClaFi::PathArt
             const float cycleTime)
         {
             const FloatPoint delta = to - from;
-            const float length = std::hypot(delta.x, delta.y);
+            const float length = delta.length();
             const FloatPoint tangent = delta * (1.0f / length);
             const FloatPoint seaward = { -tangent.y, tangent.x };
             float covered = 0;

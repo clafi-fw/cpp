@@ -62,6 +62,9 @@ namespace ClaFi::StdActions
     // writing anything. An application that wants a key back clears that action's shortcut.
     export void registerAll();
 
+    export void invalidateFind();
+    export void invalidateHistory();
+
     export struct HistoryTarget
     {
         Control* subject{};

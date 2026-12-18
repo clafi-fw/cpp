@@ -2,7 +2,6 @@ module Themes_App.ApplyToControl;
 
 import Themes_App.RuleText;
 
-import ClaFi.Documents.Utils;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.RadioButton;
@@ -19,6 +18,7 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace Themes_App
@@ -223,7 +223,7 @@ namespace Themes_App
         const PaintChannel channel)
         :
         RadioButton{ params,
-            Text{ Documents::capitalized(channelLabel(channel)) }
+            Text{ ClaFi::capitalized(channelLabel(channel)) }
         },
         m_popup{ popup },
         m_channel{ channel }
@@ -251,7 +251,7 @@ namespace Themes_App
         const RuleInput input)
         :
         CheckBox{ params,
-            Text{ Documents::capitalized(inputLabel(input)) }
+            Text{ ClaFi::capitalized(inputLabel(input)) }
         },
         m_popup{ popup },
         m_clause{ clause },

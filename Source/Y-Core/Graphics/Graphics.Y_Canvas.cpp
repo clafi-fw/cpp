@@ -13,7 +13,7 @@ namespace ClaFi::Graphics
     {
         CornerRadii result = parts.radii;
         
-        const float cap = std::min(parts.bounds.width(), parts.bounds.height()) / 2.0f;
+        const float cap = parts.bounds.shortSide() / 2.0f;
         result.topLeft = std::clamp(result.topLeft, 0.0f, cap);
         result.topRight = std::clamp(result.topRight, 0.0f, cap);
         result.bottomRight = std::clamp(result.bottomRight, 0.0f, cap);

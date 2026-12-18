@@ -208,34 +208,19 @@ namespace ClaFi::StdActions
 
     void registerAll()
     {
-        // The application's scope is one object for the whole process and outlives any single
-        // WindowApplicationBase, so a second application starting would otherwise register the same
-        // set behind the first one. One registration is all there is.
-        static bool registered = false;
-        if (registered)
-            return;
-        registered = true;
+        static AppActions::Group group;
+        group.registerOnce({ cut, copy, paste, del, selectAll, clear, undo, redo, save, saveAs,
+            rename, reindent, toggleComment, find, findNext, findPrevious });
+    }
 
-        AppActions& actions = AppActions::get();
-        actions.add(cut);
-        actions.add(copy);
-        actions.add(paste);
-        actions.add(del);
-        actions.add(selectAll);
-        // Carries no shortcut, so nothing in the scope can ever match it. Added anyway, so the
-        // scope holds the standard set whole and an application that gives it a key needs to do
-        // no more than that.
-        actions.add(clear);
-        actions.add(undo);
-        actions.add(redo);
-        actions.add(save);
-        actions.add(saveAs);
-        actions.add(rename);
-        actions.add(reindent);
-        actions.add(toggleComment);
-        actions.add(find);
-        actions.add(findNext);
-        actions.add(findPrevious);
+    void invalidateFind()
+    {
+        Action::invalidateAll({ findNext, findPrevious });
+    }
+
+    void invalidateHistory()
+    {
+        Action::invalidateAll({ undo, redo });
     }
 
 }

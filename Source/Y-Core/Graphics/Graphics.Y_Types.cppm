@@ -266,11 +266,16 @@ namespace ClaFi::Graphics
         [[nodiscard]] static Matrix3x2 FromExtent(FloatPoint origin, FloatSize dimensions,
             const FloatRect& destination);
         static constexpr Matrix3x2 Scale(float sx, float sy) { return { sx, 0.0f, 0.0f, sy, 0.0f, 0.0f }; }
+        [[nodiscard]] static constexpr Matrix3x2 Scale(FloatPoint factors) { return Scale(factors.x, factors.y); }
         static Matrix3x2 Rotation(float rad) {
             float s = std::sin(rad), c = std::cos(rad);
             return { c, s, -s, c, 0.0f, 0.0f };
         }
         static Matrix3x2 RotationDeg(float deg) { return Rotation(radiansOf(deg)); }
+
+        [[nodiscard]] constexpr float determinant() const { return a * d - b * c; }
+        [[nodiscard]] Matrix3x2 inverseAxes() const;
+        [[nodiscard]] Matrix3x2 inverse() const;
 
         constexpr Matrix3x2 operator*(const Matrix3x2& o) const {
             return {
@@ -440,6 +445,7 @@ namespace ClaFi::Graphics
         // One cut per corner. A zero leaves the corner square. Counts must match.
         void addRoundedPolygon(std::span<const FloatPoint> points, std::span<const float> radii);
 
+        void addRect(const FloatRect&);
         // Appends an open arc in radians, clockwise for increasing angles, up to one turn.
         void addCircularArc(FloatPoint center, float radius, float startAngle, float endAngle);
         void addEllipse(FloatPoint center, float radiusX, float radiusY);

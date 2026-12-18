@@ -63,9 +63,9 @@ namespace ClaFi::PathArt
             const Color color = Color::between(dust.color1, dust.color2, pseudoRandom(i, dust.seed + 9.0f));
             // The streak lies along the way the mote moves, longer the faster it goes.
             const FloatPoint velocity = particle.velocity;
-            const float speed = std::max(0.001f, std::hypot(velocity.x, velocity.y));
+            const float speed = std::max(0.001f, velocity.length());
             const float length = 2.5f * frame.unit * std::clamp(speed / drift, 0.4f, 2.0f);
-            const FloatPoint tip = particle.center + FloatPoint{ velocity.x / speed * length, velocity.y / speed * length };
+            const FloatPoint tip = particle.center + velocity / speed * length;
             drawSegment(frame, particle.center, tip, SolidColor{ color.faded(dust.opacity) }, frame.unit);
         }
     }

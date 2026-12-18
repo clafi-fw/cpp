@@ -2,12 +2,77 @@ export module SeeDocs_App.Reading;
 
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 // **What every reader of a tree shares**, whatever the language: which branch of a conditional it
 // reads, and the words a comment gives the declaration it stands by.
 namespace SeeDocs_App
 {
+    export enum class LineKind { Blank, CommentOnly, Code };
+
+    export [[nodiscard]] std::size_t continuationCount(std::span<const std::wstring> lines,
+        std::span<const LineKind> kinds, std::size_t line, std::size_t start);
+
+    export template<typename Token>
+    [[nodiscard]] std::wstring declarationSlice(const std::vector<std::wstring>& lines,
+        const std::vector<Token>& tokens, const std::vector<std::size_t>& firstTokens,
+        const Token& from, const Token& to, const SourceLanguage language, const bool cutDirectives)
+    {
+        using TokenType = decltype(from.type);
+        const bool pascal = language == SourceLanguage::Pascal;
+        std::wstring result;
+        for (std::size_t line = from.line; line <= to.line; ++line)
+        {
+            const std::wstring_view whole = lines[line];
+            std::size_t at = line == from.line ? from.start : 0;
+            const std::size_t end = line == to.line ? to.end() : whole.size();
+            std::wstring piece;
+            for (std::size_t i = firstTokens[line]; i != tokens.size(); ++i)
+            {
+                const Token& token = tokens[i];
+                if (token.line != line || token.start >= end)
+                    break;
+                const bool cut = token.type == TokenType::Comment
+                    || (cutDirectives && token.type == TokenType::Directive);
+                if (!cut || token.end() <= at)
+                    continue;
+                piece += whole.substr(at, std::max(token.start, at) - at);
+                if (pascal)
+                    piece += L' ';
+                at = std::min(token.end(), end);
+            }
+            piece += whole.substr(at, end - at);
+            if (!result.empty())
+                result += L' ';
+            result += pascal ? std::wstring_view{ piece } : trimmed(piece);
+        }
+        return pascal ? ClaFi::foldWhitespace(result) : ClaFi::foldWhitespace(result, L" \t");
+    }
+
+    export template<typename ReadLine>
+    [[nodiscard]] std::wstring writtenDeclaration(ReadLine readLine, const std::size_t firstLine,
+        const std::size_t lastLine, const std::size_t start, const std::size_t end)
+    {
+        const std::size_t indent = ClaFi::leadingBlanks(readLine(firstLine));
+        std::wstring result;
+        for (std::size_t line = firstLine; line <= lastLine; ++line)
+        {
+            std::wstring_view piece = readLine(line);
+            if (line == lastLine)
+                piece = piece.substr(0, end);
+            if (line == firstLine)
+                piece.remove_prefix(start);
+            else
+            {
+                piece.remove_prefix(ClaFi::leadingBlanks(piece.substr(0, indent)));
+                result += L'\n';
+            }
+            result += ClaFi::rightTrimmedView(piece, L" \t");
+        }
+        return result;
+    }
+
     // **The first branch of a conditional is read**, and one whose condition is a plain 0 gives way
     // to the next; the branches after the one read are left out. A library declares the same
     // things in every branch as a rule, and reading one keeps the brackets the branches open

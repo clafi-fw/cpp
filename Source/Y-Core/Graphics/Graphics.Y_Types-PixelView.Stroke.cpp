@@ -30,7 +30,7 @@ namespace ClaFi::Graphics
         const __m256 segmentX = _mm256_set1_ps(delta.x);
         const __m256 segmentY = _mm256_set1_ps(delta.y);
         const __m256 vRadius = _mm256_set1_ps(radius);
-        const __m256 opacity = _mm256_set1_ps(color.alpha / 255.0f);
+        const __m256 opacity = _mm256_set1_ps(color.opacity());
         const __m256i ink = _mm256_set1_epi32(color.fullyOpaque().asUint());
         Color* const firstRow = scanLineAbs(static_cast<float>(pixels.left), static_cast<float>(pixels.top));
         for (int y = pixels.top; y < pixels.bottom; ++y)

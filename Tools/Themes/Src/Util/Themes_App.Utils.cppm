@@ -116,7 +116,7 @@ namespace Themes_App
 
     void writeColorCell(Text& tt, Color color, bool extendedMode)
     {
-        if (color.isOpaque())
+        if (!color.isTransparent())
         {
             writeColorSpot(tt, color);
             if (extendedMode)

@@ -54,7 +54,7 @@ namespace ClaFi::Icons::SlidersIcon
         const FloatRect& iconRect = event.iconRect();
         // Nothing here reaches the edge of the square, so the shape takes the whole of it and the
         // stroke needs no room given back; every share below is of that square.
-        const float size = std::min(iconRect.width(), iconRect.height());
+        const float size = iconRect.shortSide();
         const FloatRect box = iconRect.centerRect(size);
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         Canvas& canvas = event.canvas();

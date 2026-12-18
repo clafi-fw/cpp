@@ -46,7 +46,7 @@ namespace ClaFi::Icons::GearIcon
     {
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         // The stroke is centered on the path, so half of it stands outside the tips.
-        const float size = std::min(event.iconWidth(), event.iconHeight()) - strokeWidth;
+        const float size = event.iconRect().shortSide() - strokeWidth;
         const float halfSize = size * 0.5f;
         const FloatPoint center = event.iconCenter();
         Canvas& canvas = event.canvas();

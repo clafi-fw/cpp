@@ -2213,7 +2213,7 @@ namespace ClaFi
         const ColorByte alpha = static_cast<ColorByte>(std::lround(shadow.opacity * 255.0f));
         return {
             .shadow = {
-                .color = Color{ rgb.red, rgb.green, rgb.blue, alpha },
+                .color = rgb.withAlpha(alpha),
                 .blur = scaler.scaleF(shadow.blur),
                 .offset = scaler.scaleF(shadow.offset),
                 .spread = scaler.scaleF(shadow.spread)
@@ -2424,7 +2424,7 @@ namespace ClaFi
         if (m_frame.border <= 0)
             return;
         const Color color = bakedColors().windowStroke(m_content.style(), windowFocusedFactor());
-        if (!color.isOpaque())
+        if (color.isTransparent())
             return;
         const float width = static_cast<float>(m_frame.border);
         // Concentric with the root's corners.
@@ -2574,8 +2574,8 @@ namespace ClaFi
     void FormBase::reAlign(bool initPlacementMode)
     {
         m_aligned = true;
+        m_layoutInProgress = true;
         {
-            const ScopedPushPop<bool> layoutInProgress{ m_layoutInProgress, true };
             m_layoutPass.revalidate();
             // The root measures a new window without bounds and aligns it at the size it requested.
             const ScopedPushPop<bool> measuringPlacement{ m_measuringPlacement, initPlacementMode };
@@ -2594,6 +2594,8 @@ namespace ClaFi
             }
             m_aligned = true;
         }
+        // The first pass also ends the suppression of control repaints during construction.
+        m_layoutInProgress = false;
         stateSizeRange();
         contentMoved(m_content);
         if (m_topLayer)

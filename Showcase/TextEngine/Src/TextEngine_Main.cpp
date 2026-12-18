@@ -294,8 +294,7 @@ namespace TextEngine_App
         else
             m_box->setResult(std::nullopt, 0);
         // A presenter keeps the answer it was last given until it is asked again.
-        StdActions::findNext.invalidateState();
-        StdActions::findPrevious.invalidateState();
+        StdActions::invalidateFind();
     }
 
     ApplicationProperties textEngineAppParams()

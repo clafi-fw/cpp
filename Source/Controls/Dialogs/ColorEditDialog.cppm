@@ -113,10 +113,8 @@ namespace ClaFi::Controls
     };
 
 
-    using ColorEditForm = Form<PanelBase>;
-
     // Edits a color and its opacity. See Controls
-    export class ColorEditDialog : public ColorEditForm
+    export class ColorEditDialog : public MenuDialog
     {
         friend ColorEditor;
     public:

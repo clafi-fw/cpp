@@ -417,8 +417,7 @@ namespace ClaFi::Controls
         // held to is not even a viewport it ever showed: a form handed a scale is laid out once
         // inside the window it still has, and the body squeezed by that pass is what the writer
         // records. bodySlotSettled asks the same question, and both sides have to.
-        const FormBase* hostForm = getForm();
-        if (hostForm && hostForm->isMeasuringPlacement())
+        if (isFormMeasuringPlacement())
             return;
 
         // Before the box has been laid out once there is no viewport to state, and the body
@@ -459,8 +458,7 @@ namespace ClaFi::Controls
         // **Not while the form is asking for a window.** That pass lays the box out at the
         // content's own size and not into a window, so its slot is no viewport - see
         // FormBase::isMeasuringPlacement.
-        const FormBase* hostForm = getForm();
-        if (hostForm && hostForm->isMeasuringPlacement())
+        if (isFormMeasuringPlacement())
             return;
         const float previous = m_viewportWidthInDesign;
         m_viewportWidthInDesign = event.unScale(bodyRect().width());
@@ -919,8 +917,7 @@ namespace ClaFi::Controls
             return;
         // **Not while the form is asking for a window.** That pass lays the box out at the
         // content's own size, so its slot is no viewport - see FormBase::isMeasuringPlacement.
-        const FormBase* hostForm = getForm();
-        if (hostForm && hostForm->isMeasuringPlacement())
+        if (isFormMeasuringPlacement())
             return;
         const Control* content = body();
         const bool overran = content

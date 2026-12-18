@@ -39,24 +39,6 @@ namespace Themes_App
             ColorRuleOp::Set
         };
 
-        // The character an operation is marked with, an offset's taking the sign of its value.
-        [[nodiscard]] std::wstring_view operationGlyph(const ColorRuleOp operation,
-            const float value)
-        {
-            switch (operation)
-            {
-                case ColorRuleOp::Offset:
-                    return value < 0.0f ? L"\u2212" : L"+";
-                case ColorRuleOp::Scale:
-                    return L"\u00D7";
-                case ColorRuleOp::Set:
-                    return L"=";
-                case ColorRuleOp::NoChange:
-                    break;
-            }
-            return {};
-        }
-
         // A value as it would be typed over the face: its mark and its number.
         [[nodiscard]] std::wstring typedValue(const ColorRuleValue& rule)
         {
@@ -84,7 +66,7 @@ namespace Themes_App
             event.canvas().fillRoundedRectangle(blob, radius, radius, spot);
 
             Text glyph{};
-            writeBlobGlyph(glyph, operationGlyph(operation, 0.0f));
+            writeBlobGlyph(glyph, operationMark(operation, 0.0f));
             Control::textEngine().drawText(
                 event.controlContext(),
                 blob,

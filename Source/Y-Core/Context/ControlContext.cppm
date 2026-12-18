@@ -65,13 +65,11 @@ namespace ClaFi
 
         [[nodiscard]] static Color disabledRgb(Color color, const Hsl& surface, const float amount)
         {
-            if (amount)
-            {
-                const auto alpha = color.alpha;
-                color.blend(surface.toColor(), amount);
-                color.alpha = alpha;
-            }
-            return color;
+            if (!amount)
+                return color;
+            const ColorByte alpha = color.alpha;
+            color.blend(surface.toColor(), amount);
+            return color.withAlpha(alpha);
         }
         //
         Lightness lightness{ k_darkLightness };

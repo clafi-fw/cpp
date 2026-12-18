@@ -72,15 +72,6 @@ namespace ClaFi::PathArt
 
     // MillScene's pseudo random numbers, 0 to 1: one index and shift always give one number.
     export [[nodiscard]] float pseudoRandom(int index, float shift = 0.0f);
-    // The part of `value` past its whole number, 0 to 1 for negative values too.
-    export [[nodiscard]] float fractionalPart(float value);
-    // 0 below edge0, 1 above edge1 and an S-curve between; edge1 below edge0 runs the other way.
-    export [[nodiscard]] constexpr float smoothStep(const float edge0, const float edge1,
-        const float value)
-    {
-        const float share = std::clamp((value - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-        return share * share * (3.0f - 2.0f * share);
-    }
     // Overshoots the end and settles back. The input is clamped to [0, 1].
     export [[nodiscard]] float easeOutBack(float share);
     // A bell, 1 at `center`, falling to a third at `width` either side.
@@ -99,6 +90,9 @@ namespace ClaFi::PathArt
     {
         return Color::between(timber, Color{ 0, 0, 0, timber.alpha }, 0.35f);
     }
+
+    export [[nodiscard]] PixelPath stoneOutline();
+    export [[nodiscard]] PixelPath stoneCrack();
 
     // MillScene's four-point star appended to the path, its points `radius` from the center.
     export void addSparkle(PixelPath&, FloatPoint center, float radius);

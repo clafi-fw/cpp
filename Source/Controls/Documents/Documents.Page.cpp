@@ -209,8 +209,7 @@ namespace ClaFi::Documents
     void DocumentPage::setEditHistory(IEditHistory& history)
     {
         m_editHistory = &history;
-        StdActions::undo.invalidateState();
-        StdActions::redo.invalidateState();
+        StdActions::invalidateHistory();
     }
 
     void DocumentPage::showProperties()

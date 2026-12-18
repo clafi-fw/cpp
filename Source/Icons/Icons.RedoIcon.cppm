@@ -16,7 +16,7 @@ namespace ClaFi::Icons::RedoIcon
     {
         const FloatRect& iconRect = event.iconRect();
 
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 

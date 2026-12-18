@@ -1233,7 +1233,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return nullptr;
         }
 
-        const float opacity = static_cast<float>(shadow.color.alpha) / 255.0f;
+        const float opacity = shadow.color.opacity();
         std::vector<GradientStop> stops;
         stops.reserve(k_steps + 2);
         if (from > 0.0f)
@@ -1456,7 +1456,7 @@ namespace ClaFi::PlatformImplementation::Windows
             {
                 ComPtr<ID2D1SolidColorBrush> solidBrush;
                 HRESULT hr = m_renderTarget->CreateSolidColorBrush(
-                    D2D1::ColorF(arg.color.asUint() & 0xFFFFFF, static_cast<FLOAT>(arg.color.alpha) / 255.0f),
+                    D2D1::ColorF(arg.color.asUint() & 0xFFFFFF, arg.color.opacity()),
                     solidBrush.GetAddressOf()
                 );
                 if (SUCCEEDED(hr) && solidBrush)
@@ -1542,7 +1542,7 @@ namespace ClaFi::PlatformImplementation::Windows
         d2dStops.reserve(stops.size());
         for (const auto& stop : stops)
         {
-            d2dStops.push_back({ stop.position, D2D1::ColorF(stop.color.asUint() & 0xFFFFFF, static_cast<FLOAT>(stop.color.alpha) / 255.0f) });
+            d2dStops.push_back({ stop.position, D2D1::ColorF(stop.color.asUint() & 0xFFFFFF, stop.color.opacity()) });
         }
 
         ComPtr<ID2D1GradientStopCollection> collection;

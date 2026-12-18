@@ -181,10 +181,7 @@ namespace Themes_App
                 Text{ L"Paste the Theme compatibility list from Information." }
             );
             m_list.onSelectionChange([](SelectionChangeEvent&) {
-                StdActions::cut.invalidateState();
-                StdActions::copy.invalidateState();
-                StdActions::rename.invalidateState();
-                StdActions::del.invalidateState();
+                Action::invalidateAll({ StdActions::cut, StdActions::copy, StdActions::rename, StdActions::del });
             });
             m_list.parentAs<ScrollBox>().onContextPopup([this](ContextPopupEvent& event) {
                 showMenu(event);

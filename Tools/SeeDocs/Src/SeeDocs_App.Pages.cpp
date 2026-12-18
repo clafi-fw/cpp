@@ -14,6 +14,13 @@ import ClaFi.StdLib;
 
 namespace SeeDocs_App
 {
+    [[nodiscard]] const ClaFi::Syntax::Language& lexerOf(const SourceLanguage language)
+    {
+        if (language == SourceLanguage::Pascal)
+            return ClaFi::Syntax::Languages::Pascal;
+        return ClaFi::Syntax::Languages::Cpp;
+    }
+
     namespace
     {
         namespace Syntax = ::ClaFi::Syntax;
@@ -1760,17 +1767,13 @@ namespace SeeDocs_App
         [[nodiscard]] std::wstring getterName(const std::wstring& property)
         {
             std::wstring name = property;
-            if (!name.empty())
-                name.front() = static_cast<wchar_t>(std::towlower(name.front()));
+            ClaFi::lowercaseFirst(name);
             return name;
         }
 
         [[nodiscard]] std::wstring setterName(const std::wstring& property)
         {
-            std::wstring name = property;
-            if (!name.empty())
-                name.front() = static_cast<wchar_t>(std::towupper(name.front()));
-            return std::wstring{ k_setterPrefix } + name;
+            return std::wstring{ k_setterPrefix } + ClaFi::capitalized(property);
         }
 
         // Whether a function reads or writes a property of its type, which the property's row says.
@@ -3058,14 +3061,6 @@ namespace SeeDocs_App
 
         // The pages of a module's functions and constants
 
-        // The lexer a declaration of the language is read with.
-        [[nodiscard]] const Syntax::Language& lexerOf(const SourceLanguage language)
-        {
-            if (language == SourceLanguage::Pascal)
-                return Syntax::Languages::Pascal;
-            return Syntax::Languages::Cpp;
-        }
-
         // A declaration as written, as code: the names it spells linked as a signature's are, the
         // words of its comments and its literals left as they stand.
         [[nodiscard]] Runs declarationRuns(const Surface& surface, const std::wstring_view written,
@@ -3189,8 +3184,6 @@ namespace SeeDocs_App
 
         // A type as a tooltip over a link to it shows it
 
-        using Lines = std::vector<std::wstring>;
-
         // Whether a field is data an instance holds and a reader of its type reaches.
         [[nodiscard]] bool showsInPreview(const Field& field)
         {
@@ -3202,14 +3195,7 @@ namespace SeeDocs_App
         // The lines as one run of code, a line end between two.
         [[nodiscard]] Runs codeOf(const Lines& lines)
         {
-            std::wstring text;
-            for (std::size_t i = 0; i != lines.size(); ++i)
-            {
-                if (i != 0)
-                    text += L'\n';
-                text += lines[i];
-            }
-            return { code(std::move(text)) };
+            return { code(joinedLines(lines)) };
         }
 
         // A field the way its struct declares it, the initializer kept as spelled.

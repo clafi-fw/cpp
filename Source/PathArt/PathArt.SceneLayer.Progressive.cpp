@@ -178,11 +178,7 @@ namespace ClaFi::PathArt
                 for (const IntRect& rect : rectangles)
                 {
                     const FloatRect box = rect.toFloat();
-                    mask.moveTo(box.topLeft());
-                    mask.lineTo(box.topRight());
-                    mask.lineTo(box.bottomRight());
-                    mask.lineTo(box.bottomLeft());
-                    mask.close();
+                    mask.addRect(box);
                 }
             }
             m_backend.resetTransform();
@@ -203,18 +199,17 @@ namespace ClaFi::PathArt
     // The inverse of the camera maps all four pane corners into the layer, including camera roll.
     FloatRect visibleLayerBounds(const Matrix3x2& layerToCanvas, const FloatRect& pane)
     {
-        const float determinant = layerToCanvas.a * layerToCanvas.d - layerToCanvas.b * layerToCanvas.c;
+        const float determinant = layerToCanvas.determinant();
         if (determinant == 0 || pane.empty())
         {
             return {};
         }
-        const Matrix3x2 inverse{ layerToCanvas.d / determinant, -layerToCanvas.b / determinant,
-            -layerToCanvas.c / determinant, layerToCanvas.a / determinant };
+        const Matrix3x2 inverse = layerToCanvas.inverseAxes();
         const FloatPoint center = inverse.transformVector(pane.center() - FloatPoint{ layerToCanvas.e, layerToCanvas.f });
         const FloatPoint half = pane.dimensions() * .5f;
         const float x = std::abs(inverse.a) * half.x + std::abs(inverse.c) * half.y;
         const float y = std::abs(inverse.b) * half.x + std::abs(inverse.d) * half.y;
-        return { center.x - x, center.y - y, center.x + x, center.y + y };
+        return FloatRect::FromCenter(center, { x, y });
     }
 
     ProgressiveSceneLayer::ProgressiveSceneLayer(const SceneLayer::Drawing drawing, const float resolution)

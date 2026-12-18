@@ -18,7 +18,7 @@ namespace ClaFi::Icons::DeleteIcon
     {
         const FloatRect& iconRect = event.iconRect();
 
-        float size = std::min(iconRect.width(), iconRect.height());
+        float size = iconRect.shortSide();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 
@@ -55,7 +55,7 @@ namespace ClaFi::Icons::DeleteIcon
     {
         const FloatRect& iconRect = event.iconRect();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-        const float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
+        const float size = iconRect.shortSide() - strokeWidth;
         const Matrix3x2 transform = Matrix3x2::Translation(
             iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
         Canvas& canvas = event.canvas();
@@ -86,7 +86,7 @@ namespace ClaFi::Icons::DeleteIcon
 
         const FloatRect& iconRect = event.iconRect();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-        const float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
+        const float size = iconRect.shortSide() - strokeWidth;
         const Matrix3x2 transform = Matrix3x2::Translation(
             iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
         PixelPath path;

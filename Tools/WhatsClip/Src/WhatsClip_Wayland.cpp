@@ -16,7 +16,6 @@ import ClaFi.Tools.WhatsClip.Page;
 import ClaFi.App.WindowApplication;
 import ClaFi.Platform.Wayland;
 
-import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
 
@@ -44,7 +43,6 @@ int main()
     };
 
     const std::unique_ptr<Form<Tools::WhatsClip::MainForm>> form =
-        app.createDialog<Tools::WhatsClip::MainForm>(std::move(picks));
-    form->setConfigName(AppContext::k_mainFormName);
+        app.createMainForm<Tools::WhatsClip::MainForm>(std::move(picks));
     return form->execute();
 }

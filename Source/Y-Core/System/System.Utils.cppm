@@ -17,6 +17,18 @@ namespace ClaFi
     export constexpr std::size_t k_maxSize = std::numeric_limits<std::size_t>::max();
     export constexpr float k_2Pi = std::numbers::pi_v<float> * 2.0f;
 
+    export template<std::floating_point T>
+    [[nodiscard]] constexpr float fractionalPart(const T value)
+    {
+        return static_cast<float>(value - std::floor(value));
+    }
+
+    export [[nodiscard]] constexpr float smoothStep(const float edge0, const float edge1, const float value)
+    {
+        const float share = std::clamp((value - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+        return share * share * (3.0f - 2.0f * share);
+    }
+
     export [[noreturn]] void noReach() { std::terminate(); }
     export [[noreturn]] void noReach(const std::string& errorMessage) { throw std::logic_error{ errorMessage }; }
 
@@ -353,6 +365,17 @@ namespace ClaFi
 
     export bool tryStrToFloat(std::wstring_view str, float& result);
     export std::wstring floatToStr(float val);
+    export [[nodiscard]] constexpr bool isHorizontalBlank(wchar_t value)
+    {
+        return value == L' ' || value == L'\t';
+    }
+    export [[nodiscard]] std::size_t leadingBlanks(std::wstring_view line);
+    export [[nodiscard]] bool hasForbiddenFilenameCharacter(std::wstring_view name);
+    export [[nodiscard]] bool hasControlCharacter(std::wstring_view text);
+    export void uppercaseFirst(std::wstring& text);
+    export void lowercaseFirst(std::wstring& text);
+    export [[nodiscard]] std::wstring capitalized(std::wstring_view words);
+
     export void trimLeft(std::wstring& s);
     export void trimLeft(std::wstring_view& s);
     export void trimRight(std::wstring& s);
@@ -361,6 +384,7 @@ namespace ClaFi
     export void trim(std::wstring_view& s);
 
     export [[nodiscard]] std::wstring_view trimmedView(std::wstring_view text, std::wstring_view blanks);
+    export [[nodiscard]] std::wstring_view leftTrimmedView(std::wstring_view text, std::wstring_view blanks);
     export [[nodiscard]] std::wstring_view rightTrimmedView(std::wstring_view text, std::wstring_view blanks);
     // Trim the ends and replace each run of the given characters with one space.
     export [[nodiscard]] std::wstring foldWhitespace(std::wstring_view text,

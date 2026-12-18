@@ -14,8 +14,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_categoryName = L"New category";
         constexpr std::wstring_view k_contentName = L"New page";
         constexpr std::wstring_view k_apisName = L"All the APIs";
-        // What no Windows file name holds, the slash that parts a url's names among it.
-        constexpr std::wstring_view k_unsafeCharacters = L"/\\:*?\"<>|";
         constexpr std::wstring_view k_unsafeRefusal =
             L"A name cannot hold any of / \\ : * ? \" < > |.";
 
@@ -29,16 +27,6 @@ namespace SeeDocs_App
             L"lpt5", L"lpt6", L"lpt7", L"lpt8", L"lpt9",
             L"lpt\u00B9", L"lpt\u00B2", L"lpt\u00B3"
         };
-
-        [[nodiscard]] bool holdsControlCharacter(const std::wstring_view name)
-        {
-            for (const wchar_t character : name)
-            {
-                if (character < L' ')
-                    return true;
-            }
-            return false;
-        }
 
         [[nodiscard]] std::wstring folded(const std::wstring_view name)
         {
@@ -194,9 +182,9 @@ namespace SeeDocs_App
     {
         if (name.empty())
             return L"The name is empty.";
-        if (name.find_first_of(k_unsafeCharacters) != std::wstring_view::npos)
+        if (ClaFi::hasForbiddenFilenameCharacter(name))
             return std::wstring{ k_unsafeRefusal };
-        if (holdsControlCharacter(name))
+        if (ClaFi::hasControlCharacter(name))
             return L"A name cannot hold a tab or another control character.";
         if (name.back() == L'.' || name.back() == L' ')
             return L"A name cannot end in a dot or a space.";

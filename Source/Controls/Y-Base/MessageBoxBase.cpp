@@ -90,21 +90,7 @@ namespace ClaFi::Controls
     MessageBoxBase::MessageBoxBase(Control& owner, const std::wstring_view title,
         const Text& text, const DrawIconFunc& iconPainter)
         :
-        MessageBoxForm{
-            owner.appContext(),
-            WindowRole::Menu, // a Dialog does not act as an active popup
-            &owner,
-            Elements::Menu,
-            // Clicked and hovered, never focused. The text and the answers carry the focus
-            // themselves, and the frame around them is not a focus scope.
-            ClickTarget::Self,
-            MouseFocus::Keep,
-            // The bars run up to the border, which the window draws around this root.
-            Padding{ 0.0f },
-            // The bars meet. A gap between them would be the window's color showing through in
-            // two lines across a face that is meant to read as three bands of one thing.
-            Spacing{ 0.0f }
-        },
+        MenuDialog{ owner },
         m_title{ createTopBar<DialogCaption>(
             Elements::SectionHeader,
             Radius{ 0.0f },
@@ -162,7 +148,7 @@ namespace ClaFi::Controls
         {
             placeUnder(*owner, { .matchAnchorWidth = false });
         }
-        MessageBoxForm::execute();
+        MenuDialog::execute();
     }
 
     void MessageBoxBase::wnd_userFrameStarted()
@@ -171,7 +157,7 @@ namespace ClaFi::Controls
         // question wrapping in a window nobody would want; once the user states the size, the
         // text takes the room they gave it and the scroll box shows what is taller than that.
         const bool takingFrame = autoFit() == AutoFit::Yes;
-        MessageBoxForm::wnd_userFrameStarted();
+        MenuDialog::wnd_userFrameStarted();
         if (!takingFrame)
             return;
         m_box.body().setMaxSize({ k_maxFloat, k_maxFloat });

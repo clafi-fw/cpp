@@ -58,13 +58,6 @@ namespace ClaFi
             return false;
         }
 
-        // What a line may end with and not count toward its ink. Every other whitespace the
-        // native layouts know is refused above or wider than a cell.
-        bool isWhitespace(wchar_t character)
-        {
-            return character == L' ' || character == L'\t';
-        }
-
         // The column after the character.
         std::size_t columnAfter(std::size_t column, wchar_t character)
         {
@@ -136,7 +129,7 @@ namespace ClaFi
 
         struct MonoFontEntry
         {
-            MonoFontRequest request;
+            FontRequest request;
             // Null where the platform answered no monospace face, kept so the request is not
             // resolved again.
             std::unique_ptr<MonoFont> font;
@@ -224,7 +217,7 @@ namespace ClaFi
         for (const wchar_t character : text)
         {
             column = columnAfter(column, character);
-            if (!isWhitespace(character))
+            if (!isHorizontalBlank(character))
                 inkColumn = column;
         }
         return {
@@ -323,29 +316,13 @@ namespace ClaFi
                 origin.y + m_lineHeight,
             }, color);
         };
-        if (!params.hits.empty())
-        {
-            const Color found = context.foundTextRgb();
-            for (const TextRange& hit : params.hits)
-                fillRange(hit, found);
-        }
-        fillRange(params.selection, context.selectionRgb());
-        if (!params.hits.empty() and params.selection.length != 0)
-        {
-            const Color both = context.selectedFoundRgb();
-            for (const TextRange& hit : params.hits)
-                fillRange(hit.overlap(params.selection), both);
-        }
+        drawTextHighlights(context, params.hits, params.selection, fillRange);
 
         const float baselineY = std::round(origin.y + m_baseline);
 
         const Color defaultColor = context.textRgb(InkGrade::Strongest);
         const float fadeWidth = context.scaleF(k_lineFadeWidth);
-        const std::span<const ColorSpan>::iterator shownColors = std::ranges::partition_point(
-            params.colors, [&](const ColorSpan& span){
-                return span.range.end() <= shownStart.index;
-            });
-        std::size_t colorCursor = static_cast<std::size_t>(shownColors - params.colors.begin());
+        std::size_t colorCursor = spanCursorAt(params.colors, shownStart.index);
 
         // Glyphs are gathered into one run for as long as their color holds and no tab breaks
         // the cells, and drawn when either changes. A run standing past the box or ending before

@@ -81,7 +81,7 @@ namespace ClaFi::PathArt
     void paintWaterFleck(const SceneFrame& frame, const FloatPoint center, const float halfWidth,
         const float thickness, const float phase, const Color ink, const bool glowing, const Ripples* ripples)
     {
-        if (!ink.isOpaque())
+        if (ink.isTransparent())
             return;
         const float bend = 0.18f * halfWidth * std::sin(k_2Pi * phase);
         const float upper = bend - thickness;
@@ -112,7 +112,7 @@ namespace ClaFi::PathArt
     void drawGlitterPathGlow(const SceneFrame& frame, const FloatPoint far, const FloatPoint near,
         const Color glow)
     {
-        if (!glow.isOpaque())
+        if (glow.isTransparent())
             return;
         constexpr int k_glowCount{ 7 };
         for (int i = 0; i != k_glowCount; ++i)

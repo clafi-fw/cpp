@@ -11,7 +11,7 @@ namespace MillScene_App
 {
     void drawFullscreenIcon(ClaFi::DrawIconEvent& event)
     {
-        const float halfSize = std::min(event.iconWidth(), event.iconHeight()) * 0.4f;
+        const float halfSize = event.iconRect().shortSide() * 0.4f;
         const float cornerLength = halfSize * 0.65f;
         const ClaFi::FloatPoint center = event.iconCenter();
         ClaFi::Graphics::PixelPath path;
@@ -43,7 +43,7 @@ namespace MillScene_App
 
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         const FloatRect& iconRect = event.iconRect();
-        const float size = std::min(iconRect.width(), iconRect.height()) - strokeWidth;
+        const float size = iconRect.shortSide() - strokeWidth;
         const FloatRect box = iconRect.centerRect(size);
         Canvas& canvas = event.canvas();
         const Color ink = event.textRgb(InkGrade::Strong);
@@ -163,7 +163,7 @@ namespace MillScene_App::AppIcon
         // The cow keeps its own proportions whatever the rect: one scale serves both axes.
         Matrix3x2 cowTransform(const FloatRect& bounds)
         {
-            const float scale = std::min(bounds.width(), bounds.height()) * k_cowScale;
+            const float scale = bounds.shortSide() * k_cowScale;
             const FloatPoint origin = bounds.topLeft();
 
             return {
@@ -186,7 +186,7 @@ namespace MillScene_App::AppIcon
         // The outline a round-ended stroke from one point to the other would cover.
         void addCapsule(PixelPath& path, const FloatPoint from, const FloatPoint to, const float radius)
         {
-            const float length = std::hypot(to.x - from.x, to.y - from.y);
+            const float length = (to - from).length();
             const FloatPoint along = {
                 (to.x - from.x) / length,
                 (to.y - from.y) / length
@@ -211,7 +211,7 @@ namespace MillScene_App::AppIcon
         // disc's own height, so the blue and the green keep their places in any rect.
         void drawMeadowDisc(Canvas& canvas, const FloatRect& bounds)
         {
-            const float side = std::min(bounds.width(), bounds.height());
+            const float side = bounds.shortSide();
             const float radius = side * k_discRadius;
             const FloatPoint center = bounds.center();
 

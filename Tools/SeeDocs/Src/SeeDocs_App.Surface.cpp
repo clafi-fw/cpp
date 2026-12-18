@@ -1378,12 +1378,11 @@ namespace SeeDocs_App
             const std::size_t afterWord = at + k_see.size();
             // The words of a comment may break their line between the See and the stem.
             const bool spaced = afterWord < text.size()
-                && (Syntax::isBlank(text[afterWord]) || text[afterWord] == L'\n');
+                && (ClaFi::isHorizontalBlank(text[afterWord]) || text[afterWord] == L'\n');
             if (boundary && spaced)
             {
                 std::wstring_view rest = std::wstring_view{ text }.substr(afterWord);
-                while (!rest.empty() && (Syntax::isBlank(rest.front()) || rest.front() == L'\n'))
-                    rest.remove_prefix(1);
+                rest = ClaFi::leftTrimmedView(rest, L" \t\n");
                 rest = trimmed(rest);
                 const std::size_t hash = rest.find(L'#');
                 const std::wstring_view stem = trimmed(rest.substr(0, hash));

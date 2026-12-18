@@ -12,6 +12,19 @@ namespace SeeDocs_App
 {
     namespace Syntax = ::ClaFi::Syntax;
 
+    std::size_t continuationCount(const std::span<const std::wstring> lines,
+        const std::span<const LineKind> kinds, const std::size_t line, const std::size_t start)
+    {
+        const std::size_t column = Syntax::columnAt(lines[line], start);
+        std::size_t next = line + 1;
+        while (next < lines.size() && kinds[next] == LineKind::CommentOnly
+            && Syntax::indentColumns(lines[next]) == column)
+        {
+            ++next;
+        }
+        return next - line - 1;
+    }
+
     namespace
     {
         constexpr std::size_t k_separatorRun = 3;   // the marks in a row a separator takes
@@ -132,17 +145,17 @@ namespace SeeDocs_App
         // where those are marks: a brief's command, a summary's tags.
         void takeMarks(CommentLine& line)
         {
-            const std::size_t blanks = Syntax::leadingBlanks(line.words);
+            const std::size_t blanks = ClaFi::leadingBlanks(line.words);
             const std::wstring_view words = std::wstring_view{ line.words }.substr(blanks);
             for (const std::wstring_view command : k_briefCommands)
             {
                 if (!words.starts_with(command))
                     continue;
                 const std::size_t after = command.size();
-                if (after != words.size() && !Syntax::isBlank(words[after]))
+                if (after != words.size() && !ClaFi::isHorizontalBlank(words[after]))
                     continue;
                 const std::size_t cut = blanks + after
-                    + Syntax::leadingBlanks(words.substr(std::min(after, words.size())));
+                    + ClaFi::leadingBlanks(words.substr(std::min(after, words.size())));
                 line.lead += line.words.substr(0, cut);
                 line.words.erase(0, cut);
                 line.opensParagraph = true;
@@ -151,7 +164,7 @@ namespace SeeDocs_App
             if (ClaFi::startsWithFolded(words, k_summaryOpener))
             {
                 const std::size_t cut = blanks + k_summaryOpener.size()
-                    + Syntax::leadingBlanks(words.substr(k_summaryOpener.size()));
+                    + ClaFi::leadingBlanks(words.substr(k_summaryOpener.size()));
                 line.lead += line.words.substr(0, cut);
                 line.words.erase(0, cut);
                 line.opensParagraph = true;
@@ -211,14 +224,14 @@ namespace SeeDocs_App
             {
                 const std::wstring& words = lines[index].words;
                 if (!trimmedText(words).empty())
-                    shared = std::min(shared, Syntax::leadingBlanks(words));
+                    shared = std::min(shared, ClaFi::leadingBlanks(words));
             }
             if (shared == std::wstring::npos)
                 shared = 0;
             for (const std::size_t index : bare)
             {
                 CommentLine& line = lines[index];
-                const std::size_t cut = std::min(shared, Syntax::leadingBlanks(line.words));
+                const std::size_t cut = std::min(shared, ClaFi::leadingBlanks(line.words));
                 line.lead = line.words.substr(0, cut);
                 line.words.erase(0, cut);
             }
@@ -278,7 +291,7 @@ namespace SeeDocs_App
             CommentLine entry;
             if (closer.empty())
             {
-                const std::size_t at = i == 0 ? start : Syntax::leadingBlanks(line);
+                const std::size_t at = i == 0 ? start : ClaFi::leadingBlanks(line);
                 const std::optional<Opener> opener = openerAt(line, at, language, format);
                 if (!opener)
                 {
@@ -289,7 +302,7 @@ namespace SeeDocs_App
                     continue;
                 }
                 std::size_t wordsAt = std::min(at + opener->length, line.size());
-                if (wordsAt < line.size() && Syntax::isBlank(line[wordsAt]))
+                if (wordsAt < line.size() && ClaFi::isHorizontalBlank(line[wordsAt]))
                     ++wordsAt;
                 const std::wstring_view body = line.substr(wordsAt);
                 entry.lead = std::wstring{ line.substr(0, wordsAt) };
@@ -326,13 +339,13 @@ namespace SeeDocs_App
                     ? line.size()
                     : tailStart(line, close);
                 const std::wstring_view inside = line.substr(0, end);
-                const std::size_t at = Syntax::leadingBlanks(inside);
+                const std::size_t at = ClaFi::leadingBlanks(inside);
                 if (at < inside.size() && inside[at] == L'*')
                 {
                     std::size_t wordsAt = at;
                     while (wordsAt < inside.size() && inside[wordsAt] == L'*')
                         ++wordsAt;
-                    if (wordsAt < inside.size() && Syntax::isBlank(inside[wordsAt]))
+                    if (wordsAt < inside.size() && ClaFi::isHorizontalBlank(inside[wordsAt]))
                         ++wordsAt;
                     entry.lead = std::wstring{ inside.substr(0, wordsAt) };
                     entry.words = std::wstring{ inside.substr(wordsAt) };
@@ -476,7 +489,7 @@ namespace SeeDocs_App
             {
                 cut = true;
             }
-            else if (!cut || !Syntax::isBlank(current))
+            else if (!cut || !ClaFi::isHorizontalBlank(current))
             {
                 if (cut)
                 {

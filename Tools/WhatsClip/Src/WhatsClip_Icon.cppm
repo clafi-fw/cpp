@@ -28,18 +28,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
     {
         constexpr float k_epsilon{ 0.0001f };
 
-        // A leaf is a quadrilateral, not a rectangle. Each corner carries a fixed offset, so no
-        // two of its sides are quite parallel. The offsets are constants because a shape that
-        // takes new ones on every paint does not read as hand-drawn, it flickers.
-        struct Leaf
-        {
-            float left;
-            float top;
-            float right;
-            float bottom;
-            float radius;
-            std::array<FloatPoint, 4> offsets;
-        };
+#include "../../Artwork/Paper.inl"
 
         // A run across a leaf, from one fraction of its height to another. Inset pulls the ends
         // in from the leaf's sides, which is what turns a band into a line of content.
@@ -77,28 +66,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         constexpr Color k_paperEdge{ 0xFF9DA9C0 };
         constexpr Color k_frameColor{ 0xFF3A3A44 };
         constexpr Color k_frameEdgeColor{ 0xFFF4F5F8 };
-        constexpr Color k_rimShade{ 0x291E1432 };
-        constexpr Color k_highlight{ 0xB8FFFFFF };
-
-        constexpr Leaf k_backLeaf{
-            .left = 0.05f,
-            .top = 0.07f,
-            .right = 0.55f,
-            .bottom = 0.75f,
-            .radius = 0.085f,
-            .offsets = { FloatPoint{ 0.008f, -0.005f }, FloatPoint{ -0.006f, 0.008f },
-                         FloatPoint{ 0.005f, 0.006f }, FloatPoint{ -0.007f, -0.004f } }
-        };
-
-        constexpr Leaf k_frontLeaf{
-            .left = 0.40f,
-            .top = 0.27f,
-            .right = 0.95f,
-            .bottom = 0.90f,
-            .radius = 0.095f,
-            .offsets = { FloatPoint{ -0.007f, 0.006f }, FloatPoint{ 0.009f, -0.005f },
-                         FloatPoint{ -0.005f, -0.008f }, FloatPoint{ 0.006f, 0.005f } }
-        };
 
         constexpr std::array<Band, 2> k_backBands{
             Band{ .from = 0.00f, .to = 0.45f, .color = k_leafUpper, .topRadius = k_backLeaf.radius },
@@ -132,56 +99,21 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         constexpr std::array<Leaf, 2> k_leaves{ k_backLeaf, k_frontLeaf };
 
         constexpr FloatPoint k_glassCenter{ 0.445f, 0.505f };
-        constexpr float k_glassRadius{ 0.272f };
-        constexpr float k_glassWidth{ 0.078f };
-        constexpr FloatPoint k_tailEnd{ 0.278f, 0.907f };
-        constexpr float k_tailWidth{ 0.070f };
-        constexpr float k_paperEdgeWidth{ 0.028f };
-        // A hairline of the opposite value on each edge of the frame. Whichever side matches
-        // the ground the mark stands on, the other side is what draws the shape.
-        constexpr float k_frameEdgeWidth{ 0.018f };
         // The leaves carry no edge of their own. This one is the light value, so it states the
         // silhouette on a middle or dark ground and gives way on a light one.
         constexpr float k_leafEdgeWidth{ 0.020f };
-        // The tail ends flat. A round cap on a tail this wide ends it in a bulb; the radius is
-        // only what keeps the two far corners off a razor.
-        constexpr float k_tailCorner{ 0.016f };
-
-        // The glass, inside the ring.
-        constexpr float k_lensRadius{ k_glassRadius - k_glassWidth * 0.5f };
         // Full magnification at the middle of the lens, falling off with the square of the radius
         // to exactly 1 at its rim - so the edge of the disc meets the world outside it without a
         // step, and the last of the content compresses into a thin band the way real glass does.
         constexpr float k_magnification{ 1.45f };
-        constexpr int k_lensSteps{ 8 };
 
-        constexpr float k_rimInset{ 0.012f };
-        constexpr float k_rimWidth{ 0.024f };
-        constexpr float k_highlightRadius{ k_lensRadius * 0.72f };
-        constexpr float k_highlightWidth{ 0.030f };
-        constexpr float k_highlightFromDegrees{ 194.4f };
-        constexpr float k_highlightToDegrees{ 255.6f };
-
-        // The lens bends each point of the paper underneath.
-        class PathSink
+        [[nodiscard]] float lensDistance(const FloatPoint point)
         {
-        public:
-            explicit PathSink(PixelPath& path);
-            void moveTo(FloatPoint);
-            void lineTo(FloatPoint);
-            void quadTo(FloatPoint control, FloatPoint end);
-            void close();
-        private:
-            void emit(FloatPoint);
-            PixelPath& m_path;
-            FloatPoint m_current{};
-            FloatPoint m_subpathStart{};
-        };
+            return distanceBetweenPoints(point, k_glassCenter);
+        }
 
-        [[nodiscard]] FloatPoint lensPoint(FloatPoint);
-        [[nodiscard]] std::array<FloatPoint, 4> cornersOf(const Leaf&);
         [[nodiscard]] std::array<FloatPoint, 4> quadOf(const std::array<FloatPoint, 4>& leaf, const Band&);
-        [[nodiscard]] std::array<FloatPoint, 4> tailQuad();
+#include "../../Artwork/Magnifier.inl"
         [[nodiscard]] Extent designExtent();
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
@@ -189,7 +121,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         void fillBand(Canvas&, const Matrix3x2&, bool throughLens, const std::array<FloatPoint, 4>& leaf, const Band&);
         void drawLeafShape(Canvas&, const Matrix3x2&, bool throughLens, const Leaf&, const PathDrawLayer&);
         void drawLeaves(Canvas&, const Matrix3x2&, Rendering);
-        void drawGlass(Canvas&, const Matrix3x2&);
     }
 }
 
@@ -222,79 +153,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
     namespace
     {
-        PathSink::PathSink(PixelPath& path)
-            :
-            m_path{ path }
-        {
-        }
-
-        void PathSink::moveTo(const FloatPoint point)
-        {
-            m_current = point;
-            m_subpathStart = point;
-            m_path.moveTo(lensPoint(point));
-        }
-
-        void PathSink::lineTo(const FloatPoint point)
-        {
-            for (int step = 1; step <= k_lensSteps; ++step)
-                emit(FloatPoint::between(m_current, point, static_cast<float>(step) / k_lensSteps));
-
-            m_current = point;
-        }
-
-        void PathSink::quadTo(const FloatPoint control, const FloatPoint end)
-        {
-            const FloatPoint start = m_current;
-            for (int step = 1; step <= k_lensSteps; ++step)
-            {
-                const float amount = static_cast<float>(step) / k_lensSteps;
-                const FloatPoint from = FloatPoint::between(start, control, amount);
-                const FloatPoint to = FloatPoint::between(control, end, amount);
-                emit(FloatPoint::between(from, to, amount));
-            }
-
-            m_current = end;
-        }
-
-        void PathSink::close()
-        {
-            m_path.close();
-            m_current = m_subpathStart;
-        }
-
-        void PathSink::emit(const FloatPoint point)
-        {
-            m_path.lineTo(lensPoint(point));
-        }
-
-        FloatPoint lensPoint(const FloatPoint point)
-        {
-            const float distance = distanceBetweenPoints(point, k_glassCenter);
-            if (distance < k_epsilon)
-                return point;
-
-            const float reach = std::min(distance / k_lensRadius, 1.0f);
-            const float factor = k_magnification - (k_magnification - 1.0f) * reach * reach;
-            return k_glassCenter + (point - k_glassCenter) * factor;
-        }
-
-        std::array<FloatPoint, 4> cornersOf(const Leaf& leaf)
-        {
-            const std::array<FloatPoint, 4> base{
-                FloatPoint{ leaf.left, leaf.top },
-                FloatPoint{ leaf.right, leaf.top },
-                FloatPoint{ leaf.right, leaf.bottom },
-                FloatPoint{ leaf.left, leaf.bottom }
-            };
-
-            std::array<FloatPoint, 4> result{};
-            for (std::size_t index = 0; index < base.size(); ++index)
-                result[index] = base[index] + leaf.offsets[index];
-
-            return result;
-        }
-
         std::array<FloatPoint, 4> quadOf(const std::array<FloatPoint, 4>& leaf, const Band& band)
         {
             const FloatPoint topLeft = FloatPoint::between(leaf[0], leaf[3], band.from);
@@ -367,23 +225,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
                 { s_design.width, s_design.height }, bounds);
         }
 
-        std::array<FloatPoint, 4> tailQuad()
-        {
-            const FloatPoint direction = k_tailEnd - k_glassCenter;
-            const float length = distanceBetweenPoints(k_tailEnd, k_glassCenter);
-            const FloatPoint along = { direction.x / length, direction.y / length };
-            const FloatPoint across = FloatPoint{ -along.y, along.x } * (k_tailWidth * 0.5f);
-            // The near end sits inside the ring, which is drawn over the joint.
-            const FloatPoint near = k_glassCenter + along * k_lensRadius;
-
-            return {
-                near + across,
-                k_tailEnd + across,
-                k_tailEnd - across,
-                near - across
-            };
-        }
-
         void fillBand(Canvas& canvas, const Matrix3x2& transform, const bool throughLens,
             const std::array<FloatPoint, 4>& leaf, const Band& band)
         {
@@ -450,33 +291,5 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
                 fillBand(canvas, transform, true, front, band);
         }
 
-        void drawGlass(Canvas& canvas, const Matrix3x2& transform)
-        {
-            PixelPath path;
-            path.drawCircle(k_glassCenter, k_lensRadius - k_rimInset);
-            canvas.drawPath(path, { PathDrawLayer::Stroke(k_rimShade, k_rimWidth) }, &transform);
-
-            path.clear();
-            constexpr float k_radians = radiansOf(1.0f);
-            path.addCircularArc(k_glassCenter, k_highlightRadius,
-                k_highlightFromDegrees * k_radians, k_highlightToDegrees * k_radians);
-            canvas.drawPath(path, { PathDrawLayer::Stroke(k_highlight, k_highlightWidth) }, &transform);
-
-            PixelPath ring;
-            ring.drawCircle(k_glassCenter, k_glassRadius);
-
-            PixelPath tail;
-            tail.addRoundedPolygon(tailQuad(),
-                std::array{ 0.0f, k_tailCorner, k_tailCorner, 0.0f });
-
-            // **Both edges before either fill.** Where the ring and the tail meet, the fill covers
-            // the edge under it and only the fringe outside the two shapes is left showing.
-            canvas.drawPath(ring,
-                { PathDrawLayer::Stroke(k_frameEdgeColor, k_glassWidth + k_frameEdgeWidth * 2.0f) }, &transform);
-            canvas.drawPath(tail,
-                { PathDrawLayer::Stroke(k_frameEdgeColor, k_frameEdgeWidth * 2.0f) }, &transform);
-            canvas.drawPath(tail, { PathDrawLayer::Fill(k_frameColor) }, &transform);
-            canvas.drawPath(ring, { PathDrawLayer::Stroke(k_frameColor, k_glassWidth) }, &transform);
-        }
     }
 }

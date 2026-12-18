@@ -140,6 +140,7 @@ namespace ClaFi
 
         T width() const { return right - left; }
         T height() const { return bottom - top; }
+        [[nodiscard]] T shortSide() const { return std::min(width(), height()); }
 
         bool operator==(const Rect& other) const;
         bool operator!=(const Rect& other) const;
@@ -183,6 +184,7 @@ namespace ClaFi
         void setDimensions(T w, T h);
         // Moves the rect so its top-left lands on value. The dimensions are carried along.
         void setTopLeft(Point<T> value);
+        [[nodiscard]] static Rect<T> FromCenter(Point<T> center, Point<T> halfSize);
         static Rect<T> FromDimensions(Point<T> position, Point<T> dimensions);
         [[nodiscard]] static Rect FromPoints(Point<T> first, Point<T> second);
         // Top, bottom, left and right strips around a gap already inside the rectangle.
@@ -469,6 +471,12 @@ namespace ClaFi
     void Rect<T>::setTopLeft(const Point<T> value)
     {
         offset(value.x - left, value.y - top);
+    }
+
+    template<IsArithmeticType T>
+    Rect<T> Rect<T>::FromCenter(const Point<T> center, const Point<T> halfSize)
+    {
+        return { center.x - halfSize.x, center.y - halfSize.y, center.x + halfSize.x, center.y + halfSize.y };
     }
 
     template<IsArithmeticType T>

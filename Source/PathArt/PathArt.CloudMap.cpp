@@ -2,6 +2,7 @@ module;
 #include "PathArt.Simd.h"
 module ClaFi.PathArt.CloudMap;
 
+import ClaFi.PathArt.EarthMap;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.System.Utils;
 
@@ -23,12 +24,6 @@ namespace ClaFi::PathArt
             float z;
         };
 
-        // The point `share` of the way from `from` to `to`; std::lerp's end checks cost the noise
-        // half its time.
-        [[nodiscard]] constexpr float blend(const float from, const float to, const float share)
-        {
-            return from + (to - from) * share;
-        }
         // The noise's value at a corner of its lattice, 0 to 1, the same for one corner and seed.
         [[nodiscard]] float latticeValue(int x, int y, int z, std::uint32_t seed);
         // Value noise: the lattice's values blended smoothly between its corners.
@@ -264,12 +259,12 @@ namespace ClaFi::PathArt
             const float shareY = smoothStep(0.0f, 1.0f, point.y - floorY);
             const float shareZ = smoothStep(0.0f, 1.0f, point.z - floorZ);
             const auto alongX = [&](int cornerY, int cornerZ) {
-                return blend(latticeValue(x, cornerY, cornerZ, seed),
+                return MapGrid::interpolate(latticeValue(x, cornerY, cornerZ, seed),
                     latticeValue(x + 1, cornerY, cornerZ, seed), shareX);
             };
-            const float near = blend(alongX(y, z), alongX(y + 1, z), shareY);
-            const float far = blend(alongX(y, z + 1), alongX(y + 1, z + 1), shareY);
-            return blend(near, far, shareZ);
+            const float near = MapGrid::interpolate(alongX(y, z), alongX(y + 1, z), shareY);
+            const float far = MapGrid::interpolate(alongX(y, z + 1), alongX(y + 1, z + 1), shareY);
+            return MapGrid::interpolate(near, far, shareZ);
         }
 
         float fractalNoise(const SpacePoint point, const std::uint32_t seed, const int octaves,
