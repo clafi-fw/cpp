@@ -122,15 +122,12 @@ namespace TextEngine_App
         // past the whole text where it has no more than that.
         [[nodiscard]] std::size_t claFiExcerptEnd(const std::wstring& plainText)
         {
-            std::size_t end = 0;
-            for (std::size_t paragraph = 0; paragraph != k_claFiParagraphs; ++paragraph)
+            std::wstring_view rest{ plainText };
+            for (std::size_t paragraph = 0; paragraph < k_claFiParagraphs && !rest.empty(); ++paragraph)
             {
-                end = plainText.find(L'\n', end);
-                if (end == std::wstring::npos)
-                    return plainText.size();
-                ++end;
+                (void)takeLine(rest, LineBreaks::LfOnly);
             }
-            return end;
+            return plainText.size() - rest.size();
         }
 
         [[nodiscard]] std::size_t paragraphCount(const std::wstring& plainText)

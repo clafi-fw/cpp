@@ -1187,11 +1187,7 @@ namespace ClaFi::PlatformImplementation::Wayland
 
     void Window::updateSurfaceSize()
     {
-        const FrameMargins margins = surfaceMargins();
-        m_surfaceSize = {
-            m_geometrySize.x + margins.left + margins.right,
-            m_geometrySize.y + margins.top + margins.bottom
-        };
+        m_surfaceSize = m_geometrySize + surfaceMargins().total();
         m_size = {
             toBufferLength(m_surfaceSize.x, m_scale120),
             toBufferLength(m_surfaceSize.y, m_scale120)
@@ -1200,11 +1196,7 @@ namespace ClaFi::PlatformImplementation::Wayland
 
     IntSize Window::geometryPixels() const
     {
-        const FrameMargins margins = appliedFrame().margins;
-        return {
-            m_size.x - margins.left - margins.right,
-            m_size.y - margins.top - margins.bottom
-        };
+        return m_size - appliedFrame().margins.total();
     }
 
     IntSize Window::surfaceSizeFor(ScaledSize asked) const

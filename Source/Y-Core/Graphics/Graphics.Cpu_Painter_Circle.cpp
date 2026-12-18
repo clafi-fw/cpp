@@ -156,8 +156,10 @@ namespace ClaFi::Graphics::Cpu
 
         const FloatPoint adjustedPivot = m_pivot - FloatPoint{ 0.5f, 0.5f };
 
-        const bool hasBg = std::holds_alternative<SolidColor>(m_backGroundColor) && std::get<SolidColor>(m_backGroundColor).color.alpha;
-        const bool hasBorder = m_borderWidth > 0.0f && std::holds_alternative<SolidColor>(m_borderColor) && std::get<SolidColor>(m_borderColor).color.alpha;
+        const bool hasBg = std::holds_alternative<SolidColor>(m_backGroundColor)
+            && !std::get<SolidColor>(m_backGroundColor).color.isTransparent();
+        const bool hasBorder = m_borderWidth > 0.0f && std::holds_alternative<SolidColor>(m_borderColor)
+            && !std::get<SolidColor>(m_borderColor).color.isTransparent();
 
         float bgRadius = m_radius - (hasBorder ? m_borderWidth - 0.5f : 0.0f);
 

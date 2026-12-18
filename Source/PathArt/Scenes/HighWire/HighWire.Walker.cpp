@@ -722,13 +722,13 @@ namespace ClaFi::PathArt::HighWire
         const float behind = smoothStep(1.5f, 9.0f, (worldHip.x - foot.ballX) * side);
         const float heelOff = 3.2f * behind * (1 - swing) * profile;
         const FloatPoint ankle = { heelX, ground - 3 - foot.lift - foot.rock - heelOff };
-        const float dx = ankle.x - hip.x;
-        const float dy = ankle.y - hip.y;
-        const float dist = std::hypot(dx, dy);
+        const FloatPoint legAxis = ankle - hip;
+        const float dist = legAxis.length();
         const float bend = std::sqrt(std::max(0.0f, 35 * 35 - dist * dist * 0.25f)) *
                            (0.32f + 0.12f * foot.lift / 7) * profile * (1 - standing);
-        const FloatPoint knee = FloatPoint::between(hip, ankle, 0.5f) + FloatPoint{ dy, -dx } * (bend / dist);
-        const float slope = dx / dy;
+        const FloatPoint knee = FloatPoint::between(hip, ankle, 0.5f)
+            + FloatPoint{ legAxis.y, -legAxis.x } * (bend / dist);
+        const float slope = legAxis.x / legAxis.y;
         PixelPath leg;
         leg.moveTo(hip.x - 5.8f, hip.y);
         leg.quadTo({ hip.x - 5.1f + 12 * slope, hip.y + 12 }, { knee.x - 3.6f, knee.y });

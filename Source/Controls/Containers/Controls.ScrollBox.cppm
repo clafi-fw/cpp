@@ -805,7 +805,7 @@ namespace ClaFi::Controls
         float enlargeY = std::max(m_autoScrollZone - bounds.height() / 2.0f, 0.0f);
         bounds.inflate(enlargeX, enlargeY);
 
-        m_inDrag = true;
+        const ScopedPushPop<bool> dragging{ m_inDrag, true };
         if (m_vScrollBar.visible())
         {
             startOrStopAutoScrolling(m_vScrollBar.endButton(), event.currentPos().y, bounds.bottom);
@@ -816,7 +816,6 @@ namespace ClaFi::Controls
             startOrStopAutoScrolling(m_hScrollBar.endButton(), event.currentPos().x, bounds.right);
             startOrStopAutoScrolling(m_hScrollBar.beginButton(), event.currentPos().x, bounds.left);
         }
-        m_inDrag = false;
     }
 
     void ScrollBox::nestedPressDown(PressDownEvent&)

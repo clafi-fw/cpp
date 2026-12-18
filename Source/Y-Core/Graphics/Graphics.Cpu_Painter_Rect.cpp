@@ -280,9 +280,9 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        fill({ rect.left, rect.top, rect.right, rect.top + borderWidth }, brush, brushTransform);
-        fill({ rect.left, rect.bottom - borderWidth, rect.right, rect.bottom }, brush, brushTransform);
-        fill({ rect.left, rect.top + borderWidth, rect.left + borderWidth, rect.bottom - borderWidth }, brush, brushTransform);
-        fill({ rect.right - borderWidth, rect.top + borderWidth, rect.right, rect.bottom - borderWidth }, brush, brushTransform);
+        for (const FloatRect& strip : rect.stripsAround(rect.inflated(-borderWidth)))
+        {
+            fill(strip, brush, brushTransform);
+        }
     }
 }

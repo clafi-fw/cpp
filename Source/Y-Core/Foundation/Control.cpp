@@ -1154,7 +1154,7 @@ namespace ClaFi
     {
         for (Control* control = this; control->m_parent; control = control->m_parent)
         {
-            if (control->m_parent->controlIsOnScrollBox(*control))
+            if (control->isOnScrollBox())
                 return control->m_parent->scrollBy(delta);
         }
     }
@@ -1239,7 +1239,7 @@ namespace ClaFi
     {
         for (Control* control = const_cast<Control*>(this); control->m_parent; control = control->m_parent)
         {
-            if (control->m_parent->controlIsOnScrollBox(*control))
+            if (control->isOnScrollBox())
                 return control->childInset(formContext(), control->scaledPadding());
         }
         return {};
@@ -1251,7 +1251,7 @@ namespace ClaFi
     {
         for (Control* control = const_cast<Control*>(this); control->m_parent; control = control->m_parent)
         {
-            if (control->m_parent->controlIsOnScrollBox(*control))
+            if (control->isOnScrollBox())
                 return control->m_parent->scrollTravelRemaining();
         }
         return {};
@@ -1266,7 +1266,7 @@ namespace ClaFi
             Control* holder = control->m_parent;
             if (holder->heldHeader() != control)
                 result += holder->heldHeaderStrip();
-            if (holder->controlIsOnScrollBox(*control))
+            if (control->isOnScrollBox())
                 break;
         }
         return result;
@@ -1282,10 +1282,7 @@ namespace ClaFi
 
     Padding Control::designPadding() const
     {
-        ControlMetrics metrics;
-        AdjustMetricsEvent event{ formContext(), *this, metrics };
-        doAdjustMetrics(event);
-        return metrics.padding;
+        return designMetrics().padding;
     }
 
     ScaledPadding Control::scaledPadding(const Scaler& scaler) const
@@ -1529,7 +1526,7 @@ namespace ClaFi
         // scrollContentInset makes, stopping where it stops.
         for (Control* control = it; control->m_parent; control = control->m_parent)
         {
-            if (control->m_parent->controlIsOnScrollBox(*control))
+            if (control->isOnScrollBox())
             {
                 const float slotTop = control->m_parent->viewPort(form).top;
                 result = std::max(result, slotTop + control->childInset(formContext(), control->scaledPadding()).y);
@@ -1552,7 +1549,7 @@ namespace ClaFi
         float result = windowInForm(form).bottom;
         for (Control* control = it; control->m_parent; control = control->m_parent)
         {
-            if (control->m_parent->controlIsOnScrollBox(*control))
+            if (control->isOnScrollBox())
             {
                 const float inset = control->childInset(formContext(), control->scaledPadding()).y;
                 result = std::min(result, control->m_parent->viewPort(form).bottom - inset);
@@ -1581,7 +1578,7 @@ namespace ClaFi
         {
             if (control->m_parent->heldHeader())
                 return header->scaledHeight();
-            if (control->m_parent->controlIsOnScrollBox(*control))
+            if (control->isOnScrollBox())
                 break;
         }
         return scrollContentInset().y + header->scaledHeight();
@@ -1591,7 +1588,7 @@ namespace ClaFi
     {
         for (Control* control = this; control->m_parent; control = control->m_parent)
         {
-            if (control->m_parent->controlIsOnScrollBox(*control))
+            if (control->isOnScrollBox())
                 return control == this ? control->m_parent : control;
         }
         return m_parent;
@@ -1930,7 +1927,7 @@ namespace ClaFi
         // the body holds.
         if (!(cfTextTrimmed & m_flags) || !isTextHovered() || isOnScrollBox())
             return false;
-        const FormContext& context = form().context();
+        const FormContext& context = formContext();
         answer.text = adjustedText(context, answer.text, EventPhase::Paint);
         answer.wordWrap = wordWrap();
         if (const TextFormat* format = textFormat())

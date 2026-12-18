@@ -147,9 +147,9 @@ namespace Themes_App
             Grids::Row::paintCell(event, cellRect, column);
             if (!m_rule)
                 return;
-            FloatRect textBounds = cellRect;
-            textBounds.inflate(-descriptor().scaledCellMetrics().padding);
-            textBounds.left += cellLead(column).x;
+            const FloatRect textBounds = cellTextBounds(column, cellRect);
+            if (textBounds.empty())
+                return;
             const bool struck = m_dropState != DropState::Kept;
             const bool hueColumn = column.tag().get<RuleColumn>() == RuleColumn::Hue;
             if (hueColumn && namesHue())
@@ -175,7 +175,7 @@ namespace Themes_App
                 if (align == TextAlign::Right)
                     left = textBounds.right - lineSize.x;
                 else if (align == TextAlign::Center)
-                    left = textBounds.left + (textBounds.width() - lineSize.x) / 2.0f;
+                    left = textBounds.centerRect(lineSize.x, lineSize.y).left;
                 if (lineSize.x > 0.0f)
                     strike(event, left, left + lineSize.x, top + lineSize.y / 2.0f);
                 top += lineSize.y;

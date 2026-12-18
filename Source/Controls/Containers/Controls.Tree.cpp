@@ -125,7 +125,7 @@ namespace ClaFi::Controls
     void TreeNode::nestedKeyDown(KeyDownEvent& event)
     {
         ExpanderHeader& strip = header();
-        if (event.key == Keys::Left && event.modifiers.empty() && !strip.isFocused())
+        if (Shortcut{ Keys::Left }.matches(event) && !strip.isFocused())
         {
             setFocusByKey(strip, event.modifiers);
             strip.scrollIntoView();

@@ -94,7 +94,7 @@ namespace SeeDocs_App::Ui
             const FloatRect bounds = this->textBounds(event);
             const float size = event.scale(Icons::RowIcons::Size);
             const float left = bounds.left - event.scale(k_markRoom);
-            const float top = bounds.top + (bounds.height() - size) / 2.0f;
+            const float top = bounds.centerRect(size).top;
             DrawIconEvent icon = event.iconEvent(FloatRect::FromDimensions({ left, top }, { size, size }));
             drawRowIcon(icon, *m_mark);
         }

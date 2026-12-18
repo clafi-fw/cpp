@@ -40,7 +40,7 @@ namespace ClaFi::Graphics
     void ShadowPainter::draw(Canvas& canvas, const FloatRect& rect, const float opacity) const
     {
         const ShadowParams& shadow = m_design.shadow;
-        if (rect.empty() || opacity <= 0.0f || shadow.blur <= 0.0f || !shadow.color.alpha)
+        if (rect.empty() || opacity <= 0.0f || shadow.blur <= 0.0f || shadow.color.isTransparent())
             return;
 
         const Extent extent = this->extent();

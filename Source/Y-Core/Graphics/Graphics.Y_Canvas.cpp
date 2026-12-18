@@ -12,13 +12,7 @@ namespace ClaFi::Graphics
     static CornerRadii clampedRadii(const RoundedRectangleParts& parts)
     {
         CornerRadii result = parts.radii;
-        
-        const float cap = parts.bounds.shortSide() / 2.0f;
-        result.topLeft = std::clamp(result.topLeft, 0.0f, cap);
-        result.topRight = std::clamp(result.topRight, 0.0f, cap);
-        result.bottomRight = std::clamp(result.bottomRight, 0.0f, cap);
-        result.bottomLeft = std::clamp(result.bottomLeft, 0.0f, cap);
-
+        result.clamp(0.0f, parts.bounds.shortSide() / 2.0f);
         return result;
     }
 
@@ -686,7 +680,7 @@ namespace ClaFi::Graphics
 
     void Canvas::castShadow(const RoundedRectangleParts& parts, const ShadowParams& shadow)
     {
-        if (parts.bounds.empty() || shadow.blur <= 0.0f || !shadow.color.alpha)
+        if (parts.bounds.empty() || shadow.blur <= 0.0f || shadow.color.isTransparent())
             return;
         if (!m_backend->castShadow(parts, shadow))
             castShadowDef(parts, shadow);

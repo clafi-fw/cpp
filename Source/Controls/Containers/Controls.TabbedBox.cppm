@@ -259,7 +259,7 @@ namespace ClaFi::Controls
     // tab line is drawn on that edge, and one edge carries one border.
     void TabbedBox::paintPageRun(PaintEvent& event)
     {
-        if (!m_pageSurface.surface.alpha)
+        if (m_pageSurface.surface.isTransparent())
             return;
 
         RoundedRectangleParts run{
@@ -274,7 +274,7 @@ namespace ClaFi::Controls
 
         Graphics::Canvas& canvas = event.canvas();
         canvas.fillPartialRoundedRectangle(run, m_pageSurface.surface);
-        if (!m_pageSurface.stroke.alpha || !m_pageSurface.strokeWidth)
+        if (m_pageSurface.stroke.isTransparent() || !m_pageSurface.strokeWidth)
             return;
         run.sides = k_runSides;
         canvas.drawPartialRoundedRectangle(run, m_pageSurface.stroke, m_pageSurface.strokeWidth);

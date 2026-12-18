@@ -546,16 +546,8 @@ namespace ClaFi::Graphics::Cpu
 
     void CpuBackend::fillPath(const PixelPath& path, const Brush& brush, const Matrix3x2* transform)
     {
-        PixelView targetView = getActiveView();
-        PixelPathPainter painter{ targetView };
-
-        PathDrawLayer layer{
-            .geometry{.mode = PathRenderMode::Fill },
-            .brush = brush
-        };
-
-        Matrix3x2 finalTransform = transform ? (m_transform * (*transform)) : m_transform;
-        painter.drawPath(path, layer, finalTransform);
+        const PathDrawLayer layer{ .brush = brush };
+        CpuBackend::drawPath(path, { &layer, 1 }, transform);
     }
 
     void CpuBackend::drawPath(const PixelPath& path, std::span<const PathDrawLayer> layers, const Matrix3x2* transform)
@@ -567,30 +559,20 @@ namespace ClaFi::Graphics::Cpu
         painter.drawPath(path, layers, finalTransform);
     }
 
-    void CpuBackend::drawPathWithBrush(const PixelPath& path, const Brush& brush, float strokeWidth, const Matrix3x2* transform) const
+    void CpuBackend::drawPathWithBrush(const PixelPath& path, const Brush& brush, float strokeWidth, const Matrix3x2* transform)
     {
-        PixelView targetView = getActiveView();
-        PixelPathPainter painter{ targetView };
-
-        PathDrawLayer layer{
-            .geometry{.mode = PathRenderMode::Stroke, .strokeWidth = strokeWidth },
+        const PathDrawLayer layer{
+            .geometry{ .mode = PathRenderMode::Stroke, .strokeWidth = strokeWidth },
             .brush = brush
         };
-
-        Matrix3x2 finalTransform = transform ? (m_transform * (*transform)) : m_transform;
-        painter.drawPath(path, layer, finalTransform);
+        CpuBackend::drawPath(path, { &layer, 1 }, transform);
     }
 
     RoundedRectangleParts CpuBackend::mapParts(const RoundedRectangleParts& parts) const
     {
         RoundedRectangleParts result = parts;
         result.bounds = mapRect(parts.bounds);
-
-        result.radii.topLeft = mapLength(result.radii.topLeft);
-        result.radii.topRight = mapLength(result.radii.topRight);
-        result.radii.bottomRight = mapLength(result.radii.bottomRight);
-        result.radii.bottomLeft = mapLength(result.radii.bottomLeft);
-
+        result.radii.scale(m_transform.getScaleFactor());
         return result;
     }
 

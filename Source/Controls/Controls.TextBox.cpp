@@ -262,11 +262,9 @@ namespace ClaFi::Controls
 
         // The jump history. With nothing to go back or forward to the key is left unhandled, so
         // it carries on to whatever stands above the box.
-        const bool historyKey = event.modifiers.alt && !event.modifiers.ctrl
-            && !event.modifiers.shift && (event.key == Keys::Left || event.key == Keys::Right);
-        if (historyKey)
+        const bool back = Shortcut{ Keys::Left, { .alt = true } }.matches(event);
+        if (back || Shortcut{ Keys::Right, { .alt = true } }.matches(event))
         {
-            const bool back = event.key == Keys::Left;
             if (back ? !canGoBack() : !canGoForward())
                 return;
             if (back)

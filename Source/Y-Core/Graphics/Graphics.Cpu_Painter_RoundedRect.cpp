@@ -38,11 +38,8 @@ namespace ClaFi::Graphics::Cpu
         const FloatRect& bounds = parts.bounds;
         const float cap = bounds.shortSide() / 2.0f;
         CornerJoints result;
-        
-        result.radii.topLeft = std::clamp(parts.radii.topLeft, 0.0f, cap);
-        result.radii.topRight = std::clamp(parts.radii.topRight, 0.0f, cap);
-        result.radii.bottomRight = std::clamp(parts.radii.bottomRight, 0.0f, cap);
-        result.radii.bottomLeft = std::clamp(parts.radii.bottomLeft, 0.0f, cap);
+        result.radii = parts.radii;
+        result.radii.clamp(0.0f, cap);
 
         const CornerRadii& radii = result.radii;
         result.topLeft = { nearJoint(bounds.left, radii.topLeft), nearJoint(bounds.top, radii.topLeft) };

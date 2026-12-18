@@ -138,10 +138,9 @@ namespace ClaFi::Controls
                 return;
             }
         }
-        const bool arrow = event.key == Keys::Left || event.key == Keys::Right;
-        if (arrow && event.modifiers.empty())
+        const bool opens = Shortcut{ Keys::Right }.matches(event);
+        if (opens || Shortcut{ Keys::Left }.matches(event))
         {
-            const bool opens = event.key == Keys::Right;
             const bool acts = opens != m_expanded;
             if (acts && opens)
                 expandIntoView();

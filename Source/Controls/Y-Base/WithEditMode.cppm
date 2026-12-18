@@ -130,7 +130,7 @@ namespace ClaFi::Controls
             return;
         if (!isInEditMode())
         {
-            if (event.key == Keys::Return && event.modifiers.empty())
+            if (Shortcut{ Keys::Return }.matches(event))
             {
                 enterEditMode(EditModeEntry::Key);
                 m_entryCharPending = true;

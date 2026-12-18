@@ -416,7 +416,7 @@ namespace ClaFi::Controls
     // side, and closes it where the focus has nowhere to go that way.
     void Menu::nestedKeyDown(KeyDownEvent& event)
     {
-        if (m_isList && event.key == Keys::Left && event.modifiers.empty())
+        if (m_isList && Shortcut{ Keys::Left }.matches(event))
         {
             const Control* focusedItem = Input::focusDelegate();
             FocusNavigator focusNavigator{ *this };
@@ -620,7 +620,7 @@ namespace ClaFi::Controls
 
     void MenuGroupItem::nestedKeyDown(KeyDownEvent& event)
     {
-        if (event.key == Keys::Right && event.modifiers.empty())
+        if (Shortcut{ Keys::Right }.matches(event))
         {
             m_menu.openGroup(*this);
             event.handled = true;

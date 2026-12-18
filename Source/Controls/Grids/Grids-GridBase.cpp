@@ -688,7 +688,7 @@ namespace ClaFi::Controls::Grids
             return k_maxSize;
         const FloatRect viewport = visibleRectInForm();
         FloatRect window = sourceStop->boundsInForm();
-        window.inflate(viewport.width(), viewport.height());
+        window.inflate(viewport.dimensions());
         return collectFieldIn(window, stops);
     }
 

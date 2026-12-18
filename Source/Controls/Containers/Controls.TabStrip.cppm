@@ -357,7 +357,7 @@ namespace ClaFi::Controls
         }
 
         paintHeldBackdrop(event);
-        if (tabColors.tabLine.alpha || tabColors.surface.alpha)
+        if (!tabColors.tabLine.isTransparent() || !tabColors.surface.isTransparent())
             Graphics::drawTab(outEvent->canvas(), m_profile, tabColors);
 
         // The silhouette stands in for the surface the base would have painted, so the icon

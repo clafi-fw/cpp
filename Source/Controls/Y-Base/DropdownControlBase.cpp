@@ -55,7 +55,7 @@ namespace ClaFi::Controls
         // Both depths are answered by the state, because it already carries what the strip
         // stands on as well as what it stands for - see getControlState. One question, one
         // answer, so that the strip never paints live and refuses the press.
-        return state().enabled;
+        return Control::enabled(false);
     }
 
     Control& DropdownPart::popupOwner()

@@ -119,7 +119,7 @@ namespace ClaFi::Graphics::Cpu
         void drawPath(const PixelPath& path, std::span<const PathDrawLayer> layers, const Matrix3x2* transform = nullptr) override;
 
     private:
-        void drawPathWithBrush(const PixelPath& path, const Brush& brush, float strokeWidth, const Matrix3x2* transform = nullptr) const;
+        void drawPathWithBrush(const PixelPath& path, const Brush& brush, float strokeWidth, const Matrix3x2* transform = nullptr);
         // Maps a rect out of the caller's coordinates and into the buffer's. The painters
         // downstream rasterize axis-aligned spans and cannot express a rotated edge either way, so
         // Matrix3x2::mapRect losing rotation costs nothing that was reachable here - a rotated

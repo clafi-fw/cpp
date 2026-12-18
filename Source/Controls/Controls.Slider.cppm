@@ -483,8 +483,7 @@ namespace ClaFi::Controls
         {
         case ScrollAxis::Horizontal:
         {
-            float w = slotRect.width() * filled;
-            slot.bounds.right = slot.bounds.left + w;
+            slot.bounds.right = slotRect.relativeX(filled);
             radius = slotRect.height() / 2.0f;
             // Paint first part of slot
             slot.radii = CornerRadii::LeftSideRound(radius);
@@ -502,7 +501,7 @@ namespace ClaFi::Controls
             float dblPos = filled;
             if (verticalDirection() == ScrollDirection::ToBegin)
                 dblPos = 1.0f - dblPos;
-            slot.bounds.bottom = slot.bounds.top + slotRect.height() * dblPos;
+            slot.bounds.bottom = slotRect.relativeY(dblPos);
             radius = slotRect.width() / 2.0f;
 
             // Paint top part of slot

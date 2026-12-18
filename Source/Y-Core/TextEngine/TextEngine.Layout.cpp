@@ -1223,11 +1223,9 @@ namespace ClaFi
                     if (!result.empty())
                     {
                         FloatRect& last = result.back();
-                        if (last.top == rect.top && last.bottom == rect.bottom
-                            && rect.left <= last.right && rect.right >= last.left)
+                        if (last.top == rect.top && last.bottom == rect.bottom && last.intersects(rect))
                         {
-                            last.left = std::min(last.left, rect.left);
-                            last.right = std::max(last.right, rect.right);
+                            last.unionWith(rect);
                             continue;
                         }
                     }

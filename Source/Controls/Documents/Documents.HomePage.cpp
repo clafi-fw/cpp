@@ -147,7 +147,7 @@ namespace ClaFi::Documents
             m_drag.canMove = true;
             m_drag.canCopy = true;
 
-            const Graphics::IBackend* backend = form().context().canvas().backend();
+            const Graphics::IBackend* backend = formContext().canvas().backend();
             IntRect rect = event.control().visibleRectInForm().rounded();
             if (backend && rect.intersectWith(IntRect::FromDimensions({}, backend->size())))
             {

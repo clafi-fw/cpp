@@ -397,7 +397,7 @@ namespace ClaFi::PathArt
             * static_cast<std::size_t>(size.y);
         m_waterCoverage.assign(pixelCount, 0);
         m_waterSpans.assign(static_cast<std::size_t>(size.y), ColumnSpan{ 0, -1 });
-        m_waterBounds = { size.x, size.y, 0, 0 };
+        m_waterBounds = {};
         m_coveredPixels = 0;
         for (int row = 0; row != size.y; ++row)
         {
@@ -417,16 +417,9 @@ namespace ClaFi::PathArt
             }
             if (span.first <= span.last)
             {
-                m_waterBounds.left = std::min(m_waterBounds.left, span.first);
-                m_waterBounds.right = std::max(m_waterBounds.right, span.last + 1);
-                m_waterBounds.top = std::min(m_waterBounds.top, row);
-                m_waterBounds.bottom = row + 1;
+                m_waterBounds.unionWith({ span.first, row, span.last + 1, row + 1 });
                 m_coveredPixels += static_cast<std::size_t>(span.last - span.first + 1);
             }
-        }
-        if (m_waterBounds.empty())
-        {
-            m_waterBounds = {};
         }
         if (still)
         {

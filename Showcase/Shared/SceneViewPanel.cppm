@@ -98,7 +98,7 @@ namespace ClaFiApps
         m_sceneBounds = bounds;
         m_sceneRenderBounds = renderBounds;
         m_sceneScale = bounds.empty() ? FloatPoint{ 1.0f, 1.0f }
-            : FloatPoint{ renderBounds.width() / bounds.width(), renderBounds.height() / bounds.height() };
+            : renderBounds.dimensions() / bounds.dimensions();
     }
 
     // A frame that comes late, after the window was hidden, moves the view as one of a tenth of a

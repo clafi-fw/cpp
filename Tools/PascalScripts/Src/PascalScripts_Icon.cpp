@@ -165,16 +165,12 @@ namespace PascalScripts_App::AppIcon
     {
         FloatPoint towards(const FloatPoint from, const FloatPoint to, const float distance)
         {
-            const float dx = to.x - from.x;
-            const float dy = to.y - from.y;
-            const float length = std::hypot(dx, dy);
+            const FloatPoint delta = to - from;
+            const float length = delta.length();
             if (length < k_epsilon)
                 return from;
 
-            return {
-                from.x + dx / length * distance,
-                from.y + dy / length * distance
-            };
+            return from + delta / length * distance;
         }
 
         float scaleFor(const FloatRect& bounds)
@@ -272,14 +268,8 @@ namespace PascalScripts_App::AppIcon
                     continue;
                 }
 
-                const FloatPoint toPrevious = {
-                    (previous.x - corner.x) / previousLength,
-                    (previous.y - corner.y) / previousLength
-                };
-                const FloatPoint toNext = {
-                    (next.x - corner.x) / nextLength,
-                    (next.y - corner.y) / nextLength
-                };
+                const FloatPoint toPrevious = (previous - corner) / previousLength;
+                const FloatPoint toNext = (next - corner) / nextLength;
                 const float cosine = std::clamp(toPrevious.x * toNext.x + toPrevious.y * toNext.y,
                     -1.0f, 1.0f);
                 const float angle = std::acos(cosine);
@@ -292,22 +282,10 @@ namespace PascalScripts_App::AppIcon
                 const float turn = std::numbers::pi_v<float> - angle;
                 const float pull = 4.0f / 3.0f * std::tan(turn * 0.25f) * radius;
 
-                const FloatPoint entry = {
-                    corner.x + toPrevious.x * cut,
-                    corner.y + toPrevious.y * cut
-                };
-                const FloatPoint exit = {
-                    corner.x + toNext.x * cut,
-                    corner.y + toNext.y * cut
-                };
-                const FloatPoint entryControl = {
-                    entry.x - toPrevious.x * pull,
-                    entry.y - toPrevious.y * pull
-                };
-                const FloatPoint exitControl = {
-                    exit.x - toNext.x * pull,
-                    exit.y - toNext.y * pull
-                };
+                const FloatPoint entry = corner + toPrevious * cut;
+                const FloatPoint exit = corner + toNext * cut;
+                const FloatPoint entryControl = entry - toPrevious * pull;
+                const FloatPoint exitControl = exit - toNext * pull;
                 if (index == 0)
                     path.moveTo(entry);
                 else

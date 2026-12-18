@@ -42,7 +42,7 @@ namespace ClaFi::Controls::Grids
         // short of.
         const float shared = sharedLinePixel();
         const float strokeWidth = (descriptor().scaledBorderWidth() - shared) / 2.0f;
-        if (lineColor.alpha && strokeWidth > 0.0f)
+        if (!lineColor.isTransparent() && strokeWidth > 0.0f)
         {
             FloatRect lineRect = fillRect;
             // Top

@@ -6,6 +6,7 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi
@@ -149,34 +150,21 @@ namespace ClaFi
         });
 
         const ParagraphLook& formatParagraph = format.paragraph();
-        const auto pushParagraph = [this, &text, &formatParagraph](std::size_t start,
-            std::size_t end){
+        // An empty text needs one paragraph. An editable text also needs a caret line after a final LF.
+        const FinalEmptyLine last = isEditable || plain.empty() ? FinalEmptyLine::Keep : FinalEmptyLine::Omit;
+        std::size_t start = 0;
+        forEachLine(std::wstring_view{ plain }, [&](const std::wstring_view line, const std::wstring_view separator) {
             const ParagraphLook stated = text.paragraphLookAt(start);
             m_paragraphs.push_back({
-                .range = { start, end - start },
+                .range = { start, line.size() },
                 .alignment = stated.align.value_or(formatParagraph.align.value_or(TextAlign::Left)),
                 .lineSpacing = stated.lineSpacing.value_or(formatParagraph.lineSpacing.value_or(1.0f)),
                 .indent = stated.indent.value_or(formatParagraph.indent.value_or(0.0f)),
                 .spaceBefore = std::max(0.0f, stated.spaceBefore.value_or(formatParagraph.spaceBefore.value_or(0.0f))),
                 .spaceAfter = std::max(0.0f, stated.spaceAfter.value_or(formatParagraph.spaceAfter.value_or(0.0f))),
             });
-        };
-        std::size_t paragraphStart = 0;
-        for (std::size_t lineEnd = plain.find(k_endLine); lineEnd != std::wstring::npos;
-            lineEnd = plain.find(k_endLine, paragraphStart))
-        {
-            pushParagraph(paragraphStart, lineEnd);
-            paragraphStart = lineEnd + 1;
-        }
-
-        // The words after the last line end are a paragraph; so is nothing at all, which a
-        // layout has to stand on, and the empty line after a last line end in an editable text,
-        // where the caret goes.
-        if (paragraphStart < plain.size() || (isEditable && paragraphStart == plain.size())
-            || plain.empty())
-        {
-            pushParagraph(paragraphStart, plain.size());
-        }
+            start += line.size() + separator.size();
+        }, last, LineBreaks::LfOnly);
     }
 
     BakedInlineObject BakedText::bakedObjectOf(const InlineObject& object)

@@ -938,7 +938,7 @@ namespace ClaFi::PlatformImplementation::Windows
         FloatRect bounds = parts.bounds;
         bounds.offset(shadow.offset);
         bounds.inflate(shadow.spread);
-        const float cap = (std::min)(bounds.width(), bounds.height()) / 2.0f;
+        const float cap = bounds.shortSide() / 2.0f;
 
         CornerRadii radii = parts.radii;
         if (radii.topLeft > 0.0f)

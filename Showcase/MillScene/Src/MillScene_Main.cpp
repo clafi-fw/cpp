@@ -243,7 +243,7 @@ namespace MillScene_App
         m_paintTimer.stop();
         m_capturePausedScene = true;
         m_scenePanel.invalidate();
-        form().update();
+        update();
         PathArt::Scene& scene = sceneAt(m_shownScene);
         const auto draw = [this](PathArt::Scene& playback, Graphics::Canvas& canvas,
             const FloatRect& bounds, int scale, double seconds) {
@@ -262,7 +262,7 @@ namespace MillScene_App
             m_benchmark.reset();
             m_paintTimer.start();
             form().invalidate();
-            form().update();
+            update();
         };
         ClaFiApps::detectGraphicsSettings(owner, scene, draw, {}, resumeScene);
     }

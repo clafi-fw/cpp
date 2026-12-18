@@ -259,9 +259,9 @@ namespace ClaFi
     void MonoFont::appendInkAcross(std::wstring_view text, TextRange range, float bandTop,
         float bandBottom, std::vector<Graphics::InkExtent>& result)
     {
-        const std::size_t end = std::min(range.end(), text.size());
+        range = range.clampedTo(text.size());
         std::size_t column = 0;
-        for (std::size_t i = 0; i != end; ++i)
+        for (std::size_t i = 0; i != range.end(); ++i)
         {
             const wchar_t character = text[i];
             const std::size_t next = columnAfter(column, character);

@@ -61,18 +61,8 @@ namespace ClaFi::Icons::Magnifier
         constexpr FloatPoint k_tailDirection{ 0.3836f, 0.9235f };
 
         // The outline's box in lens radii, measured from the lens center.
-        struct Extent
-        {
-            float left{ 0.0f };
-            float top{ 0.0f };
-            float right{ 0.0f };
-            float bottom{ 0.0f };
-            [[nodiscard]] constexpr float width() const { return right - left; }
-            [[nodiscard]] constexpr float height() const { return bottom - top; }
-        };
-
         // A halo widens the box by one band on every side. The tail's end corners count unrounded.
-        [[nodiscard]] constexpr Extent extentOf(Halo);
+        [[nodiscard]] FloatRect extentOf(Halo);
         [[nodiscard]] PixelPath tailOutline(FloatPoint center, float radius, float strokeWidth);
     }
 
@@ -87,7 +77,7 @@ namespace ClaFi::Icons::Magnifier
 
         // The band comes out of the same budget the lens is sized from, so asking for one shrinks
         // the glass instead of spilling it past the rect the caller reserved.
-        const Extent extent = extentOf(halo);
+        const FloatRect extent = extentOf(halo);
         const float radius = std::min(bounds.width() / extent.width(), bounds.height() / extent.height());
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         const float haloWidth = withHalo ? strokeWidth : 0.0f;
@@ -143,7 +133,7 @@ namespace ClaFi::Icons::Magnifier
 
     FloatRect rectForLensRadius(FloatPoint center, float lensRadius)
     {
-        const Extent extent = extentOf(Halo::No);
+        const FloatRect extent = extentOf(Halo::No);
         const float halfWidth = lensRadius * extent.width() * 0.5f;
         const float halfHeight = lensRadius * extent.height() * 0.5f;
         return FloatRect::FromCenter(center, { halfWidth, halfHeight });
@@ -151,7 +141,7 @@ namespace ClaFi::Icons::Magnifier
 
     namespace
     {
-        constexpr Extent extentOf(Halo halo)
+        FloatRect extentOf(Halo halo)
         {
             const float lens = 1.0f + k_strokeRatio * 0.5f;
             const float halfWidth = k_strokeRatio * k_tailWidthShare * 0.5f;
@@ -162,10 +152,10 @@ namespace ClaFi::Icons::Magnifier
             const float band = halo == Halo::Yes ? k_strokeRatio : 0.0f;
 
             return {
-                .left = std::min({ -lens, endX + acrossX, endX - acrossX }) - band,
-                .top = std::min({ -lens, endY + acrossY, endY - acrossY }) - band,
-                .right = std::max({ lens, endX + acrossX, endX - acrossX }) + band,
-                .bottom = std::max({ lens, endY + acrossY, endY - acrossY }) + band
+                std::min({ -lens, endX + acrossX, endX - acrossX }) - band,
+                std::min({ -lens, endY + acrossY, endY - acrossY }) - band,
+                std::max({ lens, endX + acrossX, endX - acrossX }) + band,
+                std::max({ lens, endY + acrossY, endY - acrossY }) + band
             };
         }
 

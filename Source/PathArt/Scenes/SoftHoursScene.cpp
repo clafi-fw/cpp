@@ -52,20 +52,13 @@ namespace ClaFi::PathArt
             return path;
         }
 
-        struct Cubic
-        {
-            FloatPoint first;
-            FloatPoint second;
-            FloatPoint end;
-        };
-
-        PixelPath curve(const FloatPoint start, std::initializer_list<Cubic> segments)
+        PixelPath curve(const FloatPoint start, std::initializer_list<CubicSegment> segments)
         {
             PixelPath path;
             path.moveTo(start);
-            for (const Cubic& segment : segments)
+            for (const CubicSegment& segment : segments)
             {
-                path.cubicTo(segment.first, segment.second, segment.end);
+                path.cubicTo(segment.control1, segment.control2, segment.end);
             }
             return path;
         }

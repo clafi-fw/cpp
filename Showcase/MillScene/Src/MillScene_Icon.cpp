@@ -75,14 +75,6 @@ namespace MillScene_App::AppIcon
 
     namespace
     {
-        // One curve of an outline, running on from where the one before it ended.
-        struct Cubic
-        {
-            FloatPoint control1{};
-            FloatPoint control2{};
-            FloatPoint end{};
-        };
-
         // The meadow the cow stands in: its radius as a share of the icon's shorter side. Wide
         // enough to hold the cow's head, and short of the blade's end, which crosses the rim.
         constexpr float k_discRadius{ 0.49f };
@@ -115,27 +107,27 @@ namespace MillScene_App::AppIcon
 
         // The grass as the outline of a round-ended stroke, which both backends draw alike.
         constexpr FloatPoint k_grassStart{ -0.0391f, 0.2702f };
-        constexpr std::array<Cubic, 15> k_grass{
-            Cubic{ { -0.0390f, 0.2933f }, { -0.0181f, 0.3116f }, { 0.0048f, 0.3088f } },
-            Cubic{ { 0.0138f, 0.3077f }, { 0.0312f, 0.2998f }, { 0.0407f, 0.2964f } },
-            Cubic{ { 0.0511f, 0.2928f }, { 0.0616f, 0.2894f }, { 0.0721f, 0.2863f } },
-            Cubic{ { 0.1264f, 0.2707f }, { 0.1857f, 0.2628f }, { 0.2408f, 0.2790f } },
-            Cubic{ { 0.2900f, 0.2935f }, { 0.3293f, 0.3275f }, { 0.3578f, 0.3695f } },
-            Cubic{ { 0.3651f, 0.3802f }, { 0.3717f, 0.3915f }, { 0.3778f, 0.4030f } },
-            Cubic{ { 0.3810f, 0.4091f }, { 0.3836f, 0.4158f }, { 0.3874f, 0.4216f } },
-            Cubic{ { 0.3897f, 0.4249f }, { 0.3924f, 0.4279f }, { 0.3955f, 0.4304f } },
-            Cubic{ { 0.4188f, 0.4492f }, { 0.4542f, 0.4354f }, { 0.4586f, 0.4058f } },
-            Cubic{ { 0.4606f, 0.3925f }, { 0.4546f, 0.3814f }, { 0.4487f, 0.3699f } },
-            Cubic{ { 0.4379f, 0.3492f }, { 0.4257f, 0.3292f }, { 0.4117f, 0.3106f } },
-            Cubic{ { 0.3340f, 0.2072f }, { 0.2238f, 0.1761f }, { 0.0996f, 0.1995f } },
-            Cubic{ { 0.0646f, 0.2061f }, { 0.0303f, 0.2165f }, { -0.0030f, 0.2292f } },
-            Cubic{ { -0.0086f, 0.2314f }, { -0.0144f, 0.2332f }, { -0.0196f, 0.2362f } },
-            Cubic{ { -0.0316f, 0.2432f }, { -0.0391f, 0.2563f }, { -0.0391f, 0.2702f } }
+        constexpr std::array<CubicSegment, 15> k_grass{
+            CubicSegment{ { -0.0390f, 0.2933f }, { -0.0181f, 0.3116f }, { 0.0048f, 0.3088f } },
+            CubicSegment{ { 0.0138f, 0.3077f }, { 0.0312f, 0.2998f }, { 0.0407f, 0.2964f } },
+            CubicSegment{ { 0.0511f, 0.2928f }, { 0.0616f, 0.2894f }, { 0.0721f, 0.2863f } },
+            CubicSegment{ { 0.1264f, 0.2707f }, { 0.1857f, 0.2628f }, { 0.2408f, 0.2790f } },
+            CubicSegment{ { 0.2900f, 0.2935f }, { 0.3293f, 0.3275f }, { 0.3578f, 0.3695f } },
+            CubicSegment{ { 0.3651f, 0.3802f }, { 0.3717f, 0.3915f }, { 0.3778f, 0.4030f } },
+            CubicSegment{ { 0.3810f, 0.4091f }, { 0.3836f, 0.4158f }, { 0.3874f, 0.4216f } },
+            CubicSegment{ { 0.3897f, 0.4249f }, { 0.3924f, 0.4279f }, { 0.3955f, 0.4304f } },
+            CubicSegment{ { 0.4188f, 0.4492f }, { 0.4542f, 0.4354f }, { 0.4586f, 0.4058f } },
+            CubicSegment{ { 0.4606f, 0.3925f }, { 0.4546f, 0.3814f }, { 0.4487f, 0.3699f } },
+            CubicSegment{ { 0.4379f, 0.3492f }, { 0.4257f, 0.3292f }, { 0.4117f, 0.3106f } },
+            CubicSegment{ { 0.3340f, 0.2072f }, { 0.2238f, 0.1761f }, { 0.0996f, 0.1995f } },
+            CubicSegment{ { 0.0646f, 0.2061f }, { 0.0303f, 0.2165f }, { -0.0030f, 0.2292f } },
+            CubicSegment{ { -0.0086f, 0.2314f }, { -0.0144f, 0.2332f }, { -0.0196f, 0.2362f } },
+            CubicSegment{ { -0.0316f, 0.2432f }, { -0.0391f, 0.2563f }, { -0.0391f, 0.2702f } }
         };
 
         [[nodiscard]] Matrix3x2 cowTransform(const FloatRect& bounds);
 
-        void addOutline(PixelPath& path, FloatPoint start, std::span<const Cubic> curves);
+        void addOutline(PixelPath& path, FloatPoint start, std::span<const CubicSegment> curves);
         void addCapsule(PixelPath& path, FloatPoint from, FloatPoint to, float radius);
 
         void drawMeadowDisc(Canvas&, const FloatRect& bounds);
@@ -174,10 +166,10 @@ namespace MillScene_App::AppIcon
             };
         }
 
-        void addOutline(PixelPath& path, const FloatPoint start, const std::span<const Cubic> curves)
+        void addOutline(PixelPath& path, const FloatPoint start, const std::span<const CubicSegment> curves)
         {
             path.moveTo(start);
-            for (const Cubic& cubic : curves)
+            for (const CubicSegment& cubic : curves)
                 path.cubicTo(cubic.control1, cubic.control2, cubic.end);
 
             path.close();

@@ -75,7 +75,7 @@ namespace ClaFi::Graphics::Cpu
     void GlyphCompositor::begin()
     {
         m_placed.clear();
-        m_bounds = { 1e10f, 1e10f, -1e10f, -1e10f };
+        m_bounds = {};
     }
 
     void GlyphCompositor::place(const GlyphCoverage& glyph, FloatPoint origin)
@@ -86,11 +86,7 @@ namespace ClaFi::Graphics::Cpu
         const float left = origin.x + static_cast<float>(glyph.left);
         const float top = origin.y + static_cast<float>(glyph.top);
         m_placed.push_back({ &glyph, left, top });
-
-        m_bounds.left = std::min(m_bounds.left, left);
-        m_bounds.top = std::min(m_bounds.top, top);
-        m_bounds.right = std::max(m_bounds.right, left + static_cast<float>(glyph.width));
-        m_bounds.bottom = std::max(m_bounds.bottom, top + static_cast<float>(glyph.height));
+        m_bounds.unionWith(FloatRect::FromDimensions({ left, top }, IntSize{ glyph.width, glyph.height }.toFloat()));
     }
 
     void GlyphCompositor::composite(IBackend& backend, const Brush& brush)

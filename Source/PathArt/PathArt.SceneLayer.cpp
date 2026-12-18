@@ -57,7 +57,7 @@ namespace ClaFi::PathArt
     {
         const Matrix3x2 sceneToPixels = params.transform
             * Matrix3x2::Translation(params.bounds.topLeft());
-        const FloatPoint frameSize = { params.bounds.width(), params.bounds.height() };
+        const FloatPoint frameSize = params.bounds.dimensions();
         const bool gpu = params.backend == BackendType::Direct2D && m_sampling == Sampling::Bilinear
             && !params.bounds.empty() && sceneToPixels.a > 0 && sceneToPixels.d > 0
             && sceneToPixels.b == 0 && sceneToPixels.c == 0;
@@ -345,9 +345,7 @@ namespace ClaFi::PathArt
         const FloatPoint translation = moved.transform(shift) - devicePlacement.transformVector({ kept.e, kept.f });
         placement.e = translation.x;
         placement.f = translation.y;
-        const Matrix3x2 inverse = Matrix3x2{ placement.d / areaScale, -placement.b / areaScale,
-            -placement.c / areaScale, placement.a / areaScale }
-            * Matrix3x2::Translation(-translation);
+        const Matrix3x2 inverse = placement.inverseAxes() * Matrix3x2::Translation(-translation);
         IBackend& backend = *frame.canvas.backend();
         const PixelView target = backend.stagingView(FloatRect::FromDimensions({}, backend.size().toFloat()));
         const IntRect reach = target.clippedBounds().roundedOut();
@@ -415,7 +413,7 @@ namespace ClaFi::PathArt
             const auto isDrawn = [](const Color& pixel) {
                 return !pixel.isTransparent();
             };
-            IntRect area = { bitmap.width(), bottom, 0, top };
+            IntRect area{};
             for (int y = top; y != bottom; ++y)
             {
                 const Color* rowStart = bitmap.data()
@@ -426,12 +424,10 @@ namespace ClaFi::PathArt
                     continue;
                 const Color* last = std::find_if(std::make_reverse_iterator(rowEnd),
                     std::make_reverse_iterator(first), isDrawn).base();
-                area.left = std::min(area.left, static_cast<int>(first - rowStart));
-                area.right = std::max(area.right, static_cast<int>(last - rowStart));
-                area.top = std::min(area.top, y);
-                area.bottom = y + 1;
+                area.unionWith({ static_cast<int>(first - rowStart), y,
+                    static_cast<int>(last - rowStart), y + 1 });
             }
-            return area.left < area.right ? area : IntRect{};
+            return area;
         }
 
         Bitmap copied(const Bitmap& bitmap, const IntRect& area)

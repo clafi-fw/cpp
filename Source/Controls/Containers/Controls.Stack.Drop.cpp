@@ -56,7 +56,7 @@ namespace ClaFi::Controls
             m_zoneDrag->pressedControl = &event.control();
             m_zoneDrag->items = std::move(items);
             m_zoneDrag->canceled = false;
-            const Graphics::IBackend* backend = form().context().canvas().backend();
+            const Graphics::IBackend* backend = formContext().canvas().backend();
             IntRect rect = source->visibleRectInForm().rounded();
             Graphics::Bitmap snapshot;
             if (backend && rect.intersectWith(IntRect::FromDimensions({}, backend->size())))

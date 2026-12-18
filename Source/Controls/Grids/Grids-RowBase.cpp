@@ -700,7 +700,7 @@ namespace ClaFi::Controls::Grids
         Text cellText;
         doGetCellText(*hoveredColumn, cellText);
         ScaledSize drawn{};
-        if (!isCellTextTrimmed(form().context(), *hoveredColumn, cellText,
+        if (!isCellTextTrimmed(formContext(), *hoveredColumn, cellText,
             textBounds.dimensions(), drawn))
             return false;
 

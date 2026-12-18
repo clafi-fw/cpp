@@ -388,7 +388,7 @@ namespace ClaFi
 
     void FrameRateField::nestedKeyDown(KeyDownEvent& event)
     {
-        if (event.key == Keys::Return && event.modifiers.empty())
+        if (Shortcut{ Keys::Return }.matches(event))
         {
             showLimit();
             event.handled = true;
