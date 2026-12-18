@@ -1689,7 +1689,7 @@ namespace SeeDocs_App::Ui
     void PageView::later(std::function<void()> edit)
     {
         m_pending = std::move(edit);
-        m_later.start(MilliSeconds{ 0u });
+        m_later.post();
     }
 
     void PageView::render()

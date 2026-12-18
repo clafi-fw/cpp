@@ -105,9 +105,10 @@ namespace ClaFi::PlatformImplementation::Windows
             if (strip.empty())
                 continue;
             m_canvas->beginPaint(nullptr, strip);
-            m_canvas->pushClip(strip.toFloat());
-            painter.draw(*m_canvas, geometry);
-            m_canvas->popClip();
+            {
+                const Graphics::ScopedCanvasClip clipScope{ *m_canvas, strip.toFloat() };
+                painter.draw(*m_canvas, geometry);
+            }
             Graphics::Bitmap* painted = nullptr;
             m_canvas->endPaint(nullptr, strip, painted);
             copyStrip(*painted, strip);

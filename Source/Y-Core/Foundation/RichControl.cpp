@@ -54,17 +54,25 @@ namespace ClaFi
         }
     }
 
-    LinkContextPopupEvent::LinkContextPopupEvent(Control& control, std::wstring target,
-        TextRange range, ContextPopupEvent& popup)
+    LinkContextPopupEvent::LinkContextPopupEvent(Control& control, TextLink link, ContextPopupEvent& popup)
         :
         EventOf<Control>{ control },
-        target{ std::move(target) },
-        range{ range },
+        target{ std::move(link.target) },
+        range{ link.range },
         popup{ popup }
     {
     }
 
     // RichControl
+
+    void RichControl::setDisplayText(Text value, const TextRefresh refresh)
+    {
+        m_text = std::move(value);
+        if (refresh == TextRefresh::Layout)
+            invalidateFormAlign();
+        else
+            invalidate();
+    }
 
     // None where the format is empty, so the cache keys an unformatted text the one way.
     const TextFormat* RichControl::textFormat() const

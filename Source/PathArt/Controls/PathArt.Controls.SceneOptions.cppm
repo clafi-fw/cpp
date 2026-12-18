@@ -8,11 +8,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt::Controls
 {
-    export constexpr std::array<std::wstring_view, 8> k_weatherEffectNames{
-        L"Theme default", L"None", L"Rain", L"Snow", L"Falling petals", L"Blowing dust",
-        L"Fireflies", L"Falling leaves"
-    };
-
     // A temporary preview or a choice the user has accepted.
     export enum class SceneOptionEdit { Preview, Pick };
 

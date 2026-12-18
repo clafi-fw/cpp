@@ -35,6 +35,7 @@ namespace ClaFi
     {
         std::size_t line{ 1 };
         std::size_t column{ 1 };
+        [[nodiscard]] std::wstring readout() const;
     };
 
     export class EditProps
@@ -237,6 +238,7 @@ namespace ClaFi
         std::wstring target;
         TextRange range;
 
+        [[nodiscard]] static TextLink FromSpan(const LinkSpan&);
         bool operator==(const TextLink&) const = default;
     };
     // A link found under a point, and the character of it the point stands on.

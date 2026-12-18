@@ -8,6 +8,7 @@ import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
@@ -132,12 +133,13 @@ namespace ClaFi::PathArt
                 { baseHalf, k_baseDepth });
             ball.close();
             fillShape(bell, ball, SolidColor{ KettlebellColors::Iron });
-            bell.canvas.pushClip(ball, &bell.toCanvas);
-            drawGlow(bell, FloatPoint{ 0.45f, 0.5f } * k_radius, k_radius * 1.3f,
-                KettlebellColors::Shade);
-            drawGlow(bell, FloatPoint{ -0.35f, -0.4f } * k_radius, k_radius * 0.6f,
-                KettlebellColors::Shine);
-            bell.canvas.popClip();
+            {
+                const ScopedCanvasClip clipScope{ bell.canvas, ball, &bell.toCanvas };
+                drawGlow(bell, FloatPoint{ 0.45f, 0.5f } * k_radius, k_radius * 1.3f,
+                    KettlebellColors::Shade);
+                drawGlow(bell, FloatPoint{ -0.35f, -0.4f } * k_radius, k_radius * 0.6f,
+                    KettlebellColors::Shine);
+            }
             fillRoundedBox(bell, { -15.0f, -5.0f, 15.0f, 8.0f }, 3.0f,
                 SolidColor{ KettlebellColors::Plate });
             drawSegment(bell, { -9.0f, 1.5f }, { 9.0f, 1.5f },

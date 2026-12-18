@@ -336,8 +336,7 @@ namespace ClaFi
 
         m_form = &form;
         m_task = std::move(task);
-        if (!m_timer.isActive())
-            m_timer.start(MilliSeconds{ 0u });
+        m_timer.postIfIdle();
     }
 
     void LayoutRequest::cancel()
@@ -358,8 +357,7 @@ namespace ClaFi
         if (!m_form->contentAligned())
         {
             m_aligned = m_form->onAligned([this](FormAlignedEvent&) {
-                if (!m_timer.isActive())
-                    m_timer.start(MilliSeconds{ 0u });
+                m_timer.postIfIdle();
             });
             return;
         }
@@ -1702,7 +1700,7 @@ namespace ClaFi
         // alignment it had just made. A Wayland configure can confirm a size already granted
         // by placement while the canvas is still waiting for its first resize.
         if (frame == m_frame && placed == m_placed.size
-            && surface.x == m_canvas.width() && surface.y == m_canvas.height())
+            && surface == m_canvas.size())
         {
             return;
         }
@@ -2279,8 +2277,7 @@ namespace ClaFi
     void FormBase::stateBackend()
     {
         m_backendPending = false;
-        m_canvas.setBackend(m_appContext.createBackend(*m_window,
-            { m_canvas.width(), m_canvas.height() }));
+        m_canvas.setBackend(m_appContext.createBackend(*m_window, m_canvas.size()));
     }
 
     ScaledPosition FormBase::frameOrigin() const
@@ -2403,9 +2400,8 @@ namespace ClaFi
         auto paintPart = [&](const FloatRect& part) {
             if (part.empty())
                 return;
-            m_canvas.pushClip(part);
+            const Graphics::ScopedCanvasClip clipScope{ m_canvas, part };
             m_shadowPainter.draw(m_canvas, windowRect);
-            m_canvas.popClip();
         };
         if (cornerPass)
         {

@@ -219,8 +219,7 @@ namespace ClaFi::Controls::Grids
         struct LinkTarget
         {
             const Column* column;
-            std::wstring target;
-            TextRange range;
+            TextLink link;
         };
         // The link under the pointer: the column of the cell it stands in, where it stands in the
         // cell's text, and what it names.
@@ -251,6 +250,7 @@ namespace ClaFi::Controls::Grids
         // or any of its descendants holds a cell, and `covered` says whether a column above does.
         bool buildCellFlags(const Column&, bool covered, CellFlagsList&) const;
         void doGetCellText(const Column&, Text&);
+        [[nodiscard]] bool isFirstTopLevelRow() const;
         // Whether the box cuts this cell's text, asked the way the cell is drawn - a moving
         // column's cell off a layout of its own, any other through the cache. `drawn` is the
         // block that box came to, which is what the column's vertical anchor places inside it.

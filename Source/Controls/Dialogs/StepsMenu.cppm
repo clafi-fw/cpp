@@ -33,13 +33,13 @@ namespace ClaFi::Controls
         void nestedControlHovered(Control* hovered) override;
         void nestedControlFocusing(FocusEvent&) override;
     private:
-        using Items = std::vector<MenuItem*>;
+        using Items = std::vector<Control*>;
     private:
         // The run a control names: its place from the top plus one for an item, none otherwise.
         [[nodiscard]] std::size_t runOf(const Control*) const;
         void setRun(std::size_t);
         void take(std::size_t steps);
-        void writeFootText(); // the foot's words, for the run in effect
+        [[nodiscard]] Text footText() const; // the foot's words, for the run in effect
     private:
         // How tall the list may stand before it scrolls, in design units.
         static constexpr float k_maxListHeight = 400.0f;

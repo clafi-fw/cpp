@@ -287,13 +287,12 @@ from, so a comparison of two numbers distinguishes an unchanged text from a new 
 either. A write does not change a pixel or a size by itself; the caller requests the pass the change
 requires.</p>
 
-<pre><code><span class="cm">// A text of another size: the form lays out again.</span>
-m_status.<span class="fn">text</span>() = std::<span class="fn">move</span>(status);
-m_status.<span class="fn">invalidateFormAlign</span>();
+<p>For a display control, <code>setDisplayText</code> assigns the text and requests the pass
+in one call. Use <code>TextRefresh::Layout</code> when the text can change the size of the
+control. Use <code>TextRefresh::Paint</code> for a reading with a fixed place.</p>
 
-<span class="cm">// A box whose size is stated: a repaint is the whole of what a new reading costs.</span>
-m_readout.<span class="fn">text</span>() = std::<span class="fn">move</span>(reading);
-m_readout.<span class="fn">invalidate</span>();</code></pre>
+<pre><code>m_status.<span class="fn">setDisplayText</span>(std::<span class="fn">move</span>(status), <span class="tp">TextRefresh</span>::Layout);
+m_readout.<span class="fn">setDisplayText</span>(std::<span class="fn">move</span>(reading), <span class="tp">TextRefresh</span>::Paint);</code></pre>
 
 <div class="warning">
 <strong>Write through <code>text()</code>, never through a <code>Text&amp;</code> taken from it.</strong>
@@ -942,12 +941,14 @@ text, not a convenience. An editable text keeps the empty paragraph that a trail
 because the caret must be able to sit on it. Measured as not editable, that row is missing from
 the size the control receives.</p>
 
-<p>Some positions in a text are returned without a layout -
-<code>nextWord</code>, <code>prevWord</code>, <code>wordAt</code>, <code>paragraphAt</code>. A
-caret position is measured on a <code>TextLayout</code> by whoever holds one, because an edited text
-is a different text on every key, and routing that through the shared cache would store a copy per
-press. A paragraph range includes the newline that ends it: a selection that excludes that newline
-cuts the text and leaves an empty row where the newline was.</p>
+<p><code>TextEngine::nextWord</code>, <code>prevWord</code> and <code>wordAt</code> work without
+a layout. <code>text.paragraphRangeAt(pos)</code> limits the position to the end of the text
+and returns the paragraph including its terminating newline, if any. A trailing newline opens
+an empty final paragraph.</p>
+<p><code>range.viewOf(text.plainText())</code> borrows the characters in a range. Keep the
+string alive and unchanged while using the view. If the range can extend past the text, call
+<code>range.clampedTo(text.plainText().size())</code> first. To keep a link after the text
+changes, <code>TextLink::FromSpan</code> copies its target and range.</p>
 
 <p>A text box holds the layout it draws from instead of taking one from the cache. Its paint, its
 caret and every position it measures run on that one layout, so a caret is never read off one build

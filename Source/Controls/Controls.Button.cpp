@@ -21,15 +21,6 @@ namespace ClaFi::Controls
         const TextRange underline = event.hotFactor() > 0.0f
             ? TextRange{ 0, text.plainText().size() }
             : TextRange{};
-        return textEngine().drawText(
-            context,
-            textBounds,
-            text,
-            textAnchor(),
-            editProps(),
-            wordWrap(),
-            textFormat(),
-            underline
-        );
+        return drawTextWithHover(context, textBounds, text, underline);
     }
 }

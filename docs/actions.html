@@ -560,16 +560,29 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             <code>StdActions::invalidateFind()</code> updates the next and previous match commands.
             <code>StdActions::invalidateHistory()</code> updates undo and redo.</p>
 
+            <p>Call <code>box.bindFindActions(host, start, canStep, step)</code> on a
+            <code>SearchBox</code> to handle the standard Find actions on the host. Find calls
+            <code>start()</code>. Find Next and Find Previous use <code>canStep()</code> for their
+            enabled state and pass <code>FindTarget::Next</code> or <code>FindTarget::Previous</code>
+            to <code>step</code>. Each call to <code>setResult</code> refreshes both step actions,
+            even when the new page has the same number of matches.</p>
+
             <p><strong>Radio buttons.</strong> Call <code>button.bindChoice(selected, pick)</code> once.
             The first callback reads whether the choice is selected. The second applies it. Both take
             no arguments. A click refreshes the state of the buttons in the same container.
             The default <code>RepeatChoice::Skip</code> skips the callback for the current choice.
             Pass <code>RepeatChoice::Pick</code> to apply it again.</p>
             <p>The fourth argument is an optional availability test. It runs when the button reads its
-            state and again on activation. Pass <code>ChoiceState::Stop</code> as the fifth argument
-            to keep the state query from reaching the parent. Use
-            <code>bindChoiceState(selected, enabled, propagation)</code> for a control that handles
-            activation itself, such as a picker with keyboard preview.</p>
+            state and again on activation. The fifth argument controls propagation.</p>
+
+            <p><strong>Button state.</strong> Any <code>ButtonBase</code> can use
+            <code>bindChoiceState(selected, enabled, propagation)</code> and handle activation
+            separately. Only the selection test is required. A local state listener ends the
+            query before it reaches the parent. By default, later listeners on the same button
+            still run. Pass <code>ChoiceState::Stop</code> to skip them too.</p>
+            <p>After a model change, call <code>Control::invalidateStates({ &amp;first, &amp;second })</code>
+            to refresh specific controls in order. Pass <code>AnimationMode::Off</code> as the
+            second argument to apply their states immediately.</p>
 
             <h2 id="answering">Answering an Action</h2>
             <p>A control becomes a subject by answering two events. Any control can do this; the connectors are on

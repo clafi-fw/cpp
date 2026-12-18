@@ -15,6 +15,7 @@ import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Theme;
+import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Transfer.Clipboard;
@@ -850,6 +851,17 @@ namespace ClaFi
             invalidate();
     }
 
+    void Control::invalidateStates(std::span<Control* const> controls, const AnimationMode animation)
+    {
+        for (Control* control : controls)
+            control->invalidateState(animation);
+    }
+
+    void Control::invalidateStates(std::initializer_list<Control*> controls, const AnimationMode animation)
+    {
+        invalidateStates(std::span<Control* const>{ controls }, animation);
+    }
+
     void Control::invalidateChildrenStates()
     {
         for (ControlPtr& it : controls())
@@ -1016,15 +1028,18 @@ namespace ClaFi
 
     bool Control::mayDropPopup(const ClickEventBase& click)
     {
-        DropPopupEvent event{ *this, click.form, click.stamp };
-        nestedControlDroppingPopup(event);
-        return !event.propagationStopped();
+        return mayDropPopup(click, false);
     }
 
     bool Control::mayDropPopupImplicitly(const ClickEventBase& click)
     {
+        return mayDropPopup(click, true);
+    }
+
+    bool Control::mayDropPopup(const ClickEventBase& click, const bool implicit)
+    {
         DropPopupEvent event{ *this, click.form, click.stamp };
-        event.implicit = true;
+        event.implicit = implicit;
         nestedControlDroppingPopup(event);
         return !event.propagationStopped();
     }
@@ -1191,6 +1206,14 @@ namespace ClaFi
         return clipToViewports(form, boundsInForm(form), parent());
     }
 
+    FloatRect Control::visibleRectInControl() const
+    {
+        FormBase& owner = const_cast<Control*>(this)->form();
+        FloatRect view = visibleRectInForm(owner);
+        view.offset(-boundsInForm(owner).topLeft());
+        return view;
+    }
+
     FloatRect Control::windowInForm() const
     {
         Control* it = const_cast<Control*>(this);
@@ -1345,7 +1368,7 @@ namespace ClaFi
         adjustText(event);
         const std::wstring& text = event.result().plainText();
         const TextRange selection = range.clampedTo(text.size());
-        formContext().clipboard().setText(text.substr(selection.start, selection.length), stamp);
+        formContext().clipboard().setText(std::wstring{ selection.viewOf(text) }, stamp);
     }
 
     bool Control::containsNested(const Control& potentialChild, const CheckSelf checkSelf) const
@@ -2013,8 +2036,14 @@ namespace ClaFi
     DrawTextResult Control::drawTextWithHover(PaintEvent& event, const FloatRect& textBounds, const Text& text,
         const TextRange hoveredLink)
     {
+        return drawTextWithHover(event.controlContext(), textBounds, text, hoveredLink);
+    }
+
+    DrawTextResult Control::drawTextWithHover(ControlPaintContext& context, const FloatRect& textBounds,
+        const Text& text, const TextRange hoveredLink)
+    {
         return s_textEngine.drawText(
-            event.controlContext(),
+            context,
             textBounds,
             text,
             textAnchor(),

@@ -809,246 +809,246 @@ namespace ClaFi
         const float collapseBaseline = m_globalCollapseBaseline;
         std::optional<float> tail;
 
-        controlContext.canvas().pushClip(FloatRect::FromDimensions(position, m_bounds));
-
-        std::size_t colorCursor = 0;
-        std::size_t scriptCursor = 0;
         TextDrawBuffers& buffers = g_textDrawBuffers;
-        buffers.newlineBands.clear();
-
-        // Which paragraph is being drawn, which is what an overlay is asked about.
-        std::size_t paragraphIndex = k_maxSize;
-        for (auto& paragraph : m_paragraphs)
         {
-            ++paragraphIndex;
-            if (paragraph.hidden)
-                continue;
+            const Graphics::ScopedCanvasClip clipScope{ controlContext.canvas(),
+                FloatRect::FromDimensions(position, m_bounds) };
+            std::size_t colorCursor = 0;
+            std::size_t scriptCursor = 0;
+            buffers.newlineBands.clear();
 
-            advanceSpanCursor(m_bakedText.colors(), colorCursor, paragraph.textStart);
-            advanceSpanCursor(m_bakedText.scripts(), scriptCursor, paragraph.textStart);
-
-            const bool joins = tail.has_value();
-            const bool collapsesHere = !joins && collapseBaseline >= paragraph.bounds.top
-                && collapseBaseline <= paragraph.bounds.bottom;
-            if (!joins && !collapsesHere
-                && (position.y + paragraph.bounds.bottom < canvasClipBox.top
-                    || position.y + paragraph.bounds.top > canvasClipBox.bottom))
+            // Which paragraph is being drawn, which is what an overlay is asked about.
+            std::size_t paragraphIndex = k_maxSize;
+            for (auto& paragraph : m_paragraphs)
             {
-                continue;
-            }
+                ++paragraphIndex;
+                if (paragraph.hidden)
+                    continue;
 
-            FloatRect paraDrawBounds{
-                position.x + paragraph.bounds.left,
-                position.y + paragraph.bounds.top,
-                position.x + m_bounds.x,
-                position.y + paragraph.bounds.bottom
-            };
-            float localCollapseBaseline = -9999.0f;
-            float collapseXOffset = 0.0f;
-            std::span<const NativeLineMetrics> carried;
-            buffers.lineFades.clear();
-            if (joins)
-            {
-                carried = linesOf(paragraph);
-                if (carried.empty())
+                advanceSpanCursor(m_bakedText.colors(), colorCursor, paragraph.textStart);
+                advanceSpanCursor(m_bakedText.scripts(), scriptCursor, paragraph.textStart);
+
+                const bool joins = tail.has_value();
+                const bool collapsesHere = !joins && collapseBaseline >= paragraph.bounds.top
+                    && collapseBaseline <= paragraph.bounds.bottom;
+                if (!joins && !collapsesHere
+                    && (position.y + paragraph.bounds.bottom < canvasClipBox.top
+                        || position.y + paragraph.bounds.top > canvasClipBox.bottom))
                 {
                     continue;
                 }
-                paraDrawBounds.left = *tail + carried.front().height * k_joinGap;
-                if (paraDrawBounds.left >= paraDrawBounds.right)
-                {
-                    break;
-                }
-                localCollapseBaseline = carried.front().baseline;
-                paraDrawBounds.top = position.y + collapseBaseline - localCollapseBaseline;
-                paraDrawBounds.bottom = paraDrawBounds.top + paragraph.shapedHeight;
-                buffers.lineFades.push_back({
-                    .baseline = localCollapseBaseline,
-                    .overrun = m_globalLineFades.back().overrun,
-                    .joined = true,
-                });
-            }
-            else
-            {
-                for (const LineFade& fade : m_globalLineFades)
-                {
-                    if (fade.baseline >= paragraph.bounds.top
-                        && fade.baseline <= paragraph.bounds.bottom)
-                    {
-                        buffers.lineFades.push_back({
-                            fade.baseline - paragraph.bounds.top, fade.overrun
-                        });
-                    }
-                }
-                if (collapsesHere)
-                {
-                    localCollapseBaseline = collapseBaseline - paragraph.bounds.top;
-                    carried = linesFrom(paragraph, localCollapseBaseline);
-                }
-            }
 
-            if (!carried.empty())
-            {
-                const float lead = lineLead(paragraph, carried.front().width);
-                collapseXOffset = joins ? -lead : std::max(m_collapseXOffset, -lead);
-                tail = paraDrawBounds.left + lead + collapseXOffset;
-                for (const NativeLineMetrics& line : carried)
+                FloatRect paraDrawBounds{
+                    position.x + paragraph.bounds.left,
+                    position.y + paragraph.bounds.top,
+                    position.x + m_bounds.x,
+                    position.y + paragraph.bounds.bottom
+                };
+                float localCollapseBaseline = -9999.0f;
+                float collapseXOffset = 0.0f;
+                std::span<const NativeLineMetrics> carried;
+                buffers.lineFades.clear();
+                if (joins)
                 {
-                    *tail += line.width;
-                    if (*tail >= paraDrawBounds.right)
+                    carried = linesOf(paragraph);
+                    if (carried.empty())
+                    {
+                        continue;
+                    }
+                    paraDrawBounds.left = *tail + carried.front().height * k_joinGap;
+                    if (paraDrawBounds.left >= paraDrawBounds.right)
                     {
                         break;
                     }
+                    localCollapseBaseline = carried.front().baseline;
+                    paraDrawBounds.top = position.y + collapseBaseline - localCollapseBaseline;
+                    paraDrawBounds.bottom = paraDrawBounds.top + paragraph.shapedHeight;
+                    buffers.lineFades.push_back({
+                        .baseline = localCollapseBaseline,
+                        .overrun = m_globalLineFades.back().overrun,
+                        .joined = true,
+                    });
                 }
-            }
-
-            if constexpr (k_releaseNativeLayouts)
-            {
-                m_held.drawn(paragraphIndex);
-            }
-
-            // A text with no selection of its own shows the current match as one, which is how a
-            // text box shows a match it has selected. See Control-Foundation#searchresult
-            const TextRange& selected = editProps
-                ? editProps->selRange
-                : controlContext.currentMatch;
-            const TextRange localSelection = getLocalRange(selected, paragraph.textStart,
-                paragraph.textStart + paragraph.textLength);
-            // The places the searcher in force finds, asked of the paragraph as it is drawn. See
-            // TextEngine-Types#searcher
-            if (controlContext.searcher)
-                controlContext.searcher->findIn(paragraphText(paragraph), buffers.hits);
-            else
-                buffers.hits.clear();
-
-            collectLocalSpans(m_bakedText.colors(), paragraph.textStart,
-                paragraph.textStart + paragraph.textLength, colorCursor, buffers.colors);
-            collectLocalSpans(m_bakedText.scripts(), paragraph.textStart,
-                paragraph.textStart + paragraph.textLength, scriptCursor, buffers.scripts);
-            std::span<const ColorSpan> drawnColors = buffers.colors;
-            // Asked about the paragraphs that are drawn and no other, so what an overlay costs is
-            // what is on screen rather than what the document holds.
-            if (m_colorOverlay)
-            {
-                buffers.overlayColors.clear();
-                m_colorOverlay->paragraphColors(paragraphIndex, paragraphText(paragraph),
-                    buffers.overlayColors);
-                if (!buffers.overlayColors.empty())
-                {
-                    mergeOverlayColors(buffers.colors, buffers.overlayColors, buffers.mergedColors);
-                    drawnColors = buffers.mergedColors;
-                }
-            }
-            if (localSelection.length and controlContext.selectionChangesInk())
-            {
-                collectSelectionInk(drawnColors, localSelection, controlContext, buffers.inkedColors);
-                drawnColors = buffers.inkedColors;
-            }
-
-            // The newline the selection runs through this paragraph by is drawn from here rather
-            // than by the layout: it is one position of the selection with no glyph and no width
-            // behind it, so the band the layout draws stops at the last glyph and an empty row is
-            // left with nothing.
-            //
-            // Where the band stands, in the paragraph's own coordinates: at the end of its last
-            // line, or - with the caret above - at the start of its first. A paragraph with no
-            // text has position zero for both of its ends. Either way the rect is the width of
-            // nothing and carries the height of the line it stands on, which is what the band is
-            // given its width and height from.
-            //
-            // The band is laid from that point into the row: at the end it covers the width past
-            // the last glyph, and at the start it covers the cell of the first one. Laid outward
-            // from the start instead it would hang in the room the control leaves around its
-            // text, where it reads as a mark of its own rather than as one end of the band.
-            if (editProps && isNewlineBandDrawn(*editProps, paragraph,
-                &paragraph == &m_paragraphs.front(), &paragraph == &m_paragraphs.back()))
-            {
-                const bool atRowStart = editProps->caretOnLeft;
-                const bool atStart = atRowStart || paragraph.textLength == 0;
-                FloatRect newlineBand = atStart
-                    ? charRect(paragraph, 0, false)
-                    : charRect(paragraph, paragraph.textLength - 1, true);
-                newlineBand.right = newlineBand.left
-                    + newlineBand.height() * k_newlineBandHeightShare;
-                newlineBand.offset(paraDrawBounds.topLeft());
-
-                // A band at the start of a row lies on the cell of its first glyph, so it is
-                // filled here, under the glyphs this paragraph is about to draw. One past the
-                // last glyph lies off the end of the row's text, which a row filling its box puts
-                // outside the clip pushed above, so that one is held for the pass following the
-                // clip and nothing is drawn over it there.
-                if (atRowStart)
-                    controlContext.canvas().fillRectangle(newlineBand, controlContext.selectionRgb());
                 else
-                    buffers.newlineBands.push_back(newlineBand);
-            }
-
-            if (paragraph.monoFont)
-            {
-                MonoFont& font = *paragraph.monoFont;
-                FloatPoint origin = paraDrawBounds.topLeft();
-                origin.x += paragraphOffset(paragraph) + collapseXOffset;
-
-                font.draw(controlContext, paragraphText(paragraph), origin, {
-                    .bounds = paraDrawBounds,
-                    .clip = canvasClipBox,
-                    .colors = drawnColors,
-                    .hits = buffers.hits,
-                    .selection = localSelection,
-                    .fade = LineFade::at(buffers.lineFades, font.baseline()),
-                });
-            }
-            else
-            {
-                FloatRect nativeBounds = paraDrawBounds;
-                nativeBounds.left += paragraphOffset(paragraph);
-                if (paragraph.alignedWidth == 0.0f)
                 {
-                    nativeBounds.left += collapseXOffset;
-                    collapseXOffset = 0.0f;
+                    for (const LineFade& fade : m_globalLineFades)
+                    {
+                        if (fade.baseline >= paragraph.bounds.top
+                            && fade.baseline <= paragraph.bounds.bottom)
+                        {
+                            buffers.lineFades.push_back({
+                                fade.baseline - paragraph.bounds.top, fade.overrun
+                            });
+                        }
+                    }
+                    if (collapsesHere)
+                    {
+                        localCollapseBaseline = collapseBaseline - paragraph.bounds.top;
+                        carried = linesFrom(paragraph, localCollapseBaseline);
+                    }
                 }
 
-                nativeOf(paragraph).draw(controlContext, nativeBounds,
-                    drawnColors,
-                    buffers.scripts,
-                    buffers.hits,
-                    localSelection,
-                    buffers.lineFades,
-                    localCollapseBaseline,
-                    collapseXOffset);
+                if (!carried.empty())
+                {
+                    const float lead = lineLead(paragraph, carried.front().width);
+                    collapseXOffset = joins ? -lead : std::max(m_collapseXOffset, -lead);
+                    tail = paraDrawBounds.left + lead + collapseXOffset;
+                    for (const NativeLineMetrics& line : carried)
+                    {
+                        *tail += line.width;
+                        if (*tail >= paraDrawBounds.right)
+                        {
+                            break;
+                        }
+                    }
+                }
+
+                if constexpr (k_releaseNativeLayouts)
+                {
+                    m_held.drawn(paragraphIndex);
+                }
+
+                // A text with no selection of its own shows the current match as one, which is how a
+                // text box shows a match it has selected. See Control-Foundation#searchresult
+                const TextRange& selected = editProps
+                    ? editProps->selRange
+                    : controlContext.currentMatch;
+                const TextRange localSelection = getLocalRange(selected, paragraph.textStart,
+                    paragraph.textStart + paragraph.textLength);
+                // The places the searcher in force finds, asked of the paragraph as it is drawn. See
+                // TextEngine-Types#searcher
+                if (controlContext.searcher)
+                    controlContext.searcher->findIn(paragraphText(paragraph), buffers.hits);
+                else
+                    buffers.hits.clear();
+
+                collectLocalSpans(m_bakedText.colors(), paragraph.textStart,
+                    paragraph.textStart + paragraph.textLength, colorCursor, buffers.colors);
+                collectLocalSpans(m_bakedText.scripts(), paragraph.textStart,
+                    paragraph.textStart + paragraph.textLength, scriptCursor, buffers.scripts);
+                std::span<const ColorSpan> drawnColors = buffers.colors;
+                // Asked about the paragraphs that are drawn and no other, so what an overlay costs is
+                // what is on screen rather than what the document holds.
+                if (m_colorOverlay)
+                {
+                    buffers.overlayColors.clear();
+                    m_colorOverlay->paragraphColors(paragraphIndex, paragraphText(paragraph),
+                        buffers.overlayColors);
+                    if (!buffers.overlayColors.empty())
+                    {
+                        mergeOverlayColors(buffers.colors, buffers.overlayColors, buffers.mergedColors);
+                        drawnColors = buffers.mergedColors;
+                    }
+                }
+                if (localSelection.length and controlContext.selectionChangesInk())
+                {
+                    collectSelectionInk(drawnColors, localSelection, controlContext, buffers.inkedColors);
+                    drawnColors = buffers.inkedColors;
+                }
+
+                // The newline the selection runs through this paragraph by is drawn from here rather
+                // than by the layout: it is one position of the selection with no glyph and no width
+                // behind it, so the band the layout draws stops at the last glyph and an empty row is
+                // left with nothing.
+                //
+                // Where the band stands, in the paragraph's own coordinates: at the end of its last
+                // line, or - with the caret above - at the start of its first. A paragraph with no
+                // text has position zero for both of its ends. Either way the rect is the width of
+                // nothing and carries the height of the line it stands on, which is what the band is
+                // given its width and height from.
+                //
+                // The band is laid from that point into the row: at the end it covers the width past
+                // the last glyph, and at the start it covers the cell of the first one. Laid outward
+                // from the start instead it would hang in the room the control leaves around its
+                // text, where it reads as a mark of its own rather than as one end of the band.
+                if (editProps && isNewlineBandDrawn(*editProps, paragraph,
+                    &paragraph == &m_paragraphs.front(), &paragraph == &m_paragraphs.back()))
+                {
+                    const bool atRowStart = editProps->caretOnLeft;
+                    const bool atStart = atRowStart || paragraph.textLength == 0;
+                    FloatRect newlineBand = atStart
+                        ? charRect(paragraph, 0, false)
+                        : charRect(paragraph, paragraph.textLength - 1, true);
+                    newlineBand.right = newlineBand.left
+                        + newlineBand.height() * k_newlineBandHeightShare;
+                    newlineBand.offset(paraDrawBounds.topLeft());
+
+                    // A band at the start of a row lies on the cell of its first glyph, so it is
+                    // filled here, under the glyphs this paragraph is about to draw. One past the
+                    // last glyph lies off the end of the row's text, which a row filling its box puts
+                    // outside the clip pushed above, so that one is held for the pass following the
+                    // clip and nothing is drawn over it there.
+                    if (atRowStart)
+                        controlContext.canvas().fillRectangle(newlineBand, controlContext.selectionRgb());
+                    else
+                        buffers.newlineBands.push_back(newlineBand);
+                }
+
+                if (paragraph.monoFont)
+                {
+                    MonoFont& font = *paragraph.monoFont;
+                    FloatPoint origin = paraDrawBounds.topLeft();
+                    origin.x += paragraphOffset(paragraph) + collapseXOffset;
+
+                    font.draw(controlContext, paragraphText(paragraph), origin, {
+                        .bounds = paraDrawBounds,
+                        .clip = canvasClipBox,
+                        .colors = drawnColors,
+                        .hits = buffers.hits,
+                        .selection = localSelection,
+                        .fade = LineFade::at(buffers.lineFades, font.baseline()),
+                    });
+                }
+                else
+                {
+                    FloatRect nativeBounds = paraDrawBounds;
+                    nativeBounds.left += paragraphOffset(paragraph);
+                    if (paragraph.alignedWidth == 0.0f)
+                    {
+                        nativeBounds.left += collapseXOffset;
+                        collapseXOffset = 0.0f;
+                    }
+
+                    nativeOf(paragraph).draw(controlContext, nativeBounds,
+                        drawnColors,
+                        buffers.scripts,
+                        buffers.hits,
+                        localSelection,
+                        buffers.lineFades,
+                        localCollapseBaseline,
+                        collapseXOffset);
+                }
+
+                // Over the glyphs rather than under them: a selection band is filled by the draw
+                // above, and a line laid first would go under it.
+                if (m_hoveredLink.length)
+                    drawLinkUnderline(controlContext, paragraph, paraDrawBounds.topLeft(), drawnColors);
             }
 
-            // Over the glyphs rather than under them: a selection band is filled by the draw
-            // above, and a line laid first would go under it.
-            if (m_hoveredLink.length)
-                drawLinkUnderline(controlContext, paragraph, paraDrawBounds.topLeft(), drawnColors);
+            // Whether a caret was ever placed is the range's **start**: a whole-text selection holds
+            // k_maxSize as its **length**, so caretPos answers what an unplaced caret answers.
+            if (editProps && editProps->caretVisible && editProps->selRange.start != k_maxSize)
+            {
+                FloatRect cRect = getCaretRect({ editProps->caretPos(), editProps->affinityTrailing });
+                const float caretWidth = controlContext.scaledStrokeWidth(Thickness::Thin);
+                // The caret stands after the last character, and a row that fills the width puts that
+                // point **on** the right edge of the bounds - which the clip pushed above is exclusive
+                // of, so the whole caret falls outside it. Right aligned and justified rows reach that
+                // edge by definition. Held one width inside instead, where the caret marks the same
+                // insertion point and can be seen.
+                float caretLeft = std::clamp(cRect.left, 0.0f, std::max(m_bounds.x - caretWidth, 0.0f));
+                float caretX = position.x + caretLeft;
+
+                FloatRect caretAbsoluteRect{
+                    caretX,
+                    position.y + cRect.top,
+                    caretX + caretWidth,
+                    position.y + cRect.bottom
+                };
+
+                controlContext.canvas().fillRectangle(caretAbsoluteRect, controlContext.indicatorRgb());
+            }
         }
-
-        // Whether a caret was ever placed is the range's **start**: a whole-text selection holds
-        // k_maxSize as its **length**, so caretPos answers what an unplaced caret answers.
-        if (editProps && editProps->caretVisible && editProps->selRange.start != k_maxSize)
-        {
-            FloatRect cRect = getCaretRect({ editProps->caretPos(), editProps->affinityTrailing });
-            const float caretWidth = controlContext.scaledStrokeWidth(Thickness::Thin);
-            // The caret stands after the last character, and a row that fills the width puts that
-            // point **on** the right edge of the bounds - which the clip pushed above is exclusive
-            // of, so the whole caret falls outside it. Right aligned and justified rows reach that
-            // edge by definition. Held one width inside instead, where the caret marks the same
-            // insertion point and can be seen.
-            float caretLeft = std::clamp(cRect.left, 0.0f, std::max(m_bounds.x - caretWidth, 0.0f));
-            float caretX = position.x + caretLeft;
-
-            FloatRect caretAbsoluteRect{
-                caretX,
-                position.y + cRect.top,
-                caretX + caretWidth,
-                position.y + cRect.bottom
-            };
-
-            controlContext.canvas().fillRectangle(caretAbsoluteRect, controlContext.indicatorRgb());
-        }
-
-        controlContext.canvas().popClip();
 
         // The bands standing past the last glyph of a row, filled with the layout's box off the
         // clip stack: a row that fills that box would otherwise have its band cut away at the

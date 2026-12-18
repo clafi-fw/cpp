@@ -300,8 +300,7 @@ namespace ClaFi::Controls
     {
         Text reading{};
         slider.writeValue(reading, EventPhase::Paint);
-        value.text() = std::move(reading);
-        value.invalidate();
+        value.setDisplayText(std::move(reading), TextRefresh::Paint);
     }
 
     template<typename TSlider, typename... Args>

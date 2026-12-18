@@ -120,9 +120,7 @@ namespace ClaFi::PathArt::Controls
             add<Divider>();
             CheckBox& resume = add<CheckBox>(Text{ L"Resume playback on startup" },
                 TooltipText{ L"Continue from the last time when this scene opens again." });
-            resume.onGetState([this](GetStateEvent& event) {
-                event.state.selected = m_scene.resumePlayback();
-            });
+            resume.bindChoiceState([this]() { return m_scene.resumePlayback(); });
             connectPick(*this, resume, [this, &resume] {
                 m_scene.setResumePlayback(!m_scene.resumePlayback());
                 resume.invalidateState();
@@ -133,9 +131,7 @@ namespace ClaFi::PathArt::Controls
     void SceneOptions::addSwitch(StackPanel& group, const std::size_t index)
     {
         CheckBox& box = group.add<CheckBox>(Text{ m_scene.switches()[index] }, TooltipText{ m_scene.switchTooltip(index) });
-        box.onGetState([this, index](GetStateEvent& event) {
-            event.state.selected = m_scene.isSwitchOn(index);
-        });
+        box.bindChoiceState([this, index]() { return m_scene.isSwitchOn(index); });
         connectPick(*this, box, [this, &box, index] {
             m_bindings.toggle(index);
             box.invalidateState();
@@ -157,15 +153,15 @@ namespace ClaFi::PathArt::Controls
         {
             const SceneTheme& theme = Themes::allThemes[m_bindings.theme];
             const WeatherEffect themeEffect = activeWeatherEffect(theme);
-            return themeDefaultText(k_weatherEffectNames[static_cast<std::size_t>(themeEffect)]);
+            return themeDefaultText(weatherEffectName(themeEffect));
         }
-        return Text{ k_weatherEffectNames[static_cast<std::size_t>(effect)] };
+        return Text{ weatherEffectName(effect) };
     }
 
     Text SceneOptions::lightningText(const std::optional<bool> lightning) const
     {
         const bool enabled = lightning.value_or(Themes::allThemes[m_bindings.theme].hasLightning > 0.0f);
-        const std::wstring_view value = enabled ? L"On" : L"Off";
+        const std::wstring_view value = lightningName(enabled);
         return lightning.has_value() ? Text{ value } : themeDefaultText(value);
     }
 
@@ -231,9 +227,7 @@ namespace ClaFi::PathArt::Controls
                 Themes::allThemes[event.tag().value].drawIcon(event.canvas(), event.iconRect(),
                     event.iconWidth() / 6.0f, 1.0f);
             });
-            button.onGetState([this, index](GetStateEvent& event) {
-                event.state.selected = m_bindings.theme == index;
-            });
+            button.bindChoiceState([this, index]() { return m_bindings.theme == index; });
             connectChoiceButton(*this, button, themes, [this, index, &weatherRow]() {
                 if (index != m_bindings.theme)
                 {
@@ -331,8 +325,8 @@ namespace ClaFi::PathArt::Controls
                         scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, option, m_bindings.time());
                     });
                 }
-                item.onGetState([&scene, index, option, combined](GetStateEvent& event) {
-                    event.state.selected = (!combined || !scene.isSwitchOn(*combined)) && scene.chosenOption(index) == option;
+                item.bindChoiceState([&scene, index, option, combined]() {
+                    return (!combined || !scene.isSwitchOn(*combined)) && scene.chosenOption(index) == option;
                 });
                 connectChoiceButton(*this, item, row, [this, index, option]() {
                     m_bindings.choose(index, option);
@@ -343,9 +337,7 @@ namespace ClaFi::PathArt::Controls
                 const std::size_t split = *combined;
                 Button& item = addChoiceButton(row, scene.switches()[split], illustrated);
                 item.tooltipText() = TooltipText{ scene.switchTooltip(split) };
-                item.onGetState([&scene, split](GetStateEvent& event) {
-                    event.state.selected = scene.isSwitchOn(split);
-                });
+                item.bindChoiceState([&scene, split]() { return scene.isSwitchOn(split); });
                 if (illustrated)
                 {
                     item.onDrawIcon([this, &scene, index](DrawIconEvent& event) {
@@ -439,9 +431,7 @@ namespace ClaFi::PathArt::Controls
                     icon(event.canvas(), event.iconRect());
                 });
             }
-            item.onGetState([picked, option](GetStateEvent& event) {
-                event.state.selected = *picked == option;
-            });
+            item.bindChoiceState([picked, option]() { return *picked == option; });
             item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
             connectChoiceButton(*this, item, themes, [this, picked, choiceIndex, option]() {
                 *picked = option;

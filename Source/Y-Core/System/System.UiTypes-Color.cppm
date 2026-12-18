@@ -166,18 +166,6 @@ namespace ClaFi
         static float contrastBetween(Color one, Color other);
     };
 
-    float Color::luminance() const
-    {
-        const auto linear = [](ColorByte channel) {
-            const float value = static_cast<float>(channel) / 255.0f;
-            return value <= 0.03928f
-                ? value / 12.92f
-                : std::pow((value + 0.055f) / 1.055f, 2.4f);
-            };
-        return 0.2126f * linear(red) + 0.7152f * linear(green)
-            + 0.0722f * linear(blue);
-    }
-
     float Color::contrastBetween(const Color one, const Color other)
     {
         const float lighter = std::max(one.luminance(), other.luminance());

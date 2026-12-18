@@ -748,9 +748,14 @@ edge. Clips nest, and a clip pushed inside another is cut down to it.</p>
 <code>Graphics::Cpu::HeldRasterClip</code> before starting the nested paint.
 It restores the outer canvas's clip when it goes out of scope.</p>
 
-<pre><code>canvas.<span class="fn">pushClip</span>(viewport);
-<span class="fn">paintRows</span>(canvas);
-canvas.<span class="fn">popClip</span>();</code></pre>
+<p>Use <code>ScopedCanvasClip</code> when the clip lasts for a block. Its destructor restores
+the previous clip, including on an early return. For a path, pass the path and an optional
+pointer to its transform after the canvas.</p>
+
+<pre><code>{
+    <span class="kw">const</span> <span class="tp">ScopedCanvasClip</span> clip{ canvas, viewport };
+    <span class="fn">paintRows</span>(canvas);
+}</code></pre>
 
 <svg class="grid-fig" viewBox="0 0 700 192" xmlns="http://www.w3.org/2000/svg" role="img"
      aria-label="A path clip pushed inside a rectangle clip: what is drawn shows where both allow it, and clipBox answers the path's bounding box cut by the rectangle.">

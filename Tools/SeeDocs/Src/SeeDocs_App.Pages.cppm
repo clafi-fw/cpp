@@ -11,6 +11,23 @@ import ClaFi.StdLib;
 // as a file. See the README beside the project.
 namespace SeeDocs_App
 {
+    export constexpr wchar_t k_folderSeparator = L'/';
+
+    export [[nodiscard]] std::wstring joinFolder(std::wstring_view folder, std::wstring_view name);
+
+    export [[nodiscard]] constexpr bool hasFolderPrefix(const std::wstring_view path,
+        const std::wstring_view folder)
+    {
+        return path.size() > folder.size() && path.starts_with(folder)
+            && path[folder.size()] == k_folderSeparator;
+    }
+
+    export [[nodiscard]] constexpr bool standsUnder(const std::wstring_view path,
+        const std::wstring_view folder)
+    {
+        return folder.empty() ? !path.empty() : hasFolderPrefix(path, folder);
+    }
+
     export [[nodiscard]] const ClaFi::Syntax::Language& lexerOf(SourceLanguage);
 
     // How a run of a page's words is set.
@@ -375,8 +392,6 @@ namespace SeeDocs_App
         std::size_t addFolder(std::wstring_view path);
         std::size_t addRow(ContentsRow);
     private:
-        static constexpr wchar_t k_folderSeparator = L'/';   // between a path's folders
-
         ContentsRows m_rows{};
         RowIndexes m_top{};
         std::unordered_map<std::wstring, std::size_t> m_folders{};   // its keys are what rows view

@@ -516,9 +516,8 @@ namespace ClaFi::PathArt
             {
                 return;
             }
-            canvas.pushClip(pane);
+            const ScopedCanvasClip clipScope{ canvas, pane };
             drawCamera(city, canvas, bounds, pane, animation);
-            canvas.popClip();
         });
         if (divider > bounds.top && divider < bounds.bottom)
         {

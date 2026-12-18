@@ -66,6 +66,18 @@ namespace ClaFi::Icons::ColorChannelSweep
     // and last entry are the same color.
     export using BoundaryColors = std::array<Color, k_segmentCount + 1>;
 
+    export template<typename Adjust>
+    [[nodiscard]] BoundaryColors hueBoundaries(const float saturation, const float lightness, Adjust adjust)
+    {
+        BoundaryColors colors{};
+        for (int i = 0; i <= k_segmentCount; ++i)
+        {
+            const float hue = static_cast<float>(i) / k_segmentCount;
+            colors[i] = adjust(Hsl{ hue, saturation, lightness }.toColor());
+        }
+        return colors;
+    }
+
     export float boundaryAngle(int boundaryIndex);
 
     // Lays the sweep out inside the icon rect in whichever form k_channelForm selects. The whole

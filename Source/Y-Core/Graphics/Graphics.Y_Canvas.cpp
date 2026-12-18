@@ -980,12 +980,14 @@ namespace ClaFi::Graphics
             endHalf.top = splitY;
         }
 
-        pushClip(startHalf);
-        fillPath(band, startCornerGradient);
-        popClip();
-        pushClip(endHalf);
-        fillPath(band, endCornerGradient);
-        popClip();
+        {
+            const ScopedCanvasClip clipScope{ *this, startHalf };
+            fillPath(band, startCornerGradient);
+        }
+        {
+            const ScopedCanvasClip clipScope{ *this, endHalf };
+            fillPath(band, endCornerGradient);
+        }
     }
 
     void Canvas::stagingDraw(const FloatRect& requestedRect, const StagingDrawFunc& drawFunc)
@@ -1055,6 +1057,25 @@ namespace ClaFi::Graphics
                 .rows = h,
             }
         };
+    }
+
+    ScopedCanvasClip::ScopedCanvasClip(Canvas& canvas, const FloatRect& rect)
+        :
+        m_canvas{ canvas }
+    {
+        m_canvas.pushClip(rect);
+    }
+
+    ScopedCanvasClip::ScopedCanvasClip(Canvas& canvas, const PixelPath& path, const Matrix3x2* transform)
+        :
+        m_canvas{ canvas }
+    {
+        m_canvas.pushClip(path, transform);
+    }
+
+    ScopedCanvasClip::~ScopedCanvasClip()
+    {
+        m_canvas.popClip();
     }
 
     // ScopedCanvasTransform

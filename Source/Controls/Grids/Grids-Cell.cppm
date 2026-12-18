@@ -110,8 +110,7 @@ namespace ClaFi::Controls::Grids
     export class CellLinkContextPopupEvent : public LinkContextPopupEvent, public CellEventLocation
     {
     public:
-        CellLinkContextPopupEvent(RowBase&, const Column&, std::wstring target, TextRange,
-            ContextPopupEvent&);
+        CellLinkContextPopupEvent(RowBase&, const Column&, TextLink, ContextPopupEvent&);
     };
 
     // Stored cell callbacks, not construction properties. A handler passed when a grid or a

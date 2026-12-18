@@ -311,6 +311,7 @@ namespace ClaFi
         void forEachRun(Visit visit) const;
         // The look stated for the paragraph starting there, empty where it states none.
         [[nodiscard]] ParagraphLook paragraphLookAt(std::size_t paragraphStart) const;
+        [[nodiscard]] TextRange paragraphRangeAt(std::size_t pos) const;
         // The runs in text order, a paragraph's look ahead of its runs where it changes.
         [[nodiscard]] TextPieces pieces() const;
         // The text the first anchor of that name holds, or nothing where no anchor has it.

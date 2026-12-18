@@ -158,7 +158,7 @@ namespace Themes_App
         void anchorChanged(EditPhase);
         void harmonyChanged();
         // The panel's caption: the label and the harmony picked, or that none is.
-        void writeHarmonyCaption();
+        [[nodiscard]] Text harmonyCaption() const;
         void paletteMapChanged();
         void mapHuesToColors();
         // The pigments of the harmony the theme names, written as marks after the row's caption, in
@@ -481,7 +481,7 @@ namespace Themes_App
         }
         m_exportCppButton.connectEvent(this, &ThemePage::exportCpp);
 
-        writeHarmonyCaption();
+        m_harmonyPanel.text() = harmonyCaption();
 
         writeOtherPigments();
 

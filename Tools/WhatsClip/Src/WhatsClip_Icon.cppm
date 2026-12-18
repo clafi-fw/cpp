@@ -139,9 +139,10 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         // second drawing inside the first.
         PixelPath lens;
         lens.drawCircle(k_glassCenter, k_lensRadius);
-        canvas.pushClip(lens, &transform);
-        drawLeaves(canvas, transform, Rendering::Paper);
-        canvas.popClip();
+        {
+            const ScopedCanvasClip clipScope{ canvas, lens, &transform };
+            drawLeaves(canvas, transform, Rendering::Paper);
+        }
 
         drawGlass(canvas, transform);
     }

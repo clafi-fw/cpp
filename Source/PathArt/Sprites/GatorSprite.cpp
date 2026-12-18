@@ -191,10 +191,9 @@ namespace ClaFi::PathArt
         {
             PixelPath eyeShape;
             eyeShape.addCubicEllipse(eye, 8.0f, 5.4f);
-            upper.canvas.pushClip(eyeShape, &upper.toCanvas);
+            const ScopedCanvasClip clipScope{ upper.canvas, eyeShape, &upper.toCanvas };
             fillBox(upper, { 24.0f, -40.0f, 44.0f, -38.5f + 10.5f * pose.lid },
                 SolidColor{ GatorColors::Dark });
-            upper.canvas.popClip();
         }
     }
 

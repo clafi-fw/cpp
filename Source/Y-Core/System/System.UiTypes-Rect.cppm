@@ -204,6 +204,7 @@ namespace ClaFi
         bool intersectWith(const Rect&);
         static  Rect<T> intersection(Rect, const Rect&);
         bool intersects(const Rect&) const;
+        [[nodiscard]] bool overlapsArea(const Rect&) const;
         bool contains(T x, T y) const;
         bool contains(const Point<T> pt) const { return contains(pt.x, pt.y); }
         void clampTo(Rect<T> boundary);
@@ -589,6 +590,12 @@ namespace ClaFi
     {
         rect1.intersectWith(rect2);
         return rect1;
+    }
+
+    template<IsArithmeticType T>
+    bool Rect<T>::overlapsArea(const Rect& other) const
+    {
+        return !intersection(*this, other).empty();
     }
 
     template<IsArithmeticType T>

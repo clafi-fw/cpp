@@ -4,6 +4,7 @@ import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
@@ -48,7 +49,7 @@ namespace ClaFi::PathArt
             skirt.close();
             fillShape(tree, skirt, needles);
 
-            frame.canvas.pushClip(skirt, &toCanvas);
+            const ScopedCanvasClip clipScope{ frame.canvas, skirt, &toCanvas };
             PixelPath wedge;
             wedge.moveTo(0.0f, top);
             wedge.lineTo(half + 4.0f, bottom + 8.0f);
@@ -61,7 +62,6 @@ namespace ClaFi::PathArt
             wedge.lineTo(-half * 0.45f, bottom + 8.0f);
             wedge.close();
             fillShape(tree, wedge, shaded);
-            frame.canvas.popClip();
         }
     }
 

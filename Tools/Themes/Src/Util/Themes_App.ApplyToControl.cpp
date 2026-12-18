@@ -59,7 +59,6 @@ namespace Themes_App
     public:
         InputItem(const CreateParams&, ApplyToPopup&, RuleClause, RuleInput);
     protected:
-        void getControlState(GetStateEvent&) const override;
         void click(ClickEvent&) override;
     private:
         ApplyToPopup& m_popup;
@@ -212,8 +211,7 @@ namespace Themes_App
     // The popup stays up through a pick, so an item that lost its mark is still in view.
     void ApplyToPopup::refreshItems()
     {
-        for (Control* item : m_items)
-            item->invalidateState();
+        Control::invalidateStates(m_items);
     }
 
     // OutputItem
@@ -250,17 +248,11 @@ namespace Themes_App
         m_clause{ clause },
         m_input{ input }
     {
-    }
-
-    // Stopped here, so the column's current item is not written over the check.
-    void InputItem::getControlState(GetStateEvent& event) const
-    {
-        if (&event.control != this)
-            return;
-        event.state.selected = m_popup.owner().reads(m_clause, m_input);
-        event.state.enabled = m_clause != &ColorRule::andInputs
-            or m_popup.owner().readsAny(&ColorRule::inputs);
-        event.stopPropagation();
+        bindChoiceState([this]() { return m_popup.owner().reads(m_clause, m_input); },
+            [this]() {
+                return m_clause != &ColorRule::andInputs
+                    or m_popup.owner().readsAny(&ColorRule::inputs);
+            }, ChoiceState::Stop);
     }
 
     void InputItem::click(ClickEvent&)

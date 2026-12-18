@@ -174,10 +174,17 @@ namespace ClaFi{
         [[nodiscard]] std::size_t last() const { return start + length - 1; }
         [[nodiscard]] constexpr std::size_t end() const { return start + length; }
         [[nodiscard]] constexpr TextRange clampedTo(std::size_t size) const;
+        // Borrows the range from text. Clamp it first if its start can lie past the end.
+        [[nodiscard]] constexpr std::wstring_view viewOf(std::wstring_view text) const;
         [[nodiscard]] constexpr bool contains(std::size_t index) const;
         [[nodiscard]] TextRange overlap(const TextRange& other) const;   // what both ranges cover
         bool operator==(const TextRange&) const = default;
     };
+
+    constexpr std::wstring_view TextRange::viewOf(const std::wstring_view text) const
+    {
+        return text.substr(start, length);
+    }
 
     constexpr TextRange TextRange::clampedTo(const std::size_t size) const
     {

@@ -295,11 +295,10 @@ namespace ClaFi::Controls
         FloatRect textViewport = event.viewport();
         textViewport.left = std::min(textViewport.right, std::max(textViewport.left, gutter.right));
         Graphics::Canvas& canvas = event.canvas();
-        canvas.pushClip(textViewport);
+        const Graphics::ScopedCanvasClip clipScope{ canvas, textViewport };
         paintBehindText(event, layout, origin);
         const DrawTextResult result = TextBox::drawText(event, textBounds, text);
         paintFoldMarkers(event, layout, origin);
-        canvas.popClip();
         return result;
     }
 
@@ -379,7 +378,7 @@ namespace ClaFi::Controls
         }
 
         Graphics::Canvas& canvas = event.canvas();
-        canvas.pushClip(visible);
+        const Graphics::ScopedCanvasClip clipScope{ canvas, visible };
         if (m_gutterStyle == GutterStyle::Divided)
         {
             const Color dividerInk = event.textRgb(InkGrade::Faint);
@@ -413,7 +412,6 @@ namespace ClaFi::Controls
             ChevronPainter::draw(canvas, { centerX, centerY }, ink, collapsed ? -0.25f : 0.0f,
                 event.scaleFactor());
         }
-        canvas.popClip();
     }
 
     std::wstring FoldingTextBox::foldClosingTag(const FoldBlock& block) const
@@ -442,7 +440,7 @@ namespace ClaFi::Controls
     {
         const TextRange range = layout.paragraphRange(block.opener);
         const std::wstring_view plain = text().plainText();
-        const std::wstring_view openingText = plain.substr(range.start, range.length);
+        const std::wstring_view openingText = range.viewOf(plain);
         const std::size_t length = rightTrimmedView(openingText, L" \t\r").size();
         const FloatRect caret = layout.getCaretRect({ range.start + length, true });
         const FormContext& context = formContext();

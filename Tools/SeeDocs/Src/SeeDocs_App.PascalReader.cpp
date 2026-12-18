@@ -332,7 +332,7 @@ namespace SeeDocs_App
             Syntax::visitTokens(Pascal, text, [&](const Syntax::Token& token) {
                 if (token.kind != Syntax::TokenKind::Directive)
                     return;
-                const auto directive = directiveOf(text.substr(token.range.start, token.range.length));
+                const auto directive = directiveOf(token.range.viewOf(text));
                 if (!directive)
                     return;
                 if (directive->word != L"define")
@@ -825,11 +825,7 @@ namespace SeeDocs_App
         // the comment of the declaration under them.
         std::size_t UnitReader::gatherAbove(const std::size_t line, Comment& comment) const
         {
-            std::size_t first = line;
-            while (first != 0 && m_text.kindOf(first - 1) == LineKind::CommentOnly)
-                --first;
-            if (first != 0 && first != line)
-                first = std::min(line, first + m_text.continuationsOf(first - 1));
+            const std::size_t first = commentStartAbove(m_text, line);
             if (first == line)
                 return line;
             comment.aboveLine = first + 1;
@@ -1656,13 +1652,7 @@ namespace SeeDocs_App
             {
                 if (m_text.kindOf(at) != LineKind::CommentOnly)
                 {
-                    lines.push_back({
-                        .lead = std::wstring{ m_text.line(at) },
-                        .words = {},
-                        .tail = {},
-                        .speaks = false,
-                        .opensParagraph = true
-                    });
+                    lines.push_back(paragraphBreak(m_text.line(at)));
                     ++at;
                     continue;
                 }

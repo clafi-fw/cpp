@@ -8,6 +8,24 @@ import ClaFi.StdLib;
 
 namespace SeeDocs_App
 {
+    export template<typename Projects, typename Keys, typename KeyOf>
+    void reorderProjects(Projects& projects, const Keys& order, KeyOf keyOf)
+    {
+        Projects ordered{};
+        ordered.reserve(projects.size());
+        for (const auto& key : order)
+        {
+            const auto found = std::ranges::find(projects, key, keyOf);
+            if (found == projects.end())
+                continue;
+            ordered.push_back(std::move(*found));
+            projects.erase(found);
+        }
+        for (auto& project : projects)
+            ordered.push_back(std::move(project));
+        projects = std::move(ordered);
+    }
+
     // Where an item of a sidebar stands: its index in each list down from the top.
     export using IndexPath = std::vector<std::size_t>;
 

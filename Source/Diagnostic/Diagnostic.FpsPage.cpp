@@ -458,8 +458,7 @@ namespace ClaFi::Diagnostic
             m_benchmark.frameInterval().timesNum(),
             m_benchmark.paintTime().timesNum());
         words << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, measured } };
-        m_footer.text() = std::move(words);
-        m_footer.invalidate();
+        m_footer.setDisplayText(std::move(words), TextRefresh::Paint);
     }
 
     // Both columns of a row say the same thing: the row is one fact about the window.

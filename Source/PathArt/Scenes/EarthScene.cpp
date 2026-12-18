@@ -625,12 +625,11 @@ namespace ClaFi::PathArt
         {
             PixelPath outline;
             outline.drawCircle(disc.center, disc.radius);
-            frame.canvas.pushClip(outline, &frame.toCanvas);
+            const ScopedCanvasClip clipScope{ frame.canvas, outline, &frame.toCanvas };
             const float top = disc.center.y - disc.radius;
             fillBox(frame, { 0.0f, 0.0f, frame.width, frame.height },
                 LinearGradient::Simple({ 0.0f, top }, { 0.0f, top + disc.radius * 0.45f },
                 EarthSceneColors::OceanLimb, EarthSceneColors::OceanDeep));
-            frame.canvas.popClip();
         }
 
         // The atmosphere's color at a point of the limb, from the sunlight there.
@@ -2915,8 +2914,7 @@ namespace ClaFi::PathArt
             Bitmap& band, const SharesAt& sharesAt)
         {
             IntRect area = box.roundedOut();
-            if (!area.intersectWith(IntRect::FromDimensions({ left, top },
-                { band.width(), band.height() })))
+            if (!area.intersectWith(IntRect::FromDimensions({ left, top }, band.size())))
                 return;
             const ColorLanes lanes = colorLanesOf(color);
             for (int row = area.top; row < area.bottom; ++row)
@@ -3529,7 +3527,7 @@ namespace ClaFi::PathArt
         const float unit = frame.unit;
         const FloatPoint center = { frame.width * 0.5f, frame.height * 0.5f };
         // The planet's glow is cut at the icon's edges.
-        canvas.pushClip(bounds);
+        const ScopedCanvasClip clipScope{ canvas, bounds };
         drawPlanet(frame, PlanetPose{
             .planet = Planet::Earth,
             .center = center + FloatPoint{ -27.0f, 27.0f } * unit,
@@ -3546,7 +3544,6 @@ namespace ClaFi::PathArt
             .orbitTime = 0.1f,
             .blinkTime = 0.0f
         });
-        canvas.popClip();
     }
 
     SceneReadoutColors EarthScene::readoutColors() const
@@ -4383,7 +4380,7 @@ namespace ClaFi::PathArt
         const EarthTurn turn = globe.turn();
         PixelPath disc;
         disc.drawCircle(globe.center, globe.radius);
-        frame.canvas.pushClip(disc, &frame.toCanvas);
+        const ScopedCanvasClip clipScope{ frame.canvas, disc, &frame.toCanvas };
         std::vector<Direction> outline;
         for (const bool iceSheet : { false, true })
         {
@@ -4404,7 +4401,6 @@ namespace ClaFi::PathArt
             const Color color = iceSheet ? EarthSceneColors::Snow : EarthSceneColors::Grass;
             fillShape(frame, path, SolidColor{ color });
         }
-        frame.canvas.popClip();
     }
 
     void EarthScene::takeBuiltMaps()
@@ -4463,12 +4459,7 @@ namespace ClaFi::PathArt
         // The scene is drawn under a scale and a move, so a pixel maps back by undoing them.
         const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas;
         // The picture is cut to the canvas, and the backend cuts it to any clip.
-        const FloatRect canvasPixels = {
-            0.0f,
-            0.0f,
-            static_cast<float>(frame.canvas.width()),
-            static_cast<float>(frame.canvas.height())
-        };
+        const FloatRect canvasPixels = FloatRect::FromDimensions({}, frame.canvas.size().toFloat());
         const FloatRect inCanvas = FloatRect::intersection(
             toPixels.mapRect({ 0.0f, 0.0f, frame.width, frame.height }), canvasPixels);
         const IntRect view = inCanvas.roundedOut();

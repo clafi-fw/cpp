@@ -96,8 +96,7 @@ namespace ClaFi::Tools::WhatsClip
             m_changed = format.connectEvent([&picker, &name](Dom::ChangeEvent& event) {
                 const ColorSpelling spelling = event.sender().get<ColorSpelling>();
                 picker.setReadout(k_settingsSample, spelling);
-                name.text() = Text{ nameOf(spelling) };
-                name.invalidateFormAlign();
+                name.setDisplayText(Text{ nameOf(spelling) }, TextRefresh::Layout);
             });
         }
 

@@ -900,7 +900,7 @@ namespace ClaFi::Graphics::Cpu
         {
             const MaskRun covered = coveredRun(y - geomTop, startX, endX);
             const int rowLeft = covered.left;
-            const int rowWidth = covered.right - covered.left;
+            const int rowWidth = covered.width();
             if (rowWidth <= 0)
             {
                 continue;
@@ -1041,7 +1041,7 @@ namespace ClaFi::Graphics::Cpu
                 ? buffers.coveredRun(y - geomTop, startX, endX)
                 : MaskRun{ startX, endX };
             const int rowLeft = covered.left;
-            const int rowWidth = covered.right - covered.left;
+            const int rowWidth = covered.width();
             if (rowWidth <= 0)
             {
                 continue;
@@ -1182,7 +1182,7 @@ namespace ClaFi::Graphics::Cpu
                 ? buffers.coveredRun(y - geomTop, startX, endX)
                 : MaskRun{ startX, endX };
             const int rowLeft = covered.left;
-            const int rowWidth = covered.right - covered.left;
+            const int rowWidth = covered.width();
             if (rowWidth <= 0)
             {
                 continue;

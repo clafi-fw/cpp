@@ -57,7 +57,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // where one is given and the frame texture otherwise; shift carries chain coordinates
         // back to source coordinates.
         [[nodiscard]] bool presentFrom(const Graphics::Bitmap* bitmap, IntSize sourceSize,
-            const IntRect& target, IntPoint shift);
+            IntRect sourceRect, IntPoint destination);
         void upload(ID3D11Texture2D&, const Graphics::Bitmap& source, const IntRect& sourceRect,
             IntPoint destination) const;
         void copy(ID3D11Texture2D& into, ID3D11Texture2D& from, const IntRect& sourceRect,
@@ -183,20 +183,14 @@ namespace ClaFi::PlatformImplementation::Windows
     bool CompositionPresenter::present(const Graphics::Bitmap& source, const IntRect& sourceRect,
         IntPoint destination)
     {
-        const IntPoint shift = destination - sourceRect.topLeft();
-        IntRect target = sourceRect;
-        target.offset(shift);
-        return presentFrom(&source, { source.width(), source.height() }, target, shift);
+        return presentFrom(&source, source.size(), sourceRect, destination);
     }
 
     bool CompositionPresenter::presentSurface(const IntRect& sourceRect, IntPoint destination)
     {
         if (!m_frameTexture)
             return false;
-        const IntPoint shift = destination - sourceRect.topLeft();
-        IntRect target = sourceRect;
-        target.offset(shift);
-        return presentFrom(nullptr, m_frameSize, target, shift);
+        return presentFrom(nullptr, m_frameSize, sourceRect, destination);
     }
 
     void CompositionPresenter::setOpacity(float value)
@@ -393,14 +387,16 @@ namespace ClaFi::PlatformImplementation::Windows
     }
 
     bool CompositionPresenter::presentFrom(const Graphics::Bitmap* bitmap, IntSize sourceSize,
-        const IntRect& target, IntPoint shift)
+        IntRect sourceRect, IntPoint destination)
     {
         if (!ensureDevice() || !ensureSwapChain())
             return false;
 
         // Held inside both the source and the chain: a resize can leave the two a frame apart.
         const IntRect chainBounds = IntRect::FromDimensions({}, m_chainSize);
-        IntRect chainTarget = target;
+        const IntPoint shift = destination - sourceRect.topLeft();
+        IntRect chainTarget = sourceRect;
+        chainTarget.offset(shift);
         if (!chainTarget.intersectWith(chainBounds))
             return true;
 

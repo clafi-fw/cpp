@@ -869,7 +869,7 @@ namespace ClaFi::Syntax
         std::optional<std::size_t> anchor = nextFilled(startsInBlanks ? first : first + 1);
         if (!anchor.has_value())
             return std::nullopt;
-        const std::wstring_view pastedText = held.substr(pasted.start, pasted.length);
+        const std::wstring_view pastedText = pasted.viewOf(held);
         const std::size_t shapeColumn = anchor.value() == first
             ? indentColumns(pastedText)
             : indentColumns(lines.text(anchor.value()));

@@ -14,6 +14,21 @@ import ClaFi.StdLib;
 
 namespace SeeDocs_App
 {
+    namespace
+    {
+        [[nodiscard]] std::wstring appendSegment(const std::wstring_view folder, const std::wstring_view name)
+        {
+            std::wstring result{ folder };
+            result.append(1, k_folderSeparator).append(name);
+            return result;
+        }
+    }
+
+    std::wstring joinFolder(const std::wstring_view folder, const std::wstring_view name)
+    {
+        return folder.empty() ? std::wstring{ name } : appendSegment(folder, name);
+    }
+
     [[nodiscard]] const ClaFi::Syntax::Language& lexerOf(const SourceLanguage language)
     {
         if (language == SourceLanguage::Pascal)
@@ -65,7 +80,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_variableWord = L"variable";
         constexpr std::wstring_view k_listWord = L"list";
         constexpr std::wstring_view k_underWord = L"under ";
-        constexpr wchar_t k_folderSeparator = L'/';
         constexpr std::wstring_view k_signatureJoin = L"\n";   // after the template head
         constexpr std::wstring_view k_tooltipJoin = L" ";      // the same on a tooltip's one line
         constexpr std::size_t k_maxTreeDepth = 16;   // what a base chain is followed to
@@ -159,17 +173,6 @@ namespace SeeDocs_App
                 right.remove_prefix(std::min(right.size(), rightFolder.size() + 1));
             }
             return left.empty() && !right.empty();
-        }
-
-        // Whether a folder stands under another, at any depth; every folder stands under the
-        // root's empty path.
-        [[nodiscard]] bool standsUnder(const std::wstring_view folder,
-            const std::wstring_view above)
-        {
-            if (above.empty())
-                return !folder.empty();
-            return folder.starts_with(above) && folder.size() > above.size()
-                && folder[above.size()] == L'/';
         }
 
         [[nodiscard]] std::size_t kindRank(const TypeKind kind)
@@ -3079,7 +3082,7 @@ namespace SeeDocs_App
                 return;
             linkUntil(token.range.start);
             result.push_back(code(std::wstring{
-                written.substr(token.range.start, token.range.length) }));
+                token.range.viewOf(written) }));
             at = token.range.end();
         });
         linkUntil(written.size());
@@ -3553,10 +3556,9 @@ namespace SeeDocs_App
 
     std::wstring treePath(const std::wstring_view projectName, const std::wstring_view path)
     {
-        std::wstring result{ projectName };
-        if (!path.empty())
-            result.append(1, k_folderSeparator).append(path);
-        return result;
+        if (path.empty())
+            return std::wstring{ projectName };
+        return appendSegment(projectName, path);
     }
 
     Page folderPage(const Surface& surface, Notes& notes, const ContentsFolders& folders,

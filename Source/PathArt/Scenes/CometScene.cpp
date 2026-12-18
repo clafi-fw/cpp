@@ -754,7 +754,7 @@ namespace ClaFi::PathArt
         const FloatPoint far = frame.toCanvas.transform({ width, bottom });
         const IntSize size{ std::max(1, static_cast<int>(std::lround(far.x - at.x))),
             std::max(1, static_cast<int>(std::lround(far.y - at.y))) };
-        if (pixels.width() != size.x || pixels.height() != size.y)
+        if (pixels.size() != size)
         {
             pixels.resize(size);
             std::fill_n(pixels.data(), static_cast<std::size_t>(size.x)
@@ -943,10 +943,11 @@ namespace ClaFi::PathArt
             farRidge.lineTo(width + 8.0f * unit, lakeY);
             farRidge.close();
 
-            frame.canvas.pushClip(farRidge, &frame.toCanvas);
-            drawGlow(frame, { cometLight.x, cometLight.y },
-                166.0f * unit, CometSceneColors::CometLight.withOpacity(0.13f * lightFade), 0.5f);
-            frame.canvas.popClip();
+            {
+                const ScopedCanvasClip clipScope{ frame.canvas, farRidge, &frame.toCanvas };
+                drawGlow(frame, { cometLight.x, cometLight.y },
+                    166.0f * unit, CometSceneColors::CometLight.withOpacity(0.13f * lightFade), 0.5f);
+            }
 
             PixelPath rim;
             for (float x = 0.0f; x <= width + 6.0f * unit; x += 6.0f * unit)
@@ -1130,8 +1131,9 @@ namespace ClaFi::PathArt
         const FloatPoint lakeTopLeft = frame.toCanvas.transform({ 0.0f, lakeY });
         const FloatPoint lakeBottomRight = frame.toCanvas.transform({ frame.width,
             frame.height });
-        frame.canvas.pushClip(FloatRect{ lakeTopLeft.x, lakeTopLeft.y, lakeBottomRight.x,
-            lakeBottomRight.y });
+        const ScopedCanvasClip clipScope{ frame.canvas,
+            FloatRect{ lakeTopLeft.x, lakeTopLeft.y, lakeBottomRight.x,
+            lakeBottomRight.y } };
 
         // The stone and its shadow: no sparkle in the band they make - a little past the stone's
         // own width and down to its reflection, so none leaks along the waterline. Worked out once a
@@ -1178,7 +1180,6 @@ namespace ClaFi::PathArt
                 * std::min(1.0f, twinkle * 1.4f) * std::max(trailCoverage * caught.shine, waterSparkle));
             paintWaterFleck(frame, { x, y }, reach, thickness, 2 * phase, ink, true, &ripples);
         }
-        frame.canvas.popClip();
     }
 
     void CometScene::drawSky(const SceneFrame& frame)

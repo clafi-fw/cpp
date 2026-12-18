@@ -10,8 +10,6 @@ namespace ClaFi::Controls
 {
     // Whether choosing the selected button runs the pick callback again.
     export enum class RepeatChoice { Skip, Pick };
-    // Whether a parent can adjust the state supplied by a choice binding.
-    export enum class ChoiceState { Propagate, Stop };
 
     // A button drawn with a radio mark, one of a set.
     export class RadioButton : public ButtonBase
@@ -20,9 +18,6 @@ namespace ClaFi::Controls
         template<typename... Args>
         RadioButton(const CreateParams&, Args&&...);
     public:
-        template<typename Selected>
-        void bindChoiceState(Selected selected, std::function<bool()> enabled = {},
-            ChoiceState propagation = ChoiceState::Propagate);
         template<typename Selected, typename Pick>
         void bindChoice(Selected selected, Pick pick, RepeatChoice repeat = RepeatChoice::Skip,
             std::function<bool()> enabled = {}, ChoiceState propagation = ChoiceState::Propagate);
@@ -46,18 +41,6 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         }
     {
-    }
-
-    template<typename Selected>
-    void RadioButton::bindChoiceState(Selected selected, std::function<bool()> enabled, const ChoiceState propagation)
-    {
-        onGetState([selected, enabled, propagation](GetStateEvent& event) {
-            event.state.selected = selected();
-            if (enabled)
-                event.state.enabled = enabled();
-            if (propagation == ChoiceState::Stop)
-                event.stopPropagation();
-        });
     }
 
     template<typename Selected, typename Pick>

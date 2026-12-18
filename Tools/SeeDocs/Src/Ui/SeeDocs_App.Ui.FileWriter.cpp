@@ -108,7 +108,7 @@ namespace SeeDocs_App::Ui
             lock.unlock();
             m_changed.notify_all();
             if (failed)
-                m_failedTimer.start(MilliSeconds{ 0u });
+                m_failedTimer.post();
         }
     }
 

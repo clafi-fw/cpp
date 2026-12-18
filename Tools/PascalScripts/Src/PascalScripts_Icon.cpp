@@ -23,14 +23,7 @@ namespace PascalScripts_App::AppIcon
         using Triangle = std::array<FloatPoint, 3>;
 
 #include "../../Artwork/PaperBands.inl"
-
-        struct Extent
-        {
-            float left{};
-            float top{};
-            float width{};
-            float height{};
-        };
+#include "../../Artwork/MarkBounds.inl"
 
         // A line of text on the sheet, from one column to another on one row.
         struct Bar
@@ -64,9 +57,6 @@ namespace PascalScripts_App::AppIcon
             Band{ .from = 0.34f, .color = k_arrowMiddle },
             Band{ .from = 0.67f, .color = k_arrowLower }
         };
-
-        // WhatsClip's box, tail included, so the leaves land on the same pixels in every mark.
-        constexpr Extent k_markBox{ .left = 0.033f, .top = 0.055f, .width = 0.936f, .height = 0.8834f };
 
         // The Run arrow's corners before they are rounded, an equilateral triangle pointing right.
         constexpr Triangle k_arrow{
@@ -106,7 +96,6 @@ namespace PascalScripts_App::AppIcon
         constexpr float k_smallIconSize{ 32.0f };   // logical pixels; below it, no lines
 
         [[nodiscard]] FloatPoint towards(FloatPoint from, FloatPoint to, float distance);
-        [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
         [[nodiscard]] float scaleFor(const FloatRect& bounds);
         [[nodiscard]] Matrix3x2 fitSheetTo(const FloatRect& bounds);
         [[nodiscard]] Matrix3x2 fitArrowTo(const Matrix3x2& sheet, const ArrowPlace&);
@@ -186,12 +175,6 @@ namespace PascalScripts_App::AppIcon
                 from.x + dx / length * distance,
                 from.y + dy / length * distance
             };
-        }
-
-        Matrix3x2 fitTo(const FloatRect& bounds)
-        {
-            return Matrix3x2::FromExtent({ k_markBox.left, k_markBox.top },
-                { k_markBox.width, k_markBox.height }, bounds);
         }
 
         float scaleFor(const FloatRect& bounds)
@@ -389,11 +372,10 @@ namespace PascalScripts_App::AppIcon
             canvas.drawPath(arrow, { PathDrawLayer::Stroke(k_edgeColor, edgeStroke) }, &transform);
             canvas.drawPath(arrow, { PathDrawLayer::Stroke(k_keylineColor, keylineStroke) }, &transform);
 
-            canvas.pushClip(arrow, &transform);
+            const ScopedCanvasClip clipScope{ canvas, arrow, &transform };
             for (const Band& band : k_arrowBands)
                 fillArrowBand(canvas, transform, band);
 
-            canvas.popClip();
         }
 
         void drawSheet(Canvas& canvas, const Matrix3x2& transform, const float lineWidth,
@@ -406,12 +388,13 @@ namespace PascalScripts_App::AppIcon
             // Held inside the page, the fold's tips stop at the softened junctions.
             PixelPath flap;
             addFold(flap);
-            canvas.pushClip(outline, &transform);
-            canvas.drawPath(flap, {
-                PathDrawLayer::Fill(fold),
-                PathDrawLayer::Stroke(frame, lineWidth)
-            }, &transform);
-            canvas.popClip();
+            {
+                const ScopedCanvasClip clipScope{ canvas, outline, &transform };
+                canvas.drawPath(flap, {
+                    PathDrawLayer::Fill(fold),
+                    PathDrawLayer::Stroke(frame, lineWidth)
+                }, &transform);
+            }
 
             canvas.drawPath(outline, { PathDrawLayer::Stroke(frame, lineWidth) }, &transform);
         }

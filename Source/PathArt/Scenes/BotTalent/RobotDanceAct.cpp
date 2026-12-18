@@ -338,12 +338,13 @@ namespace ClaFi::PathArt
         drawGlow(frame, { lightX, m_backdropY - 126.0f * unit }, 255.0f * unit,
             RobotDanceLighting::Backlight.faded(light), 0.76f);
         const FloatRect backdrop = { 0.0f, 0.0f, frame.width, m_backdropY };
-        frame.canvas.pushClip(frame.toCanvas.mapRect(backdrop));
-        const SceneFrame projection = dancer.within(
-            Matrix3x2::Translation(shadowX, m_backdropY - 98.0f * unit)
-            * Matrix3x2::Scale(1.67f, 1.38f) * Matrix3x2::Translation(m_android.pelvis * -1.0f));
-        drawAndroidSilhouette(projection, m_android, RobotDanceLighting::Shadow);
-        frame.canvas.popClip();
+        {
+            const ScopedCanvasClip clipScope{ frame.canvas, frame.toCanvas.mapRect(backdrop) };
+            const SceneFrame projection = dancer.within(
+                Matrix3x2::Translation(shadowX, m_backdropY - 98.0f * unit)
+                * Matrix3x2::Scale(1.67f, 1.38f) * Matrix3x2::Translation(m_android.pelvis * -1.0f));
+            drawAndroidSilhouette(projection, m_android, RobotDanceLighting::Shadow);
+        }
 
         drawGlow(frame, { lightX, m_floorY - 38.0f * unit }, 78.0f * unit,
             RobotDanceLighting::FloorLight.faded(light), 0.43f);
@@ -371,12 +372,11 @@ namespace ClaFi::PathArt
                 m_android.pelvis.x + 200.0f * dancer.unit,
                 m_floorY + 20.0f * dancer.unit,
             };
-            frame.canvas.pushClip(frame.toCanvas.mapRect(androidBounds));
+            const ScopedCanvasClip clipScope{ frame.canvas, frame.toCanvas.mapRect(androidBounds) };
             {
                 const ScopedCanvasOpacity lighting{ frame.canvas, frontLight };
                 drawAndroid(dancer, m_android);
             }
-            frame.canvas.popClip();
         }
         drawFog(frame, m_android.cycleTime, FogBank{
             .y = m_floorY + 32.0f * unit,

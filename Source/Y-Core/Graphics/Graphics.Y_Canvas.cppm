@@ -43,6 +43,7 @@ namespace ClaFi::Graphics
 
         int width() const;
         int height() const;
+        [[nodiscard]] IntSize size() const { return { m_width, m_height }; }
 
         void beginPaint(void* nativeContext, const IntRect& dirtyRect);
         void endPaint(void* nativeContext, const IntRect& dirtyRect, Bitmap*& outData);
@@ -140,6 +141,19 @@ namespace ClaFi::Graphics
         // back. The backend interface only sets, it does not report.
         Matrix3x2 m_transform{ Matrix3x2::Identity() };
         std::unique_ptr<IBackend> m_backend;
+    };
+
+    // Clips drawing to a rectangle or a path until the guard leaves scope.
+    export class ScopedCanvasClip
+    {
+    public:
+        ScopedCanvasClip(Canvas&, const FloatRect&);
+        ScopedCanvasClip(Canvas&, const PixelPath&, const Matrix3x2* transform = nullptr);
+        ~ScopedCanvasClip();
+        ScopedCanvasClip(const ScopedCanvasClip&) = delete;
+        ScopedCanvasClip& operator=(const ScopedCanvasClip&) = delete;
+    private:
+        Canvas& m_canvas;
     };
 
     // A transform for the scope, in device coordinates when called with the canvas alone.

@@ -358,7 +358,7 @@ namespace Themes_App
         if (m_onMetricsChanged)
             m_onMetricsChanged(EditPhase::Settled, what);
         m_pendingRow = currentRow();
-        m_refreshTimer.start(MilliSeconds{ 0u });
+        m_refreshTimer.post();
     }
 
     void MetricsGrid::selectRow(const std::optional<SizeRow> size)

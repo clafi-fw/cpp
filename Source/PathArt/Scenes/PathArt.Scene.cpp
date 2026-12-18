@@ -9,6 +9,15 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
+    void SceneWeather::readNames(const std::wstring_view effectName, const std::wstring_view lightningName)
+    {
+        const auto found = std::ranges::find(k_weatherEffectNames, effectName);
+        if (found != k_weatherEffectNames.end())
+            effect = static_cast<WeatherEffect>(found - k_weatherEffectNames.begin());
+        if (lightningName == L"On" || lightningName == L"Off")
+            lightning = lightningName == L"On";
+    }
+
     namespace
     {
         constexpr std::wstring_view k_resumePlayback{ L"ResumePlayback" };

@@ -402,7 +402,7 @@ namespace Themes_App
                     m_list.setFocus();
                 }
                 m_pending = &event.action;
-                m_editTimer.start(MilliSeconds{ 0u });
+                m_editTimer.post();
             }
         }
 
@@ -422,13 +422,13 @@ namespace Themes_App
                 if (event.result != EditResult::Accepted && m_newItem == item)
                 {
                     // The row owns the event handler. Delete it after dispatch.
-                    m_editTimer.start(MilliSeconds{ 0u });
+                    m_editTimer.post();
                 }
             });
             m_newItem->scrollIntoViewOnAlign();
             if (!m_newItem->openEditor())
             {
-                m_editTimer.start(MilliSeconds{ 0u });
+                m_editTimer.post();
             }
         }
 

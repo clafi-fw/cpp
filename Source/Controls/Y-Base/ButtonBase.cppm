@@ -126,6 +126,9 @@ namespace ClaFi::Controls
         void setViewMode(ButtonViewMode);
         void setIconSize(IconSize);
         void setIndicatorPlacement(IndicatorPlacement);
+        template<typename Selected>
+        void bindChoiceState(Selected selected, std::function<bool()> enabled = {},
+            ChoiceState propagation = ChoiceState::Propagate);
     };
 
     template<typename ...Args>
@@ -148,5 +151,17 @@ namespace ClaFi::Controls
         :
         ButtonSurface{ params, std::forward<Args>(args)... }
     {
+    }
+
+    template<typename Selected>
+    void ButtonBase::bindChoiceState(Selected selected, std::function<bool()> enabled, const ChoiceState propagation)
+    {
+        onGetState([selected = std::move(selected), enabled = std::move(enabled), propagation](GetStateEvent& event) {
+            event.state.selected = selected();
+            if (enabled)
+                event.state.enabled = enabled();
+            if (propagation == ChoiceState::Stop)
+                event.stopPropagation();
+        });
     }
 }

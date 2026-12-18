@@ -5,6 +5,7 @@ import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
@@ -74,12 +75,13 @@ namespace ClaFi::PathArt
             }
         });
         const Matrix3x2 bodyToCanvas = body.toCanvas;
-        frame.canvas.pushClip(outline, &bodyToCanvas);
         const SolidColor spots{ colors.spots };
-        fillOval(body, { -28.0f, -54.0f }, 14.0f, 10.0f, spots, 0.3f);
-        fillOval(body, { 8.0f, -44.0f }, 11.0f, 9.0f, spots, -0.4f);
-        fillOval(body, { 34.0f, -60.0f }, 8.0f, 6.0f, spots, 0.2f);
-        frame.canvas.popClip();
+        {
+            const ScopedCanvasClip clipScope{ frame.canvas, outline, &bodyToCanvas };
+            fillOval(body, { -28.0f, -54.0f }, 14.0f, 10.0f, spots, 0.3f);
+            fillOval(body, { 8.0f, -44.0f }, 11.0f, 9.0f, spots, -0.4f);
+            fillOval(body, { 34.0f, -60.0f }, 8.0f, 6.0f, spots, 0.2f);
+        }
         fillOval(body, { -16.0f, -28.0f }, 7.0f, 4.0f, SolidColor{ colors.snout });
 
         drawLeg(cow, { -40.0f, hipY }, legSwing, colors.body, tipInk);
@@ -142,9 +144,8 @@ namespace ClaFi::PathArt
             PixelPath foot;
             foot.addRect({ -k_halfWidth, k_hoofTop, k_halfWidth, k_sole });
             const Matrix3x2 legToCanvas = hanging.toCanvas;
-            hanging.canvas.pushClip(foot, &legToCanvas);
+            const ScopedCanvasClip clipScope{ hanging.canvas, foot, &legToCanvas };
             fillShape(hanging, shape, hoofInk);
-            hanging.canvas.popClip();
         }
     }
 }

@@ -586,6 +586,13 @@ namespace ClaFi
     // Below: the vocabulary the controls under Controls/Base take as construction properties.
     // It lives here so that using Button costs no import of the base it is built on.
 
+    // Stop skips the remaining state listeners on this button.
+    export enum class ChoiceState
+    {
+        Propagate,
+        Stop
+    };
+
     // Whether a button shows its selection indicator, and when.
     export enum class IndicatorVisibility
     {

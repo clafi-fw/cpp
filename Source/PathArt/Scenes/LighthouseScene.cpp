@@ -116,7 +116,7 @@ namespace ClaFi::PathArt
             PixelPath ground = headlandShelf(k_towerOrigin * -1.0f);
             const std::array<FloatPoint, 4> plinth{ { { -35, 65 }, { 35, 65 }, { 35, 71 }, { -35, 71 } } };
             ground.addRoundedPolygon(plinth, 2);
-            tower.canvas.pushClip(ground, &tower.toCanvas);
+            const ScopedCanvasClip clipScope{ tower.canvas, ground, &tower.toCanvas };
 
             // Light from different parts of the lamp separates at a distance, softening both edges.
             for (int sample = -3; sample <= 3; ++sample)
@@ -147,7 +147,6 @@ namespace ClaFi::PathArt
                 lit.addRoundedPolygon(corners, 0);
                 fillShape(tower, lit, light);
             }
-            tower.canvas.popClip();
         }
 
         struct KeeperVisit
@@ -245,53 +244,55 @@ namespace ClaFi::PathArt
             };
             drawDoorwaySpill(tower, spillReach, outline, opacity);
 
-            tower.canvas.pushClip(doorway.toCanvas.mapRect({ k_leftJamb, k_doorHeadY, k_openDoorEdge, 66 }));
             {
-                const ScopedCanvasOpacity layer{ tower.canvas, opacity };
-                const SolidColor wool = { 0xFF303746 };
-                const auto drawLeg = [&](const float hipX, const FloatPoint ankle) {
-                    constexpr float k_legLength{ 5.4f };
-                    const FloatPoint towardHip = FloatPoint{ hipX, -6.4f } - ankle;
-                    const FloatPoint hip = ankle + towardHip * (k_legLength / towardHip.length());
-                    drawSegment(frame, hip, ankle, wool, 1.9f);
-                    drawSegment(frame, ankle, ankle + FloatPoint{ 1.3f * bodyFacing, 0.1f }, wool, 1.8f);
-                };
-                drawLeg(-stance, leftAnkle);
-                drawLeg(stance, rightAnkle);
-                if (photo > 0)
+                const ScopedCanvasClip clipScope{ tower.canvas,
+                    doorway.toCanvas.mapRect({ k_leftJamb, k_doorHeadY, k_openDoorEdge, 66 }) };
                 {
-                    fillPolygon(frame, { sleeve, hand, phoneBase, elbow, pocket }, wool);
-                    fillPolygon(frame, { hand, phoneTop, phoneLeft, phoneBase }, SolidColor{ 0xFF202934 });
-                    drawSegment(frame, phoneTop, hand, SolidColor{ Color{ 0xFFC3C7B0 }.faded(photo) },
-                        0.65f * photo);
-                }
-                PixelPath coat;
-                coat.moveTo(lean - 1.1f, -16.1f);
-                coat.quadTo({ lean - shoulder, -15.8f }, { lean - shoulder, -12.8f });
-                coat.lineTo(-shoulder - 1, -4.7f);
-                coat.quadTo({ 0, -3.4f }, { shoulder + 0.8f, -4.9f });
-                coat.lineTo(lean + shoulder, -13.5f);
-                coat.quadTo({ lean + shoulder, -15.8f }, { lean + 1.1f, -16.1f });
-                coat.close();
-                fillShape(frame, coat, wool);
-                const FloatPoint sleeveEnd = FloatPoint::between({ 0.6f * stride - lean + backView, -8.2f },
-                    elbow, photo);
-                drawSegment(frame, { lean + 1.8f * backView, -14 }, sleeveEnd,
-                    SolidColor{ 0xB06C6261 }, 0.75f);
-                if (backView > 0)
-                {
-                    drawSegment(frame, { lean - 1.8f, -15.3f }, { lean + 1.8f, -15.1f },
-                        SolidColor{ Color{ 0xC06C6261 }.faded(backView) }, 0.8f);
-                }
+                    const ScopedCanvasOpacity layer{ tower.canvas, opacity };
+                    const SolidColor wool = { 0xFF303746 };
+                    const auto drawLeg = [&](const float hipX, const FloatPoint ankle) {
+                        constexpr float k_legLength{ 5.4f };
+                        const FloatPoint towardHip = FloatPoint{ hipX, -6.4f } - ankle;
+                        const FloatPoint hip = ankle + towardHip * (k_legLength / towardHip.length());
+                        drawSegment(frame, hip, ankle, wool, 1.9f);
+                        drawSegment(frame, ankle, ankle + FloatPoint{ 1.3f * bodyFacing, 0.1f }, wool, 1.8f);
+                    };
+                    drawLeg(-stance, leftAnkle);
+                    drawLeg(stance, rightAnkle);
+                    if (photo > 0)
+                    {
+                        fillPolygon(frame, { sleeve, hand, phoneBase, elbow, pocket }, wool);
+                        fillPolygon(frame, { hand, phoneTop, phoneLeft, phoneBase }, SolidColor{ 0xFF202934 });
+                        drawSegment(frame, phoneTop, hand, SolidColor{ Color{ 0xFFC3C7B0 }.faded(photo) },
+                            0.65f * photo);
+                    }
+                    PixelPath coat;
+                    coat.moveTo(lean - 1.1f, -16.1f);
+                    coat.quadTo({ lean - shoulder, -15.8f }, { lean - shoulder, -12.8f });
+                    coat.lineTo(-shoulder - 1, -4.7f);
+                    coat.quadTo({ 0, -3.4f }, { shoulder + 0.8f, -4.9f });
+                    coat.lineTo(lean + shoulder, -13.5f);
+                    coat.quadTo({ lean + shoulder, -15.8f }, { lean + 1.1f, -16.1f });
+                    coat.close();
+                    fillShape(frame, coat, wool);
+                    const FloatPoint sleeveEnd = FloatPoint::between({ 0.6f * stride - lean + backView, -8.2f },
+                        elbow, photo);
+                    drawSegment(frame, { lean + 1.8f * backView, -14 }, sleeveEnd,
+                        SolidColor{ 0xB06C6261 }, 0.75f);
+                    if (backView > 0)
+                    {
+                        drawSegment(frame, { lean - 1.8f, -15.3f }, { lean + 1.8f, -15.1f },
+                            SolidColor{ Color{ 0xC06C6261 }.faded(backView) }, 0.8f);
+                    }
 
-                fillOval(frame, { headX, -17.6f }, 2.05f, 2.4f, wool);
-                fillPolygon(frame, { { headX + headFacing, -18.8f }, { headX + 3.0f * profile, -17.2f },
-                    { headX + headFacing, -16.8f } }, wool);
-                const SolidColor cap = { 0xFF39404B };
-                fillOval(frame, { headX, -19.8f }, 2.5f, 1.15f, cap);
-                fillOval(frame, { headX + profile, -19.2f }, 3.0f, 0.55f, cap);
+                    fillOval(frame, { headX, -17.6f }, 2.05f, 2.4f, wool);
+                    fillPolygon(frame, { { headX + headFacing, -18.8f }, { headX + 3.0f * profile, -17.2f },
+                        { headX + headFacing, -16.8f } }, wool);
+                    const SolidColor cap = { 0xFF39404B };
+                    fillOval(frame, { headX, -19.8f }, 2.5f, 1.15f, cap);
+                    fillOval(frame, { headX + profile, -19.2f }, 3.0f, 0.55f, cap);
+                }
             }
-            tower.canvas.popClip();
             const float flash = smoothStep(3.65f, 3.71f, shot) * (1 - smoothStep(3.71f, 3.99f, shot));
             if (flash > 0)
             {
@@ -536,7 +537,8 @@ namespace ClaFi::PathArt
             const float pitch = std::lerp(-1.16f, 0.72f, smoothStep(0.17f, 1, leap));
             const SceneFrame whale = surface.within(Matrix3x2::Translation(
                 std::lerp(-15.0f, 15.0f, leap), 21 - 36 * height) * Matrix3x2::Rotation(pitch));
-            surface.canvas.pushClip(surface.toCanvas.mapRect({ -40, -40, 40, 0 }));
+            const ScopedCanvasClip clipScope{ surface.canvas,
+                surface.toCanvas.mapRect({ -40, -40, 40, 0 }) };
 
             const float tail = 2.4f * std::sin(k_2Pi * (leap - 0.15f));
             PixelPath body;
@@ -561,7 +563,6 @@ namespace ClaFi::PathArt
             flipper.quadTo({ -4.4f, 8.8f }, { 1.9f, 2.2f });
             flipper.close();
             fillShape(whale, flipper, SolidColor{ 0xFF555F73 });
-            surface.canvas.popClip();
         }
 
         void drawWhaleSplash(const SceneFrame& surface, const float elapsed, const float strength)
@@ -860,13 +861,12 @@ namespace ClaFi::PathArt
             cliff.close();
             fillShape(frame, cliff, LinearGradient::Simple({ ledge, base }, { ledge, height },
                 0xFF1D233B, 0xFF1B293D));
-            frame.canvas.pushClip(cliff, &frame.toCanvas);
+            const ScopedCanvasClip clipScope{ frame.canvas, cliff, &frame.toCanvas };
             const SceneFrame rock = frame.within(Matrix3x2::Translation(foot));
             drawCliffFaces(rock, { width - ledge, height - base });
             fillShape(frame, headlandShelf(foot), LinearGradient::Simple(foot + FloatPoint{ -86, 36 },
                 foot + FloatPoint{ -10, 0 }, 0xFF776D69, 0xFF827A72));
             drawTowerGroundShadow(rock);
-            frame.canvas.popClip();
         }
     }
 
@@ -892,9 +892,10 @@ namespace ClaFi::PathArt
         PixelPath mound;
         mound.addRoundedPolygon(rim, 0);
         fillShape(tower, mound, LinearGradient::Simple({ 0, 66 }, { 0, 84 }, 0xFF9A8B84, 0xFF556273));
-        canvas.pushClip(mound, &tower.toCanvas);
-        drawTowerGroundShadow(tower.within(Matrix3x2::Translation(-k_towerOrigin)));
-        canvas.popClip();
+        {
+            const ScopedCanvasClip clipScope{ canvas, mound, &tower.toCanvas };
+            drawTowerGroundShadow(tower.within(Matrix3x2::Translation(-k_towerOrigin)));
+        }
         drawTower(tower);
         drawBeam(tower, { -96, 0 }, 22);
         drawLightkeeperAndSpill(tower, keeperVisitAt(20.0f), 0.45f);
@@ -1006,16 +1007,18 @@ namespace ClaFi::PathArt
         drawWhaleSplash(breachSurface.within(Matrix3x2::Translation(15, 0)), breachElapsed - 1.65f, 0.86f);
         const FloatPoint waterCorner = frame.toCanvas.transform({ 0, waterTop });
         const FloatPoint bottomCorner = frame.toCanvas.transform({ frame.width, frame.height });
-        canvas.pushClip(FloatRect{ waterCorner.x, waterCorner.y, bottomCorner.x, bottomCorner.y });
-        const FloatPoint bend = foot + k_shoreBend;
-        const std::array<ShoreEdge, 3> shore{ {
-            { foot + k_headlandToe, bend }, { bend, { foot.x + k_shoreFootX, height } },
-            { { reef.x - 30, reef.y }, { reef.x + 29, reef.y } }
-        } };
-        drawOpenWaterFlecks(coast, shore, time.cycleTime);
-        for (const auto& [from, to] : shore)
-            drawShoreWash(coast, from, to, time.cycleTime);
-        canvas.popClip();
+        {
+            const ScopedCanvasClip clipScope{ canvas,
+                FloatRect{ waterCorner.x, waterCorner.y, bottomCorner.x, bottomCorner.y } };
+            const FloatPoint bend = foot + k_shoreBend;
+            const std::array<ShoreEdge, 3> shore{ {
+                { foot + k_headlandToe, bend }, { bend, { foot.x + k_shoreFootX, height } },
+                { { reef.x - 30, reef.y }, { reef.x + 29, reef.y } }
+            } };
+            drawOpenWaterFlecks(coast, shore, time.cycleTime);
+            for (const auto& [from, to] : shore)
+                drawShoreWash(coast, from, to, time.cycleTime);
+        }
 
         const SceneFrame tower = towerFrame(coast, foot);
         const FloatPoint lamp = foot + k_towerOrigin + k_lamp;

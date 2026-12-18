@@ -711,11 +711,9 @@ namespace SeeDocs_App
         [[nodiscard]] std::size_t aboveStart(const FileLines& file, const SourceLines& lines,
             const std::size_t line)
         {
-            std::size_t first = line;
-            while (first != 0 && lines[first - 1].kind == LineKind::CommentOnly)
-                --first;
-            if (first != 0 && first != line)
-                first = std::min(line, first + continuationsOf(file, lines, first - 1));
+            std::size_t first = commentStartAbove(line,
+                [&lines](std::size_t at) { return lines[at].kind == LineKind::CommentOnly; },
+                [&file, &lines](std::size_t at) { return continuationsOf(file, lines, at); });
             while (first != line && lines[first].carried)
                 ++first;
             return first;
@@ -846,13 +844,7 @@ namespace SeeDocs_App
             {
                 if (lines[at].kind != LineKind::CommentOnly)
                 {
-                    found.lines.push_back({
-                        .lead = file.lines[at].text,
-                        .words = {},
-                        .tail = {},
-                        .speaks = false,
-                        .opensParagraph = true
-                    });
+                    found.lines.push_back(paragraphBreak(file.lines[at].text));
                     ++at;
                     continue;
                 }

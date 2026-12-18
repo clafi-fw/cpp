@@ -648,7 +648,7 @@ namespace ClaFi::Documents
                     m_pendingMode = mode;
                     // Rebuilding the list can remove the tile before the editor closes.
                     const auto resume = [this](Event&) {
-                        m_changeTimer.start(MilliSeconds{ 0u });
+                        m_changeTimer.post();
                     };
                     m_editFinished = tile->onEditFinished(resume);
                     m_editedTileGone = tile->onDestroy(resume);
@@ -666,7 +666,7 @@ namespace ClaFi::Documents
         }
         if (m_pendingMode)
         {
-            m_changeTimer.start(MilliSeconds{ 0u });
+            m_changeTimer.post();
         }
     }
 
@@ -1054,7 +1054,7 @@ namespace ClaFi::Documents
         const bool changeAxis = horizontal != (next == DocumentListViewMode::List);
         const FloatRect clip = viewport->viewPort(form());
         DocumentTile* current = currentTile();
-        const bool currentVisible = current && !FloatRect::intersection(current->boundsInForm(), clip).empty();
+        const bool currentVisible = current && current->boundsInForm().overlapsArea(clip);
         if ((horizontal ? position->x : position->y) == 0.0f)
         {
             // A whole folder can fit across the window but take several pages in Details.
@@ -1069,7 +1069,7 @@ namespace ClaFi::Documents
         {
             for (const DocumentTile* item : items)
             {
-                if (!FloatRect::intersection(item->boundsInForm(), clip).empty())
+                if (item->boundsInForm().overlapsArea(clip))
                 {
                     anchor = item;
                     break;

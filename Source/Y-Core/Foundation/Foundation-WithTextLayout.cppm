@@ -48,7 +48,7 @@ namespace ClaFi
     // The context menu for a link is being asked for. See Controls
     export struct LinkContextPopupEvent : public EventOf<Control>
     {
-        LinkContextPopupEvent(Control&, std::wstring target, TextRange, ContextPopupEvent&);
+        LinkContextPopupEvent(Control&, TextLink, ContextPopupEvent&);
         const std::wstring target;
         const TextRange range;
         ContextPopupEvent& popup;
@@ -368,7 +368,7 @@ namespace ClaFi
     {
         if (const std::optional<LinkSpan> link = contextLink(event))
         {
-            LinkContextPopupEvent linkEvent{ *this, std::wstring{ link->value }, link->range, event };
+            LinkContextPopupEvent linkEvent{ *this, TextLink::FromSpan(*link), event };
             this->emitEvent(linkEvent);
             if (event.propagationStopped())
                 return;

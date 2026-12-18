@@ -244,16 +244,14 @@ namespace ClaFi
     void OutputPage::hoverEnter()
     {
         m_stopped = true;
-        m_statusLabel.text() = L"Stopped";
-        m_statusLabel.invalidate();
+        m_statusLabel.setDisplayText(Text{ L"Stopped" }, TextRefresh::Paint);
         ScrollBox::hoverEnter();
     }
 
     void OutputPage::hoverLeave()
     {
         m_stopped = false;
-        m_statusLabel.text() = L"Active";
-        m_statusLabel.invalidate();
+        m_statusLabel.setDisplayText(Text{ L"Active" }, TextRefresh::Paint);
         ScrollBox::hoverLeave();
     }
 
@@ -337,9 +335,7 @@ namespace ClaFi
 
         output.connectCopyActions();
 
-        onTopCheck.onGetState([this](GetStateEvent& event) {
-            event.state.selected = form.isAlwaysOnTop();
-        });
+        onTopCheck.bindChoiceState([this]() { return form.isAlwaysOnTop(); });
         onTopCheck.onClick([this](ClickEvent&) {
             form.setAlwaysOnTop(!form.isAlwaysOnTop());
             onTopCheck.invalidateState();

@@ -111,7 +111,7 @@ namespace ClaFi::Controls
         }
         if (link)
         {
-            LinkContextPopupEvent linkEvent{ *this, std::move(link->target), link->range, event };
+            LinkContextPopupEvent linkEvent{ *this, std::move(*link), event };
             emitEvent(linkEvent);
             if (event.propagationStopped())
                 return;
@@ -207,7 +207,7 @@ namespace ClaFi::Controls
         const Text& label = adjustedText(formContext(), buffer, EventPhase::Paint);
         if (const std::optional<LinkSpan> link = label.firstLinkSpan())
         {
-            return TextLink{ std::wstring{ link->value }, link->range };
+            return TextLink::FromSpan(*link);
         }
         return std::nullopt;
     }

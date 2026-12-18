@@ -73,6 +73,12 @@ namespace ClaFi::Graphics
         return pixelView({}, FloatRect::FromDimensions({}, m_dimensions.toFloat()));
     }
 
+    void Bitmap::drawTo(PixelView destination, const FloatPoint origin) const
+    {
+        const PixelView source = pixelView({}, FloatRect::FromDimensions({}, size().toFloat()));
+        destination.drawSurface(source, origin);
+    }
+
     void Bitmap::resize(IntSize dimensions)
     {
         if (dimensions == m_dimensions)

@@ -299,8 +299,7 @@ namespace ClaFi
         {
             if (!attachment.holdsWords)
                 continue;
-            attachment.control->text() = m_text;
-            attachment.control->invalidateFormAlign();
+            attachment.control->setDisplayText(m_text, TextRefresh::Layout);
         }
     }
 

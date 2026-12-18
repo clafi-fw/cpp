@@ -20,6 +20,7 @@ import ClaFi.Core.System.Props;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.Fit;
 
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.StdLib;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Stack;
@@ -538,9 +539,9 @@ namespace ClaFi::Controls
         PaintEvent& stripEvent = *event.parentEvent();
         FloatRect stripContent = stripEvent.controlBounds();
         stripContent.inflate(-stripEvent.padding());
-        stripEvent.canvas().pushClip(FloatRect::intersection(stripContent, stripEvent.viewport()));
+        const Graphics::ScopedCanvasClip clipScope{ stripEvent.canvas(),
+            FloatRect::intersection(stripContent, stripEvent.viewport()) };
         stripEvent.paintHeldBackdrop(silhouette(event), travel);
-        stripEvent.canvas().popClip();
     }
 
     RoundedRectangleParts Tab::silhouette(const PaintEvent& event) const

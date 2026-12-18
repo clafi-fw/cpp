@@ -374,7 +374,7 @@ namespace ClaFi::Graphics::Cpu
         }
 
         const Bitmap& stored = *m_images[static_cast<std::size_t>(index)];
-        return stored.width() == m_size.x && stored.height() == m_size.y;
+        return stored.size() == m_size;
     }
 
     void CpuBackend::clearImage(int index)
@@ -719,7 +719,7 @@ namespace ClaFi::Graphics::Cpu
         }
 
         Bitmap& stored = *m_images[slot];
-        if (stored.width() != m_size.x || stored.height() != m_size.y)
+        if (stored.size() != m_size)
         {
             stored.resize(m_size);
             // A bitmap's pixels come from an allocator that leaves them as they were found, so

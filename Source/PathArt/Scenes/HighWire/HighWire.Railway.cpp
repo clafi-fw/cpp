@@ -218,28 +218,30 @@ namespace ClaFi::PathArt::HighWire
             { 0xFFF9EAC4, 0xFFD9B88F, 0x4EEFCC9C },
             { 0xFFFFE2A2, 0xFFE9A467, 0x49FBBE73 }
         } };
-        track.canvas.pushClip(track.toCanvas.mapRect({ -k_bridgeHalfSpan, -27, k_bridgeHalfSpan, 0 }));
-        for (int coach = 0; coach < k_coachCount; ++coach)
         {
-            const float left = trainX + k_coachSpacing * coach;
-            const float right = left + k_coachWidth;
-            fillBox(track, { left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, SolidColor{ ambientColor(theme, 0xFF514044) });
-            for (const float wheel : { left + 11, left + 18, right - 18, right - 11 })
+            const ScopedCanvasClip clipScope{ track.canvas,
+                track.toCanvas.mapRect({ -k_bridgeHalfSpan, -27, k_bridgeHalfSpan, 0 }) };
+            for (int coach = 0; coach < k_coachCount; ++coach)
             {
-                fillDisc(track, { wheel, -5 }, 3.5f, SolidColor{ ambientColor(theme, 0xFF433840) });
-            }
-            fillRoundedBox(track, { left, -25, right, -6 }, 3, SolidColor{ ambientColor(theme, 0xFF694441) });
-            fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, SolidColor{ ambientColor(theme, 0xFF876557) });
-            const CabinLight& light = k_cabinLights[coach];
-            const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 }, light.ceiling, light.sill);
-            for (int window = 0; window < 7; ++window)
-            {
-                const float pane = left + 4 + 9.5f * window;
-                fillBox(track, { pane - .75f, -18.75f, pane + 7.25f, -9.25f }, SolidColor{ light.glow });
-                fillBox(track, { pane, -18, pane + 6.5f, -10 }, cabinLight);
+                const float left = trainX + k_coachSpacing * coach;
+                const float right = left + k_coachWidth;
+                fillBox(track, { left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, SolidColor{ ambientColor(theme, 0xFF514044) });
+                for (const float wheel : { left + 11, left + 18, right - 18, right - 11 })
+                {
+                    fillDisc(track, { wheel, -5 }, 3.5f, SolidColor{ ambientColor(theme, 0xFF433840) });
+                }
+                fillRoundedBox(track, { left, -25, right, -6 }, 3, SolidColor{ ambientColor(theme, 0xFF694441) });
+                fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, SolidColor{ ambientColor(theme, 0xFF876557) });
+                const CabinLight& light = k_cabinLights[coach];
+                const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 }, light.ceiling, light.sill);
+                for (int window = 0; window < 7; ++window)
+                {
+                    const float pane = left + 4 + 9.5f * window;
+                    fillBox(track, { pane - .75f, -18.75f, pane + 7.25f, -9.25f }, SolidColor{ light.glow });
+                    fillBox(track, { pane, -18, pane + 6.5f, -10 }, cabinLight);
+                }
             }
         }
-        track.canvas.popClip();
         fillBox(track, { -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, SolidColor{ ambientColor(theme, 0xFF4F3F45) });
         fillBox(track, { -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, SolidColor{ ambientColor(theme, 0xFF70564F) });
     }

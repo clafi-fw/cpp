@@ -435,7 +435,7 @@ namespace Themes_App
         if (!canDelete())
             return;
         m_pendingDelete = selection();
-        m_deleteTimer.start(MilliSeconds{ 0u });
+        m_deleteTimer.post();
     }
 
     // Own rules held go, from the last place to the first, so each erase leaves the places still
@@ -539,7 +539,7 @@ namespace Themes_App
         what << L" in " << ColoredText{ InkWell::accentInk(), m_name };
         m_pendingSelection = selection();
         rulesChanged(EditPhase::Settled, what, m_pendingSelection);
-        m_rebuildTimer.start(MilliSeconds{ 0u });
+        m_rebuildTimer.post();
     }
 
     // Every cell of a rule's row holds its editor. The row goes after the own rows before it and
@@ -746,7 +746,7 @@ namespace Themes_App
             .cell = RuleSelection::Cell{ .level = level, .rule = rule }
         };
         rulesChanged(EditPhase::Settled, what, m_pendingSelection);
-        m_rebuildTimer.start(MilliSeconds{ 0u });
+        m_rebuildTimer.post();
     }
 
     void ElementPage::buildHierarchy()

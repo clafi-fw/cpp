@@ -59,6 +59,14 @@ namespace ClaFi::PathArt::Themes {
         CalmNight{},
     };
 
+    export [[nodiscard]] constexpr std::optional<std::size_t> themeNamed(const std::wstring_view name)
+    {
+        const auto found = std::ranges::find(allThemes, name, &SceneTheme::name);
+        if (found == allThemes.end())
+            return std::nullopt;
+        return static_cast<std::size_t>(found - allThemes.begin());
+    }
+
     export const SceneTheme& getTheme(std::size_t index)
     {
         return allThemes[index];

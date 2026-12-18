@@ -10,11 +10,7 @@ namespace ClaFi::Tools::WhatsClip
 {
     std::optional<EncodingEntry> EncodingPick::pickedEncoding() const
     {
-        const std::optional<std::size_t> picked = pickedIndex();
-        if (!picked)
-            return std::nullopt;
-
-        return m_encodings[*picked];
+        return pickedEntry(m_encodings);
     }
 
     std::optional<EncodingEntry> EncodingPick::detect(const std::wstring_view formatName,
@@ -34,15 +30,5 @@ namespace ClaFi::Tools::WhatsClip
         }
 
         return entry ? entry->decode(bytes) : Decode::utf8(bytes);
-    }
-
-    AutoPicker::Names EncodingPick::namesOf(const EncodingList& encodings)
-    {
-        Names names{};
-        names.reserve(encodings.size());
-        for (const EncodingEntry& entry : encodings)
-            names.push_back(entry.name);
-
-        return names;
     }
 }

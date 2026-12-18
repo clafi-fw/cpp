@@ -295,7 +295,7 @@ namespace ClaFi::Syntax
             for (const Token& token : tokens)
             {
                 appendNames(line, lineStart, at, token.range.start, words);
-                const std::wstring_view text = line.substr(token.range.start, token.range.length);
+                const std::wstring_view text = token.range.viewOf(line);
                 switch (token.kind)
                 {
                     case TokenKind::Comment:
@@ -1950,7 +1950,7 @@ namespace ClaFi::Syntax
             std::size_t first = 0;
             if (!group.empty())
             {
-                const std::wstring_view word = signature.substr(group[0].start, group[0].length);
+                const std::wstring_view word = group[0].viewOf(signature);
                 if (isListedNoCase(k_pascalParameterModifiers, word))
                     first = 1;
             }

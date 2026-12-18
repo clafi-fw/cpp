@@ -125,12 +125,8 @@ namespace ClaFi::Controls
 
     FloatRect PictureView::scrollHotspot() const
     {
-        FloatRect visible = visibleRectInForm();
-        if (visible.empty())
-            return Control::scrollHotspot();
-
-        visible.offset(-boundsInForm().topLeft());
-        return visible;
+        const FloatRect visible = visibleRectInControl();
+        return visible.empty() ? Control::scrollHotspot() : visible;
     }
 
     FloatRect PictureView::contextMenuAnchor() const

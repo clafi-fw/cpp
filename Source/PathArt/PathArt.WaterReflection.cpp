@@ -354,7 +354,7 @@ namespace ClaFi::PathArt
                 { strip.shift, 0 }, static_cast<float>(strip.opacity) / 256.0f);
         };
 
-        canvas.pushClip(water, &frame.toCanvas);
+        const ScopedCanvasClip clipScope{ canvas, water, &frame.toCanvas };
         Strip pending = { firstRow, firstRow, 0, 0 };
         for (int row = firstRow; row < endRow; ++row)
         {
@@ -372,7 +372,6 @@ namespace ClaFi::PathArt
             pending = { row, row + 1, shift, opacity };
         }
         lay(pending);
-        canvas.popClip();
     }
 
     // The water's coverage is drawn as white on clear, and its alpha read per pixel.
@@ -485,14 +484,13 @@ namespace ClaFi::PathArt
             const float opacity)
         {
             Canvas& canvas = frame.canvas;
-            canvas.pushClip(water, &frame.toCanvas);
+            const ScopedCanvasClip clipScope{ canvas, water, &frame.toCanvas };
             {
                 const ScopedCanvasOpacity group{ canvas, opacity, OpacityLayer::Always };
                 if (still)
                     still(frame);
                 moving(frame);
             }
-            canvas.popClip();
         }
     }
 }

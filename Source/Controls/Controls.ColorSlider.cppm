@@ -190,8 +190,7 @@ namespace ClaFi::Controls
         if (!spectrum.valid
             || spectrum.lightness != event.lightness()
             || spectrum.span != span
-            || spectrum.bitmap.width() != bmpSize.x
-            || spectrum.bitmap.height() != bmpSize.y)
+            || spectrum.bitmap.size() != bmpSize)
         {
             spectrum.valid = true;
             spectrum.lightness = event.lightness();

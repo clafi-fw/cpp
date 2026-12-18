@@ -386,7 +386,7 @@ namespace Themes_App
             if (event.result == EditResult::Accepted && !m_styleToRename.empty())
             {
                 // Rebuilding the tree removes the row that sent this event.
-                m_renameTimer.start(MilliSeconds{ 0u });
+                m_renameTimer.post();
             }
         };
         if (hasChildren)
@@ -532,7 +532,7 @@ namespace Themes_App
     void DesignPage::addStyle(const std::wstring_view base)
     {
         m_newStyleBase = base;
-        m_nameTimer.start(MilliSeconds{ 0u });
+        m_nameTimer.post();
     }
 
     void DesignPage::nameAddedStyle()
@@ -601,7 +601,7 @@ namespace Themes_App
     void DesignPage::deleteStyle(const std::wstring_view name)
     {
         m_styleToDelete = name;
-        m_deleteTimer.start(MilliSeconds{ 0u });
+        m_deleteTimer.post();
     }
 
     void DesignPage::deletePendingStyle()
@@ -642,7 +642,7 @@ namespace Themes_App
             m_styleToMove = source->name;
             m_targetAnchor = target->anchor;
             m_dropZone = event.zone;
-            m_moveTimer.start(MilliSeconds{ 0u });
+            m_moveTimer.post();
         }
     }
 

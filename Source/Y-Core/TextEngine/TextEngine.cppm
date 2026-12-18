@@ -62,7 +62,6 @@ namespace ClaFi
         std::size_t nextWord(const Text& text, std::size_t pos);
         std::size_t prevWord(const Text& text, std::size_t pos);
         TextRange wordAt(const Text& text, std::size_t pos);
-        TextRange paragraphAt(const Text& text, std::size_t pos);
 
         // A form's alignment pass starts here. What it and the pass before it ask for is held
         // through the sweep.
@@ -436,28 +435,4 @@ namespace ClaFi
 
         return { start, end - start };
     }
-
-    // The paragraph a position stands in, from the start of the text or the newline before it, up
-    // to and **including** the newline that ends it. The newline is part of what a paragraph is
-    // here: a selection that leaves it behind cuts the text and leaves an empty row where it was,
-    // and pastes back as a fragment rather than as a paragraph.
-    TextRange TextEngine::paragraphAt(const Text& text, std::size_t pos)
-    {
-        const std::wstring& raw = text.plainText();
-        if (raw.empty())
-            return { 0, 0 };
-        if (pos > raw.length())
-            pos = raw.length();
-
-        // Searched from the character **before** the position: a position sits between characters,
-        // and the newline the paragraph opens after is the one to the left of it.
-        std::size_t start = pos ? raw.rfind(L'\n', pos - 1) : std::wstring::npos;
-        start = start == std::wstring::npos ? 0 : start + 1;
-
-        std::size_t end = raw.find(L'\n', pos);
-        end = end == std::wstring::npos ? raw.length() : end + 1;
-
-        return { start, end - start };
-    }
-
 }

@@ -346,67 +346,67 @@ namespace ClaFi::PathArt::HighWire
             const float upright = (atHeight(.76f, 0).y - atHeight(.76f, 1).y) / 25;
             const SceneFrame shelf = frame.within({ .a = shelfAxis.x, .b = shelfAxis.y, .d = upright,
                 .e = farCounter.x, .f = farCounter.y });
-            frame.canvas.pushClip(displayWindows, &frame.toCanvas);
-
             PixelPath fittings;
             PixelPath brass;
-            const auto addPendant = [&](const float x, const float lampHeight, const float cordTop) {
-                addPanel(fittings, x - .002f, x + .002f, lampHeight, cordTop);
-                addQuad(fittings, atHeight(x - .012f, lampHeight), atHeight(x + .012f, lampHeight),
-                    atHeight(x + .038f, lampHeight - .075f), atHeight(x - .038f, lampHeight - .075f));
-                addPanel(brass, x - .033f, x + .033f, lampHeight - .087f, lampHeight - .075f);
+            {
+                const ScopedCanvasClip clipScope{ frame.canvas, displayWindows, &frame.toCanvas };
+                const auto addPendant = [&](const float x, const float lampHeight, const float cordTop) {
+                    addPanel(fittings, x - .002f, x + .002f, lampHeight, cordTop);
+                    addQuad(fittings, atHeight(x - .012f, lampHeight), atHeight(x + .012f, lampHeight),
+                        atHeight(x + .038f, lampHeight - .075f), atHeight(x - .038f, lampHeight - .075f));
+                    addPanel(brass, x - .033f, x + .033f, lampHeight - .087f, lampHeight - .075f);
+                    if (cafe)
+                    {
+                        const float lightHeight = lampHeight - .33f;
+                        const FloatPoint center = atHeight(x, lightHeight);
+                        const FloatPoint acrossLight = atHeight(x + .10f, lightHeight) - center;
+                        const float reach = atHeight(x, lightHeight - .42f).y - center.y;
+                        const SceneFrame pendant = frame.within({ .a = acrossLight.x, .b = acrossLight.y,
+                            .d = reach, .e = center.x, .f = center.y });
+                        fillBox(pendant, { -1, -1, 1, 1 }, RadialGradient{
+                            .offset = { 0, -.55f }, .radiusX = 1, .radiusY = 1,
+                            .stops = { { 0, ivory.withOpacity(.72f) }, { .48f, displayLight.withOpacity(.32f) },
+                                { 1, displayLight.withOpacity(0) } }
+                        });
+                    }
+                };
                 if (cafe)
                 {
-                    const float lightHeight = lampHeight - .33f;
-                    const FloatPoint center = atHeight(x, lightHeight);
-                    const FloatPoint acrossLight = atHeight(x + .10f, lightHeight) - center;
-                    const float reach = atHeight(x, lightHeight - .42f).y - center.y;
-                    const SceneFrame pendant = frame.within({ .a = acrossLight.x, .b = acrossLight.y,
-                        .d = reach, .e = center.x, .f = center.y });
-                    fillBox(pendant, { -1, -1, 1, 1 }, RadialGradient{
-                        .offset = { 0, -.55f }, .radiusX = 1, .radiusY = 1,
-                        .stops = { { 0, ivory.withOpacity(.72f) }, { .48f, displayLight.withOpacity(.32f) },
-                            { 1, displayLight.withOpacity(0) } }
-                    });
+                    const float lampHeight = transom - (shopFloors == 2 ? .20f : .06f);
+                    const float entranceHead = shopFloors == 2 ? archCrown : k_doorGlassHead;
+                    for (int offset = -2; offset <= 2; ++offset)
+                    {
+                        addPendant(k_shopDoorCenter + offset * .18f, lampHeight, offset == 0 ? entranceHead : transom);
+                    }
                 }
-            };
-            if (cafe)
-            {
-                const float lampHeight = transom - (shopFloors == 2 ? .20f : .06f);
-                const float entranceHead = shopFloors == 2 ? archCrown : k_doorGlassHead;
-                for (int offset = -2; offset <= 2; ++offset)
+                else if (shop.kind != ShopKind::Records)
                 {
-                    addPendant(k_shopDoorCenter + offset * .18f, lampHeight, offset == 0 ? entranceHead : transom);
+                    const float lampHeight = transom - (shopFloors == 2 ? .30f : .10f);
+                    for (const float x : { .14f, .27f })
+                    {
+                        addPendant(x, lampHeight, transom);
+                    }
                 }
-            }
-            else if (shop.kind != ShopKind::Records)
-            {
-                const float lampHeight = transom - (shopFloors == 2 ? .30f : .10f);
-                for (const float x : { .14f, .27f })
-                {
-                    addPendant(x, lampHeight, transom);
-                }
-            }
-            drawShopMerchandise(shelf, shop.kind, { ink }, { accent }, { ivory });
+                drawShopMerchandise(shelf, shop.kind, { ink }, { accent }, { ivory });
 
-            const FloatPoint counterCenter = atHeight(.205f, k_counterHeight);
-            const float counterUpright = (atHeight(.205f, 0).y - atHeight(.205f, 1).y) / 25;
-            const float counterWidth = std::min(std::abs(atHeight(.30f, 0).x - atHeight(.11f, 0).x), 23 * counterUpright);
-            FloatPoint counterAxis{ counterWidth / 23, 0 };
-            if (cafe)
-            {
-                // Tilt the whole cafГ© silhouette along the street-facing windowsill.
-                const FloatPoint alongStreet = counterCenter - FloatPoint{ 0, avenue.horizon };
-                counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
+                const FloatPoint counterCenter = atHeight(.205f, k_counterHeight);
+                const float counterUpright = (atHeight(.205f, 0).y - atHeight(.205f, 1).y) / 25;
+                const float counterWidth = std::min(std::abs(atHeight(.30f, 0).x - atHeight(.11f, 0).x), 23 * counterUpright);
+                FloatPoint counterAxis{ counterWidth / 23, 0 };
+                if (cafe)
+                {
+                    // Tilt the whole cafГ© silhouette along the street-facing windowsill.
+                    const FloatPoint alongStreet = counterCenter - FloatPoint{ 0, avenue.horizon };
+                    counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
+                }
+                else if (shop.kind == ShopKind::Records)
+                {
+                    counterAxis.x *= building.side;
+                }
+                const SceneFrame counter = frame.within({ .a = counterAxis.x, .b = counterAxis.y, .d = counterUpright,
+                    .e = counterCenter.x, .f = counterCenter.y });
+                drawCounterDisplay(counter, shop.kind, { ink }, { accent }, { ivory });
             }
-            else if (shop.kind == ShopKind::Records)
-            {
-                counterAxis.x *= building.side;
-            }
-            const SceneFrame counter = frame.within({ .a = counterAxis.x, .b = counterAxis.y, .d = counterUpright,
-                .e = counterCenter.x, .f = counterCenter.y });
-            drawCounterDisplay(counter, shop.kind, { ink }, { accent }, { ivory });
-            frame.canvas.popClip();
 
             addPanel(fittings, .05f, .36f, .15f, k_counterHeight);
             addPanel(fittings, .57f, .95f, .15f, k_counterHeight);

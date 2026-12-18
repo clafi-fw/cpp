@@ -63,12 +63,13 @@ namespace ClaFi::PathArt
             }
             PixelPath outline;
             outline.addCubicEllipse(middle, radius, radius);
-            frame.canvas.pushClip(outline, &frame.toCanvas);
-            drawGlow(frame, middle + FloatPoint{ 0.5f, 0.55f } * radius, 1.35f * radius,
-                BallColors::Shade);
-            drawGlow(frame, middle - FloatPoint{ 0.38f, 0.42f } * radius, 0.62f * radius,
-                BallColors::Shine);
-            frame.canvas.popClip();
+            {
+                const ScopedCanvasClip clipScope{ frame.canvas, outline, &frame.toCanvas };
+                drawGlow(frame, middle + FloatPoint{ 0.5f, 0.55f } * radius, 1.35f * radius,
+                    BallColors::Shade);
+                drawGlow(frame, middle - FloatPoint{ 0.38f, 0.42f } * radius, 0.62f * radius,
+                    BallColors::Shine);
+            }
             const float unit = frame.unit;
             fillDisc(frame, middle, radius * 0.15f, SolidColor{ BallColors::Hub });
             PixelPath hub;

@@ -25,6 +25,12 @@ namespace ClaFi::Tools::WhatsClip
         // The list index picked by hand, or none while Auto is picked.
         [[nodiscard]] std::optional<std::size_t> pickedIndex() const;
     protected:
+        template<typename Entry>
+        [[nodiscard]] static Names namesOf(const std::vector<Entry>& entries);
+
+        template<typename Entry>
+        [[nodiscard]] std::optional<Entry> pickedEntry(const std::vector<Entry>& entries) const;
+
         // What the face reads while Auto is picked - empty where nothing was found. Invalidates:
         // dropped by an align pass in progress, whose paint reads the face anyway, and needed
         // when the question came from outside one. See Controls#detectlanguageevent
@@ -46,6 +52,25 @@ namespace ClaFi::Tools::WhatsClip
 
 //-----------------------------------------------------------------------------
 
+
+    template<typename Entry>
+    AutoPicker::Names AutoPicker::namesOf(const std::vector<Entry>& entries)
+    {
+        Names names{};
+        names.reserve(entries.size());
+        for (const Entry& entry : entries)
+            names.push_back(entry.name);
+        return names;
+    }
+
+    template<typename Entry>
+    std::optional<Entry> AutoPicker::pickedEntry(const std::vector<Entry>& entries) const
+    {
+        const std::optional<std::size_t> picked = pickedIndex();
+        if (!picked)
+            return std::nullopt;
+        return entries[*picked];
+    }
 
     template<typename... Args>
     AutoPicker::AutoPicker(const CreateParams& params, const Names& names, const float fontSize,

@@ -3003,11 +3003,7 @@ namespace SeeDocs_App
         // the comment of the declaration under them.
         std::size_t FileReader::gatherAbove(const std::size_t line, Comment& comment) const
         {
-            std::size_t first = line;
-            while (first != 0 && m_text.kindOf(first - 1) == LineKind::CommentOnly)
-                --first;
-            if (first != 0 && first != line)
-                first = std::min(line, first + m_text.continuationsOf(first - 1));
+            const std::size_t first = commentStartAbove(m_text, line);
             if (first == line)
                 return line;
             comment.aboveLine = first + 1;

@@ -411,13 +411,18 @@ namespace ClaFi
             };
         }
 
-        [[nodiscard]] static Oklab oklabOf(const Color color)
+        [[nodiscard]] static LinearRgb linearRgbOf(const Color color)
         {
-            return oklabFromLinearRgb({
+            return {
                 srgbDecode(color.red / 255.0f),
                 srgbDecode(color.green / 255.0f),
                 srgbDecode(color.blue / 255.0f)
-            });
+            };
+        }
+
+        [[nodiscard]] static Oklab oklabOf(const Color color)
+        {
+            return oklabFromLinearRgb(linearRgbOf(color));
         }
 
         [[nodiscard]] static Color colorOf(const LinearRgb rgb, const ColorByte alpha)
@@ -428,6 +433,12 @@ namespace ClaFi
             };
             return { channel(rgb.red), channel(rgb.green), channel(rgb.blue), alpha };
         }
+    }
+
+    float Color::luminance() const
+    {
+        const Okhsl::LinearRgb rgb = Okhsl::linearRgbOf(*this);
+        return 0.2126f * rgb.red + 0.7152f * rgb.green + 0.0722f * rgb.blue;
     }
 
     Color Color::mixOklab(const Color from, const Color to, const float share)

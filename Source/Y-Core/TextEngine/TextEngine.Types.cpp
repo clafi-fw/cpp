@@ -6,6 +6,16 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    std::wstring TextLineColumn::readout() const
+    {
+        return std::format(L"Ln {}, Col {}", line, column);
+    }
+
+    TextLink TextLink::FromSpan(const LinkSpan& link)
+    {
+        return { std::wstring{ link.value }, link.range };
+    }
+
     LineFade LineFade::at(const std::span<const LineFade> fades, const float baseline,
         const bool lifted)
     {

@@ -37,9 +37,9 @@ namespace ClaFi::Controls::Grids
     }
 
     CellLinkContextPopupEvent::CellLinkContextPopupEvent(RowBase& row, const Column& column,
-        std::wstring target, TextRange range, ContextPopupEvent& popup)
+        TextLink link, ContextPopupEvent& popup)
         :
-        LinkContextPopupEvent{ row, std::move(target), range, popup },
+        LinkContextPopupEvent{ row, std::move(link), popup },
         CellEventLocation{ row, column }
     {
     }
@@ -587,7 +587,7 @@ namespace ClaFi::Controls::Grids
     void RowBase::doPaintColumns(PaintEvent& event)
     {
         // isFirstRow is a property of the row, so the walk carries no trace of it.
-        const bool isFirstRow = parent() == &descriptor().owner() && isFirstInParent();
+        const bool isFirstRow = isFirstTopLevelRow();
         // A cell is drawn with the current match where it stands in that cell's text.
         std::size_t part = 0;
         traverseCells(event.topLeft(), [&](const RowCell& cell){
@@ -754,11 +754,16 @@ namespace ClaFi::Controls::Grids
         event.setColorRules(m_descriptor.m_rowStyle);
     }
 
+    bool RowBase::isFirstTopLevelRow() const
+    {
+        return parent() == &m_descriptor.owner() && isFirstInParent();
+    }
+
     void RowBase::adjustViewPort(AdjustViewportEvent& event) const
     {
         const float shared = m_descriptor.sharedLinePixel();
         // The grid's first row has the frame above it, which shares no pixel with it.
-        if (parent() != &m_descriptor.owner() || !isFirstInParent())
+        if (!isFirstTopLevelRow())
             event.viewport.top -= shared;
         event.viewport.bottom += shared;
     }
@@ -862,10 +867,9 @@ namespace ClaFi::Controls::Grids
     {
         if (event.control == this)
         {
-            if (std::optional<LinkTarget> link = menuLink(event))
+            if (std::optional<LinkTarget> target = menuLink(event))
             {
-                CellLinkContextPopupEvent linkEvent{ *this, *link->column, std::move(link->target),
-                    link->range, event };
+                CellLinkContextPopupEvent linkEvent{ *this, *target->column, std::move(target->link), event };
                 cellLinkContextPopup(linkEvent);
                 if (event.propagationStopped())
                     return;
@@ -1220,7 +1224,7 @@ namespace ClaFi::Controls::Grids
         const std::optional<LinkHit> hit = layout.linkAt(point - origin);
         if (!hit.has_value())
             return std::nullopt;
-        return TextLink{ std::wstring{ hit->link.value }, hit->link.range };
+        return TextLink::FromSpan(hit->link);
     }
 
     // The keyboard names a cell and no point in it, so the cell's first link stands for the cell.
@@ -1233,7 +1237,7 @@ namespace ClaFi::Controls::Grids
         doGetCellText(*column, cellText);
         if (const std::optional<LinkSpan> link = cellText.firstLinkSpan())
         {
-            return LinkTarget{ column, std::wstring{ link->value }, link->range };
+            return LinkTarget{ column, TextLink::FromSpan(*link) };
         }
         return std::nullopt;
     }
@@ -1241,11 +1245,11 @@ namespace ClaFi::Controls::Grids
     // Handled before the follow, which may open a page this row does not outlive.
     bool RowBase::followSelectedCellLink(const KeyDownEvent& event)
     {
-        std::optional<LinkTarget> link = selectedCellLink();
-        if (!link.has_value())
+        std::optional<LinkTarget> target = selectedCellLink();
+        if (!target.has_value())
             return false;
         event.handled = true;
-        CellLinkClickEvent linkEvent{ *this, *link->column, std::move(link->target), event.stamp };
+        CellLinkClickEvent linkEvent{ *this, *target->column, std::move(target->link.target), event.stamp };
         cellLinkClick(linkEvent);
         return true;
     }
@@ -1261,7 +1265,7 @@ namespace ClaFi::Controls::Grids
         std::optional<TextLink> link = linkAt(*column, point);
         if (!link.has_value())
             return std::nullopt;
-        return LinkTarget{ column, std::move(link->target), link->range };
+        return LinkTarget{ column, std::move(*link) };
     }
 
     void RowBase::hoverLink(const HoveredLink& link)

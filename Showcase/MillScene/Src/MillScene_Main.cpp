@@ -351,9 +351,7 @@ namespace MillScene_App
             auto& box = upperChoices.add<CanvasChoiceButton<CheckBox>>(
                 Text{ switches[index] }, FixedSize{ 112.0f, k_canvasSwitchHeight }, Spacing{ 6.0f }, IndicatorStyle::Custom);
             box.tooltipText() = TooltipText{ scene.switchTooltip(index) };
-            box.onGetState([&scene, index](GetStateEvent& event) {
-                event.state.selected = scene.isSwitchOn(index);
-            });
+            box.bindChoiceState([&scene, index]() { return scene.isSwitchOn(index); });
             box.onClick([this, &scene, index](ClickEvent&) {
                 toggleSceneSwitch(scene, index);
             });

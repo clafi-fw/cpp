@@ -201,7 +201,7 @@ namespace ClaFiApps
             return;
         if (period == Clock::duration::zero())
         {
-            fallback.start(MilliSeconds{ 0 });
+            fallback.post();
             return;
         }
         const Clock::time_point now = Clock::now();

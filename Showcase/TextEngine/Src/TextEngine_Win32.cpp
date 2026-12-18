@@ -22,8 +22,5 @@ int __stdcall wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, wchar_t
         Dom::Dt::Section{}
     };
 
-    TextEngine_App::applyTextEngineDefaults(app);
-    const std::unique_ptr<Form<TextEngine_App::MainForm>> form =
-        app.createMainForm<TextEngine_App::MainForm>();
-    return form->execute();
+    return TextEngine_App::run(app);
 }

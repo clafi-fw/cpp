@@ -72,16 +72,14 @@ namespace PascalScripts_App
 
     void ScriptPage::writeCaretReadout()
     {
-        m_caretReadout.text() = caretReading(m_box.caretLineColumn());
-        // The width is stated, so a repaint is the whole of what a new reading costs.
-        m_caretReadout.invalidate();
+        m_caretReadout.setDisplayText(caretReading(m_box.caretLineColumn()), TextRefresh::Paint);
     }
 
     Text ScriptPage::caretReading(const TextLineColumn caret)
     {
         return Text{ SizedText{
             k_caretReadoutFontSize,
-            std::format(L"Ln {}, Col {}", caret.line, caret.column)
+            caret.readout()
         } };
     }
 
@@ -108,6 +106,6 @@ namespace PascalScripts_App
         }
         const TextRange range = m_box.selection();
         const std::wstring_view script = m_box.text().plainText();
-        return script.substr(range.start, range.length);
+        return range.viewOf(script);
     }
 }

@@ -1111,7 +1111,7 @@ namespace ClaFi::PathArt
             return;
         }
         const SceneFrame frame = SceneFrame::FromBounds(canvas, bounds);
-        canvas.pushClip(bounds);
+        const ScopedCanvasClip clipScope{ canvas, bounds };
         m_backdrop.draw(frame);
         const float cycleTime = time.cycleTime;
         const float phase = k_2Pi * cycleTime;
@@ -1204,7 +1204,6 @@ namespace ClaFi::PathArt
         drawLeafyKelp(nearBed, { kelpX + 41, reefFloor(k_nearBed, kelpX + 41, height) + 4 },
             kelpHeight * 0.70f, 0.24f, phase - 0.78f);
         drawParticles(waterAt(k_nearParticles.parallax), width, height, cycleTime, k_nearParticles);
-        canvas.popClip();
     }
 
     void JellyfishScene::drawBackdrop(const SceneFrame& frame)

@@ -686,7 +686,7 @@ namespace ClaFi::Browser
     void BrowserControl::goToLater(const Url& url)
     {
         m_goToUrl = url;
-        m_goToTimer.start(MilliSeconds{ 0u });
+        m_goToTimer.post();
     }
 
     PageData* BrowserControl::findPageData(std::wstring_view path)
@@ -1062,7 +1062,7 @@ namespace ClaFi::Browser
     void BrowserControl::travelLater(const std::ptrdiff_t offset)
     {
         m_travelOffset = offset;
-        m_travelTimer.start(MilliSeconds{ 0u });
+        m_travelTimer.post();
     }
 
     // A line per url, nearest first. The travel runs from inside the menu, whose lines stand

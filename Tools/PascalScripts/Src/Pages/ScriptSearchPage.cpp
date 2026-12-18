@@ -79,7 +79,7 @@ namespace PascalScripts_App
                 m_hit.start += k_fileNamePrefix.size();
             }
             m_preview << lineText.substr(0, hit.start) << BoldText{ ColoredText{ InkWell::spotInk(),
-                lineText.substr(hit.start, hit.length) } } << lineText.substr(hit.end());
+                hit.viewOf(lineText) } } << lineText.substr(hit.end());
             m_layout.setText(m_preview);
             m_layout.setWrap(false);
 
@@ -159,9 +159,10 @@ namespace PascalScripts_App
                 { column.verticalTextAnchor(), HorizontalTextAnchor::None });
             origin.x -= offset;
             m_layout.setBoundsAndScale({ std::ceil(size.x), std::ceil(size.y) }, event.scaleFactor());
-            event.canvas().pushClip(bounds);
-            m_layout.draw(event.controlContext(), origin);
-            event.canvas().popClip();
+            {
+                const Graphics::ScopedCanvasClip clipScope{ event.canvas(), bounds };
+                m_layout.draw(event.controlContext(), origin);
+            }
 
             const Color surface = event.surfaceHsl().toColor();
             if (leftFade > 0.0f)
@@ -201,7 +202,7 @@ namespace PascalScripts_App
         m_searchTimer.onTick([this](TimerEvent&) {
             searchBatch();
         });
-        m_searchTimer.start(MilliSeconds{ 0u });
+        m_searchTimer.post();
     }
 
     void ScriptSearchPage::step(const bool forward)
@@ -313,8 +314,7 @@ namespace PascalScripts_App
             {
                 status << L"No hits";
             }
-            m_status.text() = std::move(status);
-            m_status.invalidateFormAlign();
+            m_status.setDisplayText(std::move(status), TextRefresh::Layout);
             m_previous.setVisible(first != 0);
             m_next.setVisible(end < total);
             m_scroll.scrollToBegin();

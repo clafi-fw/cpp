@@ -84,10 +84,10 @@ namespace PascalScripts_App
                 const std::wstring_view source = *script;
                 for (const Syntax::TitleEntry& entry : Syntax::titleEntries(Syntax::Languages::Pascal, source, prefix))
                 {
-                    const std::wstring_view name = source.substr(entry.key.start, entry.key.length);
+                    const std::wstring_view name = entry.key.viewOf(source);
                     if (Syntax::completionNamesEqual(Syntax::Languages::Pascal, name, L"Description"))
                     {
-                        return script->substr(entry.value.start, entry.value.length);
+                        return std::wstring{ entry.value.viewOf(source) };
                     }
                 }
             }

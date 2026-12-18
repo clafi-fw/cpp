@@ -79,9 +79,7 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::rebuildStorageTiles(const std::wstring_view selection)
     {
-        m_newButton.invalidateState();
-        m_newFolderButton.invalidateState();
-        m_exploreButton.invalidateState();
+        Control::invalidateStates({ &m_newButton, &m_newFolderButton, &m_exploreButton });
         if (!m_storageTiles || !m_tiles)
         {
             return;
@@ -167,10 +165,7 @@ namespace ClaFi::Documents
         {
             browser.setDropTarget(nullptr);
             m_dragStamp = event.stamp();
-            if (!m_handoffTimer.isActive())
-            {
-                m_handoffTimer.start(MilliSeconds{ 0u });
-            }
+            m_handoffTimer.postIfIdle();
             return;
         }
         m_handoffTimer.stop();
@@ -227,7 +222,7 @@ namespace ClaFi::Documents
             return;
         }
         // The folder refresh can destroy the control that is handling the release.
-        m_dropTimer.start(MilliSeconds{ 0u });
+        m_dropTimer.post();
     }
 
     void DocumentsHomePageBase::nestedKeyDown(KeyDownEvent& event)
@@ -354,8 +349,7 @@ namespace ClaFi::Documents
             Action::invalidateAll({ StdActions::copy, StdActions::cut, StdActions::del });
         });
         m_currentItemChanged = view.onCurrentItemChange([this](CurrentItemChangeEvent&) {
-            m_propertiesButton.invalidateState();
-            m_exploreButton.invalidateState();
+            Control::invalidateStates({ &m_propertiesButton, &m_exploreButton });
             Action::invalidateAll({ StdActions::del, StdActions::copy, StdActions::cut });
         });
         view.connectEvent([this](DocumentsRebuiltEvent&) {
@@ -559,7 +553,7 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::renameAfterAlign(const std::wstring_view fileName)
     {
         m_fileNameToRename = fileName;
-        m_renameTimer.start(MilliSeconds{ 0u });
+        m_renameTimer.post();
     }
 
     void DocumentsHomePageBase::renamePendingTile()

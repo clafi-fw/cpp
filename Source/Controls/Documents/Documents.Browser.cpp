@@ -400,11 +400,9 @@ namespace ClaFi::Documents
             m_location.onTextEdit([this](TextEditEvent&) {
                 locationChanged();
             });
-            m_readOnly.onGetState([this](GetStateEvent& event) {
-                event.state.selected = m_userReadOnly || m_requiresReadOnly;
-                event.state.enabled = !m_requiresReadOnly;
-                event.stopPropagation();
-            });
+            m_readOnly.bindChoiceState([this]() {
+                return m_userReadOnly || m_requiresReadOnly;
+            }, [this]() { return !m_requiresReadOnly; }, ChoiceState::Stop);
             m_readOnly.onClick([this](ClickEvent&) {
                 m_userReadOnly = !m_userReadOnly;
                 m_readOnly.invalidateState();
@@ -596,10 +594,7 @@ namespace ClaFi::Documents
             dialog.fields().createBody<LabelWithTextLayout>(std::move(message),
                 MaxSize{ 420.0f, k_maxFloat }, WordWrap::Yes);
             CheckBox& apply = dialog.fields().createBottomBar<CheckBox>(L"Apply to all similar conflicts");
-            apply.onGetState([&applyToAll](GetStateEvent& event) {
-                event.state.selected = applyToAll;
-                event.stopPropagation();
-            });
+            apply.bindChoiceState([&applyToAll]() { return applyToAll; }, {}, ChoiceState::Stop);
             apply.onClick([&apply, &applyToAll](ClickEvent&) {
                 applyToAll = !applyToAll;
                 apply.invalidateState();
@@ -669,7 +664,7 @@ namespace ClaFi::Documents
                     label.invalidateFormAlign();
                     timer.start(MilliSeconds{ 90u });
                 });
-                timer.start(MilliSeconds{ 0u });
+                timer.post();
                 dialog.execute();
                 progress.cancel = true;
             }
@@ -961,7 +956,7 @@ namespace ClaFi::Documents
 
     void DocumentsBrowserBase::FolderTree::documentsFolderChanged()
     {
-        m_refresh.start(MilliSeconds{ 0u });
+        m_refresh.post();
     }
 
     void DocumentsBrowserBase::FolderTree::disconnect()
@@ -1017,7 +1012,7 @@ namespace ClaFi::Documents
             {
                 m_expanded.erase(path);
                 m_collapsed = true;
-                m_refresh.start(MilliSeconds{ 0u });
+                m_refresh.post();
             }
         });
         branch.header().setExpanded(m_expanded.contains(path));
@@ -1355,10 +1350,9 @@ namespace ClaFi::Documents
         return {};
     }
 
-    DocumentsFolder* DocumentsBrowserBase::writableFolder(const std::filesystem::path& path,
-        std::error_code& error) const
+    const DocumentsBrowserBase::StorageEntry* DocumentsBrowserBase::enclosingStorage(
+        const std::filesystem::path& path) const
     {
-        error.clear();
         const StorageEntry* closest{};
         for (const StorageEntry& entry : m_storages)
         {
@@ -1370,6 +1364,14 @@ namespace ClaFi::Documents
                 closest = &entry;
             }
         }
+        return closest;
+    }
+
+    DocumentsFolder* DocumentsBrowserBase::writableFolder(const std::filesystem::path& path,
+        std::error_code& error) const
+    {
+        error.clear();
+        const StorageEntry* closest = enclosingStorage(path);
         if (!closest)
         {
             return nullptr;
@@ -2116,16 +2118,8 @@ namespace ClaFi::Documents
 
     const DocumentsFolder* DocumentsBrowserBase::storageForPath(const Path& location) const
     {
-        const DocumentsFolder* root{};
-        for (const StorageEntry& entry : m_storages)
-        {
-            if (entry.folder->available() && FileOperations::containsPath(entry.folder->directory(), location)
-                && (!root || FileOperations::containsPath(root->directory(), entry.folder->directory())))
-            {
-                root = entry.folder.get();
-            }
-        }
-        return root;
+        const StorageEntry* entry = enclosingStorage(location);
+        return entry ? entry->folder.get() : nullptr;
     }
 
     std::wstring DocumentsBrowserBase::dragSourceName(const FilePaths& files)
@@ -2459,8 +2453,7 @@ namespace ClaFi::Documents
         FolderTree& tree = scroll.createBody<FolderTree>(*this, [&](const std::wstring& path) {
             PageData* page = path.empty() ? nullptr : findPageData(path);
             selected = page ? &storageFolder(*page) : nullptr;
-            create.invalidateState();
-            dialog.acceptButton().invalidateState();
+            Control::invalidateStates({ &create, &dialog.acceptButton() });
         });
         const auto enabled = [&selected](GetStateEvent& event) {
             event.state.enabled = selected && selected->canWrite();
@@ -2872,10 +2865,7 @@ namespace ClaFi::Documents
             MouseFocus::Keep, L"Folders", TooltipText{ L"Show or hide the folder tree" }
         );
         m_foldersButton = &folders;
-        folders.onGetState([this](GetStateEvent& event) {
-            event.state.selected = m_showFolderTree;
-            event.stopPropagation();
-        });
+        folders.bindChoiceState([this]() { return m_showFolderTree; }, {}, ChoiceState::Stop);
         folders.onClick([this, &config, &sidebar, &folders](ClickEvent&) {
             m_showFolderTree = !m_showFolderTree;
             sidebar.setVisible(m_showFolderTree);
@@ -3282,7 +3272,7 @@ namespace ClaFi::Documents
         collectStorageTiles();
         storeStorages(settings().appConfig());
         m_storageToSelect = selection;
-        m_storageRefresh.start(MilliSeconds{ 0u });
+        m_storageRefresh.post();
     }
 
     std::wstring DocumentsBrowserBase::storagePathError(std::filesystem::path& path,

@@ -84,79 +84,80 @@ namespace ClaFi::PathArt
         PixelPath disc;
         disc.drawCircle(center, radius);
         const Matrix3x2 toCanvas = frame.toCanvas;
-        frame.canvas.pushClip(disc, &toCanvas);
-        const FloatPoint corner = { radius, radius };
-        fillShape(frame, disc, LinearGradient::Simple(center - corner, center + corner,
-            Color::between(pose.color, PlanetColors::White, 0.25f), pose.color));
-        switch (planet)
         {
-            case Planet::Jupiter:
+            const ScopedCanvasClip clipScope{ frame.canvas, disc, &toCanvas };
+            const FloatPoint corner = { radius, radius };
+            fillShape(frame, disc, LinearGradient::Simple(center - corner, center + corner,
+                Color::between(pose.color, PlanetColors::White, 0.25f), pose.color));
+            switch (planet)
             {
-                const std::size_t bandCount = PlanetColors::JupiterBands.size();
-                const float bandStep = radius * 2.0f / static_cast<float>(bandCount + 1);
-                for (std::size_t i = 0; i != bandCount; ++i)
+                case Planet::Jupiter:
                 {
-                    const float top = center.y - radius + (static_cast<float>(i) + 0.5f) * bandStep;
-                    fillBox(frame,
-                        { center.x - radius, top, center.x + radius, top + radius * 0.22f },
-                        SolidColor{ PlanetColors::JupiterBands[i] });
-                }
-                // The spot turns with the planet, eight times a cycle, and shows on the near side.
-                const float spotTurn = k_2Pi * (8.0f * cycleTime + 0.2f);
-                if (std::cos(spotTurn) > 0.0f)
-                {
-                    const FloatPoint spot = {
-                        center.x + std::sin(spotTurn) * radius * 0.75f,
-                        center.y + radius * 0.3f
-                    };
-                    fillOval(frame, spot, radius * 0.22f * std::cos(spotTurn), radius * 0.13f,
-                        SolidColor{ PlanetColors::GreatSpot });
-                }
-                break;
-            }
-            case Planet::Earth:
-                for (int i = 0; i != 3; ++i)
-                {
-                    const float start = static_cast<float>(i) / 3.0f;
-                    const float landTurn = k_2Pi * (12.0f * cycleTime + start);
-                    if (std::cos(landTurn) > 0.0f)
+                    const std::size_t bandCount = PlanetColors::JupiterBands.size();
+                    const float bandStep = radius * 2.0f / static_cast<float>(bandCount + 1);
+                    for (std::size_t i = 0; i != bandCount; ++i)
                     {
-                        const FloatPoint land = {
-                            center.x + std::sin(landTurn) * radius * 0.7f,
-                            center.y + static_cast<float>(i - 1) * radius * 0.45f
-                        };
-                        fillOval(frame, land, radius * 0.42f * std::cos(landTurn), radius * 0.3f,
-                            SolidColor{ PlanetColors::Land });
+                        const float top = center.y - radius + (static_cast<float>(i) + 0.5f) * bandStep;
+                        fillBox(frame,
+                            { center.x - radius, top, center.x + radius, top + radius * 0.22f },
+                            SolidColor{ PlanetColors::JupiterBands[i] });
                     }
+                    // The spot turns with the planet, eight times a cycle, and shows on the near side.
+                    const float spotTurn = k_2Pi * (8.0f * cycleTime + 0.2f);
+                    if (std::cos(spotTurn) > 0.0f)
+                    {
+                        const FloatPoint spot = {
+                            center.x + std::sin(spotTurn) * radius * 0.75f,
+                            center.y + radius * 0.3f
+                        };
+                        fillOval(frame, spot, radius * 0.22f * std::cos(spotTurn), radius * 0.13f,
+                            SolidColor{ PlanetColors::GreatSpot });
+                    }
+                    break;
                 }
-                fillOval(frame, { center.x, center.y - radius * 0.92f }, radius * 0.6f,
-                    radius * 0.22f, SolidColor{ PlanetColors::Ice });
-                break;
-            case Planet::Mars:
-                fillOval(frame, { center.x, center.y - radius * 0.9f }, radius * 0.5f,
-                    radius * 0.2f, SolidColor{ PlanetColors::MarsCap });
-                fillOval(frame, { center.x - radius * 0.2f, center.y + radius * 0.1f },
-                    radius * 0.4f, radius * 0.2f, SolidColor{ PlanetColors::MarsPlain });
-                break;
-            case Planet::Venus:
-            case Planet::Saturn:
-                for (int i = -1; i <= 1; ++i)
-                {
-                    const float bandY = center.y + static_cast<float>(i) * radius * 0.45f;
-                    const FloatRect band = {
-                        center.x - radius,
-                        bandY - radius * 0.08f,
-                        center.x + radius,
-                        bandY + radius * 0.08f
-                    };
-                    fillBox(frame, band, SolidColor{ PlanetColors::White.withOpacity(0.12f) });
-                }
-                break;
-            case Planet::Mercury:
-                break;
+                case Planet::Earth:
+                    for (int i = 0; i != 3; ++i)
+                    {
+                        const float start = static_cast<float>(i) / 3.0f;
+                        const float landTurn = k_2Pi * (12.0f * cycleTime + start);
+                        if (std::cos(landTurn) > 0.0f)
+                        {
+                            const FloatPoint land = {
+                                center.x + std::sin(landTurn) * radius * 0.7f,
+                                center.y + static_cast<float>(i - 1) * radius * 0.45f
+                            };
+                            fillOval(frame, land, radius * 0.42f * std::cos(landTurn), radius * 0.3f,
+                                SolidColor{ PlanetColors::Land });
+                        }
+                    }
+                    fillOval(frame, { center.x, center.y - radius * 0.92f }, radius * 0.6f,
+                        radius * 0.22f, SolidColor{ PlanetColors::Ice });
+                    break;
+                case Planet::Mars:
+                    fillOval(frame, { center.x, center.y - radius * 0.9f }, radius * 0.5f,
+                        radius * 0.2f, SolidColor{ PlanetColors::MarsCap });
+                    fillOval(frame, { center.x - radius * 0.2f, center.y + radius * 0.1f },
+                        radius * 0.4f, radius * 0.2f, SolidColor{ PlanetColors::MarsPlain });
+                    break;
+                case Planet::Venus:
+                case Planet::Saturn:
+                    for (int i = -1; i <= 1; ++i)
+                    {
+                        const float bandY = center.y + static_cast<float>(i) * radius * 0.45f;
+                        const FloatRect band = {
+                            center.x - radius,
+                            bandY - radius * 0.08f,
+                            center.x + radius,
+                            bandY + radius * 0.08f
+                        };
+                        fillBox(frame, band, SolidColor{ PlanetColors::White.withOpacity(0.12f) });
+                    }
+                    break;
+                case Planet::Mercury:
+                    break;
+            }
+            shadeBall(frame, center, radius, pose.light, PlanetColors::Night.withOpacity(0.86f));
         }
-        shadeBall(frame, center, radius, pose.light, PlanetColors::Night.withOpacity(0.86f));
-        frame.canvas.popClip();
 
         if (planet == Planet::Saturn)
             drawSaturnRings(frame, pose, true);

@@ -28,26 +28,12 @@ namespace SeeDocs_App::Ui
 
     namespace
     {
-        constexpr wchar_t k_pathSeparator = L'/';   // between an item's names, and after them
-
-        // An item's path with one more name under it; the top's is the name alone.
-        [[nodiscard]] std::wstring joinPath(const std::wstring_view path,
-            const std::wstring_view name)
-        {
-            if (path.empty())
-                return std::wstring{ name };
-            std::wstring result{ path };
-            result.append(1, k_pathSeparator).append(name);
-            return result;
-        }
-
         // What follows the item's path and its slash in a key; nothing where the key is not
         // the item's.
         [[nodiscard]] std::optional<std::wstring_view> underItem(const std::wstring_view key,
             const std::wstring_view item)
         {
-            if (!key.starts_with(item) || key.size() <= item.size()
-                || key[item.size()] != k_pathSeparator)
+            if (!hasFolderPrefix(key, item))
             {
                 return std::nullopt;
             }
@@ -162,8 +148,7 @@ namespace SeeDocs_App::Ui
         if (ProjectRows* rows = rowsOf(id))
         {
             ExpanderHeader& header = rows->node->header();
-            header.text() = projectText(*rows->styles, name);
-            header.invalidateFormAlign();
+            header.setDisplayText(projectText(*rows->styles, name), TextRefresh::Layout);
         }
     }
 
@@ -193,22 +178,9 @@ namespace SeeDocs_App::Ui
     // The heavy line stands over every node but the first, so the lines follow the nodes about.
     void SidebarTree::orderProjects(const std::span<const ProjectId> ids)
     {
-        Projects ordered{};
-        ordered.reserve(m_projects.size());
-        for (const ProjectId id : ids)
-        {
-            const Projects::iterator found = std::ranges::find_if(m_projects,
-                [id](const std::unique_ptr<ProjectRows>& rows) {
-                    return rows->id == id;
-                });
-            if (found == m_projects.end())
-                continue;
-            ordered.push_back(std::move(*found));
-            m_projects.erase(found);
-        }
-        for (std::unique_ptr<ProjectRows>& rows : m_projects)
-            ordered.push_back(std::move(rows));
-        m_projects = std::move(ordered);
+        reorderProjects(m_projects, ids, [](const std::unique_ptr<ProjectRows>& rows) {
+            return rows->id;
+        });
         std::size_t place = 0ull;
         for (std::size_t i = 0ull; i != m_projects.size(); ++i)
         {
@@ -296,10 +268,10 @@ namespace SeeDocs_App::Ui
                 if (!node || !node->header().expanded())
                     continue;
                 if (contents[i].kind == ContentsRowKind::Folder)
-                    open.folders.push_back(joinPath(item.path, contents[i].folder));
+                    open.folders.push_back(joinFolder(item.path, contents[i].folder));
                 else
                 {
-                    open.modules.push_back(joinPath(item.path,
+                    open.modules.push_back(joinFolder(item.path,
                         moduleLink(contents[i].folder, contents[i].module->name)));
                 }
             }
@@ -443,7 +415,7 @@ namespace SeeDocs_App::Ui
             {
                 const std::size_t index = result.size();
                 // Held here, since the rows added under it move the vector's strings.
-                const std::wstring itemPath = joinPath(path, item.name);
+                const std::wstring itemPath = joinFolder(path, item.name);
                 result.push_back({
                     .item = &item,
                     .path = itemPath,

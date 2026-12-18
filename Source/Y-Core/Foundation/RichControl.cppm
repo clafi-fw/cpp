@@ -37,6 +37,13 @@ namespace ClaFi
     //export class GetStateEvent;
     ////
 
+    // Whether a display text change needs a repaint or a new layout.
+    export enum class TextRefresh
+    {
+        Paint,
+        Layout
+    };
+
     // Adds to Control the stored properties See Control-Foundation
     export class RichControl : public Control
     {
@@ -62,6 +69,7 @@ namespace ClaFi
         // The control's own text, handed out live. See Control-Foundation#control-text
         ControlText& text() { return m_text; }
         const ControlText& text() const { return m_text; }
+        void setDisplayText(Text, TextRefresh);
         TooltipText& tooltipText() { return m_tooltipText; }
         // What the control's text is laid out over, or none.
         [[nodiscard]] const TextFormat* textFormat() const override;

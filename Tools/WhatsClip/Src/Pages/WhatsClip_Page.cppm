@@ -226,7 +226,6 @@ namespace ClaFi::Tools::WhatsClip
         // The box's question, put to the pick with the format's name and the text.
         void answerLanguage(DetectLanguageEvent&);
         // What the check shows: whether the box breaks its lines.
-        void wrapState(GetStateEvent&) const;
         // The check was clicked. The box shapes its lines again, and the bars are re-ranged.
         void wrapClicked();
         // A custom format's name, empty for a standard one, which carries none this side can
@@ -338,9 +337,6 @@ namespace ClaFi::Tools::WhatsClip
             TextFormat{ k_readoutStyle },
             Padding{ k_pickPaddingX, 0.0f },
             VerticalTextAnchor::Center,
-            CheckBox::OnGetState{ [this](GetStateEvent& event) {
-                wrapState(event);
-            } },
             CheckBox::OnClick{ [this](ClickEvent&) {
                 wrapClicked();
             } }
@@ -348,6 +344,7 @@ namespace ClaFi::Tools::WhatsClip
         m_readLocale{ picks.readLocale }
     {
         setCurrentItem(body());
+        m_wrapCheck.bindChoiceState([this]() { return body().wordWrap(); });
         // Until a page reads bytes through it - see decode.
         m_encodingPick.hide();
         // The connections need no scope: the box and the picks are this page's own and go when

@@ -219,7 +219,7 @@ namespace SeeDocs_App::Ui
             if (!project)
             {
                 m_statedToMake = folder;
-                m_startTimer.start(MilliSeconds{ 0u });
+                m_startTimer.post();
             }
             else if (!openFor(project->folder))
             {
@@ -316,7 +316,7 @@ namespace SeeDocs_App::Ui
                 if (!made)
                     return L"Could not create the project. " + errorDescription(error);
                 m_made = std::move(made);
-                m_madeTimer.start(MilliSeconds{ 0u });
+                m_madeTimer.post();
                 return std::wstring{};
             }
         );
@@ -513,7 +513,7 @@ namespace SeeDocs_App::Ui
     void Workspace::closeLater(OpenProject& open)
     {
         m_closing = &open;
-        m_closeTimer.start(MilliSeconds{ 0u });
+        m_closeTimer.post();
     }
 
     Dom::Dt::Section Workspace::createConfigSchema()
@@ -560,22 +560,9 @@ namespace SeeDocs_App::Ui
 
     void Workspace::orderProjects(const std::span<OpenProject* const> order)
     {
-        Projects ordered{};
-        ordered.reserve(m_projects.size());
-        for (OpenProject* open : order)
-        {
-            const Projects::iterator found = std::ranges::find_if(m_projects,
-                [open](const std::unique_ptr<OpenProject>& project) {
-                    return project.get() == open;
-                });
-            if (found == m_projects.end())
-                continue;
-            ordered.push_back(std::move(*found));
-            m_projects.erase(found);
-        }
-        for (std::unique_ptr<OpenProject>& project : m_projects)
-            ordered.push_back(std::move(project));
-        m_projects = std::move(ordered);
+        reorderProjects(m_projects, order, [](const std::unique_ptr<OpenProject>& project) {
+            return project.get();
+        });
         storeOpen();
         m_browser.orderProjects(order);
     }
@@ -597,7 +584,7 @@ namespace SeeDocs_App::Ui
     {
         m_opening = folder;
         m_openingTab = homeTab;
-        m_openTimer.start(MilliSeconds{ 0u });
+        m_openTimer.post();
     }
 
     bool Workspace::confirmMaking(const std::filesystem::path& folder)

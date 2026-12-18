@@ -55,10 +55,15 @@ namespace ClaFi
         DECLARE_EVENT(TimerEvent, OnTick, onTick)
     public:
         void start(MilliSeconds);
+        // Restarts the timer with zero delay.
+        void post();
+        // Requests a zero-delay tick only if the timer is inactive.
+        void postIfIdle();
         void stop();
         void fire();
-        [[nodiscard]] bool isActive() const { return m_active; }
+        [[nodiscard]] bool isActive() const;
     private:
+        void schedule(MilliSeconds, bool onlyIfIdle);
         mutable std::mutex m_mutex{};
         bool m_active{ false };
     };
@@ -71,9 +76,32 @@ namespace ClaFi
         stop();
     }
 
-    void UiTimer::start(MilliSeconds delay)
+    bool UiTimer::isActive() const
     {
         std::lock_guard<std::mutex> scopeGuard{ m_mutex };
+        return m_active;
+    }
+
+    void UiTimer::start(MilliSeconds delay)
+    {
+        schedule(delay, false);
+    }
+
+    void UiTimer::post()
+    {
+        schedule(MilliSeconds{ 0u }, false);
+    }
+
+    void UiTimer::postIfIdle()
+    {
+        schedule(MilliSeconds{ 0u }, true);
+    }
+
+    void UiTimer::schedule(const MilliSeconds delay, const bool onlyIfIdle)
+    {
+        std::lock_guard<std::mutex> scopeGuard{ m_mutex };
+        if (onlyIfIdle && m_active)
+            return;
         PlatformTimer::start(this, delay);
         m_active = true;
     }

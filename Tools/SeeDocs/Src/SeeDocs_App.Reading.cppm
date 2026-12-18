@@ -14,6 +14,26 @@ namespace SeeDocs_App
     export [[nodiscard]] std::size_t continuationCount(std::span<const std::wstring> lines,
         std::span<const LineKind> kinds, std::size_t line, std::size_t start);
 
+    export template<typename IsComment, typename Continuations>
+    [[nodiscard]] std::size_t commentStartAbove(const std::size_t line, IsComment isComment,
+        Continuations continuations)
+    {
+        std::size_t first = line;
+        while (first != 0 && isComment(first - 1))
+            --first;
+        if (first != 0 && first != line)
+            first = std::min(line, first + continuations(first - 1));
+        return first;
+    }
+
+    export template<typename Source>
+    [[nodiscard]] std::size_t commentStartAbove(const Source& source, const std::size_t line)
+    {
+        return commentStartAbove(line,
+            [&source](std::size_t at) { return source.kindOf(at) == LineKind::CommentOnly; },
+            [&source](std::size_t at) { return source.continuationsOf(at); });
+    }
+
     export template<typename Token>
     [[nodiscard]] std::wstring declarationSlice(const std::vector<std::wstring>& lines,
         const std::vector<Token>& tokens, const std::vector<std::size_t>& firstTokens,
@@ -107,6 +127,7 @@ namespace SeeDocs_App
     };
 
     export using CommentLines = std::vector<CommentLine>;
+    export [[nodiscard]] CommentLine paragraphBreak(std::wstring_view lead);
 
     // One line of a comment's words, and the line of the comment it stands for.
     export struct CommentTextLine

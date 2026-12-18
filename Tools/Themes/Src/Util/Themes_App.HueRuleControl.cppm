@@ -574,8 +574,7 @@ namespace Themes_App
         // The popup stays up for a pick made on the slider or on Clear, so the item that lost the
         // mark is still on screen and has to be asked for its state again - a repaint alone reads
         // the state already recorded.
-        for (Control* item : m_stateItems)
-            item->invalidateState();
+        Control::invalidateStates(m_stateItems);
         if (m_summary)
             m_summary->invalidate();
         // Clear is available exactly while there is something to clear, and that has just moved.

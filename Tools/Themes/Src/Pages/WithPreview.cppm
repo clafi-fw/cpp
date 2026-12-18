@@ -144,18 +144,14 @@ namespace Themes_App
             refreshSizesNote();
             event.control->invalidateState();
         });
-        m_previewInAppButton.onGetState([this](GetStateEvent& event) {
-            event.state.selected = previewInApp();
-        });
+        m_previewInAppButton.bindChoiceState([this]() { return previewInApp(); });
 
         m_previewInSidebarButton.onClick([this](ClickEvent& event) {
             m_previewPanel.toggleVisible();
             (this->tabConfig() / L"Preview").set(m_previewPanel.visible());
             event.control->invalidateState();
         });
-        m_previewInSidebarButton.onGetState([this](GetStateEvent& event) {
-            event.state.selected = m_previewPanel.visible();
-        });
+        m_previewInSidebarButton.bindChoiceState([this]() { return m_previewPanel.visible(); });
 
         for (ToolButton* button : { &m_darkModeButton, &m_lightModeButton })
         {
@@ -164,9 +160,8 @@ namespace Themes_App
                     ? ColorModeSetting::Dark
                     : ColorModeSetting::Light);
             });
-            button->onGetState([this](GetStateEvent& event) {
-                event.state.selected =
-                    event.control.tag<ColorMode>() == themesManager().resolvedColorMode();
+            button->bindChoiceState([this, mode = button->tag<ColorMode>()]() {
+                return mode == themesManager().resolvedColorMode();
             });
         }
 
@@ -266,8 +261,7 @@ namespace Themes_App
             return;
         }
 
-        m_darkModeButton.invalidateState(animation);
-        m_lightModeButton.invalidateState(animation);
+        Control::invalidateStates({ &m_darkModeButton, &m_lightModeButton }, animation);
         invalidatePreview();
     }
 

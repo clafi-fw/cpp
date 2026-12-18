@@ -19,6 +19,7 @@ import ClaFi.App.AppMenu;
 import ClaFi.App.Settings;
 
 import ClaFi.PathArt.Controls.SceneOptions;
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.PathArt.Scenes;
 import ClaFi.PathArt.MillScene;
 import ClaFi.PathArt.Scene;
@@ -1026,7 +1027,7 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView
                 ShowSelectionOnSurface::Yes
             );
         };
-        Control* item = nullptr;
+        ButtonBase* item = nullptr;
         if (sceneOffersOptions(index))
         {
             SplitButton& button = addTile.operator()<SplitButton>();
@@ -1043,9 +1044,7 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView
         item->onDrawIcon([this](DrawIconEvent& event) {
             sceneAt(event.tag().value).drawIcon(event.canvas(), event.iconRect());
         });
-        item->onGetState([this, index](GetStateEvent& event) {
-            event.state.selected = m_pickedScene == index;
-        });
+        item->bindChoiceState([this, index]() { return m_pickedScene == index; });
         item->onClick([this, index](ClickEvent&) {
             pickScene(index);
         });
@@ -1089,20 +1088,12 @@ void MillSceneForm::restoreSceneTheme()
 {
     const std::wstring effect = (appContext().config() / k_weatherEffectNodeName).get<std::wstring>();
     const std::wstring lightning = (appContext().config() / k_lightningNodeName).get<std::wstring>();
-    const auto effectName = std::ranges::find(k_weatherEffectNames, effect);
-    if (effectName != k_weatherEffectNames.end())
-    {
-        m_weather.effect = static_cast<PathArt::WeatherEffect>(effectName - k_weatherEffectNames.begin());
-    }
-    if (lightning == L"On" || lightning == L"Off")
-    {
-        m_weather.lightning = lightning == L"On";
-    }
+    m_weather.readNames(effect, lightning);
 
     const bool localTheme = !m_launch.theme.empty() && sceneAt(m_shownScene).wearLocalTheme(m_launch.theme);
     const std::wstring name = m_launch.theme.empty() || localTheme
         ? (appContext().config() / k_sceneThemeNodeName).get<std::wstring>() : m_launch.theme;
-    if (const std::optional<std::size_t> theme = themeNamed(name))
+    if (const std::optional<std::size_t> theme = PathArt::Themes::themeNamed(name))
     {
         m_pickedTheme = *theme;
     }
@@ -1118,10 +1109,8 @@ void MillSceneForm::storeSceneTheme()
 
 void MillSceneForm::storeWeather()
 {
-    const std::size_t index = static_cast<std::size_t>(m_weather.effect);
-    (appContext().config() / k_weatherEffectNodeName).set(std::wstring{ k_weatherEffectNames[index] });
-    const wchar_t* lightning = !m_weather.lightning ? L"" : *m_weather.lightning ? L"On" : L"Off";
-    (appContext().config() / k_lightningNodeName).set(std::wstring{ lightning });
+    (appContext().config() / k_weatherEffectNodeName).set(std::wstring{ PathArt::weatherEffectName(m_weather.effect) });
+    (appContext().config() / k_lightningNodeName).set(std::wstring{ PathArt::lightningName(m_weather.lightning) });
 }
 
 void MillSceneForm::restoreLook()

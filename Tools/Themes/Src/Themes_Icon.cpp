@@ -19,6 +19,7 @@ namespace Themes_App::AppIcon
         using CornerRadii = std::array<float, 4>;
 
 #include "../../Artwork/PaperBands.inl"
+#include "../../Artwork/MarkBounds.inl"
 
         struct Drop
         {
@@ -26,21 +27,10 @@ namespace Themes_App::AppIcon
             float radius{};
         };
 
-        struct Extent
-        {
-            float left{};
-            float top{};
-            float width{};
-            float height{};
-        };
-
         constexpr Color k_edgeColor{ 0xFFF4F5F8 };
         constexpr Color k_keylineColor{ 0xFF3A3A44 };
         constexpr float k_edgeWidth{ 0.020f };      // the light line round the blot
         constexpr float k_keylineWidth{ 0.020f };   // the dark line inside the blot's light one
-
-        // WhatsClip's box, tail included, so the leaves land on the same pixels in every mark.
-        constexpr Extent k_markBox{ .left = 0.033f, .top = 0.055f, .width = 0.936f, .height = 0.8834f };
 
         // The blot, as the controls of a closed quadratic B-spline.
         constexpr std::array<FloatPoint, 48> k_outline{
@@ -90,7 +80,6 @@ namespace Themes_App::AppIcon
 
         using SweepColors = std::array<Color, k_sweepSteps>;
 
-        [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
         [[nodiscard]] SweepColors mixSweep();
         [[nodiscard]] const SweepColors& sweepColors();
@@ -123,12 +112,6 @@ namespace Themes_App::AppIcon
 
     namespace
     {
-        Matrix3x2 fitTo(const FloatRect& bounds)
-        {
-            return Matrix3x2::FromExtent({ k_markBox.left, k_markBox.top },
-                { k_markBox.width, k_markBox.height }, bounds);
-        }
-
         SweepColors mixSweep()
         {
             SweepColors colors = {};
@@ -176,9 +159,8 @@ namespace Themes_App::AppIcon
             canvas.drawPath(outline, { PathDrawLayer::Stroke(k_edgeColor, edgeStroke) }, &transform);
             canvas.drawPath(outline, { PathDrawLayer::Stroke(k_keylineColor, keylineStroke) }, &transform);
 
-            canvas.pushClip(outline, &transform);
+            const ScopedCanvasClip clipScope{ canvas, outline, &transform };
             drawSweep(canvas, transform);
-            canvas.popClip();
         }
 
         void drawSweep(Canvas& canvas, const Matrix3x2& transform)

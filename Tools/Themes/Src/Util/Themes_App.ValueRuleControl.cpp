@@ -27,6 +27,7 @@ import ClaFi.Core.System.Utils;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.StdLib;
 
 namespace Themes_App

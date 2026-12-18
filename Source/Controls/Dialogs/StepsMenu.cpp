@@ -29,7 +29,7 @@ namespace ClaFi::Controls
         m_verb{ std::move(verb) }
     {
         setAutoFit(AutoFit::Yes);
-        writeFootText();
+        m_foot.text() = footText();
         m_foot.onClick([this](ClickEvent&) {
             take(m_run);
         });
@@ -105,11 +105,9 @@ namespace ClaFi::Controls
         const std::size_t first = std::min(m_run, value);
         const std::size_t last = std::max(m_run, value);
         m_run = value;
-        for (std::size_t i = first; i != last; ++i)
-            m_items[i]->invalidateState();
+        Control::invalidateStates(std::span<Control* const>{ m_items }.subspan(first, last - first));
         // The foot's words change length with the count.
-        writeFootText();
-        m_foot.invalidateFormAlign();
+        m_foot.setDisplayText(footText(), TextRefresh::Layout);
     }
 
     // The item closes the menu behind its click - see MenuItem::nestedClick - so all that is
@@ -119,7 +117,7 @@ namespace ClaFi::Controls
         m_taken = steps;
     }
 
-    void StepsMenu::writeFootText()
+    Text StepsMenu::footText() const
     {
         Text words;
         if (m_run == 0ull)
@@ -129,6 +127,6 @@ namespace ClaFi::Controls
             words << m_verb << L' ' << std::to_wstring(m_run);
             words << (m_run == 1ull ? L" step" : L" steps");
         }
-        m_foot.text() = std::move(words);
+        return words;
     }
 }

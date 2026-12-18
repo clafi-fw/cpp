@@ -6,6 +6,7 @@ import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
@@ -120,7 +121,7 @@ namespace ClaFi::PathArt
         beside.lineTo(-k_far, 0.0f);
         beside.close();
         const Matrix3x2 millToCanvas = mill.toCanvas;
-        frame.canvas.pushClip(beside, &millToCanvas);
+        const ScopedCanvasClip clipScope{ frame.canvas, beside, &millToCanvas };
 
         const Color timberShade = darkTimber(colors.timber);
         const FloatPoint mouth = k_troughMouth;
@@ -140,7 +141,6 @@ namespace ClaFi::PathArt
             .hub = timberShade,
             .axle = colors.timber
         });
-        frame.canvas.popClip();
     }
 
     void drawTimberMillWater(const SceneFrame& frame, const TimberMillPose& pose,
@@ -179,20 +179,22 @@ namespace ClaFi::PathArt
         }
 
         // Drops running down the wheel's left side, where the water pushes it, to the river.
-        frame.canvas.pushClip(mill.toCanvas.mapRect({ k_wheelCenter.x - 2.0f * k_wheelRadius,
-            k_troughMouth.y, k_wheelCenter.x, 0.0f }));
-        for (int i = 0; i != k_drops; ++i)
         {
-            const float index = static_cast<float>(i);
-            const float fall = fractionalPart(pose.cycleTime * k_dropFalls
-                + index / static_cast<float>(k_drops));
-            const float angle = -2.0f - 1.6f * fall;
-            const float reach = k_wheelRadius + 4.0f + 3.0f * std::sin(index * 3.1f);
-            const FloatPoint top = pointOnCircle(k_wheelCenter, reach, angle);
-            drawSegment(mill, top, { top.x - 1.0f, top.y + 7.0f },
-                SolidColor{ colors.foam.faded(k_waterOpacity * (1.0f - fall * 0.6f)) }, 1.6f);
+            const ScopedCanvasClip clipScope{ frame.canvas,
+                mill.toCanvas.mapRect({ k_wheelCenter.x - 2.0f * k_wheelRadius,
+                k_troughMouth.y, k_wheelCenter.x, 0.0f }) };
+            for (int i = 0; i != k_drops; ++i)
+            {
+                const float index = static_cast<float>(i);
+                const float fall = fractionalPart(pose.cycleTime * k_dropFalls
+                    + index / static_cast<float>(k_drops));
+                const float angle = -2.0f - 1.6f * fall;
+                const float reach = k_wheelRadius + 4.0f + 3.0f * std::sin(index * 3.1f);
+                const FloatPoint top = pointOnCircle(k_wheelCenter, reach, angle);
+                drawSegment(mill, top, { top.x - 1.0f, top.y + 7.0f },
+                    SolidColor{ colors.foam.faded(k_waterOpacity * (1.0f - fall * 0.6f)) }, 1.6f);
+            }
         }
-        frame.canvas.popClip();
 
         const float foamStep = 2.0f * k_wheelRadius / static_cast<float>(k_foamHeaps - 1);
         PixelPath foam;
@@ -454,9 +456,10 @@ namespace ClaFi::PathArt
             addRing(shadow, k_eaveFront + k_eaveShadow, k_eaveReach, 1.0f, -1.0f, true);
             shadow.close();
             const Matrix3x2 houseToCanvas = house.toCanvas;
-            house.canvas.pushClip(wallOutline(), &houseToCanvas);
-            fillShape(house, shadow, SolidColor{ colors.shadow.faded(0.8f) });
-            house.canvas.popClip();
+            {
+                const ScopedCanvasClip clipScope{ house.canvas, wallOutline(), &houseToCanvas };
+                fillShape(house, shadow, SolidColor{ colors.shadow.faded(0.8f) });
+            }
 
             fillShape(house, cone, roundShading(-k_eaveReach, k_eaveReach, colors.roofTop,
                 colors.roofBottom));

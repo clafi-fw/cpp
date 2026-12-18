@@ -807,6 +807,15 @@ namespace ClaFi
         return &*found;
     }
 
+    TextRange Text::paragraphRangeAt(std::size_t pos) const
+    {
+        pos = std::min(pos, m_plainText.size());
+        const std::size_t start = paragraphStartOf(pos);
+        const std::size_t newline = m_plainText.find(k_endLine, pos);
+        const std::size_t end = newline == std::wstring::npos ? m_plainText.size() : newline + 1;
+        return { start, end - start };
+    }
+
     std::size_t Text::paragraphStartOf(std::size_t pos) const
     {
         if (pos == 0)

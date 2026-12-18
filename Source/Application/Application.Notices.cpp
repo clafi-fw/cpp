@@ -288,7 +288,7 @@ namespace ClaFi
         void NoticesLayer::collectGoneCards()
         {
             if (!m_goneCards.empty())
-                m_collectTimer.start(MilliSeconds{ 0u });
+                m_collectTimer.post();
         }
 
         // **Newest at the bottom**, each card the width it is given and as tall as its message at

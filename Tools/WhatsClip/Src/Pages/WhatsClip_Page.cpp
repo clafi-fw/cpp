@@ -216,18 +216,14 @@ namespace ClaFi::Tools::WhatsClip
 
     void RepresentationPage::writeStatus(Text&& value)
     {
-        m_status.text() = std::move(value);
-        // A read is where the status changes, so the pass it asks for is paid once a format is
-        // opened rather than once a byte is.
-        m_status.invalidateFormAlign();
+        m_status.setDisplayText(std::move(value), TextRefresh::Layout);
     }
 
     void RepresentationPage::writeReadout(Text&& value)
     {
         // The width is stated, so a new reading moves nothing on the page: a repaint of the
         // corner is the whole of what a move costs outside the control it moved in.
-        m_readout.text() = std::move(value);
-        m_readout.invalidate();
+        m_readout.setDisplayText(std::move(value), TextRefresh::Paint);
     }
 
     void RepresentationPage::setReadoutWidth(const float value)
@@ -358,7 +354,7 @@ namespace ClaFi::Tools::WhatsClip
         const TextLineColumn caret = body().caretLineColumn();
 
         Text reading{};
-        reading << std::format(L"Ln {}, Col {}", caret.line, caret.column);
+        reading << caret.readout();
 
         writeReadout(std::move(reading));
     }
@@ -379,11 +375,6 @@ namespace ClaFi::Tools::WhatsClip
             ? std::wstring_view{ body().readText.value() }
             : event.text;
         event.language = m_languagePick.detect(m_formatName, text);
-    }
-
-    void TextPageBase::wrapState(GetStateEvent& event) const
-    {
-        event.state.selected = body().wordWrap();
     }
 
     void TextPageBase::wrapClicked()

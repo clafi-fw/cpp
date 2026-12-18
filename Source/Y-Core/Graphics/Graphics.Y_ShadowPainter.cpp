@@ -180,15 +180,10 @@ namespace ClaFi::Graphics
     void ShadowPainter::cut(Bitmap& into, const Bitmap& from, const IntRect& rect)
     {
         into.resize(rect.dimensions());
-        const FloatPoint size = {
-            static_cast<float>(from.width()),
-            static_cast<float>(from.height())
-        };
-        const PixelView source = from.pixelView({}, FloatRect::FromDimensions({}, size));
         // The source lands with rect's corner on the tile's origin, and the tile's own extent
         // bounds the copy.
         const FloatPoint origin = { static_cast<float>(-rect.left), static_cast<float>(-rect.top) };
-        into.pixelView().drawSurface(source, origin);
+        from.drawTo(into.pixelView(), origin);
     }
 
     Bitmap& ShadowPainter::tile(Tile which)
@@ -273,9 +268,8 @@ namespace ClaFi::Graphics
     void ShadowPainter::place(Canvas& canvas, const FloatRect& clip, const Bitmap& bitmap,
         FloatPoint position, const float opacity) const
     {
-        const FloatRect rect = FloatRect::FromDimensions(position,
-            { static_cast<float>(bitmap.width()), static_cast<float>(bitmap.height()) });
-        if (FloatRect::intersection(rect, clip).empty())
+        const FloatRect rect = FloatRect::FromDimensions(position, bitmap.size().toFloat());
+        if (!rect.overlapsArea(clip))
             return;
         canvas.drawBitmap(bitmap, position, opacity);
     }
@@ -289,7 +283,7 @@ namespace ClaFi::Graphics
         const float length = static_cast<float>(k_edgeTileLength);
         // Pushed as the clip: the last tile runs into the corner's reach, and the tiles are
         // whole whatever the span's length is.
-        canvas.pushClip(visible);
+        const ScopedCanvasClip clipScope{ canvas, visible };
         if (horizontal)
         {
             const float skipped = std::floor((visible.left - span.left) / length) * length;
@@ -302,6 +296,5 @@ namespace ClaFi::Graphics
             for (float y = span.top + skipped; y < visible.bottom; y += length)
                 canvas.drawBitmap(bitmap, { span.left, y }, opacity);
         }
-        canvas.popClip();
     }
 }

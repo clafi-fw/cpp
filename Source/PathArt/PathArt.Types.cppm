@@ -193,7 +193,7 @@ namespace ClaFi::PathArt
         Matrix3x2 transform = Matrix3x2::Translation(bounds.center());
 
         // Push the geometric clip mask onto the canvas [CP]
-        canvas.pushClip(path, &transform);
+        const Graphics::ScopedCanvasClip clipScope{ canvas, path, &transform };
 
         // 2. Sky Gradient (Optimized to draw a simple rectangle directly clipped by the Canvas)
         canvas.fillRectangle(bounds, LinearGradient::Simple(
@@ -234,6 +234,5 @@ namespace ClaFi::PathArt
         }
 
         // 6. Pop the clip geometry to clean up the canvas stack [CP]
-        canvas.popClip();
     }
 }

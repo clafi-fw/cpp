@@ -35,7 +35,6 @@ import ClaFi.Icons.MessageIcons;
 import ClaFi.Icons.RefreshIcon;
 import ClaFi.Icons.RowIcons;
 
-import ClaFi.StdActions;
 
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.DrawIconEvent;
@@ -153,17 +152,6 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] std::wstring_view segmentOf(const ContentsModule& module)
         {
             return module.header ? module.shownName : module.name;
-        }
-
-        // A folder's path with one more folder under it; the root's is the folder alone.
-        [[nodiscard]] std::wstring joinFolder(const std::wstring_view folder,
-            const std::wstring_view name)
-        {
-            if (folder.empty())
-                return std::wstring{ name };
-            std::wstring result{ folder };
-            result.append(1, ConfigNames::PathSeparator).append(name);
-            return result;
         }
 
         // A path as a paragraph of its own, indented and in spot ink, the way SeeDocs' words quote
@@ -831,27 +819,13 @@ namespace SeeDocs_App::Ui
     // the carry that asked is still unwinding on it. Every other root page is built again.
     void SurfaceBrowser::orderProjects(const std::span<OpenProject* const> order)
     {
-        Projects ordered{};
-        ordered.reserve(m_projects.size());
+        reorderProjects(m_projects, order, [](const std::unique_ptr<ShownProject>& shown) {
+            return &shown->open;
+        });
         std::vector<ProjectId> ids{};
-        for (OpenProject* open : order)
-        {
-            const Projects::iterator found = std::ranges::find_if(m_projects,
-                [open](const std::unique_ptr<ShownProject>& shown) {
-                    return &shown->open == open;
-                });
-            if (found == m_projects.end())
-                continue;
-            ids.push_back((*found)->id);
-            ordered.push_back(std::move(*found));
-            m_projects.erase(found);
-        }
-        for (std::unique_ptr<ShownProject>& shown : m_projects)
-        {
+        ids.reserve(m_projects.size());
+        for (const std::unique_ptr<ShownProject>& shown : m_projects)
             ids.push_back(shown->id);
-            ordered.push_back(std::move(shown));
-        }
-        m_projects = std::move(ordered);
         for (const TabTree& entry : m_tabTrees)
             entry.tree->orderProjects(ids);
         refreshPageTree();
@@ -951,7 +925,7 @@ namespace SeeDocs_App::Ui
             .owner = &owner,
             .select = select
         };
-        m_pickTimer.start(MilliSeconds{ 0u });
+        m_pickTimer.post();
     }
 
     // **The click is still unwinding on the page that asked**, and the answer may take that page
@@ -1638,9 +1612,7 @@ namespace SeeDocs_App::Ui
             std::wstring_view rest = contents.path;
             if (!folder.empty())
             {
-                const bool under = rest.starts_with(folder) && rest.size() > folder.size()
-                    && rest[folder.size()] == ConfigNames::PathSeparator;
-                if (!under)
+                if (!standsUnder(rest, folder))
                     continue;
                 rest.remove_prefix(folder.size() + 1);
             }
@@ -2091,7 +2063,7 @@ namespace SeeDocs_App::Ui
             if (built && page.view().refresh(std::move(*built)))
                 continue;
             m_rebuildFootnote = std::move(show);
-            m_rebuildTimer.start(MilliSeconds{ 0u });
+            m_rebuildTimer.post();
         }
         writeFound();
     }
@@ -2509,24 +2481,13 @@ namespace SeeDocs_App::Ui
         m_search.onSearch([this](SearchEvent& event) {
             searchRequested(event);
         });
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::find)
-                event.claim({});
-            else if (&event.action == &StdActions::findNext
-                || &event.action == &StdActions::findPrevious)
-            {
+        m_search.bindFindActions(*this,
+            [this]() { m_search.startSearch(); },
+            [this]() {
                 const SurfacePage* page = surfacePage();
-                event.claim({ .enabled = page && page->view().found().count() != 0 });
-            }
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::find)
-                m_search.startSearch();
-            else if (&event.action == &StdActions::findNext)
-                stepFound(FindTarget::Next);
-            else if (&event.action == &StdActions::findPrevious)
-                stepFound(FindTarget::Previous);
-        });
+                return page && page->view().found().count() != 0;
+            },
+            [this](FindTarget target) { stepFound(target); });
     }
 
     // Enter, the list taken down, steps through the page's matches; the search's own page is
@@ -2605,8 +2566,6 @@ namespace SeeDocs_App::Ui
         }
         else
             m_search.setResult(std::nullopt, 0);
-        // A presenter keeps the answer it was last given until it is asked again.
-        StdActions::invalidateFind();
     }
 
     void SurfaceBrowser::openLinked(const PageData& from, const Url& url)
@@ -2871,7 +2830,7 @@ namespace SeeDocs_App::Ui
         });
         onActionClick([this](ActionClickEvent& event) {
             if (&event.action == &Actions::rescan)
-                m_rescanTimer.start(MilliSeconds{ 0u });
+                m_rescanTimer.post();
         });
         m_rescanTimer.onTick([this](TimerEvent&) {
             rescanShown();

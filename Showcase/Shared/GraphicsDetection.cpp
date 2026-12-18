@@ -208,8 +208,7 @@ namespace ClaFiApps
         {
             Candidate& candidate = m_candidates[m_index];
             Graphics::Canvas& canvas = formContext().canvas();
-            canvas.setBackend(appContext().createBackend(form().window(),
-                { canvas.width(), canvas.height() }, candidate.backend));
+            canvas.setBackend(appContext().createBackend(form().window(), canvas.size(), candidate.backend));
             m_moment = 0;
             if (m_matchedRate)
                 candidate.cpuSecondsPerFrame = 0;
@@ -355,7 +354,7 @@ namespace ClaFiApps
         void Calibration::nextFrame()
         {
             if (!m_matchedRate && m_frames % 8 == 0)
-                m_deferred.start(MilliSeconds{ 0 });
+                m_deferred.post();
             else
                 invalidate();
         }
@@ -433,7 +432,7 @@ namespace ClaFiApps
         {
             m_stopping = true;
             m_watchdog.stop();
-            m_deferred.start(MilliSeconds{ 0 });
+            m_deferred.post();
         }
     }
 

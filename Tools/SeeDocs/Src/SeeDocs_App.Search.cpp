@@ -18,7 +18,6 @@ namespace SeeDocs_App
     {
         constexpr std::wstring_view k_scope = L"::";
         constexpr wchar_t k_space = L' ';
-        constexpr wchar_t k_folderSeparator = L'/';
         constexpr wchar_t k_anchorMark = L'#';
         constexpr std::wstring_view k_destructorMark = L"~";
         constexpr std::wstring_view k_codeFence = L"    ";
@@ -135,8 +134,7 @@ namespace SeeDocs_App
             const std::wstring_view path = entry.folder;
             if (path == folder)
                 return entry.kind != NameKind::Folder;
-            return path.size() > folder.size() && path.starts_with(folder)
-                && path[folder.size()] == k_folderSeparator;
+            return standsUnder(path, folder);
         }
 
         [[nodiscard]] std::wstring citeKey(const std::wstring_view note,

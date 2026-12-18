@@ -802,7 +802,7 @@ namespace ClaFi::Syntax
             {
                 if (token.kind == TokenKind::Tag)
                 {
-                    tag.name = text.substr(token.range.start, token.range.length);
+                    tag.name = token.range.viewOf(text);
                     continue;
                 }
                 if (token.kind != TokenKind::Punctuation)
@@ -810,7 +810,7 @@ namespace ClaFi::Syntax
                     continue;
                 }
 
-                const std::wstring_view mark = text.substr(token.range.start, token.range.length);
+                const std::wstring_view mark = token.range.viewOf(text);
                 if (mark == L"<" || mark == L"</")
                 {
                     tag = { .line = line, .range = token.range };

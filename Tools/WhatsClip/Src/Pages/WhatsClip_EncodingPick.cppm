@@ -28,8 +28,6 @@ namespace ClaFi::Tools::WhatsClip
         // being what a byte string meant to be read is, and the face reads Auto.
         [[nodiscard]] DecodedText decode(std::wstring_view formatName, std::string_view bytes);
     private:
-        [[nodiscard]] static Names namesOf(const EncodingList&);
-    private:
         const EncodingList& m_encodings;
     };
 

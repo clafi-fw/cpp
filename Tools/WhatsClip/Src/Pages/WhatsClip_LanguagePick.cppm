@@ -23,8 +23,6 @@ namespace ClaFi::Tools::WhatsClip
         // Asks the list, puts the name found on the face, and answers the language.
         Syntax::Language detect(std::wstring_view formatName, std::wstring_view text);
     private:
-        [[nodiscard]] static Names namesOf(const LanguageList&);
-    private:
         const LanguageList& m_languages;
     };
 

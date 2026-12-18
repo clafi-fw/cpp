@@ -584,7 +584,7 @@ namespace ClaFi::Syntax
                 const std::optional<TitleLine> otherEntry = titleLine(words, block.prefix, lines.continues(other));
                 if (otherEntry && otherEntry->key.length)
                 {
-                    stated.push_back(words.substr(otherEntry->key.start, otherEntry->key.length));
+                    stated.push_back(otherEntry->key.viewOf(words));
                 }
             }
         }
@@ -602,7 +602,7 @@ namespace ClaFi::Syntax
         {
             return std::nullopt;
         }
-        const TitleKey* key = titleKeyNamed(language, block, text.substr(entry->key.start, entry->key.length));
+        const TitleKey* key = titleKeyNamed(language, block, entry->key.viewOf(text));
         if (!key || key->values.empty())
             return std::nullopt;
         // A list's value is the one between the commas around the caret; the rest are stated.

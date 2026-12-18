@@ -320,7 +320,7 @@ namespace Themes_App
 
         Graphics::PixelPath path;
         path.drawRoundedRect(width, height, radius);
-        canvas.pushClip(path, &transform);
+        const Graphics::ScopedCanvasClip clipScope{ canvas, path, &transform };
 
         for (int band = 0; band < k_bandCount; ++band)
         {
@@ -329,6 +329,5 @@ namespace Themes_App
             //canvas.drawPath(path, textInk(InkGrade::Muted).toColor(event), event.scaleBorder(1.0f), &transform);
         }
 
-        canvas.popClip();
     }
 }

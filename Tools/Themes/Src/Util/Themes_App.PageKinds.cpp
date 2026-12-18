@@ -41,19 +41,15 @@ namespace Themes_App
         // The hues take the event's fade by hand, being none of the theme's inks.
         void drawPalette(const DrawIconEvent& event, const Drawing& drawing)
         {
-            Sweep::BoundaryColors colors{};
-            for (int i = 0; i <= Sweep::k_segmentCount; ++i)
-            {
-                const float hue = static_cast<float>(i) / Sweep::k_segmentCount;
-                const Hsl color = { hue, k_rainbowSaturation, k_rainbowLightness };
-                colors[i] = event.applyDisabledFactor(color.toColor());
-            }
+            const Sweep::BoundaryColors colors = Sweep::hueBoundaries(k_rainbowSaturation, k_rainbowLightness,
+                [&event](Color color) { return event.applyDisabledFactor(color); });
             PixelPath palette;
             addPaletteOutline(palette);
-            drawing.canvas.pushClip(palette, &drawing.transform);
-            Sweep::drawPieSweep(drawing.canvas, { 7.0f, 7.0f }, k_rainbowRadius, colors,
-                Sweep::SweepEnds::Cyclic, drawing.transform);
-            drawing.canvas.popClip();
+            {
+                const ScopedCanvasClip clipScope{ drawing.canvas, palette, &drawing.transform };
+                Sweep::drawPieSweep(drawing.canvas, { 7.0f, 7.0f }, k_rainbowRadius, colors,
+                    Sweep::SweepEnds::Cyclic, drawing.transform);
+            }
             drawing.stroke(palette, event.textRgb(InkGrade::Muted));
         }
 

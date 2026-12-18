@@ -132,7 +132,7 @@ namespace SeeDocs_App::Ui
     // it moved, and a click on a row's menu line on the menu. A tick comes after both.
     void SidebarEditor::reload()
     {
-        m_rebuildTimer.start(MilliSeconds{ 0u });
+        m_rebuildTimer.post();
     }
 
     void SidebarEditor::select(IndexPath path)
@@ -199,17 +199,16 @@ namespace SeeDocs_App::Ui
             k_subgroupCaption,
             Padding{ 0.0f, m_kinds.styleMetrics(m_kinds.indices().listItem).padding.y },
             HorizontalAlign::Left,
-            CheckBox::OnGetState{ [this](GetStateEvent& event) {
-                const SidebarItem* item = selectedItem();
-                event.state.selected = item && item->subgroup;
-            } },
             CheckBox::OnClick{ [this](ClickEvent& event) {
                 const SidebarItem* item = selectedItem();
                 if (item)
                     setSubgroup(!item->subgroup);
                 event.control->invalidateState();
             } }
-        );
+        ).bindChoiceState([this]() {
+            const SidebarItem* item = selectedItem();
+            return item && item->subgroup;
+        });
     }
 
     // A category's node takes the carry, and its header the name; a divider is a row with no
@@ -435,13 +434,11 @@ namespace SeeDocs_App::Ui
             if (row->node)
             {
                 ExpanderHeader& header = row->node->header();
-                header.text() = HeaderText{ name };
-                header.invalidateFormAlign();
+                header.setDisplayText(HeaderText{ name }, TextRefresh::Layout);
             }
             else
             {
-                row->row->text() = Text{ name };
-                row->row->invalidateFormAlign();
+                row->row->setDisplayText(Text{ name }, TextRefresh::Layout);
             }
         }
         edit(std::move(items), false, path);

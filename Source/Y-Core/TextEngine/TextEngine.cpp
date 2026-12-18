@@ -19,6 +19,6 @@ namespace ClaFi
         const std::optional<LinkHit> hit = linkAt(context, text, size, point - origin, wrap, format);
         if (!hit)
             return std::nullopt;
-        return TextLink{ std::wstring{ hit->link.value }, hit->link.range };
+        return TextLink::FromSpan(hit->link);
     }
 }

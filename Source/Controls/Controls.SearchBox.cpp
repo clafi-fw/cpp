@@ -16,6 +16,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.StdActions;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -76,6 +77,26 @@ namespace ClaFi::Controls
         m_field.replaceAllText(text);
     }
 
+    void SearchBox::bindFindActions(Control& host, std::function<void()> start,
+        std::function<bool()> canStep, std::function<void(FindTarget)> step)
+    {
+        FindActions& actions = m_findActions.emplace();
+        actions.state = host.onGetActionState([canStep = std::move(canStep)](GetActionStateEvent& event) {
+            if (&event.action == &StdActions::find)
+                event.claim({});
+            else if (&event.action == &StdActions::findNext || &event.action == &StdActions::findPrevious)
+                event.claim({ .enabled = canStep() });
+        });
+        actions.click = host.onActionClick([start = std::move(start), step = std::move(step)](ActionClickEvent& event) {
+            if (&event.action == &StdActions::find)
+                start();
+            else if (&event.action == &StdActions::findNext)
+                step(FindTarget::Next);
+            else if (&event.action == &StdActions::findPrevious)
+                step(FindTarget::Previous);
+        });
+    }
+
     // **A count taken over a place says so**: none found there is a count like any other, since
     // the search may find more elsewhere.
     void SearchBox::setResult(const std::optional<std::size_t> selected, const std::size_t count)
@@ -84,8 +105,7 @@ namespace ClaFi::Controls
         m_foundCount = count;
         if (foundBefore != (count > 0))
         {
-            m_previous.invalidateState();
-            m_next.invalidateState();
+            Control::invalidateStates({ &m_previous, &m_next });
         }
 
         Text reading{};
@@ -107,13 +127,13 @@ namespace ClaFi::Controls
                 reading << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, counted } };
             }
         }
-        if (reading == m_count.text())
-            return;
-
-        m_count.text() = reading;
-        m_count.setVisible(!reading.empty());
-        // A reading of another width moves the field's right edge.
-        m_count.invalidateFormAlign();
+        if (reading != m_count.text())
+        {
+            m_count.setDisplayText(std::move(reading), TextRefresh::Layout);
+            m_count.setVisible(!m_count.text().empty());
+        }
+        if (m_findActions)
+            StdActions::invalidateFind();
     }
 
     void SearchBox::showList(DropListLines lines, const std::optional<std::size_t> current)

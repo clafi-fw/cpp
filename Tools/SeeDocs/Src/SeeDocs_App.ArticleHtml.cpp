@@ -149,7 +149,7 @@ namespace SeeDocs_App::Articles
         std::wstring_view tag;
         std::set<std::wstring> anchors;
         article.forEachRun([&](const TextRunView& run) {
-            std::wstring_view words = plain.substr(run.range.start, run.range.length);
+            std::wstring_view words = run.range.viewOf(plain);
             while (!words.empty())
             {
                 const bool startsLine = tag.empty();

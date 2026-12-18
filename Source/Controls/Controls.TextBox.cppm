@@ -595,7 +595,7 @@ namespace ClaFi::Controls
         const FormContext& formContext = this->formContext();
         FloatRect textBounds = this->textBounds(formContext, boundsInForm());
         CaretHit hit = caretHitAt(formContext, textBounds, event.clickPos());
-        m_editProps.selRange = textEngine().paragraphAt(text(), hit.pos);
+        m_editProps.selRange = text().paragraphRangeAt(hit.pos);
         m_editProps.caretOnLeft = false;
         caretMoved();
         event.stopPropagation(); // to prevent nestedPressDown()
@@ -784,8 +784,7 @@ namespace ClaFi::Controls
         // press already claimed, and the caret lands back inside it - a held key would then
         // travel one page and stop. ScrollBox answers the request the same way, so the page this
         // names is laid against the one in flight and the two accumulate.
-        FloatRect view = visibleRectInForm();
-        view.offset(-boundsInForm().topLeft());
+        FloatRect view = visibleRectInControl();
         view.offset(viewTravelRemaining());
 
         // ScrollBox measures against its client rect, which is the viewport inset by this margin

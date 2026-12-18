@@ -152,16 +152,14 @@ namespace ClaFi::Tools::WhatsClip
     void PicturePage::writeColorReadout()
     {
         const std::optional<Color> shown = m_editedColor ? m_editedColor : body().selectedColor();
-        m_colorReadout.text() = colorReadoutText(shown, m_spelling);
-        m_colorReadout.invalidate();
+        m_colorReadout.setDisplayText(colorReadoutText(shown, m_spelling), TextRefresh::Paint);
     }
 
     void PicturePage::writeZoomReadout()
     {
         Text reading{};
         reading << static_cast<int>(std::round(body().zoom() * 100.0f)) << L'%';
-        m_zoomReadout.text() = std::move(reading);
-        m_zoomReadout.invalidate();
+        m_zoomReadout.setDisplayText(std::move(reading), TextRefresh::Paint);
     }
 
     void PicturePage::followZoom()

@@ -79,6 +79,9 @@ namespace ClaFi::Controls
     public:
         std::wstring_view diagnosticText() const override { return L"SearchBox"; }
         [[nodiscard]] const std::wstring& searchText() const { return m_field.text().plainText(); }
+        // Routes the standard Find actions through the host until rebinding or destruction.
+        void bindFindActions(Control& host, std::function<void()> start,
+            std::function<bool()> canStep, std::function<void(FindTarget)> step);
         // Selects and focuses the query, replacing it only for a nonempty single-line seed.
         void startSearch(std::wstring_view text = {});
         // Edits the query without moving focus. Ignores text containing CR, LF or NUL.
@@ -166,6 +169,12 @@ namespace ClaFi::Controls
         };
         std::wstring m_countPlace{};   // what the count is taken over; empty for all of it
         std::size_t m_foundCount{ 0 };   // the count setResult was last given
+        struct FindActions
+        {
+            ScopedEventConnection state{};
+            ScopedEventConnection click{};
+        };
+        std::optional<FindActions> m_findActions{};
     };
 
 

@@ -35,7 +35,7 @@ namespace ClaFi
                 m_pendingBody = std::move(body);
                 m_pendingFailure = std::move(failure);
             }
-            m_doneTimer.start(MilliSeconds{ 0u });
+            m_doneTimer.post();
         } };
     }
 

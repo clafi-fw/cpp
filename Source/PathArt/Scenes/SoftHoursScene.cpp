@@ -377,16 +377,17 @@ namespace ClaFi::PathArt
                 { 0, 0xFF302929 }, { 0.27f, 0xFF544D41 }, { 0.48f, 0xFF939079 },
                 { 0.62f, 0xFFD2BC8B }, { 0.78f, 0xFF817860 }, { 1, 0xFF4F4637 }
             } });
-            frame.canvas.pushClip(wood, &frame.toCanvas);
-            const SceneFrame trunk = frame.within(Matrix3x2::Translation(81, 229)
-                * Matrix3x2::Rotation(0.20f));
-            fillOval(trunk, { -6, 0 }, 13, 81, RadialGradient{ {}, {}, 13, 81, {
-                { 0, 0xC3352D30 }, { 0.52f, 0xA13B3234 }, { 1, 0x003B3234 }
-            } });
-            fillOval(trunk, { 7, 5 }, 6.5f, 72, RadialGradient{ {}, {}, 6.5f, 72, {
-                { 0, 0x9AE4DABA }, { 0.57f, 0x61D7CBA9 }, { 1, 0x00D7CBA9 }
-            } });
-            frame.canvas.popClip();
+            {
+                const ScopedCanvasClip clipScope{ frame.canvas, wood, &frame.toCanvas };
+                const SceneFrame trunk = frame.within(Matrix3x2::Translation(81, 229)
+                    * Matrix3x2::Rotation(0.20f));
+                fillOval(trunk, { -6, 0 }, 13, 81, RadialGradient{ {}, {}, 13, 81, {
+                    { 0, 0xC3352D30 }, { 0.52f, 0xA13B3234 }, { 1, 0x003B3234 }
+                } });
+                fillOval(trunk, { 7, 5 }, 6.5f, 72, RadialGradient{ {}, {}, 6.5f, 72, {
+                    { 0, 0x9AE4DABA }, { 0.57f, 0x61D7CBA9 }, { 1, 0x00D7CBA9 }
+                } });
+            }
             strokeShape(frame, curve({ 38, 297 }, {
                 { { 48, 287 }, { 64, 293 }, { 68, 278 } },
                 { { 70, 250 }, { 87, 219 }, { 88, 189 } },
@@ -1095,11 +1096,10 @@ namespace ClaFi::PathArt
             } };
             if (support)
             {
-                frame.canvas.pushClip(*support, &frame.toCanvas);
+                const ScopedCanvasClip clipScope{ frame.canvas, *support, &frame.toCanvas };
                 const SceneFrame shadow = frame.within(Matrix3x2::Translation(-width, width * 0.78f));
                 strokeShape(shadow, bezel, SolidColor{ 0x5735282B }, width * 1.9f);
                 fillShape(shadow, outline, SolidColor{ 0xBA35282B });
-                frame.canvas.popClip();
             }
             const SceneFrame lip = frame.within(Matrix3x2::Translation(-1.4f, 1.9f));
             if (watch.wrapsOverBranch)
@@ -1153,31 +1153,30 @@ namespace ClaFi::PathArt
                 } });
             }
             // The bough hides the near return and the folded enamel hides the far return.
-            if (watch.wrapsOverBranch)
             {
-                PixelPath visible = polygon({ { 210, 95 }, { 320, 95 }, { 320, 245 }, { 210, 245 } });
-                visible.setFillRule(FillRule::EvenOdd);
-                visible.moveTo({ 218, 114.6f });
-                visible.cubicTo({ 224, 114.6f }, { 230, 114.3f }, { 236, 114 });
-                visible.lineTo({ 236, 129 });
-                visible.lineTo({ 218, 129 });
-                visible.close();
-                visible.moveTo({ 270, 105 });
-                visible.cubicTo({ 281, 104 }, { 285.8f, 103.5f }, { 288.7f, 104.4f });
-                visible.cubicTo({ 291.5f, 105.3f }, { 293.2f, 106.5f }, { 294.3f, 108.4f });
-                visible.cubicTo({ 295.4f, 110.3f }, { 296.4f, 112.6f }, { 297, 115 });
-                visible.lineTo({ 286, 131 });
-                visible.lineTo({ 270, 131 });
-                visible.close();
-                frame.canvas.pushClip(visible, &frame.toCanvas);
-            }
-            const PixelPath metalEdge = watch.wrapsOverBranch ? watchBezel(watch, rim, true) : bezel;
-            strokeShape(frame, metalEdge, SolidColor{ shade }, width + 1.5f, StrokeCap::Butt);
-            strokeShape(frame, metalEdge, metal, width, StrokeCap::Butt);
-            strokeShape(frame, metalEdge, SolidColor{ 0x72FFF1CC }, width * 0.21f, StrokeCap::Butt);
-            if (watch.wrapsOverBranch)
-            {
-                frame.canvas.popClip();
+                std::optional<ScopedCanvasClip> clip;
+                if (watch.wrapsOverBranch)
+                {
+                    PixelPath visible = polygon({ { 210, 95 }, { 320, 95 }, { 320, 245 }, { 210, 245 } });
+                    visible.setFillRule(FillRule::EvenOdd);
+                    visible.moveTo({ 218, 114.6f });
+                    visible.cubicTo({ 224, 114.6f }, { 230, 114.3f }, { 236, 114 });
+                    visible.lineTo({ 236, 129 });
+                    visible.lineTo({ 218, 129 });
+                    visible.close();
+                    visible.moveTo({ 270, 105 });
+                    visible.cubicTo({ 281, 104 }, { 285.8f, 103.5f }, { 288.7f, 104.4f });
+                    visible.cubicTo({ 291.5f, 105.3f }, { 293.2f, 106.5f }, { 294.3f, 108.4f });
+                    visible.cubicTo({ 295.4f, 110.3f }, { 296.4f, 112.6f }, { 297, 115 });
+                    visible.lineTo({ 286, 131 });
+                    visible.lineTo({ 270, 131 });
+                    visible.close();
+                    clip.emplace(frame.canvas, visible, &frame.toCanvas);
+                }
+                const PixelPath metalEdge = watch.wrapsOverBranch ? watchBezel(watch, rim, true) : bezel;
+                strokeShape(frame, metalEdge, SolidColor{ shade }, width + 1.5f, StrokeCap::Butt);
+                strokeShape(frame, metalEdge, metal, width, StrokeCap::Butt);
+                strokeShape(frame, metalEdge, SolidColor{ 0x72FFF1CC }, width * 0.21f, StrokeCap::Butt);
             }
 
             PixelPath marks;

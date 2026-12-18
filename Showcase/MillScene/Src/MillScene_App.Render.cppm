@@ -6,6 +6,7 @@ import ClaFi.App.CommandLine;
 
 import ClaFi.PathArt.MillScene;
 import ClaFi.PathArt.Scene;
+import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Scenes;
 
 import ClaFi.Core.Graphics.Canvas;
@@ -73,7 +74,7 @@ namespace MillScene_App
             std::size_t themeIndex = 0;
             if (!options.theme.empty())
             {
-                const std::optional<std::size_t> theme = themeNamed(options.theme);
+                const std::optional<std::size_t> theme = PathArt::Themes::themeNamed(options.theme);
                 if (!theme)
                 {
                     reportRenderFailure(options, L"no theme is offered under " + options.theme);

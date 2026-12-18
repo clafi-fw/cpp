@@ -12,7 +12,6 @@ import ClaFi.Documents.Browser;
 import ClaFi.Documents.Folder;
 import ClaFi.Documents.HomePage;
 import ClaFi.Documents.List;
-import ClaFi.StdActions;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.UiTypes;
@@ -207,32 +206,19 @@ namespace PascalScripts_App
                     break;
             }
         });
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::find)
-            {
-                event.claim({});
-            }
-            else if (&event.action == &StdActions::findNext || &event.action == &StdActions::findPrevious)
-            {
-                ScriptPage* script = scriptPage();
-                const ScriptSearchPage* page = resultsPage();
-                const bool canStep = script ? script->found().count() != 0
-                    : page && page->query() == m_search.searchText() && page->count() != 0;
-                event.claim({ .enabled = canStep });
-            }
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::find)
-            {
+        m_search.bindFindActions(*this,
+            [this]() {
                 const ScriptPage* page = scriptPage();
                 m_search.startSearch(page ? page->selectedWords() : std::wstring_view{});
                 listChoices();
-            }
-            else if (&event.action == &StdActions::findNext || &event.action == &StdActions::findPrevious)
-            {
-                step(&event.action == &StdActions::findNext);
-            }
-        });
+            },
+            [this]() {
+                ScriptPage* script = scriptPage();
+                const ScriptSearchPage* page = resultsPage();
+                return script ? script->found().count() != 0
+                    : page && page->query() == m_search.searchText() && page->count() != 0;
+            },
+            [this](FindTarget target) { step(target == FindTarget::Next); });
     }
 
     void ScriptsBrowser::takeWords()
@@ -262,7 +248,6 @@ namespace PascalScripts_App
         {
             m_search.setResult(std::nullopt, 0);
         }
-        StdActions::invalidateFind();
     }
 
     void ScriptsBrowser::step(const bool forward)
@@ -364,7 +349,7 @@ namespace PascalScripts_App
                 const std::wstring_view name = hit.name;
                 Text caption{};
                 caption << name.substr(0, hit.range.start)
-                    << ColoredText{ InkWell::spotInk(), name.substr(hit.range.start, hit.range.length) }
+                    << ColoredText{ InkWell::spotInk(), hit.range.viewOf(name) }
                     << name.substr(hit.range.end());
                 if (!local && storages.size() > 1)
                 {

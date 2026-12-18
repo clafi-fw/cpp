@@ -38,7 +38,7 @@ namespace ClaFi::PathArt
             * Matrix3x2::Rotation(pose.turn) * Matrix3x2::Scale(pose.size));
         PixelPath aboveRim;
         aboveRim.drawRoundedRect(FloatRect{ -60.0f, -140.0f, 60.0f, 0.5f }, 0.0f, 0.0f);
-        rabbit.canvas.pushClip(aboveRim, &rabbit.toCanvas);
+        const ScopedCanvasClip clipScope{ rabbit.canvas, aboveRim, &rabbit.toCanvas };
 
         const float sunk = (1.0f - pose.rise) * k_sunkDepth;
         const float time = pose.time;
@@ -82,6 +82,5 @@ namespace ClaFi::PathArt
                 fillOval(rabbit, { side * 11.0f, -1.0f + (1.0f - pose.rise) * 30.0f }, 5.5f, 3.6f,
                     fur);
         }
-        rabbit.canvas.popClip();
     }
 }

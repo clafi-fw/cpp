@@ -376,9 +376,10 @@ namespace ClaFi::PathArt::HighWire
         PixelPath water;
         addQuad(water, { avenue.sceneryBounds.left, 0 }, { avenue.sceneryBounds.right, 0 },
             { avenue.sceneryBounds.right, riverDepth }, { avenue.sceneryBounds.left, riverDepth });
-        river.canvas.pushClip(water, &river.toCanvas);
-        drawRiverTowerShadow(river, avenue, riverDepth);
-        river.canvas.popClip();
+        {
+            const ScopedCanvasClip clipScope{ river.canvas, water, &river.toCanvas };
+            drawRiverTowerShadow(river, avenue, riverDepth);
+        }
         PixelPath asphalt;
         addQuad(asphalt, { -road * backDepth, bankY }, { road * backDepth, bankY },
             { halfAsphalt, bottom }, { -halfAsphalt, bottom });
@@ -399,10 +400,11 @@ namespace ClaFi::PathArt::HighWire
             .a = along.x, .b = along.y, .d = avenue.camera.projectDepth(building.front) * (lowestSill - building.roof) / riverDepth,
             .e = origin.x, .f = origin.y
         });
-        frame.canvas.pushClip(panes, &frame.toCanvas);
-        fillBox(reflection, { -lot, 0, 2 * lot, riverDepth }, riverGradient(avenue.theme, 0, riverDepth));
-        drawRiverTowerShadow(reflection, avenue, riverDepth);
-        frame.canvas.popClip();
+        {
+            const ScopedCanvasClip clipScope{ frame.canvas, panes, &frame.toCanvas };
+            fillBox(reflection, { -lot, 0, 2 * lot, riverDepth }, riverGradient(avenue.theme, 0, riverDepth));
+            drawRiverTowerShadow(reflection, avenue, riverDepth);
+        }
         fillShape(frame, panes, SolidColor{ glass.withOpacity(1 - k_riverReflection) });
     }
 

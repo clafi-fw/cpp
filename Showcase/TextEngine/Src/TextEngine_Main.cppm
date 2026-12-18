@@ -22,7 +22,7 @@ namespace TextEngine_App
     using namespace ::ClaFi::Controls;
 
     export [[nodiscard]] ApplicationProperties textEngineAppParams();
-    export void applyTextEngineDefaults(WindowApplicationBase&);
+    export int run(WindowApplicationBase&);
 
     export class MainForm : public WithBody<Panel, TabbedBox>
     {

@@ -28,7 +28,7 @@ namespace ClaFi
             m_pendingExitCode = exitCode;
             m_pendingError = error;
         }
-        m_doneTimer.start(MilliSeconds{ 0u });
+        m_doneTimer.post();
     }
 
     void CommandRun::deliver()

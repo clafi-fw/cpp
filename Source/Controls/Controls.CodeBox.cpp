@@ -156,7 +156,7 @@ namespace ClaFi::Controls
             {
                 const TextRange& name = parameters.names[argument];
                 code << signature.substr(at, name.start - at);
-                code << BoldText{ signature.substr(name.start, name.length) };
+                code << BoldText{ name.viewOf(signature) };
                 at = name.end();
             }
             code << signature.substr(at);

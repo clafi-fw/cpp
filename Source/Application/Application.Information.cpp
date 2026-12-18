@@ -169,9 +169,7 @@ namespace ClaFi
         m_checkButton->onClick([this](ClickEvent&) {
             appContext().updateCheck().start();
         });
-        m_checkAutomaticallyBox->onGetState([this](GetStateEvent& event) {
-            event.state.selected = appContext().updateCheck().automatic();
-        });
+        m_checkAutomaticallyBox->bindChoiceState([this]() { return appContext().updateCheck().automatic(); });
         // A dialog that commits on acceptance keeps this change pending with its other settings.
         m_checkAutomaticallyBox->onClick([this, savesOnAccept = options.savesSettingsOnAccept](ClickEvent&) {
             UpdateCheck& updates = appContext().updateCheck();

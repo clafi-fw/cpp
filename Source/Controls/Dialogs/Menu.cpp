@@ -40,11 +40,8 @@ namespace ClaFi::Controls
             item.setIndicatorVisibility(IndicatorVisibility::Always);
         else
             item.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
-        item.onGetState([indicator](GetStateEvent& event) {
-            event.state.selected = true;
-            if (indicator)
-                event.stopPropagation();
-        });
+        item.bindChoiceState([]() { return true; }, {},
+            indicator ? ChoiceState::Stop : ChoiceState::Propagate);
         if (indicator)
             focusOnShow(item);
         else
@@ -165,7 +162,7 @@ namespace ClaFi::Controls
         if (content.empty())
             return;
 
-        event.canvas().pushClip(content);
+        const Graphics::ScopedCanvasClip clipScope{ event.canvas(), content };
         float iconRight = content.right;
         if (!m_shortcutText.empty())
         {
@@ -189,7 +186,6 @@ namespace ClaFi::Controls
             DrawIconEvent iconEvent = event.iconEvent(iconBounds, tag());
             drawEndIcon(iconEvent, endIcon());
         }
-        event.canvas().popClip();
     }
 
     DrawTextResult MenuItem::drawText(PaintEvent& event, const FloatRect& textBounds, const Text& text)
@@ -200,10 +196,8 @@ namespace ClaFi::Controls
         // Glyph overhang also stays on the caption side of the column boundary.
         FloatRect clip = event.controlBounds();
         clip.right = textBounds.right;
-        event.canvas().pushClip(clip);
-        const DrawTextResult result = MenuItemBase::drawText(event, textBounds, text);
-        event.canvas().popClip();
-        return result;
+        const Graphics::ScopedCanvasClip clipScope{ event.canvas(), clip };
+        return MenuItemBase::drawText(event, textBounds, text);
     }
 
     ScaledSize MenuItem::measureText(AlignEvent& event, ScaledSize maxDimensions, const Text& text)

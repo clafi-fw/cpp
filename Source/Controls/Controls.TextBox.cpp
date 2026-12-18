@@ -698,7 +698,7 @@ namespace ClaFi::Controls
         const std::optional<TextRange> anchor = url ? text().anchorRange(url->fragment()) : std::nullopt;
         if (anchor.has_value())
         {
-            TextRange paragraph = textEngine().paragraphAt(text(), anchor->start);
+            TextRange paragraph = text().paragraphRangeAt(anchor->start);
             const std::wstring& plain = text().plainText();
             if (paragraph.length && plain[paragraph.last()] == L'\n')
                 --paragraph.length;
@@ -718,8 +718,7 @@ namespace ClaFi::Controls
     {
         // The view a glide is heading for, which is where the box stands once it settles - see
         // posOnNextPage.
-        FloatRect view = visibleRectInForm();
-        view.offset(-boundsInForm().topLeft());
+        FloatRect view = visibleRectInControl();
         view.offset(viewTravelRemaining());
         const CaretHit top = caretHitAt(formContext(), textBoundsInControl(),
             { view.left, view.top + scaler().scaled8 });

@@ -107,6 +107,4 @@ namespace MillScene_App
     // The scene `name` is offered under, or nothing where no scene goes by it.
     export [[nodiscard]] PathArt::Scene* sceneNamed(const std::wstring& name,
         PathArt::MillScene& mill, PathArt::SceneList& others);
-    // The index in allThemes that `name` is offered under, or nothing where none goes by it.
-    export [[nodiscard]] std::optional<std::size_t> themeNamed(const std::wstring& name);
 }

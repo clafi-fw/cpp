@@ -243,8 +243,7 @@ namespace SeeDocs_App::Ui
         );
         // What every change that reads the sources again ends with.
         const ChooseFunc rescanned = [&project, &scanLine]() {
-            scanLine.text() = scanText(project);
-            scanLine.invalidateFormAlign();
+            scanLine.setDisplayText(scanText(project), TextRefresh::Layout);
             };
 
         scanRow.add<FlexSpacer>();
@@ -311,9 +310,6 @@ namespace SeeDocs_App::Ui
             seeLinksTooltip(),
             Padding{ 0.0f, hints.styleMetrics(hints.indices().listItem).padding.y },
             HorizontalAlign::Left,
-            CheckBox::OnGetState{ [&project](GetStateEvent& event) {
-                event.state.selected = project.project.hints.seeLinks;
-            } },
             CheckBox::OnClick{ [&workspace, &project, rescanned](ClickEvent& event) {
                 HintRules rules = project.project.hints;
                 rules.seeLinks = !rules.seeLinks;
@@ -321,7 +317,9 @@ namespace SeeDocs_App::Ui
                 rescanned();
                 event.control->invalidateState();
             } }
-        );
+        ).bindChoiceState([&project]() {
+            return project.project.hints.seeLinks;
+        });
 
         StackPanel& edits = page.addGroup(L"Edit hints");
         StackPanel& editChoices = addChoiceSet(edits);
@@ -395,7 +393,7 @@ namespace SeeDocs_App::Ui
             if (std::ranges::find(m_pending, &row) != m_pending.end())
                 return;
             m_pending.push_back(&row);
-            m_removeTimer.start(MilliSeconds{ 0u });
+            m_removeTimer.post();
         }
 
         // The stub is never removed, so a row always has one under it to land on.
@@ -484,16 +482,15 @@ namespace SeeDocs_App::Ui
                 VerticalAlign::Center,
                 TooltipText{ L"Scan this folder recursively" },
                 styleMetrics(indices().listItem).padding,
-                CheckBox::OnGetState{ [this](GetStateEvent& event) {
-                    event.state.selected = m_list.readsSubfolders(m_source);
-                } },
                 CheckBox::OnClick{ [this](ClickEvent& event) {
                     m_list.workspace().setSubfolders(m_list.project(), m_source,
                         !m_list.readsSubfolders(m_source));
                     event.control->invalidateState();
                     m_list.changed();
                 } }
-            );
+            ).bindChoiceState([this]() {
+                return m_list.readsSubfolders(m_source);
+            });
             addControl<ToolButton>(
                 m_list.column(SourceList::SourceColumn::Remove),
                 L"Remove",

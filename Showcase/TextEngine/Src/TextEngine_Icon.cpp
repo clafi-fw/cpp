@@ -17,6 +17,7 @@ namespace TextEngine_App::AppIcon
         using CornerRadii = std::array<float, 4>;
 
 #include "../../../Tools/Artwork/PaperBands.inl"
+#include "../../../Tools/Artwork/MarkBounds.inl"
 
         // One curve of the letter's outline, running on from where the one before it ended.
         struct Cubic
@@ -26,20 +27,9 @@ namespace TextEngine_App::AppIcon
             FloatPoint end{};
         };
 
-        struct Extent
-        {
-            float left{};
-            float top{};
-            float width{};
-            float height{};
-        };
-
         constexpr Color k_edgeColor{ 0xFFF4F5F8 };
         constexpr Color k_inkColor{ 0xFF1D1D26 };
         constexpr float k_edgeWidth{ 0.020f };      // the light line round the letter
-
-        // WhatsClip's box, tail included, so the leaves land on the same pixels in every mark.
-        constexpr Extent k_markBox{ .left = 0.033f, .top = 0.055f, .width = 0.936f, .height = 0.8834f };
 
         // Eagle Lake's T (SIL Open Font License), grown 0.021 all round and fitted to the mark.
         constexpr FloatPoint k_letterStart{ 0.5324f, 0.7242f };
@@ -85,7 +75,6 @@ namespace TextEngine_App::AppIcon
             Cubic{ { 0.5411f, 0.7263f }, { 0.5368f, 0.7253f }, { 0.5324f, 0.7242f } }
         };
 
-        [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
         void addLetter(PixelPath& path);
 
@@ -114,12 +103,6 @@ namespace TextEngine_App::AppIcon
 
     namespace
     {
-        Matrix3x2 fitTo(const FloatRect& bounds)
-        {
-            return Matrix3x2::FromExtent({ k_markBox.left, k_markBox.top },
-                { k_markBox.width, k_markBox.height }, bounds);
-        }
-
         void addLetter(PixelPath& path)
         {
             path.moveTo(k_letterStart);

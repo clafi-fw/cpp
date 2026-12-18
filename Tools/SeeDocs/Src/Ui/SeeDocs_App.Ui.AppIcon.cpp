@@ -19,6 +19,7 @@ namespace SeeDocs_App::Ui::AppIcon
         using PointRun = std::span<const FloatPoint>;
 
 #include "../../../Artwork/Paper.inl"
+#include "../../../Artwork/MarkBounds.inl"
 
         // A line of content across a leaf, from one fraction of its height to another.
         struct Line
@@ -35,14 +36,6 @@ namespace SeeDocs_App::Ui::AppIcon
             PointRun points;
             Color color{};
             float startWidth{};
-        };
-
-        struct Extent
-        {
-            float left{};
-            float top{};
-            float width{};
-            float height{};
         };
 
         // One span of a strand, from one of its points to the next.
@@ -80,9 +73,6 @@ namespace SeeDocs_App::Ui::AppIcon
         constexpr Color k_StrandColor3 = 0xFF'F189E1;
         constexpr Color k_StrandColor4 = 0xFF'B456F6; // Top Left
 
-
-        // WhatsClip's box, tail included, so the glass lands on the same pixels in both marks.
-        constexpr Extent k_markBox{ .left = 0.033f, .top = 0.055f, .width = 0.936f, .height = 0.8834f };
 
         constexpr float k_lineRadius{ 0.02f };
 
@@ -168,7 +158,6 @@ namespace SeeDocs_App::Ui::AppIcon
 
         [[nodiscard]] Corners lineCorners(const Corners& leaf, const Line&);
 #include "../../../Artwork/Magnifier.inl"
-        [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
         [[nodiscard]] float knotSpacing(FloatPoint from, FloatPoint to);
         [[nodiscard]] FloatPoint tangentAt(FloatPoint before, FloatPoint at, FloatPoint after,
             float spanSpacing);
@@ -208,9 +197,10 @@ namespace SeeDocs_App::Ui::AppIcon
         // The glass shows paper where the strands run, kept inside the disc by the clip alone.
         PixelPath lens;
         lens.drawCircle(k_glassCenter, k_lensRadius);
-        canvas.pushClip(lens, &transform);
-        drawPaper(canvas, transform);
-        canvas.popClip();
+        {
+            const ScopedCanvasClip clipScope{ canvas, lens, &transform };
+            drawPaper(canvas, transform);
+        }
 
         drawGlass(canvas, transform);
     }
@@ -235,12 +225,6 @@ namespace SeeDocs_App::Ui::AppIcon
                 FloatPoint::between(bottomRight, bottomLeft, line.inset),
                 FloatPoint::between(bottomLeft, bottomRight, line.inset)
             };
-        }
-
-        Matrix3x2 fitTo(const FloatRect& bounds)
-        {
-            return Matrix3x2::FromExtent({ k_markBox.left, k_markBox.top },
-                { k_markBox.width, k_markBox.height }, bounds);
         }
 
         float knotSpacing(const FloatPoint from, const FloatPoint to)

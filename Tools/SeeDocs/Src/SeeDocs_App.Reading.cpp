@@ -12,6 +12,17 @@ namespace SeeDocs_App
 {
     namespace Syntax = ::ClaFi::Syntax;
 
+    CommentLine paragraphBreak(const std::wstring_view lead)
+    {
+        return {
+            .lead = std::wstring{ lead },
+            .words = {},
+            .tail = {},
+            .speaks = false,
+            .opensParagraph = true
+        };
+    }
+
     std::size_t continuationCount(const std::span<const std::wstring> lines,
         const std::span<const LineKind> kinds, const std::size_t line, const std::size_t start)
     {

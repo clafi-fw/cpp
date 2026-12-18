@@ -11,11 +11,7 @@ namespace ClaFi::Tools::WhatsClip
 {
     std::optional<Syntax::Language> LanguagePick::pickedLanguage() const
     {
-        const std::optional<std::size_t> picked = pickedIndex();
-        if (!picked)
-            return std::nullopt;
-
-        return m_languages[*picked];
+        return pickedEntry(m_languages);
     }
 
     Syntax::Language LanguagePick::detect(const std::wstring_view formatName,
@@ -24,15 +20,5 @@ namespace ClaFi::Tools::WhatsClip
         const Syntax::Language language = detectLanguage(m_languages, formatName, text);
         setFoundName(language.name);
         return language;
-    }
-
-    AutoPicker::Names LanguagePick::namesOf(const LanguageList& languages)
-    {
-        Names names{};
-        names.reserve(languages.size());
-        for (const Syntax::Language& language : languages)
-            names.push_back(language.name);
-
-        return names;
     }
 }

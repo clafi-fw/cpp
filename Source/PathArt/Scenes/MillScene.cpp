@@ -742,12 +742,11 @@ namespace ClaFi::PathArt
         };
         const TimberMillColors millColors = millColorsOf(k_iconTheme);
         // The wheel's foot, which the river covers in the scene, ends at the house's foot.
-        canvas.pushClip(FloatRect{ bounds.left, bounds.top, bounds.right,
-            bounds.top + mill.base.y });
+        const ScopedCanvasClip clipScope{ canvas, FloatRect{ bounds.left, bounds.top, bounds.right,
+            bounds.top + mill.base.y } };
         drawTimberMillWheel(frame, mill, millColors);
         drawTimberMillHouse(frame, mill, millColors);
         drawTimberMillWings(frame, mill, millColors);
-        canvas.popClip();
     }
 
     // **The picked theme's colors, not the blend's**: a host asks the moment a theme is picked,
@@ -1726,10 +1725,10 @@ namespace ClaFi::PathArt
             }
 
             const TimberMillPose mill = millPoseOf(frame, 0.0f);
-            frame.canvas.pushClip(frame.toCanvas.mapRect({ 0.0f, mill.base.y, frame.width,
-                frame.height }));
+            const ScopedCanvasClip clipScope{ frame.canvas,
+                frame.toCanvas.mapRect({ 0.0f, mill.base.y, frame.width,
+                frame.height }) };
             drawTimberMillHouse(mirroredAbout(frame, mill.base.y), mill, millColors);
-            frame.canvas.popClip();
         }
 
         void drawMovingReflections(const SceneFrame& frame, const SceneTheme& theme,
@@ -1738,11 +1737,13 @@ namespace ClaFi::PathArt
             const TimberMillPose mill = millPoseOf(frame, cycleTime);
             const TimberMillColors millColors = millColorsOf(theme);
             const SceneFrame aboutMillFoot = mirroredAbout(frame, mill.base.y);
-            frame.canvas.pushClip(frame.toCanvas.mapRect({ 0.0f, mill.base.y, frame.width,
-                frame.height }));
-            drawTimberMillWheel(aboutMillFoot, mill, millColors);
-            drawTimberMillWings(aboutMillFoot, mill, millColors);
-            frame.canvas.popClip();
+            {
+                const ScopedCanvasClip clipScope{ frame.canvas,
+                    frame.toCanvas.mapRect({ 0.0f, mill.base.y, frame.width,
+                    frame.height }) };
+                drawTimberMillWheel(aboutMillFoot, mill, millColors);
+                drawTimberMillWings(aboutMillFoot, mill, millColors);
+            }
             // Mirrored about its feet, the cow shows where the water reaches its reflection.
             drawPosedCow(mirroredAbout(frame, cow.pose.foot.y), cow.pose, cowColorsOf(theme));
             drawShoreCattails(frame, theme, cycleTime, true);
@@ -1847,10 +1848,10 @@ namespace ClaFi::PathArt
                 const float shift = rippleShiftAt(ripples, frame, row + 0.5f);
                 const SceneFrame water = frame.within(Matrix3x2::Translation(duck.at.x + shift,
                     duck.at.y) * Matrix3x2::Scale(duck.size));
-                frame.canvas.pushClip(frame.toCanvas.mapRect({ 0.0f, row, frame.width,
-                    row + 1.0f }));
+                const ScopedCanvasClip clipScope{ frame.canvas,
+                    frame.toCanvas.mapRect({ 0.0f, row, frame.width,
+                    row + 1.0f }) };
                 strokeShape(water, wake, paint, k_wakeWidth);
-                frame.canvas.popClip();
             }
         }
 
@@ -1976,9 +1977,8 @@ namespace ClaFi::PathArt
             const FloatPoint far = { bridgeFoot.x, bridgeFoot.y + 0.008f * frame.height };
             const FloatPoint near = { sunX, 0.98f * frame.height };
             const PixelPath river = riverOutline(frame);
-            frame.canvas.pushClip(river, &frame.toCanvas);
+            const ScopedCanvasClip clipScope{ frame.canvas, river, &frame.toCanvas };
             drawGlitterPath(frame, ripples, far, near, theme.sunGlow, sparkleColor);
-            frame.canvas.popClip();
         }
 
         // The bank nearest the viewer, with grass, reeds and daisies swaying on it.

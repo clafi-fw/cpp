@@ -32,13 +32,8 @@ namespace ClaFi::Icons::HueIcon
         // The wheel is the icon's own - it is the same hues whatever the theme is - so every
         // color it produces goes through the event's fade, which is the one thing it would
         // otherwise miss by not taking its ink from textColor().
-        Sweep::BoundaryColors colors{};
-
-        for (int i = 0; i <= Sweep::k_segmentCount; ++i)
-        {
-            float hue = static_cast<float>(i) / Sweep::k_segmentCount;
-            colors[i] = event.applyDisabledFactor(Hsl{ hue, k_saturation, k_lightness }.toColor());
-        }
+        const Sweep::BoundaryColors colors = Sweep::hueBoundaries(k_saturation, k_lightness,
+            [&event](Color color) { return event.applyDisabledFactor(color); });
 
         // Cyclic: the hue at the seam is the same color from both sides, so the sweep runs across
         // it and the join disappears. The other two channels have two distinct ends and keep theirs.

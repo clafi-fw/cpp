@@ -81,18 +81,6 @@ namespace MillScene_App
         return nullptr;
     }
 
-    std::optional<std::size_t> themeNamed(const std::wstring& name)
-    {
-        std::size_t index = 0;
-        for (const PathArt::SceneTheme& theme : PathArt::Themes::allThemes)
-        {
-            if (theme.name == name)
-                return index;
-            ++index;
-        }
-        return std::nullopt;
-    }
-
     std::optional<LaunchOptions> launchOptionsOf(const CommandLine& commandLine,
         std::wstring& error)
     {
@@ -123,7 +111,8 @@ namespace MillScene_App
                 error = L"no scene is offered under " + options.scene;
                 return std::nullopt;
             }
-            if (!options.theme.empty() && !themeNamed(options.theme) && !scene->wearLocalTheme(options.theme))
+            if (!options.theme.empty() && !PathArt::Themes::themeNamed(options.theme)
+                && !scene->wearLocalTheme(options.theme))
             {
                 error = L"no theme is offered under " + options.theme;
                 return std::nullopt;

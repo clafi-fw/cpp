@@ -29,7 +29,6 @@ import ClaFi.App.ApplicationProperties;
 import ClaFi.App.WindowApplication;
 import ClaFi.Application.ThemesManager;
 
-import ClaFi.StdActions;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
@@ -112,13 +111,10 @@ namespace TextEngine_App
             );
             body.onCaretMove([readout](CaretMoveEvent& event){
                 const TextLineColumn caret = event.sender().caretLineColumn();
-                readout->text() = Text{ StyledText{
+                readout->setDisplayText(Text{ StyledText{
                     TextStyles::SubBody,
-                    std::format(L"Ln {}, Col {}", caret.line, caret.column)
-                } };
-                // The width is stated, so a new reading moves nothing on the page: a repaint of the
-                // corner is the whole of what a caret move costs outside the box it moved in.
-                readout->invalidate();
+                    caret.readout()
+                } }, TextRefresh::Paint);
             });
         }
 
@@ -176,8 +172,6 @@ namespace TextEngine_App
         std::vector<PageBox> m_pageBoxes{};
         ScopedEventConnection m_searchRequested{};
         ScopedEventConnection m_pageChanged{};
-        ScopedEventConnection m_actionStateRequested{};
-        ScopedEventConnection m_actionClicked{};
     };
 
     void MainForm::PageSearch::attach(Control& root, SearchBox& box, PageControl& pages)
@@ -191,24 +185,13 @@ namespace TextEngine_App
         m_pageChanged = pages.onCurrentItemChange([this](CurrentItemChangeEvent&) {
             writeResult();
         });
-        m_actionStateRequested = root.onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::find)
-                event.claim({});
-            else if (&event.action == &StdActions::findNext
-                || &event.action == &StdActions::findPrevious)
-            {
+        box.bindFindActions(root,
+            [this]() { startSearch(); },
+            [this]() {
                 const PageBox* shown = shownPage();
-                event.claim({ .enabled = shown && shown->found->count() != 0 });
-            }
-        });
-        m_actionClicked = root.onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::find)
-                startSearch();
-            else if (&event.action == &StdActions::findNext)
-                step(FindTarget::Next);
-            else if (&event.action == &StdActions::findPrevious)
-                step(FindTarget::Previous);
-        });
+                return shown && shown->found->count() != 0;
+            },
+            [this](FindTarget target) { step(target); });
     }
 
     // The count follows the caret, wherever a step lands it or a click puts it.
@@ -245,8 +228,7 @@ namespace TextEngine_App
         if (shown && shown->box->isFocused())
         {
             const TextRange range = shown->box->selection();
-            selected = std::wstring_view{ shown->box->text().plainText() }.substr(range.start,
-                range.length);
+            selected = range.viewOf(shown->box->text().plainText());
         }
         m_box->startSearch(selected);
     }
@@ -293,8 +275,6 @@ namespace TextEngine_App
             m_box->setResult(shown->found->currentIndex(), shown->found->count());
         else
             m_box->setResult(std::nullopt, 0);
-        // A presenter keeps the answer it was last given until it is asked again.
-        StdActions::invalidateFind();
     }
 
     ApplicationProperties textEngineAppParams()
@@ -317,13 +297,15 @@ namespace TextEngine_App
         };
     }
 
-    void applyTextEngineDefaults(WindowApplicationBase& application)
+    int run(WindowApplicationBase& application)
     {
         // The settings folder supplies the saved color mode when it exists.
         if (!application.configFolderExists())
         {
             application.themes().setColorMode(ColorModeSetting::Light);
         }
+        const std::unique_ptr<Form<MainForm>> form = application.createMainForm<MainForm>();
+        return form->execute();
     }
 
     MainForm::MainForm(const CreateParams& params)

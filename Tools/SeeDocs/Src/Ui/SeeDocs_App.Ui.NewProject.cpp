@@ -220,9 +220,8 @@ namespace SeeDocs_App::Ui
         const std::wstring name = typedName();
         const std::filesystem::path place = location();
         const std::filesystem::path folder = name.empty() ? place : place / name;
-        m_folder.text() = appContext().fileLink(folder);
+        m_folder.setDisplayText(Text{ appContext().fileLink(folder) }, TextRefresh::Layout);
         m_refusal.hide();
-        m_folder.invalidateFormAlign();
     }
 
     // Return asks no more of a dialog with no name typed than the grayed Create does.
@@ -281,11 +280,10 @@ namespace SeeDocs_App::Ui
 
     void NewProjectDialog::showRefusal(const std::wstring_view reason)
     {
-        m_refusal.text() = Text{ ColoredText{
+        m_refusal.setDisplayText(Text{ ColoredText{
             InkWell::redInk(InkGrade::Strong),
             Icons::messageText(MessageIcon::Error, reason)
-        } };
+        } }, TextRefresh::Layout);
         m_refusal.show();
-        m_refusal.invalidateFormAlign();
     }
 }

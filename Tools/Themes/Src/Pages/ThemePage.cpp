@@ -148,14 +148,14 @@ namespace Themes_App
         edited(phase, m_anchorStep);
     }
 
-    void ThemePage::writeHarmonyCaption()
+    Text ThemePage::harmonyCaption() const
     {
         Text caption{ k_labelPush, L"Harmony:", m_labelsMargin, k_labelPop };
         caption << L" "
             << (m_harmonyStack.currentItem()
-                ? static_cast<ColorHarmonyItem*>(m_harmonyStack.currentItem())->harmony().name()
+                ? static_cast<const ColorHarmonyItem*>(m_harmonyStack.currentItem())->harmony().name()
                 : L"Not selected"); // add textInk(InkGrade::Muted) and subBody
-        m_harmonyPanel.text() = std::move(caption);
+        return caption;
     }
 
     void ThemePage::harmonyChanged()
@@ -164,8 +164,7 @@ namespace Themes_App
             editColors().harmonyKind = static_cast<ColorHarmonyItem&>(*m_harmonyStack.currentItem()).harmony().kind();
         else
             editColors().harmonyKind = k_defaultHarmonyKind;
-        writeHarmonyCaption();
-        m_harmonyPanel.invalidate();
+        m_harmonyPanel.setDisplayText(harmonyCaption(), TextRefresh::Paint);
         writeOtherPigments();
         mapHuesToColors();
 
@@ -202,8 +201,7 @@ namespace Themes_App
         Text words{ k_labelPush, L"Other pigments:", m_labelsMargin, k_labelPop };
         for (const PaletteColor& color : harmony.pigmentColors())
             writeColorDot(words, color.rgb());
-        m_otherPigmentsLabel.text() = std::move(words);
-        m_otherPigmentsLabel.invalidate();
+        m_otherPigmentsLabel.setDisplayText(std::move(words), TextRefresh::Paint);
     }
 
     Row ThemePage::pigmentRow(const InkColor ink) const

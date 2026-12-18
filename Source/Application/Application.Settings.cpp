@@ -459,9 +459,7 @@ namespace ClaFi
                 FixedWidth{ k_graphicsButtonWidth },
                 HorizontalTextAnchor::Center, VerticalTextAnchor::Center, VerticalAlign::Center
             );
-            button.onGetState([selected](GetStateEvent& event) {
-                event.state.selected = selected();
-            });
+            button.bindChoiceState(selected);
             const auto select = [&button, selected, pick](ClickEventBase& event) {
                 event.stopPropagation();
                 if (!button.enabled(true))
@@ -724,9 +722,7 @@ namespace ClaFi
                 MouseFocus::Self, ButtonViewMode::IconOnly, k_themeIconSize,
                 ShowSelectionOnSurface::Yes, VerticalAlign::Center);
             button.onDrawIcon(std::move(drawIcon));
-            button.onGetState([this, mode](GetStateEvent& event) {
-                event.state.selected = appContext().colorMode().get() == mode;
-            });
+            button.bindChoiceState([this, mode]() { return appContext().colorMode().get() == mode; });
             button.onClick([&themes, mode](ClickEvent&) {
                 themes.setColorMode(mode);
             });
@@ -755,9 +751,7 @@ namespace ClaFi
         });
         // The window the menu stands on, not the menu: a popup is held above its owner already,
         // and what the user means by this is where the application sits among other applications.
-        m_alwaysOnTop.onGetState([this](GetStateEvent& event) {
-            event.state.selected = form().rootForm().isAlwaysOnTop();
-        });
+        m_alwaysOnTop.bindChoiceState([this]() { return form().rootForm().isAlwaysOnTop(); });
         m_alwaysOnTop.onClick([this](ClickEvent&) {
             FormBase& root = form().rootForm();
             root.setAlwaysOnTop(!root.isAlwaysOnTop());
@@ -771,9 +765,7 @@ namespace ClaFi
 
         // Written, not acted on here: the node carries it to the context, which tells the focused
         // control - see AppContext::stateAlwaysShowFocus.
-        m_alwaysShowFocus.onGetState([this](GetStateEvent& event) {
-            event.state.selected = appContext().focusAlwaysShown();
-        });
+        m_alwaysShowFocus.bindChoiceState([this]() { return appContext().focusAlwaysShown(); });
         m_alwaysShowFocus.onClick([this](ClickEvent&) {
             appContext().alwaysShowFocus().set(!appContext().focusAlwaysShown());
             m_alwaysShowFocus.invalidateState();
@@ -792,9 +784,7 @@ namespace ClaFi
 
         // **The folder is the permission.** Nothing is stored until one exists, so the check reads
         // the folder rather than a value of its own - see AppContext::configFolderExists.
-        m_keepSettings.onGetState([this](GetStateEvent& event) {
-            event.state.selected = appContext().configFolderExists();
-        });
+        m_keepSettings.bindChoiceState([this]() { return appContext().configFolderExists(); });
         m_keepSettings.onClick([this](ClickEvent&) {
             if (appContext().configFolderExists())
                 withdrawStorage();
@@ -863,8 +853,7 @@ namespace ClaFi
     {
         Text reading{};
         reading << appContext().scalePercent() << L'%';
-        m_scaleReadout.text() = std::move(reading);
-        m_scaleReadout.invalidate();
+        m_scaleReadout.setDisplayText(std::move(reading), TextRefresh::Paint);
     }
 
 }

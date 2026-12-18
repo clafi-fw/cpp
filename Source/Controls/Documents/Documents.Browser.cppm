@@ -149,6 +149,7 @@ namespace ClaFi::Documents
         [[nodiscard]] std::filesystem::path dropFolder(Control* hit, FileDragEvent&, bool desktop);
         [[nodiscard]] bool canDropMove(const FileDragEvent&, const std::filesystem::path&) const;
         [[nodiscard]] const DocumentsFolder* storageForPath(const std::filesystem::path&) const;
+        [[nodiscard]] const StorageEntry* enclosingStorage(const std::filesystem::path&) const;
         [[nodiscard]] static std::wstring dragSourceName(const FilePaths&);
         [[nodiscard]] static std::wstring dropInstruction(const FileDragEvent&, std::wstring_view source);
         [[nodiscard]] Text dropHint(const FileDragEvent&, std::wstring_view source,

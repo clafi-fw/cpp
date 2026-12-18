@@ -24,6 +24,7 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.TextEngine;
 
 import ClaFi.StdLib;
+import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.Context.AppContext;
 
 namespace ClaFi
@@ -832,6 +833,8 @@ namespace ClaFi
         [[nodiscard]] virtual float editFactor() const { return 0.0f; }
         //
         void invalidateState(AnimationMode = AnimationMode::On);
+        static void invalidateStates(std::span<Control* const>, AnimationMode = AnimationMode::On);
+        static void invalidateStates(std::initializer_list<Control*>, AnimationMode = AnimationMode::On);
         void invalidateChildrenStates();
         void invalidateSiblingStates() const;
         void update();
@@ -1015,6 +1018,7 @@ namespace ClaFi
         // rect that still had an area, which is the position a search from it starts at.
         [[nodiscard]] FloatRect visibleRectInForm() const;
         [[nodiscard]] FloatRect visibleRectInForm(FormBase&) const;
+        [[nodiscard]] FloatRect visibleRectInControl() const;
         // The rect every viewport above this control leaves open, whether or not this control
         // reaches into it. visibleRectInForm is this narrowed by the control's own bounds, and is
         // the wrong rect to measure how far a control has been carried past an edge by: that edge
@@ -1404,6 +1408,8 @@ namespace ClaFi
         // Draws the text handed in; a control overriding it overrides measureText as well.
         virtual DrawTextResult drawText(PaintEvent&, const FloatRect& textBounds, const Text&);
         DrawTextResult drawTextWithHover(PaintEvent&, const FloatRect& textBounds, const Text&, TextRange hoveredLink);
+        DrawTextResult drawTextWithHover(ControlPaintContext&, const FloatRect& textBounds,
+            const Text&, TextRange hoveredLink);
         virtual const EditProps* editProps() const { return nullptr; }
         // The texts the control shows, as a search reads them.
         virtual void searchTexts(const SearchTextVisitor&);
@@ -1561,6 +1567,7 @@ namespace ClaFi
         bool raiseClick(OwnEvent&, void (Control::*own)(OwnEvent&),
             void (Control::*nested)(NestedEvent&));
         void doClick(ClickEvent&);
+        [[nodiscard]] bool mayDropPopup(const ClickEventBase&, bool implicit);
         // True when the press was spent - see FormBase::wnd_doubleClick.
         [[nodiscard]] bool doDoubleClick(DoubleClickEvent&);
         // True when the press was spent - see FormBase::wnd_tripleClick.

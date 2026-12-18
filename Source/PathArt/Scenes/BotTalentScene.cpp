@@ -206,9 +206,8 @@ namespace ClaFi::PathArt
         android.lights = ChestLights::All;
         android.antenna = AntennaLight::On;
         android.wearsHat = true;
-        canvas.pushClip(bounds);
+        const ScopedCanvasClip clipScope{ canvas, bounds };
         drawAndroid(frame, android);
-        canvas.popClip();
     }
 
     SceneReadoutColors BotTalentScene::readoutColors() const

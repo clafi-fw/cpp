@@ -438,7 +438,7 @@ namespace ClaFi::PathArt
         {
             Bitmap result{ area.dimensions() };
             IntRect inside = area;
-            if (!inside.intersectWith({ 0, 0, bitmap.width(), bitmap.height() }))
+            if (!inside.intersectWith(IntRect::FromDimensions({}, bitmap.size())))
                 return {};
             if (inside != area)
                 result.pixelView().fill(Color{});

@@ -134,6 +134,7 @@ namespace ClaFi::Graphics::Cpu
         {
             int left{};
             int right{};
+            [[nodiscard]] int width() const { return right - left; }
         };
     private:
         static FloatRect calculateEdgeBounds(const RenderEdge& edge, float radius, FloatRect bounds);

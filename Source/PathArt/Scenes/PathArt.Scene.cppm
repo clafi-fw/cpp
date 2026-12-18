@@ -45,11 +45,28 @@ namespace ClaFi::PathArt
         FallingLeaves
     };
 
+    export constexpr std::array<std::wstring_view, 8> k_weatherEffectNames{
+        L"Theme default", L"None", L"Rain", L"Snow", L"Falling petals", L"Blowing dust",
+        L"Fireflies", L"Falling leaves"
+    };
+
+    export constexpr std::wstring_view weatherEffectName(const WeatherEffect effect)
+    {
+        return k_weatherEffectNames[static_cast<std::size_t>(effect)];
+    }
+
+    export constexpr std::wstring_view lightningName(const std::optional<bool> lightning,
+        const std::wstring_view inherited = {})
+    {
+        return !lightning ? inherited : *lightning ? L"On" : L"Off";
+    }
+
     export struct SceneWeather
     {
         WeatherEffect effect{ WeatherEffect::ThemeDefault };
         std::optional<bool> lightning{}; // empty follows the theme
 
+        void readNames(std::wstring_view effectName, std::wstring_view lightningName);
         bool operator==(const SceneWeather&) const = default;
     };
 

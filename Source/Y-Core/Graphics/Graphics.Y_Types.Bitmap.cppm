@@ -35,6 +35,8 @@ namespace ClaFi::Graphics
         PixelView pixelView();
         int width() const { return m_dimensions.x; }
         int height() const { return m_dimensions.y; }
+        [[nodiscard]] IntSize size() const { return m_dimensions; }
+        void drawTo(PixelView destination, FloatPoint origin) const;
         void resize(IntSize);
         bool empty() const { return !(m_dimensions.x && m_dimensions.y); }
         Color* pixel(int x, int y);
