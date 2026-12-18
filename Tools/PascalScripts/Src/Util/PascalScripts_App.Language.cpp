@@ -10,7 +10,6 @@ import ClaFi.Documents.Folder;
 import ClaFi.Dom.Formats.ClaFi;
 
 import ClaFi.Core.Syntax.Completion;
-import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 
 import ClaFi.Core.Context.FormContext;
@@ -19,6 +18,7 @@ import ClaFi.Core.DomEngine_Document;
 import ClaFi.Core.DomEngine_Dt;
 // The std::wstring serializer: without it a node's get reads a string as a sequence.
 import ClaFi.Core.Dom_StdSerializers;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -107,7 +107,7 @@ namespace PascalScripts_App
             bool hasDigit = false;
             for (const wchar_t ch : name)
             {
-                if (Syntax::isDigit(ch))
+                if (asciiDigit(ch))
                 {
                     hasDigit = true;
                 }

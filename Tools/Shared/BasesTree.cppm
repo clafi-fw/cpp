@@ -39,18 +39,6 @@ namespace ClaFiApps
 
     export using BaseNodes = std::vector<BaseNode>;
 
-    // A menu was asked for on a base's crumb.
-    export class BaseLinkContextPopupEvent : public ::ClaFi::Event
-    {
-    public:
-        BaseLinkContextPopupEvent(Control& owner, std::wstring_view linkTarget,
-            ContextPopupEvent& request);
-    public:
-        Control& crumb;
-        const std::wstring_view target;   // the page the crumb names
-        ContextPopupEvent& popup;
-    };
-
     class BaseCrumb : public DropdownControlBase
     {
     public:
@@ -81,7 +69,7 @@ namespace ClaFiApps
         explicit BasesTree(const CreateParams&, float titleIconSize, Args&&...);
     public:
         DECLARE_EVENT(LinkClickEvent, OnBaseLink, onBaseLink)
-        DECLARE_EVENT(BaseLinkContextPopupEvent, OnBaseLinkContextPopup, onBaseLinkContextPopup)
+        DECLARE_EVENT(LinkContextPopupEvent, OnBaseLinkContextPopup, onBaseLinkContextPopup)
     public:
         void setBases(BaseNodes, const StyleSheet& = StyleSheet::application());
         void clear();

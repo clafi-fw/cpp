@@ -1308,7 +1308,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             if (const auto pointer = m_display.pointerPosition(*window))
             {
                 const IntPoint point = toBufferPoint(*pointer - offset);
-                return bounds.contains(static_cast<float>(point.x), static_cast<float>(point.y));
+                return bounds.contains(point.toFloat());
             }
             if (!window->m_popup || !window->m_parent || !window->m_popupPositionSeen)
                 break;
@@ -1667,12 +1667,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         if (m_popupPositionSeen)
         {
             const IntPoint origin = toBufferPoint(m_popupPosition);
-            return {
-                static_cast<float>(origin.x),
-                static_cast<float>(origin.y),
-                static_cast<float>(origin.x + size.x),
-                static_cast<float>(origin.y + size.y)
-            };
+            return IntRect::FromDimensions(origin, size).toFloat();
         }
 
         const FloatRect& anchor = m_placement.anchorRect;

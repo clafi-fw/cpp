@@ -477,7 +477,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // is the geometry, and that is the line the zones are laid along.
         const FrameMargins& margins = m_reportedFrame.margins;
         const IntRect window{ margins.left, margins.top, size.x - margins.right, size.y - margins.bottom };
-        if (window.width() <= 0 || window.height() <= 0)
+        if (window.empty())
             return XDG_TOPLEVEL_RESIZE_EDGE_NONE;
 
         // **A zone reaches out into the shadow and in over the border**, so an edge is taken from
@@ -486,8 +486,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // underneath - but the answer is the same without relying on that.
         const int inside = scaledLength(k_resizeBorder);
         const int outside = scaledLength(k_resizeGrab);
-        if (pt.x < window.left - outside || pt.x >= window.right + outside
-            || pt.y < window.top - outside || pt.y >= window.bottom + outside)
+        if (!window.inflated(outside).contains(pt))
             return XDG_TOPLEVEL_RESIZE_EDGE_NONE;
 
         // **A corner reaches further than the edges that meet in it, along both of them.** It is

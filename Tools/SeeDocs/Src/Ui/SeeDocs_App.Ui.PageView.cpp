@@ -712,8 +712,8 @@ namespace SeeDocs_App::Ui
                 open(target, tree);
             });
         });
-        tree.onBaseLinkContextPopup([this](ClaFiApps::BaseLinkContextPopupEvent& event) {
-            showLinkMenu(event.crumb, event.target, event.popup);
+        tree.onBaseLinkContextPopup([this](LinkContextPopupEvent& event) {
+            showLinkMenu(event.sender(), event.target, event.popup);
         });
         m_parts.push_back(&tree);
         m_renders.push_back([this, &tree]() {

@@ -68,8 +68,7 @@ namespace ClaFi
         switch (rule)
         {
             case ElementMetricsRule::FixedSquare:
-                metrics.minSize.y = metrics.minSize.x;
-                metrics.maxSize = MaxSize{ metrics.minSize };
+                metrics.setFixedSize(FixedSize{ metrics.minSize.x });
                 if (sources)
                 {
                     (*sources)[MetricsField::MinSize].adjusted = true;

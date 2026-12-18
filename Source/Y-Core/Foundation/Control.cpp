@@ -1100,8 +1100,7 @@ namespace ClaFi
     // names - the one Return and Space click.
     bool Control::isPressed() const
     {
-        const bool pointerPressed = Input::isMouseDown()
-            && containsNested(Input::hoveredControl(), CheckSelf::Yes);
+        const bool pointerPressed = Input::isMouseDown() && isHovered();
         const bool keyPressed = form().isKeyboardClick()
             && containsNested(Input::focusDelegate(), CheckSelf::Yes);
         return pointerPressed || keyPressed;
@@ -2468,7 +2467,7 @@ namespace ClaFi
             if (!control.visible())
                 continue;
             const float width = control.scaledWidth() + (control.fillsLane() ? share : 0.0f);
-            FloatRect itemRect = { position.x, position.y, position.x + width, position.y + rowSize.y };
+            const FloatRect itemRect = FloatRect::FromDimensions(position, { width, rowSize.y });
             alignControl(&control, event, itemRect.topLeft(), itemRect.dimensions());
             lastRight = itemRect.right;
             position.x = itemRect.right + event.scaledSpacingX();
@@ -2497,7 +2496,7 @@ namespace ClaFi
             if (!control.visible())
                 continue;
             const float height = control.scaledHeight() + (control.fillsLane() ? share : 0.0f);
-            FloatRect itemRect = { position.x, position.y, position.x + colSize.x, position.y + height };
+            const FloatRect itemRect = FloatRect::FromDimensions(position, { colSize.x, height });
             Control::alignControl(&control, event, itemRect.topLeft(), itemRect.dimensions());
             lastBottom = control.bottom();
             position.y = lastBottom + event.scaledSpacingY();

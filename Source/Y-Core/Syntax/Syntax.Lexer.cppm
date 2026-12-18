@@ -143,8 +143,6 @@ namespace ClaFi::Syntax
     export [[nodiscard]] bool isListed(const Language&, Words, std::wstring_view word);
     // A space or a tab. Neither newline is one: a line never holds its own.
     export [[nodiscard]] bool isBlank(wchar_t);
-    // One of the ten ASCII digits, which is what opens a number in every language here.
-    export [[nodiscard]] bool isDigit(wchar_t);
     export [[nodiscard]] bool isNameStart(wchar_t, const Language&);
     export [[nodiscard]] bool isNameChar(wchar_t, const Language&);
     // One past the name starting at `start`.

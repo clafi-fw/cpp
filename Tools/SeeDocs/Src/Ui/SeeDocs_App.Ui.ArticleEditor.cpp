@@ -426,7 +426,7 @@ namespace SeeDocs_App::Ui
         std::wstring_view name;
         bool mixed = false;
         text().forEachRun([&](const TextRunView& run) {
-            if (mixed || run.range.end() <= range.start || run.range.start >= range.end())
+            if (mixed || !run.range.overlap(range).length)
                 return;
             const std::wstring_view style = run.style.base && !run.style.base->name.empty()
                 ? std::wstring_view{ run.style.base->name } : TextStyles::Body;

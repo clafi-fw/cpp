@@ -50,10 +50,7 @@ namespace ClaFi::PathArt
         const Color crater = Color::between(disc, Color{ 0xFF000000 }, k_craterShade);
         for (const Crater& each : k_craters)
         {
-            const FloatPoint middle = {
-                pose.center.x + each.middle.x * unit,
-                pose.center.y + each.middle.y * unit,
-            };
+            const FloatPoint middle = pose.center + each.middle * unit;
             fillOval(frame, middle, each.radii.x * unit, each.radii.y * unit,
                 SolidColor{ crater.faded(each.opacity * pose.night) });
         }

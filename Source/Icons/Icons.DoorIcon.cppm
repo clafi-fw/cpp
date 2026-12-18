@@ -51,7 +51,7 @@ namespace ClaFi::Icons::DoorIcon
             box.left + size * k_frameRightShare,
             box.top + size * k_frameBottomShare,
         };
-        frame.radii = { radius, 0.0f, 0.0f, radius };
+        frame.radii = CornerRadii::LeftSideRound(radius);
         // The doorway: the side the arrow goes through is the one side not drawn.
         frame.sides = { true, false, true, true };
         canvas.drawPartialRoundedRectangle(frame, event.textRgb(InkGrade::Strong), strokeWidth);

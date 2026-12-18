@@ -5,6 +5,7 @@ import ClaFi.PathArt.TopHatSprite;
 import ClaFi.PathArt.TutuSprite;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -222,7 +223,7 @@ namespace ClaFi::PathArt
         constexpr float k_soleHalf{ 16.0f };
         constexpr float k_palmRadius{ 9.0f };
         const float facing = drawnFacing(pose);
-        float lowest = -std::numeric_limits<float>::max();
+        float lowest = -k_maxFloat;
         const auto reachDown = [&](FloatPoint bodyPoint, float radius) {
             const FloatPoint turned = rotated({ bodyPoint.x * facing, bodyPoint.y }, pose.tilt);
             lowest = std::max(lowest, turned.y + radius);

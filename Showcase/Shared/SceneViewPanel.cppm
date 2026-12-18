@@ -277,12 +277,12 @@ namespace ClaFiApps
 
     FloatPoint SceneViewPanel::scenePoint(const PointInForm point) const
     {
-        const FloatPoint local = { point.x - m_sceneBounds.left, point.y - m_sceneBounds.top };
+        const FloatPoint local = point - m_sceneBounds.topLeft();
         return m_sceneRenderBounds.topLeft() + sceneMovement(local);
     }
 
     FloatPoint SceneViewPanel::sceneMovement(const FloatPoint movement) const
     {
-        return { movement.x * m_sceneScale.x, movement.y * m_sceneScale.y };
+        return movement * m_sceneScale;
     }
 }

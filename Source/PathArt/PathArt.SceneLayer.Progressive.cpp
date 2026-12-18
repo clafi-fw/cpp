@@ -5,6 +5,7 @@ import ClaFi.PathArt.Scene;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
@@ -421,7 +422,7 @@ namespace ClaFi::PathArt
         aligned.bounds.left = std::floor(next.bounds.left * pixels) / pixels;
         aligned.bounds.top = std::floor(next.bounds.top * pixels) / pixels;
         const FloatRect extent = FloatRect::FromDimensions({}, aligned.bounds.dimensions() * pixels);
-        const float limit = static_cast<float>(std::numeric_limits<int>::max());
+        const float limit = static_cast<float>(k_maxInt);
         if (!(extent.right < limit && extent.bottom < limit))
         {
             return false;

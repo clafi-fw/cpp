@@ -283,11 +283,6 @@ namespace ClaFi::Dom::FileFormat
 
     void ClaFi::saveNodeRecursive(std::wostream& stream, const DomNodeBase& node, std::size_t indent) const
     {
-        auto writeIndentLocal = [&]()
-            {
-                stream << std::wstring(indent, L'\t');
-            };
-
         if (node.type() == DomNodeType::ScalarValue)
         {
             std::wstring val = static_cast<const ScalarValueBase&>(node).getAsRaw();
@@ -302,7 +297,7 @@ namespace ClaFi::Dom::FileFormat
                     if (!first)
                     {
                         stream << L"\n";
-                        writeIndentLocal();
+                        writeIndent(stream, L'\t', indent);
                         stream << L"|";
                     }
                     stream << L"\"" << line << L"\"";
@@ -331,7 +326,7 @@ namespace ClaFi::Dom::FileFormat
             stream << L"[\n";
             auto& section = static_cast<const Section&>(node);
             saveSectionContent(section, stream, indent + 1);
-            writeIndentLocal();
+            writeIndent(stream, L'\t', indent);
             stream << L"]\n";
         }
         else if (node.type() == DomNodeType::Sequence)
@@ -340,11 +335,11 @@ namespace ClaFi::Dom::FileFormat
             auto& seq = static_cast<const SequenceBase&>(node);
             for (std::size_t i = 0; i < seq.size(); ++i)
             {
-                writeIndentLocal();
+                writeIndent(stream, L'\t', indent);
                 stream << L"\t=";
                 saveNodeRecursive(stream, *seq.child(i), indent + 1);
             }
-            writeIndentLocal();
+            writeIndent(stream, L'\t', indent);
             stream << L"]\n";
         }
         else if (node.type() == DomNodeType::MultiTypeSequence)
@@ -353,11 +348,11 @@ namespace ClaFi::Dom::FileFormat
             const MultiTypeSequence& list = static_cast<const MultiTypeSequence&>(node);
             for (const MultiTypeSequence::Item& item : list.items())
             {
-                writeIndentLocal();
+                writeIndent(stream, L'\t', indent);
                 stream << L"\t" << item.name << L"=";
                 saveNodeRecursive(stream, *item.node, indent + 1);
             }
-            writeIndentLocal();
+            writeIndent(stream, L'\t', indent);
             stream << L"]\n";
         }
     }

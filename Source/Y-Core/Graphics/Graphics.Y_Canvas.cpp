@@ -252,7 +252,7 @@ namespace ClaFi::Graphics
         m_width = newSize.x;
         m_height = newSize.y;
         m_clipStack.clear();
-        m_clipStack.push_back({ 0, 0, static_cast<float>(newSize.x), static_cast<float>(newSize.y) });
+        m_clipStack.push_back(FloatRect::FromDimensions({}, newSize.toFloat()));
         if (m_backend)
             m_backend->resize(newSize);
     }
@@ -301,14 +301,14 @@ namespace ClaFi::Graphics
                     subpathStart = cmd.p1;
                     break;
                 case PathCommandType::MoveBy:
-                    cp = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
+                    cp += cmd.p1;
                     subpathStart = cp;
                     break;
                 case PathCommandType::LineTo:
                     cp = cmd.p1;
                     break;
                 case PathCommandType::LineBy:
-                    cp = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
+                    cp += cmd.p1;
                     break;
                 case PathCommandType::HLineTo:
                     cp.x = cmd.p1.x;
@@ -334,8 +334,8 @@ namespace ClaFi::Graphics
                 break;
                 case PathCommandType::QuadBy:
                 {
-                    FloatPoint ctrl = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
-                    FloatPoint end = { cp.x + cmd.p2.x, cp.y + cmd.p2.y };
+                    FloatPoint ctrl = cp + cmd.p1;
+                    FloatPoint end = cp + cmd.p2;
                     FloatPoint p1 = transform ? transform->transform(ctrl) : ctrl;
                     FloatPoint p2 = transform ? transform->transform(end) : end;
                     minX = std::min({ minX, p1.x, p2.x });
@@ -359,9 +359,9 @@ namespace ClaFi::Graphics
                 break;
                 case PathCommandType::CubicBy:
                 {
-                    FloatPoint ctrl1 = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
-                    FloatPoint ctrl2 = { cp.x + cmd.p2.x, cp.y + cmd.p2.y };
-                    FloatPoint end = { cp.x + cmd.p3.x, cp.y + cmd.p3.y };
+                    FloatPoint ctrl1 = cp + cmd.p1;
+                    FloatPoint ctrl2 = cp + cmd.p2;
+                    FloatPoint end = cp + cmd.p3;
                     FloatPoint p1 = transform ? transform->transform(ctrl1) : ctrl1;
                     FloatPoint p2 = transform ? transform->transform(ctrl2) : ctrl2;
                     FloatPoint p3 = transform ? transform->transform(end) : end;
@@ -378,7 +378,7 @@ namespace ClaFi::Graphics
                     break;
                 case PathCommandType::ArcBy:
                 {
-                    const FloatPoint end = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
+                    const FloatPoint end = cp + cmd.p1;
                     includeArc(cp, end, cmd);
                     cp = end;
                 }

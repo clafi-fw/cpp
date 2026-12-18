@@ -655,7 +655,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
     const Graphics::Bitmap& pixels, const FloatRect& bounds)
 {
     const FloatRect painted = FloatRect::intersection(bounds, canvas.clipBox());
-    if (painted.empty() || pixels.empty() || bounds.width() <= 0.0f || bounds.height() <= 0.0f)
+    if (painted.empty() || pixels.empty() || bounds.empty())
     {
         return;
     }

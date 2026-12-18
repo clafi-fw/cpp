@@ -143,6 +143,30 @@ namespace ClaFi::Graphics
     // Implementation: PixelPath
     // ========================================================================
 
+    void PixelPath::moveBy(const FloatPoint delta)
+    {
+        m_commands.push_back({ PathCommandType::MoveBy, delta });
+        m_currentPoint += delta;
+    }
+
+    void PixelPath::lineBy(const FloatPoint delta)
+    {
+        m_commands.push_back({ PathCommandType::LineBy, delta });
+        m_currentPoint += delta;
+    }
+
+    void PixelPath::bezierBy(const FloatPoint dCtrl, const FloatPoint dEnd)
+    {
+        m_commands.push_back({ PathCommandType::QuadBy, dCtrl, dEnd });
+        m_currentPoint += dEnd;
+    }
+
+    void PixelPath::cubicBy(const FloatPoint dCtrl1, const FloatPoint dCtrl2, const FloatPoint dEnd)
+    {
+        m_commands.push_back({ PathCommandType::CubicBy, dCtrl1, dCtrl2, dEnd });
+        m_currentPoint += dEnd;
+    }
+
     void PixelPath::arcTo(FloatPoint radii, float rotation, ArcSize arcSize, ArcSweep arcSweep, FloatPoint end)
     {
         m_commands.push_back({ PathCommandType::ArcTo, end, radii, { rotation, 0.0f }, arcSize, arcSweep });
@@ -152,7 +176,7 @@ namespace ClaFi::Graphics
     void PixelPath::arcBy(FloatPoint radii, float rotation, ArcSize arcSize, ArcSweep arcSweep, FloatPoint delta)
     {
         m_commands.push_back({ PathCommandType::ArcBy, delta, radii, { rotation, 0.0f }, arcSize, arcSweep });
-        m_currentPoint = m_currentPoint + delta;
+        m_currentPoint += delta;
     }
 
     void PixelPath::addRoundedPolygon(const std::span<const FloatPoint> points, const float radius)
@@ -277,7 +301,7 @@ namespace ClaFi::Graphics
                     break;
 
                 case PathCommandType::MoveBy:
-                    currentPoint = { currentPoint.x + cmd.p1.x, currentPoint.y + cmd.p1.y };
+                    currentPoint += cmd.p1;
                     cmd.p1 = matrix.transformVector(cmd.p1);
                     break;
 
@@ -287,7 +311,7 @@ namespace ClaFi::Graphics
                     break;
 
                 case PathCommandType::LineBy:
-                    currentPoint = { currentPoint.x + cmd.p1.x, currentPoint.y + cmd.p1.y };
+                    currentPoint += cmd.p1;
                     cmd.p1 = matrix.transformVector(cmd.p1);
                     break;
 
@@ -334,7 +358,7 @@ namespace ClaFi::Graphics
                     break;
 
                 case PathCommandType::QuadBy:
-                    currentPoint = { currentPoint.x + cmd.p2.x, currentPoint.y + cmd.p2.y };
+                    currentPoint += cmd.p2;
                     cmd.p1 = matrix.transformVector(cmd.p1);
                     cmd.p2 = matrix.transformVector(cmd.p2);
                     break;
@@ -347,7 +371,7 @@ namespace ClaFi::Graphics
                     break;
 
                 case PathCommandType::CubicBy:
-                    currentPoint = { currentPoint.x + cmd.p3.x, currentPoint.y + cmd.p3.y };
+                    currentPoint += cmd.p3;
                     cmd.p1 = matrix.transformVector(cmd.p1);
                     cmd.p2 = matrix.transformVector(cmd.p2);
                     cmd.p3 = matrix.transformVector(cmd.p3);
@@ -360,7 +384,7 @@ namespace ClaFi::Graphics
                     break;
 
                 case PathCommandType::ArcBy:
-                    currentPoint = { currentPoint.x + cmd.p1.x, currentPoint.y + cmd.p1.y };
+                    currentPoint += cmd.p1;
                     cmd.p1 = matrix.transformVector(cmd.p1);
                     transformArc(cmd, matrix);
                     break;

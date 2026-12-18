@@ -398,12 +398,12 @@ namespace ClaFi::Graphics
     public:
         void moveTo(FloatPoint point) { m_commands.push_back({ PathCommandType::MoveTo, point }); m_currentPoint = point; }
         void moveTo(float x, float y) { moveTo({ x, y }); }
-        void moveBy(FloatPoint delta) { m_commands.push_back({ PathCommandType::MoveBy, delta }); m_currentPoint = { m_currentPoint.x + delta.x, m_currentPoint.y + delta.y }; }
+        void moveBy(FloatPoint delta);
         void moveBy(float dx, float dy) { moveBy({ dx, dy }); }
 
         void lineTo(FloatPoint p) { m_commands.push_back({ PathCommandType::LineTo, p }); m_currentPoint = p; }
         void lineTo(float x, float y) { lineTo({ x, y }); }
-        void lineBy(FloatPoint delta) { m_commands.push_back({ PathCommandType::LineBy, delta }); m_currentPoint = { m_currentPoint.x + delta.x, m_currentPoint.y + delta.y }; }
+        void lineBy(FloatPoint delta);
         void lineBy(float dx, float dy) { lineBy({ dx, dy }); }
 
         void hLineTo(float x) { m_commands.push_back({ PathCommandType::HLineTo, { x, 0.0f } }); m_currentPoint.x = x; }
@@ -412,10 +412,10 @@ namespace ClaFi::Graphics
         void vLineBy(float dy) { m_commands.push_back({ PathCommandType::VLineBy, { 0.0f, dy } }); m_currentPoint.y += dy; }
 
         void quadTo(FloatPoint ctrl, FloatPoint end) { m_commands.push_back({ PathCommandType::QuadTo, ctrl, end }); m_currentPoint = end; }
-        void bezierBy(FloatPoint dCtrl, FloatPoint dEnd) { m_commands.push_back({ PathCommandType::QuadBy, dCtrl, dEnd }); m_currentPoint = { m_currentPoint.x + dEnd.x, m_currentPoint.y + dEnd.y }; }
+        void bezierBy(FloatPoint dCtrl, FloatPoint dEnd);
 
         void cubicTo(FloatPoint ctrl1, FloatPoint ctrl2, FloatPoint end) { m_commands.push_back({ PathCommandType::CubicTo, ctrl1, ctrl2, end }); m_currentPoint = end; }
-        void cubicBy(FloatPoint dCtrl1, FloatPoint dCtrl2, FloatPoint dEnd) { m_commands.push_back({ PathCommandType::CubicBy, dCtrl1, dCtrl2, dEnd }); m_currentPoint = { m_currentPoint.x + dEnd.x, m_currentPoint.y + dEnd.y }; }
+        void cubicBy(FloatPoint dCtrl1, FloatPoint dCtrl2, FloatPoint dEnd);
 
         // SVG's A and a, the rotation in degrees.
         void arcTo(FloatPoint radii, float rotation, ArcSize, ArcSweep, FloatPoint end);

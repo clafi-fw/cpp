@@ -1282,12 +1282,9 @@ namespace ClaFi::Controls
 
     TextRange CodeBox::selectedRange() const
     {
-        const TextRange selection = editProps()->selRange;
-        if (selection.start == k_maxSize)
+        if (editProps()->selRange.start == k_maxSize)
             return { 0, 0 };
-        const std::size_t size = text().plainText().size();
-        const std::size_t start = std::min(selection.start, size);
-        return { start, std::min(selection.length, size - start) };
+        return selection();
     }
 
     Syntax::IndentLines CodeBox::sourceLines() const

@@ -232,7 +232,7 @@ namespace ClaFi::Syntax
                 const wchar_t after = text[at + token.size()];
                 const bool fromValue = isNameChar(before, Languages::Cpp)
                     || closers.find(before) != std::wstring_view::npos;
-                if (fromValue && isNameChar(after, Languages::Cpp) && !isDigit(after))
+                if (fromValue && isNameChar(after, Languages::Cpp) && !asciiDigit(after))
                     return true;
 
                 at = text.find(token, at + token.size());
@@ -547,8 +547,8 @@ namespace ClaFi::Syntax
             }
 
             const bool signedNumber = (value.front() == L'-' || value.front() == L'+')
-                && value.size() > 1 && isDigit(value[1]);
-            if (isDigit(value.front()) || signedNumber)
+                && value.size() > 1 && asciiDigit(value[1]);
+            if (asciiDigit(value.front()) || signedNumber)
             {
                 const std::size_t digits = signedNumber ? start + 1 : start;
                 if (endOfNumber(scan.line, digits) == end)
@@ -917,7 +917,7 @@ namespace ClaFi::Syntax
                 return false;
 
             const wchar_t value = body[at];
-            return value == L'"' || value == L'-' || isDigit(value) || value == L'{'
+            return value == L'"' || value == L'-' || asciiDigit(value) || value == L'{'
                 || value == L'[';
         }
     }

@@ -202,7 +202,7 @@ namespace ClaFi::PathArt
                     const IntRect area = visiblePixels(FloatRect::FromDimensions(start, size.toFloat()), reach);
                     if (!area.empty())
                     {
-                        const IntPoint at{ static_cast<int>(start.x), static_cast<int>(start.y) };
+                        const IntPoint at = start.toInt();
                         compositeShiftedBand(band.pixels, at, target, area, leftWeight, topWeight);
                     }
                 });
@@ -293,8 +293,7 @@ namespace ClaFi::PathArt
             end = scale.transformVector(m_closeupBounds.dimensions());
         }
         // A smooth layer keeps fewer pixels than the frame; the composite stretches them back.
-        end.x *= resolution;
-        end.y *= resolution;
+        end *= resolution;
         const Matrix3x2 placement = layerToCanvas * Matrix3x2::Scale(1 / scale.a, 1 / scale.d)
             * Matrix3x2::Translation(-offset.x, -offset.y)
             * Matrix3x2::Scale(1 / resolution, 1 / resolution);
@@ -303,12 +302,12 @@ namespace ClaFi::PathArt
             return true;
         }
         drawing = {};
-        constexpr float k_sizeLimit = static_cast<float>(std::numeric_limits<int>::max());
+        constexpr float k_sizeLimit = static_cast<float>(k_maxInt);
         if (!(end.x < k_sizeLimit && end.y < k_sizeLimit))
         {
             return false;
         }
-        const IntSize size = { static_cast<int>(std::ceil(end.x)), static_cast<int>(std::ceil(end.y)) };
+        const IntSize size = end.roundOut();
         drawing = backend.cacheDrawing(size, [&](std::unique_ptr<IBackend> target) {
             Canvas canvas{ std::move(target) };
             const SceneFrame recording = { canvas, frame.width, frame.height,

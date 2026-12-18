@@ -166,7 +166,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         class PathSink
         {
         public:
-            PathSink(PixelPath& path, bool throughLens);
+            explicit PathSink(PixelPath& path);
             void moveTo(FloatPoint);
             void lineTo(FloatPoint);
             void quadTo(FloatPoint control, FloatPoint end);
@@ -174,7 +174,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         private:
             void emit(FloatPoint);
             PixelPath& m_path;
-            bool m_throughLens;
             FloatPoint m_current{};
             FloatPoint m_subpathStart{};
         };
@@ -223,10 +222,9 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
     namespace
     {
-        PathSink::PathSink(PixelPath& path, const bool throughLens)
+        PathSink::PathSink(PixelPath& path)
             :
-            m_path{ path },
-            m_throughLens{ throughLens }
+            m_path{ path }
         {
         }
 
@@ -234,18 +232,11 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         {
             m_current = point;
             m_subpathStart = point;
-            m_path.moveTo(m_throughLens ? lensPoint(point) : point);
+            m_path.moveTo(lensPoint(point));
         }
 
         void PathSink::lineTo(const FloatPoint point)
         {
-            if (!m_throughLens)
-            {
-                m_path.lineTo(point);
-                m_current = point;
-                return;
-            }
-
             for (int step = 1; step <= k_lensSteps; ++step)
                 emit(FloatPoint::between(m_current, point, static_cast<float>(step) / k_lensSteps));
 
@@ -254,13 +245,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
         void PathSink::quadTo(const FloatPoint control, const FloatPoint end)
         {
-            if (!m_throughLens)
-            {
-                m_path.quadTo(control, end);
-                m_current = end;
-                return;
-            }
-
             const FloatPoint start = m_current;
             for (int step = 1; step <= k_lensSteps; ++step)
             {
@@ -286,15 +270,13 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
         FloatPoint lensPoint(const FloatPoint point)
         {
-            const float dx = point.x - k_glassCenter.x;
-            const float dy = point.y - k_glassCenter.y;
             const float distance = distanceBetweenPoints(point, k_glassCenter);
             if (distance < k_epsilon)
                 return point;
 
             const float reach = std::min(distance / k_lensRadius, 1.0f);
             const float factor = k_magnification - (k_magnification - 1.0f) * reach * reach;
-            return { k_glassCenter.x + dx * factor, k_glassCenter.y + dy * factor };
+            return k_glassCenter + (point - k_glassCenter) * factor;
         }
 
         std::array<FloatPoint, 4> cornersOf(const Leaf& leaf)
@@ -308,7 +290,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
             std::array<FloatPoint, 4> result{};
             for (std::size_t index = 0; index < base.size(); ++index)
-                result[index] = { base[index].x + leaf.offsets[index].x, base[index].y + leaf.offsets[index].y };
+                result[index] = base[index] + leaf.offsets[index];
 
             return result;
         }
@@ -395,23 +377,18 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
         std::array<FloatPoint, 4> tailQuad()
         {
-            const float dx = k_tailEnd.x - k_glassCenter.x;
-            const float dy = k_tailEnd.y - k_glassCenter.y;
+            const FloatPoint direction = k_tailEnd - k_glassCenter;
             const float length = distanceBetweenPoints(k_tailEnd, k_glassCenter);
-            const FloatPoint along{ dx / length, dy / length };
-            const FloatPoint across{ -along.y, along.x };
-            const float half = k_tailWidth * 0.5f;
+            const FloatPoint along = { direction.x / length, direction.y / length };
+            const FloatPoint across = FloatPoint{ -along.y, along.x } * (k_tailWidth * 0.5f);
             // The near end sits inside the ring, which is drawn over the joint.
-            const FloatPoint near{
-                k_glassCenter.x + along.x * (k_glassRadius - k_glassWidth * 0.5f),
-                k_glassCenter.y + along.y * (k_glassRadius - k_glassWidth * 0.5f)
-            };
+            const FloatPoint near = k_glassCenter + along * k_lensRadius;
 
             return {
-                FloatPoint{ near.x + across.x * half, near.y + across.y * half },
-                FloatPoint{ k_tailEnd.x + across.x * half, k_tailEnd.y + across.y * half },
-                FloatPoint{ k_tailEnd.x - across.x * half, k_tailEnd.y - across.y * half },
-                FloatPoint{ near.x - across.x * half, near.y - across.y * half }
+                near + across,
+                k_tailEnd + across,
+                k_tailEnd - across,
+                near - across
             };
         }
 
@@ -419,9 +396,16 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             const std::array<FloatPoint, 4>& leaf, const Band& band)
         {
             PixelPath path;
-            PathSink sink{ path, throughLens };
-            const std::array<float, 4> radii{ band.topRadius, band.topRadius, band.bottomRadius, band.bottomRadius };
-            traceRoundedPolygon(sink, quadOf(leaf, band), radii);
+            const std::array<float, 4> radii = {
+                band.topRadius, band.topRadius, band.bottomRadius, band.bottomRadius
+            };
+            if (throughLens)
+            {
+                PathSink sink{ path };
+                traceRoundedPolygon(sink, quadOf(leaf, band), radii);
+            }
+            else
+                path.addRoundedPolygon(quadOf(leaf, band), radii);
             canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
         }
 
@@ -429,8 +413,13 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             const Leaf& leaf, const PathDrawLayer& layer)
         {
             PixelPath path;
-            PathSink sink{ path, throughLens };
-            traceRoundedPolygon(sink, cornersOf(leaf), { &leaf.radius, 1 });
+            if (throughLens)
+            {
+                PathSink sink{ path };
+                traceRoundedPolygon(sink, cornersOf(leaf), { &leaf.radius, 1 });
+            }
+            else
+                path.addRoundedPolygon(cornersOf(leaf), leaf.radius);
             canvas.drawPath(path, { layer }, &transform);
         }
 

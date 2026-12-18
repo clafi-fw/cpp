@@ -183,7 +183,7 @@ namespace ClaFi::PlatformImplementation::Windows
     bool CompositionPresenter::present(const Graphics::Bitmap& source, const IntRect& sourceRect,
         IntPoint destination)
     {
-        const IntPoint shift{ destination.x - sourceRect.left, destination.y - sourceRect.top };
+        const IntPoint shift = destination - sourceRect.topLeft();
         IntRect target = sourceRect;
         target.offset(shift);
         return presentFrom(&source, { source.width(), source.height() }, target, shift);
@@ -193,7 +193,7 @@ namespace ClaFi::PlatformImplementation::Windows
     {
         if (!m_frameTexture)
             return false;
-        const IntPoint shift{ destination.x - sourceRect.left, destination.y - sourceRect.top };
+        const IntPoint shift = destination - sourceRect.topLeft();
         IntRect target = sourceRect;
         target.offset(shift);
         return presentFrom(nullptr, m_frameSize, target, shift);
@@ -417,7 +417,7 @@ namespace ClaFi::PlatformImplementation::Windows
             copyTarget.unionWith(m_stale);
         }
         IntRect copySource = copyTarget;
-        copySource.offset(-shift.x, -shift.y);
+        copySource.offset(-shift);
         copySource.intersectWith({ 0, 0, sourceSize.x, sourceSize.y });
         copyTarget = copySource;
         copyTarget.offset(shift);

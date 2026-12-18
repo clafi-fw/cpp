@@ -10,6 +10,6 @@ namespace ClaFi::Controls
         const FloatRect& barRect) const
     {
         const float radius = hostEvent.scaleF(designMetrics().radius);
-        return { .bounds = barRect, .radii = { radius, radius, radius, radius } };
+        return { .bounds = barRect, .radii = CornerRadii::Uniform(radius) };
     }
 }

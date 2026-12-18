@@ -99,7 +99,7 @@ namespace ClaFi::Syntax
             if (scan.peek() == L'$')
                 takeDigits(scan, scan.index + 2, isHexDigit, TokenKind::Escape);
             else
-                takeDigits(scan, scan.index + 1, isDigit, TokenKind::Escape);
+                takeDigits(scan, scan.index + 1, asciiDigit<wchar_t>, TokenKind::Escape);
         }
 
         // Whether the line opens with a word a declaration does.
@@ -1852,7 +1852,7 @@ namespace ClaFi::Syntax
             scan.index = scanPascalString(scan.line, scan.index, &scan);
             return true;
         }
-        if (current == L'#' && (isDigit(next) || next == L'$'))
+        if (current == L'#' && (asciiDigit(next) || next == L'$'))
         {
             takeCharCode(scan);
             return true;

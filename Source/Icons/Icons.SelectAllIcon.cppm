@@ -28,11 +28,11 @@ namespace ClaFi::Icons::SelectAllIcon
 
         void addDashedEdge(PixelPath& path, FloatPoint from, FloatPoint to)
         {
-            FloatPoint delta = { to.x - from.x, to.y - from.y };
+            const FloatPoint delta = to - from;
             for (const DashSpan& span : dashSpans)
             {
-                path.moveTo({ from.x + delta.x * span.from, from.y + delta.y * span.from });
-                path.lineTo({ from.x + delta.x * span.to, from.y + delta.y * span.to });
+                path.moveTo(from + delta * span.from);
+                path.lineTo(from + delta * span.to);
             }
         }
     }

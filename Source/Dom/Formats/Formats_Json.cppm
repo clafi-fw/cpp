@@ -28,6 +28,7 @@ export module ClaFi.Dom.Formats.Json;
 
 import ClaFi.Core.DomEngine_Document;
 import ClaFi.Core.DomEngine;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Dom::FileFormat
@@ -77,11 +78,6 @@ namespace ClaFi::Dom::FileFormat
 
     void Json::saveNode(std::wostream& stream, const DomNodeBase& node, std::size_t indent) const
     {
-        auto writeIndentLocal = [&]()
-            {
-                stream << std::wstring(indent, L' ');
-            };
-
         if (node.type() == DomNodeType::ScalarValue)
         {
             std::wstring raw = static_cast<const ScalarValueBase&>(node).getAsRaw();
@@ -103,7 +99,7 @@ namespace ClaFi::Dom::FileFormat
 
             for (std::size_t i = 0; i < keys.size(); ++i)
             {
-                writeIndentLocal();
+                writeIndent(stream, L' ', indent);
                 stream << L"  " << escapeString(keys[i]) << L": ";
                 saveNode(stream, *sec.child(keys[i]), indent + 2);
 
@@ -114,7 +110,7 @@ namespace ClaFi::Dom::FileFormat
                 stream << L"\n";
             }
 
-            writeIndentLocal();
+            writeIndent(stream, L' ', indent);
             stream << L"}";
         }
         else if (node.type() == DomNodeType::MultiTypeSequence)
@@ -125,7 +121,7 @@ namespace ClaFi::Dom::FileFormat
             const MultiTypeSequence::Items& items = list.items();
             for (std::size_t i = 0; i < items.size(); ++i)
             {
-                writeIndentLocal();
+                writeIndent(stream, L' ', indent);
                 stream << L"  { " << escapeString(items[i].name) << L": ";
                 saveNode(stream, *items[i].node, indent + 2);
                 stream << L" }";
@@ -135,7 +131,7 @@ namespace ClaFi::Dom::FileFormat
                 }
                 stream << L"\n";
             }
-            writeIndentLocal();
+            writeIndent(stream, L' ', indent);
             stream << L"]";
         }
         else if (node.type() == DomNodeType::Sequence)
@@ -145,7 +141,7 @@ namespace ClaFi::Dom::FileFormat
 
             for (std::size_t i = 0; i < seq.size(); ++i)
             {
-                writeIndentLocal();
+                writeIndent(stream, L' ', indent);
                 stream << L"  ";
                 saveNode(stream, *seq.child(i), indent + 2);
 
@@ -156,7 +152,7 @@ namespace ClaFi::Dom::FileFormat
                 stream << L"\n";
             }
 
-            writeIndentLocal();
+            writeIndent(stream, L' ', indent);
             stream << L"]";
         }
     }

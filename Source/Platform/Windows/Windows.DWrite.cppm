@@ -744,7 +744,8 @@ namespace ClaFi::PlatformImplementation::Windows
             : nullptr;
 
         auto drawLocalRangeBg = [&](const TextRange& range, Color color) {
-            if (range.length == 0 || range.start == static_cast<std::size_t>(-1)) return;
+            if (range.length == 0 || range.start == k_maxSize)
+                return;
 
             if (rt) {
                 ComPtr<ID2D1SolidColorBrush> brush;
@@ -905,8 +906,7 @@ namespace ClaFi::PlatformImplementation::Windows
         g_hitTestMetrics.resize(count);
         checkHr(m_layout->HitTestTextRange(start, length, 0.0f, 0.0f, g_hitTestMetrics.data(),
             count, &count));
-        LineExtent extent{ std::numeric_limits<float>::max(),
-            std::numeric_limits<float>::lowest() };
+        LineExtent extent{ k_maxFloat, -k_maxFloat };
         for (const DWRITE_HIT_TEST_METRICS& metrics : g_hitTestMetrics)
         {
             extent.left = std::min(extent.left, metrics.left);

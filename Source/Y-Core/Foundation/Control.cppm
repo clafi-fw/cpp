@@ -958,7 +958,10 @@ namespace ClaFi
         [[nodiscard]] float bottom() const { return m_topLeft.y + m_scaledSize.y; }
         [[nodiscard]] FloatPoint bottomRight() const { return m_topLeft + m_scaledSize; }
         //
-        [[nodiscard]] FloatRect boundsInParent() const { return { m_topLeft.x, m_topLeft.y, right(), bottom() }; }
+        [[nodiscard]] FloatRect boundsInParent() const
+        {
+            return FloatRect::FromDimensions(m_topLeft, m_scaledSize);
+        }
         // How far this control is drawn from where it was laid out. Zero unless its parent
         // answers overlayChildOffset with something - a grid whose header stays at the top of the
         // viewport does.

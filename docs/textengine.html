@@ -613,7 +613,9 @@ with each token's range in the source. To work a line at a time, use
 <code>Syntax::visitTokenLines(language, source, visit)</code>. Its callback receives the line,
 its starting offset and tokens with ranges relative to the line. The token buffer is reused.
 Both walks carry lexer state across lines. <code>Syntax::isListed(language, words, word)</code>
-looks up a word in a sorted table using the language's case rule.</p>
+looks up a word in a sorted table using the language's case rule. To test a single character
+for an ASCII digit, import <code>ClaFi.Core.System.Utils</code> and call
+<code>ClaFi::asciiDigit(character)</code>.</p>
 
 <p><code>Syntax::columnAt(line, index)</code> counts columns up to the index. A tab advances to
 the next stop. Pass <code>Syntax::TabWidth::Fixed</code> for a tab that always adds the same width.

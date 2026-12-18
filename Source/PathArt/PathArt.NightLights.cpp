@@ -5,6 +5,7 @@ module ClaFi.PathArt.NightLights;
 import ClaFi.PathArt.EarthMap;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -1451,7 +1452,7 @@ namespace ClaFi::PathArt
         {
             alignas(32) std::array<float, 8> lanes{};
             _mm256_store_ps(lanes.data(), _mm256_blendv_ps(
-                _mm256_set1_ps(std::numeric_limits<float>::max()), levels, dark));
+                _mm256_set1_ps(k_maxFloat), levels, dark));
             return std::max(0.0f, std::floor(*std::ranges::min_element(lanes)));
         }
 

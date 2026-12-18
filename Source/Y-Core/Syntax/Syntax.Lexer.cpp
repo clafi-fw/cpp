@@ -99,7 +99,7 @@ namespace ClaFi::Syntax
         [[nodiscard]] bool startsNumber(const Scan& scan)
         {
             const wchar_t current = scan.current();
-            return isDigit(current) || (current == L'.' && isDigit(scan.peek()));
+            return asciiDigit(current) || (current == L'.' && asciiDigit(scan.peek()));
         }
 
         void takeNumber(Scan& scan)
@@ -304,11 +304,6 @@ namespace ClaFi::Syntax
     bool isBlank(const wchar_t value)
     {
         return value == L' ' || value == L'\t';
-    }
-
-    bool isDigit(const wchar_t value)
-    {
-        return asciiDigit(value);
     }
 
     bool isNameStart(const wchar_t value, const Language& language)

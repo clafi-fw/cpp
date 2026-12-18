@@ -50,12 +50,8 @@ namespace ClaFi
         [[nodiscard]] std::array<FloatRect, 4> partsOutside(const FloatRect& rect,
             const FloatRect& hole)
         {
-            const FloatRect gap = {
-                std::clamp(hole.left, rect.left, rect.right),
-                std::clamp(hole.top, rect.top, rect.bottom),
-                std::clamp(hole.right, rect.left, rect.right),
-                std::clamp(hole.bottom, rect.top, rect.bottom)
-            };
+            FloatRect gap = hole;
+            gap.clipTo(rect);
             return { {
                 { rect.left, rect.top, rect.right, gap.top },
                 { rect.left, gap.bottom, rect.right, rect.bottom },
@@ -467,11 +463,7 @@ namespace ClaFi
                  controlParent;
                  controlParent = controlParent->m_parent)
             {
-                const FloatPoint origin = boundsOriginOfControl(controlParent);
-                outRect.left = std::max(outRect.left, origin.x);
-                outRect.top = std::max(outRect.top, origin.y);
-                outRect.right = std::min(outRect.right, origin.x + controlParent->scaledWidth());
-                outRect.bottom = std::min(outRect.bottom, origin.y + controlParent->scaledHeight());
+                outRect.intersectWith(controlParent->boundsInForm(*this));
             }
         }
         return outRect;
@@ -1658,8 +1650,7 @@ namespace ClaFi
     {
         // The overhang is taken off like the margins: the content is laid out on the screen.
         const IntSize taken = frame.margins.total() + frame.overhang.total();
-        const ScaledSize placed =
-            IntSize{ surface.x - taken.x, surface.y - taken.y }.toFloat();
+        const ScaledSize placed = (surface - taken).toFloat();
 
         // **A resize that moved nothing is not a resize.** A window's position is stated whether or
         // not it has changed - see Window::place - and the message stating it arrives here all
@@ -2304,14 +2295,10 @@ namespace ClaFi
             IntRect square;
         };
         const std::array<Corner, 4> corners{ {
-            { root.topLeft(), { 1.0f, 1.0f },
-                { bounds.left, bounds.top, bounds.left + side, bounds.top + side } },
-            { root.topRight(), { -1.0f, 1.0f },
-                { bounds.right - side, bounds.top, bounds.right, bounds.top + side } },
-            { root.bottomRight(), { -1.0f, -1.0f },
-                { bounds.right - side, bounds.bottom - side, bounds.right, bounds.bottom } },
-            { root.bottomLeft(), { 1.0f, -1.0f },
-                { bounds.left, bounds.bottom - side, bounds.left + side, bounds.bottom } }
+            { root.topLeft(), { 1.0f, 1.0f }, bounds.topLeftSquare(side) },
+            { root.topRight(), { -1.0f, 1.0f }, bounds.topRightSquare(side) },
+            { root.bottomRight(), { -1.0f, -1.0f }, bounds.bottomRightSquare(side) },
+            { root.bottomLeft(), { 1.0f, -1.0f }, bounds.bottomLeftSquare(side) }
         } };
 
         // A quarter circle as one cubic - the usual 0.5523 of the radius on each handle.
@@ -2413,8 +2400,7 @@ namespace ClaFi
         // so the cursor stays at the same point of the form
         const Scaler& scaler = event.sender();
         float k = scaler.factor() / scaler.prevFactor();
-        m_mouseDownPos.x *= k;
-        m_mouseDownPos.y *= k;
+        m_mouseDownPos *= k;
         stateFrame();
         invalidateAlign();
     }
@@ -2895,10 +2881,7 @@ namespace ClaFi
         if (!area.contains(pt))
             return pt;
         const float reach = scaler().scale(k_edgeReach);
-        return {
-            std::clamp(pt.x, area.left + reach, area.right - reach),
-            std::clamp(pt.y, area.top + reach, area.bottom - reach)
-        };
+        return area.inflated(-reach).closestPoint(pt);
     }
 
 }

@@ -348,7 +348,7 @@ namespace ClaFi::Controls
     void Slider::adjustThumbMetrics(AdjustMetricsEvent& event) const
     {
         event.metrics = event.styleMetrics(event.indices().button);
-        event.metrics.minSize = event.metrics.maxSize = { k_thumbSize, k_thumbSize };
+        event.metrics.setFixedSize(FixedSize{ k_thumbSize });
         event.metrics.radius = k_thumbSize / 2.0f;
     }
 
@@ -494,13 +494,13 @@ namespace ClaFi::Controls
             slot.bounds.right = slot.bounds.left + w;
             radius = slotRect.height() / 2.0f;
             // Paint first part of slot
-            slot.radii = { radius, 0.0f, 0.0f, radius };
+            slot.radii = CornerRadii::LeftSideRound(radius);
             event.canvas().fillPartialRoundedRectangle(slot, accentColor);
 
             // Paint second part of slot
             slot.bounds.left = slot.bounds.right;
             slot.bounds.right = slotRect.right;
-            slot.radii = { 0.0f, radius, radius, 0.0f };
+            slot.radii = CornerRadii::RightSideRound(radius);
             event.canvas().fillPartialRoundedRectangle(slot, grayColor);
             break;
         }
@@ -513,13 +513,13 @@ namespace ClaFi::Controls
             radius = slotRect.width() / 2.0f;
 
             // Paint top part of slot
-            slot.radii = { radius, radius, 0.0f, 0.0f };
+            slot.radii = CornerRadii::TopSideRound(radius);
             event.canvas().fillPartialRoundedRectangle(slot, grayColor);
 
             // Paint bottom part of slot
             slot.bounds.top = slot.bounds.bottom;
             slot.bounds.bottom = slotRect.bottom;
-            slot.radii = { 0.0f, 0.0f, radius, radius };
+            slot.radii = CornerRadii::BottomSideRound(radius);
             event.canvas().fillPartialRoundedRectangle(slot, accentColor);
             break;
         }

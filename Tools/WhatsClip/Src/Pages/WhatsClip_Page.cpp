@@ -233,8 +233,7 @@ namespace ClaFi::Tools::WhatsClip
 
     void RepresentationPage::setReadoutWidth(const float value)
     {
-        m_readout.setMinSize(MinSize{ value, 0.0f });
-        m_readout.setMaxSize(MaxSize{ value, k_maxFloat });
+        m_readout.setFixedWidth(value);
     }
 
     StackPanel& RepresentationPage::cornerBars()

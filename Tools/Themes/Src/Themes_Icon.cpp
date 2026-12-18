@@ -198,10 +198,7 @@ namespace Themes_App::AppIcon
             Corners result = {};
             for (std::size_t index = 0; index < base.size(); ++index)
             {
-                result[index] = {
-                    base[index].x + leaf.offsets[index].x,
-                    base[index].y + leaf.offsets[index].y
-                };
+                result[index] = base[index] + leaf.offsets[index];
             }
 
             return result;

@@ -368,7 +368,7 @@ namespace ClaFi
         const ParagraphLayoutState& paragraph, bool isFirstRow, bool isLastRow)
     {
         const TextRange& selection = editProps.selRange;
-        if (selection.start == static_cast<std::size_t>(-1) || selection.length == 0)
+        if (selection.start == k_maxSize || selection.length == 0)
             return false;
 
         if (editProps.caretOnLeft)
@@ -828,7 +828,7 @@ namespace ClaFi
         buffers.newlineBands.clear();
 
         // Which paragraph is being drawn, which is what an overlay is asked about.
-        std::size_t paragraphIndex = static_cast<std::size_t>(-1);
+        std::size_t paragraphIndex = k_maxSize;
         for (auto& paragraph : m_paragraphs)
         {
             ++paragraphIndex;
@@ -1178,7 +1178,7 @@ namespace ClaFi
         if (pt.y < p.bounds.top || pt.y >= p.bounds.bottom || p.textLength == 0)
             return std::nullopt;
 
-        const FloatPoint localPt = { pt.x - p.bounds.left, pt.y - p.bounds.top };
+        const FloatPoint localPt = pt - p.bounds.topLeft();
         const float offset = paragraphOffset(p);
         bool isTrailing = false;
         const std::size_t localPos = p.monoFont

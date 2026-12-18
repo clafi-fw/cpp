@@ -219,7 +219,7 @@ namespace ClaFi
     HitTest TooltipWindow::wnd_hitTest(const PointInForm point)
     {
         const bool linkHit = std::ranges::any_of(m_linkRects, [point](const FloatRect& rect) {
-            return rect.contains(point.x, point.y);
+            return rect.contains(point);
         });
         return linkHit ? HitTest::Client : HitTest::Transparent;
     }

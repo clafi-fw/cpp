@@ -228,7 +228,7 @@ namespace ClaFi::Controls
         event.stopPropagation();
 
         const PointInForm current = event.currentPos();
-        const FloatPoint delta = { current.x - m_dragPos.x, current.y - m_dragPos.y };
+        const FloatPoint delta = current - m_dragPos;
         m_dragPos = current;
         if (delta.x != 0.0f || delta.y != 0.0f)
             placeAt(originNow() + delta);
@@ -282,7 +282,7 @@ namespace ClaFi::Controls
         const AxisPlacement y = placeAlong(origin.y, size.y, window.height(), margin);
         m_pictureAt = { x.pictureAt, y.pictureAt };
         m_originFraction = { x.origin - std::floor(x.origin), y.origin - std::floor(y.origin) };
-        m_window = { window.width(), window.height() };
+        m_window = window.dimensions();
         const FloatSize content = { x.extent, y.extent };
         const FloatPoint scroll = { x.scroll, y.scroll };
         if (content == m_content && !m_scrollWanted)
@@ -342,9 +342,7 @@ namespace ClaFi::Controls
 
     FloatPoint PictureView::scrolledBy() const
     {
-        const FloatRect window = windowInForm();
-        const FloatRect bounds = boundsInForm();
-        return { window.left - bounds.left, window.top - bounds.top };
+        return windowInForm().topLeft() - boundsInForm().topLeft();
     }
 
     FloatPoint PictureView::originNow() const
@@ -514,19 +512,10 @@ namespace ClaFi::Controls
         // The whole of the picture on screen, not the part this paint is asked for: a paint of
         // a corner must not shrink the cache to that corner.
         FloatRect onScreen = FloatRect::intersection(visibleRectInForm(), pictureRect);
-        if (onScreen.empty())
-            onScreen = visible;
-        else
-            onScreen.unionWith(visible);
+        onScreen.unionWith(visible);
         IntRect region = onScreen.roundedOut();
-        region.offset(-at.x, -at.y);
-        const FloatSize size = pictureSize();
-        const IntRect extent = {
-            0,
-            0,
-            static_cast<int>(std::ceil(size.x)),
-            static_cast<int>(std::ceil(size.y)),
-        };
+        region.offset(-at);
+        const IntRect extent = IntRect::FromDimensions({}, pictureSize().roundOut());
         if (!region.intersectWith(extent))
             return {};
 

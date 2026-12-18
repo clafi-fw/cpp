@@ -65,14 +65,14 @@ namespace ClaFi::Icons::SideBar
         );
 
         parts.bounds.right = midPoint;
-        parts.radii = { radius, 0.0f, 0.0f, radius };
+        parts.radii = CornerRadii::LeftSideRound(radius);
         parts.sides = { true, false, true, true };
         event.canvas().drawPartialRoundedRectangle(parts, event.textRgb(InkGrade::Muted), strokeWidth);
 
         parts.bounds.left = midPoint;
         parts.bounds.right = iconRect.right;
-        parts.radii = { 0.0f, radius, radius, 0.0f };
-        parts.sides = { true, true, true, true };
+        parts.radii = CornerRadii::RightSideRound(radius);
+        parts.sides = RectSides::All();
         event.canvas().drawPartialRoundedRectangle(parts, event.accentRgb(InkGrade::Strongest), strokeWidth);
 
         drawPreviewBadge(event);

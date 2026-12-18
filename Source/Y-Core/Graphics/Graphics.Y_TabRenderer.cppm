@@ -156,23 +156,19 @@ namespace ClaFi::Graphics
         {
             case TabsOrientation::HorizontalTop:
                 peakSide = RectSide::Top;
-                peakOuterShape.radii.topLeft = outerRadius;
-                peakOuterShape.radii.topRight = outerRadius;
+                peakOuterShape.radii = CornerRadii::TopSideRound(outerRadius);
                 break;
             case TabsOrientation::HorizontalBottom:
                 peakSide = RectSide::Bottom;
-                peakOuterShape.radii.bottomRight = outerRadius;
-                peakOuterShape.radii.bottomLeft = outerRadius;
+                peakOuterShape.radii = CornerRadii::BottomSideRound(outerRadius);
                 break;
             case TabsOrientation::VerticalLeft:
                 peakSide = RectSide::Left;
-                peakOuterShape.radii.topLeft = outerRadius;
-                peakOuterShape.radii.bottomLeft = outerRadius;
+                peakOuterShape.radii = CornerRadii::LeftSideRound(outerRadius);
                 break;
             case TabsOrientation::VerticalRight:
                 peakSide = RectSide::Right;
-                peakOuterShape.radii.topRight = outerRadius;
-                peakOuterShape.radii.bottomRight = outerRadius;
+                peakOuterShape.radii = CornerRadii::RightSideRound(outerRadius);
                 break;
         }
 

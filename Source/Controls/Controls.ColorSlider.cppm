@@ -210,7 +210,7 @@ namespace ClaFi::Controls
         // Left slot cap
         RoundedRectangleParts halfSphere{
             .bounds = slotRect,
-            .radii = { radius, 0.0f, 0.0f, radius },
+            .radii = CornerRadii::LeftSideRound(radius),
             .sides = RectSides::All()
         };
         halfSphere.bounds.right = slotRect.left + radius;
@@ -218,7 +218,7 @@ namespace ClaFi::Controls
         // Right slot cap
         halfSphere.bounds.right = slotRect.right;
         halfSphere.bounds.left = slotRect.right - radius;
-        halfSphere.radii = { 0.0f, radius, radius, 0.0f };
+        halfSphere.radii = CornerRadii::RightSideRound(radius);
         event.canvas().fillPartialRoundedRectangle(
             halfSphere,
             *bitmap.pixel(bitmap.width() - 1, 0)

@@ -5,6 +5,7 @@ import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
 
 import ClaFi.Core.TextEngine.Searcher;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -82,7 +83,7 @@ namespace SeeDocs_App
         [[nodiscard]] const NamedEntries& entries() const { return m_entries; }
         // The names holding the query, best first, as many as the limit takes. See README
         [[nodiscard]] NameHits find(std::wstring_view query,
-            std::size_t limit = std::numeric_limits<std::size_t>::max()) const;
+            std::size_t limit = ClaFi::k_maxSize) const;
         // The declaration the section's heading names, else the first whose See reaches it.
         [[nodiscard]] const NamedEntry* ownerOf(std::wstring_view note, const NoteSection&) const;
     private:

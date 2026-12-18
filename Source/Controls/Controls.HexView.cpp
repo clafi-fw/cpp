@@ -399,8 +399,7 @@ namespace ClaFi::Controls
 
     FloatPoint HexView::pointInControl(const PointInForm point) const
     {
-        const FloatRect bounds = boundsInForm();
-        return { point.x - bounds.left, point.y - bounds.top };
+        return point - boundsInForm().topLeft();
     }
 
     std::optional<HexView::Hit> HexView::hitAt(const FloatPoint point) const

@@ -1231,7 +1231,7 @@ namespace ClaFi::PlatformImplementation::Windows
     {
         const IntPoint workspace = workspaceOffset(handle(), value);
         IntRect normal = value;
-        normal.offset(-workspace.x, -workspace.y);
+        normal.offset(-workspace);
 
         ::WINDOWPLACEMENT pl;
         pl.length = sizeof ::WINDOWPLACEMENT;

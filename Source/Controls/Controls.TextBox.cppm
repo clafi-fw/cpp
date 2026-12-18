@@ -865,16 +865,11 @@ namespace ClaFi::Controls
     bool TextBox::mousePosInSelection() const
     {
         // A keyboard-raised menu has no point to test, and an empty selection contains nothing.
-        if (!Input::mouse().active() || !m_editProps.selRange.length)
+        if (!Input::mouse().active())
             return false;
-
-        const std::wstring& plainText = text().plainText();
-        std::size_t start = m_editProps.selRange.start;
-        if (start >= plainText.size())
+        const TextRange range = selection();
+        if (!range.length)
             return false;
-        // selRange.length holds k_maxSize while the whole text is selected, so the end is the
-        // shorter of the range and the text - adding the two would wrap.
-        std::size_t end = start + std::min(m_editProps.selRange.length, plainText.size() - start);
 
         const FormContext& formContext = this->formContext();
         FloatRect textBounds = this->textBounds(formContext, boundsInForm());
@@ -882,8 +877,8 @@ namespace ClaFi::Controls
         // The character under the pointer, not the insertion point the hit names: a click on the
         // trailing half of the last selected character answers the position after it, which the
         // range does not contain, and that half of the glyph is highlighted like the rest.
-        std::size_t charPos = hit.trailing ? hit.pos - 1 : hit.pos;
-        return charPos >= start && charPos < end;
+        const std::size_t charPos = hit.trailing ? hit.pos - 1 : hit.pos;
+        return charPos >= range.start && charPos < range.end();
     }
 
     void TextBox::applySelection(const EditSelection& selection)

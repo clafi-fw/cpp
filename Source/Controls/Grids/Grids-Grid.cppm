@@ -168,8 +168,7 @@ namespace ClaFi::Controls::Grids
     {
         ScaledSize result = GridBase::calculateContent(event);
         float border = m_descriptor.scaledCellMetrics().border;
-        result.x += border;
-        result.y += border;
+        result += border;
         // The border stands outside the cells, so a floor the rows state carries it too. A floor
         // of zero carries nothing: a grid nothing inside holds up gives way whole.
         if (event.composedMinSize.x > 0.0f)

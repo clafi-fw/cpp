@@ -53,18 +53,6 @@ namespace ClaFiApps
         }
     }
 
-    // BaseLinkContextPopupEvent
-
-    BaseLinkContextPopupEvent::BaseLinkContextPopupEvent(Control& owner,
-        const std::wstring_view linkTarget, ContextPopupEvent& request)
-        :
-        ::ClaFi::Event{},
-        crumb{ owner },
-        target{ linkTarget },
-        popup{ request }
-    {
-    }
-
     // BaseCrumb
 
     BaseCrumb::BaseCrumb(const CreateParams& params, const BaseNode& node)
@@ -498,10 +486,10 @@ namespace ClaFiApps
                 m_parentCrumbs.emplace(&newCrumb, parentCrumb);
 
             newCrumb.onContextPopup([this, &newCrumb](ContextPopupEvent& event) {
-                const std::optional<std::wstring_view> target = newCrumb.node().text.firstLink();
-                if (target)
+                if (const std::optional<LinkSpan> link = newCrumb.node().text.firstLinkSpan())
                 {
-                    BaseLinkContextPopupEvent linkEvent{ newCrumb, *target, event };
+                    LinkContextPopupEvent linkEvent{ newCrumb, std::wstring{ link->value },
+                        link->range, event };
                     emitEvent(linkEvent);
                 }
             });

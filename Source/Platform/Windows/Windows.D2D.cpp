@@ -478,7 +478,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return {};
         }
         // Include the antialiasing fringe around the ink, within the requested pixel dimensions.
-        const FloatRect extent = { 0, 0, static_cast<float>(size.x), static_cast<float>(size.y) };
+        const FloatRect extent = FloatRect::FromDimensions({}, size.toFloat());
         const FloatRect content = { ink.left, ink.top, ink.right, ink.bottom };
         const FloatRect clipped = FloatRect::intersection(content.inflated(1), extent);
         if (content.empty() || clipped.empty())
@@ -1619,7 +1619,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
                 case PathCommandType::MoveBy:
                 {
-                    FloatPoint absolute = { currentPoint.x + cmd.p1.x, currentPoint.y + cmd.p1.y };
+                    FloatPoint absolute = currentPoint + cmd.p1;
                     beginFigure(absolute);
                     break;
                 }
@@ -1635,7 +1635,7 @@ namespace ClaFi::PlatformImplementation::Windows
                 case PathCommandType::LineBy:
                     if (joinFigure())
                     {
-                        FloatPoint absolute = { currentPoint.x + cmd.p1.x, currentPoint.y + cmd.p1.y };
+                        FloatPoint absolute = currentPoint + cmd.p1;
                         sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(absolute));
                         currentPoint = absolute;
                     }
@@ -1692,8 +1692,8 @@ namespace ClaFi::PlatformImplementation::Windows
                 case PathCommandType::QuadBy:
                     if (joinFigure())
                     {
-                        FloatPoint control = { currentPoint.x + cmd.p1.x, currentPoint.y + cmd.p1.y };
-                        FloatPoint end = { currentPoint.x + cmd.p2.x, currentPoint.y + cmd.p2.y };
+                        FloatPoint control = currentPoint + cmd.p1;
+                        FloatPoint end = currentPoint + cmd.p2;
                         D2D1_QUADRATIC_BEZIER_SEGMENT quad = {
                             reinterpret_cast<const D2D1_POINT_2F&>(control),
                             reinterpret_cast<const D2D1_POINT_2F&>(end)
@@ -1719,9 +1719,9 @@ namespace ClaFi::PlatformImplementation::Windows
                 case PathCommandType::CubicBy:
                     if (joinFigure())
                     {
-                        FloatPoint firstControl = { currentPoint.x + cmd.p1.x, currentPoint.y + cmd.p1.y };
-                        FloatPoint secondControl = { currentPoint.x + cmd.p2.x, currentPoint.y + cmd.p2.y };
-                        FloatPoint end = { currentPoint.x + cmd.p3.x, currentPoint.y + cmd.p3.y };
+                        FloatPoint firstControl = currentPoint + cmd.p1;
+                        FloatPoint secondControl = currentPoint + cmd.p2;
+                        FloatPoint end = currentPoint + cmd.p3;
                         D2D1_BEZIER_SEGMENT cubic = {
                             reinterpret_cast<const D2D1_POINT_2F&>(firstControl),
                             reinterpret_cast<const D2D1_POINT_2F&>(secondControl),
@@ -1743,7 +1743,7 @@ namespace ClaFi::PlatformImplementation::Windows
                 case PathCommandType::ArcBy:
                     if (joinFigure())
                     {
-                        FloatPoint end = { currentPoint.x + cmd.p1.x, currentPoint.y + cmd.p1.y };
+                        FloatPoint end = currentPoint + cmd.p1;
                         addArc(end, cmd);
                         currentPoint = end;
                     }

@@ -760,7 +760,7 @@ namespace ClaFi::PathArt
             const float across = std::cos(latitude * k_degree);
             const std::size_t count = points.size() / 2;
             const std::size_t segments = closed ? count : count - 1;
-            float nearest = std::numeric_limits<float>::max();
+            float nearest = k_maxFloat;
             for (std::size_t i = 0; i != segments; ++i)
             {
                 const std::size_t next = (i + 1) % count;

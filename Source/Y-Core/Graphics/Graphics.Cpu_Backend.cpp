@@ -31,12 +31,7 @@ namespace ClaFi::Graphics::Cpu
 
     FloatRect CpuBackend::bounds() const
     {
-        return {
-            0.0f,
-            0.0f,
-            static_cast<float>(m_size.x),
-            static_cast<float>(m_size.y),
-        };
+        return FloatRect::FromDimensions({}, m_size.toFloat());
     }
 
     void CpuBackend::resize(IntSize size)
@@ -639,21 +634,19 @@ namespace ClaFi::Graphics::Cpu
 
         const RasterBuffers& buffers = g_rasterBuffers;
         const IntRect clip = buffers.clipBox.roundedOut();
+        if (!area.intersectWith(clip))
+            return;
         const float amount = std::clamp(opacity, 0.0f, 1.0f);
 
         for (int y = area.top; y < area.bottom; ++y)
         {
             Color* destRow = m_activeView.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
             const Color* srcRow = source.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
-            const bool inClipRows = y >= clip.top && y < clip.bottom;
-            const float* clipRow = inClipRows
-                ? buffers.activeClipMaskPtr + static_cast<std::ptrdiff_t>(y - clip.top) * buffers.m_clipStride
-                : nullptr;
+            const float* clipRow = buffers.activeClipMaskPtr
+                + static_cast<std::ptrdiff_t>(y - clip.top) * buffers.m_clipStride;
             for (int x = area.left; x < area.right; ++x)
             {
-                const bool inClip = clipRow && x >= clip.left && x < clip.right;
-                const float coverage = inClip ? clipRow[x - clip.left] : 0.0f;
-                const int mix = static_cast<int>(amount * coverage * 256.0f);
+                const int mix = static_cast<int>(amount * clipRow[x - clip.left] * 256.0f);
                 destRow[x - area.left].blend0256(srcRow[x - area.left], mix);
             }
         }
@@ -663,25 +656,25 @@ namespace ClaFi::Graphics::Cpu
         float opacity) const
     {
         IntRect area = source.clippedBounds().roundedOut();
-        area.offset(offset.x, offset.y);
+        area.offset(offset);
         if (!area.intersectWith(m_activeView.clippedBounds().roundedOut()))
             return;
 
         const RasterBuffers& buffers = g_rasterBuffers;
         const IntRect clip = buffers.clipBox.roundedOut();
+        if (!area.intersectWith(clip))
+            return;
         const float amount = std::clamp(opacity, 0.0f, 1.0f);
 
         for (int y = area.top; y < area.bottom; ++y)
         {
-            if (y < clip.top || y >= clip.bottom)
-                continue;
             Color* destRow = m_activeView.scanLineAbs(static_cast<float>(area.left),
                 static_cast<float>(y));
             const Color* srcRow = source.scanLineAbs(static_cast<float>(area.left - offset.x),
                 static_cast<float>(y - offset.y));
             const float* clipRow = buffers.activeClipMaskPtr
                 + static_cast<std::ptrdiff_t>(y - clip.top) * buffers.m_clipStride;
-            for (int x = std::max(area.left, clip.left); x < std::min(area.right, clip.right); ++x)
+            for (int x = area.left; x < area.right; ++x)
             {
                 const std::uint32_t scale = static_cast<std::uint32_t>(
                     amount * clipRow[x - clip.left] * 256.0f);

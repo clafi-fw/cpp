@@ -965,10 +965,7 @@ namespace ClaFi::Controls::Grids
 
     Column* RowBase::columnAt(ScaledPosition mousePosition, ScaledPosition topLeft) const
     {
-        const FloatPoint point = {
-            mousePosition.x - topLeft.x,
-            mousePosition.y - topLeft.y,
-        };
+        const FloatPoint point = mousePosition - topLeft;
         Column* result = nullptr;
         traverseCells([&](const RowCell& cell){
             if (!result && !cell.blank && cell.rect.contains(point))
@@ -1059,7 +1056,7 @@ namespace ClaFi::Controls::Grids
         if (hasColContent)
             visitor({
                 .column{ column },
-                .rect{ position.x, position.y, position.x + column.calculatedWidth(), position.y + h },
+                .rect = FloatRect::FromDimensions(position, { column.calculatedWidth(), h }),
                 .sectionIndex = sectionIndex,
                 .isFirstColumn = isFirstColumn,
                 .blank = cellFlags[flagsIndex].blank,

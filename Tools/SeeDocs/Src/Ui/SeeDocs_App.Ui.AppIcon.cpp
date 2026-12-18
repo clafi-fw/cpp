@@ -334,18 +334,14 @@ namespace SeeDocs_App::Ui::AppIcon
 
         FloatPoint lensPoint(const FloatPoint point)
         {
-            const float dx = point.x - k_glassCenter.x;
-            const float dy = point.y - k_glassCenter.y;
-            const float distance = std::hypot(dx, dy);
+            const FloatPoint offset = point - k_glassCenter;
+            const float distance = std::hypot(offset.x, offset.y);
             if (distance < k_epsilon)
                 return point;
 
             const float reach = std::min(distance / k_lensRadius, 1.0f);
             const float factor = k_magnification - (k_magnification - 1.0f) * reach * reach;
-            return {
-                k_glassCenter.x + dx * factor,
-                k_glassCenter.y + dy * factor
-            };
+            return k_glassCenter + offset * factor;
         }
 
         Corners cornersOf(const Leaf& leaf)
@@ -360,10 +356,7 @@ namespace SeeDocs_App::Ui::AppIcon
             Corners result = {};
             for (std::size_t index = 0; index < base.size(); ++index)
             {
-                result[index] = {
-                    base[index].x + leaf.offsets[index].x,
-                    base[index].y + leaf.offsets[index].y
-                };
+                result[index] = base[index] + leaf.offsets[index];
             }
 
             return result;
@@ -386,23 +379,18 @@ namespace SeeDocs_App::Ui::AppIcon
 
         Corners tailQuad()
         {
-            const float dx = k_tailEnd.x - k_glassCenter.x;
-            const float dy = k_tailEnd.y - k_glassCenter.y;
-            const float length = std::hypot(dx, dy);
-            const FloatPoint along = { dx / length, dy / length };
-            const FloatPoint across = { -along.y, along.x };
-            const float half = k_tailWidth * 0.5f;
+            const FloatPoint direction = k_tailEnd - k_glassCenter;
+            const float length = std::hypot(direction.x, direction.y);
+            const FloatPoint along = { direction.x / length, direction.y / length };
+            const FloatPoint across = FloatPoint{ -along.y, along.x } * (k_tailWidth * 0.5f);
             // The near end sits inside the ring, which is drawn over the joint.
-            const FloatPoint near = {
-                k_glassCenter.x + along.x * k_lensRadius,
-                k_glassCenter.y + along.y * k_lensRadius
-            };
+            const FloatPoint near = k_glassCenter + along * k_lensRadius;
 
             return {
-                FloatPoint{ near.x + across.x * half, near.y + across.y * half },
-                FloatPoint{ k_tailEnd.x + across.x * half, k_tailEnd.y + across.y * half },
-                FloatPoint{ k_tailEnd.x - across.x * half, k_tailEnd.y - across.y * half },
-                FloatPoint{ near.x - across.x * half, near.y - across.y * half }
+                near + across,
+                k_tailEnd + across,
+                k_tailEnd - across,
+                near - across
             };
         }
 

@@ -176,19 +176,13 @@ namespace ClaFi::Icons::Magnifier
                 -k_tailDirection.y * width * 0.5f,
                 k_tailDirection.x * width * 0.5f
             };
-            const FloatPoint from = {
-                center.x + k_tailDirection.x * radius * k_tailFrom,
-                center.y + k_tailDirection.y * radius * k_tailFrom
-            };
-            const FloatPoint to = {
-                center.x + k_tailDirection.x * radius * k_tailTo,
-                center.y + k_tailDirection.y * radius * k_tailTo
-            };
+            const FloatPoint from = center + k_tailDirection * radius * k_tailFrom;
+            const FloatPoint to = center + k_tailDirection * radius * k_tailTo;
             const std::array<FloatPoint, 4> corners = {
-                FloatPoint{ from.x + across.x, from.y + across.y },
-                FloatPoint{ to.x + across.x, to.y + across.y },
-                FloatPoint{ to.x - across.x, to.y - across.y },
-                FloatPoint{ from.x - across.x, from.y - across.y }
+                from + across,
+                to + across,
+                to - across,
+                from - across
             };
 
             PixelPath outline;

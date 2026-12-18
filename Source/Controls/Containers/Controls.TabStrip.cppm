@@ -429,9 +429,7 @@ namespace ClaFi::Controls
         PaintEvent* stripEvent = event.parentEvent();
         FloatRect contentRect = stripEvent->controlBounds();
         contentRect.inflate(-stripEvent->padding());
-        FloatPoint pt = stripEvent->topLeft();
-        pt.x += stripEvent->padding().x;
-        pt.y += stripEvent->padding().y;
+        const FloatPoint pt = stripEvent->topLeft() + stripEvent->padding();
         // Where the tab is drawn, in the strip's content space: a held tab stands away from where
         // it was laid out - see Control::floatOffset.
         FloatRect tabRect = event.controlBounds();
@@ -554,16 +552,16 @@ namespace ClaFi::Controls
         switch (m_profile.orientation)
         {
             case TabsOrientation::HorizontalTop:
-                result.radii = { radius, radius, 0.0f, 0.0f };
+                result.radii = CornerRadii::TopSideRound(radius);
                 break;
             case TabsOrientation::HorizontalBottom:
-                result.radii = { 0.0f, 0.0f, radius, radius };
+                result.radii = CornerRadii::BottomSideRound(radius);
                 break;
             case TabsOrientation::VerticalLeft:
-                result.radii = { radius, 0.0f, 0.0f, radius };
+                result.radii = CornerRadii::LeftSideRound(radius);
                 break;
             case TabsOrientation::VerticalRight:
-                result.radii = { 0.0f, radius, radius, 0.0f };
+                result.radii = CornerRadii::RightSideRound(radius);
                 break;
         }
         return result;
@@ -706,15 +704,13 @@ namespace ClaFi::Controls
             break;
         default: noReach();
         }
-        position.x += roomBefore.x;
-        position.y += roomBefore.y;
+        position += roomBefore;
         contentDimensions.x = std::max(contentDimensions.x - roomBefore.x - roomAfter.x, 0.0f);
         contentDimensions.y = std::max(contentDimensions.y - roomBefore.y - roomAfter.y, 0.0f);
         TabStripBaseClass::alignContent(event, position, contentDimensions);
         // The content answers where it ends, counted from the origin, so the room before the tabs
         // is in that answer already and only the room after them is added.
-        contentDimensions.x += roomAfter.x;
-        contentDimensions.y += roomAfter.y;
+        contentDimensions += roomAfter;
     }
 
     void TabStripBase::adjustChildBox(const AlignEvent& event, const Control& child,

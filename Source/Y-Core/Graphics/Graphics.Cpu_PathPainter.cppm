@@ -154,7 +154,7 @@ namespace ClaFi::Graphics::Cpu
                 subpathStart = cmd.p1;
                 break;
             case PathCommandType::MoveBy: {
-                FloatPoint absPt = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
+                FloatPoint absPt = cp + cmd.p1;
                 moveTo(absPt);
                 cp = absPt;
                 subpathStart = absPt;
@@ -165,7 +165,7 @@ namespace ClaFi::Graphics::Cpu
                 cp = cmd.p1;
                 break;
             case PathCommandType::LineBy: {
-                FloatPoint absPt = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
+                FloatPoint absPt = cp + cmd.p1;
                 lineTo(absPt);
                 cp = absPt;
                 break;
@@ -199,8 +199,8 @@ namespace ClaFi::Graphics::Cpu
                 cp = cmd.p2;
                 break;
             case PathCommandType::QuadBy: {
-                FloatPoint ctrl = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
-                FloatPoint end = { cp.x + cmd.p2.x, cp.y + cmd.p2.y };
+                FloatPoint ctrl = cp + cmd.p1;
+                FloatPoint end = cp + cmd.p2;
                 quadTo(ctrl, end, quality, scaleHint);
                 cp = end;
                 break;
@@ -210,9 +210,9 @@ namespace ClaFi::Graphics::Cpu
                 cp = cmd.p3;
                 break;
             case PathCommandType::CubicBy: {
-                FloatPoint ctrl1 = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
-                FloatPoint ctrl2 = { cp.x + cmd.p2.x, cp.y + cmd.p2.y };
-                FloatPoint end = { cp.x + cmd.p3.x, cp.y + cmd.p3.y };
+                FloatPoint ctrl1 = cp + cmd.p1;
+                FloatPoint ctrl2 = cp + cmd.p2;
+                FloatPoint end = cp + cmd.p3;
                 cubicTo(ctrl1, ctrl2, end, quality, scaleHint);
                 cp = end;
                 break;
@@ -223,7 +223,7 @@ namespace ClaFi::Graphics::Cpu
                 break;
             case PathCommandType::ArcBy:
             {
-                const FloatPoint end = { cp.x + cmd.p1.x, cp.y + cmd.p1.y };
+                const FloatPoint end = cp + cmd.p1;
                 addArc(cp, end, cmd, quality, scaleHint);
                 cp = end;
                 break;
@@ -268,9 +268,9 @@ namespace ClaFi::Graphics::Cpu
                 continue;
             }
 
-            FloatPoint p01 = { (node.start.x + node.ctrl.x) * 0.5f, (node.start.y + node.ctrl.y) * 0.5f };
-            FloatPoint p12 = { (node.ctrl.x + node.end.x) * 0.5f, (node.ctrl.y + node.end.y) * 0.5f };
-            FloatPoint p012 = { (p01.x + p12.x) * 0.5f, (p01.y + p12.y) * 0.5f };
+            const FloatPoint p01 = (node.start + node.ctrl) * 0.5f;
+            const FloatPoint p12 = (node.ctrl + node.end) * 0.5f;
+            const FloatPoint p012 = (p01 + p12) * 0.5f;
 
             // Push the right sub-curve first, then the left sub-curve.
             // This guarantees LIFO processing order, keeping the path segments generated
@@ -345,14 +345,14 @@ namespace ClaFi::Graphics::Cpu
                 continue;
             }
 
-            FloatPoint p01 = { (node.p0.x + node.p1.x) * 0.5f, (node.p0.y + node.p1.y) * 0.5f };
-            FloatPoint p12 = { (node.p1.x + node.p2.x) * 0.5f, (node.p1.y + node.p2.y) * 0.5f };
-            FloatPoint p23 = { (node.p2.x + node.p3.x) * 0.5f, (node.p2.y + node.p3.y) * 0.5f };
+            const FloatPoint p01 = (node.p0 + node.p1) * 0.5f;
+            const FloatPoint p12 = (node.p1 + node.p2) * 0.5f;
+            const FloatPoint p23 = (node.p2 + node.p3) * 0.5f;
 
-            FloatPoint p012 = { (p01.x + p12.x) * 0.5f, (p01.y + p12.y) * 0.5f };
-            FloatPoint p123 = { (p12.x + p23.x) * 0.5f, (p12.y + p23.y) * 0.5f };
+            const FloatPoint p012 = (p01 + p12) * 0.5f;
+            const FloatPoint p123 = (p12 + p23) * 0.5f;
 
-            FloatPoint p0123 = { (p012.x + p123.x) * 0.5f, (p012.y + p123.y) * 0.5f };
+            const FloatPoint p0123 = (p012 + p123) * 0.5f;
 
             // Push right then left (LIFO sequence)
             stack[stackPtr++] = { p0123, p123, p23, node.p3, node.depth + 1 };

@@ -815,10 +815,7 @@ namespace ClaFi::Graphics::Cpu
                 const FloatPoint endPoint = brushTransform
                     ? brushTransform->transform(brushArg.endPoint)
                     : brushArg.endPoint;
-                const FloatPoint axis = {
-                    endPoint.x - startPoint.x,
-                    endPoint.y - startPoint.y,
-                };
+                const FloatPoint axis = endPoint - startPoint;
                 if (axis.x != 0.0f)
                 {
                     return fillGradientBands(target, bounds, rule, startPoint, endPoint, brushArg.stops);
@@ -906,9 +903,10 @@ namespace ClaFi::Graphics::Cpu
 
         if (useClip && activeClipMaskPtr)
         {
-            clipYOffset = -static_cast<int>(std::floor(clipBox.top));
-            clipMaxHeight = static_cast<int>(std::ceil(clipBox.bottom)) - static_cast<int>(std::floor(clipBox.top));
-            clipLeft = static_cast<int>(std::floor(clipBox.left));
+            const IntRect pixels = clipBox.roundedOut();
+            clipYOffset = -pixels.top;
+            clipMaxHeight = pixels.height();
+            clipLeft = pixels.left;
             clipBaseRow = activeClipMaskPtr;
         }
 
@@ -1043,9 +1041,10 @@ namespace ClaFi::Graphics::Cpu
 
         if (useClip && buffers.activeClipMaskPtr)
         {
-            clipYOffset = -static_cast<int>(std::floor(clipBounds.top));
-            clipMaxHeight = static_cast<int>(std::ceil(clipBounds.bottom)) - static_cast<int>(std::floor(clipBounds.top));
-            clipLeft = static_cast<int>(std::floor(clipBounds.left));
+            const IntRect pixels = clipBounds.roundedOut();
+            clipYOffset = -pixels.top;
+            clipMaxHeight = pixels.height();
+            clipLeft = pixels.left;
             clipBaseRow = buffers.activeClipMaskPtr;
         }
 
@@ -1184,9 +1183,10 @@ namespace ClaFi::Graphics::Cpu
 
         if (useClip && buffers.activeClipMaskPtr)
         {
-            clipYOffset = -static_cast<int>(std::floor(clipBounds.top));
-            clipMaxHeight = static_cast<int>(std::ceil(clipBounds.bottom)) - static_cast<int>(std::floor(clipBounds.top));
-            clipLeft = static_cast<int>(std::floor(clipBounds.left));
+            const IntRect pixels = clipBounds.roundedOut();
+            clipYOffset = -pixels.top;
+            clipMaxHeight = pixels.height();
+            clipLeft = pixels.left;
             clipBaseRow = buffers.activeClipMaskPtr;
         }
 
@@ -1297,10 +1297,7 @@ namespace ClaFi::Graphics::Cpu
         FloatPoint endPoint, std::span<const GradientStop> stops,
         const float* maskBase, int maskStride)
     {
-        FloatPoint axis = {
-            endPoint.x - startPoint.x,
-            endPoint.y - startPoint.y,
-        };
+        const FloatPoint axis = endPoint - startPoint;
         float lenSq = axis.x * axis.x + axis.y * axis.y;
         float invLenSq = (lenSq > 1e-6f) ? (1.0f / lenSq) : 0.0f;
 
@@ -1342,10 +1339,7 @@ namespace ClaFi::Graphics::Cpu
     {
         // A pixel is taken back into the brush and measured from the origin in radii, where the
         // ellipse is the unit circle. See Graphics-Types
-        const FloatPoint origin = {
-            gradient.center.x + gradient.offset.x,
-            gradient.center.y + gradient.offset.y,
-        };
+        const FloatPoint origin = gradient.center + gradient.offset;
         const FloatPoint focus = {
             gradient.offset.x / gradient.radiusX,
             gradient.offset.y / gradient.radiusY,
@@ -1425,9 +1419,10 @@ namespace ClaFi::Graphics::Cpu
 
         if (buffers.hasActiveClip && buffers.activeClipMaskPtr)
         {
-            clipYOffset = -static_cast<int>(std::floor(buffers.clipBox.top));
-            clipMaxHeight = static_cast<int>(std::ceil(buffers.clipBox.bottom)) - static_cast<int>(std::floor(buffers.clipBox.top));
-            clipLeft = static_cast<int>(std::floor(buffers.clipBox.left));
+            const IntRect pixels = buffers.clipBox.roundedOut();
+            clipYOffset = -pixels.top;
+            clipMaxHeight = pixels.height();
+            clipLeft = pixels.left;
             clipBaseRow = buffers.activeClipMaskPtr;
         }
 

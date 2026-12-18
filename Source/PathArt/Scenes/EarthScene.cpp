@@ -515,7 +515,7 @@ namespace ClaFi::PathArt
             const std::span<const std::span<const FloatPoint>> outlines)
         {
             std::vector<float> distances(static_cast<std::size_t>(k_townGridColumns)
-                * k_townGridRows, std::numeric_limits<float>::max());
+                * k_townGridRows, k_maxFloat);
             for (const std::span<const FloatPoint> outline : outlines)
             {
                 for (const FloatPoint point : outline)
@@ -3328,7 +3328,7 @@ namespace ClaFi::PathArt
         void layAtmosphere(const AtmospherePicture& picture, const int top, const int left,
             Bitmap& band)
         {
-            float innermost = std::numeric_limits<float>::max();
+            float innermost = k_maxFloat;
             float outermost = 0.0f;
             for (const AirRing& ring : picture.rings)
             {
@@ -4140,7 +4140,7 @@ namespace ClaFi::PathArt
                 for (std::size_t i = stretch.first; i != stretch.end; ++i)
                     points.push_back(walked[i]);
                 std::size_t next = current;
-                float nearest = std::numeric_limits<float>::max();
+                float nearest = k_maxFloat;
                 for (std::size_t j = 0; j != stretches.size(); ++j)
                 {
                     const float travel = rimTravel(stretch.leaveAngle, stretches[j].enterAngle);
@@ -4172,7 +4172,7 @@ namespace ClaFi::PathArt
         if (points.empty())
             return false;
         const Matrix3x2 screen = toScreen();
-        constexpr float k_far{ std::numeric_limits<float>::max() };
+        constexpr float k_far{ k_maxFloat };
         FloatRect bounds = { k_far, k_far, -k_far, -k_far };
         for (FloatPoint& point : points)
         {
@@ -4607,7 +4607,7 @@ namespace ClaFi::PathArt
             ? 1.0f + static_cast<float>(blurReach + 1) / radiusInPixels
             : 1.0f;
         std::vector<CoastEdge> coast;
-        constexpr float k_far{ std::numeric_limits<float>::max() };
+        constexpr float k_far{ k_maxFloat };
         FloatRect landBox = { k_far, k_far, -k_far, -k_far };
         std::vector<Direction> outline;
         std::vector<FloatPoint> points;

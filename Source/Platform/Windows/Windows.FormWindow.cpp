@@ -1120,7 +1120,7 @@ namespace ClaFi
         }
         const IntRect rect = windowRect ? *windowRect : bounds();
         const IntPoint origin = surfaceOrigin();
-        m_shadow->moveTo({ rect.left - origin.x, rect.top - origin.y });
+        m_shadow->moveTo(rect.topLeft() - origin);
         // **Shown right above its owner.** Showing puts a window at the top of the owner's group,
         // over a tooltip or a menu standing in the shadow's band; it is put back under them.
         if (m_shadow->show(true))
@@ -1141,7 +1141,7 @@ namespace ClaFi
         const IntRect part = IntRect::intersection(dirty, area);
         if (!part.empty())
         {
-            const IntPoint destination{ part.left - origin.x, part.top - origin.y };
+            const IntPoint destination = part.topLeft() - origin;
             m_presenter->setMeasuringFrames(static_cast<bool>(framePresented));
             const bool shown = bitmap
                 ? m_presenter->present(*bitmap, part, destination)
@@ -1174,7 +1174,7 @@ namespace ClaFi
             static_cast<float>(surface.y - margins.bottom)
         };
         const FloatRect bordered = geometry.inflated(static_cast<float>(frame.border));
-        const IntPoint position{ m_statedBounds.left - origin.x, m_statedBounds.top - origin.y };
+        const IntPoint position = m_statedBounds.topLeft() - origin;
         m_shadow->fill(m_form.wnd_shadowPainter(), surface, bordered, area, position, m_alpha);
         if constexpr (Diagnostic::Options::logWindowSteps())
             logStep(std::format(L"{} shadow", static_cast<const void*>(handle())));

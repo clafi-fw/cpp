@@ -130,7 +130,7 @@ namespace ClaFi
     public:
         ColorHarmony(float& anchorHue, ColorHarmonyKind);
         virtual ~ColorHarmony() = default;
-        static constexpr std::size_t noHue = static_cast<std::size_t>(-1);
+        static constexpr std::size_t noHue = k_maxSize;
     public:
         ColorHarmonyKind kind() const { return m_kind; }
         const std::wstring_view& name() const { return m_name; }

@@ -836,12 +836,9 @@ namespace ClaFi
             if (scale != 1.0f)
             {
                 const FloatPoint origin = center();
-                result.bounds = {
-                    std::lerp(origin.x, result.bounds.left, scale),
-                    std::lerp(origin.y, result.bounds.top, scale),
-                    std::lerp(origin.x, result.bounds.right, scale),
-                    std::lerp(origin.y, result.bounds.bottom, scale)
-                };
+                const FloatPoint topLeft = FloatPoint::between(origin, result.bounds.topLeft(), scale);
+                const FloatPoint bottomRight = FloatPoint::between(origin, result.bounds.bottomRight(), scale);
+                result.bounds = { topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
                 // Kept proportional, so the shape that grows in is the shape that settles.
                 result.radii.scale(scale);
             }

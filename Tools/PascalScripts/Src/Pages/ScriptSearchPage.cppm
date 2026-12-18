@@ -103,7 +103,7 @@ namespace PascalScripts_App
         });
         onShowAnchor([this](Browser::ShowAnchorEvent& event) {
             if (event.position && *event.position >= 0.0f
-                && *event.position < static_cast<float>(std::numeric_limits<std::size_t>::max()))
+                && *event.position < static_cast<float>(k_maxSize))
             {
                 showHits(static_cast<std::size_t>(*event.position));
             }
