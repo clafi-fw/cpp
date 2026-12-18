@@ -18,6 +18,7 @@ import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.DomEngine;
+import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
@@ -27,6 +28,18 @@ import ClaFi.StdLib;
 namespace ClaFi
 {
     using namespace Controls;
+
+    // Show the settings path on its own or in a confirmation message.
+    export enum class FolderDisplayPurpose
+    {
+        ToDisplay,
+        ToCreate,
+        ToDelete
+    };
+
+    // The settings path and its application data root. See Application
+    export [[nodiscard]] Text settingsFolderText(const AppContext&,
+        FolderDisplayPurpose purpose = FolderDisplayPurpose::ToDisplay);
 
     // A page of captioned option groups - the shape the backstage's pages share. See Application
     export class AppMenuPage : public StackPanel

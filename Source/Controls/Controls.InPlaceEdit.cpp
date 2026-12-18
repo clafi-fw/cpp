@@ -2,6 +2,7 @@ module ClaFi.Controls.InPlaceEdit;
 
 import ClaFi.Icons.MessageIcons;
 
+import ClaFi.Controls.Base.DropdownControlBase;
 import ClaFi.Controls.DropList;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.TextBox;
@@ -79,6 +80,12 @@ namespace ClaFi::Controls
         }
     }
 
+    EditFinishedEvent::EditFinishedEvent(const EditResult result)
+        :
+        result{ result }
+    {
+    }
+
     // AcceptEditEvent
 
     AcceptEditEvent::AcceptEditEvent(Control& askedBy, const Text& text)
@@ -149,7 +156,7 @@ namespace ClaFi::Controls
         // Leave list navigation to the root before the box moves its caret.
         const bool arrow = event.key == Keys::Up || event.key == Keys::Down;
         const bool page = event.key == Keys::Prior || event.key == Keys::Next;
-        const bool dropsList = event.key == Keys::Down && event.modifiers.alt;
+        const bool dropsList = isDropdownKey(event);
         if (dropsList || ((arrow || page) && isDroppedDown()))
             return;
         TextBox::nestedKeyDown(event);
@@ -186,6 +193,30 @@ namespace ClaFi::Controls
             return;
         m_refusal.clear();
         Tooltip::stopAndHide();
+    }
+
+    bool SingleLinePrompt::accepts(const std::wstring_view value)
+    {
+        return value.find_first_of(L"\r\n\0", 0, 3) == value.npos;
+    }
+
+    void SingleLinePrompt::charPress(CharPressEvent& event)
+    {
+        if (event.character() != Keys::Return && event.character() != L'\n' && event.character() != 0)
+        {
+            PromptBox::charPress(event);
+        }
+    }
+
+    bool SingleLinePrompt::acceptPaste(const Text& value)
+    {
+        if (accepts(value.plainText()))
+        {
+            return true;
+        }
+        setRefusal(L"Enter the value on one line.");
+        showRefusal();
+        return false;
     }
 
     // InPlaceEditRoot
@@ -405,7 +436,7 @@ namespace ClaFi::Controls
         const bool lineBreak = event.key == Keys::Return && event.modifiers.shift;
         if (m_list && !lineBreak)
         {
-            if (event.key == Keys::F4 || (event.key == Keys::Down && event.modifiers.alt))
+            if (isDropdownKey(event))
             {
                 event.handled = true;
                 showAllSuggestions();

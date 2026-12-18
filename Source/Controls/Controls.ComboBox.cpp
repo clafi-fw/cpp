@@ -1,12 +1,27 @@
 module ClaFi.Controls.ComboBox;
 
+import ClaFi.Controls.Menu;
+import ClaFi.Controls.CheckBox;
+import ClaFi.Controls.RadioButton;
+import ClaFi.Controls.Button;
+import ClaFi.Controls.Base.ButtonBase;
+import ClaFi.Controls.Base.DropdownControlBase;
+import ClaFi.Controls.Base.PanelBase;
+import ClaFi.Controls.Panel;
+import ClaFi.Controls.ScrollBox;
+import ClaFi.Controls.TextBox;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.InPlaceEdit;
 
+import ClaFi.Icons.OpenChevron;
+
+import ClaFi.Core.AppTheme_Elements;
+import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.System.Utils;
@@ -174,5 +189,134 @@ namespace ClaFi::Controls
                 startsWithTyped = i;
         }
         return startsWithTyped;
+    }
+
+    // EditableDropdown
+
+    EditableDropdown::EditableDropdown(const CreateParams& params, EditableDropdownOptions options)
+        :
+        Panel{ params, Elements::Section, Border{ Thickness::Thin }, Spacing{ 0.0f } },
+        m_options{ std::move(options) },
+        m_box{ createBody<ScrollBox>(ScrollBars::None).createBody<SingleLinePrompt>(
+            Padding{ 6.0f, 4.0f }, m_options.readOnly, m_options.help
+        ) },
+        m_button{ createRightBar<ToolButton>(
+            FixedSize{ 22.0f }, VerticalAlign::Center,
+            ButtonViewMode::IconOnly, IconSize{ 10.0f },
+            NavigationReach::No, MouseFocus::Keep,
+            ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawDown },
+            TooltipText{ L"Show available values" }
+        ) }
+    {
+        if (m_options.list && (!m_options.list->parse || !m_options.list->format))
+        {
+            noReach("A dropdown list format needs both parse and format");
+        }
+        m_button.onClick([this](ClickEvent&) {
+            dropDown();
+        });
+    }
+
+    void EditableDropdown::dropDown()
+    {
+        const std::wstring& text = m_box.text().plainText();
+        const bool multiple = m_options.list.has_value();
+        DropdownValues values = multiple ? m_options.list->parse(text) : DropdownValues{ text };
+        const auto contains = [this, &values](const std::wstring_view name) {
+            return std::ranges::any_of(values, [this, name](const std::wstring& value) {
+                return equal(name, value);
+            });
+        };
+
+        Menu menu{ m_button };
+        menu.content().setMaxSize(MaxSize{ m_options.maxSize });
+        const auto addOption = [&](const TextItem& item) {
+            ButtonBase& option = multiple
+                ? static_cast<ButtonBase&>(menu.addControl<CheckBox>())
+                : static_cast<ButtonBase&>(menu.addControl<RadioButton>());
+            option.text() = item.text().empty() ? static_cast<const Text&>(item.placeHolderText()) : item.text();
+            option.tooltipText() = item.tooltipText();
+            const std::wstring name = typedForm(item.text());
+            option.onGetState([this, &menu, &contains, name](GetStateEvent& event) {
+                event.state.selected = menu.popupTarget() && contains(name);
+                event.state.enabled = menu.popupTarget() && m_box.readOnly() == ReadOnly::No;
+                event.stopPropagation();
+            });
+            option.onClick([this, &menu, &option, &values, &contains, multiple, name](ClickEvent& event) {
+                if (!menu.popupTarget() || m_box.readOnly() == ReadOnly::Yes)
+                {
+                    return;
+                }
+                if (!multiple)
+                {
+                    if (!contains(name))
+                    {
+                        replaceValue(name);
+                    }
+                    event.closeForm();
+                    return;
+                }
+                if (!std::erase_if(values, [this, &name](const std::wstring& value) {
+                    return equal(name, value);
+                }))
+                {
+                    values.push_back(name);
+                }
+                option.invalidateState();
+                replaceValue(m_options.list->format(values));
+            });
+            if (!multiple && contains(name))
+            {
+                option.makeCurrentItem();
+                option.scrollIntoViewOnAlign();
+            }
+        };
+        for (const TextItem& item : m_options.items)
+        {
+            addOption(item);
+        }
+        // A value typed outside the offered set can still be unchecked.
+        for (const std::wstring& value : values)
+        {
+            if (!value.empty() && std::ranges::none_of(m_options.items, [&](const TextItem& item) {
+                return equal(typedForm(item.text()), value);
+            }))
+            {
+                addOption(TextItem{ Text{ value } });
+            }
+        }
+        if (menu.empty())
+        {
+            menu.setPlaceHolderText(Text{ L"Not set" });
+        }
+        menu.executeUnder(*this);
+    }
+
+    void EditableDropdown::nestedKeyDown(KeyDownEvent& event)
+    {
+        if (!event.handled && isDropdownKey(event))
+        {
+            event.handled = true;
+            dropDown();
+            return;
+        }
+        Panel::nestedKeyDown(event);
+    }
+
+    bool EditableDropdown::equal(const std::wstring_view left, const std::wstring_view right) const
+    {
+        return m_options.equal ? m_options.equal(left, right) : left == right;
+    }
+
+    void EditableDropdown::replaceValue(const std::wstring_view value)
+    {
+        if (!SingleLinePrompt::accepts(value))
+        {
+            m_box.setRefusal(L"Enter the value on one line.");
+            m_box.showRefusal();
+            return;
+        }
+        m_box.selectAll();
+        m_box.replaceSelectedText(value);
     }
 }

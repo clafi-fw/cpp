@@ -1,5 +1,6 @@
 module ClaFi.Tools.WhatsClip.Encodings;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Tools::WhatsClip
@@ -52,105 +53,11 @@ namespace ClaFi::Tools::WhatsClip
             return unit >= 0xDC00 && unit <= 0xDFFF;
         }
 
-        // A character's units, each starting at the character's first byte. A code point above the
-        // basic plane needs a surrogate pair where wchar_t is 16 bits and fits a single unit where
-        // it is 32.
         void appendCharacter(DecodedText& decoded, const char32_t codePoint,
             const std::size_t byteStart)
         {
-            if constexpr (sizeof(wchar_t) == 2)
-            {
-                if (codePoint >= 0x10000)
-                {
-                    const char32_t offset = codePoint - 0x10000;
-                    decoded.appendUnit(static_cast<wchar_t>(0xD800 + (offset >> 10)), byteStart);
-                    decoded.appendUnit(static_cast<wchar_t>(0xDC00 + (offset & 0x3FF)), byteStart);
-                    return;
-                }
-            }
-
-            decoded.appendUnit(static_cast<wchar_t>(codePoint), byteStart);
-        }
-
-        // One UTF-8 sequence: what it spells - none where it breaks a rule - and its length.
-        struct Utf8Character
-        {
-            std::optional<char32_t> codePoint{};
-            std::size_t length{ 1 };
-        };
-
-        // The UTF-8 sequence that starts at that byte.
-        [[nodiscard]] Utf8Character readUtf8Character(const std::string_view bytes,
-            const std::size_t index)
-        {
-            const unsigned char lead = byteAt(bytes, index);
-            if (lead < 0x80)
-                return { lead, 1 };
-
-            char32_t codePoint = 0;
-            std::size_t continuations = 0;
-            char32_t lowest = 0;
-            if ((lead & 0xE0) == 0xC0)
-            {
-                codePoint = lead & 0x1Fu;
-                continuations = 1;
-                lowest = 0x80;
-            }
-            else if ((lead & 0xF0) == 0xE0)
-            {
-                codePoint = lead & 0x0Fu;
-                continuations = 2;
-                lowest = 0x800;
-            }
-            else if ((lead & 0xF8) == 0xF0)
-            {
-                codePoint = lead & 0x07u;
-                continuations = 3;
-                lowest = 0x10000;
-            }
-            else
-            {
-                return { std::nullopt, 1 };
-            }
-
-            // A sequence cut short takes the continuations it had, and the byte that cut it is read
-            // again as a lead - one replacement for one broken sequence.
-            std::size_t length = 1;
-            while (length != continuations + 1)
-            {
-                if (index + length == bytes.size())
-                    return { std::nullopt, length };
-
-                const unsigned char next = byteAt(bytes, index + length);
-                if ((next & 0xC0) != 0x80)
-                    return { std::nullopt, length };
-
-                codePoint = (codePoint << 6) | (next & 0x3Fu);
-                ++length;
-            }
-
-            // Spelled no longer than it needs to be, and naming neither a surrogate nor anything
-            // past the last plane.
-            if (codePoint < lowest || codePoint > 0x10FFFF || isSurrogate(codePoint))
-                return { std::nullopt, length };
-
-            return { codePoint, length };
-        }
-
-        // Whether every sequence in the bytes is one UTF-8 allows.
-        [[nodiscard]] bool isUtf8(const std::string_view bytes)
-        {
-            std::size_t index = 0;
-            while (index != bytes.size())
-            {
-                const Utf8Character character = readUtf8Character(bytes, index);
-                if (!character.codePoint)
-                    return false;
-
-                index += character.length;
-            }
-
-            return true;
+            appendCodePoint(decoded.text, codePoint);
+            decoded.byteStarts.resize(decoded.text.size(), static_cast<std::uint32_t>(byteStart));
         }
 
         // A control byte other than the three that text is full of.
@@ -215,7 +122,7 @@ namespace ClaFi::Tools::WhatsClip
 
         bool utf8(std::wstring_view, const std::string_view bytes)
         {
-            return startsWith(bytes, k_utf8Bom) || isUtf8(bytes);
+            return startsWith(bytes, k_utf8Bom) || isValidUtf8(bytes);
         }
 
         bool anyBytes(std::wstring_view, std::string_view)
@@ -271,7 +178,7 @@ namespace ClaFi::Tools::WhatsClip
             std::size_t index = bomLength(bytes, k_utf8Bom);
             while (index != bytes.size())
             {
-                const Utf8Character character = readUtf8Character(bytes, index);
+                const Utf8Character character = readUtf8Character(bytes.substr(index));
                 appendCharacter(result, character.codePoint.value_or(k_replacement), index);
                 index += character.length;
             }

@@ -15,6 +15,23 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PlatformImplementation::Windows
 {
+    export struct DisplayInfo
+    {
+        std::wstring id{};
+        std::wstring deviceName{};
+        std::wstring model{};
+        IntRect bounds{};
+        bool primary{};
+        double refreshHz{};
+        bool operator==(const DisplayInfo&) const = default;
+    };
+
+    export using Displays = std::vector<DisplayInfo>;
+
+    // One entry per desktop monitor, sorted by position. See Platform
+    export [[nodiscard]] Displays connectedDisplays();
+    export [[nodiscard]] DisplayInfo displayInfo(HMONITOR monitor, std::error_code& error);
+
     export class FormWindow : public Window
     {
     public:

@@ -91,8 +91,9 @@ namespace ClaFi::Documents
         {
             return withoutCarriageReturns(fromUtf8(body.substr(k_utf8Bom.size())));
         }
-        std::wstring text = fromUtf8(body);
-        if (fallback != TextFileFallback::None && toUtf8(text) != body)
+        bool valid{};
+        std::wstring text = fromUtf8(body, valid);
+        if (fallback != TextFileFallback::None && !valid)
         {
 #ifdef _WIN32
             if (fallback == TextFileFallback::WindowsAnsi)

@@ -87,17 +87,7 @@ namespace ClaFi
             ScopedEventConnection m_connection{};
             ScopedEventConnection m_displayChange{};
         };
-
-        enum class FolderDisplayPurpose
-        {
-            ToDisplay,
-            ToCreate,     // the folder is still to be made, and only the system's part stands
-            ToDelete      // the folder is asking to be deleted
-        };
     }
-
-    // The config folder as text: the system's part muted, the application's in spot ink.
-    [[nodiscard]] static Text folderText(AppContext&, FolderDisplayPurpose);
 
     // What a page of options is drawn to: the room around the column, the gap between one
     // section and the next, and the gap between two options inside one.
@@ -148,45 +138,36 @@ namespace ClaFi
     }
 
 
-    // **The system's part is the platform's application data root**, the floor deleteConfigFolder
-    // stops at. Each ink is given inside the link, which keeps the link's own ink off it.
-    Text folderText(AppContext& context, const FolderDisplayPurpose purpose)
+    Text settingsFolderText(const AppContext& context, const FolderDisplayPurpose purpose)
     {
-        const std::wstring folder = context.configFolder().wstring();
-        const std::wstring root = Platform::appDataPath();
-        const std::size_t split = folder.starts_with(root) ? root.size() : 0;
-        const std::wstring_view systemPart = std::wstring_view{ folder }.substr(0, split);
-        const std::wstring_view appPart = std::wstring_view{ folder }.substr(split);
-
-        Text result{};
-        result << VSpace{ 8.0f } << L"\n" << TextIndent{ 12.0f };
-        if (purpose == FolderDisplayPurpose::ToCreate)
-        {
-            const auto linkedPathInInk = [&context](const std::filesystem::path& path, const Ink ink) {
-                TextPieces pieces = context.fileLink(path).pieces();
-                for (TextPiece& piece : pieces)
-                    piece.style.ink = ink;
-                return Text{ std::move(pieces) };
-            };
-            const Text linkedFolder = linkedPathInInk(folder, InkWell::spotInk());
-            const std::size_t appStart = linkedFolder.plainText().size() - appPart.size();
-            result << linkedFolder.selectedText({ appStart, appPart.size() });
-            if (!systemPart.empty())
+        const auto linkedPath = [&context](const std::filesystem::path& path, const Ink ink) {
+            TextPieces pieces = context.fileLink(path).pieces();
+            for (TextPiece& piece : pieces)
             {
-                result << ColoredText{ InkGrade::Muted, L"\nin " };
-                result << linkedPathInInk(systemPart, InkWell::textInk(InkGrade::Muted));
+                piece.style.ink = ink;
             }
+            return Text{ std::move(pieces) };
+        };
+        Text result{};
+        if (purpose == FolderDisplayPurpose::ToDisplay)
+        {
+            result << L"Settings folder:\n";
+        }
+        result << TextSpaceBefore{ 6.0f } << TextIndent{ 12.0f };
+        const Text folder = linkedPath(context.configFolder(), InkWell::spotInk());
+        const std::wstring root = Platform::appDataPath();
+        const std::wstring& path = folder.plainText();
+        if (root.empty() || !path.starts_with(root) || path.size() == root.size())
+        {
+            result << folder;
             return result;
         }
 
-        const bool toDelete = purpose == FolderDisplayPurpose::ToDelete;
-        const Text systemWords{ ColoredText{
-            InkGrade::Muted,
-            toDelete ? L"\nfrom " : L"\nin ",
-            systemPart
-        } };
-        Text path{ ColoredText{ InkWell::spotInk(), appPart } };
-        result << context.fileLink(folder, path, systemWords);
+        // Slice the linked text so a missing suffix stays plain.
+        result << folder.selectedText({ root.size(), path.size() - root.size() });
+        result << k_endLine << TextSpaceBefore{ 0.0f };
+        result << ColoredText{ InkGrade::Muted, purpose == FolderDisplayPurpose::ToDelete ? L"from " : L"in " };
+        result << linkedPath(root, InkWell::textInk(InkGrade::Muted));
         return result;
     }
 
@@ -235,7 +216,7 @@ namespace ClaFi
         message << context.appName();
         message << L" will create a folder to store your settings:";
         message << k_endLine;
-        message << folderText(context, FolderDisplayPurpose::ToCreate);
+        message << settingsFolderText(context, FolderDisplayPurpose::ToCreate);
 
         MessageDialog dialog{
             owner,
@@ -851,8 +832,7 @@ namespace ClaFi
         m_keepSettings.onAdjustTooltip([this](AdjustTooltipEvent& event) {
             if (appContext().configFolderExists())
             {
-                event.text << L"Settings folder:\n";
-                event.text << folderText(appContext(), FolderDisplayPurpose::ToDisplay);
+                event.text << settingsFolderText(appContext());
             }
             else
             {
@@ -880,7 +860,7 @@ namespace ClaFi
         message << k_endLine;
         message << L"This will permanently delete the folder:";
         message << k_endLine;
-        message << folderText(appContext(), FolderDisplayPurpose::ToDelete);
+        message << settingsFolderText(appContext(), FolderDisplayPurpose::ToDelete);
 
         MessageDialog dialog{
             m_keepSettings,

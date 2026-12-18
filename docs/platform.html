@@ -548,6 +548,12 @@
             On Windows, File Explorer selects those files. If the selection fails, the folder still opens.
             On Wayland, the file manager opens the folder without selecting files.</p>
 
+            <p>To show the settings path, import <code>ClaFi.App.Settings</code> and call
+            <code>settingsFolderText(context)</code>. The application folder and the platform's
+            application data directory have separate links. Pass <code>FolderDisplayPurpose::ToCreate</code>
+            or <code>FolderDisplayPurpose::ToDelete</code> in a confirmation message that already
+            introduces the path.</p>
+
             <h3 id="display-platform">The Platform Built for the Display Server</h3>
             <p><code>Win32Platform</code> and <code>WaylandPlatform</code> are the owners. Each derives from
             <code>Platform</code> and from one further interface that declares what its platform layer offers to
@@ -1117,6 +1123,12 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             <code>FormWindow</code>, the platform to the timer's and the clipboard's message windows - and the
             manager has no static accessor. The one static state it keeps is the desktop's color mode as last read,
             which a broadcast is compared against.</p>
+            <p>Import <code>ClaFi.Platform.Windows.FormWindow</code> and call
+            <code>connectedDisplays()</code> for the desktop monitors in order of left edge, then top
+            edge. Each <code>DisplayInfo</code> includes the identifier, GDI device name, model name
+            when available, desktop bounds, primary status and refresh rate. For one
+            <code>HMONITOR</code>, call <code>displayInfo(monitor, error)</code> and check
+            <code>error</code> before using the result.</p>
             <p><code>FormWindow::monitorRefreshRate(monitor)</code> returns the active refresh rate of a
             Windows monitor in Hz. It uses the fractional rate reported by the display path when available,
             then the current display mode. Zero means the rate is unknown.</p>

@@ -171,6 +171,19 @@ namespace ClaFi
     // Runs `job` for every index below `count`, spread over the processor's cores. See UI-Types
     export void spreadOverCores(int count, const std::function<void(int)>& job);
 
+    // Append a Unicode scalar, replacing an invalid value with U+FFFD.
+    export void appendCodePoint(std::wstring&, char32_t codePoint);
+
+    // One sequence at the start of a byte string. See UI-Types
+    export struct Utf8Character
+    {
+        std::optional<char32_t> codePoint{};   // empty for malformed or empty input
+        std::size_t length{ 0 };   // bytes consumed, zero only for empty input
+    };
+
+    export [[nodiscard]] Utf8Character readUtf8Character(std::string_view bytes);
+    export [[nodiscard]] bool isValidUtf8(std::string_view bytes);
+
     // The one translation between the framework's text and a byte stream. wchar_t is UTF-16 on
     // Windows and UTF-32 on Linux, and both spellings arrive here as the same UTF-8, so a file
     // written on either reads back the same on the other.
@@ -182,4 +195,5 @@ namespace ClaFi
     // assumes: a file that is not there is a quiet return, not a failure.
     export [[nodiscard]] std::string toUtf8(std::wstring_view text);
     export [[nodiscard]] std::wstring fromUtf8(std::string_view bytes);
+    export [[nodiscard]] std::wstring fromUtf8(std::string_view bytes, bool& valid);
 }

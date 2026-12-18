@@ -283,6 +283,11 @@ namespace ClaFi
 
     static constexpr char32_t k_replacement = 0xFFFD;
 
+    [[nodiscard]] static bool isUnicodeScalar(const char32_t value)
+    {
+        return value <= 0x10FFFF && (value < 0xD800 || value > 0xDFFF);
+    }
+
     static void appendUtf8(std::string& out, char32_t codePoint)
     {
         if (codePoint < 0x80)
@@ -311,8 +316,12 @@ namespace ClaFi
 
     // A code point above the basic plane needs a surrogate pair where wchar_t is 16 bits and
     // fits a single unit where it is 32.
-    static void appendWide(std::wstring& out, char32_t codePoint)
+    void appendCodePoint(std::wstring& out, char32_t codePoint)
     {
+        if (!isUnicodeScalar(codePoint))
+        {
+            codePoint = k_replacement;
+        }
         if constexpr (sizeof(wchar_t) == 2)
         {
             if (codePoint >= 0x10000)
@@ -332,6 +341,79 @@ namespace ClaFi
     static char32_t unitAt(std::wstring_view text, std::size_t i)
     {
         return static_cast<char32_t>(static_cast<std::make_unsigned_t<wchar_t>>(text[i]));
+    }
+
+    Utf8Character readUtf8Character(const std::string_view bytes)
+    {
+        if (bytes.empty())
+        {
+            return {};
+        }
+        const unsigned char lead = static_cast<unsigned char>(bytes.front());
+        if (lead < 0x80)
+        {
+            return { lead, 1 };
+        }
+
+        char32_t codePoint{};
+        char32_t minimum{};
+        std::size_t length{};
+        if ((lead & 0xE0) == 0xC0)
+        {
+            codePoint = lead & 0x1Fu;
+            minimum = 0x80;
+            length = 2;
+        }
+        else if ((lead & 0xF0) == 0xE0)
+        {
+            codePoint = lead & 0x0Fu;
+            minimum = 0x800;
+            length = 3;
+        }
+        else if ((lead & 0xF8) == 0xF0)
+        {
+            codePoint = lead & 0x07u;
+            minimum = 0x10000;
+            length = 4;
+        }
+        else
+        {
+            return { std::nullopt, 1 };
+        }
+
+        // The byte that interrupts a sequence starts the next character.
+        for (std::size_t i = 1; i < length; ++i)
+        {
+            if (i == bytes.size())
+            {
+                return { std::nullopt, i };
+            }
+            const unsigned char next = static_cast<unsigned char>(bytes[i]);
+            if ((next & 0xC0) != 0x80)
+            {
+                return { std::nullopt, i };
+            }
+            codePoint = (codePoint << 6) | (next & 0x3Fu);
+        }
+        if (codePoint < minimum || !isUnicodeScalar(codePoint))
+        {
+            return { std::nullopt, length };
+        }
+        return { codePoint, length };
+    }
+
+    bool isValidUtf8(std::string_view bytes)
+    {
+        while (!bytes.empty())
+        {
+            const Utf8Character character = readUtf8Character(bytes);
+            if (!character.codePoint)
+            {
+                return false;
+            }
+            bytes.remove_prefix(character.length);
+        }
+        return true;
     }
 
     std::string toUtf8(std::wstring_view text)
@@ -366,7 +448,7 @@ namespace ClaFi
             }
             else
             {
-                if (codePoint > 0x10FFFF || (codePoint >= 0xD800 && codePoint <= 0xDFFF))
+                if (!isUnicodeScalar(codePoint))
                 {
                     codePoint = k_replacement;
                 }
@@ -376,77 +458,23 @@ namespace ClaFi
         return result;
     }
 
-    std::wstring fromUtf8(std::string_view bytes)
+    std::wstring fromUtf8(const std::string_view bytes)
     {
-        std::wstring result;
+        bool valid{};
+        return fromUtf8(bytes, valid);
+    }
+
+    std::wstring fromUtf8(std::string_view bytes, bool& valid)
+    {
+        valid = true;
+        std::wstring result{};
         result.reserve(bytes.size());
-        std::size_t i = 0;
-        while (i != bytes.size())
+        while (!bytes.empty())
         {
-            const unsigned char lead = static_cast<unsigned char>(bytes[i]);
-            char32_t codePoint = 0;
-            std::size_t continuations = 0;
-            // What this many continuation bytes is allowed to encode. Anything below it is the
-            // same character spelled longer than it needs to be, which is rejected: two
-            // spellings of one character is what lets a check on the short one be walked past.
-            char32_t lowest = 0;
-            if (lead < 0x80)
-            {
-                codePoint = lead;
-            }
-            else if ((lead & 0xE0) == 0xC0)
-            {
-                codePoint = lead & 0x1Fu;
-                continuations = 1;
-                lowest = 0x80;
-            }
-            else if ((lead & 0xF0) == 0xE0)
-            {
-                codePoint = lead & 0x0Fu;
-                continuations = 2;
-                lowest = 0x800;
-            }
-            else if ((lead & 0xF8) == 0xF0)
-            {
-                codePoint = lead & 0x07u;
-                continuations = 3;
-                lowest = 0x10000;
-            }
-            else
-            {
-                appendWide(result, k_replacement);
-                ++i;
-                continue;
-            }
-
-            // Only the continuation bytes that are there are consumed, so one malformed
-            // sequence costs one replacement and the byte that ended it is read again as a
-            // lead rather than swallowed with it.
-            std::size_t consumed = 1;
-            bool incomplete = false;
-            for (std::size_t k = 0; k != continuations; ++k)
-            {
-                if (i + consumed == bytes.size())
-                {
-                    incomplete = true;
-                    break;
-                }
-                const unsigned char next = static_cast<unsigned char>(bytes[i + consumed]);
-                if ((next & 0xC0) != 0x80)
-                {
-                    incomplete = true;
-                    break;
-                }
-                codePoint = (codePoint << 6) | (next & 0x3Fu);
-                ++consumed;
-            }
-
-            const bool valid = !incomplete
-                && codePoint >= lowest
-                && codePoint <= 0x10FFFF
-                && !(codePoint >= 0xD800 && codePoint <= 0xDFFF);
-            appendWide(result, valid ? codePoint : k_replacement);
-            i += consumed;
+            const Utf8Character character = readUtf8Character(bytes);
+            valid = valid && character.codePoint.has_value();
+            appendCodePoint(result, character.codePoint.value_or(k_replacement));
+            bytes.remove_prefix(character.length);
         }
         return result;
     }

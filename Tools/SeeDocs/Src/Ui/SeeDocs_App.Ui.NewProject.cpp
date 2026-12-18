@@ -47,7 +47,6 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] Box& addBox(Panel& field)
         {
             return field.createBody<Box>(
-                WordWrap::No,
                 Padding{ 0.0f },
                 VerticalTextAnchor::Center
             );
@@ -96,7 +95,7 @@ namespace SeeDocs_App::Ui
             Radius{ owner.styleMetrics(owner.indices().button).radius },
             owner.styleMetrics(owner.indices().button).padding
         ) },
-        m_name{ addBox<PromptBox>(m_nameField) },
+        m_name{ addBox<SingleLinePrompt>(m_nameField) },
         m_locationGroup{ addGroup(m_column) },
         m_locationCaption{ m_locationGroup.add<Label>(Text{ L"Where to store the project?" }) },
         m_locationRow{ m_locationGroup.add<Panel>(Spacing{ k_cellSpacing }) },
@@ -106,7 +105,7 @@ namespace SeeDocs_App::Ui
             owner.styleMetrics(owner.indices().button).padding
         ) },
         // Lists from a root only: the project's place is a path from one.
-        m_location{ addBox<FolderBox<PromptBox>>(m_locationField) },
+        m_location{ addBox<FolderBox<SingleLinePrompt>>(m_locationField) },
         m_folderGroup{ addGroup(m_column) },
         m_folderCaption{ m_folderGroup.add<Label>(
             Text{ L"The project files will be created in" }

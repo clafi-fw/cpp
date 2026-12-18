@@ -164,7 +164,6 @@ namespace Themes_App
             Panel& m_page;
             StackView& m_list;
             RequiredElementItem* m_newItem{};
-            ScopedEventConnection m_alignedRequest{};
             const Action* m_pending{};
             UiTimer m_editTimer{};
         };
@@ -216,10 +215,15 @@ namespace Themes_App
                 runCommand(event);
             });
 
-            // Let the menu close before opening the editor or deleting its target.
+            // Wait for the menu or the edit event to finish before changing the list.
             m_editTimer.onTick([this](TimerEvent&) {
                 const Action* action = std::exchange(m_pending, nullptr);
-                if (action == &s_add)
+                if (!action && m_newItem)
+                {
+                    std::exchange(m_newItem, nullptr)->deleteSelf();
+                    m_page.topBar()->invalidateChildrenStates();
+                }
+                else if (action == &s_add)
                 {
                     addName();
                 }
@@ -359,7 +363,7 @@ namespace Themes_App
         void ThemePropertiesPanel::acceptName(RequiredElementItem& item, AcceptEditEvent& event)
         {
             const std::wstring_view name = trimmed(event.text.plainText());
-            if (name.empty() || name.find_first_of(L",\r\n") != name.npos)
+            if (name.empty() || name.find(L',') != name.npos || !SingleLinePrompt::accepts(name))
             {
                 event.refuse(L"Enter one element name without commas or line breaks.");
                 return;
@@ -398,7 +402,7 @@ namespace Themes_App
             const bool selected = !m_list.selection().empty();
             if (&event.action == &s_add)
             {
-                event.claim({ .enabled = !m_readOnly });
+                event.claim({ .enabled = !m_readOnly && !m_newItem });
             }
             else if (m_newItem && std::ranges::find(s_commands, &event.action) != s_commands.end())
             {
@@ -447,34 +451,27 @@ namespace Themes_App
 
         void ThemePropertiesPanel::addName()
         {
-            m_alignedRequest = {};
-            if (!m_newItem)
+            if (!m_page.visible() || m_newItem)
             {
-                const RequiredElements reserved = names();
-                const std::wstring name = m_openPage
-                    ? newElementName(m_openPage->tabTheme().styles, reserved)
-                    : newElementName(m_saved.get().styles, reserved);
-                m_newItem = &append(name);
-                m_newItem->adding = true;
-                m_newItem->scrollIntoViewOnAlign();
-            }
-            // Wait for the new row to wrap and scroll before placing the editor over its name.
-            if (!form().contentAligned())
-            {
-                m_alignedRequest = form().onAligned([this](FormAlignedEvent&) {
-                    m_pending = &s_add;
-                    m_editTimer.start(MilliSeconds{ 0u });
-                });
                 return;
             }
-            if (m_page.visible())
+            const RequiredElements reserved = names();
+            const std::wstring name = m_openPage
+                ? newElementName(m_openPage->tabTheme().styles, reserved)
+                : newElementName(m_saved.get().styles, reserved);
+            m_newItem = &append(name);
+            m_newItem->adding = true;
+            m_newItem->onEditFinished([this, item = m_newItem](EditFinishedEvent& event) {
+                if (event.result != EditResult::Accepted && m_newItem == item)
+                {
+                    // The row owns the event handler. Delete it after dispatch.
+                    m_editTimer.start(MilliSeconds{ 0u });
+                }
+            });
+            m_newItem->scrollIntoViewOnAlign();
+            if (!m_newItem->openEditor())
             {
-                m_newItem->openEditor();
-            }
-            if (m_newItem)
-            {
-                std::exchange(m_newItem, nullptr)->deleteSelf();
-                m_page.topBar()->invalidateChildrenStates();
+                m_editTimer.start(MilliSeconds{ 0u });
             }
         }
 
@@ -513,7 +510,7 @@ namespace Themes_App
             for (const auto field : *line | std::views::split(L','))
             {
                 const std::wstring_view name = trimmed({ field.begin(), field.end() });
-                if (!name.empty() && name.find_first_of(L"\r\n") == name.npos && !hasName(name))
+                if (!name.empty() && SingleLinePrompt::accepts(name) && !hasName(name))
                 {
                     added.push_back(&append(name));
                 }

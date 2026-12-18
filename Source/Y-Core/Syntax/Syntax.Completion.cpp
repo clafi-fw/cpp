@@ -275,11 +275,10 @@ namespace ClaFi::Syntax
         }
 
         // Whether the line holds nothing but comments and blanks, as a title block's lines do.
-        [[nodiscard]] bool commentsOnly(const SourceLines& lines, const std::size_t line)
+        [[nodiscard]] bool commentsOnly(const std::wstring_view text, const Tokens& tokens)
         {
-            const std::wstring_view text = lines.text(line);
             std::size_t pos = 0;
-            for (const Token& token : lines.tokens(line))
+            for (const Token& token : tokens)
             {
                 const bool blanksBefore =
                     pastTitleBlanks(text, pos, token.range.start) == token.range.start;
@@ -290,14 +289,24 @@ namespace ClaFi::Syntax
             return pastTitleBlanks(text, pos, text.size()) == text.size();
         }
 
-        // The key a line of the title block states - empty for a line that states none.
-        [[nodiscard]] std::wstring_view titleKeyOf(const Language& language,
-            const TitleBlock& block, const std::wstring_view line)
+        struct TitleLine
         {
-            if (!line.starts_with(block.prefix))
-                return {};
-            const std::size_t start = block.prefix.size();
-            return line.substr(start, endOfName(line, start, language) - start);
+            TextRange key{};
+            std::size_t equals{ std::wstring_view::npos };
+        };
+
+        // Completion also needs a key still being typed, before the equals sign.
+        [[nodiscard]] std::optional<TitleLine> titleLine(const std::wstring_view text,
+            const std::wstring_view prefix, const bool continued)
+        {
+            if (continued || prefix.empty() || !text.starts_with(prefix))
+            {
+                return std::nullopt;
+            }
+            const std::size_t equals = text.find(L'=', prefix.size());
+            const std::size_t end = std::min(equals, text.size());
+            const std::size_t start = pastTitleBlanks(text, prefix.size(), end);
+            return TitleLine{ { start, beforeTitleBlanks(text, start, end) - start }, equals };
         }
 
         [[nodiscard]] const TitleKey* titleKeyNamed(const Language& language,
@@ -535,6 +544,55 @@ namespace ClaFi::Syntax
         return memberNamed(language, classes, name);
     }
 
+    std::wstring_view trimTitleValue(const std::wstring_view text)
+    {
+        const std::size_t start = pastTitleBlanks(text, 0, text.size());
+        return text.substr(start, beforeTitleBlanks(text, start, text.size()) - start);
+    }
+
+    std::vector<TitleEntry> titleEntries(const Language& language, const std::wstring_view source,
+        const std::wstring_view prefix)
+    {
+        std::vector<TitleEntry> entries{};
+        if (prefix.empty())
+        {
+            return entries;
+        }
+        LineState state{};
+        StateStrings strings{};
+        Tokens tokens{};
+        std::size_t start = 0;
+        while (start < source.size())
+        {
+            const std::size_t end = source.find(L'\n', start);
+            const std::size_t next = end == source.npos ? source.size() : end + 1;
+            std::wstring_view text = source.substr(start, end - start);
+            if (text.ends_with(L'\r'))
+            {
+                text.remove_suffix(1);
+            }
+            const bool continued = state.mode != Mode::Normal;
+            tokens.clear();
+            state = lexLine(language, text, state, strings, &tokens);
+            if (!commentsOnly(text, tokens))
+            {
+                break;
+            }
+            const std::optional<TitleLine> line = titleLine(text, prefix, continued);
+            if (line && line->key.length && line->equals != text.npos)
+            {
+                const std::size_t value = pastTitleBlanks(text, line->equals + 1, text.size());
+                entries.push_back({
+                    .line = { start, next - start },
+                    .key = { start + line->key.start, line->key.length },
+                    .value = { start + value, beforeTitleBlanks(text, value, text.size()) - value }
+                });
+            }
+            start = next;
+        }
+        return entries;
+    }
+
     std::wstring_view TitlePlace::typed(const std::wstring_view line) const
     {
         return line.substr(wordStart, caret - wordStart);
@@ -548,39 +606,48 @@ namespace ClaFi::Syntax
             return std::nullopt;
         const std::wstring_view text = lines.text(line);
         caret = std::min(caret, text.size());
-        if (!text.starts_with(block.prefix) || caret < block.prefix.size())
-            return std::nullopt;
-        // The block runs to the first line of source; a key's line past that states nothing.
-        std::size_t blockEnd = 0;
-        while (blockEnd != lines.count() && commentsOnly(lines, blockEnd))
-            ++blockEnd;
-        if (line >= blockEnd)
-            return std::nullopt;
-
-        CompletionNames stated;
-        const std::size_t keyStart = block.prefix.size();
-        const std::size_t keyEnd = endOfName(text, keyStart, language);
-        if (caret <= keyEnd)
+        const std::optional<TitleLine> entry = titleLine(text, block.prefix, lines.continues(line));
+        if (!entry || caret < block.prefix.size())
         {
-            for (std::size_t other = 0; other != blockEnd; ++other)
+            return std::nullopt;
+        }
+        CompletionNames stated{};
+        const bool writingKey = caret <= entry->key.end();
+        for (std::size_t other = 0; other < lines.count(); ++other)
+        {
+            const std::wstring_view words = lines.text(other);
+            if (!commentsOnly(words, lines.tokens(other)))
             {
-                const std::wstring_view key = titleKeyOf(language, block, lines.text(other));
-                if (other != line && !key.empty())
-                    stated.push_back(key);
+                if (other <= line)
+                {
+                    return std::nullopt;
+                }
+                break;
             }
+            if (writingKey && other != line)
+            {
+                const std::optional<TitleLine> otherEntry = titleLine(words, block.prefix, lines.continues(other));
+                if (otherEntry && otherEntry->key.length)
+                {
+                    stated.push_back(words.substr(otherEntry->key.start, otherEntry->key.length));
+                }
+            }
+        }
+        if (writingKey)
+        {
             return TitlePlace{
-                .wordStart = keyStart,
+                .wordStart = std::min(entry->key.start, caret),
                 .caret = caret,
                 .stated = std::move(stated),
             };
         }
 
-        // A value follows the equals sign, and only a key that lists its values offers them.
-        const std::size_t sign = pastTitleBlanks(text, keyEnd, caret);
-        if (sign == caret || text[sign] != L'=')
+        const std::size_t sign = entry->equals;
+        if (sign >= caret)
+        {
             return std::nullopt;
-        const TitleKey* key =
-            titleKeyNamed(language, block, text.substr(keyStart, keyEnd - keyStart));
+        }
+        const TitleKey* key = titleKeyNamed(language, block, text.substr(entry->key.start, entry->key.length));
         if (!key || key->values.empty())
             return std::nullopt;
         // A list's value is the one between the commas around the caret; the rest are stated.
@@ -598,10 +665,11 @@ namespace ClaFi::Syntax
                 }
                 else
                 {
-                    const std::size_t from = pastTitleBlanks(text, itemStart, itemEnd);
-                    const std::size_t to = beforeTitleBlanks(text, from, itemEnd);
-                    if (from != to)
-                        stated.push_back(text.substr(from, to - from));
+                    const std::wstring_view value = trimTitleValue(text.substr(itemStart, itemEnd - itemStart));
+                    if (!value.empty())
+                    {
+                        stated.push_back(value);
+                    }
                 }
                 itemStart = itemEnd + 1;
             }

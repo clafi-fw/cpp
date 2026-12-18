@@ -67,8 +67,7 @@ namespace SeeDocs_App
                 result.byteOrderMark = true;
                 bytes.erase(0, k_byteOrderMark.size());
             }
-            const std::wstring text = fromUtf8(bytes);
-            result.utf8 = toUtf8(text) == bytes;
+            const std::wstring text = fromUtf8(bytes, result.utf8);
             std::size_t start = 0;
             while (start < text.size())
             {

@@ -487,6 +487,11 @@ description</strong> in tooltips that include this field.</p>
 <p>Return a callable that takes the file path and an error code by reference. It runs on a worker
 thread. Capture the settings it needs by value and keep UI access on the UI thread.
 Return an empty string if the file has no description. Set the error code on failure.</p>
+<p>For descriptions stored in leading source comments, import
+<code>ClaFi.Core.Syntax.Completion</code> and call
+<code>Syntax::titleEntries(language, source, prefix)</code>. Each entry gives the ranges of the
+whole line, key and value in <code>source</code>. Use the value range to extract a description
+or replace it while keeping the surrounding spaces and line ending.</p>
 
 <h2 id="storages">Document storages</h2>
 <p>Override <code>DocumentsFolder::defaultStorages()</code> to supply additional folders at startup.
@@ -620,6 +625,11 @@ when an unmarked file contains invalid UTF-8. For files known to use code page 1
 <code>TextFileFallback::Windows1251</code> on either platform.
 <code>writeTextFile</code> writes UTF-8 with CRLF line endings.
 Pass <code>Utf8Bom::Write</code> to include the UTF-8 signature required by some readers.</p>
+<p>For a byte buffer, <code>fromUtf8(bytes, valid)</code> reports whether the whole input was
+valid while decoding it. Invalid sequences become U+FFFD. Call <code>isValidUtf8(bytes)</code>
+to check the bytes alone. To track byte offsets, read one sequence with
+<code>readUtf8Character(bytes)</code> and advance by its <code>length</code> even when
+<code>codePoint</code> is empty. A length of zero means the input is empty.</p>
         </main>
     </div>
 </body>

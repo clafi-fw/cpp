@@ -176,12 +176,11 @@ namespace ClaFi::Documents
 
         PromptBox& addStorageField(Panel& panel, const std::wstring_view value)
         {
-            return panel.createBody<PromptBox>(
+            return panel.createBody<SingleLinePrompt>(
                 Elements::Section,
                 Border{ Thickness::Thin },
                 Padding{ 6.0f, 4.0f },
                 MinSize{ 340.0f, 0.0f },
-                WordWrap::No,
                 Text{ value }
             );
         }
@@ -495,8 +494,7 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring_view text = m_location.text().plainText();
-            if (text.find_first_of(L"\r\n") != std::wstring_view::npos
-                || text.find(L'\0') != std::wstring_view::npos)
+            if (!SingleLinePrompt::accepts(text))
             {
                 m_location.setRefusal(L"Enter a single folder location.");
                 m_location.showRefusal();
@@ -511,8 +509,7 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring_view name = m_name.text().plainText();
-            if (!m_useFolderName && (name.find_first_of(L"\r\n") != std::wstring_view::npos
-                || name.find(L'\0') != std::wstring_view::npos))
+            if (!m_useFolderName && !SingleLinePrompt::accepts(name))
             {
                 m_name.setRefusal(L"Enter a name on one line.");
                 m_name.showRefusal();
@@ -1399,7 +1396,7 @@ namespace ClaFi::Documents
         {
             return Url{};
         }
-        if (address.find_first_of(L"\r\n") != address.npos || address.find(L'\0') != address.npos)
+        if (!SingleLinePrompt::accepts(address))
         {
             return std::nullopt;
         }

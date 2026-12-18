@@ -19,6 +19,8 @@ import ClaFi.Core.Context.FormContext;
 
 namespace ClaFi::Controls
 {
+    export [[nodiscard]] bool isDropdownKey(const KeyDownEvent&);
+
     export class DropdownControlBase;
 
     // DropdownPart

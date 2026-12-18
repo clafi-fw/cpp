@@ -382,6 +382,13 @@ namespace Themes_App
         const auto rename = [this, name = style.name](AcceptEditEvent& event) {
             renameStyle(name, event);
         };
+        const auto finishRename = [this](EditFinishedEvent& event) {
+            if (event.result == EditResult::Accepted && !m_styleToRename.empty())
+            {
+                // Rebuilding the tree removes the row that sent this event.
+                m_renameTimer.start(MilliSeconds{ 0u });
+            }
+        };
         if (hasChildren)
         {
             HeaderText headerText{};
@@ -392,6 +399,7 @@ namespace Themes_App
             if (!isRequired(style.name))
             {
                 header.onAcceptEdit(rename);
+                header.onEditFinished(finishRename);
             }
             row = &header;
         }
@@ -403,6 +411,7 @@ namespace Themes_App
             if (!isRequired(style.name))
             {
                 item.onAcceptEdit(rename);
+                item.onEditFinished(finishRename);
             }
             row = &item;
         }
@@ -565,16 +574,10 @@ namespace Themes_App
         }
         m_styleToRename = name;
         m_newName = typed;
-        m_renameTimer.start(MilliSeconds{ 0u });
     }
 
     void DesignPage::renamePendingStyle()
     {
-        if (InPlaceEdit::isRunning())
-        {
-            m_renameTimer.start(MilliSeconds{ 0u });
-            return;
-        }
         const std::wstring before = std::exchange(m_styleToRename, {});
         const std::wstring after = std::exchange(m_newName, {});
         if (isRequired(before) || !m_theme->styles.of(before) || m_theme->styles.of(after))

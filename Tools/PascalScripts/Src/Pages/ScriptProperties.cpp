@@ -9,25 +9,22 @@ import ClaFi.Documents.Browser;
 import ClaFi.Documents.Folder;
 import ClaFi.Documents.Page;
 
-import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Base.Container;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Base.StackBase;
-import ClaFi.Controls.Button;
-import ClaFi.Controls.CheckBox;
+import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
-import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TabbedBox;
 import ClaFi.Controls.TabStrip;
+import ClaFi.Controls.TextItems;
 import ClaFi.Controls.TextBox;
 
 import ClaFi.Icons.MessageIcons;
-import ClaFi.Icons.OpenChevron;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
@@ -109,232 +106,30 @@ namespace PascalScripts_App
             std::size_t m_lastDepth{};
         };
 
-        class TitleInput : public PromptBox
+        [[nodiscard]] DropdownValues titleValues(const std::wstring_view value)
         {
-        public:
-            TitleInput(const CreateParams&, bool readOnly, const TooltipText& help);
-        protected:
-            void charPress(CharPressEvent&) override;
-            [[nodiscard]] bool acceptPaste(const Text&) override;
-        };
-
-        class TitlePicker : public Panel
-        {
-        public:
-            TitlePicker(const CreateParams&, const Syntax::TitleKey& key, bool readOnly,
-                const TooltipText& help);
-        public:
-            [[nodiscard]] PromptBox& box() { return m_box; }
-        protected:
-            void nestedKeyDown(KeyDownEvent&) override;
-        private:
-            void showDropdown();
-        private:
-            const Syntax::TitleKey& m_key;
-            PromptBox& m_box;
-            ToolButton& m_button;
-        };
-
-        class TitleOptions : public StackPanel
-        {
-        public:
-            TitleOptions(const CreateParams&, PromptBox& box, const Syntax::TitleKey& key);
-        private:
-            void addOption(const std::wstring& name, std::wstring_view hint);
-            [[nodiscard]] bool contains(std::wstring_view name) const;
-            void toggle(const std::wstring& name);
-            void setValue(std::wstring_view value);
-        private:
-            PromptBox& m_box;
-            bool m_list;
-            std::vector<std::wstring> m_values{};
-        };
-
-        TitleInput::TitleInput(const CreateParams& params, const bool readOnly,
-            const TooltipText& help)
-            :
-            PromptBox{
-                params, Padding{ 6.0f, 4.0f }, WordWrap::No,
-                readOnly ? ReadOnly::Yes : ReadOnly::No, help
-            }
-        {
-        }
-
-        void TitleInput::charPress(CharPressEvent& event)
-        {
-            if (event.character() != Keys::Return)
+            DropdownValues values{};
+            for (const std::wstring& item : CsvParser::parse<std::wstring>(std::wstring{ value }))
             {
-                PromptBox::charPress(event);
-            }
-        }
-
-        bool TitleInput::acceptPaste(const Text& value)
-        {
-            if (value.plainText().find_first_of(L"\r\n\0", 0, 3) == std::wstring::npos)
-            {
-                return true;
-            }
-            setRefusal(L"Enter the value on one line.");
-            showRefusal();
-            return false;
-        }
-
-        TitlePicker::TitlePicker(const CreateParams& params, const Syntax::TitleKey& key,
-            const bool readOnly, const TooltipText& help)
-            :
-            Panel{ params, Elements::Section, Border{ Thickness::Thin }, Spacing{ 0.0f } },
-            m_key{ key },
-            m_box{ createBody<ScrollBox>(ScrollBars::None).createBody<TitleInput>(readOnly, help) },
-            m_button{ createRightBar<ToolButton>(
-                FixedSize{ 22.0f }, VerticalAlign::Center,
-                ButtonViewMode::IconOnly, IconSize{ 10.0f },
-                NavigationReach::No, MouseFocus::Keep,
-                ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawDown },
-                TooltipText{ L"Show available values" }
-            ) }
-        {
-            m_button.onClick([this](ClickEvent&) {
-                showDropdown();
-            });
-        }
-
-        void TitlePicker::nestedKeyDown(KeyDownEvent& event)
-        {
-            if (event.key == Keys::F4 || (event.key == Keys::Down && event.modifiers.alt))
-            {
-                event.handled = true;
-                showDropdown();
-                return;
-            }
-            Panel::nestedKeyDown(event);
-        }
-
-        void TitlePicker::showDropdown()
-        {
-            using List = ScrollBoxWith<TitleOptions>;
-            Form<List> popup = form().createPopup<List>(
-                &m_button,
-                HostProps{
-                    Elements::Dropdown, ScrollBars::Auto, MaxSize{ 420.0f, 320.0f },
-                    ClickTarget::Self, MouseFocus::Keep
-                },
-                BodyProps{ m_box, m_key }
-            );
-            popup.setDropdownClearance(1.0f);
-            popup.setPlacement(FormPlacement::BottomLeft, boundsInForm());
-            popup.setMinWidth(scaledWidth() / form().scaler().factor());
-            popup.execute();
-        }
-
-        TitleOptions::TitleOptions(const CreateParams& params, PromptBox& box,
-            const Syntax::TitleKey& key)
-            :
-            StackPanel{
-                params, Orientation::Vertical, FocusScope::Yes, NavigationReach::Yes,
-                MouseFocus::Self, Padding{ 4.0f }, VerticalAlign::Top
-            },
-            m_box{ box },
-            m_list{ key.list }
-        {
-            params.form.setAutoFit(AutoFit::Yes);
-            const std::wstring value{ trimTitleValue(box.text().plainText()) };
-            if (m_list)
-            {
-                for (const std::wstring& item : CsvParser::parse<std::wstring>(value))
+                const std::wstring_view name = Syntax::trimTitleValue(item);
+                if (!name.empty() && std::ranges::none_of(values, [name](const std::wstring& other) {
+                    return sameName(name, other);
+                }))
                 {
-                    const std::wstring_view name = trimTitleValue(item);
-                    if (!name.empty() && !contains(name))
-                    {
-                        m_values.emplace_back(name);
-                    }
+                    values.emplace_back(name);
                 }
             }
-            else
-            {
-                m_values.push_back(value);
-                addOption({}, L"Remove this property from the title block");
-            }
-            for (const Syntax::CompletionEntry& choice : key.values)
-            {
-                addOption(choice.name, choice.hint);
-            }
-            // Keep values from the script available even when the language does not list them.
-            for (const std::wstring& name : m_values)
-            {
-                if (!name.empty() && std::ranges::none_of(key.values,
-                    [&name](const Syntax::CompletionEntry& choice) {
-                        return sameName(name, choice.name);
-                    }))
-                {
-                    addOption(name, {});
-                }
-            }
-            if (controls().empty())
-            {
-                add<Label>(L"Not set", Padding{ 6.0f, 4.0f });
-            }
+            return values;
         }
 
-        void TitleOptions::addOption(const std::wstring& name, const std::wstring_view hint)
+        [[nodiscard]] std::wstring formatTitleValues(const DropdownValues& values)
         {
-            ButtonBase& option = m_list
-                ? static_cast<ButtonBase&>(add<CheckBox>())
-                : static_cast<ButtonBase&>(add<RadioButton>());
-            option.text() = Text{ name.empty() ? L"Not set" : name };
-            option.tooltipText() = TooltipText{ hint };
-            option.onGetState([this, name](GetStateEvent& event) {
-                event.state.selected = contains(name);
-                event.state.enabled = m_box.readOnly() == ReadOnly::No;
-                event.stopPropagation();
-            });
-            option.onClick([this, name, &option](ClickEvent& event) {
-                if (m_list)
-                {
-                    toggle(name);
-                    option.invalidateState();
-                }
-                else
-                {
-                    if (!contains(name))
-                    {
-                        setValue(name);
-                    }
-                    event.closeForm();
-                }
-            });
-            if (!m_list && contains(name))
+            CsvBuilder csv{};
+            for (std::size_t i = 0; i < values.size(); ++i)
             {
-                option.makeCurrentItem();
+                csv << (i == 0 ? values[i] : L" " + values[i]);
             }
-        }
-
-        bool TitleOptions::contains(const std::wstring_view name) const
-        {
-            return std::ranges::any_of(m_values, [name](const std::wstring& value) {
-                return sameName(value, name);
-            });
-        }
-
-        void TitleOptions::toggle(const std::wstring& name)
-        {
-            if (!std::erase_if(m_values, [&name](const std::wstring& value) {
-                return sameName(value, name);
-            }))
-            {
-                m_values.push_back(name);
-            }
-            CsvBuilder csv;
-            for (std::size_t i = 0; i < m_values.size(); ++i)
-            {
-                csv << (i == 0 ? m_values[i] : L" " + m_values[i]);
-            }
-            setValue(csv.str());
-        }
-
-        void TitleOptions::setValue(const std::wstring_view value)
-        {
-            m_box.selectAll();
-            m_box.replaceSelectedText(value);
+            return csv.str();
         }
 
         [[nodiscard]] std::optional<std::wstring> readFile(const std::filesystem::path& file,
@@ -416,7 +211,7 @@ namespace PascalScripts_App
         bool ScriptPropertiesPanel::hasUnsavedEdits() const
         {
             return std::ranges::any_of(m_entries, [](const TitleField& field) {
-                return trimTitleValue(field.box.text().plainText()) != field.original.value_or(L"");
+                return Syntax::trimTitleValue(field.box.text().plainText()) != field.original.value_or(L"");
             });
         }
 
@@ -477,33 +272,54 @@ namespace PascalScripts_App
                 MaxSize{ k_captionWidth, k_maxFloat },
                 VerticalTextAnchor::Center
             );
+            const ReadOnly access = readOnly ? ReadOnly::Yes : ReadOnly::No;
             if (key.list || !key.values.empty())
             {
-                TitlePicker& picker = row.createBody<TitlePicker>(key, readOnly, help);
+                EditableDropdownOptions options{};
+                options.readOnly = access;
+                options.help = help;
+                options.equal = [](const std::wstring_view left, const std::wstring_view right) {
+                    return sameName(Syntax::trimTitleValue(left), Syntax::trimTitleValue(right));
+                };
+                if (key.list)
+                {
+                    options.list = DropdownListFormat{ titleValues, formatTitleValues };
+                }
+                else
+                {
+                    options.items.emplace_back(PlaceHolderText{ L"Not set" },
+                        TooltipText{ L"Remove this property from the title block" });
+                }
+                for (const Syntax::CompletionEntry& choice : key.values)
+                {
+                    options.items.emplace_back(Text{ choice.name }, TooltipText{ choice.hint });
+                }
+                EditableDropdown& picker = row.createBody<EditableDropdown>(std::move(options));
                 m_entries.push_back({ key, picker.box() });
                 return;
             }
             PromptBox& box = row.createBody<ScrollBox>(
                 Elements::Section, Border{ Thickness::Thin }, ScrollBars::None
-            ).createBody<TitleInput>(readOnly, help);
+            ).createBody<SingleLinePrompt>(Padding{ 6.0f, 4.0f }, access, help);
             m_entries.push_back({ key, box });
         }
 
         void ScriptPropertiesPanel::readLines()
         {
-            for (const ScriptTitleEntry& entry : scriptTitleEntries(m_script, m_block.prefix))
+            const std::wstring_view source = m_script;
+            for (const Syntax::TitleEntry& entry : Syntax::titleEntries(Syntax::Languages::Pascal, source, m_block.prefix))
             {
+                const std::wstring_view name = source.substr(entry.key.start, entry.key.length);
                 for (TitleField& field : m_entries)
                 {
-                    if (sameName(entry.name, field.key.entry.name))
+                    if (sameName(name, field.key.entry.name))
                     {
                         if (!field.original)
                         {
-                            field.original = entry.value;
-                            field.box.text() = Text{ entry.value };
+                            field.original = source.substr(entry.value.start, entry.value.length);
+                            field.box.text() = Text{ *field.original };
                         }
-                        const std::size_t offset = entry.value.data() - m_script.data();
-                        m_lines.push_back({ field, entry.line, { offset, entry.value.size() } });
+                        m_lines.push_back({ field, entry.line, entry.value });
                         break;
                     }
                 }
@@ -520,7 +336,7 @@ namespace PascalScripts_App
             for (const TitleField& field : m_entries)
             {
                 const std::wstring_view value = field.box.text().plainText();
-                if (value.find_first_of(L"\r\n\0", 0, 3) != value.npos)
+                if (!SingleLinePrompt::accepts(value))
                 {
                     m_tab.select();
                     field.box.setRefusal(L"Enter the value on one line.");
@@ -532,7 +348,7 @@ namespace PascalScripts_App
             std::wstring header = m_script.substr(0, headerLength());
             for (const TitleLine& line : std::views::reverse(m_lines))
             {
-                const std::wstring_view value = trimTitleValue(line.field.box.text().plainText());
+                const std::wstring_view value = Syntax::trimTitleValue(line.field.box.text().plainText());
                 if (value == *line.field.original)
                 {
                     continue;
@@ -548,7 +364,7 @@ namespace PascalScripts_App
             }
             for (const TitleField& field : m_entries)
             {
-                const std::wstring_view value = trimTitleValue(field.box.text().plainText());
+                const std::wstring_view value = Syntax::trimTitleValue(field.box.text().plainText());
                 if (!field.original && !value.empty())
                 {
                     if (!header.empty() && header.back() != L'\n')

@@ -225,7 +225,7 @@ namespace SeeDocs_App::Ui
         name.text() = Text{ project.project.name };
         name.onAcceptEdit([&workspace, &project, &name](AcceptEditEvent& event) {
             const std::wstring& typed = event.text.plainText();
-            if (typed.find_first_of(L"\r\n") != std::wstring::npos)
+            if (!SingleLinePrompt::accepts(typed))
             {
                 event.refuse(L"Enter the project name on one line.");
                 return;

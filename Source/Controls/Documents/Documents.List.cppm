@@ -326,6 +326,8 @@ namespace ClaFi::Documents
         std::unique_ptr<MetadataReader, StopReader> m_reader{};
         UiTimer m_readTimer{};
         UiTimer m_changeTimer{};
+        ScopedEventConnection m_editFinished{};
+        ScopedEventConnection m_editedTileGone{};
         std::optional<DocumentListViewMode> m_pendingMode{};
         bool m_changingMode{};
         bool m_trackingPosition{};

@@ -3,6 +3,7 @@ export module ClaFi.Core.Syntax.Completion;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 
+import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
@@ -76,6 +77,18 @@ namespace ClaFi::Syntax
         std::size_t caret);
 
     export using CompletionNames = std::vector<std::wstring_view>;
+
+    // Ranges in the original source. The line includes its line ending. See Syntax
+    export struct TitleEntry
+    {
+        TextRange line{};
+        TextRange key{};
+        TextRange value{};
+    };
+
+    export [[nodiscard]] std::wstring_view trimTitleValue(std::wstring_view text);
+    export [[nodiscard]] std::vector<TitleEntry> titleEntries(const Language&,
+        std::wstring_view source, std::wstring_view prefix);
 
     // Where a completion on a line of a text's title block would go.
     export struct TitlePlace

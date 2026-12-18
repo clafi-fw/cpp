@@ -6,6 +6,7 @@ import ClaFi.Platform.Linux.Diagnostic;
 
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -376,45 +377,6 @@ namespace ClaFi::PlatformImplementation::Wayland
         return "C";
     }
 
-    // The first code point of a UTF-8 string, or zero for an empty one. A compose sequence answers
-    // a string, and one that composes to several characters delivers its first.
-    [[nodiscard]] wchar_t firstCodePoint(const char* utf8)
-    {
-        const unsigned char lead = static_cast<unsigned char>(utf8[0]);
-        if (lead < 0x80)
-            return static_cast<wchar_t>(lead);
-
-        int continuation = 0;
-        std::uint32_t codePoint = 0;
-        if ((lead & 0xe0) == 0xc0)
-        {
-            continuation = 1;
-            codePoint = lead & 0x1f;
-        }
-        else if ((lead & 0xf0) == 0xe0)
-        {
-            continuation = 2;
-            codePoint = lead & 0x0f;
-        }
-        else if ((lead & 0xf8) == 0xf0)
-        {
-            continuation = 3;
-            codePoint = lead & 0x07;
-        }
-        else
-            return 0;
-
-        for (int i = 1; i <= continuation; ++i)
-        {
-            const unsigned char byte = static_cast<unsigned char>(utf8[i]);
-            if ((byte & 0xc0) != 0x80)
-                return 0;
-            codePoint = (codePoint << 6) | (byte & 0x3f);
-        }
-        return static_cast<wchar_t>(codePoint);
-    }
-
-
     //-------------------------------------------------------------------------
 
 
@@ -609,7 +571,8 @@ namespace ClaFi::PlatformImplementation::Wayland
                 std::array<char, 16> composed{};
                 ::xkb_compose_state_get_utf8(m_composeState, composed.data(), composed.size());
                 ::xkb_compose_state_reset(m_composeState);
-                return firstCodePoint(composed.data());
+                const Utf8Character first = readUtf8Character(composed.data());
+                return static_cast<wchar_t>(first.codePoint.value_or(0));
             }
             case XKB_COMPOSE_CANCELLED:
             case XKB_COMPOSE_NOTHING:

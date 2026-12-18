@@ -58,12 +58,15 @@ namespace ClaFiApps
             return MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         }
 
-        MONITORINFOEXW monitorInfo(HMONITOR monitor)
+        PlatformImplementation::Windows::DisplayInfo monitorInfo(const HMONITOR monitor)
         {
-            MONITORINFOEXW info{};
-            info.cbSize = sizeof(info);
-            if (!GetMonitorInfoW(monitor, &info))
-                throw std::system_error(GetLastError(), std::system_category(), "Could not read the playback display");
+            std::error_code error{};
+            PlatformImplementation::Windows::DisplayInfo info =
+                PlatformImplementation::Windows::displayInfo(monitor, error);
+            if (error)
+            {
+                throw std::system_error(error, "Could not read the playback display");
+            }
             return info;
         }
 #endif
@@ -71,11 +74,8 @@ namespace ClaFiApps
         DisplayMode displayMode(FormBase& form)
         {
 #ifdef _WIN32
-            const HMONITOR monitor = playbackMonitor(form);
-            const MONITORINFOEXW info = monitorInfo(monitor);
-            const RECT& rect = info.rcMonitor;
-            return { { rect.right - rect.left, rect.bottom - rect.top },
-                PlatformImplementation::Windows::FormWindow::monitorRefreshRate(monitor) };
+            const PlatformImplementation::Windows::DisplayInfo info = monitorInfo(playbackMonitor(form));
+            return { info.bounds.dimensions(), info.refreshHz };
 #else
             const auto [size, hz] = static_cast<PlatformImplementation::Wayland::Window&>(form.window()).outputMode();
             return { size, hz };
@@ -484,7 +484,7 @@ namespace ClaFiApps
 #ifdef _WIN32
             else
             {
-                const RECT screen = monitorInfo(playbackMonitor(root)).rcMonitor;
+                const IntRect screen = monitorInfo(playbackMonitor(root)).bounds;
                 const HWND window = static_cast<PlatformImplementation::Windows::FormWindow&>(test.window()).handle();
                 if (!SetWindowPos(window, nullptr, std::midpoint(screen.left, screen.right),
                     std::midpoint(screen.top, screen.bottom), 1, 1, SWP_NOZORDER | SWP_NOACTIVATE))

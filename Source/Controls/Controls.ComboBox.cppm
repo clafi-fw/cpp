@@ -2,6 +2,7 @@ module;
 #include "../Y-Core/System/EventBindings.h"
 export module ClaFi.Controls.ComboBox;
 
+import ClaFi.Controls.TextBox;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Base.DropdownControlBase;
@@ -10,6 +11,7 @@ import ClaFi.Controls.Button;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.StackView;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
 
 import ClaFi.Core.AppTheme_Elements;
@@ -249,6 +251,47 @@ namespace ClaFi::Controls
         IconSize m_itemsIconSize{ s_defaultIconSize };
         ItemsLaneSize m_itemsLaneSize;
         DropdownMaxSize m_dropdownMaxSize;
+    };
+
+
+    export using DropdownValues = std::vector<std::wstring>;
+
+    // Converts between the text in the field and the checked values. See Controls
+    export struct DropdownListFormat
+    {
+        std::function<DropdownValues(std::wstring_view)> parse{};
+        std::function<std::wstring(const DropdownValues&)> format{};
+    };
+
+    export struct EditableDropdownOptions
+    {
+        TextItems items{};
+        std::optional<DropdownListFormat> list{};   // multiple selection when supplied
+        std::function<bool(std::wstring_view, std::wstring_view)> equal{};
+        ReadOnly readOnly{ ReadOnly::No };
+        TooltipText help{};
+        DropdownMaxSize maxSize{ 420.0f, 320.0f };
+    };
+
+    // A persistent one-line editor with single or multiple choice. See Controls
+    export class EditableDropdown : public Panel
+    {
+    public:
+        EditableDropdown(const CreateParams&, EditableDropdownOptions);
+    public:
+        [[nodiscard]] SingleLinePrompt& box() { return m_box; }
+        [[nodiscard]] const SingleLinePrompt& box() const { return m_box; }
+    public:
+        void dropDown();
+    protected:
+        void nestedKeyDown(KeyDownEvent&) override;
+    private:
+        [[nodiscard]] bool equal(std::wstring_view left, std::wstring_view right) const;
+        void replaceValue(std::wstring_view value);
+    private:
+        EditableDropdownOptions m_options;
+        SingleLinePrompt& m_box;
+        ToolButton& m_button;
     };
 
 

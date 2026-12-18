@@ -27,6 +27,15 @@ namespace ClaFi::Controls
         Canceled   // Escape, or an untouched value the target did not ask for
     };
 
+    // The final result after the editor closes. See Controls
+    export class EditFinishedEvent : public Event
+    {
+    public:
+        explicit EditFinishedEvent(EditResult);
+    public:
+        const EditResult result;
+    };
+
     // The text the user is committing, and the sink's answer to it. See Controls
     export class AcceptEditEvent : public Event
     {
@@ -141,6 +150,19 @@ namespace ClaFi::Controls
         // Empty while nothing has been refused. It is the whole of that state - what is shown,
         // and whether anything is.
         std::wstring m_refusal{};
+    };
+
+    // A one-line field. See Controls
+    export class SingleLinePrompt : public PromptBox
+    {
+    public:
+        template<typename... Args>
+        explicit SingleLinePrompt(const CreateParams& params, Args&&... args);
+    public:
+        [[nodiscard]] static bool accepts(std::wstring_view value);
+    protected:
+        void charPress(CharPressEvent&) override;
+        [[nodiscard]] bool acceptPaste(const Text&) override;
     };
 
     // The root of an in-place edit form: a frame with one text box in it. The box holds a **copy**
@@ -287,13 +309,19 @@ namespace ClaFi::Controls
         // Written out rather than taken from DECLARE_EVENT: the macro's connect helper names
         // connectEvent unqualified, which does not find a dependent base.
         template <typename F> using OnAcceptEdit = OnEvent<F>;
-        EventConnection onAcceptEdit(auto&& callback) {
+        EventConnection onAcceptEdit(auto&& callback)
+        {
             return this->template connectEvent<AcceptEditEvent>(
                 std::forward<decltype(callback)>(callback));
         }
-        /// Runs the editor over this control's text. False when there is nothing to edit, which
-        /// is what lets the gesture that asked for it travel on. What was typed to ask for it
-        /// replaces the value - see EditTarget::typed.
+        template <typename F> using OnEditFinished = OnEvent<F>;
+        EventConnection onEditFinished(auto&& callback)
+        {
+            return this->template connectEvent<EditFinishedEvent>(
+                std::forward<decltype(callback)>(callback));
+        }
+    public:
+        // True if the editor ran or will open after layout. See Controls
         bool openEditor(std::wstring_view typed = {});
     protected:
         /// Which editor opens now, if any, asked each time one would open. The default is Editable
@@ -366,6 +394,7 @@ namespace ClaFi::Controls
         // Held while the editor waits for the form's layout to settle - see openEditor. Dropped
         // there, once it has, and with this control if a rebuild takes it first.
         ScopedEventConnection m_alignedRequest{};
+        bool m_waitingForLayout{ false };
         // What was typed with a request that is waiting for the layout.
         std::wstring m_typed{};
         // Recorded as the press happens, because nothing afterwards can answer it:
@@ -383,6 +412,13 @@ namespace ClaFi::Controls
 
     //-------------------------------------------------------------------------
 
+
+    template<typename... Args>
+    SingleLinePrompt::SingleLinePrompt(const CreateParams& params, Args&&... args)
+        :
+        PromptBox{ params, WordWrap::No, std::forward<Args>(args)... }
+    {
+    }
 
     // WithInPlaceEdit
 
@@ -406,7 +442,11 @@ namespace ClaFi::Controls
                 }
             }
             const std::wstring typed = std::exchange(m_typed, {});
-            openEditor(typed);
+            const bool deferred = m_waitingForLayout;
+            if (!openEditor(typed) && deferred)
+            {
+                this->template emitEvent<EditFinishedEvent>(EditResult::Canceled);
+            }
         });
         connectRenameAction();
     }
@@ -423,9 +463,22 @@ namespace ClaFi::Controls
         // first pass after that editor closes. What such a request kept of the keys goes with it.
         m_alignedRequest = {};
         m_typed.clear();
+        if (std::exchange(m_waitingForLayout, false))
+        {
+            m_openRequest.stop();
+            for (const Control* host = this; host; host = host->parent())
+            {
+                if (!host->visible())
+                {
+                    return false;
+                }
+            }
+        }
         const EditorMode mode = editorMode();
         if (mode == EditorMode::None || InPlaceEdit::isRunning())
+        {
             return false;
+        }
 
         // **The rect is read off a settled layout.** A rebuild that made this control asks for the
         // editor before the pass that lays it out has run, and a platform that paints when the
@@ -435,6 +488,7 @@ namespace ClaFi::Controls
         FormBase& form = this->form();
         if (!form.contentAligned())
         {
+            m_waitingForLayout = true;
             m_typed = typed;
             m_alignedRequest = form.onAligned([this](FormAlignedEvent&){
                 openEditorLater();
@@ -460,9 +514,17 @@ namespace ClaFi::Controls
         getEditorText(source);
         // Naming this control from inside the sink is safe: the editor stops offering the text
         // once its target is gone - see InPlaceEditRoot::offerText.
-        InPlaceEdit::run(target, source, [this](AcceptEditEvent& event){
+        WithInPlaceEdit* owner = this;
+        ScopedEventConnection gone{ this->onDestroy([&owner](DestroyEvent&) {
+            owner = nullptr;
+        }) };
+        const EditResult result = InPlaceEdit::run(target, source, [this](AcceptEditEvent& event) {
             acceptEditorText(event);
         });
+        if (owner)
+        {
+            owner->template emitEvent<EditFinishedEvent>(result);
+        }
         return true;
     }
 

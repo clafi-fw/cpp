@@ -164,13 +164,11 @@ namespace ClaFiApps
         if (!force && current == monitor)
             return;
         monitor = current;
-        MONITORINFO info{};
-        info.cbSize = sizeof(info);
-        IntSize size{};
-        if (GetMonitorInfoW(monitor, &info))
-            size = { info.rcMonitor.right - info.rcMonitor.left, info.rcMonitor.bottom - info.rcMonitor.top };
-        form.appContext().setPlaybackDisplaySize(size);
-        form.appContext().setPlaybackDisplayRate(PlatformImplementation::Windows::FormWindow::monitorRefreshRate(monitor));
+        std::error_code error{};
+        const PlatformImplementation::Windows::DisplayInfo info =
+            PlatformImplementation::Windows::displayInfo(monitor, error);
+        form.appContext().setPlaybackDisplaySize(info.bounds.dimensions());
+        form.appContext().setPlaybackDisplayRate(info.refreshHz);
 #else
         const auto [size, hz] = static_cast<PlatformImplementation::Wayland::Window&>(form.window()).outputMode();
         form.appContext().setPlaybackDisplaySize(size);

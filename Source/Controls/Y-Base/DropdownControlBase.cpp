@@ -3,6 +3,7 @@ module ClaFi.Controls.Base.DropdownControlBase;
 import ClaFi.Controls.Button;
 
 import ClaFi.Icons.Chevron;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.AppTheme_Metrics;
@@ -15,6 +16,11 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    bool isDropdownKey(const KeyDownEvent& event)
+    {
+        return event.key == Keys::F4 || (event.key == Keys::Down && event.modifiers.alt);
+    }
+
     // DropdownPart
 
     DropdownPart::DropdownPart(const CreateParams& params, DropdownControlBase& owner,
@@ -297,7 +303,7 @@ namespace ClaFi::Controls
         // ahead of FocusNavigator, or the arrow moves the focus instead.
         // A control with nothing to drop leaves both keys alone, so Alt+Down goes back to being
         // the arrow FocusNavigator reads.
-        if (canDropDown() && (event.key == Keys::F4 || (event.key == Keys::Down && event.modifiers.alt)))
+        if (canDropDown() && isDropdownKey(event))
         {
             event.handled = true;
             dropDown();

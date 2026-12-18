@@ -609,20 +609,35 @@ namespace ClaFi::Documents
 
     void DocumentsListBase::setListViewMode(const DocumentListViewMode mode)
     {
+        m_editFinished = {};
+        m_editedTileGone = {};
         m_pendingMode.reset();
         if (m_listViewMode == mode)
         {
             return;
         }
         const DocumentTiles items = tiles();
-        if (m_changingMode || (InPlaceEdit::isRunning()
-            && std::ranges::any_of(items, [](const DocumentTile* item) {
-                return InPlaceEdit::isEditing(*item);
-            })))
+        if (m_changingMode)
         {
             m_pendingMode = mode;
-            m_changeTimer.start(MilliSeconds{ 30u });
             return;
+        }
+        if (InPlaceEdit::isRunning())
+        {
+            for (DocumentTile* tile : items)
+            {
+                if (InPlaceEdit::isEditing(*tile))
+                {
+                    m_pendingMode = mode;
+                    // Rebuilding the list can remove the tile before the editor closes.
+                    const auto resume = [this](Event&) {
+                        m_changeTimer.start(MilliSeconds{ 0u });
+                    };
+                    m_editFinished = tile->onEditFinished(resume);
+                    m_editedTileGone = tile->onDestroy(resume);
+                    return;
+                }
+            }
         }
 
         rememberPosition(items, mode);
@@ -631,6 +646,10 @@ namespace ClaFi::Documents
         applyLayout();
         emitEvent<DocumentListViewModeChangeEvent>(*this);
         m_changingMode = false;
+        if (m_pendingMode)
+        {
+            m_changeTimer.start(MilliSeconds{ 0u });
+        }
     }
 
     // Only a tile can be the current item - the list holds nothing else - so the cast holds.

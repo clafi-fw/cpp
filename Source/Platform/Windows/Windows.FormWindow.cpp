@@ -16,6 +16,177 @@ import ClaFi.Core.TextEngine;
 import ClaFi.Diagnostic.Options;
 import ClaFi.StdLib;
 
+namespace ClaFi::PlatformImplementation::Windows
+{
+    namespace
+    {
+        struct Enumeration
+        {
+            Displays displays{};
+            std::exception_ptr error{};
+        };
+
+        [[nodiscard]] DisplayInfo readDisplay(const HMONITOR monitor, std::error_code& error)
+        {
+            MONITORINFOEXW info{};
+            info.cbSize = sizeof(info);
+            if (!::GetMonitorInfoW(monitor, &info))
+            {
+                error = std::error_code{ static_cast<int>(::GetLastError()), std::system_category() };
+                return {};
+            }
+            error.clear();
+            DisplayInfo display{};
+            display.bounds = { info.rcMonitor.left, info.rcMonitor.top, info.rcMonitor.right, info.rcMonitor.bottom };
+            display.primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0;
+            display.id = info.szDevice;
+            display.deviceName = info.szDevice;
+            DISPLAY_DEVICEW device{};
+            device.cb = sizeof(device);
+            for (DWORD i = 0; ::EnumDisplayDevicesW(info.szDevice, i, &device, EDD_GET_DEVICE_INTERFACE_NAME); ++i)
+            {
+                if ((device.StateFlags & DISPLAY_DEVICE_ACTIVE) && device.DeviceID[0])
+                {
+                    display.id = device.DeviceID;
+                    break;
+                }
+            }
+
+            // The integer rate remains available when the driver omits the detailed mode.
+            DEVMODEW mode{};
+            mode.dmSize = sizeof(mode);
+            if (::EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1)
+            {
+                display.refreshHz = static_cast<double>(mode.dmDisplayFrequency);
+            }
+            return display;
+        }
+
+        BOOL CALLBACK collectMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM data)
+        {
+            auto& enumeration = *reinterpret_cast<Enumeration*>(data);
+            try
+            {
+                std::error_code error{};
+                DisplayInfo display = readDisplay(monitor, error);
+                if (!error)
+                {
+                    enumeration.displays.push_back(std::move(display));
+                }
+                return TRUE;
+            }
+            catch (...)
+            {
+                enumeration.error = std::current_exception();
+                return FALSE;
+            }
+        }
+
+        void readDisplayModes(const std::span<DisplayInfo> displays)
+        {
+            std::vector<DISPLAYCONFIG_PATH_INFO> paths{};
+            std::vector<DISPLAYCONFIG_MODE_INFO> modes{};
+            UINT32 pathCount{};
+            UINT32 modeCount{};
+            LONG status{};
+            do
+            {
+                if (::GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS
+                    || !pathCount)
+                {
+                    return;
+                }
+                paths.resize(pathCount);
+                modes.resize(modeCount);
+                status = ::QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(),
+                    &modeCount, modes.data(), nullptr);
+            } while (status == ERROR_INSUFFICIENT_BUFFER);
+            if (status != ERROR_SUCCESS)
+            {
+                return;
+            }
+
+            paths.resize(pathCount);
+            for (const DISPLAYCONFIG_PATH_INFO& path : paths)
+            {
+                DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+                target.header = { DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, sizeof(target),
+                    path.targetInfo.adapterId, path.targetInfo.id };
+                const bool hasTarget = ::DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS;
+                const bool hasPath = hasTarget && target.monitorDevicePath[0];
+                auto display = std::ranges::find_if(displays, [&](const DisplayInfo& item) {
+                    return hasPath && ::CompareStringOrdinal(item.id.c_str(), -1,
+                        target.monitorDevicePath, -1, TRUE) == CSTR_EQUAL;
+                });
+                if (display == displays.end())
+                {
+                    DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+                    source.header = { DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source),
+                        path.sourceInfo.adapterId, path.sourceInfo.id };
+                    if (::DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS)
+                    {
+                        continue;
+                    }
+                    display = std::ranges::find_if(displays, [&](const DisplayInfo& item) {
+                        return (!hasPath || item.id == item.deviceName)
+                            && ::CompareStringOrdinal(item.deviceName.c_str(), -1,
+                                source.viewGdiDeviceName, -1, TRUE) == CSTR_EQUAL;
+                    });
+                    if (display == displays.end())
+                    {
+                        continue;
+                    }
+                }
+                if (hasTarget)
+                {
+                    display->model = target.monitorFriendlyDeviceName;
+                }
+                DISPLAYCONFIG_RATIONAL rate = path.targetInfo.refreshRate;
+                const UINT32 index = path.targetInfo.modeInfoIdx;
+                if ((!rate.Numerator || !rate.Denominator) && index < modeCount
+                    && modes[index].infoType == DISPLAYCONFIG_MODE_INFO_TYPE_TARGET)
+                {
+                    rate = modes[index].targetMode.targetVideoSignalInfo.vSyncFreq;
+                }
+                if (rate.Numerator && rate.Denominator)
+                {
+                    display->refreshHz = static_cast<double>(rate.Numerator) / rate.Denominator;
+                }
+            }
+        }
+    }
+
+    Displays connectedDisplays()
+    {
+        Enumeration enumeration{};
+        if (!::EnumDisplayMonitors(nullptr, nullptr, collectMonitor, reinterpret_cast<LPARAM>(&enumeration)))
+        {
+            const DWORD error = ::GetLastError();
+            if (enumeration.error)
+            {
+                std::rethrow_exception(enumeration.error);
+            }
+            throw std::system_error(static_cast<int>(error), std::system_category(), "Could not enumerate displays");
+        }
+        readDisplayModes(enumeration.displays);
+        std::ranges::sort(enumeration.displays, [](const DisplayInfo& left, const DisplayInfo& right) {
+            return std::tie(left.bounds.left, left.bounds.top, left.id)
+                < std::tie(right.bounds.left, right.bounds.top, right.id);
+        });
+        return std::move(enumeration.displays);
+    }
+
+    DisplayInfo displayInfo(const HMONITOR monitor, std::error_code& error)
+    {
+        DisplayInfo display = readDisplay(monitor, error);
+        if (!error)
+        {
+            readDisplayModes({ &display, 1 });
+        }
+        return display;
+    }
+}
+
 namespace ClaFi
 {
     using namespace ClaFi::PlatformImplementation::Windows;
@@ -59,52 +230,10 @@ namespace ClaFi
         revokeFileDrops();
     }
 
-    double FormWindow::monitorRefreshRate(HMONITOR monitor)
+    double FormWindow::monitorRefreshRate(const HMONITOR monitor)
     {
-        MONITORINFOEXW info{};
-        info.cbSize = sizeof(info);
-        if (!GetMonitorInfoW(monitor, &info))
-            return 0.0;
-
-        const auto integerRefresh = [&info] {
-            DEVMODEW mode{};
-            mode.dmSize = sizeof(mode);
-            return EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1
-                ? static_cast<double>(mode.dmDisplayFrequency) : 0.0;
-        };
-        UINT32 paths{};
-        UINT32 modes{};
-        std::vector<DISPLAYCONFIG_PATH_INFO> active;
-        std::vector<DISPLAYCONFIG_MODE_INFO> details;
-        LONG status;
-        do
-        {
-            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &paths, &modes) != ERROR_SUCCESS || !paths)
-                return integerRefresh();
-            active.resize(paths);
-            details.resize(modes);
-            status = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &paths, active.data(), &modes, details.data(), nullptr);
-        } while (status == ERROR_INSUFFICIENT_BUFFER);
-        if (status != ERROR_SUCCESS)
-            return integerRefresh();
-        active.resize(paths);
-        for (const auto& path : active)
-        {
-            DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
-            source.header = { DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source),
-                path.sourceInfo.adapterId, path.sourceInfo.id };
-            if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS
-                || CompareStringOrdinal(info.szDevice, -1, source.viewGdiDeviceName, -1, TRUE) != CSTR_EQUAL)
-                continue;
-            auto rate = path.targetInfo.refreshRate;
-            const UINT32 index = path.targetInfo.modeInfoIdx;
-            if ((!rate.Numerator || !rate.Denominator) && index < modes
-                && details[index].infoType == DISPLAYCONFIG_MODE_INFO_TYPE_TARGET)
-                rate = details[index].targetMode.targetVideoSignalInfo.vSyncFreq;
-            if (rate.Numerator && rate.Denominator)
-                return static_cast<double>(rate.Numerator) / rate.Denominator;
-        }
-        return integerRefresh();
+        std::error_code error{};
+        return displayInfo(monitor, error).refreshHz;
     }
 
     void FormWindow::show()

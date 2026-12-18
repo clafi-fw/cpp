@@ -834,6 +834,18 @@ untouched. To let the user accept a generated name without typing, set
 control can override <code>offerUnchangedText()</code> to return <code>true</code>.
 Escape still cancels the edit.</p>
 
+<p>Use <code>onAcceptEdit</code> to validate the text and <code>onEditFinished</code> to
+respond to the final result. An editor can open after the next layout pass. When
+<code>openEditor()</code> returns true, wait for <code>EditFinishedEvent</code> before
+discarding a provisional value. Refusing Enter keeps the editor open for correction.</p>
+
+<p><code>SingleLinePrompt</code> accepts one line of text. Use <code>EditableDropdown</code>
+when the field should stay visible while the user chooses or types a value. Supply
+<code>EditableDropdownOptions::items</code> for a single choice. To show checkboxes, set
+<code>list</code> to a <code>DropdownListFormat</code> with functions to parse the text and
+format the checked values. Listen to <code>box().onTextEdit</code> for both typing and picks.
+F4 and Alt+Down open the list.</p>
+
 <h3 id="drawing">Drawing and Measuring</h3>
 
 <p>The engine builds the layout. A control passes it a text, a rectangle, the colors it resolved,
