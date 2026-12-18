@@ -164,10 +164,10 @@ namespace ClaFi::Controls::Grids
         // move keeps the x, a horizontal move keeps the y, and each writes the other. A row
         // that does not carry the column, or a cell tall enough to span several rows, therefore
         // costs nothing on the way back. k_maxFloat means no move has set one yet.
-        [[nodiscard]] float desiredCellX() const { return m_desiredCellX; }
-        void setDesiredCellX(float value) { m_desiredCellX = value; }
-        [[nodiscard]] float desiredCellY() const { return m_desiredCellY; }
-        void setDesiredCellY(float value) { m_desiredCellY = value; }
+        void rememberCellPosition(FloatPoint inForm);
+        [[nodiscard]] float cellLineXIn(const Control& row) const;
+        [[nodiscard]] FloatPoint cellBand(const FloatRect& sourceRect);
+        void rememberCellLine(const FloatRect& targetRect, float band, bool horizontal);
         // Which band of a row the keyboard enters it at: ToBegin its first section, ToEnd its
         // last. A vertical key leaving a row records it for the row that receives the focus.
         [[nodiscard]] ScrollDirection cellEntryEdge() const { return m_cellEntryEdge; }
@@ -213,8 +213,7 @@ namespace ClaFi::Controls::Grids
         HighlightChannel m_selectChannel{ k_maxSelectHighlights, AnimationSlots::Selected };
         const OnAnimate m_onCellAnimate;
         //
-        float m_desiredCellX{ k_maxFloat };
-        float m_desiredCellY{ k_maxFloat };
+        FloatPoint m_desiredCell{ k_maxFloat, k_maxFloat };
         ScrollDirection m_cellEntryEdge{ ScrollDirection::ToBegin };
         //
         // begin/endCellSelection routine

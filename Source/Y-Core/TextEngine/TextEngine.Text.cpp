@@ -455,13 +455,9 @@ namespace ClaFi
         for (const Run& run : added)
             appendRun(run);
         stateParagraph(joined, laidUnder(other.paragraphLookAt(0), inEffect));
-        const std::wstring& words = other.m_plainText;
-        for (std::size_t lineEnd = words.find(k_endLine); lineEnd != std::wstring::npos;
-            lineEnd = words.find(k_endLine, lineEnd + 1))
-        {
-            const ParagraphLook own = other.paragraphLookAt(lineEnd + 1);
-            stateParagraph(offset + lineEnd + 1, laidUnder(own, inEffect));
-        }
+        forEachLineStartAfterLf(other.m_plainText, [&](const std::size_t next) {
+            stateParagraph(offset + next, laidUnder(other.paragraphLookAt(next), inEffect));
+        });
         return *this;
     }
 
@@ -554,15 +550,14 @@ namespace ClaFi
         // one stating nothing where a paragraph has no look after one that had.
         StatedParagraphs changes;
         ParagraphLook previous{};
-        for (std::size_t paragraphStart = 0; paragraphStart != std::wstring::npos;)
-        {
+        const auto recordLook = [&](const std::size_t paragraphStart) {
             const ParagraphLook look = paragraphLookAt(paragraphStart);
             if (look != previous)
                 changes.push_back({ paragraphStart, look });
             previous = look;
-            const std::size_t lineEnd = m_plainText.find(k_endLine, paragraphStart);
-            paragraphStart = lineEnd == std::wstring::npos ? lineEnd : lineEnd + 1;
-        }
+        };
+        recordLook(0);
+        forEachLineStartAfterLf(m_plainText, recordLook);
 
         TextPieces result;
         std::size_t nextParagraph = 0;
@@ -945,11 +940,10 @@ namespace ClaFi
         const ParagraphLook look = paragraphLookAt(paragraphStartOf(from));
         if (look.empty())
             return;
-        for (std::size_t lineEnd = m_plainText.find(k_endLine, from); lineEnd != std::wstring::npos;
-            lineEnd = m_plainText.find(k_endLine, lineEnd + 1))
-        {
-            stateParagraph(lineEnd + 1, look);
-        }
+        const std::wstring_view tail = std::wstring_view{ m_plainText }.substr(from);
+        forEachLineStartAfterLf(tail, [&](const std::size_t next) {
+            stateParagraph(next, look);
+        }, from);
     }
 
     // A tag states its field for the whole paragraph it is written in, a field written there
@@ -1169,16 +1163,10 @@ namespace ClaFi
         if (emptied)
             stateParagraph(start, laidUnder(inserted.paragraphLookAt(0), upper));
 
-        const std::wstring& words = inserted.m_plainText;
-        for (std::size_t lineEnd = words.find(k_endLine); lineEnd != std::wstring::npos;
-            lineEnd = words.find(k_endLine, lineEnd + 1))
-        {
-            const std::size_t next = lineEnd + 1;
-            const ParagraphLook own = next == insertedLength
-                ? ParagraphLook{}
-                : inserted.paragraphLookAt(next);
+        forEachLineStartAfterLf(inserted.m_plainText, [&](const std::size_t next) {
+            const ParagraphLook own = next == insertedLength ? ParagraphLook{} : inserted.paragraphLookAt(next);
             stateParagraph(start + next, laidUnder(own, upper));
-        }
+        });
     }
 
     void Text::applyLayer(std::size_t from, std::size_t to, const TextLayer& layer)

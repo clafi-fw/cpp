@@ -88,6 +88,25 @@ namespace ClaFi
             bottomRight *= value;
             bottomLeft *= value;
         }
+        constexpr void inset(const float amount)
+        {
+            topLeft = std::max(0.0f, topLeft - amount);
+            topRight = std::max(0.0f, topRight - amount);
+            bottomRight = std::max(0.0f, bottomRight - amount);
+            bottomLeft = std::max(0.0f, bottomLeft - amount);
+        }
+
+        constexpr void spread(const float amount)
+        {
+            const auto adjusted = [amount](const float radius) {
+                return radius > 0.0f ? std::max(0.0f, radius + amount) : 0.0f;
+            };
+            topLeft = adjusted(topLeft);
+            topRight = adjusted(topRight);
+            bottomRight = adjusted(bottomRight);
+            bottomLeft = adjusted(bottomLeft);
+        }
+
         [[nodiscard]] bool operator==(const CornerRadii&) const = default;
         [[nodiscard]] static constexpr CornerRadii Square() { return {}; }
         [[nodiscard]] static constexpr CornerRadii Uniform(float radius) { return { .topLeft = radius, .topRight = radius, .bottomRight = radius, .bottomLeft = radius }; }

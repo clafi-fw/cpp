@@ -93,6 +93,26 @@ namespace ClaFi
     }
 
 
+    IntRect FrameMargins::outerRect(IntRect inner) const
+    {
+        inner.inset({ -left, -top, -right, -bottom });
+        return inner;
+    }
+
+    IntRect FrameMargins::innerRect(IntRect outer) const
+    {
+        outer.inset({ left, top, right, bottom });
+        return outer;
+    }
+
+    void FrameMargins::add(const Inset<int> reach)
+    {
+        left += reach.left;
+        top += reach.top;
+        right += reach.right;
+        bottom += reach.bottom;
+    }
+
     ResizeEdge resizeEdgeAt(const IntRect& window, const IntPoint point, const int inside,
         const int corner)
     {

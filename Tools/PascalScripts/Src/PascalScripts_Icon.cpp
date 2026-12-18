@@ -270,7 +270,7 @@ namespace PascalScripts_App::AppIcon
 
                 const FloatPoint toPrevious = (previous - corner) / previousLength;
                 const FloatPoint toNext = (next - corner) / nextLength;
-                const float cosine = std::clamp(toPrevious.x * toNext.x + toPrevious.y * toNext.y,
+                const float cosine = std::clamp(toPrevious.dot(toNext),
                     -1.0f, 1.0f);
                 const float angle = std::acos(cosine);
                 const float halfTangent = std::tan(angle * 0.5f);

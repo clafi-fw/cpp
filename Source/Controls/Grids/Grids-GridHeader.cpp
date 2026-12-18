@@ -46,17 +46,11 @@ namespace ClaFi::Controls::Grids
         //
         // The radius is the cell frame's rather than the grid's. A cell lays its stroke inside
         // the grid's own frame, so the outer corner it turns is one border tighter.
-        const float border = descriptor().scaledCellMetrics().border;
-        const CornerRadii gridRadii = GridDescriptor::cornerRadiiOf(gridEvent);
-        return {
-            .bounds = headerRect,
-            .radii = {
-                std::max(0.0f, gridRadii.topLeft - border),
-                std::max(0.0f, gridRadii.topRight - border),
-                0.0f,
-                0.0f
-            }
-        };
+        CornerRadii radii = GridDescriptor::cornerRadiiOf(gridEvent);
+        radii.inset(descriptor().scaledCellMetrics().border);
+        radii.bottomLeft = 0.0f;
+        radii.bottomRight = 0.0f;
+        return { .bounds = headerRect, .radii = radii };
     }
 
 }

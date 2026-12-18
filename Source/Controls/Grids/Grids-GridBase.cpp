@@ -449,7 +449,7 @@ namespace ClaFi::Controls::Grids
 
         const FieldTable table{ stops };
         const FloatRect sourceRect = stops[sourceIndex].rect;
-        const FloatPoint band = cellBand(sourceRect);
+        const FloatPoint band = m_descriptor.cellBand(sourceRect);
         const bool horizontal = event.key == Keys::Left || event.key == Keys::Right;
         const bool forward = event.key == Keys::Right || event.key == Keys::Down;
         const std::size_t line = horizontal ? table.bandAt(band.y) : table.columnAt(band.x);
@@ -463,7 +463,7 @@ namespace ClaFi::Controls::Grids
 
         // The line is written before anything scrolls: a stop rect and the grid origin it is
         // measured against were read from one snapshot, and a scroll moves both.
-        rememberCellLine(stops[bestIndex].rect, horizontal ? band.x : band.y, horizontal);
+        m_descriptor.rememberCellLine(stops[bestIndex].rect, horizontal ? band.x : band.y, horizontal);
         focusStop(stops[bestIndex], event.modifiers);
         scrollStopIntoView(stops[bestIndex]);
         return true;
@@ -491,7 +491,7 @@ namespace ClaFi::Controls::Grids
         // that found nothing on the line landed beside it, and an edge is measured from where
         // the selection is rather than from where the run started.
         const AxisSpan sourceSpan = { sourceRect.top, sourceRect.bottom };
-        const float line = sourceSpan.clampInto(cellBand(sourceRect).y);
+        const float line = sourceSpan.clampInto(m_descriptor.cellBand(sourceRect).y);
         const bool toBegin = edge == ScrollDirection::ToBegin;
         const std::size_t bestIndex = table.endStop(table.bandAt(line), toBegin);
         // The outermost grid answers these keys whenever the selection is in its field, so a
@@ -501,7 +501,7 @@ namespace ClaFi::Controls::Grids
             return true;
 
         const FloatRect& targetRect = stops[bestIndex].rect;
-        rememberCellLine(targetRect, toBegin ? targetRect.left : targetRect.right, true);
+        m_descriptor.rememberCellLine(targetRect, toBegin ? targetRect.left : targetRect.right, true);
         focusStop(stops[bestIndex], modifiers);
         scrollStopIntoView(stops[bestIndex]);
         return true;
@@ -545,11 +545,11 @@ namespace ClaFi::Controls::Grids
 
         // The band is read before the move writes to it: an unset line is seeded from the cell
         // landed on, and a set one is carried in and clamped there.
-        const FloatPoint band = cellBand(targetRect);
+        const FloatPoint band = m_descriptor.cellBand(targetRect);
         // The key names an edge, so the line across the move goes to that edge. The line along it
         // is carried into the cell, exactly as a step would carry it.
-        rememberCellLine(targetRect, toBegin ? targetRect.left : targetRect.right, true);
-        rememberCellLine(targetRect, band.y, false);
+        m_descriptor.rememberCellLine(targetRect, toBegin ? targetRect.left : targetRect.right, true);
+        m_descriptor.rememberCellLine(targetRect, band.y, false);
 
         const FieldStop target = {
             .row = row,
@@ -588,7 +588,7 @@ namespace ClaFi::Controls::Grids
 
         const FieldTable table{ stops };
         const FloatRect sourceRect = stops[sourceIndex].rect;
-        const FloatPoint band = cellBand(sourceRect);
+        const FloatPoint band = m_descriptor.cellBand(sourceRect);
         const bool forward = direction == ScrollDirection::ToEnd;
         const std::size_t column = table.columnAt(band.x);
 
@@ -619,7 +619,7 @@ namespace ClaFi::Controls::Grids
                 FieldReach::Furthest);
             if (endIndex == k_maxSize)
                 return true;
-            rememberCellLine(stops[endIndex].rect, band.y, false);
+            m_descriptor.rememberCellLine(stops[endIndex].rect, band.y, false);
             focusStop(stops[endIndex], modifiers);
             scrollStopIntoView(stops[endIndex]);
             return true;
@@ -645,7 +645,7 @@ namespace ClaFi::Controls::Grids
         // Everything read out of the field is written back before anything scrolls: a stop rect,
         // the grid origin it is measured against and the view all come from one snapshot, and a
         // scroll moves all three.
-        rememberCellLine(stops[bestIndex].rect, band.y, false);
+        m_descriptor.rememberCellLine(stops[bestIndex].rect, band.y, false);
         scrollViewToStop(next, arriving);
         // The view is on its way, so this settles the focus without moving it: the stop it lands
         // on is one that view shows whole.
@@ -794,38 +794,6 @@ namespace ClaFi::Controls::Grids
                 return result;
         }
         return k_maxSize;
-    }
-
-    FloatPoint GridBase::cellBand(const FloatRect& sourceRect)
-    {
-        const FloatPoint gridOrigin = m_descriptor.owner().boundsInForm().topLeft();
-        FloatPoint result = sourceRect.center();
-        if (m_descriptor.desiredCellX() == k_maxFloat)
-            m_descriptor.setDesiredCellX(result.x - gridOrigin.x);
-        else
-            result.x = m_descriptor.desiredCellX() + gridOrigin.x;
-        if (m_descriptor.desiredCellY() == k_maxFloat)
-            m_descriptor.setDesiredCellY(result.y - gridOrigin.y);
-        else
-            result.y = m_descriptor.desiredCellY() + gridOrigin.y;
-        return result;
-    }
-
-    void GridBase::rememberCellLine(const FloatRect& targetRect, float band, bool horizontal)
-    {
-        // Both lines live in the owning grid's space, since rows sit at different depths and the
-        // grid scrolls under them.
-        const FloatPoint gridOrigin = m_descriptor.owner().boundsInForm().topLeft();
-        if (horizontal)
-        {
-            const AxisSpan targetSpan = { targetRect.left, targetRect.right };
-            m_descriptor.setDesiredCellX(targetSpan.clampInto(band) - gridOrigin.x);
-        }
-        else
-        {
-            const AxisSpan targetSpan = { targetRect.top, targetRect.bottom };
-            m_descriptor.setDesiredCellY(targetSpan.clampInto(band) - gridOrigin.y);
-        }
     }
 
     // The key's modifiers go with the focus, so a stack reads Shift and Ctrl as it reads them on

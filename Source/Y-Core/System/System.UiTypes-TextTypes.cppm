@@ -178,12 +178,23 @@ namespace ClaFi{
         [[nodiscard]] constexpr std::wstring_view viewOf(std::wstring_view text) const;
         [[nodiscard]] constexpr bool contains(std::size_t index) const;
         [[nodiscard]] TextRange overlap(const TextRange& other) const;   // what both ranges cover
+        [[nodiscard]] constexpr TextRange covering(const TextRange& other) const;
         bool operator==(const TextRange&) const = default;
     };
 
     constexpr std::wstring_view TextRange::viewOf(const std::wstring_view text) const
     {
         return text.substr(start, length);
+    }
+
+    constexpr TextRange TextRange::covering(const TextRange& other) const
+    {
+        if (start == k_maxSize)
+            return other;
+        if (other.start == k_maxSize)
+            return *this;
+        const std::size_t first = std::min(start, other.start);
+        return { first, std::max(end(), other.end()) - first };
     }
 
     constexpr TextRange TextRange::clampedTo(const std::size_t size) const

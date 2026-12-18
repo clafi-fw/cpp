@@ -588,24 +588,6 @@ namespace SeeDocs_App
             return blocks;
         }
 
-        // The words of a hint, a line of the comment apiece.
-        [[nodiscard]] Lines hintLines(const std::wstring_view text)
-        {
-            Lines lines;
-            std::size_t start = 0;
-            while (true)
-            {
-                const std::size_t end = text.find(k_lineEnd, start);
-                if (end == std::wstring_view::npos)
-                {
-                    lines.emplace_back(text.substr(start));
-                    return lines;
-                }
-                lines.emplace_back(text.substr(start, end - start));
-                start = end + 1;
-            }
-        }
-
         // **The hint read as a note's prose is**, in a scope: a paragraph to a line, each line of
         // code set in by its fence, each item behind its bullet. A comment that gives none gives
         // no runs.
@@ -620,7 +602,8 @@ namespace SeeDocs_App
                     runs.push_back(plain(std::wstring(1, k_lineEnd)));
                 runs.insert(runs.end(), words.begin(), words.end());
             };
-            for (const Block& block : blocksOf(hintLines(comment.text), surface, scope))
+            const Lines lines = ClaFi::splitLines(comment.text, ClaFi::LineBreaks::LfOnly);
+            for (const Block& block : blocksOf(lines, surface, scope))
             {
                 switch (block.kind)
                 {
@@ -1098,16 +1081,13 @@ namespace SeeDocs_App
             const std::wstring_view spelled, const std::wstring_view scope,
             const std::wstring& base, const std::wstring_view baseScope)
         {
-            const Names parameters = parameterNames(type);
-            const std::wstring head{ plainType(withoutArguments(base)) };
-            const auto parameter = std::ranges::find(parameters, head);
-            if (parameter == parameters.end())
-                return BaseReading{ .spelling = base, .scope = baseScope };
             const Names arguments = argumentsOf(spelled);
-            const std::size_t index = static_cast<std::size_t>(parameter - parameters.begin());
-            if (index >= arguments.size())
+            const BaseArgument argument = baseArgument(base, parameterNames(type), arguments);
+            if (!argument.isParameter)
+                return BaseReading{ .spelling = base, .scope = baseScope };
+            if (!argument.value)
                 return std::nullopt;
-            return BaseReading{ .spelling = arguments[index], .scope = scope };
+            return BaseReading{ .spelling = *argument.value, .scope = scope };
         }
 
         // The type a reading names, a private alias followed to what it names.
@@ -1389,14 +1369,9 @@ namespace SeeDocs_App
                 const Names arguments = argumentsOf(resolvedSpelling);
                 for (const std::wstring& handedOn : direct->bases)
                 {
-                    const auto parameter =
-                        std::ranges::find(parameters, plainType(withoutArguments(handedOn)));
-                    if (parameter == parameters.end())
-                        continue;
-                    const std::size_t index =
-                        static_cast<std::size_t>(parameter - parameters.begin());
-                    if (index < arguments.size())
-                        add(surface.resolve(arguments[index], scope));
+                    const BaseArgument argument = baseArgument(handedOn, parameters, arguments);
+                    if (argument.value)
+                        add(surface.resolve(*argument.value, scope));
                 }
             }
             return bases;

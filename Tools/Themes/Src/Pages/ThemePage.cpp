@@ -625,9 +625,8 @@ namespace Themes_App
         std::error_code error;
         if (!Documents::writeTextFile(*path, m_cppModule, Documents::Utf8Bom::Omit, error))
         {
-            Text message = Icons::messageText(MessageIcon::Error, L"Could not export the C++ module to ");
-            message << appContext().fileLink(*path) << L". " << errorDescription(error);
-            ContextMessage::show(*event.control, std::move(message));
+            ContextMessage::show(*event.control, Icons::fileErrorText(L"Could not export the C++ module to ",
+                appContext().fileLink(*path), error));
         }
     }
 

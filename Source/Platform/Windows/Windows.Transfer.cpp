@@ -865,8 +865,7 @@ namespace ClaFi::Transfer
                 if (clipFormatFor(format) == CF_BITMAP)
                     return readBitmapPicture(format);
 
-                const std::string bytes = readBytes(format);
-                return bytes.empty() ? Payload{} : fromBytes(format, bytes);
+                return readCustomBytes(format);
             }
 
             const Format* served = platformFormat(format.standard());

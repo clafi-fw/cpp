@@ -17,6 +17,7 @@ import ClaFi.Controls.MessageDialog;
 import ClaFi.App.WindowApplication;
 import ClaFi.App.Notices;
 
+import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
@@ -257,9 +258,8 @@ namespace SeeDocs_App::Ui
         std::optional<Project> project = readProject(folder, error);
         if (!project && error && error != std::errc::no_such_file_or_directory)
         {
-            refuse(m_asker, L"Open project", Text{ L"Could not read ",
-                m_form.appContext().fileLink(folder / k_projectFileName),
-                L". ", errorDescription(error) });
+            refuse(m_asker, L"Open project", Icons::fileErrorText(L"Could not read ",
+                m_form.appContext().fileLink(folder / k_projectFileName), error, MessageIcon::None));
             return false;
         }
         if (!project)
@@ -612,8 +612,8 @@ namespace SeeDocs_App::Ui
         const std::error_code error = writeProject(project);
         if (!error)
             return true;
-        refuse(askedBy, L"Save project", Text{ L"Could not write ",
-            m_form.appContext().fileLink(project.folder / k_projectFileName), L". ", errorDescription(error) });
+        refuse(askedBy, L"Save project", Icons::fileErrorText(L"Could not write ",
+            m_form.appContext().fileLink(project.folder / k_projectFileName), error, MessageIcon::None));
         return false;
     }
 
@@ -624,10 +624,8 @@ namespace SeeDocs_App::Ui
         std::optional<Project> read = readProject(folder, error);
         if (!read)
         {
-            Text message{ L"Could not read ", m_form.appContext().fileLink(folder / k_projectFileName), L"." };
-            if (error)
-                message << L" " << errorDescription(error);
-            refuse(askedBy, L"Read saved project", message);
+            refuse(askedBy, L"Read saved project", Icons::fileErrorText(L"Could not read ",
+                m_form.appContext().fileLink(folder / k_projectFileName), error, MessageIcon::None));
         }
         return read;
     }

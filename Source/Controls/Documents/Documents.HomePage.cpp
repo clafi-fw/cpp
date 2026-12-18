@@ -23,7 +23,6 @@ import ClaFi.Controls.StackView;
 import ClaFi.StdActions;
 
 import ClaFi.Icons.MessageIcons;
-import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -54,13 +53,8 @@ namespace ClaFi::Documents
         m_exploreButton.invalidateState();
         if (name.empty())
         {
-            Text message = Icons::messageText(MessageIcon::Error, L"Could not create a folder in ");
-            message << appContext().fileLink(storageFolder().directory()) << L".";
-            if (error)
-            {
-                message << L" " << errorDescription(error);
-            }
-            ContextMessage::show(m_newFolderButton, std::move(message));
+            ContextMessage::show(m_newFolderButton, Icons::fileErrorText(L"Could not create a folder in ",
+                appContext().fileLink(storageFolder().directory()), error));
             return;
         }
         m_tiles->selectFileNameAfterRebuild(name);
@@ -147,13 +141,9 @@ namespace ClaFi::Documents
             m_drag.canMove = true;
             m_drag.canCopy = true;
 
-            const Graphics::IBackend* backend = formContext().canvas().backend();
-            IntRect rect = event.control().visibleRectInForm().rounded();
-            if (backend && rect.intersectWith(IntRect::FromDimensions({}, backend->size())))
-            {
-                m_drag.image = backend->capturePixels(rect);
-                m_drag.hotspot = (event.startPos() - rect.toFloat().topLeft()).toInt();
-            }
+            auto preview = Tooltip::captureDragPreview(event.control(), event.startPos());
+            m_drag.image = std::move(preview.image);
+            m_drag.hotspot = preview.hotspot.toInt();
         }
         event.lockHoveredControl();
         if (m_dragCancelled)
@@ -251,9 +241,7 @@ namespace ClaFi::Documents
         }
         auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
         event.text = browser.dropHint(m_drag, m_dragSourceName, m_dropFolder);
-        event.placement = FormPlacement::Mouse;
-        event.anchorRect = FloatRect::FromDimensions(form().mousePos(), {});
-        event.hideOnUserInput = false;
+        event.placeDragHint(form().mousePos());
     }
 
     // **The tile the user is on**, which a right click has just moved the current item to, so the
@@ -805,11 +793,8 @@ namespace ClaFi::Documents
         m_exploreButton.invalidateState();
         if (fileName.empty())
         {
-            Text message = Icons::messageText(MessageIcon::Error, L"Could not create the document in ");
-            message << appContext().fileLink(storageFolder().directory()) << L".";
-            if (error)
-                message << L" " << errorDescription(error);
-            ContextMessage::show(m_newButton, std::move(message));
+            ContextMessage::show(m_newButton, Icons::fileErrorText(L"Could not create the document in ",
+                appContext().fileLink(storageFolder().directory()), error));
             return;
         }
 

@@ -166,18 +166,17 @@ namespace SeeDocs_App::Articles
                         writeAnchor(body, run.anchor, anchors);
                     body += L">";
                 }
-                const std::size_t end = words.find(k_endLine);
-                if (end != 0)
-                    writeRun(body, run, words.substr(0, end), anchors);
-                if (end == std::wstring_view::npos)
+                const auto line = takeLine(words, LineBreaks::LfOnly);
+                if (!line.text.empty())
+                    writeRun(body, run, line.text, anchors);
+                if (line.separator.empty())
                     break;
-                if (startsLine && end == 0)
+                if (startsLine && line.text.empty())
                     body += L"<br>";
                 body += L"</";
                 body += tag;
                 body += L">";
                 tag = {};
-                words.remove_prefix(end + 1);
             }
         });
         if (!tag.empty())

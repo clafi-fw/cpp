@@ -3,7 +3,6 @@ module ClaFi.Tools.WhatsClip.TextPage;
 import ClaFi.Tools.WhatsClip.Page;
 import ClaFi.Tools.WhatsClip.Encodings;
 
-import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.CodeBox;
 import ClaFi.Controls.MessageBar;
 import ClaFi.Controls.ScrollBox;
@@ -17,7 +16,6 @@ import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
@@ -27,12 +25,7 @@ namespace ClaFi::Tools::WhatsClip
 
     TextPage::TextPage(const CreateParams& params, const PickLists& picks)
         :
-        TextPageBase{
-            params,
-            picks,
-            HostProps{ ScrollBars::Both },
-            BodyProps{ ReadOnly::Yes, Padding{ 12.0f } }
-        },
+        TextPageBase{ params, picks },
         m_question{ createMessageBar() }
     {
         // The connection needs no scope: the band is this page's own and goes when it does.

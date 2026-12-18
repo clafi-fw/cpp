@@ -1425,13 +1425,7 @@ namespace ClaFi::PathArt
                     && from.x + offset.y * edge.x / edge.y > center.x)
                     winding += edge.y > 0.0f ? 1 : -1;
 
-                const float lengthSquared = edge.x * edge.x + edge.y * edge.y;
-                if (lengthSquared == 0.0f)
-                    continue;
-                const float nearestShare = std::clamp(
-                    (offset.x * edge.x + offset.y * edge.y) / lengthSquared, 0.0f, 1.0f);
-                const FloatPoint delta = offset - edge * nearestShare;
-                if (delta.x * delta.x + delta.y * delta.y <= radiusSquared)
+                if (nearSegment(offset, edge, radiusSquared))
                     return false;
             }
             return winding == 0;

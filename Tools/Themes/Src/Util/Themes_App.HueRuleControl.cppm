@@ -7,7 +7,6 @@ import Themes_App.Utils;
 import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Base.DropdownControlBase;
 import ClaFi.Controls.Base.SliderBase;
-import ClaFi.Controls.Button;
 import ClaFi.Controls.ColorSlider;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.LabeledDivider;
@@ -16,7 +15,6 @@ import ClaFi.Controls.Panel;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Stack;
 
-import ClaFi.Icons.XMark;
 import ClaFi.StdActions;
 
 import ClaFi.Core.AppTheme_Elements;
@@ -90,9 +88,7 @@ namespace Themes_App
         // See ThemePage::operationCells.
         if (onBlob)
         {
-            Text glyph{};
-            writeBlobGlyph(glyph, hueOpGlyph(value));
-            text << StyledText{ k_blobGlyphStyle, glyph };
+            writeBlobGlyph(text, hueOpGlyph(value));
             return;
         }
         text << ColoredText{ InkWell::spotInk(), BoldText{ hueOpGlyph(value) } };
@@ -226,7 +222,7 @@ namespace Themes_App
     /// choice. Everything is built with the popup: a popup is sized to its content once, when it
     /// opens, so a control appearing in it afterwards would have nowhere to go, and a line of text
     /// growing in it would have no room to grow into.
-    class HueRulePopup : public StackPanel
+    class HueRulePopup : public RulePopup
     {
         friend HueRuleItem;
         friend HueSlider;
@@ -238,12 +234,6 @@ namespace Themes_App
         // The head line: which operation the rule names and the hue it stands for.
         void writeSummary(Text&, EventPhase) const;
     private:
-        static constexpr float k_minWidth{ 220.0f };
-        static constexpr float k_dividerPadding{ 4.0f };
-        static constexpr float k_closeIconSize{ 12.0f };
-        // Larger than the close mark: a cross is two strokes corner to corner and fills its box,
-        // while the wipe is a shape with a trail and needs the room to stay legible beside it.
-        static constexpr float k_clearIconSize{ 16.0f };
         HueRuleControl& m_owner;
         std::vector<Control*> m_stateItems{};
         Label* m_summary{};
@@ -419,16 +409,7 @@ namespace Themes_App
 
     HueRulePopup::HueRulePopup(const CreateParams& params, HueRuleControl& owner)
         :
-        StackPanel{ params,
-            Orientation::Vertical,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
-            Elements::Menu,
-            Padding{ k_dividerPadding },
-            Spacing{ k_dividerPadding },
-            MinSize{ k_minWidth, 0.0f }
-        },
+        RulePopup{ params },
         m_owner{ owner }
     {
         onGetActionState([this](GetActionStateEvent& event) {
@@ -443,7 +424,7 @@ namespace Themes_App
 
         add<Controls::LabeledDivider>(
             L"Palette hues",
-            Padding{ 0.0f, k_dividerPadding }
+            Padding{ 0.0f, k_spacing }
         );
 
         // The three palette operations, laid out the way the harmony picker lays out its palette
@@ -456,7 +437,7 @@ namespace Themes_App
             NavigationReach::Yes,
             MouseFocus::Self,
             LaneSize{ 3 },
-            Spacing{ k_dividerPadding }
+            Spacing{ k_spacing }
         );
         // **The popup opens on the operation the rule names**, as the harmony picker opens on its
         // map: the current item is where showing the popup puts the focus, and with none it goes
@@ -474,7 +455,7 @@ namespace Themes_App
 
         add<Controls::LabeledDivider>(
             L"Custom hue",
-            Padding{ 0.0f, k_dividerPadding }
+            Padding{ 0.0f, k_spacing }
         );
 
         // The custom hue stands beside the slider rather than in the tile row above it: the slider
@@ -526,40 +507,9 @@ namespace Themes_App
             m_owner.exactHueChanged(EditPhase::Settled);
             });
 
-        StackPanel& commandBar = add<StackPanel>(
-            Elements::Section,
-            Orientation::Horizontal,
-            Spacing{ 12.0f },
-            Padding{ 12.0f },
-            ItemSizing::Equal
-        );
-
-        // The button is not the clear action, so the action's state never reaches it: a rule that
-        // may not be cleared has to go without the button instead.
-        if (m_owner.canClear())
-        {
-            commandBar.add<Button>(
-                //ButtonViewMode::LeftIcon,
-                //IconSize{ k_clearIconSize },
-                //StdActions::clear,
-                OnClick{ [this](ClickEvent& event) {
-                    pick(ColorRuleHueOp::NoChange);
-                    event.closeForm();
-                } },
-                Text{ L"Clear" },
-                HorizontalTextAnchor::Center
-            );
-        }
-        commandBar.add<Button>(
-            //ButtonViewMode::LeftIcon,
-            //IconSize{ k_closeIconSize },
-            Events{
-                //Icons::XMark::draw,
-                [](ClickEvent& event) { event.closeForm(); }
-            },
-            Text{ L"Close" },
-            HorizontalTextAnchor::Center
-        );
+        addCommands(m_owner.canClear(), [this]() {
+            pick(ColorRuleHueOp::NoChange);
+        });
     }
 
     Control& HueRulePopup::record(Control& item)

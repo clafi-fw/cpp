@@ -192,6 +192,11 @@
             The input is clamped to the interval from zero to one. The result can exceed one
             during the motion. Chase uses it as the duck grows legs.</p>
 
+<p>To test whether a point is within a radius of a segment, use
+<code>nearSegment(point - from, to - from, radius * radius)</code> from
+<code>ClaFi.PathArt.SceneHelpers</code>. The test uses the closest point on the segment,
+including either endpoint. A zero-length segment returns <code>false</code>.</p>
+
             <h2 id="theme">Scene themes</h2>
             <p><code>Scene::offersThemes()</code> reports whether a scene uses
             <code>Themes::allThemes</code>. Pass an index from that collection to

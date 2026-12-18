@@ -284,6 +284,7 @@
     <ClCompile Include="Src\Util\Themes_App.Palette.Controls.cppm" />
     <ClCompile Include="Src\Util\Themes_App.RuleSlider.cppm" />
     <ClCompile Include="Src\Util\Themes_App.RuleText.cpp" />
+    <ClCompile Include="Src\Util\Themes_App.Utils.cpp" />
     <ClCompile Include="Src\Util\Themes_App.RuleText.cppm" />
     <ClCompile Include="Src\Util\Themes_App.ThemeToCppCode.cpp" />
     <ClCompile Include="Src\Util\Themes_App.ThemeToCppCode.cppm" />

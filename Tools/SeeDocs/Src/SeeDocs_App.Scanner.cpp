@@ -61,14 +61,7 @@ namespace SeeDocs_App
         };
 
         // One run of a line: where it is, and what it is. Its text is read off the line.
-        struct Token
-        {
-            TokenType type{ TokenType::Name };
-            std::size_t line{ 0 };
-            std::size_t start{ 0 };
-            std::size_t length{ 0 };
-            [[nodiscard]] std::size_t end() const { return start + length; }
-        };
+        using Token = SourceToken<TokenType>;
 
         using TokenList = std::vector<Token>;
 
@@ -540,7 +533,7 @@ namespace SeeDocs_App
 
         std::wstring_view SourceText::text(const Token& token) const
         {
-            return std::wstring_view{ m_lines[token.line] }.substr(token.start, token.length);
+            return token.viewOf(m_lines);
         }
 
         std::size_t SourceText::width(const std::size_t line) const
@@ -953,9 +946,7 @@ namespace SeeDocs_App
                 if (equals != std::wstring_view::npos)
                     spelled = spelled.substr(0, equals);
                 spelled = trimmed(spelled);
-                std::size_t nameStart = spelled.size();
-                while (nameStart > 0 && Syntax::isNameChar(spelled[nameStart - 1], Cpp))
-                    --nameStart;
+                const std::size_t nameStart = Syntax::startOfName(spelled, spelled.size(), Cpp);
                 if (nameStart < spelled.size())
                     names.emplace_back(spelled.substr(nameStart));
             }
@@ -1160,10 +1151,6 @@ namespace SeeDocs_App
                 std::wstring_view name, bool aboveCounts = true) const;
             // The first of the comment lines above the line that are its own; the line where none.
             std::size_t gatherAbove(std::size_t line, Comment&) const;
-            // The words of the comment on the lines from the first to the end, opening at the
-            // column given on the first.
-            [[nodiscard]] std::wstring wordsOf(std::size_t first, std::size_t end,
-                std::size_t start) const;
         private:
             Surface& m_surface;
             std::size_t m_file;
@@ -2974,7 +2961,8 @@ namespace SeeDocs_App
                 comment.trailing = withoutSeparators(docCommentBody(*trailing));
                 const std::wstring_view written = m_text.line(line);
                 const auto start = static_cast<std::size_t>(trailing->data() - written.data());
-                trailingWords = wordsOf(line, line + 1 + m_text.continuationsOf(line), start);
+                trailingWords = commentWords(m_text, line, line + 1 + m_text.continuationsOf(line),
+                     start, SourceLanguage::Cpp, m_rules.format);
             }
             comment.lineWidth = m_text.width(line);
             std::wstring aboveWords;
@@ -2988,7 +2976,8 @@ namespace SeeDocs_App
                     first = gatherAbove(*fallback, comment);
                 }
                 if (first != end)
-                    aboveWords = wordsOf(first, end, ClaFi::leadingBlanks(m_text.line(first)));
+                    aboveWords = commentWords(m_text, first, end, ClaFi::leadingBlanks(m_text.line(first)),
+                         SourceLanguage::Cpp, m_rules.format);
             }
 
             comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);
@@ -3019,15 +3008,6 @@ namespace SeeDocs_App
                     comment.above.push_back(body);
             }
             return first;
-        }
-
-        std::wstring FileReader::wordsOf(const std::size_t first, const std::size_t end,
-            const std::size_t start) const
-        {
-            std::vector<std::wstring_view> lines;
-            for (std::size_t i = first; i != end; ++i)
-                lines.push_back(m_text.line(i));
-            return commentText(cutComment(lines, start, SourceLanguage::Cpp, m_rules.format));
         }
 
         [[nodiscard]] std::wstring posixRelative(const std::filesystem::path& file,

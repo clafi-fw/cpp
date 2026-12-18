@@ -619,18 +619,15 @@ namespace SeeDocs_App
             const Names arguments = argumentsOf(spelled.text);
             for (const std::wstring& base : found->bases)
             {
-                const std::wstring baseHead{ plainType(withoutArguments(base)) };
-                const auto parameter = std::ranges::find(parameters, baseHead);
-                if (parameter == parameters.end())
+                const BaseArgument argument = baseArgument(base, parameters, arguments);
+                if (!argument.isParameter)
                 {
                     queue.push_back({ base, std::wstring{ found->enclosingScope() },
                         found->module });
                     continue;
                 }
-                const std::size_t index =
-                    static_cast<std::size_t>(parameter - parameters.begin());
-                if (index < arguments.size())
-                    queue.push_back({ arguments[index], spelled.scope, spelled.module });
+                if (argument.value)
+                    queue.push_back({ *argument.value, spelled.scope, spelled.module });
             }
         }
         return false;
@@ -1065,15 +1062,12 @@ namespace SeeDocs_App
             {
                 std::wstring spelling = base;
                 std::wstring scope{ reached.type->enclosingScope() };
-                const auto parameter =
-                    std::ranges::find(parameters, plainType(withoutArguments(base)));
-                if (parameter != parameters.end())
+                const BaseArgument argument = baseArgument(base, parameters, arguments);
+                if (argument.isParameter)
                 {
-                    const std::size_t index =
-                        static_cast<std::size_t>(parameter - parameters.begin());
-                    if (index >= arguments.size())
+                    if (!argument.value)
                         continue;
-                    spelling = arguments[index];
+                    spelling = *argument.value;
                     scope = reached.scope;
                 }
                 const Type* type = nullptr;
@@ -1418,9 +1412,7 @@ namespace SeeDocs_App
             std::size_t end = declared.size();
             while (end != 0 && !Syntax::isNameChar(declared[end - 1], Syntax::Languages::Text))
                 --end;
-            std::size_t start = end;
-            while (start != 0 && Syntax::isNameChar(declared[start - 1], Syntax::Languages::Text))
-                --start;
+            const std::size_t start = Syntax::startOfName(declared, end, Syntax::Languages::Text);
             const std::wstring_view name = declared.substr(start, end - start);
             // A parameter spelled by its kind alone - `typename` - names nothing a base could be.
             if (name.empty() || name == L"typename" || name == L"class" || start == 0)
@@ -1438,10 +1430,18 @@ namespace SeeDocs_App
         return templateParameterNames(type.templateParameters);
     }
 
+    BaseArgument baseArgument(const std::wstring_view base, const Names& parameters,
+        const Names& arguments)
+    {
+        const auto parameter = std::ranges::find(parameters, plainType(withoutArguments(base)));
+        if (parameter == parameters.end())
+            return {};
+        const std::size_t index = static_cast<std::size_t>(parameter - parameters.begin());
+        return { true, index < arguments.size() ? &arguments[index] : nullptr };
+    }
+
     bool isTemplateParameter(const Type& type, const std::wstring_view spelled)
     {
-        const Names parameters = parameterNames(type);
-        return std::ranges::find(parameters, plainType(withoutArguments(spelled)))
-            != parameters.end();
+        return baseArgument(spelled, parameterNames(type), {}).isParameter;
     }
 }

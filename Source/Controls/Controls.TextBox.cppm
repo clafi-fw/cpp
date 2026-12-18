@@ -620,9 +620,7 @@ namespace ClaFi::Controls
         // input pending at all times, which is what holds WM_PAINT off until the pointer stops.
         const FloatPoint startPos = event.startPos();
         const FloatPoint currentPos = event.currentPos();
-        TextLayout& layout = syncedLayout(formContext, textBounds);
-        const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(),
-            textAnchor());
+        const auto [layout, origin] = positionedLayout(formContext, textBounds);
 
         std::size_t otherPos = layout.caretPos(startPos - origin).pos;
         std::size_t caretPos = layout.caretPos(currentPos - origin).pos;
@@ -738,17 +736,13 @@ namespace ClaFi::Controls
     CaretHit TextBox::caretHitAt(const FormContext& formContext, const FloatRect& textBounds,
         FloatPoint pt) const
     {
-        TextLayout& layout = syncedLayout(formContext, textBounds);
-        const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(),
-            textAnchor());
+        const auto [layout, origin] = positionedLayout(formContext, textBounds);
         return layout.caretPos(pt - origin);
     }
 
     FloatRect TextBox::caretRect(const FloatRect& textBounds, CaretHit caretHit) const
     {
-        TextLayout& layout = syncedLayout(formContext(), textBounds);
-        const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(),
-            textAnchor());
+        const auto [layout, origin] = positionedLayout(formContext(), textBounds);
         FloatRect result = layout.getCaretRect(caretHit);
         result.offset(origin);
         return result;
@@ -757,11 +751,7 @@ namespace ClaFi::Controls
     CaretHit TextBox::posOnNextRow(const FloatRect& textBounds, CaretHit caretHit,
         ScrollDirection direction) const
     {
-        TextLayout& layout = syncedLayout(formContext(), textBounds);
-        // targetX is a column in the caller's coordinates, and the row it names is looked for in
-        // the layout's - so it crosses the same origin every position here crosses.
-        const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(),
-            textAnchor());
+        const auto [layout, origin] = positionedLayout(formContext(), textBounds);
         std::optional<float> targetX = m_editProps.targetX;
         if (targetX.has_value())
             targetX = targetX.value() - origin.x;

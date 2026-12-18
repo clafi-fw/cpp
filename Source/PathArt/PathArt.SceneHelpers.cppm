@@ -50,6 +50,9 @@ namespace ClaFi::PathArt
         FloatPoint end;
     };
 
+    // Both vectors start at the first endpoint. An edge of zero length is skipped.
+    export [[nodiscard]] bool nearSegment(FloatPoint offset, FloatPoint edge, float reachSquared);
+
     // Shapes laid in one brush, drawn as the backend draws them fastest. See PathArt
     export class ScatteredShapes
     {

@@ -262,22 +262,16 @@ namespace ClaFi::Controls::Grids
 
     bool RowGroup::outerSpanFills(const Column& column) const
     {
-        // Every grid between this group and the root is the body of the row holding it, and of
-        // those rows only a group answers spanRow(). The walk reads them and changes nothing.
-        Control* grid = parent();
-        while (grid != &descriptor().owner())
+        for (RowBase* row = containingRow(*this); row; row = containingRow(*row))
         {
-            RowBase& holder = grid->parentAs<RowBase>();
-            if (RowBase* outerSpan = holder.spanRow())
-            {
-                // Its cell may stand in a column above this one, spanning that column's leaves.
-                for (const Column* reached = &column; reached; reached = reached->parent())
-                {
-                    if (outerSpan->hasContent(*reached))
-                        return true;
-                }
-            }
-            grid = holder.parent();
+            const RowBase* span = row->spanRow();
+            if (!span)
+                continue;
+            const bool covered = column.anyInPath([&](const Column& part) {
+                return span->hasContent(part);
+            });
+            if (covered)
+                return true;
         }
         return false;
     }

@@ -200,8 +200,7 @@ namespace ClaFi::Controls
         if (branch != m_nodes.end() && &(*branch)->header() == &row)
         {
             TreeNode& node = **branch;
-            if (node.header().expanded() && std::ranges::any_of(node.rows().controls(),
-                [](const ControlPtr& child) { return child->visible(); }))
+            if (node.header().expanded() && node.rows().hasVisibleChild())
             {
                 return nullptr;
             }

@@ -237,8 +237,8 @@ namespace ClaFi
         }
         catch (const std::system_error& failure)
         {
-            ContextMessage::show(owner, Text{ Icons::messageText(MessageIcon::Error, L"Could not store settings in "),
-                context.fileLink(context.configFolder()), L". ", errorDescription(failure.code()) });
+            ContextMessage::show(owner, Icons::fileErrorText(L"Could not store settings in ",
+                context.fileLink(context.configFolder()), failure.code()));
             return false;
         }
         return true;
@@ -425,9 +425,7 @@ namespace ClaFi
     static SingleSelectionStackView& addGraphicsRow(StackPanel& panel, const bool available,
         const FollowSelection follow = FollowSelection::No)
     {
-        if (available && std::ranges::any_of(panel.controls(), [](const ControlPtr& child) {
-            return child->visible();
-        }))
+        if (available && panel.hasVisibleChild())
         {
             panel.add<Divider>();
         }
@@ -841,8 +839,8 @@ namespace ClaFi
         appContext().deleteConfigFolder(error);
         if (error)
         {
-            ContextMessage::show(m_keepSettings, Text{ Icons::messageText(MessageIcon::Error, L"Could not delete "),
-                appContext().fileLink(appContext().configFolder()), L". ", errorDescription(error) });
+            ContextMessage::show(m_keepSettings, Icons::fileErrorText(L"Could not delete ",
+                appContext().fileLink(appContext().configFolder()), error));
         }
     }
 

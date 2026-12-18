@@ -292,8 +292,7 @@ namespace ClaFi::Transfer
             m_readError.clear();
             if (format.kind() != Format::Kind::Standard)
             {
-                const std::string bytes = readBytes(format);
-                return bytes.empty() ? Payload{} : fromBytes(format, bytes);
+                return readCustomBytes(format);
             }
 
             const Format* served = platformFormat(format.standard());

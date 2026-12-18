@@ -11,6 +11,7 @@ namespace SeeDocs_App
     export using Lines = std::vector<std::wstring>;
     export using Stems = std::vector<std::wstring>;
     export [[nodiscard]] std::wstring joinedLines(const Lines& lines);
+    export void trimBlankLines(Lines&);
 
     // One heading of a note and the lines under it.
     export struct NoteSection

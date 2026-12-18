@@ -224,14 +224,7 @@ namespace Themes_App
             room.right -= event.scaleF(DropdownWidth{}.value);
             const FloatRect blob = blobBounds(room, event.scaleF(k_blobSize));
             paintHueBlob(event, blob, hueBlobColor(m_rule->effect.hue, *m_colors));
-            Text glyph{};
-            writeBlobGlyph(glyph, hueMark(m_rule->effect.hue.operation()));
-            textEngine().drawText(
-                event.controlContext(),
-                blob,
-                Text{ StyledText{ k_blobGlyphStyle, glyph } },
-                { VerticalTextAnchor::Center, HorizontalTextAnchor::Center }
-            );
+            drawBlobGlyph(event.controlContext(), blob, hueMark(m_rule->effect.hue.operation()));
             if (m_dropState != DropState::Kept)
                 strike(event, blob.left, blob.right, blob.centerY());
         }

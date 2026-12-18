@@ -72,6 +72,15 @@ namespace ClaFi::PathArt
         };
     }
 
+    bool nearSegment(const FloatPoint offset, const FloatPoint edge, const float reachSquared)
+    {
+        const float lengthSquared = edge.lengthSquared();
+        if (lengthSquared == 0.0f)
+            return false;
+        const float share = std::clamp(offset.dot(edge) / lengthSquared, 0.0f, 1.0f);
+        return (offset - edge * share).lengthSquared() <= reachSquared;
+    }
+
     ScatteredShapes::ScatteredShapes(const SceneFrame& frame, const Brush& brush,
         const float strokeWidth, const StrokeCap cap)
         :

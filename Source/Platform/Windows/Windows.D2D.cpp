@@ -935,20 +935,12 @@ namespace ClaFi::PlatformImplementation::Windows
             return false;
         }
 
-        FloatRect bounds = parts.bounds;
-        bounds.offset(shadow.offset);
-        bounds.inflate(shadow.spread);
-        const float cap = bounds.shortSide() / 2.0f;
-
-        CornerRadii radii = parts.radii;
-        if (radii.topLeft > 0.0f)
-            radii.topLeft = std::clamp(radii.topLeft + shadow.spread, 0.0f, cap);
-        if (radii.topRight > 0.0f)
-            radii.topRight = std::clamp(radii.topRight + shadow.spread, 0.0f, cap);
-        if (radii.bottomRight > 0.0f)
-            radii.bottomRight = std::clamp(radii.bottomRight + shadow.spread, 0.0f, cap);
-        if (radii.bottomLeft > 0.0f)
-            radii.bottomLeft = std::clamp(radii.bottomLeft + shadow.spread, 0.0f, cap);
+        const RoundedRectangleParts silhouette = shadow.silhouette(parts);
+        const FloatRect& bounds = silhouette.bounds;
+        if (bounds.empty())
+            return true;
+        CornerRadii radii = silhouette.radii;
+        radii.clamp(0.0f, bounds.shortSide() / 2.0f);
 
         const float reach = shadow.blur;
         const float left = bounds.left;

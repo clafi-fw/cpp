@@ -269,6 +269,19 @@ namespace ClaFi
         }
     }
 
+    // Visits the position after each LF, including an LF at the end.
+    export template<typename Visitor>
+    void forEachLineStartAfterLf(const std::wstring_view text, Visitor&& visit, std::size_t base = 0)
+    {
+        forEachLine(text, [&](const std::wstring_view line, const std::wstring_view separator) {
+            if (!separator.empty())
+            {
+                base += line.size() + separator.size();
+                visit(base);
+            }
+        }, FinalEmptyLine::Omit, LineBreaks::LfOnly);
+    }
+
     export [[nodiscard]] std::vector<std::wstring> splitLines(std::wstring_view text,
         LineBreaks breaks = LineBreaks::CrLfOrLf);
 

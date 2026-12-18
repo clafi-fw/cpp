@@ -292,6 +292,14 @@ namespace ClaFi
         tooltip.startWaiting(tooltip.stillVisible() ? MilliSeconds{ 110 } : MilliSeconds{ 1000 });
     }
 
+    bool Tooltip::askControl(Control& control, AdjustTooltipEvent& event)
+    {
+        event.text.clear();
+        if (!ContextMessage::answer(control, event))
+            control.nestedAdjustTooltip(event);
+        return !event.text.empty() || !event.header.empty();
+    }
+
     bool Tooltip::answersFor(Control& pointed)
     {
         const Control* shown = control();
@@ -304,9 +312,7 @@ namespace ClaFi
         for (Control* it = &pointed; it; it = it->parent())
         {
             AdjustTooltipEvent event{ form.context(), *it, text, EventPhase::Paint };
-            if (!ContextMessage::answer(*it, event))
-                it->nestedAdjustTooltip(event);
-            if (it == shown || !event.text.empty() || !event.header.empty())
+            if (askControl(*it, event) || it == shown)
             {
                 return it == shown && form.shows(event);
             }
@@ -347,6 +353,15 @@ namespace ClaFi
         if (control() != &target)
             stopAndHide();
         showOrHide(&target);
+    }
+
+    Tooltip::DragPreview Tooltip::captureDragPreview(const Control& source, const PointInForm press)
+    {
+        const Graphics::IBackend* backend = source.formContext().canvas().backend();
+        IntRect rect = source.visibleRectInForm().rounded();
+        if (!backend || !rect.intersectWith(IntRect::FromDimensions({}, backend->size())))
+            return {};
+        return { backend->capturePixels(rect), press - rect.toFloat().topLeft() };
     }
 
     void Tooltip::showDragPreview(Control& target, Graphics::Bitmap snapshot, const FloatPoint hotspot)
@@ -417,14 +432,8 @@ namespace ClaFi
 
         while (it)
         {
-            tmpText.clear();
-            // What the tooltip says, which is also what the window is sized to.
             AdjustTooltipEvent event{ form.context(), *it, tmpText, EventPhase::Paint };
-            // A message raised about this control stands in front of whatever it would say for
-            // itself, and is the whole of the answer wherever it stands.
-            if (!ContextMessage::answer(*it, event))
-                it->nestedAdjustTooltip(event);
-            if (!event.text.empty() || !event.header.empty())
+            if (askControl(*it, event))
             {
                 // A control is free to answer differently from one hover to the next - a toggle
                 // names what a press would do now, and that changes when it is pressed. The form

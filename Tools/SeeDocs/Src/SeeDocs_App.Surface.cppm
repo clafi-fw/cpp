@@ -544,6 +544,15 @@ namespace SeeDocs_App
     // The names a type's parameters go by: a Delphi generic's stand in its own name, TList<T>,
     // and a C++ template's in its template head.
     export [[nodiscard]] Names parameterNames(const Type&);
+    export struct BaseArgument
+    {
+        bool isParameter{};
+        const std::wstring* value{};   // borrowed from the supplied arguments
+    };
+
+    export [[nodiscard]] BaseArgument baseArgument(std::wstring_view base, const Names& parameters,
+        const Names& arguments);
+
     // Whether a base spelled inside a type is one of the type's own template parameters.
     export [[nodiscard]] bool isTemplateParameter(const Type&, std::wstring_view spelled);
     // The text cut at its top-level commas, each piece trimmed - a macro's or template's arguments.

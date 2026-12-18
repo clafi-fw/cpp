@@ -139,8 +139,8 @@ namespace PascalScripts_App
             std::optional<std::wstring> script = readScriptText(file, error);
             if (!script)
             {
-                ContextMessage::show(owner, Text{ Icons::messageText(MessageIcon::Error, L"Could not read "),
-                    owner.appContext().fileLink(file), L". ", errorDescription(error) });
+                ContextMessage::show(owner, Icons::fileErrorText(L"Could not read ",
+                    owner.appContext().fileLink(file), error));
             }
             return script;
         }

@@ -148,8 +148,6 @@ namespace ClaFiApps
         [[nodiscard]] BaseCrumb& crumbOf(const BaseNode&);
         [[nodiscard]] const BaseCrumb& crumbOf(const BaseNode&) const;
         void addCrumbs(BaseSpan, BaseCrumb* parentCrumb);
-        // A step's line in the coordinates the crumbs are placed in.
-        [[nodiscard]] FloatPoint lineAmongCrumbs(const NavigationStep&) const;
         // On the nearest row past fromTopY the way downward says, the crumb nearest lineX.
         [[nodiscard]] BaseCrumb* crumbNearLine(float fromTopY, bool downward, float lineX);
     private:

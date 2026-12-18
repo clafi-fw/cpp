@@ -134,7 +134,7 @@ namespace ClaFi::Controls::Grids
         Control& body = *m_controls[k_body];
         const bool headFirst = step.vertical()
             ? step.forward()
-            : (step.line - form().contentOriginOfControl(this)).y < head.bottom();
+            : step.lineInContent(*this).y < head.bottom();
         Control& first = headFirst ? head : body;
         Control& second = headFirst ? body : head;
         if (first.holdsNavigationStop())

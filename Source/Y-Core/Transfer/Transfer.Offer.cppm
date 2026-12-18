@@ -20,6 +20,8 @@ namespace ClaFi::Transfer
         virtual ~Offer() = default;
         [[nodiscard]] std::error_code readError() const { return m_readError; }
     protected:
+        [[nodiscard]] Payload readCustomBytes(const Format&);
+    protected:
         std::error_code m_readError{};
     public:
 

@@ -472,6 +472,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageBadge.cppm">
       <Filter>Icons</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageIcons.cpp">
+      <Filter>Icons</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageIcons.cppm">
       <Filter>Icons</Filter>
     </ClCompile>
@@ -1657,6 +1660,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.RingBuffer.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Scaler.cpp">
+      <Filter>Y_Core\System</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Scaler.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
@@ -1886,6 +1892,9 @@
       <Filter>Controls\Y-Base</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\ButtonBase.cppm">
+      <Filter>Controls\Y-Base</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\ContainerBase.cpp">
       <Filter>Controls\Y-Base</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\ContainerBase.cppm">

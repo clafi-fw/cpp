@@ -781,8 +781,6 @@ namespace ClaFi::PlatformImplementation::Windows
     }
 
     [[nodiscard]] FloatRect heldWithin(FloatRect rect, const FloatRect& screenArea);
-    [[nodiscard]] IntRect withRing(IntRect geometry, FrameMargins band);
-    [[nodiscard]] IntRect withoutRing(IntRect windowRect, FrameMargins band);
 
     // **Where a window goes inside the rectangle it may stand in.** The room above the anchor
     // against the room below it, the flip, and holding the result inside that rectangle.
@@ -980,12 +978,7 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         else if (standing)
         {
-            const IntRect current = bounds();
-            const FrameMargins currentBand = ring();
-            const FloatPoint topLeft{
-                static_cast<float>(current.left + currentBand.left),
-                static_cast<float>(current.top + currentBand.top)
-            };
+            const FloatPoint topLeft = ring().innerRect(bounds()).topLeft().toFloat();
             result = heldWithin(FloatRect::FromDimensions(topLeft, placement.size), screenArea);
         }
         else
@@ -993,7 +986,7 @@ namespace ClaFi::PlatformImplementation::Windows
             result = placeWithin(placement, anchor, screenArea);
         }
         m_standsAbove = onAnchor && !remembered && result.bottom <= anchor.top;
-        const IntRect windowRect = withRing(result.toInt(), ring());
+        const IntRect windowRect = ring().outerRect(result.toInt());
         // The scale of wherever it lands reaches the form through WM_DPICHANGED, which the move
         // below sends while this call runs - see FormWindow::wndProc.
         // **A placement that agrees with the window is the negotiation settling**, and stating it
@@ -1220,7 +1213,7 @@ namespace ClaFi::PlatformImplementation::Windows
         IntRect normal = reinterpret_cast<const IntRect&>(placement.rcNormalPosition);
         normal.offset(workspaceOffset(handle(), normal));
         return {
-            .geometry = withoutRing(normal, normalRing()),
+            .geometry = normalRing().innerRect(normal),
             .maximized = placement.showCmd == SW_SHOWMAXIMIZED
                 || (placement.showCmd == SW_SHOWMINIMIZED && (placement.flags & WPF_RESTORETOMAXIMIZED)),
             .alwaysOnTop = isAlwaysOnTop()

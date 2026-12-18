@@ -429,13 +429,8 @@ namespace PascalScripts_App
         std::error_code error;
         if (path.empty() || !std::filesystem::is_regular_file(file.path, error))
         {
-            Text message = Icons::messageText(MessageIcon::Error, L"Could not open ");
-            message << appContext().fileLink(file.path) << L".";
-            if (error)
-            {
-                message << L" " << errorDescription(error);
-            }
-            ContextMessage::show(*this, std::move(message));
+            ContextMessage::show(*this, Icons::fileErrorText(L"Could not open ",
+                appContext().fileLink(file.path), error));
             return;
         }
         showHits(index);

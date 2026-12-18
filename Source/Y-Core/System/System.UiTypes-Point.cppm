@@ -27,6 +27,16 @@ namespace ClaFi
         Point<T> operator*(const T2 multiplier) const { return { x * multiplier, y * multiplier }; }
         [[nodiscard]] constexpr Point<T> operator/(T divisor) const { return { x / divisor, y / divisor }; }
         [[nodiscard]] constexpr Point<T> operator/(Point<T> factors) const { return { x / factors.x, y / factors.y }; }
+        [[nodiscard]] constexpr T dot(const Point& other) const requires std::floating_point<T>
+        {
+            return x * other.x + y * other.y;
+        }
+
+        [[nodiscard]] constexpr T lengthSquared() const requires std::floating_point<T>
+        {
+            return dot(*this);
+        }
+
         [[nodiscard]] T length() const requires std::floating_point<T> { return std::hypot(x, y); }
         template <typename T2>
         Point<T> operator*=(const T2 multiplier) { return { x *= multiplier, y *= multiplier }; }
@@ -108,16 +118,16 @@ namespace ClaFi
 
     export float distanceBetweenPoints(IntPoint pt1, IntPoint pt2)
     {
-        float dx = static_cast<float>(pt1.x - pt2.x);
-        float dy = static_cast<float>(pt1.y - pt2.y);
-        return std::sqrt(dx * dx + dy * dy);
+        const FloatPoint delta{
+            static_cast<float>(pt1.x - pt2.x),
+            static_cast<float>(pt1.y - pt2.y)
+        };
+        return std::sqrt(delta.lengthSquared());
     }
 
     export float distanceBetweenPoints(FloatPoint pt1, FloatPoint pt2)
     {
-        float dx = pt1.x - pt2.x;
-        float dy = pt1.y - pt2.y;
-        return std::sqrt(dx * dx + dy * dy);
+        return std::sqrt((pt1 - pt2).lengthSquared());
     }
 
     struct FormSpaceTag {};

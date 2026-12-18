@@ -160,14 +160,10 @@ namespace ClaFi::Controls::Grids
 
     bool GridDescriptor::isColumnHovered(const Column& column) const
     {
-        const Column* current = m_hoverChannel.column();
-        while (current)
-        {
-            if (current == &column)
-                return true;
-            current = current->parent();
-        }
-        return false;
+        const Column* hovered = m_hoverChannel.column();
+        return hovered && hovered->anyInPath([&](const Column& part) {
+            return &part == &column;
+        });
     }
 
     float GridDescriptor::cellHoveredFactor(const Control& row, const Column& column) const
@@ -216,6 +212,43 @@ namespace ClaFi::Controls::Grids
     {
         // The scaler hands out stroke widths in whole pixels, so the width is odd or even.
         return static_cast<int>(m_scaledCellMetrics.border) % 2 ? 1.0f : 0.0f;
+    }
+
+    void GridDescriptor::rememberCellPosition(const FloatPoint inForm)
+    {
+        m_desiredCell = inForm - owner().boundsInForm().topLeft();
+    }
+
+    float GridDescriptor::cellLineXIn(const Control& row) const
+    {
+        if (m_desiredCell.x == k_maxFloat)
+            return 0.0f;
+        return m_desiredCell.x + owner().boundsInForm().left - row.boundsInForm().left;
+    }
+
+    FloatPoint GridDescriptor::cellBand(const FloatRect& sourceRect)
+    {
+        const FloatPoint origin = owner().boundsInForm().topLeft();
+        FloatPoint result = sourceRect.center();
+        if (m_desiredCell.x == k_maxFloat)
+            m_desiredCell.x = result.x - origin.x;
+        else
+            result.x = m_desiredCell.x + origin.x;
+        if (m_desiredCell.y == k_maxFloat)
+            m_desiredCell.y = result.y - origin.y;
+        else
+            result.y = m_desiredCell.y + origin.y;
+        return result;
+    }
+
+    void GridDescriptor::rememberCellLine(const FloatRect& targetRect, const float band,
+        const bool horizontal)
+    {
+        const FloatPoint origin = owner().boundsInForm().topLeft();
+        if (horizontal)
+            m_desiredCell.x = AxisSpan{ targetRect.left, targetRect.right }.clampInto(band) - origin.x;
+        else
+            m_desiredCell.y = AxisSpan{ targetRect.top, targetRect.bottom }.clampInto(band) - origin.y;
     }
 
     void GridDescriptor::setHoveredCell(Control* row, const Column* column, bool initiateTooltip)

@@ -518,9 +518,8 @@ namespace SeeDocs_App::Ui
             message << L"The project no longer reads this file's source folder.";
         else
         {
-            message << L"Could not open " << browser.appContext().fileLink(path) << L".";
-            if (error)
-                message << L" " << errorDescription(error);
+            message = Icons::fileErrorText(L"Could not open ", browser.appContext().fileLink(path),
+                error, MessageIcon::None);
         }
         message << L" Rescan the project to bring its pages up to date.";
         goneSource = notices().post(Notice{

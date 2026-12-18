@@ -4,7 +4,6 @@ import ClaFi.Tools.WhatsClip.Page;
 
 import ClaFi.StdActions.Transfer;
 
-import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.CodeBox;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.TextBox;
@@ -16,7 +15,6 @@ import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.Core.System.Props;
 import ClaFi.StdLib;
 
 namespace ClaFi::Tools::WhatsClip
@@ -37,12 +35,7 @@ namespace ClaFi::Tools::WhatsClip
 
     TextPreviewPage::TextPreviewPage(const CreateParams& params, const PickLists& picks)
         :
-        TextPageBase{
-            params,
-            picks,
-            HostProps{ ScrollBars::Both },
-            BodyProps{ ReadOnly::Yes, Padding{ 12.0f } }
-        },
+        TextPageBase{ params, picks },
         m_ownFormat{ body().textFormat() ? *body().textFormat() : TextFormat{} }
     {
     }

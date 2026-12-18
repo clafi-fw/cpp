@@ -93,14 +93,7 @@ namespace SeeDocs_App
             Directive
         };
 
-        struct Token
-        {
-            TokenType type{ TokenType::Name };
-            std::size_t line{ 0 };
-            std::size_t start{ 0 };
-            std::size_t length{ 0 };
-            [[nodiscard]] std::size_t end() const { return start + length; }
-        };
+        using Token = SourceToken<TokenType>;
 
         using TokenList = std::vector<Token>;
 
@@ -428,7 +421,7 @@ namespace SeeDocs_App
 
         std::wstring_view UnitText::text(const Token& token) const
         {
-            return std::wstring_view{ m_lines[token.line] }.substr(token.start, token.length);
+            return token.viewOf(m_lines);
         }
 
         std::wstring_view UnitText::line(const std::size_t index) const
@@ -646,10 +639,6 @@ namespace SeeDocs_App
             [[nodiscard]] Comment commentAt(std::size_t line, std::wstring_view name);
             // The first of the comment lines above the line that are its own; the line where none.
             std::size_t gatherAbove(std::size_t line, Comment&) const;
-            // The words of the comment on the lines from the first to the end, opening at the
-            // column given on the first.
-            [[nodiscard]] std::wstring wordsOf(std::size_t first, std::size_t end,
-                std::size_t start) const;
 
             [[nodiscard]] bool readHeader();
             void readInterface();
@@ -807,12 +796,14 @@ namespace SeeDocs_App
                 comment.trailing = withoutSeparators(commentWords(*trailing));
                 const std::wstring_view written = m_text.line(line);
                 const auto start = static_cast<std::size_t>(trailing->data() - written.data());
-                trailingWords = wordsOf(line, line + 1 + m_text.continuationsOf(line), start);
+                trailingWords = commentWords(m_text, line, line + 1 + m_text.continuationsOf(line),
+                     start, SourceLanguage::Pascal, m_rules.format);
             }
             const std::size_t first = gatherAbove(line, comment);
             std::wstring aboveWords;
             if (first != line)
-                aboveWords = wordsOf(first, line, ClaFi::leadingBlanks(m_text.line(first)));
+                aboveWords = commentWords(m_text, first, line, ClaFi::leadingBlanks(m_text.line(first)),
+                     SourceLanguage::Pascal, m_rules.format);
             comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);
             if (m_rules.seeLinks)
                 comment.reference = cutReference(comment.text, name);
@@ -834,15 +825,6 @@ namespace SeeDocs_App
                 comment.above.push_back(withoutSeparators(commentWords(m_text.line(i))));
             }
             return first;
-        }
-
-        std::wstring UnitReader::wordsOf(const std::size_t first, const std::size_t end,
-            const std::size_t start) const
-        {
-            std::vector<std::wstring_view> lines;
-            for (std::size_t i = first; i != end; ++i)
-                lines.push_back(m_text.line(i));
-            return commentText(cutComment(lines, start, SourceLanguage::Pascal, m_rules.format));
         }
 
         // unit A.B.C platform; interface - the unit's name is its module's, and with :: for its

@@ -143,6 +143,9 @@ namespace ClaFi::Syntax
     export [[nodiscard]] bool isListed(const Language&, Words, std::wstring_view word);
     export [[nodiscard]] bool isNameStart(wchar_t, const Language&);
     export [[nodiscard]] bool isNameChar(wchar_t, const Language&);
+    // First name character in the run just before end.
+    export [[nodiscard]] std::size_t startOfName(std::wstring_view line, std::size_t end,
+        const Language&);
     // One past the name starting at `start`.
     export [[nodiscard]] std::size_t endOfName(std::wstring_view line, std::size_t start,
         const Language&);

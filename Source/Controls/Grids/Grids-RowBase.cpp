@@ -138,16 +138,21 @@ namespace ClaFi::Controls::Grids
         return contentDimensions + fullPadding;
     }
 
+    RowBase* RowBase::containingRow(const RowBase& row)
+    {
+        Control* grid = row.parent();
+        if (grid == &row.descriptor().owner())
+            return nullptr;
+        return &grid->parentAs<RowBase>();
+    }
+
     std::size_t RowBase::treeLevel() const
     {
         std::size_t level = 0;
-        Control* grid = parent();
-        while (grid != &descriptor().owner())
+        for (RowBase* row = containingRow(*this); row; row = containingRow(*row))
         {
-            RowBase& holder = grid->parentAs<RowBase>();
-            if (holder.asRowExpander())
+            if (row->asRowExpander())
                 ++level;
-            grid = holder.parent();
         }
         return level;
     }
@@ -416,10 +421,7 @@ namespace ClaFi::Controls::Grids
         }
         // One border tighter than the grid's corner: the cell's stroke lies inside the grid's frame.
         
-        cellFrame.radii.topLeft = std::max(0.0f, cellFrame.radii.topLeft - cellLt.border);
-        cellFrame.radii.topRight = std::max(0.0f, cellFrame.radii.topRight - cellLt.border);
-        cellFrame.radii.bottomRight = std::max(0.0f, cellFrame.radii.bottomRight - cellLt.border);
-        cellFrame.radii.bottomLeft = std::max(0.0f, cellFrame.radii.bottomLeft - cellLt.border);
+        cellFrame.radii.inset(cellLt.border);
 
         const bool alwaysDrawLines = alwaysDrawGridLines();
         const bool drawsVertical = alwaysDrawLines || m_descriptor.drawsVerticalLines();
@@ -632,10 +634,7 @@ namespace ClaFi::Controls::Grids
         selectColumn(*column);
         // The match is the selection, and the selection is the current item wherever that is kept.
         makeCurrentItem(ScrollIntoView::No);
-        const FloatPoint rowOrigin = boundsInForm().topLeft();
-        const FloatPoint gridOrigin = m_descriptor.owner().boundsInForm().topLeft();
-        m_descriptor.setDesiredCellX(rowOrigin.x + cellRect.centerX() - gridOrigin.x);
-        m_descriptor.setDesiredCellY(rowOrigin.y + cellRect.centerY() - gridOrigin.y);
+        m_descriptor.rememberCellPosition(boundsInForm().topLeft() + cellRect.center());
         scrollCellIntoView(cellRect);
     }
 
@@ -720,10 +719,7 @@ namespace ClaFi::Controls::Grids
             hoveredColumn->verticalTextAnchor(),
             HorizontalTextAnchor::None,
         };
-        answer.anchorRect = FloatRect::FromDimensions(
-            anchoredOrigin(textBounds, drawn, anchor),
-            { textBounds.width(), drawn.y }
-        );
+        answer.setAnchor(textBounds, drawn, anchor);
         return true;
     }
 
@@ -899,9 +895,7 @@ namespace ClaFi::Controls::Grids
         {
             selectColumn(*columnToSelect);
             // The click names both lines a later move keeps, the same as the keys do.
-            const FloatPoint gridOrigin = m_descriptor.owner().boundsInForm().topLeft();
-            m_descriptor.setDesiredCellX(mousePosition.x - gridOrigin.x);
-            m_descriptor.setDesiredCellY(mousePosition.y - gridOrigin.y);
+            m_descriptor.rememberCellPosition(mousePosition);
         }
     }
 
@@ -1069,9 +1063,7 @@ namespace ClaFi::Controls::Grids
 
     Column* RowBase::cellAtEntry(FloatRect& cellRect) const
     {
-        const float desiredCellX = m_descriptor.desiredCellX();
-        // With no band to return to the row is entered at its leading edge.
-        const float bandX = desiredCellX == k_maxFloat ? 0.0f : rowLocalX(desiredCellX);
+        const float bandX = m_descriptor.cellLineXIn(*this);
         const bool fromTop = m_descriptor.cellEntryEdge() == ScrollDirection::ToBegin;
 
         Column* result = nullptr;
@@ -1093,11 +1085,6 @@ namespace ClaFi::Controls::Grids
             cellRect = cell.rect;
         });
         return result;
-    }
-
-    float RowBase::rowLocalX(float gridX) const
-    {
-        return gridX + m_descriptor.owner().boundsInForm().left - boundsInForm().left;
     }
 
     void RowBase::calculateSectionHeight(const FormContext& formContext, const Column& column, std::size_t sectionIndex)

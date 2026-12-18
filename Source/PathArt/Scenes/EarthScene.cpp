@@ -4983,7 +4983,7 @@ namespace ClaFi::PathArt
                 atNoAngle.x * cosine + atQuarterTurn.x * sine + byEarth.x,
                 atNoAngle.y * cosine + atQuarterTurn.y * sine + byEarth.y
             };
-            return motion.x * way.x + motion.y * way.y;
+            return motion.dot(way);
         };
         const float first = middle + spread;
         const float second = middle - spread;

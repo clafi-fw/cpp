@@ -23,7 +23,6 @@ import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.TextEngine;
-import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
@@ -309,9 +308,7 @@ namespace ClaFi::Documents
         const ScaledSize drawn = textEngine().measureText(context, text, bounds.dimensions(), false, false);
         answer.text = text;
         answer.textAnchor = HorizontalTextAnchor::Left;
-        answer.anchorRect = FloatRect::FromDimensions(
-            anchoredOrigin(bounds, drawn, { VerticalTextAnchor::Center, answer.textAnchor }),
-            { bounds.width(), drawn.y });
+        answer.setAnchor(bounds, drawn, { VerticalTextAnchor::Center, answer.textAnchor });
         return true;
     }
 
@@ -943,8 +940,7 @@ namespace ClaFi::Documents
                 {
                     hint << k_endLine;
                 }
-                hint << Icons::messageText(MessageIcon::Error, operation)
-                    << appContext().fileLink(item.path()) << L". " << errorDescription(error);
+                hint << Icons::fileErrorText(operation, appContext().fileLink(item.path()), error);
             }
         };
         report(L"Could not read the description of ", data->descriptionError);

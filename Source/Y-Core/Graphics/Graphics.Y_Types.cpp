@@ -7,6 +7,14 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Graphics
 {
+    RoundedRectangleParts ShadowParams::silhouette(RoundedRectangleParts parts) const
+    {
+        parts.bounds.offset(offset);
+        parts.bounds.inflate(spread);
+        parts.radii.spread(spread);
+        return parts;
+    }
+
     // ========================================================================
     // Implementation: arcs
     // ========================================================================

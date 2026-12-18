@@ -230,6 +230,9 @@
     <ClCompile Include="Src\Util\Themes_App.RuleText.cpp">
       <Filter>Src\Util</Filter>
     </ClCompile>
+    <ClCompile Include="Src\Util\Themes_App.Utils.cpp">
+      <Filter>Src\Util</Filter>
+    </ClCompile>
     <ClCompile Include="Src\Util\Themes_App.RuleText.cppm">
       <Filter>Src\Util</Filter>
     </ClCompile>

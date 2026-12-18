@@ -660,6 +660,13 @@ string is empty, use <code>errorDescription(error)</code>.</p>
 <p>On Windows, <code>errorDescription(error, moduleName)</code> looks for a system
 error in the named loaded module first, then in the system message table.
 Capture the error code before doing the lookup.</p>
+<p>For an error message with a file link, import <code>ClaFi.Icons.MessageIcons</code>
+and call <code>Icons::fileErrorText(operation, context.fileLink(path), error)</code>.
+End the operation with a space. The helper adds a period after the link, then any advice
+and the system description of a nonzero error. The optional fourth and fifth arguments
+are the icon and the advice. Pass <code>MessageIcon::None</code> when the surrounding
+message already has an icon.</p>
+
 <p><code>DocumentsFolder::transferFile</code> transfers a direct document to another folder of
 the same document type. It requires an unused destination name. For a file or directory outside the
 browser, import <code>ClaFi.Core.System.FileTransfer</code>. Call

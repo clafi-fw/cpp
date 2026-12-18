@@ -599,6 +599,10 @@ sizes the design should have, and every form draws them at the factor of the scr
 Dragging a window to another monitor, or changing the application's zoom while it is open,
 lays the form out again at the new factor with no application code involved.</p>
 
+<p>To save a viewport position in design units, call <code>scaler.unScale(point)</code>
+with the scaler of the viewport that supplied the point. It converts both coordinates
+without rounding them to whole pixels.</p>
+
 <div class="warning">
 Scaling a number manually conflicts with the form's scale factor. A number scaled at one
 factor and read back at another leaves a control at a fraction of the size it should have, and
@@ -657,6 +661,10 @@ at different weights can have the same width, and a focus ring built on one does
 
 <p>All of these are construction properties on any control built on
 <code>RichControl</code>. Each has a setter of the same name for changing it later.</p>
+
+<p>When measuring a control with a supplied form context, use
+<code>control.designMetrics(context)</code>. This runs the control's metric adjustments
+with that context. <code>control.designMetrics()</code> uses the control's current context.</p>
 
 <table>
 <tr><th>Property</th><th>Means</th><th>Setter</th></tr>
@@ -830,6 +838,10 @@ different way:</p>
 <tr><td><code>ScrollBox</code></td><td>a viewport over a body laid out whole</td><td>the content outruns the room</td></tr>
 <tr><td><code>Grid</code></td><td>columns shared by every row</td><td>values line up across rows</td></tr>
 </table>
+
+<p><code>ContainerBase::hasVisibleChild()</code> checks the direct children.
+For keyboard navigation, <code>step.lineInContent(container)</code> gives the navigation
+line relative to the origin the container uses to lay out its children.</p>
 
 <h3 id="stack">Stack</h3>
 

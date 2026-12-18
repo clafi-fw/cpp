@@ -69,6 +69,7 @@ namespace ClaFi
     export void writeToConsole(std::wstring_view text);
     // Writes the text as UTF-8 to the process's standard error.
     export void writeErrorToConsole(std::wstring_view text);
+    export [[nodiscard]] int reportCommandLineMisuse(const CommandLine&, std::wstring_view error = {});
     // Answers help, version or a command line that could not be read, or nothing where the
     // project should go on.
     export [[nodiscard]] std::optional<int> answerCommandLine(const CommandLine&);

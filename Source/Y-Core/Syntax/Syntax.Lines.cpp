@@ -14,11 +14,9 @@ namespace ClaFi::Syntax
         m_strings.clear();
         m_starts.clear();
         m_starts.push_back(0);
-        for (std::size_t newline = text.find(L'\n'); newline != std::wstring_view::npos;
-            newline = text.find(L'\n', newline + 1))
-        {
-            m_starts.push_back(newline + 1);
-        }
+        forEachLineStartAfterLf(text, [this](const std::size_t start) {
+            m_starts.push_back(start);
+        });
         m_states.assign(m_starts.size(), LineState{});
         m_textLength = text.size();
         relexFrom(text, 0, lineCount());
@@ -44,12 +42,9 @@ namespace ClaFi::Syntax
         m_states.insert(m_states.begin() + firstLine + 1, insertedNewlines, LineState{});
 
         std::size_t line = firstLine + 1;
-        for (std::size_t newline = inserted.find(L'\n'); newline != std::wstring_view::npos;
-            newline = inserted.find(L'\n', newline + 1))
-        {
-            m_starts[line] = edit.replacedRange.start + newline + 1;
-            ++line;
-        }
+        forEachLineStartAfterLf(inserted, [&](const std::size_t start) {
+            m_starts[line++] = start;
+        }, edit.replacedRange.start);
 
         // Everything past the edit moved by what the edit changed the length by, and nothing else.
         const std::ptrdiff_t delta = static_cast<std::ptrdiff_t>(edit.insertedLength)

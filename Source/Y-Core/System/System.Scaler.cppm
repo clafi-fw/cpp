@@ -34,6 +34,7 @@ namespace ClaFi
         FloatInset scaleF(const FloatInset&) const;
         FloatPoint scale(FloatPoint) const;
         float unScale(float) const;
+        [[nodiscard]] FloatPoint unScale(FloatPoint) const;
     public:
         float scaled1;
         float scaled2;

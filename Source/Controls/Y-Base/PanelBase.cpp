@@ -537,7 +537,7 @@ namespace ClaFi::Controls
         if (!step.vertical())
             return rowOf(*from) == 1ull ? middleStopBeside(*from, step.forward()) : nullptr;
 
-        const float lineX = (step.line - form().contentOriginOfControl(this)).x;
+        const float lineX = step.lineInContent(*this).x;
         std::size_t row = rowOf(*from);
         while (step.forward() ? row < 2ull : row > 0ull)
         {
@@ -552,7 +552,7 @@ namespace ClaFi::Controls
     // stop. Entered from a side, it is entered at the row nearest the line, from that side.
     Control* PanelBase::navigationEntry(const NavigationStep& step)
     {
-        const FloatPoint line = step.line - form().contentOriginOfControl(this);
+        const FloatPoint line = step.lineInContent(*this);
         if (step.vertical())
         {
             for (std::size_t i = 0ull; i != 3ull; ++i)

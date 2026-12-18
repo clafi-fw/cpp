@@ -781,19 +781,20 @@ namespace ClaFi::PathArt
             for (std::size_t i = 0; i != segments; ++i)
             {
                 const std::size_t next = (i + 1) % count;
-                const float fromX = wrappedLongitude(points[2 * i] - longitude) * across;
-                const float fromY = points[2 * i + 1] - latitude;
-                const float toX = wrappedLongitude(points[2 * next] - longitude) * across;
-                const float toY = points[2 * next + 1] - latitude;
-                const float alongX = toX - fromX;
-                const float alongY = toY - fromY;
-                const float lengthSquared = alongX * alongX + alongY * alongY;
+                const FloatPoint from{
+                    wrappedLongitude(points[2 * i] - longitude) * across,
+                    points[2 * i + 1] - latitude
+                };
+                const FloatPoint to{
+                    wrappedLongitude(points[2 * next] - longitude) * across,
+                    points[2 * next + 1] - latitude
+                };
+                const FloatPoint edge = to - from;
+                const float lengthSquared = edge.lengthSquared();
                 const float share = lengthSquared > 0.0f
-                    ? std::clamp(-(fromX * alongX + fromY * alongY) / lengthSquared, 0.0f, 1.0f)
+                    ? std::clamp(-from.dot(edge) / lengthSquared, 0.0f, 1.0f)
                     : 0.0f;
-                const float offX = fromX + alongX * share;
-                const float offY = fromY + alongY * share;
-                nearest = std::min(nearest, std::sqrt(offX * offX + offY * offY));
+                nearest = std::min(nearest, std::sqrt((from + edge * share).lengthSquared()));
             }
             return nearest;
         }

@@ -2,6 +2,7 @@ export module SeeDocs_App.Reading;
 
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
@@ -10,6 +11,21 @@ import ClaFi.StdLib;
 namespace SeeDocs_App
 {
     export enum class LineKind { Blank, CommentOnly, Code };
+
+    export template<typename Kind>
+    struct SourceToken
+    {
+        Kind type{ Kind::Name };
+        std::size_t line{ 0 };
+        std::size_t start{ 0 };
+        std::size_t length{ 0 };
+
+        [[nodiscard]] constexpr std::size_t end() const { return start + length; }
+        [[nodiscard]] constexpr std::wstring_view viewOf(const std::vector<std::wstring>& lines) const
+        {
+            return ClaFi::TextRange{ start, length }.viewOf(lines[line]);
+        }
+    };
 
     export [[nodiscard]] std::size_t continuationCount(std::span<const std::wstring> lines,
         std::span<const LineKind> kinds, std::size_t line, std::size_t start);
@@ -146,6 +162,16 @@ namespace SeeDocs_App
     export [[nodiscard]] CommentTextLines textLinesOf(const CommentLines&);
     // The words of the lines that speak, a line apiece, a blank line between two paragraphs.
     export [[nodiscard]] std::wstring commentText(const CommentLines&);
+
+    export template<typename Source>
+    [[nodiscard]] std::wstring commentWords(const Source& source, const std::size_t first,
+        const std::size_t end, const std::size_t start, const SourceLanguage language, const HintFormat format)
+    {
+        std::vector<std::wstring_view> lines;
+        for (std::size_t i = first; i != end; ++i)
+            lines.push_back(source.line(i));
+        return commentText(cutComment(lines, start, language, format));
+    }
 
     // Whether words opening a line of a comment start a part of it of their own: a doc command
     // such as @param, or a doc tag such as <summary>.

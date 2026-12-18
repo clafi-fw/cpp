@@ -111,13 +111,9 @@ namespace ClaFi::Documents
                 DocumentsFolder* folder = browser.writableFolder(*path, error);
                 if (!folder)
                 {
-                    Text message{ L"Choose a folder in a writable storage. Cannot save in ",
-                        appContext().fileLink(*path), L"." };
-                    if (error)
-                    {
-                        message << L" " << errorDescription(error);
-                    }
-                    ContextMessage::show(browse, std::move(message));
+                    ContextMessage::show(browse, Icons::fileErrorText(
+                        L"Choose a folder in a writable storage. Cannot save in ",
+                        appContext().fileLink(*path), error, MessageIcon::None));
                     return;
                 }
                 const auto found = std::ranges::find(folders, folder);
@@ -241,11 +237,7 @@ namespace ClaFi::Documents
     Text notSavedText(const AppContext& context, const std::filesystem::path& path,
         const std::error_code& error)
     {
-        Text message = Icons::messageText(MessageIcon::Error, L"Could not save ");
-        message << context.fileLink(path) << L".";
-        if (error)
-            message << L" " << errorDescription(error);
-        return message;
+        return Icons::fileErrorText(L"Could not save ", context.fileLink(path), error);
     }
 
     void DocumentPage::saveAs(Control& initiator)

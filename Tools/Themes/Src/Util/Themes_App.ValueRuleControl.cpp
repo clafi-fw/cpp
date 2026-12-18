@@ -5,7 +5,6 @@ import Themes_App.RuleText;
 import Themes_App.Utils;
 
 import ClaFi.Controls.Base.SliderBase;
-import ClaFi.Controls.Button;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.LabeledDivider;
 import ClaFi.Controls.RadioButton;
@@ -67,20 +66,13 @@ namespace Themes_App
             const Color spot = event.spotRgb(InkGrade::Muted);
             event.canvas().fillRoundedRectangle(blob, radius, radius, spot);
 
-            Text glyph{};
-            writeBlobGlyph(glyph, operationMark(operation, 0.0f));
-            Control::textEngine().drawText(
-                event.controlContext(),
-                blob,
-                Text{ StyledText{ k_blobGlyphStyle, glyph } },
-                { VerticalTextAnchor::Center, HorizontalTextAnchor::Center }
-            );
+            drawBlobGlyph(event.controlContext(), blob, operationMark(operation, 0.0f));
         }
     }
 
     // The three operations as tiles, a slider for the value, and the Clear and Close commands.
     // A value that may only be set has nothing to pick and nothing to clear: the slider and Close.
-    class ValueRulePopup : public StackPanel
+    class ValueRulePopup : public RulePopup
     {
     public:
         ValueRulePopup(const CreateParams&, ValueRuleControl&);
@@ -91,8 +83,6 @@ namespace Themes_App
         void updateRamp();
         void refreshItems();
     private:
-        static constexpr float k_minWidth{ 220.0f };
-        static constexpr float k_spacing{ 4.0f };
         ValueRuleControl& m_owner;
         RuleSlider* m_slider{};
         std::vector<Control*> m_stateItems{}; // the tiles and the slider
@@ -250,16 +240,7 @@ namespace Themes_App
 
     ValueRulePopup::ValueRulePopup(const CreateParams& params, ValueRuleControl& owner)
         :
-        StackPanel{ params,
-            Orientation::Vertical,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
-            Elements::Menu,
-            Padding{ k_spacing },
-            Spacing{ k_spacing },
-            MinSize{ k_minWidth, 0.0f }
-        },
+        RulePopup{ params },
         m_owner{ owner }
     {
         // A single tile would be a choice of one, so a value that may only be set shows none.
@@ -322,31 +303,9 @@ namespace Themes_App
         });
         m_stateItems.push_back(&slider);
 
-        StackPanel& commandBar = add<StackPanel>(
-            Elements::Section,
-            Orientation::Horizontal,
-            Spacing{ 12.0f },
-            Padding{ 12.0f },
-            ItemSizing::Equal
-        );
-        if (!m_owner.setOnly())
-        {
-            commandBar.add<Button>(
-                OnClick{ [this](ClickEvent& event) {
-                    pick(ColorRuleOp::NoChange);
-                    event.closeForm();
-                } },
-                Text{ L"Clear" },
-                HorizontalTextAnchor::Center
-            );
-        }
-        commandBar.add<Button>(
-            OnClick{ [](ClickEvent& event) {
-                event.closeForm();
-            } },
-            Text{ L"Close" },
-            HorizontalTextAnchor::Center
-        );
+        addCommands(!m_owner.setOnly(), [this]() {
+            pick(ColorRuleOp::NoChange);
+        });
     }
 
     // The popup stays up through a pick, so the tile that lost its mark is still in view.

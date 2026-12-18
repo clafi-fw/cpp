@@ -475,8 +475,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // **The edges are the window's and not the buffer's.** The buffer reaches into the shadow
         // by the frame's margins, and the shadow is not the window: what the user sees as the edge
         // is the geometry, and that is the line the zones are laid along.
-        const FrameMargins& margins = m_reportedFrame.margins;
-        const IntRect window{ margins.left, margins.top, size.x - margins.right, size.y - margins.bottom };
+        const IntRect window = m_reportedFrame.margins.innerRect(IntRect::FromDimensions({}, size));
         if (window.empty())
             return XDG_TOPLEVEL_RESIZE_EDGE_NONE;
 

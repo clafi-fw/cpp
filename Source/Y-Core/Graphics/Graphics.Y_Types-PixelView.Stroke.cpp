@@ -23,7 +23,7 @@ namespace ClaFi::Graphics
         const IntRect pixels = bounds.roundedOut();
 
         const FloatPoint delta = end - start;
-        const float lengthSquared = delta.x * delta.x + delta.y * delta.y;
+        const float lengthSquared = delta.lengthSquared();
         const float inverseLengthSquared = lengthSquared > 0.0f ? 1.0f / lengthSquared : 0.0f;
         const __m256i laneIndices = _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7);
         const __m256 pixelCenters = _mm256_setr_ps(0.5f, 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f);

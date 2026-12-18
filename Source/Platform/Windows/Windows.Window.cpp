@@ -23,24 +23,6 @@ namespace ClaFi::PlatformImplementation::Windows
         return rect;
     }
 
-    IntRect withRing(IntRect geometry, const FrameMargins band)
-    {
-        geometry.left -= band.left;
-        geometry.top -= band.top;
-        geometry.right += band.right;
-        geometry.bottom += band.bottom;
-        return geometry;
-    }
-
-    IntRect withoutRing(IntRect windowRect, const FrameMargins band)
-    {
-        windowRect.left += band.left;
-        windowRect.top += band.top;
-        windowRect.right -= band.right;
-        windowRect.bottom -= band.bottom;
-        return windowRect;
-    }
-
     namespace
     {
         // The system sizes a maximized window past the work area by its resize borders.
@@ -80,7 +62,7 @@ namespace ClaFi::PlatformImplementation::Windows
             geometry = heldWithin(geometry.toFloat(), screenArea).toInt();
             saved.bounds = saved.placement.maximized
                 ? maximizedBounds(workArea, ::GetDpiForWindow(handle()))
-                : withRing(geometry, normalRing());
+                : normalRing().outerRect(geometry);
             return reinterpret_cast<const IntRect&>(info.rcMonitor);
         }
         if (::IsZoomed(handle()))
@@ -93,7 +75,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return heldWithin(current.toFloat(), workArea.toFloat()).toInt();
         }
         const FrameMargins band = ring();
-        const IntRect geometry = withoutRing(current, band);
-        return withRing(heldWithin(geometry.toFloat(), screenArea).toInt(), band);
+        const IntRect geometry = band.innerRect(current);
+        return band.outerRect(heldWithin(geometry.toFloat(), screenArea).toInt());
     }
 }

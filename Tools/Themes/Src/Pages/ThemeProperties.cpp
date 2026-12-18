@@ -67,13 +67,8 @@ namespace Themes_App
             {
                 return true;
             }
-            Text message = Icons::messageText(MessageIcon::Error, L"Could not read ");
-            message << owner.appContext().fileLink(file) << L".";
-            if (error)
-            {
-                message << L" " << errorDescription(error);
-            }
-            ContextMessage::show(owner, std::move(message));
+            ContextMessage::show(owner, Icons::fileErrorText(L"Could not read ",
+                owner.appContext().fileLink(file), error));
             return false;
         }
 

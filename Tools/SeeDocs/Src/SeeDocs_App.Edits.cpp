@@ -127,16 +127,6 @@ namespace SeeDocs_App
             return texts;
         }
 
-        void trimBlankLines(Lines& lines)
-        {
-            while (!lines.empty() && isBlank(lines.back()))
-                lines.pop_back();
-            std::size_t leading = 0;
-            while (leading < lines.size() && isBlank(lines[leading]))
-                ++leading;
-            lines.erase(lines.begin(), lines.begin() + static_cast<std::ptrdiff_t>(leading));
-        }
-
         // Footnotes
 
         enum class NoteBlockKind

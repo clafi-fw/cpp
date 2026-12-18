@@ -539,12 +539,11 @@ namespace ClaFi
         const bool userSized = m_autoFit == AutoFit::No && !m_measuringPlacement;
         const bool boundX = m_placedShortX || userSized;
         const bool boundY = m_placedShortY || userSized;
-        const float clientWidth = scaler().unScale(m_placed.size.x);
-        const float clientHeight = scaler().unScale(m_placed.size.y);
-        if (boundX && clientWidth > 0.0f)
-            event.metrics.maxSize.x = std::min(event.metrics.maxSize.x, clientWidth);
-        if (boundY && clientHeight > 0.0f)
-            event.metrics.maxSize.y = std::min(event.metrics.maxSize.y, clientHeight);
+        const FloatPoint client = scaler().unScale(m_placed.size);
+        if (boundX && client.x > 0.0f)
+            event.metrics.maxSize.x = std::min(event.metrics.maxSize.x, client.x);
+        if (boundY && client.y > 0.0f)
+            event.metrics.maxSize.y = std::min(event.metrics.maxSize.y, client.y);
 
         // **The floor the window stands on** - the width a dropdown was told to be at least, which
         // is that of the control it fell from. A MinSize, because that is what the placement reads
@@ -2186,11 +2185,7 @@ namespace ClaFi
         result.margins = { border, border, border, border };
         if (shadow.opacity > 0.0f && shadow.blur > 0.0f)
         {
-            const Inset<int> margins = m_shadowPainter.reach().roundedOut();
-            result.margins.left += margins.left;
-            result.margins.top += margins.top;
-            result.margins.right += margins.right;
-            result.margins.bottom += margins.bottom;
+            result.margins.add(m_shadowPainter.reach().roundedOut());
         }
         return result;
     }

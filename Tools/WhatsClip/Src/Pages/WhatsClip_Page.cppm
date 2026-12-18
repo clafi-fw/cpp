@@ -183,9 +183,7 @@ namespace ClaFi::Tools::WhatsClip
     public:
         using Base = WithBody<RepresentationPage, TextPageBody>;
     public:
-        template<typename... HProps, typename... BProps>
-        TextPageBase(const CreateParams&, const PickLists&, HostProps<HProps...>&&,
-            BodyProps<BProps...>&&);
+        TextPageBase(const CreateParams&, const PickLists&);
     protected:
         // **The tail every text page shares.** The box takes the text, the align pass a text of a
         // new length needs is asked for, and the caret goes back to the start - which is also what
@@ -301,65 +299,5 @@ namespace ClaFi::Tools::WhatsClip
     MessageBar& RepresentationPage::createMessageBar(Args&&... args)
     {
         return m_topPanel.createBottomBar<MessageBar>(std::forward<Args>(args)...);
-    }
-
-    template<typename... HProps, typename... BProps>
-    TextPageBase::TextPageBase(const CreateParams& params, const PickLists& picks,
-        HostProps<HProps...>&& hostProps, BodyProps<BProps...>&& bodyProps)
-        :
-        Base{ params, std::move(hostProps), std::move(bodyProps) },
-        m_encodingPick{ createCornerBar<EncodingPick>(
-            picks.encodings,
-            k_readoutFontSize,
-            FixedWidth{ k_pickWidth },
-            Padding{ k_pickPaddingX, k_pickPaddingY },
-            VerticalTextAnchor::Center,
-            Elements::Button,
-            ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
-                encodingPicked();
-            } }
-        ) },
-        m_languagePick{ createCornerBar<LanguagePick>(
-            picks.languages,
-            k_readoutFontSize,
-            FixedWidth{ k_pickWidth },
-            Padding{ k_pickPaddingX, k_pickPaddingY },
-            VerticalTextAnchor::Center,
-            Elements::Button,
-            ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
-                languagePicked();
-            } }
-        ) },
-        // **The mark reads the box and the click writes it**: the box's own property is the
-        // setting.
-        m_wrapCheck{ createStripBar<CheckBox>(
-            L"Wrap",
-            TextFormat{ k_readoutStyle },
-            Padding{ k_pickPaddingX, 0.0f },
-            VerticalTextAnchor::Center,
-            CheckBox::OnClick{ [this](ClickEvent&) {
-                wrapClicked();
-            } }
-        ) },
-        m_readLocale{ picks.readLocale }
-    {
-        setCurrentItem(body());
-        m_wrapCheck.bindChoiceState([this]() { return body().wordWrap(); });
-        // Until a page reads bytes through it - see decode.
-        m_encodingPick.hide();
-        // The connections need no scope: the box and the picks are this page's own and go when
-        // it does.
-        body().onDetectLanguage([this](DetectLanguageEvent& event) {
-            answerLanguage(event);
-        });
-        // Auto from the start. Safe before there is a form: the box holds no text yet, and
-        // invalidate is a no-op until it stands in one.
-        body().setDetectLanguage(DetectLanguage::Yes);
-        // The box says when its caret came to rest and answers where it now stands; nothing polls
-        // it.
-        body().onCaretMove([this](CaretMoveEvent&) {
-            writeCaretReadout();
-        });
-        writeCaretReadout();
     }
 }

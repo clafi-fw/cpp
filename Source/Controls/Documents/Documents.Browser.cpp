@@ -336,14 +336,8 @@ namespace ClaFi::Documents
                 std::error_code error;
                 if (!target.storage.canWriteFile(target.file, error))
                 {
-                    const Text file = button.appContext().fileLink(target.file);
-                    Text message = Icons::messageText(MessageIcon::Error, L"Could not save properties for ");
-                    message << file << L".";
-                    if (error)
-                    {
-                        message << L" " << errorDescription(error);
-                    }
-                    ContextMessage::show(button, std::move(message));
+                    ContextMessage::show(button, Icons::fileErrorText(L"Could not save properties for ",
+                        button.appContext().fileLink(target.file), error));
                     return;
                 }
                 if (panel.writeProperties(target, button))
@@ -1653,9 +1647,7 @@ namespace ClaFi::Documents
             return;
         }
         event.text = m_desktopHint;
-        event.placement = FormPlacement::BottomLeft;
-        event.anchorRect = FloatRect::FromDimensions(m_hintPosition, {});
-        event.hideOnUserInput = false;
+        event.placeDragHint(m_hintPosition, FormPlacement::BottomLeft);
     }
 
     DocumentPropertiesPanel& DocumentsBrowserBase::createDocumentPropertiesPanel(Panel& parent)
@@ -2510,14 +2502,9 @@ namespace ClaFi::Documents
         DocumentsFolder* destination = writableFolder(directory, error);
         if (!destination)
         {
-            Text message = Icons::messageText(MessageIcon::Error, L"Cannot use ");
-            message << appContext().fileLink(directory, storageName(directory))
-                << L". Choose a folder in a writable storage.";
-            if (error)
-            {
-                message << L" " << errorDescription(error);
-            }
-            ContextMessage::show(*this, std::move(message));
+            ContextMessage::show(*this, Icons::fileErrorText(L"Cannot use ",
+                appContext().fileLink(directory, storageName(directory)), error, MessageIcon::Error,
+                L"Choose a folder in a writable storage."));
             return {};
         }
         const auto containsStorage = [this](const Path& path) {

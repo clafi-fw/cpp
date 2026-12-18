@@ -414,7 +414,7 @@ namespace ClaFi::Browser
         }
         if (!body->isScrolledByParent(ScrollAxis::Vertical) && !body->isScrolledByParent(ScrollAxis::Horizontal))
             return {};
-        return FloatPoint{ viewport.scaler().unScale(origin.x), viewport.scaler().unScale(origin.y) };
+        return viewport.scaler().unScale(origin);
     }
 
     VisitView BrowserPage::captureView() const
@@ -427,8 +427,7 @@ namespace ClaFi::Browser
             if (&control == current)
                 view.currentControl = key;
             if (const auto offset = control.scrollPosition())
-                view.viewports.push_back({ key, { scaler().unScale(offset->x), scaler().unScale(offset->y) },
-                    itemOrigin(current, control) });
+                view.viewports.push_back({ key, scaler().unScale(*offset), itemOrigin(current, control) });
         });
         return view;
     }

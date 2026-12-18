@@ -56,16 +56,9 @@ namespace ClaFi::Controls
             m_zoneDrag->pressedControl = &event.control();
             m_zoneDrag->items = std::move(items);
             m_zoneDrag->canceled = false;
-            const Graphics::IBackend* backend = formContext().canvas().backend();
-            IntRect rect = source->visibleRectInForm().rounded();
-            Graphics::Bitmap snapshot;
-            if (backend && rect.intersectWith(IntRect::FromDimensions({}, backend->size())))
-            {
-                snapshot = backend->capturePixels(rect);
-            }
+            auto preview = Tooltip::captureDragPreview(*source, event.startPos());
             updateDropTarget();
-            form().tooltip().showDragPreview(*this, std::move(snapshot),
-                event.startPos() - rect.toFloat().topLeft());
+            form().tooltip().showDragPreview(*this, std::move(preview.image), preview.hotspot);
         }
         else if (!m_zoneDrag->canceled)
         {
@@ -188,9 +181,7 @@ namespace ClaFi::Controls
         {
             event.text = rejected;
         }
-        event.placement = FormPlacement::Mouse;
-        event.anchorRect = FloatRect::FromDimensions(form().mousePos(), {});
-        event.hideOnUserInput = false;
+        event.placeDragHint(form().mousePos());
     }
 
     Control* StackViewBase::groupEndDropTarget(Control& row, std::span<Control* const>)

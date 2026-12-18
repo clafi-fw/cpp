@@ -25,6 +25,8 @@ namespace ClaFi::Icons
     /// opposite ends of an application never lead differently. MessageIcon::None leads with
     /// nothing and answers the words alone.
     export [[nodiscard]] Text messageText(MessageIcon, std::wstring_view);
+    export [[nodiscard]] Text fileErrorText(std::wstring_view operation, const Text& file,
+        const std::error_code& error, MessageIcon icon = MessageIcon::Error, std::wstring_view advice = {});
 
 
     //-------------------------------------------------------------------------

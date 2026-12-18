@@ -805,6 +805,11 @@
             display on Wayland - and passes that object to the new window, so no window obtains it elsewhere. A popup
             receives its parent's window the same way, through the parent form. <code>WindowRole</code> has three
             values: <code>Dialog</code>, <code>Menu</code>, or <code>Tooltip</code>.</p>
+<p>Use <code>FrameMargins::innerRect(outer)</code> to remove the frame from a window
+rectangle and <code>outerRect(inner)</code> to put it back. Both rectangles use the same
+pixel coordinates. <code>add(Inset&lt;int&gt;)</code> increases each margin by the
+corresponding inset.</p>
+
             <p>After checking the window role and the area eligible for resizing, call
             <code>resizeEdgeAt(window, point, inside, corner)</code> with the inner rectangle,
             pointer, border width and corner reach in pixels. Map the returned <code>ResizeEdge</code>

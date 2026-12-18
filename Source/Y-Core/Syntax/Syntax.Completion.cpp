@@ -37,9 +37,7 @@ namespace ClaFi::Syntax
             const wchar_t last = line[dot - 1];
             if (last == L')' || last == L']')
                 return true;
-            std::size_t start = dot;
-            while (start != 0 && isNameChar(line[start - 1], language))
-                --start;
+            const std::size_t start = startOfName(line, dot, language);
             return start != dot && isNameStart(line[start], language);
         }
 
@@ -183,9 +181,7 @@ namespace ClaFi::Syntax
                     nameEnd = *opener;
                     link.bracketed = true;
                 }
-                std::size_t start = nameEnd;
-                while (start != 0 && isNameChar(line[start - 1], language))
-                    --start;
+                const std::size_t start = startOfName(line, nameEnd, language);
                 if (start == nameEnd || !isNameStart(line[start], language))
                     return {};
                 link.name = line.substr(start, nameEnd - start);
@@ -208,9 +204,7 @@ namespace ClaFi::Syntax
             const std::size_t nameStart)
         {
             const std::size_t end = rightTrimmedView(line.substr(0, nameStart), L" \t").size();
-            std::size_t start = end;
-            while (start != 0 && isNameChar(line[start - 1], language))
-                --start;
+            const std::size_t start = startOfName(line, end, language);
             if (start == end)
                 return false;
             return isListed(language, language.routineWords, line.substr(start, end - start));
@@ -327,9 +321,7 @@ namespace ClaFi::Syntax
         std::size_t caret)
     {
         caret = std::min(caret, line.size());
-        std::size_t start = caret;
-        while (start != 0 && isNameChar(line[start - 1], language))
-            --start;
+        std::size_t start = startOfName(line, caret, language);
         // A run opening on a digit is a number, and a number is not a name being typed.
         if (start != caret && !isNameStart(line[start], language))
             start = caret;

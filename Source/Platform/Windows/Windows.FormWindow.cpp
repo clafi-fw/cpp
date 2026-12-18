@@ -346,10 +346,7 @@ namespace ClaFi
         {
             const int inside = ::GetSystemMetrics(SM_CXFRAME) * 2;
             const int corner = inside * 4;
-            const IntRect client = WindowBase::clientRect();
-            const FrameMargins band = ring();
-            const IntRect window{
-                band.left, band.top, client.right - band.right, client.bottom - band.bottom };
+            const IntRect window = ring().innerRect(WindowBase::clientRect());
             switch (resizeEdgeAt(window, mp, inside, corner))
             {
                 case ResizeEdge::None:
@@ -1078,11 +1075,7 @@ namespace ClaFi
         const FrameMargins band = ring();
         if (band != ringBefore)
         {
-            IntRect rect = bounds();
-            rect.left += ringBefore.left - band.left;
-            rect.top += ringBefore.top - band.top;
-            rect.right += band.right - ringBefore.right;
-            rect.bottom += band.bottom - ringBefore.bottom;
+            const IntRect rect = band.outerRect(ringBefore.innerRect(bounds()));
             ::SetWindowPos(handle(), nullptr, rect.left, rect.top, rect.width(), rect.height(),
                 SWP_NOZORDER | SWP_NOACTIVATE);
         }
@@ -1156,12 +1149,7 @@ namespace ClaFi
 
         // Cast around the border, which stands just past the geometry.
         const IntSize surface = surfaceSize(area.dimensions());
-        const FloatRect geometry = {
-            static_cast<float>(margins.left),
-            static_cast<float>(margins.top),
-            static_cast<float>(surface.x - margins.right),
-            static_cast<float>(surface.y - margins.bottom)
-        };
+        const FloatRect geometry = margins.innerRect(IntRect::FromDimensions({}, surface)).toFloat();
         const FloatRect bordered = geometry.inflated(static_cast<float>(frame.border));
         const IntPoint position = m_statedBounds.topLeft() - origin;
         m_shadow->fill(m_form.wnd_shadowPainter(), surface, bordered, area, position, m_alpha);

@@ -1002,6 +1002,10 @@ fires. The columns do not exist while the blueprint is being built:</p>
     slider-&gt;<span class="fn">invalidateState</span>();
 } }</code></pre>
 
+<p>To test a column and the groups that contain it, call
+<code>column.anyInPath(predicate)</code>. It starts at the column and stops at the
+first match on the way to the root.</p>
+
 <div class="warning">
 <code>columnByTag</code> searches the column tree; there is no index. That cost is acceptable once
 per event, but not in a handler the grid calls per row and per column, such as an

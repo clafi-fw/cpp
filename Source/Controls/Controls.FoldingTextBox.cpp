@@ -286,9 +286,7 @@ namespace ClaFi::Controls
         {
             return TextBox::drawText(event, textBounds, text);
         }
-        TextLayout& layout = syncedLayout(event.formContext(), textBounds, text);
-        const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(),
-            textAnchor());
+        const auto [layout, origin] = positionedLayout(event.formContext(), textBounds, text);
         const FloatRect gutter = gutterBounds();
         paintGutter(event, layout, origin, gutter);
 
@@ -340,9 +338,7 @@ namespace ClaFi::Controls
         const bool firstRowOnly)
     {
         const FloatRect bounds = textBounds(formContext(), boundsInForm());
-        TextLayout& layout = syncedLayout(formContext(), bounds);
-        const FloatPoint origin = anchoredOrigin(bounds, layout.calculatedDimensions(),
-            textAnchor());
+        const auto [layout, origin] = positionedLayout(formContext(), bounds);
         const CaretHit hit = layout.caretPos({ 0.0f, point.y - origin.y });
         const std::size_t line = layout.lineColumnAt(hit.pos).line - 1;
         const FloatRect row = layout.getCaretRect(
@@ -491,9 +487,7 @@ namespace ClaFi::Controls
             return {};
         }
         const FloatRect bounds = textBounds(formContext(), boundsInForm());
-        TextLayout& layout = syncedLayout(formContext(), bounds);
-        const FloatPoint origin = anchoredOrigin(bounds, layout.calculatedDimensions(),
-            textAnchor());
+        const auto [layout, origin] = positionedLayout(formContext(), bounds);
         const CaretHit hit = layout.caretPos({ 0.0f, point.y - origin.y });
         const std::size_t line = layout.lineColumnAt(hit.pos).line - 1;
         const auto block = std::ranges::lower_bound(m_collapsedBlocks, line, {},
@@ -582,7 +576,7 @@ namespace ClaFi::Controls
             if (!m_hiddenLines.empty() && m_hiddenLines.back().end() > block.opener)
             {
                 TextRange& last = m_hiddenLines.back();
-                last.length = std::max(last.end(), hidden.end()) - last.start;
+                last = last.covering(hidden);
             }
             else
             {

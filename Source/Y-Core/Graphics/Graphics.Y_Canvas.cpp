@@ -639,10 +639,7 @@ namespace ClaFi::Graphics
         if (centerline.bounds.empty())
             return;
         
-        centerline.radii.topLeft = (std::max)(0.0f, centerline.radii.topLeft - halfStroke);
-        centerline.radii.topRight = (std::max)(0.0f, centerline.radii.topRight - halfStroke);
-        centerline.radii.bottomRight = (std::max)(0.0f, centerline.radii.bottomRight - halfStroke);
-        centerline.radii.bottomLeft = (std::max)(0.0f, centerline.radii.bottomLeft - halfStroke);
+        centerline.radii.inset(halfStroke);
 
         PixelPath path = buildDrawPartialPath(centerline, halfStroke);
         // Butt ends, since the builder has carried each open end out to the bounds edge already.
@@ -701,22 +698,9 @@ namespace ClaFi::Graphics
     // ink and not about what it stands in front of.
     void Canvas::castShadowDef(const RoundedRectangleParts& parts, const ShadowParams& shadow)
     {
-        // Spread grows the silhouette, which moves the whole ramp outwards; blur is the ramp's
-        // own length. Keeping them apart is what lets a shadow sit wider without softening.
-        RoundedRectangleParts silhouette = parts;
-        silhouette.bounds.offset(shadow.offset);
-        silhouette.bounds.inflate(shadow.spread);
-        
-        // A round corner grows with the spread; a square one stays square.
-        if (silhouette.radii.topLeft > 0.0f)
-            silhouette.radii.topLeft = std::max(0.0f, silhouette.radii.topLeft + shadow.spread);
-        if (silhouette.radii.topRight > 0.0f)
-            silhouette.radii.topRight = std::max(0.0f, silhouette.radii.topRight + shadow.spread);
-        if (silhouette.radii.bottomRight > 0.0f)
-            silhouette.radii.bottomRight = std::max(0.0f, silhouette.radii.bottomRight + shadow.spread);
-        if (silhouette.radii.bottomLeft > 0.0f)
-            silhouette.radii.bottomLeft = std::max(0.0f, silhouette.radii.bottomLeft + shadow.spread);
-
+        const RoundedRectangleParts silhouette = shadow.silhouette(parts);
+        if (silhouette.bounds.empty())
+            return;
         PixelPath path = buildFillPartialPath(silhouette);
         drawPath(path, {
             PathDrawLayer::Shadow(shadow.color, shadow.blur, shadow.falloff)

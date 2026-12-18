@@ -23,6 +23,13 @@ namespace ClaFi
         // Builds this with itself, and takes its windows down at the top of ~FormBase.
         friend FormBase;
     public:
+        struct DragPreview
+        {
+            Graphics::Bitmap image;
+            FloatPoint hotspot{};
+        };
+
+    public:
         explicit Tooltip(FormBase& ownerForm);
         ~Tooltip();
         Tooltip(const Tooltip&) = delete;
@@ -39,6 +46,7 @@ namespace ClaFi
         // Puts this form's tooltip up about one of this form's controls, without the wait.
         void showRightNow(Control&);
         // Holds the drag image at its press point above the action. See Control-Foundation#tooltip
+        [[nodiscard]] static DragPreview captureDragPreview(const Control& source, PointInForm press);
         void showDragPreview(Control&, Graphics::Bitmap snapshot, FloatPoint hotspot);
     public:
         // The pointer went somewhere. Heard while the mouse drives. The tooltip coming down
@@ -71,6 +79,7 @@ namespace ClaFi
         [[nodiscard]] static bool draggingSnapshot();
         // The control a tooltip is about has changed - to pointedControl(), or to nothing.
         static void pointedControlChanged(bool allowLinkHandoff = true);
+        [[nodiscard]] static bool askControl(Control&, AdjustTooltipEvent&);
         // Whether a tooltip up about a control this one stands in still answers for this one.
         [[nodiscard]] static bool answersFor(Control&);
         void showOrHide(Control* = nullptr);

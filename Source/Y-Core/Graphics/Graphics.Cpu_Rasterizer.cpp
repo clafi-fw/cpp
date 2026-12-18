@@ -807,7 +807,7 @@ namespace ClaFi::Graphics::Cpu
                     return fillGradientBands(target, bounds, rule, startPoint, endPoint, brushArg.stops);
                 }
 
-                const float lenSq = axis.x * axis.x + axis.y * axis.y;
+                const float lenSq = axis.lengthSquared();
                 const float invLenSq = (lenSq > 1e-6f) ? (1.0f / lenSq) : 0.0f;
                 ColorAsUint ramp[k_gradientRampLast + 1];
                 buildGradientRamp(brushArg.stops, ramp);
@@ -1284,7 +1284,7 @@ namespace ClaFi::Graphics::Cpu
         const float* maskBase, int maskStride)
     {
         const FloatPoint axis = endPoint - startPoint;
-        float lenSq = axis.x * axis.x + axis.y * axis.y;
+        float lenSq = axis.lengthSquared();
         float invLenSq = (lenSq > 1e-6f) ? (1.0f / lenSq) : 0.0f;
 
         // **An axis running straight down is the shape a background takes**, and its color is the
@@ -1334,7 +1334,7 @@ namespace ClaFi::Graphics::Cpu
             Matrix3x2::Scale(1.0f / gradient.radiusX, 1.0f / gradient.radiusY)
             * Matrix3x2::Translation(-origin)
             * brushTransform.inverse();
-        const float focusDepth = 1.0f - (focus.x * focus.x + focus.y * focus.y);
+        const float focusDepth = 1.0f - focus.lengthSquared();
 
         const __m256 vStepX = _mm256_set1_ps(pixelToRadii.a);
         const __m256 vStepY = _mm256_set1_ps(pixelToRadii.b);

@@ -186,6 +186,17 @@ namespace ClaFi
         std::fflush(stderr);
     }
 
+    int reportCommandLineMisuse(const CommandLine& commandLine, const std::wstring_view error)
+    {
+        if (!error.empty())
+        {
+            writeErrorToConsole(error);
+            writeErrorToConsole(L"\n");
+        }
+        writeErrorToConsole(commandLine.usage());
+        return ExitCode::Misused;
+    }
+
     std::optional<int> answerCommandLine(const CommandLine& commandLine)
     {
         if (commandLine.help())
@@ -201,10 +212,7 @@ namespace ClaFi
         }
         if (const std::optional<std::wstring>& error = commandLine.error())
         {
-            writeErrorToConsole(*error);
-            writeErrorToConsole(L"\n");
-            writeErrorToConsole(commandLine.usage());
-            return ExitCode::Misused;
+            return reportCommandLineMisuse(commandLine, *error);
         }
         return std::nullopt;
     }

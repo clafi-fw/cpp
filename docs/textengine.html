@@ -435,6 +435,10 @@ the caption line - the control's name and the key that runs it - and <code>Adjus
 fills only the body. The body uses <a href="#line-wrap">balanced wrapping</a> and keeps explicit
 line breaks. The overflow window repeats the control's clipped text with its original line breaks.</p>
 
+<p>For clipped text, call <code>answer.setAnchor(bounds, drawn, anchor)</code> on the
+<code>OverTextAnswer</code>. This places the tooltip at the text's anchored origin and
+keeps the original wrapping width and measured height.</p>
+
 <p><code>ButtonBase::showsCaption()</code> reports whether the button lays out its caption.
 A caption on a visible dropdown strip counts. A hidden caption can supply a caption-only tooltip.</p>
 
@@ -467,6 +471,10 @@ control is an independent copy.</p>
 A length of <code>k_maxSize</code> takes the rest of the string. <code>contains(index)</code>
 includes the start and excludes the end. Use <code>last()</code> only on a nonempty range.
 <code>HexRange</code> uses the same convention for bytes.</p>
+
+<p><code>range.covering(other)</code> spans both ranges, including any gap.
+A default-constructed <code>TextRange</code> contributes nothing. When merging only
+overlapping ranges, test for overlap first.</p>
 
 <p><code>selectedText(range)</code> returns a range of a text as a text of its own: the runs of the
 range, each in the style it had, and the looks of the paragraphs starting in it, its start and its
@@ -620,6 +628,15 @@ Both walks carry lexer state across lines. <code>Syntax::isListed(language, word
 looks up a word in a sorted table using the language's case rule. To test a single character
 for an ASCII digit, import <code>ClaFi.Core.System.Utils</code> and call
 <code>ClaFi::asciiDigit(character)</code>.</p>
+
+<p><code>Syntax::startOfName(line, end, language)</code> walks back from the exclusive
+end while <code>isNameChar</code> accepts each character. Use <code>isNameStart</code>
+to check the first character when the language requires it.</p>
+
+<p><code>forEachLineStartAfterLf(text, visit, base)</code> in
+<code>ClaFi.Core.System.Utils</code> calls <code>visit</code> with the offset after
+each LF, including a final LF. Offsets count carriage returns and start from
+<code>base</code>, which defaults to zero. Supply the first line's start separately.</p>
 
 <p><code>Syntax::Declaration::inForceAt(caret)</code> includes both ends of a
 declaration's scope. An ordinary text range excludes its end.</p>
@@ -1019,17 +1036,15 @@ draws on another.
 position from being read off one build and drawn on another:</p>
 
 <pre><code><span class="tp">TextLayout</span>&amp; <span class="fn">syncedLayout</span>(<span class="kw">const</span> <span class="tp">FormContext</span>&amp;, <span class="kw">const</span> <span class="tp">FloatRect</span>&amp; textBounds) <span class="kw">const</span>;
-<span class="tp">TextLayout</span>&amp; <span class="fn">syncedLayout</span>(<span class="kw">const</span> <span class="tp">FormContext</span>&amp;, <span class="kw">const</span> <span class="tp">FloatRect</span>&amp; textBounds, <span class="kw">const</span> <span class="tp">Text</span>&amp;) <span class="kw">const</span>;
+<span class="tp">TextLayout</span>&amp; <span class="fn">syncedLayout</span>(<span class="kw">const</span> <span class="tp">FormContext</span>&amp;, <span class="kw">const</span> <span class="tp">FloatRect</span>&amp; textBounds, <span class="kw">const</span> <span class="tp">Text</span>&amp; answer);
 
 <span class="kw">virtual</span> <span class="kw">void</span> <span class="fn">takeText</span>() <span class="kw">const</span>;</code></pre>
 
-<p>The one-argument overload gathers a text itself, as a paint does. A second gather of the same
-text costs no more than the first: a gather <em>names</em> a control's own text rather than copying
-it, so the layout identifies an answer that is that object by its stamp, and an answer composed around it -
-a parent's text, a mark - is stored in a copy beside the text and compared with the next one. The
-text remains what its owner wrote, and the layout draws whichever of the two the last gather
-produced. In either case an unchanged text rebuilds nothing, and a control measured four times in
-one pass shapes once.</p>
+<p><code>syncedLayout(context, textBounds)</code> uses the layout's current text source.
+When painting with a gathered answer, pass it as the third argument. The layout checks
+the revision stamp of the control's own text. It keeps a copy of a composed answer and
+compares that with the next answer. Repeated measurements with unchanged text and
+layout settings reuse the layout.</p>
 
 <p>Only the <em>size</em> of the rect is used. Its position belongs to the caller and the anchor, so
 a control moved sideways under a viewport does not rebuild for every pixel of movement.</p>
@@ -1077,6 +1092,10 @@ visit the paragraphs, which is the cost of a result that depends on where the li
 <p>All of these are in the layout's own coordinates - the box is built at the origin. A control
 applies <code>anchoredOrigin</code> in both directions: subtracting it from a point passed in,
 adding it to a rect returned.</p>
+
+<p><code>WithTextLayout::positionedLayout(context, bounds)</code> returns a reference
+to the synchronized layout and its anchored origin. Pass the gathered text as a third
+argument when painting. Use the same origin for hit testing and drawing.</p>
 
 <h4 id="own-layout-folding">Folding paragraphs</h4>
 

@@ -187,6 +187,7 @@ namespace ClaFi::Graphics
         float spread{ 0.0f };
         GlowFalloff falloff{ GlowFalloff::Smooth };
         bool operator==(const ShadowParams&) const = default;
+        [[nodiscard]] RoundedRectangleParts silhouette(RoundedRectangleParts parts) const;
     };
 
     export struct PathDrawLayer {

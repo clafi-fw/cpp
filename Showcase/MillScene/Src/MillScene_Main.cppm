@@ -373,10 +373,7 @@ namespace MillScene_App
         const std::optional<LaunchOptions> options = launchOptionsOf(commandLine, error);
         if (!options)
         {
-            writeErrorToConsole(error);
-            writeErrorToConsole(L"\n");
-            writeErrorToConsole(commandLine.usage());
-            return ExitCode::Misused;
+            return reportCommandLineMisuse(commandLine, error);
         }
 
         const std::unique_ptr<Form<MillSceneForm>> form =

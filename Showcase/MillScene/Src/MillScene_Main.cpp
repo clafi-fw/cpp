@@ -364,7 +364,7 @@ namespace MillScene_App
             });
         }
         m_refreshCanvasChoices.emplace_back([this, &lowerChoices]() {
-            const bool split = std::ranges::any_of(lowerChoices.controls(), &Control::visible);
+            const bool split = lowerChoices.hasVisibleChild();
             lowerChoices.setVisible(split);
             m_canvasChoices.setVerticalAlign(split ? VerticalAlign::Fill : VerticalAlign::Top);
         });

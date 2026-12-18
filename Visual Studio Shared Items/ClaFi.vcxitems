@@ -142,6 +142,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.TextBox.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\ButtonBase.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\ButtonBase.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\ContainerBase.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\ContainerBase.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\DropdownControlBase.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\DropdownControlBase.cppm" />
@@ -326,6 +327,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Props.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.UiTypes-Point.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.UiTypes-Rect.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Scaler.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Scaler.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.UiTimer.cppm" />
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.DirWatch.inl" />
@@ -422,6 +424,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.ListViews.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Magnifier.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageBadge.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageIcons.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageIcons.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MoonIcon.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.OjIcon.cppm" />

@@ -126,6 +126,8 @@ namespace ClaFi::Controls::Grids
         DECLARE_PROPERTY(Tag, tag, Tag{}) // whatever the caller hangs on the column
     public:
         Column* parent() const { return m_parent; }
+        template<typename Predicate>
+        [[nodiscard]] bool anyInPath(Predicate&& matches) const;
     public:
         [[nodiscard]] std::size_t index() const { return m_index; }
         [[nodiscard]] const Text& text() const { return m_text; }
@@ -297,6 +299,17 @@ namespace ClaFi::Controls::Grids
             }, args...);
         if (const std::optional<TextAlign> align = m_cellTextFormat.paragraph().align)
             m_headerTextFormat << *align;
+    }
+
+    template<typename Predicate>
+    bool Column::anyInPath(Predicate&& matches) const
+    {
+        for (const Column* column = this; column; column = column->parent())
+        {
+            if (matches(*column))
+                return true;
+        }
+        return false;
     }
 
     // ColumnCollection

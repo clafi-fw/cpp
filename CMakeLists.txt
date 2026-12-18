@@ -630,6 +630,7 @@ if(NOT CLAFI_PLATFORM STREQUAL "none")
         "${themes_dir}/Util/Themes_App.FloorSlider.cpp"
         "${themes_dir}/Util/Themes_App.PageKinds.cpp"
         "${themes_dir}/Util/Themes_App.RuleText.cpp"
+        "${themes_dir}/Util/Themes_App.Utils.cpp"
         "${themes_dir}/Util/Themes_App.ThemeToCppCode.cpp"
         "${themes_dir}/Util/Themes_App.ValueRuleControl.cpp")
     target_sources(Themes PRIVATE FILE_SET CXX_MODULES FILES

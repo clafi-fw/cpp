@@ -82,9 +82,7 @@ namespace ClaFi::Syntax
             }
             else if (outer.openingTag.length != 0)
             {
-                const std::size_t start = std::min(group.openingTag.start, outer.openingTag.start);
-                const std::size_t end = std::max(group.openingTag.end(), outer.openingTag.end());
-                group.openingTag = { start, end - start };
+                group.openingTag = group.openingTag.covering(outer.openingTag);
             }
 
             appendClosingTag(group.closingTag, outer.closingTag);

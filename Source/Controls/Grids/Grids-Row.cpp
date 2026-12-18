@@ -16,11 +16,11 @@ namespace ClaFi::Controls::Grids
         if (descriptor().viewMode() != ViewMode::Tree || !column.parent())
             return {};
         // A cell spanning the first column and a cell in its leftmost subcolumn share an edge.
-        for (const Column* part = &column; part; part = part->parent())
-        {
-            if (part->index() != 0)
-                return {};
-        }
+        const bool pastFirstColumn = column.anyInPath([](const Column& part) {
+            return part.index() != 0;
+        });
+        if (pastFirstColumn)
+            return {};
         return { TreeRows::textLead(scaler(), treeLevel()), 0.0f };
     }
 

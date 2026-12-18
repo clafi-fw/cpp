@@ -95,16 +95,12 @@ namespace ClaFi
             m_searchResult = m_parentEvent->m_searchResult;
         m_controlContext.searcher = m_searchResult ? &m_searchResult->searcher() : nullptr;
 
-        ControlMetrics metrics;
-        {
-            AdjustMetricsEvent event{ formContext(), control, metrics };
-            control.doAdjustMetrics(event);
-            m_borderWidth = scaler().scaledStrokeWidth(metrics.border);
-            m_bandWidth = scaler().scaleBorder(metrics.band);
-            m_radius = scaleF(metrics.radius);
-            m_spacing = scale(metrics.spacing);
-            m_surfaceGrowInScale = metrics.surfaceGrowInScale;
-        }
+        const ControlMetrics metrics = control.designMetrics(formContext());
+        m_borderWidth = scaler().scaledStrokeWidth(metrics.border);
+        m_bandWidth = scaler().scaleBorder(metrics.band);
+        m_radius = scaleF(metrics.radius);
+        m_spacing = scale(metrics.spacing);
+        m_surfaceGrowInScale = metrics.surfaceGrowInScale;
 
         // **A scrolled body's frame is drawn over its content**, and over the box's bars, which the
         // box paints in the frame's turn - see ScrollBox::paintChildFrame. It runs round them all.

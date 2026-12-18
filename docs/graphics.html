@@ -1231,6 +1231,9 @@ Use <code>fitRect</code> to preserve the aspect ratio.</p>
 at zero and moves clockwise as the angle increases. Use <code>radiansOf(degrees)</code>
 to convert an angle in degrees.</p>
 
+<p>For two <code>FloatPoint</code> vectors, <code>a.dot(b)</code> gives their dot product.
+Use <code>(a - b).lengthSquared()</code> to compare a distance with a squared radius.</p>
+
 <h3 id="ref-parts">RoundedRectangleParts</h3>
 
 <pre><code><span class="kw">struct</span> <span class="tp">RoundedRectangleParts</span>
@@ -1242,6 +1245,10 @@ to convert an angle in degrees.</p>
 
 <p>A corner is round while its radius is above zero, and no corner reaches past the middle of the
 shorter side. <code>uniformCorners(r)</code> gives every corner the same radius.</p>
+
+<p>For the inside edge of a border, call <code>radii.inset(width)</code>. It subtracts
+the width from each radius and stops at zero. <code>radii.spread(amount)</code> changes
+only rounded corners. A negative amount reduces their radii.</p>
 
 <p><code>sides</code> says which edges an outline draws; a fill covers the whole shape whatever it
 holds. A corner arc is drawn while either side it joins is drawn. An open end runs to the edge of the
@@ -1298,6 +1305,9 @@ join into one unbroken line.</p>
     <span class="kw">float</span> spread{ <span class="kw">0.0f</span> };                           <span class="cm">// how much the shape grows first</span>
     <span class="tp">GlowFalloff</span> falloff{ <span class="tp">GlowFalloff</span>::Smooth };
 };</code></pre>
+
+<p><code>shadow.silhouette(parts)</code> returns a copy with the offset and spread
+applied to the bounds and the spread applied to the radii. The painter applies the blur.</p>
 
 <p>A shadow with no blur, no alpha or empty bounds draws nothing.</p>
 

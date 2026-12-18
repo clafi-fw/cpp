@@ -104,14 +104,7 @@ namespace SeeDocs_App::Ui
         {
             std::wstring result;
             std::optional<ProseLine> previous;
-            std::size_t start = 0;
-            while (start <= marked.size())
-            {
-                std::size_t end = marked.find(k_endLine, start);
-                if (end == std::wstring_view::npos)
-                    end = marked.size();
-                const std::wstring_view line = marked.substr(start, end - start);
-                start = end + 1;
+            forEachLine(marked, [&](const std::wstring_view line, std::wstring_view) {
                 ProseLine kind = ProseLine::Words;
                 std::wstring said{ line };
                 if (line.starts_with(k_bullet))
@@ -126,7 +119,7 @@ namespace SeeDocs_App::Ui
                     said = std::wstring{ line.substr(1, line.size() - 2) };
                 }
                 if (ClaFi::leadingBlanks(said) == said.size())
-                    continue;
+                    return;
                 if (previous)
                 {
                     const bool runsOn = kind == *previous && kind != ProseLine::Words;
@@ -134,7 +127,7 @@ namespace SeeDocs_App::Ui
                 }
                 result += said;
                 previous = kind;
-            }
+            }, FinalEmptyLine::Keep, LineBreaks::LfOnly);
             return result;
         }
 

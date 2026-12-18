@@ -97,6 +97,7 @@ namespace ClaFi::Controls::Grids
         ScaledSize calculateCell(const FormContext&, const ScaledCellMetrics&, const Column&, float boundsW);
         // Space before a cell's text or hosted control. See Grids#rowbase-celllead
         [[nodiscard]] virtual ScaledSize cellLead(const Column&) const { return {}; }
+        [[nodiscard]] static RowBase* containingRow(const RowBase&);
         [[nodiscard]] std::size_t treeLevel() const;
         ScaledSize calculateContent(AlignEvent&) override;
         //
@@ -241,10 +242,6 @@ namespace ClaFi::Controls::Grids
             bool isFirstColumn, const CellFlagsList&, const CellVisitor&) const;
         // The cell the keyboard lands on when it arrives at this row.
         Column* cellAtEntry(FloatRect& cellRect) const;
-        // Cells are addressed in the grid's own space when a position has to outlive the row
-        // holding it: rows sit at different depths and the grid scrolls under them, so that
-        // space is the one that holds still.
-        float rowLocalX(float gridX) const;
         void calculateSectionHeight(const FormContext& formContext, const Column&, std::size_t sectionIndex);
         // Fills `list` in pre-order, one hasContent() call per column. Returns true when `column`
         // or any of its descendants holds a cell, and `covered` says whether a column above does.

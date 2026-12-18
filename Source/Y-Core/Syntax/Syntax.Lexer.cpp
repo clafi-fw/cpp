@@ -311,6 +311,15 @@ namespace ClaFi::Syntax
         return value == L'_' || std::iswalnum(value) != 0 || holds(language.nameChars, value);
     }
 
+    std::size_t startOfName(const std::wstring_view line, const std::size_t end,
+        const Language& language)
+    {
+        std::size_t start = std::min(end, line.size());
+        while (start && isNameChar(line[start - 1], language))
+            --start;
+        return start;
+    }
+
     std::size_t endOfName(const std::wstring_view line, const std::size_t start,
         const Language& language)
     {

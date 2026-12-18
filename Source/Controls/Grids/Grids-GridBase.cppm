@@ -261,15 +261,6 @@ namespace ClaFi::Controls::Grids
         // The stop a step from the source lands on, along bands or columns and keeping `line`.
         [[nodiscard]] static std::size_t stopAlong(const FieldTable&, const FieldStops&,
             std::size_t sourceIndex, std::size_t line, bool vertical, bool forward, FieldReach);
-        // The point the two remembered lines cross, in form space. The first move of a run
-        // adopts the position it starts from, so every later one measures against the same pair.
-        FloatPoint cellBand(const FloatRect& sourceRect);
-        // Records the line across the move and keeps the one along it: a run of Down holds its
-        // column even where a row carries no cell at that x, which is what a pair of lines is
-        // for. The written line enters the stop at the edge the move crossed, clamped into it
-        // rather than centered on it - a cell spanning several rows would otherwise take the line
-        // halfway down the group, and the step back out would land in the middle of it.
-        void rememberCellLine(const FloatRect& targetRect, float band, bool horizontal);
         // Gives a stop the focus and records it as the selected cell. Showing it is the caller's
         // business, since a page press has a whole page to show and the stop is only where that
         // page ends.

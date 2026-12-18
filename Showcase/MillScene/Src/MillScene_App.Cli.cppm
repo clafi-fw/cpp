@@ -24,10 +24,7 @@ namespace MillScene_App
             renderOptionsOf(application.commandLine(), error);
         if (!options)
         {
-            ClaFi::writeErrorToConsole(error);
-            ClaFi::writeErrorToConsole(L"\n");
-            ClaFi::writeErrorToConsole(application.commandLine().usage());
-            return ClaFi::ExitCode::Misused;
+            return ClaFi::reportCommandLineMisuse(application.commandLine(), error);
         }
         return renderLaunchFrames(*options);
     }

@@ -638,12 +638,7 @@ namespace ClaFi::PathArt
         {
             for (const auto& [from, to] : shore)
             {
-                const FloatPoint edge = to - from;
-                const FloatPoint offset = point - from;
-                const float along = std::clamp((offset.x * edge.x + offset.y * edge.y)
-                    / (edge.x * edge.x + edge.y * edge.y), 0.0f, 1.0f);
-                const FloatPoint gap = offset - edge * along;
-                if (gap.x * gap.x + gap.y * gap.y <= reach * reach)
+                if (nearSegment(point - from, to - from, reach * reach))
                     return true;
             }
             return false;

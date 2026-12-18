@@ -310,7 +310,7 @@ namespace ClaFi::Controls
         {
             item->m_menuColumns = &m_columns;
             item->measureTrailingContent(context);
-            const ControlMetrics metrics = item->designMetrics();
+            const ControlMetrics metrics = item->designMetrics(context);
             columns.trailingWidth = std::max(columns.trailingWidth, item->m_trailingWidth);
             columns.padding = std::max(columns.padding, context.scale(metrics.padding.x));
             if (item->leadingColumns())

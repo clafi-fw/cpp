@@ -324,8 +324,6 @@ namespace ClaFi::Controls
         // Whether a step runs the way the lanes do.
         [[nodiscard]] bool runsAlongLanes(const NavigationStep& step) const
             { return step.vertical() != lanesRunAcross(); }
-        // A step's line in the coordinates the items are laid out in.
-        [[nodiscard]] FloatPoint lineAmongItems(const NavigationStep&) const;
         [[nodiscard]] AxisSpan mainSpanOf(const Control& item) const;
         [[nodiscard]] AxisSpan crossSpanOf(const Control& item) const;
         // Whether item, shown next after previous, starts a lane of its own.
@@ -705,7 +703,7 @@ namespace ClaFi::Controls
             return answerStep(adjacentStop(index, step.forward()));
         if (!wraps())
             return nullptr;
-        const FloatPoint line = lineAmongItems(step);
+        const FloatPoint line = step.lineInContent(*this);
         return answerStep(stopNearLine(index, step.forward(), mainOf(line), 1ull));
     }
 
@@ -716,7 +714,7 @@ namespace ClaFi::Controls
         const ControlSpanC children = controls();
         if (children.empty())
             return nullptr;
-        const FloatPoint line = lineAmongItems(step);
+        const FloatPoint line = step.lineInContent(*this);
         const bool forward = step.forward();
         if (runsAlongLanes(step))
             return answerStep(wraps() ? laneEndNearLine(forward, crossOf(line)) : endStop(forward));
@@ -1160,11 +1158,6 @@ namespace ClaFi::Controls
             ++index;
         }
         mainOf(contentDimensions) = std::max(mainOf(contentDimensions), lastEnd);
-    }
-
-    FloatPoint StackPanelBase::lineAmongItems(const NavigationStep& step) const
-    {
-        return step.line - form().contentOriginOfControl(this);
     }
 
     AxisSpan StackPanelBase::mainSpanOf(const Control& item) const

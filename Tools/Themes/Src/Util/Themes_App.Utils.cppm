@@ -2,6 +2,7 @@ export module Themes_App.Utils;
 
 import ClaFi;
 import ClaFi.App.ThemeIcon;
+import ClaFi.Controls.Stack;
 import ClaFi.Controls.ColorSpelling;
 import ClaFi.Application.ThemesManager;
 import ClaFi.Diagnostic.Log;
@@ -9,6 +10,7 @@ import ClaFi.Browser;
 
 import Themes_App.Consts;
 
+import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.AppTheme_Palette;
 import ClaFi.Core.Graphics.Types;
@@ -25,8 +27,14 @@ namespace Themes_App
     using namespace ::ClaFi::Controls;
     using namespace ::ClaFi::Browser;
 
-    //export BrowserSettings* settings{};
-
+    export class RulePopup : public StackPanel
+    {
+    protected:
+        explicit RulePopup(const CreateParams&);
+        void addCommands(bool canClear, std::function<void()> clear);
+    protected:
+        static constexpr float k_spacing{ 4.0f };
+    };
     export void writeColorSpot(Text&, Color);
     // One color as a round mark the height of a line, where writeColorSpot writes a wider one.
     // A hue that stands beside a palette rather than in it is written with this, so the two kinds
@@ -34,6 +42,7 @@ namespace Themes_App
     export void writeColorDot(Text&, Color);
     // A glyph on a blob: bold, in the surface ink, which reads against the blob.
     export void writeBlobGlyph(Text&, std::wstring_view glyph);
+    export void drawBlobGlyph(ControlPaintContext&, const FloatRect&, std::wstring_view glyph);
     // The blob a hue reads as, drawn behind the run that stands for it - a digit sits on it, and
     // the custom hue's empty run leaves it bare. A rounded square, the shape the harmony picker
     // gives its palette map tiles.
@@ -71,8 +80,6 @@ namespace Themes_App
     export constexpr FixedSize k_harmonyItemSize{ 60.0f * scale, 48.0f * scale };
     // Design side of the blob a popup tile carries, the harmony picker's icon size.
     export constexpr float k_blobSize{ 32.0f };
-    // The style a glyph takes on a tile's blob, sized to the blob rather than to a line.
-    export constexpr std::wstring_view k_blobGlyphStyle = TextStyles::SubTitle;
     // A blob's corner radius as a share of its side.
     export constexpr float k_blobCornerShare{ 0.25f };
 
@@ -93,11 +100,6 @@ namespace Themes_App
     {
         // Square, so the rounding ColorSpot applies - half the height - closes into a circle.
         text << InTextIcon{ k_markH, k_markH, k_markH * 0.85f, ColorSpot::draw, Tag{ color.asUint() } };
-    }
-
-    void writeBlobGlyph(Text& text, std::wstring_view glyph)
-    {
-        text << ColoredText{ InkWell::surfaceInk(), BoldText{ glyph } };
     }
 
     void paintHueBlob(PaintEvent& event, const FloatRect& bounds, Color color)

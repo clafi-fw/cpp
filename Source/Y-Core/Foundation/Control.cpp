@@ -7,6 +7,7 @@ import :Input;
 import :SearchResult;
 import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.TextEngine;
+import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 
 import ClaFi.Diagnostic.Log;
@@ -169,6 +170,11 @@ namespace ClaFi
     bool NavigationStep::forward() const
     {
         return direction == NavigationDirection::Right || direction == NavigationDirection::Down;
+    }
+
+    FloatPoint NavigationStep::lineInContent(const Control& container) const
+    {
+        return line - container.form().contentOriginOfControl(&container);
     }
 
     // AdjustMetricsEvent
@@ -468,6 +474,12 @@ namespace ClaFi
         m_buffer = std::move(combined);
     }
 
+    void OverTextAnswer::setAnchor(const FloatRect& bounds, const ScaledSize drawn, const TextAnchor anchor)
+    {
+        anchorRect = FloatRect::FromDimensions(anchoredOrigin(bounds, drawn, anchor),
+            { bounds.width(), drawn.y });
+    }
+
     // AdjustTooltipEvent
 
     AdjustTooltipEvent::AdjustTooltipEvent(const FormContext& formContext, const Control& control, Text& text, EventPhase phase)
@@ -485,6 +497,13 @@ namespace ClaFi
     {
         maxLines = Tooltip::k_previewLines;
         text << preview;
+    }
+
+    void AdjustTooltipEvent::placeDragHint(const FloatPoint point, const TooltipPlacement where)
+    {
+        placement = where;
+        anchorRect = FloatRect::FromDimensions(point, {});
+        hideOnUserInput = false;
     }
 
     // AdjustChildInsetEvent
@@ -518,7 +537,7 @@ namespace ClaFi
         const Control& control,
         const FloatRect& itemRect)
         :
-        AdjustTextRectEvent{ formContext, control, control.designMetrics(), itemRect  }
+        AdjustTextRectEvent{ formContext, control, control.designMetrics(formContext), itemRect }
     {
     }
 
@@ -1152,11 +1171,8 @@ namespace ClaFi
 
     void Control::scrollViewBy(FloatPoint delta)
     {
-        for (Control* control = this; control->m_parent; control = control->m_parent)
-        {
-            if (control->isOnScrollBox())
-                return control->m_parent->scrollBy(delta);
-        }
+        if (Control* child = nearestScrolledChild())
+            child->m_parent->scrollBy(delta);
     }
 
     FloatPoint Control::parentContentOrigin() const
@@ -1237,11 +1253,8 @@ namespace ClaFi
     // because being the scrolled body is the host's to say - see controlIsOnScrollBox.
     ScaledPadding Control::scrollContentInset() const
     {
-        for (Control* control = const_cast<Control*>(this); control->m_parent; control = control->m_parent)
-        {
-            if (control->isOnScrollBox())
-                return control->childInset(formContext(), control->scaledPadding());
-        }
+        if (Control* child = nearestScrolledChild())
+            return child->childInset(formContext(), child->scaledPadding());
         return {};
     }
 
@@ -1249,11 +1262,8 @@ namespace ClaFi
     // scrolls is the control that moves, so the box holding it is the one with travel to name.
     FloatPoint Control::viewTravelRemaining() const
     {
-        for (Control* control = const_cast<Control*>(this); control->m_parent; control = control->m_parent)
-        {
-            if (control->isOnScrollBox())
-                return control->m_parent->scrollTravelRemaining();
-        }
+        if (Control* child = nearestScrolledChild())
+            return child->m_parent->scrollTravelRemaining();
         return {};
     }
 
@@ -1274,8 +1284,13 @@ namespace ClaFi
 
     ControlMetrics Control::designMetrics() const
     {
+        return designMetrics(formContext());
+    }
+
+    ControlMetrics Control::designMetrics(const FormContext& context) const
+    {
         ControlMetrics metrics;
-        AdjustMetricsEvent event{ formContext(), *this, metrics };
+        AdjustMetricsEvent event{ context, *this, metrics };
         doAdjustMetrics(event);
         return metrics;
     }
@@ -1516,22 +1531,16 @@ namespace ClaFi
 
     float Control::restLineInForm() const
     {
-        Control* it = const_cast<Control*>(this);
-        FormBase& form = it->form();
+        FormBase& form = const_cast<Control*>(this)->form();
         float result = windowInForm(form).top;
         // The inset is laid from the slot of the box doing the scrolling, so it is added to the
         // slot's top and not to the window's: the window is narrowed by every container between,
         // and a container that has not yet reached the slot's top narrows it to its own edge,
-        // which is where its content begins and no line to rest an inset below. The same walk
-        // scrollContentInset makes, stopping where it stops.
-        for (Control* control = it; control->m_parent; control = control->m_parent)
+        // which is where its content begins.
+        if (Control* child = nearestScrolledChild())
         {
-            if (control->isOnScrollBox())
-            {
-                const float slotTop = control->m_parent->viewPort(form).top;
-                result = std::max(result, slotTop + control->childInset(formContext(), control->scaledPadding()).y);
-                break;
-            }
+            const float slotTop = child->m_parent->viewPort(form).top;
+            result = std::max(result, slotTop + child->childInset(formContext(), child->scaledPadding()).y);
         }
         for (const Control* ancestor = m_parent; ancestor; ancestor = ancestor->m_parent)
         {
@@ -1544,17 +1553,12 @@ namespace ClaFi
     // The walk restLineInForm makes, measured from the other end of the slot.
     float Control::footLineInForm() const
     {
-        Control* it = const_cast<Control*>(this);
-        FormBase& form = it->form();
+        FormBase& form = const_cast<Control*>(this)->form();
         float result = windowInForm(form).bottom;
-        for (Control* control = it; control->m_parent; control = control->m_parent)
+        if (Control* child = nearestScrolledChild())
         {
-            if (control->isOnScrollBox())
-            {
-                const float inset = control->childInset(formContext(), control->scaledPadding()).y;
-                result = std::min(result, control->m_parent->viewPort(form).bottom - inset);
-                break;
-            }
+            const float inset = child->childInset(formContext(), child->scaledPadding()).y;
+            result = std::min(result, child->m_parent->viewPort(form).bottom - inset);
         }
         return result;
     }
@@ -1586,11 +1590,8 @@ namespace ClaFi
 
     Control* Control::heldHeaderHost()
     {
-        for (Control* control = this; control->m_parent; control = control->m_parent)
-        {
-            if (control->isOnScrollBox())
-                return control == this ? control->m_parent : control;
-        }
+        if (Control* child = nearestScrolledChild())
+            return child == this ? child->m_parent : child;
         return m_parent;
     }
 
@@ -1947,9 +1948,7 @@ namespace ClaFi
             editProps() != nullptr,
             wordWrap(),
             textFormat());
-        answer.anchorRect = FloatRect::FromDimensions(
-            anchoredOrigin(textRect, drawn, textAnchor()),
-            { textRect.width(), drawn.y });
+        answer.setAnchor(textRect, drawn, textAnchor());
         return !answer.text.empty();
     }
 
@@ -2076,25 +2075,21 @@ namespace ClaFi
 
     void Control::calculate(FormBase& form)
     {
-        ControlMetrics designMetrics;
-        {
-            AdjustMetricsEvent event{ form.context(), *this, designMetrics };
-            doAdjustMetrics(event);
-        }
+        const ControlMetrics metrics = designMetrics(form.context());
         // Stated before the children are measured: the walk they ask up through reads it - see
         // isWidthGivenFromOutside.
-        const bool fixedSize = designMetrics.maxSize == designMetrics.minSize;
-        setFlag(m_flags, cfWidthStated, !fixedSize && designMetrics.preferredSize.x > 0.0f);
+        const bool fixedSize = metrics.maxSize == metrics.minSize;
+        setFlag(m_flags, cfWidthStated, !fixedSize && metrics.preferredSize.x > 0.0f);
         calculateChildren(form);
 
         if (fixedSize)
         {
-            m_scaledSize = form.scaler().scale(designMetrics.minSize);
+            m_scaledSize = form.scaler().scale(metrics.minSize);
             m_composedMinSize = m_scaledSize;
         }
         else
         {
-            AlignEvent event{ form.context(), form.layoutPass(), designMetrics };
+            AlignEvent event{ form.context(), form.layoutPass(), metrics };
             // **The box the content came to**, ceiled and padded here rather than where it is read.
             // It is what this control is, unless a preference stands in its place.
             //
@@ -2300,12 +2295,8 @@ namespace ClaFi
     void Control::align(FormContext& formContext, LayoutPass& pass, ScaledPosition position,
         ScaledSize newDimensions)
     {
-        ControlMetrics designMetrics;
-        {
-            AdjustMetricsEvent event{ formContext, *this, designMetrics };
-            doAdjustMetrics(event);
-        }
-        AlignEvent event{ formContext, pass, designMetrics };
+        const ControlMetrics metrics = designMetrics(formContext);
+        AlignEvent event{ formContext, pass, metrics };
 
         HorizontalAlign adjustedAlignModeX = horizontalAlign();
         VerticalAlign adjustedAlignModeY = verticalAlign();
@@ -2918,6 +2909,16 @@ namespace ClaFi
     bool Control::isOnScrollBox()
     {
         return m_parent && m_parent->controlIsOnScrollBox(*this);
+    }
+
+    Control* Control::nearestScrolledChild() const
+    {
+        for (Control* child = const_cast<Control*>(this); child->m_parent; child = child->m_parent)
+        {
+            if (child->isOnScrollBox())
+                return child;
+        }
+        return nullptr;
     }
 
     std::size_t Control::navigationSlotsCount() const

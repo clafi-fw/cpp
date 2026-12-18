@@ -23,22 +23,22 @@ namespace SeeDocs_App
         return result;
     }
 
+    void trimBlankLines(Lines& lines)
+    {
+        while (!lines.empty() && trimmed(lines.back()).empty())
+            lines.pop_back();
+        std::size_t leading = 0;
+        while (leading < lines.size() && trimmed(lines[leading]).empty())
+            ++leading;
+        lines.erase(lines.begin(), lines.begin() + static_cast<std::ptrdiff_t>(leading));
+    }
+
     namespace
     {
         constexpr std::wstring_view k_noteExtension = L".md";
         constexpr std::wstring_view k_readMeStem = L"README";
         constexpr wchar_t k_headingMark = L'#';
         constexpr std::size_t k_titleLevel = 1;
-
-        void trimBlankLines(Lines& lines)
-        {
-            while (!lines.empty() && trimmed(lines.back()).empty())
-                lines.pop_back();
-            std::size_t leading = 0;
-            while (leading < lines.size() && trimmed(lines[leading]).empty())
-                ++leading;
-            lines.erase(lines.begin(), lines.begin() + static_cast<std::ptrdiff_t>(leading));
-        }
     }
 
     // A name the owner's own is the owner's: a type's footnote is headed by the type alone.

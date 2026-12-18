@@ -64,7 +64,7 @@ namespace ClaFi
             if (kept != 0 && hits[kept - 1].end() > hits[i].start)
             {
                 TextRange& last = hits[kept - 1];
-                last.length = std::max(last.end(), hits[i].end()) - last.start;
+                last = last.covering(hits[i]);
                 continue;
             }
             hits[kept] = hits[i];

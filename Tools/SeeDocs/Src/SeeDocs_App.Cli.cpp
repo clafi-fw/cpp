@@ -231,8 +231,7 @@ namespace SeeDocs_App
             || (words.front() == k_checkCommand && (output || timed))
             || (output && output->empty()))
         {
-            writeErrorToConsole(commandLine.usage());
-            return ExitCode::Misused;
+            return reportCommandLineMisuse(commandLine);
         }
 
         const std::filesystem::path folder = words.size() == 2 ? words[1] : L".";

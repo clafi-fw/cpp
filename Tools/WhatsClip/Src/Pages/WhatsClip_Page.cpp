@@ -6,6 +6,7 @@ import ClaFi.Tools.WhatsClip.Encodings;
 
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -14,6 +15,8 @@ import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Base.PanelBase;
 
 import ClaFi.Icons.MessageIcons;
+import ClaFi.Core.AppTheme_Elements;
+import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 
 import ClaFi.Core.Transfer.Offer;
@@ -268,6 +271,66 @@ namespace ClaFi::Tools::WhatsClip
             return *readText;
         }
         return shown;
+    }
+
+    TextPageBase::TextPageBase(const CreateParams& params, const PickLists& picks)
+    :
+        Base{ params, HostProps{ ScrollBars::Both }, BodyProps{ ReadOnly::Yes, Padding{ 12.0f } } },
+        m_encodingPick{ createCornerBar<EncodingPick>(
+            picks.encodings,
+            k_readoutFontSize,
+            FixedWidth{ k_pickWidth },
+            Padding{ k_pickPaddingX, k_pickPaddingY },
+            VerticalTextAnchor::Center,
+            Elements::Button,
+            ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
+                encodingPicked();
+            } }
+        ) },
+        m_languagePick{ createCornerBar<LanguagePick>(
+            picks.languages,
+            k_readoutFontSize,
+            FixedWidth{ k_pickWidth },
+            Padding{ k_pickPaddingX, k_pickPaddingY },
+            VerticalTextAnchor::Center,
+            Elements::Button,
+            ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
+                languagePicked();
+            } }
+        ) },
+        // **The mark reads the box and the click writes it**: the box's own property is the
+        // setting.
+        m_wrapCheck{ createStripBar<CheckBox>(
+            L"Wrap",
+            TextFormat{ k_readoutStyle },
+            Padding{ k_pickPaddingX, 0.0f },
+            VerticalTextAnchor::Center,
+            CheckBox::OnClick{ [this](ClickEvent&) {
+                wrapClicked();
+            } }
+        ) },
+        m_readLocale{ picks.readLocale }
+    {
+        setCurrentItem(body());
+        m_wrapCheck.bindChoiceState([this]() {
+            return body().wordWrap();
+        });
+        // Until a page reads bytes through it - see decode.
+        m_encodingPick.hide();
+        // The connections need no scope: the box and the picks are this page's own and go when
+        // it does.
+        body().onDetectLanguage([this](DetectLanguageEvent& event) {
+            answerLanguage(event);
+        });
+        // Auto from the start. Safe before there is a form: the box holds no text yet, and
+        // invalidate is a no-op until it stands in one.
+        body().setDetectLanguage(DetectLanguage::Yes);
+        // The box says when its caret came to rest and answers where it now stands; nothing polls
+        // it.
+        body().onCaretMove([this](CaretMoveEvent&) {
+            writeCaretReadout();
+        });
+        writeCaretReadout();
     }
 
     void TextPageBase::showText(Text&& value, const Transfer::Format& format)

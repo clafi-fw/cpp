@@ -89,6 +89,7 @@ namespace ClaFi
         FloatPoint line{};   // in form space; a vertical step reads x, a horizontal one y
         [[nodiscard]] bool vertical() const;
         [[nodiscard]] bool forward() const;   // to the right or down
+        [[nodiscard]] FloatPoint lineInContent(const Control&) const;
     };
 
     export template<typename T>
@@ -456,6 +457,8 @@ namespace ClaFi
         TextFormat format{};
         HorizontalTextAnchor textAnchor{ HorizontalTextAnchor::None };
         bool wordWrap{ false };
+
+        void setAnchor(const FloatRect& bounds, ScaledSize drawn, TextAnchor anchor);
     };
 
     // TODO: derive AdjustTooltipEvent from AdjustTextEventBase, as the text events are.
@@ -479,6 +482,7 @@ namespace ClaFi
     public:
         // Appends the text and sets the preview height limit. See Control-Foundation
         void writePreview(const Text& preview);
+        void placeDragHint(FloatPoint point, TooltipPlacement where = TooltipPlacement::Mouse);
     };
 
     export struct HitTestEvent
@@ -1044,6 +1048,7 @@ namespace ClaFi
         [[nodiscard]] virtual ScrollMetrics scrollMetrics() const { return {}; }
         //
         [[nodiscard]] ControlMetrics designMetrics() const;
+        [[nodiscard]] ControlMetrics designMetrics(const FormContext&) const;
         [[nodiscard]] Padding designPadding() const;
         [[nodiscard]] ScaledPadding scaledPadding(const Scaler&) const;
         [[nodiscard]] ScaledPadding scaledPadding() const;
@@ -1590,6 +1595,7 @@ namespace ClaFi
         void doPaintFrame(PaintEvent&);
         void doPainted(PaintEvent&) const;
         bool isOnScrollBox();
+        [[nodiscard]] Control* nearestScrolledChild() const;
         // How many children navigation reads - see navigationSlots.
         [[nodiscard]] std::size_t navigationSlotsCount() const;
         // The child at a place in that order, null for an unfilled slot.

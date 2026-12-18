@@ -228,7 +228,7 @@ namespace ClaFiApps
             const ParentCrumbsMap::const_iterator found = m_parentCrumbs.find(&crumb);
             return found == m_parentCrumbs.end() ? nullptr : found->second;
         }
-        return crumbNearLine(crumb.topLeft().y, step.forward(), lineAmongCrumbs(step).x);
+        return crumbNearLine(crumb.topLeft().y, step.forward(), step.lineInContent(*this).x);
     }
 
     Control* BasesTree::navigationEntry(const NavigationStep& step)
@@ -237,7 +237,7 @@ namespace ClaFiApps
             return ContainerBase::navigationEntry(step);
         const bool downward = step.forward();
         const float beforeNearRowY = downward ? -k_maxFloat : k_maxFloat;
-        return crumbNearLine(beforeNearRowY, downward, lineAmongCrumbs(step).x);
+        return crumbNearLine(beforeNearRowY, downward, step.lineInContent(*this).x);
     }
 
     ScaledSize BasesTree::placeCrumbs(AlignEvent& event, const float wallX)
@@ -497,11 +497,6 @@ namespace ClaFiApps
             });
             addCrumbs(base.bases, &newCrumb);
         }
-    }
-
-    FloatPoint BasesTree::lineAmongCrumbs(const NavigationStep& step) const
-    {
-        return step.line - form().contentOriginOfControl(this);
     }
 
     // A row is the crumbs standing at one top: put places every crumb of a row at the same y.

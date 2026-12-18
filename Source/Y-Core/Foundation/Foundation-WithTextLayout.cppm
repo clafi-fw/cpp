@@ -69,6 +69,12 @@ namespace ClaFi
     export template <IsRichControl HostClass>
     class WithTextLayout : public HostClass
     {
+    protected:
+        struct PositionedLayout
+        {
+            TextLayout& layout;
+            FloatPoint origin;
+        };
     public:
         template <typename... Args>
         explicit WithTextLayout(const CreateParams&, Args&&...);
@@ -89,6 +95,9 @@ namespace ClaFi
             const FloatRect& textBounds) const;
         // The same, once the answer a gather gave is what the layout draws.
         [[nodiscard]] TextLayout& syncedLayout(const FormContext&, const FloatRect& textBounds,
+            const Text& answer);
+        [[nodiscard]] PositionedLayout positionedLayout(const FormContext&, const FloatRect& bounds) const;
+        [[nodiscard]] PositionedLayout positionedLayout(const FormContext&, const FloatRect& bounds,
             const Text& answer);
         // The width the lines are broken at; zero, the standing answer, breaks them at the box.
         [[nodiscard]] virtual float lineBreakWidth() const;
@@ -202,12 +211,8 @@ namespace ClaFi
     DrawTextResult WithTextLayout<HostClass>::drawText(PaintEvent& event,
         const FloatRect& textBounds, const Text& answer)
     {
-        TextLayout& layout = syncedLayout(event.formContext(), textBounds, answer);
-        return layout.draw(
-            event.controlContext(),
-            anchoredOrigin(textBounds, layout.calculatedDimensions(), this->textAnchor()),
-            this->editProps()
-        );
+        const auto [layout, origin] = positionedLayout(event.formContext(), textBounds, answer);
+        return layout.draw(event.controlContext(), origin, this->editProps());
     }
 
     // Measured on the layout the paint will draw from. Through TextEngine's cache instead, a
@@ -292,6 +297,22 @@ namespace ClaFi
     {
         takeAnswer(answer);
         return syncedLayout(formContext, textBounds);
+    }
+
+    template <IsRichControl HostClass>
+    auto WithTextLayout<HostClass>::positionedLayout(const FormContext& context,
+        const FloatRect& bounds) const -> PositionedLayout
+    {
+        TextLayout& layout = syncedLayout(context, bounds);
+        return { layout, anchoredOrigin(bounds, layout.calculatedDimensions(), this->textAnchor()) };
+    }
+
+    template <IsRichControl HostClass>
+    auto WithTextLayout<HostClass>::positionedLayout(const FormContext& context,
+        const FloatRect& bounds, const Text& answer) -> PositionedLayout
+    {
+        takeAnswer(answer);
+        return positionedLayout(context, bounds);
     }
 
     template <IsRichControl HostClass>
@@ -412,8 +433,7 @@ namespace ClaFi
         const FloatRect bounds = this->textBounds(context, this->boundsInForm());
         if (!FloatRect::intersection(bounds, this->visibleRectInForm()).contains(point))
             return std::nullopt;
-        TextLayout& layout = syncedLayout(context, bounds);
-        const FloatPoint origin = anchoredOrigin(bounds, layout.calculatedDimensions(), this->textAnchor());
+        const auto [layout, origin] = positionedLayout(context, bounds);
         return layout.linkAt(point - origin);
     }
 
@@ -426,8 +446,7 @@ namespace ClaFi
         const FormContext& context = this->formContext();
         const FloatRect bounds = this->textBounds(context, this->boundsInForm());
         const FloatRect clip = FloatRect::intersection(bounds, this->visibleRectInForm());
-        TextLayout& layout = syncedLayout(context, bounds);
-        const FloatPoint origin = anchoredOrigin(bounds, layout.calculatedDimensions(), this->textAnchor());
+        const auto [layout, origin] = positionedLayout(context, bounds);
         for (FloatRect rect : layout.linkRects())
         {
             rect.offset(origin);
@@ -510,8 +529,7 @@ namespace ClaFi
     {
         const FormContext& context = this->formContext();
         const FloatRect bounds = this->textBounds(context, this->boundsInForm());
-        TextLayout& layout = syncedLayout(context, bounds);
-        const FloatPoint origin = anchoredOrigin(bounds, layout.calculatedDimensions(), this->textAnchor());
+        const auto [layout, origin] = positionedLayout(context, bounds);
         const CaretHit hit{ m_pointedLink.pos, false };
         const std::size_t start = std::max(m_pointedLink.range.start, layout.rowStart(hit));
         const std::size_t end = std::min(m_pointedLink.range.end(), layout.rowEnd(hit));

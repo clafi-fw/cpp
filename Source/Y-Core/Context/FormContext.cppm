@@ -171,6 +171,9 @@ namespace ClaFi
         int bottom{};
         [[nodiscard]] bool empty() const { return !(left || top || right || bottom); }
         [[nodiscard]] IntSize total() const { return { left + right, top + bottom }; }
+        [[nodiscard]] IntRect outerRect(IntRect inner) const;
+        [[nodiscard]] IntRect innerRect(IntRect outer) const;
+        void add(Inset<int>);
         [[nodiscard]] bool operator==(const FrameMargins&) const = default;
     };
 

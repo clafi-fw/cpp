@@ -1,11 +1,18 @@
 module ClaFi.Core.Transfer.Offer;
 
+import ClaFi.Core.Transfer.Bytes;
 import ClaFi.Core.Transfer.Conversion;
 import ClaFi.Core.Transfer.Formats;
 import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
 {
+    Payload Offer::readCustomBytes(const Format& format)
+    {
+        const std::string bytes = readBytes(format);
+        return bytes.empty() ? Payload{} : fromBytes(format, bytes);
+    }
+
     std::optional<Match> Offer::match(const FormatList& accepted) const
     {
         const FormatList advertised = advertisedFormats();
