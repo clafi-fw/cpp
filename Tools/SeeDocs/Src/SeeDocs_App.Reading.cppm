@@ -66,12 +66,6 @@ namespace SeeDocs_App
     export [[nodiscard]] bool opensPart(std::wstring_view words);
     // A comment line's lead without the brief's command or the summary's tag it may end with.
     export [[nodiscard]] std::wstring_view leadWithoutBrief(std::wstring_view lead);
-    // How many blanks a text opens with, in characters.
-    export [[nodiscard]] std::size_t leadingBlanks(std::wstring_view text);
-    // The column a character of a line stands in, a tab reaching the next multiple of four.
-    export [[nodiscard]] std::size_t columnOf(std::wstring_view line, std::size_t index);
-    // The column the first character of a line that is no blank stands in.
-    export [[nodiscard]] std::size_t indentOf(std::wstring_view line);
 
     // A comment line's words with its separators taken out: a run of three or more of one mark
     // - ---, ===, ***, ~~~, ###, ___, +++ - draws a line and says nothing.

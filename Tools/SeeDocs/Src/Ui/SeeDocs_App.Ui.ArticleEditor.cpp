@@ -34,6 +34,9 @@ namespace SeeDocs_App::Ui
 
     namespace
     {
+        constexpr Shortcut k_boldShortcut{ L'B', { .ctrl = true } };
+        constexpr Shortcut k_italicShortcut{ L'I', { .ctrl = true } };
+
         using FileBytes = std::optional<std::string>;
 
         [[nodiscard]] FileBytes bytesOf(const std::filesystem::path& file)
@@ -222,11 +225,17 @@ namespace SeeDocs_App::Ui
             });
             StackPanel& toolbar = header.createBody<StackPanel>(
                 Orientation::Horizontal, Padding{ 0.0f }, Spacing{ 4.0f });
-            toolbar.add<ToolButton>(Text{ BoldText{ L"B" } }, TooltipText{ L"Toggle bold (Ctrl+B)" },
+            toolbar.add<ToolButton>(Text{ BoldText{ L"B" } }, TooltipText{ L"Toggle bold" },
+                Button::OnGetShortcut{ [](GetShortcutEvent& event) {
+                    event.shortcut = k_boldShortcut;
+                } },
                 Button::OnClick{ [this](ClickEvent&) {
                     m_editor->toggleBold();
                 } });
-            toolbar.add<ToolButton>(Text{ ItalicText{ L"I" } }, TooltipText{ L"Toggle italic (Ctrl+I)" },
+            toolbar.add<ToolButton>(Text{ ItalicText{ L"I" } }, TooltipText{ L"Toggle italic" },
+                Button::OnGetShortcut{ [](GetShortcutEvent& event) {
+                    event.shortcut = k_italicShortcut;
+                } },
                 Button::OnClick{ [this](ClickEvent&) {
                     m_editor->toggleItalic();
                 } });
@@ -509,17 +518,16 @@ namespace SeeDocs_App::Ui
 
     void ArticleEditor::editModeKeyDown(KeyDownEvent& event)
     {
-        if (event.modifiers.ctrl && !event.modifiers.alt && !event.modifiers.shift
-            && (event.key == L'B' || event.key == L'I'))
+        if (k_boldShortcut.matches(event))
+            toggleBold();
+        else if (k_italicShortcut.matches(event))
+            toggleItalic();
+        else
         {
-            if (event.key == L'B')
-                toggleBold();
-            else
-                toggleItalic();
-            event.handled = true;
+            TextBox::editModeKeyDown(event);
             return;
         }
-        TextBox::editModeKeyDown(event);
+        event.handled = true;
     }
 
     void ArticleEditor::textEdited()

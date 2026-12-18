@@ -148,7 +148,6 @@ namespace SeeDocs_App::Ui
             ? (found->node ? static_cast<Control&>(found->node->header()) : *found->row)
             : m_root.header();
         m_tree.setCurrentItem(current);
-        current.scrollIntoViewOnAlign();
         selectionChanged();
     }
 

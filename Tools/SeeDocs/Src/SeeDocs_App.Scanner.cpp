@@ -7,6 +7,7 @@ import SeeDocs_App.Surface;
 
 import ClaFi.Documents.TextFile;
 
+import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
@@ -17,6 +18,7 @@ import ClaFi.StdLib;
 namespace SeeDocs_App
 {
     using namespace ClaFi;
+    using Syntax::Languages::Cpp;
 
     namespace
     {
@@ -74,24 +76,9 @@ namespace SeeDocs_App
             Code
         };
 
-        [[nodiscard]] bool isNameStart(const wchar_t value)
-        {
-            return value == L'_' || std::iswalpha(value) != 0;
-        }
-
-        [[nodiscard]] bool isNameChar(const wchar_t value)
-        {
-            return value == L'_' || std::iswalnum(value) != 0;
-        }
-
-        [[nodiscard]] bool isBlank(const wchar_t value)
-        {
-            return value == L' ' || value == L'\t';
-        }
-
         [[nodiscard]] std::wstring_view rightTrimmed(std::wstring_view text)
         {
-            while (!text.empty() && isBlank(text.back()))
+            while (!text.empty() && Syntax::isBlank(text.back()))
                 text.remove_suffix(1);
             return text;
         }
@@ -165,19 +152,15 @@ namespace SeeDocs_App
             std::wstring_view rest = trimmed(text);
             if (rest.starts_with(L'#'))
                 rest = trimmed(rest.substr(1));
-            std::size_t end = 0;
-            while (end < rest.size() && isNameChar(rest[end]))
-                ++end;
+            const std::size_t end = Syntax::endOfName(rest, 0, Cpp);
             return { rest.substr(0, end), trimmed(rest.substr(end)) };
         }
 
         // The macro a define or an undef names, or nothing.
         [[nodiscard]] std::wstring_view macroName(const std::wstring_view rest)
         {
-            std::size_t end = 0;
-            while (end < rest.size() && isNameChar(rest[end]))
-                ++end;
-            if (end == 0 || !isNameStart(rest.front()))
+            const std::size_t end = Syntax::endOfName(rest, 0, Cpp);
+            if (end == 0 || !Syntax::isNameStart(rest.front(), Cpp))
                 return {};
             return rest.substr(0, end);
         }
@@ -402,18 +385,16 @@ namespace SeeDocs_App
                     ++i;
                     continue;
                 }
-                if (!isNameChar(current))
+                if (!Syntax::isNameChar(current, Cpp))
                 {
                     result.append(text.substr(i, 1), i, origin);
                     ++i;
                     continue;
                 }
 
-                std::size_t end = i + 1;
-                while (end < text.size() && isNameChar(text[end]))
-                    ++end;
+                const std::size_t end = Syntax::endOfName(text, i + 1, Cpp);
                 const std::wstring_view word = text.substr(i, end - i);
-                const Macro* macro = isNameStart(current) ? find(word) : nullptr;
+                const Macro* macro = Syntax::isNameStart(current, Cpp) ? find(word) : nullptr;
                 if (!macro || std::ranges::find(active, word) != active.end())
                 {
                     result.append(word, i, origin);
@@ -422,9 +403,7 @@ namespace SeeDocs_App
                 }
                 if (macro->takesArguments)
                 {
-                    std::size_t open = end;
-                    while (open < text.size() && isBlank(text[open]))
-                        ++open;
+                    const std::size_t open = end + Syntax::leadingBlanks(text.substr(end));
                     if (open == text.size() || text[open] != L'(')
                     {
                         result.append(word, i, origin);
@@ -598,11 +577,12 @@ namespace SeeDocs_App
             const Token* tail = trailingToken(line);
             if (!tail)
                 return 0;
-            const std::size_t column = columnOf(m_lines[line], tail->start);
+            const std::size_t column = Syntax::columnAt(m_lines[line], tail->start);
             std::size_t count = 0;
             for (std::size_t next = line + 1; next < m_lines.size(); ++next)
             {
-                if (m_kinds[next] != LineKind::CommentOnly || indentOf(m_lines[next]) != column)
+                if (m_kinds[next] != LineKind::CommentOnly
+                    || Syntax::indentColumns(m_lines[next]) != column)
                     break;
                 ++count;
             }
@@ -648,7 +628,7 @@ namespace SeeDocs_App
             bool blank = false;
             for (const wchar_t current : result)
             {
-                if (isBlank(current))
+                if (Syntax::isBlank(current))
                 {
                     blank = true;
                     continue;
@@ -664,9 +644,7 @@ namespace SeeDocs_App
         std::wstring SourceText::written(const Token& from, const Token& to) const
         {
             const std::wstring_view first = writtenLine(from.line);
-            std::size_t indent = 0;
-            while (indent < first.size() && isBlank(first[indent]))
-                ++indent;
+            const std::size_t indent = Syntax::leadingBlanks(first);
             const std::size_t start = writtenRun(from.line, from.start).start;
             const std::size_t end = writtenRun(to.line, to.end() - 1).end;
             std::wstring result;
@@ -679,10 +657,7 @@ namespace SeeDocs_App
                     piece.remove_prefix(start);
                 else
                 {
-                    std::size_t blanks = 0;
-                    while (blanks < indent && blanks < piece.size() && isBlank(piece[blanks]))
-                        ++blanks;
-                    piece.remove_prefix(blanks);
+                    piece.remove_prefix(Syntax::leadingBlanks(piece.substr(0, indent)));
                     result += L'\n';
                 }
                 result += rightTrimmed(piece);
@@ -704,7 +679,7 @@ namespace SeeDocs_App
             }
 
             Syntax::Tokens lexed;
-            state = Syntax::lexLine(Syntax::Languages::Cpp, line, state, strings, &lexed);
+            state = Syntax::lexLine(Cpp, line, state, strings, &lexed);
             std::size_t cursor = 0;
             for (const Syntax::Token& token : lexed)
             {
@@ -772,7 +747,7 @@ namespace SeeDocs_App
             if (!m_blockOpen && trimmed(line).starts_with(L'#'))
             {
                 readDirective(index);
-                push(TokenType::Directive, index, line.find_first_not_of(L" \t"), line.size());
+                push(TokenType::Directive, index, Syntax::leadingBlanks(line), line.size());
                 m_directiveContinues = continues;
                 return;
             }
@@ -843,7 +818,7 @@ namespace SeeDocs_App
             std::wstring& line = m_lines[index];
             Syntax::StateStrings scratch = strings;
             Syntax::Tokens lexed;
-            std::ignore = Syntax::lexLine(Syntax::Languages::Cpp, line, state, scratch, &lexed);
+            std::ignore = Syntax::lexLine(Cpp, line, state, scratch, &lexed);
             Runs kept;
             for (const Syntax::Token& token : lexed)
             {
@@ -900,16 +875,14 @@ namespace SeeDocs_App
             while (from < to)
             {
                 const wchar_t current = text[from];
-                if (isBlank(current))
+                if (Syntax::isBlank(current))
                 {
                     ++from;
                     continue;
                 }
-                if (isNameStart(current))
+                if (Syntax::isNameStart(current, Cpp))
                 {
-                    std::size_t end = from + 1;
-                    while (end < to && isNameChar(text[end]))
-                        ++end;
+                    const std::size_t end = Syntax::endOfName(text.substr(0, to), from + 1, Cpp);
                     push(TokenType::Name, line, from, end);
                     from = end;
                     continue;
@@ -917,7 +890,8 @@ namespace SeeDocs_App
                 if (std::iswdigit(current) != 0)
                 {
                     std::size_t end = from + 1;
-                    while (end < to && (isNameChar(text[end]) || text[end] == L'.'))
+                    while (end < to
+                        && (Syntax::isNameChar(text[end], Cpp) || text[end] == L'.'))
                         ++end;
                     push(TokenType::Number, line, from, end);
                     from = end;
@@ -1069,7 +1043,7 @@ namespace SeeDocs_App
                     spelled = spelled.substr(0, equals);
                 spelled = trimmed(spelled);
                 std::size_t nameStart = spelled.size();
-                while (nameStart > 0 && isNameChar(spelled[nameStart - 1]))
+                while (nameStart > 0 && Syntax::isNameChar(spelled[nameStart - 1], Cpp))
                     --nameStart;
                 if (nameStart < spelled.size())
                     names.emplace_back(spelled.substr(nameStart));
@@ -1853,7 +1827,7 @@ namespace SeeDocs_App
                             for (const std::wstring_view word : k_baseWords)
                             {
                                 if (spelled.starts_with(word) && spelled.size() > word.size()
-                                    && isBlank(spelled[word.size()]))
+                                    && Syntax::isBlank(spelled[word.size()]))
                                 {
                                     spelled = trimmed(spelled.substr(word.size()));
                                     stripped = true;
@@ -2342,7 +2316,7 @@ namespace SeeDocs_App
                         while (i != tokens.size() && !isPunctuator(&tokens[i], L"("))
                         {
                             if (tokens[i].type == TokenType::Name && !name.ends_with(L' ')
-                                && isNameChar(name.back()))
+                                && Syntax::isNameChar(name.back(), Cpp))
                             {
                                 name += L' ';
                             }
@@ -3109,7 +3083,7 @@ namespace SeeDocs_App
                     first = gatherAbove(*fallback, comment);
                 }
                 if (first != end)
-                    aboveWords = wordsOf(first, end, leadingBlanks(m_text.line(first)));
+                    aboveWords = wordsOf(first, end, Syntax::leadingBlanks(m_text.line(first)));
             }
 
             comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);

@@ -160,14 +160,9 @@ namespace ClaFi::Graphics
         if (count < 3ull)
             return;
 
-        auto lengthBetween = [](FloatPoint first, FloatPoint second){
-            const FloatPoint delta = second - first;
-            return std::sqrt(delta.x * delta.x + delta.y * delta.y);
-        };
-
         // A point on the edge running from a corner toward another, the stated distance along it.
-        auto pointAlong = [&lengthBetween](FloatPoint corner, FloatPoint other, float distance){
-            const float length = lengthBetween(corner, other);
+        auto pointAlong = [](FloatPoint corner, FloatPoint other, float distance){
+            const float length = distanceBetweenPoints(corner, other);
             if (length <= 0.0f)
                 return corner;
             const float step = distance / length;
@@ -176,8 +171,10 @@ namespace ClaFi::Graphics
         };
 
         auto cutOf = [&](std::size_t index){
-            const float before = lengthBetween(points[index], points[(index + count - 1ull) % count]);
-            const float after = lengthBetween(points[index], points[(index + 1ull) % count]);
+            const FloatPoint corner = points[index];
+            const std::size_t previous = (index + count - 1ull) % count;
+            const float before = distanceBetweenPoints(corner, points[previous]);
+            const float after = distanceBetweenPoints(corner, points[(index + 1ull) % count]);
             return (std::min)(radius, (std::min)(before, after) * 0.5f);
         };
 

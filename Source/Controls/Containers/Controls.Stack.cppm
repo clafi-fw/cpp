@@ -1015,7 +1015,7 @@ namespace ClaFi::Controls
         // again - a backstage walked down to three tiles a lane, one pass at a time.
         if (!isLaneLengthGivenFromOutside())
             return k_maxFloat;
-        return m_wrapLengthInDesign * event.scaleFactor();
+        return event.scaleF(m_wrapLengthInDesign);
     }
 
     // **In design units, with the scale that laid it out.** Converting it at the scale in force
@@ -1037,7 +1037,7 @@ namespace ClaFi::Controls
         const FormBase* hostForm = getForm();
         if (hostForm && hostForm->isMeasuringPlacement())
             return;
-        const float lengthInDesign = limitLength / event.scaleFactor();
+        const float lengthInDesign = event.unScale(limitLength);
         if (std::abs(lengthInDesign - m_wrapLengthInDesign) < k_wrapEpsilon)
             return;
         m_wrapLengthInDesign = lengthInDesign;

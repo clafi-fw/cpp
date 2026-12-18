@@ -137,9 +137,8 @@ namespace Themes_App
             } }
         );
         const Thickness border = m_resolved.border;
-        m_showingBorder = true;
+        const ScopedPushPop<bool> showingBorder{ m_showingBorder, true };
         m_borderPick->setItemIndex(static_cast<std::size_t>(border));
-        m_showingBorder = false;
     }
 
     void MetricsGrid::addRow(Grids::GridBase& target, const SizeRow size)

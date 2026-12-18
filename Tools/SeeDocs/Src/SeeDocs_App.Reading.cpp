@@ -2,13 +2,17 @@ module SeeDocs_App.Reading;
 
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.Syntax.Indent;
+import ClaFi.Core.Syntax.Lexer;
+
 import ClaFi.StdLib;
 
 namespace SeeDocs_App
 {
+    namespace Syntax = ::ClaFi::Syntax;
+
     namespace
     {
-        constexpr std::size_t k_tabColumns = 4;
         constexpr std::size_t k_separatorRun = 3;   // the marks in a row a separator takes
         constexpr std::wstring_view k_separatorMarks = L"-=*~#_+";
         constexpr std::wstring_view k_todo = L"TODO";
@@ -32,24 +36,17 @@ namespace SeeDocs_App
             L"code", L"para", L"value", L"see", L"seealso", L"list", L"item", L"note"
         });
 
-        [[nodiscard]] bool isBlankChar(const wchar_t value)
-        {
-            return value == L' ' || value == L'\t';
-        }
-
-
         [[nodiscard]] std::wstring_view trimmedText(std::wstring_view text)
         {
-            while (!text.empty() && isBlankChar(text.front()))
-                text.remove_prefix(1);
-            while (!text.empty() && isBlankChar(text.back()))
+            text.remove_prefix(Syntax::leadingBlanks(text));
+            while (!text.empty() && Syntax::isBlank(text.back()))
                 text.remove_suffix(1);
             return text;
         }
 
         [[nodiscard]] std::wstring_view rightTrimmed(std::wstring_view text)
         {
-            while (!text.empty() && (isBlankChar(text.back()) || text.back() == L'\r'))
+            while (!text.empty() && (Syntax::isBlank(text.back()) || text.back() == L'\r'))
                 text.remove_suffix(1);
             return text;
         }
@@ -153,7 +150,7 @@ namespace SeeDocs_App
         {
             while (close != 0 && text[close - 1] == L'*')
                 --close;
-            while (close != 0 && isBlankChar(text[close - 1]))
+            while (close != 0 && Syntax::isBlank(text[close - 1]))
                 --close;
             return close;
         }
@@ -162,17 +159,17 @@ namespace SeeDocs_App
         // where those are marks: a brief's command, a summary's tags.
         void takeMarks(CommentLine& line)
         {
-            const std::size_t blanks = leadingBlanks(line.words);
+            const std::size_t blanks = Syntax::leadingBlanks(line.words);
             const std::wstring_view words = std::wstring_view{ line.words }.substr(blanks);
             for (const std::wstring_view command : k_briefCommands)
             {
                 if (!words.starts_with(command))
                     continue;
                 const std::size_t after = command.size();
-                if (after != words.size() && !isBlankChar(words[after]))
+                if (after != words.size() && !Syntax::isBlank(words[after]))
                     continue;
                 const std::size_t cut = blanks + after
-                    + leadingBlanks(words.substr(std::min(after, words.size())));
+                    + Syntax::leadingBlanks(words.substr(std::min(after, words.size())));
                 line.lead += line.words.substr(0, cut);
                 line.words.erase(0, cut);
                 line.opensParagraph = true;
@@ -181,7 +178,7 @@ namespace SeeDocs_App
             if (startsWithLowered(words, k_summaryOpener))
             {
                 const std::size_t cut = blanks + k_summaryOpener.size()
-                    + leadingBlanks(words.substr(k_summaryOpener.size()));
+                    + Syntax::leadingBlanks(words.substr(k_summaryOpener.size()));
                 line.lead += line.words.substr(0, cut);
                 line.words.erase(0, cut);
                 line.opensParagraph = true;
@@ -241,14 +238,14 @@ namespace SeeDocs_App
             {
                 const std::wstring& words = lines[index].words;
                 if (!trimmedText(words).empty())
-                    shared = std::min(shared, leadingBlanks(words));
+                    shared = std::min(shared, Syntax::leadingBlanks(words));
             }
             if (shared == std::wstring::npos)
                 shared = 0;
             for (const std::size_t index : bare)
             {
                 CommentLine& line = lines[index];
-                const std::size_t cut = std::min(shared, leadingBlanks(line.words));
+                const std::size_t cut = std::min(shared, Syntax::leadingBlanks(line.words));
                 line.lead = line.words.substr(0, cut);
                 line.words.erase(0, cut);
             }
@@ -308,7 +305,7 @@ namespace SeeDocs_App
             CommentLine entry;
             if (closer.empty())
             {
-                const std::size_t at = i == 0 ? start : leadingBlanks(line);
+                const std::size_t at = i == 0 ? start : Syntax::leadingBlanks(line);
                 const std::optional<Opener> opener = openerAt(line, at, language, format);
                 if (!opener)
                 {
@@ -319,7 +316,7 @@ namespace SeeDocs_App
                     continue;
                 }
                 std::size_t wordsAt = std::min(at + opener->length, line.size());
-                if (wordsAt < line.size() && isBlankChar(line[wordsAt]))
+                if (wordsAt < line.size() && Syntax::isBlank(line[wordsAt]))
                     ++wordsAt;
                 const std::wstring_view body = line.substr(wordsAt);
                 entry.lead = std::wstring{ line.substr(0, wordsAt) };
@@ -356,13 +353,13 @@ namespace SeeDocs_App
                     ? line.size()
                     : tailStart(line, close);
                 const std::wstring_view inside = line.substr(0, end);
-                const std::size_t at = leadingBlanks(inside);
+                const std::size_t at = Syntax::leadingBlanks(inside);
                 if (at < inside.size() && inside[at] == L'*')
                 {
                     std::size_t wordsAt = at;
                     while (wordsAt < inside.size() && inside[wordsAt] == L'*')
                         ++wordsAt;
-                    if (wordsAt < inside.size() && isBlankChar(inside[wordsAt]))
+                    if (wordsAt < inside.size() && Syntax::isBlank(inside[wordsAt]))
                         ++wordsAt;
                     entry.lead = std::wstring{ inside.substr(0, wordsAt) };
                     entry.words = std::wstring{ inside.substr(wordsAt) };
@@ -488,36 +485,6 @@ namespace SeeDocs_App
         return lead;
     }
 
-    std::size_t leadingBlanks(const std::wstring_view text)
-    {
-        std::size_t count = 0;
-        while (count < text.size() && isBlankChar(text[count]))
-            ++count;
-        return count;
-    }
-
-    std::size_t columnOf(const std::wstring_view line, const std::size_t index)
-    {
-        std::size_t column = 0;
-        const std::size_t end = std::min(index, line.size());
-        for (std::size_t i = 0; i != end; ++i)
-        {
-            if (line[i] == L'\t')
-                column += k_tabColumns - column % k_tabColumns;
-            else
-                ++column;
-        }
-        return column;
-    }
-
-    std::size_t indentOf(const std::wstring_view line)
-    {
-        std::size_t first = 0;
-        while (first < line.size() && isBlankChar(line[first]))
-            ++first;
-        return columnOf(line, first);
-    }
-
     // The blanks around a separator fold into one, which stands only between words.
     std::wstring withoutSeparators(const std::wstring_view words)
     {
@@ -536,11 +503,11 @@ namespace SeeDocs_App
             {
                 cut = true;
             }
-            else if (!cut || !isBlankChar(current))
+            else if (!cut || !Syntax::isBlank(current))
             {
                 if (cut)
                 {
-                    while (!result.empty() && isBlankChar(result.back()))
+                    while (!result.empty() && Syntax::isBlank(result.back()))
                         result.pop_back();
                     if (!result.empty())
                         result += L' ';
@@ -550,7 +517,7 @@ namespace SeeDocs_App
             }
             i = end;
         }
-        while (!result.empty() && isBlankChar(result.back()))
+        while (!result.empty() && Syntax::isBlank(result.back()))
             result.pop_back();
         return result;
     }

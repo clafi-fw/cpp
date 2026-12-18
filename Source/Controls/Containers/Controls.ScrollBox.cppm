@@ -463,7 +463,7 @@ namespace ClaFi::Controls
         if (hostForm && hostForm->isMeasuringPlacement())
             return;
         const float previous = m_viewportWidthInDesign;
-        m_viewportWidthInDesign = bodyRect().width() / event.scaleFactor();
+        m_viewportWidthInDesign = event.unScale(bodyRect().width());
         // Nothing is owed for the first viewport: with none to state, the body measured against
         // its own maximum and the align pass broke it at the width it was granted.
         if (previous <= 0.0f)

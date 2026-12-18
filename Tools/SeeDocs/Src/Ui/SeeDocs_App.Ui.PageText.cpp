@@ -4,6 +4,7 @@ import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
 
 import ClaFi.Core.Syntax.Colorize;
+import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.TextEngine.StyleSheet;
@@ -124,7 +125,7 @@ namespace SeeDocs_App::Ui
                     kind = ProseLine::Code;
                     said = std::wstring{ line.substr(1, line.size() - 2) };
                 }
-                if (said.find_first_not_of(L" \t") == std::wstring::npos)
+                if (Syntax::leadingBlanks(said) == said.size())
                     continue;
                 if (previous)
                 {

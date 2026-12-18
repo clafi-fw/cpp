@@ -170,17 +170,14 @@ namespace ClaFi
         static bool inDiagnosticLog{};
         if (inDiagnosticLog)
             return;
-        inDiagnosticLog = true;
+        const ScopedPushPop<bool> writing{ inDiagnosticLog, true };
 
         DiagnosticWindow& window = *diagnosticWindow();
         OutputPage& output = window.output;
         if (!output.stopped())
         {
             if (ptr && window.form.content().containsNested(ptr))
-            {
-                inDiagnosticLog = false;
                 return;
-            }
 
             static int counter{};
             ++counter;
@@ -206,7 +203,6 @@ namespace ClaFi
             Platform::debugOutput(newItem.text().plainText());
             window.form.invalidateAlign();
         }
-        inDiagnosticLog = false;
     }
 
     // OutputPage

@@ -624,10 +624,10 @@ namespace ClaFi::Controls
 
     MinSize FineSlider::trackLengthOf(const Slider& owner)
     {
-        const float factor = owner.scaler().factor();
+        const Scaler& scaler = owner.scaler();
         if (owner.axis() == ScrollAxis::Vertical)
-            return MinSize{ 0.0f, std::max(owner.scaledHeight() / factor, k_minLength) };
-        return MinSize{ std::max(owner.scaledWidth() / factor, k_minLength), 0.0f };
+            return MinSize{ 0.0f, std::max(scaler.unScale(owner.scaledHeight()), k_minLength) };
+        return MinSize{ std::max(scaler.unScale(owner.scaledWidth()), k_minLength), 0.0f };
     }
 
     // FineSliderPopup

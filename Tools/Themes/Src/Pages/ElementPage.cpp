@@ -832,49 +832,50 @@ namespace Themes_App
     void ElementPage::showFacts()
     {
         const ControlStyle* stated = shownStyle();
-        m_showingFacts = true;
-        m_standsOnItems.clear();
-        m_standsOnTokens.clear();
-        m_standsOnItems.push_back(TextItem{ PlaceHolderText{ L"none" } });
-        m_standsOnTokens.emplace_back();
-        for (const SetName& name : m_names)
         {
-            if (name.token == m_binding.style)
-                continue;
-            bool standsOnThis = false;
-            std::vector<const ControlStyle*> walked{};
-            for (const ControlStyle* step = m_binding.styles->of(name.token); step;
-                step = m_binding.styles->of(step->standsOn))
+            const ScopedPushPop<bool> showingFacts{ m_showingFacts, true };
+            m_standsOnItems.clear();
+            m_standsOnTokens.clear();
+            m_standsOnItems.push_back(TextItem{ PlaceHolderText{ L"none" } });
+            m_standsOnTokens.emplace_back();
+            for (const SetName& name : m_names)
             {
-                const bool walkedAlready = std::ranges::find(walked, step) != walked.end();
-                if (step->name == m_binding.style || walkedAlready)
+                if (name.token == m_binding.style)
+                    continue;
+                bool standsOnThis = false;
+                std::vector<const ControlStyle*> walked{};
+                for (const ControlStyle* step = m_binding.styles->of(name.token); step;
+                    step = m_binding.styles->of(step->standsOn))
                 {
-                    standsOnThis = step->name == m_binding.style;
-                    break;
+                    const bool walkedAlready = std::ranges::find(walked, step) != walked.end();
+                    if (step->name == m_binding.style || walkedAlready)
+                    {
+                        standsOnThis = step->name == m_binding.style;
+                        break;
+                    }
+                    walked.push_back(step);
                 }
-                walked.push_back(step);
+                if (!standsOnThis)
+                {
+                    m_standsOnItems.push_back(TextItem{ Text{ name.name } });
+                    m_standsOnTokens.push_back(name.token);
+                }
             }
-            if (!standsOnThis)
+            if (m_seedItems.empty())
             {
-                m_standsOnItems.push_back(TextItem{ Text{ name.name } });
-                m_standsOnTokens.push_back(name.token);
+                m_seedItems.push_back(TextItem{ PlaceHolderText{ L"none" } });
+                for (const std::wstring_view pigment : k_pigmentKeys)
+                    m_seedItems.push_back(TextItem{ Text{ pigment } });
             }
+            const std::wstring standsOn = stated ? stated->standsOn : std::wstring{};
+            const auto standsOnItem = std::ranges::find(m_standsOnTokens, standsOn);
+            m_standsOnPick.setItemIndex(standsOnItem == m_standsOnTokens.end()
+                ? 0ull
+                : static_cast<std::size_t>(standsOnItem - m_standsOnTokens.begin()));
+            m_seedPick.setItemIndex(stated && stated->seed
+                ? static_cast<std::size_t>(*stated->seed) + 1ull
+                : 0ull);
         }
-        if (m_seedItems.empty())
-        {
-            m_seedItems.push_back(TextItem{ PlaceHolderText{ L"none" } });
-            for (const std::wstring_view pigment : k_pigmentKeys)
-                m_seedItems.push_back(TextItem{ Text{ pigment } });
-        }
-        const std::wstring standsOn = stated ? stated->standsOn : std::wstring{};
-        const auto standsOnItem = std::ranges::find(m_standsOnTokens, standsOn);
-        m_standsOnPick.setItemIndex(standsOnItem == m_standsOnTokens.end()
-            ? 0ull
-            : static_cast<std::size_t>(standsOnItem - m_standsOnTokens.begin()));
-        m_seedPick.setItemIndex(stated && stated->seed
-            ? static_cast<std::size_t>(*stated->seed) + 1ull
-            : 0ull);
-        m_showingFacts = false;
         // A list is measured as its widest face, and the lists have changed under the faces.
         for (ComboBox* pick : { &m_standsOnPick, &m_seedPick })
         {

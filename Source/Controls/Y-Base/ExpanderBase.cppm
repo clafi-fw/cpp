@@ -19,6 +19,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 import ClaFi.Core.Context.DrawIconEvent;
 
@@ -295,10 +296,11 @@ namespace ClaFi::Controls
         ScaledSize& contentSize)
     {
         const float scaledLead = event.scale(contentLead());
-        const float width = contentSize.x;
-        contentSize.x = std::max(0.0f, width - scaledLead);
-        PanelBase::alignContent(event, position, contentSize);
-        contentSize.x = width;
+        {
+            const float bodyWidth = std::max(0.0f, contentSize.x - scaledLead);
+            const ScopedPushPop<float> width{ contentSize.x, bodyWidth };
+            PanelBase::alignContent(event, position, contentSize);
+        }
         for (ControlPtr& child : controls())
             offsetControl(child.get(), { scaledLead, 0.0f });
     }

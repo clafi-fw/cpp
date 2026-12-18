@@ -269,16 +269,6 @@ namespace SeeDocs_App
 
         // Names in a text
 
-        [[nodiscard]] bool isNameStart(const wchar_t current)
-        {
-            return std::iswalpha(current) != 0 || current == L'_';
-        }
-
-        [[nodiscard]] bool isNameChar(const wchar_t current)
-        {
-            return std::iswalnum(current) != 0 || current == L'_';
-        }
-
         // Where a name stands in a text: letters, digits and underscores, parts joined by ::.
         struct NameSpan
         {
@@ -290,7 +280,7 @@ namespace SeeDocs_App
         [[nodiscard]] bool scopedNameAt(const std::wstring_view text, const std::size_t at)
         {
             return text.substr(at).starts_with(k_scope) && at + k_scope.size() < text.size()
-                && isNameStart(text[at + k_scope.size()]);
+                && Syntax::isNameStart(text[at + k_scope.size()], Syntax::Languages::Text);
         }
 
         // The first name at or after the index; a word opening with a digit is no name and is
@@ -301,19 +291,18 @@ namespace SeeDocs_App
             while (from < text.size())
             {
                 const bool scoped = scopedNameAt(text, from);
-                if (!isNameStart(text[from]) && !scoped)
+                if (!Syntax::isNameStart(text[from], Syntax::Languages::Text) && !scoped)
                 {
-                    const bool digit = isNameChar(text[from]);
-                    ++from;
-                    while (digit && from < text.size() && isNameChar(text[from]))
+                    if (Syntax::isNameChar(text[from], Syntax::Languages::Text))
+                        from = Syntax::endOfName(text, from + 1, Syntax::Languages::Text);
+                    else
                         ++from;
                     continue;
                 }
                 NameSpan span{ .start = from, .end = scoped ? from + k_scope.size() : from };
                 while (true)
                 {
-                    while (span.end < text.size() && isNameChar(text[span.end]))
-                        ++span.end;
+                    span.end = Syntax::endOfName(text, span.end, Syntax::Languages::Text);
                     if (!scopedNameAt(text, span.end))
                         return span;
                     span.end += k_scope.size();

@@ -518,12 +518,12 @@ namespace ClaFi
         const bool userSized = m_autoFit == AutoFit::No && !m_measuringPlacement;
         const bool boundX = m_placedShortX || userSized;
         const bool boundY = m_placedShortY || userSized;
-        const FloatPoint client = m_placed.size;
-        const float factor = scaler().factor();
-        if (boundX && client.x > 0.0f && client.x / factor < event.metrics.maxSize.x)
-            event.metrics.maxSize.x = client.x / factor;
-        if (boundY && client.y > 0.0f && client.y / factor < event.metrics.maxSize.y)
-            event.metrics.maxSize.y = client.y / factor;
+        const float clientWidth = scaler().unScale(m_placed.size.x);
+        const float clientHeight = scaler().unScale(m_placed.size.y);
+        if (boundX && clientWidth > 0.0f)
+            event.metrics.maxSize.x = std::min(event.metrics.maxSize.x, clientWidth);
+        if (boundY && clientHeight > 0.0f)
+            event.metrics.maxSize.y = std::min(event.metrics.maxSize.y, clientHeight);
 
         // **The floor the window stands on** - the width a dropdown was told to be at least, which
         // is that of the control it fell from. A MinSize, because that is what the placement reads
@@ -533,7 +533,7 @@ namespace ClaFi
             event.metrics.minSize.x = m_minWidth;
 
         // The corners the window wears: the root's own, or none where the platform squares them.
-        event.metrics.radius = m_frame.radius / factor;
+        event.metrics.radius = scaler().unScale(m_frame.radius);
 
         // The border is the window's, drawn around the root rather than inside it - see
         // paintBorder.

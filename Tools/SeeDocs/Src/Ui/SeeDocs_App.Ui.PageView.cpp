@@ -618,7 +618,7 @@ namespace SeeDocs_App::Ui
         }
         if (isFocused())
             item.trySetFocus();
-        if (scrollToAnchor)
+        if (named.grid && scrollToAnchor)
             item.scrollIntoViewOnAlign();
         return item;
     }

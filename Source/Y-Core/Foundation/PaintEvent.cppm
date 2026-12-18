@@ -16,7 +16,6 @@ import ClaFi.Core.Graphics.Types;
 
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Events;
-import ClaFi.Core.System.InkWell;
 
 import ClaFi.StdLib;
 
@@ -102,9 +101,9 @@ namespace ClaFi
         const ControlPaintContext& controlContext() const { return m_controlContext; }
         // The current match where it stands in that text of the holder; empty where it does not.
         [[nodiscard]] TextRange currentFoundIn(const Control& holder, std::size_t part) const;
-        Color textRgb(InkGrade grade) const { return inkRgb(InkWell::textInk(grade)); }
-        Color accentRgb(InkGrade grade) const { return inkRgb(InkWell::accentInk(grade)); }
-        Color spotRgb(InkGrade grade) const { return inkRgb(InkWell::spotInk(grade)); }
+        Color textRgb(InkGrade grade) const { return m_controlContext.textRgb(grade); }
+        Color accentRgb(InkGrade grade) const { return m_controlContext.accentRgb(grade); }
+        Color spotRgb(InkGrade grade) const { return m_controlContext.spotRgb(grade); }
         // The color a pigment names at an elevation, on this control's surface. Every ink this
         // control draws text or an icon in comes from here: a pigment says which of the theme's
         // colors, an elevation says how far it stands from the surface it is drawn on.

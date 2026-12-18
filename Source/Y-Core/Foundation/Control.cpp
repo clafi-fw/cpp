@@ -2178,12 +2178,12 @@ namespace ClaFi
             return maxWidth;
         if (!isWidthGivenFromOutside())
             return maxWidth;
-        return std::min(maxWidth, m_textWidthInDesign * event.scaleFactor());
+        return std::min(maxWidth, event.scaleF(m_textWidthInDesign));
     }
 
     void Control::rememberTextWidth(AlignEvent& event, const float width)
     {
-        const float widthInDesign = width / event.scaleFactor();
+        const float widthInDesign = event.unScale(width);
         if (std::abs(widthInDesign - m_textWidthInDesign) < k_textWidthEpsilon)
             return;
         if (!isWidthGivenFromOutside())

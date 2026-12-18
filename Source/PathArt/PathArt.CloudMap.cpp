@@ -260,12 +260,9 @@ namespace ClaFi::PathArt
             const int x = static_cast<int>(floorX);
             const int y = static_cast<int>(floorY);
             const int z = static_cast<int>(floorZ);
-            const auto eased = [](float share) {
-                return share * share * (3.0f - 2.0f * share);
-            };
-            const float shareX = eased(point.x - floorX);
-            const float shareY = eased(point.y - floorY);
-            const float shareZ = eased(point.z - floorZ);
+            const float shareX = smoothStep(0.0f, 1.0f, point.x - floorX);
+            const float shareY = smoothStep(0.0f, 1.0f, point.y - floorY);
+            const float shareZ = smoothStep(0.0f, 1.0f, point.z - floorZ);
             const auto alongX = [&](int cornerY, int cornerZ) {
                 return blend(latticeValue(x, cornerY, cornerZ, seed),
                     latticeValue(x + 1, cornerY, cornerZ, seed), shareX);

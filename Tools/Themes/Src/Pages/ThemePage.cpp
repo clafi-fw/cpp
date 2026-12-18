@@ -63,31 +63,6 @@ namespace Themes_App
 {
     namespace
     {
-        // Holds a flag for as long as it is in scope. Set and cleared by two statements instead,
-        // anything that threw between them would leave the flag standing - and a page that cannot
-        // store is silent about it: every later edit would reach the screen and go no further.
-        class ScopedFlag
-        {
-        public:
-            explicit ScopedFlag(bool& flag)
-                :
-                m_flag{ flag }
-            {
-                m_flag = true;
-            }
-            // A guard whose whole business is holding a scope must not be copied out of it: the
-            // first destructor would clear the flag and the second would write through a
-            // reference to a scope that has ended.
-            ScopedFlag(const ScopedFlag&) = delete;
-            ScopedFlag& operator=(const ScopedFlag&) = delete;
-            ~ScopedFlag()
-            {
-                m_flag = false;
-            }
-        private:
-            bool& m_flag;
-        };
-
         struct PaletteRow
         {
             std::wstring_view name{};
@@ -117,7 +92,7 @@ namespace Themes_App
 
     void ThemePage::restoreViewState()
     {
-        const ScopedFlag restoring{ m_restoring };
+        const ScopedPushPop<bool> restoring{ m_restoring, true };
         Base::restoreViewState();
         // Application wide, so they are read from the root section rather than from the tab's.
         CodeOptions::restore(settings().appConfig());
@@ -445,7 +420,7 @@ namespace Themes_App
     void ThemePage::showHistoryState(const ThemeHistory::Landing& landing)
     {
         {
-            const ScopedFlag restoring{ m_restoring };
+            const ScopedPushPop<bool> restoring{ m_restoring, true };
             m_editTheme = *landing.state;
             showEditTheme();
         }
@@ -497,7 +472,7 @@ namespace Themes_App
 
     void ThemePage::showAnchor(const Browser::ShowAnchorEvent& event)
     {
-        const ScopedFlag showing{ m_showingAnchor };
+        const ScopedPushPop<bool> showing{ m_showingAnchor, true };
         m_designPage.pickPage(event.url.fragment());
     }
 

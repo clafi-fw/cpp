@@ -130,8 +130,8 @@ namespace ClaFi::Controls
         const std::vector<Control*> shown = shownRows();
         if (shown.empty())
             return result;
-        const float rowHeight = shown.front()->scaledSize().y / event.scaleFactor();
-        if (m_list.fitShownLines(rowHeight, cappedDividers(event.scaleFactor())))
+        const float rowHeight = event.unScale(shown.front()->scaledSize().y);
+        if (m_list.fitShownLines(rowHeight, cappedDividers(event)))
             event.invalidatePass();
         return result;
     }
@@ -263,7 +263,7 @@ namespace ClaFi::Controls
     }
 
     // A divider under the last line the cap holds stands below the cap, and adds nothing.
-    float DropListStack::cappedDividers(const float scaleFactor) const
+    float DropListStack::cappedDividers(const AlignEvent& event) const
     {
         const float lines = m_list.options().shownLines;
         float result = 0.0f;
@@ -273,7 +273,7 @@ namespace ClaFi::Controls
                 break;
             const Divider* divider = m_dividers[i];
             if (divider && divider->visible())
-                result += divider->scaledSize().y / scaleFactor + spacing().y;
+                result += event.unScale(divider->scaledSize().y) + spacing().y;
         }
         return result;
     }
@@ -281,11 +281,7 @@ namespace ClaFi::Controls
     void DropListStack::setCurrentRow(Control* row)
     {
         setCurrentItem(row);
-        // Into view on the pass that follows, which is also the pass the tooltip is put up from, or
-        // taken down from with no row - the tooltip is placed off the row's bounds, and those are
-        // the pass's to give.
-        if (row)
-            row->scrollIntoViewOnAlign();
+        // The next pass also places or dismisses the row's tooltip.
         invalidateFormAlign();
     }
 

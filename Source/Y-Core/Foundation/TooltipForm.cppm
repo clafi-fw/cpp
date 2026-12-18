@@ -134,7 +134,7 @@ namespace ClaFi
         // A tooltip the screen alone bounds runs a long sentence out as one line from the pointer
         // to the edge. The window is then sized to the widest line, so a short tooltip stays short.
         if (m_breakWidth == 0.0f)
-            maxDimensions.x = std::min(maxDimensions.x, Tooltip::k_lineWidth * event.scaleFactor());
+            maxDimensions.x = std::min(maxDimensions.x, event.scaleF(Tooltip::k_lineWidth));
         TextLayout& layout = syncedLayout(event.formContext(),
             FloatRect::FromDimensions({ 0.0f, 0.0f }, maxDimensions), text);
         maxDimensions.y = std::min(maxDimensions.y, layout.linesHeight(m_maxLines));

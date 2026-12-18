@@ -25,8 +25,7 @@ namespace ClaFi::Graphics
     // A rounded corner of an outline running clockwise, from where the path stands to end.
     static void addCornerArc(PixelPath& path, FloatPoint corner, FloatPoint end)
     {
-        const FloatPoint leg = end - corner;
-        const float radius = std::sqrt(leg.x * leg.x + leg.y * leg.y);
+        const float radius = distanceBetweenPoints(end, corner);
         path.arcTo({ radius, radius }, 0.0f, ArcSize::Small, ArcSweep::Clockwise, end);
     }
 
@@ -76,11 +75,10 @@ namespace ClaFi::Graphics
         // walk that lands on one steps past it to the side it joins. It stops at the first
         // segment the figure does not draw: past that there is no ink for the end to meet.
         auto unitVector = [](FloatPoint from, FloatPoint to) -> FloatPoint {
-            FloatPoint delta = to - from;
-            float length = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+            const float length = distanceBetweenPoints(from, to);
             if (length <= 0.0f)
                 return { 0.0f, 0.0f };
-            return delta * (1.0f / length);
+            return (to - from) * (1.0f / length);
         };
         auto departure = [&](int index) -> FloatPoint {
             for (int i = 0; i < 8; ++i)

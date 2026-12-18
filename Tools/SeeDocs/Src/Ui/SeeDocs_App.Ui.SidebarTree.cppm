@@ -242,10 +242,8 @@ namespace SeeDocs_App::Ui
         void editSidebar(const MenuRow&);
         // The row the control is or stands in, where it is one a pick opens.
         [[nodiscard]] std::optional<MenuRow> menuRowOf(const Control&) const;
-        // Makes the row current, the nodes over it opened, and scrolls it into view.
+        // An expanded node scrolls into view with its rows.
         void showRow(Control& row, TreeNode* node);
-        // The row, or the node it heads with the rows under it where that node is open.
-        static void scrollRowIntoView(Control& row, TreeNode* node);
         [[nodiscard]] bool holdsCurrentRow(const ProjectRows&) const;
         [[nodiscard]] static Control* rowOf(const ItemRows&);
         [[nodiscard]] static Control& rowOf(const MadeRow&);

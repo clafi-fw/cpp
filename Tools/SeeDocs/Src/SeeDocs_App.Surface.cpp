@@ -2,6 +2,8 @@ module SeeDocs_App.Surface;
 
 import SeeDocs_App.PascalLibraries;
 
+import ClaFi.Core.Syntax.Languages;
+import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -97,27 +99,18 @@ namespace SeeDocs_App
             return text.size();
         }
 
-        [[nodiscard]] bool isNameChar(const wchar_t value)
-        {
-            return value == L'_' || std::iswalnum(value) != 0;
-        }
-
-        [[nodiscard]] bool isBlank(const wchar_t value)
-        {
-            return value == L' ' || value == L'\t';
-        }
-
         constexpr std::wstring_view k_see = L"See";
 
         // What a note's stem and a heading's anchor are spelled with.
         [[nodiscard]] bool isStemChar(const wchar_t value)
         {
-            return isNameChar(value) || value == L'.' || value == L'-' || value == L' ';
+            return Syntax::isNameChar(value, Syntax::Languages::Text)
+                || value == L'.' || value == L'-' || value == L' ';
         }
 
         [[nodiscard]] bool isAnchorChar(const wchar_t value)
         {
-            return isNameChar(value) || value == L'-';
+            return Syntax::isNameChar(value, Syntax::Languages::Text) || value == L'-';
         }
 
         // The namespace enclosing a namespace - empty for a top-level one and for the global one.
@@ -1359,7 +1352,7 @@ namespace SeeDocs_App
         {
             const wchar_t lower = static_cast<wchar_t>(std::towlower(current));
             const bool letter = lower >= L'a' && lower <= L'z';
-            const bool digit = lower >= L'0' && lower <= L'9';
+            const bool digit = Syntax::isDigit(lower);
             const bool keep = letter || digit;
             if (keep)
             {
@@ -1382,15 +1375,16 @@ namespace SeeDocs_App
         std::size_t at = text.find(k_see);
         while (at != std::wstring::npos)
         {
-            const bool boundary = at == 0 || !isNameChar(text[at - 1]);
+            const bool boundary = at == 0
+                || !Syntax::isNameChar(text[at - 1], Syntax::Languages::Text);
             const std::size_t afterWord = at + k_see.size();
             // The words of a comment may break their line between the See and the stem.
             const bool spaced = afterWord < text.size()
-                && (isBlank(text[afterWord]) || text[afterWord] == L'\n');
+                && (Syntax::isBlank(text[afterWord]) || text[afterWord] == L'\n');
             if (boundary && spaced)
             {
                 std::wstring_view rest = std::wstring_view{ text }.substr(afterWord);
-                while (!rest.empty() && (isBlank(rest.front()) || rest.front() == L'\n'))
+                while (!rest.empty() && (Syntax::isBlank(rest.front()) || rest.front() == L'\n'))
                     rest.remove_prefix(1);
                 rest = trimmed(rest);
                 const std::size_t hash = rest.find(L'#');
@@ -1408,7 +1402,7 @@ namespace SeeDocs_App
                         .anchor = anchor.empty() ? slug(bareName(name)) : std::wstring{ anchor }
                     };
                     text = std::wstring{ trimmed(std::wstring_view{ text }.substr(0, at)) };
-                    while (!text.empty() && (text.back() == L'\n' || isBlank(text.back())))
+                    while (!text.empty() && (text.back() == L'\n' || Syntax::isBlank(text.back())))
                         text.pop_back();
                     return reference;
                 }
@@ -1426,10 +1420,10 @@ namespace SeeDocs_App
             std::wstring_view declared = parameter;
             declared = trimmed(declared.substr(0, declared.find(L'=')));
             std::size_t end = declared.size();
-            while (end != 0 && !isNameChar(declared[end - 1]))
+            while (end != 0 && !Syntax::isNameChar(declared[end - 1], Syntax::Languages::Text))
                 --end;
             std::size_t start = end;
-            while (start != 0 && isNameChar(declared[start - 1]))
+            while (start != 0 && Syntax::isNameChar(declared[start - 1], Syntax::Languages::Text))
                 --start;
             const std::wstring_view name = declared.substr(start, end - start);
             // A parameter spelled by its kind alone - `typename` - names nothing a base could be.

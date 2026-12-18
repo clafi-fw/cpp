@@ -1,6 +1,8 @@
 module PascalScripts_App.AppIcon;
 
+import ClaFi.Icons.RowIcons;
 import ClaFi.Core.Context.DrawIconEvent;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Graphics.Canvas;
@@ -176,7 +178,6 @@ namespace PascalScripts_App::AppIcon
             std::span<const float> radii);
         void addSheet(PixelPath& path);
         void addFold(PixelPath& path);
-        void addBar(PixelPath& path, const Bar&);
 
         void fillBand(Canvas&, const Matrix3x2& transform, const Leaf&, const Band&);
         void strokeLeaf(Canvas&, const Matrix3x2& transform, const Leaf&);
@@ -222,7 +223,7 @@ namespace PascalScripts_App::AppIcon
             paper.inkRgb(InkWell::textInk(k_foldShare)));
 
         const float iconSide = std::min(iconRect.width(), iconRect.height());
-        if (iconSide / event.controlContext().scaleFactor() < k_smallIconSize)
+        if (event.unScale(iconSide) < k_smallIconSize)
         {
             drawArrow(canvas, fitArrowTo(transform, k_smallArrow));
             return;
@@ -506,15 +507,6 @@ namespace PascalScripts_App::AppIcon
             addRoundedPolygon(path, corners, radii);
         }
 
-        void addBar(PixelPath& path, const Bar& bar)
-        {
-            path.moveTo(bar.left, bar.top);
-            path.lineTo(bar.right, bar.top);
-            path.lineTo(bar.right, bar.top + k_barHeight);
-            path.lineTo(bar.left, bar.top + k_barHeight);
-            path.close();
-        }
-
         void fillBand(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf, const Band& band)
         {
             const float top = band.from > 0.0f ? 0.0f : leaf.radius;
@@ -608,7 +600,10 @@ namespace PascalScripts_App::AppIcon
         {
             PixelPath path;
             for (const Bar& bar : bars)
-                addBar(path, bar);
+            {
+                Icons::RowIcons::addRect(path,
+                    { bar.left, bar.top, bar.right, bar.top + k_barHeight });
+            }
 
             canvas.fillPath(path, color, &transform);
         }

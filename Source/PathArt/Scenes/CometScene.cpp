@@ -404,10 +404,8 @@ namespace ClaFi::PathArt
                 {
                     spinePoints[sample] = spine(static_cast<float>(sample)
                         / static_cast<float>(k_samples));
-                    const FloatPoint step{ spinePoints[sample].x - spinePoints[sample - 1].x,
-                        spinePoints[sample].y - spinePoints[sample - 1].y };
                     spineLengths[sample] = spineLengths[sample - 1]
-                        + std::sqrt(step.x * step.x + step.y * step.y);
+                        + distanceBetweenPoints(spinePoints[sample], spinePoints[sample - 1]);
                 }
                 PixelPath spinePath;
                 spinePath.moveTo(from);
@@ -442,12 +440,9 @@ namespace ClaFi::PathArt
                         const float slant = (0.50f + 0.40f
                             * pseudoRandom(index++, seed + 14.0f))
                             * (side == 0 ? 1.0f : -1.0f);
-                        const float cosine = std::cos(slant);
-                        const float sine = std::sin(slant);
                         PixelPath barb;
                         barb.moveTo(at);
-                        barb.lineTo(at.x + (along.x * cosine - along.y * sine) * length,
-                            at.y + (along.x * sine + along.y * cosine) * length);
+                        barb.lineTo(at + rotated(along, slant) * length);
                         strokeShape(frame, barb, ink, needleThickness, StrokeCap::Round);
                     }
                 }

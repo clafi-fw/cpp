@@ -296,10 +296,7 @@ namespace ClaFi::Controls
             });
         }
 
-        // The rects arrive scaled, because they were measured off a laid-out control, while a
-        // metric is stated in design units and scaled again by the pass that reads it. Both go
-        // back through the scale once here, so the two agree.
-        const float scale = scaler().factor();
+        // The target rects are in pixels. The box metrics are in design units.
         // Both rects describe **text**, and these are the **box's** sizes - the box is bigger than
         // its text by the inset it carries, so that inset is added back. The **position** needs no
         // such correction: textOrigin() reads the box's text rect out of the finished layout, so it
@@ -316,13 +313,15 @@ namespace ClaFi::Controls
         //          wrapped caption show out from under it. The blank under a short line is not
         //          waste - it is the cover.
         box.setMinSize(
-            target.textRect.width() / scale + boxInset.x * 2.0f,
-            target.textRect.height() / scale + boxInset.y * 2.0f);
+            scaler().unScale(target.textRect.width()) + boxInset.x * 2.0f,
+            scaler().unScale(target.textRect.height()) + boxInset.y * 2.0f);
         // Zero says the caller states no limit on that axis, and the monitor the placement
         // clamps to is then the only bound left.
         box.setMaxSize({
-            target.maxTextSize.x > 0.0f ? target.maxTextSize.x / scale + boxInset.x * 2.0f : k_maxFloat,
-            target.maxTextSize.y > 0.0f ? target.maxTextSize.y / scale + boxInset.y * 2.0f : k_maxFloat
+            target.maxTextSize.x > 0.0f
+                ? scaler().unScale(target.maxTextSize.x) + boxInset.x * 2.0f : k_maxFloat,
+            target.maxTextSize.y > 0.0f
+                ? scaler().unScale(target.maxTextSize.y) + boxInset.y * 2.0f : k_maxFloat
         });
 
         box.text() = source;

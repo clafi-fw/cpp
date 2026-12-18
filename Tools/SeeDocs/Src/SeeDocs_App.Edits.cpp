@@ -4,6 +4,9 @@ import SeeDocs_App.Notes;
 import SeeDocs_App.Reading;
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.Syntax.Indent;
+import ClaFi.Core.Syntax.Languages;
+import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -30,7 +33,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_codeFence = L"    ";
         constexpr std::wstring_view k_bulletMark = L"- ";
         constexpr std::wstring_view k_bulletFollow = L"  ";
-        constexpr std::size_t k_tabColumns = 4;
         constexpr std::size_t k_nameReach = 3;      // the lines a declaration's name is looked on
         constexpr std::size_t k_prefixReach = 12;   // the lines a template head is looked up over
         constexpr std::size_t k_footnoteLevel = 2;  // the level a new footnote's heading takes
@@ -123,7 +125,7 @@ namespace SeeDocs_App
         {
             std::size_t columns = 0;
             for (const wchar_t current : line)
-                columns += current == L'\t' ? k_tabColumns : 1;
+                columns += current == L'\t' ? Syntax::k_tabColumns : 1;
             return columns;
         }
 
@@ -134,13 +136,12 @@ namespace SeeDocs_App
 
         [[nodiscard]] std::wstring indentText(const std::wstring_view line)
         {
-            const std::size_t end = line.find_first_not_of(L" \t");
-            return std::wstring{ line.substr(0, std::min(end, line.size())) };
+            return std::wstring{ line.substr(0, Syntax::leadingBlanks(line)) };
         }
 
         [[nodiscard]] std::wstring withoutTrailingBlanks(std::wstring_view text)
         {
-            while (!text.empty() && (text.back() == L' ' || text.back() == L'\t'))
+            while (!text.empty() && Syntax::isBlank(text.back()))
                 text.remove_suffix(1);
             return std::wstring{ text };
         }
@@ -613,7 +614,7 @@ namespace SeeDocs_App
                 while (i < text.size())
                 {
                     const wchar_t current = text[i];
-                    if (current == L' ' || current == L'\t')
+                    if (Syntax::isBlank(current))
                     {
                         ++i;
                         continue;
@@ -699,7 +700,7 @@ namespace SeeDocs_App
                 while (i < text.size())
                 {
                     const wchar_t current = text[i];
-                    if (current == L' ' || current == L'\t')
+                    if (Syntax::isBlank(current))
                     {
                         ++i;
                         continue;
@@ -755,12 +756,13 @@ namespace SeeDocs_App
         {
             if (lines[line].trailing == std::wstring::npos)
                 return 0;
-            const std::size_t column = columnOf(file.lines[line].text, lines[line].trailing);
+            const std::size_t column = Syntax::columnAt(file.lines[line].text,
+                lines[line].trailing);
             std::size_t count = 0;
             for (std::size_t next = line + 1; next < lines.size(); ++next)
             {
                 if (lines[next].kind != LineKind::CommentOnly
-                    || indentOf(file.lines[next].text) != column)
+                    || Syntax::indentColumns(file.lines[next].text) != column)
                 {
                     break;
                 }
@@ -797,9 +799,7 @@ namespace SeeDocs_App
                     if (rest.starts_with(L'<'))
                         return true;
                 }
-                std::size_t end = 0;
-                while (end < words.size() && (std::iswalnum(words[end]) != 0 || words[end] == L'_'))
-                    ++end;
+                const std::size_t end = Syntax::endOfName(words, 0, Syntax::Languages::Cpp);
                 if (end == 0)
                     return false;
                 words = trimmed(words.substr(end));
@@ -935,7 +935,7 @@ namespace SeeDocs_App
                 while (end <= last && lines[end].kind == LineKind::CommentOnly)
                     ++end;
                 const FoundComment run = cutFound(file, CommentPlace::Body, at, end,
-                    leadingBlanks(file.lines[at].text), SourceLanguage::Pascal, format);
+                    Syntax::leadingBlanks(file.lines[at].text), SourceLanguage::Pascal, format);
                 found.lines.insert(found.lines.end(), run.lines.begin(), run.lines.end());
                 at = end;
             }
@@ -1019,7 +1019,7 @@ namespace SeeDocs_App
                 if (first != end)
                 {
                     above = cutFound(file, CommentPlace::Above, first, end,
-                        leadingBlanks(file.lines[first].text), language, rules.format);
+                        Syntax::leadingBlanks(file.lines[first].text), language, rules.format);
                 }
             }
             const auto says = [](const std::optional<FoundComment>& comment) {
@@ -1045,7 +1045,7 @@ namespace SeeDocs_App
             bool blank = false;
             for (const wchar_t current : text)
             {
-                if (current == L' ' || current == L'\t' || current == L'\n')
+                if (Syntax::isBlank(current) || current == L'\n')
                 {
                     blank = true;
                     continue;
@@ -1230,7 +1230,7 @@ namespace SeeDocs_App
         // The marks a lead opens a comment with past its indent; none for a line inside a block.
         [[nodiscard]] std::optional<Marks> leadMarks(const std::wstring_view lead)
         {
-            return marksAt(lead, leadingBlanks(lead));
+            return marksAt(lead, Syntax::leadingBlanks(lead));
         }
 
         [[nodiscard]] bool saysWords(const CommentLine& line)
@@ -1243,7 +1243,7 @@ namespace SeeDocs_App
         // words in under the first line's.
         [[nodiscard]] std::wstring madeInnerLead(const std::wstring_view lead)
         {
-            const std::size_t indent = leadingBlanks(lead);
+            const std::size_t indent = Syntax::leadingBlanks(lead);
             const std::optional<Marks> marks = marksAt(lead, indent);
             if (!marks)
                 return std::wstring{ lead };
@@ -1833,7 +1833,7 @@ namespace SeeDocs_App
             {
                 if (!line.speaks || !line.tail.empty())
                     return false;
-                const std::size_t indent = leadingBlanks(line.lead);
+                const std::size_t indent = Syntax::leadingBlanks(line.lead);
                 const std::optional<Marks> marks = marksAt(line.lead, indent);
                 if (!marks || !marks->closer.empty())
                     return false;
@@ -1858,7 +1858,7 @@ namespace SeeDocs_App
                     result.push_back(file.lines[comment.first + i].text);
                     continue;
                 }
-                const std::size_t indent = leadingBlanks(line.lead);
+                const std::size_t indent = Syntax::leadingBlanks(line.lead);
                 const std::optional<Marks> marks = marksAt(line.lead, indent);
                 const bool lineComment = marks && marks->closer.empty() && line.tail.empty();
                 if (!lineComment && comment.place != CommentPlace::Body)
@@ -1957,7 +1957,7 @@ namespace SeeDocs_App
                     if (oneLine && mayRide && free && isPlainLineComment(comment))
                     {
                         const std::wstring_view lead = comment.lines.front().lead;
-                        const std::size_t at = leadingBlanks(lead);
+                        const std::size_t at = Syntax::leadingBlanks(lead);
                         const std::optional<Marks> marks = marksAt(lead, at);
                         const std::wstring own{ lead.substr(at, marks->end - at) };
                         const std::optional<std::wstring> riding = ridingLine(found.code,

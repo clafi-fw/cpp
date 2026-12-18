@@ -1240,8 +1240,8 @@ namespace ClaFi::PathArt
             const float floorY = std::floor(y);
             const float acrossShare = x - floorX;
             const float downShare = y - floorY;
-            const float smoothAcross = acrossShare * acrossShare * (3.0f - 2.0f * acrossShare);
-            const float smoothDown = downShare * downShare * (3.0f - 2.0f * downShare);
+            const float smoothAcross = smoothStep(0.0f, 1.0f, acrossShare);
+            const float smoothDown = smoothStep(0.0f, 1.0f, downShare);
             const auto corner = [&](int east, int north) {
                 const std::uint32_t column = static_cast<std::uint32_t>(
                     static_cast<int>(floorX) + east);

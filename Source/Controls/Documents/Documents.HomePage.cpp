@@ -723,7 +723,6 @@ namespace ClaFi::Documents
         {
             m_tiles->view().setCurrentItem(*selection.front());
             m_tiles->view().setSelection(selection);
-            selection.front()->scrollIntoViewOnAlign();
         }
     }
 

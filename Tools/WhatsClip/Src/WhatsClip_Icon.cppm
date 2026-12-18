@@ -300,7 +300,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         {
             const float dx = to.x - from.x;
             const float dy = to.y - from.y;
-            const float length = std::sqrt(dx * dx + dy * dy);
+            const float length = distanceBetweenPoints(to, from);
             if (length < k_epsilon)
                 return from;
 
@@ -311,7 +311,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         {
             const float dx = point.x - k_glassCenter.x;
             const float dy = point.y - k_glassCenter.y;
-            const float distance = std::sqrt(dx * dx + dy * dy);
+            const float distance = distanceBetweenPoints(point, k_glassCenter);
             if (distance < k_epsilon)
                 return point;
 
@@ -425,10 +425,8 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
                 const FloatPoint current = points[index];
                 const FloatPoint next = points[(index + 1) % points.size()];
 
-                const float toPrevious = std::sqrt((current.x - previous.x) * (current.x - previous.x)
-                    + (current.y - previous.y) * (current.y - previous.y));
-                const float toNext = std::sqrt((next.x - current.x) * (next.x - current.x)
-                    + (next.y - current.y) * (next.y - current.y));
+                const float toPrevious = distanceBetweenPoints(current, previous);
+                const float toNext = distanceBetweenPoints(next, current);
                 const float radius = std::min({ radii[index], toPrevious * 0.5f, toNext * 0.5f });
 
                 const FloatPoint entry = towards(current, previous, radius);
@@ -453,7 +451,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         {
             const float dx = k_tailEnd.x - k_glassCenter.x;
             const float dy = k_tailEnd.y - k_glassCenter.y;
-            const float length = std::sqrt(dx * dx + dy * dy);
+            const float length = distanceBetweenPoints(k_tailEnd, k_glassCenter);
             const FloatPoint along{ dx / length, dy / length };
             const FloatPoint across{ -along.y, along.x };
             const float half = k_tailWidth * 0.5f;

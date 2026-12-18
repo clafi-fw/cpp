@@ -3,6 +3,7 @@ module SeeDocs_App.PascalReader;
 import SeeDocs_App.Reading;
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
@@ -12,6 +13,7 @@ import ClaFi.StdLib;
 namespace SeeDocs_App
 {
     using namespace ClaFi;
+    using Syntax::Languages::Pascal;
 
     namespace
     {
@@ -34,6 +36,7 @@ namespace SeeDocs_App
             L"shr", L"string", L"then", L"threadvar", L"to", L"try", L"type", L"unit", L"until",
             L"uses", L"var", L"while", L"with", L"xor"
         });
+        static_assert(std::ranges::is_sorted(k_reservedWords));
 
         // A directive that ends a routine's declaration with a semicolon of its own.
         constexpr auto k_routineDirectives = std::to_array<std::wstring_view>({
@@ -43,31 +46,32 @@ namespace SeeDocs_App
             L"pascal", L"platform", L"register", L"reintroduce", L"safecall", L"static",
             L"stdcall", L"unsafe", L"varargs", L"virtual", L"winapi"
         });
+        static_assert(std::ranges::is_sorted(k_routineDirectives));
 
         // What a method type is called with, written after its semicolon.
         constexpr auto k_callingConventions = std::to_array<std::wstring_view>({
             L"cdecl", L"pascal", L"register", L"safecall", L"stdcall", L"winapi"
         });
+        static_assert(std::ranges::is_sorted(k_callingConventions));
 
         // What a declaration may say of itself before its semicolon.
         constexpr auto k_hintDirectives = std::to_array<std::wstring_view>({
             L"deprecated", L"experimental", L"library", L"platform"
         });
+        static_assert(std::ranges::is_sorted(k_hintDirectives));
 
         // What may follow a variable's type before its semicolon.
         constexpr auto k_variableStops = std::to_array<std::wstring_view>({
             L"absolute", L"deprecated", L"experimental", L"library", L"platform"
         });
+        static_assert(std::ranges::is_sorted(k_variableStops));
 
         // The words a property's declaration is written with after its type.
         constexpr auto k_propertySpecifiers = std::to_array<std::wstring_view>({
             L"default", L"dispid", L"implements", L"index", L"nodefault", L"read", L"readonly",
             L"stored", L"write", L"writeonly"
         });
-
-        constexpr auto k_routineWords = std::to_array<std::wstring_view>({
-            L"constructor", L"destructor", L"function", L"operator", L"procedure"
-        });
+        static_assert(std::ranges::is_sorted(k_propertySpecifiers));
 
         // The symbols the newest compiler - Delphi 13, VER370 - defines building for Windows,
         // which a conditional may read as defined.
@@ -76,8 +80,7 @@ namespace SeeDocs_App
             L"cpux64", L"cpux86", L"dcc", L"mswindows", L"nativecode", L"underscoreimportname",
             L"unicode", L"ver370", L"win32", L"win64"
         });
-
-        using Words = std::span<const std::wstring_view>;
+        static_assert(std::ranges::is_sorted(k_compilerSymbols));
 
         enum class TokenType
         {
@@ -115,21 +118,6 @@ namespace SeeDocs_App
             Compare
         };
 
-        [[nodiscard]] bool isNameStart(const wchar_t value)
-        {
-            return value == L'_' || std::iswalpha(value) != 0;
-        }
-
-        [[nodiscard]] bool isNameChar(const wchar_t value)
-        {
-            return value == L'_' || std::iswalnum(value) != 0;
-        }
-
-        [[nodiscard]] bool isBlank(const wchar_t value)
-        {
-            return value == L' ' || value == L'\t';
-        }
-
         [[nodiscard]] std::wstring lowered(const std::wstring_view text)
         {
             std::wstring result{ text };
@@ -149,13 +137,6 @@ namespace SeeDocs_App
                     return false;
             }
             return true;
-        }
-
-        [[nodiscard]] bool isListed(const Words words, const std::wstring_view word)
-        {
-            return std::ranges::any_of(words, [word](const std::wstring_view listed){
-                return sameWord(listed, word);
-            });
         }
 
         // The words one line of a comment says: its brackets, slashes and stars taken off, and
@@ -190,7 +171,7 @@ namespace SeeDocs_App
             bool blank = false;
             for (const wchar_t current : text)
             {
-                if (isBlank(current) || current == L'\n' || current == L'\r')
+                if (Syntax::isBlank(current) || current == L'\n' || current == L'\r')
                 {
                     blank = true;
                     continue;
@@ -239,6 +220,7 @@ namespace SeeDocs_App
             constexpr auto passings = std::to_array<std::wstring_view>({
                 L"const", L"constref", L"out", L"var"
             });
+            static_assert(std::ranges::is_sorted(passings));
             Names shape;
             for (std::wstring_view group : piecesOf(parameters, L';'))
             {
@@ -251,12 +233,10 @@ namespace SeeDocs_App
                 }
                 if (group.empty())
                     continue;
-                std::size_t wordEnd = 0;
-                while (wordEnd < group.size() && isNameChar(group[wordEnd]))
-                    ++wordEnd;
+            const std::size_t wordEnd = Syntax::endOfName(group, 0, Pascal);
                 std::wstring passing;
-                if (wordEnd < group.size() && isBlank(group[wordEnd])
-                    && isListed(passings, group.substr(0, wordEnd)))
+                if (wordEnd < group.size() && Syntax::isBlank(group[wordEnd])
+                    && Syntax::isListedNoCase(passings, group.substr(0, wordEnd)))
                 {
                     passing = lowered(group.substr(0, wordEnd));
                     group = trimmed(group.substr(wordEnd));
@@ -268,7 +248,7 @@ namespace SeeDocs_App
                     const std::wstring_view spelled = piecesOf(typed[1], L'=').front();
                     for (const wchar_t current : spelled)
                     {
-                        if (!isBlank(current))
+                        if (!Syntax::isBlank(current))
                             type += static_cast<wchar_t>(std::towlower(current));
                     }
                 }
@@ -299,9 +279,7 @@ namespace SeeDocs_App
                 body.remove_suffix(2);
             else if (body.ends_with(L'}'))
                 body.remove_suffix(1);
-            std::size_t end = 0;
-            while (end < body.size() && isNameChar(body[end]))
-                ++end;
+            const std::size_t end = Syntax::endOfName(body, 0, Pascal);
             return Directive{
                 .word = lowered(body.substr(0, end)),
                 .rest = trimmed(body.substr(end))
@@ -311,9 +289,7 @@ namespace SeeDocs_App
         // The symbol a condition opens with.
         [[nodiscard]] std::wstring_view leadingName(const std::wstring_view condition)
         {
-            std::size_t end = 0;
-            while (end < condition.size() && isNameChar(condition[end]))
-                ++end;
+            const std::size_t end = Syntax::endOfName(condition, 0, Pascal);
             return condition.substr(0, end);
         }
 
@@ -398,7 +374,7 @@ namespace SeeDocs_App
             if (symbol.empty())
                 return true;
             const std::wstring lower = lowered(symbol);
-            return m_symbols.contains(lower) || isListed(k_compilerSymbols, lower);
+            return m_symbols.contains(lower) || Syntax::isListedNoCase(k_compilerSymbols, lower);
         }
 
         // Adds what a text defines in the branches it leaves read, a conditional reading by
@@ -417,7 +393,7 @@ namespace SeeDocs_App
                     end = text.size();
                 const std::wstring_view line = text.substr(start, end - start);
                 lexed.clear();
-                state = Syntax::lexLine(Syntax::Languages::Pascal, line, state, strings, &lexed);
+                state = Syntax::lexLine(Pascal, line, state, strings, &lexed);
                 for (const Syntax::Token& token : lexed)
                 {
                     if (token.kind != Syntax::TokenKind::Directive)
@@ -560,11 +536,12 @@ namespace SeeDocs_App
             const Token* tail = trailingToken(line);
             if (!tail)
                 return 0;
-            const std::size_t column = columnOf(m_lines[line], tail->start);
+            const std::size_t column = Syntax::columnAt(m_lines[line], tail->start);
             std::size_t count = 0;
             for (std::size_t next = line + 1; next < m_lines.size(); ++next)
             {
-                if (m_kinds[next] != LineKind::CommentOnly || indentOf(m_lines[next]) != column)
+                if (m_kinds[next] != LineKind::CommentOnly
+                    || Syntax::indentColumns(m_lines[next]) != column)
                     break;
                 ++count;
             }
@@ -606,9 +583,7 @@ namespace SeeDocs_App
         std::wstring UnitText::written(const Token& from, const Token& to) const
         {
             const std::wstring_view first = m_lines[from.line];
-            std::size_t indent = 0;
-            while (indent < first.size() && isBlank(first[indent]))
-                ++indent;
+            const std::size_t indent = Syntax::leadingBlanks(first);
             std::wstring result;
             for (std::size_t line = from.line; line <= to.line; ++line)
             {
@@ -621,13 +596,10 @@ namespace SeeDocs_App
                 }
                 else
                 {
-                    std::size_t blanks = 0;
-                    while (blanks < indent && blanks < piece.size() && isBlank(piece[blanks]))
-                        ++blanks;
-                    piece.remove_prefix(blanks);
+                    piece.remove_prefix(Syntax::leadingBlanks(piece.substr(0, indent)));
                     result += L'\n';
                 }
-                while (!piece.empty() && isBlank(piece.back()))
+                while (!piece.empty() && Syntax::isBlank(piece.back()))
                     piece.remove_suffix(1);
                 result += piece;
             }
@@ -639,7 +611,7 @@ namespace SeeDocs_App
         {
             const std::wstring_view line = m_lines[index];
             Syntax::Tokens lexed;
-            state = Syntax::lexLine(Syntax::Languages::Pascal, line, state, strings, &lexed);
+            state = Syntax::lexLine(Pascal, line, state, strings, &lexed);
             std::size_t cursor = 0;
             for (const Syntax::Token& token : lexed)
             {
@@ -711,28 +683,18 @@ namespace SeeDocs_App
             while (from < to)
             {
                 const wchar_t current = text[from];
-                if (isBlank(current))
+                if (Syntax::isBlank(current))
                 {
                     ++from;
                     continue;
                 }
                 const bool escaped = current == L'&' && from + 1 < to
-                    && isNameStart(text[from + 1]);
-                if (isNameStart(current) || escaped)
+                    && Syntax::isNameStart(text[from + 1], Pascal);
+                const bool name = Syntax::isNameStart(current, Pascal) || escaped;
+                if (name || std::iswdigit(current) != 0)
                 {
-                    std::size_t end = from + 1;
-                    while (end < to && isNameChar(text[end]))
-                        ++end;
-                    push(TokenType::Name, line, from, end);
-                    from = end;
-                    continue;
-                }
-                if (std::iswdigit(current) != 0)
-                {
-                    std::size_t end = from + 1;
-                    while (end < to && isNameChar(text[end]))
-                        ++end;
-                    push(TokenType::Number, line, from, end);
+                    const std::size_t end = Syntax::endOfName(text.substr(0, to), from + 1, Pascal);
+                    push(name ? TokenType::Name : TokenType::Number, line, from, end);
                     from = end;
                     continue;
                 }
@@ -817,7 +779,7 @@ namespace SeeDocs_App
             [[nodiscard]] std::wstring_view text(const Token&) const;
             [[nodiscard]] bool isWord(const Token*, std::wstring_view word) const;
             [[nodiscard]] bool isMark(const Token*, std::wstring_view mark) const;
-            [[nodiscard]] bool isListedWord(const Token*, Words) const;
+            [[nodiscard]] bool isListedWord(const Token*, Syntax::Words) const;
             // A name the unit may declare: one the language does not reserve.
             [[nodiscard]] bool isDeclaredName(const Token*) const;
             // Whether the token so far ahead opens a routine, rather than naming a field.
@@ -862,7 +824,8 @@ namespace SeeDocs_App
             void skipBalanced(std::wstring_view open, std::wstring_view close);
             // From the current token to the first at bracket depth zero that is a semicolon, an
             // end, the mark or a word of the list; answers where it stopped.
-            [[nodiscard]] std::size_t endOfType(Words stops, std::wstring_view stopMark, Angles);
+            [[nodiscard]] std::size_t endOfType(Syntax::Words stops, std::wstring_view stopMark,
+                Angles);
             [[nodiscard]] std::wstring textBetween(std::size_t first, std::size_t last) const;
             [[nodiscard]] std::wstring typeBetween(std::size_t first, std::size_t last) const;
             // The parameter list a generic's name carries, read off the tokens between its
@@ -939,21 +902,22 @@ namespace SeeDocs_App
             return token && token->type == TokenType::Punctuator && text(*token) == mark;
         }
 
-        bool UnitReader::isListedWord(const Token* token, const Words words) const
+        bool UnitReader::isListedWord(const Token* token, const Syntax::Words words) const
         {
-            return token && token->type == TokenType::Name && isListed(words, text(*token));
+            return token && token->type == TokenType::Name
+                && Syntax::isListedNoCase(words, text(*token));
         }
 
         bool UnitReader::isDeclaredName(const Token* token) const
         {
             return token && token->type == TokenType::Name
-                && !isListed(k_reservedWords, text(*token));
+                && !Syntax::isListedNoCase(k_reservedWords, text(*token));
         }
 
         bool UnitReader::opensRoutine(const std::size_t ahead) const
         {
             const Token* next = peek(ahead + 1);
-            return isListedWord(peek(ahead), k_routineWords) && !isMark(next, L":")
+            return isListedWord(peek(ahead), Pascal.routineWords) && !isMark(next, L":")
                 && !isMark(next, L",");
         }
 
@@ -993,7 +957,7 @@ namespace SeeDocs_App
             const std::size_t first = gatherAbove(line, comment);
             std::wstring aboveWords;
             if (first != line)
-                aboveWords = wordsOf(first, line, leadingBlanks(m_text.line(first)));
+                aboveWords = wordsOf(first, line, Syntax::leadingBlanks(m_text.line(first)));
             comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);
             if (m_rules.seeLinks)
                 comment.reference = cutReference(comment.text, name);
@@ -1756,7 +1720,8 @@ namespace SeeDocs_App
 
         bool UnitReader::opensHeader() const
         {
-            if (m_at == 0 || !isListedWord(peek(), k_routineWords) || !isDeclaredName(peek(1)))
+            if (m_at == 0 || !isListedWord(peek(), Pascal.routineWords)
+                || !isDeclaredName(peek(1)))
                 return false;
             const Token* before = &code(m_at - 1);
             const bool types = isMark(before, L":") || isMark(before, L"=")
@@ -1850,7 +1815,7 @@ namespace SeeDocs_App
                 std::vector<std::wstring_view> run;
                 for (; at < beforeLine && m_text.kindOf(at) == LineKind::CommentOnly; ++at)
                     run.push_back(m_text.line(at));
-                const CommentLines cut = cutComment(run, leadingBlanks(run.front()),
+                const CommentLines cut = cutComment(run, Syntax::leadingBlanks(run.front()),
                     SourceLanguage::Pascal, m_rules.format);
                 lines.insert(lines.end(), cut.begin(), cut.end());
             }
@@ -2016,8 +1981,8 @@ namespace SeeDocs_App
             }
         }
 
-        std::size_t UnitReader::endOfType(const Words stops, const std::wstring_view stopMark,
-            const Angles angles)
+        std::size_t UnitReader::endOfType(const Syntax::Words stops,
+            const std::wstring_view stopMark, const Angles angles)
         {
             const bool nests = angles == Angles::Nest;
             int depth = 0;
@@ -2077,7 +2042,8 @@ namespace SeeDocs_App
                 if (current == L'\'')
                     quoted = !quoted;
                 const bool joins = !quoted && current == L'.' && i > 0 && i + 1 < spelled.size()
-                    && isNameChar(spelled[i - 1]) && isNameStart(spelled[i + 1]);
+                    && Syntax::isNameChar(spelled[i - 1], Pascal)
+                    && Syntax::isNameStart(spelled[i + 1], Pascal);
                 if (joins)
                     result += k_scope;
                 else
@@ -2199,7 +2165,7 @@ namespace SeeDocs_App
                     methodTypeOf(surface, property.type, owner.qualifiedName);
                 if (answer != MethodType::Unknown)
                     return answer == MethodType::Yes;
-                if (isListed(Syntax::Languages::Pascal.types, plainType(property.type)))
+                if (Syntax::isListedNoCase(Pascal.types, plainType(property.type)))
                     return false;
             }
             const std::wstring_view name = property.name;

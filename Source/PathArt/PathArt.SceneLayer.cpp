@@ -262,8 +262,10 @@ namespace ClaFi::PathArt
         const float resolution = m_resolution;
         IBackend& backend = *frame.canvas.backend();
         // Align the neutral pose to the original device pixel grid, including fractional window origins.
-        FloatPoint offset = { m_sceneToPixels.e - std::floor(m_sceneToPixels.e),
-            m_sceneToPixels.f - std::floor(m_sceneToPixels.f) };
+        FloatPoint offset = {
+            fractionalPart(m_sceneToPixels.e),
+            fractionalPart(m_sceneToPixels.f)
+        };
         Matrix3x2 scale = Matrix3x2::Scale(m_sceneToPixels.a, m_sceneToPixels.d);
         FloatPoint end = scale.transform(m_frameSize) + offset;
         const Matrix3x2 layerToCanvas = frame.toCanvas * Matrix3x2::Translation(shift);

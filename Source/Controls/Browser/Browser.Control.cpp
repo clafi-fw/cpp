@@ -525,30 +525,32 @@ namespace ClaFi::Browser
 
         initPageData(m_homePageData);
 
-        m_tabsRestoring = true;
-        const std::wstring selectedTabId = settings.selectedTab().get();
-        // The stored one, and the first tab where no restored tab carries that id.
-        BrowserTab* tabToSelect{};
-        for (const Dom::Section& tabEntry : settings.openTabs())
         {
-            const std::wstring tabId = (tabEntry / ConfigNames::Id).get<std::wstring>();
-            std::optional<Url> url = Url::Parse((tabEntry / ConfigNames::Path).get<std::wstring>());
-            if (!url)
-                continue;
-            const Visit visit{
-                .url = std::move(*url),
-                .position = (tabEntry / ConfigNames::Position).get<float>(),
-                .view = readView(tabEntry)
-            };
-            BrowserTab* newTab = restoreTab(tabId, visit);
-            if (!newTab)
-                continue;
-            if (!tabToSelect || tabId == selectedTabId)
-                tabToSelect = newTab;
+            const ScopedPushPop<bool> restoringTabs{ m_tabsRestoring, true };
+            const std::wstring selectedTabId = settings.selectedTab().get();
+            // The stored one, and the first tab where no restored tab carries that id.
+            BrowserTab* tabToSelect{};
+            for (const Dom::Section& tabEntry : settings.openTabs())
+            {
+                const std::wstring tabId = (tabEntry / ConfigNames::Id).get<std::wstring>();
+                std::optional<Url> url = Url::Parse(
+                    (tabEntry / ConfigNames::Path).get<std::wstring>());
+                if (!url)
+                    continue;
+                const Visit visit{
+                    .url = std::move(*url),
+                    .position = (tabEntry / ConfigNames::Position).get<float>(),
+                    .view = readView(tabEntry)
+                };
+                BrowserTab* newTab = restoreTab(tabId, visit);
+                if (!newTab)
+                    continue;
+                if (!tabToSelect || tabId == selectedTabId)
+                    tabToSelect = newTab;
+            }
+            if (tabToSelect)
+                tabToSelect->select();
         }
-        if (tabToSelect)
-            tabToSelect->select();
-        m_tabsRestoring = false;
 
         // A browser always has a tab, so a run that restores none starts on the home page.
         if (m_tabs.controls().empty())

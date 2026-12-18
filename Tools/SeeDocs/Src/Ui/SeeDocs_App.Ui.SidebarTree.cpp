@@ -17,6 +17,7 @@ import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -268,14 +269,9 @@ namespace SeeDocs_App::Ui
     void SidebarTree::followHome(const ProjectId id)
     {
         if (ProjectRows* rows = rowsOf(id))
-        {
-            setCurrentItem(rows->node->header());
-            scrollRowIntoView(rows->node->header(), rows->node);
-        }
+            showRow(rows->node->header(), rows->node);
         else
-        {
             setCurrentItem(nullptr);
-        }
     }
 
     OpenRows SidebarTree::openRows(const ProjectId id) const
@@ -318,7 +314,7 @@ namespace SeeDocs_App::Ui
         ProjectRows* rows = rowsOf(id);
         if (!rows)
             return;
-        m_restoring = true;
+        const ScopedPushPop<bool> restoring{ m_restoring, true };
         for (const std::wstring& path : open.items)
         {
             const std::optional<std::size_t> index = itemOf(*rows, path);
@@ -355,7 +351,6 @@ namespace SeeDocs_App::Ui
         if (open.home)
             fillProject(*rows);
         rows->node->header().setExpanded(open.home);
-        m_restoring = false;
     }
 
     // A command taken from the menu runs before the menu returns, so the row is held for as long
@@ -772,16 +767,8 @@ namespace SeeDocs_App::Ui
     {
         row.reveal(*this);
         setCurrentItem(row);
-        scrollRowIntoView(row, node);
-    }
-
-    // **A row heading an open node is shown with its rows**, as a user's opening shows them.
-    void SidebarTree::scrollRowIntoView(Control& row, TreeNode* node)
-    {
         if (node && node->header().expanded())
             node->scrollIntoViewOnAlign();
-        else
-            row.scrollIntoViewOnAlign();
     }
 
     bool SidebarTree::holdsCurrentRow(const ProjectRows& rows) const

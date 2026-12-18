@@ -4,7 +4,6 @@ import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.Core.System.InkWell;
 
 namespace ClaFi
 {
@@ -27,9 +26,9 @@ namespace ClaFi
         [[nodiscard]] Color surfaceRgb() const { return m_controlContext.surfaceRgb(); }
         ControlPaintContext& controlContext() { return m_controlContext; }
         const ControlPaintContext& controlContext() const { return m_controlContext; }
-        [[nodiscard]] Color textRgb(InkGrade grade) const { return inkRgb(InkWell::textInk(grade)); }
-        [[nodiscard]] Color accentRgb(InkGrade grade) const { return inkRgb(InkWell::accentInk(grade)); }
-        [[nodiscard]] Color spotRgb(InkGrade grade) const { return inkRgb(InkWell::spotInk(grade)); }
+        [[nodiscard]] Color textRgb(InkGrade grade) const { return m_controlContext.textRgb(grade); }
+        [[nodiscard]] Color accentRgb(InkGrade grade) const { return m_controlContext.accentRgb(grade); }
+        [[nodiscard]] Color spotRgb(InkGrade grade) const { return m_controlContext.spotRgb(grade); }
         [[nodiscard]] Color inkRgb(const Ink& ink) const { return m_controlContext.inkRgb(ink); }
         [[nodiscard]] Color inkRgb(Pigment pigment, InkTone tone) const { return m_controlContext.inkRgb(pigment, tone); }
         [[nodiscard]] Color inkRgb(Pigment pigment, float saturation, float elevation) const { return m_controlContext.inkRgb(pigment, saturation, elevation); }

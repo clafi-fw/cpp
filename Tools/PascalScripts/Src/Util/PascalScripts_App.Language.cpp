@@ -10,6 +10,7 @@ import ClaFi.Documents.Folder;
 import ClaFi.Dom.Formats.ClaFi;
 
 import ClaFi.Core.Syntax.Completion;
+import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 
 import ClaFi.Core.Context.FormContext;
@@ -106,7 +107,7 @@ namespace PascalScripts_App
             bool hasDigit = false;
             for (const wchar_t ch : name)
             {
-                if (ch >= L'0' && ch <= L'9')
+                if (Syntax::isDigit(ch))
                 {
                     hasDigit = true;
                 }

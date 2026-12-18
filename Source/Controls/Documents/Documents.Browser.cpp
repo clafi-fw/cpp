@@ -1122,10 +1122,7 @@ namespace ClaFi::Documents
             m_browser.addTab(Url{ path }, SelectTab::No);
         });
         if (m_target == path)
-        {
             setCurrentItem(row);
-            row.scrollIntoViewOnAlign();
-        }
     }
 
     DocumentPropertiesPanel::DocumentPropertiesPanel(const CreateParams& params)

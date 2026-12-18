@@ -174,7 +174,7 @@ namespace ClaFi::Controls
     ScaledSize ParameterTooltip::measureText(AlignEvent& event, ScaledSize maxDimensions,
         const Text& text)
     {
-        maxDimensions.x = std::min(maxDimensions.x, Tooltip::k_lineWidth * event.scaleFactor());
+        maxDimensions.x = std::min(maxDimensions.x, event.scaleF(Tooltip::k_lineWidth));
         return WithTextLayout<FormControlBase>::measureText(event, maxDimensions, text);
     }
 

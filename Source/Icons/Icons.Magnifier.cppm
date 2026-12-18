@@ -6,7 +6,6 @@ import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.Core.System.InkWell;
 import ClaFi.StdLib;
 
 namespace ClaFi::Icons::Magnifier
@@ -137,7 +136,7 @@ namespace ClaFi::Icons::Magnifier
             .center = center,
             .size = radius * 1.32f,
             .lineWidth = event.scaledStrokeWidth(Thickness::Regular),
-            .color = event.inkRgb(InkWell::accentInk())
+            .color = event.accentRgb(InkGrade::Strongest)
         };
         mark.drawPlusOrMinus(lens == Lens::Plus);
     }

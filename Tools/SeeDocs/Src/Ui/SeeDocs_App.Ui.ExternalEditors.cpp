@@ -25,6 +25,7 @@ import ClaFi.Core.DomEngine_Dt;
 // The std::wstring serializer, which is what makes the config's nodes readable as strings.
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.CommandRun;
@@ -235,8 +236,8 @@ namespace SeeDocs_App::Ui
         // quote where it opens with one, else up to the first space.
         [[nodiscard]] std::wstring programOf(const std::wstring_view commandLine)
         {
-            const std::size_t start = commandLine.find_first_not_of(L" \t");
-            if (start == std::wstring_view::npos)
+            const std::size_t start = Syntax::leadingBlanks(commandLine);
+            if (start == commandLine.size())
                 return {};
             if (commandLine[start] == L'"')
             {

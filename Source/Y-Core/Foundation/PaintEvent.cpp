@@ -768,43 +768,27 @@ namespace ClaFi
                 canvas().pushClip(clip);
             if (m_contentClip)
                 canvas().pushClip(*m_contentClip);
+            if (control.hasOverlayControls() && !m_overlayStage)
             {
-                // --- **Robust stage engine** ---
-                // If this control has overlays and we are not currently inside an active
-                // overlay stage, manage the standard and overlay loops directly in the paint
-                // loop.
-                bool hasOverlays = control.hasOverlayControls();
-
-
-                const Control* savedHost = m_overlayHost;
-                bool savedStage = m_overlayStage;
-
-                if (hasOverlays && !m_overlayStage)
-                {
-                    // 1. Run Standard Pass
-                    m_overlayHost = &control;
-                    m_overlayStage = false;
-                    control.paintChildren(*this);
-                    // 2. Run Overlay Pass
-                    m_overlayStage = true;
-                }
-                else
-                {
-                    if (isOverlayControl && m_overlayStage)
-                    {
-                        m_overlayHost = nullptr;
-                        m_overlayStage = false;
-                    }
-                }
+                const ScopedPushPop<const Control*> host{ m_overlayHost, &control };
                 control.paintChildren(*this);
-                if (m_paintsSelf)
-                {
-                    m_overlayHost = &control;
-                    m_overlayStage = true;
-                    control.paintOverlay(*this);
-                }
-                m_overlayHost = savedHost;
-                m_overlayStage = savedStage;
+                const ScopedPushPop<bool> overlay{ m_overlayStage, true };
+                control.paintChildren(*this);
+            }
+            else if (isOverlayControl && m_overlayStage)
+            {
+                const ScopedPushPop<const Control*> host{ m_overlayHost, nullptr };
+                const ScopedPushPop<bool> overlay{ m_overlayStage, false };
+                control.paintChildren(*this);
+            }
+            else
+                control.paintChildren(*this);
+
+            if (m_paintsSelf)
+            {
+                const ScopedPushPop<const Control*> host{ m_overlayHost, &control };
+                const ScopedPushPop<bool> overlay{ m_overlayStage, true };
+                control.paintOverlay(*this);
             }
             if (m_contentClip)
                 canvas().popClip();

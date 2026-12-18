@@ -104,7 +104,7 @@ namespace ClaFi::Controls
         // Shows or hides the divider under the row at that place, made the first time it is shown.
         void showDivider(std::size_t place, bool shown);
         // What the dividers among the lines the cap holds add to its height, in design units.
-        [[nodiscard]] float cappedDividers(float scaleFactor) const;
+        [[nodiscard]] float cappedDividers(const AlignEvent&) const;
     private:
         static constexpr float k_dividerPadding = 4.0f;   // above and below a divider's line
 
