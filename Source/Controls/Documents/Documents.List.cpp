@@ -824,7 +824,6 @@ namespace ClaFi::Documents
             item->applyItemLayout(layout.item);
         }
         invalidateFormAlign();
-        invalidate();
         readMetadata(items);
     }
 

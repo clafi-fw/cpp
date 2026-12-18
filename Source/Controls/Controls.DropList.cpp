@@ -113,7 +113,6 @@ namespace ClaFi::Controls
         selectLine(current);
         // The lines are read as the rows are laid out, and a place may read another line now.
         invalidateFormAlign();
-        invalidate();
     }
 
     void DropListStack::selectLine(const std::optional<std::size_t> line)

@@ -36,10 +36,7 @@ namespace ClaFi::Controls
             bool first = true;
             for (const FloatPoint point : points)
             {
-                const FloatPoint at = {
-                    box.left + box.width() * point.x,
-                    box.top + box.height() * point.y
-                };
+                const FloatPoint at = box.relativePt(point);
                 if (first)
                     path.moveTo(at);
                 else

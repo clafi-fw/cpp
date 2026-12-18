@@ -105,7 +105,7 @@ namespace ClaFi::Controls
     ScaledSize TreeNodeHeader::measureText(AlignEvent& event, ScaledSize maxDimensions,
         const Text& text)
     {
-        const TreeView& tree = static_cast<const TreeNode*>(parent())->m_tree;
+        const TreeView& tree = parentAs<TreeNode>().m_tree;
         if (tree.m_rowTextHeight.has_value() && !textFormat())
             return { 0.0f, *tree.m_rowTextHeight };
         return ExpanderHeader::measureText(event, maxDimensions, text);

@@ -59,13 +59,6 @@ namespace ClaFi::Controls::Grids
             layout.setBoundsAndScale(bounds, formContext.scaleFactor());
         }
 
-        // Whether a link is written anywhere in the text, so that a cell without one costs the
-        // pointer no layout lookup.
-        [[nodiscard]] bool hasLink(const Text& text)
-        {
-            return text.firstLink().has_value();
-        }
-
         // Scratch buffer for the per-row cell flags, kept here rather than in RowBase so that
         // a grid holding a few thousand rows carries one vector rather than one per row.
         CellFlagsList g_cellFlags;
@@ -78,20 +71,10 @@ namespace ClaFi::Controls::Grids
         class CellFlagsScope
         {
         public:
-            CellFlagsScope()
-                :
-                m_isOuter{ !g_cellFlagsInUse }
-            {
-                g_cellFlagsInUse = true;
-            }
-            ~CellFlagsScope()
-            {
-                if (m_isOuter)
-                    g_cellFlagsInUse = false;
-            }
             [[nodiscard]] CellFlagsList& list() { return m_isOuter ? g_cellFlags : m_nestedFlags; }
         private:
-            bool m_isOuter;
+            const bool m_isOuter{ !g_cellFlagsInUse };
+            ScopedPushPop<bool> m_inUse{ g_cellFlagsInUse, true };
             CellFlagsList m_nestedFlags;
         };
     }
@@ -1224,7 +1207,7 @@ namespace ClaFi::Controls::Grids
         }
         Text cellText;
         doGetCellText(column, cellText);
-        if (!hasLink(cellText))
+        if (!cellText.firstLink())
             return std::nullopt;
 
         const FormContext& formContext = this->formContext();

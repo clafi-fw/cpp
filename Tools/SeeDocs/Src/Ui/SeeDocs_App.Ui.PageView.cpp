@@ -1399,7 +1399,7 @@ namespace SeeDocs_App::Ui
         std::vector<std::wstring> targets{};
         for (ControlPtr& control : grid.controls())
         {
-            const TableRow* row = control->tag().get<const TableRow*>();
+            const TableRow* row = control->tag<const TableRow*>();
             if (!row)
                 continue;
             std::wstring target{};

@@ -413,9 +413,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     const IntSize renderSize = scaled ? sceneRenderSize(sceneRect, appContext().renderScalePercent())
         : IntSize{ static_cast<int>(std::round(sceneRect.width())),
             static_cast<int>(std::round(sceneRect.height())) };
-    m_benchmark.setDimensions(scaled
-        ? FloatPoint{ static_cast<float>(renderSize.x), static_cast<float>(renderSize.y) }
-        : sceneRect.dimensions());
+    m_benchmark.setDimensions(scaled ? renderSize.toFloat() : sceneRect.dimensions());
 
     // **A change of the share is a change of load**, so the readings start again, as they do for a
     // scene or a theme.

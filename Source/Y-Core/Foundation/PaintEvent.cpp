@@ -498,7 +498,7 @@ namespace ClaFi
             const float strength = std::min(travel / reach, 1.0f);
             control().form().shadowPainter(design).draw(canvas(), silhouette.bounds, strength);
         }
-        canvas().fillPartialRoundedRectangle(silhouette, surfaceRgb().withOpacity(1.0f));
+        canvas().fillPartialRoundedRectangle(silhouette, surfaceRgb().fullyOpaque());
     }
 
     const Control* PaintEvent::lendingParent() const

@@ -407,8 +407,7 @@ namespace ClaFi::Graphics::Cpu
         if (bounds.empty()) return;
 
         PixelView effectSurface = m_surface.subView(bounds);
-        int bWidth = static_cast<int>(std::ceil(bounds.right)) - static_cast<int>(std::floor(bounds.left));
-        int bHeight = static_cast<int>(std::ceil(bounds.bottom)) - static_cast<int>(std::floor(bounds.top));
+        const IntRect pixelBounds = bounds.roundedOut();
 
         for (const auto& layer : layers)
         {
@@ -423,14 +422,14 @@ namespace ClaFi::Graphics::Cpu
                 if (!drawn)
                 {
                     // Fills completely overwrite the mask. Bypasses standard clearing entirely!
-                    m_rasterBuffers.prepareForEffect(bWidth, bHeight, false);
+                    m_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), false);
                     m_rasterBuffers.rasterizeFill(bounds, 0.0f, path.fillRule());
                 }
             }
             else if (layer.geometry.mode == PathRenderMode::Stroke)
             {
                 // Stroke accumulation clears each row of the mask over what it reaches
-                m_rasterBuffers.prepareForEffect(bWidth, bHeight, false);
+                m_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), false);
                 prepareEdges(m_rasterBuffers.m_worldPoints, false);
                 m_rasterBuffers.prepareEdgeBuckets(bounds, maxPadding);
                 float radius = (layer.geometry.strokeWidth * scaleFactor) * 0.5f;
@@ -439,7 +438,7 @@ namespace ClaFi::Graphics::Cpu
             else if (layer.geometry.mode == PathRenderMode::OuterGlow)
             {
                 // Glow accumulation clears each row of the mask over what it reaches
-                m_rasterBuffers.prepareForEffect(bWidth, bHeight, false);
+                m_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), false);
                 prepareEdges(m_rasterBuffers.m_worldPoints, false);
                 m_rasterBuffers.prepareEdgeBuckets(bounds, maxPadding);
                 float radius = layer.geometry.strokeWidth * scaleFactor;
@@ -451,7 +450,7 @@ namespace ClaFi::Graphics::Cpu
                 // it finds and its own ramp: solid inside, the ramp outside, the shape's own edge
                 // between them. One set of edges serves both, closed, since a shadow is of what
                 // the shape covers.
-                m_rasterBuffers.prepareForEffect(bWidth, bHeight, false);
+                m_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), false);
                 prepareEdges(m_rasterBuffers.m_worldPoints, true);
                 m_rasterBuffers.prepareEdgeBuckets(bounds, maxPadding);
                 m_rasterBuffers.rasterizeFill(bounds, 0.0f, path.fillRule());
@@ -482,12 +481,11 @@ namespace ClaFi::Graphics::Cpu
 
         FloatRect bounds = prepareWorldPointsAndBounds(bakedPath, transform, 0.5f);
         if (bounds.empty()) return;
-        int bWidth = static_cast<int>(std::ceil(bounds.right)) - static_cast<int>(std::floor(bounds.left));
-        int bHeight = static_cast<int>(std::ceil(bounds.bottom)) - static_cast<int>(std::floor(bounds.top));
+        const IntRect pixelBounds = bounds.roundedOut();
 
         prepareEdges(m_rasterBuffers.m_worldPoints, true);
         // Clipping masks are fills. Skip clearing!
-        m_rasterBuffers.prepareForEffect(bWidth, bHeight, false);
+        m_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), false);
         m_rasterBuffers.m_clipStride = m_rasterBuffers.m_maskStride;
 
         m_rasterBuffers.clipMask.resize(m_rasterBuffers.mask.size()); // Resize with no-init

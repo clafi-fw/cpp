@@ -107,22 +107,21 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        int boundaryWidth = static_cast<int>(std::ceil(boundary.right)) - static_cast<int>(std::floor(boundary.left));
-        int boundaryHeight = static_cast<int>(std::ceil(boundary.bottom)) - static_cast<int>(std::floor(boundary.top));
+        const IntRect pixelBounds = boundary.roundedOut();
 
         bool hasBg = m_backGroundColor.index() != 0 || (solidBg && solidBg->color.alpha > 0);
         bool hasBorder = m_borderWidth > 0.0f && (m_borderColor.index() != 0 || (solidBorder && solidBorder->color.alpha > 0));
 
         if (hasBg)
         {
-            g_rasterBuffers.prepareForEffect(boundaryWidth, boundaryHeight, true);
+            g_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), true);
             rasterizeCircleMask(false, boundary, g_rasterBuffers.mask.data(), g_rasterBuffers.m_maskStride);
             compositeBrush(m_pixelView.subView(boundary), m_backGroundColor, brushTransform);
         }
 
         if (hasBorder)
         {
-            g_rasterBuffers.prepareForEffect(boundaryWidth, boundaryHeight, true);
+            g_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), true);
             rasterizeCircleMask(true, boundary, g_rasterBuffers.mask.data(), g_rasterBuffers.m_maskStride);
             compositeBrush(m_pixelView.subView(boundary), m_borderColor, brushTransform);
         }
@@ -156,10 +155,7 @@ namespace ClaFi::Graphics::Cpu
 
     void CirclePainter::rasterizeWithSolidColors(const FloatRect& boundary)
     {
-        int startX = static_cast<int>(std::floor(boundary.left));
-        int endX = static_cast<int>(std::ceil(boundary.right));
-        int startY = static_cast<int>(std::floor(boundary.top));
-        int endY = static_cast<int>(std::ceil(boundary.bottom));
+        const auto [startX, startY, endX, endY] = boundary.roundedOut();
         int rowWidth = endX - startX;
 
         const FloatPoint adjustedPivot = m_pivot - FloatPoint{ 0.5f, 0.5f };
@@ -265,10 +261,7 @@ namespace ClaFi::Graphics::Cpu
 
     void CirclePainter::rasterizeCircleMask(bool isRing, const FloatRect& bounds, float* mask, int stride)
     {
-        int startX = static_cast<int>(std::floor(bounds.left));
-        int endX = static_cast<int>(std::ceil(bounds.right));
-        int startY = static_cast<int>(std::floor(bounds.top));
-        int endY = static_cast<int>(std::ceil(bounds.bottom));
+        const auto [startX, startY, endX, endY] = bounds.roundedOut();
         int rowWidth = endX - startX;
 
         const FloatPoint adjustedPivot = m_pivot - FloatPoint{ 0.5f, 0.5f };

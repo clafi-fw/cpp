@@ -1527,7 +1527,7 @@ namespace ClaFi::PathArt
             [&](const float tileLeft, const float tileWidth) {
                 for (int i = 0; i != kWispsPerStrip; ++i)
                 {
-                    const float phase = 6.2831853f * pseudoRandom(i, 215.0f);
+                    const float phase = k_2Pi * pseudoRandom(i, 215.0f);
                     PixelPath wisp = wispOutline({
                         tileLeft + tileWidth * ((static_cast<float>(i) + 0.2f
                             + 0.7f * pseudoRandom(i, 212.0f))
@@ -1550,7 +1550,7 @@ namespace ClaFi::PathArt
                         / static_cast<float>(k_lowCloudsPerStrip)) - lowDrift;
                     if (x < -cloudWidth || x > frame.width + cloudWidth)
                         continue;
-                    const float phase = 6.2831853f * pseudoRandom(i, 215.5f);
+                    const float phase = k_2Pi * pseudoRandom(i, 215.5f);
                     PixelPath cloud = cloudOutline({ x,
                         height * (0.22f + 0.12f * pseudoRandom(i, 228.0f))
                             + (2.5f * std::sin(seconds * 0.05f + phase)) * unit
@@ -1573,7 +1573,7 @@ namespace ClaFi::PathArt
                             / static_cast<float>(k_cloudsPerStrip)) - heapDrift;
                     if (x < -cloudWidth || x > frame.width + cloudWidth)
                         continue;
-                    const float phase = 6.2831853f * pseudoRandom(i, 215.7f);
+                    const float phase = k_2Pi * pseudoRandom(i, 215.7f);
                     PixelPath cloud = cloudOutline({ x,
                         height * (0.05f + 0.24f * pseudoRandom(i, 223.0f))
                             + (3.0f * std::sin(seconds * 0.04f + phase)) * unit
@@ -1613,9 +1613,9 @@ namespace ClaFi::PathArt
                         const int seed = flock * 9 + bird;
                         // **Each bird keeps its own place, rate and phase**, and drifts about
                         // its place: a flock is a loose group, not a formation.
-                        const float beatPhase = 6.2831853f * pseudoRandom(seed, 240.0f);
+                        const float beatPhase = k_2Pi * pseudoRandom(seed, 240.0f);
                         const float beatRate = 2.1f + 1.1f * pseudoRandom(seed, 239.0f);
-                        const float beat = std::sin(seconds * 6.2831853f * beatRate
+                        const float beat = std::sin(seconds * k_2Pi * beatRate
                             + beatPhase);
                         const FloatPoint at = {
                             middle.x + (static_cast<float>(bird) * 20.0f + 12.0f
@@ -1674,7 +1674,7 @@ namespace ClaFi::PathArt
             const float middle = (from + to) * 0.5f;
             const float baseY = ridgeAt(middle) + drop;
             const float tilt = (0.5f - pseudoRandom(seed, 277.0f)) * 0.06f;
-            const float wanderPhase = 6.2831853f * pseudoRandom(seed, 276.0f);
+            const float wanderPhase = k_2Pi * pseudoRandom(seed, 276.0f);
             const float wanderAmp = (1.0f + 1.0f * pseudoRandom(seed, 279.0f)) * unit;
             const auto baseAt = [&](const float x) {
                 const float t = (x - middle) / unit;
@@ -1982,7 +1982,7 @@ namespace ClaFi::PathArt
                     // poured along the ground line.
                     const float lineStart = hillY(start) + drop;
                     const float tilt = (0.5f - pseudoRandom(run, 275.0f)) * 0.06f;
-                    const float wanderPhase = 6.2831853f * pseudoRandom(run, 276.0f);
+                    const float wanderPhase = k_2Pi * pseudoRandom(run, 276.0f);
                     const float wanderAmp = (8.0f + 8.0f * pseudoRandom(run, 277.0f))
                         * unit;
                     const auto baseAt = [&](const float x) {

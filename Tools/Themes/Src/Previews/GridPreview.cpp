@@ -22,7 +22,7 @@ namespace Themes_App
 
     void GridPreview::writeFishCell(Grids::GetCellTextEvent& event) const
     {
-        const Fish& fish = k_fish[event.row().tag().get<std::size_t>()];
+        const Fish& fish = k_fish[event.row().tag<std::size_t>()];
         switch (event.column().tag().get<FishColumn>())
         {
             case FishColumn::Name:

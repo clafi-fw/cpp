@@ -825,13 +825,13 @@ namespace SeeDocs_App
             std::wstring packed;
             for (const wchar_t current : text)
             {
-                if (current != L' ' && current != L'\t')
+                if (!Syntax::isBlank(current))
                     packed += current;
             }
             std::wstring packedName;
             for (const wchar_t current : name)
             {
-                if (current != L' ' && current != L'\t')
+                if (!Syntax::isBlank(current))
                     packedName += current;
             }
             return packed.find(packedName) != std::wstring::npos;

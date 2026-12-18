@@ -59,7 +59,7 @@ namespace ClaFi::Icons::MessageBadge
 
     FloatPoint GlyphSlot::at(float x, float y) const
     {
-        return { box.left + box.width() * x, box.top + box.height() * y };
+        return box.relativePt(x, y);
     }
 
     float GlyphSlot::dotRadius() const

@@ -65,16 +65,11 @@ namespace TextEngine_App
             const FloatRect& box = event.iconRect();
             const float stroke = event.scaleF(k_radicalStroke);
             const Color ink = event.textRgb(InkGrade::Strongest);
-            const float width = box.right - box.left;
-            const float height = box.bottom - box.top;
-            const float armLeft = box.left + width * 0.72f;
+            const float armLeft = box.relativeX(0.72f);
+            const FloatPoint corner = { box.relativeX(0.34f), box.bottom };
 
-            event.canvas().drawLine(
-                { box.left, box.top + height * 0.62f },
-                { box.left + width * 0.34f, box.bottom }, ink, stroke);
-            event.canvas().drawLine(
-                { box.left + width * 0.34f, box.bottom },
-                { armLeft, box.top + stroke * 0.5f }, ink, stroke);
+            event.canvas().drawLine({ box.left, box.relativeY(0.62f) }, corner, ink, stroke);
+            event.canvas().drawLine(corner, { armLeft, box.top + stroke * 0.5f }, ink, stroke);
             event.canvas().fillRectangle({ armLeft, box.top, box.right, box.top + stroke }, ink);
         }
 

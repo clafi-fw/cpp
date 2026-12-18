@@ -34,7 +34,7 @@ namespace Themes_App
         template <typename Tagged>
         [[nodiscard]] bool isColumn(const Grids::Column& column, const Tagged tag)
         {
-            return column.tag().value == static_cast<TagValue>(tag);
+            return column.tag().get<Tagged>() == tag;
         }
     }
 

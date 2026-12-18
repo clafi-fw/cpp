@@ -252,8 +252,7 @@ namespace ClaFi::Controls
         if (RichControl* visPage = visualPage(m_page))
             m_pageConnection = std::move(visPage->onPaint(
                 [this](PaintEvent& event) {
-                    m_actualPageColor = event.surfaceRgb();
-                    m_actualPageColor.alpha = 255;
+                    m_actualPageColor = event.surfaceRgb().fullyOpaque();
                     m_actualPageHsl = event.surfaceHsl();
                     m_actualPageTextHsl = event.textHsl();
                     m_actualPageLightness = event.lightness();

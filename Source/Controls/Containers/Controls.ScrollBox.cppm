@@ -584,7 +584,7 @@ namespace ClaFi::Controls
     {
         if (&event.control() == body())
         {
-            m_actualBodyColor = event.surfaceRgb().withOpacity(1.0f);
+            m_actualBodyColor = event.surfaceRgb().fullyOpaque();
             m_bodySurfaceHsl = event.surfaceHsl();
         }
         PanelBase::paintChildSurface(event);
@@ -635,7 +635,7 @@ namespace ClaFi::Controls
             corners.bottomRight = 0.0f;
             corners.bottomLeft = 0.0f;
         }
-        const Color baseColor = event.surfaceRgb().withOpacity(1.0f);
+        const Color baseColor = event.surfaceRgb().fullyOpaque();
 
         // A fade is one step of the body deep and comes in over one step of travel, so a text
         // fades by a line.

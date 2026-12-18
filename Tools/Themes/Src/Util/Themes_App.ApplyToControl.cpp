@@ -147,7 +147,6 @@ namespace Themes_App
     // The face's text changes length, so the row is laid out again.
     void ApplyToControl::changed()
     {
-        invalidate();
         invalidateFormAlign();
         if (m_onChanged)
             m_onChanged(EditPhase::Settled, m_what);

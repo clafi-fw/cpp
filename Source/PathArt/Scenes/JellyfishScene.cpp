@@ -8,6 +8,7 @@ import ClaFi.PathArt.Types;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -27,7 +28,6 @@ namespace ClaFi::PathArt
         constexpr JellyPalette k_rose{ 0xDAFFD1DF, 0xD9D88BB5, 0xBDFFAACA };
         constexpr JellyPalette k_blue{ 0xCBD2FFEF, 0xC352A9C6, 0xB184DAE8 };
         constexpr JellyPalette k_littleBlue{ 0xE2DBFFFF, 0xE13698B6, 0xD173E7F1 };
-        constexpr float k_turn{ 2 * std::numbers::pi_v<float> };
         constexpr SceneTheme k_waterTheme{
             .skyTop = 0xFF245564, .skyBottom = 0xFF183F52, .airHaze = 0.67f
         };
@@ -72,9 +72,9 @@ namespace ClaFi::PathArt
             const float blend = t * t * (3 - 2 * t);
             const float outgoing = 0.5f * t * (1 - t) * (1 - t);
             const float incoming = -0.5f * t * t * (1 - t);
-            const float turn = std::remainder(to.tilt - from.tilt, k_turn);
-            const float previousTurn = std::remainder(from.tilt - before.tilt, k_turn);
-            const float nextTurn = std::remainder(after.tilt - to.tilt, k_turn);
+            const float turn = std::remainder(to.tilt - from.tilt, k_2Pi);
+            const float previousTurn = std::remainder(from.tilt - before.tilt, k_2Pi);
+            const float nextTurn = std::remainder(after.tilt - to.tilt, k_2Pi);
             return {
                 from.position * (1 - blend) + to.position * blend
                     + (to.position - before.position) * outgoing + (after.position - from.position) * incoming,
@@ -508,7 +508,7 @@ namespace ClaFi::PathArt
             const SolidColor eye{ k_waterTheme.hazed(0xFF173949, k_shoalParallax) };
             for (int i = 0; i < 9; ++i)
             {
-                const float beat = k_turn * 29 * cycleTime + i * 2.1f;
+                const float beat = k_2Pi * 29 * cycleTime + i * 2.1f;
                 const float x = leadX + 11.5f * i + 2.5f * std::sin(beat);
                 const float depth = 0.20f + 0.10f * smoothStep(0, 1, x / width);
                 const float y = height * depth + (pseudoRandom(i, 2.7f) - 0.5f) * 55;
@@ -709,7 +709,7 @@ namespace ClaFi::PathArt
                     continue;
                 const float side = stroke % 2 == 0 ? 1.0f : -1.0f;
                 const float drift = 9 + 17 * pseudoRandom(seed, 8.1f);
-                const float roll = k_turn * pseudoRandom(seed, 1.8f);
+                const float roll = k_2Pi * pseudoRandom(seed, 1.8f);
                 for (int puff = 0; puff < 14; ++puff)
                 {
                     const float trail = puff / 13.0f;
@@ -748,13 +748,13 @@ namespace ClaFi::PathArt
             const float destination = width * 0.40f + 46 * direction;
             const float crossing = smoothStep(0, 0.26f, cycle);
             const float walking = smoothStep(0, 0.04f, cycle) * smoothStep(0.26f, 0.22f, cycle);
-            const float stride = 6 * k_turn * crossing;
+            const float stride = 6 * k_2Pi * crossing;
             const float settled = smoothStep(0.26f, 0.36f, cycle) * smoothStep(0.99f, 0.91f, cycle);
             const float digging = smoothStep(0.29f, 0.38f, cycle) * smoothStep(0.90f, 0.82f, cycle);
             const float buried = smoothStep(0.42f, 0.73f, cycle) * smoothStep(0.96f, 0.84f, cycle);
             const float digCycle = cycle - 0.22f;
-            const float strokes = 5 * digCycle + 0.11f * std::sin(k_turn * digCycle) + 0.06f * std::sin(3 * k_turn * digCycle);
-            const float beat = k_turn * strokes;
+            const float strokes = 5 * digCycle + 0.11f * std::sin(k_2Pi * digCycle) + 0.06f * std::sin(3 * k_2Pi * digCycle);
+            const float beat = k_2Pi * strokes;
             const auto sandAt = [&](const float x) {
                 return reef.within(Matrix3x2::Translation(x, reefFloor(k_farBed, x, height) + 1) * Matrix3x2::Scale(0.84f));
             };
@@ -784,7 +784,7 @@ namespace ClaFi::PathArt
                 for (int i = 0; i < 3; ++i)
                 {
                     const float spread = i * 3.5f;
-                    const float step = stride + k_turn * (i / 3.0f + side * 0.25f);
+                    const float step = stride + k_2Pi * (i / 3.0f + side * 0.25f);
                     const float reach = direction * walking * 4.5f * std::sin(step);
                     const float lift = walking * 3.5f * std::max(0.0f, std::cos(step));
                     legs.moveTo(side * 9, -2 + i * 1.5f);
@@ -870,7 +870,7 @@ namespace ClaFi::PathArt
                 const float fishX = width * 0.62f;
                 const FloatPoint reef = { fishX, reefFloor(bed, fishX, height) - 7 };
                 const float orbitScale = std::clamp(width / 1250, 0.60f, 0.79f);
-                const float phase = k_turn * cycleTime;
+                const float phase = k_2Pi * cycleTime;
                 const Color scales = k_waterTheme.hazed(0xFF323A3A, bed.parallax);
                 drawCirclingFish(water.within(Matrix3x2::Translation(reef) * Matrix3x2::Scale(orbitScale)),
                     phase * 3 + 0.7f, phase, SolidColor{ scales });
@@ -902,7 +902,7 @@ namespace ClaFi::PathArt
                 const float x = clumpX(bed, spacing, i);
                 const float root = reefFloor(bed, x, height) + 4;
                 const float crown = bed.bladeHeight * (0.32f + 0.9f * pseudoRandom(i, bed.seed + 2));
-                const float wave = k_turn * 3 * cycleTime - 0.009f * x + bed.seed;
+                const float wave = k_2Pi * 3 * cycleTime - 0.009f * x + bed.seed;
                 const float surge = bump(cycleTime, 0.10f + 0.15f * std::clamp(x / width, 0.0f, 1.0f), 0.04f);
                 for (int j = -2; j <= 2; ++j)
                 {
@@ -1066,7 +1066,7 @@ namespace ClaFi::PathArt
                     }
                     else
                     {
-                        const float radiusY = radius * (0.74f + 0.18f * std::sin(k_turn * age));
+                        const float radiusY = radius * (0.74f + 0.18f * std::sin(k_2Pi * age));
                         addEllipse(grains.next(), center, radius, radiusY);
                     }
                 });
@@ -1114,7 +1114,7 @@ namespace ClaFi::PathArt
         canvas.pushClip(bounds);
         m_backdrop.draw(frame);
         const float cycleTime = time.cycleTime;
-        const float phase = k_turn * cycleTime;
+        const float phase = k_2Pi * cycleTime;
         const float width = frame.width / frame.unit;
         const float height = frame.height / frame.unit;
         const SceneFrame water = frame.within(Matrix3x2::Scale(frame.unit));
@@ -1186,7 +1186,7 @@ namespace ClaFi::PathArt
             k_waterTheme.hazed(0xFF516B6D, k_familyParallax), k_waterTheme.hazed(0xFF173944, k_familyParallax));
         drawParticles(waterAt(k_midParticles.parallax), width, height, cycleTime, k_midParticles);
         drawSwimmer(waterAt(motherParallax), pose.mother, motherScale, phase * 32 + 0.7f, motherColors, pose.motherLight);
-        const float extraStrokes = k_turn * 3 * smoothStep(12, 24, seconds);
+        const float extraStrokes = k_2Pi * 3 * smoothStep(12, 24, seconds);
         drawSwimmer(family, pose.youngest, k_youngestScale, phase * 34 + extraStrokes, k_littleBlue, pose.youngestLight);
         drawBedLights(k_nearBed, 0.50f, 0.87f, 2, 1.52f, 1.4f);
         const SceneFrame nearBed = waterAt(k_nearBed.parallax);

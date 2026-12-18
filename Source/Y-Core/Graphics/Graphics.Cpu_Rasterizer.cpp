@@ -323,10 +323,7 @@ namespace ClaFi::Graphics::Cpu
     {
         SimdEnv env;
 
-        const int startY = static_cast<int>(std::floor(bounds.top));
-        const int endY = static_cast<int>(std::ceil(bounds.bottom));
-        const int startX = static_cast<int>(std::floor(bounds.left));
-        const int endX = static_cast<int>(std::ceil(bounds.right));
+        const auto [startX, startY, endX, endY] = bounds.roundedOut();
         const int width = endX - startX;
 
         // Stack-allocated row invariants, aligned to the AVX 32-byte boundary.
@@ -488,10 +485,7 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        int startY = static_cast<int>(std::floor(segBox.top));
-        int endY = static_cast<int>(std::ceil(segBox.bottom));
-        int startX = static_cast<int>(std::floor(segBox.left));
-        int endX = static_cast<int>(std::ceil(segBox.right));
+        const auto [startX, startY, endX, endY] = segBox.roundedOut();
 
         int totalTop = static_cast<int>(std::floor(totalBox.top));
         int totalLeft = static_cast<int>(std::floor(totalBox.left));
@@ -596,10 +590,7 @@ namespace ClaFi::Graphics::Cpu
                 continue;
             }
 
-            int startY = static_cast<int>(std::floor(segBox.top));
-            int endY = static_cast<int>(std::ceil(segBox.bottom));
-            int startX = static_cast<int>(std::floor(segBox.left));
-            int endX = static_cast<int>(std::ceil(segBox.right));
+            const auto [startX, startY, endX, endY] = segBox.roundedOut();
 
             bool isStandard = (cap == StrokeCap::Round) || (!edge.isStartCap && !edge.isEndCap);
 
@@ -902,10 +893,7 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        int startY = static_cast<int>(std::floor(activeRect.top));
-        int endY = static_cast<int>(std::ceil(activeRect.bottom));
-        int startX = static_cast<int>(std::floor(activeRect.left));
-        int endX = static_cast<int>(std::ceil(activeRect.right));
+        const auto [startX, startY, endX, endY] = activeRect.roundedOut();
 
         int geomTop = static_cast<int>(std::floor(surface.top()));
         int geomLeft = static_cast<int>(std::floor(surface.left()));
@@ -1042,10 +1030,7 @@ namespace ClaFi::Graphics::Cpu
         const FloatRect& clipBounds = buffers.clipBox;
         const int clipStride = buffers.m_clipStride;
 
-        int startY = static_cast<int>(std::floor(activeRect.top));
-        int endY = static_cast<int>(std::ceil(activeRect.bottom));
-        int startX = static_cast<int>(std::floor(activeRect.left));
-        int endX = static_cast<int>(std::ceil(activeRect.right));
+        const auto [startX, startY, endX, endY] = activeRect.roundedOut();
 
         int geomTop = static_cast<int>(std::floor(target.top()));
         int geomLeft = static_cast<int>(std::floor(target.left()));
@@ -1181,10 +1166,7 @@ namespace ClaFi::Graphics::Cpu
         const FloatRect& clipBounds = buffers.clipBox;
         const int clipStride = buffers.m_clipStride;
 
-        const int startY = static_cast<int>(std::floor(activeRect.top));
-        const int endY = static_cast<int>(std::ceil(activeRect.bottom));
-        const int startX = static_cast<int>(std::floor(activeRect.left));
-        const int endX = static_cast<int>(std::ceil(activeRect.right));
+        const auto [startX, startY, endX, endY] = activeRect.roundedOut();
 
         const int geomTop = static_cast<int>(std::floor(target.top()));
         const int geomLeft = static_cast<int>(std::floor(target.left()));
@@ -1431,10 +1413,7 @@ namespace ClaFi::Graphics::Cpu
 
         RasterBuffers& buffers = g_rasterBuffers;
 
-        int startY = static_cast<int>(std::floor(activeBounds.top));
-        int endY = static_cast<int>(std::ceil(activeBounds.bottom));
-        int startX = static_cast<int>(std::floor(activeBounds.left));
-        int endX = static_cast<int>(std::ceil(activeBounds.right));
+        const auto [startX, startY, endX, endY] = activeBounds.roundedOut();
 
         int geomTop = static_cast<int>(std::floor(view.top()));
         int geomLeft = static_cast<int>(std::floor(view.left()));

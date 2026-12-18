@@ -8,6 +8,7 @@ import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -153,10 +154,8 @@ namespace SeeDocs_App
             {
                 const std::wstring_view leftFolder = left.substr(0, left.find(L'/'));
                 const std::wstring_view rightFolder = right.substr(0, right.find(L'/'));
-                const std::wstring leftName = lowered(leftFolder);
-                const std::wstring rightName = lowered(rightFolder);
-                if (leftName != rightName)
-                    return leftName < rightName;
+                if (!ClaFi::equalFolded(leftFolder, rightFolder))
+                    return ClaFi::lessFolded(leftFolder, rightFolder);
                 left.remove_prefix(std::min(left.size(), leftFolder.size() + 1));
                 right.remove_prefix(std::min(right.size(), rightFolder.size() + 1));
             }
@@ -198,10 +197,13 @@ namespace SeeDocs_App
 
         [[nodiscard]] bool readsBefore(const Type& left, const Type& right)
         {
-            const auto key = [](const Type& type) {
-                return std::tuple{ !type.isControl, kindRank(type.kind), lowered(type.name) };
-            };
-            return key(left) < key(right);
+            if (left.isControl != right.isControl)
+                return left.isControl;
+            const std::size_t leftRank = kindRank(left.kind);
+            const std::size_t rightRank = kindRank(right.kind);
+            if (leftRank != rightRank)
+                return leftRank < rightRank;
+            return ClaFi::lessFolded(left.name, right.name);
         }
 
         // Whether a type stands inside another - a part of it rather than a type of its own.
@@ -2799,12 +2801,12 @@ namespace SeeDocs_App
         // list holds more than once stand together, and namesakes in the order their folders read.
         [[nodiscard]] bool listsTypeBefore(const Type& left, const Type& right)
         {
-            const auto key = [](const Type& type) {
-                return std::tuple{ lowered(type.name), std::wstring_view{ type.name },
-                    std::wstring_view{ type.qualifiedName } };
-            };
-            if (key(left) != key(right))
-                return key(left) < key(right);
+            if (!ClaFi::equalFolded(left.name, right.name))
+                return ClaFi::lessFolded(left.name, right.name);
+            if (left.name != right.name)
+                return left.name < right.name;
+            if (left.qualifiedName != right.qualifiedName)
+                return left.qualifiedName < right.qualifiedName;
             return listsBefore(left.folder, right.folder);
         }
 
@@ -2943,13 +2945,15 @@ namespace SeeDocs_App
             const std::wstring_view projectName)
         {
             const auto key = [](const HeldFunction& held) {
-                return std::tuple{ lowered(held.function->function.name),
-                    std::wstring_view{ held.function->function.name },
-                    std::wstring_view{ held.function->nameSpace },
-                    std::wstring_view{ held.module->shownName } };
+                return std::tie(held.function->function.name, held.function->nameSpace,
+                    held.module->shownName);
             };
             std::ranges::sort(functions, [&key](const HeldFunction& left,
                 const HeldFunction& right) {
+                const std::wstring_view leftName = left.function->function.name;
+                const std::wstring_view rightName = right.function->function.name;
+                if (!ClaFi::equalFolded(leftName, rightName))
+                    return ClaFi::lessFolded(leftName, rightName);
                 if (key(left) != key(right))
                     return key(left) < key(right);
                 return listsBefore(left.module->folder, right.module->folder);
@@ -2995,12 +2999,12 @@ namespace SeeDocs_App
         [[nodiscard]] TableRows moduleListRows(HeldModules modules,
             const std::wstring_view projectName)
         {
-            const auto key = [](const HeldModule& held) {
-                return std::tuple{ lowered(held.module->shownName),
-                    std::wstring_view{ held.module->shownName }, held.folder };
-            };
-            std::ranges::sort(modules, [&key](const HeldModule& left, const HeldModule& right) {
-                return key(left) < key(right);
+            std::ranges::sort(modules, [](const HeldModule& left, const HeldModule& right) {
+                const std::wstring_view leftName = left.module->shownName;
+                const std::wstring_view rightName = right.module->shownName;
+                if (!ClaFi::equalFolded(leftName, rightName))
+                    return ClaFi::lessFolded(leftName, rightName);
+                return std::tie(leftName, left.folder) < std::tie(rightName, right.folder);
             });
             TableRows rows;
             for (const HeldModule& held : modules)
@@ -3026,10 +3030,10 @@ namespace SeeDocs_App
             std::vector<std::wstring_view> paths(folders.begin(), folders.end());
             std::ranges::sort(paths, [](const std::wstring_view left,
                 const std::wstring_view right) {
-                const std::wstring leftName = lowered(folderNameOf(left));
-                const std::wstring rightName = lowered(folderNameOf(right));
-                if (leftName != rightName)
-                    return leftName < rightName;
+                const std::wstring leftName = folderNameOf(left);
+                const std::wstring rightName = folderNameOf(right);
+                if (!ClaFi::equalFolded(leftName, rightName))
+                    return ClaFi::lessFolded(leftName, rightName);
                 return listsBefore(left, right);
             });
             TableRows rows;
@@ -3113,7 +3117,7 @@ namespace SeeDocs_App
                     linkPending();
                     result.push_back(code(std::wstring{
                         line.substr(token.range.start, token.range.length) }));
-                    at = token.range.start + token.range.length;
+                    at = token.range.end();
                 }
                 pending += line.substr(at);
                 if (newline == std::wstring_view::npos)
@@ -3450,7 +3454,7 @@ namespace SeeDocs_App
             }
             std::ranges::sort(folder.modules,
                 [](const ContentsModule& left, const ContentsModule& right) {
-                    return lowered(left.shownName) < lowered(right.shownName);
+                    return ClaFi::lessFolded(left.shownName, right.shownName);
                 });
             folders.push_back(std::move(folder));
         }

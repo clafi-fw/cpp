@@ -107,11 +107,8 @@ namespace ClaFi::Graphics::Cpu
         // prepareForEffect clears exactly what it allocates, and the resize behind it is
         // deliberately no-init, so a row past the end reads whatever the last run left and paints
         // it as coverage.
-        const int maskLeft = static_cast<int>(std::floor(m_bounds.left));
-        const int maskTop = static_cast<int>(std::floor(m_bounds.top));
-        const int maskCols = static_cast<int>(std::ceil(m_bounds.right)) - maskLeft;
-        const int maskRows = static_cast<int>(std::ceil(m_bounds.bottom)) - maskTop;
-        g_rasterBuffers.prepareForEffect(maskCols, maskRows);
+        const IntRect maskBounds = m_bounds.roundedOut();
+        g_rasterBuffers.prepareForEffect(maskBounds.width(), maskBounds.height());
 
         const __m256 vOne = _mm256_set1_ps(1.0f);
         for (const PlacedGlyph& placed : m_placed)
@@ -121,8 +118,8 @@ namespace ClaFi::Graphics::Cpu
 
             const float fx = placed.x - std::floor(placed.x);
             const float fy = placed.y - std::floor(placed.y);
-            const int baseCol = static_cast<int>(std::floor(placed.x)) - maskLeft;
-            const int baseRow = static_cast<int>(std::floor(placed.y)) - maskTop;
+            const int baseCol = static_cast<int>(std::floor(placed.x)) - maskBounds.left;
+            const int baseRow = static_cast<int>(std::floor(placed.y)) - maskBounds.top;
             const bool exact = fx == 0.0f && fy == 0.0f;
 
             // Sampling at a fixed offset means every output pixel takes the same four weights -
@@ -145,9 +142,9 @@ namespace ClaFi::Graphics::Cpu
 
             // Clipped once, so neither loop below tests a bound.
             const int yStart = std::max(0, -baseRow);
-            const int yEnd = std::min(spanRows, maskRows - baseRow);
+            const int yEnd = std::min(spanRows, maskBounds.height() - baseRow);
             const int xStart = std::max(0, -baseCol);
-            const int xEnd = std::min(spanCols, maskCols - baseCol);
+            const int xEnd = std::min(spanCols, maskBounds.width() - baseCol);
 
             for (int y = yStart; y < yEnd; ++y)
             {

@@ -249,7 +249,7 @@ namespace ClaFi
         // wide re-shapes a paragraph that did not have to move, or is refused for crossing a boundary,
         // and both of those are answers the caller already handles.
 
-        const std::size_t firstEnd = first.replacedRange.start + first.replacedRange.length;
+        const std::size_t firstEnd = first.replacedRange.end();
         const std::ptrdiff_t firstDelta = static_cast<std::ptrdiff_t>(first.insertedLength)
             - static_cast<std::ptrdiff_t>(first.replacedRange.length);
 
@@ -267,7 +267,7 @@ namespace ClaFi
 
         const std::size_t start = std::min(first.replacedRange.start, toBefore(second.replacedRange.start));
         const std::size_t end = std::max(firstEnd,
-            toBefore(second.replacedRange.start + second.replacedRange.length));
+            toBefore(second.replacedRange.end()));
 
         const std::ptrdiff_t secondDelta = static_cast<std::ptrdiff_t>(second.insertedLength)
             - static_cast<std::ptrdiff_t>(second.replacedRange.length);

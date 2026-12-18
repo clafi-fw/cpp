@@ -121,13 +121,12 @@ namespace SeeDocs_App::Ui
         void drawProject(const Drawing& drawing)
         {
             const FloatRect box = folderBox();
-            const float width = box.width();
-            const float bodyTop = box.top + box.height() * 0.18f;
+            const float bodyTop = box.relativeY(0.18f);
             const float bandBottom = 6.8f;
             PixelPath band;
             band.moveTo(box.left, box.top);
-            band.lineTo(box.left + width * 0.40f, box.top);
-            band.lineTo(box.left + width * 0.53f, bodyTop);
+            band.lineTo(box.relativeX(0.40f), box.top);
+            band.lineTo(box.relativeX(0.53f), bodyTop);
             band.lineTo(box.right, bodyTop);
             band.lineTo(box.right, bandBottom);
             band.lineTo(box.left, bandBottom);

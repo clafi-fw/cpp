@@ -204,7 +204,7 @@ namespace ClaFi::PathArt
         ));
 
         // 3. Sun/Moon
-        const FloatPoint center{ bounds.left + w * 0.75f, bounds.top + h * 0.25f };
+        const FloatPoint center = bounds.relativePt(0.75f, 0.25f);
         canvas.fillCircle(center, w * 0.15f, sunDisk.withOpacity(opacity));
 
         // 4. Hill
@@ -228,9 +228,8 @@ namespace ClaFi::PathArt
         }
         if (hasSnow) {
             createSnowFlakePath(path);
-            transform = Matrix3x2::Translation(
-                { bounds.left + w * 0.3f, bounds.top + h * 0.4f }
-            ) * Matrix3x2::Scale(objectScale);
+            transform = Matrix3x2::Translation(bounds.relativePt(0.3f, 0.4f))
+                * Matrix3x2::Scale(objectScale);
             canvas.drawPath(path, SolidColor{ effectColor1.withOpacity(opacity) }, 1.0f, &transform);
         }
 

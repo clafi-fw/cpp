@@ -365,14 +365,14 @@ namespace ClaFi::Diagnostic
 
     void FpsPage::writeWindowName(GetCellTextEvent& event) const
     {
-        const WindowRow row = event.row().tag().get<WindowRow>();
+        const WindowRow row = event.row().tag<WindowRow>();
         event.text() << k_windowRowNames[static_cast<std::size_t>(row)];
     }
 
     void FpsPage::writeWindowValue(GetCellTextEvent& event) const
     {
         Text& text = event.text();
-        switch (event.row().tag().get<WindowRow>())
+        switch (event.row().tag<WindowRow>())
         {
             case WindowRow::Role:
                 text << (m_facts.role
@@ -434,7 +434,7 @@ namespace ClaFi::Diagnostic
     // supplies the alignment.
     void FpsPage::writeReading(GetCellTextEvent& event) const
     {
-        const Metric metric = event.row().tag().get<Metric>();
+        const Metric metric = event.row().tag<Metric>();
         const Reading reading = event.column().tag().get<Reading>();
         const MetricSpec& spec = k_metricSpecs[static_cast<std::size_t>(metric)];
         const std::optional<double> value = readingOf(metric, reading);
@@ -469,7 +469,7 @@ namespace ClaFi::Diagnostic
         if (&event.row() == m_windowGrid.header())
             return;
 
-        const WindowRow row = event.row().tag().get<WindowRow>();
+        const WindowRow row = event.row().tag<WindowRow>();
         event.tooltip().placement = FormPlacement::BottomLeft;
         event.text() << k_windowRowNotes[static_cast<std::size_t>(row)];
     }
@@ -486,7 +486,7 @@ namespace ClaFi::Diagnostic
             return;
         }
 
-        const Metric metric = event.row().tag().get<Metric>();
+        const Metric metric = event.row().tag<Metric>();
         const std::size_t sampled = metric == Metric::CpuCore ? 1 : 0;
         event.text() << StyledText{
             TextStyles::Section,

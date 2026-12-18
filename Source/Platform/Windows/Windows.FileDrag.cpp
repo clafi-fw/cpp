@@ -103,8 +103,7 @@ namespace ClaFi::PlatformImplementation::Windows
             // The tile is opaque. A window back buffer can leave the alpha byte unset.
             const std::size_t count = static_cast<std::size_t>(image.width()) * image.height();
             std::transform(image.data(), image.data() + count, static_cast<Color*>(pixels), [](Color pixel) {
-                pixel.alpha = 255;
-                return pixel;
+                return pixel.fullyOpaque();
             });
             SHDRAGIMAGE preview{
                 .sizeDragImage = { image.width(), image.height() },

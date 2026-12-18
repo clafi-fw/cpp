@@ -57,8 +57,7 @@ namespace ClaFi::Graphics
                 .radii = m_design.radii
             };
             ShadowParams faded = shadow;
-            faded.color.alpha = static_cast<ColorByte>(std::lround(
-                static_cast<float>(shadow.color.alpha) * std::min(opacity, 1.0f)));
+            faded.color = shadow.color.faded(std::min(opacity, 1.0f));
             canvas.castShadow(silhouette, faded);
             return;
         }

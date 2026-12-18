@@ -267,7 +267,7 @@ namespace ClaFi::Controls::Grids
         Control* grid = parent();
         while (grid != &descriptor().owner())
         {
-            RowBase& holder = static_cast<RowBase&>(*grid->parent());
+            RowBase& holder = grid->parentAs<RowBase>();
             if (RowBase* outerSpan = holder.spanRow())
             {
                 // Its cell may stand in a column above this one, spanning that column's leaves.

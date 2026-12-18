@@ -73,7 +73,6 @@ namespace ClaFi::Controls
         m_iconSize = size;
         m_indicatorPlacement = placement;
         invalidateFormAlign();
-        invalidate();
     }
 
     void ButtonBase::setViewMode(const ButtonViewMode mode)

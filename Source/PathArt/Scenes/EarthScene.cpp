@@ -2940,22 +2940,19 @@ namespace ClaFi::PathArt
         void layWithin(const FloatRect& box, const Color color, const int top, const int left,
             Bitmap& band, const SharesAt& sharesAt)
         {
-            const int firstRow = std::max(top, static_cast<int>(std::floor(box.top)));
-            const int endRow = std::min(top + band.height(),
-                static_cast<int>(std::ceil(box.bottom)));
-            const int firstColumn = std::max(left, static_cast<int>(std::floor(box.left)));
-            const int endColumn = std::min(left + band.width(),
-                static_cast<int>(std::ceil(box.right)));
+            IntRect area = box.roundedOut();
+            if (!area.intersectWith({ left, top, left + band.width(), top + band.height() }))
+                return;
             const ColorLanes lanes = colorLanesOf(color);
-            for (int row = firstRow; row < endRow; ++row)
+            for (int row = area.top; row < area.bottom; ++row)
             {
                 const float pixelY = static_cast<float>(row) + 0.5f;
                 Color* const pixels = band.pixel(0, row - top);
-                for (int column = firstColumn; column < endColumn; column += 8)
+                for (int column = area.left; column < area.right; column += 8)
                 {
                     const __m256 pixelX = _mm256_add_ps(
                         _mm256_set1_ps(static_cast<float>(column) + 0.5f), laneOffsets());
-                    layEight(pixels, column - left, endColumn - left, lanes,
+                    layEight(pixels, column - left, area.right - left, lanes,
                         sharesAt(pixelX, pixelY));
                 }
             }

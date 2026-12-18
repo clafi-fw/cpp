@@ -127,7 +127,7 @@ namespace ClaFi::Controls
         {
         case TabsOrientation::HorizontalTop:
         case TabsOrientation::HorizontalBottom:
-            return *static_cast<TabbedBox*>(parent());
+            return parentAs<TabbedBox>();
         case TabsOrientation::VerticalLeft:
             return parentAs<TabStripBase>().parentAs<TabbedBox>();
         default: noReach();
@@ -198,7 +198,7 @@ namespace ClaFi::Controls
         {
             m_pageSurface = {
                 .bounds = event.controlBounds(),
-                .surface = event.surfaceRgb().withOpacity(1.0f),
+                .surface = event.surfaceRgb().fullyOpaque(),
                 .stroke = event.strokeRgb(),
                 .hsl = event.surfaceHsl(),
                 .strokeWidth = event.borderWidth()

@@ -127,7 +127,7 @@ namespace Themes_App
                     text << L'\n';
                 text << lines[i];
             }
-            if (column.tag().value != static_cast<TagValue>(RuleColumn::ApplyTo))
+            if (column.tag().get<RuleColumn>() != RuleColumn::ApplyTo)
                 return;
             if (lines.size() == 1ull)
                 text << L'\n';
@@ -151,7 +151,7 @@ namespace Themes_App
             textBounds.inflate(-descriptor().scaledCellMetrics().padding);
             textBounds.left += cellLead(column).x;
             const bool struck = m_dropState != DropState::Kept;
-            const bool hueColumn = column.tag().value == static_cast<TagValue>(RuleColumn::Hue);
+            const bool hueColumn = column.tag().get<RuleColumn>() == RuleColumn::Hue;
             if (hueColumn && namesHue())
             {
                 paintHue(event, textBounds);
@@ -185,7 +185,7 @@ namespace Themes_App
         InheritedRuleRow::Lines InheritedRuleRow::ruleLines(const Grids::Column& column) const
         {
             Lines result{};
-            switch (static_cast<RuleColumn>(column.tag().value))
+            switch (column.tag().get<RuleColumn>())
             {
                 case RuleColumn::ApplyTo:
                     writeApplyToChannel(result.emplace_back(), *m_rule, RuleFace::Inherited);
@@ -415,7 +415,6 @@ namespace Themes_App
             bindEditors(*row);
         const std::size_t index = list.size() - 1ull;
         addRow(index);
-        form().invalidateAlign();
         Text what{};
         what << L"Add " << ColoredText{ InkWell::accentInk(), L"rule ", list.size() };
         what << L" to " << ColoredText{ InkWell::accentInk(), m_name };
@@ -867,10 +866,7 @@ namespace Themes_App
         }
         // A list is measured as its widest face, and the lists have changed under the faces.
         for (ComboBox* pick : { &m_standsOnPick, &m_seedPick })
-        {
-            pick->invalidate();
             pick->invalidateFormAlign();
-        }
     }
 
     void ElementPage::standsOnPicked()

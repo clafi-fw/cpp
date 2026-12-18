@@ -1,4 +1,5 @@
 module;
+#include "Graphics.Cpu_Simd.h"
 #include <immintrin.h>
 module ClaFi.Core.Graphics.Cpu.Canvas;
 
@@ -187,13 +188,9 @@ namespace ClaFi::Graphics::Cpu
             }
             else
             {
-                int startX = static_cast<int>(std::floor(combinedBox.left));
-                int endX = static_cast<int>(std::ceil(combinedBox.right));
-                int startY = static_cast<int>(std::floor(combinedBox.top));
-                int endY = static_cast<int>(std::ceil(combinedBox.bottom));
-
-                int width = endX - startX;
-                int height = endY - startY;
+                const IntRect pixels = combinedBox.roundedOut();
+                const int width = pixels.width();
+                const int height = pixels.height();
                 int stride = (width + 7) & ~7;
 
                 NoAllocFloatVector* combinedMask = rentMask();
@@ -209,14 +206,14 @@ namespace ClaFi::Graphics::Cpu
                 int newStride = newClip.clipStride;
                 const NoAllocFloatVector& newVec = *newClip.clipMask;
 
-                for (int y = startY; y < endY; ++y)
+                for (int y = pixels.top; y < pixels.bottom; ++y)
                 {
-                    float* dstRow = &(*combinedMask)[(y - startY) * stride];
+                    float* dstRow = &(*combinedMask)[(y - pixels.top) * stride];
                     int parentY = y - parentTop;
                     int newY = y - newTop;
 
-                    const float* parentRow = &parentVec[parentY * parentStride + (startX - parentLeft)];
-                    const float* newRow = &newVec[newY * newStride + (startX - newLeft)];
+                    const float* parentRow = &parentVec[parentY * parentStride + (pixels.left - parentLeft)];
+                    const float* newRow = &newVec[newY * newStride + (pixels.left - newLeft)];
 
                     int x = 0;
                     for (; x <= width - 8; x += 8)
@@ -641,24 +638,21 @@ namespace ClaFi::Graphics::Cpu
             return;
 
         const RasterBuffers& buffers = g_rasterBuffers;
-        const int clipLeft = static_cast<int>(std::floor(buffers.clipBox.left));
-        const int clipTop = static_cast<int>(std::floor(buffers.clipBox.top));
-        const int clipRight = static_cast<int>(std::ceil(buffers.clipBox.right));
-        const int clipBottom = static_cast<int>(std::ceil(buffers.clipBox.bottom));
+        const IntRect clip = buffers.clipBox.roundedOut();
         const float amount = std::clamp(opacity, 0.0f, 1.0f);
 
         for (int y = area.top; y < area.bottom; ++y)
         {
             Color* destRow = m_activeView.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
             const Color* srcRow = source.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
-            const bool inClipRows = y >= clipTop && y < clipBottom;
+            const bool inClipRows = y >= clip.top && y < clip.bottom;
             const float* clipRow = inClipRows
-                ? buffers.activeClipMaskPtr + static_cast<std::ptrdiff_t>(y - clipTop) * buffers.m_clipStride
+                ? buffers.activeClipMaskPtr + static_cast<std::ptrdiff_t>(y - clip.top) * buffers.m_clipStride
                 : nullptr;
             for (int x = area.left; x < area.right; ++x)
             {
-                const bool inClip = clipRow && x >= clipLeft && x < clipRight;
-                const float coverage = inClip ? clipRow[x - clipLeft] : 0.0f;
+                const bool inClip = clipRow && x >= clip.left && x < clip.right;
+                const float coverage = inClip ? clipRow[x - clip.left] : 0.0f;
                 const int mix = static_cast<int>(amount * coverage * 256.0f);
                 destRow[x - area.left].blend0256(srcRow[x - area.left], mix);
             }
@@ -674,43 +668,24 @@ namespace ClaFi::Graphics::Cpu
             return;
 
         const RasterBuffers& buffers = g_rasterBuffers;
-        const int clipLeft = static_cast<int>(std::floor(buffers.clipBox.left));
-        const int clipTop = static_cast<int>(std::floor(buffers.clipBox.top));
-        const int clipRight = static_cast<int>(std::ceil(buffers.clipBox.right));
-        const int clipBottom = static_cast<int>(std::ceil(buffers.clipBox.bottom));
+        const IntRect clip = buffers.clipBox.roundedOut();
         const float amount = std::clamp(opacity, 0.0f, 1.0f);
-        // Source over, premultiplied, as compositeSurface lays a pixel: the source scaled by the
-        // amount and the clip's coverage, and what was there kept by what it leaves uncovered.
-        const auto over = [](const std::uint32_t laid, const ColorByte kept,
-            const std::uint32_t uncovered) {
-            const std::uint32_t left = (kept * uncovered + 127) / 255;
-            return static_cast<ColorByte>(std::min<std::uint32_t>(laid + left, 255));
-        };
 
         for (int y = area.top; y < area.bottom; ++y)
         {
-            if (y < clipTop || y >= clipBottom)
+            if (y < clip.top || y >= clip.bottom)
                 continue;
             Color* destRow = m_activeView.scanLineAbs(static_cast<float>(area.left),
                 static_cast<float>(y));
             const Color* srcRow = source.scanLineAbs(static_cast<float>(area.left - offset.x),
                 static_cast<float>(y - offset.y));
             const float* clipRow = buffers.activeClipMaskPtr
-                + static_cast<std::ptrdiff_t>(y - clipTop) * buffers.m_clipStride;
-            for (int x = std::max(area.left, clipLeft); x < std::min(area.right, clipRight); ++x)
+                + static_cast<std::ptrdiff_t>(y - clip.top) * buffers.m_clipStride;
+            for (int x = std::max(area.left, clip.left); x < std::min(area.right, clip.right); ++x)
             {
                 const std::uint32_t scale = static_cast<std::uint32_t>(
-                    amount * clipRow[x - clipLeft] * 256.0f);
-                const Color& pixel = srcRow[x - area.left];
-                const std::uint32_t alpha = (pixel.alpha * scale) >> 8;
-                if (alpha == 0)
-                    continue;
-                Color& destination = destRow[x - area.left];
-                const std::uint32_t uncovered = 255 - alpha;
-                destination.red = over((pixel.red * scale) >> 8, destination.red, uncovered);
-                destination.green = over((pixel.green * scale) >> 8, destination.green, uncovered);
-                destination.blue = over((pixel.blue * scale) >> 8, destination.blue, uncovered);
-                destination.alpha = over(alpha, destination.alpha, uncovered);
+                    amount * clipRow[x - clip.left] * 256.0f);
+                compositePixel(destRow[x - area.left], srcRow[x - area.left], scale);
             }
         }
     }

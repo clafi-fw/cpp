@@ -287,12 +287,7 @@ namespace ClaFi::Controls
                     } }
                 );
                 if (spelling == current)
-                {
-                    item.onGetState([](GetStateEvent& event) {
-                        event.state.selected = true;
-                    });
-                    item.makeCurrentItem();
-                }
+                    menu.markCurrent(item);
             }
         };
         addGroup({ ColorSpelling::CssHex, ColorSpelling::CssHexRgba });

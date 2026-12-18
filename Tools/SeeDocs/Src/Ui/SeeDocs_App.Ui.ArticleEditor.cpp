@@ -148,7 +148,6 @@ namespace SeeDocs_App::Ui
                 else
                     m_choices.erase(m_choices.begin());
                 invalidateFormAlign();
-                invalidate();
             }
             for (std::size_t i = 0; i < m_choices.size(); ++i)
             {
@@ -457,7 +456,6 @@ namespace SeeDocs_App::Ui
             m_preview->replaceText(range, sample);
         }
         invalidateFormAlign();
-        invalidate();
     }
 
     void ArticleEditor::clearStylePreview()
@@ -466,7 +464,6 @@ namespace SeeDocs_App::Ui
             return;
         m_preview.reset();
         invalidateFormAlign();
-        invalidate();
     }
 
     void ArticleEditor::adjustText(AdjustTextEvent& event) const

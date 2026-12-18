@@ -6,6 +6,7 @@ import ClaFi.PathArt.SceneLayer;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -130,7 +131,7 @@ namespace ClaFi::PathArt
         }
         const SceneFrame frame = SceneFrame::FromBounds(canvas, bounds);
         m_backdrop.draw(frame);
-        const float phase = 2 * std::numbers::pi_v<float> * time.cycleTime;
+        const float phase = k_2Pi * time.cycleTime;
         struct Flight
         {
             float x;

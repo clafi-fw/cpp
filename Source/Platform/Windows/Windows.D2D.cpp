@@ -11,6 +11,7 @@ import ClaFi.Diagnostic.Options;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::PlatformImplementation::Windows
@@ -1188,7 +1189,7 @@ namespace ClaFi::PlatformImplementation::Windows
         const float scale = std::sqrt(std::abs(transform._11 * transform._22
             - transform._12 * transform._21));
         const float deviation = reach * scale
-            / (slope * std::sqrt(2.0f * std::numbers::pi_v<float>));
+            / (slope * std::sqrt(k_2Pi));
 
         ComPtr<ID2D1CommandList> shape;
         if (FAILED(context->CreateCommandList(shape.GetAddressOf())))

@@ -102,7 +102,7 @@ namespace SeeDocs_App::Ui
                 return { Run{ .text = full, .style = RunStyle::Muted } };
             const std::size_t length = link->range.length;
             Runs runs{ Run{ .text = full.substr(0, length), .style = RunStyle::Muted,
-                .link = std::wstring{ *text.firstLink() } } };
+                .link = std::wstring{ link->value } } };
             if (length < full.size())
                 runs.push_back(Run{ .text = full.substr(length), .style = RunStyle::Muted });
             return runs;

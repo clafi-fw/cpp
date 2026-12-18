@@ -167,7 +167,6 @@ namespace ClaFi::Controls
         }
         if (!entry.hint.empty())
             text() << L"\n" << ColoredText{ InkGrade::Muted, entry.hint };
-        invalidate();
         invalidateFormAlign();
     }
 

@@ -14,14 +14,13 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Props;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Tools::WhatsClip
 {
     namespace
     {
-        constexpr std::wstring_view k_hexDigits = L"0123456789ABCDEF";
-
         // **What the number is worth**, on the page rather than left for a reader to assume.
         constexpr std::wstring_view k_handleNote = L"";
             //L"A handle names an object rather than an address, and no bytes traveled for this "
@@ -60,20 +59,11 @@ namespace ClaFi::Tools::WhatsClip
             return nullptr;
         }
 
-        // **Written to a width and not trimmed to its digits**: a handle is a place in a table
-        // rather than a quantity, so a leading zero of it is as much of the value as any other
-        // digit.
         [[nodiscard]] std::wstring hexOf(const std::uint64_t value)
         {
-            const std::size_t digits = value > 0xFFFFFFFFull ? 16u : 8u;
-
-            std::wstring result{ L"0x" };
-            for (std::size_t shift = digits * 4u; shift > 0u; shift -= 4u)
-            {
-                result += k_hexDigits[(value >> (shift - 4u)) & 0xFull];
-            }
-
-            return result;
+            if (value <= 0xFFFFFFFFull)
+                return L"0x" + toHex(static_cast<std::uint32_t>(value), false);
+            return L"0x" + toHex(value, false);
         }
     }
 

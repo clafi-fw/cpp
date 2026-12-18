@@ -7,6 +7,7 @@ import ClaFi.Core.Graphics.Cpu_Rasterizer;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -16,7 +17,6 @@ namespace ClaFi::PathArt
 
     namespace
     {
-        constexpr float k_turn{ 2.0f * std::numbers::pi_v<float> };
         constexpr float k_pictureWidth{ 750.0f };
         constexpr float k_pictureHeight{ 570.0f };
 
@@ -552,7 +552,7 @@ namespace ClaFi::PathArt
                     lid.lineTo(root);
                 }
                 const float fan = smoothStep(0, 0.83f, along);
-                const float arch = std::sin(0.5f * k_turn * along);
+                const float arch = std::sin(0.5f * k_2Pi * along);
                 const float length = 0.86f + 0.14f * pseudoRandom(i, 2.1f);
                 const float reach = (14 + 39 * fan + 9 * arch - 18 * smoothStep(0.83f, 1, along)) * length;
                 const float rise = (16 * (1 - along) + 16 * arch - 4 * fan) * length;
@@ -691,7 +691,7 @@ namespace ClaFi::PathArt
                 const ScopedCanvasTransform transform{ frame.canvas, frame.toCanvas };
                 // Apply the shadow's opacity once where the body segments overlap.
                 const ScopedCanvasOpacity opacity{ frame.canvas, color.alpha / 255.0f };
-                color.alpha = 255;
+                color = color.fullyOpaque();
                 for (const AntEllipse& ellipse : ellipses)
                 {
                     frame.canvas.fillEllipse(ellipse.center, ellipse.radiusX, ellipse.radiusY, color);
@@ -715,8 +715,8 @@ namespace ClaFi::PathArt
             PixelPath legs;
             for (int i = 0; i < k_antCount; ++i)
             {
-                const float route = phase + k_turn * pseudoRandom(i, 1.2f);
-                const float cross = 2 * phase + k_turn * pseudoRandom(i, 4.1f);
+                const float route = phase + k_2Pi * pseudoRandom(i, 1.2f);
+                const float cross = 2 * phase + k_2Pi * pseudoRandom(i, 4.1f);
                 const float radius = 5 + 44 * pseudoRandom(i, 2.8f);
                 const FloatPoint at = { 2 + radius * std::cos(route),
                     radius * (0.46f * std::sin(route) + 0.13f * std::sin(cross)) };
@@ -1009,16 +1009,16 @@ namespace ClaFi::PathArt
             const float steps = std::round(distance / 2.7f);
             const float rest = (time - k_arrivalSeconds[index]) / (turnStart - k_arrivalSeconds[index]);
             const float grooming = index == 2 ? smoothStep(0.10f, 0.28f, rest)
-                * (1 - smoothStep(0.70f, 0.90f, rest)) * (0.6f + 0.4f * std::sin(k_turn * 3 * rest)) : 0;
+                * (1 - smoothStep(0.70f, 0.90f, rest)) * (0.6f + 0.4f * std::sin(k_2Pi * 3 * rest)) : 0;
             const float wingbeat = hops ? smoothStep(departure - 0.10f, departure, time)
                 * (1 - smoothStep(arrival - 0.10f, arrival, time)) : 0;
             return {
                 .offset = from + travel * progress,
-                .heading = incomingHeading + turn * std::remainder(outgoingHeading - incomingHeading, k_turn),
-                .stride = hops ? 0 : std::sin(k_turn * fractionalPart(steps * progress)),
+                .heading = incomingHeading + turn * std::remainder(outgoingHeading - incomingHeading, k_2Pi),
+                .stride = hops ? 0 : std::sin(k_2Pi * fractionalPart(steps * progress)),
                 .grooming = grooming,
                 .lift = hops ? 4 * progress * (1 - progress) : 0,
-                .wingSpread = wingbeat * (0.84f + 0.43f * std::sin(k_turn * 6.5f * time))
+                .wingSpread = wingbeat * (0.84f + 0.43f * std::sin(k_2Pi * 6.5f * time))
             };
         }
 
@@ -1292,7 +1292,7 @@ namespace ClaFi::PathArt
         const SceneFrame frame = SceneFrame::FromBounds(canvas, bounds);
         drawBackdrop(frame, { bounds, canvas.transform(), canvas.backend()->type() });
         const Composition picture = compositionIn(frame);
-        const float phase = time.cycleTime * k_turn;
+        const float phase = time.cycleTime * k_2Pi;
         const float hours = static_cast<float>(time.cyclesPassed % 12) + time.cycleTime;
         const SceneFrame ledge = picture.frame.within(Matrix3x2::Translation(
             picture.extraWidth * 0.19f, 0));

@@ -30,17 +30,16 @@ namespace ClaFi::Icons::FolderIcon
 
     void addOutline(PixelPath& path, const FloatRect& box)
     {
-        const float width = box.width();
-        const float bodyTop = box.top + box.height() * k_tabHeight;
+        const float bodyTop = box.relativeY(k_tabHeight);
         const std::array<FloatPoint, 6ull> folder{
             FloatPoint{ box.left, box.top },
-            FloatPoint{ box.left + width * k_tabEnd, box.top },
-            FloatPoint{ box.left + width * k_slantEnd, bodyTop },
+            FloatPoint{ box.relativeX(k_tabEnd), box.top },
+            FloatPoint{ box.relativeX(k_slantEnd), bodyTop },
             FloatPoint{ box.right, bodyTop },
             FloatPoint{ box.right, box.bottom },
             FloatPoint{ box.left, box.bottom }
         };
-        path.addRoundedPolygon(folder, width * k_cornerRadius);
+        path.addRoundedPolygon(folder, box.width() * k_cornerRadius);
     }
 
 }

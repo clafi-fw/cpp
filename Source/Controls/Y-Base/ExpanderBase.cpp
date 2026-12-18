@@ -12,16 +12,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    namespace
-    {
-        // Whether a link is written anywhere in the text, so that a label without one costs the
-        // pointer no layout lookup.
-        [[nodiscard]] bool hasLink(const Text& text)
-        {
-            return text.firstLink().has_value();
-        }
-    }
-
     float TreeRows::textLead(const Scaler& scaler, const std::size_t level)
     {
         // Each part rounds to pixels separately when the header lays out its button.
@@ -213,7 +203,7 @@ namespace ClaFi::Controls
         const FormContext& context = formContext();
         Text buffer;
         const Text& label = adjustedText(context, buffer, EventPhase::Paint);
-        if (!hasLink(label))
+        if (!label.firstLink())
             return std::nullopt;
         const FloatRect bounds = textBounds(context, boundsInForm());
         if (!FloatRect::intersection(bounds, visibleRectInForm()).contains(point))

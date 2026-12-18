@@ -23,7 +23,7 @@ namespace ClaFi::Icons
 
         path.clear();
 
-        const float angleStep = (2.0f * 3.14159265f) / static_cast<float>(numTeeth);
+        const float angleStep = k_2Pi / static_cast<float>(numTeeth);
 
         for (int i = 0; i < numTeeth; ++i) {
             float baseAngle = i * angleStep;

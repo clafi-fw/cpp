@@ -394,7 +394,7 @@ namespace ClaFi::Controls
         const FloatRect& gutter)
     {
         const FloatRect visible = FloatRect::intersection(gutter, event.viewport());
-        if (visible.width() <= 0.0f || visible.height() <= 0.0f)
+        if (visible.empty())
         {
             return;
         }

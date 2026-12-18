@@ -10,6 +10,7 @@ import ClaFi.PathArt.WaterReflection;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -50,7 +51,6 @@ namespace ClaFi::PathArt
         constexpr float k_doorHeadY{ 39.0f };
         constexpr FloatPoint k_sill{ (k_leftJamb + k_openDoorEdge) * 0.5f, 65.6f };
         constexpr FloatPoint k_doorwayLightReach{ -57.75f, 34.36f };
-        constexpr float k_turn{ 2.0f * std::numbers::pi_v<float> };
 
         void fillPolygon(const SceneFrame& frame, std::initializer_list<FloatPoint> corners,
             const Brush& brush)
@@ -179,9 +179,9 @@ namespace ClaFi::PathArt
             }
 
             const float turnInside = smoothStep(turnHomeAt, turnHomeAt + 3, visit);
-            const float headAngle = k_turn * (0.38f * smoothStep(5.4f, 6.4f, visit)
+            const float headAngle = k_2Pi * (0.38f * smoothStep(5.4f, 6.4f, visit)
                 + 0.28f * smoothStep(0, 0.8f, turnInside));
-            const float bodyAngle = k_turn * (0.32f * smoothStep(5.6f, 6.9f, visit)
+            const float bodyAngle = k_2Pi * (0.32f * smoothStep(5.6f, 6.9f, visit)
                 + 0.32f * smoothStep(0.12f, 1, turnInside));
             const float headFacing = std::cos(headAngle);
             const float bodyFacing = std::cos(bodyAngle);
@@ -191,7 +191,7 @@ namespace ClaFi::PathArt
             constexpr float k_stepPairs{ 6.0f };
             const float size = 1.0f - 0.24f * walk;
             const float stepPhase = fractionalPart(k_stepPairs * walk);
-            const float stride = std::sin(k_turn * stepPhase);
+            const float stride = std::sin(k_2Pi * stepPhase);
             const float rise = 0.10f * stride * stride;
             const FloatPoint feet = FloatPoint{ -2.1f, k_sill.y - rise } + k_pathInside * walk;
             const SceneFrame doorway = doorwayFrame(tower);
@@ -246,53 +246,51 @@ namespace ClaFi::PathArt
             drawDoorwaySpill(tower, spillReach, outline, opacity);
 
             tower.canvas.pushClip(doorway.toCanvas.mapRect({ k_leftJamb, k_doorHeadY, k_openDoorEdge, 66 }));
-            if (opacity < 1)
-                tower.canvas.pushOpacity(opacity);
-            const SolidColor wool = { 0xFF303746 };
-            const auto drawLeg = [&](const float hipX, const FloatPoint ankle) {
-                constexpr float k_legLength{ 5.4f };
-                const FloatPoint towardHip = FloatPoint{ hipX, -6.4f } - ankle;
-                const FloatPoint hip = ankle + towardHip * (k_legLength / std::hypot(towardHip.x, towardHip.y));
-                drawSegment(frame, hip, ankle, wool, 1.9f);
-                drawSegment(frame, ankle, ankle + FloatPoint{ 1.3f * bodyFacing, 0.1f }, wool, 1.8f);
-            };
-            drawLeg(-stance, leftAnkle);
-            drawLeg(stance, rightAnkle);
-            if (photo > 0)
             {
-                fillPolygon(frame, { sleeve, hand, phoneBase, elbow, pocket }, wool);
-                fillPolygon(frame, { hand, phoneTop, phoneLeft, phoneBase }, SolidColor{ 0xFF202934 });
-                drawSegment(frame, phoneTop, hand, SolidColor{ Color{ 0xFFC3C7B0 }.faded(photo) },
-                    0.65f * photo);
-            }
-            PixelPath coat;
-            coat.moveTo(lean - 1.1f, -16.1f);
-            coat.quadTo({ lean - shoulder, -15.8f }, { lean - shoulder, -12.8f });
-            coat.lineTo(-shoulder - 1, -4.7f);
-            coat.quadTo({ 0, -3.4f }, { shoulder + 0.8f, -4.9f });
-            coat.lineTo(lean + shoulder, -13.5f);
-            coat.quadTo({ lean + shoulder, -15.8f }, { lean + 1.1f, -16.1f });
-            coat.close();
-            fillShape(frame, coat, wool);
-            const FloatPoint sleeveEnd = FloatPoint::between({ 0.6f * stride - lean + backView, -8.2f },
-                elbow, photo);
-            drawSegment(frame, { lean + 1.8f * backView, -14 }, sleeveEnd,
-                SolidColor{ 0xB06C6261 }, 0.75f);
-            if (backView > 0)
-            {
-                drawSegment(frame, { lean - 1.8f, -15.3f }, { lean + 1.8f, -15.1f },
-                    SolidColor{ Color{ 0xC06C6261 }.faded(backView) }, 0.8f);
-            }
+                const ScopedCanvasOpacity layer{ tower.canvas, opacity };
+                const SolidColor wool = { 0xFF303746 };
+                const auto drawLeg = [&](const float hipX, const FloatPoint ankle) {
+                    constexpr float k_legLength{ 5.4f };
+                    const FloatPoint towardHip = FloatPoint{ hipX, -6.4f } - ankle;
+                    const FloatPoint hip = ankle + towardHip * (k_legLength / std::hypot(towardHip.x, towardHip.y));
+                    drawSegment(frame, hip, ankle, wool, 1.9f);
+                    drawSegment(frame, ankle, ankle + FloatPoint{ 1.3f * bodyFacing, 0.1f }, wool, 1.8f);
+                };
+                drawLeg(-stance, leftAnkle);
+                drawLeg(stance, rightAnkle);
+                if (photo > 0)
+                {
+                    fillPolygon(frame, { sleeve, hand, phoneBase, elbow, pocket }, wool);
+                    fillPolygon(frame, { hand, phoneTop, phoneLeft, phoneBase }, SolidColor{ 0xFF202934 });
+                    drawSegment(frame, phoneTop, hand, SolidColor{ Color{ 0xFFC3C7B0 }.faded(photo) },
+                        0.65f * photo);
+                }
+                PixelPath coat;
+                coat.moveTo(lean - 1.1f, -16.1f);
+                coat.quadTo({ lean - shoulder, -15.8f }, { lean - shoulder, -12.8f });
+                coat.lineTo(-shoulder - 1, -4.7f);
+                coat.quadTo({ 0, -3.4f }, { shoulder + 0.8f, -4.9f });
+                coat.lineTo(lean + shoulder, -13.5f);
+                coat.quadTo({ lean + shoulder, -15.8f }, { lean + 1.1f, -16.1f });
+                coat.close();
+                fillShape(frame, coat, wool);
+                const FloatPoint sleeveEnd = FloatPoint::between({ 0.6f * stride - lean + backView, -8.2f },
+                    elbow, photo);
+                drawSegment(frame, { lean + 1.8f * backView, -14 }, sleeveEnd,
+                    SolidColor{ 0xB06C6261 }, 0.75f);
+                if (backView > 0)
+                {
+                    drawSegment(frame, { lean - 1.8f, -15.3f }, { lean + 1.8f, -15.1f },
+                        SolidColor{ Color{ 0xC06C6261 }.faded(backView) }, 0.8f);
+                }
 
-            fillOval(frame, { headX, -17.6f }, 2.05f, 2.4f, wool);
-            fillPolygon(frame, { { headX + headFacing, -18.8f }, { headX + 3.0f * profile, -17.2f },
-                { headX + headFacing, -16.8f } }, wool);
-            const SolidColor cap = { 0xFF39404B };
-            fillOval(frame, { headX, -19.8f }, 2.5f, 1.15f, cap);
-            fillOval(frame, { headX + profile, -19.2f }, 3.0f, 0.55f, cap);
-
-            if (opacity < 1)
-                tower.canvas.popOpacity();
+                fillOval(frame, { headX, -17.6f }, 2.05f, 2.4f, wool);
+                fillPolygon(frame, { { headX + headFacing, -18.8f }, { headX + 3.0f * profile, -17.2f },
+                    { headX + headFacing, -16.8f } }, wool);
+                const SolidColor cap = { 0xFF39404B };
+                fillOval(frame, { headX, -19.8f }, 2.5f, 1.15f, cap);
+                fillOval(frame, { headX + profile, -19.2f }, 3.0f, 0.55f, cap);
+            }
             tower.canvas.popClip();
             const float flash = smoothStep(3.65f, 3.71f, shot) * (1 - smoothStep(3.71f, 3.99f, shot));
             if (flash > 0)
@@ -443,8 +441,8 @@ namespace ClaFi::PathArt
             for (int i = 0; i < static_cast<int>(k_flock.size()); ++i)
             {
                 const FloatPoint offset = k_flock[static_cast<std::size_t>(i)] * k_flockScale;
-                const float pace = k_turn * ((2.5f + 0.6f * i) * flight + pseudoRandom(i, 240.0f));
-                const float rise = k_turn * ((5.2f - 0.55f * i) * flight + pseudoRandom(i, 236.0f));
+                const float pace = k_2Pi * ((2.5f + 0.6f * i) * flight + pseudoRandom(i, 240.0f));
+                const float rise = k_2Pi * ((5.2f - 0.55f * i) * flight + pseudoRandom(i, 236.0f));
                 const float x = flockX + offset.x + 8.5f * std::sin(pace);
                 const float y = std::lerp(moon.y, approachY, smoothStep(moon.x, lamp.x, x));
                 const FloatPoint center = { x, y + offset.y + glideY + 6.5f * std::sin(rise) };
@@ -452,7 +450,7 @@ namespace ClaFi::PathArt
                 const float size = k_flockScale * (1.02f - 0.085f * i);
                 const SceneFrame bird = coast.within(Matrix3x2::Translation(center)
                     * Matrix3x2::Rotation(bank) * Matrix3x2::Scale(size));
-                const float beat = std::sin(cycleTime * k_turn * (64 + 4 * i) + i * 1.9f);
+                const float beat = std::sin(cycleTime * k_2Pi * (64 + 4 * i) + i * 1.9f);
                 const float wingtip = -2.8f - 4.4f * beat;
                 PixelPath wings;
                 wings.moveTo(-12, wingtip + 0.8f);
@@ -488,7 +486,7 @@ namespace ClaFi::PathArt
             const float horizon = frame.height * k_horizonShare / frame.unit;
             for (int i = 0; i < 4; ++i)
             {
-                const float wind = k_turn * cycleTime + i * 1.7f;
+                const float wind = k_2Pi * cycleTime + i * 1.7f;
                 const float x = (i + 0.45f) * width * 0.25f + 36 * std::sin(wind);
                 const float surfaceY = horizon - 4 - 8 * std::cos(wind + i);
                 const float height = 6 + 2.4f * std::sin(wind);
@@ -540,7 +538,7 @@ namespace ClaFi::PathArt
                 std::lerp(-15.0f, 15.0f, leap), 21 - 36 * height) * Matrix3x2::Rotation(pitch));
             surface.canvas.pushClip(surface.toCanvas.mapRect({ -40, -40, 40, 0 }));
 
-            const float tail = 2.4f * std::sin(k_turn * (leap - 0.15f));
+            const float tail = 2.4f * std::sin(k_2Pi * (leap - 0.15f));
             PixelPath body;
             body.moveTo({ -13, tail });
             body.quadTo({ -9, 0 }, { -6, -3 });
@@ -687,7 +685,7 @@ namespace ClaFi::PathArt
                 covered += spacing;
                 const FloatPoint shore = from + tangent * distance;
                 const FloatPoint washNormal = seaward * waterFleckScale(coast, shore.y);
-                const float swell = 0.5f + 0.5f * std::sin(k_turn * cycleTime * 4
+                const float swell = 0.5f + 0.5f * std::sin(k_2Pi * cycleTime * 4
                     - distance * 0.075f + from.x * 0.02f);
                 const float reach = spacing * (0.26f + 0.28f * swell);
                 const FloatPoint start = shore - tangent * reach + washNormal * 0.3f;
@@ -950,7 +948,7 @@ namespace ClaFi::PathArt
         fillDisc(coast, { moon.x - 13, moon.y - 3 }, 3, SolidColor{ 0x20A28A71 });
         fillDisc(coast, { moon.x + 7, moon.y - 10 }, 4, SolidColor{ 0x23A28A71 });
         const FloatPoint foot = { width * k_towerFootShare.x, height * k_towerFootShare.y };
-        const float bearing = k_turn * time.cycleTime + 2.65f;
+        const float bearing = k_2Pi * time.cycleTime + 2.65f;
         const float depth = std::sin(bearing);
         const FloatPoint direction = { width * 1.06f * std::cos(bearing), 62.0f * depth };
         const float glowRadius = 17.0f + 13.0f * std::max(depth, 0.0f);

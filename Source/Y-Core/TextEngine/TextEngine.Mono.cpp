@@ -323,14 +323,13 @@ namespace ClaFi
         auto fillRange = [&](const TextRange& range, Color color){
             if (range.length == 0 || range.start == k_maxSize)
                 return;
-            const std::size_t start = std::max(range.start, shownStart.index);
-            const std::size_t end = std::min(range.end(), shownEnd.index);
-            if (start >= end)
+            const TextRange visible = range.overlap({ shownStart.index, shownEnd.index - shownStart.index });
+            if (!visible.length)
                 return;
             canvas.fillRectangle({
-                origin.x + static_cast<float>(columnAt(text, shownStart, start)) * m_cellWidth,
+                origin.x + static_cast<float>(columnAt(text, shownStart, visible.start)) * m_cellWidth,
                 origin.y,
-                origin.x + static_cast<float>(columnAt(text, shownStart, end)) * m_cellWidth,
+                origin.x + static_cast<float>(columnAt(text, shownStart, visible.end())) * m_cellWidth,
                 origin.y + m_lineHeight,
             }, color);
         };

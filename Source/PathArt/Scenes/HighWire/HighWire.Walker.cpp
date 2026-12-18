@@ -146,7 +146,7 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint base = leftEdgeBase(u, v);
             const float wave = waveAmplitude *
                 std::sin(std::numbers::pi_v<float> * v) *
-                std::sin(2.0f * std::numbers::pi_v<float> * v - 1.75f * angle + .6f);
+                std::sin(k_2Pi * v - 1.75f * angle + .6f);
             return base + FloatPoint{ .2f * wave, -wave };
         };
         const auto rightEdge = [&](float v) {

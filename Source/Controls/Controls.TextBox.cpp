@@ -64,7 +64,6 @@ namespace ClaFi::Controls
     {
         m_placeHolderText = std::move(value);
         invalidateFormAlign();
-        invalidate();
     }
 
     std::size_t TextBox::undoDepth() const
@@ -165,7 +164,7 @@ namespace ClaFi::Controls
     void TextBox::showFound(std::size_t, const TextRange range)
     {
         setEditMode(EditMode::Yes);
-        makeCurrentItem();
+        makeCurrentItem(ScrollIntoView::No);
         setSelection(range.start, range.end());
         scrollIntoView();
     }

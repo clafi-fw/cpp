@@ -326,7 +326,7 @@ namespace SeeDocs_App::Ui
 
     const SidebarEditor::Row* SidebarEditor::rowOf(const Control* control)
     {
-        return control ? control->tag().get<const Row*>() : nullptr;
+        return control ? control->tag<const Row*>() : nullptr;
     }
 
     const SidebarEditor::Row* SidebarEditor::selectedRow() const
@@ -489,10 +489,8 @@ namespace SeeDocs_App::Ui
         const SidebarItem* item = selectedItem();
         m_kinds.setVisible(item != nullptr);
         m_subgroupOption->setVisible(item && item->kind == SidebarKind::AllTheApis);
-        for (const ControlPtr& answer : m_kindSet.controls())
-            answer->invalidateState();
-        for (const ControlPtr& answer : m_subgroupOption->controls())
-            answer->invalidateState();
+        m_kindSet.invalidateChildrenStates();
+        m_subgroupOption->invalidateChildrenStates();
         StdActions::del.invalidateState();
     }
 }

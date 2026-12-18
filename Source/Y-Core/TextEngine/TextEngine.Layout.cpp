@@ -31,7 +31,7 @@ namespace ClaFi
     static void advanceSpanCursor(const std::vector<TSpan>& globalSpans, std::size_t& cursor, std::size_t pStart)
     {
         while (cursor != globalSpans.size()
-            && globalSpans[cursor].range.start + globalSpans[cursor].range.length <= pStart)
+            && globalSpans[cursor].range.end() <= pStart)
         {
             ++cursor;
         }
@@ -53,7 +53,7 @@ namespace ClaFi
     {
         const auto reached = std::partition_point(globalSpans.begin(), globalSpans.end(),
             [pStart](const TSpan& span){
-                return span.range.start + span.range.length <= pStart;
+                return span.range.end() <= pStart;
             });
         return static_cast<std::size_t>(reached - globalSpans.begin());
     }
@@ -93,6 +93,19 @@ namespace ClaFi
         return spans[cursor].range.end() >= pEnd ? SpanReach::Whole : SpanReach::Part;
     }
 
+    static TextRange getLocalRange(const TextRange& globalRange, std::size_t pStart, std::size_t pEnd)
+    {
+        if (globalRange.start == k_maxSize || !globalRange.length)
+            return {};
+        if (pStart == pEnd && globalRange.start < pStart && globalRange.end() > pStart)
+            return { 0, 0 };
+
+        TextRange local = globalRange.overlap({ pStart, pEnd - pStart });
+        if (local.length)
+            local.start -= pStart;
+        return local;
+    }
+
     // Fills the caller's buffer rather than answering with one, so a paragraph after the first
     // reuses what the paragraph before it grew.
     template <typename TSpan>
@@ -103,21 +116,17 @@ namespace ClaFi
         for (std::size_t i = cursor; i != globalSpans.size(); ++i)
         {
             const TSpan& span = globalSpans[i];
-            std::size_t sStart = span.range.start;
-            // Ordered, so the first span that starts past this paragraph ends the answer.
-            if (sStart >= pEnd)
+            if (span.range.start >= pEnd)
                 break;
+            if (span.range.end() <= pStart)
+                continue;
 
-            std::size_t sEnd = sStart + span.range.length;
-            if (sEnd > pStart)
-            {
-                std::size_t intersectStart = std::max(pStart, sStart);
-                std::size_t intersectEnd = std::min(pEnd, sEnd);
-                TSpan localSpan = span;
-                localSpan.range.start = intersectStart - pStart;
-                localSpan.range.length = intersectEnd - intersectStart;
-                localSpans.push_back(localSpan);
-            }
+            TSpan localSpan = span;
+            if (span.range.length)
+                localSpan.range = getLocalRange(span.range, pStart, pEnd);
+            else
+                localSpan.range.start -= pStart;
+            localSpans.push_back(localSpan);
         }
     }
 
@@ -143,33 +152,29 @@ namespace ClaFi
             return theme.selectionInkHsl(hsl).toColor();
         };
 
-        const std::size_t selectionStart = selection.start;
-        const std::size_t selectionEnd = selectionStart + selection.length;
+        const std::size_t selectionEnd = selection.end();
         const ColorDef defaultInk{ rgbOf(ColorDef{InkWell::textInk() }) };
 
         result.clear();
         result.reserve(spans.size() + 2);
-        std::size_t filledTo = selectionStart;
+        std::size_t filledTo = selection.start;
 
         for (const ColorSpan& span : spans)
         {
-            const std::size_t spanStart = span.range.start;
-            const std::size_t spanEnd = spanStart + span.range.length;
-            const std::size_t selectedStart = std::max(spanStart, selectionStart);
-            const std::size_t selectedEnd = std::min(spanEnd, selectionEnd);
-            if (selectedStart >= selectedEnd)
+            const TextRange selected = span.range.overlap(selection);
+            if (!selected.length)
             {
                 result.push_back(span);
                 continue;
             }
-            if (filledTo < selectedStart)
-                result.push_back({ { filledTo, selectedStart - filledTo }, defaultInk });
-            if (spanStart < selectedStart)
-                result.push_back({ { spanStart, selectedStart - spanStart }, span.value });
-            result.push_back({ { selectedStart, selectedEnd - selectedStart }, ColorDef{ rgbOf(span.value) } });
-            filledTo = selectedEnd;
-            if (selectedEnd < spanEnd)
-                result.push_back({ { selectedEnd, spanEnd - selectedEnd }, span.value });
+            if (filledTo < selected.start)
+                result.push_back({ { filledTo, selected.start - filledTo }, defaultInk });
+            if (span.range.start < selected.start)
+                result.push_back({ { span.range.start, selected.start - span.range.start }, span.value });
+            result.push_back({ selected, ColorDef{ rgbOf(span.value) } });
+            filledTo = selected.end();
+            if (filledTo < span.range.end())
+                result.push_back({ { filledTo, span.range.end() - filledTo }, span.value });
         }
 
         if (filledTo < selectionEnd)
@@ -205,30 +210,15 @@ namespace ClaFi
                 }
 
                 const ColorSpan& over = overlay[next];
-                if (over.range.start > at)
-                    result.push_back({ { at, over.range.start - at }, span.value });
-
-                const std::size_t overStart = std::max(at, over.range.start);
-                const std::size_t overEnd = std::min(end, over.range.end());
-                result.push_back({ { overStart, overEnd - overStart }, over.value });
-                at = overEnd;
+                const TextRange covered = over.range.length
+                    ? over.range.overlap({ at, end - at })
+                    : over.range;
+                if (covered.start > at)
+                    result.push_back({ { at, covered.start - at }, span.value });
+                result.push_back({ covered, over.value });
+                at = covered.end();
             }
         }
-    }
-
-    static TextRange getLocalRange(const TextRange& globalRange, std::size_t pStart, std::size_t pEnd)
-    {
-        if (globalRange.start == static_cast<std::size_t>(-1) || globalRange.length == 0)
-            return { static_cast<std::size_t>(-1), 0 };
-
-        std::size_t gEnd = globalRange.start + globalRange.length;
-        if (globalRange.start < pEnd && gEnd > pStart)
-        {
-            std::size_t intersectStart = std::max(pStart, globalRange.start);
-            std::size_t intersectEnd = std::min(pEnd, gEnd);
-            return { intersectStart - pStart, intersectEnd - intersectStart };
-        }
-        return { static_cast<std::size_t>(-1), 0 };
     }
 
     // What a selected newline shows. A newline carries no width of its own, so a row the
@@ -360,7 +350,7 @@ namespace ClaFi
     static bool isNewlineSelected(const TextRange& selection, std::size_t newlinePosition)
     {
         return selection.start <= newlinePosition
-            && selection.start + selection.length > newlinePosition;
+            && selection.end() > newlinePosition;
     }
 
     // Whether this paragraph shows the band standing for the newline the selection runs through
@@ -571,7 +561,7 @@ namespace ClaFi
         // that takes it reaches into the paragraph after. So the first paragraph is the first
         // whose end is not before the edit, and the last is the first whose end is not before
         // the edit's - the ends are in order, so each is a binary search.
-        const std::size_t editEnd = edit.replacedRange.start + edit.replacedRange.length;
+        const std::size_t editEnd = edit.replacedRange.end();
         auto endsBefore = [](const ParagraphLayoutState& paragraph, std::size_t position){
             return paragraph.textStart + paragraph.textLength < position;
         };
@@ -1249,7 +1239,7 @@ namespace ClaFi
                         std::max(leading.left, trailing.left), leading.bottom };
                     rect.offset(paragraph.bounds.topLeft());
                     rect.bottom = std::min(rect.bottom, paragraph.bounds.bottom);
-                    if (rect.left >= rect.right || rect.top >= rect.bottom)
+                    if (rect.empty())
                         continue;
 
                     if (!result.empty())
@@ -1923,21 +1913,20 @@ namespace ClaFi
             while (inkEnd > line.textStart && std::iswspace(text[inkEnd - 1]))
                 --inkEnd;
 
-            const std::size_t segmentStart = std::max(local.start, line.textStart);
-            const std::size_t segmentEnd = std::min(local.end(), inkEnd);
-            if (segmentEnd <= segmentStart)
+            const TextRange segment = local.overlap({ line.textStart, inkEnd - line.textStart });
+            if (!segment.length)
                 continue;
 
-            const FloatRect leading = charRect(paragraph, segmentStart, false);
-            const FloatRect trailing = charRect(paragraph, segmentEnd - 1, true);
+            const FloatRect leading = charRect(paragraph, segment.start, false);
+            const FloatRect trailing = charRect(paragraph, segment.last(), true);
             const float baseline = leading.top + line.baseline;
             const float top = std::round(origin.y + baseline
                 + (line.height - line.baseline) * k_underlineDescentShare);
 
-            while (colorCursor != colors.size() && colors[colorCursor].range.end() <= segmentStart)
+            while (colorCursor != colors.size() && colors[colorCursor].range.end() <= segment.start)
                 ++colorCursor;
             Color color = fallback;
-            if (colorCursor != colors.size() && colors[colorCursor].range.start <= segmentStart)
+            if (colorCursor != colors.size() && colors[colorCursor].range.start <= segment.start)
             {
                 color = controlContext.colorOf(colors[colorCursor].value);
             }
@@ -1948,8 +1937,7 @@ namespace ClaFi
             // is not drawn.
             const float bandTop = top - origin.y;
             ink.clear();
-            appendInkAcross(paragraph, { segmentStart, segmentEnd - segmentStart }, bandTop,
-                bandTop + thickness, ink);
+            appendInkAcross(paragraph, segment, bandTop, bandTop + thickness, ink);
             std::ranges::sort(ink, {}, &Graphics::InkExtent::left);
 
             const auto fillPiece = [&](float pieceLeft, float pieceRight){

@@ -36,15 +36,14 @@ namespace ClaFi::PathArt
                 const int to = (from + 1) % fireflies.count;
                 const float height = std::lerp(pseudoRandom(from, fireflies.seed + 5.0f),
                     pseudoRandom(to, fireflies.seed + 5.0f), smoothStep(0, 1, fractionalPart(place)));
-                pos = { area.left + along * area.width(), area.top + height * area.height() };
+                pos = area.relativePt(along, height);
                 phase = along * k_2Pi + fireflies.seed;
                 sway = phase;
             }
             else
             {
-                pos = { area.left + pseudoRandom(i, fireflies.seed) * area.width()
-                        + std::sin(t * k_2Pi + phase) * 50.0f * unit,
-                    area.top + pseudoRandom(i, fireflies.seed + 5.0f) * area.height() };
+                pos = area.relativePt(pseudoRandom(i, fireflies.seed), pseudoRandom(i, fireflies.seed + 5.0f));
+                pos.x += std::sin(t * k_2Pi + phase) * 50.0f * unit;
             }
             if (fireflies.blink && (std::sin(t * k_2Pi * 2.0f + phase) + 1.0f) * 0.5f <= 0.4f)
                 continue;

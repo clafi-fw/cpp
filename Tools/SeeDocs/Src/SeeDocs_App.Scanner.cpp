@@ -26,14 +26,17 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_implementationExtension = L".cpp";
         // What a read of any C++ takes for a module interface and for a header, in lower case.
         constexpr auto k_moduleExtensions = std::to_array<std::wstring_view>({
-            L".cppm", L".ixx", L".mpp", L".cxxm", L".ccm", L".c++m"
+            L".c++m", L".ccm", L".cppm", L".cxxm", L".ixx", L".mpp"
         });
+        static_assert(std::ranges::is_sorted(k_moduleExtensions));
         constexpr auto k_headerExtensions = std::to_array<std::wstring_view>({
-            L".h", L".hh", L".hpp", L".hxx", L".h++", L".inl", L".ipp", L".tpp", L".tcc"
+            L".h", L".h++", L".hh", L".hpp", L".hxx", L".inl", L".ipp", L".tcc", L".tpp"
         });
+        static_assert(std::ranges::is_sorted(k_headerExtensions));
         constexpr auto k_pascalExtensions = std::to_array<std::wstring_view>({
             L".pas", L".pp"
         });
+        static_assert(std::ranges::is_sorted(k_pascalExtensions));
         constexpr std::wstring_view k_pascalInclude = L".inc";   // read for its symbols only
         constexpr wchar_t k_hiddenPrefix = L'.';   // a folder so named is not read
         constexpr std::wstring_view k_scope = L"::";
@@ -670,7 +673,7 @@ namespace SeeDocs_App
             for (const Syntax::Token& token : lexed)
             {
                 const std::size_t start = token.range.start;
-                const std::size_t end = token.range.start + token.range.length;
+                const std::size_t end = token.range.end();
                 takeGap(index, cursor, start);
                 cursor = end;
                 switch (token.kind)
@@ -809,7 +812,7 @@ namespace SeeDocs_App
             for (const Syntax::Token& token : lexed)
             {
                 const std::size_t start = token.range.start;
-                const std::size_t end = token.range.start + token.range.length;
+                const std::size_t end = token.range.end();
                 switch (token.kind)
                 {
                     case Syntax::TokenKind::Comment:
@@ -996,8 +999,9 @@ namespace SeeDocs_App
 
         // A value handed to a base that is of no property type.
         constexpr auto k_valueWords = std::to_array<std::wstring_view>({
-            L"this", L"nullptr", L"true", L"false"
+            L"false", L"nullptr", L"this", L"true"
         });
+        static_assert(std::ranges::is_sorted(k_valueWords));
 
         // The name a property takes from its type: the type's own spelling stripped of
         // qualifiers and what wraps it, so a BrowserTab* is the property BrowserTab.
@@ -1067,14 +1071,16 @@ namespace SeeDocs_App
 
         // The binds a constructor writes, by the name each starts with.
         constexpr auto k_bindMacros = std::to_array<std::wstring_view>({
-            L"INIT_PROPERTY", L"BIND_MEMBER", L"BIND_CALL", L"BIND_CALL_VALUE", L"BIND_ACTION"
+            L"BIND_ACTION", L"BIND_CALL", L"BIND_CALL_VALUE", L"BIND_MEMBER", L"INIT_PROPERTY"
         });
+        static_assert(std::ranges::is_sorted(k_bindMacros));
 
         constexpr auto k_specifiers = std::to_array<std::wstring_view>({
-            Words::StaticWord, Words::VirtualWord, Words::InlineWord, Words::ConstexprWord,
-            Words::ConstevalWord, Words::ConstinitWord, Words::ExplicitWord, Words::FriendWord,
-            Words::ExternWord, Words::MutableWord, Words::ThreadLocal
+            Words::ConstevalWord, Words::ConstexprWord, Words::ConstinitWord, Words::ExplicitWord,
+            Words::ExternWord, Words::FriendWord, Words::InlineWord, Words::MutableWord,
+            Words::StaticWord, Words::ThreadLocal, Words::VirtualWord
         });
+        static_assert(std::ranges::is_sorted(k_specifiers));
 
         constexpr auto k_baseWords = std::to_array<std::wstring_view>({
             Words::PublicWord, Words::ProtectedWord, Words::PrivateWord, Words::VirtualWord
@@ -1088,12 +1094,6 @@ namespace SeeDocs_App
                     return macro.form;
             }
             return std::nullopt;
-        }
-
-        [[nodiscard]] bool isListed(const std::span<const std::wstring_view> words,
-            const std::wstring_view word)
-        {
-            return std::ranges::find(words, word) != words.end();
         }
 
         // A doc comment's words, whichever way it is written - ///, //!, /** */, /*! */, the *
@@ -2414,7 +2414,7 @@ namespace SeeDocs_App
             {
                 const Token& token = tokens[typeStart];
                 const bool specifier = token.type == TokenType::Name
-                    && isListed(k_specifiers, text(token));
+                    && Syntax::isListed(k_specifiers, text(token));
                 if (token.type == TokenType::Attribute || specifier)
                 {
                     if (isName(&token, Words::StaticWord))
@@ -2557,7 +2557,7 @@ namespace SeeDocs_App
             {
                 const Token& token = tokens[typeStart];
                 const bool specifier = token.type == TokenType::Name
-                    && isListed(k_specifiers, text(token));
+                    && Syntax::isListed(k_specifiers, text(token));
                 if (token.type == TokenType::Attribute || specifier)
                 {
                     if (isName(&token, Words::StaticWord))
@@ -2681,7 +2681,7 @@ namespace SeeDocs_App
                         previous = &tokens[m_at - 1];
                         continue;
                     }
-                    if (isListed(k_bindMacros, word) && isPunctuator(peek(1), L"("))
+                    if (Syntax::isListed(k_bindMacros, word) && isPunctuator(peek(1), L"("))
                     {
                         const Place place = placeOf(*token);
                         advance();
@@ -2816,7 +2816,7 @@ namespace SeeDocs_App
             const bool callers = std::ranges::any_of(parameters, [&](const std::wstring& name) {
                 return name == word;
             });
-            if (callers || isListed(k_valueWords, word))
+            if (callers || Syntax::isListed(k_valueWords, word))
                 return std::nullopt;
 
             std::size_t nameEnd = first;
@@ -3163,15 +3163,6 @@ namespace SeeDocs_App
 
         using TreeFiles = std::vector<TreeFile>;
 
-        [[nodiscard]] bool listedExtension(const std::span<const std::wstring_view> extensions,
-            const std::filesystem::path& file)
-        {
-            std::wstring extension = file.extension().wstring();
-            for (wchar_t& current : extension)
-                current = static_cast<wchar_t>(std::towlower(current));
-            return isListed(extensions, extension);
-        }
-
         // The files a read takes, as one folder of sources gives them, sorted into lists by role.
         class FileGathering
         {
@@ -3245,29 +3236,29 @@ namespace SeeDocs_App
             const std::filesystem::path& path = entry.path();
             TreeFiles* list = nullptr;
             FileRole role = FileRole::Module;
+            const std::wstring extension = path.extension().wstring();
             if (m_mode == ScanMode::ClaFiModules)
             {
-                const std::wstring extension = path.extension().wstring();
                 if (extension == k_interfaceExtension)
                     list = &m_first;
                 else if (extension == k_implementationExtension)
                     list = &m_second;
             }
-            else if (listedExtension(k_moduleExtensions, path))
+            else if (Syntax::isListedNoCase(k_moduleExtensions, extension))
             {
                 list = &m_first;
             }
-            else if (listedExtension(k_headerExtensions, path))
+            else if (Syntax::isListedNoCase(k_headerExtensions, extension))
             {
                 list = &m_second;
                 role = FileRole::Header;
             }
-            else if (listedExtension(k_pascalExtensions, path))
+            else if (Syntax::isListedNoCase(k_pascalExtensions, extension))
             {
                 list = &m_units;
                 role = FileRole::PascalUnit;
             }
-            else if (listedExtension({ &k_pascalInclude, 1 }, path))
+            else if (equalFolded(k_pascalInclude, extension))
             {
                 list = &m_includes;
                 role = FileRole::PascalInclude;

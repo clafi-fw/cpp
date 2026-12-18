@@ -255,7 +255,7 @@ namespace ClaFi::Controls
         }
         const FloatRect row = target->boundsInForm();
         DropZone zone = DropZone::Inside;
-        if (point.y < row.top + row.height() * 0.30f)
+        if (point.y < row.relativeY(0.30f))
         {
             zone = DropZone::Before;
         }

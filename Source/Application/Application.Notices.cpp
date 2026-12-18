@@ -365,7 +365,6 @@ namespace ClaFi
             }
             collectGoneCards();
             invalidateFormAlign();
-            invalidate();
         }
 
         void NoticesLayer::deleteGoneCards()

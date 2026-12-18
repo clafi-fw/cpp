@@ -92,7 +92,7 @@ namespace ClaFi::Syntax
                 return true;
 
             const wchar_t after = text[word.size()];
-            if (std::iswalnum(after) == 0 && after != L'_')
+            if (!isNameChar(after, Languages::Text))
                 return true;
         }
         return false;
@@ -161,19 +161,10 @@ namespace ClaFi::Syntax
         // What a line of source closes with: a terminator, a brace either way, a bracket.
         constexpr std::wstring_view k_cppLineClosers = L";{})";
 
-        // A letter, a digit or an underscore, which is what a C++ name is made of.
-        [[nodiscard]] bool isCppNameChar(const wchar_t value)
-        {
-            return std::iswalnum(value) != 0 || value == L'_';
-        }
-
         // The name a line opens with, whole, or nothing where it opens with anything else.
         [[nodiscard]] std::wstring_view leadingWord(const std::wstring_view line)
         {
-            std::size_t end = 0;
-            while (end != line.size() && isCppNameChar(line[end]))
-                ++end;
-            return line.substr(0, end);
+            return line.substr(0, endOfName(line, 0, Languages::Cpp));
         }
 
         // The line without a comment ending it, its blanks trimmed.
@@ -251,9 +242,9 @@ namespace ClaFi::Syntax
             {
                 const wchar_t before = at == 0 ? L' ' : text[at - 1];
                 const wchar_t after = text[at + token.size()];
-                const bool fromValue = isCppNameChar(before)
+                const bool fromValue = isNameChar(before, Languages::Cpp)
                     || closers.find(before) != std::wstring_view::npos;
-                if (fromValue && isCppNameChar(after) && !isDigit(after))
+                if (fromValue && isNameChar(after, Languages::Cpp) && !isDigit(after))
                     return true;
 
                 at = text.find(token, at + token.size());

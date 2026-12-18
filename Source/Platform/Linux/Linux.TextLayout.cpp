@@ -357,15 +357,16 @@ namespace ClaFi::Platform::Linux
         auto fillRange = [&](const TextRange& range, Color color){
             if (range.length == 0 || range.start == k_maxSize)
                 return;
-            const std::size_t rangeEnd = std::min(range.end(), m_textLength);
+            const TextRange visible = range.overlap({ 0, m_textLength });
+            if (!visible.length)
+                return;
             for (const Line& line : m_lines)
             {
-                const std::size_t first = std::max(range.start, line.textStart);
-                const std::size_t last = std::min(rangeEnd, line.textStart + line.textLength);
-                if (first >= last)
+                const TextRange segment = visible.overlap({ line.textStart, line.textLength });
+                if (!segment.length)
                     continue;
-                const float left = charEdge(first, false);
-                const float right = charEdge(last - 1, true);
+                const float left = charEdge(segment.start, false);
+                const float right = charEdge(segment.last(), true);
                 canvas.fillRectangle({
                     bounds.left + left,
                     bounds.top + line.top,

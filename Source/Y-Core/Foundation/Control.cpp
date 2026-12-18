@@ -1037,8 +1037,7 @@ namespace ClaFi
         // A popup standing on this control, or on anything inside it, goes down with it.
         if (!value)
             form().controlHidden(*this);
-        invalidateFound();
-        form().invalidateAlign();
+        invalidateFormAlign();
     }
 
     void Control::scrollIntoView()

@@ -145,10 +145,7 @@ namespace ClaFi::Graphics::Cpu
                 return;
             }
 
-            int startX = static_cast<int>(std::floor(boundary.left));
-            int endX = static_cast<int>(std::ceil(boundary.right));
-            int startY = static_cast<int>(std::floor(boundary.top));
-            int endY = static_cast<int>(std::ceil(boundary.bottom));
+            const auto [startX, startY, endX, endY] = boundary.roundedOut();
             int rowWidth = endX - startX;
             if (rowWidth <= 0 || endY <= startY)
             {
@@ -232,7 +229,7 @@ namespace ClaFi::Graphics::Cpu
                 std::min(pixels.right, static_cast<int>(std::floor(rect.right))),
                 std::min(pixels.bottom, static_cast<int>(std::floor(rect.bottom)))
             };
-            if (whole.left >= whole.right || whole.top >= whole.bottom)
+            if (whole.empty())
             {
                 fillCovered(pixels, rect, brush, brushTransform);
                 return;

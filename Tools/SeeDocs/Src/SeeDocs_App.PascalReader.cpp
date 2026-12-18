@@ -578,7 +578,7 @@ namespace SeeDocs_App
             for (const Syntax::Token& token : lexed)
             {
                 const std::size_t start = token.range.start;
-                const std::size_t end = token.range.start + token.range.length;
+                const std::size_t end = token.range.end();
                 if (token.kind == Syntax::TokenKind::Directive)
                 {
                     if (m_conditionals.reading())
