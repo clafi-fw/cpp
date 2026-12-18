@@ -438,11 +438,7 @@ namespace ClaFi::PathArt
             PixelPath mortar;
             for (const FloatRect& box : { stack, cap })
             {
-                mortar.moveTo(box.left + edge, box.top + edge);
-                mortar.lineTo(box.right - edge, box.top + edge);
-                mortar.lineTo(box.right - edge, box.bottom - edge);
-                mortar.lineTo(box.left + edge, box.bottom - edge);
-                mortar.close();
+                mortar.addRect(box.inflated(-edge));
             }
             strokeShape(house, mortar, SolidColor{ colors.stoneCrack.faded(0.6f) }, k_jointWidth);
 

@@ -39,7 +39,7 @@ namespace ClaFi::Tools::WhatsClip
         m_question.addAnswer(L"Read as text", [this](ClickEvent&) {
             readHeldBack();
         });
-        m_question.setVisible(false);
+        m_question.hide();
     }
 
     // **The anchor is the end the caret is not on**, and a bare caret stands at both.

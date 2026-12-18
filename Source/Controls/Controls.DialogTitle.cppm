@@ -229,8 +229,8 @@ namespace ClaFi::Controls
         {
             return;
         }
-        m_minimizeButton.setVisible(false);
-        m_maximizeButton.setVisible(false);
+        m_minimizeButton.hide();
+        m_maximizeButton.hide();
     }
 
     void DialogTitle::adjustPaint(AdjustPaintEvent& event)

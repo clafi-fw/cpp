@@ -709,7 +709,7 @@ namespace ClaFi::Controls
         };
 
         const FloatRect viewport = bodyRect();
-        const FloatRect revealBounds{ viewport, -form().scaler().scaled8 };
+        const FloatRect revealBounds{ viewport, -scaler().scaled8 };
 
         // The client rect is fixed to the box, and the content is what travels: the item is
         // carried by what is left of the glide, so this is where it comes to rest.

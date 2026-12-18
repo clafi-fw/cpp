@@ -64,7 +64,7 @@ namespace ClaFi::Controls
     export class DropList;
 
     // One line of the list, reached by the pointer and never focused.
-    class DropListRow : public Button
+    class DropListRow : public ToolButton
     {
     public:
         DropListRow(const CreateParams&, DropList&, std::size_t line);

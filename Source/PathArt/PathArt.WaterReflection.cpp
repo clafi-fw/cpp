@@ -69,11 +69,12 @@ namespace ClaFi::PathArt
             const float sliceTop = std::max(row, top);
             const float sliceBottom = std::min(row + 1.0f, bottom);
             const float shift = rippleShiftAt(ripples, frame, row + 0.5f);
-            sparkle.moveTo(center.x - halfWidth + shift, sliceTop);
-            sparkle.lineTo(center.x + halfWidth + shift, sliceTop);
-            sparkle.lineTo(center.x + halfWidth + shift, sliceBottom);
-            sparkle.lineTo(center.x - halfWidth + shift, sliceBottom);
-            sparkle.close();
+            sparkle.addRect({
+                center.x - halfWidth + shift,
+                sliceTop,
+                center.x + halfWidth + shift,
+                sliceBottom
+            });
         }
         fillShape(frame, sparkle, SolidColor{ color });
     }

@@ -13,6 +13,7 @@ import ClaFi.Controls.Divider;
 import ClaFi.Controls.LabeledDivider;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
+import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Stack;
 
 import ClaFi.Icons.XMark;
@@ -183,7 +184,7 @@ namespace Themes_App
     /// One operation in the popup. Picking settles the rule and leaves the popup up: every choice
     /// here is one the eye wants to compare against its neighbors, and a popup shutting on the
     /// first pick would have to be reopened to see the second. The close button is the way out.
-    class HueRuleItem : public Button
+    class HueRuleItem : public RadioButton
     {
     public:
         template <typename... Args>
@@ -191,7 +192,6 @@ namespace Themes_App
     protected:
         void adjustText(AdjustTextEvent&) const override;
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
-        void getControlState(GetStateEvent&) const override;
         void click(ClickEvent&) override;
         DrawTextResult drawText(PaintEvent&, const FloatRect& textBounds, const Text&) override;
     private:
@@ -358,12 +358,8 @@ namespace Themes_App
     HueRuleItem::HueRuleItem(const CreateParams& params, HueRulePopup& popup, ColorRuleHueOp operation,
         HueItemView view, Args&&... args)
         :
-        Button{ params,
-            // Not a tool, so not a ToolButton - but it wears the same look, and the element and
-            // the metrics are the whole of that look.
+        RadioButton{ params,
             Elements::ToolButton,
-            IndicatorVisibility::Always,
-            IndicatorStyle::Radio,
             ShowSelectionOnSurface::Yes,
             Tag{ operation },
             std::forward<Args>(args)...
@@ -372,6 +368,9 @@ namespace Themes_App
         m_operation{ operation },
         m_view{ view }
     {
+        bindChoiceState([this] {
+            return m_popup.m_owner.operation() == m_operation;
+        }, {}, ChoiceState::Stop);
     }
 
     void HueRuleItem::adjustText(AdjustTextEvent& event) const
@@ -382,18 +381,7 @@ namespace Themes_App
     void HueRuleItem::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
         event.text << k_hueOpNames[static_cast<std::size_t>(m_operation)];
-        Button::nestedAdjustTooltip(event);
-    }
-
-    void HueRuleItem::getControlState(GetStateEvent& event) const
-    {
-        if (&event.control != this)
-            return;
-        event.state.selected = m_popup.m_owner.operation() == m_operation;
-        // The mark says which operation the rule names. The walk runs leaf to root and the
-        // last writer wins, so it is stopped here before the enclosing focus scope writes
-        // its own current item over it - what is focused is not what is chosen.
-        event.stopPropagation();
+        RadioButton::nestedAdjustTooltip(event);
     }
 
     void HueRuleItem::click(ClickEvent&)
@@ -408,7 +396,7 @@ namespace Themes_App
         // what make it read as one of the four choices rather than as decoration beside a slider.
         if (m_view == HueItemView::Tile and owner.hasHue(m_operation))
             paintHueBlob(event, blobBounds(textBounds, event.scaleF(k_blobSize)), owner.blobColor(m_operation));
-        return Button::drawText(event, textBounds, text);
+        return RadioButton::drawText(event, textBounds, text);
     }
 
     // HueSlider

@@ -86,8 +86,8 @@ namespace Themes_App
 
     void CodePage::hideContentOptions()
     {
-        m_contentLabel.setVisible(false);
-        m_contentGroup.setVisible(false);
+        m_contentLabel.hide();
+        m_contentGroup.hide();
     }
 
     void ThemePage::restoreViewState()

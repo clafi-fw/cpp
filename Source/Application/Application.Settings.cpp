@@ -767,7 +767,7 @@ namespace ClaFi
         // IPlatformWindow::canSetAlwaysOnTop - since a check that could be turned on and would not
         // hold says something untrue about the window.
         if (!form().rootForm().canSetAlwaysOnTop())
-            m_alwaysOnTop.setVisible(false);
+            m_alwaysOnTop.hide();
 
         // Written, not acted on here: the node carries it to the context, which tells the focused
         // control - see AppContext::stateAlwaysShowFocus.

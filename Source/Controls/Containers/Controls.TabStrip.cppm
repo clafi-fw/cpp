@@ -229,7 +229,7 @@ namespace ClaFi::Controls
     {
         return {
             scaledWidth(),
-            selected() ? form().scaler().scale(48.8f) : 0
+            selected() ? scaler().scale(48.8f) : 0
         };
     }
 
@@ -818,7 +818,7 @@ namespace ClaFi::Controls
     void TabStripBase::scrollChildIntoView(Control& control, FloatRect controlRect)
     {
         if (m_overlayHost && orientation() == Orientation::Vertical)
-            controlRect.inflate(0.0f, scrollContentInset().y);
+            controlRect.inflateY(scrollContentInset().y);
         TabStripBaseClass::scrollChildIntoView(control, controlRect);
     }
 

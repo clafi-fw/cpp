@@ -603,7 +603,7 @@ namespace ClaFi
 
     FloatPoint TooltipLabel::badgePosition() const
     {
-        return { m_hotspot.x, m_snapshot.height() + form().scaler().scale(3.0f) };
+        return { m_hotspot.x, m_snapshot.height() + scaler().scale(3.0f) };
     }
 
     FloatPoint TooltipLabel::snapshotInset() const

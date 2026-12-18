@@ -190,7 +190,7 @@ namespace ClaFi::Controls
             createTopBar<Label>(Elements::SectionHeader, Radius{ 0.0f },
                 k_dialogBarPadding, Text{ title });
         }
-        m_originalSample.setVisible(false);
+        m_originalSample.hide();
         m_linker.onChange([this](SliderChangeEvent&) {
             colorChanged();
         });
@@ -354,7 +354,7 @@ namespace ClaFi::Controls
         m_opacity.slider.setPosition(color.alpha, false);
         m_opacity.slider.invalidate();
         m_originalSample.text() = sampleCaption(color);
-        m_originalSample.setVisible(false);
+        m_originalSample.hide();
         m_preview.invalidate();
         writeValues();
     }

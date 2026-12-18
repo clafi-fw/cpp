@@ -44,11 +44,7 @@ namespace ClaFi::PathArt
         const Matrix3x2 baseTx = Matrix3x2::Translation(hub) * Matrix3x2::Scale(s);
 
         PixelPath path;
-        path.moveTo(-10.0f, -10.0f);
-        path.lineTo(10.0f, -10.0f);
-        path.lineTo(10.0f, 10.0f);
-        path.lineTo(-10.0f, 10.0f);
-        path.close();
+        path.addRect({ -10.0f, -10.0f, 10.0f, 10.0f });
         fillShape(frame, path, SolidColor{ colors.wingWood }, baseTx);
 
         const SolidColor wood{ colors.wingWood };

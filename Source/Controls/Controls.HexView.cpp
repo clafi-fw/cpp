@@ -38,8 +38,7 @@ namespace ClaFi::Controls
 
         // What the two commands answer turns on whether there is anything to act on, and a
         // presenter keeps the answer it was last given until it is asked again.
-        StdActions::copy.invalidateState();
-        StdActions::selectAll.invalidateState();
+        Action::invalidateAll({ StdActions::copy, StdActions::selectAll });
         invalidateFormAlign();
         announceSelectionMove();
     }
@@ -619,7 +618,7 @@ namespace ClaFi::Controls
         m_layout.setWrap(false);
         m_layout.setFormat(&s_lineFormat);
         m_layout.setBoundsAndScale({ content.width(), m_lineHeight },
-            event.formContext().scaleFactor());
+            event.scaleFactor());
         m_layout.draw(event.controlContext(), { content.left, top });
     }
 

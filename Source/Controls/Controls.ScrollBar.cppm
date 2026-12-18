@@ -128,10 +128,10 @@ namespace ClaFi::Controls
         float margin = event.scaler().scaled3F * (1.0f - hotFactor());
         if (axis() == ScrollAxis::Vertical)
         {
-            rect.inflate(-event.scaler().scaled1 - margin, 0.0f);
+            rect.inflateX(-event.scaler().scaled1 - margin);
         }
         else
-            rect.inflate(0.0f, -event.scaler().scaled1 - margin);
+            rect.inflateY(-event.scaler().scaled1 - margin);
         float radius = event.radius();
         radius = std::min(radius, rect.shortSide() / 2.0f);
         event.canvas().fillRoundedRectangle(rect, radius, radius, event.surfaceRgb());

@@ -125,7 +125,7 @@ namespace SeeDocs_App::Ui
         );
         Button& remove = bar.add<Button>(StdActions::del, TooltipText{ k_deleteTooltip });
         connectDelete(remove);
-        bar.setVisible(true);
+        bar.show();
     }
 
     // **The rows stand until whatever asked has unwound**: a carry is still unwinding on the row
@@ -169,7 +169,7 @@ namespace SeeDocs_App::Ui
         for (const SidebarKind kind : k_sidebarKinds)
             addKind(kind, kindCaption(kind));
         addSubgroupOption();
-        m_kinds.setVisible(false);
+        m_kinds.hide();
     }
 
     void SidebarEditor::addKind(const SidebarKind kind, const std::wstring_view caption)

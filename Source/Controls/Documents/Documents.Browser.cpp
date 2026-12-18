@@ -395,8 +395,7 @@ namespace ClaFi::Documents
                 accept();
             });
             m_name.onTextEdit([this](TextEditEvent&) {
-                m_useFolderName = m_name.text().plainText().find_first_not_of(L" \t\r\n")
-                    == std::wstring_view::npos;
+                m_useFolderName = leftTrimmedView(m_name.text().plainText(), L" \t\r\n").empty();
             });
             m_location.onTextEdit([this](TextEditEvent&) {
                 locationChanged();
@@ -432,7 +431,7 @@ namespace ClaFi::Documents
 
         bool StoragePropertiesDialog::hasLocation() const
         {
-            return m_location.text().plainText().find_first_not_of(L" \t\r\n") != std::wstring_view::npos;
+            return !leftTrimmedView(m_location.text().plainText(), L" \t\r\n").empty();
         }
 
         void StoragePropertiesDialog::locationChanged()
@@ -771,11 +770,6 @@ namespace ClaFi::Documents
         {
             std::error_code error;
             return left == right || std::filesystem::equivalent(left, right, error);
-        }
-
-        [[nodiscard]] bool atOrBelow(const std::filesystem::path& path, const std::filesystem::path& ancestor)
-        {
-            return FileOperations::containsPath(ancestor, path);
         }
 
         [[nodiscard]] bool isStorageId(std::wstring_view id)
@@ -1368,8 +1362,10 @@ namespace ClaFi::Documents
         const StorageEntry* closest{};
         for (const StorageEntry& entry : m_storages)
         {
-            if (entry.folder->available() && atOrBelow(path, entry.folder->directory())
-                && (!closest || atOrBelow(entry.folder->directory(), closest->folder->directory())))
+            if (entry.folder->available()
+                && FileOperations::containsPath(entry.folder->directory(), path)
+                && (!closest || FileOperations::containsPath(closest->folder->directory(),
+                    entry.folder->directory())))
             {
                 closest = &entry;
             }
@@ -1402,7 +1398,7 @@ namespace ClaFi::Documents
             for (const StorageTile& storage : m_storageTiles)
             {
                 const std::filesystem::path& root = storage.folder->directory();
-                if (atOrBelow(native, root))
+                if (FileOperations::containsPath(root, native))
                 {
                     if (native == root)
                     {
@@ -2101,7 +2097,7 @@ namespace ClaFi::Documents
         m_hintPosition = event.position;
         if (event.image.empty())
         {
-            m_hintPosition.y += form().scaler().scale(24.0f);
+            m_hintPosition.y += scaler().scale(24.0f);
         }
         else if (start || Tooltip::control() != this)
         {
@@ -2985,7 +2981,8 @@ namespace ClaFi::Documents
             return false;
         }
         return std::ranges::none_of(m_storages, [&path](const StorageEntry& entry) {
-            return entry.folder->available() && atOrBelow(entry.folder->directory(), path);
+            return entry.folder->available()
+                && FileOperations::containsPath(path, entry.folder->directory());
         });
     }
 
@@ -3003,7 +3000,7 @@ namespace ClaFi::Documents
         {
             for (const auto& [relative, folder] : entry.subfolders)
             {
-                if (atOrBelow(folder->directory(), target) && target != path
+                if (FileOperations::containsPath(target, folder->directory()) && target != path
                     && std::ranges::any_of(folder->listeners(), [this](const auto* listener) {
                         return listener != m_tree;
                     }))
@@ -3024,13 +3021,13 @@ namespace ClaFi::Documents
         for (const StorageEntry& entry : m_storages)
         {
             std::erase_if(entry.subfolders, [&target](const auto& item) {
-                return atOrBelow(item.second->directory(), target);
+                return FileOperations::containsPath(target, item.second->directory());
             });
             Subfolders moved;
             for (auto item = entry.subfolders.begin(); item != entry.subfolders.end(); )
             {
                 const std::filesystem::path& directory = item->second->directory();
-                if (!atOrBelow(directory, path))
+                if (!FileOperations::containsPath(path, directory))
                 {
                     ++item;
                     continue;
@@ -3056,7 +3053,8 @@ namespace ClaFi::Documents
         }
         for (const BrowserTab& tab : tabs())
         {
-            if (tab.pageData() && atOrBelow(storageFolder(*tab.pageData()).directory(), path))
+            if (tab.pageData()
+                && FileOperations::containsPath(path, storageFolder(*tab.pageData()).directory()))
             {
                 error = std::make_error_code(std::errc::device_or_resource_busy);
                 return false;
@@ -3153,20 +3151,22 @@ namespace ClaFi::Documents
         const DocumentsFolder* editing) const
     {
         if (m_folder.readOnly()
-            && (atOrBelow(path, m_folder.directory()) || sameDirectory(m_folder.directory(), path)))
+            && (FileOperations::containsPath(m_folder.directory(), path)
+                || sameDirectory(m_folder.directory(), path)))
         {
             return true;
         }
         for (const StorageDefault& preset : m_folder.defaultStorages())
         {
-            if (preset.readOnly && (atOrBelow(path, preset.location) || sameDirectory(preset.location, path)))
+            if (preset.readOnly && (FileOperations::containsPath(preset.location, path)
+                || sameDirectory(preset.location, path)))
             {
                 return true;
             }
         }
         return std::ranges::any_of(m_storages, [&path, editing](const StorageEntry& entry) {
             return entry.userReadOnly && entry.folder->available() && entry.folder.get() != editing
-                && atOrBelow(path, entry.folder->directory());
+                && FileOperations::containsPath(entry.folder->directory(), path);
         });
     }
 

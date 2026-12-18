@@ -145,8 +145,7 @@ namespace ClaFi::Controls::Grids
         if (this == &m_descriptor.owner())
             return;
         const float shared = m_descriptor.sharedLinePixel();
-        event.viewport.top -= shared;
-        event.viewport.bottom += shared;
+        event.viewport.inflateY(shared);
     }
 
     void GridBase::paintHeadedChildren(PaintEvent& event)

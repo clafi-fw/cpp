@@ -580,7 +580,7 @@ namespace ClaFi::Tools::WhatsClip
         const auto showSource = [this](const Transfer::Format& source) {
             m_colorTab.setFormatName(source.name());
             m_colorTab.setCaption(L"Color preview", std::wstring{ k_previewNote } + source.name());
-            m_colorTab.setVisible(true);
+            m_colorTab.show();
         };
 
         if (offer)
@@ -611,7 +611,7 @@ namespace ClaFi::Tools::WhatsClip
                 }
             }
         }
-        m_colorTab.setVisible(false);
+        m_colorTab.hide();
     }
 
     // **What the clipboard is worth looking at**, asked of the offer rather than of its format

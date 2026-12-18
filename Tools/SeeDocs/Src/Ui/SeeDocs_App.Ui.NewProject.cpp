@@ -147,7 +147,7 @@ namespace SeeDocs_App::Ui
         m_location.onTextEdit([this](TextEditEvent&) {
             writeFolder();
         });
-        m_refusal.setVisible(false);
+        m_refusal.hide();
         writeFolder();
         // The name is what is typed first, so the dialog opens on it, and a name offered arrives
         // selected so that typing replaces it.
@@ -221,7 +221,7 @@ namespace SeeDocs_App::Ui
         const std::filesystem::path place = location();
         const std::filesystem::path folder = name.empty() ? place : place / name;
         m_folder.text() = appContext().fileLink(folder);
-        m_refusal.setVisible(false);
+        m_refusal.hide();
         m_folder.invalidateFormAlign();
     }
 
@@ -285,7 +285,7 @@ namespace SeeDocs_App::Ui
             InkWell::redInk(InkGrade::Strong),
             Icons::messageText(MessageIcon::Error, reason)
         } };
-        m_refusal.setVisible(true);
+        m_refusal.show();
         m_refusal.invalidateFormAlign();
     }
 }

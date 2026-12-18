@@ -244,7 +244,7 @@ namespace ClaFi::Documents
         }
         else
         {
-            m_newButton.secondaryPart()->setVisible(false);
+            m_newButton.secondaryPart()->hide();
             m_newButton.onClick([this](ClickEvent&) {
                 if (m_storageTiles)
                 {

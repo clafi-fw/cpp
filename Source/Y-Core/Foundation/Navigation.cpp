@@ -337,7 +337,7 @@ namespace ClaFi
     std::optional<NavigationDirection> FocusNavigator::pageDirection(Control& content,
         const ScrollDirection direction) const
     {
-        const FloatRect bounds = m_form.rectOfControl(&content);
+        const FloatRect bounds = content.boundsInForm(m_form);
         const FloatRect viewport = content.visibleRectInForm(m_form);
 
         // The axis carrying the greater overflow is the one the content scrolls on. Which axis

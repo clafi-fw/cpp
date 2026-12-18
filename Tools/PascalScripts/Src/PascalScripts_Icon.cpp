@@ -374,11 +374,7 @@ namespace PascalScripts_App::AppIcon
             const float bottom = k_markBox.top + k_markBox.height;
 
             PixelPath path;
-            path.moveTo(left, top);
-            path.lineTo(right, top);
-            path.lineTo(right, bottom);
-            path.lineTo(left, bottom);
-            path.close();
+            path.addRect({ left, top, right, bottom });
             canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
         }
 

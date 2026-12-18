@@ -191,8 +191,7 @@ namespace ClaFi::Diagnostic
         const float halfLabel = event.scale(k_axisFontSize) / 2.0f;
         FloatRect plot = event.controlBounds();
         plot.left += event.scale(k_axisAreaWidth);
-        plot.top += halfLabel;
-        plot.bottom -= halfLabel;
+        plot.inflateY(-halfLabel);
         return plot;
     }
 

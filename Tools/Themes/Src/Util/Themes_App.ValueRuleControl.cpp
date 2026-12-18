@@ -8,6 +8,7 @@ import ClaFi.Controls.Base.SliderBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.LabeledDivider;
+import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Slider;
 import ClaFi.Controls.Stack;
 
@@ -97,7 +98,7 @@ namespace Themes_App
     };
 
     // One operation in the popup: its mark on a blob over the value it gives the rule.
-    class OperationItem : public Button
+    class OperationItem : public RadioButton
     {
     public:
         OperationItem(const CreateParams&, ValueRulePopup&, ColorRuleOp);
@@ -105,7 +106,6 @@ namespace Themes_App
         void adjustText(AdjustTextEvent&) const override;
         void drawIcon(DrawIconEvent&) override;
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
-        void getControlState(GetStateEvent&) const override;
         void click(ClickEvent&) override;
     private:
         ValueRulePopup& m_popup;
@@ -377,10 +377,8 @@ namespace Themes_App
     OperationItem::OperationItem(const CreateParams& params, ValueRulePopup& popup,
         const ColorRuleOp operation)
         :
-        Button{ params,
+        RadioButton{ params,
             Elements::ToolButton,
-            IndicatorVisibility::Always,
-            IndicatorStyle::Radio,
             ShowSelectionOnSurface::Yes,
             ButtonViewMode::TextLabel,
             //IconSize{ k_blobSize },
@@ -392,6 +390,9 @@ namespace Themes_App
         m_popup{ popup },
         m_operation{ operation }
     {
+        bindChoiceState([this] {
+            return m_popup.owner().operation() == m_operation;
+        }, {}, ChoiceState::Stop);
     }
 
     // The value the rule takes under this operation, sign included - the blob holds only the mark.
@@ -409,16 +410,7 @@ namespace Themes_App
     void OperationItem::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
         event.text << operationName(m_operation);
-        Button::nestedAdjustTooltip(event);
-    }
-
-    // Stopped here, so the tile row's current item is not written over the mark.
-    void OperationItem::getControlState(GetStateEvent& event) const
-    {
-        if (&event.control != this)
-            return;
-        event.state.selected = m_popup.owner().operation() == m_operation;
-        event.stopPropagation();
+        RadioButton::nestedAdjustTooltip(event);
     }
 
     void OperationItem::click(ClickEvent&)

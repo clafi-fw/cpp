@@ -335,7 +335,7 @@ namespace ClaFi::Controls
         // horizontal text anchor, which is the other half of it.
         adjustMainText(event);
         Text line = event.text;
-        if (!line.plainText().empty())
+        if (!line.empty())
             line << Space{ k_markSpacing };
         appendDropdownMark(line);
         event.text = Text{ TextAlign::Center, line };

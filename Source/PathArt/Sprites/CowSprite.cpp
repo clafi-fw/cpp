@@ -87,11 +87,7 @@ namespace ClaFi::PathArt
         strokeShape(frame, path, detail, 1.0f, StrokeCap::Round, headTx);
 
         path.clear();
-        path.moveTo(-18.0f, 5.0f);
-        path.lineTo(18.0f, 5.0f);
-        path.lineTo(18.0f, 18.0f);
-        path.lineTo(-18.0f, 18.0f);
-        path.close();
+        path.addRect({ -18.0f, 5.0f, 18.0f, 18.0f });
         fillShape(frame, path, SolidColor{ colors.snout }, headTx);
         strokeShape(frame, path, detail, 1.0f, StrokeCap::Round, headTx);
 

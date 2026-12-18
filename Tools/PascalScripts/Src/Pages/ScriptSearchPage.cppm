@@ -93,8 +93,8 @@ namespace PascalScripts_App
         DocumentsBasePage{ params, std::forward<Args>(args)... }
     {
         setCurrentItem(m_results);
-        m_previous.setVisible(false);
-        m_next.setVisible(false);
+        m_previous.hide();
+        m_next.hide();
         m_previous.onClick([this](ClickEvent&) {
             showHits(*m_firstShown - 1);
         });

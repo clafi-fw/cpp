@@ -256,17 +256,12 @@ namespace ClaFi
 
     bool TooltipForm::showsText(const Control& target, const Text& text)
     {
-        if (!visible() || !control() || hasDragPreview() || text.plainText().empty())
+        if (!visible() || !control() || hasDragPreview() || text.empty())
         {
             return false;
         }
         // A container can answer for the control under the pointer.
-        const Control* owner = &target;
-        while (owner && owner != control())
-        {
-            owner = owner->parent();
-        }
-        if (!owner)
+        if (!control()->containsNested(target))
         {
             return false;
         }

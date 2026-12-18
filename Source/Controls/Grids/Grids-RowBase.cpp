@@ -157,7 +157,7 @@ namespace ClaFi::Controls::Grids
         ScaledSize result;
 
         // calculate width
-        result.x = m_descriptor.rootColumn().finalWidth() - event.scaledPadding().x * 2.0f; // ***
+        result.x = m_descriptor.rootColumn().finalWidth() - event.scaledPaddingX() * 2.0f;
 
         // calculate height
         m_calculatedHeight.clear();
@@ -349,7 +349,7 @@ namespace ClaFi::Controls::Grids
             : TextRange{};
         if (column.movingText() == MovingText::Yes)
         {
-            if (text.plainText().empty())
+            if (text.empty())
                 return;
             TextLayout layout;
             shapeAlone(layout, paintEvent.formContext(), text, format, textBounds.dimensions(),

@@ -203,7 +203,6 @@ namespace ClaFi
         m_pass{ pass },
         m_scaledMetrics{ designMetrics, formContext.scaler() }
     {
-        scaleMetrics(designMetrics);
     }
 
     AlignEvent::AlignEvent(AlignEvent& parentEvent, const ControlMetrics& designMetrics)
@@ -1273,7 +1272,7 @@ namespace ClaFi
 
     ScaledPadding Control::scaledPadding() const
     {
-        return scaledPadding(form().scaler());
+        return scaledPadding(scaler());
     }
 
     ScaledPadding Control::childInset(const FormContext& formContext, ScaledPadding contentPadding) const

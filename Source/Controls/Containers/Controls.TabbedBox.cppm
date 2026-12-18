@@ -251,7 +251,7 @@ namespace ClaFi::Controls
 
     float TabbedBox::tabLineX() const
     {
-        return form().rectOfControl(&m_strip).right - m_strip.scaledPadding().x;
+        return m_strip.boundsInForm().right - m_strip.scaledPadding().x;
     }
 
     // The page's surface carried back across the strip's scroll bar, so the bar stands on the page

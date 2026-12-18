@@ -209,13 +209,13 @@ namespace SeeDocs_App::Ui
             }
             catch (const std::system_error& error)
             {
-                header.setVisible(false);
+                header.hide();
                 report(L"Could not open ", file, errorDescription(error.code()));
                 return;
             }
             catch (const std::exception& error)
             {
-                header.setVisible(false);
+                header.hide();
                 report(L"Could not open ", file, fromUtf8(error.what()));
                 return;
             }

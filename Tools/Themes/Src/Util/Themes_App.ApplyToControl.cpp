@@ -47,7 +47,6 @@ namespace Themes_App
     public:
         OutputItem(const CreateParams&, ApplyToPopup&, PaintChannel);
     protected:
-        void getControlState(GetStateEvent&) const override;
         void click(ClickEvent&) override;
     private:
         ApplyToPopup& m_popup;
@@ -228,16 +227,10 @@ namespace Themes_App
         m_popup{ popup },
         m_channel{ channel }
     {
-    }
-
-    // Stopped here, so the column's current item is not written over the mark.
-    void OutputItem::getControlState(GetStateEvent& event) const
-    {
-        if (&event.control != this)
-            return;
-        event.state.selected = m_popup.owner().output() == m_channel;
-        event.state.enabled = m_popup.owner().canWrite(m_channel);
-        event.stopPropagation();
+        bindChoiceState(
+            [this] { return m_popup.owner().output() == m_channel; },
+            [this] { return m_popup.owner().canWrite(m_channel); },
+            ChoiceState::Stop);
     }
 
     void OutputItem::click(ClickEvent&)

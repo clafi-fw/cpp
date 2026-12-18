@@ -349,7 +349,7 @@ namespace ClaFi::Tools::WhatsClip
     {
         setCurrentItem(body());
         // Until a page reads bytes through it - see decode.
-        m_encodingPick.setVisible(false);
+        m_encodingPick.hide();
         // The connections need no scope: the box and the picks are this page's own and go when
         // it does.
         body().onDetectLanguage([this](DetectLanguageEvent& event) {

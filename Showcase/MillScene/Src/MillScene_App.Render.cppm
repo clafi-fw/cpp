@@ -91,12 +91,7 @@ namespace MillScene_App
         }
 
         Graphics::Canvas canvas{ std::make_unique<Graphics::Cpu::CpuBackend>(options.size) };
-        const FloatRect bounds = {
-            0.0f,
-            0.0f,
-            static_cast<float>(options.size.x),
-            static_cast<float>(options.size.y)
-        };
+        const FloatRect bounds = FloatRect::FromDimensions({}, options.size.toFloat());
         const PathArt::SceneParams params = {
             .bounds = bounds,
             .transform = canvas.transform(),

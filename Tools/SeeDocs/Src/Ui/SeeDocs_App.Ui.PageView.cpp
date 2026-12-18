@@ -550,7 +550,7 @@ namespace SeeDocs_App::Ui
         m_page = {};
         m_page.kind = PageKind::Content;
         m_styles = &styles;
-        m_head.setVisible(false);
+        m_head.hide();
         Panel& header = m_header.add<Panel>(Padding{ k_pagePadding, k_headPadding });
         m_parts.push_back(&header);
         m_parts.push_back(&addArticleEditor(m_pageBox.body(), header, file, styles));
@@ -576,7 +576,7 @@ namespace SeeDocs_App::Ui
         m_head.clear();
         m_page = {};
         m_styles = &StyleSheet::application();
-        m_head.setVisible(false);
+        m_head.hide();
         TextBox& box = addItemBox<TextBox>(m_pageBox.body(), ReadOnly::Yes, EditModeSwitching::Yes);
         box.text() = text;
         m_parts.push_back(&box);
@@ -693,7 +693,7 @@ namespace SeeDocs_App::Ui
 
     void PageView::addHead()
     {
-        m_head.setVisible(true);
+        m_head.show();
         m_renders.push_back([this]() {
             m_head.write(m_page, *m_styles);
         });
@@ -1376,13 +1376,9 @@ namespace SeeDocs_App::Ui
     const Control* PageView::selectedAnchored() const
     {
         const SingleSelectionStackView& host = m_pageBox.body();
-        for (const Control* item = host.currentItem(); item && item != &host;
-            item = item->parent())
-        {
-            if (m_anchorsOf.contains(item))
-                return item;
-        }
-        return nullptr;
+        return host.findAncestor(host.currentItem(), [this](const Control& item) {
+            return m_anchorsOf.contains(&item);
+        });
     }
 
     void PageView::reportAnchor()

@@ -576,7 +576,7 @@ namespace ClaFi::Syntax
         const std::wstring_view text)
     {
         if (blocks.empty() || blocks.back().closer != line
-            || text.find_first_not_of(L" \t\r\n\v\f") == std::wstring_view::npos)
+            || leftTrimmedView(text, L" \t\r\n\v\f").empty())
         {
             return;
         }

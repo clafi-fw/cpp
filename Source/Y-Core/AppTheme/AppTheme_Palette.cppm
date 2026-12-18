@@ -197,7 +197,7 @@ namespace ClaFi
 
     float wrappedHue(float value)
     {
-        float hue = value - std::floor(value);
+        float hue = fractionalPart(value);
 
         // A value a hair below zero floors a whole turn back, and the sum rounds up to a whole
         // turn from there. A whole turn is the hue the wheel starts at, and the range is half open.

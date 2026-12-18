@@ -295,7 +295,7 @@ namespace ClaFi::Tools::WhatsClip
         if (bytes.empty())
             return std::nullopt;
 
-        m_encodingPick.setVisible(true);
+        m_encodingPick.show();
         const std::wstring name = nameOf(format);
         // The block is bigger than the string it carries: an HGLOBAL is rounded up, and past a
         // terminator sits whatever the allocation held. A terminated-string format is cut to its

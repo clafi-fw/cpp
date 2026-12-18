@@ -138,7 +138,7 @@ namespace ClaFi::Controls
         }
         // Nothing to draw. The slot goes with the picture: PanelBase skips a bar that is not
         // visible and skips the gap beside it too, so the text starts where the icon would have.
-        m_icon.setVisible(false);
+        m_icon.hide();
     }
 
     void MessageBoxBase::runDialog()

@@ -441,14 +441,12 @@ namespace ClaFi::Controls
         case ScrollAxis::Horizontal:
             slotRect.top = slotRect.centerY() - radius;
             slotRect.bottom = slotRect.top + slotSize;
-            slotRect.left += radius;
-            slotRect.right -= radius;
+            slotRect.inflateX(-radius);
             break;
         case ScrollAxis::Vertical:
             slotRect.left = slotRect.centerX() - radius;
             slotRect.right = slotRect.left + slotSize;
-            slotRect.top += radius;
-            slotRect.bottom -= radius;
+            slotRect.inflateY(-radius);
             break;
         }
 

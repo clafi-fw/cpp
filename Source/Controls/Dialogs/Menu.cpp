@@ -132,7 +132,7 @@ namespace ClaFi::Controls
             const float left = event.left() + columns->padding
                 + columns->widthWithSpacing(columns->indicatorWidth)
                 + (columns->iconWidth - bounds.width()) / 2.0f;
-            bounds.offset(left - bounds.left, 0.0f);
+            bounds.setTopLeft({ left, bounds.top });
         }
         return bounds;
     }

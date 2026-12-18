@@ -140,11 +140,7 @@ namespace ClaFi::PathArt
                 k_endRound);
             fillShape(hanging, shape, SolidColor{ leg });
             PixelPath foot;
-            foot.moveTo(-k_halfWidth, k_hoofTop);
-            foot.lineTo(k_halfWidth, k_hoofTop);
-            foot.lineTo(k_halfWidth, k_sole);
-            foot.lineTo(-k_halfWidth, k_sole);
-            foot.close();
+            foot.addRect({ -k_halfWidth, k_hoofTop, k_halfWidth, k_sole });
             const Matrix3x2 legToCanvas = hanging.toCanvas;
             hanging.canvas.pushClip(foot, &legToCanvas);
             fillShape(hanging, shape, hoofInk);

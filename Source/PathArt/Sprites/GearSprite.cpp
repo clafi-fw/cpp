@@ -79,11 +79,12 @@ namespace ClaFi::PathArt
                 const float spokeTurn = static_cast<float>(i) / static_cast<float>(gear.spokes);
                 const float spokeAngle = gear.phase + spokeTurn * k_2Pi + pitch * 0.5f;
                 PixelPath spoke;
-                spoke.moveTo(0.0f, -radius * 0.07f);
-                spoke.lineTo(rimInner + toothSize * 0.4f, -radius * 0.07f);
-                spoke.lineTo(rimInner + toothSize * 0.4f, radius * 0.07f);
-                spoke.lineTo(0.0f, radius * 0.07f);
-                spoke.close();
+                spoke.addRect({
+                    0.0f,
+                    -radius * 0.07f,
+                    rimInner + toothSize * 0.4f,
+                    radius * 0.07f
+                });
                 const Matrix3x2 place = Matrix3x2::Translation(center)
                     * Matrix3x2::Rotation(spokeAngle);
                 fillShape(frame, spoke, LinearGradient::Simple({ 0.0f, -radius }, { 0.0f, radius },

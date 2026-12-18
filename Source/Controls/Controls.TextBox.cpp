@@ -187,7 +187,7 @@ namespace ClaFi::Controls
     DrawTextResult TextBox::drawText(PaintEvent& event, const FloatRect& textBounds,
         const Text& text)
     {
-        if (text.plainText().empty() && !m_placeHolderText.empty())
+        if (text.empty() && !m_placeHolderText.empty())
         {
             const Text shown{ ColoredText{ InkGrade::Muted, m_placeHolderText } };
             textEngine().drawText(event.controlContext(), textBounds, shown, textAnchor(), nullptr,
@@ -207,7 +207,7 @@ namespace ClaFi::Controls
             ? textEngine().measureText(event.formContext(), text, maxDimensions, true, wordWrap(),
                 textFormat())
             : TextBoxBase::measureText(event, maxDimensions, text);
-        if (!text.plainText().empty() || m_placeHolderText.empty())
+        if (!text.empty() || m_placeHolderText.empty())
             return measured;
 
         const ScaledSize placeHolder = textEngine().measureText(event.formContext(),
@@ -584,7 +584,7 @@ namespace ClaFi::Controls
                 event.claim({ .enabled = editable && hasSelection });
             // Copy
             else if (&event.action == &StdActions::copy)
-                event.claim({ .enabled = !text().plainText().empty() });
+                event.claim({ .enabled = !text().empty() });
             // Paste
             else if (&event.action == &StdActions::paste)
                 event.claim({ .enabled = editable
@@ -594,7 +594,7 @@ namespace ClaFi::Controls
                 event.claim({ .enabled = editable && hasSelection });
             // Select All
             else if (&event.action == &StdActions::selectAll)
-                event.claim({ .enabled = !text().plainText().empty() });
+                event.claim({ .enabled = !text().empty() });
             // Undo
             else if (&event.action == &StdActions::undo)
                 event.claim({ .enabled = canUndo() });

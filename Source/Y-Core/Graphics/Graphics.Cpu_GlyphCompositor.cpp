@@ -5,6 +5,7 @@ module ClaFi.Core.Graphics.Cpu_GlyphCompositor;
 import ClaFi.Core.Graphics.Cpu_Rasterizer;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Graphics::Cpu
@@ -116,8 +117,8 @@ namespace ClaFi::Graphics::Cpu
             const GlyphCoverage& glyph = *placed.coverage;
             const int padStride = glyph.padStride;
 
-            const float fx = placed.x - std::floor(placed.x);
-            const float fy = placed.y - std::floor(placed.y);
+            const float fx = fractionalPart(placed.x);
+            const float fy = fractionalPart(placed.y);
             const int baseCol = static_cast<int>(std::floor(placed.x)) - maskBounds.left;
             const int baseRow = static_cast<int>(std::floor(placed.y)) - maskBounds.top;
             const bool exact = fx == 0.0f && fy == 0.0f;

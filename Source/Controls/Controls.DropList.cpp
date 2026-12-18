@@ -39,16 +39,13 @@ namespace ClaFi::Controls
 
     DropListRow::DropListRow(const CreateParams& params, DropList& list, const std::size_t line)
         :
-        Button{ params,
-            // The look of a dropdown's line: no surface at rest, and the current row on its own.
-            Elements::ToolButton,
+        ToolButton{ params,
             ShowSelectionOnSurface::Yes,
             HorizontalTextAnchor::Left,
             // Every row is as wide as the list, which is what a flex space in a line spans to.
             HorizontalAlign::Fill,
             // Reached by the pointer and never focused - the caret stays in the target.
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         },
         m_list{ list },
         m_line{ line }
@@ -129,7 +126,7 @@ namespace ClaFi::Controls
         const std::vector<Control*> shown = shownRows();
         if (shown.empty())
             return result;
-        const float rowHeight = event.unScale(shown.front()->scaledSize().y);
+        const float rowHeight = event.unScale(shown.front()->scaledHeight());
         if (m_list.fitShownLines(rowHeight, cappedDividers(event)))
             event.invalidatePass();
         return result;
@@ -251,11 +248,11 @@ namespace ClaFi::Controls
         {
             if (!shown)
                 return;
+            const std::size_t rowIndex = indexOfFirst([row = m_rows[place]](const Control& item) {
+                return &item == row;
+            }).value();
             divider = &add<Divider>(HorizontalAlign::Fill, Padding{ 0.0f, k_dividerPadding });
-            std::size_t at = 0;
-            while (controls()[at].get() != m_rows[place])
-                ++at;
-            moveControl(*divider, at + 1);
+            moveControl(*divider, rowIndex + 1);
             m_dividers[place] = divider;
         }
         divider->setVisible(shown);
@@ -272,7 +269,7 @@ namespace ClaFi::Controls
                 break;
             const Divider* divider = m_dividers[i];
             if (divider && divider->visible())
-                result += event.unScale(divider->scaledSize().y) + spacing().y;
+                result += event.unScale(divider->scaledHeight()) + spacing().y;
         }
         return result;
     }

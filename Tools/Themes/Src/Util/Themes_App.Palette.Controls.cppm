@@ -4,9 +4,9 @@ import Themes_App.Utils;
 
 import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Base.StackBase;
-import ClaFi.Controls.Button;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.Panel;
+import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.Stack;
 
@@ -98,29 +98,19 @@ namespace Themes_App
         },
         m_owner{ item }
     {
-        // Not a tool, so not a ToolButton. A local class cannot carry a forwarding constructor -
-        // no member templates in one - so the look is stated where the button is added.
-        class MapButton : public Button
-        {
-            using Button::Button;
-        };
-
-        // Create Items
         for (std::size_t i = 0ull; i != m_harmony.maps().size(); ++i)
         {
-            MapButton& subItem{ add<MapButton>(
+            RadioButton& subItem = add<RadioButton>(
                 Tag{ i },
                 Elements::ToolButton,
-                IndicatorVisibility::Always,
-                IndicatorStyle::Radio,
                 ShowSelectionOnSurface::Yes,
                 IconSize{ 32.0f },
                 ButtonViewMode::IconOnly,
-                OnDrawIcon{[this](DrawIconEvent& event){
-                    std::size_t index = event.tag().value;
+                OnDrawIcon{ [this](DrawIconEvent& event) {
+                    const std::size_t index = event.tag().value;
                     drawPaletteMap(event, m_harmony, m_harmony.maps()[index]);
                 } }
-                ) };
+            );
             if (m_harmony.selectedMap() == &m_harmony.maps()[i])
                 subItem.makeCurrentItem();
         }

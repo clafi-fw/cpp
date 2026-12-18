@@ -351,7 +351,7 @@ namespace ClaFi
                     std::ranges::find(standing, card->id(), &Notices::Standing::id);
                 if (found == standing.end())
                 {
-                    card->setVisible(false);
+                    card->hide();
                     m_goneCards.push_back(card);
                 }
             }

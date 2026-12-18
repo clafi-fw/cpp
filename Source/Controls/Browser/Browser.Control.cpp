@@ -149,8 +149,7 @@ namespace ClaFi::Browser
 
         void invalidateHistoryState()
         {
-            Actions::back.invalidateState();
-            Actions::forward.invalidateState();
+            Action::invalidateAll({ Actions::back, Actions::forward });
         }
     }
 

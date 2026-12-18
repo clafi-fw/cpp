@@ -192,18 +192,10 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
             for (const Leaf& leaf : k_leaves)
             {
-                const std::array<FloatPoint, 4> base{
-                    FloatPoint{ leaf.left, leaf.top },
-                    FloatPoint{ leaf.right, leaf.top },
-                    FloatPoint{ leaf.right, leaf.bottom },
-                    FloatPoint{ leaf.left, leaf.bottom }
-                };
-                for (std::size_t index = 0; index < base.size(); ++index)
+                for (const FloatPoint& corner : cornersOf(leaf))
                 {
-                    const float cornerX = base[index].x + leaf.offsets[index].x;
-                    const float cornerY = base[index].y + leaf.offsets[index].y;
-                    take(cornerX - k_leafEdgeWidth * 0.5f, cornerY - k_leafEdgeWidth * 0.5f);
-                    take(cornerX + k_leafEdgeWidth * 0.5f, cornerY + k_leafEdgeWidth * 0.5f);
+                    take(corner.x - k_leafEdgeWidth * 0.5f, corner.y - k_leafEdgeWidth * 0.5f);
+                    take(corner.x + k_leafEdgeWidth * 0.5f, corner.y + k_leafEdgeWidth * 0.5f);
                 }
             }
 

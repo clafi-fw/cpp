@@ -423,8 +423,8 @@ namespace SeeDocs_App::Ui
             std::forward<Args>(args)...
         }
     {
-        m_commands.setVisible(false);
-        m_titleCommands.setVisible(false);
+        m_commands.hide();
+        m_titleCommands.hide();
     }
 
     // PageView

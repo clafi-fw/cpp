@@ -166,7 +166,7 @@ namespace ClaFi
         const EditProps* editProps, bool wrap,
         const TextFormat* format, const TextRange underlinedLink)
     {
-        if (text.plainText().empty() && !editProps)
+        if (text.empty() && !editProps)
             return {};
 
         TextLayout& layout = select(text, format, bounds.dimensions(), controlContext.scaleFactor(),
@@ -204,7 +204,7 @@ namespace ClaFi
     {
         // An empty text is cut by no box, and drawText declines the same way rather than keeping
         // a layout for one.
-        if (text.plainText().empty())
+        if (text.empty())
             return false;
         // The paint's phase: the question is about the words on screen, and a text carrying flex
         // space is laid out differently in the two phases. A text without one names Calculate
@@ -216,7 +216,7 @@ namespace ClaFi
     std::optional<LinkHit> TextEngine::linkAt(const FormContext& formContext, const Text& text,
         MaxSize maxDimensions, FloatPoint point, bool wrap, const TextFormat* format)
     {
-        if (text.plainText().empty())
+        if (text.empty())
             return std::nullopt;
         // The paint's phase, as isTextTrimmed asks: the link is where the words are on screen.
         return select(text, format, maxDimensions, formContext.scaleFactor(), false, wrap,

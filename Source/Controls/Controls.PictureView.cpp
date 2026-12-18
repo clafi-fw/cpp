@@ -7,6 +7,7 @@ import ClaFi.Core.Graphics.Types;
 
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -269,7 +270,10 @@ namespace ClaFi::Controls
         const AxisPlacement x = placeAlong(origin.x, size.x, window.width(), margin);
         const AxisPlacement y = placeAlong(origin.y, size.y, window.height(), margin);
         m_pictureAt = { x.pictureAt, y.pictureAt };
-        m_originFraction = { x.origin - std::floor(x.origin), y.origin - std::floor(y.origin) };
+        m_originFraction = {
+            fractionalPart(x.origin),
+            fractionalPart(y.origin)
+        };
         m_window = window.dimensions();
         const FloatSize content = { x.extent, y.extent };
         const FloatPoint scroll = { x.scroll, y.scroll };

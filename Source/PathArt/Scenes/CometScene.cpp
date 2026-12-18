@@ -1072,11 +1072,7 @@ namespace ClaFi::PathArt
         m_lakeWater.draw(frame);
 
         PixelPath lakeOutline;
-        lakeOutline.moveTo(0.0f, lakeY);
-        lakeOutline.lineTo(width, lakeY);
-        lakeOutline.lineTo(width, height);
-        lakeOutline.lineTo(0.0f, height);
-        lakeOutline.close();
+        lakeOutline.addRect({ 0.0f, lakeY, width, height });
         const Ripples mirrorRipples = {
             .top = lakeY,
             .farReach = k_farRippleReach,
@@ -1098,11 +1094,12 @@ namespace ClaFi::PathArt
         const FloatPoint stoneBase = { width * k_stoneAt.x, height * k_stoneAt.y };
         const float stoneReach = 22.0f * width * k_stoneWidth + k_nearRippleReach * frame.unit;
         PixelPath stoneWater;
-        stoneWater.moveTo(stoneBase.x - stoneReach, stoneBase.y - 2.0f);
-        stoneWater.lineTo(stoneBase.x + stoneReach, stoneBase.y - 2.0f);
-        stoneWater.lineTo(stoneBase.x + stoneReach, height);
-        stoneWater.lineTo(stoneBase.x - stoneReach, height);
-        stoneWater.close();
+        stoneWater.addRect({
+            stoneBase.x - stoneReach,
+            stoneBase.y - 2.0f,
+            stoneBase.x + stoneReach,
+            height
+        });
         const Ripples stoneRipples = {
             .top = lakeY,
             .farReach = k_farRippleReach,

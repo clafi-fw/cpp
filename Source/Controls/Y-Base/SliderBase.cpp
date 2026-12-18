@@ -610,7 +610,7 @@ namespace ClaFi::Controls
     // Windows one.
     bool SliderBase::isPastDragReach(const FloatPoint pointOnForm) const
     {
-        FloatRect reach = form().rectOfControl(this);
+        FloatRect reach = boundsInForm();
         const bool vertical = m_axis == ScrollAxis::Vertical;
         const float ownThickness = vertical ? reach.width() : reach.height();
         const float thickness = std::max(ownThickness, scaler().scale(k_minReachThickness));
@@ -631,7 +631,7 @@ namespace ClaFi::Controls
     FloatPoint SliderBase::slotPoint(FloatPoint pointOnForm) const
     {
         const FormBase& frm = form();
-        FloatRect rect = frm.rectOfControl(this);
+        const FloatRect rect = boundsInForm(frm);
         return pointOnForm - (rect.topLeft() + frm.scaler().scale(padding()));
     }
 
@@ -645,7 +645,7 @@ namespace ClaFi::Controls
         switch (m_axis)
         {
             case ScrollAxis::Vertical:
-                area.inflate(0.0f, -m_thumb.scaledHeight() / 2.0f);
+                area.inflateY(-m_thumb.scaledHeight() / 2.0f);
                 travel = area.height();
                 travelStart = area.top;
                 pointOnAxis = point.y;
@@ -653,7 +653,7 @@ namespace ClaFi::Controls
                 break;
             case ScrollAxis::Horizontal:
             default:
-                area.inflate(-m_thumb.scaledWidth() / 2.0f, 0.0f);
+                area.inflateX(-m_thumb.scaledWidth() / 2.0f);
                 travel = area.width();
                 travelStart = area.left;
                 pointOnAxis = point.x;

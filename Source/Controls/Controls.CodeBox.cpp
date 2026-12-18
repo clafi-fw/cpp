@@ -323,8 +323,7 @@ namespace ClaFi::Controls
         FoldingTextBox::caretMoved();
         m_tabLeaves = false;
         // The focus arriving or leaving is a caret move, and it changes what Reindent is about.
-        StdActions::reindent.invalidateState();
-        StdActions::toggleComment.invalidateState();
+        Action::invalidateAll({ StdActions::reindent, StdActions::toggleComment });
         // The caret has left the name the list was about - a click, an arrow key, the focus going.
         hideCompletion();
         // The tooltip follows the caret through the call and comes down where it leaves it - and
