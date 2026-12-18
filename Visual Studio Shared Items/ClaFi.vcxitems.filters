@@ -1636,6 +1636,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Csv.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.DirWatch.inl">
+      <Filter>Y_Core\System</Filter>
+    </ClInclude>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.DirWatch.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
@@ -1699,6 +1702,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.WebFetch.cpp">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.WebFetch.inl">
+      <Filter>Y_Core\System</Filter>
+    </ClInclude>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.WebFetch.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
@@ -1711,6 +1717,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.FileTransfer.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.CommandRun.inl">
+      <Filter>Y_Core\System</Filter>
+    </ClInclude>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.CommandRun.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
@@ -1724,6 +1733,9 @@
       <Filter>Y_Core\TextEngine</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.BakedText.cppm">
+      <Filter>Y_Core\TextEngine</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.cpp">
       <Filter>Y_Core\TextEngine</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.cppm">

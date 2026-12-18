@@ -328,14 +328,17 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.UiTypes-Rect.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Scaler.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.UiTimer.cppm" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.DirWatch.inl" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.DirWatch.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.DirWatch.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.WebFetch.cpp" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.WebFetch.inl" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.WebFetch.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.WebFetch.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.FileTransfer.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.CommandRun.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.FileTransfer.cppm" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.CommandRun.inl" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.CommandRun.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.CommandRun.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Platform\Windows\Windows.TextFile.cpp" />
@@ -346,6 +349,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Utils.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.BakedText.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.BakedText.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.History.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\TextEngine\TextEngine.History.cpp" />

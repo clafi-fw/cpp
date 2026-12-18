@@ -275,13 +275,11 @@ namespace ClaFi
         if (event.propagationStopped())
             return;
 
-        ActionList items{
+        const ActionList items{
             &StdActions::copy,
             &m_copyRows,
         };
-        Menu menu{ *this };
-        menu.addActions(items);
-        menu.execute();
+        Menu::executeContext(*this, event, items);
     }
 
     // Every row, or the one given, as one text with a line to each. A row is copied as its

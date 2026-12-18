@@ -150,6 +150,7 @@ namespace ClaFi
         Rect<int> toInt() const { return rounded(); }
         Rect<int> rounded() const;
         Rect<int> roundedOut() const;
+        [[nodiscard]] Rect<int> roundedIn() const;
         bool empty() const { return (right <= left) || (bottom <= top); }
         void clear() { *this = Rect{}; }
         Rect<float> centerRect(int w, int h) const { return centerRect(static_cast<float>(w), static_cast<float>(h)); }
@@ -183,6 +184,9 @@ namespace ClaFi
         // Moves the rect so its top-left lands on value. The dimensions are carried along.
         void setTopLeft(Point<T> value);
         static Rect<T> FromDimensions(Point<T> position, Point<T> dimensions);
+        [[nodiscard]] static Rect FromPoints(Point<T> first, Point<T> second);
+        // Top, bottom, left and right strips around a gap already inside the rectangle.
+        [[nodiscard]] std::array<Rect, 4> stripsAround(const Rect& gap) const;
         void inflateX(T value);
         void inflateY(T value);
         void inflate(T dx, T dy);
@@ -380,6 +384,17 @@ namespace ClaFi
     }
 
     template<IsArithmeticType T>
+    Rect<int> Rect<T>::roundedIn() const
+    {
+        return {
+            static_cast<int>(std::ceil(left)),
+            static_cast<int>(std::ceil(top)),
+            static_cast<int>(std::floor(right)),
+            static_cast<int>(std::floor(bottom))
+        };
+    }
+
+    template<IsArithmeticType T>
     Rect<float> Rect<T>::centerRect(float w, float h) const
     {
         Rect<float> result;
@@ -460,6 +475,26 @@ namespace ClaFi
     Rect<T> Rect<T>::FromDimensions(Point<T> position, Point<T> dimensions)
     {
         return { position.x, position.y, position.x + dimensions.x, position.y + dimensions.y };
+    }
+
+    template<IsArithmeticType T>
+    Rect<T> Rect<T>::FromPoints(const Point<T> first, const Point<T> second)
+    {
+        return {
+            std::min(first.x, second.x), std::min(first.y, second.y),
+            std::max(first.x, second.x), std::max(first.y, second.y)
+        };
+    }
+
+    template<IsArithmeticType T>
+    std::array<Rect<T>, 4> Rect<T>::stripsAround(const Rect& gap) const
+    {
+        return { {
+            { left, top, right, gap.top },
+            { left, gap.bottom, right, bottom },
+            { left, gap.top, gap.left, gap.bottom },
+            { gap.right, gap.top, right, gap.bottom }
+        } };
     }
 
     template<IsArithmeticType T>

@@ -962,9 +962,7 @@ namespace ClaFi::Documents
             message << L" " << k_trashDestination << L"?" << k_endLine
                 << L"This includes all folder contents, even files this app does not show.";
             MessageDialog dialog{ initiator, L"Delete selection", message, MessageIcon::Warning };
-            dialog.add(DialogAnswer::Yes);
-            dialog.add(DialogAnswer::No).makeCurrentItem();
-            return dialog.execute() == DialogAnswer::Yes;
+            return dialog.executeYesNo(DialogAnswer::No) == DialogAnswer::Yes;
         }
 
         if (editedCount == 0)
@@ -1007,8 +1005,6 @@ namespace ClaFi::Documents
             message,
             Icons::DeleteIcon::drawDocumentDelete
         };
-        dialog.add(DialogAnswer::Yes);
-        dialog.add(DialogAnswer::No).makeCurrentItem();
-        return dialog.execute() == DialogAnswer::Yes;
+        return dialog.executeYesNo(DialogAnswer::No) == DialogAnswer::Yes;
     }
 }

@@ -84,18 +84,9 @@ namespace ClaFi
         std::size_t columnAt(std::wstring_view text, CellPlace from, std::size_t pos)
         {
             const std::size_t end = std::min(pos, text.size());
-            std::size_t index = from.index;
-            std::size_t column = from.column;
-            while (index < end)
-            {
-                const std::size_t tab = std::min(text.find(L'\t', index), end);
-                column += tab - index;
-                if (tab == end)
-                    break;
-                column = nextTabStop(column);
-                index = tab + 1;
-            }
-            return column;
+            if (end <= from.index)
+                return from.column;
+            return ::ClaFi::columnAfter(text.substr(from.index, end - from.index), from.column);
         }
 
         // The first character whose cells reach past the column, or the end of the row where
@@ -133,8 +124,7 @@ namespace ClaFi
         Color colorAt(std::span<const ColorSpan> colors, std::size_t pos, std::size_t& cursor,
             Color fallback, const ControlPaintContext& context)
         {
-            while (cursor != colors.size() && colors[cursor].range.end() <= pos)
-                ++cursor;
+            advanceSpanCursor(colors, cursor, pos);
             if (cursor != colors.size() && colors[cursor].range.start <= pos)
                 return context.colorOf(colors[cursor].value);
             return fallback;

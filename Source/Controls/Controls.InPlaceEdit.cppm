@@ -244,7 +244,6 @@ namespace ClaFi::Controls
     private:
         // Ends the edit with the text taken, or keeps the window up with the reason over it.
         void acceptText();
-        void cancelSuggestionRequest();
         // Lists the items the box's text names, or takes the list down. See Controls#suggestionlist
         void updateSuggestions();
         // Lists every item, whatever is typed - what F4 and Alt+Down ask for.
@@ -271,11 +270,8 @@ namespace ClaFi::Controls
         // The list on the box, shown and hidden as what is typed changes. See Controls#droplist
         std::optional<DropList> m_list{};
         // The list asked for on an edit, answered once the input that made it has been delivered.
-        UiTimer m_suggestionsRequest{};
-        // Whether a request found the layout unsettled and waits on the pass that settles it.
-        bool m_suggestionsWaitOnAlign{ false };
+        LayoutRequest m_suggestionsRequest{};
         ScopedEventConnection m_textEdit{};
-        ScopedEventConnection m_aligned{};
     };
 
     // A text box in a window of its own, placed over the text it edits. See Controls
@@ -440,16 +436,11 @@ namespace ClaFi::Controls
         /// Asks for the editor once the command that asked for it has unwound. See the body.
         void openEditorLater();
         void cancelClickEdit();
+        bool cancelPendingEdit();
     private:
-        // A rebuild destroys the timer with the control it would edit.
-        UiTimer m_openRequest{};
-        bool m_waitingForDoubleClick{ false };
-        // Held while the editor waits for the form's layout to settle - see openEditor. Dropped
-        // there, once it has, and with this control if a rebuild takes it first.
-        ScopedEventConnection m_alignedRequest{};
-        bool m_waitingForLayout{ false };
-        // What was typed with a request that is waiting for the layout.
-        std::wstring m_typed{};
+        // Only a pointer click waits for the double-click interval.
+        UiTimer m_clickRequest{};
+        LayoutRequest m_openRequest{};
         // Recorded as the press happens, because nothing afterwards can answer it:
         // Input::setMouseDown moves the focus **before** it dispatches the press, so by
         // click() the control reads focused whichever way the click went.
@@ -481,25 +472,15 @@ namespace ClaFi::Controls
         :
         HostClass{ params, std::forward<Args>(args)... }
     {
-        // Connected here rather than given to the timer as a construction property: MSVC rejects
-        // a this-capturing lambda in a default member initializer.
-        m_openRequest.onTick([this](TimerEvent&) {
-            if (std::exchange(m_waitingForDoubleClick, false))
+        m_clickRequest.onTick([this](TimerEvent&) {
+            FormBase& form = this->form();
+            if (!form.visible() || !form.isWindowFocused() || form.activePopup()
+                || Input::isMouseDown() || form.rightButtonDown() || !this->enabled(true)
+                || !this->containsNested(form.controlAtPoint(form.mouseDownPos())))
             {
-                FormBase& form = this->form();
-                if (!form.visible() || !form.isWindowFocused() || form.activePopup()
-                    || Input::isMouseDown() || form.rightButtonDown() || !this->enabled(true)
-                    || !this->containsNested(form.controlAtPoint(form.mouseDownPos())))
-                {
-                    return;
-                }
+                return;
             }
-            const std::wstring typed = std::exchange(m_typed, {});
-            const bool deferred = m_waitingForLayout;
-            if (!openEditor(typed) && deferred)
-            {
-                this->template emitEvent<EditFinishedEvent>(EditResult::Canceled);
-            }
+            openEditor();
         });
         connectRenameAction();
     }
@@ -511,35 +492,21 @@ namespace ClaFi::Controls
         // **One editor at a time.** Every route here can arrive while another is already up - a
         // tick is dispatched by the loop the editor runs, and so is a key press - and false is what
         // lets the gesture that asked travel on. See InPlaceEdit::isRunning.
-        // **A wait ends here whatever is decided below.** A request dropped while another editor is
-        // up stays dropped; one left connected would open an editor nobody asked for, from the
-        // first pass after that editor closes. What such a request kept of the keys goes with it.
-        m_alignedRequest = {};
-        m_typed.clear();
-        if (std::exchange(m_waitingForLayout, false))
-        {
-            m_openRequest.stop();
-            if (!this->visibleInTree())
-                return false;
-        }
+        m_openRequest.cancel();
         const EditorMode mode = editorMode();
         if (mode == EditorMode::None || InPlaceEdit::isRunning())
         {
             return false;
         }
 
-        // **The rect is read off a settled layout.** A rebuild that made this control asks for the
-        // editor before the pass that lays it out has run, and a platform that paints when the
-        // compositor asks rather than when the queue empties can deliver a 0 ms tick ahead of
-        // that pass. Asked for again from the pass that settles the form, on a tick of its own:
-        // the handler runs inside the emit, so the connection is dropped above and not there.
+        // A newly built row may still be waiting for its first text rectangle. Own the typed
+        // characters until the layout settles and finish the edit if the row can no longer open.
         FormBase& form = this->form();
         if (!form.contentAligned())
         {
-            m_waitingForLayout = true;
-            m_typed = typed;
-            m_alignedRequest = form.onAligned([this](FormAlignedEvent&){
-                openEditorLater();
+            m_openRequest.post(form, [this, text = std::wstring{ typed }] {
+                if (!this->visibleInTree() || !openEditor(text))
+                    this->template emitEvent<EditFinishedEvent>(EditResult::Canceled);
             });
             return true;
         }
@@ -618,6 +585,11 @@ namespace ClaFi::Controls
     void WithInPlaceEdit<HostClass>::nestedKeyDown(KeyDownEvent& event)
     {
         cancelClickEdit();
+        if (event.key == Keys::Escape && cancelPendingEdit())
+        {
+            event.handled = true;
+            return;
+        }
         // **The key is answered here rather than left to StdActions::rename's shortcut.** A key the
         // control handles never reaches the shortcut scopes, and this is the control that has to
         // answer: the subject walk starts at the focused control, and a container holding the
@@ -674,6 +646,8 @@ namespace ClaFi::Controls
         cancelClickEdit();
         m_doubleClicked = false;
         HostClass::focusChanged();
+        if (!this->isFocused())
+            cancelPendingEdit();
     }
 
     template <IsControl HostClass>
@@ -703,8 +677,7 @@ namespace ClaFi::Controls
         const bool keyboardClick = event.form.isKeyboardClick();
         if (opensEditor && !keyboardClick && editorMode() != EditorMode::None)
         {
-            m_waitingForDoubleClick = true;
-            m_openRequest.start(Platform::doubleClickTime());
+            m_clickRequest.start(Platform::doubleClickTime());
         }
         HostClass::click(event);
         if (opensEditor && keyboardClick)
@@ -781,16 +754,28 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::openEditorLater()
     {
-        m_waitingForDoubleClick = false;
-        m_openRequest.start(MilliSeconds{ 0u });
+        cancelClickEdit();
+        if (m_openRequest.pending())
+            return;
+        m_openRequest.post(this->form(), [this] {
+            if (this->visibleInTree())
+                openEditor();
+        });
     }
 
     template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::cancelClickEdit()
     {
-        if (std::exchange(m_waitingForDoubleClick, false))
-        {
-            m_openRequest.stop();
-        }
+        m_clickRequest.stop();
+    }
+
+    template <IsControl HostClass>
+    bool WithInPlaceEdit<HostClass>::cancelPendingEdit()
+    {
+        if (!m_openRequest.pending())
+            return false;
+        m_openRequest.cancel();
+        this->template emitEvent<EditFinishedEvent>(EditResult::Canceled);
+        return true;
     }
 }

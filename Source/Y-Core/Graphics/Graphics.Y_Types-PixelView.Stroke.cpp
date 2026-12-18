@@ -15,10 +15,7 @@ namespace ClaFi::Graphics
             return;
         }
 
-        FloatRect bounds{
-            std::min(start.x, end.x) - radius, std::min(start.y, end.y) - radius,
-            std::max(start.x, end.x) + radius, std::max(start.y, end.y) + radius
-        };
+        FloatRect bounds = FloatRect::FromPoints(start, end).inflated(radius);
         if (!bounds.intersectWith(clippedBounds()))
         {
             return;

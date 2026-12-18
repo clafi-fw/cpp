@@ -157,20 +157,6 @@ namespace ClaFi
         return static_cast<int>(status);
     }
 
-    // WebFetch - platform members
-
-    WebFetch::WebFetch(const std::wstring_view url)
-        :
-        m_url{ url }
-    {
-        m_doneTimer.onTick([this](TimerEvent&) {
-            deliver();
-        });
-        m_impl = std::make_unique<Impl>(*this);
-    }
-
-    WebFetch::~WebFetch() = default;
-
     // openCurl, writeBody, reportProgress
 
     namespace
@@ -233,3 +219,5 @@ namespace ClaFi
         }
     }
 }
+
+#include "../../Y-Core/System/System.WebFetch.inl"

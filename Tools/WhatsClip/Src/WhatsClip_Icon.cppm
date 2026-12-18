@@ -363,16 +363,8 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             // Settled once. Nothing in the drawing moves, so the bounds it is stretched from do not.
             static const Extent s_design = designExtent();
 
-            const float scaleX = bounds.width() / s_design.width;
-            const float scaleY = bounds.height() / s_design.height;
-            const FloatPoint origin = bounds.topLeft();
-
-            return {
-                scaleX, 0.0f,
-                0.0f, scaleY,
-                origin.x - s_design.left * scaleX,
-                origin.y - s_design.top * scaleY
-            };
+            return Matrix3x2::FromExtent({ s_design.left, s_design.top },
+                { s_design.width, s_design.height }, bounds);
         }
 
         std::array<FloatPoint, 4> tailQuad()

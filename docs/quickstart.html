@@ -577,13 +577,16 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
         <span class="st">L"Reload"</span>,
         <span class="tp">Text</span>{ <span class="st">L"Nothing to reload yet."</span> }
     };
-    dialog.add(<span class="tp">DialogAnswer</span>::Ok);
-    dialog.execute();
+    dialog.executeOk();
 });</pre>
             <p><code>add&lt;Control&gt;</code> returns a reference to the new control. Its arguments set
             properties such as <code>Padding</code>, <code>Spacing</code>, <code>MinSize</code> and
             <code>Text</code>. Use <code>body()</code> for a single-window application and
             <code>m_homeBody</code> for a page.</p>
+            <p>Set the dialog's owner, message and placement before calling <code>executeOk()</code> or
+            <code>executeYesNo()</code>. To select No initially, call <code>executeYesNo(DialogAnswer::No)</code>.
+            Both methods return an empty optional if the dialog closes without an answer.
+            For other buttons, call <code>add</code> for each one and then <code>execute()</code>.</p>
 
             <h2 id="builds">The two builds</h2>
             <p>The framework has two builds, one for each platform.</p>
@@ -886,8 +889,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             lines.push(pad + '        Text{ L"The button works." },');
             lines.push(pad + '        MessageIcon::Information');
             lines.push(pad + '    };');
-            lines.push(pad + '    dialog.add(DialogAnswer::Ok);');
-            lines.push(pad + '    dialog.execute();');
+            lines.push(pad + '    dialog.executeOk();');
             lines.push(pad + '} });');
             return lines;
         }
@@ -1195,8 +1197,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             lines.push('                Text{ L"The button works." },');
             lines.push('                MessageIcon::Information');
             lines.push('            };');
-            lines.push('            dialog.add(DialogAnswer::Ok);');
-            lines.push('            dialog.execute();');
+            lines.push('            dialog.executeOk();');
             lines.push('        });');
             if (answers) {
                 lines.push('        m_okButton.onClick([](ClickEvent& event) {');

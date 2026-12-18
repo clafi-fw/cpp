@@ -689,6 +689,9 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             <code>GetEditHistoryEvent</code>. The step matches the first item in the
             <code>HistoryButton</code> list. A control without a history leaves both commands for
             another control to claim.</div>
+            <p><code>StdActions::historyTarget(action, form, presenter)</code> resolves the subject and
+            asks it for its history once. The result borrows both pointers. Check <code>history</code>
+            before reading the steps. A subject may have no history.</p>
             <p>They are ordinary objects. Translate them, give them icons, or clear their shortcuts by writing to
             them:</p>
 <pre><span class="tp">StdActions</span>::copy.<span class="fn">text</span>().<span class="fn">clear</span>();
@@ -702,6 +705,15 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             action belongs to the application</strong>: the application declares the action and writes the control
             side that answers it, so both ends use the same object. A context menu that needs its own wording
             declares its own action rather than a second Copy.</div>
+            <p>For a tree, grid or folding editor, keep a <code>StdActions::ExpansionActions</code> member
+            on each control. Call <code>connect</code> once with the control and its availability and
+            execution handlers. <code>items()</code> returns Expand all, Collapse all and Collapse others
+            in that order. The control supplies the current node or line for Collapse others.</p>
+            <p>Pass a fixed action list to <code>Menu::executeContext(owner, event, items, options)</code>.
+            For a list the control can change, pass the adjustment handler before the options.
+            By default an empty list opens no menu. <code>ContextPropagation::StopOnMenu</code> stops
+            propagation when the menu opens. <code>StopAlways</code> also stops an empty request.
+            <code>Continue</code> leaves propagation to the caller.</p>
 
             <h2 id="writing">Writing an Action of Your Own</h2>
             <p>When no control claims the action, its own handler is the implementation and no subject is

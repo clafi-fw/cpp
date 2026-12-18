@@ -296,6 +296,11 @@ through <code>scaledStrokeWidth</code>:</p>
 and <code>Heavy</code>. <code>scaledStrokeWidth</code> returns whole pixels, at least one, and from
 <code>Thin</code> up each grade is a pixel wider than the one below, so a line keeps its weight
 against its neighbors at every scale the application is drawn at.</p>
+<p><code>FloatRect::FromPoints(a, b)</code> orders the endpoints on each axis. Inflate a
+horizontal or vertical stroke by its radius before checking for an empty rectangle.
+<code>roundedIn()</code> keeps only whole pixels and <code>roundedOut()</code> includes
+every touched pixel. For a gap inside a rectangle, <code>stripsAround(gap)</code> returns
+the top, bottom, left and right strips.</p>
 
 <h3 id="strokes-inside">Strokes lie inside</h3>
 
@@ -1180,6 +1185,8 @@ is one pixel.</p>
 <tr><td><code>addCubicEllipse(center, rx, ry)</code></td><td>Approximates a closed ellipse with four cubic curves starting at the right edge.</td></tr>
 <tr><td><code>addCircularArc(center, radius, start, end)</code></td><td>Appends an open arc of up to one turn. Angles are in radians and increase clockwise.</td></tr>
 <tr><td><code>drawRoundedRect(w, h, r)</code>, <code>drawRoundedRect(rect, rx, ry)</code>, <code>drawCircle(center, r)</code>, <code>drawEllipse(center, rx, ry)</code></td><td>A whole figure of lines and arcs, in a path cleared first. The first rectangle is centered on the origin; the second is SVG's <code>rect</code>, each radius cut to half its own side.</td></tr>
+<tr><td><code>currentPoint()</code></td><td>The endpoint of the last command. Closing a figure returns to its start.</td></tr>
+<tr><td><code>visitAbsolute(visitor)</code></td><td>Calls the visitor with the starting point and the absolute command for each segment or move.</td></tr>
 <tr><td><code>transform(m)</code></td><td>Every point moved through a matrix.</td></tr>
 <tr><td><code>clear()</code></td><td>Empties the path and returns its fill rule to <code>Nonzero</code>.</td></tr>
 <tr><td><code>setFillRule(rule)</code>, <code>fillRule()</code></td><td>The rule every fill of the path follows, <code>Nonzero</code> or <code>EvenOdd</code>. A new path is <code>Nonzero</code>.</td></tr>
@@ -1195,11 +1202,18 @@ order to Direct2D's own <code>operator*</code>, which matters only to code that 
 <span class="tp">Matrix3x2</span>::<span class="fn">Translation</span>(dx, dy);    <span class="tp">Matrix3x2</span>::<span class="fn">Translation</span>(point);
 <span class="tp">Matrix3x2</span>::<span class="fn">Scale</span>(s);               <span class="tp">Matrix3x2</span>::<span class="fn">Scale</span>(sx, sy);
 <span class="tp">Matrix3x2</span>::<span class="fn">Rotation</span>(radians);     <span class="tp">Matrix3x2</span>::<span class="fn">RotationDeg</span>(degrees);
+<span class="tp">Matrix3x2</span>::<span class="fn">FromExtent</span>(origin, dimensions, bounds);
 
 <span class="tp">FloatPoint</span> p = m.<span class="fn">transform</span>(point);         <span class="cm">// a point</span>
 <span class="tp">FloatPoint</span> v = m.<span class="fn">transformVector</span>(vector);  <span class="cm">// a direction, translation left out</span>
 <span class="tp">FloatRect</span> r = m.<span class="fn">mapRect</span>(rect);             <span class="cm">// the upright box between the two mapped corners</span>
 <span class="kw">float</span> k = m.<span class="fn">getScaleFactor</span>();             <span class="cm">// the larger of the two axes' scales</span></code></pre>
+<p><code>FromExtent</code> maps the source origin to the top left of the destination.
+It scales the axes independently. Both source dimensions must be nonzero.
+Use <code>fitRect</code> to preserve the aspect ratio.</p>
+<p><code>pointOnCircle(center, radius, radians)</code> starts at the rightmost point
+at zero and moves clockwise as the angle increases. Use <code>radiansOf(degrees)</code>
+to convert an angle in degrees.</p>
 
 <h3 id="ref-parts">RoundedRectangleParts</h3>
 

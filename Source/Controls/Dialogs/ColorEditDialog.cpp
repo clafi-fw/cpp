@@ -164,8 +164,7 @@ namespace ClaFi::Controls
             ).createBody<StackPanel>(Orientation::Vertical, Spacing{ k_rowSpacing }) },
         m_preview{ m_column.add<Preview>(
             m_color,
-            MinSize{ k_previewWidth, k_previewHeight },
-            MaxSize{ k_maxFloat, k_previewHeight },
+            FixedHeight{ k_previewHeight, k_previewWidth },
             Padding{ k_barInset }
         ) },
         // On the bar, in the middle of it, once the color has moved off it - see colorChanged.
@@ -318,14 +317,12 @@ namespace ClaFi::Controls
         );
         labels.add<Label>(
             Text{ name },
-            MinSize{ k_nameWidth, 0.0f },
-            MaxSize{ k_nameWidth, k_maxFloat },
+            FixedWidth{ k_nameWidth },
             VerticalTextAnchor::Center
         );
         // **The reading owns its layout**: it is a different text on every move of the slider.
         auto& value = labels.add<WithTextLayout<Label>>(
-            MinSize{ k_valueWidth, 0.0f },
-            MaxSize{ k_valueWidth, k_maxFloat },
+            FixedWidth{ k_valueWidth },
             WordWrap::No,
             HorizontalTextAnchor::Right,
             VerticalTextAnchor::Center

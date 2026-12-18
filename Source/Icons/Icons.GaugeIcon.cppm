@@ -29,24 +29,14 @@ namespace ClaFi::Icons::GaugeIcon
     // The ends of the scale and its middle, which is also where the dial is highest.
     constexpr float k_tickDegrees[]{ 180.0f, 270.0f, 360.0f };
 
-    [[nodiscard]] float radiansOf(const float degrees)
-    {
-        return degrees * std::numbers::pi_v<float> / 180.0f;
-    }
-
-    [[nodiscard]] FloatPoint pointAt(const FloatPoint center, const float radius, const float radians)
-    {
-        return center + FloatPoint{ std::cos(radians), std::sin(radians) } * radius;
-    }
-
     // The scale's marks, hung inside the dial so that the dial stays the icon's outline.
     void buildTicksPath(PixelPath& path, const FloatPoint center, const float radius)
     {
         for (const float degrees : k_tickDegrees)
         {
             const float angle = radiansOf(degrees);
-            path.moveTo(pointAt(center, radius, angle));
-            path.lineTo(pointAt(center, radius * (1.0f - k_tickShare), angle));
+            path.moveTo(pointOnCircle(center, radius, angle));
+            path.lineTo(pointOnCircle(center, radius * (1.0f - k_tickShare), angle));
         }
     }
 
@@ -69,7 +59,7 @@ namespace ClaFi::Icons::GaugeIcon
         canvas.drawPath(path, { PathDrawLayer::Stroke(event.textRgb(InkGrade::Muted), strokeWidth) });
 
         const Color needleColor = event.accentRgb(InkGrade::Strongest);
-        const FloatPoint tip = pointAt(pivot, radius * k_needleShare, radiansOf(k_needleDegrees));
+        const FloatPoint tip = pointOnCircle(pivot, radius * k_needleShare, radiansOf(k_needleDegrees));
         canvas.drawLine(pivot, tip, needleColor, strokeWidth);
         canvas.fillCircle(pivot, radius * k_pivotShare, needleColor);
     }

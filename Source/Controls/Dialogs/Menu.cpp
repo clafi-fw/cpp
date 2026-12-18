@@ -55,12 +55,26 @@ namespace ClaFi::Controls
         const std::function<void(AdjustContextPopupEvent&)>& adjust,
         const ContextMenuOptions& options)
     {
+        if (event.propagationStopped())
+            return;
         AdjustContextPopupEvent request{ owner, event.form, items, event.mousePos };
         adjust(request);
+        if (request.propagationStopped())
+        {
+            if (options.propagation == ContextPropagation::StopAlways)
+                event.stopPropagation();
+            return;
+        }
+        executeContext(owner, event, items, options);
+    }
+
+    void Menu::executeContext(Control& owner, ContextPopupEvent& event, const ActionList& items,
+        const ContextMenuOptions& options)
+    {
+        if (event.propagationStopped())
+            return;
         if (options.propagation == ContextPropagation::StopAlways)
             event.stopPropagation();
-        if (request.propagationStopped())
-            return;
         if (items.empty() && options.whenEmpty == EmptyContextMenu::Skip)
             return;
         if (options.propagation == ContextPropagation::StopOnMenu)

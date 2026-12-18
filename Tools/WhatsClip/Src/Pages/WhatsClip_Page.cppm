@@ -274,8 +274,7 @@ namespace ClaFi::Tools::WhatsClip
         ScrollBox{ params, Spacing{ 4.0f }, Padding{ 4.0f }, std::forward<Args>(args)... },
         m_corner{ createCorner<Panel>() },
         m_readout{ m_corner.createBody<Readout>(
-            MinSize{ k_defaultReadoutWidth, 0.0f },
-            MaxSize{ k_defaultReadoutWidth, k_maxFloat },
+            FixedWidth{ k_defaultReadoutWidth },
             WordWrap::No,
             Padding{ k_readoutPaddingX, 0.0f },
             TextFormat{ k_readoutStyle },
@@ -313,8 +312,7 @@ namespace ClaFi::Tools::WhatsClip
         m_encodingPick{ createCornerBar<EncodingPick>(
             picks.encodings,
             k_readoutFontSize,
-            MinSize{ k_pickWidth, 0.0f },
-            MaxSize{ k_pickWidth, k_maxFloat },
+            FixedWidth{ k_pickWidth },
             Padding{ k_pickPaddingX, k_pickPaddingY },
             VerticalTextAnchor::Center,
             Elements::Button,
@@ -325,8 +323,7 @@ namespace ClaFi::Tools::WhatsClip
         m_languagePick{ createCornerBar<LanguagePick>(
             picks.languages,
             k_readoutFontSize,
-            MinSize{ k_pickWidth, 0.0f },
-            MaxSize{ k_pickWidth, k_maxFloat },
+            FixedWidth{ k_pickWidth },
             Padding{ k_pickPaddingX, k_pickPaddingY },
             VerticalTextAnchor::Center,
             Elements::Button,

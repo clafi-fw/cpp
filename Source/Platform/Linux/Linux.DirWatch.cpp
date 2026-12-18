@@ -3,6 +3,7 @@ module ClaFi.Core.System.DirWatch;
 import ClaFi.Platform.Linux.DirWatch;
 
 import ClaFi.Core.System.Utils;
+import ClaFi.Core.System.Timer;
 import ClaFi.StdLib;
 
 namespace ClaFi
@@ -79,26 +80,6 @@ namespace ClaFi
         m_watchDescriptor = -1;
     }
 
-    // DirWatch - platform members
-
-    DirWatch::DirWatch(const std::filesystem::path& path)
-        :
-        m_path{ path },
-        m_coalesceTimer{ makeCoalesceCallback() },
-        m_impl{ std::make_unique<Impl>(*this) }
-    {
-    }
-
-    DirWatch::~DirWatch() = default;
-
-    void DirWatch::restart()
-    {
-        m_impl->start();
-    }
-
-    bool DirWatch::watching() const
-    {
-        return m_impl->watching();
-    }
-
 }
+
+#include "../../Y-Core/System/System.DirWatch.inl"

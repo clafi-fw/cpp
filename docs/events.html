@@ -514,6 +514,11 @@ form-&gt;<span class="fn">onClose</span>([](<span class="tp">FormCloseEvent</spa
             <div class="info">A form is a window and its root control in one object, and they share a single
             dispatcher - the control's. The form raises its own events on it, so a form event is connected exactly
             like a control event, on either object and at construction or later.</div>
+            <p>For work that needs the control's final position, keep a <code>LayoutRequest</code> on the
+            control and call <code>request.post(form(), task)</code>. Only the latest task on that request
+            runs. It runs on a later UI turn, after the form has finished aligning its controls. Use a
+            separate request for each independent task. Call <code>cancel()</code> when dismissing a popup.
+            Destroying the request also cancels it. The form must outlive the pending request.</p>
 
             <h2 id="declaring">Declaring Your Own Event</h2>
             <p>The sections below cover declaring events for a control or another type that emits

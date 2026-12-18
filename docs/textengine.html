@@ -463,6 +463,11 @@ control is an independent copy.</p>
 
 <pre><code>m_title.<span class="fn">text</span>() = <span class="tp">Text</span>{ <span class="tp">StyledText</span>{ <span class="tp">TextStyles</span>::Heading, name } };   <span class="cm">// moved in</span>
 <span class="tp">Text</span> kept = m_title.<span class="fn">text</span>();                                               <span class="cm">// a copy</span></code></pre>
+<p>Before indexing a string, use <code>range.clampedTo(text.size())</code>. The returned
+<code>TextRange</code> bounds the start first and limits the length to the remaining text.
+A length of <code>k_maxSize</code> takes the rest of the string. <code>contains(index)</code>
+includes the start and excludes the end. Use <code>last()</code> only on a nonempty range.
+<code>HexRange</code> uses the same convention for bytes.</p>
 
 <p><code>selectedText(range)</code> returns a range of a text as a text of its own: the runs of the
 range, each in the style it had, and the looks of the paragraphs starting in it, its start and its
@@ -1158,6 +1163,12 @@ queries the layout for the link under a point and sets which link is underlined:
 the point is confined to the box that contains that character's glyph: past the end of a line,
 between two lines or below the text, there is no link. <code>pos</code> is the character under the
 point, which identifies the line of a wrapped link that the pointer is on.</p>
+<p>For a stationary label or cell, first check its visible clip. Call
+<code>textEngine().linkAt(context, text, bounds, anchor, point, wrap, format)</code>
+with the bounds and point in the same coordinates. The engine measures the text and
+accounts for its anchor. On a hit, the returned <code>TextLink</code> owns its target
+and records the range, so the label can be temporary. For moving text use the layout
+that drew it.</p>
 
 <p>The hovered link is read at draw time, as colors are: stating one shapes nothing, and the caller
 repaints. A new text clears it, since the range was stated in the text where it was found.</p>
@@ -1213,6 +1224,10 @@ derived during shaping.</p>
 <p><strong>The base font is the format's style over the text's Body</strong>, resolved once per bake.
 A text holding nothing is drawn in it and its caret is measured in it, and a layout uses it for every
 field that a paragraph's spans leave unstated.</p>
+<p>When reading ordered spans, start the cursor at zero and call
+<code>advanceSpanCursor(spans, cursor, position)</code> at each position. It skips spans
+ending at or before that position. Check for gaps and the end of the sequence before
+using the current span. Reset the cursor before moving backwards.</p>
 
 <h3 id="hiw-cache">The layout cache</h3>
 
@@ -1259,6 +1274,9 @@ cache and advances <code>layoutGeneration()</code>, and a layout held outside th
 number against the one it was built at. An edit to any style sheet advances it as well.</p>
 
 <h3 id="hiw-cells">Paragraphs on cells</h3>
+<p><code>columnAfter(slice, column, tabWidth)</code> counts from the given column.
+Each tab advances to the next stop. For example, a tab at column six with a width
+of four advances to column eight.</p>
 
 <p>A paragraph set in one monospace font is not shaped. Every glyph of such a font is one
 cell wide, so the x of a column is the column times the cell, a tab advances to the next multiple of

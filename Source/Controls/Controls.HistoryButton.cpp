@@ -17,15 +17,11 @@ namespace ClaFi::Controls
     {
         // The history is the one the face's click would act on: the same walk, from the button.
         const Action& action = actionOf(m_direction);
-        Control* subject = action.subject(event.form, &event.button());
-        if (!subject)
-            return;
-        GetEditHistoryEvent request{};
-        subject->emitEvent(request);
-        if (!request.history)
+        const auto [subject, steps] = StdActions::historyTarget(action, event.form, event.button());
+        if (!steps)
             return;
 
-        IEditHistory& history = *request.history;
+        IEditHistory& history = *steps;
         const bool undoing = m_direction == HistoryDirection::Undo;
         const std::size_t depth = undoing ? history.undoDepth() : history.redoDepth();
         // A menu on the owner form would dismiss the editor whose history it shows.

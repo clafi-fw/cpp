@@ -830,8 +830,7 @@ namespace ClaFi::PlatformImplementation::Windows
                 const bool defaultColor = color == controlContext.textRgb(InkGrade::Strongest);
 
                 const std::size_t colorEnd = colorSpan.range.end();
-                while (scriptCursor != scripts.size() && scripts[scriptCursor].range.end() <= colorSpan.range.start)
-                    ++scriptCursor;
+                advanceSpanCursor(scripts, scriptCursor, colorSpan.range.start);
 
                 // A script can reach past this color span into the next one, so the walk inside
                 // one span keeps a cursor of its own and leaves the shared one where it stands.

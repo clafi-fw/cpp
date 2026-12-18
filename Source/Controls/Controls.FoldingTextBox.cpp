@@ -16,6 +16,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
+import ClaFi.StdActions;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -219,7 +220,7 @@ namespace ClaFi::Controls
         }
 
         const std::optional<std::size_t> line = lineAtGutterPoint(*event.mousePos, false);
-        ActionList actions{ &m_expandAll, &m_collapseAll, &m_collapseOthers };
+        ActionList actions = m_expansion.items();
         std::optional<ScopedPushPop<std::optional<std::size_t>>> activeLine;
         Menu::executeContext(*this, event, actions, [&](AdjustContextPopupEvent& request) {
             TextBox::adjustContextPopup(request);
@@ -304,39 +305,24 @@ namespace ClaFi::Controls
 
     void FoldingTextBox::connectFoldActions()
     {
-        onGetActionState([this](GetActionStateEvent& event){
-            if (&event.action == &m_expandAll)
-            {
-                event.claim({ .enabled = !m_collapsedBlocks.empty() });
-            }
-            if (&event.action == &m_collapseAll)
-            {
-                const bool hasExpandedBlock = std::ranges::any_of(foldBlocks(),
-                    [this](const FoldBlock& block){
-                        return !std::ranges::binary_search(m_collapsedBlocks, block.opener, {},
-                            &FoldBlock::opener);
-                    });
-                event.claim({ .enabled = hasExpandedBlock });
-            }
-            if (&event.action == &m_collapseOthers)
-            {
-                event.claim({ .enabled = m_gutterMenuLine.has_value() && !foldBlocks().empty() });
-            }
-        });
-        onActionClick([this](ActionClickEvent& event){
-            if (&event.action == &m_expandAll)
-            {
+        m_expansion.connect(*this, {
+            .canExpand = [this] { return !m_collapsedBlocks.empty(); },
+            .canCollapse = [this] {
+                return std::ranges::any_of(foldBlocks(), [this](const FoldBlock& block) {
+                    return !std::ranges::binary_search(m_collapsedBlocks, block.opener, {},
+                        &FoldBlock::opener);
+                });
+            },
+            .expandAll = [this] {
                 m_collapsedBlocks.clear();
                 applyFoldChange();
-            }
-            if (&event.action == &m_collapseAll)
-            {
-                collapseBlocks();
-            }
-            if (&event.action == &m_collapseOthers && m_gutterMenuLine.has_value())
-            {
-                collapseBlocks(m_gutterMenuLine);
-            }
+            },
+            .collapseAll = [this] { collapseBlocks(); },
+            .collapseOthers = [this] {
+                if (m_gutterMenuLine)
+                    collapseBlocks(m_gutterMenuLine);
+            },
+            .canCollapseOthers = [this] { return m_gutterMenuLine.has_value() && !foldBlocks().empty(); }
         });
     }
 

@@ -309,8 +309,7 @@ namespace MillScene_App
             // **The width is stated**, and it is the chart's. The reading is rewritten every frame,
             // so a readout sized by its own words asks the bar for a new width every time a number
             // gains a digit - and an align pass per frame is paid by the whole form.
-            MinSize{Diagnostic::k_fpsChartWidth, 0.0f },
-            MaxSize{Diagnostic::k_fpsChartWidth, k_maxFloat },
+            FixedWidth{ Diagnostic::k_fpsChartWidth },
             WordWrap::No
         ) };
 

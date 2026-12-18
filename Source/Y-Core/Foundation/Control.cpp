@@ -18,8 +18,6 @@ import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Transfer.Clipboard;
-import ClaFi.Core.Transfer.Source;
-import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.Utils;
@@ -1172,16 +1170,20 @@ namespace ClaFi
         return visibleRectInForm(it->form());
     }
 
+    FloatRect Control::clipToViewports(FormBase& form, FloatRect area, const Control* ancestor)
+    {
+        for (; ancestor; ancestor = ancestor->parent())
+        {
+            const FloatRect intersection = FloatRect::intersection(area, ancestor->viewPort(form));
+            if (!intersection.empty())
+                area = intersection;
+        }
+        return area;
+    }
+
     FloatRect Control::visibleRectInForm(FormBase& form) const
     {
-        FloatRect result = boundsInForm(form);
-        for (const Control* ancestor = parent(); ancestor; ancestor = ancestor->parent())
-        {
-            const FloatRect clippedRect = FloatRect::intersection(result, ancestor->viewPort(form));
-            if (!clippedRect.empty())
-                result = clippedRect;
-        }
-        return result;
+        return clipToViewports(form, boundsInForm(form), parent());
     }
 
     FloatRect Control::windowInForm() const
@@ -1198,14 +1200,7 @@ namespace ClaFi
         if (!ancestor)
             return boundsInForm(form);
 
-        FloatRect result = ancestor->viewPort(form);
-        for (ancestor = ancestor->parent(); ancestor; ancestor = ancestor->parent())
-        {
-            const FloatRect clippedRect = FloatRect::intersection(result, ancestor->viewPort(form));
-            if (!clippedRect.empty())
-                result = clippedRect;
-        }
-        return result;
+        return clipToViewports(form, ancestor->viewPort(form), ancestor->parent());
     }
 
     // The walk stops at the body itself, which is the control the box scrolls: everything below
@@ -1343,13 +1338,9 @@ namespace ClaFi
         Text tmpText;
         AdjustTextEvent event{ formContext(), *this, tmpText, EventPhase::Paint };
         adjustText(event);
-        const Text& text = event.result();
-        const std::size_t cnt = (std::min)(text.plainText().size() - range.start, range.length);
-        const std::wstring_view plainText{ &text.plainText()[range.start], cnt };
-
-        Transfer::Source source{};
-        source.add<Transfer::PlainText>(std::wstring{ plainText });
-        formContext().clipboard().set(std::move(source), stamp);
+        const std::wstring& text = event.result().plainText();
+        const TextRange selection = range.clampedTo(text.size());
+        formContext().clipboard().setText(text.substr(selection.start, selection.length), stamp);
     }
 
     bool Control::containsNested(const Control& potentialChild, const CheckSelf checkSelf) const

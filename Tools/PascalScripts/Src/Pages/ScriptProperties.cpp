@@ -268,8 +268,7 @@ namespace PascalScripts_App
             row.createLeftBar<Label>(
                 Text{ key.entry.name },
                 help,
-                MinSize{ k_captionWidth, 0.0f },
-                MaxSize{ k_captionWidth, k_maxFloat },
+                FixedWidth{ k_captionWidth },
                 VerticalTextAnchor::Center
             );
             const ReadOnly access = readOnly ? ReadOnly::Yes : ReadOnly::No;
@@ -386,42 +385,18 @@ namespace PascalScripts_App
             {
                 return false;
             }
-            const Text file = acceptButton.appContext().fileLink(target.file);
             if (*current != m_script)
             {
-                ContextMessage::show(acceptButton, Text{ file,
-                    L" changed while Properties was open. Reopen Properties to edit it." });
+                target.reportConflict(acceptButton);
                 return false;
             }
             current->replace(0, length, header);
             const Dom::Value<std::wstring> node{ nullptr, std::move(*current) };
-            std::error_code error;
-            if (!target.storage.saveDocument(node, target.file, error))
-            {
-                Text message = Icons::messageText(MessageIcon::Error, L"Could not save ");
-                message << file << L".";
-                if (error)
-                {
-                    message << L" " << errorDescription(error);
-                }
-                ContextMessage::show(acceptButton, std::move(message));
-                return false;
-            }
-
-            // A tab still showing the saved script follows the file. Leave unsaved edits alone.
-            for (Browser::BrowserTab& tab : m_tabs)
-            {
-                if (tab.page() && tab.page()->tag().value == Documents::k_documentPageTag)
-                {
-                    auto& page = static_cast<ScriptPage&>(*tab.page());
-                    if (page.documentFile() == target.file
-                        && page.editor().text().plainText() == m_script)
-                    {
-                        page.editor().replaceTitleBlock(length, header);
-                    }
-                }
-            }
-            return true;
+            return target.save(acceptButton, node, m_tabs, [&](Documents::DocumentPage& document) {
+                auto& page = static_cast<ScriptPage&>(document);
+                if (page.editor().text().plainText() == m_script)
+                    page.editor().replaceTitleBlock(length, header);
+            });
         }
     }
 

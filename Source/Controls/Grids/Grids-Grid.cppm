@@ -19,6 +19,7 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Utils;
+import ClaFi.StdActions;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls::Grids
@@ -75,9 +76,7 @@ namespace ClaFi::Controls::Grids
         GridDescriptor m_descriptor;
         float m_calculateLimit{ k_maxFloat };
         Control* m_menuControl{ nullptr };   // what the expander menu is up on; null while none is
-        Action m_expandAll{ Text{ L"Expand all" } };
-        Action m_collapseAll{ Text{ L"Collapse all" } };
-        Action m_collapseOthers{ Text{ L"Collapse others" } };
+        StdActions::ExpansionActions m_expansion;
     };
 
 

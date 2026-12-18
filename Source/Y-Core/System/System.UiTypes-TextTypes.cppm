@@ -173,9 +173,22 @@ namespace ClaFi{
         // The last position the run covers, which a run of no length does not have.
         [[nodiscard]] std::size_t last() const { return start + length - 1; }
         [[nodiscard]] constexpr std::size_t end() const { return start + length; }
+        [[nodiscard]] constexpr TextRange clampedTo(std::size_t size) const;
+        [[nodiscard]] constexpr bool contains(std::size_t index) const;
         [[nodiscard]] TextRange overlap(const TextRange& other) const;   // what both ranges cover
         bool operator==(const TextRange&) const = default;
     };
+
+    constexpr TextRange TextRange::clampedTo(const std::size_t size) const
+    {
+        const std::size_t first = std::min(start, size);
+        return { first, std::min(length, size - first) };
+    }
+
+    constexpr bool TextRange::contains(const std::size_t index) const
+    {
+        return index >= start && index - start < length;
+    }
 
     // Zero-based paragraph indices. A fold keeps its opening paragraph visible.
     export struct FoldBlock
@@ -212,6 +225,21 @@ namespace ClaFi{
         const std::size_t width = static_cast<std::size_t>(k_tabStopSpaces))
     {
         return width == 0 ? column : (column / width + 1) * width;
+    }
+
+    // The column after a slice of text, with tabs advancing to the next stop.
+    export [[nodiscard]] constexpr std::size_t columnAfter(std::wstring_view text,
+        std::size_t column, const std::size_t tabWidth = static_cast<std::size_t>(k_tabStopSpaces))
+    {
+        while (!text.empty())
+        {
+            const std::size_t tab = text.find(L'\t');
+            if (tab == text.npos)
+                return column + text.size();
+            column = nextTabStop(column + tab, tabWidth);
+            text.remove_prefix(tab + 1);
+        }
+        return column;
     }
 }
 

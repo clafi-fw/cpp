@@ -46,14 +46,7 @@ namespace ClaFi
         class Impl;
         using ImplPtr = std::unique_ptr<Impl>;
     private:
-        // Built here rather than in a default member initializer: MSVC rejects a this-capturing
-        // lambda in that position. Calling this during construction is safe because the lambda
-        // only captures the address, and the timer cannot fire until the object is complete.
-        // Spelled out rather than deduced: the platform constructors call this from another
-        // translation unit, where a deduced return type would need this body to be reachable.
-        using CoalesceHandler = OnEvent<std::function<void(TimerEvent&)>>;
         void notifyListeners();
-        [[nodiscard]] CoalesceHandler makeCoalesceCallback();
     private:
         // m_coalesceTimer is declared before m_impl so that it is already constructed when the
         // backend starts watching - a watch can report a change as soon as it is established.
@@ -84,16 +77,6 @@ namespace ClaFi
     void DirWatch::notifyListeners()
     {
         emitEvent<DirWatchChangeEvent>(*this);
-    }
-
-    // DirWatch - portable members. The constructor, destructor, restart and watching live in
-    // the platform implementation unit, where Impl is a complete type.
-
-    DirWatch::CoalesceHandler DirWatch::makeCoalesceCallback()
-    {
-        return CoalesceHandler{ [this](TimerEvent&) {
-            notifyListeners();
-        } };
     }
 
 }

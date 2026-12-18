@@ -404,8 +404,7 @@ namespace ClaFi
             params,
             Text{ caption },
             TextFormat{ InkGrade::Strong },
-            MinSize{ k_rowCaptionWidth, 0.0f },
-            MaxSize{ k_rowCaptionWidth, k_maxFloat },
+            FixedWidth{ k_rowCaptionWidth },
             WordWrap::No,
             VerticalTextAnchor::Center
         }
@@ -457,7 +456,7 @@ namespace ClaFi
             ToolButton& button = row.add<ToolButton>(
                 std::move(text), MouseFocus::Self,
                 ButtonViewMode::TextLabel, ShowSelectionOnSurface::Yes,
-                MinSize{ k_graphicsButtonWidth, 0.0f }, MaxSize{ k_graphicsButtonWidth, k_maxFloat },
+                FixedWidth{ k_graphicsButtonWidth },
                 HorizontalTextAnchor::Center, VerticalTextAnchor::Center, VerticalAlign::Center
             );
             button.onGetState([selected](GetStateEvent& event) {
@@ -684,8 +683,7 @@ namespace ClaFi
         ) },
         m_scaleCaption{ m_scaleRow.add<RowCaption>(L"Scale:") },
         m_scaleSlider{ m_scaleRow.add<ScaleSlider>(
-            MinSize{ k_sliderWidth, 0.0f },
-            MaxSize{ k_sliderWidth, k_maxFloat },
+            FixedWidth{ k_sliderWidth },
             ScrollButtons::No,
             OnEvent{ [](AdjustTooltipEvent& event) {
                 event.header.caption = Text{ L"Interface scale" };
@@ -693,8 +691,7 @@ namespace ClaFi
             } }
         ) },
         m_scaleReadout{ m_scaleRow.add<PercentReadout>(
-            MinSize{ k_readoutWidth, 0.0f },
-            MaxSize{ k_readoutWidth, k_maxFloat },
+            FixedWidth{ k_readoutWidth },
             WordWrap::No,
             HorizontalTextAnchor::Right,
             VerticalTextAnchor::Center

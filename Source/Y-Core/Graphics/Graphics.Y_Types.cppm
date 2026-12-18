@@ -229,6 +229,13 @@ namespace ClaFi::Graphics
         }
     };
 
+    export [[nodiscard]] constexpr float radiansOf(const float degrees)
+    {
+        return degrees * std::numbers::pi_v<float> / 180.0f;
+    }
+
+    export [[nodiscard]] FloatPoint pointOnCircle(FloatPoint center, float radius, float radians);
+
     export struct Matrix3x2
     {
         // dont change anything here - it's binary compatible with D2D1_MATRIX_3X2_F
@@ -255,12 +262,15 @@ namespace ClaFi::Graphics
         static constexpr Matrix3x2 Translation(float dx, float dy) { return { 1.0f, 0.0f, 0.0f, 1.0f, dx, dy }; }
         static constexpr Matrix3x2 Translation(FloatPoint p) { return { 1.0f, 0.0f, 0.0f, 1.0f, p.x, p.y }; }
         static constexpr Matrix3x2 Scale(float s) { return { s, 0.0f, 0.0f, s, 0.0f, 0.0f }; }
+        // Maps a nonempty design extent to the destination independently on each axis.
+        [[nodiscard]] static Matrix3x2 FromExtent(FloatPoint origin, FloatSize dimensions,
+            const FloatRect& destination);
         static constexpr Matrix3x2 Scale(float sx, float sy) { return { sx, 0.0f, 0.0f, sy, 0.0f, 0.0f }; }
         static Matrix3x2 Rotation(float rad) {
             float s = std::sin(rad), c = std::cos(rad);
             return { c, s, -s, c, 0.0f, 0.0f };
         }
-        static Matrix3x2 RotationDeg(float deg) { return Rotation(deg * 0.0174533f); }
+        static Matrix3x2 RotationDeg(float deg) { return Rotation(radiansOf(deg)); }
 
         constexpr Matrix3x2 operator*(const Matrix3x2& o) const {
             return {
@@ -396,34 +406,34 @@ namespace ClaFi::Graphics
 
     export class PixelPath {
     public:
-        void moveTo(FloatPoint point) { m_commands.push_back({ PathCommandType::MoveTo, point }); m_currentPoint = point; }
+        void moveTo(FloatPoint point) { append({ PathCommandType::MoveTo, point }); }
         void moveTo(float x, float y) { moveTo({ x, y }); }
         void moveBy(FloatPoint delta);
         void moveBy(float dx, float dy) { moveBy({ dx, dy }); }
 
-        void lineTo(FloatPoint p) { m_commands.push_back({ PathCommandType::LineTo, p }); m_currentPoint = p; }
+        void lineTo(FloatPoint p) { append({ PathCommandType::LineTo, p }); }
         void lineTo(float x, float y) { lineTo({ x, y }); }
         void lineBy(FloatPoint delta);
         void lineBy(float dx, float dy) { lineBy({ dx, dy }); }
 
-        void hLineTo(float x) { m_commands.push_back({ PathCommandType::HLineTo, { x, 0.0f } }); m_currentPoint.x = x; }
-        void vLineTo(float y) { m_commands.push_back({ PathCommandType::VLineTo, { 0.0f, y } }); m_currentPoint.y = y; }
-        void hLineBy(float dx) { m_commands.push_back({ PathCommandType::HLineBy, { dx, 0.0f } }); m_currentPoint.x += dx; }
-        void vLineBy(float dy) { m_commands.push_back({ PathCommandType::VLineBy, { 0.0f, dy } }); m_currentPoint.y += dy; }
+        void hLineTo(float x) { append({ PathCommandType::HLineTo, { x, 0.0f } }); }
+        void vLineTo(float y) { append({ PathCommandType::VLineTo, { 0.0f, y } }); }
+        void hLineBy(float dx) { append({ PathCommandType::HLineBy, { dx, 0.0f } }); }
+        void vLineBy(float dy) { append({ PathCommandType::VLineBy, { 0.0f, dy } }); }
 
-        void quadTo(FloatPoint ctrl, FloatPoint end) { m_commands.push_back({ PathCommandType::QuadTo, ctrl, end }); m_currentPoint = end; }
+        void quadTo(FloatPoint ctrl, FloatPoint end) { append({ PathCommandType::QuadTo, ctrl, end }); }
         void bezierBy(FloatPoint dCtrl, FloatPoint dEnd);
 
-        void cubicTo(FloatPoint ctrl1, FloatPoint ctrl2, FloatPoint end) { m_commands.push_back({ PathCommandType::CubicTo, ctrl1, ctrl2, end }); m_currentPoint = end; }
+        void cubicTo(FloatPoint ctrl1, FloatPoint ctrl2, FloatPoint end) { append({ PathCommandType::CubicTo, ctrl1, ctrl2, end }); }
         void cubicBy(FloatPoint dCtrl1, FloatPoint dCtrl2, FloatPoint dEnd);
 
         // SVG's A and a, the rotation in degrees.
         void arcTo(FloatPoint radii, float rotation, ArcSize, ArcSweep, FloatPoint end);
         void arcBy(FloatPoint radii, float rotation, ArcSize, ArcSweep, FloatPoint delta);
 
-        void close() { m_commands.push_back({ PathCommandType::Close }); }
+        void close() { append({ PathCommandType::Close }); }
         // A cleared path is a new path: its fill rule returns to Nonzero.
-        void clear() { m_commands.clear(); m_currentPoint = { 0.0f, 0.0f }; m_fillRule = FillRule::Nonzero; }
+        void clear();
 
         // Appends a closed polygon with its corners rounded: each corner is cut back along both
         // of its edges and the two cuts joined by a quadratic through the corner. How far back a
@@ -452,16 +462,41 @@ namespace ClaFi::Graphics
 
         bool isEmpty() const { return m_commands.empty(); }
         const std::vector<PathCommand>& commands() const { return m_commands; }
-        FloatPoint currentPoint() const { return m_currentPoint; }
+        FloatPoint currentPoint() const { return m_cursor.point; }
         // How a fill of this path decides what lies inside it, SVG's fill-rule. See Graphics-Types
         [[nodiscard]] FillRule fillRule() const { return m_fillRule; }
         void setFillRule(FillRule rule) { m_fillRule = rule; }
 
+        // Visits absolute commands with the point from which each one starts.
+        template<typename Visitor>
+        void visitAbsolute(Visitor&& visit) const;
+    private:
+        struct Cursor
+        {
+            FloatPoint point{};
+            FloatPoint origin{};
+
+            PathCommand advance(PathCommand command);
+        };
+    private:
+        void append(const PathCommand& command);
     private:
         std::vector<PathCommand> m_commands;
-        FloatPoint m_currentPoint{ 0.0f, 0.0f };
+        Cursor m_cursor{};
         FillRule m_fillRule{ FillRule::Nonzero };
     };
+
+    template<typename Visitor>
+    void PixelPath::visitAbsolute(Visitor&& visit) const
+    {
+        Cursor cursor{};
+        for (const PathCommand& command : m_commands)
+        {
+            const FloatPoint start = cursor.point;
+            const PathCommand absolute = cursor.advance(command);
+            visit(start, absolute);
+        }
+    }
 
     // What a graphics backend provides, every stroke laid inside its bounds. See Graphics-Types
     export class IBackend

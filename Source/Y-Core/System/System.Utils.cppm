@@ -190,6 +190,10 @@ namespace ClaFi
         std::error_code& error);
     export [[nodiscard]] std::wstring errorDescription(const std::system_error& failure);
     export [[nodiscard]] std::wstring errorDescription(const std::error_code&);
+#ifdef _WIN32
+    export [[nodiscard]] std::wstring errorDescription(const std::error_code& error,
+        const wchar_t* messageModule);
+#endif
     export constexpr std::string_view k_utf8Bom = "\xEF\xBB\xBF";
 
     export struct Utf8Bytes
@@ -207,8 +211,8 @@ namespace ClaFi
     // Whether to visit the empty line after a final separator or in an empty input.
     export enum class FinalEmptyLine { Keep, Omit };
 
-    // Whether a carriage return before a line feed belongs to the separator.
-    export enum class LineBreaks { CrLfOrLf, LfOnly };
+    // StripFinalCr also drops one CR from the last unterminated line.
+    export enum class LineBreaks { CrLfOrLf, LfOnly, StripFinalCr };
 
     export template<typename Char>
     struct LineViews
@@ -225,11 +229,13 @@ namespace ClaFi
         const std::size_t end = input.find('\n');
         if (end == input.npos)
         {
-            const auto line = input;
+            auto line = input;
             input.remove_prefix(input.size());
+            if (breaks == LineBreaks::StripFinalCr && line.ends_with('\r'))
+                line.remove_suffix(1);
             return { line, {} };
         }
-        const bool crlf = breaks == LineBreaks::CrLfOrLf && end && input[end - 1] == '\r';
+        const bool crlf = breaks != LineBreaks::LfOnly && end && input[end - 1] == '\r';
         const std::size_t length = crlf ? end - 1 : end;
         const LineViews<Char> line{ input.substr(0, length), input.substr(length, end + 1 - length) };
         input.remove_prefix(end + 1);
@@ -353,6 +359,9 @@ namespace ClaFi
     export void trimRight(std::wstring_view& s);
     export void trim(std::wstring& s);
     export void trim(std::wstring_view& s);
+
+    export [[nodiscard]] std::wstring_view trimmedView(std::wstring_view text, std::wstring_view blanks);
+    export [[nodiscard]] std::wstring_view rightTrimmedView(std::wstring_view text, std::wstring_view blanks);
     // Trim the ends and replace each run of the given characters with one space.
     export [[nodiscard]] std::wstring foldWhitespace(std::wstring_view text,
         std::wstring_view blanks = L" \t\r\n");

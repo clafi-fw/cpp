@@ -22,21 +22,6 @@ namespace ClaFi
     // How many native layouts a layout holds between draws, when measured ones are given back.
     constexpr std::size_t k_heldLayoutBudget = 256;
 
-    // Spans arrive in order and do not overlap, so a walk that visits the paragraphs in order
-    // never has to look at a span an earlier paragraph has already left behind. The cursor is
-    // what carries that across the walk: it names the first span that can still reach the
-    // paragraph being asked about, which is what keeps the whole set to one pass instead of one
-    // pass per paragraph. A caller with no walk to carry starts at zero.
-    template <typename TSpan>
-    static void advanceSpanCursor(const std::vector<TSpan>& globalSpans, std::size_t& cursor, std::size_t pStart)
-    {
-        while (cursor != globalSpans.size()
-            && globalSpans[cursor].range.end() <= pStart)
-        {
-            ++cursor;
-        }
-    }
-
     // Inline objects arrive in text order as well, and each one occupies a character of its own,
     // so the same walk applies with the object's position in place of a span's range: the cursor
     // names the first object that can still fall inside the paragraph being asked about.
@@ -199,8 +184,7 @@ namespace ClaFi
             const std::size_t end = span.range.end();
             while (at < end)
             {
-                while (next != overlay.size() && overlay[next].range.end() <= at)
-                    ++next;
+                advanceSpanCursor(overlay, next, at);
 
                 if (next == overlay.size() || overlay[next].range.start >= end)
                 {
@@ -347,12 +331,6 @@ namespace ClaFi
         return buffer;
     }
 
-    static bool isNewlineSelected(const TextRange& selection, std::size_t newlinePosition)
-    {
-        return selection.start <= newlinePosition
-            && selection.end() > newlinePosition;
-    }
-
     // Whether this paragraph shows the band standing for the newline the selection runs through
     // it by, which is the question of whether that newline is selected at all.
     //
@@ -376,13 +354,13 @@ namespace ClaFi
             if (isFirstRow)
                 return false;
 
-            return isNewlineSelected(selection, paragraph.textStart - 1);
+            return selection.contains(paragraph.textStart - 1);
         }
 
         if (isLastRow)
             return false;
 
-        return isNewlineSelected(selection, paragraph.textStart + paragraph.textLength);
+        return selection.contains(paragraph.textStart + paragraph.textLength);
     }
 
 
@@ -1923,8 +1901,7 @@ namespace ClaFi
             const float top = std::round(origin.y + baseline
                 + (line.height - line.baseline) * k_underlineDescentShare);
 
-            while (colorCursor != colors.size() && colors[colorCursor].range.end() <= segment.start)
-                ++colorCursor;
+            advanceSpanCursor(colors, colorCursor, segment.start);
             Color color = fallback;
             if (colorCursor != colors.size() && colors[colorCursor].range.start <= segment.start)
             {

@@ -91,8 +91,7 @@ namespace Themes_App
             // content's answer, and a text wrapped at a share of it is measured at the whole.
             // See Item-Containers
             PreferredSize{ k_width, 0.0f },
-            MinSize{ k_width, 0.0f },
-            MaxSize{ k_width, k_maxFloat },
+            FixedWidth{ k_width },
             std::forward<Args>(args)...
         }
     {

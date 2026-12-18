@@ -497,6 +497,10 @@ Return an empty string if the file has no description. Set the error code on fai
 <code>Syntax::titleEntries(language, source, prefix)</code>. Each entry gives the ranges of the
 whole line, key and value in <code>source</code>. Use the value range to extract a description
 or replace it while keeping the surrounding spaces and line ending.</p>
+<p>For tokenized source, <code>Syntax::isCommentOrStringPart(kind)</code> recognizes
+comments, strings and escapes. For a character, use <code>token.range.contains(position)</code>.
+For completion, the caret immediately after the token still belongs to it and the
+caret immediately before it does not.</p>
 
 <h2 id="storages">Document storages</h2>
 <p>Override <code>DocumentsFolder::defaultStorages()</code> to supply additional folders at startup.
@@ -595,6 +599,13 @@ From a tile, <code>page</code> is null. Use the target only while the window is 
 <p>When <code>storage.canWriteFile(file)</code> is false, present the values as read-only.
 The window offers Close and skips <code>writeProperties</code>. The browser checks permission
 again on Save. The application chooses how to store the values.</p>
+<p>When saving properties from a tile, check the file against the snapshot read on opening.
+If it changed, call <code>target.reportConflict(acceptButton)</code> and return <code>false</code>.
+Otherwise return <code>target.save(acceptButton, contents, tabs, update)</code>. A failed
+write shows the error with a link to the file. A successful write calls <code>update</code>
+for each loaded document page for that file. Check each page against the snapshot before
+applying the changes so independent edits survive. Use <code>Documents::notSavedText</code>
+to format the same error when saving a page directly.</p>
 
 <h2 id="files">Working with files</h2>
 
@@ -620,6 +631,11 @@ Pass <code>LineBreaks::LfOnly</code> as the fourth argument to <code>forEachLine
 the second argument to <code>takeLine</code> to keep carriage returns in the text. Use
 <code>normalizedLineEnds(view)</code> to replace each carriage return and line feed pair with
 one line feed. <code>splitLines</code> returns a list of wide strings.</p>
+<p><code>LineBreaks::StripFinalCr</code> also removes one trailing carriage return from an
+unterminated final line. This is the default behavior of <code>splitLines</code>. For source
+offsets measure how far <code>takeLine</code> advanced the input. Use <code>trimmedView</code>
+or <code>rightTrimmedView</code> with the set of characters to remove. Both return views
+into the input.</p>
 <p>Populate <code>DocumentsFolder::templates()</code> with a <code>DocumentTemplate</code> for each
 kind of starting document the application supplies. The browser uses a sole template directly and
 offers a choice when several are registered. To create a file programmatically, call
@@ -641,6 +657,9 @@ regular file or directory. The operation rejects roots, symbolic links and paths
 It runs on the calling thread and returns <code>false</code> on failure. Both functions accept
 an optional <code>std::wstring*</code> after the error code for platform details. When that
 string is empty, use <code>errorDescription(error)</code>.</p>
+<p>On Windows, <code>errorDescription(error, moduleName)</code> looks for a system
+error in the named loaded module first, then in the system message table.
+Capture the error code before doing the lookup.</p>
 <p><code>DocumentsFolder::transferFile</code> transfers a direct document to another folder of
 the same document type. It requires an unused destination name. For a file or directory outside the
 browser, import <code>ClaFi.Core.System.FileTransfer</code>. Call

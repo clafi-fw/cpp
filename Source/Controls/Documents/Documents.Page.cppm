@@ -21,11 +21,15 @@ import ClaFi.Core.Foundation.EditHistory;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.Context.AppContext;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
 {
     using namespace Controls;
+
+    export [[nodiscard]] Text notSavedText(const AppContext& context,
+        const std::filesystem::path& path, const std::error_code& error);
 
     // One document, edited in place: the file behind the derived page's editor. See Documents
     export class DocumentPage : public DocumentsBasePage
@@ -57,7 +61,6 @@ namespace ClaFi::Documents
         [[nodiscard]] bool canSaveAs() const;
         // Writes the page's work to its own file, and answers whether it got there.
         [[nodiscard]] bool writeDocument(std::error_code&) const;
-        [[nodiscard]] Text notSavedText(const std::filesystem::path&, const std::error_code&) const;
         // Writes this page's work to a name the user gives, and takes the tab there. The original
         // is left on the disk as it stands, which is what tells this from Save.
         void saveAs(Control& initiator);
@@ -153,13 +156,13 @@ namespace ClaFi::Documents
                 const std::wstring_view noun = folder().kind().noun;
                 ContextMessage::show(shownBy, writeDocument(error)
                     ? Icons::messageText(MessageIcon::Ok, capitalized(noun).append(L" saved"))
-                    : notSavedText(documentFile(), error));
+                    : notSavedText(appContext(), documentFile(), error));
                 return;
             }
 
             if (error)
             {
-                ContextMessage::show(shownBy, notSavedText(documentFile(), error));
+                ContextMessage::show(shownBy, notSavedText(appContext(), documentFile(), error));
                 return;
             }
 

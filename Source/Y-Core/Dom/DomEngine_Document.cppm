@@ -26,6 +26,7 @@ namespace ClaFi::Dom
         // Answers whether there was a file to read.
         bool loadSectionFromFile(Section&, const std::filesystem::path&) const;
     protected:
+        [[nodiscard]] static std::wstring readStream(std::wistream& stream);
         static void skipWs(std::wstring_view& text);
         static bool match(std::wstring_view& text, wchar_t character);
     };

@@ -1346,7 +1346,7 @@ namespace ClaFi::Graphics::Cpu
         };
         const Matrix3x2 pixelToRadii =
             Matrix3x2::Scale(1.0f / gradient.radiusX, 1.0f / gradient.radiusY)
-            * Matrix3x2::Translation(-origin.x, -origin.y)
+            * Matrix3x2::Translation(-origin)
             * inverted(brushTransform);
         const float focusDepth = 1.0f - (focus.x * focus.x + focus.y * focus.y);
 
@@ -1528,12 +1528,7 @@ namespace ClaFi::Graphics::Cpu
 
     FloatRect RasterBuffers::calculateEdgeBounds(const RenderEdge& edge, float radius, FloatRect bounds)
     {
-        FloatRect segBox = {
-            std::min(edge.p1.x, edge.p2.x) - radius,
-            std::min(edge.p1.y, edge.p2.y) - radius,
-            std::max(edge.p1.x, edge.p2.x) + radius,
-            std::max(edge.p1.y, edge.p2.y) + radius,
-        };
+        FloatRect segBox = FloatRect::FromPoints(edge.p1, edge.p2).inflated(radius);
         segBox.intersectWith(bounds);
         return segBox;
     }

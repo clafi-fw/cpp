@@ -81,7 +81,7 @@ namespace ClaFi::PathArt
 
     namespace
     {
-        constexpr float k_degree{ std::numbers::pi_v<float> / 180.0f };
+        constexpr float k_degree{ ::ClaFi::Graphics::radiansOf(1.0f) };
         // How long the satellite takes to go round, over both poles.
         constexpr std::chrono::seconds k_orbit{ 180 };
         // The orbits each turn of the Earth, 3 and the golden ratio. See PathArt#earthscene

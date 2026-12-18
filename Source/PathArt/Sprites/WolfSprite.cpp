@@ -186,7 +186,7 @@ namespace ClaFi::PathArt
         const FloatPoint hinge = { 24.0f, 3.0f };
         const auto aboutHinge = [&](float angle) {
             return head.within(Matrix3x2::Translation(hinge) * Matrix3x2::Rotation(angle)
-                * Matrix3x2::Translation(-hinge.x, -hinge.y));
+                * Matrix3x2::Translation(-hinge));
         };
         const float snoutAngle = -0.45f * pose.jawOpen;
         const float jawAngle = 0.9f * pose.jawOpen;

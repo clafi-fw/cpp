@@ -463,6 +463,20 @@ namespace ClaFi
     export struct PreferredSize : public CustomFloatPoint { using CustomFloatPoint::CustomFloatPoint; };
     export struct MaxSize : public CustomFloatPoint { using CustomFloatPoint::CustomFloatPoint; };
     export struct FixedSize : public CustomFloatPoint { using CustomFloatPoint::CustomFloatPoint; };
+
+    export struct FixedWidth
+    {
+        float width;
+        float minHeight{ 0.0f };
+        float maxHeight{ k_maxFloat };
+    };
+
+    export struct FixedHeight
+    {
+        float height;
+        float minWidth{ 0.0f };
+        float maxWidth{ k_maxFloat };
+    };
     
     // How heavy a stroke is, from no stroke up. Each grade's design width is strokeWidth's answer.
     export enum class Thickness

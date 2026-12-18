@@ -665,7 +665,9 @@ at different weights can have the same width, and a focus ring built on one does
 <tr><td><code>MinSize{ x, y }</code></td><td>the smallest the control may be made</td><td><code>setMinSize</code></td></tr>
 <tr><td><code>MaxSize{ x, y }</code></td><td>the largest it may grow to</td><td><code>setMaxSize</code></td></tr>
 <tr><td><code>PreferredSize{ x, y }</code></td><td>what it asks for when it is free to choose</td><td><code>setPreferredSize</code>, <code>setPreferredWidth</code>, <code>setPreferredHeight</code></td></tr>
-<tr><td><code>FixedSize{ x, y }</code></td><td>writes <code>MinSize</code> and <code>MaxSize</code> to one value - no size of its own</td><td><code>setFixedSize</code>, <code>setFixedWidth</code>, <code>setFixedHeight</code></td></tr>
+<tr><td><code>FixedWidth{ x }</code></td><td>fixes the width and sets the height limits</td><td><code>setFixedWidth</code> keeps the existing height limits</td></tr>
+<tr><td><code>FixedHeight{ y }</code></td><td>fixes the height and sets the width limits</td><td><code>setFixedHeight</code> keeps the existing width limits</td></tr>
+<tr><td><code>FixedSize{ x, y }</code></td><td>writes <code>MinSize</code> and <code>MaxSize</code> to one value - no size of its own</td><td><code>setFixedSize</code></td></tr>
 <tr><td><code>Border{ Thickness }</code></td><td>how heavy the control's border is, as a <a href="#strokes">grade</a> - no effect on layout</td><td><code>setBorder</code></td></tr>
 <tr><td><code>Radius{ r }</code></td><td>its corner radius - no effect on layout</td><td><code>setRadius</code></td></tr>
 <tr><td><code>ControlMetrics</code></td><td>the whole block at once, every size stated</td><td><code>setMetrics</code></td></tr>
@@ -742,6 +744,11 @@ the content is still measured, and the children are still laid out - and it is h
 <code>MaxSize</code> to the same value, and <code>setFixedWidth</code> and
 <code>setFixedHeight</code> do the same on one axis. It is applied after both of them whichever
 order the properties are written in, so a fixed size beside a maximum wins.</p>
+<p>At construction, <code>FixedWidth{ 160.0f }</code> sets both width limits to 160 and
+allows any height from zero to <code>k_maxFloat</code>. The optional second and third
+arguments set the minimum and maximum height. <code>FixedHeight{ 24.0f, 64.0f }</code>
+fixes the height at 24 and requires at least 64 units of width. These properties apply
+after the theme metrics. Use <code>FixedSize</code> to fix both dimensions.</p>
 
 <p>Pinning the two together has one more consequence: a control whose minimum and maximum
 agree has its own content measured by neither pass, so neither of them shapes its text. Its
@@ -2007,6 +2014,8 @@ safe, in design units.</li>
 <tr><td><code>MinSize</code></td><td><code>{ x, y }</code></td><td>zero</td></tr>
 <tr><td><code>MaxSize</code></td><td><code>{ x, y }</code></td><td>no limit</td></tr>
 <tr><td><code>PreferredSize</code></td><td><code>{ x, y }</code>, zero means "content decides"</td><td>zero</td></tr>
+<tr><td><code>FixedWidth</code></td><td><code>{ width, minHeight, maxHeight }</code></td><td>unset</td></tr>
+<tr><td><code>FixedHeight</code></td><td><code>{ height, minWidth, maxWidth }</code></td><td>unset</td></tr>
 <tr><td><code>FixedSize</code></td><td><code>{ x, y }</code> - sets min and max together</td><td>unset</td></tr>
 <tr><td><code>Border</code></td><td><code>{ Thickness }</code></td><td><code>None</code>, or the style's where one is worn</td></tr>
 <tr><td><code>Radius</code></td><td><code>{ value }</code></td><td>zero, or the style's where one is worn</td></tr>

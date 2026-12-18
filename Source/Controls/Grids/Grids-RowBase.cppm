@@ -10,6 +10,7 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 
+import ClaFi.Core.TextEngine.Types;
 import ClaFi.StdLib;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.System.Events;
@@ -221,12 +222,6 @@ namespace ClaFi::Controls::Grids
             std::wstring target;
             TextRange range;
         };
-        // A link found in a cell's text - what it was written with, and where it stands in it.
-        struct CellLink
-        {
-            std::wstring target;
-            TextRange range;
-        };
         // The link under the pointer: the column of the cell it stands in, where it stands in the
         // cell's text, and what it names.
         struct HoveredLink
@@ -265,7 +260,7 @@ namespace ClaFi::Controls::Grids
         // holds no cell in.
         [[nodiscard]] FloatRect cellRectInForm(const Column&) const;
         // The link under the point in this row's cell in that column; nothing where none stands.
-        [[nodiscard]] std::optional<CellLink> linkAt(const Column&, PointInForm);
+        [[nodiscard]] std::optional<TextLink> linkAt(const Column&, PointInForm);
         // The first link in the selected cell's text while this row holds the cell, or nothing.
         [[nodiscard]] std::optional<LinkTarget> selectedCellLink();
         // Follows the selected cell's link, the key handled first; false where the cell holds none.

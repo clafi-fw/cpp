@@ -1795,11 +1795,8 @@ namespace SeeDocs_App::Ui
             return;
         m_menuLink = target;
         m_menuOwner2 = &owner;
-        Menu menu{ owner };
-        menu.add(Browser::Actions::Open);
-        menu.add(Browser::Actions::OpenInNewTab);
-        event.stopPropagation();
-        menu.execute();
+        Menu::executeContext(owner, event, { &Browser::Actions::Open, &Browser::Actions::OpenInNewTab },
+            { .propagation = ContextPropagation::StopAlways });
         m_menuLink.clear();
         m_menuOwner2 = nullptr;
     }

@@ -33,6 +33,7 @@ namespace ClaFi::Transfer
         // copy: a display server that authorises the request refuses one naming no event, so a
         // copy made outside an input event cannot take the clipboard.
         void set(Source&& source, InputStamp);
+        void setText(std::wstring text, InputStamp stamp);
         // What the clipboard holds now, or null while there is nothing to read. Owned here.
         [[nodiscard]] Offer* offer();
         // **What is on the clipboard now, as a number to compare.** It moves whenever the content

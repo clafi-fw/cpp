@@ -580,7 +580,7 @@ namespace ClaFi::PathArt
             streetView ? wide.top : wide.bottom - cropSize.y
         };
         view.toCanvas = Matrix3x2::Translation(pane.topLeft()) * Matrix3x2::Scale(scale)
-            * Matrix3x2::Translation(-cropOrigin.x, -cropOrigin.y) * view.toCanvas;
+            * Matrix3x2::Translation(-cropOrigin) * view.toCanvas;
         const auto viewIndex = static_cast<std::size_t>(city.position);
         const CameraPose& camera = m_swayPhases[viewIndex].pose;
         CameraFraming& framing = m_cameraFramings[viewIndex];
@@ -599,7 +599,7 @@ namespace ClaFi::PathArt
         SceneFrame frame = view.within(Matrix3x2::Translation(center)
             * Matrix3x2::Scale(framing.zoom) * turn
             * Matrix3x2::Translation(camera.aim) * Matrix3x2::Rotation(camera.roll)
-            * Matrix3x2::Translation(-center.x, -center.y));
+            * Matrix3x2::Translation(-center));
         const float margin = 2.0f * maxCameraTravel(bounds.dimensions()) + 1.0f;
         std::optional<float> followShiftX;
         if (followsWalker)
@@ -907,7 +907,7 @@ namespace ClaFi::PathArt
             }
             if (!view.anchor && !animation.holdFollow)
             {
-                const SceneFrame pannedFrame = frame.within(Matrix3x2::Translation(pan.x * panSize.x, pan.y * panSize.y)
+                const SceneFrame pannedFrame = frame.within(Matrix3x2::Translation(pan * panSize)
                     * Matrix3x2::Translation(m_swayPhases[viewIndex].pose.travel * 1.85f));
                 const Avenue walkerView = avenueIn(pannedFrame, CameraPosition::Rooftops, m_theme, k_wideCameraCoverage, k_turnSideMargin);
                 const float correction = followPanY(walkerView, animation, pane) / cityToCanvas.d;
@@ -922,8 +922,8 @@ namespace ClaFi::PathArt
         }
         manualPan = pan - manualOrigin;
         view.anchor.reset();
-        frame.toCanvas = frame.toCanvas * Matrix3x2::Translation(pan.x * panSize.x, pan.y * panSize.y);
-        view.canvasToCity = Matrix3x2::Translation(-pan.x, -pan.y) * canvasToCity;
+        frame.toCanvas = frame.toCanvas * Matrix3x2::Translation(pan * panSize);
+        view.canvasToCity = Matrix3x2::Translation(-pan) * canvasToCity;
     }
 
     void HighWireScene::holdFollowCamera()
@@ -1198,7 +1198,7 @@ namespace ClaFi::PathArt
         {
             // A drag between the wheel event and its paint moves the anchored point too.
             view.anchor->canvasPoint = view.anchor->canvasPoint + by;
-            view.canvasToCity = *view.canvasToCity * Matrix3x2::Translation(-by.x, -by.y);
+            view.canvasToCity = *view.canvasToCity * Matrix3x2::Translation(-by);
         }
         if (followsWalker)
         {
@@ -1232,7 +1232,7 @@ namespace ClaFi::PathArt
         view.anchor = ZoomAnchor{ point, view.canvasToCity->transform(point) };
         // Wheel events can arrive at different points before the next paint.
         view.canvasToCity = *view.canvasToCity * Matrix3x2::Translation(point)
-            * Matrix3x2::Scale(previousZoom / framing.zoom) * Matrix3x2::Translation(-point.x, -point.y);
+            * Matrix3x2::Scale(previousZoom / framing.zoom) * Matrix3x2::Translation(-point);
         if (m_followWalker && viewIndex == static_cast<std::size_t>(CameraPosition::Rooftops))
         {
             holdFollowCamera();

@@ -77,8 +77,7 @@ namespace PascalScripts_App
         // Anchored left in a stated width: a digit gained moves neither the reading nor the bar.
         CaretReadout& m_caretReadout{ m_corner.createBody<CaretReadout>(
             caretReading(TextLineColumn{}),
-            MinSize{ k_caretReadoutWidth, 0.0f },
-            MaxSize{ k_caretReadoutWidth, k_maxFloat },
+            FixedWidth{ k_caretReadoutWidth },
             WordWrap::No,
             Padding{ 8.0f, 0.0f },
             HorizontalTextAnchor::Left,

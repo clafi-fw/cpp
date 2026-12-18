@@ -519,8 +519,7 @@ namespace ClaFiApps
         {
             MessageDialog message{ owner, L"Graphics detection", Text{ error }, MessageIcon::Error };
             message.onClosing(keepOpen);
-            message.add(DialogAnswer::Ok);
-            message.execute();
+            message.executeOk();
             return;
         }
         if (!result)

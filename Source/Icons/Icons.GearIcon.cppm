@@ -24,30 +24,20 @@ namespace ClaFi::Icons::GearIcon
     // Angles as the screen has them: degrees from three o'clock, increasing clockwise.
     constexpr float k_toothDegrees{ 270.0f };
 
-    [[nodiscard]] float radiansOf(const float degrees)
-    {
-        return degrees * std::numbers::pi_v<float> / 180.0f;
-    }
-
-    [[nodiscard]] FloatPoint pointAt(const FloatPoint center, const float radius, const float radians)
-    {
-        return center + FloatPoint{ std::cos(radians), std::sin(radians) } * radius;
-    }
-
     // Four corners to a tooth: up the leading flank, across the tip, down the trailing flank, and
     // along the valley to where the next one starts.
     void buildWheelPath(PixelPath& path, const FloatPoint center, const float rootRadius, const float tipRadius)
     {
         const float step = radiansOf(360.0f / k_teeth);
         const float start = radiansOf(k_toothDegrees) - step * 0.25f;
-        path.moveTo(pointAt(center, rootRadius, start));
+        path.moveTo(pointOnCircle(center, rootRadius, start));
         for (int i = 0; i < k_teeth; ++i)
         {
             const float base = start + step * i;
-            path.lineTo(pointAt(center, tipRadius, base + step * k_flankShare));
-            path.lineTo(pointAt(center, tipRadius, base + step * (0.5f - k_flankShare)));
-            path.lineTo(pointAt(center, rootRadius, base + step * 0.5f));
-            path.lineTo(pointAt(center, rootRadius, base + step));
+            path.lineTo(pointOnCircle(center, tipRadius, base + step * k_flankShare));
+            path.lineTo(pointOnCircle(center, tipRadius, base + step * (0.5f - k_flankShare)));
+            path.lineTo(pointOnCircle(center, rootRadius, base + step * 0.5f));
+            path.lineTo(pointOnCircle(center, rootRadius, base + step));
         }
         path.close();
     }

@@ -7,6 +7,13 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Dom
 {
+    std::wstring FileFormatBase::readStream(std::wistream& stream)
+    {
+        std::wostringstream buffer;
+        buffer << stream.rdbuf();
+        return std::move(buffer).str();
+    }
+
     void FileFormatBase::skipWs(std::wstring_view& text)
     {
         while (!text.empty() && std::iswspace(text.front()))

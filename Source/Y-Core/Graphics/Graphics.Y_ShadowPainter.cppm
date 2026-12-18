@@ -25,6 +25,8 @@ namespace ClaFi::Graphics
             float top{ 0.0f };
             float right{ 0.0f };
             float bottom{ 0.0f };
+
+            [[nodiscard]] Inset<int> roundedOut() const;
         };
     public:
         // Bakes the tiles when the design moved, and nothing when it did not.

@@ -115,9 +115,7 @@ namespace SeeDocs_App
 
         [[nodiscard]] std::wstring withoutTrailingBlanks(std::wstring_view text)
         {
-            while (!text.empty() && Syntax::isBlank(text.back()))
-                text.remove_suffix(1);
-            return std::wstring{ text };
+            return std::wstring{ ClaFi::rightTrimmedView(text, L" \t") };
         }
 
         [[nodiscard]] Lines textsOf(const std::vector<FileLine>& lines, const std::size_t start,

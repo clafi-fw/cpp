@@ -700,8 +700,9 @@ namespace ClaFi
     Text Text::selectedText(const TextRange& range) const
     {
         Text result = blank();
-        const std::size_t start = std::min(range.start, m_plainText.size());
-        const std::size_t end = start + std::min(range.length, m_plainText.size() - start);
+        const TextRange bounded = range.clampedTo(m_plainText.size());
+        const std::size_t start = bounded.start;
+        const std::size_t end = bounded.end();
 
         result.m_plainText = m_plainText.substr(start, end - start);
         result.m_runs = result.runsOf(*this, start, end);
@@ -1083,8 +1084,9 @@ namespace ClaFi
             return;
         }
 
-        const std::size_t start = std::min(range.start, m_plainText.size());
-        const std::size_t end = start + std::min(range.length, m_plainText.size() - start);
+        const TextRange bounded = range.clampedTo(m_plainText.size());
+        const std::size_t start = bounded.start;
+        const std::size_t end = bounded.end();
         const std::size_t insertedLength = inserted.m_plainText.size();
 
         // Nested, the words after the first line end put in take the style after the edit.

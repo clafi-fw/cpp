@@ -5,6 +5,7 @@ export module ClaFi.Core.System.Timer;
 
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi
@@ -23,6 +24,15 @@ export namespace ClaFi::PlatformTimer
 {
     void start(UiTimer* timer, MilliSeconds delay);
     void stop(UiTimer* timer);
+
+    template<typename Manager>
+    [[nodiscard]] Manager& standingManager()
+    {
+        Manager* manager = Manager::standing();
+        if (!manager)
+            noReach("PlatformTimer: no timer manager stands - a UiTimer outlives the platform");
+        return *manager;
+    }
 }
 
 namespace ClaFi

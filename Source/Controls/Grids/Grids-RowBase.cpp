@@ -770,7 +770,7 @@ namespace ClaFi::Controls::Grids
         HoveredLink hovered = {};
         if (columnToHover)
         {
-            if (std::optional<CellLink> link = linkAt(*columnToHover, event.posOnForm))
+            if (std::optional<TextLink> link = linkAt(*columnToHover, event.posOnForm))
                 hovered = { columnToHover, link->range, std::move(link->target) };
         }
         if (hovered == m_hoveredLink)
@@ -841,7 +841,7 @@ namespace ClaFi::Controls::Grids
             const PointInForm clickPos = event.clickPos();
             if (const Column* column = columnAt(clickPos))
             {
-                if (std::optional<CellLink> link = linkAt(*column, clickPos))
+                if (std::optional<TextLink> link = linkAt(*column, clickPos))
                 {
                     event.stopPropagation();
                     CellLinkClickEvent linkEvent{ *this, *column, std::move(link->target),
@@ -1192,7 +1192,7 @@ namespace ClaFi::Controls::Grids
     // Asked the way the cell is drawn - a moving column's cell off a layout of its own, any
     // other through the cache - and the point measured from where the column's vertical anchor
     // put the block, as paintCell puts it.
-    std::optional<RowBase::CellLink> RowBase::linkAt(const Column& column, const PointInForm point)
+    std::optional<TextLink> RowBase::linkAt(const Column& column, const PointInForm point)
     {
         const FloatRect cellRect = cellRectInForm(column);
         if (cellRect.empty())
@@ -1211,26 +1211,16 @@ namespace ClaFi::Controls::Grids
         const TextFormat& format = cellTextFormat(column);
         const MaxSize bounds = textBounds.dimensions();
         const TextAnchor anchor = { column.verticalTextAnchor(), HorizontalTextAnchor::None };
-        std::optional<LinkHit> hit;
         if (column.movingText() == MovingText::No)
-        {
-            const ScaledSize drawn = textEngine().measureText(formContext, cellText,
-                bounds, false, true, &format);
-            const FloatPoint origin = anchoredOrigin(textBounds, drawn, anchor);
-            hit = textEngine().linkAt(formContext, cellText, bounds, point - origin, true,
-                &format);
-        }
-        else
-        {
-            TextLayout layout;
-            shapeAlone(layout, formContext, cellText, format, bounds, EventPhase::Paint);
-            const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(),
-                anchor);
-            hit = layout.linkAt(point - origin);
-        }
+            return textEngine().linkAt(formContext, cellText, textBounds, anchor, point, true, &format);
+
+        TextLayout layout;
+        shapeAlone(layout, formContext, cellText, format, bounds, EventPhase::Paint);
+        const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(), anchor);
+        const std::optional<LinkHit> hit = layout.linkAt(point - origin);
         if (!hit.has_value())
             return std::nullopt;
-        return CellLink{ std::wstring{ hit->link.value }, hit->link.range };
+        return TextLink{ std::wstring{ hit->link.value }, hit->link.range };
     }
 
     // The keyboard names a cell and no point in it, so the cell's first link stands for the cell.
@@ -1268,7 +1258,7 @@ namespace ClaFi::Controls::Grids
         const Column* column = columnAt(point);
         if (!column)
             return std::nullopt;
-        std::optional<CellLink> link = linkAt(*column, point);
+        std::optional<TextLink> link = linkAt(*column, point);
         if (!link.has_value())
             return std::nullopt;
         return LinkTarget{ column, std::move(link->target), link->range };

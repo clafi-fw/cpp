@@ -332,13 +332,10 @@ namespace ClaFi::Controls
         hideCompletion();
         // The tooltip follows the caret through the call and comes down where it leaves it - and
         // where the focus leaves the box, whatever the caret stands in.
-        if (parameterTooltipShown())
-        {
-            if (isFocused())
-                requestParameterTooltip(false);
-            else
-                hideParameterTooltip();
-        }
+        if (!isFocused())
+            hideParameterTooltip();
+        else if (parameterTooltipShown())
+            requestParameterTooltip(false);
     }
 
     void CodeBox::nestedKeyDown(KeyDownEvent& event)
@@ -407,13 +404,13 @@ namespace ClaFi::Controls
 
         case Keys::Escape:
             // The list first, then the tooltip: each press takes one window down.
-            if (shown)
+            if (shown || m_completionRequest.pending())
             {
                 event.handled = true;
                 hideCompletion();
                 return;
             }
-            if (parameterTooltipShown())
+            if (parameterTooltipShown() || m_parameterTooltipRequest.pending())
             {
                 event.handled = true;
                 hideParameterTooltip();
@@ -691,18 +688,11 @@ namespace ClaFi::Controls
         if ((!m_completion && !m_titleBlock) || readOnly() == ReadOnly::Yes)
             return;
         m_completionOpening = m_completionOpening || opening;
-        m_completionRequest.start(MilliSeconds{ 0u });
+        m_completionRequest.post(form(), [this] { updateCompletion(); });
     }
 
     void CodeBox::updateCompletion()
     {
-        // **The list stands on a box that has been laid out** - see
-        // InPlaceEditRoot::updateSuggestions.
-        if (!form().contentAligned())
-        {
-            m_completionWaitsOnAlign = true;
-            return;
-        }
         const bool opening = std::exchange(m_completionOpening, false);
         const bool everything = std::exchange(m_completionExplicit, false);
         if (!opening && !completionShown())
@@ -961,10 +951,9 @@ namespace ClaFi::Controls
     void CodeBox::hideCompletion()
     {
         // A request still pending would put the list back up after it was taken down.
-        m_completionRequest.stop();
+        m_completionRequest.cancel();
         m_completionOpening = false;
         m_completionExplicit = false;
-        m_completionWaitsOnAlign = false;
         // The tooltip beside the current row goes with the list - see DropList::hide.
         if (m_completionList.has_value())
             m_completionList->hide();
@@ -1059,17 +1048,11 @@ namespace ClaFi::Controls
         if (!m_completion || readOnly() == ReadOnly::Yes || !m_lines.language().parameters)
             return;
         m_parameterTooltipOpening = m_parameterTooltipOpening || opening;
-        m_parameterTooltipRequest.start(MilliSeconds{ 0u });
+        m_parameterTooltipRequest.post(form(), [this] { updateParameterTooltip(); });
     }
 
     void CodeBox::updateParameterTooltip()
     {
-        // **The tooltip stands on a box that has been laid out** - see updateCompletion.
-        if (!form().contentAligned())
-        {
-            m_parameterTooltipWaitsOnAlign = true;
-            return;
-        }
         const bool opening = std::exchange(m_parameterTooltipOpening, false);
         if (!opening && !parameterTooltipShown())
             return;
@@ -1133,9 +1116,8 @@ namespace ClaFi::Controls
     void CodeBox::hideParameterTooltip()
     {
         // A request still pending would put the tooltip back up after it was taken down.
-        m_parameterTooltipRequest.stop();
+        m_parameterTooltipRequest.cancel();
         m_parameterTooltipOpening = false;
-        m_parameterTooltipWaitsOnAlign = false;
         if (parameterTooltipShown())
             m_parameterTooltip->hide();
     }

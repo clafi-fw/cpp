@@ -81,9 +81,7 @@ namespace SeeDocs_App
 
         [[nodiscard]] std::wstring_view rightTrimmed(std::wstring_view text)
         {
-            while (!text.empty() && Syntax::isBlank(text.back()))
-                text.remove_suffix(1);
-            return text;
+            return ClaFi::rightTrimmedView(text, L" \t");
         }
 
         // A stretch of a line, from its first character to past its last.

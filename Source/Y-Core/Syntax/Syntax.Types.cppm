@@ -29,6 +29,11 @@ namespace ClaFi::Syntax
 
     export constexpr std::size_t k_tokenKindCount = static_cast<std::size_t>(TokenKind::Count);
 
+    export [[nodiscard]] constexpr bool isCommentOrStringPart(const TokenKind kind)
+    {
+        return kind == TokenKind::Comment || kind == TokenKind::String || kind == TokenKind::Escape;
+    }
+
     // One run of a line, in the line's own coordinates.
     export struct Token
     {

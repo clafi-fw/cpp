@@ -100,7 +100,7 @@ namespace ClaFi::Tools::WhatsClip
             if (selection.length > 1)
             {
                 reading << L"-";
-                reading << body().offsetText(selection.start + selection.length - 1);
+                reading << body().offsetText(selection.last());
                 reading << L"  ";
                 reading << std::format(L"{} bytes", selection.length);
             }

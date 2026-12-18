@@ -109,41 +109,76 @@ namespace ClaFi
         return describeError(fromUtf8(failure.what()), failure.code());
     }
 
-    std::wstring errorDescription(const std::error_code& error)
+#ifdef _WIN32
+    static std::wstring windowsMessage(const int code, const HMODULE module)
+    {
+        wchar_t* message = nullptr;
+        const DWORD flags = FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS
+            | (module ? FORMAT_MESSAGE_FROM_HMODULE : FORMAT_MESSAGE_FROM_SYSTEM);
+        const DWORD length = ::FormatMessageW(flags, module, static_cast<DWORD>(code), 0,
+            reinterpret_cast<wchar_t*>(&message), 0, nullptr);
+        if (!length)
+            return {};
+
+        const std::unique_ptr<wchar_t, decltype(&::LocalFree)> buffer{ message, &::LocalFree };
+        std::wstring words{ buffer.get(), length };
+        while (!words.empty() && std::iswspace(words.back()))
+            words.pop_back();
+        return words;
+    }
+
+    std::wstring errorDescription(const std::error_code& error, const wchar_t* messageModule)
     {
         if (!error)
             return {};
         std::wstring words;
-#ifdef _WIN32
         if (error.category() == std::system_category())
         {
-            wchar_t* message = nullptr;
-            const DWORD length = ::FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER
-                | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr,
-                static_cast<DWORD>(error.value()), 0, reinterpret_cast<wchar_t*>(&message), 0, nullptr);
-            if (length)
+            if (messageModule)
             {
-                words.assign(message, length);
-                ::LocalFree(message);
-                while (!words.empty() && std::iswspace(words.back()))
-                    words.pop_back();
+                if (const HMODULE module = ::GetModuleHandleW(messageModule))
+                    words = windowsMessage(error.value(), module);
             }
+            if (words.empty())
+                words = windowsMessage(error.value(), nullptr);
         }
-#endif
         if (words.empty())
             words = fromUtf8(error.message());
         return describeError(words, error);
+    }
+#endif
+
+    std::wstring errorDescription(const std::error_code& error)
+    {
+#ifdef _WIN32
+        return errorDescription(error, nullptr);
+#else
+        if (!error)
+            return {};
+        return describeError(fromUtf8(error.message()), error);
+#endif
     }
 
     std::vector<std::wstring> splitLines(const std::wstring_view text, const LineBreaks breaks)
     {
         std::vector<std::wstring> lines;
-        forEachLine(text, [&](std::wstring_view line, const std::wstring_view separator) {
-            if (breaks == LineBreaks::CrLfOrLf && separator.empty() && line.ends_with(L'\r'))
-                line.remove_suffix(1);
+        const LineBreaks mode = breaks == LineBreaks::CrLfOrLf ? LineBreaks::StripFinalCr : breaks;
+        forEachLine(text, [&](std::wstring_view line, std::wstring_view) {
             lines.emplace_back(line);
-        }, FinalEmptyLine::Keep, breaks);
+        }, FinalEmptyLine::Keep, mode);
         return lines;
+    }
+
+    std::wstring_view rightTrimmedView(const std::wstring_view text, const std::wstring_view blanks)
+    {
+        const std::size_t last = text.find_last_not_of(blanks);
+        return last == text.npos ? std::wstring_view{} : text.substr(0, last + 1);
+    }
+
+    std::wstring_view trimmedView(const std::wstring_view text, const std::wstring_view blanks)
+    {
+        const std::size_t first = text.find_first_not_of(blanks);
+        return first == text.npos ? std::wstring_view{} : rightTrimmedView(text.substr(first), blanks);
     }
 
     std::error_code readFileBytes(const std::filesystem::path& path, std::string& bytes)

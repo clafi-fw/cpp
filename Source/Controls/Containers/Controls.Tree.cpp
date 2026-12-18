@@ -15,6 +15,7 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
+import ClaFi.StdActions;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -278,7 +279,7 @@ namespace ClaFi::Controls
             return;
         ActionList items;
         if (!m_nodes.empty())
-            items = { &m_expandAll, &m_collapseAll, &m_collapseOthers };
+            items = m_expansion.items();
         Menu::executeContext(*event.control, event, items, [this](AdjustContextPopupEvent& request) {
             adjustContextPopup(request);
         }, { .propagation = ContextPropagation::StopOnMenu });
@@ -372,21 +373,12 @@ namespace ClaFi::Controls
     // anything left for it to move.
     void TreeView::connectActions()
     {
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &m_expandAll)
-                event.claim({ .enabled = hasNode(false) });
-            else if (&event.action == &m_collapseAll)
-                event.claim({ .enabled = hasNode(true) });
-            else if (&event.action == &m_collapseOthers)
-                event.claim({});
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &m_expandAll)
-                expandAll();
-            else if (&event.action == &m_collapseAll)
-                collapseAll();
-            else if (&event.action == &m_collapseOthers)
-                collapseOthers();
+        m_expansion.connect(*this, {
+            .canExpand = [this] { return hasNode(false); },
+            .canCollapse = [this] { return hasNode(true); },
+            .expandAll = [this] { expandAll(); },
+            .collapseAll = [this] { collapseAll(); },
+            .collapseOthers = [this] { collapseOthers(); }
         });
     }
 

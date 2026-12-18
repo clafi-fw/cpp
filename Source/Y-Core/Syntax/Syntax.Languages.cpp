@@ -59,12 +59,7 @@ namespace ClaFi::Syntax
     // The text without the blanks at either end.
     std::wstring_view trimmed(const std::wstring_view text)
     {
-        const std::size_t first = text.find_first_not_of(k_blanks);
-        if (first == std::wstring_view::npos)
-            return {};
-
-        const std::size_t last = text.find_last_not_of(k_blanks);
-        return text.substr(first, last - first + 1);
+        return trimmedView(text, k_blanks);
     }
 
     // Whether the text opens with one of the words whole - the word, and then no letter,

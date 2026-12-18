@@ -30,6 +30,13 @@ namespace ClaFi::Controls
     {
         std::size_t start{ 0 };
         std::size_t length{ 0 };
+
+        [[nodiscard]] constexpr std::size_t end() const { return start + length; }
+        [[nodiscard]] constexpr std::size_t last() const { return end() - 1; }
+        [[nodiscard]] constexpr bool contains(std::size_t index) const
+        {
+            return TextRange{ start, length }.contains(index);
+        }
     };
 
     export class HexView;

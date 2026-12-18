@@ -47,8 +47,7 @@ namespace ClaFi::Tools::WhatsClip
         // **The face opens the editor and the strip drops the spellings.** Its width is stated,
         // like the reading's, so the corner holds still whatever value it reads.
         m_colorReadout{ createCornerBar<ColorReadout>(
-            MinSize{ k_readoutWidth, 0.0f },
-            MaxSize{ k_readoutWidth, k_maxFloat },
+            FixedWidth{ k_readoutWidth },
             Padding{ k_readoutPaddingX, k_readoutPaddingY },
             WordWrap::No,
             TextFormat{ k_readoutStyle },
@@ -63,16 +62,14 @@ namespace ClaFi::Tools::WhatsClip
             } }
         ) },
         m_zoomReadout{ createStripBar<ZoomReadout>(
-            MinSize{ k_zoomReadoutWidth, 0.0f },
-            MaxSize{ k_zoomReadoutWidth, k_maxFloat },
+            FixedWidth{ k_zoomReadoutWidth },
             WordWrap::No,
             TextFormat{ k_readoutStyle },
             HorizontalTextAnchor::Right,
             VerticalTextAnchor::Center
         ) },
         m_zoomSlider{ createStripBar<Slider>(
-            MinSize{ k_zoomSliderWidth, 0.0f },
-            MaxSize{ k_zoomSliderWidth, k_maxFloat },
+            FixedWidth{ k_zoomSliderWidth },
             Slider::OnChange{ [this](SliderChangeEvent& event) {
                 zoomFromSlider(event.newPosition);
             } }

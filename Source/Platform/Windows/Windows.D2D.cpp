@@ -1569,8 +1569,6 @@ namespace ClaFi::PlatformImplementation::Windows
 
         bool figureOpen = false;
         bool afterClose = false;
-        FloatPoint currentPoint = { 0.0f, 0.0f };
-        FloatPoint subpathStart = { 0.0f, 0.0f };
 
         auto beginFigure = [&](FloatPoint pt){
             if (figureOpen)
@@ -1580,20 +1578,18 @@ namespace ClaFi::PlatformImplementation::Windows
             sink->BeginFigure(reinterpret_cast<const D2D1_POINT_2F&>(pt), isFilled ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
             figureOpen = true;
             afterClose = false;
-            currentPoint = pt;
-            subpathStart = pt;
         };
 
         // A segment after a close starts a new figure where the closed one started.
-        auto joinFigure = [&](){
+        auto joinFigure = [&](FloatPoint start){
             if (afterClose)
-                beginFigure(subpathStart);
+                beginFigure(start);
             return figureOpen;
         };
 
         // Direct2D draws the arc itself, given the radii grown as the CPU backend grows them.
-        auto addArc = [&](FloatPoint end, const PathCommand& arc){
-            const std::optional<ArcEllipse> ellipse = arcEllipse(currentPoint, end, arc.p2, arc.p3.x, arc.arcSize, arc.arcSweep);
+        auto addArc = [&](FloatPoint start, FloatPoint end, const PathCommand& arc){
+            const std::optional<ArcEllipse> ellipse = arcEllipse(start, end, arc.p2, arc.p3.x, arc.arcSize, arc.arcSweep);
             if (!ellipse)
             {
                 sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(end));
@@ -1609,144 +1605,44 @@ namespace ClaFi::PlatformImplementation::Windows
             sink->AddArc(&segment);
         };
 
-        for (const auto& cmd : path.commands())
-        {
-            switch (cmd.type)
+        path.visitAbsolute([&](FloatPoint start, const PathCommand& command) {
+            switch (command.type)
             {
                 case PathCommandType::MoveTo:
-                    beginFigure(cmd.p1);
+                    beginFigure(command.p1);
                     break;
-
-                case PathCommandType::MoveBy:
-                {
-                    FloatPoint absolute = currentPoint + cmd.p1;
-                    beginFigure(absolute);
-                    break;
-                }
 
                 case PathCommandType::LineTo:
-                    if (joinFigure())
-                    {
-                        sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(cmd.p1));
-                        currentPoint = cmd.p1;
-                    }
-                    break;
-
-                case PathCommandType::LineBy:
-                    if (joinFigure())
-                    {
-                        FloatPoint absolute = currentPoint + cmd.p1;
-                        sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(absolute));
-                        currentPoint = absolute;
-                    }
-                    break;
-
-                case PathCommandType::HLineTo:
-                    if (joinFigure())
-                    {
-                        FloatPoint absolute = { cmd.p1.x, currentPoint.y };
-                        sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(absolute));
-                        currentPoint = absolute;
-                    }
-                    break;
-
-                case PathCommandType::HLineBy:
-                    if (joinFigure())
-                    {
-                        FloatPoint absolute = { currentPoint.x + cmd.p1.x, currentPoint.y };
-                        sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(absolute));
-                        currentPoint = absolute;
-                    }
-                    break;
-
-                case PathCommandType::VLineTo:
-                    if (joinFigure())
-                    {
-                        FloatPoint absolute = { currentPoint.x, cmd.p1.y };
-                        sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(absolute));
-                        currentPoint = absolute;
-                    }
-                    break;
-
-                case PathCommandType::VLineBy:
-                    if (joinFigure())
-                    {
-                        FloatPoint absolute = { currentPoint.x, currentPoint.y + cmd.p1.y };
-                        sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(absolute));
-                        currentPoint = absolute;
-                    }
+                    if (joinFigure(start))
+                        sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(command.p1));
                     break;
 
                 case PathCommandType::QuadTo:
-                    if (joinFigure())
+                    if (joinFigure(start))
                     {
-                        D2D1_QUADRATIC_BEZIER_SEGMENT quad = {
-                            reinterpret_cast<const D2D1_POINT_2F&>(cmd.p1),
-                            reinterpret_cast<const D2D1_POINT_2F&>(cmd.p2)
+                        const D2D1_QUADRATIC_BEZIER_SEGMENT quad = {
+                            reinterpret_cast<const D2D1_POINT_2F&>(command.p1),
+                            reinterpret_cast<const D2D1_POINT_2F&>(command.p2)
                         };
                         sink->AddQuadraticBezier(&quad);
-                        currentPoint = cmd.p2;
-                    }
-                    break;
-
-                case PathCommandType::QuadBy:
-                    if (joinFigure())
-                    {
-                        FloatPoint control = currentPoint + cmd.p1;
-                        FloatPoint end = currentPoint + cmd.p2;
-                        D2D1_QUADRATIC_BEZIER_SEGMENT quad = {
-                            reinterpret_cast<const D2D1_POINT_2F&>(control),
-                            reinterpret_cast<const D2D1_POINT_2F&>(end)
-                        };
-                        sink->AddQuadraticBezier(&quad);
-                        currentPoint = end;
                     }
                     break;
 
                 case PathCommandType::CubicTo:
-                    if (joinFigure())
+                    if (joinFigure(start))
                     {
-                        D2D1_BEZIER_SEGMENT cubic = {
-                            reinterpret_cast<const D2D1_POINT_2F&>(cmd.p1),
-                            reinterpret_cast<const D2D1_POINT_2F&>(cmd.p2),
-                            reinterpret_cast<const D2D1_POINT_2F&>(cmd.p3)
+                        const D2D1_BEZIER_SEGMENT cubic = {
+                            reinterpret_cast<const D2D1_POINT_2F&>(command.p1),
+                            reinterpret_cast<const D2D1_POINT_2F&>(command.p2),
+                            reinterpret_cast<const D2D1_POINT_2F&>(command.p3)
                         };
                         sink->AddBezier(&cubic);
-                        currentPoint = cmd.p3;
-                    }
-                    break;
-
-                case PathCommandType::CubicBy:
-                    if (joinFigure())
-                    {
-                        FloatPoint firstControl = currentPoint + cmd.p1;
-                        FloatPoint secondControl = currentPoint + cmd.p2;
-                        FloatPoint end = currentPoint + cmd.p3;
-                        D2D1_BEZIER_SEGMENT cubic = {
-                            reinterpret_cast<const D2D1_POINT_2F&>(firstControl),
-                            reinterpret_cast<const D2D1_POINT_2F&>(secondControl),
-                            reinterpret_cast<const D2D1_POINT_2F&>(end)
-                        };
-                        sink->AddBezier(&cubic);
-                        currentPoint = end;
                     }
                     break;
 
                 case PathCommandType::ArcTo:
-                    if (joinFigure())
-                    {
-                        addArc(cmd.p1, cmd);
-                        currentPoint = cmd.p1;
-                    }
-                    break;
-
-                case PathCommandType::ArcBy:
-                    if (joinFigure())
-                    {
-                        FloatPoint end = currentPoint + cmd.p1;
-                        addArc(end, cmd);
-                        currentPoint = end;
-                    }
+                    if (joinFigure(start))
+                        addArc(start, command.p1, command);
                     break;
 
                 case PathCommandType::Close:
@@ -1755,11 +1651,13 @@ namespace ClaFi::PlatformImplementation::Windows
                         sink->EndFigure(D2D1_FIGURE_END_CLOSED);
                         figureOpen = false;
                         afterClose = true;
-                        currentPoint = subpathStart;
                     }
                     break;
+
+                default:
+                    noReach("Unexpected relative path command");
             }
-        }
+        });
 
         if (figureOpen)
         {

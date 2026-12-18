@@ -157,6 +157,22 @@ namespace ClaFi
         bool operator==(const TextSpan&) const = default;
     };
 
+    // A forward walk skips spans ending at or before the next character.
+    export template<typename Span>
+    void advanceSpanCursor(const std::span<const Span> spans, std::size_t& cursor,
+        const std::size_t position)
+    {
+        while (cursor < spans.size() && spans[cursor].range.end() <= position)
+            ++cursor;
+    }
+
+    export template<typename Span>
+    void advanceSpanCursor(const std::vector<Span>& spans, std::size_t& cursor,
+        const std::size_t position)
+    {
+        advanceSpanCursor(std::span{ spans }, cursor, position);
+    }
+
     export using ColorSpan = TextSpan<ColorDef>;
     export using WeightSpan = TextSpan<FontWeight>;
     export using StyleSpan = TextSpan<FontStyle>;
@@ -169,6 +185,15 @@ namespace ClaFi
     // A run of text that is a link, and its target. The view is into the Text the span was baked
     // from, and holds while that Text stands unchanged.
     export using LinkSpan = TextSpan<std::wstring_view>;
+
+    // A link that can outlive the text used to find it.
+    export struct TextLink
+    {
+        std::wstring target;
+        TextRange range;
+
+        bool operator==(const TextLink&) const = default;
+    };
     // A link found under a point, and the character of it the point stands on.
     export struct LinkHit
     {

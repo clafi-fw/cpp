@@ -707,13 +707,8 @@ namespace ClaFi::Controls
 
         // What the text is about to have done to it, clamped the way replaceText clamps it, so the
         // layout is told the edit that happened rather than the one that was asked for.
-        const std::size_t textSize = text().plainText().size();
-        const std::size_t editStart = std::min(range.start, textSize);
         const TextEdit thisEdit{
-            .replacedRange = {
-                .start = editStart,
-                .length = std::min(range.length, textSize - editStart)
-            },
+            .replacedRange = range.clampedTo(text().plainText().size()),
             .insertedLength = inserted.plainText().size(),
         };
         // Merged rather than replaced: a held key delivers characters faster than the paint loop
@@ -878,7 +873,7 @@ namespace ClaFi::Controls
         // trailing half of the last selected character answers the position after it, which the
         // range does not contain, and that half of the glyph is highlighted like the rest.
         const std::size_t charPos = hit.trailing ? hit.pos - 1 : hit.pos;
-        return charPos >= range.start && charPos < range.end();
+        return range.contains(charPos);
     }
 
     void TextBox::applySelection(const EditSelection& selection)

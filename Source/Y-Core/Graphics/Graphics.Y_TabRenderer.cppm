@@ -144,12 +144,7 @@ namespace ClaFi::Graphics
         const FloatPoint baseCorner = toWorld(uOuterStart, 0.0f);
         const FloatPoint peakCorner = toWorld(uOuterEnd, vOuter);
         RoundedRectangleParts peakOuterShape = {
-            .bounds = {
-                std::min(baseCorner.x, peakCorner.x),
-                std::min(baseCorner.y, peakCorner.y),
-                std::max(baseCorner.x, peakCorner.x),
-                std::max(baseCorner.y, peakCorner.y)
-            }
+            .bounds = FloatRect::FromPoints(baseCorner, peakCorner)
         };
         RectSide peakSide = RectSide::Top;
         switch (geometry.orientation)

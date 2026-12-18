@@ -265,11 +265,9 @@ namespace ClaFi::Controls
         CompletionItems m_completionItems{};   // what the list can show, built when stale
         std::vector<std::size_t> m_completionListed{};   // the item each line stands for
         // The list asked for on a key, answered once the input that asked has been delivered.
-        UiTimer m_completionRequest{};
+        LayoutRequest m_completionRequest{};
         bool m_completionOpening{ false };    // whether the request may put the list up
         bool m_completionExplicit{ false };   // whether the request lists with nothing typed
-        // Whether a request found the layout unsettled and waits on the pass that settles it.
-        bool m_completionWaitsOnAlign{ false };
         // Whether the items are to be built anew - the language, the list or the declarations
         // have changed.
         mutable bool m_completionRowsStale{ true };
@@ -286,10 +284,8 @@ namespace ClaFi::Controls
         // The tooltip, a window of its own over the box, shown while the caret stands in a call.
         std::optional<ParameterTooltipForm> m_parameterTooltip{};
         // The tooltip asked for on a key, answered once the input that asked has been delivered.
-        UiTimer m_parameterTooltipRequest{};
+        LayoutRequest m_parameterTooltipRequest{};
         bool m_parameterTooltipOpening{ false };   // whether the request may put the tooltip up
-        // Whether a request found the layout unsettled and waits on the pass that settles it.
-        bool m_parameterTooltipWaitsOnAlign{ false };
         // The unit the text read whole says it is indented in, where the box reads one.
         mutable std::optional<Syntax::IndentUnit> m_detectedIndent{};
         // Whether the key before this one was Escape, which hands a Tab on to the form.
@@ -297,7 +293,6 @@ namespace ClaFi::Controls
         mutable Syntax::SourceBlocks m_blocks{};
         mutable Syntax::ParentBlocks m_parentBlocks{};
         mutable bool m_blocksStale{ true };
-        ScopedEventConnection m_formAligned{};
         ScopedEventConnection m_formMoved{};
         ScopedEventConnection m_formFocusChanged{};
     };
@@ -331,22 +326,6 @@ namespace ClaFi::Controls
         m_layout.setColorOverlay(this);
         // The line states stand beside the text from construction on, ahead of the first sync.
         readWhole(text().plainText());
-        // Connected here rather than given to the timer as a construction property: MSVC rejects
-        // a this-capturing lambda in a default member initializer.
-        m_completionRequest.onTick([this](TimerEvent&){
-            updateCompletion();
-        });
-        m_parameterTooltipRequest.onTick([this](TimerEvent&){
-            updateParameterTooltip();
-        });
-        // A request that found the layout unsettled is answered once the pass that settles it
-        // has run - see updateCompletion.
-        m_formAligned = form().onAligned([this](FormAlignedEvent&){
-            if (std::exchange(m_completionWaitsOnAlign, false))
-                m_completionRequest.start(MilliSeconds{ 0u });
-            if (std::exchange(m_parameterTooltipWaitsOnAlign, false))
-                m_parameterTooltipRequest.start(MilliSeconds{ 0u });
-        });
         // The tooltip stands where the window stood when it was placed, and it is the box's alone
         // to take down: the window moving out from under it, or losing the focus, takes it down
         // the way the form takes a popup down.
@@ -355,7 +334,10 @@ namespace ClaFi::Controls
         });
         m_formFocusChanged = form().onFocusChange([this](FormFocusChangeEvent&){
             if (!form().window().isFocused())
+            {
+                hideCompletion();
                 hideParameterTooltip();
+            }
         });
         connectCodeActions();
     }

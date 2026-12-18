@@ -43,7 +43,6 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.Transfer.Clipboard;
 import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.Transfer.Offer;
-import ClaFi.Core.Transfer.Source;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
@@ -91,12 +90,7 @@ namespace Themes_App
         [[nodiscard]] std::wstring_view trimmed(const std::wstring_view value)
         {
             constexpr std::wstring_view k_blanks = L" \t\r\n\u00A0";
-            const std::size_t first = value.find_first_not_of(k_blanks);
-            if (first == value.npos)
-            {
-                return {};
-            }
-            return value.substr(first, value.find_last_not_of(k_blanks) - first + 1);
+            return trimmedView(value, k_blanks);
         }
 
         class RequiredElementItem final : public WithInPlaceEdit<CheckBox>
@@ -110,19 +104,9 @@ namespace Themes_App
             [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect&) const override;
         };
 
-        [[nodiscard]] RequiredElementItem* singleSelection(StackView& list)
-        {
-            const ItemsViewSelection& selected = list.selection();
-            if (selected.empty() || std::next(selected.begin()) != selected.end())
-            {
-                return nullptr;
-            }
-            return static_cast<RequiredElementItem*>(*selected.begin());
-        }
-
         EditorMode RequiredElementItem::editorMode() const
         {
-            if (!adding && singleSelection(*static_cast<StackView*>(parent())) != this)
+            if (!adding && static_cast<const StackView*>(parent())->selection().singleItem() != this)
             {
                 return EditorMode::None;
             }
@@ -229,9 +213,9 @@ namespace Themes_App
                 }
                 else if (action == &StdActions::rename)
                 {
-                    if (RequiredElementItem* item = singleSelection(m_list))
+                    if (Control* item = m_list.selection().singleItem())
                     {
-                        item->openEditor();
+                        static_cast<RequiredElementItem*>(item)->openEditor();
                     }
                 }
                 else if (action == &StdActions::cut || action == &StdActions::del)
@@ -282,11 +266,9 @@ namespace Themes_App
             {
                 return false;
             }
-            const Text file = acceptButton.appContext().fileLink(target.file);
             if (!Dom::sameValue(current, m_saved))
             {
-                ContextMessage::show(acceptButton, Text{ file,
-                    L" changed while Properties was open. Reopen Properties to edit it." });
+                target.reportConflict(acceptButton);
                 return false;
             }
             const RequiredElements required = names();
@@ -294,31 +276,10 @@ namespace Themes_App
             theme.properties.requiredElements = required;
             addMissingElements(theme);
             current.set(theme);
-            std::error_code error;
-            if (!target.storage.saveDocument(current, target.file, error))
-            {
-                Text message = Icons::messageText(MessageIcon::Error, L"Could not save ");
-                message << file << L".";
-                if (error)
-                {
-                    message << L" " << errorDescription(error);
-                }
-                ContextMessage::show(acceptButton, std::move(message));
-                return false;
-            }
-            for (BrowserTab& tab : m_tabs)
-            {
-                if (tab.page() && tab.page()->tag().value == Documents::k_documentPageTag)
-                {
-                    auto& page = static_cast<ThemePage&>(*tab.page());
-                    if (page.documentFile() == target.file
-                        && Dom::sameValue(page.documentNode(), m_saved))
-                    {
-                        page.setRequiredElements(required);
-                    }
-                }
-            }
-            return true;
+            return target.save(acceptButton, current, m_tabs, [&](Documents::DocumentPage& document) {
+                if (Dom::sameValue(document.documentNode(), m_saved))
+                    static_cast<ThemePage&>(document).setRequiredElements(required);
+            });
         }
 
         RequiredElements ThemePropertiesPanel::names() const
@@ -391,10 +352,9 @@ namespace Themes_App
 
         void ThemePropertiesPanel::showMenu(ContextPopupEvent& event)
         {
-            event.stopPropagation();
-            Menu menu{ m_list };
-            menu.addActions(s_commands);
-            menu.execute();
+            Menu::executeContext(m_list, event, s_commands, {
+                .propagation = ContextPropagation::StopAlways
+            });
         }
 
         void ThemePropertiesPanel::getCommandState(GetActionStateEvent& event)
@@ -418,7 +378,7 @@ namespace Themes_App
             }
             else if (&event.action == &StdActions::rename)
             {
-                event.claim({ .enabled = !m_readOnly && singleSelection(m_list) });
+                event.claim({ .enabled = !m_readOnly && m_list.selection().singleItem() });
             }
             else if (&event.action == &StdActions::paste)
             {
@@ -489,9 +449,7 @@ namespace Themes_App
                     line.append(item.text().plainText());
                 }
             }
-            Transfer::Source source{};
-            source.add<Transfer::PlainText>(std::move(line));
-            formContext().clipboard().set(std::move(source), stamp);
+            formContext().clipboard().setText(std::move(line), stamp);
         }
 
         void ThemePropertiesPanel::paste()

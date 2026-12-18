@@ -101,8 +101,7 @@ namespace TextEngine_App
         {
             CaretReadout* readout = &page.createCorner<CaretReadout>(
                 Text{ StyledText{ TextStyles::SubBody, L"Ln 1, Col 1" } },
-                MinSize{ k_caretReadoutWidth, 0.0f },
-                MaxSize{ k_caretReadoutWidth, k_maxFloat },
+                FixedWidth{ k_caretReadoutWidth },
                 WordWrap::No,
                 Padding{ 8.0f, 0.0f },
                 // Anchored Left, which is what holds the reading still. Centered, a line number
@@ -418,8 +417,7 @@ namespace TextEngine_App
         m_searchBox{ m_titleBar.createBody<SearchBox>(
             HorizontalAlign::Right,
             VerticalAlign::Center,
-            MinSize{ k_searchWidth, 0.0f },
-            MaxSize{ k_searchWidth, k_maxFloat }
+            FixedWidth{ k_searchWidth }
         ) },
         m_search{ std::make_unique<PageSearch>() }
     {

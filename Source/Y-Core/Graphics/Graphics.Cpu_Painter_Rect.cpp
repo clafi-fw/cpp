@@ -223,12 +223,7 @@ namespace ClaFi::Graphics::Cpu
             // side, so a large fill costs about what the mask-free composite alone costs. A rim
             // pixel filled whole would widen the rectangle by up to a pixel on that side.
             const IntRect pixels = boundary.roundedOut();
-            const IntRect whole = {
-                std::max(pixels.left, static_cast<int>(std::ceil(rect.left))),
-                std::max(pixels.top, static_cast<int>(std::ceil(rect.top))),
-                std::min(pixels.right, static_cast<int>(std::floor(rect.right))),
-                std::min(pixels.bottom, static_cast<int>(std::floor(rect.bottom)))
-            };
+            const IntRect whole = IntRect::intersection(pixels, rect.roundedIn());
             if (whole.empty())
             {
                 fillCovered(pixels, rect, brush, brushTransform);

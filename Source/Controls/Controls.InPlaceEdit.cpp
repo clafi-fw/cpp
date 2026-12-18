@@ -334,11 +334,6 @@ namespace ClaFi::Controls
             }
         }
     {
-        // Connected here rather than given to the timer as a construction property: MSVC rejects
-        // a this-capturing lambda in a default member initializer.
-        m_suggestionsRequest.onTick([this](TimerEvent&){
-            updateSuggestions();
-        });
     }
 
     void InPlaceEditRoot::setTarget(const EditTarget& target, const Text& source, AcceptEditFunc accept)
@@ -373,11 +368,7 @@ namespace ClaFi::Controls
                 .upFromFirst = UpFromFirst::Leaves
             });
             m_textEdit = box.onTextEdit([this](TextEditEvent&){
-                m_suggestionsRequest.start(MilliSeconds{ 0u });
-            });
-            m_aligned = form().onAligned([this](FormAlignedEvent&){
-                if (std::exchange(m_suggestionsWaitOnAlign, false))
-                    m_suggestionsRequest.start(MilliSeconds{ 0u });
+                m_suggestionsRequest.post(form(), [this] { updateSuggestions(); });
             });
         }
 
@@ -525,7 +516,7 @@ namespace ClaFi::Controls
                 return;
             }
             if (event.key == Keys::Escape || event.key == Keys::Tab)
-                cancelSuggestionRequest();
+                m_suggestionsRequest.cancel();
             m_list->handleKeyDown(event);
             if (event.handled)
                 return;
@@ -563,25 +554,8 @@ namespace ClaFi::Controls
         body().showRefusal();
     }
 
-    // A pending update could reopen a dismissed list or narrow one just opened in full.
-    void InPlaceEditRoot::cancelSuggestionRequest()
-    {
-        m_suggestionsRequest.stop();
-        m_suggestionsWaitOnAlign = false;
-    }
-
     void InPlaceEditRoot::updateSuggestions()
     {
-        // **The list stands on a box that has been laid out.** A request can arrive ahead of the
-        // pass that lays the edit out - a platform that paints when the compositor asks rather than
-        // when the queue empties delivers a 0 ms tick first - and a list placed then stands on
-        // where the box was. Asked for again from the pass that settles the form.
-        if (!form().contentAligned())
-        {
-            m_suggestionsWaitOnAlign = true;
-            return;
-        }
-
         // What the sink is offered, matched the way the sink matches it - see
         // ComboBox::acceptEditorText. Nothing typed lists nothing; the whole list is asked for
         // by the keys that drop it.
@@ -597,7 +571,8 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::showAllSuggestions()
     {
-        cancelSuggestionRequest();
+        // A pending update would narrow the list just opened in full.
+        m_suggestionsRequest.cancel();
         showSuggestions({});
     }
 
@@ -610,7 +585,7 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::hideSuggestions()
     {
-        cancelSuggestionRequest();
+        m_suggestionsRequest.cancel();
         if (m_list.has_value())
             m_list->hide();
     }

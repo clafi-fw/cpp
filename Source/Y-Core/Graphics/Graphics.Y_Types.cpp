@@ -11,7 +11,7 @@ namespace ClaFi::Graphics
     // Implementation: arcs
     // ========================================================================
 
-    static constexpr float k_radiansPerDegree = std::numbers::pi_v<float> / 180.0f;
+    static constexpr float k_radiansPerDegree = radiansOf(1.0f);
     static constexpr float k_quarterTurn = std::numbers::pi_v<float> * 0.5f;
 
     // In double: near radii that just span the ends, float rounding moves the center visibly.
@@ -143,40 +143,130 @@ namespace ClaFi::Graphics
     // Implementation: PixelPath
     // ========================================================================
 
+    FloatPoint pointOnCircle(const FloatPoint center, const float radius, const float radians)
+    {
+        return center + FloatPoint{ std::cos(radians), std::sin(radians) } * radius;
+    }
+
+    Matrix3x2 Matrix3x2::FromExtent(const FloatPoint origin, const FloatSize dimensions,
+        const FloatRect& destination)
+    {
+        const float scaleX = destination.width() / dimensions.x;
+        const float scaleY = destination.height() / dimensions.y;
+        const FloatPoint translation = destination.topLeft() - origin * FloatPoint{ scaleX, scaleY };
+        return { scaleX, 0.0f, 0.0f, scaleY, translation.x, translation.y };
+    }
+
+    PathCommand PixelPath::Cursor::advance(PathCommand command)
+    {
+        switch (command.type)
+        {
+            case PathCommandType::MoveBy:
+                command.type = PathCommandType::MoveTo;
+                command.p1 += point;
+                [[fallthrough]];
+            case PathCommandType::MoveTo:
+                origin = command.p1;
+                point = origin;
+                break;
+
+            case PathCommandType::HLineTo:
+                command.type = PathCommandType::LineTo;
+                command.p1.y = point.y;
+                point = command.p1;
+                break;
+
+            case PathCommandType::VLineTo:
+                command.type = PathCommandType::LineTo;
+                command.p1.x = point.x;
+                point = command.p1;
+                break;
+
+            case PathCommandType::LineBy:
+            case PathCommandType::HLineBy:
+            case PathCommandType::VLineBy:
+                command.type = PathCommandType::LineTo;
+                command.p1 += point;
+                [[fallthrough]];
+            case PathCommandType::LineTo:
+                point = command.p1;
+                break;
+
+            case PathCommandType::QuadBy:
+                command.type = PathCommandType::QuadTo;
+                command.p1 += point;
+                command.p2 += point;
+                [[fallthrough]];
+            case PathCommandType::QuadTo:
+                point = command.p2;
+                break;
+
+            case PathCommandType::CubicBy:
+                command.type = PathCommandType::CubicTo;
+                command.p1 += point;
+                command.p2 += point;
+                command.p3 += point;
+                [[fallthrough]];
+            case PathCommandType::CubicTo:
+                point = command.p3;
+                break;
+
+            case PathCommandType::ArcBy:
+                command.type = PathCommandType::ArcTo;
+                command.p1 += point;
+                [[fallthrough]];
+            case PathCommandType::ArcTo:
+                point = command.p1;
+                break;
+
+            case PathCommandType::Close:
+                point = origin;
+                break;
+        }
+        return command;
+    }
+
+    void PixelPath::append(const PathCommand& command)
+    {
+        m_commands.push_back(command);
+        m_cursor.advance(command);
+    }
+
+    void PixelPath::clear()
+    {
+        m_commands.clear();
+        m_cursor = {};
+        m_fillRule = FillRule::Nonzero;
+    }
+
     void PixelPath::moveBy(const FloatPoint delta)
     {
-        m_commands.push_back({ PathCommandType::MoveBy, delta });
-        m_currentPoint += delta;
+        append({ PathCommandType::MoveBy, delta });
     }
 
     void PixelPath::lineBy(const FloatPoint delta)
     {
-        m_commands.push_back({ PathCommandType::LineBy, delta });
-        m_currentPoint += delta;
+        append({ PathCommandType::LineBy, delta });
     }
 
     void PixelPath::bezierBy(const FloatPoint dCtrl, const FloatPoint dEnd)
     {
-        m_commands.push_back({ PathCommandType::QuadBy, dCtrl, dEnd });
-        m_currentPoint += dEnd;
+        append({ PathCommandType::QuadBy, dCtrl, dEnd });
     }
 
     void PixelPath::cubicBy(const FloatPoint dCtrl1, const FloatPoint dCtrl2, const FloatPoint dEnd)
     {
-        m_commands.push_back({ PathCommandType::CubicBy, dCtrl1, dCtrl2, dEnd });
-        m_currentPoint += dEnd;
+        append({ PathCommandType::CubicBy, dCtrl1, dCtrl2, dEnd });
     }
 
     void PixelPath::arcTo(FloatPoint radii, float rotation, ArcSize arcSize, ArcSweep arcSweep, FloatPoint end)
     {
-        m_commands.push_back({ PathCommandType::ArcTo, end, radii, { rotation, 0.0f }, arcSize, arcSweep });
-        m_currentPoint = end;
+        append({ PathCommandType::ArcTo, end, radii, { rotation, 0.0f }, arcSize, arcSweep });
     }
 
     void PixelPath::arcBy(FloatPoint radii, float rotation, ArcSize arcSize, ArcSweep arcSweep, FloatPoint delta)
     {
-        m_commands.push_back({ PathCommandType::ArcBy, delta, radii, { rotation, 0.0f }, arcSize, arcSweep });
-        m_currentPoint += delta;
+        append({ PathCommandType::ArcBy, delta, radii, { rotation, 0.0f }, arcSize, arcSweep });
     }
 
     void PixelPath::addRoundedPolygon(const std::span<const FloatPoint> points, const float radius)
@@ -197,17 +287,14 @@ namespace ClaFi::Graphics
         const float sweep = endAngle - startAngle;
         if (radius <= 0.0f || sweep == 0.0f || !std::isfinite(sweep) || std::abs(sweep) > k_2Pi)
             return;
-        const auto pointAt = [&](const float angle) {
-            return center + FloatPoint{ std::cos(angle), std::sin(angle) } * radius;
-        };
         const ArcEllipse arc{
             .center = center,
             .radii = { radius, radius },
             .startAngle = startAngle,
             .sweepAngle = sweep
         };
-        moveTo(pointAt(startAngle));
-        const ArcCubics cubics = arcCubics(arc, pointAt(endAngle));
+        moveTo(pointOnCircle(center, radius, startAngle));
+        const ArcCubics cubics = arcCubics(arc, pointOnCircle(center, radius, endAngle));
         for (std::size_t i = 0; i < cubics.count; ++i)
         {
             const CubicSegment& segment = cubics.segments[i];
@@ -284,117 +371,71 @@ namespace ClaFi::Graphics
         close();
     }
 
-    // Axis-aligned commands do not survive a general matrix - a horizontal line stops being
-    // horizontal under a rotation - so each one is resolved against the running point and rewritten
-    // as its unconstrained equivalent before being mapped.
+    // Resolve the missing coordinate before mapping either axis. Relative commands keep
+    // their deltas, except that a first relative move also places the translated origin.
     void PixelPath::transform(const Matrix3x2& matrix)
     {
-        FloatPoint currentPoint = { 0.0f, 0.0f };
-
-        for (auto& cmd : m_commands)
+        Cursor source{};
+        m_cursor = {};
+        for (PathCommand& command : m_commands)
         {
-            switch (cmd.type)
+            const PathCommand absolute = source.advance(command);
+            switch (command.type)
             {
+                case PathCommandType::HLineTo:
+                case PathCommandType::VLineTo:
+                    command = absolute;
+                    [[fallthrough]];
                 case PathCommandType::MoveTo:
-                    cmd.p1 = matrix.transform(cmd.p1);
-                    currentPoint = cmd.p1;
+                case PathCommandType::LineTo:
+                    command.p1 = matrix.transform(command.p1);
                     break;
 
                 case PathCommandType::MoveBy:
-                    currentPoint += cmd.p1;
-                    cmd.p1 = matrix.transformVector(cmd.p1);
+                    if (&command == &m_commands.front())
+                    {
+                        command.type = PathCommandType::MoveTo;
+                        command.p1 = matrix.transform(absolute.p1);
+                    }
+                    else
+                        command.p1 = matrix.transformVector(command.p1);
                     break;
-
-                case PathCommandType::LineTo:
-                    cmd.p1 = matrix.transform(cmd.p1);
-                    currentPoint = cmd.p1;
-                    break;
-
-                case PathCommandType::LineBy:
-                    currentPoint += cmd.p1;
-                    cmd.p1 = matrix.transformVector(cmd.p1);
-                    break;
-
-                case PathCommandType::HLineTo:
-                {
-                    FloatPoint absolute = { cmd.p1.x, currentPoint.y };
-                    cmd.type = PathCommandType::LineTo;
-                    cmd.p1 = matrix.transform(absolute);
-                    currentPoint = cmd.p1;
-                    break;
-                }
 
                 case PathCommandType::HLineBy:
-                {
-                    FloatPoint relative = { cmd.p1.x, 0.0f };
-                    currentPoint = { currentPoint.x + relative.x, currentPoint.y };
-                    cmd.type = PathCommandType::LineBy;
-                    cmd.p1 = matrix.transformVector(relative);
-                    break;
-                }
-
-                case PathCommandType::VLineTo:
-                {
-                    FloatPoint absolute = { currentPoint.x, cmd.p1.y };
-                    cmd.type = PathCommandType::LineTo;
-                    cmd.p1 = matrix.transform(absolute);
-                    currentPoint = cmd.p1;
-                    break;
-                }
-
                 case PathCommandType::VLineBy:
-                {
-                    FloatPoint relative = { 0.0f, cmd.p1.y };
-                    currentPoint = { currentPoint.x, currentPoint.y + relative.y };
-                    cmd.type = PathCommandType::LineBy;
-                    cmd.p1 = matrix.transformVector(relative);
-                    break;
-                }
-
-                case PathCommandType::QuadTo:
-                    cmd.p1 = matrix.transform(cmd.p1);
-                    cmd.p2 = matrix.transform(cmd.p2);
-                    currentPoint = cmd.p2;
-                    break;
-
-                case PathCommandType::QuadBy:
-                    currentPoint += cmd.p2;
-                    cmd.p1 = matrix.transformVector(cmd.p1);
-                    cmd.p2 = matrix.transformVector(cmd.p2);
+                case PathCommandType::LineBy:
+                    command.type = PathCommandType::LineBy;
+                    command.p1 = matrix.transformVector(command.p1);
                     break;
 
                 case PathCommandType::CubicTo:
-                    cmd.p1 = matrix.transform(cmd.p1);
-                    cmd.p2 = matrix.transform(cmd.p2);
-                    cmd.p3 = matrix.transform(cmd.p3);
-                    currentPoint = cmd.p3;
+                    command.p3 = matrix.transform(command.p3);
+                    [[fallthrough]];
+                case PathCommandType::QuadTo:
+                    command.p1 = matrix.transform(command.p1);
+                    command.p2 = matrix.transform(command.p2);
                     break;
 
                 case PathCommandType::CubicBy:
-                    currentPoint += cmd.p3;
-                    cmd.p1 = matrix.transformVector(cmd.p1);
-                    cmd.p2 = matrix.transformVector(cmd.p2);
-                    cmd.p3 = matrix.transformVector(cmd.p3);
+                    command.p3 = matrix.transformVector(command.p3);
+                    [[fallthrough]];
+                case PathCommandType::QuadBy:
+                    command.p1 = matrix.transformVector(command.p1);
+                    command.p2 = matrix.transformVector(command.p2);
                     break;
 
                 case PathCommandType::ArcTo:
-                    cmd.p1 = matrix.transform(cmd.p1);
-                    transformArc(cmd, matrix);
-                    currentPoint = cmd.p1;
-                    break;
-
                 case PathCommandType::ArcBy:
-                    currentPoint += cmd.p1;
-                    cmd.p1 = matrix.transformVector(cmd.p1);
-                    transformArc(cmd, matrix);
+                    command.p1 = command.type == PathCommandType::ArcTo
+                        ? matrix.transform(command.p1) : matrix.transformVector(command.p1);
+                    transformArc(command, matrix);
                     break;
 
                 case PathCommandType::Close:
                     break;
             }
+            m_cursor.advance(command);
         }
-
-        m_currentPoint = matrix.transform(m_currentPoint);
     }
 
     // ========================================================================

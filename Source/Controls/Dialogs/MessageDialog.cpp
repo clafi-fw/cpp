@@ -62,4 +62,18 @@ namespace ClaFi::Controls
         return m_answer;
     }
 
+    OptionalDialogAnswer MessageDialog::executeYesNo(const DialogAnswer initial)
+    {
+        add(DialogAnswer::Yes);
+        Button& no = add(DialogAnswer::No);
+        if (initial == DialogAnswer::No)
+            no.makeCurrentItem();
+        return execute();
+    }
+
+    OptionalDialogAnswer MessageDialog::executeOk()
+    {
+        add(DialogAnswer::Ok);
+        return execute();
+    }
 }

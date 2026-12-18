@@ -270,8 +270,13 @@ namespace ClaFi::Graphics
         float maxX = -1e10f;
         float minY = 1e10f;
         float maxY = -1e10f;
-        FloatPoint cp = { 0.0f, 0.0f };
-        FloatPoint subpathStart = { 0.0f, 0.0f };
+        const auto includePoint = [&](const FloatPoint point) {
+            const FloatPoint mapped = transform ? transform->transform(point) : point;
+            minX = std::min(minX, mapped.x);
+            maxX = std::max(maxX, mapped.x);
+            minY = std::min(minY, mapped.y);
+            maxY = std::max(maxY, mapped.y);
+        };
 
         // A cubic lies inside its control points, so an arc's cubics' control points bound it.
         auto includeArc = [&](FloatPoint start, FloatPoint end, const PathCommand& arc){
@@ -281,122 +286,22 @@ namespace ClaFi::Graphics
             const ArcCubics cubics = arcCubics(*ellipse, end);
             for (const CubicSegment& segment : std::span{ cubics.segments.data(), cubics.count })
             {
-                for (FloatPoint point : { segment.control1, segment.control2 })
-                {
-                    const FloatPoint p = transform ? transform->transform(point) : point;
-                    minX = std::min(minX, p.x);
-                    maxX = std::max(maxX, p.x);
-                    minY = std::min(minY, p.y);
-                    maxY = std::max(maxY, p.y);
-                }
+                includePoint(segment.control1);
+                includePoint(segment.control2);
             }
         };
 
-        for (const auto& cmd : path.commands())
-        {
-            switch (cmd.type)
-            {
-                case PathCommandType::MoveTo:
-                    cp = cmd.p1;
-                    subpathStart = cmd.p1;
-                    break;
-                case PathCommandType::MoveBy:
-                    cp += cmd.p1;
-                    subpathStart = cp;
-                    break;
-                case PathCommandType::LineTo:
-                    cp = cmd.p1;
-                    break;
-                case PathCommandType::LineBy:
-                    cp += cmd.p1;
-                    break;
-                case PathCommandType::HLineTo:
-                    cp.x = cmd.p1.x;
-                    break;
-                case PathCommandType::HLineBy:
-                    cp.x += cmd.p1.x;
-                    break;
-                case PathCommandType::VLineTo:
-                    cp.y = cmd.p1.y;
-                    break;
-                case PathCommandType::VLineBy:
-                    cp.y += cmd.p1.y;
-                    break;
-                case PathCommandType::QuadTo:
-                {
-                    FloatPoint p = transform ? transform->transform(cmd.p1) : cmd.p1;
-                    minX = std::min(minX, p.x);
-                    maxX = std::max(maxX, p.x);
-                    minY = std::min(minY, p.y);
-                    maxY = std::max(maxY, p.y);
-                }
-                cp = cmd.p2;
-                break;
-                case PathCommandType::QuadBy:
-                {
-                    FloatPoint ctrl = cp + cmd.p1;
-                    FloatPoint end = cp + cmd.p2;
-                    FloatPoint p1 = transform ? transform->transform(ctrl) : ctrl;
-                    FloatPoint p2 = transform ? transform->transform(end) : end;
-                    minX = std::min({ minX, p1.x, p2.x });
-                    maxX = std::max({ maxX, p1.x, p2.x });
-                    minY = std::min({ minY, p1.y, p2.y });
-                    maxY = std::max({ maxY, p1.y, p2.y });
-                    cp = end;
-                }
-                break;
-                case PathCommandType::CubicTo:
-                {
-                    FloatPoint p1 = transform ? transform->transform(cmd.p1) : cmd.p1;
-                    FloatPoint p2 = transform ? transform->transform(cmd.p2) : cmd.p2;
-                    FloatPoint p3 = transform ? transform->transform(cmd.p3) : cmd.p3;
-                    minX = std::min({ minX, p1.x, p2.x, p3.x });
-                    maxX = std::max({ maxX, p1.x, p2.x, p3.x });
-                    minY = std::min({ minY, p1.y, p2.y, p3.y });
-                    maxY = std::max({ maxY, p1.y, p2.y, p3.y });
-                    cp = cmd.p3;
-                }
-                break;
-                case PathCommandType::CubicBy:
-                {
-                    FloatPoint ctrl1 = cp + cmd.p1;
-                    FloatPoint ctrl2 = cp + cmd.p2;
-                    FloatPoint end = cp + cmd.p3;
-                    FloatPoint p1 = transform ? transform->transform(ctrl1) : ctrl1;
-                    FloatPoint p2 = transform ? transform->transform(ctrl2) : ctrl2;
-                    FloatPoint p3 = transform ? transform->transform(end) : end;
-                    minX = std::min({ minX, p1.x, p2.x, p3.x });
-                    maxX = std::max({ maxX, p1.x, p2.x, p3.x });
-                    minY = std::min({ minY, p1.y, p2.y, p3.y });
-                    maxY = std::max({ maxY, p1.y, p2.y, p3.y });
-                    cp = end;
-                }
-                break;
-                case PathCommandType::ArcTo:
-                    includeArc(cp, cmd.p1, cmd);
-                    cp = cmd.p1;
-                    break;
-                case PathCommandType::ArcBy:
-                {
-                    const FloatPoint end = cp + cmd.p1;
-                    includeArc(cp, end, cmd);
-                    cp = end;
-                }
-                break;
-                case PathCommandType::Close:
-                    cp = subpathStart;
-                    break;
-            }
-
-            if (cmd.type != PathCommandType::Close)
-            {
-                FloatPoint p = transform ? transform->transform(cp) : cp;
-                minX = std::min(minX, p.x);
-                maxX = std::max(maxX, p.x);
-                minY = std::min(minY, p.y);
-                maxY = std::max(maxY, p.y);
-            }
-        }
+        path.visitAbsolute([&](FloatPoint start, const PathCommand& command) {
+            if (command.type == PathCommandType::Close)
+                return;
+            includePoint(command.p1);
+            if (command.type == PathCommandType::QuadTo || command.type == PathCommandType::CubicTo)
+                includePoint(command.p2);
+            if (command.type == PathCommandType::CubicTo)
+                includePoint(command.p3);
+            if (command.type == PathCommandType::ArcTo)
+                includeArc(start, command.p1, command);
+        });
 
         FloatRect bounds = { minX, minY, maxX, maxY };
         if (bounds.empty())

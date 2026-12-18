@@ -95,10 +95,18 @@ namespace ClaFi::Graphics
             { left, innerTop, left + depthLeft, innerBottom }, false, opacity);
     }
 
+    Inset<int> ShadowPainter::Reach::roundedOut() const
+    {
+        return {
+            static_cast<int>(std::ceil(left)), static_cast<int>(std::ceil(top)),
+            static_cast<int>(std::ceil(right)), static_cast<int>(std::ceil(bottom))
+        };
+    }
+
     ShadowPainter::Extent ShadowPainter::extent() const
     {
         const ShadowParams& shadow = m_design.shadow;
-        const Reach reach = this->reach();
+        const Inset<int> margins = reach().roundedOut();
         // Along an edge the shadow is the same from the moment the nearest point of the
         // silhouette is straight across, which is past the arc and past wherever the offset and
         // the spread have carried the silhouette. That holds at every depth whatever the blur:
@@ -111,10 +119,7 @@ namespace ClaFi::Graphics
         const float carried = std::max(std::abs(shadow.offset.x), std::abs(shadow.offset.y));
         const float corner = radius + std::abs(shadow.spread) + carried;
         return {
-            static_cast<int>(std::ceil(reach.left)),
-            static_cast<int>(std::ceil(reach.top)),
-            static_cast<int>(std::ceil(reach.right)),
-            static_cast<int>(std::ceil(reach.bottom)),
+            margins.left, margins.top, margins.right, margins.bottom,
             static_cast<int>(std::ceil(corner))
         };
     }

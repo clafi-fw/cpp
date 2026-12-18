@@ -127,6 +127,8 @@ namespace ClaFi
     private:
         // Takes the style's sizes, with the stated ones kept over them.
         void takeStyleMetrics(const ControlMetrics& resolved);
+        void applyFixedWidth(FixedWidth size);
+        void applyFixedHeight(FixedHeight size);
     private:
         OptionalElementIndex m_style{};
         ControlMetrics m_metrics{}; // the style's sizes, with the stated ones over them
@@ -180,6 +182,8 @@ namespace ClaFi
         BIND_PROPERTY_CALL(MinSize, setMinSize); // the smallest the control may be made
         // What the control asks for when it is free to choose.
         BIND_PROPERTY_CALL(PreferredSize, setPreferredSize);
+        BIND_PROPERTY_CALL(FixedWidth, applyFixedWidth); // a fixed width and the allowed heights
+        BIND_PROPERTY_CALL(FixedHeight, applyFixedHeight); // a fixed height and the allowed widths
         // Both bounds at once, pinning the control to one size.
         BIND_PROPERTY_CALL(FixedSize, setFixedSize);
         // Space kept inside the control's border, around its content.

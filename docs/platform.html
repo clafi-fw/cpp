@@ -805,6 +805,10 @@
             display on Wayland - and passes that object to the new window, so no window obtains it elsewhere. A popup
             receives its parent's window the same way, through the parent form. <code>WindowRole</code> has three
             values: <code>Dialog</code>, <code>Menu</code>, or <code>Tooltip</code>.</p>
+            <p>After checking the window role and the area eligible for resizing, call
+            <code>resizeEdgeAt(window, point, inside, corner)</code> with the inner rectangle,
+            pointer, border width and corner reach in pixels. Map the returned <code>ResizeEdge</code>
+            to the platform's resize operation.</p>
 
             <h3 id="window-opacity">Window Opacity</h3>
             <p>A window's opacity is a byte on its <code>IPlatformWindow</code> - <code>alpha()</code> and
@@ -833,9 +837,7 @@
             <p>The clipboard is <code>formContext().clipboard()</code>, a <code>Transfer::Clipboard&amp;</code>. A
             copy stores a package on it with the stamp of the input event; a paste requests an offer:</p>
 <pre><span class="cm">// a copy, from a handler that has the click's stamp</span>
-<span class="tp">Transfer</span>::<span class="tp">Source</span> source{};
-source.<span class="fn">add</span>&lt;<span class="tp">Transfer</span>::<span class="tp">PlainText</span>&gt;(<span class="fn">selectedText</span>());
-<span class="fn">formContext</span>().<span class="fn">clipboard</span>().<span class="fn">set</span>(<span class="tp">std</span>::<span class="fn">move</span>(source), stamp);
+<span class="fn">formContext</span>().<span class="fn">clipboard</span>().<span class="fn">setText</span>(<span class="fn">selectedText</span>(), stamp);
 
 <span class="cm">// a paste</span>
 <span class="kw">if</span> (<span class="tp">Transfer</span>::<span class="tp">Offer</span>* offer = <span class="fn">formContext</span>().<span class="fn">clipboard</span>().<span class="fn">offer</span>())
@@ -852,6 +854,9 @@ source.<span class="fn">add</span>&lt;<span class="tp">Transfer</span>::<span cl
             <p>Where only a form is at hand, <code>form-&gt;context().clipboard()</code> returns the same object.
             The platform owns one clipboard per process. It constructs the clipboard before the first
             window and destroys it after the last.</p>
+            <p><code>setText</code> takes ownership of a wide string and forwards the input stamp.
+            For rich text or several formats, put the values in a <code>Transfer::Source</code> and
+            pass it to <code>set</code> with the same stamp.</p>
 
             <p>Use <code>Transfer::FileList</code> to exchange local file and folder paths with the
             desktop. Its <code>Transfer::FileSelection</code> contains <code>paths</code> and a
@@ -1322,6 +1327,10 @@ listener = platform.<span class="fn">createMessageWindow</span>();
                 destructor. If it must act while a <em>later</em> platform member still exists, the order is
                 wrong; move it.</li>
             </ol>
+            <p><code>DirWatch</code>, <code>CommandRun</code> and <code>WebFetch</code> share their
+            construction and destruction code across platforms. Each platform includes those definitions
+            after it defines the implementation type. Connect the delivery timer before starting a worker
+            and declare it before the worker so it remains available during shutdown.</p>
 
             <h2 id="reference">Reference</h2>
             <p>The platform's neutral half, <code>ClaFi.Core.Context.FormContext</code>:</p>

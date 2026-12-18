@@ -96,7 +96,7 @@ namespace ClaFi::PathArt
         };
         const FloatPoint sceneCorner = scene.topLeft().toFloat();
         const Matrix3x2 toPixels = Matrix3x2::Scale(resolution)
-            * Matrix3x2::Translation(-sceneCorner.x, -sceneCorner.y) * params.transform;
+            * Matrix3x2::Translation(-sceneCorner) * params.transform;
         IntRect artwork = m_extent == Extent::Artwork ? artworkBounds(fullSize, toPixels, params.bounds)
             : IntRect::FromDimensions({}, fullSize);
         if (region)
@@ -117,7 +117,7 @@ namespace ClaFi::PathArt
         const IntRect whole = { 0, 0, layerSize.x, layerSize.y };
         canvas.beginPaint(nullptr, whole);
         const FloatPoint origin = artwork.topLeft().toFloat();
-        canvas.setTransform(Matrix3x2::Translation(-origin.x, -origin.y) * toPixels);
+        canvas.setTransform(Matrix3x2::Translation(-origin) * toPixels);
         m_drawing(SceneFrame::FromBounds(canvas, params.bounds));
         Bitmap* drawn = nullptr;
         canvas.endPaint(nullptr, whole, drawn);
@@ -295,7 +295,7 @@ namespace ClaFi::PathArt
         // A smooth layer keeps fewer pixels than the frame; the composite stretches them back.
         end *= resolution;
         const Matrix3x2 placement = layerToCanvas * Matrix3x2::Scale(1 / scale.a, 1 / scale.d)
-            * Matrix3x2::Translation(-offset.x, -offset.y)
+            * Matrix3x2::Translation(-offset)
             * Matrix3x2::Scale(1 / resolution, 1 / resolution);
         if (drawing && drawing(backend, placement))
         {
@@ -347,7 +347,7 @@ namespace ClaFi::PathArt
         placement.f = translation.y;
         const Matrix3x2 inverse = Matrix3x2{ placement.d / areaScale, -placement.b / areaScale,
             -placement.c / areaScale, placement.a / areaScale }
-            * Matrix3x2::Translation(-translation.x, -translation.y);
+            * Matrix3x2::Translation(-translation);
         IBackend& backend = *frame.canvas.backend();
         const PixelView target = backend.stagingView(FloatRect::FromDimensions({}, backend.size().toFloat()));
         const IntRect reach = target.clippedBounds().roundedOut();

@@ -1,5 +1,6 @@
 module ClaFi.StdActions;
 
+import ClaFi.StdLib;
 import ClaFi.Icons.CopyIcon;
 import ClaFi.Icons.CutIcon;
 import ClaFi.Icons.DeleteIcon;
@@ -66,6 +67,46 @@ namespace ClaFi::StdActions
         Action::OnDrawIcon{ Icons::WipeIcon::draw }
     };
 
+    HistoryTarget historyTarget(const Action& action, FormBase& form, Control& presenter)
+    {
+        Control* subject = action.subject(form, &presenter);
+        if (!subject)
+            return {};
+
+        GetEditHistoryEvent request{};
+        subject->emitEvent(request);
+        return { subject, request.history };
+    }
+
+    ActionList ExpansionActions::items()
+    {
+        return { &m_expandAll, &m_collapseAll, &m_collapseOthers };
+    }
+
+    void ExpansionActions::connect(Control& owner, Handlers handlers)
+    {
+        owner.onGetActionState([this, expand = std::move(handlers.canExpand),
+            collapse = std::move(handlers.canCollapse),
+            others = std::move(handlers.canCollapseOthers)](GetActionStateEvent& event) {
+            if (&event.action == &m_expandAll)
+                event.claim({ .enabled = expand() });
+            else if (&event.action == &m_collapseAll)
+                event.claim({ .enabled = collapse() });
+            else if (&event.action == &m_collapseOthers)
+                event.claim({ .enabled = !others || others() });
+        });
+        owner.onActionClick([this, expand = std::move(handlers.expandAll),
+            collapse = std::move(handlers.collapseAll),
+            others = std::move(handlers.collapseOthers)](ActionClickEvent& event) {
+            if (&event.action == &m_expandAll)
+                expand();
+            else if (&event.action == &m_collapseAll)
+                collapse();
+            else if (&event.action == &m_collapseOthers)
+                others();
+        });
+    }
+
     namespace
     {
         void writeHistoryTooltip(const Action& action, AdjustTooltipEvent& event)
@@ -77,15 +118,7 @@ namespace ClaFi::StdActions
 
             // The subject lookup takes the same mutable presenter as a click.
             Control& presenter = const_cast<Control&>(event.control);
-            const Control* subject = action.subject(presenter.form(), &presenter);
-            if (!subject)
-            {
-                return;
-            }
-
-            GetEditHistoryEvent request{};
-            subject->emitEvent(request);
-            const IEditHistory* history = request.history;
+            const IEditHistory* history = historyTarget(action, presenter.form(), presenter).history;
             if (!history)
             {
                 return;

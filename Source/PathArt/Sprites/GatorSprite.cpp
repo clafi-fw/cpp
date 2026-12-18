@@ -148,7 +148,7 @@ namespace ClaFi::PathArt
 
         const SceneFrame upper = head.within(Matrix3x2::Translation(k_mouthBack)
             * Matrix3x2::Rotation(-pose.gape)
-            * Matrix3x2::Translation(-k_mouthBack.x, -k_mouthBack.y));
+            * Matrix3x2::Translation(-k_mouthBack));
         PixelPath upperTeeth;
         for (float x = 48.0f; x < 146.0f; x += 12.0f)
         {
@@ -228,7 +228,7 @@ namespace ClaFi::PathArt
         {
             return bodyFrameOf(frame, pose)
                 .within(Matrix3x2::Translation(k_neck) * Matrix3x2::Rotation(-pose.headLift)
-                    * Matrix3x2::Translation(-k_neck.x, -k_neck.y));
+                    * Matrix3x2::Translation(-k_neck));
         }
 
         void drawLeg(const SceneFrame& body, const float x, const bool far)

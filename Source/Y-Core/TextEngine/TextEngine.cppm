@@ -51,6 +51,10 @@ namespace ClaFi
         // text from answers. The hit's view into the text holds while the layout stays cached.
         [[nodiscard]] std::optional<LinkHit> linkAt(const FormContext&, const Text&, MaxSize,
             FloatPoint, bool wrap = true, const TextFormat* = nullptr);
+        // A point and a box in the same coordinates, with the text anchored inside the box.
+        [[nodiscard]] std::optional<TextLink> linkAt(const FormContext& context, const Text& text,
+            const FloatRect& bounds, TextAnchor anchor, FloatPoint point, bool wrap = true,
+            const TextFormat* format = nullptr);
         // Positions in a text, and no layout between them and the answer. A caret is measured on a
         // TextLayout instead, by whoever holds one: an edited text is a different text on every
         // key, so a caret query routed through the cache below stores a copy of it per press and

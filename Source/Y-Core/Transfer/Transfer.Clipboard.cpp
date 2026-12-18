@@ -7,6 +7,7 @@ import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.Graphics.Png;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.Events;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
@@ -208,5 +209,12 @@ namespace ClaFi::Transfer
     void Clipboard::clipboardChanged()
     {
         m_events.emit<ClipboardChangeEvent>();
+    }
+
+    void Clipboard::setText(std::wstring text, const InputStamp stamp)
+    {
+        Source source{};
+        source.add<PlainText>(std::move(text));
+        set(std::move(source), stamp);
     }
 }

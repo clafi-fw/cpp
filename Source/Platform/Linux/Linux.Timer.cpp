@@ -12,22 +12,13 @@ namespace ClaFi::PlatformTimer
 {
     using PlatformImplementation::Linux::TimerManager;
 
-    [[nodiscard]] TimerManager& standingManager()
-    {
-        TimerManager* manager = TimerManager::standing();
-        if (manager == nullptr)
-            noReach("PlatformTimer: no timer manager stands - a UiTimer outlives the platform");
-
-        return *manager;
-    }
-
     void start(UiTimer* timer, MilliSeconds delay)
     {
-        standingManager().schedule(timer, delay);
+        standingManager<TimerManager>().schedule(timer, delay);
     }
 
     void stop(UiTimer* timer)
     {
-        standingManager().cancel(timer);
+        standingManager<TimerManager>().cancel(timer);
     }
 }

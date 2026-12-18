@@ -13,8 +13,6 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Context.FormContext;
 
 import ClaFi.Core.Transfer.Clipboard;
-import ClaFi.Core.Transfer.Formats;
-import ClaFi.Core.Transfer.Source;
 
 import ClaFi.Core.Graphics.Canvas;
 
@@ -99,7 +97,7 @@ namespace ClaFi::Controls
 
         // Three characters a byte, less the space the last one does not carry.
         result.reserve(range.length * 3 - 1);
-        for (std::size_t at = range.start; at != range.start + range.length; ++at)
+        for (std::size_t at = range.start; at != range.end(); ++at)
         {
             if (at != range.start)
                 result += L' ';
@@ -118,9 +116,7 @@ namespace ClaFi::Controls
 
         // **One format out.** The digits are what survives the crossing: an application that has
         // never heard of this one reads them as text, and they read back as the bytes they are.
-        Transfer::Source source{};
-        source.add<Transfer::PlainText>(selectionAsHex());
-        formContext().clipboard().set(std::move(source), stamp);
+        formContext().clipboard().setText(selectionAsHex(), stamp);
     }
 
     void HexView::selectAll()
@@ -448,7 +444,7 @@ namespace ClaFi::Controls
             return false;
 
         const HexRange range = selection();
-        return hit->offset >= range.start && hit->offset < range.start + range.length;
+        return range.contains(hit->offset);
     }
 
     void HexView::takeHit(const FloatPoint point, const bool keepSelection)
@@ -648,7 +644,7 @@ namespace ClaFi::Controls
 
         const HexRange range = selection();
         const std::size_t selectedFrom = std::max(range.start, lineStart);
-        const std::size_t selectedTo = std::min(range.start + range.length, lineEnd);
+        const std::size_t selectedTo = std::min(range.end(), lineEnd);
         if (selectedFrom < selectedTo)
         {
             const Color band = event.controlContext().selectionRgb();

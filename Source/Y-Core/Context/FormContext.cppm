@@ -174,6 +174,16 @@ namespace ClaFi
         [[nodiscard]] bool operator==(const FrameMargins&) const = default;
     };
 
+    // The side or corner dragged to resize a window.
+    export enum class ResizeEdge
+    {
+        None, Top, TopLeft, TopRight, Bottom, BottomLeft, BottomRight, Left, Right
+    };
+
+    // The platform has already checked whether a press can start a resize.
+    export [[nodiscard]] ResizeEdge resizeEdgeAt(const IntRect& window, IntPoint point,
+        int inside, int corner);
+
     // The frame a window wears, in real pixels: margins, overhang, radius and border. See Context
     export struct WindowFrame
     {

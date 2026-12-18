@@ -694,7 +694,7 @@ namespace ClaFi::PathArt
 
         const FloatPoint lily = pointAt(frame, k_lilyShare);
         const SceneFrame water = frame.within(Matrix3x2::Translation(lily)
-            * Matrix3x2::Scale(1.0f, k_lilyFlatness) * Matrix3x2::Translation(-lily.x, -lily.y));
+            * Matrix3x2::Scale(1.0f, k_lilyFlatness) * Matrix3x2::Translation(-lily));
         Color lilyFlower = theme().petal3;
         lilyFlower.paintOverGeneral(theme().lilyFlowerTint);
         drawWaterLily(water, WaterLilyPose{

@@ -52,24 +52,10 @@ namespace ClaFi
         int failedRequest(std::wstring& failure, const std::wstring_view operation)
         {
             const DWORD code = ::GetLastError();
-            wchar_t* message = nullptr;
-            const DWORD length = ::FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER
-                | FORMAT_MESSAGE_FROM_HMODULE | FORMAT_MESSAGE_IGNORE_INSERTS,
-                ::GetModuleHandleW(L"winhttp.dll"), code, 0,
-                reinterpret_cast<wchar_t*>(&message), 0, nullptr);
+            const std::error_code error{ static_cast<int>(code), std::system_category() };
             failure = operation;
             failure += L". ";
-            if (length)
-            {
-                std::wstring_view words{ message, length };
-                while (!words.empty() && std::iswspace(words.back()))
-                    words.remove_suffix(1);
-                failure += std::format(L"{} (system {})", words, code);
-                ::LocalFree(message);
-            }
-            else
-                failure += errorDescription(std::error_code{
-                    static_cast<int>(code), std::system_category() });
+            failure += errorDescription(error, L"winhttp.dll");
             return 0;
         }
 
@@ -217,18 +203,6 @@ namespace ClaFi
             body.append(chunk.data(), length);
         }
     }
-
-    // WebFetch - platform members
-
-    WebFetch::WebFetch(const std::wstring_view url)
-        :
-        m_url{ url }
-    {
-        m_doneTimer.onTick([this](TimerEvent&) {
-            deliver();
-        });
-        m_impl = std::make_unique<Impl>(*this);
-    }
-
-    WebFetch::~WebFetch() = default;
 }
+
+#include "../../Y-Core/System/System.WebFetch.inl"

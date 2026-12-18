@@ -269,15 +269,13 @@ namespace SeeDocs_App::Ui
             row.add<Label>(
                 Text{ caption },
                 TextFormat{ InkGrade::Strong },
-                MinSize{ k_captionWidth, 0.0f },
-                MaxSize{ k_captionWidth, k_maxFloat },
+                FixedWidth{ k_captionWidth },
                 WordWrap::No,
                 VerticalTextAnchor::Center
             );
             Panel& field = row.add<Panel>(
                 Spacing{ k_dropGap },
-                MinSize{ k_fieldWidth, 0.0f },
-                MaxSize{ k_fieldWidth, k_maxFloat }
+                FixedWidth{ k_fieldWidth }
             );
             styleInputField(field);
             CommandBox& box = field.createBody<CommandBox>(key, suggestions, std::move(tooltip));

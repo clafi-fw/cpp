@@ -1,6 +1,9 @@
 export module ClaFi.StdActions;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.Foundation.EditHistory;
+import ClaFi.Core.TextEngine.Text;
+import ClaFi.StdLib;
 
 namespace ClaFi::StdActions
 {
@@ -58,4 +61,35 @@ namespace ClaFi::StdActions
     // WindowApplicationBase::initialize calls it, so an application has the standard commands without
     // writing anything. An application that wants a key back clears that action's shortcut.
     export void registerAll();
+
+    export struct HistoryTarget
+    {
+        Control* subject{};
+        IEditHistory* history{};
+    };
+
+    // The subject and its history belong to the current action request.
+    export [[nodiscard]] HistoryTarget historyTarget(const Action& action, FormBase& form,
+        Control& presenter);
+
+    export class ExpansionActions
+    {
+    public:
+        struct Handlers
+        {
+            std::function<bool()> canExpand;
+            std::function<bool()> canCollapse;
+            std::function<void()> expandAll;
+            std::function<void()> collapseAll;
+            std::function<void()> collapseOthers;
+            std::function<bool()> canCollapseOthers{};
+        };
+    public:
+        void connect(Control& owner, Handlers handlers);
+        [[nodiscard]] ActionList items();
+    private:
+        Action m_expandAll{ Text{ L"Expand all" } };
+        Action m_collapseAll{ Text{ L"Collapse all" } };
+        Action m_collapseOthers{ Text{ L"Collapse others" } };
+    };
 }

@@ -108,8 +108,7 @@ namespace ClaFi::Platform::Linux
         template <typename Span, typename Value>
         Value walkSpanValue(std::span<const Span> spans, std::size_t pos, std::size_t& cursor, const Value& fallback)
         {
-            while (cursor != spans.size() && spans[cursor].range.end() <= pos)
-                ++cursor;
+            advanceSpanCursor(spans, cursor, pos);
             if (cursor != spans.size() && spans[cursor].range.start <= pos)
                 return spans[cursor].value;
             return fallback;
@@ -123,7 +122,7 @@ namespace ClaFi::Platform::Linux
         {
             for (const Span& span : spans)
             {
-                if (span.range.start <= pos && pos < span.range.end())
+                if (span.range.contains(pos))
                     return span.value;
             }
             return fallback;

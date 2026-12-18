@@ -121,16 +121,26 @@ namespace ClaFi
         m_statedMetrics.add(MetricsField::MaxSize);
     }
 
+    void RichControl::applyFixedWidth(const FixedWidth size)
+    {
+        setMinSize({ size.width, size.minHeight });
+        setMaxSize({ size.width, size.maxHeight });
+    }
+
+    void RichControl::applyFixedHeight(const FixedHeight size)
+    {
+        setMinSize({ size.minWidth, size.height });
+        setMaxSize({ size.maxWidth, size.height });
+    }
+
     void RichControl::setFixedWidth(const float value)
     {
-        setMinSize({ value, m_metrics.minSize.y });
-        setMaxSize({ value, m_metrics.maxSize.y });
+        applyFixedWidth({ value, m_metrics.minSize.y, m_metrics.maxSize.y });
     }
 
     void RichControl::setFixedHeight(const float value)
     {
-        setMinSize({ m_metrics.minSize.x, value });
-        setMaxSize({ m_metrics.maxSize.x, value });
+        applyFixedHeight({ value, m_metrics.minSize.x, m_metrics.maxSize.x });
     }
 
     void RichControl::setFixedSize(const FixedSize value)

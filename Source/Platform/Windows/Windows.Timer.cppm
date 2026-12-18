@@ -71,22 +71,13 @@ namespace ClaFi::PlatformTimer
 {
     using PlatformImplementation::Windows::TimerManager;
 
-    [[nodiscard]] TimerManager& standingManager()
-    {
-        TimerManager* manager = TimerManager::standing();
-        if (manager == nullptr)
-            noReach("PlatformTimer: no timer manager stands - a UiTimer outlives the platform");
-
-        return *manager;
-    }
-
     void start(UiTimer* timer, MilliSeconds delay)
     {
         if (timer == nullptr)
             return;
 
         stop(timer);
-        ::SetTimer(standingManager().handle(), reinterpret_cast<UINT_PTR>(timer), delay.value,
+        ::SetTimer(standingManager<TimerManager>().handle(), reinterpret_cast<UINT_PTR>(timer), delay.value,
             nullptr);
     }
 
@@ -95,6 +86,6 @@ namespace ClaFi::PlatformTimer
         if (timer == nullptr)
             return;
 
-        ::KillTimer(standingManager().handle(), reinterpret_cast<UINT_PTR>(timer));
+        ::KillTimer(standingManager<TimerManager>().handle(), reinterpret_cast<UINT_PTR>(timer));
     }
 }

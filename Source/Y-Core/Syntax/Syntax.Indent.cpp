@@ -416,16 +416,14 @@ namespace ClaFi::Syntax
     std::size_t columnAt(const std::wstring_view line, const std::size_t index,
         const TabWidth tabs, std::size_t column)
     {
-        const std::size_t end = std::min(index, line.size());
-        for (std::size_t i = 0; i != end; ++i)
+        const std::wstring_view prefix = line.substr(0, index);
+        if (tabs == TabWidth::Fixed)
         {
-            if (line[i] == L'\t')
-                column = tabs == TabWidth::Fixed ? column + k_tabColumns
-                    : nextTabStop(column, k_tabColumns);
-            else
-                ++column;
+            for (const wchar_t character : prefix)
+                column += character == L'\t' ? k_tabColumns : 1;
+            return column;
         }
-        return column;
+        return columnAfter(prefix, column, k_tabColumns);
     }
 
     std::size_t indentColumns(const std::wstring_view line)

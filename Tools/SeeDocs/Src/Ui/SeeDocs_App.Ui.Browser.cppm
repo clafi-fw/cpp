@@ -671,8 +671,7 @@ namespace SeeDocs_App::Ui
             MinSize{ k_leastTreeWidth, 0.0f }
         ) };
         SearchBox& m_search{ createCrumbBarEnd<SearchBox>(
-            MinSize{ k_searchWidth, 0.0f },
-            MaxSize{ k_searchWidth, k_maxFloat },
+            FixedWidth{ k_searchWidth },
             // The box stands at the window's right end, so its list drops from the right edge.
             FormPlacement::BottomRight,
             // A line taken with Alt opens in a tab behind, and the list stays for the next.

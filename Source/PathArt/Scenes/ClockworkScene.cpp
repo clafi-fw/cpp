@@ -50,7 +50,7 @@ namespace ClaFi::PathArt
 
     namespace
     {
-        constexpr float k_degree{ std::numbers::pi_v<float> / 180.0f };
+        constexpr float k_degree{ ::ClaFi::Graphics::radiansOf(1.0f) };
         // Swings of the pendulum per cycle; each crossing of the middle releases one tooth.
         constexpr float k_swingsPerCycle{ 20.0f };
         constexpr GearMetal k_brass{ Color{ 0xFFF0C766 }, Color{ 0xFF8C6223 } };

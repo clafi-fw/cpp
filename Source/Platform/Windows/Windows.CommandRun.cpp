@@ -138,16 +138,6 @@ namespace ClaFi
             }
         }
     }
-
-    // CommandRun
-
-    CommandRun::CommandRun(const std::wstring_view commandLine)
-    {
-        m_doneTimer.onTick([this](TimerEvent&) {
-            deliver();
-        });
-        m_impl = std::make_unique<Impl>(*this, commandLine);
-    }
-
-    CommandRun::~CommandRun() = default;
 }
+
+#include "../../Y-Core/System/System.CommandRun.inl"

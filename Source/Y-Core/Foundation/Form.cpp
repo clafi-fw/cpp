@@ -30,6 +30,7 @@ import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.Graphics.ShadowPainter;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
+import ClaFi.Core.System.Timer;
 import ClaFi.StdLib;
 
 
@@ -52,12 +53,7 @@ namespace ClaFi
         {
             FloatRect gap = hole;
             gap.clipTo(rect);
-            return { {
-                { rect.left, rect.top, rect.right, gap.top },
-                { rect.left, gap.bottom, rect.right, rect.bottom },
-                { rect.left, gap.top, gap.left, gap.bottom },
-                { gap.right, gap.top, rect.right, gap.bottom }
-            } };
+            return rect.stripsAround(gap);
         }
     }
 
@@ -324,6 +320,54 @@ namespace ClaFi
         if (&target.form() != this)
             noReach("focusOnShow: the control belongs to another form");
         m_focusOnShow = &target;
+    }
+
+    LayoutRequest::LayoutRequest()
+    {
+        m_timer.onTick([this](TimerEvent&) {
+            deliver();
+        });
+    }
+
+    void LayoutRequest::post(FormBase& form, std::function<void()> task)
+    {
+        if (m_form && m_form != &form)
+            cancel();
+
+        m_form = &form;
+        m_task = std::move(task);
+        if (!m_timer.isActive())
+            m_timer.start(MilliSeconds{ 0u });
+    }
+
+    void LayoutRequest::cancel()
+    {
+        m_timer.stop();
+        m_aligned = {};
+        m_task = {};
+        m_form = nullptr;
+    }
+
+    void LayoutRequest::deliver()
+    {
+        // Disconnect outside the alignment event. A later listener can invalidate the layout
+        // again before this tick, so check the form even on a retry.
+        m_aligned = {};
+        if (!m_form)
+            return;
+        if (!m_form->contentAligned())
+        {
+            m_aligned = m_form->onAligned([this](FormAlignedEvent&) {
+                if (!m_timer.isActive())
+                    m_timer.start(MilliSeconds{ 0u });
+            });
+            return;
+        }
+
+        // The task can post another request or destroy the control holding this one.
+        m_form = nullptr;
+        if (auto task = std::exchange(m_task, {}))
+            task();
     }
 
     void FormBase::scrollIntoViewOnAlign(Control& control)
@@ -2144,11 +2188,11 @@ namespace ClaFi
         result.margins = { border, border, border, border };
         if (shadow.opacity > 0.0f && shadow.blur > 0.0f)
         {
-            const Graphics::ShadowPainter::Reach reach = m_shadowPainter.reach();
-            result.margins.left += static_cast<int>(std::ceil(reach.left));
-            result.margins.top += static_cast<int>(std::ceil(reach.top));
-            result.margins.right += static_cast<int>(std::ceil(reach.right));
-            result.margins.bottom += static_cast<int>(std::ceil(reach.bottom));
+            const Inset<int> margins = m_shadowPainter.reach().roundedOut();
+            result.margins.left += margins.left;
+            result.margins.top += margins.top;
+            result.margins.right += margins.right;
+            result.margins.bottom += margins.bottom;
         }
         return result;
     }

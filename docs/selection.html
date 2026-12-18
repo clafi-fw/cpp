@@ -954,7 +954,10 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
 <pre>files.<span class="fn">onSelectionChange</span>([&amp;files](<span class="tp">SelectionChangeEvent</span>&amp;) {
     <span class="kw">for</span> (<span class="tp">Control</span>* item : files.<span class="fn">selection</span>())
         <span class="fn">mark</span>(*item);
-});</pre>
+            });</pre>
+            <p>Use <code>files.selection().singleItem()</code> for a command that needs exactly one
+            selected item. The result is a pointer to that item, or null for an empty or multiple
+            selection. A const <code>StackView</code> returns a pointer to a const control.</p>
 
             <ul>
                 <li><code>selection()</code> returns the set, with <code>contains()</code> and

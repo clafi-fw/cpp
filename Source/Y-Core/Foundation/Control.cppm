@@ -1568,6 +1568,8 @@ namespace ClaFi
         [[nodiscard]] Control& clickReceiver();
         void doHoverEnter();
         void doHoverLeave();
+        [[nodiscard]] static FloatRect clipToViewports(FormBase& form, FloatRect area,
+            const Control* ancestor);
         void doContextPopup(ContextPopupEvent&);
         void doAdjustMetrics(AdjustMetricsEvent&) const;
         // Paint routine (private)

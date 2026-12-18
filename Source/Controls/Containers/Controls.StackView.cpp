@@ -20,6 +20,16 @@ namespace ClaFi::Controls
     {
     }
 
+    Control* ItemsViewSelection::singleItem()
+    {
+        return m_set.size() == 1 ? *m_set.begin() : nullptr;
+    }
+
+    const Control* ItemsViewSelection::singleItem() const
+    {
+        return m_set.size() == 1 ? *m_set.begin() : nullptr;
+    }
+
     bool ItemsViewSelection::contains(const Control* value) const
     {
         Control* ptr = const_cast<Control*>(value);

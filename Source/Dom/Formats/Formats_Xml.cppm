@@ -93,9 +93,7 @@ namespace ClaFi::Dom::FileFormat
 
     void Xml::loadSectionFromStream(Section& section, std::wistream& stream) const
     {
-        std::wstringstream buffer = std::wstringstream{};
-        buffer << stream.rdbuf();
-        std::wstring content = buffer.str();
+        const std::wstring content = readStream(stream);
 
         std::wstring_view view = content;
         skipWs(view);

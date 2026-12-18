@@ -39,17 +39,12 @@ namespace SeeDocs_App
 
         [[nodiscard]] std::wstring_view trimmedText(std::wstring_view text)
         {
-            text.remove_prefix(Syntax::leadingBlanks(text));
-            while (!text.empty() && Syntax::isBlank(text.back()))
-                text.remove_suffix(1);
-            return text;
+            return ClaFi::trimmedView(text, L" \t");
         }
 
         [[nodiscard]] std::wstring_view rightTrimmed(std::wstring_view text)
         {
-            while (!text.empty() && (Syntax::isBlank(text.back()) || text.back() == L'\r'))
-                text.remove_suffix(1);
-            return text;
+            return ClaFi::rightTrimmedView(text, L" \t\r");
         }
 
         // What a comment opening at a place of a line opens with, and what closes it.
@@ -488,8 +483,7 @@ namespace SeeDocs_App
             {
                 if (cut)
                 {
-                    while (!result.empty() && Syntax::isBlank(result.back()))
-                        result.pop_back();
+                    result.resize(ClaFi::rightTrimmedView(result, L" \t").size());
                     if (!result.empty())
                         result += L' ';
                     cut = false;
@@ -498,8 +492,7 @@ namespace SeeDocs_App
             }
             i = end;
         }
-        while (!result.empty() && Syntax::isBlank(result.back()))
-            result.pop_back();
+        result.resize(ClaFi::rightTrimmedView(result, L" \t").size());
         return result;
     }
 }

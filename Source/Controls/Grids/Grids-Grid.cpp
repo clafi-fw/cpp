@@ -5,6 +5,7 @@ import ClaFi.Controls.Base.ExpanderBase;
 
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Utils;
+import ClaFi.StdActions;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls::Grids
@@ -33,34 +34,22 @@ namespace ClaFi::Controls::Grids
         GridBase::nestedContextPopup(event);
         if (event.propagationStopped() || !holdsExpander())
             return;
-        event.stopPropagation();
-        Menu menu{ *event.control };
         const ScopedPushPop<Control*> menuControl{ m_menuControl, event.control };
-        menu.add(m_expandAll);
-        menu.add(m_collapseAll);
-        menu.add(m_collapseOthers);
-        menu.execute();
+        Menu::executeContext(*event.control, event, m_expansion.items(), {
+            .propagation = ContextPropagation::StopAlways
+        });
     }
 
     // Claiming says this grid is what the command acts on; what it claims says whether there is
     // anything left for it to move.
     void Grid::connectActions()
     {
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &m_expandAll)
-                event.claim({ .enabled = hasExpander(false) });
-            else if (&event.action == &m_collapseAll)
-                event.claim({ .enabled = hasExpander(true) });
-            else if (&event.action == &m_collapseOthers)
-                event.claim({});
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &m_expandAll)
-                expandAll();
-            else if (&event.action == &m_collapseAll)
-                collapseAll();
-            else if (&event.action == &m_collapseOthers)
-                collapseOthers();
+        m_expansion.connect(*this, {
+            .canExpand = [this] { return hasExpander(false); },
+            .canCollapse = [this] { return hasExpander(true); },
+            .expandAll = [this] { expandAll(); },
+            .collapseAll = [this] { collapseAll(); },
+            .collapseOthers = [this] { collapseOthers(); }
         });
     }
 

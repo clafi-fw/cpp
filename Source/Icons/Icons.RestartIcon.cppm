@@ -24,16 +24,6 @@ namespace ClaFi::Icons::RestartIcon
         float headHalfWidth{ 0.35f };   // of the radius, to each side of that chord
     };
 
-    [[nodiscard]] float radiansOf(const float degrees)
-    {
-        return degrees * std::numbers::pi_v<float> / 180.0f;
-    }
-
-    [[nodiscard]] FloatPoint pointAt(const FloatPoint center, const float radius, const float radians)
-    {
-        return center + FloatPoint{ std::cos(radians), std::sin(radians) } * radius;
-    }
-
     // Where a clockwise sweep is heading at an angle, as a unit vector.
     [[nodiscard]] FloatPoint headingAt(const float radians)
     {
@@ -57,7 +47,7 @@ namespace ClaFi::Icons::RestartIcon
         const FloatPoint center = { size * 0.5f };
         const float radius = size * 0.5f * shape.radiusShare;
         const float end = radiansOf(k_startDegrees + k_sweepDegrees);
-        const FloatPoint tip = pointAt(center, radius, end);
+        const FloatPoint tip = pointOnCircle(center, radius, end);
         // Where the ring's tangent runs parallel to that chord - at the chord's middle.
         const float axis = end - std::asin(shape.headLength * 0.5f);
         const FloatPoint back = -headingAt(axis) * (radius * shape.headLength);

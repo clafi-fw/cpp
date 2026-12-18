@@ -611,16 +611,13 @@ namespace SeeDocs_App::Ui
             L"they are.";
 
         MessageDialog dialog{ m_asker, L"New project", message, MessageIcon::Question };
-        dialog.add(DialogAnswer::Yes);
-        dialog.add(DialogAnswer::No);
-        return dialog.execute() == DialogAnswer::Yes;
+        return dialog.executeYesNo() == DialogAnswer::Yes;
     }
 
     void Workspace::refuse(Control& askedBy, const std::wstring_view title, const Text& message)
     {
         MessageDialog dialog{ askedBy, title, message, MessageIcon::Error };
-        dialog.add(DialogAnswer::Ok);
-        dialog.execute();
+        dialog.executeOk();
     }
 
     bool Workspace::saveProperties(const Project& project, Control& askedBy)

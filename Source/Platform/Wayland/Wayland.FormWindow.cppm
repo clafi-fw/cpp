@@ -495,46 +495,27 @@ namespace ClaFi::PlatformImplementation::Wayland
         // the left side finds the corner before it reaches the actual corner, and one coming
         // along the top finds the same corner, which is why both are tested for it.
         const int corner = inside * k_resizeCornerFactor;
-        const bool nearLeft = pt.x < window.left + corner;
-        const bool nearRight = pt.x >= window.right - corner;
-        const bool nearTop = pt.y < window.top + corner;
-        const bool nearBottom = pt.y >= window.bottom - corner;
-
-        // **Top and bottom first**, so a point in the region where two of these overlap resolves
-        // the same way whichever edge the pointer came in by.
-        if (pt.y < window.top + inside)
+        switch (resizeEdgeAt(window, pt, inside, corner))
         {
-            if (nearLeft)
+            case ResizeEdge::None:
+                return XDG_TOPLEVEL_RESIZE_EDGE_NONE;
+            case ResizeEdge::Top:
+                return XDG_TOPLEVEL_RESIZE_EDGE_TOP;
+            case ResizeEdge::TopLeft:
                 return XDG_TOPLEVEL_RESIZE_EDGE_TOP_LEFT;
-            if (nearRight)
+            case ResizeEdge::TopRight:
                 return XDG_TOPLEVEL_RESIZE_EDGE_TOP_RIGHT;
-            return XDG_TOPLEVEL_RESIZE_EDGE_TOP;
-        }
-        if (pt.y >= window.bottom - inside)
-        {
-            if (nearLeft)
+            case ResizeEdge::Bottom:
+                return XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM;
+            case ResizeEdge::BottomLeft:
                 return XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT;
-            if (nearRight)
+            case ResizeEdge::BottomRight:
                 return XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT;
-            return XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM;
+            case ResizeEdge::Left:
+                return XDG_TOPLEVEL_RESIZE_EDGE_LEFT;
+            case ResizeEdge::Right:
+                return XDG_TOPLEVEL_RESIZE_EDGE_RIGHT;
         }
-        if (pt.x < window.left + inside)
-        {
-            if (nearTop)
-                return XDG_TOPLEVEL_RESIZE_EDGE_TOP_LEFT;
-            if (nearBottom)
-                return XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT;
-            return XDG_TOPLEVEL_RESIZE_EDGE_LEFT;
-        }
-        if (pt.x >= window.right - inside)
-        {
-            if (nearTop)
-                return XDG_TOPLEVEL_RESIZE_EDGE_TOP_RIGHT;
-            if (nearBottom)
-                return XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT;
-            return XDG_TOPLEVEL_RESIZE_EDGE_RIGHT;
-        }
-
         return XDG_TOPLEVEL_RESIZE_EDGE_NONE;
     }
 

@@ -29,10 +29,12 @@ namespace ClaFi::Controls
     public:
         ItemsViewSelection(StackView&);
         [[nodiscard]] bool empty() const { return m_set.empty(); }
+        [[nodiscard]] Control* singleItem();
+        [[nodiscard]] const Control* singleItem() const;
         [[nodiscard]] UnorderedSet::iterator begin() { return m_set.begin(); }
         [[nodiscard]] UnorderedSet::iterator end() { return m_set.end(); }
-        [[nodiscard]] const UnorderedSet::iterator begin() const { return m_set.begin(); }
-        [[nodiscard]] const UnorderedSet::iterator end() const { return m_set.end(); }
+        [[nodiscard]] UnorderedSet::const_iterator begin() const { return m_set.begin(); }
+        [[nodiscard]] UnorderedSet::const_iterator end() const { return m_set.end(); }
         [[nodiscard]] bool contains(const Control* value) const;
     private:
         void changed() const;
@@ -80,6 +82,7 @@ namespace ClaFi::Controls
     public:
         std::wstring_view diagnosticText() const override { return L"StackView"; }
         [[nodiscard]] ItemsViewSelection& selection() { return m_selection; }
+        [[nodiscard]] const ItemsViewSelection& selection() const { return m_selection; }
         // Replaces the selection with these items. See Selection-Model#stackview-setselection
         void setSelection(std::span<Control* const>);
     protected:

@@ -48,10 +48,7 @@ namespace ClaFi::Syntax
         {
             for (const Token& token : lineTokens)
             {
-                const bool literal = token.kind == TokenKind::Comment
-                    || token.kind == TokenKind::String
-                    || token.kind == TokenKind::Escape;
-                if (literal && token.range.start <= pos && pos < token.range.end())
+                if (isCommentOrStringPart(token.kind) && token.range.contains(pos))
                     return true;
             }
             return false;
@@ -371,10 +368,7 @@ namespace ClaFi::Syntax
     {
         for (const Token& token : lineTokens)
         {
-            const bool blocking = token.kind == TokenKind::Comment
-                || token.kind == TokenKind::String
-                || token.kind == TokenKind::Escape;
-            if (!blocking)
+            if (!isCommentOrStringPart(token.kind))
                 continue;
             // Inside the token, or right at its end: a name typed against a closing quote or a
             // comment's end is not a name the source would read.
@@ -535,12 +529,8 @@ namespace ClaFi::Syntax
         while (!rest.empty())
         {
             const std::size_t start = source.size() - rest.size();
-            std::wstring_view text = takeLine(rest, LineBreaks::LfOnly).text;
+            const std::wstring_view text = takeLine(rest, LineBreaks::StripFinalCr).text;
             const std::size_t next = source.size() - rest.size();
-            if (text.ends_with(L'\r'))
-            {
-                text.remove_suffix(1);
-            }
             const bool continued = state.mode != Mode::Normal;
             tokens.clear();
             state = lexLine(language, text, state, strings, &tokens);

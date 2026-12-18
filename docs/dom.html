@@ -1086,6 +1086,9 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
             <p><code>FileFormatBase::saveSectionToFileOrThrow(section, path)</code> writes the section as UTF-8 and checks that the file closes successfully. An open, write or close failure throws <code>std::ios_base::failure</code>. Its <code>what()</code> names the operation and its <code>code()</code> carries the file error. <code>saveSectionToFile(section, path)</code> returns <code>false</code> for these failures. <code>Document&lt;Format&gt;::saveOrThrow()</code>
             preserves the error for callers that need to report it. The overload of
             <code>loadSectionFromFile</code> taking a <code>std::error_code&amp;</code> reports an open or read failure.</p>
+            <p>For a reader that needs the whole input, keep the <code>std::wstring</code> returned by
+            <code>readStream(stream)</code> alive while parsing. Make the view from that string after
+            storing it. The JSON and XML readers use this approach.</p>
             <p>Two protected functions advance a <code>std::wstring_view</code> in a reader.
             <code>skipWs(text)</code> consumes whitespace, including line breaks.
             <code>match(text, character)</code> skips the same whitespace and consumes the next

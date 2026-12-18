@@ -19,18 +19,6 @@ namespace ClaFi::Controls
             return pixel.toFloat() + FloatPoint{ 0.5f, 0.5f };
         }
 
-        // The whole pixels a clip leaves whole: a row or a column it cuts through belongs to
-        // whatever stands past it.
-        [[nodiscard]] IntRect wholePixelsInside(const FloatRect& clip)
-        {
-            return {
-                static_cast<int>(std::ceil(clip.left)),
-                static_cast<int>(std::ceil(clip.top)),
-                static_cast<int>(std::floor(clip.right)),
-                static_cast<int>(std::floor(clip.bottom)),
-            };
-        }
-
         // The device pixel the picture's top left lands in, where the cache and the squares start.
         [[nodiscard]] IntPoint originPixel(const FloatRect& pictureRect)
         {
@@ -534,7 +522,7 @@ namespace ClaFi::Controls
         using Graphics::Matrix3x2;
         event.canvas().stagingDraw(drawn.toFloat(), [&](PixelView view, const Matrix3x2&) {
             IntRect span = drawn;
-            if (!span.intersectWith(wholePixelsInside(view.clippedBounds())))
+            if (!span.intersectWith(view.clippedBounds().roundedIn()))
             {
                 return;
             }
@@ -583,7 +571,7 @@ namespace ClaFi::Controls
         using Graphics::Matrix3x2;
         event.canvas().stagingDraw(strip.toFloat(), [&](PixelView view, const Matrix3x2&) {
             IntRect span = strip;
-            if (!span.intersectWith(wholePixelsInside(view.clippedBounds())))
+            if (!span.intersectWith(view.clippedBounds().roundedIn()))
             {
                 return;
             }
@@ -636,7 +624,7 @@ namespace ClaFi::Controls
         using Graphics::Matrix3x2;
         event.canvas().stagingDraw(reach.toFloat(), [&](PixelView view, const Matrix3x2&) {
             IntRect span = reach;
-            if (!span.intersectWith(wholePixelsInside(view.clippedBounds())))
+            if (!span.intersectWith(view.clippedBounds().roundedIn()))
             {
                 return;
             }

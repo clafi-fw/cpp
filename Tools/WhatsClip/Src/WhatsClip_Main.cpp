@@ -82,7 +82,7 @@ namespace ClaFi::Tools::WhatsClip
         {
             constexpr float k_captionWidth = 88.0f;
             add<Label>(L"Format:", TextFormat{ InkGrade::Strong },
-                MinSize{ k_captionWidth, 0.0f }, MaxSize{ k_captionWidth, k_maxFloat },
+                FixedWidth{ k_captionWidth },
                 WordWrap::No, VerticalTextAnchor::Center);
 
             const ColorSpelling current = format.get<ColorSpelling>();

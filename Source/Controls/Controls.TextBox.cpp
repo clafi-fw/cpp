@@ -47,9 +47,7 @@ namespace ClaFi::Controls
     TextRange TextBox::selection() const
     {
         // An unplaced caret stands past the text, and a whole-text selection runs past it.
-        const std::size_t size = text().plainText().size();
-        const std::size_t start = std::min(m_editProps.selRange.start, size);
-        return { start, std::min(m_editProps.selRange.length, size - start) };
+        return m_editProps.selRange.clampedTo(text().plainText().size());
     }
 
     void TextBox::setReadOnly(ReadOnly value)
@@ -327,7 +325,7 @@ namespace ClaFi::Controls
             // The range the key names is a local, and the selection is left alone: undoing
             // the key puts the caret back where the user had it, and that is where it still
             // stands rather than around what the key is about to take out.
-            TextRange range = m_editProps.selRange;
+            TextRange range = selection();
             EditKind kind = EditKind::Replace;
             if (!range.length)
             {
@@ -348,7 +346,7 @@ namespace ClaFi::Controls
 
         case Keys::BackSpace:
         {
-            TextRange range = m_editProps.selRange;
+            TextRange range = selection();
             EditKind kind = EditKind::Replace;
             if (!range.length)
             {
@@ -743,12 +741,10 @@ namespace ClaFi::Controls
         EditSelection selection = place.selection;
         if (selection.range.start != k_maxSize)
         {
-            selection.range.start = std::min(selection.range.start, size);
+            const TextRange bounded = selection.range.clampedTo(size);
+            selection.range.start = bounded.start;
             if (selection.range.length != k_maxSize)
-            {
-                selection.range.length = std::min(selection.range.length,
-                    size - selection.range.start);
-            }
+                selection.range.length = bounded.length;
         }
         applySelection(selection);
         m_editProps.targetX.reset();

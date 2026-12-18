@@ -8,6 +8,7 @@ import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.StdActions;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -88,9 +89,7 @@ namespace ClaFi::Controls
         bool m_pointerInGutter{ false };
         bool m_gutterPressed{ false };
         std::optional<std::size_t> m_gutterMenuLine{};
-        Action m_expandAll{ Text{ L"Expand all" } };
-        Action m_collapseAll{ Text{ L"Collapse all" } };
-        Action m_collapseOthers{ Text{ L"Collapse others" } };
+        StdActions::ExpansionActions m_expansion;
     };
 
 

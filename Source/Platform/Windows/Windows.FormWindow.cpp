@@ -14,6 +14,7 @@ import ClaFi.Core.System.Utils;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine;
 import ClaFi.Diagnostic.Options;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.StdLib;
 
 namespace ClaFi::PlatformImplementation::Windows
@@ -349,46 +350,34 @@ namespace ClaFi
             const FrameMargins band = ring();
             const IntRect window{
                 band.left, band.top, client.right - band.right, client.bottom - band.bottom };
-            const bool nearLeft = mp.x < window.left + corner;
-            const bool nearRight = mp.x >= window.right - corner;
-            const bool nearTop = mp.y < window.top + corner;
-            const bool nearBottom = mp.y >= window.bottom - corner;
-
-            if (mp.y < window.top + inside)
+            switch (resizeEdgeAt(window, mp, inside, corner))
             {
-                if (nearLeft)
-                    result = HTTOPLEFT;
-                else if (nearRight)
-                    result = HTTOPRIGHT;
-                else
+                case ResizeEdge::None:
+                    break;
+                case ResizeEdge::Top:
                     result = HTTOP;
-            }
-            else if (mp.y >= window.bottom - inside)
-            {
-                if (nearLeft)
-                    result = HTBOTTOMLEFT;
-                else if (nearRight)
-                    result = HTBOTTOMRIGHT;
-                else
-                    result = HTBOTTOM;
-            }
-            else if (mp.x < window.left + inside)
-            {
-                if (nearTop)
+                    break;
+                case ResizeEdge::TopLeft:
                     result = HTTOPLEFT;
-                else if (nearBottom)
-                    result = HTBOTTOMLEFT;
-                else
-                    result = HTLEFT;
-            }
-            else if (mp.x >= window.right - inside)
-            {
-                if (nearTop)
+                    break;
+                case ResizeEdge::TopRight:
                     result = HTTOPRIGHT;
-                else if (nearBottom)
+                    break;
+                case ResizeEdge::Bottom:
+                    result = HTBOTTOM;
+                    break;
+                case ResizeEdge::BottomLeft:
+                    result = HTBOTTOMLEFT;
+                    break;
+                case ResizeEdge::BottomRight:
                     result = HTBOTTOMRIGHT;
-                else
+                    break;
+                case ResizeEdge::Left:
+                    result = HTLEFT;
+                    break;
+                case ResizeEdge::Right:
                     result = HTRIGHT;
+                    break;
             }
         }
         // A menu is not sized unless it states a range the user may move in: its edges are

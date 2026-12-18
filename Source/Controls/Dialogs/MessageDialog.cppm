@@ -58,6 +58,8 @@ namespace ClaFi::Controls
         Button& add(DialogAnswer);
         /// Shows the question under the owner by default. Returns when the dialog closes.
         OptionalDialogAnswer execute();
+        OptionalDialogAnswer executeYesNo(DialogAnswer initial = DialogAnswer::Yes);
+        OptionalDialogAnswer executeOk();
     private:
         OptionalDialogAnswer m_answer{};
     };

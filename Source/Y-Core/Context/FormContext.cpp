@@ -92,4 +92,39 @@ namespace ClaFi
         Platform::setCursor(m_previous);
     }
 
+
+    ResizeEdge resizeEdgeAt(const IntRect& window, const IntPoint point, const int inside,
+        const int corner)
+    {
+        const bool nearLeft = point.x < window.left + corner;
+        const bool nearRight = point.x >= window.right - corner;
+        const bool nearTop = point.y < window.top + corner;
+        const bool nearBottom = point.y >= window.bottom - corner;
+
+        if (point.y < window.top + inside)
+        {
+            if (nearLeft)
+                return ResizeEdge::TopLeft;
+            return nearRight ? ResizeEdge::TopRight : ResizeEdge::Top;
+        }
+        if (point.y >= window.bottom - inside)
+        {
+            if (nearLeft)
+                return ResizeEdge::BottomLeft;
+            return nearRight ? ResizeEdge::BottomRight : ResizeEdge::Bottom;
+        }
+        if (point.x < window.left + inside)
+        {
+            if (nearTop)
+                return ResizeEdge::TopLeft;
+            return nearBottom ? ResizeEdge::BottomLeft : ResizeEdge::Left;
+        }
+        if (point.x >= window.right - inside)
+        {
+            if (nearTop)
+                return ResizeEdge::TopRight;
+            return nearBottom ? ResizeEdge::BottomRight : ResizeEdge::Right;
+        }
+        return ResizeEdge::None;
+    }
 }

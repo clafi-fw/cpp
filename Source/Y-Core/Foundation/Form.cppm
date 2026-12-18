@@ -27,6 +27,7 @@ import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.System.Utils;
+import ClaFi.Core.System.Timer;
 import ClaFi.StdLib;
 import ClaFi.Core.Graphics.Types;
 
@@ -89,6 +90,24 @@ namespace ClaFi
     {
     public:
         using EventOf<FormBase>::EventOf;
+    };
+
+    // Runs the latest request on a later UI turn with a settled layout.
+    export class LayoutRequest
+    {
+    public:
+        LayoutRequest();
+    public:
+        void post(FormBase& form, std::function<void()> task);
+        void cancel();
+        [[nodiscard]] bool pending() const { return static_cast<bool>(m_task); }
+    private:
+        void deliver();
+    private:
+        FormBase* m_form{};
+        std::function<void()> m_task{};
+        ScopedEventConnection m_aligned{};
+        UiTimer m_timer{};
     };
 
     // A form has taken the root loop and is about to be shown. See Control-Foundation

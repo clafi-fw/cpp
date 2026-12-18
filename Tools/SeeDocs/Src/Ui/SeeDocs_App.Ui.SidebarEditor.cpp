@@ -378,9 +378,7 @@ namespace SeeDocs_App::Ui
                 << L". Delete it with everything under it?";
             Control& owner = presenter ? *presenter : *m_tree.currentItem();
             MessageDialog dialog{ owner, k_deleteTitle, message, MessageIcon::Question };
-            dialog.add(DialogAnswer::Yes);
-            dialog.add(DialogAnswer::No);
-            if (dialog.execute() != DialogAnswer::Yes)
+            if (dialog.executeYesNo() != DialogAnswer::Yes)
                 return;
         }
         SidebarItems items = m_items;

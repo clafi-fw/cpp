@@ -199,8 +199,7 @@ namespace ClaFi::Diagnostic
             } }
         ) },
         m_footer{ m_footerBar.add<Readout>(
-            MinSize{ k_footerWidth, 0.0f },
-            MaxSize{ k_footerWidth, k_maxFloat },
+            FixedWidth{ k_footerWidth },
             WordWrap::No,
             VerticalAlign::Center
         ) },

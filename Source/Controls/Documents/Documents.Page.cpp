@@ -174,12 +174,12 @@ namespace ClaFi::Documents
             // answer that was pressed.
             if (writeDocument(error))
                 return true;
-            ContextMessage::show(initiator, notSavedText(documentFile(), error));
+            ContextMessage::show(initiator, notSavedText(appContext(), documentFile(), error));
             return false;
         }
         if (error)
         {
-            ContextMessage::show(initiator, notSavedText(documentFile(), error));
+            ContextMessage::show(initiator, notSavedText(appContext(), documentFile(), error));
             return false;
         }
         // Save As writes the copy without navigating because the tab is already leaving this page.
@@ -239,10 +239,11 @@ namespace ClaFi::Documents
         return canSaveEdits() && storageFolder().saveDocument(documentNode(), documentFile(), error);
     }
 
-    Text DocumentPage::notSavedText(const std::filesystem::path& path, const std::error_code& error) const
+    Text notSavedText(const AppContext& context, const std::filesystem::path& path,
+        const std::error_code& error)
     {
         Text message = Icons::messageText(MessageIcon::Error, L"Could not save ");
-        message << appContext().fileLink(path) << L".";
+        message << context.fileLink(path) << L".";
         if (error)
             message << L" " << errorDescription(error);
         return message;
@@ -352,7 +353,7 @@ namespace ClaFi::Documents
         std::error_code error;
         if (!storage->saveDocument(documentNode(), path, error))
         {
-            ContextMessage::show(initiator, notSavedText(path, error));
+            ContextMessage::show(initiator, notSavedText(appContext(), path, error));
             return {};
         }
         return browser.documentPath(*storage, fileName);
@@ -373,9 +374,7 @@ namespace ClaFi::Documents
             message,
             MessageIcon::Warning
         };
-        dialog.add(DialogAnswer::Yes);
-        dialog.add(DialogAnswer::No);
         // Dismissed without an answer is no, which is what makes Escape the safe way out.
-        return dialog.execute() == DialogAnswer::Yes;
+        return dialog.executeYesNo() == DialogAnswer::Yes;
     }
 }

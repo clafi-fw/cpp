@@ -3058,13 +3058,6 @@ namespace SeeDocs_App
 
         // The pages of a module's functions and constants
 
-        // Whether a token's words stand as written in linked code: a comment's and a literal's.
-        [[nodiscard]] bool standsAsWritten(const Syntax::TokenKind kind)
-        {
-            return kind == Syntax::TokenKind::Comment || kind == Syntax::TokenKind::String
-                || kind == Syntax::TokenKind::Escape;
-        }
-
         // The lexer a declaration of the language is read with.
         [[nodiscard]] const Syntax::Language& lexerOf(const SourceLanguage language)
         {
@@ -3087,7 +3080,7 @@ namespace SeeDocs_App
                     surface, scope, {});
         };
         Syntax::visitTokens(lexer, written, [&](const Syntax::Token& token) {
-            if (!standsAsWritten(token.kind))
+            if (!Syntax::isCommentOrStringPart(token.kind))
                 return;
             linkUntil(token.range.start);
             result.push_back(code(std::wstring{

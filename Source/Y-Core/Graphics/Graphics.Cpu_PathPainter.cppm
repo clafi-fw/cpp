@@ -1,5 +1,6 @@
 export module ClaFi.Core.Graphics.Cpu_PathPainter;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Graphics.Cpu_Rasterizer;
@@ -143,97 +144,31 @@ namespace ClaFi::Graphics::Cpu
     void BakedPixelPath::bake(const PixelPath& path, CurveQuality quality, float scaleHint)
     {
         clear();
-        FloatPoint cp{ 0.0f, 0.0f };
-        FloatPoint subpathStart{ 0.0f, 0.0f };
-
-        for (const auto& cmd : path.commands()) {
-            switch (cmd.type) {
-            case PathCommandType::MoveTo:
-                moveTo(cmd.p1);
-                cp = cmd.p1;
-                subpathStart = cmd.p1;
-                break;
-            case PathCommandType::MoveBy: {
-                FloatPoint absPt = cp + cmd.p1;
-                moveTo(absPt);
-                cp = absPt;
-                subpathStart = absPt;
-                break;
-            }
-            case PathCommandType::LineTo:
-                lineTo(cmd.p1);
-                cp = cmd.p1;
-                break;
-            case PathCommandType::LineBy: {
-                FloatPoint absPt = cp + cmd.p1;
-                lineTo(absPt);
-                cp = absPt;
-                break;
-            }
-            case PathCommandType::HLineTo: {
-                FloatPoint absPt = { cmd.p1.x, cp.y };
-                lineTo(absPt);
-                cp = absPt;
-                break;
-            }
-            case PathCommandType::HLineBy: {
-                FloatPoint absPt = { cp.x + cmd.p1.x, cp.y };
-                lineTo(absPt);
-                cp = absPt;
-                break;
-            }
-            case PathCommandType::VLineTo: {
-                FloatPoint absPt = { cp.x, cmd.p1.y };
-                lineTo(absPt);
-                cp = absPt;
-                break;
-            }
-            case PathCommandType::VLineBy: {
-                FloatPoint absPt = { cp.x, cp.y + cmd.p1.y };
-                lineTo(absPt);
-                cp = absPt;
-                break;
-            }
-            case PathCommandType::QuadTo:
-                quadTo(cmd.p1, cmd.p2, quality, scaleHint);
-                cp = cmd.p2;
-                break;
-            case PathCommandType::QuadBy: {
-                FloatPoint ctrl = cp + cmd.p1;
-                FloatPoint end = cp + cmd.p2;
-                quadTo(ctrl, end, quality, scaleHint);
-                cp = end;
-                break;
-            }
-            case PathCommandType::CubicTo:
-                cubicTo(cmd.p1, cmd.p2, cmd.p3, quality, scaleHint);
-                cp = cmd.p3;
-                break;
-            case PathCommandType::CubicBy: {
-                FloatPoint ctrl1 = cp + cmd.p1;
-                FloatPoint ctrl2 = cp + cmd.p2;
-                FloatPoint end = cp + cmd.p3;
-                cubicTo(ctrl1, ctrl2, end, quality, scaleHint);
-                cp = end;
-                break;
-            }
-            case PathCommandType::ArcTo:
-                addArc(cp, cmd.p1, cmd, quality, scaleHint);
-                cp = cmd.p1;
-                break;
-            case PathCommandType::ArcBy:
+        path.visitAbsolute([&](FloatPoint start, const PathCommand& command) {
+            switch (command.type)
             {
-                const FloatPoint end = cp + cmd.p1;
-                addArc(cp, end, cmd, quality, scaleHint);
-                cp = end;
-                break;
+                case PathCommandType::MoveTo:
+                    moveTo(command.p1);
+                    break;
+                case PathCommandType::LineTo:
+                    lineTo(command.p1);
+                    break;
+                case PathCommandType::QuadTo:
+                    quadTo(command.p1, command.p2, quality, scaleHint);
+                    break;
+                case PathCommandType::CubicTo:
+                    cubicTo(command.p1, command.p2, command.p3, quality, scaleHint);
+                    break;
+                case PathCommandType::ArcTo:
+                    addArc(start, command.p1, command, quality, scaleHint);
+                    break;
+                case PathCommandType::Close:
+                    close();
+                    break;
+                default:
+                    noReach("Unexpected relative path command");
             }
-            case PathCommandType::Close:
-                close();
-                cp = subpathStart;
-                break;
-            }
-        }
+        });
     }
 
     struct QuadStackNode {

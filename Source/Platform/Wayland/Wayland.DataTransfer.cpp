@@ -110,11 +110,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         bool header = gnome;
         while (!bytes.empty())
         {
-            std::string_view line = takeLine(bytes, LineBreaks::LfOnly).text;
-            if (line.ends_with('\r'))
-            {
-                line.remove_suffix(1);
-            }
+            const std::string_view line = takeLine(bytes, LineBreaks::StripFinalCr).text;
             if (header)
             {
                 if (line != "cut" && line != "copy")

@@ -171,6 +171,8 @@ namespace ClaFi::Controls
         static void executeContext(Control& owner, ContextPopupEvent&, ActionList&,
             const std::function<void(AdjustContextPopupEvent&)>& adjust,
             const ContextMenuOptions& options = {});
+        static void executeContext(Control& owner, ContextPopupEvent&, const ActionList&,
+            const ContextMenuOptions& options = {});
         // Every command as a line, a null as a separator, and one holding commands as a line
         // with its list beside it.
         void addActions(const ActionList&);

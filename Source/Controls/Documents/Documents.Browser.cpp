@@ -73,6 +73,7 @@ import ClaFi.Core.System.Url;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.System.Utils;
+import ClaFi.Controls.Base.Container;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -118,8 +119,7 @@ namespace ClaFi::Documents
             row.createLeftBar<Label>(
                 Text{ caption },
                 TextFormat{ InkGrade::Muted },
-                MinSize{ k_captionWidth, 0.0f },
-                MaxSize{ k_captionWidth, k_maxFloat },
+                FixedWidth{ k_captionWidth },
                 VerticalAlign::Top
             );
             row.createBody<LabelWithTextLayout>(
@@ -1115,6 +1115,34 @@ namespace ClaFi::Documents
         if (m_target == path)
             setCurrentItem(row);
     }
+    void DocumentPropertiesTarget::reportConflict(Control& owner) const
+    {
+        ContextMessage::show(owner, Text{ owner.appContext().fileLink(file),
+            L" changed while Properties was open. Reopen Properties to edit it." });
+    }
+
+    bool DocumentPropertiesTarget::save(Control& owner, const Dom::DomNodeBase& contents,
+        ContainerBase::ControlsAs<BrowserTab> tabs,
+        const std::function<void(DocumentPage&)>& update) const
+    {
+        std::error_code error;
+        if (!storage.saveDocument(contents, file, error))
+        {
+            ContextMessage::show(owner, notSavedText(owner.appContext(), file, error));
+            return false;
+        }
+
+        for (BrowserTab& tab : tabs)
+        {
+            if (!tab.page() || tab.page()->tag().value != k_documentPageTag)
+                continue;
+            auto& document = static_cast<DocumentPage&>(*tab.page());
+            if (document.documentFile() == file)
+                update(document);
+        }
+        return true;
+    }
+
 
     DocumentPropertiesPanel::DocumentPropertiesPanel(const CreateParams& params)
         :

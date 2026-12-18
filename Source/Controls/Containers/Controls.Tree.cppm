@@ -17,6 +17,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.StdActions;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -196,9 +197,7 @@ namespace ClaFi::Controls
 
         Nodes m_nodes{}; // every node of the tree, each after the one holding it
         std::optional<float> m_rowTextHeight{}; // set while the width is given from outside
-        Action m_expandAll{ Text{ L"Expand all" } };
-        Action m_collapseAll{ Text{ L"Collapse all" } };
-        Action m_collapseOthers{ Text{ L"Collapse others" } };
+        StdActions::ExpansionActions m_expansion;
     };
 
 

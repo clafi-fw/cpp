@@ -64,7 +64,7 @@ namespace ClaFi::Controls
     {
         if (Input::mouse().active())
         {
-            std::optional<LabelLink> link = linkAt(event.clickPos());
+            std::optional<TextLink> link = linkAt(event.clickPos());
             if (link.has_value())
             {
                 event.stopPropagation();
@@ -100,7 +100,7 @@ namespace ClaFi::Controls
     // anywhere else on the header.
     void ExpanderHeader::nestedContextPopup(ContextPopupEvent& event)
     {
-        std::optional<LabelLink> link;
+        std::optional<TextLink> link;
         if (event.mousePos)
         {
             link = linkAt(*event.mousePos);
@@ -130,7 +130,7 @@ namespace ClaFi::Controls
     {
         if (event.key == Keys::Return)
         {
-            std::optional<LabelLink> link = firstLink();
+            std::optional<TextLink> link = firstLink();
             if (link)
             {
                 event.handled = true;
@@ -198,7 +198,7 @@ namespace ClaFi::Controls
 
     // Asked the way paintOwnText draws the label: the same box, and the point measured from where
     // the anchor put the block in it.
-    std::optional<ExpanderHeader::LabelLink> ExpanderHeader::linkAt(const PointInForm point) const
+    std::optional<TextLink> ExpanderHeader::linkAt(const PointInForm point) const
     {
         const FormContext& context = formContext();
         Text buffer;
@@ -210,28 +210,21 @@ namespace ClaFi::Controls
         {
             return std::nullopt;
         }
-        const ScaledSize drawn = textEngine().measureText(context, label, bounds.dimensions(),
-            false, wordWrap(), textFormat());
-        const FloatPoint origin = anchoredOrigin(bounds, drawn, textAnchor());
-        const std::optional<LinkHit> hit = textEngine().linkAt(context, label,
-            bounds.dimensions(), point - origin, wordWrap(), textFormat());
-        if (!hit.has_value())
-            return std::nullopt;
-        return LabelLink{ std::wstring{ hit->link.value }, hit->link.range };
+        return textEngine().linkAt(context, label, bounds, textAnchor(), point, wordWrap(), textFormat());
     }
 
-    std::optional<ExpanderHeader::LabelLink> ExpanderHeader::firstLink() const
+    std::optional<TextLink> ExpanderHeader::firstLink() const
     {
         Text buffer;
         const Text& label = adjustedText(formContext(), buffer, EventPhase::Paint);
         if (const std::optional<LinkSpan> link = label.firstLinkSpan())
         {
-            return LabelLink{ std::wstring{ link->value }, link->range };
+            return TextLink{ std::wstring{ link->value }, link->range };
         }
         return std::nullopt;
     }
 
-    bool ExpanderHeader::hoverLink(std::optional<LabelLink> link)
+    bool ExpanderHeader::hoverLink(std::optional<TextLink> link)
     {
         if (link == m_hoveredLink)
         {

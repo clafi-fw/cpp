@@ -3011,7 +3011,7 @@ namespace ClaFi::PathArt
             const FloatPoint middle = { 0.0f, -7.0f };
             const SceneFrame peel = onTrail.within(Matrix3x2::Translation(middle.x,
                 middle.y - lift) * Matrix3x2::Rotation(spin)
-                * Matrix3x2::Translation(-middle.x, -middle.y));
+                * Matrix3x2::Translation(-middle));
             const auto drawFlap = [&](FloatPoint root, FloatPoint tip, float bulge) {
                 const FloatPoint along = tip - root;
                 const FloatPoint across = FloatPoint{ -along.y, along.x } * bulge;
@@ -3070,7 +3070,7 @@ namespace ClaFi::PathArt
                 const FloatPoint foot = { 11.0f * side, -1.0f };
                 const SceneFrame half = onTrail.within(Matrix3x2::Translation(3.0f * split * side,
                     0.0f) * Matrix3x2::Translation(foot) * Matrix3x2::Rotation(0.55f * split * side)
-                    * Matrix3x2::Translation(-foot.x, -foot.y));
+                    * Matrix3x2::Translation(-foot));
                 PixelPath skinHalf;
                 skinHalf.moveTo(stemTop);
                 skinHalf.cubicTo({ 6.0f * side, -22.0f }, { 14.0f * side, -18.0f },
@@ -3101,7 +3101,7 @@ namespace ClaFi::PathArt
         {
             const FloatPoint heel = { 16.0f, 0.0f };
             const SceneFrame boot = onTrail.within(Matrix3x2::Translation(heel)
-                * Matrix3x2::Rotation(tip) * Matrix3x2::Translation(-heel.x, -heel.y));
+                * Matrix3x2::Rotation(tip) * Matrix3x2::Translation(-heel));
             PixelPath leather;
             leather.moveTo(15.0f, -3.0f);
             leather.lineTo(15.0f, -32.0f);
@@ -3198,7 +3198,7 @@ namespace ClaFi::PathArt
                 SolidColor{ ChaseColors::Ink });
             const FloatPoint neck = { -6.0f, -8.0f };
             const SceneFrame head = hedgehog.within(Matrix3x2::Translation(neck)
-                * Matrix3x2::Scale(1.0f - curl) * Matrix3x2::Translation(-neck.x, -neck.y));
+                * Matrix3x2::Scale(1.0f - curl) * Matrix3x2::Translation(-neck));
             // The face and snout take one gradient, so they read as one piece.
             const LinearGradient faceLight = LinearGradient::Simple({ 0.0f, -17.5f },
                 { 0.0f, -0.5f }, chase.hedgehogFace,
@@ -3235,7 +3235,7 @@ namespace ClaFi::PathArt
             const Matrix3x2 onLegs = Matrix3x2::Translation(0.0f,
                     dip - k_duckLegLength * motion.legs)
                 * Matrix3x2::Translation(rockPivot) * Matrix3x2::Rotation(rockAngle)
-                * Matrix3x2::Translation(-rockPivot.x, -rockPivot.y);
+                * Matrix3x2::Translation(-rockPivot);
             const SceneFrame duck = onTrail.within(onLegs
                 * Matrix3x2::Scale(widthScale, heightScale));
             // a leg from the hip to a webbed foot, which swings forward lifted and comes back down
@@ -3274,7 +3274,7 @@ namespace ClaFi::PathArt
             const FloatPoint neck = { -7.0f, -13.0f };
             const SceneFrame head = duck.within(Matrix3x2::Translation(neck)
                 * Matrix3x2::Rotation(-0.5f * deflation)
-                * Matrix3x2::Translation(-neck.x, -neck.y));
+                * Matrix3x2::Translation(-neck));
             fillDisc(head, { -8.0f, -21.0f }, 8.0f, SolidColor{ theme.duckLight });
             PixelPath beak;
             beak.moveTo(-14.0f, -22.0f);
@@ -4015,7 +4015,7 @@ namespace ClaFi::PathArt
         {
             const FloatPoint pivot = { -4.0f, -2.0f };
             const SceneFrame rake = onTrail.within(Matrix3x2::Translation(pivot)
-                * Matrix3x2::Rotation(-swing) * Matrix3x2::Translation(-pivot.x, -pivot.y));
+                * Matrix3x2::Rotation(-swing) * Matrix3x2::Translation(-pivot));
             fillRoundedBox(rake, { -4.0f, -4.0f, 106.0f, -1.0f }, 1.5f,
                 LinearGradient::Simple({ 0.0f, -4.0f }, { 0.0f, -1.0f }, chase.rakeHandle,
                 chase.rakeHandleShade));

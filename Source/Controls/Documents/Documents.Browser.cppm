@@ -28,6 +28,7 @@ import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Url;
 
+import ClaFi.Controls.Base.Container;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -49,6 +50,12 @@ namespace ClaFi::Documents
         DocumentsFolder& storage;
         std::filesystem::path file;
         DocumentPage* page{}; // set when the editor opened the window
+
+        void reportConflict(Control& owner) const;
+        // Update loaded pages for this file only after storage accepts the new contents.
+        [[nodiscard]] bool save(Control& owner, const Dom::DomNodeBase& contents,
+            ContainerBase::ControlsAs<BrowserTab> tabs,
+            const std::function<void(DocumentPage&)>& update) const;
     };
 
     // General shows the file properties. Applications can add tabs. See Documents

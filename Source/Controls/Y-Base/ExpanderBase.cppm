@@ -140,15 +140,6 @@ namespace ClaFi::Controls
             PanelBase::paintSurface(event);
         };
     private:
-        // A link found in the label: what it names, and the text it covers.
-        struct LabelLink
-        {
-            std::wstring target;
-            TextRange range;
-
-            bool operator==(const LabelLink&) const = default;
-        };
-    private:
         [[nodiscard]] static TextPlacement textPlacementFor(ExpanderViewMode);
         [[nodiscard]] static OptionalElementIndex styleFor(const ControlIndices&, ExpanderViewMode);
         ExpanderButton& createChevronButton();
@@ -161,18 +152,18 @@ namespace ClaFi::Controls
         void followLink(std::wstring target, InputStamp);
         [[nodiscard]] bool squaresBottomCorners() const;
         // The link under the point, as the label is drawn; nothing where none stands.
-        [[nodiscard]] std::optional<LabelLink> linkAt(PointInForm) const;
+        [[nodiscard]] std::optional<TextLink> linkAt(PointInForm) const;
         // The label's first link, which the keyboard names, since it names no point in the label.
-        [[nodiscard]] std::optional<LabelLink> firstLink() const;
+        [[nodiscard]] std::optional<TextLink> firstLink() const;
         // Underlines the range, or nothing for an empty one, repainting only when that changes.
-        bool hoverLink(std::optional<LabelLink>);
+        bool hoverLink(std::optional<TextLink>);
     private:
         static constexpr std::wstring_view k_ellipsis = L"\u2026";
         bool m_expanded{ true };
         float m_expandedFactor{ 1.0f };
         float m_lead{};
         std::optional<float> m_treeIndent{};
-        std::optional<LabelLink> m_hoveredLink{};
+        std::optional<TextLink> m_hoveredLink{};
         // The layout names the slot the button is built into.
         ExpanderViewMode m_viewMode;
         ExpanderButton& m_button{ createChevronButton() };

@@ -224,16 +224,8 @@ namespace Themes_App::AppIcon
 
         Matrix3x2 fitTo(const FloatRect& bounds)
         {
-            const float scaleX = bounds.width() / k_markBox.width;
-            const float scaleY = bounds.height() / k_markBox.height;
-            const FloatPoint origin = bounds.topLeft();
-
-            return {
-                scaleX, 0.0f,
-                0.0f, scaleY,
-                origin.x - k_markBox.left * scaleX,
-                origin.y - k_markBox.top * scaleY
-            };
+            return Matrix3x2::FromExtent({ k_markBox.left, k_markBox.top },
+                { k_markBox.width, k_markBox.height }, bounds);
         }
 
         SweepColors mixSweep()
