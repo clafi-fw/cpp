@@ -181,7 +181,7 @@ namespace ClaFi::Controls
         if (const float iconSize = event.scaleF(endIconSize()); iconSize > 0.0f)
         {
             const FloatRect iconBounds = FloatRect::FromDimensions(
-                { iconRight - iconSize, content.center().y - iconSize / 2.0f },
+                { iconRight - iconSize, content.centerY() - iconSize / 2.0f },
                 { iconSize, iconSize });
             DrawIconEvent iconEvent = event.iconEvent(iconBounds, tag());
             drawEndIcon(iconEvent, endIcon());

@@ -136,7 +136,6 @@ namespace ClaFi::Controls
             ButtonViewMode::IconOnly,
             IconSize{ 10.0f },
             NavigationReach::No,
-            MouseFocus::Keep,
             ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawUp },
             TooltipText{ L"Go to the previous match" },
             L"Previous"
@@ -146,7 +145,6 @@ namespace ClaFi::Controls
             ButtonViewMode::IconOnly,
             IconSize{ 10.0f },
             NavigationReach::No,
-            MouseFocus::Keep,
             ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawDown },
             TooltipText{ L"Go to the next match" },
             L"Next"
@@ -156,7 +154,6 @@ namespace ClaFi::Controls
             ButtonViewMode::IconOnly,
             IconSize{ 8.0f },
             NavigationReach::No,
-            MouseFocus::Keep,
             ButtonBase::OnDrawIcon{ Icons::XMark::draw },
             L"Clear"
         ) };

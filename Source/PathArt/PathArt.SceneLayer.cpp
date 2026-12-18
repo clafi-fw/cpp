@@ -172,7 +172,7 @@ namespace ClaFi::PathArt
             if (sameFrame && m_sampling == Sampling::Bilinear
                 && drawTransformed(frame, frameToPixels, shift, magnified ? ZoomDetail::Prepared : zoomDetail))
                 return;
-            const bool shifted = shift.x != 0.0f || shift.y != 0.0f;
+            const bool shifted = shift != FloatPoint{};
             m_drawing(shifted ? frame.within(Matrix3x2::Translation(shift)) : frame);
             return;
         }

@@ -52,9 +52,7 @@ namespace Themes_App
     void DialogMockup::adjustMetrics(AdjustMetricsEvent& event) const
     {
         Panel::adjustMetrics(event);
-        const float border = strokeWidth(event.metrics.border);
-        event.metrics.padding.x += border;
-        event.metrics.padding.y += border;
+        event.metrics.padding += strokeWidth(event.metrics.border);
     }
 
     void DialogMockup::adjustPaint(AdjustPaintEvent& event)

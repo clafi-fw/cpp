@@ -562,8 +562,7 @@ namespace ClaFi::Browser
             IconSize{ k_navigationIconSize },
             ButtonViewMode::IconOnly,
             action,
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         );
     }
 

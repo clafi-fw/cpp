@@ -18,7 +18,7 @@ namespace SeeDocs_App::Ui
     void SidebarDividerRow::paintOwnText(PaintEvent& event)
     {
         const FloatRect bounds = textBounds(event);
-        const float y = std::round(bounds.center().y);
+        const float y = std::round(bounds.centerY());
         event.canvas().drawLine({ bounds.left, y }, { bounds.right, y },
             event.textRgb(InkGrade::Faint), event.scaledStrokeWidth(Thickness::Thin));
     }

@@ -84,7 +84,6 @@ namespace ClaFi::Documents
             k_toolButtonIconSize,
             ButtonViewMode::LeftIcon,
             Button::OnDrawIcon{ Icons::PropertiesIcon::draw },
-            MouseFocus::Keep,
             L"Properties"
         ) };
         Divider& m_dividerBeforeHistory{ toolBar().add<Divider>(Padding{ 4.0f }) };

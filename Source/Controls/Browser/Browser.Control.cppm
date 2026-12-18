@@ -542,15 +542,13 @@ namespace ClaFi::Browser
             IconSize{ k_navigationIconSize },
             ButtonViewMode::IconOnly,
             Actions::back,
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         ) };
         Button& m_forwardButton{ m_navigationBar.add<ToolButton>(
             IconSize{ k_navigationIconSize },
             ButtonViewMode::IconOnly,
             Actions::forward,
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         ) };
         Button& m_upButton{ m_navigationBar.add<ToolButton>(
             IconSize{ k_navigationIconSize },

@@ -342,12 +342,10 @@ namespace SeeDocs_App::Ui
             {
                 m_status = &add<LabelWithTextLayout>(WordWrap::Yes);
             }
-            const MessageIcon icon = reason.empty() ? MessageIcon::None : MessageIcon::Error;
-            m_status->text() = Text{ Icons::messageText(icon, operation), appContext().fileLink(file) };
-            if (!reason.empty())
-            {
-                m_status->text() << L". " << reason;
-            }
+            const Text link = appContext().fileLink(file);
+            m_status->text() = reason.empty()
+                ? Text{ operation, link }
+                : Icons::fileErrorText(operation, link, {}, MessageIcon::Error, reason);
             invalidateFormAlign();
         }
     }

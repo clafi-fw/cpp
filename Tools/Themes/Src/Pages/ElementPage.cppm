@@ -228,8 +228,7 @@ namespace Themes_App
             ButtonViewMode::IconOnly,
             OnDrawIcon{ Icons::ResetIcon::draw },
             L"Reset rules and sizes",
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         ) };
 
         ToolButton& m_addChildButton{ m_styleTools.add<ToolButton>(
@@ -237,8 +236,7 @@ namespace Themes_App
             ButtonViewMode::IconOnly,
             OnDrawIcon{ Icons::PlusMark::draw },
             L"Add child element",
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         ) };
 
         ToolButton& m_deleteStyleButton{ m_styleTools.add<ToolButton>(
@@ -352,8 +350,7 @@ namespace Themes_App
             IconSize{ 18.0f },
             ButtonViewMode::IconOnly,
             StdActions::del,
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         ) };
 
         // A row names its rule by the rule's place in the list, carried as the row's tag.

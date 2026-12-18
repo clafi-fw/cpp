@@ -99,7 +99,7 @@ namespace TextEngine_App
         void showCaretPosition(ScrollBox& page, TextBox& body)
         {
             CaretReadout* readout = &page.createCorner<CaretReadout>(
-                Text{ StyledText{ TextStyles::SubBody, L"Ln 1, Col 1" } },
+                Text{ StyledText{ TextStyles::SubBody, TextLineColumn{}.readout() } },
                 FixedWidth{ k_caretReadoutWidth },
                 WordWrap::No,
                 Padding{ 8.0f, 0.0f },

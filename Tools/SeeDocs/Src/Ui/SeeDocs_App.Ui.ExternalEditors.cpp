@@ -499,7 +499,6 @@ namespace SeeDocs_App::Ui
                 Padding{ 0.0f },
                 MinSize{ k_dropWidth, 0.0f },
                 NavigationReach::No,
-                MouseFocus::Keep,
                 Button::OnClick{ [&box](ClickEvent&) {
                     box.setFocus();
                     box.dropSuggestions();

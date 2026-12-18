@@ -578,8 +578,7 @@ namespace ClaFi::Documents
         // **The file is renamed and this tile still says otherwise** until the folder reports, and
         // the watch behind that waits out a quiet period first. The rebuild replaces this tile
         // with one that reads the same.
-        tile.text().clear();
-        tile.text() << event.text.plainText();
+        tile.text() = event.text.plainText();
         // A name is as many lines as it needs inside a fixed width, so a new one is a new height.
         tile.invalidateFormAlign();
         // **A rename moves the tile the list remembers.** The file name is the whole of a tile's
@@ -868,8 +867,8 @@ namespace ClaFi::Documents
                 {
                     failures << k_endLine;
                 }
-                failures << Icons::messageText(MessageIcon::Error, L"Could not move ")
-                    << appContext().fileLink(file) << L" " << k_trashDestination << L".";
+                const Text target{ appContext().fileLink(file), L" ", k_trashDestination };
+                failures << Icons::fileErrorText(L"Could not move ", target, {});
                 if (error)
                 {
                     failures << L" " << (nativeMessage.empty() ? errorDescription(error) : nativeMessage);

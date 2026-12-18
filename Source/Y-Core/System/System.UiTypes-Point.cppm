@@ -118,10 +118,7 @@ namespace ClaFi
 
     export float distanceBetweenPoints(IntPoint pt1, IntPoint pt2)
     {
-        const FloatPoint delta{
-            static_cast<float>(pt1.x - pt2.x),
-            static_cast<float>(pt1.y - pt2.y)
-        };
+        const FloatPoint delta = (pt1 - pt2).toFloat();
         return std::sqrt(delta.lengthSquared());
     }
 

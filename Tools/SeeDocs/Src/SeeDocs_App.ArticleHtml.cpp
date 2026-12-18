@@ -157,7 +157,10 @@ namespace SeeDocs_App::Articles
                 {
                     tag = tagOf(run.style);
                     if (body.empty() && tag == L"h1")
-                        title = plain.substr(0, plain.find(k_endLine));
+                    {
+                        std::wstring_view heading = plain;
+                        title = takeLine(heading, LineBreaks::LfOnly).text;
+                    }
                     body += L"<";
                     body += tag;
                     if (tag == L"p" && usesStyle(run.style, TextStyles::SubTitle))

@@ -118,8 +118,7 @@ namespace ClaFi::Controls
         }
         m_color = color;
         m_spelling = spelling;
-        text() = colorReadoutText(color, spelling);
-        invalidate();
+        setDisplayText(colorReadoutText(color, spelling), TextRefresh::Paint);
     }
 
     void ColorSpellingPicker::showDropdown(Control&)

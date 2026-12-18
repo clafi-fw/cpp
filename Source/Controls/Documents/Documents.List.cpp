@@ -348,7 +348,7 @@ namespace ClaFi::Documents
         if (m_layout->caption == DocumentCaption::Description)
         {
             result.secondary = result.name;
-            result.secondary.top = result.name.center().y;
+            result.secondary.top = result.name.centerY();
             result.name.bottom = result.secondary.top;
         }
         else if (m_layout->caption == DocumentCaption::Columns)

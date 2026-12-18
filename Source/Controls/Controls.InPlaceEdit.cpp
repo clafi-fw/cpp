@@ -388,9 +388,8 @@ namespace ClaFi::Controls
         //          old one. A box that shrank to what has been typed would let the rest of a
         //          wrapped caption show out from under it. The blank under a short line is not
         //          waste - it is the cover.
-        box.setMinSize(
-            scaler().unScale(target.textRect.width()) + boxInset.x * 2.0f,
-            scaler().unScale(target.textRect.height()) + boxInset.y * 2.0f);
+        const FloatSize textSize = scaler().unScale(target.textRect.dimensions());
+        box.setMinSize(MinSize{ textSize + boxInset * 2.0f });
         // Zero says the caller states no limit on that axis, and the monitor the placement
         // clamps to is then the only bound left.
         box.setMaxSize({

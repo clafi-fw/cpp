@@ -228,7 +228,7 @@ namespace ClaFiApps
             const ParentCrumbsMap::const_iterator found = m_parentCrumbs.find(&crumb);
             return found == m_parentCrumbs.end() ? nullptr : found->second;
         }
-        return crumbNearLine(crumb.topLeft().y, step.forward(), step.lineInContent(*this).x);
+        return crumbNearLine(crumb.top(), step.forward(), step.lineInContent(*this).x);
     }
 
     Control* BasesTree::navigationEntry(const NavigationStep& step)
@@ -295,9 +295,9 @@ namespace ClaFiApps
     {
         const BaseCrumb& parentCrumb = crumbOf(parent);
         const int parentRow = rowOf(placing, parentCrumb);
-        const float parentRightX = parentCrumb.topLeft().x + parentCrumb.scaledWidth();
-        const float parentX = parentCrumb.topLeft().x;
-        const float parentBottomY = parentCrumb.topLeft().y + parentCrumb.scaledHeight();
+        const float parentRightX = parentCrumb.right();
+        const float parentX = parentCrumb.left();
+        const float parentBottomY = parentCrumb.bottom();
         const float trunkX = parentX + parentCrumb.markCenterX(event.formContext());
         const float x = trunkX + placing.spacing.x;
         // A single chain can continue straight down when another indent would hide the link.
@@ -306,7 +306,7 @@ namespace ClaFiApps
             const BaseNode& base = parent.bases.front();
             const int row = freeRow(placing, crumbRoom(placing, base), parentX, trunkX, parentRow);
             put(placing, base, row, parentX);
-            m_links.push_back({ { trunkX, parentBottomY }, { trunkX, crumbOf(base).topLeft().y } });
+            m_links.push_back({ { trunkX, parentBottomY }, { trunkX, crumbOf(base).top() } });
             placeBases(event, placing, base);
             return;
         }
@@ -319,7 +319,7 @@ namespace ClaFiApps
             if (first && fitsOnRow(placing, parentCrumb, base))
             {
                 put(placing, base, parentRow, parentRightX + placing.spacing.x);
-                addLink(placing, parentRightX, crumbOf(base).topLeft().x, parentRow);
+                addLink(placing, parentRightX, crumbOf(base).left(), parentRow);
             }
             else
             {
@@ -339,7 +339,7 @@ namespace ClaFiApps
     bool BasesTree::fitsOnRow(const Placing& placing, const BaseCrumb& parent,
         const BaseNode& base) const
     {
-        const float parentRightX = parent.topLeft().x + parent.scaledWidth();
+        const float parentRightX = parent.right();
         const float x = parentRightX + placing.spacing.x;
         if (x + requiredWidth(placing, base) > placing.wallX)
             return false;
@@ -458,7 +458,7 @@ namespace ClaFiApps
 
     int BasesTree::rowOf(const Placing& placing, const BaseCrumb& crumb)
     {
-        return static_cast<int>(std::lround(crumb.topLeft().y / placing.rowPitch));
+        return static_cast<int>(std::lround(crumb.top() / placing.rowPitch));
     }
 
     float BasesTree::rowCenterY(const Placing& placing, const int row)
@@ -508,15 +508,14 @@ namespace ClaFiApps
         float nearest = k_maxFloat;
         for (BaseCrumb& crumb : controlsAs<BaseCrumb>())
         {
-            const float topY = crumb.topLeft().y;
+            const float topY = crumb.top();
             const bool past = downward ? topY > fromTopY : topY < fromTopY;
             if (!past)
                 continue;
             const bool nearerRow = !result || (downward ? topY < rowTopY : topY > rowTopY);
             if (!nearerRow && topY != rowTopY)
                 continue;
-            const float leftX = crumb.topLeft().x;
-            const AxisSpan span = { leftX, leftX + crumb.scaledWidth() };
+            const AxisSpan span = { crumb.left(), crumb.right() };
             const float distance = span.distanceTo(lineX);
             if (nearerRow || distance < nearest)
             {

@@ -269,19 +269,20 @@ namespace PascalScripts_App
         const bool inName)
     {
         m_searcher.findIn(source, m_ranges);
-        std::size_t line = 1;
+        std::wstring_view remaining = source;
+        LineViews<wchar_t> line = takeLine(remaining, LineBreaks::LfOnly);
+        std::size_t lineNumber = 1;
         std::size_t lineStart = 0;
-        std::size_t newline = source.find(L'\n');
         for (const TextRange range : m_ranges)
         {
-            while (newline < range.start)
+            while (lineStart + line.text.size() < range.start && !line.separator.empty())
             {
-                ++line;
-                lineStart = newline + 1;
-                newline = source.find(L'\n', lineStart);
+                ++lineNumber;
+                lineStart = source.size() - remaining.size();
+                line = takeLine(remaining, LineBreaks::LfOnly);
             }
-            m_matches.push_back({ fileIndex, range, inName ? 0 : line, range.start - lineStart + 1,
-                std::min(newline, source.size()) });
+            m_matches.push_back({ fileIndex, range, inName ? 0 : lineNumber, range.start - lineStart + 1,
+                lineStart + line.text.size() });
         }
     }
 

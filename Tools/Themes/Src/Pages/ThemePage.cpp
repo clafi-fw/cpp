@@ -592,8 +592,7 @@ namespace Themes_App
 
     void ThemePage::showCode(const std::wstring& code, CodeBox& box)
     {
-        box.text().clear();
-        box.text() << code;
+        box.text() = code;
         // The document is what the box measures, so a new one is a new size for the scroll
         // box around it.
         box.invalidateFormAlign();

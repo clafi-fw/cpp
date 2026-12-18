@@ -215,7 +215,7 @@ namespace ClaFi::Controls
         const PointInForm current = event.currentPos();
         const FloatPoint delta = current - m_dragPos;
         m_dragPos = current;
-        if (delta.x != 0.0f || delta.y != 0.0f)
+        if (delta != FloatPoint{})
             placeAt(originNow() + delta);
     }
 
@@ -341,7 +341,7 @@ namespace ClaFi::Controls
     void PictureView::scrollTo(const FloatPoint scroll)
     {
         const FloatPoint delta = scroll - scrolledBy();
-        if (delta.x != 0.0f || delta.y != 0.0f)
+        if (delta != FloatPoint{})
             scrollViewBy(delta);
     }
 
@@ -446,7 +446,7 @@ namespace ClaFi::Controls
             const bool changed = fit != m_zoom;
             m_zoom = fit;
             const FloatSize size = pictureSize();
-            placeAt({ (window.width() - size.x) / 2.0f, (window.height() - size.y) / 2.0f });
+            placeAt((windowSize - size) / 2.0f);
             if (changed)
                 announceZoom();
             return;

@@ -368,8 +368,7 @@ namespace ClaFi
         const std::wstring value = AppContext::validFrameRate(fps) ? std::format(L"{}", fps) : std::wstring{};
         if (text().plainText() != value)
         {
-            text() = Text{ value };
-            invalidate();
+            setDisplayText(Text{ value }, TextRefresh::Paint);
         }
     }
 

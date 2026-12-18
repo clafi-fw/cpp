@@ -156,14 +156,8 @@ namespace MillScene_App::AppIcon
         Matrix3x2 cowTransform(const FloatRect& bounds)
         {
             const float scale = bounds.shortSide() * k_cowScale;
-            const FloatPoint origin = bounds.topLeft();
-
-            return {
-                scale, 0.0f,
-                0.0f, scale,
-                origin.x + bounds.width() * k_cowOrigin.x,
-                origin.y + bounds.height() * k_cowOrigin.y
-            };
+            const FloatPoint origin = bounds.relativePt(k_cowOrigin);
+            return { scale, 0.0f, 0.0f, scale, origin.x, origin.y };
         }
 
         void addOutline(PixelPath& path, const FloatPoint start, const std::span<const CubicSegment> curves)
@@ -178,11 +172,8 @@ namespace MillScene_App::AppIcon
         // The outline a round-ended stroke from one point to the other would cover.
         void addCapsule(PixelPath& path, const FloatPoint from, const FloatPoint to, const float radius)
         {
-            const float length = (to - from).length();
-            const FloatPoint along = {
-                (to.x - from.x) / length,
-                (to.y - from.y) / length
-            };
+            const FloatPoint delta = to - from;
+            const FloatPoint along = delta / delta.length();
             const FloatPoint side = { -along.y, along.x };
             const FloatPoint reach = along * radius;
             const FloatPoint offset = side * radius;

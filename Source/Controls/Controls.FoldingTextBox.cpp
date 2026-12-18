@@ -383,7 +383,7 @@ namespace ClaFi::Controls
         }
 
         const Color ink = event.textRgb(InkGrade::Muted);
-        const float centerX = gutter.center().x;
+        const float centerX = gutter.centerX();
         const std::size_t firstLine = layout.lineColumnAt(
             layout.caretPos({ 0.0f, visible.top - origin.y }).pos).line - 1;
         const std::size_t lastLine = layout.lineColumnAt(
@@ -402,7 +402,7 @@ namespace ClaFi::Controls
 
             drawnLine = line;
             const FloatRect row = layout.getCaretRect({ layout.paragraphRange(line).start, false });
-            const float centerY = origin.y + row.center().y;
+            const float centerY = origin.y + row.centerY();
             const bool collapsed = std::ranges::binary_search(m_collapsedBlocks, line, {},
                 &FoldBlock::opener);
             ChevronPainter::draw(canvas, { centerX, centerY }, ink, collapsed ? -0.25f : 0.0f,

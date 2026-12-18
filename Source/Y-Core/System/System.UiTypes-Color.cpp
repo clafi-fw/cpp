@@ -482,7 +482,7 @@ namespace ClaFi
 
     Hsl::Hsl(int hueDegree, int saturationPercent, int lightnessPercent, Opacity opacity)
         :
-        hue{ static_cast<float>(hueDegree) / 360.0f },
+        hue{ hueFromDegree(hueDegree) },
         saturation{ static_cast<float>(saturationPercent) / 100.0f },
         lightness{ static_cast<float>(lightnessPercent) / 100.0f },
         opacity{ opacity }

@@ -433,8 +433,7 @@ namespace ClaFi::Documents
             m_readOnly.invalidateState();
             if (m_useFolderName)
             {
-                m_name.text() = Text{ storageName(location) };
-                m_name.invalidateFormAlign();
+                m_name.setDisplayText(Text{ storageName(location) }, TextRefresh::Layout);
             }
             acceptButton().invalidateState();
         }
@@ -652,8 +651,7 @@ namespace ClaFi::Documents
                         dialog.close();
                         return;
                     }
-                    label.text().clear();
-                    label.text() << std::format(L"{} of {} items completed, {} files copied, {} KiB",
+                    label.text() = std::format(L"{} of {} items completed, {} files copied, {} KiB",
                         index.load(), items.size(), progress.files.load(), progress.bytes.load() / 1024);
                     label.invalidateFormAlign();
                     timer.start(MilliSeconds{ 90u });
@@ -1532,21 +1530,16 @@ namespace ClaFi::Documents
             const std::filesystem::path path = storageToDelete(storage, error);
             if (path.empty())
             {
-                Text message{ Icons::messageText(MessageIcon::Error, L"Cannot move "),
-                    owner.appContext().fileLink(storage.directory()), L" ", k_trashDestination, L"." };
-                if (error)
-                {
-                    message << L" " << errorDescription(error);
-                }
-                ContextMessage::show(owner, std::move(message));
+                const Text target{ owner.appContext().fileLink(storage.directory()), L" ", k_trashDestination };
+                ContextMessage::show(owner, Icons::fileErrorText(L"Cannot move ", target, error));
                 return;
             }
             std::wstring nativeMessage;
             if (!FileOperations::moveToTrash(path, error, &nativeMessage))
             {
-                ContextMessage::show(owner, Text{ Icons::messageText(MessageIcon::Error, L"Could not move "),
-                    owner.appContext().fileLink(path), L" ", k_trashDestination, L". ",
-                    nativeMessage.empty() ? errorDescription(error) : nativeMessage });
+                const Text target{ owner.appContext().fileLink(path), L" ", k_trashDestination };
+                ContextMessage::show(owner, Icons::fileErrorText(L"Could not move ", target, {},
+                    MessageIcon::Error, nativeMessage.empty() ? errorDescription(error) : nativeMessage));
                 return;
             }
         }
@@ -2849,7 +2842,7 @@ namespace ClaFi::Documents
 
         ToolButton& folders = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ drawStorageIcon },
-            MouseFocus::Keep, L"Folders", TooltipText{ L"Show or hide the folder tree" }
+            L"Folders", TooltipText{ L"Show or hide the folder tree" }
         );
         m_foldersButton = &folders;
         folders.bindChoiceState([this]() { return m_showFolderTree; }, {}, ChoiceState::Stop);
@@ -2865,7 +2858,7 @@ namespace ClaFi::Documents
         });
         ToolButton& refresh = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
-            MouseFocus::Keep, L"Refresh", TooltipText{ L"Refresh the folders and file list" }
+            L"Refresh", TooltipText{ L"Refresh the folders and file list" }
         );
         refresh.onGetShortcut([](GetShortcutEvent& event) {
             event.shortcut = k_refreshShortcut;
@@ -2875,7 +2868,7 @@ namespace ClaFi::Documents
         });
         ToolButton& address = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RenameIcon::draw },
-            MouseFocus::Keep, L"Address", TooltipText{ L"Edit or copy the address" }
+            L"Address", TooltipText{ L"Edit or copy the address" }
         );
         address.onGetShortcut([](GetShortcutEvent& event) {
             event.shortcut = k_editAddressShortcut;

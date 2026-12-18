@@ -588,15 +588,14 @@ namespace Themes_App
         themeStyles();
         constexpr std::wstring_view indent{ L"        " };
         std::wstring indented;
-        for (const auto line : m_text | std::views::split(L'\n'))
-        {
+        forEachLine(std::wstring_view{ m_text }, [&](const std::wstring_view line, std::wstring_view) {
             if (!line.empty())
             {
                 indented.append(indent);
-                indented.append(line.begin(), line.end());
+                indented.append(line);
             }
             indented.push_back(L'\n');
-        }
+        }, FinalEmptyLine::Keep, LineBreaks::LfOnly);
         m_text = std::move(indented);
     }
 

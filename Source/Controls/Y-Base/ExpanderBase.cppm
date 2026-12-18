@@ -66,7 +66,6 @@ namespace ClaFi::Controls
         ToolButton{
             params,
             NavigationReach::No,
-            MouseFocus::Keep,
             ButtonViewMode::IconOnly,
             IconSize{ TreeRows::MarkSize },
             ShowSelectionOnSurface::No, // visible in grids
@@ -135,10 +134,6 @@ namespace ClaFi::Controls
         void paintOwnText(PaintEvent&) override;
         // The label, with the link under the pointer underlined.
         DrawTextResult drawText(PaintEvent&, const FloatRect& textBounds, const Text&) override;
-        void paintSurface(PaintEvent& event) override
-        {
-            PanelBase::paintSurface(event);
-        };
     private:
         [[nodiscard]] static TextPlacement textPlacementFor(ExpanderViewMode);
         [[nodiscard]] static OptionalElementIndex styleFor(const ControlIndices&, ExpanderViewMode);

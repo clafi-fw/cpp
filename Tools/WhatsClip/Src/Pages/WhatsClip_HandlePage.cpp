@@ -114,8 +114,7 @@ namespace ClaFi::Tools::WhatsClip
             reading << ColoredText{ InkGrade::Muted, k_handleNote };
         }
 
-        body().text() = std::move(reading);
-        body().invalidateFormAlign();
+        body().setDisplayText(std::move(reading), TextRefresh::Layout);
         // Nothing on this page reads where the caret is, but a selection left in the last value
         // would paint over this one.
         body().setCaretPos(0);

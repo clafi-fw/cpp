@@ -3619,7 +3619,7 @@ namespace ClaFi::PathArt
     void EarthScene::letGoView(const FloatPoint speed, const FloatRect& bounds)
     {
         m_viewHeld = false;
-        if (speed.x == 0.0f && speed.y == 0.0f)
+        if (speed == FloatPoint{})
         {
             hangSatellite();
             return;

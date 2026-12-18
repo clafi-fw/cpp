@@ -15,7 +15,6 @@ namespace SeeDocs_App::Ui::AppIcon
 
     namespace
     {
-        using CornerRadii = std::array<float, 4>;
         using PointRun = std::span<const FloatPoint>;
 
 #include "../../../Artwork/Paper.inl"
@@ -411,20 +410,18 @@ namespace SeeDocs_App::Ui::AppIcon
         void fillLine(Canvas& canvas, const Matrix3x2& transform, const Corners& leaf,
             const Line& line)
         {
-            const CornerRadii radii = { k_lineRadius, k_lineRadius, k_lineRadius, k_lineRadius };
             PixelPath path;
             PathSink sink{ path };
-            traceRoundedPolygon(sink, lineCorners(leaf, line), radii);
+            traceRoundedPolygon(sink, lineCorners(leaf, line), { &k_lineRadius, 1 });
             canvas.drawPath(path, { PathDrawLayer::Fill(line.color) }, &transform);
         }
 
         void drawLeafShape(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf,
             const PathDrawLayer& layer)
         {
-            const CornerRadii radii = { leaf.radius, leaf.radius, leaf.radius, leaf.radius };
             PixelPath path;
             PathSink sink{ path };
-            traceRoundedPolygon(sink, cornersOf(leaf), radii);
+            traceRoundedPolygon(sink, cornersOf(leaf), { &leaf.radius, 1 });
             canvas.drawPath(path, { layer }, &transform);
         }
 

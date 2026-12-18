@@ -24,8 +24,7 @@ namespace ClaFi::Controls
             ? ButtonViewMode::TextLabel
             : ButtonViewMode::LeftIcon;
         setViewMode(mode);
-        text() = message;
-        invalidateFormAlign();
+        setDisplayText(message, TextRefresh::Layout);
     }
 
     // The icon and answers take their share before the message wraps.

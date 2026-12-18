@@ -26,10 +26,8 @@ namespace ClaFi::PathArt
                 * (0.55f + 0.45f * pseudoRandom(i, burst.seed + 1.0f))) * unit;
             const float radius = 7.0f * (1.0f - age)
                 * (0.6f + 0.4f * pseudoRandom(i, burst.seed + 2.0f)) * unit;
-            const FloatPoint at = {
-                burst.center.x + std::cos(angle) * reach,
-                burst.center.y + std::sin(angle) * reach - 10.0f * age * unit,
-            };
+            FloatPoint at = pointOnCircle(burst.center, reach, angle);
+            at.y -= 10.0f * age * unit;
             const Color color = burst.colors[static_cast<std::size_t>(i) % burst.colors.size()];
             drawSparkle(frame, at, radius, color.faded(1.0f - age * age));
         }

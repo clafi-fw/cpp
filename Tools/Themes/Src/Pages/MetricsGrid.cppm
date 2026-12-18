@@ -150,8 +150,7 @@ namespace Themes_App
             IconSize{ 18.0f },
             ButtonViewMode::IconOnly,
             StdActions::del,
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         ) };
 
         Grids::Dt::Grid& m_grid{ createBody<Grids::Dt::Grid>(

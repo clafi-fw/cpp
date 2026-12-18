@@ -419,23 +419,6 @@ namespace ClaFi::Controls
     //{
     //}
 
-    void SliderBase::adjustNestedControlVisualState(const Control& control, VisualState& state) const
-    {
-        SliderBaseClass::adjustNestedControlVisualState(control, state);
-        //if (!Input::mouse().active())
-        //{
-        //  ScrollButton* button = nullptr;
-        //  if (&control == &m_beginButton)
-        //      button = &m_beginButton;
-        //  else if (&control == &m_endButton)
-        //      button = &m_endButton;
-        //  else
-        //      return;
-        //  if (button->m_clickRepeater.active())
-        //      state.pressed = true;
-        //}
-    }
-
     void SliderBase::controlFeedBack()
     {
         // without checking Pressed it flickers crazy while dragging

@@ -179,7 +179,7 @@ namespace ClaFi::Controls
         m_button{ createRightBar<ToolButton>(
             FixedSize{ 22.0f }, VerticalAlign::Center,
             ButtonViewMode::IconOnly, IconSize{ 10.0f },
-            NavigationReach::No, MouseFocus::Keep,
+            NavigationReach::No,
             ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawDown },
             TooltipText{ L"Show available values" }
         ) }

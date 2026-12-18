@@ -534,7 +534,7 @@ namespace ClaFi::Documents
             event.refuse(std::wstring{ L"The " }.append(m_kind.noun).append(L" needs a name."));
             return;
         }
-        if (stem.find_first_of(L"\\/:*?\"<>|") != std::wstring_view::npos)
+        if (hasForbiddenFilenameCharacter(stem))
             event.refuse(L"A name cannot contain any of \\ / : * ? \" < > |");
     }
 

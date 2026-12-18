@@ -165,14 +165,13 @@ namespace ClaFi::Documents
             k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::copy, NavigationReach::No, MouseFocus::Keep
         ) };
         Button& m_pasteButton{ toolBar().add<ToolButton>(
-            k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::paste, NavigationReach::No, MouseFocus::Keep
+            k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::paste, NavigationReach::No
         ) };
         Button& m_deleteButton{ toolBar().add<ToolButton>(
             k_buttonIconSize,
             ButtonViewMode::IconOnly,
             StdActions::del,
-            NavigationReach::No,
-            MouseFocus::Keep
+            NavigationReach::No
         ) };
         Divider& m_dividerAfterDelete{ toolBar().add<Divider>(Padding{ 4.0f }) };
         Button& m_exploreButton{ toolBar().add<ToolButton>(
@@ -185,7 +184,6 @@ namespace ClaFi::Documents
             k_buttonIconSize,
             ButtonViewMode::LeftIcon,
             Button::OnDrawIcon{ Icons::PropertiesIcon::draw },
-            MouseFocus::Keep,
             L"Properties"
         ) };
         ToolbarMenuButton& m_viewButton{ toolBar().add<ToolbarMenuButton>(

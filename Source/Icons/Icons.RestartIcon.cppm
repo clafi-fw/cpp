@@ -51,8 +51,7 @@ namespace ClaFi::Icons::RestartIcon
         // Where the ring's tangent runs parallel to that chord - at the chord's middle.
         const float axis = end - std::asin(shape.headLength * 0.5f);
         const FloatPoint back = -headingAt(axis) * (radius * shape.headLength);
-        const FloatPoint aside = FloatPoint{ std::cos(axis), std::sin(axis) }
-            * (radius * shape.headHalfWidth);
+        const FloatPoint aside = pointOnCircle({}, radius * shape.headHalfWidth, axis);
         path.moveTo(tip + back + aside);
         path.lineTo(tip);
         path.lineTo(tip + back - aside);

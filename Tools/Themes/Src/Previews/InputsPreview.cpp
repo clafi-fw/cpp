@@ -1,6 +1,7 @@
 module Themes_App.InputsPreview;
 
 import Themes_App.PreviewPageBase;
+import Themes_App.Utils;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Slider;
@@ -23,9 +24,7 @@ namespace Themes_App
         :
         PreviewPageBase{ params }
     {
-        m_releaseButton.onGetState([](GetStateEvent& event) {
-            event.state.enabled = false;
-        });
+        m_releaseButton.onGetState(disabledState);
         m_temperatureSlider.setRelativePosition(k_temperaturePosition, false);
     }
 

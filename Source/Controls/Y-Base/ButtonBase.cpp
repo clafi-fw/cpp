@@ -274,10 +274,7 @@ namespace ClaFi::Controls
                 break;
             case ButtonViewMode::IconOnly:
                 // Center
-                result.offset(
-                    (contentBounds.x - scaledSize.x) / 2.0f,
-                    (contentBounds.y - scaledSize.y) / 2.0f
-                );
+                result.offset((contentBounds - scaledSize) / 2.0f);
                 break;
             case ButtonViewMode::TextLabel:
             case ButtonViewMode::TopLeftIcon:

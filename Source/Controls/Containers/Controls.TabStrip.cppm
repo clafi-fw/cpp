@@ -80,7 +80,6 @@ namespace ClaFi::Controls
         void paintSurface(PaintEvent&) override;
         void paintFrame(PaintEvent&) override;
         void nestedPressDown(PressDownEvent&) override;
-        void nestedDrag(DragEvent&) override;
     private:
         // A tool button's metrics in a strip drawing its tabs as tool buttons, a tab's elsewhere.
         // The style a tab wears in its strip: a tool button's where the strip draws it as one.
@@ -296,7 +295,7 @@ namespace ClaFi::Controls
             // nothing chose. The page rule reads hot and selected joined as "or", which is
             // what hotOrSelected() is, and the ink is taken the same distance so the two
             // arrive together.
-            const float pageFactor = factors().hotOrSelected() * factors().enabled();
+            const float pageFactor = factors().hotOrSelected() * enabledFactor();
 
             // The lightness comes with the colors. Past the half way point the tab is more the
             // page's surface than the strip's, so an ink or a border raised off it has to rise
@@ -337,12 +336,12 @@ namespace ClaFi::Controls
             if (!m_actualPageColor.isTransparent())
             {
                 const float shownOpacity = tabColors.surface.opacity();
-                tabColors.surface.setOpacity(std::max(shownOpacity, factors().selected()));
+                tabColors.surface.setOpacity(std::max(shownOpacity, selectedFactor()));
             }
             if (visibilityFactor)
             {
                 tabColors.indicator = event.bandRgb();
-                tabColors.indicatorFactor = factors().selected();
+                tabColors.indicatorFactor = selectedFactor();
             }
             tabColors.lineCaps = event.strokeRgb();
             tabColors.tabLine = event.strokeRgb();
@@ -378,19 +377,6 @@ namespace ClaFi::Controls
 
         if (event.control == this)
             select();
-    }
-
-    void Tab::nestedDrag(DragEvent& event)
-    {
-        // While it seems convenient for a strip placed on a DialogTitle,
-        // if the strip is on a popup, an accidental drag closes the window, that's awful
-        //if (&event.control() == this)
-        //{
-        //    event.stopPropagation();
-        //    form().window().initiateWindowDrag(event.currentPos().toInt(), event.stamp());
-        //    return;
-        //}
-        TabBaseClass::nestedDrag(event);
     }
 
     ElementId Tab::styleIn(const CreateParams& params)

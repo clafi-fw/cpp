@@ -2244,7 +2244,7 @@ namespace ClaFi
         const float borderRadius = radius > 0.0f
             ? radius + scaler().unScale(static_cast<float>(borderWidth()))
             : 0.0f;
-        return shadowDesign(m_content.style(), m_content.metrics().shadow, borderRadius,
+        return shadowDesign(m_content.style(), m_content.windowShadow(), borderRadius,
             windowFocusedFactor());
     }
 
@@ -2764,10 +2764,7 @@ namespace ClaFi
         // and grow with the control rather than be replaced by it.
         const FloatRect targetBounds = placementTargetBounds(*target);
         const FloatPoint step = targetBounds.topLeft() - m_placementTargetBounds.topLeft();
-        const FloatPoint grew = {
-            targetBounds.width() - m_placementTargetBounds.width(),
-            targetBounds.height() - m_placementTargetBounds.height()
-        };
+        const FloatPoint grew = targetBounds.dimensions() - m_placementTargetBounds.dimensions();
         if (step == FloatPoint{} and grew == FloatPoint{})
             return;
 

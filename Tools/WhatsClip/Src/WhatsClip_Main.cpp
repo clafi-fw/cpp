@@ -304,8 +304,7 @@ namespace ClaFi::Tools::WhatsClip
                 caption << ColoredText{ InkGrade::Muted, SizedText{ k_tabNoteSize, note } };
             }
 
-            text() = std::move(caption);
-            invalidateFormAlign();
+            setDisplayText(std::move(caption), TextRefresh::Layout);
         }
 
         // **The open tab is the one the user is on.** A press moves no focus onto a tab, so the
@@ -549,7 +548,6 @@ namespace ClaFi::Tools::WhatsClip
             Text{ caption },
             WordWrap::Yes,
             Padding{ k_tabPaddingX, k_tabPaddingY },
-            MouseFocus::Keep,
             Page{ page }
         );
     }

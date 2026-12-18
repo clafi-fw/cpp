@@ -1017,7 +1017,7 @@ namespace ClaFi
             };
         }
 
-        const bool takesAfter = start != size && (start == 0 || m_plainText[start - 1] == k_endLine);
+        const bool takesAfter = start != size && startsParagraph(start);
         const Run& sourceRun = m_runs[placeOf(takesAfter ? start : start - 1).index];
         std::uint32_t link = 0;
         if (start != 0 && start != size)
@@ -1093,10 +1093,8 @@ namespace ClaFi
         const std::size_t insertedLength = inserted.m_plainText.size();
 
         // Nested, the words after the first line end put in take the style after the edit.
-        const std::size_t lineEnd = inserted.m_plainText.find(k_endLine);
         const std::size_t firstLineLength = insertion == Insertion::Nested
-            && lineEnd != std::wstring::npos
-            ? lineEnd + 1
+            ? inserted.paragraphRangeAt(0).length
             : insertedLength;
         Runs added = runsOf(inserted, 0, firstLineLength);
         Runs following = runsOf(inserted, firstLineLength, insertedLength);

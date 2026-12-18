@@ -218,7 +218,6 @@ namespace ClaFi::Controls
         virtual float stepSize() = 0;
         // The size of a button at either end, in design units.
         [[nodiscard]] virtual float buttonSize() const = 0;
-        void adjustNestedControlVisualState(const Control&, VisualState&) const override;
         virtual void adjustButtonMetrics(AdjustMetricsEvent&) const = 0;
         virtual void adjustButtonPaint(AdjustPaintEvent&) = 0;
         // How far a scroll button's surface sits inside its bounds. A design value.

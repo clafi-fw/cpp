@@ -111,7 +111,7 @@ namespace ClaFiApps
         m_lastAdvance = now;
         if (!movesView())
             return;
-        if (!m_dragPos && (m_glideSpeed.x != 0.0f || m_glideSpeed.y != 0.0f))
+        if (!m_dragPos && m_glideSpeed != FloatPoint{})
         {
             m_scene->dragViewIn(m_dragViewIndex, sceneMovement(m_glideSpeed * seconds), m_sceneRenderBounds);
             m_glideSpeed = m_glideSpeed * std::exp(-seconds / k_glideSlowing);
@@ -176,9 +176,9 @@ namespace ClaFiApps
         if (event.pastThreshold())
             m_pressBecameDrag = true;
         const PointInForm current = event.currentPos();
-        const FloatPoint by = { current.x - m_dragPos->x, current.y - m_dragPos->y };
+        const FloatPoint by = current - *m_dragPos;
         m_dragPos = current;
-        if (by.x != 0.0f || by.y != 0.0f)
+        if (by != FloatPoint{})
         {
             m_scene->dragViewIn(m_dragViewIndex, sceneMovement(by), m_sceneRenderBounds);
             m_dragSteps.push_back({ .at = Clock::now(), .by = by });

@@ -402,8 +402,7 @@ namespace ClaFi::Tools::WhatsClip
 
     void TextPageBase::placeText(Text&& value)
     {
-        body().text() = std::move(value);
-        body().invalidateFormAlign();
+        body().setDisplayText(std::move(value), TextRefresh::Layout);
         // The caret stood in the text before this one. Sending it back to the start announces the
         // move, and the corner is written from that announcement - see the constructor.
         body().setCaretPos(0);
