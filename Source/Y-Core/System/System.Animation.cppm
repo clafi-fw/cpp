@@ -503,9 +503,10 @@ namespace ClaFi
             .elapsedSeconds = std::chrono::duration<float>(now - m_lastRepeatAt).count(),
         };
         m_lastRepeatAt = now;
-        m_firing = true;
-        m_event(event);
-        m_firing = false;
+        {
+            const ScopedPushPop<bool> firing{ m_firing, true };
+            m_event(event);
+        }
         // A stop the handler asked for holds. The next repeat is the one thing a stopped
         // repeater must not do, and the timer it would stand on is armed right here.
         if (event.stop || m_stopped)

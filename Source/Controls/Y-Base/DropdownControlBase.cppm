@@ -211,7 +211,7 @@ namespace ClaFi::Controls
         popup.setPlacement(FormPlacement::BottomLeft, boundsInForm());
         // And at least as wide as it - a list narrower than the face it fell from reads as
         // belonging to something else. In design units, which a popup shares with its parent.
-        popup.setMinWidth(scaledWidth() / form.scaler().factor());
+        popup.setMinWidth(form.scaler().unScale(scaledWidth()));
         return popup.execute();
     }
 

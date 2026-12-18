@@ -1,7 +1,8 @@
 export module ClaFi.Core.DomEngine :Core;
 
+export import ClaFi.Core.System.Serialization;
+
 import ClaFi.Core.System.Events;
-import ClaFi.Core.System.Serialization;
 import ClaFi.StdLib;
 
 namespace ClaFi::Dom
@@ -27,41 +28,6 @@ namespace ClaFi::Dom
             return std::hash<std::wstring_view>{}(str);
         }
     };
-
-    export template <typename Class, typename Type, typename Getter = Type Class::*, typename Setter = std::nullptr_t>
-        struct SerializedField
-    {
-        using ClassType = Class;
-        using ValueType = Type;
-        using GetterType = Getter;
-        using SetterType = Setter;
-
-        std::wstring_view name{};
-        Getter member{};
-        Setter setter{};
-    };
-
-    // CTAD Deduction Guides for backward-compatible member pointers
-    template <typename Class, typename Type>
-    SerializedField(std::wstring_view, Type Class::*)
-        -> SerializedField<Class, Type, Type Class::*, std::nullptr_t>;
-
-    // CTAD Deduction Guides for getters and setters
-    template <typename Class, typename Type, typename Setter>
-    SerializedField(std::wstring_view, Type(Class::*)() const, Setter)
-        -> SerializedField<Class, Type, Type(Class::*)() const, Setter>;
-
-    template <typename Class, typename Type, typename Setter>
-    SerializedField(std::wstring_view, Type(Class::*)(), Setter)
-        -> SerializedField<Class, Type, Type(Class::*)(), Setter>;
-
-    template <typename Class, typename Type, typename Setter>
-    SerializedField(std::wstring_view, const Type& (Class::*)() const, Setter)
-        -> SerializedField<Class, Type, const Type& (Class::*)() const, Setter>;
-
-    template <typename Class, typename Type, typename Setter>
-    SerializedField(std::wstring_view, Type& (Class::*)(), Setter)
-        -> SerializedField<Class, Type, Type& (Class::*)(), Setter>;
 
     export template <typename T>
         struct ScalarSerializer;

@@ -327,9 +327,8 @@ namespace ClaFi
         // restore, so there is nothing to make ready.
         if (!isMaximized() && !isMinimized())
             stateBounds(value);
-        m_lockDpiChange = true;
+        const ScopedPushPop<bool> lockDpiChange{ m_lockDpiChange, true };
         setBounds(value);
-        m_lockDpiChange = false;
     }
 
     // **The edges are the geometry's**: the client area reaches past it by the ring, and a point in

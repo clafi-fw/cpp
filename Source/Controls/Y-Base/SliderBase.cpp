@@ -351,18 +351,18 @@ namespace ClaFi::Controls
     {
         if (!m_holdFrom)
             m_holdFrom = m_position;
-        m_movingInHold = true;
+        const ScopedPushPop<bool> movingInHold{ m_movingInHold, true };
         offsetPositionBySteps(steps);
-        m_movingInHold = false;
     }
 
     // Back where the hold began, the position meets the value the history holds, so the move is
     // held as the steps were. Anywhere else - past a drag in the mode, say - it is an edit.
     void SliderBase::restorePosition(const float position)
     {
-        m_movingInHold = m_holdFrom == position;
-        setPosition(position);
-        m_movingInHold = false;
+        {
+            const ScopedPushPop<bool> movingInHold{ m_movingInHold, m_holdFrom == position };
+            setPosition(position);
+        }
         m_holdFrom.reset();
     }
 

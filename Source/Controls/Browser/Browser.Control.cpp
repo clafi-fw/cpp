@@ -43,30 +43,6 @@ namespace ClaFi::Browser
         // always be dragged.
         constexpr float k_titleDragWidth{ 48.0f };
 
-        // Holds the page a fetch is running for, and lets it go however that fetch ends. Cleared
-        // by a statement after the call instead, a fetch that threw would leave the browser
-        // believing one was still running, and the next page named under it would be ordered
-        // against a count belonging to nothing.
-        class ScopedFetch
-        {
-        public:
-            ScopedFetch(PageData*& fetchingPage, PageData& pageData)
-                :
-                m_fetchingPage{ fetchingPage }
-            {
-                m_fetchingPage = &pageData;
-            }
-            // A guard whose whole business is holding a scope must not be copied out of it.
-            ScopedFetch(const ScopedFetch&) = delete;
-            ScopedFetch& operator=(const ScopedFetch&) = delete;
-            ~ScopedFetch()
-            {
-                m_fetchingPage = nullptr;
-            }
-        private:
-            PageData*& m_fetchingPage;
-        };
-
         VisitView readView(const Dom::Section& entry)
         {
             VisitView view{};
@@ -494,7 +470,7 @@ namespace ClaFi::Browser
                 if (const auto origin = itemOrigin(current, box))
                     offset += *origin - *saved.itemOrigin;
             }
-            box.setScrollPosition({ scaler().scale(offset.x), scaler().scale(offset.y) });
+            box.setScrollPosition(scaler().scale(offset));
         }
         if (m_currentRestored)
             m_pendingView.reset();
@@ -1231,20 +1207,21 @@ namespace ClaFi::Browser
         if (tab)
         {
             RichControl* pageBefore = tab->page();
-            m_showingPage = true;
-            showPage(*tab);
-            if (RichControl* page = tab->page())
-                page->show();
-            else
-                m_pageControl.setCurrentItem(nullptr);
-            tab->updateIconMode();
-            // The outgoing page still owns its focus when PageControl shows its successor.
-            if (pageBefore && pageBefore != tab->page()
-                && std::ranges::any_of(childrenOf(m_pageControl), [pageBefore](const ControlPtr& item) {
-                    return item.get() == pageBefore;
-                }))
-                pageBefore->deleteSelf();
-            m_showingPage = false;
+            {
+                const ScopedPushPop<bool> showingPage{ m_showingPage, true };
+                showPage(*tab);
+                if (RichControl* page = tab->page())
+                    page->show();
+                else
+                    m_pageControl.setCurrentItem(nullptr);
+                tab->updateIconMode();
+                // The outgoing page still owns its focus when PageControl shows its successor.
+                if (pageBefore && pageBefore != tab->page()
+                    && std::ranges::any_of(childrenOf(m_pageControl), [pageBefore](const ControlPtr& item) {
+                        return item.get() == pageBefore;
+                    }))
+                    pageBefore->deleteSelf();
+            }
             // **Spent after the page has been shown**, which is what reads it. From here on the
             // view state under this tab is whatever the page just put there, so the next page shown
             // on it is an ordinary navigation.
@@ -1479,9 +1456,9 @@ namespace ClaFi::Browser
         if (pageData.fetchState == FetchState::Fetched)
             return;
 
-        m_fetchedCount = 0;
+        const ScopedPushPop<std::size_t> fetchedCount{ m_fetchedCount, 0 };
         {
-            const ScopedFetch fetching{ m_fetchingPage, pageData };
+            const ScopedPushPop<PageData*> fetchingPage{ m_fetchingPage, &pageData };
             fetchSubItems(pageData);
         }
         dropGoneSubItems(pageData);

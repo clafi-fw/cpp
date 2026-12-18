@@ -454,7 +454,7 @@ namespace ClaFi::Controls
         ensureForm();
         m_lines = std::move(lines);
         m_form->content().body().showLines(current);
-        m_form->setMinWidth(std::max(anchor.width() / m_target.scaler().factor(),
+        m_form->setMinWidth(std::max(m_target.scaler().unScale(anchor.width()),
             m_options.minWidth));
         // Ahead of the placement, which records where the control it follows stands.
         m_form->setAnchor(anchorControl);

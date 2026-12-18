@@ -503,7 +503,7 @@
 
             <h3 id="structs">Structs & Classes</h3>
             <p>To make a C++ struct serializable, define a <code>static constexpr auto serializedFields</code> tuple inside the struct. The tuple maps string keys to class properties.</p>
-            <p>The <code>SerializedField</code> supports both direct member pointers and getter/setter function pairs:</p>
+            <p><code>ClaFi::SerializedField</code> maps a key to a data member or a pair of getter and setter functions. The <code>ClaFi.Dom</code> module exports it.</p>
 
             <pre><code><span class="kw">struct</span> <span class="tp">WindowConfig</span>
 {
@@ -515,10 +515,10 @@
 
     <span class="kw">static constexpr auto</span> serializedFields = <span class="tp">std::make_tuple</span>(
         <span class="cm">// Direct member access</span>
-        <span class="tp">SerializedField</span>{ <span class="st">L"Maximized"</span>, &amp;<span class="tp">WindowConfig</span>::maximized },
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Maximized"</span>, &amp;<span class="tp">WindowConfig</span>::maximized },
 
         <span class="cm">// Getter and setter pair (types are deduced automatically)</span>
-        <span class="tp">SerializedField</span>{ <span class="st">L"Width"</span>, &amp;<span class="tp">WindowConfig</span>::<span class="fn">getWidth</span>, &amp;<span class="tp">WindowConfig</span>::<span class="fn">setWidth</span> }
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Width"</span>, &amp;<span class="tp">WindowConfig</span>::<span class="fn">getWidth</span>, &amp;<span class="tp">WindowConfig</span>::<span class="fn">setWidth</span> }
         <span class="cm">// Note: If you have an overloaded setter (e.g., void setWidth(float w);)</span>
         <span class="cm">// you can resolve it using a cast: static_cast&lt;void (WindowConfig::*)(int)&gt;(&amp;WindowConfig::setWidth)</span>
     );
@@ -537,8 +537,8 @@
 <span class="kw">constexpr auto</span> <span class="fn">serializedFields</span>(<span class="tp">ExternalPoint</span>)
 {
     <span class="kw">return</span> <span class="tp">std::make_tuple</span>(
-        <span class="tp">SerializedField</span>{ <span class="st">L"X"</span>, &amp;<span class="tp">ExternalPoint</span>::x },
-        <span class="tp">SerializedField</span>{ <span class="st">L"Y"</span>, &amp;<span class="tp">ExternalPoint</span>::y }
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"X"</span>, &amp;<span class="tp">ExternalPoint</span>::x },
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Y"</span>, &amp;<span class="tp">ExternalPoint</span>::y }
     );
 }</code></pre>
 
@@ -585,8 +585,8 @@
 <span class="kw">export constexpr auto</span> <span class="fn">serializedFields</span>(<span class="kw">const</span> <span class="tp">Swatch</span>&amp;)
 {
     <span class="kw">return</span> <span class="tp">std::make_tuple</span>(
-        <span class="tp">SerializedField</span>{ <span class="st">L"Fill"</span>, &amp;<span class="tp">Swatch</span>::fill },
-        <span class="tp">SerializedField</span>{ <span class="st">L"Stroke"</span>, &amp;<span class="tp">Swatch</span>::stroke }
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Fill"</span>, &amp;<span class="tp">Swatch</span>::fill },
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Stroke"</span>, &amp;<span class="tp">Swatch</span>::stroke }
     );
 }</code></pre>
 
@@ -877,8 +877,8 @@ dynamicTabs.<span class="fn">clear</span>();
 <span class="kw">constexpr auto</span> <span class="fn">serializedFields</span>(<span class="kw">const</span> <span class="tp">TreeNode</span>&amp;)
 {
     <span class="kw">return</span> <span class="tp">std::make_tuple</span>(
-        <span class="tp">SerializedField</span>{ <span class="st">L"Name"</span>, &amp;<span class="tp">TreeNode</span>::name },
-        <span class="tp">SerializedField</span>{ <span class="st">L"Items"</span>, &amp;<span class="tp">TreeNode</span>::items }
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Name"</span>, &amp;<span class="tp">TreeNode</span>::name },
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Items"</span>, &amp;<span class="tp">TreeNode</span>::items }
     );
 }
 

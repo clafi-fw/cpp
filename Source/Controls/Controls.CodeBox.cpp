@@ -484,15 +484,14 @@ namespace ClaFi::Controls
     std::size_t CodeBox::rowHome(const CaretHit caretHit) const
     {
         const std::size_t rowStart = TextBox::rowHome(caretHit);
-        const std::wstring_view text = this->text().plainText();
-        // A row a long line wraps onto opens with no indent of its own.
-        if (rowStart != 0 && (rowStart > text.size() || text[rowStart - 1] != L'\n'))
+        const std::size_t line = m_lines.lineAt(rowStart);
+        if (rowStart != m_lines.lineStart(line))
+        {
             return rowStart;
-        std::size_t lineEnd = text.find(L'\n', rowStart);
-        if (lineEnd == std::wstring_view::npos)
-            lineEnd = text.size();
-        const std::size_t caret = std::clamp(caretHit.pos, rowStart, lineEnd) - rowStart;
-        return rowStart + Syntax::homeIndex(text.substr(rowStart, lineEnd - rowStart), caret);
+        }
+        const std::wstring_view lineText = m_lines.lineText(text().plainText(), line);
+        const std::size_t caret = std::clamp(caretHit.pos, rowStart, rowStart + lineText.size());
+        return rowStart + Syntax::homeIndex(lineText, caret - rowStart);
     }
 
     void CodeBox::textPasted(const TextRange& pasted)
@@ -1038,10 +1037,11 @@ namespace ClaFi::Controls
         // its place with the caret after it.
         Text what{};
         what << L"Complete " << ColoredText{ InkWell::accentInk(), item.name };
-        m_takingCompletion = true;
-        setSelection(line.start + wordStart, line.start + line.caret);
-        applyEdit(ensureCaret(), Text{ written }, EditKind::Replace, what);
-        m_takingCompletion = false;
+        {
+            const ScopedPushPop<bool> takingCompletion{ m_takingCompletion, true };
+            setSelection(line.start + wordStart, line.start + line.caret);
+            applyEdit(ensureCaret(), Text{ written }, EditKind::Replace, what);
+        }
         if (valueFollows)
             requestCompletion(true);
         else if (!title)
@@ -1159,20 +1159,13 @@ namespace ClaFi::Controls
 
     CodeBox::CaretLine CodeBox::caretLine() const
     {
-        // Asked first: it brings the layout, and with it the line states, into step with an edit
-        // the layout has not been told about yet - see TextBox::caretLineColumn.
-        const TextLineColumn lineColumn = caretLineColumn();
-        const std::wstring_view text = this->text().plainText();
-        const std::size_t caret = std::min(editProps()->caretPos(), text.size());
-        const std::size_t start = caret - (lineColumn.column - 1);
-        std::size_t end = text.find(L'\n', caret);
-        if (end == std::wstring_view::npos)
-            end = text.size();
+        const TextLineColumn position = caretLineColumn();
+        const std::size_t line = position.line - 1;
         return {
-            .index = lineColumn.line - 1,
-            .start = start,
-            .text = text.substr(start, end - start),
-            .caret = caret - start,
+            .index = line,
+            .start = m_lines.lineStart(line),
+            .text = m_lines.lineText(text().plainText(), line),
+            .caret = position.column - 1,
         };
     }
 

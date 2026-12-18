@@ -5,10 +5,10 @@ export module ClaFi.Controls.SearchBox;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.DropList;
+import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.Stack;
-import ClaFi.Controls.TextBox;
 
 import ClaFi.Icons.OpenChevron;
 import ClaFi.Icons.XMark;
@@ -49,8 +49,7 @@ namespace ClaFi::Controls
         InputStamp stamp{};         // the input that took the line, for Pick
     };
 
-    // The line a search is typed on, which Return does not break.
-    class SearchField : public TextBox
+    class SearchField : public SingleLinePrompt
     {
     public:
         template<typename... Args>
@@ -58,7 +57,6 @@ namespace ClaFi::Controls
     protected:
         void focusChanged() override;   // the list goes down with the focus
         void nestedKeyDown(KeyDownEvent&) override;   // the list's keys go on to the box
-        void charPress(CharPressEvent&) override;
     private:
         SearchBox& m_box;
     };
@@ -114,7 +112,6 @@ namespace ClaFi::Controls
         SearchField& m_field{ createBody<SearchField>(
             *this,
             PlaceHolderText{ L"Search..." },
-            WordWrap::No,
             Padding{ 6.0f, 4.0f },
             VerticalTextAnchor::Center
         ) };
@@ -138,6 +135,7 @@ namespace ClaFi::Controls
             NavigationReach::No,
             MouseFocus::Keep,
             ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawUp },
+            TooltipText{ L"Go to the previous match" },
             L"Previous"
         ) };
         ToolButton& m_next{ m_tools.add<ToolButton>(
@@ -147,6 +145,7 @@ namespace ClaFi::Controls
             NavigationReach::No,
             MouseFocus::Keep,
             ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawDown },
+            TooltipText{ L"Go to the next match" },
             L"Next"
         ) };
         ToolButton& m_clear{ m_tools.add<ToolButton>(
@@ -178,7 +177,7 @@ namespace ClaFi::Controls
     template<typename... Args>
     SearchField::SearchField(const CreateParams& params, SearchBox& box, Args&&... args)
         :
-        TextBox{ params, std::forward<Args>(args)... },
+        SingleLinePrompt{ params, std::forward<Args>(args)... },
         m_box{ box }
     {
     }

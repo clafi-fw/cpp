@@ -697,8 +697,8 @@ see the fields:
 <span class="kw">export constexpr auto</span> <span class="fn">serializedFields</span>(<span class="kw">const</span> <span class="tp">Swatch</span>&amp;)
 {
     <span class="kw">return</span> <span class="tp">std::make_tuple</span>(
-        <span class="tp">SerializedField</span>{ <span class="st">L"Fill"</span>, &amp;<span class="tp">Swatch</span>::fill },
-        <span class="tp">SerializedField</span>{ <span class="st">L"Stroke"</span>, &amp;<span class="tp">Swatch</span>::stroke }
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Fill"</span>, &amp;<span class="tp">Swatch</span>::fill },
+        <span class="tp">ClaFi::SerializedField</span>{ <span class="st">L"Stroke"</span>, &amp;<span class="tp">Swatch</span>::stroke }
     );
 }</code></pre>
 

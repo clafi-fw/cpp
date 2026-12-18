@@ -19,6 +19,7 @@ import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Scaler;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.AppContext;
@@ -2200,7 +2201,7 @@ namespace ClaFi
     {
         const float radius = m_content.metrics().radius;
         const float borderRadius = radius > 0.0f
-            ? radius + static_cast<float>(borderWidth()) / scaler().factor()
+            ? radius + scaler().unScale(static_cast<float>(borderWidth()))
             : 0.0f;
         return shadowDesign(m_content.style(), m_content.metrics().shadow, borderRadius,
             windowFocusedFactor());
@@ -2530,31 +2531,26 @@ namespace ClaFi
     void FormBase::reAlign(bool initPlacementMode)
     {
         m_aligned = true;
-        m_layoutInProgress = true;
-        m_layoutPass.revalidate();
-        // What this pass is **for**, which the root reads through adjustRootMetrics: a form
-        // measuring to ask for a window is bounded by nothing, a form laying out into the window it
-        // has is bounded by that window. A measuring pass stays one through its align: that lays
-        // the content out at its own size, and no width in it is one the window gave.
-        m_measuringPlacement = initPlacementMode;
-        // The layouts this pass measures are the ones its paint draws - see TextEngine::evict.
-        Control::textEngine().beginPass();
-        // calculate() must be **always** called – the align() implementations depend on it.
-        m_content.calculate(*this);
-        // What the content **asked for**, taken before the align gives it its extent instead.
-        m_calculatedSize = m_content.scaledSize();
-        const ScaledSize newSize = initPlacementMode ? m_calculatedSize : contentExtent();
-        m_content.align(m_context, m_layoutPass, frameOrigin(), newSize);
-        m_measuringPlacement = false;
-        // **In the box the root was laid out in**, and never in a pass measuring what to ask a
-        // window for: what stands over the content takes no part in what the window is sized to.
-        if (m_topLayer && !initPlacementMode)
         {
-            m_topLayer->calculate(*this);
-            m_topLayer->align(m_context, m_layoutPass, frameOrigin(), m_content.scaledSize());
+            const ScopedPushPop<bool> layoutInProgress{ m_layoutInProgress, true };
+            m_layoutPass.revalidate();
+            // The root measures a new window without bounds and aligns it at the size it requested.
+            const ScopedPushPop<bool> measuringPlacement{ m_measuringPlacement, initPlacementMode };
+            // Keep the measured layouts for the paint pass. See TextEngine::evict.
+            Control::textEngine().beginPass();
+            // Every align pass depends on a preceding calculation.
+            m_content.calculate(*this);
+            m_calculatedSize = m_content.scaledSize();
+            const ScaledSize newSize = initPlacementMode ? m_calculatedSize : contentExtent();
+            m_content.align(m_context, m_layoutPass, frameOrigin(), newSize);
+            // The top layer takes no part in sizing the window.
+            if (m_topLayer && !initPlacementMode)
+            {
+                m_topLayer->calculate(*this);
+                m_topLayer->align(m_context, m_layoutPass, frameOrigin(), m_content.scaledSize());
+            }
+            m_aligned = true;
         }
-        m_aligned = true;
-        m_layoutInProgress = false;
         stateSizeRange();
         contentMoved(m_content);
         if (m_topLayer)

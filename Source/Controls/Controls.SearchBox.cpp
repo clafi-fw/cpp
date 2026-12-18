@@ -2,6 +2,7 @@ module ClaFi.Controls.SearchBox;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.DropList;
+import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.Stack;
@@ -19,20 +20,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    namespace
-    {
-        // A button's name and the key doing the same, as an action's tooltip reads.
-        void writeTooltip(AdjustTooltipEvent& event, const wchar_t* name, const Shortcut& shortcut)
-        {
-            if (!event.text.empty())
-                return;
-            event.text << name;
-            const std::wstring shortcutText = shortcut.text();
-            if (!shortcutText.empty())
-                event.text << L" (" << shortcutText << L")";
-        }
-    }
-
     SearchEvent::SearchEvent(SearchBox& box, const SearchRequest request)
         :
         EventOf<SearchBox>{ box },
@@ -54,29 +41,18 @@ namespace ClaFi::Controls
 
     void SearchField::focusChanged()
     {
-        TextBox::focusChanged();
+        SingleLinePrompt::focusChanged();
         if (!isFocused())
             m_box.hideList();
     }
 
-    // **The walk reaches the field before the box**, and the field would move the caret on these
-    // keys; left alone here, they reach the box next. Down is the box's while it has lines to drop
-    // again, and the page keys and the arrows while its list is up.
     void SearchField::nestedKeyDown(KeyDownEvent& event)
     {
-        const bool arrow = event.key == Keys::Up || event.key == Keys::Down;
-        const bool page = event.key == Keys::Prior || event.key == Keys::Next;
-        const bool dropsAgain = event.key == Keys::Down && m_box.hasList();
-        if (dropsAgain || ((arrow || page) && m_box.listShown()))
+        if (event.key == Keys::Down && m_box.hasList())
+        {
             return;
-        TextBox::nestedKeyDown(event);
-    }
-
-    void SearchField::charPress(CharPressEvent& event)
-    {
-        if (event.character() == Keys::Return)
-            return;
-        TextBox::charPress(event);
+        }
+        SingleLinePrompt::nestedKeyDown(event);
     }
 
     // SearchBox
@@ -201,11 +177,11 @@ namespace ClaFi::Controls
         };
         m_previous.onGetState(foundAny);
         m_next.onGetState(foundAny);
-        m_previous.onAdjustTooltip([](AdjustTooltipEvent& event){
-            writeTooltip(event, L"Go to the previous match", { Keys::Return, { .shift = true } });
+        m_previous.onGetShortcut([](GetShortcutEvent& event) {
+            event.shortcut = { Keys::Return, { .shift = true } };
         });
-        m_next.onAdjustTooltip([](AdjustTooltipEvent& event){
-            writeTooltip(event, L"Go to the next match", { Keys::Return });
+        m_next.onGetShortcut([](GetShortcutEvent& event) {
+            event.shortcut = { Keys::Return };
         });
     }
 

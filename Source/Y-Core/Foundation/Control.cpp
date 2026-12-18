@@ -601,7 +601,7 @@ namespace ClaFi
 
     float DragEvent::unscaledDistance() const
     {
-        return scaledDistance() / m_form.scaler().factor();
+        return m_form.scaler().unScale(scaledDistance());
     }
 
     bool DragEvent::pastThreshold() const

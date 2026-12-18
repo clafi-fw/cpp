@@ -85,6 +85,11 @@ namespace ClaFi::Documents
 
     namespace
     {
+        constexpr Shortcut k_editAddressShortcut{ L'L', { .ctrl = true } };
+        constexpr Shortcut k_alternateAddressShortcut{ L'D', { .alt = true } };
+        constexpr Shortcut k_refreshShortcut{ Keys::F5 };
+        constexpr Shortcut k_parentFolderShortcut{ Keys::Up, { .alt = true } };
+
         constexpr std::wstring_view k_storagePrefix = L"Storage";
         constexpr std::wstring_view k_primaryStorageId = L"Storage1";
         constexpr std::wstring_view k_storages = L"DocumentStorages";
@@ -474,10 +479,11 @@ namespace ClaFi::Documents
             }
             start.make_preferred();
             // The native picker changes the owner window's focus while the popup is still in use.
-            m_browsing = true;
-            const std::optional<std::filesystem::path> picked = Platform::pickFolder(
-                &rootForm(), L"Select storage folder", start);
-            m_browsing = false;
+            std::optional<std::filesystem::path> picked;
+            {
+                const ScopedPushPop<bool> browsing{ m_browsing, true };
+                picked = Platform::pickFolder(&rootForm(), L"Select storage folder", start);
+            }
             if (picked)
             {
                 m_location.text() = Text{ picked->wstring() };
@@ -1613,8 +1619,7 @@ namespace ClaFi::Documents
 
     void DocumentsBrowserBase::nestedKeyDown(KeyDownEvent& event)
     {
-        const KeyModifiers keys = event.modifiers;
-        if (keys.empty() && event.key == Keys::Escape && !m_cutFiles.empty())
+        if (Shortcut{ Keys::Escape }.matches(event) && !m_cutFiles.empty())
         {
             if (formContext().clipboard().generation() == m_cutGeneration)
             {
@@ -1622,13 +1627,12 @@ namespace ClaFi::Documents
                 event.handled = true;
             }
         }
-        else if (!keys.shift && ((keys.ctrl && !keys.alt && event.key == L'L')
-            || (keys.alt && !keys.ctrl && event.key == L'D')))
+        else if (k_editAddressShortcut.matches(event) || k_alternateAddressShortcut.matches(event))
         {
             event.handled = true;
             editAddress();
         }
-        else if (keys.ctrl && keys.shift && !keys.alt && event.key == L'N'
+        else if (DocumentsHomePageBase::k_newFolderShortcut.matches(event)
             && currentPage() && currentPage()->tag().value == k_homePageTag)
         {
             event.handled = true;
@@ -1637,12 +1641,12 @@ namespace ClaFi::Documents
                 static_cast<DocumentsHomePageBase&>(*currentPage()).createNewFolder();
             }
         }
-        else if (keys.empty() && event.key == Keys::F5)
+        else if (k_refreshShortcut.matches(event))
         {
             event.handled = true;
             refreshFolders();
         }
-        else if (keys.alt && !keys.ctrl && !keys.shift && event.key == Keys::Up && currentPage()
+        else if (k_parentFolderShortcut.matches(event) && currentPage()
             && currentPage()->pageData().parent)
         {
             event.handled = true;
@@ -2903,15 +2907,21 @@ namespace ClaFi::Documents
         });
         ToolButton& refresh = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
-            MouseFocus::Keep, L"Refresh", TooltipText{ L"Refresh the folders and file list (F5)" }
+            MouseFocus::Keep, L"Refresh", TooltipText{ L"Refresh the folders and file list" }
         );
+        refresh.onGetShortcut([](GetShortcutEvent& event) {
+            event.shortcut = k_refreshShortcut;
+        });
         refresh.onClick([this](ClickEvent&) {
             refreshFolders();
         });
         ToolButton& address = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RenameIcon::draw },
-            MouseFocus::Keep, L"Address", TooltipText{ L"Edit or copy the address (Ctrl+L)" }
+            MouseFocus::Keep, L"Address", TooltipText{ L"Edit or copy the address" }
         );
+        address.onGetShortcut([](GetShortcutEvent& event) {
+            event.shortcut = k_editAddressShortcut;
+        });
         address.onClick([this](ClickEvent&) {
             editAddress();
         });

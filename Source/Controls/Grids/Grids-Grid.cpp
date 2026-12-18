@@ -4,6 +4,7 @@ import ClaFi.Controls.Menu;
 import ClaFi.Controls.Base.ExpanderBase;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls::Grids
@@ -33,13 +34,12 @@ namespace ClaFi::Controls::Grids
         if (event.propagationStopped() || !holdsExpander())
             return;
         event.stopPropagation();
-        m_menuControl = event.control;
         Menu menu{ *event.control };
+        const ScopedPushPop<Control*> menuControl{ m_menuControl, event.control };
         menu.add(m_expandAll);
         menu.add(m_collapseAll);
         menu.add(m_collapseOthers);
         menu.execute();
-        m_menuControl = nullptr;
     }
 
     // Claiming says this grid is what the command acts on; what it claims says whether there is

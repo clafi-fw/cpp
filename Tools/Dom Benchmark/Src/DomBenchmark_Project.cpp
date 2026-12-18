@@ -20,6 +20,7 @@ import ClaFi.Core.System.Serialization;
 import ClaFi.StdLib;
 
 using namespace ClaFi::Dom;
+using ClaFi::SerializedField;
 
 namespace
 {

@@ -641,11 +641,12 @@ namespace ClaFi::Documents
         }
 
         rememberPosition(items, mode);
-        m_changingMode = true;
-        m_listViewMode = mode;
-        applyLayout();
-        emitEvent<DocumentListViewModeChangeEvent>(*this);
-        m_changingMode = false;
+        {
+            const ScopedPushPop<bool> changingMode{ m_changingMode, true };
+            m_listViewMode = mode;
+            applyLayout();
+            emitEvent<DocumentListViewModeChangeEvent>(*this);
+        }
         if (m_pendingMode)
         {
             m_changeTimer.start(MilliSeconds{ 0u });

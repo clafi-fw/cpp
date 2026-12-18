@@ -120,6 +120,7 @@ namespace ClaFi::Documents
         // A selection with folders or edited documents requires one confirmation.
         [[nodiscard]] bool confirmDeleting(Control& initiator);
     private:
+        static constexpr Shortcut k_newFolderShortcut{ L'N', { .shift = true, .ctrl = true } };
         static constexpr IconSize k_buttonIconSize{ 18.0f };
         const StorageTiles* m_storageTiles;
         // The tiles the page works over, and nullptr until the page that built them connects
@@ -151,7 +152,7 @@ namespace ClaFi::Documents
             k_buttonIconSize,
             ButtonViewMode::LeftIcon,
             Button::OnDrawIcon{ drawStorageIcon },
-            TooltipText{ L"Create a folder here (Ctrl+Shift+N)" },
+            TooltipText{ L"Create a folder here" },
             L"New folder"
         ) };
         Divider& m_dividerAfterNew{ toolBar().add<Divider>(Padding{ 4.0f }) };
@@ -278,6 +279,9 @@ namespace ClaFi::Documents
         m_newFolderButton.onGetState([this](GetStateEvent& event) {
             event.state.enabled = !m_storageTiles && storageFolder().canWrite();
             event.stopPropagation();
+        });
+        m_newFolderButton.onGetShortcut([](GetShortcutEvent& event) {
+            event.shortcut = k_newFolderShortcut;
         });
         m_newFolderButton.onClick([this](ClickEvent&) {
             createNewFolder();
