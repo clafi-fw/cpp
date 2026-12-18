@@ -758,8 +758,6 @@ namespace ClaFi::PathArt
         return readoutColorsOf(pickedTheme());
     }
 
-    // The CPU rasterizer's clip is one state for every canvas, and this runs in the middle of a
-    // paint, so the clip that paint stated is held across the drawing.
     void MillScene::keepStillLayers(const FloatRect& bounds)
     {
         m_stillLayersSize = bounds.dimensions();
@@ -770,11 +768,7 @@ namespace ClaFi::PathArt
         const IntRect whole = { 0, 0, size.x, size.y };
         const FloatRect local = { 0.0f, 0.0f, bounds.width(), bounds.height() };
 
-        const bool heldClipActive = g_rasterBuffers.hasActiveClip;
-        const float* heldClipMask = g_rasterBuffers.activeClipMaskPtr;
-        const FloatRect heldClipBox = g_rasterBuffers.clipBox;
-        const int heldClipStride = g_rasterBuffers.m_clipStride;
-
+        const HeldRasterClip heldClip{};
         const auto keep = [&](Bitmap& layer, const bool transparent, const auto& drawing) {
             auto backend = std::make_unique<CpuBackend>(size);
             backend->setTransparentBase(transparent);
@@ -806,11 +800,6 @@ namespace ClaFi::PathArt
         });
 
         m_reflection.forget();
-
-        g_rasterBuffers.hasActiveClip = heldClipActive;
-        g_rasterBuffers.activeClipMaskPtr = heldClipMask;
-        g_rasterBuffers.clipBox = heldClipBox;
-        g_rasterBuffers.m_clipStride = heldClipStride;
     }
 
     void MillScene::drawStillLayer(Canvas& canvas, const Bitmap& bitmap, const int image,

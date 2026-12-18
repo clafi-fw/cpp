@@ -1,5 +1,5 @@
 module;
-#include <immintrin.h>
+#include "PathArt.Simd.h"
 module ClaFi.PathArt.EarthMap;
 
 import ClaFi.PathArt.SceneHelpers;
@@ -539,8 +539,6 @@ namespace ClaFi::PathArt
         [[nodiscard]] std::uint32_t coverTexel(const std::array<float, 4>& values);
         [[nodiscard]] std::uint32_t byteOf(float share);
         [[nodiscard]] std::uint32_t signedByteOf(float share);
-        // About the base-2 logarithm of each positive value, within a hundredth.
-        [[nodiscard]] __m256 quickLog2(__m256 values);
         // The level whose texels span what each point's ground does, below 0 where it is finer.
         [[nodiscard]] __m256 levelFor(const TexelPyramid&, __m256 longitudeSpans,
             __m256 latitudeSpans);
@@ -1288,20 +1286,6 @@ namespace ClaFi::PathArt
             const long value = std::lround(std::clamp(share, -1.0f, 1.0f) * 127.0f);
             return static_cast<std::uint32_t>(static_cast<std::uint8_t>(static_cast<std::int8_t>(
                 value)));
-        }
-
-        // The exponent's bits give the whole part, and a parabola through 1, 2 and the middle
-        // the rest from the mantissa. Zero comes out at -127, and every value as a number.
-        __m256 quickLog2(const __m256 values)
-        {
-            const __m256i bits = _mm256_castps_si256(values);
-            const __m256 exponent = _mm256_cvtepi32_ps(_mm256_sub_epi32(_mm256_srli_epi32(bits, 23),
-                _mm256_set1_epi32(127)));
-            const __m256 mantissa = _mm256_sub_ps(_mm256_castsi256_ps(_mm256_or_si256(
-                _mm256_and_si256(bits, _mm256_set1_epi32(0x7FFFFF)),
-                _mm256_set1_epi32(0x3F800000))), _mm256_set1_ps(1.0f));
-            return _mm256_fmadd_ps(mantissa, _mm256_fnmadd_ps(mantissa,
-                _mm256_set1_ps(0.3465557f), _mm256_set1_ps(1.3465557f)), exponent);
         }
 
         // A point's ground spans as many texels as the greater of its two spans does.

@@ -537,11 +537,17 @@ namespace ClaFi::Controls
             begin + k_fineShare,
         };
         Form<FineSliderPopup> popup = form().createPopup<FineSliderPopup>(this, *this, span);
-        popup.setDropdownClearance(1.0f);
         if (axis() == ScrollAxis::Vertical)
-            popup.setPlacement(FormPlacement::ContextMenu, contextMenuAnchor());
+        {
+            popup.placeUnder(contextMenuAnchor(), {
+                .placement = FormPlacement::ContextMenu,
+                .matchAnchorWidth = false,
+            });
+        }
         else
-            popup.setPlacement(FormPlacement::BottomLeft, boundsInForm());
+        {
+            popup.placeUnder(*this, { .matchAnchorWidth = false });
+        }
         popup.execute();
     }
 

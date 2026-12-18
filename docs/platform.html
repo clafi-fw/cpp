@@ -885,6 +885,9 @@ if (Transfer::Offer* offer = formContext().clipboard().offer())
             the source window. Wayland uses the seat’s data device and the press serial. It can
             supply the paths only at drop time. Neither operation changes the clipboard.</p>
 
+            <p>The array <code>Transfer::k_standardFormats</code> in
+            <code>ClaFi.Core.Transfer.Formats</code> lists <code>Text</code>,
+            <code>Picture</code> and <code>Files</code> in that order.</p>
             <p>The <code>ClaFi.StdActions.Transfer</code> module supplies two named color formats.
             Use <code>source.add&lt;Transfer::ClaFiRgb&gt;(color)</code> for a <code>Color</code> or
             <code>source.add&lt;Transfer::ClaFiHsl&gt;(hsl)</code> for an <code>Hsl</code>.

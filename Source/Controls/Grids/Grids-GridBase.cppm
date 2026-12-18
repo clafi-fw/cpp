@@ -16,6 +16,7 @@ import :RowNewItem;
 
 import ClaFi.Core.Foundation;
 import ClaFi.Controls.Base.StackBase;
+import ClaFi.Controls.Base.WithHeldHeader;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.StackView;
 import ClaFi.Core.TextEngine.Text;
@@ -39,8 +40,10 @@ namespace ClaFi::Controls::Grids
         GridBase& m_grid;
     };
 
+    using GridBaseClass = WithHeldHeader<StackView, GridHeader>;
+
     // A grid of rows sectioned by shared columns.
-    export class GridBase : public StackView
+    export class GridBase : public GridBaseClass
     {
         friend GridDescriptor;
     public:
@@ -121,9 +124,8 @@ namespace ClaFi::Controls::Grids
         ColumnCollection& columns() const { return m_descriptor.columns(); }
         GridDescriptor& descriptor() { return m_descriptor; }
         GridHeader& addHeader();
-        // The header row, once one has been added - what a cell event's row is compared with to
-        // tell a column's name cell from a data cell. nullptr before then.
-        [[nodiscard]] const GridHeader* header() const { return m_header; }
+        // The column header row, or null before addHeader.
+        [[nodiscard]] const GridHeader* header() const { return headerControl(); }
         // The row kept after the last one, whose cell asks for an item.
         RowNewItem& addNewItemRow(PlaceHolderText);
         // Raises NewItemEvent, then selects the leading cell of the row a handler added.
@@ -146,23 +148,8 @@ namespace ClaFi::Controls::Grids
         void nestedCurrentItemChange(Control* currentItem) override;
         // A nested grid lets its rows reach the line pixels they share with the rows around it.
         void adjustViewPort(AdjustViewportEvent&) const override;
-        // The header row, for as long as it heads a row - see Control::heldHeader.
-        [[nodiscard]] const Control* heldHeader() const override;
-        // Where the header is drawn: held on its rest line while a row it heads is still under it,
-        // then leaving with the bottom edge of the last row - see Control::heldHeaderOffset. Zero
-        // for every other child.
-        [[nodiscard]] FloatPoint overlayChildOffset(const Control&) const override;
-        // The header is an overlay control, so the standard pass leaves it alone and the overlay
-        // pass reaches it here - the pass belonging to m_headerHost, which is normally the box's
-        // body or the box. The header has to be named rather than found: the ordered child range is
-        // entered by the laid-out leading edge, and the view has scrolled past the header's
-        // whenever the header is being held. What goes under a held header is drawn here for the
-        // same reason it cannot be drawn by the header - see PaintEvent::paintHeldBackdrop.
-        void paintChildren(PaintEvent&) override;
-        // Every request to be seen that comes from inside this grid passes through here, and each
-        // one asks for the strip a held header stands in as well as for itself. See
-        // Control::heldHeaderStrip.
-        void scrollChildIntoView(Control&, FloatRect) override;
+        // StackView paints the visible rows and the selection rectangle.
+        void paintHeadedChildren(PaintEvent&) override;
         void nestedPressDown(PressDownEvent&) override;
         // Answered **here** and not on the row. The click walk starts at the control the pointer
         // hit and climbs, so the grid sees every one of them, and the grid is what holds the
@@ -315,13 +302,6 @@ namespace ClaFi::Controls::Grids
     private:
         static constexpr float k_edgeTolerance{ 0.5f };   // edges nearer than this are one line
         GridDescriptor& m_descriptor;
-        // The header row, once one has been added.
-        GridHeader* m_header{};
-        // The container holding the overlay entry that names the header - the host
-        // Control::heldHeaderHost names where it can hold one, and the grid itself where it
-        // cannot. It is what bounds what the header draws, and it names the pass the header is
-        // painted in. See addHeader.
-        Control* m_headerHost{};
         RowNewItem* m_newItemRow{}; // null until addNewItemRow
         Control* m_rowAdded{}; // the last row added, which requestNewItem selects
     };
@@ -335,7 +315,7 @@ namespace ClaFi::Controls::Grids
     template<typename ...Args>
     GridBase::GridBase(const CreateParams& params, GridDescriptor& descriptor, Args&&... args)
         :
-        StackView{
+        GridBaseClass{
             params,
             Orientation::Vertical,
             FocusScope::No,

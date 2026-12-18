@@ -146,12 +146,6 @@ namespace MillScene_App
             double drawMs{ 0.0 };
             double fps{ 0.0 };
         };
-        // A picker's lanes and buttons while they stand.
-        struct PickerLanes
-        {
-            SingleSelectionStackView* lanes{ nullptr };
-            std::vector<Control*> buttons{};
-        };
     private:
         void detectGraphics(Control& owner);
         void paintScene(PaintEvent&);
@@ -189,8 +183,6 @@ namespace MillScene_App
         void pickSceneTheme(std::size_t index);
         void applyWeather(const PathArt::SceneWeather&);
         void pickWeather(const PathArt::SceneWeather&);
-        // A picker's current item and buttons, moved from the item at `previous` to `picked`.
-        void showPick(const PickerLanes&, std::size_t previous, std::size_t picked);
         // The scene the look picker serves: the first that offers looks, none where none does.
         [[nodiscard]] std::optional<std::size_t> sceneWithLooks();
         // Draws the scene that offers looks in the look at `index` of k_lookChoices.
@@ -207,7 +199,7 @@ namespace MillScene_App
         // The scene tiles in `column`, each with a dropdown of its options, the pointer
         // previewing the scene it rests on. Where `closesOnDoubleClick`, a double click on a
         // tile closes the menu the tiles stand in.
-        void buildSceneLanes(StackPanel& column, PickerLanes&, bool closesOnDoubleClick);
+        void buildSceneLanes(StackPanel& column, SingleSelectionStackView*&, bool closesOnDoubleClick);
         void restoreScene();
         void storeScene();
         void restoreSceneTheme();
@@ -258,8 +250,8 @@ namespace MillScene_App
 
         // The backstage's Scene page, refilled every time that page is built: a pick repaints the
         // button it left as well as the one it took, and the stack is what the preview returns to.
-        PickerLanes m_pageScenePicker{};
-        PickerLanes m_menuScenePicker{}; // the one in the scene's context menu, while it is up
+        SingleSelectionStackView* m_pageScenePicker{};
+        SingleSelectionStackView* m_menuScenePicker{}; // the one in the scene's context menu, while it is up
         MenuGroupItem* m_sceneOptionsLine{};
         std::optional<std::size_t> m_menuSceneOptionsPreview{};
         // The chart draws the benchmark above; it wears the scene's own colors, which is why it
@@ -856,8 +848,13 @@ void MillSceneForm::pickScene(const std::size_t index)
     previewScene(index);
     storeScene();
 
-    showPick(m_pageScenePicker, previous, index);
-    showPick(m_menuScenePicker, previous, index);
+    for (SingleSelectionStackView* picker : { m_pageScenePicker, m_menuScenePicker })
+    {
+        if (picker)
+        {
+            picker->syncCurrentItem(true);
+        }
+    }
     if (previous != index && m_sceneOptionsLine)
     {
         m_sceneOptionsLine->invalidateState(AnimationMode::Off);
@@ -917,19 +914,6 @@ void MillSceneForm::pickWeather(const PathArt::SceneWeather& weather)
     }
     m_weather = weather;
     storeWeather();
-}
-
-void MillSceneForm::showPick(const PickerLanes& picker, const std::size_t previous,
-    const std::size_t picked)
-{
-    if (!picker.lanes)
-        return;
-    Control* selected = picker.buttons[picked];
-    picker.lanes->setCurrentItem(selected);
-    if (Control* old = picker.buttons[previous])
-        old->invalidateState();
-    if (selected)
-        selected->invalidateState();
 }
 
 std::optional<std::size_t> MillSceneForm::sceneWithLooks()
@@ -1004,35 +988,32 @@ void MillSceneForm::buildScenePicker(AppMenuPage& page)
 }
 
 // Built the way the theme picker is: the pointer previews, a pick is the current item.
-void MillSceneForm::buildSceneLanes(StackPanel& column, PickerLanes& scenePicker,
+void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView*& scenePicker,
     const bool closesOnDoubleClick)
 {
     SingleSelectionStackView& lanes = column.add<SingleSelectionStackView>(
         Orientation::HorizontalWrap,
+        FollowSelection::OnFocusLoss,
         LaneSize{ k_sceneTilesPerRow },
         ItemSizing::Equal,
         Spacing{ 0.0f },
         VerticalAlign::Top
     );
 
-    scenePicker.lanes = &lanes;
+    scenePicker = &lanes;
     lanes.setPreviewMode(PreviewMode::Hover);
     lanes.onPreview([this](PreviewEvent& event) {
         previewScene(m_menuSceneOptionsPreview.value_or(event.item.tag().value));
         });
     lanes.onDestroy([this, &scenePicker](DestroyEvent&) {
         previewScene(m_pickedScene);
-        scenePicker.lanes = nullptr;
-        scenePicker.buttons.clear();
+        scenePicker = nullptr;
         });
 
-    scenePicker.buttons.clear();
-    scenePicker.buttons.reserve(sceneCount());
     for (std::size_t index = 0; index != sceneCount(); ++index)
     {
         if (sceneAt(index).name() == L"Balloons")
         {
-            scenePicker.buttons.push_back(nullptr);
             continue;
         }
         const auto addTile = [&]<typename ButtonType>() -> ButtonType& {
@@ -1079,9 +1060,8 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, PickerLanes& scenePicker
                 event.closeForm();
             });
         }
-        scenePicker.buttons.push_back(item);
     }
-    lanes.setCurrentItem(scenePicker.buttons[m_pickedScene]);
+    lanes.syncCurrentItem(true);
 }
 
 void MillSceneForm::restoreScene()

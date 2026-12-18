@@ -663,22 +663,48 @@ namespace ClaFi
         placementChanged();
     }
 
-    void FormBase::setPlacement(FormPlacement placement, const FloatRect& placementRect)
+    void FormBase::setPlacement(const FormPlacement placement, const FloatRect& placementRect)
     {
-        if (m_placement == placement && m_placementRect == placementRect)
+        setAnchoredPlacement(placement, placementRect, m_dropdownClearance, m_minWidth);
+    }
+
+    void FormBase::setAnchoredPlacement(const FormPlacement placement, const FloatRect& anchor,
+        const float clearance, const float minWidth)
+    {
+        const bool moved = m_placement != placement || m_placementRect != anchor;
+        if (!moved && m_dropdownClearance == clearance && m_minWidth == minWidth)
             return;
+
         m_placement = placement;
-        m_placementRect = placementRect;
-        rememberPlacementTarget();
+        m_placementRect = anchor;
+        m_dropdownClearance = clearance;
+        m_minWidth = minWidth;
+        if (moved)
+            rememberPlacementTarget();
         placementChanged();
+    }
+
+    void FormBase::placeUnder(const Control& anchor, const DropdownPlacement options)
+    {
+        placeUnder(anchor.boundsInForm(), options);
+    }
+
+    void FormBase::placeUnder(const FloatRect& anchor, const DropdownPlacement options)
+    {
+        const float minWidth = options.matchAnchorWidth
+            ? std::max(options.minWidth, scaler().unScale(anchor.width()))
+            : options.minWidth;
+        setAnchoredPlacement(options.placement, anchor, options.clearance, minWidth);
+    }
+
+    void FormBase::setDropdownClearance(const float value)
+    {
+        setAnchoredPlacement(m_placement, m_placementRect, value, m_minWidth);
     }
 
     void FormBase::setMinWidth(const float value)
     {
-        if (m_minWidth == value)
-            return;
-        m_minWidth = value;
-        placementChanged();
+        setAnchoredPlacement(m_placement, m_placementRect, m_dropdownClearance, value);
     }
 
     // **The range opens before the user asks for it.** A platform offers an edge by the range the

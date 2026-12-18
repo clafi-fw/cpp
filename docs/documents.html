@@ -325,10 +325,15 @@ The application constructor adds storage settings to the root schema.</p>
 <p><code>DocumentsBrowser</code> takes the application's home-page and document-page types. Pages
 receive the format folder through <code>folder()</code> and the folder they show through
 <code>storageFolder()</code>. Custom lists can read the <code>DocumentStorageView</code> construction
-property for the folder and for the flag that identifies the main home view. On home,
-<code>StorageTilesView</code> supplies the current storage entries. Custom lists can render them with
-<code>addStorageTile</code> and implement <code>IDocumentTiles::rebuild</code> to refresh them after a
-change.</p>
+property for the folder and for the flag that identifies the main home view. On Home,
+<code>StorageTilesView</code> supplies the current storage entries.</p>
+<p>For a custom list, derive from <code>DocumentsListBase</code> and pass the folder by
+reference after the creation parameters. Call <code>initializeTiles()</code> once in the
+derived constructor after creating the controls the list needs. Pass a pointer to a
+<code>StackPanel</code> to put the tiles inside a group. Override <code>addFileTile()</code>
+to create a specialized file tile. The base class adds storage and folder tiles, connects
+the edit and menu handlers, and restores the current file and selection on a refresh.
+Use <code>selectFileNameAfterRebuild()</code> to select a different file on the next refresh.</p>
 
 <p>When focus is inside a page, opening another page moves focus to its entry control.
 Back and Forward restore the visit's current control and scroll offsets after layout, without a
@@ -524,7 +529,7 @@ a registered storage. An empty address or <code>/</code> opens Home.</p>
 parent folder. <code>fileOf()</code> takes a single name. Use <code>subdirectory()</code>
 to check a relative folder path. The browser skips symbolic links and directories that
 resolve outside the expected path. Subfolders inherit read-only access.</p>
-<p>For a custom list, call <code>addFolderTiles()</code> before adding file tiles.
+<p>Inside a storage, <code>DocumentsListBase</code> lists subfolders before files.
 <code>DocumentTile::isSubfolder()</code> identifies a folder tile, whose caption includes
 the full name. <code>DocumentsFolder::subfolders()</code> and <code>files()</code> return
 the two parts of the current list. <code>filesInTree()</code> scans matching documents

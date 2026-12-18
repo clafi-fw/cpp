@@ -156,6 +156,21 @@ namespace ClaFi::Graphics::Cpu
     // Each drawing thread owns its path scratch space and current clip.
     export extern thread_local RasterBuffers g_rasterBuffers;
 
+    // Restores the thread's clip after a nested canvas has finished painting.
+    export class HeldRasterClip
+    {
+    public:
+        HeldRasterClip();
+        HeldRasterClip(const HeldRasterClip&) = delete;
+        HeldRasterClip& operator=(const HeldRasterClip&) = delete;
+        ~HeldRasterClip();
+    private:
+        bool m_active{};
+        const float* m_mask{};
+        FloatRect m_box{};
+        int m_stride{};
+    };
+
     alignas(32) constexpr int g_maskTable2[16] = {
         -1, -1, -1, -1, -1, -1, -1, -1,
          0,  0,  0,  0,  0,  0,  0,  0

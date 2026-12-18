@@ -9,24 +9,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Graphics
 {
-    namespace
-    {
-        // The CPU rasterizer's clip as it stands, put back when this goes.
-        class HeldRasterClip
-        {
-        public:
-            HeldRasterClip() = default;
-            HeldRasterClip(const HeldRasterClip&) = delete;
-            HeldRasterClip& operator=(const HeldRasterClip&) = delete;
-            ~HeldRasterClip();
-        private:
-            bool m_active{ Cpu::g_rasterBuffers.hasActiveClip };
-            const float* m_mask{ Cpu::g_rasterBuffers.activeClipMaskPtr };
-            FloatRect m_box{ Cpu::g_rasterBuffers.clipBox };
-            int m_stride{ Cpu::g_rasterBuffers.m_clipStride };
-        };
-    }
-
     // ShadowPainter
 
     void ShadowPainter::setDesign(const Design& value)
@@ -143,7 +125,7 @@ namespace ClaFi::Graphics
     // FormBase::shadowPainter - so the clip that paint stated is held across it.
     Bitmap ShadowPainter::cast(const IntSize rectangle) const
     {
-        const HeldRasterClip heldClip{};
+        const Cpu::HeldRasterClip heldClip{};
         const Extent extent = this->extent();
         const IntSize surface = {
             extent.left + rectangle.x + extent.right,
@@ -317,18 +299,5 @@ namespace ClaFi::Graphics
                 canvas.drawBitmap(bitmap, { span.left, y }, opacity);
         }
         canvas.popClip();
-    }
-
-    namespace
-    {
-        // HeldRasterClip
-
-        HeldRasterClip::~HeldRasterClip()
-        {
-            Cpu::g_rasterBuffers.hasActiveClip = m_active;
-            Cpu::g_rasterBuffers.activeClipMaskPtr = m_mask;
-            Cpu::g_rasterBuffers.clipBox = m_box;
-            Cpu::g_rasterBuffers.m_clipStride = m_stride;
-        }
     }
 }

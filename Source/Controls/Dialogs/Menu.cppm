@@ -367,12 +367,7 @@ namespace ClaFi::Controls
     {
         if (nothingToShow())
             return 0;
-        // The gap a dropped list leaves between itself and what it fell from.
-        setDropdownClearance(1.0f);
-        setPlacement(placement, control.boundsInForm());
-        // And at least as wide as it - a list narrower than the face it fell from reads as
-        // belonging to something else. In design units, which a popup shares with its parent.
-        setMinWidth(scaler().unScale(control.scaledWidth()));
+        placeUnder(control, { .placement = placement });
         return BaseMenuForm::execute();
     }
 

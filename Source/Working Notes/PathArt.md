@@ -217,9 +217,8 @@ menus, as the theme buttons' does. Its icon is the picked scene's own, drawn by 
 the line's icon rect.
 
 - **One builder for both scene pickers.** buildSceneLanes builds the tiles into a column for the
-  page (m_pageScenePicker) and the menu (m_menuScenePicker). ThemePicker became PickerLanes, held by
-  the scene pickers and the theme pickers alike, and showThemePick became showPick, which moves
-  either kind's current item from `previous` to `picked`.
+  page (m_pageScenePicker) and the menu (m_menuScenePicker). The two views take their current
+  item from the selected button through SingleSelectionStackView::syncCurrentItem.
 - **Full screen is the F11 action**, whose state is selected while fullscreen and whose click
   names MillSceneForm's form, as Escape's does: from a menu line the click's form is the menu's.
   Escape keeps leaving fullscreen from the keyboard, and is on no menu.
@@ -3806,8 +3805,8 @@ into its shared bitmap, so the water's shape cannot come from a path clip on the
 reflection is cut to the water's coverage in its own row pass, with each row's first and last
 covered column kept so the pass skips the land. The pass reads the mirrored band, shifts the row,
 scales the four premultiplied channels by opacity x shading x coverage, and the band goes in with
-one drawBitmap. The mirror canvas is kept and reused; it is the third HeldRasterClip copy (with
-SceneLayer's and ShadowPainter's).
+one drawBitmap. The mirror canvas is kept and reused. Cpu::HeldRasterClip restores the outer
+canvas's clip after each pass on the mirror canvas.
 
 - Kept: the mountains and far hills about the horizon, the bridge about its deck, the three firs
   by the shore about their feet, the house about its foot and clipped below it. Every frame: the

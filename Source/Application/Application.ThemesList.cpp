@@ -74,37 +74,9 @@ namespace ClaFi
 
     // ThemesList
 
-    ThemesList::~ThemesList()
-    {
-        m_storage.folder->listeners().erase(this);
-        m_userTiles.clearControls();
-    }
-
-    DocumentTiles ThemesList::tiles()
-    {
-        DocumentTiles result{};
-        for (DocumentTile& tile : m_userTiles.controlsAs<DocumentTile>())
-        {
-            result.push_back(&tile);
-        }
-        return result;
-    }
-
-    DocumentTile* ThemesList::tileByFileName(const std::wstring_view fileName)
-    {
-        for (DocumentTile& tile : m_userTiles.controlsAs<DocumentTile>())
-        {
-            if (tile.fileName() == fileName)
-            {
-                return &tile;
-            }
-        }
-        return nullptr;
-    }
-
     void ThemesList::selectFileNameAfterRebuild(const std::wstring_view fileName)
     {
-        m_fileNameToSelect = fileName;
+        DocumentsListBase::selectFileNameAfterRebuild(fileName);
         m_userGroup.header().setExpanded(true);
     }
 
@@ -121,62 +93,8 @@ namespace ClaFi
         return &static_cast<ThemeTile*>(item)->theme();
     }
 
-    void ThemesList::rebuild()
+    ThemeTile& ThemesList::addFileTile(const DocumentTileData& data, const Text& name)
     {
-        if (m_fileNameToSelect.empty())
-        {
-            rememberSelection();
-        }
-        const std::wstring fileNameToStandOn = m_fileNameToSelect.empty()
-            ? currentFileName()
-            : m_fileNameToSelect;
-        m_fileNameToSelect.clear();
-
-        m_userTiles.clearControls();
-        m_storageThemes.clear();
-
-        if (m_storages)
-        {
-            for (const StorageTile& storage : *m_storages)
-            {
-                addStorageTile(m_userTiles, storage, m_tileMenu);
-            }
-        }
-        else
-        {
-            addFolderTiles(m_userTiles, *m_storage.folder, m_editTheme, m_tileMenu);
-            const FilePaths& files = m_storage.folder->files();
-            m_storageThemes.reserve(files.size());
-            for (const std::filesystem::path& path : files)
-            {
-                m_storageThemes.push_back(std::make_unique<UserTheme>(path, *m_storage.folder));
-                addTile(m_userTiles, *m_storageThemes.back());
-            }
-        }
-
-        finishRebuild(fileNameToStandOn);
-    }
-
-    ThemeTile& ThemesList::addTile(StackPanel& group, const UserTheme& theme)
-    {
-        ThemeTile& tile = group.add<ThemeTile>(
-            DocumentTileData{ m_storage.folder, theme.path() },
-            ThemeTileData{ &theme },
-            IndicatorStyle::Check,
-            Text{ theme.path().stem().wstring() }
-        );
-        if (m_editTheme)
-        {
-            tile.onAcceptEdit([this, &tile](AcceptEditEvent& event) {
-                m_editTheme(tile, event);
-            });
-        }
-        if (m_tileMenu)
-        {
-            tile.onContextPopup([this, &tile](ContextPopupEvent& event) {
-                m_tileMenu(tile, event);
-            });
-        }
-        return tile;
+        return m_userTiles.add<ThemeTile>(data, IndicatorStyle::Check, name);
     }
 }

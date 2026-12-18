@@ -1,5 +1,5 @@
 module;
-#include <immintrin.h>
+#include "PathArt.Simd.h"
 module ClaFi.PathArt.NightLights;
 
 import ClaFi.PathArt.EarthMap;
@@ -214,8 +214,6 @@ namespace ClaFi::PathArt
         // and no darkness.
         void readByEight(const LightQuery&, std::span<float> values,
             const std::function<__m256(const std::array<const float*, 4>&)>& read);
-        // About the base-2 logarithm of each positive value, within a hundredth.
-        [[nodiscard]] __m256 quickLog2(__m256 values);
         // The cosine of each angle between -pi / 2 and pi / 2, within three millionths.
         [[nodiscard]] __m256 quickCosine(__m256 angles);
         [[nodiscard]] __m256i mixedLanes(__m256i values);
@@ -1510,18 +1508,6 @@ namespace ClaFi::PathArt
                 std::copy_n(paddedValues.begin(), lanesUsed,
                     values.begin() + static_cast<std::ptrdiff_t>(first));
             }
-        }
-
-        __m256 quickLog2(const __m256 values)
-        {
-            const __m256i bits = _mm256_castps_si256(values);
-            const __m256 exponent = _mm256_cvtepi32_ps(_mm256_sub_epi32(_mm256_srli_epi32(bits, 23),
-                _mm256_set1_epi32(127)));
-            const __m256 mantissa = _mm256_sub_ps(_mm256_castsi256_ps(_mm256_or_si256(
-                _mm256_and_si256(bits, _mm256_set1_epi32(0x7FFFFF)),
-                _mm256_set1_epi32(0x3F800000))), _mm256_set1_ps(1.0f));
-            return _mm256_fmadd_ps(mantissa, _mm256_fnmadd_ps(mantissa,
-                _mm256_set1_ps(0.3465557f), _mm256_set1_ps(1.3465557f)), exponent);
         }
 
         // Taylor's series to the 8th power.

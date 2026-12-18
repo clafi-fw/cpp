@@ -179,8 +179,7 @@ namespace ClaFi::Controls
         // A question with no explicit placement opens under the control that raised it.
         if (const Control* owner = popupTarget(); owner && placement() == FormPlacement::Default)
         {
-            setDropdownClearance(1.0f);
-            setPlacement(FormPlacement::BottomLeft, owner->boundsInForm());
+            placeUnder(*owner, { .matchAnchorWidth = false });
         }
         MessageBoxForm::execute();
     }

@@ -180,50 +180,6 @@ namespace ClaFi::Documents
 
     export void drawStorageIcon(DrawIconEvent&);
 
-    export template<typename Parent>
-    DocumentTile& addStorageTile(Parent& parent, const StorageTile& storage,
-        const DocumentMenuHandler& menu)
-    {
-        DocumentTile& tile = parent.template add<DocumentTile>(
-            DocumentTileData{ storage.folder, std::filesystem::path{ storage.id }, true },
-            IndicatorStyle::Check,
-            Text{ storage.folder->name() }
-        );
-        if (menu)
-        {
-            tile.onContextPopup([menu, &tile](ContextPopupEvent& event) {
-                menu(tile, event);
-            });
-        }
-        return tile;
-    }
-
-    export template<typename Parent>
-    void addFolderTiles(Parent& panel, DocumentsFolder& folder, const DocumentEditHandler& edit,
-        const DocumentMenuHandler& menu)
-    {
-        for (const std::filesystem::path& path : folder.subfolders())
-        {
-            DocumentTile& tile = panel.template add<DocumentTile>(
-                DocumentTileData{ .folder = &folder, .path = path, .subfolder = true },
-                IndicatorStyle::Check,
-                Text{ path.filename().wstring() }
-            );
-            if (edit)
-            {
-                tile.onAcceptEdit([edit, &tile](AcceptEditEvent& event) {
-                    edit(tile, event);
-                });
-            }
-            if (menu)
-            {
-                tile.onContextPopup([menu, &tile](ContextPopupEvent& event) {
-                    menu(tile, event);
-                });
-            }
-        }
-    }
-
     // What a home page works over: tiles keyed by file name, in a view. See Documents
     export class IDocumentTiles
     {
@@ -276,8 +232,8 @@ namespace ClaFi::Documents
         ScopedEventConnection m_rebuilt{};
     };
 
-    // The common layout and selection of document lists. See Documents
-    export class DocumentsListBase : public StackView, public IDocumentTiles
+    // Builds the tiles of a folder and restores selection by name. See Documents
+    export class DocumentsListBase : public StackView, public IDocumentTiles, private DocumentsFolder::IListener
     {
     public:
         ~DocumentsListBase() override;
@@ -291,15 +247,20 @@ namespace ClaFi::Documents
         [[nodiscard]] DocumentListViewMode listViewMode() const override { return m_listViewMode; }
         void setListViewMode(DocumentListViewMode) override;
         [[nodiscard]] StackView& view() override { return *this; }
+        [[nodiscard]] DocumentTiles tiles() override;
+        [[nodiscard]] DocumentTile* tileByFileName(std::wstring_view) override;
         [[nodiscard]] DocumentTile* currentTile() const override;
         [[nodiscard]] std::wstring currentFileName() const override;
         void setCurrentFileName(std::wstring_view) override;
+        void selectFileNameAfterRebuild(std::wstring_view) override;
+        void rebuild() override;
     protected:
         template<typename... Args>
-        explicit DocumentsListBase(const CreateParams&, Args&&...);
-        void rememberSelection();
-        void finishRebuild(std::wstring_view fileName);
-        [[nodiscard]] virtual StackPanelBase& itemPanel() { return *this; }
+        explicit DocumentsListBase(const CreateParams&, DocumentsFolder&, Args&&...);
+        [[nodiscard]] bool showsStorages() const { return m_storages != nullptr; }
+        // Call after building the optional group that holds the tiles. See Documents#documentslistbase
+        void initializeTiles(StackPanel* group = nullptr);
+        virtual DocumentTile& addFileTile(const DocumentTileData&, const Text&);
     private:
         friend class DocumentTile;
         using StackView::setOrientation;
@@ -312,6 +273,11 @@ namespace ClaFi::Documents
             void operator()(MetadataReader*) const;
         };
     private:
+        void documentsFolderChanged() override { rebuild(); }
+        [[nodiscard]] StackPanelBase& itemPanel();
+        DocumentTile& addTile(const DocumentTileData&, const Text&);
+        void connectTile(DocumentTile&);
+        void populate();
         void applyLayout();
         void readMetadata(const DocumentTiles&);
         [[nodiscard]] TooltipFields tooltipFields();
@@ -322,6 +288,12 @@ namespace ClaFi::Documents
         void rememberPosition(const DocumentTiles&, DocumentListViewMode next);
         void restorePosition();
     private:
+        DocumentsFolder& m_folder;
+        const StorageTiles* m_storages;
+        DocumentEditHandler m_editDocument{};
+        DocumentMenuHandler m_tileMenu{};
+        StackPanel* m_tileGroup{};
+        std::wstring m_fileNameToSelect{};
         DocumentDescriptionReader m_descriptionReader{};
         std::unique_ptr<MetadataReader, StopReader> m_reader{};
         UiTimer m_readTimer{};
@@ -332,42 +304,19 @@ namespace ClaFi::Documents
         bool m_changingMode{};
         bool m_trackingPosition{};
         ScopedEventConnection m_aligned{};
-        std::set<std::wstring> m_selectedNames{};
         std::wstring m_anchorName{};
         float m_anchorOffset{};
     };
 
     // The contents of a folder or the list of storages. See Documents
-    export class DocumentsList : public DocumentsListBase, public DocumentsFolder::IListener
+    export class DocumentsList : public DocumentsListBase
     {
     public:
         template<typename... Args>
             requires IsDocumentListArgs<Args...>
         explicit DocumentsList(const CreateParams&, Args&&...);
-        ~DocumentsList() override;
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"DocumentsList"; }
-        [[nodiscard]] DocumentTiles tiles() override;
-        [[nodiscard]] DocumentTile* tileByFileName(std::wstring_view) override;
-        void selectFileNameAfterRebuild(std::wstring_view) override;
-        // Builds every tile from the folder as it stands now, and comes back to the file the list
-        // was on.
-        void rebuild() override;
-    protected:
-        void documentsFolderChanged() override { rebuild(); }
-    private:
-        DocumentTile& addTile(const std::filesystem::path&);
-    private:
-        DocumentsFolder& m_folder;
-        const StorageTiles* m_storages;
-        // What a tile's own name is kept on, and nothing where the list does not rename. A tile
-        // with no handler connected offers no Rename at all - see WithInPlaceEdit.
-        DocumentEditHandler m_editDocument{};
-        // What a tile raises a menu with, and nothing where the list has no commands to offer.
-        DocumentMenuHandler m_tileMenu{};
-        // The file to stand on after the next rebuild, named rather than held as a tile: the tiles
-        // the list holds now are the ones the rebuild takes down.
-        std::wstring m_fileNameToSelect{};
     };
 
 
@@ -396,10 +345,17 @@ namespace ClaFi::Documents
     }
 
     template<typename... Args>
-    DocumentsListBase::DocumentsListBase(const CreateParams& params, Args&&... args)
+    DocumentsListBase::DocumentsListBase(const CreateParams& params, DocumentsFolder& folder, Args&&... args)
         :
         StackView{ params, std::forward<Args>(args)... },
-        INIT_PROPERTY(listViewMode)
+        INIT_PROPERTY(listViewMode),
+        m_folder{ folder },
+        // The storage entries to show on Home.
+        m_storages{ READ_PROPERTY(StorageTilesView, StorageTilesView{}).tiles },
+        // Handles a file or folder rename. Omit to disable renaming.
+        m_editDocument{ READ_PROPERTY(DocumentEditHandler, nullptr) },
+        // Opens the context menu for a file, folder or storage.
+        m_tileMenu{ READ_PROPERTY(DocumentMenuHandler, nullptr) }
     {
         m_readTimer.onTick([this](TimerEvent&) {
             collectMetadata();
@@ -420,6 +376,7 @@ namespace ClaFi::Documents
         :
         DocumentsListBase{
             params,
+            *REQUIRE_PROPERTY(DocumentsFolder*), // The folder to display and watch for changes.
             // Top, not Fill: a body that fills is handed the viewport, and a wrapping stack shares
             // that height out among its lanes. Aligned Top the list keeps the height it measured.
             VerticalAlign::Top,
@@ -436,21 +393,12 @@ namespace ClaFi::Documents
             SelectionMode::None,
             DragMode::EasySelect,
             std::forward<Args>(args)...
-        },
-        // The folder the list shows, which outlives it.
-        m_folder{ *REQUIRE_PROPERTY(DocumentsFolder*) },
-        // A browser home lists storage folders in the document grid.
-        m_storages{ READ_PROPERTY(StorageTilesView, StorageTilesView{}).tiles },
-        // The host's answer to a name typed over a tile, where it wants one.
-        m_editDocument{ READ_PROPERTY(DocumentEditHandler, nullptr) },
-        // The host's answer to a tile raising its menu, where it wants one.
-        m_tileMenu{ READ_PROPERTY(DocumentMenuHandler, nullptr) }
+        }
     {
-        if (m_storages)
+        if (showsStorages())
         {
             setPlaceHolderText(Text{ ColoredText{ InkGrade::Subtle, L"No storages" } });
         }
-        m_folder.listeners().insert(this);
-        rebuild();
+        initializeTiles();
     }
 }

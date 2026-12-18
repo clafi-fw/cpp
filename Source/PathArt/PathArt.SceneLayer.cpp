@@ -23,21 +23,6 @@ namespace ClaFi::PathArt
         constexpr int k_bandRows{ 32 };
         constexpr float k_maxCachedZoom{ 1.25f };
 
-        // The CPU rasterizer's clip as it stands, put back when this goes.
-        class HeldRasterClip
-        {
-        public:
-            HeldRasterClip() = default;
-            HeldRasterClip(const HeldRasterClip&) = delete;
-            HeldRasterClip& operator=(const HeldRasterClip&) = delete;
-            ~HeldRasterClip();
-        private:
-            bool m_active{ Cpu::g_rasterBuffers.hasActiveClip };
-            const float* m_mask{ Cpu::g_rasterBuffers.activeClipMaskPtr };
-            FloatRect m_box{ Cpu::g_rasterBuffers.clipBox };
-            int m_stride{ Cpu::g_rasterBuffers.m_clipStride };
-        };
-
         // The smallest rect holding every pixel not clear in rows `top` to `bottom` of the bitmap.
         [[nodiscard]] IntRect drawnArea(const Bitmap&, int top, int bottom);
         // The pixels of `area` copied out of the bitmap.
@@ -103,7 +88,7 @@ namespace ClaFi::PathArt
             return;
         }
 
-        const HeldRasterClip heldClip{};
+        const Cpu::HeldRasterClip heldClip{};
         const float resolution = m_resolution;
         const IntSize fullSize = {
             std::max(1, static_cast<int>(std::round(scene.width() * resolution))),
@@ -423,16 +408,6 @@ namespace ClaFi::PathArt
 
     namespace
     {
-        // HeldRasterClip
-
-        HeldRasterClip::~HeldRasterClip()
-        {
-            Cpu::g_rasterBuffers.hasActiveClip = m_active;
-            Cpu::g_rasterBuffers.activeClipMaskPtr = m_mask;
-            Cpu::g_rasterBuffers.clipBox = m_box;
-            Cpu::g_rasterBuffers.m_clipStride = m_stride;
-        }
-
         // A row is searched from each end for its first pixel that is not clear, so a covered row
         // costs two pixels and only a clear one is read through.
         IntRect drawnArea(const Bitmap& bitmap, const int top, const int bottom)

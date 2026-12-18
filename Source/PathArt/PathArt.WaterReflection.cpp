@@ -42,21 +42,6 @@ namespace ClaFi::PathArt
             int opacity; // in 256ths
         };
 
-        // The CPU rasterizer's clip as it stands, put back when this goes.
-        class HeldRasterClip
-        {
-        public:
-            HeldRasterClip() = default;
-            HeldRasterClip(const HeldRasterClip&) = delete;
-            HeldRasterClip& operator=(const HeldRasterClip&) = delete;
-            ~HeldRasterClip();
-        private:
-            bool m_active{ Cpu::g_rasterBuffers.hasActiveClip };
-            const float* m_mask{ Cpu::g_rasterBuffers.activeClipMaskPtr };
-            FloatRect m_box{ Cpu::g_rasterBuffers.clipBox };
-            int m_stride{ Cpu::g_rasterBuffers.m_clipStride };
-        };
-
         // The frame's rows from `top` down, on a canvas whose top row is that row.
         [[nodiscard]] SceneFrame bandFrame(Canvas&, const SceneFrame&, float top);
         // The row at `y` of a band of water from `top` to `bottom`, all in the frame's pixels.
@@ -238,7 +223,7 @@ namespace ClaFi::PathArt
         const IntRect mirrorRows = { 0, m_waterBounds.top, size.x, m_waterBounds.bottom };
         Bitmap* mirrored = nullptr;
         {
-            const HeldRasterClip heldClip{};
+            const Cpu::HeldRasterClip heldClip{};
             m_mirrorCanvas->beginPaint(nullptr, mirrorRows);
             if (still)
                 m_mirrorCanvas->drawBitmap(m_still, {});
@@ -393,7 +378,7 @@ namespace ClaFi::PathArt
     void WaterReflection::keep(const SceneFrame& frame, const PixelPath& water,
         const Drawing& still, const float top)
     {
-        const HeldRasterClip heldClip{};
+        const Cpu::HeldRasterClip heldClip{};
         const IntSize size = {
             static_cast<int>(std::ceil(frame.width)),
             static_cast<int>(std::ceil(frame.height - top))
@@ -464,16 +449,6 @@ namespace ClaFi::PathArt
 
     namespace
     {
-        // HeldRasterClip
-
-        HeldRasterClip::~HeldRasterClip()
-        {
-            Cpu::g_rasterBuffers.hasActiveClip = m_active;
-            Cpu::g_rasterBuffers.activeClipMaskPtr = m_mask;
-            Cpu::g_rasterBuffers.clipBox = m_box;
-            Cpu::g_rasterBuffers.m_clipStride = m_stride;
-        }
-
         SceneFrame bandFrame(Canvas& canvas, const SceneFrame& frame, const float top)
         {
             return {

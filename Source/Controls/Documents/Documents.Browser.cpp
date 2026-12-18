@@ -310,8 +310,7 @@ namespace ClaFi::Documents
             ) }
         {
             setAutoFit(AutoFit::Yes);
-            setDropdownClearance(1.0f);
-            setPlacement(FormPlacement::BottomLeft, owner.boundsInForm());
+            placeUnder(owner, { .matchAnchorWidth = false });
             setWindowTitle(title);
             createTopBar<DialogTitle>(
                 TitleButtons::Close,

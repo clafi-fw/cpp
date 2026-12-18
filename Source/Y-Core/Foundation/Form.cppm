@@ -121,6 +121,15 @@ namespace ClaFi
         Hide     // the form stays alive and leaves the screen
     };
 
+    // Placement and minimum width of a popup anchored to a control or rect. See Control-Foundation
+    export struct DropdownPlacement
+    {
+        FormPlacement placement{ FormPlacement::BottomLeft };
+        float clearance{ 1.0f };
+        bool matchAnchorWidth{ true };
+        float minWidth{};
+    };
+
     // The root control of a form, and the other half of the FormBase pair. See Control-Foundation
     export class FormControlBase : public RichControl
     {
@@ -329,8 +338,10 @@ namespace ClaFi
         const FormPlacement placement() const { return m_placement; }
         void setPlacement(FormPlacement);
         void setPlacement(FormPlacement, const FloatRect&);
+        void placeUnder(const Control& anchor, DropdownPlacement = {});
+        void placeUnder(const FloatRect& anchor, DropdownPlacement = {});
         float dropdownClearance() const { return m_dropdownClearance; }
-        void setDropdownClearance(float value) { m_dropdownClearance = value; }
+        void setDropdownClearance(float);
         // The least width the window takes, in design units - a dropdown states the width of the
         // control it fell from. Zero states nothing. Written into the root as a MinSize, which is
         // the floor the placement reads - see adjustRootMetrics.
@@ -490,6 +501,7 @@ namespace ClaFi
         FormBase(AppContext&, WindowRole, FormControlBase&, FormBase* ownerForm, Control* popupTarget, FormPlacement);
         [[nodiscard]] Control* dragOrigin() const;
         void initPlacement();
+        void setAnchoredPlacement(FormPlacement, const FloatRect&, float clearance, float minWidth);
         // A setter moved what the placement reads. See Control-Foundation#formalignedevent
         void placementChanged();
     protected:

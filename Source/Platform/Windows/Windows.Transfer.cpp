@@ -453,12 +453,6 @@ namespace ClaFi::Transfer
             }
         }
 
-        constexpr StandardFormat k_standardFormats[] = {
-            StandardFormat::Text,
-            StandardFormat::Picture,
-            StandardFormat::Files
-        };
-
         // **The package's own name for what a paste asks by the platform's.** A package holds a
         // framework format under the framework's name and this platform places it under its
         // own, so the clip format a framework format is placed as is asked of the package as

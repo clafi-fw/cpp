@@ -605,7 +605,24 @@ namespace ClaFi::Documents
         delete reader;
     }
 
-    DocumentsListBase::~DocumentsListBase() = default;
+    DocumentsListBase::~DocumentsListBase()
+    {
+        m_folder.listeners().erase(this);
+    }
+
+    void DocumentsListBase::initializeTiles(StackPanel* group)
+    {
+        m_tileGroup = group;
+        m_folder.listeners().insert(this);
+        rebuild();
+    }
+
+    StackPanelBase& DocumentsListBase::itemPanel()
+    {
+        if (m_tileGroup)
+            return *m_tileGroup;
+        return *this;
+    }
 
     void DocumentsListBase::setListViewMode(const DocumentListViewMode mode)
     {
@@ -653,7 +670,31 @@ namespace ClaFi::Documents
         }
     }
 
-    // Only a tile can be the current item - the list holds nothing else - so the cast holds.
+    DocumentTiles DocumentsListBase::tiles()
+    {
+        DocumentTiles result{};
+        for (DocumentTile& tile : itemPanel().controlsAs<DocumentTile>())
+        {
+            result.push_back(&tile);
+        }
+        return result;
+    }
+
+    DocumentTile* DocumentsListBase::tileByFileName(const std::wstring_view fileName)
+    {
+        for (DocumentTile& tile : itemPanel().controlsAs<DocumentTile>())
+        {
+            if (tile.fileName() == fileName)
+                return &tile;
+        }
+        return nullptr;
+    }
+
+    void DocumentsListBase::selectFileNameAfterRebuild(const std::wstring_view fileName)
+    {
+        m_fileNameToSelect = fileName;
+    }
+
     DocumentTile* DocumentsListBase::currentTile() const
     {
         return static_cast<DocumentTile*>(currentItem());
@@ -672,34 +713,96 @@ namespace ClaFi::Documents
             setCurrentItem(*tile);
     }
 
-    void DocumentsListBase::rememberSelection()
+    void DocumentsListBase::rebuild()
     {
-        for (const Control* item : selection())
+        std::set<std::wstring> selectedNames;
+        std::wstring fileName = std::exchange(m_fileNameToSelect, {});
+        if (fileName.empty())
         {
-            m_selectedNames.insert(static_cast<const DocumentTile&>(*item).fileName());
+            fileName = currentFileName();
+            for (const Control* item : selection())
+            {
+                selectedNames.insert(static_cast<const DocumentTile&>(*item).fileName());
+            }
         }
-    }
 
-    void DocumentsListBase::finishRebuild(const std::wstring_view fileName)
-    {
         m_readTimer.stop();
         m_reader.reset();
+        if (m_tileGroup)
+            m_tileGroup->clearControls();
+        else
+            clearControls();
+        populate();
         applyLayout();
         setCurrentFileName(fileName);
-        if (m_selectedNames.size() > 1)
+        if (selectedNames.size() > 1)
         {
             std::vector<Control*> selectedItems;
             for (DocumentTile* tile : tiles())
             {
-                if (m_selectedNames.contains(tile->fileName()))
+                if (selectedNames.contains(tile->fileName()))
                 {
                     selectedItems.push_back(tile);
                 }
             }
             setSelection(selectedItems);
         }
-        m_selectedNames.clear();
         emitEvent<DocumentsRebuiltEvent>(*this);
+    }
+
+    void DocumentsListBase::populate()
+    {
+        if (m_storages)
+        {
+            for (const StorageTile& storage : *m_storages)
+            {
+                connectTile(addTile(
+                    DocumentTileData{ storage.folder, std::filesystem::path{ storage.id }, true },
+                    Text{ storage.folder->name() }
+                ));
+            }
+            return;
+        }
+
+        for (const std::filesystem::path& path : m_folder.subfolders())
+        {
+            connectTile(addTile(
+                DocumentTileData{ .folder = &m_folder, .path = path, .subfolder = true },
+                Text{ path.filename().wstring() }
+            ));
+        }
+        for (const std::filesystem::path& path : m_folder.files())
+        {
+            connectTile(addFileTile(DocumentTileData{ &m_folder, path }, Text{ path.stem().wstring() }));
+        }
+    }
+
+    DocumentTile& DocumentsListBase::addTile(const DocumentTileData& data, const Text& name)
+    {
+        if (m_tileGroup)
+            return m_tileGroup->add<DocumentTile>(data, IndicatorStyle::Check, name);
+        return add<DocumentTile>(data, IndicatorStyle::Check, name);
+    }
+
+    DocumentTile& DocumentsListBase::addFileTile(const DocumentTileData& data, const Text& name)
+    {
+        return addTile(data, name);
+    }
+
+    void DocumentsListBase::connectTile(DocumentTile& tile)
+    {
+        if (!tile.storage() && m_editDocument)
+        {
+            tile.onAcceptEdit([this, &tile](AcceptEditEvent& event) {
+                m_editDocument(tile, event);
+            });
+        }
+        if (m_tileMenu)
+        {
+            tile.onContextPopup([this, &tile](ContextPopupEvent& event) {
+                m_tileMenu(tile, event);
+            });
+        }
     }
 
     void DocumentsListBase::applyLayout()
@@ -1015,86 +1118,5 @@ namespace ClaFi::Documents
                 viewport->setScrollPosition(*position);
             }
         }
-    }
-
-    DocumentsList::~DocumentsList()
-    {
-        m_folder.listeners().erase(this);
-    }
-
-    DocumentTiles DocumentsList::tiles()
-    {
-        DocumentTiles result{};
-        for (DocumentTile& tile : controlsAs<DocumentTile>())
-            result.push_back(&tile);
-        return result;
-    }
-
-    DocumentTile* DocumentsList::tileByFileName(const std::wstring_view fileName)
-    {
-        for (DocumentTile& tile : controlsAs<DocumentTile>())
-            if (tile.fileName() == fileName)
-                return &tile;
-        return nullptr;
-    }
-
-    void DocumentsList::selectFileNameAfterRebuild(const std::wstring_view fileName)
-    {
-        m_fileNameToSelect = fileName;
-    }
-
-    // **The file name is what the list comes back to**, not the tile: every tile here is taken down
-    // and built again, and a document is the same document under the same name.
-    void DocumentsList::rebuild()
-    {
-        if (m_fileNameToSelect.empty())
-        {
-            rememberSelection();
-        }
-        const std::wstring fileNameToStandOn = m_fileNameToSelect.empty()
-            ? currentFileName()
-            : m_fileNameToSelect;
-        m_fileNameToSelect.clear();
-
-        clearControls();
-        if (m_storages)
-        {
-            for (const StorageTile& storage : *m_storages)
-            {
-                addStorageTile(*this, storage, m_tileMenu);
-            }
-        }
-        else
-        {
-            addFolderTiles(*this, m_folder, m_editDocument, m_tileMenu);
-            for (const std::filesystem::path& file : m_folder.files())
-            {
-                addTile(file);
-            }
-        }
-
-        finishRebuild(fileNameToStandOn);
-    }
-
-    DocumentTile& DocumentsList::addTile(const std::filesystem::path& path)
-    {
-        DocumentTile& tile = add<DocumentTile>(
-            DocumentTileData{ &m_folder, path },
-            IndicatorStyle::Check,
-            Text{ path.stem().wstring() }
-        );
-        if (m_editDocument)
-        {
-            tile.onAcceptEdit([this, &tile](AcceptEditEvent& event) {
-                m_editDocument(tile, event);
-            });
-        }
-        if (m_tileMenu)
-        {
-            tile.onContextPopup([this, &tile](ContextPopupEvent& event) {
-                m_tileMenu(tile, event);
-            });
-        }
-        return tile;
     }
 }

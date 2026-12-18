@@ -11,15 +11,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
 {
-    namespace
-    {
-        constexpr StandardFormat k_standardFormats[] = {
-            StandardFormat::Text,
-            StandardFormat::Picture,
-            StandardFormat::Files
-        };
-    }
-
     std::uint64_t Clipboard::generation()
     {
         // **Asked through** offer(), because that is where a platform notices. Windows reads its

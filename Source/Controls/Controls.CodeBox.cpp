@@ -1122,8 +1122,11 @@ namespace ClaFi::Controls
         FloatRect anchor = caretRectInForm(caret);
         anchor.left = caretRectInForm(lines.start(call->line) + call->bracket).left;
         const bool listAbove = m_completionList.has_value() && m_completionList->standsAbove();
-        m_parameterTooltip->setPlacement(listAbove ? FormPlacement::BottomLeft : FormPlacement::Top,
-            anchor);
+        m_parameterTooltip->placeUnder(anchor, {
+            .placement = listAbove ? FormPlacement::BottomLeft : FormPlacement::Top,
+            .clearance = 2.0f,
+            .matchAnchorWidth = false
+        });
         if (!parameterTooltipShown())
             m_parameterTooltip->show();
     }
@@ -1154,7 +1157,6 @@ namespace ClaFi::Controls
         );
         // Sized by the signature it shows, which changes under it as the caret moves.
         m_parameterTooltip->setAutoFit(AutoFit::Yes);
-        m_parameterTooltip->setDropdownClearance(2.0f);
     }
 
     CodeBox::CaretLine CodeBox::caretLine() const

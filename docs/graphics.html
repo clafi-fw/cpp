@@ -734,6 +734,9 @@ them.</p>
 <p>A clip is a push and a pop. <code>pushClip(rect)</code> keeps what follows inside a rectangle, and
 <code>pushClip(path, transform)</code> keeps it inside the area a path fills, antialiased at its
 edge. Clips nest, and a clip pushed inside another is cut down to it.</p>
+<p>When painting into another CPU canvas on the same thread, create a local
+<code>Graphics::Cpu::HeldRasterClip</code> before starting the nested paint.
+It restores the outer canvas's clip when it goes out of scope.</p>
 
 <pre><code>canvas.<span class="fn">pushClip</span>(viewport);
 <span class="fn">paintRows</span>(canvas);
@@ -993,6 +996,12 @@ If the handle is empty or replay returns false, draw the artwork directly or reb
 on the current device.</p>
 
 <h3 id="pixels">Pixels</h3>
+
+<p>On Windows, <code>IconFileWriter</code> in <code>ClaFi.Platform.Windows.IconFileWriter</code>
+writes up to 20 images to one icon file. Pass the file name to the constructor. Call
+<code>addBitmap(width, height, pixels, stride)</code> for each image, starting with the
+bottom row. The stride counts pixels between rows. Zero means tightly packed rows.
+The writer uses PNG when either dimension reaches 256 pixels and a DIB for smaller images.</p>
 
 <p>A <code>Bitmap</code> is a block of pixels the caller owns, and <code>drawBitmap(bitmap,
 position)</code> draws it as it is. <code>decodePng</code> reads one out of a PNG file's bytes and

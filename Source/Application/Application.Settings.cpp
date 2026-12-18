@@ -412,34 +412,6 @@ namespace ClaFi
     {
     }
 
-    SettingsChoiceRow::SettingsChoiceRow(const CreateParams& params)
-        : SingleSelectionStackView{ params, Orientation::Horizontal, Spacing{ k_captionSpacing } }
-    {
-    }
-
-    void SettingsChoiceRow::followSelection()
-    {
-        for (const ControlPtr& item : controls())
-        {
-            if (item->state().selected)
-            {
-                // A settings change can arrive while the user is reading another part of the page.
-                recordCurrentItem(*item);
-                break;
-            }
-        }
-        invalidateChildrenStates();
-    }
-
-    void SettingsChoiceRow::focusChanged()
-    {
-        SingleSelectionStackView::focusChanged();
-        if (!isFocused())
-        {
-            followSelection();
-        }
-    }
-
     unsigned frameIntervalMs(const int limit)
     {
         switch (limit)
@@ -451,7 +423,8 @@ namespace ClaFi
         }
     }
 
-    static SettingsChoiceRow& addGraphicsRow(StackPanel& panel, const bool available)
+    static SingleSelectionStackView& addGraphicsRow(StackPanel& panel, const bool available,
+        const FollowSelection follow = FollowSelection::No)
     {
         if (available && std::ranges::any_of(panel.controls(), [](const ControlPtr& child) {
             return child->visible();
@@ -459,7 +432,8 @@ namespace ClaFi
         {
             panel.add<Divider>();
         }
-        SettingsChoiceRow& row = panel.add<SettingsChoiceRow>();
+        SingleSelectionStackView& row = panel.add<SingleSelectionStackView>(
+            Orientation::Horizontal, Spacing{ k_captionSpacing }, follow);
         row.setVisible(available);
         return row;
     }
@@ -473,13 +447,13 @@ namespace ClaFi
     GraphicsSettings::GraphicsSettings(const CreateParams& params, const GraphicsPreferences preferences,
         AppMenuPage* anchors)
         : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing / 2.0f }, Padding{ 0.0f } },
-        m_backendRow{ addGraphicsRow(*this, preferences.backend != nullptr) },
-        m_renderScaleRow{ addGraphicsRow(*this, preferences.renderScale != nullptr) },
+        m_backendRow{ addGraphicsRow(*this, preferences.backend != nullptr, FollowSelection::OnFocusLoss) },
+        m_renderScaleRow{ addGraphicsRow(*this, preferences.renderScale != nullptr, FollowSelection::OnFocusLoss) },
         m_frameLimitRow{ addGraphicsRow(*this, preferences.frameLimit != nullptr) },
         m_detectionRow{ addGraphicsRow(*this, appContext().events().hasListeners<DetectGraphicsSettingsEvent>()) }
     {
         const auto usingGpu = [backend = preferences.backend] { return backend && backend->get() == BackendChoice::Gpu; };
-        const auto addButton = [anchors](SettingsChoiceRow& row, Text text, auto selected, auto pick) -> ToolButton& {
+        const auto addButton = [anchors](SingleSelectionStackView& row, Text text, auto selected, auto pick) -> ToolButton& {
             ToolButton& button = row.add<ToolButton>(
                 std::move(text), MouseFocus::Self,
                 ButtonViewMode::TextLabel, ShowSelectionOnSurface::Yes,
@@ -557,15 +531,15 @@ namespace ClaFi
             }
             m_backendSwitchConnection = ScopedEventConnection{ preferences.backend->connectEvent(
                 [this, usingGpu](Dom::ChangeEvent&) {
-                    m_backendRow.followSelection();
+                    m_backendRow.syncCurrentItem();
                     if (m_renderScaleRow.isFocused() && usingGpu())
                     {
                         m_backendRow.currentItem()->setFocus();
                     }
                     m_renderScaleRow.invalidateState();
-                    m_renderScaleRow.followSelection();
+                    m_renderScaleRow.syncCurrentItem();
                 }) };
-            m_backendRow.followSelection();
+            m_backendRow.syncCurrentItem();
         }
         if (auto* renderScale = preferences.renderScale)
         {
@@ -599,9 +573,9 @@ namespace ClaFi
                 });
             }
             m_renderScaleConnection = ScopedEventConnection{ renderScale->connectEvent([this](Dom::ChangeEvent&) {
-                m_renderScaleRow.followSelection();
+                m_renderScaleRow.syncCurrentItem();
             }) };
-            m_renderScaleRow.followSelection();
+            m_renderScaleRow.syncCurrentItem();
             if (anchors)
             {
                 anchors->anchorOption(L"render-scale", m_renderScaleRow);
@@ -654,7 +628,7 @@ namespace ClaFi
 
         Control* target = nullptr;
         bool pastFocus = false;
-        for (SettingsChoiceRow* row : rows)
+        for (SingleSelectionStackView* row : rows)
         {
             if (pastFocus && row->visible() && row->enabled(true))
             {
@@ -700,7 +674,9 @@ namespace ClaFi
             MaxSize{ k_themesWidth, k_maxFloat },
             VerticalTextAnchor::Center
         ) },
-        m_colorModes{ m_themeRow.add<SettingsChoiceRow>() },
+        m_colorModes{ m_themeRow.add<SingleSelectionStackView>(
+            Orientation::Horizontal, Spacing{ k_captionSpacing }, FollowSelection::OnFocusLoss
+        ) },
         m_scaleRow{ m_interfaceGroup.add<StackPanel>(
             Orientation::Horizontal,
             Padding{ 0.0f, 6.0f },
@@ -765,9 +741,9 @@ namespace ClaFi
         addMode(L"Light", ColorModeSetting::Light, Icons::SunIcon::draw);
         m_colorModeConnection = ScopedEventConnection{ appContext().colorMode().connectEvent(
             [this](Dom::ChangeEvent&) {
-                m_colorModes.followSelection();
+                m_colorModes.syncCurrentItem();
             }) };
-        m_colorModes.followSelection();
+        m_colorModes.syncCurrentItem();
 
         m_scaleSlider.setMaxPosition(positionOf(AppContext::k_maxScalePercent));
         m_scaleSlider.setPosition(positionOf(appContext().scalePercent()), false);

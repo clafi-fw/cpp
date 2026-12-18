@@ -57,10 +57,7 @@ namespace ClaFi::Controls
     {
         if (empty())
             return 0ull;
-        // Dropped the way a menu drops under a control - see Menu::executeUnder.
-        setDropdownClearance(1.0f);
-        setPlacement(FormPlacement::BottomLeft, control.boundsInForm());
-        setMinWidth(scaler().unScale(control.scaledWidth()));
+        placeUnder(control);
         StepsMenuForm::execute();
         return m_taken;
     }

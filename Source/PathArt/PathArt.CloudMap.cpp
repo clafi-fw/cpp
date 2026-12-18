@@ -1,5 +1,5 @@
 module;
-#include <immintrin.h>
+#include "PathArt.Simd.h"
 module ClaFi.PathArt.CloudMap;
 
 import ClaFi.PathArt.SceneHelpers;
@@ -45,8 +45,6 @@ namespace ClaFi::PathArt
         [[nodiscard]] float innerShade(CloudKind, SpacePoint onSphere, std::uint32_t seed);
         // The point on the unit sphere at a longitude and latitude, in radians.
         [[nodiscard]] SpacePoint onSphereAt(float longitude, float latitude);
-        // About the base-2 logarithm of each positive value, within a hundredth.
-        [[nodiscard]] __m256 quickLog2(__m256 values);
     }
 
     // **The share covered is held exactly**: the cut is the noise's quantile for it, so a kind
@@ -397,20 +395,6 @@ namespace ClaFi::PathArt
                 std::sin(latitude),
                 std::cos(latitude) * std::cos(longitude)
             };
-        }
-
-        // The exponent's bits give the whole part, and a parabola through 1, 2 and the middle
-        // the rest from the mantissa. Zero comes out at -127, and every value as a number.
-        __m256 quickLog2(const __m256 values)
-        {
-            const __m256i bits = _mm256_castps_si256(values);
-            const __m256 exponent = _mm256_cvtepi32_ps(_mm256_sub_epi32(_mm256_srli_epi32(bits, 23),
-                _mm256_set1_epi32(127)));
-            const __m256 mantissa = _mm256_sub_ps(_mm256_castsi256_ps(_mm256_or_si256(
-                _mm256_and_si256(bits, _mm256_set1_epi32(0x7FFFFF)),
-                _mm256_set1_epi32(0x3F800000))), _mm256_set1_ps(1.0f));
-            return _mm256_fmadd_ps(mantissa, _mm256_fnmadd_ps(mantissa,
-                _mm256_set1_ps(0.3465557f), _mm256_set1_ps(1.3465557f)), exponent);
         }
     }
 }

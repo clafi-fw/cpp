@@ -112,6 +112,6 @@ hold a ToolBar. The header type is a template parameter held to IsHeldHeader rat
 silhouette on the container: each header already states its own shape (GridHeader, ExpanderHeader,
 Tab), and the rule stays "the header supplies its silhouette".
 
-paintChildren walks the children by hand, skips the header in every pass and paints the backdrop
-and the header by name only in the pass whose host holds the entry - the TabStripBase shape - so
-the header's children never paint in a standard pass.
+WithHeldHeader paints the backdrop and header in the overlay pass for the host that holds the
+entry. The default paintHeadedChildren visits each visible child except the header. GridBase
+delegates that step to StackView so the grid keeps its row traversal and selection rectangle.

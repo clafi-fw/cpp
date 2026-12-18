@@ -454,11 +454,12 @@ namespace ClaFi::Controls
         ensureForm();
         m_lines = std::move(lines);
         m_form->content().body().showLines(current);
-        m_form->setMinWidth(std::max(m_target.scaler().unScale(anchor.width()),
-            m_options.minWidth));
-        // Ahead of the placement, which records where the control it follows stands.
         m_form->setAnchor(anchorControl);
-        m_form->setPlacement(placement, anchor);
+        m_form->placeUnder(anchor, {
+            .placement = placement,
+            .clearance = m_options.clearance,
+            .minWidth = m_options.minWidth,
+        });
         if (shown())
             return;
         // Opened at its first row: where the list was left is not on screen to glide from.
@@ -515,7 +516,6 @@ namespace ClaFi::Controls
         m_form->setAutoFit(AutoFit::Yes);
         m_form->setDismissal(m_options.dismissal);
         m_form->setCloseAction(CloseAction::Hide);
-        m_form->setDropdownClearance(m_options.clearance);
         // The tooltip is placed off the current row's bounds, which the pass that lays the rows out
         // gives, so it is put up from that pass - and the owner told where the list now stands.
         m_aligned = m_form->onAligned([this](FormAlignedEvent&){

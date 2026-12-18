@@ -81,16 +81,6 @@ namespace ClaFi
         void nestedPressUp(PressUpEvent&) override;
     };
 
-    class SettingsChoiceRow : public SingleSelectionStackView
-    {
-    public:
-        explicit SettingsChoiceRow(const CreateParams&);
-    public:
-        void followSelection();
-    protected:
-        void focusChanged() override;
-    };
-
     export class DetectGraphicsSettingsEvent : public EventOf<Control>
     {
     public:
@@ -115,10 +105,10 @@ namespace ClaFi
     protected:
         void nestedKeyDown(KeyDownEvent&) override;
     private:
-        SettingsChoiceRow& m_backendRow;
-        SettingsChoiceRow& m_renderScaleRow;
-        SettingsChoiceRow& m_frameLimitRow;
-        SettingsChoiceRow& m_detectionRow;
+        SingleSelectionStackView& m_backendRow;
+        SingleSelectionStackView& m_renderScaleRow;
+        SingleSelectionStackView& m_frameLimitRow;
+        SingleSelectionStackView& m_detectionRow;
         Button* m_detectButton{};
         ScopedEventConnection m_backendSwitchConnection{};
         ScopedEventConnection m_renderScaleConnection{};
@@ -148,7 +138,7 @@ namespace ClaFi
         StackPanel& m_themeRow;
         Label& m_themeCaption;
         ThemePick& m_themePick;
-        SettingsChoiceRow& m_colorModes;
+        SingleSelectionStackView& m_colorModes;
         // The size everything is drawn at, as one row: what it is, the slot that moves it, and
         // what it stands at.
         StackPanel& m_scaleRow;

@@ -468,10 +468,27 @@ namespace ClaFi::Controls
         Control* m_previewItem{ nullptr };
     };
 
-    // A stack view that uses the current item as its selection.
+    // When to return to the selected item. See Item-Containers#singleselectionstackview
+    export enum class FollowSelection
+    {
+        No,
+        OnFocusLoss
+    };
+
+    // A stack view with one current item. See Item-Containers
     export class SingleSelectionStackView : public StackViewBase
     {
-        using StackViewBase::StackViewBase;
+    public:
+        template<typename... Args>
+        explicit SingleSelectionStackView(const CreateParams&, Args&&...);
+    public:
+        // OnFocusLoss makes the selected child current when focus leaves the view.
+        DECLARE_PROPERTY(FollowSelection, followSelection, FollowSelection::No)
+    public:
+        // Makes the first selected child current and clears the current item if none is selected.
+        void syncCurrentItem(bool reveal = false);
+    protected:
+        void focusChanged() override;
     };
 
 
@@ -540,6 +557,14 @@ namespace ClaFi::Controls
         {
             enableZoneDrop();
         }
+    }
+
+    template<typename... Args>
+    SingleSelectionStackView::SingleSelectionStackView(const CreateParams& params, Args&&... args)
+        :
+        StackViewBase{ params, std::forward<Args>(args)... },
+        INIT_PROPERTY(followSelection)
+    {
     }
 
     void StackPanelBase::setOrientation(Orientation value)

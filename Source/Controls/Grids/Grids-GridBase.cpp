@@ -69,24 +69,9 @@ namespace ClaFi::Controls::Grids
 
     GridHeader& GridBase::addHeader()
     {
-        m_header = &add<GridHeader>(*this);
-        // The entry goes to the host Control::heldHeaderHost names, not to the grid. The pass an
-        // entry opens runs inside its host's clip, and what a held header draws around itself -
-        // its shadow - falls on what the grid stands on rather than stopping at the grid's edge,
-        // which is exactly the grid's own width. A host with no overlay list leaves the grid
-        // hosting the entry itself, which costs the shadow the room outside the grid and nothing
-        // else.
-        //
-        // Standard clipping either way: the header is clipped to where it is **drawn** rather than
-        // to where it was laid out, because the traversal has already moved its bounds by
-        // overlayChildOffset.
-        m_headerHost = heldHeaderHost();
-        if (!m_headerHost || !m_headerHost->addOverlayControl(*m_header, ClippingMode::Standard))
-        {
-            m_headerHost = this;
-            addOverlayControl(*m_header, ClippingMode::Standard);
-        }
-        return *m_header;
+        GridHeader& row = add<GridHeader>(*this);
+        holdHeader(row);
+        return row;
     }
 
     RowNewItem& GridBase::addNewItemRow(PlaceHolderText placeHolderText)
@@ -164,61 +149,9 @@ namespace ClaFi::Controls::Grids
         event.viewport.bottom += shared;
     }
 
-    const Control* GridBase::heldHeader() const
-    {
-        if (!m_header || !m_header->visible())
-            return nullptr;
-        // A header on its own heads nothing, so there is nothing for it to stay in front of.
-        if (controls().size() < 2)
-            return nullptr;
-        return m_header;
-    }
-
-    FloatPoint GridBase::overlayChildOffset(const Control& child) const
-    {
-        if (&child != heldHeader())
-            return StackView::overlayChildOffset(child);
-        // Every row of a grid shares one content origin, so the last row's bottom is measured in
-        // the space the header's own topLeft is.
-        return heldHeaderOffset(*m_header, controls().back()->bottom());
-    }
-
-    void GridBase::paintChildren(PaintEvent& event)
+    void GridBase::paintHeadedChildren(PaintEvent& event)
     {
         StackView::paintChildren(event);
-        // Named children are not filtered the way a ranged-over child is, so the visibility test
-        // that traverseChildren makes belongs here.
-        if (!m_header || !m_header->visible())
-            return;
-        // The pass belonging to whichever container holds the header's entry, which is normally
-        // the box's body or the box rather than the grid - see addHeader.
-        if (!event.overlayStage() || event.overlayHost() != m_headerHost)
-            return;
-
-        const float travel = overlayChildOffset(*m_header).y;
-        if (travel != 0.0f)
-        {
-            const FloatRect rect = FloatRect::FromDimensions(
-                event.contentPosition() + m_header->topLeft() + FloatPoint{ 0.0f, travel },
-                m_header->scaledSize());
-            event.paintHeldBackdrop(m_header->silhouette(event, rect), travel);
-        }
-        event.paintChild(*m_header);
-    }
-
-    // Stated as a taller request rather than as a shorter viewport: the viewport belongs to the
-    // box doing the scrolling, and that box knows nothing of what is held over it. The rect
-    // arrives in this grid's own content space, which is the space the header's own strip is
-    // measured in, so the two are added without conversion.
-    //
-    // Every child but the header. The strip is the room the header takes off the top of the view,
-    // and the header is what stands in it: a header asking for its own height above itself names a
-    // rect no part of it reaches.
-    void GridBase::scrollChildIntoView(Control& control, FloatRect controlRect)
-    {
-        if (&control != m_header)
-            controlRect.top -= heldHeaderStrip();
-        StackView::scrollChildIntoView(control, controlRect);
     }
 
     void GridBase::nestedPressDown(PressDownEvent& event)
@@ -367,7 +300,7 @@ namespace ClaFi::Controls::Grids
 
     bool GridBase::defaultCanMoveItem(Control& value)
     {
-        return &value != m_header && &value != m_newItemRow
+        return &value != header() && &value != m_newItemRow
             && StackView::defaultCanMoveItem(value);
     }
 

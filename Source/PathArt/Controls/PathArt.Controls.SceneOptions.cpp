@@ -57,16 +57,7 @@ namespace ClaFi::PathArt::Controls
             });
         }
 
-        class SceneOptionList : public SingleSelectionStackView
-        {
-        public:
-            using SingleSelectionStackView::SingleSelectionStackView;
-            void followSelection();
-        protected:
-            void focusChanged() override;
-        };
-
-        Button& addChoiceButton(SceneOptionList& row, const std::wstring_view caption, const bool illustrated)
+        Button& addChoiceButton(SingleSelectionStackView& row, const std::wstring_view caption, const bool illustrated)
         {
             return row.add<ToolButton>(Text{ caption }, MouseFocus::Self, HorizontalTextAnchor::Center, WordWrap::No,
                 illustrated ? VerticalTextAnchor::Top : VerticalTextAnchor::Center,
@@ -89,27 +80,6 @@ namespace ClaFi::PathArt::Controls
         [[nodiscard]] Text themeDefaultText(const std::wstring_view value)
         {
             return Text{ k_weatherEffectNames.front(), L" (", value, L")" };
-        }
-    }
-
-    void SceneOptionList::focusChanged()
-    {
-        SingleSelectionStackView::focusChanged();
-        if (!isFocused())
-        {
-            followSelection();
-        }
-    }
-
-    void SceneOptionList::followSelection()
-    {
-        for (const ControlPtr& item : controls())
-        {
-            if (item->state().selected)
-            {
-                recordCurrentItem(*item);
-                break;
-            }
         }
     }
 
@@ -201,7 +171,8 @@ namespace ClaFi::PathArt::Controls
 
     void SceneOptions::buildLooks()
     {
-        SceneOptionList& looks = add<SceneOptionList>(Orientation::Vertical, PreviewMode::Hover);
+        SingleSelectionStackView& looks = add<SingleSelectionStackView>(
+            Orientation::Vertical, PreviewMode::Hover, FollowSelection::OnFocusLoss);
         looks.onPreview([this](PreviewEvent& event) {
             m_bindings.setLook(event.item.tag().value, SceneOptionEdit::Preview);
         });
@@ -224,11 +195,8 @@ namespace ClaFi::PathArt::Controls
                 looks.invalidateChildrenStates();
             };
             connectPick(*this, item, pick);
-            if (index == m_pickedLook)
-            {
-                looks.setCurrentItem(item);
-            }
         }
+        looks.syncCurrentItem(true);
     }
 
     void SceneOptions::buildThemes()
@@ -239,8 +207,9 @@ namespace ClaFi::PathArt::Controls
             section.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption } });
             return section;
         };
-        SceneOptionList& themes = addSection(L"Theme:").add<SceneOptionList>(Orientation::VerticalWrap,
-            LaneSize{ k_themeLaneSize }, VerticalAlign::Top, PreviewMode::Hover);
+        SingleSelectionStackView& themes = addSection(L"Theme:").add<SingleSelectionStackView>(
+            Orientation::VerticalWrap, LaneSize{ k_themeLaneSize }, VerticalAlign::Top,
+            PreviewMode::Hover, FollowSelection::OnFocusLoss);
         column.add<Divider>();
         StackPanel& weatherRow = addSection(L"Weather effects:").add<StackPanel>(
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
@@ -272,11 +241,8 @@ namespace ClaFi::PathArt::Controls
                     weatherRow.invalidate();
                 }
             });
-            if (index == m_bindings.theme)
-            {
-                themes.setCurrentItem(button);
-            }
         }
+        themes.syncCurrentItem(true);
     }
 
     void SceneOptions::buildWeatherControls(StackPanel& row)
@@ -351,7 +317,7 @@ namespace ClaFi::PathArt::Controls
             group.add<Label>(Text{ caption, L":" }, TextFormat{ InkGrade::Strong });
             return group;
         };
-        const auto addOptions = [&](SceneOptionList& row, const std::size_t index) {
+        const auto addOptions = [&](SingleSelectionStackView& row, const std::size_t index) {
             const SceneChoice& choice = choices[index];
             const auto combined = choice.combinedViewSwitch;
             const bool illustrated = !choice.optionIcons.empty();
@@ -398,7 +364,7 @@ namespace ClaFi::PathArt::Controls
                     }
                 });
             }
-            row.followSelection();
+            row.syncCurrentItem();
         };
         const auto addCheckbox = [this](StackPanel& group, const SceneChoice& choice) {
             if (choice.checkboxSwitch)
@@ -409,7 +375,8 @@ namespace ClaFi::PathArt::Controls
             if (!choices[index].isLocalTheme && !choices[index].optionIcons.empty())
             {
                 StackPanel& group = addIconGroup(choices[index].name);
-                addOptions(group.add<SceneOptionList>(Orientation::Horizontal, Spacing{ 3.0f }), index);
+                addOptions(group.add<SingleSelectionStackView>(
+                    Orientation::Horizontal, Spacing{ 3.0f }, FollowSelection::OnFocusLoss), index);
                 addCheckbox(group, choices[index]);
             }
         }
@@ -432,7 +399,8 @@ namespace ClaFi::PathArt::Controls
         {
             if (!choices[index].isLocalTheme && choices[index].optionIcons.empty())
             {
-                SceneOptionList& row = add<SceneOptionList>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
+                SingleSelectionStackView& row = add<SingleSelectionStackView>(
+                    Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing }, FollowSelection::OnFocusLoss);
                 row.add<Label>(Text{ choices[index].name, L":" }, TextFormat{ InkGrade::Strong }, VerticalAlign::Center);
                 addOptions(row, index);
                 addCheckbox(*this, choices[index]);
@@ -444,7 +412,8 @@ namespace ClaFi::PathArt::Controls
     {
         Scene& scene = m_scene;
         const SceneChoice& choice = scene.choices()[choiceIndex];
-        SceneOptionList& themes = group.add<SceneOptionList>(Orientation::Horizontal, Spacing{ 3.0f }, PreviewMode::Hover);
+        SingleSelectionStackView& themes = group.add<SingleSelectionStackView>(
+            Orientation::Horizontal, Spacing{ 3.0f }, PreviewMode::Hover, FollowSelection::OnFocusLoss);
         // A host can supply a theme for one session. Restore the one worn when the panel opened.
         const auto picked = std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));
         const auto preview = [this, &scene, &choice, choiceIndex](const std::size_t option) {
@@ -478,11 +447,8 @@ namespace ClaFi::PathArt::Controls
                 *picked = option;
                 m_bindings.choose(choiceIndex, option);
             });
-            if (option == *picked)
-            {
-                themes.setCurrentItem(item);
-            }
         }
+        themes.syncCurrentItem(true);
     }
 
 }

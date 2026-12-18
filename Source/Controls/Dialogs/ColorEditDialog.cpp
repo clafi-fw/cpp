@@ -431,8 +431,7 @@ namespace ClaFi::Controls
         // assumed: FormBase accepts a popup with no target at all.
         if (const Control* owner = popupTarget())
         {
-            setDropdownClearance(1.0f);
-            setPlacement(FormPlacement::BottomLeft, owner->boundsInForm());
+            placeUnder(*owner, { .matchAnchorWidth = false });
         }
         ColorEditForm::execute();
     }

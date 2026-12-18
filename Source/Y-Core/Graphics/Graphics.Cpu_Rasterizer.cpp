@@ -12,7 +12,22 @@ namespace ClaFi::Graphics::Cpu
 {
     thread_local RasterBuffers g_rasterBuffers{};
 
+    HeldRasterClip::HeldRasterClip()
+        :
+        m_active{ g_rasterBuffers.hasActiveClip },
+        m_mask{ g_rasterBuffers.activeClipMaskPtr },
+        m_box{ g_rasterBuffers.clipBox },
+        m_stride{ g_rasterBuffers.m_clipStride }
+    {
+    }
 
+    HeldRasterClip::~HeldRasterClip()
+    {
+        g_rasterBuffers.hasActiveClip = m_active;
+        g_rasterBuffers.activeClipMaskPtr = m_mask;
+        g_rasterBuffers.clipBox = m_box;
+        g_rasterBuffers.m_clipStride = m_stride;
+    }
 
     struct SimdEnv
     {

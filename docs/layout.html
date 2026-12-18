@@ -1484,6 +1484,13 @@ are.</li>
 both the size and the place, and the form stops following the control it was placed on.</li>
 </ul>
 
+<p><code>FormBase::placeUnder(anchor)</code> places a popup below the left edge of a
+control or a rectangle in the owner form. The default gap is one design unit and the
+popup is at least as wide as the anchor. Pass <code>DropdownPlacement</code> to set
+<code>placement</code>, <code>clearance</code> or <code>minWidth</code>. Set
+<code>matchAnchorWidth</code> to <code>false</code> to use only the specified minimum
+width. Each call replaces the previous width and gap.</p>
+
 <svg class="grid-fig" viewBox="0 0 700 230" xmlns="http://www.w3.org/2000/svg" role="img"
      aria-label="AutoFit No: the window is fixed and the content is laid out into it. AutoFit Yes: the content is measured and the window is placed around what it came to.">
   <style>

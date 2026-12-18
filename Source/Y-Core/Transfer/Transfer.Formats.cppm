@@ -13,6 +13,12 @@ namespace ClaFi::Transfer
         Files
     };
 
+    export inline constexpr StandardFormat k_standardFormats[] = {
+        StandardFormat::Text,
+        StandardFormat::Picture,
+        StandardFormat::Files
+    };
+
     // **Which format**, at runtime. See Transfer
     export class Format
     {

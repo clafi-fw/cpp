@@ -203,12 +203,6 @@ namespace ClaFi::Transfer
             return Format::Custom(fromUtf8(mimeName));
         }
 
-        constexpr StandardFormat k_standardFormats[] = {
-            StandardFormat::Text,
-            StandardFormat::Picture,
-            StandardFormat::Files
-        };
-
         // **The package's own name for what a paste asks by the platform's.** A package holds a
         // framework format under the framework's name and this platform offers it under its
         // own MIME names, so a name a framework format is offered as is asked of the package as
