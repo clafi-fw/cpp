@@ -51,8 +51,6 @@ namespace TextEngine_App::AppIcon
             float height{};
         };
 
-        constexpr float k_epsilon{ 0.0001f };
-
         constexpr Color k_outlineColor{ 0xFF9B9BA2 };
         constexpr Color k_edgeColor{ 0xFFF4F5F8 };
         constexpr Color k_inkColor{ 0xFF1D1D26 };
@@ -144,13 +142,10 @@ namespace TextEngine_App::AppIcon
             Cubic{ { 0.5411f, 0.7263f }, { 0.5368f, 0.7253f }, { 0.5324f, 0.7242f } }
         };
 
-        [[nodiscard]] FloatPoint mix(FloatPoint from, FloatPoint to, float amount);
-        [[nodiscard]] FloatPoint towards(FloatPoint from, FloatPoint to, float distance);
         [[nodiscard]] Corners cornersOf(const Leaf&);
         [[nodiscard]] Corners bandCorners(const Corners& leaf, const Band&);
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
-        void addRoundedQuad(PixelPath& path, const Corners&, const CornerRadii& radii);
         void addLetter(PixelPath& path);
 
         void fillBand(Canvas&, const Matrix3x2& transform, const Leaf&, const Band&);
@@ -181,28 +176,6 @@ namespace TextEngine_App::AppIcon
 
     namespace
     {
-        FloatPoint mix(const FloatPoint from, const FloatPoint to, const float amount)
-        {
-            return {
-                from.x + (to.x - from.x) * amount,
-                from.y + (to.y - from.y) * amount
-            };
-        }
-
-        FloatPoint towards(const FloatPoint from, const FloatPoint to, const float distance)
-        {
-            const float dx = to.x - from.x;
-            const float dy = to.y - from.y;
-            const float length = std::hypot(dx, dy);
-            if (length < k_epsilon)
-                return from;
-
-            return {
-                from.x + dx / length * distance,
-                from.y + dy / length * distance
-            };
-        }
-
         Corners cornersOf(const Leaf& leaf)
         {
             const Corners base = {
@@ -227,8 +200,8 @@ namespace TextEngine_App::AppIcon
         Corners bandCorners(const Corners& leaf, const Band& band)
         {
             return {
-                mix(leaf[0], leaf[3], band.from),
-                mix(leaf[1], leaf[2], band.from),
+                FloatPoint::between(leaf[0], leaf[3], band.from),
+                FloatPoint::between(leaf[1], leaf[2], band.from),
                 leaf[2],
                 leaf[3]
             };
@@ -248,37 +221,6 @@ namespace TextEngine_App::AppIcon
             };
         }
 
-        void addRoundedQuad(PixelPath& path, const Corners& corners, const CornerRadii& radii)
-        {
-            bool started = false;
-            for (std::size_t index = 0; index < corners.size(); ++index)
-            {
-                const FloatPoint previous = corners[(index + 3) % corners.size()];
-                const FloatPoint current = corners[index];
-                const FloatPoint next = corners[(index + 1) % corners.size()];
-
-                const float toPrevious = std::hypot(current.x - previous.x, current.y - previous.y);
-                const float toNext = std::hypot(next.x - current.x, next.y - current.y);
-                const float radius = std::min({ radii[index], toPrevious * 0.5f, toNext * 0.5f });
-
-                const FloatPoint entry = towards(current, previous, radius);
-                const FloatPoint exit = towards(current, next, radius);
-
-                if (started)
-                    path.lineTo(entry);
-                else
-                {
-                    path.moveTo(entry);
-                    started = true;
-                }
-
-                if (radius > k_epsilon)
-                    path.quadTo(current, exit);
-            }
-
-            path.close();
-        }
-
         void addLetter(PixelPath& path)
         {
             path.moveTo(k_letterStart);
@@ -294,16 +236,14 @@ namespace TextEngine_App::AppIcon
             const CornerRadii radii = { top, top, leaf.radius, leaf.radius };
 
             PixelPath path;
-            addRoundedQuad(path, bandCorners(cornersOf(leaf), band), radii);
+            path.addRoundedPolygon(bandCorners(cornersOf(leaf), band), radii);
             canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
         }
 
         void strokeLeaf(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf)
         {
-            const CornerRadii radii = { leaf.radius, leaf.radius, leaf.radius, leaf.radius };
-
             PixelPath path;
-            addRoundedQuad(path, cornersOf(leaf), radii);
+            path.addRoundedPolygon(cornersOf(leaf), leaf.radius);
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_outlineColor, k_outlineWidth) }, &transform);
         }
 

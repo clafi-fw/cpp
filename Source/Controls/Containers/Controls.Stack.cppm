@@ -486,7 +486,7 @@ namespace ClaFi::Controls
         DECLARE_PROPERTY(FollowSelection, followSelection, FollowSelection::No)
     public:
         // Makes the first selected child current and clears the current item if none is selected.
-        void syncCurrentItem(bool reveal = false);
+        void syncCurrentItem(ScrollIntoView = ScrollIntoView::No);
     protected:
         void focusChanged() override;
     };

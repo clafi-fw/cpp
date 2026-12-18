@@ -155,13 +155,6 @@ namespace ClaFi::Platform::Linux
             }
         }
 
-        Color colorOf(const ColorDef& value, const ControlPaintContext& context)
-        {
-            return value.index() == 0
-                ? context.inkRgb(std::get<0>(value))
-                : std::get<1>(value);
-        }
-
         ShapingBuffer::ShapingBuffer()
             :
             m_buffer{ hb_buffer_create() }
@@ -486,7 +479,8 @@ namespace ClaFi::Platform::Linux
                     // .notdef.
                     if (m_chars[glyph.cluster].tab)
                         continue;
-                    const Color color = colorOf(walkSpanValue(colors, glyph.cluster, colorCursor, defaultColorDef), controlContext);
+                    const Color color = controlContext.colorOf(
+                        walkSpanValue(colors, glyph.cluster, colorCursor, defaultColorDef));
                     const float shift = walkSpanValue(scripts, glyph.cluster, scriptCursor, 0.0f) * m_scaleFactor;
                     if (open && (color != pieceColor || shift != pieceShift))
                         flush();
@@ -1040,19 +1034,11 @@ namespace ClaFi::Platform::Linux
         if (!backend || glyphs.empty())
             return;
 
-        const Graphics::Matrix3x2& canvasTransform = canvas.transform();
-        const bool transformed = !(canvasTransform == Graphics::Matrix3x2::Identity());
-
         m_compositor.begin();
-        float penX = baselineOrigin.x;
-        for (const MonoGlyph glyph : glyphs)
-        {
-            FloatPoint origin = { penX, baselineOrigin.y };
-            if (transformed)
-                origin = canvasTransform.transform(origin);
-            m_compositor.place(m_face->coverage(glyph, m_emSize), origin);
-            penX += m_cellWidth;
-        }
+        m_compositor.placeMonoRun(glyphs, baselineOrigin, m_cellWidth, canvas.transform(),
+            [this](const MonoGlyph glyph) -> const auto& {
+                return m_face->coverage(glyph, m_emSize);
+            });
         m_compositor.composite(*backend, brush);
     }
 

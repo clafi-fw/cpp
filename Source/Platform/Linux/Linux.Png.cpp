@@ -14,10 +14,6 @@ namespace ClaFi::Graphics
 {
     namespace
     {
-        // The same caps the DIB decoder holds to: a picture past them is refused, not attempted.
-        constexpr png_uint_32 k_maxSide = 65535;
-        constexpr std::size_t k_maxPixels = std::size_t{ 1 } << 28;
-
         // The bytes a read callback draws from, and how far it has drawn.
         struct ByteSource
         {
@@ -100,8 +96,7 @@ namespace ClaFi::Graphics
         const png_uint_32 height = ::png_get_image_height(png, info);
         const int bitDepth = ::png_get_bit_depth(png, info);
         const int colorType = ::png_get_color_type(png, info);
-        if (width == 0 || height == 0 || width > k_maxSide || height > k_maxSide
-            || static_cast<std::size_t>(width) * height > k_maxPixels)
+        if (!validBitmapSize(width, height))
         {
             ::png_destroy_read_struct(&png, &info, nullptr);
             return std::nullopt;
@@ -154,11 +149,7 @@ namespace ClaFi::Graphics
     {
         const int width = bitmap.width();
         const int height = bitmap.height();
-        if (width <= 0 || height <= 0)
-            return std::nullopt;
-        if (width > static_cast<int>(k_maxSide) || height > static_cast<int>(k_maxSide))
-            return std::nullopt;
-        if (static_cast<std::size_t>(width) * static_cast<std::size_t>(height) > k_maxPixels)
+        if (!validBitmapSize(width, height))
             return std::nullopt;
 
         png_structp png = ::png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, &abandon,

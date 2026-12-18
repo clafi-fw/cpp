@@ -624,21 +624,7 @@ namespace SeeDocs_App
             }
             // Blanks inside a line are folded as well, so a spelling reads the same however the
             // source aligned it.
-            std::wstring folded;
-            bool blank = false;
-            for (const wchar_t current : result)
-            {
-                if (Syntax::isBlank(current))
-                {
-                    blank = true;
-                    continue;
-                }
-                if (blank && !folded.empty())
-                    folded += L' ';
-                blank = false;
-                folded += current;
-            }
-            return folded;
+            return foldWhitespace(result, L" \t");
         }
 
         std::wstring SourceText::written(const Token& from, const Token& to) const

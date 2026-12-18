@@ -47,6 +47,10 @@ namespace ClaFi::Graphics::Cpu
         // offsets and any transform already applied. The bearings are added here. A coverage with
         // no ink places nothing.
         void place(const GlyphCoverage&, FloatPoint origin);
+        // The coverage returned for each glyph must live until composite finishes.
+        template<typename Glyph, typename Coverage>
+        void placeMonoRun(std::span<const Glyph>, FloatPoint baseline, float cellWidth,
+            const Matrix3x2&, Coverage&&);
         [[nodiscard]] bool empty() const { return m_placed.empty(); }
         // The pixels the placed ink reaches, in surface coordinates. Meaningful once something is
         // placed.
@@ -59,4 +63,17 @@ namespace ClaFi::Graphics::Cpu
         std::vector<PlacedGlyph> m_placed{};
         FloatRect m_bounds{};
     };
+
+    template<typename Glyph, typename Coverage>
+    void GlyphCompositor::placeMonoRun(const std::span<const Glyph> glyphs, FloatPoint baseline,
+        const float cellWidth, const Matrix3x2& transform, Coverage&& coverage)
+    {
+        static_assert(std::is_lvalue_reference_v<std::invoke_result_t<Coverage&, Glyph>>);
+        const bool transformed = transform != Matrix3x2::Identity();
+        for (const Glyph glyph : glyphs)
+        {
+            place(coverage(glyph), transformed ? transform.transform(baseline) : baseline);
+            baseline.x += cellWidth;
+        }
+    }
 }

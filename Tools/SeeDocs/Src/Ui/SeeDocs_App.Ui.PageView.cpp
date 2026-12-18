@@ -609,12 +609,14 @@ namespace SeeDocs_App::Ui
         item.reveal(m_pageBox.body());
         if (named.grid)
         {
-            named.grid->selectCell(*named.row, named.grid->findColumnByTag(Tag{ 0 }));
+            named.grid->selectCell(*named.row, named.grid->findColumnByTag(Tag{ 0 }),
+                ScrollIntoView::No);
             m_anchoredRow = named.row;
         }
         else
         {
-            m_pageBox.body().setCurrentItem(item);
+            m_pageBox.body().setCurrentItem(item,
+                scrollToAnchor ? ScrollIntoView::Yes : ScrollIntoView::No);
         }
         if (isFocused())
             item.trySetFocus();

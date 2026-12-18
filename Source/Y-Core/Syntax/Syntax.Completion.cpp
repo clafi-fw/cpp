@@ -5,6 +5,7 @@ import ClaFi.Core.Syntax.Types;
 
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
@@ -25,11 +26,6 @@ namespace ClaFi::Syntax
             L"key",
             L"value"
         };
-
-        [[nodiscard]] wchar_t folded(const Language& language, const wchar_t value)
-        {
-            return language.ignoreCase ? static_cast<wchar_t>(std::towlower(value)) : value;
-        }
 
         // Whether what ends right before `dot` is something a member is read off - a name that
         // is not a number, or a call's or an index's closing bracket.
@@ -328,13 +324,9 @@ namespace ClaFi::Syntax
 
     std::optional<CompletionKind> completionKindOf(const std::wstring_view word)
     {
-        const auto foldCase = [](const wchar_t value){
-            return static_cast<wchar_t>(std::towlower(value));
-        };
         for (std::size_t i = 0; i != k_kindNames.size(); ++i)
         {
-            if (std::ranges::equal(k_kindNames[i], word, std::ranges::equal_to{}, std::identity{},
-                foldCase))
+            if (equalFolded(k_kindNames[i], word))
                 return static_cast<CompletionKind>(i);
         }
         return std::nullopt;
@@ -367,34 +359,19 @@ namespace ClaFi::Syntax
     bool completionMatches(const Language& language, const std::wstring_view name,
         const std::wstring_view typed)
     {
-        if (name.size() < typed.size())
-            return false;
-        for (std::size_t i = 0; i != typed.size(); ++i)
-        {
-            if (folded(language, name[i]) != folded(language, typed[i]))
-                return false;
-        }
-        return true;
+        return language.ignoreCase ? startsWithFolded(name, typed) : name.starts_with(typed);
     }
 
     bool completionNameLess(const Language& language, const std::wstring_view left,
         const std::wstring_view right)
     {
-        const std::size_t common = std::min(left.size(), right.size());
-        for (std::size_t i = 0; i != common; ++i)
-        {
-            const wchar_t leftChar = folded(language, left[i]);
-            const wchar_t rightChar = folded(language, right[i]);
-            if (leftChar != rightChar)
-                return leftChar < rightChar;
-        }
-        return left.size() < right.size();
+        return language.ignoreCase ? lessFolded(left, right) : left < right;
     }
 
     bool completionNamesEqual(const Language& language, const std::wstring_view left,
         const std::wstring_view right)
     {
-        return left.size() == right.size() && completionMatches(language, left, right);
+        return language.ignoreCase ? equalFolded(left, right) : left == right;
     }
 
     bool completionBlocked(const Tokens& lineTokens, const std::size_t caret)

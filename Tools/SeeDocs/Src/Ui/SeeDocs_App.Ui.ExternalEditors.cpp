@@ -32,6 +32,7 @@ import ClaFi.Core.System.CommandRun;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -163,7 +164,7 @@ namespace SeeDocs_App::Ui
         constexpr bool k_onWindows = std::filesystem::path::preferred_separator == L'\\';
 
         // A language's command line, written to the config as typed, with editors to suggest.
-        class CommandBox : public TextBox
+        class CommandBox : public SingleLinePrompt
         {
         public:
             CommandBox(const CreateParams&, std::wstring_view key, Suggestions, TooltipText);
@@ -171,7 +172,6 @@ namespace SeeDocs_App::Ui
             // Every suggestion under the field, the one the box holds current.
             void dropSuggestions() { list(Listing::Every); }
         protected:
-            void charPress(CharPressEvent&) override;     // one line: Return types nothing
             void textEdited() override;
             void focusChanged() override;                 // leaving takes the list down
             void nestedKeyDown(KeyDownEvent&) override;   // the list's keys before the box's
@@ -470,9 +470,8 @@ namespace SeeDocs_App::Ui
         CommandBox::CommandBox(const CreateParams& params, const std::wstring_view key,
             const Suggestions suggestions, TooltipText tooltip)
             :
-            TextBox{
+            SingleLinePrompt{
                 params,
-                WordWrap::No,
                 Padding{ 0.0f },
                 VerticalTextAnchor::Center,
                 PlaceHolderText{ k_commandPlaceHolder },
@@ -491,18 +490,11 @@ namespace SeeDocs_App::Ui
             text() = Text{ commandNode(appContext(), m_key).get<std::wstring>() };
         }
 
-        void CommandBox::charPress(CharPressEvent& event)
-        {
-            if (event.character() == Keys::Return)
-                return;
-            TextBox::charPress(event);
-        }
-
         // **Typing at the end narrows the list**, as an address bar does. An edit further in
         // corrects what stands, and a list dropped over the box would be in its way.
         void CommandBox::textEdited()
         {
-            TextBox::textEdited();
+            SingleLinePrompt::textEdited();
             commandNode(appContext(), m_key).set(text().plainText());
             const TextRange selected = selection();
             const bool atEnd = selected.length == 0
@@ -515,7 +507,7 @@ namespace SeeDocs_App::Ui
 
         void CommandBox::focusChanged()
         {
-            TextBox::focusChanged();
+            SingleLinePrompt::focusChanged();
             if (!isFocused())
                 m_list.hide();
         }
@@ -533,7 +525,7 @@ namespace SeeDocs_App::Ui
             }
             if (event.key == Keys::Return)
                 m_list.hide();
-            TextBox::nestedKeyDown(event);
+            SingleLinePrompt::nestedKeyDown(event);
         }
 
         // **A whole command is not narrowed**: the text standing as a suggestion's command lists

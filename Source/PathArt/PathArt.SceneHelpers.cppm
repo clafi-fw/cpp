@@ -81,6 +81,8 @@ namespace ClaFi::PathArt
         const float share = std::clamp((value - edge0) / (edge1 - edge0), 0.0f, 1.0f);
         return share * share * (3.0f - 2.0f * share);
     }
+    // Overshoots the end and settles back. The input is clamped to [0, 1].
+    export [[nodiscard]] float easeOutBack(float share);
     // A bell, 1 at `center`, falling to a third at `width` either side.
     export [[nodiscard]] float bump(float value, float center, float width);
     // The Mill wolf's eyes close from 10.5 to 14.5 seconds in each 20-second period.

@@ -108,7 +108,6 @@ namespace PascalScripts_App
         }
         const TextRange range = m_box.selection();
         const std::wstring_view script = m_box.text().plainText();
-        const std::wstring_view text = script.substr(range.start, range.length);
-        return text.find_first_of(L"\r\n") == text.npos ? text : std::wstring_view{};
+        return script.substr(range.start, range.length);
     }
 }

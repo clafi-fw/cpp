@@ -5,7 +5,7 @@ import ClaFi.Core.Foundation;
 
 namespace ClaFi::Controls
 {
-    void SingleSelectionStackView::syncCurrentItem(const bool reveal)
+    void SingleSelectionStackView::syncCurrentItem(const ScrollIntoView scroll)
     {
         Control* selectedItem = nullptr;
         for (const ControlPtr& item : controls())
@@ -16,14 +16,7 @@ namespace ClaFi::Controls
                 break;
             }
         }
-        if (reveal)
-        {
-            setCurrentItem(selectedItem);
-        }
-        else
-        {
-            recordCurrentItem(selectedItem);
-        }
+        setCurrentItem(selectedItem, scroll);
         invalidateChildrenStates();
     }
 

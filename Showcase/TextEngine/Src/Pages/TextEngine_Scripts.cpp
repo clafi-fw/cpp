@@ -3,6 +3,7 @@ module TextEngine_App.Scripts;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace TextEngine_App
@@ -93,16 +94,10 @@ namespace TextEngine_App
         // plane stands as a surrogate pair, and the pair names one code point.
         void writeCodePoints(Text& out, std::wstring_view text)
         {
-            for (std::size_t i = 0; i != text.size(); ++i)
+            while (!text.empty())
             {
-                char32_t codePoint = static_cast<char32_t>(text[i]);
-                const bool leadsAPair = codePoint >= 0xD800 && codePoint <= 0xDBFF && i + 1 != text.size();
-                if (leadsAPair)
-                {
-                    const char32_t trail = static_cast<char32_t>(text[i + 1]);
-                    codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (trail - 0xDC00);
-                    ++i;
-                }
+                const auto [codePoint, length] = readWideCharacter(text);
+                text.remove_prefix(length);
                 if (codePoint == U' ')
                     continue;
                 out << std::format(L"U+{:04X} ", static_cast<std::uint32_t>(codePoint));

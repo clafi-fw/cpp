@@ -73,11 +73,11 @@ namespace SeeDocs_App::Ui::AppIcon
 
         using Samples = std::vector<Sample>;
 
-        // Every shape is built through this; through the lens it bends each point by the lens law.
+        // The lens bends each point of the paper underneath.
         class PathSink
         {
         public:
-            PathSink(PixelPath& path, bool throughLens);
+            explicit PathSink(PixelPath& path);
             void moveTo(FloatPoint);
             void lineTo(FloatPoint);
             void quadTo(FloatPoint control, FloatPoint end);
@@ -85,7 +85,6 @@ namespace SeeDocs_App::Ui::AppIcon
         private:
             void emit(FloatPoint);
             PixelPath& m_path;
-            bool m_throughLens;
             FloatPoint m_current{};
             FloatPoint m_subpathStart{};
         };
@@ -167,7 +166,6 @@ namespace SeeDocs_App::Ui::AppIcon
         constexpr float k_highlightWidth{ 0.030f };
         constexpr float k_highlightFromDegrees{ 194.4f };
         constexpr float k_highlightToDegrees{ 255.6f };
-        constexpr int k_highlightSteps{ 10 };
 
         constexpr float k_strandWidth{ 0.032f };   // what a strand thins to from its line's width
         constexpr float k_taperLength{ 0.30f };
@@ -229,8 +227,6 @@ namespace SeeDocs_App::Ui::AppIcon
             Strand{ .points = k_backSkyRun, .color = k_StrandColor4, .startWidth = 0.061f }
         };
 
-        [[nodiscard]] FloatPoint mix(FloatPoint from, FloatPoint to, float amount);
-        [[nodiscard]] FloatPoint towards(FloatPoint from, FloatPoint to, float distance);
         [[nodiscard]] FloatPoint lensPoint(FloatPoint);
         [[nodiscard]] Corners cornersOf(const Leaf&);
         [[nodiscard]] Corners lineCorners(const Corners& leaf, const Line&);
@@ -246,10 +242,6 @@ namespace SeeDocs_App::Ui::AppIcon
         [[nodiscard]] std::size_t sampleBack(const Samples&, std::size_t first, float reach);
         [[nodiscard]] std::size_t stretchCount(const Strand&);
 
-        void addRoundedQuad(PathSink&, const Corners&, const CornerRadii& radii);
-        void addCircle(PathSink&, FloatPoint center, float radius);
-        void addArc(PathSink&, FloatPoint center, float radius, float fromDegrees, float toDegrees,
-            int steps);
         void addOutline(PixelPath& path, const Samples&, const Strand&, std::size_t first,
             std::size_t last);
 
@@ -279,8 +271,7 @@ namespace SeeDocs_App::Ui::AppIcon
 
         // The glass shows paper where the strands run, kept inside the disc by the clip alone.
         PixelPath lens;
-        PathSink lensSink{ lens, false };
-        addCircle(lensSink, k_glassCenter, k_lensRadius);
+        lens.drawCircle(k_glassCenter, k_lensRadius);
         canvas.pushClip(lens, &transform);
         drawPaper(canvas, transform);
         canvas.popClip();
@@ -295,10 +286,9 @@ namespace SeeDocs_App::Ui::AppIcon
 
     namespace
     {
-        PathSink::PathSink(PixelPath& path, const bool throughLens)
+        PathSink::PathSink(PixelPath& path)
             :
-            m_path{ path },
-            m_throughLens{ throughLens }
+            m_path{ path }
         {
         }
 
@@ -306,38 +296,26 @@ namespace SeeDocs_App::Ui::AppIcon
         {
             m_current = point;
             m_subpathStart = point;
-            m_path.moveTo(m_throughLens ? lensPoint(point) : point);
+            m_path.moveTo(lensPoint(point));
         }
 
         void PathSink::lineTo(const FloatPoint point)
         {
-            if (!m_throughLens)
-            {
-                m_path.lineTo(point);
-                m_current = point;
-                return;
-            }
-
             for (int step = 1; step <= k_lensSteps; ++step)
-                emit(mix(m_current, point, static_cast<float>(step) / k_lensSteps));
+                emit(FloatPoint::between(m_current, point, static_cast<float>(step) / k_lensSteps));
 
             m_current = point;
         }
 
         void PathSink::quadTo(const FloatPoint control, const FloatPoint end)
         {
-            if (!m_throughLens)
-            {
-                m_path.quadTo(control, end);
-                m_current = end;
-                return;
-            }
-
             const FloatPoint start = m_current;
             for (int step = 1; step <= k_lensSteps; ++step)
             {
                 const float amount = static_cast<float>(step) / k_lensSteps;
-                emit(mix(mix(start, control, amount), mix(control, end, amount), amount));
+                const FloatPoint from = FloatPoint::between(start, control, amount);
+                const FloatPoint to = FloatPoint::between(control, end, amount);
+                emit(FloatPoint::between(from, to, amount));
             }
 
             m_current = end;
@@ -352,28 +330,6 @@ namespace SeeDocs_App::Ui::AppIcon
         void PathSink::emit(const FloatPoint point)
         {
             m_path.lineTo(lensPoint(point));
-        }
-
-        FloatPoint mix(const FloatPoint from, const FloatPoint to, const float amount)
-        {
-            return {
-                from.x + (to.x - from.x) * amount,
-                from.y + (to.y - from.y) * amount
-            };
-        }
-
-        FloatPoint towards(const FloatPoint from, const FloatPoint to, const float distance)
-        {
-            const float dx = to.x - from.x;
-            const float dy = to.y - from.y;
-            const float length = std::hypot(dx, dy);
-            if (length < k_epsilon)
-                return from;
-
-            return {
-                from.x + dx / length * distance,
-                from.y + dy / length * distance
-            };
         }
 
         FloatPoint lensPoint(const FloatPoint point)
@@ -415,16 +371,16 @@ namespace SeeDocs_App::Ui::AppIcon
 
         Corners lineCorners(const Corners& leaf, const Line& line)
         {
-            const FloatPoint topLeft = mix(leaf[0], leaf[3], line.from);
-            const FloatPoint topRight = mix(leaf[1], leaf[2], line.from);
-            const FloatPoint bottomRight = mix(leaf[1], leaf[2], line.to);
-            const FloatPoint bottomLeft = mix(leaf[0], leaf[3], line.to);
+            const FloatPoint topLeft = FloatPoint::between(leaf[0], leaf[3], line.from);
+            const FloatPoint topRight = FloatPoint::between(leaf[1], leaf[2], line.from);
+            const FloatPoint bottomRight = FloatPoint::between(leaf[1], leaf[2], line.to);
+            const FloatPoint bottomLeft = FloatPoint::between(leaf[0], leaf[3], line.to);
 
             return {
-                mix(topLeft, topRight, line.inset),
-                mix(topRight, topLeft, line.inset),
-                mix(bottomRight, bottomLeft, line.inset),
-                mix(bottomLeft, bottomRight, line.inset)
+                FloatPoint::between(topLeft, topRight, line.inset),
+                FloatPoint::between(topRight, topLeft, line.inset),
+                FloatPoint::between(bottomRight, bottomLeft, line.inset),
+                FloatPoint::between(bottomLeft, bottomRight, line.inset)
             };
         }
 
@@ -574,75 +530,6 @@ namespace SeeDocs_App::Ui::AppIcon
             return (spanCount + k_spansPerStretch - 1) / k_spansPerStretch;
         }
 
-        void addRoundedQuad(PathSink& sink, const Corners& points, const CornerRadii& radii)
-        {
-            bool started = false;
-            for (std::size_t index = 0; index < points.size(); ++index)
-            {
-                const FloatPoint previous = points[(index + 3) % points.size()];
-                const FloatPoint current = points[index];
-                const FloatPoint next = points[(index + 1) % points.size()];
-
-                const float toPrevious = std::hypot(current.x - previous.x, current.y - previous.y);
-                const float toNext = std::hypot(next.x - current.x, next.y - current.y);
-                const float radius = std::min({ radii[index], toPrevious * 0.5f, toNext * 0.5f });
-
-                const FloatPoint entry = towards(current, previous, radius);
-                const FloatPoint exit = towards(current, next, radius);
-
-                if (started)
-                    sink.lineTo(entry);
-                else
-                {
-                    sink.moveTo(entry);
-                    started = true;
-                }
-
-                if (radius > k_epsilon)
-                    sink.quadTo(current, exit);
-            }
-
-            sink.close();
-        }
-
-        // Four quads, as the handle rings in Icons/CutIcon are built.
-        void addCircle(PathSink& sink, const FloatPoint center, const float radius)
-        {
-            const float control = radius * 0.4142f;
-            const float diagonal = radius * 0.7071f;
-
-            sink.moveTo({ center.x, center.y - radius });
-            sink.quadTo({ center.x + control, center.y - radius }, { center.x + diagonal, center.y - diagonal });
-            sink.quadTo({ center.x + radius, center.y - control }, { center.x + radius, center.y });
-            sink.quadTo({ center.x + radius, center.y + control }, { center.x + diagonal, center.y + diagonal });
-            sink.quadTo({ center.x + control, center.y + radius }, { center.x, center.y + radius });
-            sink.quadTo({ center.x - control, center.y + radius }, { center.x - diagonal, center.y + diagonal });
-            sink.quadTo({ center.x - radius, center.y + control }, { center.x - radius, center.y });
-            sink.quadTo({ center.x - radius, center.y - control }, { center.x - diagonal, center.y - diagonal });
-            sink.quadTo({ center.x - control, center.y - radius }, { center.x, center.y - radius });
-            sink.close();
-        }
-
-        void addArc(PathSink& sink, const FloatPoint center, const float radius,
-            const float fromDegrees, const float toDegrees, const int steps)
-        {
-            constexpr float k_radiansPerDegree = std::numbers::pi_v<float> / 180.0f;
-
-            for (int step = 0; step <= steps; ++step)
-            {
-                const float degrees = fromDegrees + (toDegrees - fromDegrees) * (static_cast<float>(step) / steps);
-                const float radians = degrees * k_radiansPerDegree;
-                const FloatPoint point = {
-                    center.x + std::cos(radians) * radius,
-                    center.y + std::sin(radians) * radius
-                };
-                if (step == 0)
-                    sink.moveTo(point);
-                else
-                    sink.lineTo(point);
-            }
-        }
-
         // One side forward and the other back, each at half the width there.
         void addOutline(PixelPath& path, const Samples& samples, const Strand& strand,
             const std::size_t first, const std::size_t last)
@@ -672,8 +559,7 @@ namespace SeeDocs_App::Ui::AppIcon
             const float radius, const Color color)
         {
             PixelPath path;
-            PathSink sink{ path, false };
-            addCircle(sink, center, radius);
+            path.drawCircle(center, radius);
             canvas.drawPath(path, { PathDrawLayer::Fill(color) }, &transform);
         }
 
@@ -721,8 +607,8 @@ namespace SeeDocs_App::Ui::AppIcon
         {
             const CornerRadii radii = { k_lineRadius, k_lineRadius, k_lineRadius, k_lineRadius };
             PixelPath path;
-            PathSink sink{ path, true };
-            addRoundedQuad(sink, lineCorners(leaf, line), radii);
+            PathSink sink{ path };
+            traceRoundedPolygon(sink, lineCorners(leaf, line), radii);
             canvas.drawPath(path, { PathDrawLayer::Fill(line.color) }, &transform);
         }
 
@@ -731,8 +617,8 @@ namespace SeeDocs_App::Ui::AppIcon
         {
             const CornerRadii radii = { leaf.radius, leaf.radius, leaf.radius, leaf.radius };
             PixelPath path;
-            PathSink sink{ path, true };
-            addRoundedQuad(sink, cornersOf(leaf), radii);
+            PathSink sink{ path };
+            traceRoundedPolygon(sink, cornersOf(leaf), radii);
             canvas.drawPath(path, { layer }, &transform);
         }
 
@@ -757,23 +643,21 @@ namespace SeeDocs_App::Ui::AppIcon
         void drawGlass(Canvas& canvas, const Matrix3x2& transform)
         {
             PixelPath path;
-            PathSink sink{ path, false };
-
-            addCircle(sink, k_glassCenter, k_lensRadius - k_rimInset);
+            path.drawCircle(k_glassCenter, k_lensRadius - k_rimInset);
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_rimShade, k_rimWidth) }, &transform);
 
             path.clear();
-            addArc(sink, k_glassCenter, k_highlightRadius,
-                k_highlightFromDegrees, k_highlightToDegrees, k_highlightSteps);
+            constexpr float k_radians = std::numbers::pi_v<float> / 180.0f;
+            path.addCircularArc(k_glassCenter, k_highlightRadius,
+                k_highlightFromDegrees * k_radians, k_highlightToDegrees * k_radians);
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_highlight, k_highlightWidth) }, &transform);
 
             PixelPath ring;
-            PathSink ringSink{ ring, false };
-            addCircle(ringSink, k_glassCenter, k_glassRadius);
+            ring.drawCircle(k_glassCenter, k_glassRadius);
 
             PixelPath tail;
-            PathSink tailSink{ tail, false };
-            addRoundedQuad(tailSink, tailQuad(), { 0.0f, k_tailCorner, k_tailCorner, 0.0f });
+            tail.addRoundedPolygon(tailQuad(),
+                std::array{ 0.0f, k_tailCorner, k_tailCorner, 0.0f });
 
             // Both edges before either fill, so only the fringe outside ring and tail shows.
             canvas.drawPath(ring,

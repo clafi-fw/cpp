@@ -18,20 +18,12 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Props;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Tools::WhatsClip
 {
     using namespace Controls;
-
-    namespace
-    {
-        // The first of the two units a code point past the basic plane takes in 16 bits.
-        [[nodiscard]] bool isHighSurrogate(const wchar_t unit)
-        {
-            return unit >= 0xD800 && unit <= 0xDBFF;
-        }
-    }
 
     TextPage::TextPage(const CreateParams& params, const PickLists& picks)
         :

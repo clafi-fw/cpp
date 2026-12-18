@@ -204,22 +204,8 @@ namespace ClaFi::PathArt
         ));
 
         // 3. Sun/Moon
-        path.clear();
-        float sunR = w * 0.15f;
-        const float ctrl = sunR * 0.4142f;
-        path.moveTo(0, -sunR);
-        path.quadTo({ ctrl, -sunR }, { sunR * 0.707f, -sunR * 0.707f });
-        path.quadTo({ sunR, -ctrl }, { sunR, 0 });
-        path.quadTo({ sunR, ctrl }, { sunR * 0.707f, sunR * 0.707f });
-        path.quadTo({ ctrl, sunR }, { 0, sunR });
-        path.quadTo({ -ctrl, sunR }, { -sunR * 0.707f, sunR * 0.707f });
-        path.quadTo({ -sunR, ctrl }, { -sunR, 0 });
-        path.quadTo({ -sunR, -ctrl }, { -sunR * 0.707f, -sunR * 0.707f });
-        path.quadTo({ -ctrl, -sunR }, { 0, -sunR });
-        path.close();
-
-        transform = Matrix3x2::Translation({ bounds.left + w * 0.75f, bounds.top + h * 0.25f });
-        canvas.fillPath(path, SolidColor{ sunDisk.withOpacity(opacity) }, &transform);
+        const FloatPoint center{ bounds.left + w * 0.75f, bounds.top + h * 0.25f };
+        canvas.fillCircle(center, w * 0.15f, sunDisk.withOpacity(opacity));
 
         // 4. Hill
         transform = Matrix3x2::Translation(bounds.topLeft());

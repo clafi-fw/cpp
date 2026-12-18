@@ -4,33 +4,12 @@ import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Icons.RowIcons;
 import ClaFi.StdLib;
 
 namespace ClaFi::Icons::CutIcon
 {
     using namespace ::ClaFi::Graphics;
-
-    namespace
-    {
-        // A ring added to whatever the path already holds. PixelPath::drawCircle begins a fresh
-        // path, so the blades would go with it.
-        void addRing(PixelPath& path, FloatPoint center, float radius)
-        {
-            float controlOffset = radius * 0.4142f;
-            float diagonal = radius * 0.7071f;
-
-            path.moveTo(center.x, center.y - radius);
-            path.quadTo({ center.x + controlOffset, center.y - radius }, { center.x + diagonal, center.y - diagonal });
-            path.quadTo({ center.x + radius, center.y - controlOffset }, { center.x + radius, center.y });
-            path.quadTo({ center.x + radius, center.y + controlOffset }, { center.x + diagonal, center.y + diagonal });
-            path.quadTo({ center.x + controlOffset, center.y + radius }, { center.x, center.y + radius });
-            path.quadTo({ center.x - controlOffset, center.y + radius }, { center.x - diagonal, center.y + diagonal });
-            path.quadTo({ center.x - radius, center.y + controlOffset }, { center.x - radius, center.y });
-            path.quadTo({ center.x - radius, center.y - controlOffset }, { center.x - diagonal, center.y - diagonal });
-            path.quadTo({ center.x - controlOffset, center.y - radius }, { center.x, center.y - radius });
-            path.close();
-        }
-    }
 
     export void draw(DrawIconEvent& event)
     {
@@ -50,8 +29,8 @@ namespace ClaFi::Icons::CutIcon
         const Color accentColor = event.accentRgb(InkGrade::Strongest);
 
         // The handles. The radius and the blade ends agree: each end sits on the ring it meets.
-        addRing(path, { size * 0.33f, size * 0.85f }, size * 0.15f);
-        addRing(path, { size * 0.67f, size * 0.85f }, size * 0.15f);
+        RowIcons::addCircle(path, { size * 0.33f, size * 0.85f }, size * 0.15f);
+        RowIcons::addCircle(path, { size * 0.67f, size * 0.85f }, size * 0.15f);
         canvas.drawPath(path, { PathDrawLayer::Stroke(bodyColor, strokeWidth) }, &transform);
 
         // The two blades. Each runs from a tip at the top into the ring diagonally opposite it,

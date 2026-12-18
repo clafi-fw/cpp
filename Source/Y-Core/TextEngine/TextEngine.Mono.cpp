@@ -65,14 +65,6 @@ namespace ClaFi
             return character == L' ' || character == L'\t';
         }
 
-        // The stop a tab reaches from a column: the next multiple of k_tabStopSpaces, which is a
-        // whole one however the column stands, so a tab is never a cell of nothing.
-        std::size_t nextTabStop(std::size_t column)
-        {
-            constexpr std::size_t stop = static_cast<std::size_t>(k_tabStopSpaces);
-            return (column / stop + 1) * stop;
-        }
-
         // The column after the character.
         std::size_t columnAfter(std::size_t column, wchar_t character)
         {
@@ -136,13 +128,6 @@ namespace ClaFi
             return place;
         }
 
-        Color colorOf(const ColorDef& value, const ControlPaintContext& context)
-        {
-            return value.index() == 0
-                ? context.inkRgb(std::get<0>(value))
-                : std::get<1>(value);
-        }
-
         // The color standing at pos, the cursor advanced past the spans ending before it, so a
         // walk in text order pays one pass over the spans.
         Color colorAt(std::span<const ColorSpan> colors, std::size_t pos, std::size_t& cursor,
@@ -151,7 +136,7 @@ namespace ClaFi
             while (cursor != colors.size() && colors[cursor].range.end() <= pos)
                 ++cursor;
             if (cursor != colors.size() && colors[cursor].range.start <= pos)
-                return colorOf(colors[cursor].value, context);
+                return context.colorOf(colors[cursor].value);
             return fallback;
         }
 

@@ -6,6 +6,15 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
 {
+    // The position past a quoted Pascal string, or the end of the text if unclosed.
+    export [[nodiscard]] std::size_t pascalStringEnd(std::wstring_view text, std::size_t at);
+
+    // The modifiers a parameter group opens with. Sorted, and lower case.
+    export constexpr auto k_pascalParameterModifiers = std::to_array<std::wstring_view>({
+        L"const", L"constref", L"out", L"var"
+    });
+    static_assert(std::ranges::is_sorted(k_pascalParameterModifiers));
+
     // What the language files share, defined in Languages.cpp.
     // Emits from `start` to the closer on this line, or to the line's end with the mode kept.
     void takeToCloser(Scan&, std::size_t start, std::wstring_view closer, TokenKind,
@@ -14,7 +23,6 @@ namespace ClaFi::Syntax
     [[nodiscard]] std::wstring_view trimmed(std::wstring_view text);
     // The line starting at `start`, its blanks trimmed, and `start` moved to the next one.
     [[nodiscard]] std::wstring_view lineFrom(std::wstring_view text, std::size_t& start);
-    [[nodiscard]] bool endsWithNoCase(std::wstring_view text, std::wstring_view lowerWord);
     // Whether the text opens with one of the words whole, whatever the case it is spelled in.
     [[nodiscard]] bool opensWithAnyWordNoCase(std::wstring_view text, Words lowerWords);
 

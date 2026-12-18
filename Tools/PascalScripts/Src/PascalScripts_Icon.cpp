@@ -162,7 +162,6 @@ namespace PascalScripts_App::AppIcon
         constexpr ArrowPlace k_smallArrow{ .topLeft{ 12.6f, 11.0f }, .side = 12.0f };
         constexpr float k_smallIconSize{ 32.0f };   // logical pixels; below it, no lines
 
-        [[nodiscard]] FloatPoint mix(FloatPoint from, FloatPoint to, float amount);
         [[nodiscard]] FloatPoint towards(FloatPoint from, FloatPoint to, float distance);
         [[nodiscard]] Corners cornersOf(const Leaf&);
         [[nodiscard]] Corners bandCorners(const Corners& leaf, const Band&);
@@ -172,7 +171,6 @@ namespace PascalScripts_App::AppIcon
         [[nodiscard]] Matrix3x2 fitArrowTo(const Matrix3x2& sheet, const ArrowPlace&);
         [[nodiscard]] ControlPaintContext paperContext(const ControlPaintContext& host);
 
-        void addRoundedQuad(PixelPath& path, const Corners&, const CornerRadii& radii);
         void addArrow(PixelPath& path);
         void addRoundedPolygon(PixelPath& path, std::span<const FloatPoint> corners,
             std::span<const float> radii);
@@ -238,14 +236,6 @@ namespace PascalScripts_App::AppIcon
 
     namespace
     {
-        FloatPoint mix(const FloatPoint from, const FloatPoint to, const float amount)
-        {
-            return {
-                from.x + (to.x - from.x) * amount,
-                from.y + (to.y - from.y) * amount
-            };
-        }
-
         FloatPoint towards(const FloatPoint from, const FloatPoint to, const float distance)
         {
             const float dx = to.x - from.x;
@@ -284,8 +274,8 @@ namespace PascalScripts_App::AppIcon
         Corners bandCorners(const Corners& leaf, const Band& band)
         {
             return {
-                mix(leaf[0], leaf[3], band.from),
-                mix(leaf[1], leaf[2], band.from),
+                FloatPoint::between(leaf[0], leaf[3], band.from),
+                FloatPoint::between(leaf[1], leaf[2], band.from),
                 leaf[2],
                 leaf[3]
             };
@@ -353,37 +343,6 @@ namespace PascalScripts_App::AppIcon
             return result;
         }
 
-        void addRoundedQuad(PixelPath& path, const Corners& corners, const CornerRadii& radii)
-        {
-            bool started = false;
-            for (std::size_t index = 0; index < corners.size(); ++index)
-            {
-                const FloatPoint previous = corners[(index + 3) % corners.size()];
-                const FloatPoint current = corners[index];
-                const FloatPoint next = corners[(index + 1) % corners.size()];
-
-                const float toPrevious = std::hypot(current.x - previous.x, current.y - previous.y);
-                const float toNext = std::hypot(next.x - current.x, next.y - current.y);
-                const float radius = std::min({ radii[index], toPrevious * 0.5f, toNext * 0.5f });
-
-                const FloatPoint entry = towards(current, previous, radius);
-                const FloatPoint exit = towards(current, next, radius);
-
-                if (started)
-                    path.lineTo(entry);
-                else
-                {
-                    path.moveTo(entry);
-                    started = true;
-                }
-
-                if (radius > k_epsilon)
-                    path.quadTo(current, exit);
-            }
-
-            path.close();
-        }
-
         void addArrow(PixelPath& path)
         {
             for (std::size_t index = 0; index < k_arrow.size(); ++index)
@@ -400,7 +359,8 @@ namespace PascalScripts_App::AppIcon
                 else
                     path.lineTo(entry);
 
-                path.cubicTo(mix(entry, corner, k_arcPull), mix(exit, corner, k_arcPull), exit);
+                path.cubicTo(FloatPoint::between(entry, corner, k_arcPull),
+                    FloatPoint::between(exit, corner, k_arcPull), exit);
             }
 
             path.close();
@@ -513,16 +473,14 @@ namespace PascalScripts_App::AppIcon
             const CornerRadii radii = { top, top, leaf.radius, leaf.radius };
 
             PixelPath path;
-            addRoundedQuad(path, bandCorners(cornersOf(leaf), band), radii);
+            path.addRoundedPolygon(bandCorners(cornersOf(leaf), band), radii);
             canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
         }
 
         void strokeLeaf(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf)
         {
-            const CornerRadii radii = { leaf.radius, leaf.radius, leaf.radius, leaf.radius };
-
             PixelPath path;
-            addRoundedQuad(path, cornersOf(leaf), radii);
+            path.addRoundedPolygon(cornersOf(leaf), leaf.radius);
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_outlineColor, k_outlineWidth) }, &transform);
         }
 

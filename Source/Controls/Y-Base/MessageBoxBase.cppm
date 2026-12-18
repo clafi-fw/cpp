@@ -84,7 +84,6 @@ namespace ClaFi::Controls
         Panel& m_content;
         Label& m_icon;
         MessageBoxBody& m_box;
-        Panel& m_answerBar;
         StackPanel& m_answers;
     };
 

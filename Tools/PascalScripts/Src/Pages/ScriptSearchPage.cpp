@@ -326,7 +326,8 @@ namespace PascalScripts_App
             Grids::Grid& grid = row.descriptor().owner();
             if (grid.descriptor().selectedRow() != &row)
             {
-                grid.selectCell(row, &grid.columnByTag(Tag{ HitColumn::Preview }));
+                grid.selectCell(row, &grid.columnByTag(Tag{ HitColumn::Preview }),
+                    ScrollIntoView::No);
             }
             setCurrentItem(row);
             if (focusInResults)

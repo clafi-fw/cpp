@@ -16,10 +16,6 @@ namespace ClaFi::Graphics
     namespace
     {
         using Microsoft::WRL::ComPtr;
-
-        // The same caps the DIB decoder holds to: a picture past them is refused, not attempted.
-        constexpr UINT k_maxSide = 65535;
-        constexpr std::size_t k_maxPixels = std::size_t{ 1 } << 28;
     }
 
     // **Through the PNG decoder alone**, not whichever codec claims the bytes: what was handed over
@@ -58,11 +54,7 @@ namespace ClaFi::Graphics
 
         UINT width = 0;
         UINT height = 0;
-        if (FAILED(frame->GetSize(&width, &height)) || width == 0 || height == 0)
-            return std::nullopt;
-        if (width > k_maxSide || height > k_maxSide)
-            return std::nullopt;
-        if (static_cast<std::size_t>(width) * height > k_maxPixels)
+        if (FAILED(frame->GetSize(&width, &height)) || !validBitmapSize(width, height))
             return std::nullopt;
 
         ComPtr<IWICFormatConverter> converter;
@@ -93,11 +85,7 @@ namespace ClaFi::Graphics
     {
         const int width = bitmap.width();
         const int height = bitmap.height();
-        if (width <= 0 || height <= 0)
-            return std::nullopt;
-        if (width > static_cast<int>(k_maxSide) || height > static_cast<int>(k_maxSide))
-            return std::nullopt;
-        if (static_cast<std::size_t>(width) * static_cast<std::size_t>(height) > k_maxPixels)
+        if (!validBitmapSize(width, height))
             return std::nullopt;
 
         ComPtr<IWICImagingFactory> factory;

@@ -121,12 +121,14 @@ namespace SeeDocs_App::Ui
         std::wstring_view operation = L"Could not write the temporary file. ";
         try
         {
-            if (content(temporary))
-            {
+            const bool saved = replaceFile(file, temporary, [&](const auto& output) {
+                if (!content(output))
+                    return false;
                 operation = L"Could not replace the saved file. ";
-                std::filesystem::rename(temporary, file);
+                return true;
+            });
+            if (saved)
                 return {};
-            }
             reason = L"Could not write the temporary file.";
         }
         catch (const std::system_error& error)
@@ -141,9 +143,6 @@ namespace SeeDocs_App::Ui
         {
             reason = operation;
         }
-        std::error_code cleanup;
-        if (std::filesystem::is_regular_file(std::filesystem::symlink_status(temporary, cleanup)))
-            std::filesystem::remove(temporary, cleanup);
         return reason;
     }
 

@@ -404,23 +404,6 @@ namespace SeeDocs_App
             entry.setNumber(Keys::Root, file.root);
         }
 
-        // A stamp as the database writes it, UTC to the second - 2026-10-09T03:12:45Z.
-        [[nodiscard]] std::wstring stampText(const ScanStamp& stamp)
-        {
-            if (!stamp)
-                return {};
-            const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(*stamp);
-            const std::chrono::year_month_day date{ day };
-            const std::chrono::hh_mm_ss<std::chrono::seconds> time{ *stamp - day };
-            return std::format(L"{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-                static_cast<int>(date.year()),
-                static_cast<unsigned>(date.month()),
-                static_cast<unsigned>(date.day()),
-                time.hours().count(),
-                time.minutes().count(),
-                time.seconds().count());
-        }
-
         [[nodiscard]] std::wstring noteText(const Comment& comment)
         {
             if (!comment.reference)
@@ -641,41 +624,6 @@ namespace SeeDocs_App
             static const Sections s_none{ nullptr, Dom::Section{ nullptr } };
             const Dom::DomNodeBase* child = entry.child(key);
             return child ? child->as<Sections>() : s_none;
-        }
-
-        // The stamp a text spells; nothing for a text the database would not write.
-        [[nodiscard]] ScanStamp stampOf(const std::wstring_view text)
-        {
-            constexpr std::wstring_view k_shape = L"0000-00-00T00:00:00Z";
-            if (text.size() != k_shape.size())
-                return std::nullopt;
-            for (std::size_t i = 0; i != k_shape.size(); ++i)
-            {
-                const bool digitWanted = k_shape[i] == L'0';
-                const bool digitFound = text[i] >= L'0' && text[i] <= L'9';
-                if (digitWanted != digitFound)
-                    return std::nullopt;
-                if (!digitWanted && text[i] != k_shape[i])
-                    return std::nullopt;
-            }
-            auto numberAt = [text](const std::size_t offset, const std::size_t count) {
-                int number = 0;
-                for (std::size_t i = offset; i != offset + count; ++i)
-                    number = number * 10 + static_cast<int>(text[i] - L'0');
-                return number;
-            };
-            const std::chrono::year_month_day date{
-                std::chrono::year{ numberAt(0, 4) },
-                std::chrono::month{ static_cast<unsigned>(numberAt(5, 2)) },
-                std::chrono::day{ static_cast<unsigned>(numberAt(8, 2)) }
-            };
-            const int hours = numberAt(11, 2);
-            const int minutes = numberAt(14, 2);
-            const int seconds = numberAt(17, 2);
-            if (!date.ok() || hours > 23 || minutes > 59 || seconds > 59)
-                return std::nullopt;
-            return std::chrono::sys_days{ date } + std::chrono::hours{ hours }
-                + std::chrono::minutes{ minutes } + std::chrono::seconds{ seconds };
         }
 
         [[nodiscard]] std::wstring qualifiedNameOf(const std::wstring& nameSpace,
@@ -945,7 +893,7 @@ namespace SeeDocs_App
         [[nodiscard]] Surface surfaceOf(const Dom::Section& root)
         {
             Surface surface;
-            surface.setScanned(stampOf(textOf(root, Keys::Scanned)));
+            surface.setScanned(parseUtcSpelling(textOf(root, Keys::Scanned)));
             surface.setMode(scanModeOf(textOf(root, Keys::ReadAs))
                 .value_or(ScanMode::AnyCppAndDelphi));
             surface.setHintRules({
@@ -1012,7 +960,8 @@ namespace SeeDocs_App
         const KeyOrders orders = keyOrdersOf(layout);
 
         Entry root{ orders.root };
-        root.setText(Keys::Scanned, stampText(surface.scanned()));
+        const auto& scanned = surface.scanned();
+        root.setText(Keys::Scanned, scanned ? utcSpelling(*scanned) : L"");
         if (surface.mode() != ScanMode::AnyCppAndDelphi)
             root.setText(Keys::ReadAs, modeWord(surface.mode()));
         if (surface.hintRules().format != HintFormat::AnyComment)

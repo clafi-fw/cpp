@@ -131,7 +131,7 @@ namespace ClaFi::Controls::Grids
         // Raises NewItemEvent, then selects the leading cell of the row a handler added.
         void requestNewItem();
         // Puts the selection on one cell from code, as a pick does. See Grids#selection-from-code
-        void selectCell(RowBase&, const Column*);
+        void selectCell(RowBase&, const Column*, ScrollIntoView = ScrollIntoView::Yes);
         [[nodiscard]] Column* findColumnByTag(Tag tag) const { return columns().findByTag(tag); }
         [[nodiscard]] Column& columnByTag(Tag tag) const { return columns().byTag(tag); }
     protected:

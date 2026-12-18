@@ -8,6 +8,7 @@ import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App
@@ -126,19 +127,6 @@ namespace SeeDocs_App
             return result;
         }
 
-        // Whether two words are one, the way the language reads them: in any case.
-        [[nodiscard]] bool sameWord(const std::wstring_view left, const std::wstring_view right)
-        {
-            if (left.size() != right.size())
-                return false;
-            for (std::size_t i = 0; i != left.size(); ++i)
-            {
-                if (std::towlower(left[i]) != std::towlower(right[i]))
-                    return false;
-            }
-            return true;
-        }
-
         // The words one line of a comment says: its brackets, slashes and stars taken off, and
         // the mark a doc comment opens with - //! and //< - after them.
         [[nodiscard]] std::wstring_view commentWords(std::wstring_view comment)
@@ -164,41 +152,18 @@ namespace SeeDocs_App
             return trimmed(comment);
         }
 
-        // Blanks and line ends folded into one blank each, the ends trimmed.
-        [[nodiscard]] std::wstring folded(const std::wstring_view text)
-        {
-            std::wstring result;
-            bool blank = false;
-            for (const wchar_t current : text)
-            {
-                if (Syntax::isBlank(current) || current == L'\n' || current == L'\r')
-                {
-                    blank = true;
-                    continue;
-                }
-                if (blank && !result.empty())
-                    result += L' ';
-                blank = false;
-                result += current;
-            }
-            return result;
-        }
-
         // The text cut at a separator standing outside brackets and quotes, each piece trimmed.
         [[nodiscard]] std::vector<std::wstring_view> piecesOf(const std::wstring_view text,
             const wchar_t separator)
         {
             std::vector<std::wstring_view> pieces;
             int depth = 0;
-            bool quoted = false;
             std::size_t start = 0;
             for (std::size_t i = 0; i != text.size(); ++i)
             {
                 const wchar_t current = text[i];
                 if (current == L'\'')
-                    quoted = !quoted;
-                else if (quoted)
-                    continue;
+                    i = Syntax::pascalStringEnd(text, i) - 1;
                 else if (current == L'(' || current == L'[' || current == L'<')
                     ++depth;
                 else if (current == L')' || current == L']' || current == L'>')
@@ -217,10 +182,6 @@ namespace SeeDocs_App
         // passed and its type, in lower case with no blanks - the names and defaults left out.
         [[nodiscard]] Names parameterShape(const std::wstring_view parameters)
         {
-            constexpr auto passings = std::to_array<std::wstring_view>({
-                L"const", L"constref", L"out", L"var"
-            });
-            static_assert(std::ranges::is_sorted(passings));
             Names shape;
             for (std::wstring_view group : piecesOf(parameters, L';'))
             {
@@ -233,10 +194,11 @@ namespace SeeDocs_App
                 }
                 if (group.empty())
                     continue;
-            const std::size_t wordEnd = Syntax::endOfName(group, 0, Pascal);
+                const std::size_t wordEnd = Syntax::endOfName(group, 0, Pascal);
                 std::wstring passing;
                 if (wordEnd < group.size() && Syntax::isBlank(group[wordEnd])
-                    && Syntax::isListedNoCase(passings, group.substr(0, wordEnd)))
+                    && Syntax::isListedNoCase(Syntax::k_pascalParameterModifiers,
+                        group.substr(0, wordEnd)))
                 {
                     passing = lowered(group.substr(0, wordEnd));
                     group = trimmed(group.substr(wordEnd));
@@ -298,7 +260,7 @@ namespace SeeDocs_App
         {
             constexpr std::wstring_view opener = L"defined(";
             const bool tests = condition.size() > opener.size()
-                && sameWord(condition.substr(0, opener.size()), opener)
+                && startsWithFolded(condition, opener)
                 && condition.ends_with(L')');
             if (!tests)
                 return {};
@@ -317,7 +279,7 @@ namespace SeeDocs_App
             std::size_t at = text.find(L'$');
             while (at != std::wstring_view::npos)
             {
-                if (sameWord(text.substr(at + 1, word.size()), word))
+                if (startsWithFolded(text.substr(at + 1), word))
                     return true;
                 at = text.find(L'$', at + 1);
             }
@@ -577,7 +539,7 @@ namespace SeeDocs_App
                     result += L' ';
                 result += piece;
             }
-            return folded(result);
+            return foldWhitespace(result);
         }
 
         std::wstring UnitText::written(const Token& from, const Token& to) const
@@ -894,7 +856,7 @@ namespace SeeDocs_App
 
         bool UnitReader::isWord(const Token* token, const std::wstring_view word) const
         {
-            return token && token->type == TokenType::Name && sameWord(text(*token), word);
+            return token && token->type == TokenType::Name && equalFolded(text(*token), word);
         }
 
         bool UnitReader::isMark(const Token* token, const std::wstring_view mark) const
@@ -961,7 +923,7 @@ namespace SeeDocs_App
             comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);
             if (m_rules.seeLinks)
                 comment.reference = cutReference(comment.text, name);
-            if (sameWord(comment.text, name))
+            if (equalFolded(comment.text, name))
                 comment.text.clear();
             return comment;
         }
@@ -1615,8 +1577,9 @@ namespace SeeDocs_App
                 && !isMark(peek(1), L","))
             {
                 const std::wstring_view word = text(*peek());
-                const bool dispatches = sameWord(word, L"virtual") || sameWord(word, L"dynamic")
-                    || sameWord(word, L"override") || sameWord(word, L"abstract");
+                const bool dispatches = equalFolded(word, L"virtual")
+                    || equalFolded(word, L"dynamic") || equalFolded(word, L"override")
+                    || equalFolded(word, L"abstract");
                 if (dispatches)
                     function.isVirtual = true;
                 skipToSemicolon();
@@ -1684,11 +1647,11 @@ namespace SeeDocs_App
                 const std::wstring value = end > first
                     ? textBetween(first, end - 1)
                     : std::wstring{};
-                if (sameWord(word, L"read"))
+                if (equalFolded(word, L"read"))
                     property.target = value;
-                else if (sameWord(word, L"write"))
+                else if (equalFolded(word, L"write"))
                     property.setter = value;
-                else if (sameWord(word, L"default"))
+                else if (equalFolded(word, L"default"))
                     property.defaultValue = value;
             }
             if (isMark(peek(), L";"))
@@ -1838,7 +1801,7 @@ namespace SeeDocs_App
                 FreeFunctions& functions = m_surface.functions();
                 for (std::size_t i = m_functionsBegin; i < functions.size(); ++i)
                 {
-                    if (sameWord(functions[i].function.name, name))
+                    if (equalFolded(functions[i].function.name, name))
                         candidates.push_back(&functions[i].function);
                 }
             }
@@ -1854,11 +1817,11 @@ namespace SeeDocs_App
                 Types& types = m_surface.types();
                 for (std::size_t i = m_typesBegin; i < types.size(); ++i)
                 {
-                    if (!sameWord(types[i].name, owner))
+                    if (!equalFolded(types[i].name, owner))
                         continue;
                     for (Function& function : types[i].functions)
                     {
-                        if (sameWord(function.name, name))
+                        if (equalFolded(function.name, name))
                             candidates.push_back(&function);
                     }
                     break;
@@ -2198,7 +2161,7 @@ namespace SeeDocs_App
                     continue;
                 for (const Property& property : base->properties)
                 {
-                    if (!property.type.empty() && sameWord(property.name, name))
+                    if (!property.type.empty() && equalFolded(property.name, name))
                     {
                         return Redeclared{
                             .type = property.type,

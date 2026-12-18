@@ -143,10 +143,7 @@ namespace ClaFi::Icons::ChannelTile
                     continue;
 
                 float along = currentSide / (currentSide - nextSide);
-                kept.points[kept.count] = {
-                    current.x + (next.x - current.x) * along,
-                    current.y + (next.y - current.y) * along,
-                };
+                kept.points[kept.count] = FloatPoint::between(current, next, along);
                 kept.cut[kept.count] = true;
                 ++kept.count;
             }
@@ -171,10 +168,7 @@ namespace ClaFi::Icons::ChannelTile
             float fraction = position - std::floor(position);
             const FloatPoint& from = outline.points[index];
             const FloatPoint& to = outline.points[(index + 1) % outline.count];
-            return {
-                from.x + (to.x - from.x) * fraction,
-                from.y + (to.y - from.y) * fraction,
-            };
+            return FloatPoint::between(from, to, fraction);
         }
 
         [[nodiscard]] float walkForward(const Outline& outline, const OutlineLengths& lengths,

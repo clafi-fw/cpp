@@ -196,7 +196,7 @@ namespace ClaFi::PathArt::Controls
             };
             connectPick(*this, item, pick);
         }
-        looks.syncCurrentItem(true);
+        looks.syncCurrentItem(ScrollIntoView::Yes);
     }
 
     void SceneOptions::buildThemes()
@@ -242,7 +242,7 @@ namespace ClaFi::PathArt::Controls
                 }
             });
         }
-        themes.syncCurrentItem(true);
+        themes.syncCurrentItem(ScrollIntoView::Yes);
     }
 
     void SceneOptions::buildWeatherControls(StackPanel& row)
@@ -448,7 +448,7 @@ namespace ClaFi::PathArt::Controls
                 m_bindings.choose(choiceIndex, option);
             });
         }
-        themes.syncCurrentItem(true);
+        themes.syncCurrentItem(ScrollIntoView::Yes);
     }
 
 }

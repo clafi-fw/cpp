@@ -648,7 +648,7 @@ namespace ClaFi::Controls::Grids
             return;
         selectColumn(*column);
         // The match is the selection, and the selection is the current item wherever that is kept.
-        makeCurrentItem();
+        makeCurrentItem(ScrollIntoView::No);
         const FloatPoint rowOrigin = boundsInForm().topLeft();
         const FloatPoint gridOrigin = m_descriptor.owner().boundsInForm().topLeft();
         m_descriptor.setDesiredCellX(rowOrigin.x + cellRect.centerX() - gridOrigin.x);

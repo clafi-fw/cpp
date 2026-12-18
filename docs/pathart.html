@@ -180,6 +180,11 @@
             pixels when the transform permits, including down to half size.
             The default, <code>ZoomDetail::Automatic</code>, draws more detail at larger scales.</p>
 
+            <p>For motion that goes past its target and settles back, use
+            <code>easeOutBack(share)</code> from <code>ClaFi.PathArt.SceneHelpers</code>.
+            The input is clamped to the interval from zero to one. The result can exceed one
+            during the motion. Chase uses it as the duck grows legs.</p>
+
             <h2 id="theme">Scene themes</h2>
             <p><code>Scene::offersThemes()</code> reports whether a scene uses
             <code>Themes::allThemes</code>. Pass an index from that collection to

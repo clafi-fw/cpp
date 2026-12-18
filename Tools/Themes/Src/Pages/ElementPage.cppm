@@ -144,12 +144,6 @@ namespace Themes_App
             bool dropped{};
         };
         using InheritedRows = std::vector<InheritedRow>;
-        // Whether a style below a base has dropped a rule of it, and which.
-        struct Dropping
-        {
-            bool dropped{};
-            std::size_t level{}; // the level of the style that dropped it, 0 for this one
-        };
     private:
         // The style, and nullptr while the theme states no style of that name.
         [[nodiscard]] ControlStyle* shownStyle() const;
@@ -170,9 +164,6 @@ namespace Themes_App
         void addInheritedGroups();
         void addInheritedRow(Grids::GridBase& body, const StyleChain&, std::size_t level,
             std::size_t rule);
-        // Which style of the chain below the level has dropped the rule, the lowest first.
-        [[nodiscard]] Dropping droppingOf(const StyleChain&, std::size_t level,
-            const ColorRule&) const;
         void dropRule(std::size_t level, std::size_t rule);
         void restoreRule(std::size_t level, std::size_t rule);
         void buildHierarchy();

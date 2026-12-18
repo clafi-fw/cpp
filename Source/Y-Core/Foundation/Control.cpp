@@ -986,10 +986,10 @@ namespace ClaFi
 
     // The first container up the chain that keeps a current item answers, whether or not it took
     // this control - a container that refuses it is still the one the question was for.
-    void Control::makeCurrentItem()
+    void Control::makeCurrentItem(const ScrollIntoView scroll)
     {
         Control* container = m_parent;
-        while (container && !container->takeCurrentItem(*this))
+        while (container && !container->takeCurrentItem(*this, scroll))
             container = container->m_parent;
     }
 

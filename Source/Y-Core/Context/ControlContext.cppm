@@ -36,6 +36,8 @@ namespace ClaFi
         [[nodiscard]] Color surfaceRgb() const { return surfaceHsl.toColor(); }
         [[nodiscard]] Hsl inkHsl(const Ink&) const;
         [[nodiscard]] Color inkRgb(const Ink&) const;
+        // Resolves a themed ink or returns the literal color.
+        [[nodiscard]] Color colorOf(const ColorDef&) const;
         [[nodiscard]] Color fadedInk(Hsl) const;
         [[nodiscard]] Color inkRgb(Pigment, float saturation, float elevation) const;
         [[nodiscard]] Color inkRgb(Pigment, InkTone) const;
@@ -146,6 +148,13 @@ namespace ClaFi
     Color ControlPaintContext::inkRgb(const Ink& ink) const
     {
         return inkHsl(ink).toColor();
+    }
+
+    Color ControlPaintContext::colorOf(const ColorDef& value) const
+    {
+        if (const Ink* ink = std::get_if<Ink>(&value))
+            return inkRgb(*ink);
+        return std::get<Color>(value);
     }
 
     Color ControlPaintContext::fadedInk(Hsl hsl) const

@@ -378,7 +378,8 @@ namespace Themes_App
         {
             if (entry.size == *size)
             {
-                m_grid.selectCell(*entry.row, m_grid.descriptor().selectedColumn());
+                m_grid.selectCell(*entry.row, m_grid.descriptor().selectedColumn(),
+                    ScrollIntoView::No);
                 return;
             }
         }

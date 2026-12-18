@@ -1939,10 +1939,7 @@ namespace ClaFi
             Color color = fallback;
             if (colorCursor != colors.size() && colors[colorCursor].range.start <= segmentStart)
             {
-                const ColorDef& value = colors[colorCursor].value;
-                color = value.index() == 0
-                    ? controlContext.inkRgb(std::get<0>(value))
-                    : std::get<1>(value);
+                color = controlContext.colorOf(colors[colorCursor].value);
             }
 
             // **The line is cut where a glyph's ink crosses it**, the way a browser draws an

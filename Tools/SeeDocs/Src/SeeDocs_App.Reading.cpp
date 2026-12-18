@@ -5,6 +5,7 @@ import SeeDocs_App.Surface;
 import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Lexer;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App
@@ -49,26 +50,6 @@ namespace SeeDocs_App
             while (!text.empty() && (Syntax::isBlank(text.back()) || text.back() == L'\r'))
                 text.remove_suffix(1);
             return text;
-        }
-
-        [[nodiscard]] bool startsWithLowered(const std::wstring_view text,
-            const std::wstring_view prefix)
-        {
-            if (text.size() < prefix.size())
-                return false;
-            for (std::size_t i = 0; i != prefix.size(); ++i)
-            {
-                if (std::towlower(text[i]) != std::towlower(prefix[i]))
-                    return false;
-            }
-            return true;
-        }
-
-        [[nodiscard]] bool endsWithLowered(const std::wstring_view text,
-            const std::wstring_view suffix)
-        {
-            return text.size() >= suffix.size()
-                && startsWithLowered(text.substr(text.size() - suffix.size()), suffix);
         }
 
         // What a comment opening at a place of a line opens with, and what closes it.
@@ -175,7 +156,7 @@ namespace SeeDocs_App
                 line.opensParagraph = true;
                 return;
             }
-            if (startsWithLowered(words, k_summaryOpener))
+            if (ClaFi::startsWithFolded(words, k_summaryOpener))
             {
                 const std::size_t cut = blanks + k_summaryOpener.size()
                     + Syntax::leadingBlanks(words.substr(k_summaryOpener.size()));
@@ -184,7 +165,7 @@ namespace SeeDocs_App
                 line.opensParagraph = true;
             }
             const std::wstring_view left = rightTrimmed(line.words);
-            if (endsWithLowered(left, k_summaryCloser))
+            if (ClaFi::endsWithFolded(left, k_summaryCloser))
             {
                 const std::size_t cut = tailStart(left, left.size() - k_summaryCloser.size());
                 line.tail.insert(0, line.words.substr(cut));
@@ -464,7 +445,7 @@ namespace SeeDocs_App
         if (tag.starts_with(L'/'))
             tag.remove_prefix(1);
         return std::ranges::any_of(k_docTags, [tag](const std::wstring_view name) {
-            if (!startsWithLowered(tag, name))
+            if (!ClaFi::startsWithFolded(tag, name))
                 return false;
             const wchar_t after = tag.size() > name.size() ? tag[name.size()] : L'>';
             return after == L'>' || after == L' ' || after == L'/';
@@ -480,7 +461,7 @@ namespace SeeDocs_App
             if (said.ends_with(command))
                 return lead.substr(0, said.size() - command.size());
         }
-        if (endsWithLowered(said, k_summaryOpener))
+        if (ClaFi::endsWithFolded(said, k_summaryOpener))
             return lead.substr(0, said.size() - k_summaryOpener.size());
         return lead;
     }

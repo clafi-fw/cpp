@@ -525,6 +525,10 @@ the event's <code>ControlPaintContext</code>, where the resolution happens.</p>
 <tr><td><code>event.controlContext().inkHsl(ink)</code></td><td>The resolution before it becomes a <code>Color</code>. Take this when a color effect is applied next.</td></tr>
 </table>
 
+<p><code>Color::mixOklab(from, to, share)</code> interpolates the color in Oklab and the alpha
+channel separately. A share of zero returns <code>from</code> and one returns <code>to</code>.
+The result is clipped to the sRGB range and rounded to the nearest byte per channel.</p>
+
 <p><code>Hsl::opacity</code> ranges from 0 (transparent) to 1 (opaque). Both channel constructors
 accept opacity as their fourth argument and default it to 1. Mixing two <code>Hsl</code> values
 interpolates their opacity. Converting a <code>Color</code> to <code>Hsl</code> and back preserves
@@ -911,6 +915,11 @@ established before a state rule modifies it. The same selector in a style and in
 steps, not an override. A rule a style dropped is left out of the chain above it. Sizes override
 instead: <code>resolvedMetrics</code> walks the same chain root first, and each size a style
 states replaces the one below it.</p>
+
+<p>To find which style dropped an inherited rule, pass the result of <code>chainOf</code>,
+the rule's level and the rule to <code>ThemeStyles::dropLevel</code>. Level zero is the
+requested style. The search stops before the rule's own level and returns the first matching
+level, or <code>std::nullopt</code> if the rule still applies.</p>
 
 <p>The starter theme includes the shared base styles and <code>CodeBlock</code>.
 The article theme used by SeeDocs and Themes adds <code>DoDont</code> and its two sides,

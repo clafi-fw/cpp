@@ -23,6 +23,8 @@ namespace ClaFi
         constexpr Color();
         ~Color() = default;
     public:
+        // Interpolates in Oklab and clips to sRGB. Alpha varies linearly.
+        [[nodiscard]] static Color mixOklab(Color from, Color to, float share);
         bool operator == (const Color& second) const
         {
             // return ((b== second.b) && (g == second.g) && (r == second.r));

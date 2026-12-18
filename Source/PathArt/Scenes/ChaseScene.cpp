@@ -705,11 +705,6 @@ namespace ClaFi::PathArt
             const float flattened = smoothStep(trip - 0.002f, trip + 0.02f, episodeTime);
             const float refill = std::clamp((episodeTime - k_duckRefills) / 0.015f, 0.0f, 1.0f);
             const float emptyLeft = (1.0f - refill) * (1.0f - refill) * (1.0f - refill);
-            const float growing = std::clamp((episodeTime - k_duckGrowsLegs) / 0.008f, 0.0f,
-                1.0f);
-            const float growingLeft = 1.0f - growing;
-            // a back ease out, which takes the legs a tenth past their length before they settle
-            constexpr float k_legsOvershoot{ 1.70158f };
             // up to speed a tenth of a second after it sets off
             constexpr float k_upToSpeed{ 0.005f };
             const float sinceSetOff = episodeTime - k_duckSetsOff;
@@ -721,10 +716,7 @@ namespace ClaFi::PathArt
                 .deflation = flattened * emptyLeft
                     - 0.2f * std::sin(std::numbers::pi_v<float> * refill) * refill * refill,
                 .airOut = 4.0f * flattened * (1.0f - flattened),
-                .legs = growing > 0.0f
-                    ? 1.0f - (k_legsOvershoot + 1.0f) * growingLeft * growingLeft * growingLeft
-                        + k_legsOvershoot * growingLeft * growingLeft
-                    : 0.0f,
+                .legs = easeOutBack((episodeTime - k_duckGrowsLegs) / 0.008f),
                 .strides = k_2Pi * duckWalked / k_duckStride
             };
         }

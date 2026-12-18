@@ -3,6 +3,7 @@ module TextEngine_App.Emoji;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace TextEngine_App
@@ -82,12 +83,9 @@ namespace TextEngine_App
         [[nodiscard]] std::size_t codePointCount(std::wstring_view text)
         {
             std::size_t count = 0;
-            for (std::size_t i = 0; i != text.size(); ++i)
+            while (!text.empty())
             {
-                const char32_t unit = static_cast<char32_t>(text[i]);
-                const bool leadsAPair = unit >= 0xD800 && unit <= 0xDBFF && i + 1 != text.size();
-                if (leadsAPair)
-                    ++i;
+                text.remove_prefix(readWideCharacter(text).length);
                 ++count;
             }
             return count;

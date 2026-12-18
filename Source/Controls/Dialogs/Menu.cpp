@@ -27,6 +27,21 @@ namespace ClaFi::Controls
         constexpr float k_shortcutIconGap = 4.0f;
     }
 
+    void Menu::openOn(Control& item)
+    {
+        item.makeCurrentItem(ScrollIntoView::No);
+        item.scrollIntoViewOnAlign();
+    }
+
+    void Menu::markCurrent(MenuItem& item)
+    {
+        item.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
+        item.onGetState([](GetStateEvent& event) {
+            event.state.selected = true;
+        });
+        openOn(item);
+    }
+
     void Menu::openGroup(MenuGroupItem& group)
     {
         if (activePopup() && activePopup()->popupTarget() == &group)

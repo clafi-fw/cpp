@@ -150,6 +150,16 @@ namespace ClaFi
     export [[nodiscard]] std::error_code writeFileBytes(const std::filesystem::path&,
         std::string_view, std::ios::openmode mode = std::ios::binary);
 
+    // A false result from write cancels replacement. Exceptions propagate after cleanup.
+    export bool replaceFile(const std::filesystem::path& destination,
+        const std::filesystem::path& temporary,
+        const std::function<bool(const std::filesystem::path&)>& write);
+
+    // UTC to the second, as 2026-10-04T09:20:34Z.
+    export [[nodiscard]] std::wstring utcSpelling(std::chrono::sys_seconds moment);
+    export [[nodiscard]] std::optional<std::chrono::sys_seconds> parseUtcSpelling(
+        std::wstring_view spelling);
+
     export void writeZerosIntoBinaryStream(std::ofstream& outFile, std::size_t count);
     export void writeString(std::wostream& stream, std::wstring_view value);
     export void writeString(std::wostream& stream, wchar_t value);
@@ -163,8 +173,16 @@ namespace ClaFi
     export void trimRight(std::wstring_view& s);
     export void trim(std::wstring& s);
     export void trim(std::wstring_view& s);
+    // Trim the ends and replace each run of the given characters with one space.
+    export [[nodiscard]] std::wstring foldWhitespace(std::wstring_view text,
+        std::wstring_view blanks = L" \t\r\n");
     // Lowers the text's case in the user's locale, a unit for a unit, so a place in it stays put.
     export void foldCase(std::wstring& text);
+    // Compare code units using std::towlower in the current C locale.
+    export [[nodiscard]] bool equalFolded(std::wstring_view left, std::wstring_view right);
+    export [[nodiscard]] bool lessFolded(std::wstring_view left, std::wstring_view right);
+    export [[nodiscard]] bool startsWithFolded(std::wstring_view name, std::wstring_view typed);
+    export [[nodiscard]] bool endsWithFolded(std::wstring_view text, std::wstring_view suffix);
     // How long ago a moment was, in words - just now, 5 minutes ago, 3 days ago.
     export [[nodiscard]] std::wstring ageSpelling(std::chrono::sys_seconds moment,
         std::chrono::sys_seconds now);
@@ -173,6 +191,21 @@ namespace ClaFi
 
     // Append a Unicode scalar, replacing an invalid value with U+FFFD.
     export void appendCodePoint(std::wstring&, char32_t codePoint);
+
+    export [[nodiscard]] constexpr bool isHighSurrogate(const char32_t unit)
+    {
+        return unit >= 0xD800 && unit <= 0xDBFF;
+    }
+
+    // Invalid input consumes one unit and yields U+FFFD.
+    export struct WideCharacter
+    {
+        char32_t codePoint{};
+        std::size_t length{};   // code units consumed, zero only for empty input
+    };
+
+    export [[nodiscard]] WideCharacter readUtf16Character(char16_t first, char16_t second = 0);
+    export [[nodiscard]] WideCharacter readWideCharacter(std::wstring_view text);
 
     // One sequence at the start of a byte string. See UI-Types
     export struct Utf8Character

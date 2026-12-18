@@ -2,6 +2,7 @@ module ClaFi.Core.Graphics.Types;
 
 import :PixelView;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Graphics
@@ -154,42 +155,40 @@ namespace ClaFi::Graphics
         m_currentPoint = m_currentPoint + delta;
     }
 
-    void PixelPath::addRoundedPolygon(std::span<const FloatPoint> points, float radius)
+    void PixelPath::addRoundedPolygon(const std::span<const FloatPoint> points, const float radius)
     {
-        const std::size_t count = points.size();
-        if (count < 3ull)
+        traceRoundedPolygon(*this, points, { &radius, 1 });
+    }
+
+    void PixelPath::addRoundedPolygon(const std::span<const FloatPoint> points,
+        const std::span<const float> radii)
+    {
+        if (points.size() == radii.size())
+            traceRoundedPolygon(*this, points, radii);
+    }
+
+    void PixelPath::addCircularArc(const FloatPoint center, const float radius,
+        const float startAngle, const float endAngle)
+    {
+        const float sweep = endAngle - startAngle;
+        if (radius <= 0.0f || sweep == 0.0f || !std::isfinite(sweep) || std::abs(sweep) > k_2Pi)
             return;
-
-        // A point on the edge running from a corner toward another, the stated distance along it.
-        auto pointAlong = [](FloatPoint corner, FloatPoint other, float distance){
-            const float length = distanceBetweenPoints(corner, other);
-            if (length <= 0.0f)
-                return corner;
-            const float step = distance / length;
-            return FloatPoint{ corner.x + (other.x - corner.x) * step,
-                corner.y + (other.y - corner.y) * step };
+        const auto pointAt = [&](const float angle) {
+            return center + FloatPoint{ std::cos(angle), std::sin(angle) } * radius;
         };
-
-        auto cutOf = [&](std::size_t index){
-            const FloatPoint corner = points[index];
-            const std::size_t previous = (index + count - 1ull) % count;
-            const float before = distanceBetweenPoints(corner, points[previous]);
-            const float after = distanceBetweenPoints(corner, points[(index + 1ull) % count]);
-            return (std::min)(radius, (std::min)(before, after) * 0.5f);
+        const ArcEllipse arc{
+            .center = center,
+            .radii = { radius, radius },
+            .startAngle = startAngle,
+            .sweepAngle = sweep
         };
-
-        // Each turn of the walk draws the edge into one corner and the arc around it, so the walk
-        // starts where the first corner's arc will end.
-        moveTo(pointAlong(points[0ull], points[1ull], cutOf(0ull)));
-        for (std::size_t index = 0ull; index != count; ++index)
+        moveTo(pointAt(startAngle));
+        const ArcCubics cubics = arcCubics(arc, pointAt(endAngle));
+        for (std::size_t i = 0; i < cubics.count; ++i)
         {
-            const std::size_t at = (index + 1ull) % count;
-            const FloatPoint& corner = points[at];
-            const float cut = cutOf(at);
-            lineTo(pointAlong(corner, points[index], cut));
-            quadTo(corner, pointAlong(corner, points[(index + 2ull) % count], cut));
+            const CubicSegment& segment = cubics.segments[i];
+            cubicTo(segment.control1, segment.control2, segment.end);
         }
-        close();
     }
 
     void PixelPath::drawRoundedRect(float w, float h, float r)
@@ -224,11 +223,16 @@ namespace ClaFi::Graphics
     // Two half turns, as an SVG path states an ellipse.
     void PixelPath::drawEllipse(FloatPoint center, float radiusX, float radiusY)
     {
+        clear();
+        addEllipse(center, radiusX, radiusY);
+    }
+
+    void PixelPath::addEllipse(FloatPoint center, float radiusX, float radiusY)
+    {
         const FloatPoint radii = { radiusX, radiusY };
         const FloatPoint top = { center.x, center.y - radiusY };
         const FloatPoint bottom = { center.x, center.y + radiusY };
 
-        clear();
         moveTo(top);
         arcTo(radii, 0.0f, ArcSize::Small, ArcSweep::Clockwise, bottom);
         arcTo(radii, 0.0f, ArcSize::Small, ArcSweep::Clockwise, top);

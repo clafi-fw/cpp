@@ -112,16 +112,7 @@ namespace SeeDocs_App::Ui
         ) },
         m_folder{ m_folderGroup.add<LabelWithTextLayout>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
         m_refusal{ m_folderGroup.add<Label>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
-        m_answerBar{ createBottomBar<Panel>(
-            Elements::ToolBar,
-            Radius{ 0.0f },
-            Padding{ k_barPaddingX, k_barPaddingY }
-        ) },
-        m_answers{ m_answerBar.createBody<StackPanel>(
-            Orientation::Horizontal,
-            Spacing{ k_answerSpacing },
-            ItemSizing::Equal
-        ) },
+        m_answers{ createBottomBar<DialogAnswerBar>().buttons() },
         m_create{ m_answers.add<Button>(
             L"Create",
             VerticalTextAnchor::Center,

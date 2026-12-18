@@ -331,4 +331,13 @@ namespace ClaFi::PathArt
         addSparkle(path, center, radius);
         fillShape(frame, path, SolidColor{ color });
     }
+
+    float easeOutBack(const float share)
+    {
+        if (share <= 0.0f)
+            return 0.0f;
+        constexpr float k_overshoot{ 1.70158f };
+        const float rest = std::min(share, 1.0f) - 1.0f;
+        return 1.0f + (k_overshoot + 1.0f) * rest * rest * rest + k_overshoot * rest * rest;
+    }
 }

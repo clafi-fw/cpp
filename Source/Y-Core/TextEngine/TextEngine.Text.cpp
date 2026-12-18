@@ -18,9 +18,6 @@ namespace ClaFi
         // An index of another text's table not yet looked up in this one's.
         constexpr std::uint32_t k_unmapped = std::numeric_limits<std::uint32_t>::max();
 
-        constexpr std::size_t k_fnvOffset = 14695981039346656037ull;
-        constexpr std::size_t k_fnvPrime = 1099511628211ull;
-
         // The ink an InkColor stands for: that color at Strongest.
         [[nodiscard]] Ink inkOf(InkColor color)
         {
@@ -159,17 +156,11 @@ namespace ClaFi
             };
         }
 
-        void combine(std::size_t& hash, std::size_t value)
-        {
-            hash ^= value;
-            hash *= k_fnvPrime;
-        }
+        using TextHash::combine;
 
         void combine(std::size_t& hash, float value)
         {
-            std::uint32_t bits = 0;
-            std::memcpy(&bits, &value, sizeof(float));
-            combine(hash, static_cast<std::size_t>(bits));
+            TextHash::combineFloat(hash, value);
         }
 
         void combine(std::size_t& hash, std::wstring_view words)
@@ -488,7 +479,7 @@ namespace ClaFi
 
     std::size_t Text::hash() const
     {
-        std::size_t hash = k_fnvOffset;
+        std::size_t hash = TextHash::k_offset;
         combine(hash, std::wstring_view{ m_plainText });
         for (const Run& run : m_runs)
         {
@@ -1309,7 +1300,7 @@ namespace ClaFi
 
     std::size_t TextFormat::hash() const
     {
-        std::size_t hash = k_fnvOffset;
+        std::size_t hash = TextHash::k_offset;
         combine(hash, std::wstring_view{ m_style });
         combineStyle(hash, m_fields);
         combineParagraph(hash, m_paragraph);

@@ -248,8 +248,6 @@ namespace TextEngine_App
             const TextRange range = shown->box->selection();
             selected = std::wstring_view{ shown->box->text().plainText() }.substr(range.start,
                 range.length);
-            if (selected.find(L'\n') != std::wstring_view::npos)
-                selected = {};
         }
         m_box->startSearch(selected);
     }

@@ -373,24 +373,8 @@ namespace ClaFi::Browser
         {
             PageData* target = subItem.get();
             MenuItem& line = addPage(target);
-            if (target != m_pathSubItem)
-                continue;
-
-            // **The page the user is already inside.** It is one of the pages under this crumb, so
-            // it is one of the lines of the list, and it is marked rather than left out - a list
-            // missing the line the path went through reads as a list of somewhere else.
-            //
-            // **Enabled, and entered on**: the list opens with the keys on this line, so the arrows
-            // start from where the path is rather than from the top - a disabled line cannot be
-            // stood on, and the keys would skip it. A press on it goes where the tab already is,
-            // which the browser reads as staying - see BrowserControl::moveTab.
-            line.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
-            line.onGetState([](GetStateEvent& event){
-                event.state.selected = true;
-            });
-            // The list opens on it: a window is entered at its root's current item.
-            line.makeCurrentItem();
-            line.scrollIntoViewOnAlign();
+            if (target == m_pathSubItem)
+                menu.markCurrent(line);
         }
         // The list hangs from the mark that drops it, starting where the mark does.
         menu.executeUnder(*secondaryPart());

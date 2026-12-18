@@ -4,6 +4,7 @@ import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
@@ -68,32 +69,28 @@ namespace ClaFi::Syntax
             scan.index = end;
         }
 
-        // A string: quoted with single quotes, closed on its own line, and carrying a quote as
-        // two - drawn as an escape, the way a backslash and what it escapes are elsewhere.
-        void takePascalString(Scan& scan)
+        [[nodiscard]] std::size_t scanPascalString(const std::wstring_view text,
+            const std::size_t start, Scan* scan)
         {
-            std::size_t runStart = scan.index;
-            std::size_t at = scan.index + 1;
-            while (at < scan.line.size())
+            std::size_t runStart = start;
+            std::size_t at = start + 1;
+            while (at < text.size())
             {
-                if (scan.line[at] != L'\'')
-                {
-                    ++at;
+                if (text[at++] != L'\'')
                     continue;
-                }
-                if (at + 1 < scan.line.size() && scan.line[at + 1] == L'\'')
+                if (at == text.size() || text[at] != L'\'')
+                    break;
+                if (scan)
                 {
-                    scan.emit(runStart, at, TokenKind::String);
-                    scan.emit(at, at + 2, TokenKind::Escape);
-                    at += 2;
-                    runStart = at;
-                    continue;
+                    scan->emit(runStart, at - 1, TokenKind::String);
+                    scan->emit(at - 1, at + 1, TokenKind::Escape);
                 }
                 ++at;
-                break;
+                runStart = at;
             }
-            scan.emit(runStart, at, TokenKind::String);
-            scan.index = at;
+            if (scan)
+                scan->emit(runStart, at, TokenKind::String);
+            return at;
         }
 
         // A character by its code - #13, #$0D - which a string may abut on either side.
@@ -220,12 +217,6 @@ namespace ClaFi::Syntax
         });
         static_assert(std::ranges::is_sorted(k_pascalBlockOpeners));
 
-        // The modifiers a parameter group opens with. Sorted, and lower case.
-        constexpr auto k_pascalParameterModifiers = std::to_array<std::wstring_view>({
-            L"const", L"constref", L"out", L"var"
-        });
-        static_assert(std::ranges::is_sorted(k_pascalParameterModifiers));
-
         // One word of a text as the reader walks it - a name, a keyword, a number or a mark,
         // with the comments, strings and directives left out.
         struct PascalWord
@@ -242,19 +233,7 @@ namespace ClaFi::Syntax
         // Whether the word spells the lower-case one, in any case.
         [[nodiscard]] bool spells(const PascalWord& word, const std::wstring_view lower)
         {
-            const auto foldCase = [](const wchar_t value){
-                return static_cast<wchar_t>(std::towlower(value));
-            };
-            return std::ranges::equal(word.text, lower, std::ranges::equal_to{}, foldCase);
-        }
-
-        // Whether two names are one, in any case.
-        [[nodiscard]] bool sameName(const std::wstring_view left, const std::wstring_view right)
-        {
-            const auto foldCase = [](const wchar_t value){
-                return static_cast<wchar_t>(std::towlower(value));
-            };
-            return std::ranges::equal(left, right, std::ranges::equal_to{}, foldCase, foldCase);
+            return equalFolded(word.text, lower);
         }
 
         [[nodiscard]] bool isMark(const PascalWord& word)
@@ -1001,7 +980,7 @@ namespace ClaFi::Syntax
                 const CompletionEntry& entry = m_out[i].entry;
                 const bool routine = entry.kind == CompletionKind::Function
                     || entry.kind == CompletionKind::Procedure;
-                if (routine && m_out[i].depth == depth && sameName(entry.name, name))
+                if (routine && m_out[i].depth == depth && equalFolded(entry.name, name))
                     return std::nullopt;
             }
             declare(name, kind, {}, {}, depth);
@@ -1025,21 +1004,7 @@ namespace ClaFi::Syntax
         {
             const std::size_t start = m_words[from].start;
             const std::size_t end = atEnd() ? m_text.size() : std::max(start, current().start);
-            std::wstring result;
-            bool blank = false;
-            for (const wchar_t value : m_text.substr(start, end - start))
-            {
-                if (isBlank(value) || value == L'\n' || value == L'\r')
-                {
-                    blank = true;
-                    continue;
-                }
-                if (blank && !result.empty())
-                    result.push_back(L' ');
-                blank = false;
-                result.push_back(value);
-            }
-            return result;
+            return foldWhitespace(m_text.substr(start, end - start));
         }
 
 
@@ -1055,23 +1020,7 @@ namespace ClaFi::Syntax
             std::wstring_view closer;
             if (rest.starts_with(L'\''))
             {
-                std::size_t end = at + 1;
-                while (end < text.size())
-                {
-                    if (text[end] != L'\'')
-                    {
-                        ++end;
-                        continue;
-                    }
-                    if (end + 1 < text.size() && text[end + 1] == L'\'')
-                    {
-                        end += 2;
-                        continue;
-                    }
-                    ++end;
-                    break;
-                }
-                at = end;
+                at = pascalStringEnd(text, at);
                 return true;
             }
             if (rest.starts_with(L"{"))
@@ -1915,7 +1864,7 @@ namespace ClaFi::Syntax
         const wchar_t next = scan.peek();
         if (current == L'\'')
         {
-            takePascalString(scan);
+            scan.index = scanPascalString(scan.line, scan.index, &scan);
             return true;
         }
         if (current == L'#' && (isDigit(next) || next == L'$'))
@@ -1967,7 +1916,7 @@ namespace ClaFi::Syntax
     Claim pascalDetector(const std::wstring_view text)
     {
         const PascalSigns signs = readPascalSigns(text);
-        const bool closesProgram = signs.block && endsWithNoCase(trimmed(text), L"end.");
+        const bool closesProgram = signs.block && endsWithFolded(trimmed(text), L"end.");
         if (signs.header || signs.directive || closesProgram)
             return Claim::Certain;
 
@@ -2072,5 +2021,10 @@ namespace ClaFi::Syntax
     {
         PascalIndent reading{ lines, 0 };
         return reading.blocks();
+    }
+
+    std::size_t pascalStringEnd(const std::wstring_view text, const std::size_t at)
+    {
+        return at < text.size() ? scanPascalString(text, at, nullptr) : text.size();
     }
 }

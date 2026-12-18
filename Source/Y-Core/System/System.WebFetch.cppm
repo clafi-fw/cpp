@@ -40,8 +40,8 @@ namespace ClaFi
         class Impl;
         using ImplPtr = std::unique_ptr<Impl>;
     private:
-        // Called by the platform's thread as it ends, with what arrived. Safe from any thread.
-        void reportDone(int status, std::string&& body, std::wstring failure);
+        using Fetch = std::function<int(std::string& body, std::wstring& failure)>;
+        [[nodiscard]] std::thread startWorker(const std::atomic<bool>& cancelled, Fetch);
         // Raised by m_doneTimer on the UI thread: takes what the thread left and tells listeners.
         void deliver();
     private:

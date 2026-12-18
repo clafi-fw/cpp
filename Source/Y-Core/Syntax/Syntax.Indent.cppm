@@ -67,8 +67,6 @@ namespace ClaFi::Syntax
     export [[nodiscard]] std::size_t indentColumns(std::wstring_view line);
     // The blanks that reach that column from the line's start, written the unit's way.
     export [[nodiscard]] std::wstring indentText(std::size_t columns, IndentUnit);
-    // The first stop `width` columns apart past the column.
-    export [[nodiscard]] std::size_t nextStop(std::size_t column, std::size_t width);
     // The last stop `width` columns apart before the column, and zero from the first stop in.
     export [[nodiscard]] std::size_t previousStop(std::size_t column, std::size_t width);
     // What Tab puts in at a column: the blanks that reach the next stop, the unit's way.

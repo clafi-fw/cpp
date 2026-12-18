@@ -8,6 +8,22 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    export namespace TextHash
+    {
+        constexpr std::size_t k_offset = 14695981039346656037ull;
+
+        constexpr void combine(std::size_t& hash, const std::size_t value)
+        {
+            hash ^= value;
+            hash *= 1099511628211ull;
+        }
+
+        constexpr void combineFloat(std::size_t& hash, const float value)
+        {
+            combine(hash, std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
     export struct CaretHit
     {
         std::size_t pos{ 0 };
@@ -57,8 +73,6 @@ namespace ClaFi
         constexpr const wchar_t* SansSerif = L"sans-serif";
         constexpr const wchar_t* Monospace = L"monospace";
     }
-
-    export using ColorDef = std::variant<Ink, Color>;
 
     // Which way off the baseline a script level takes its words.
     export enum class TextScript

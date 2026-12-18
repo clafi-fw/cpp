@@ -612,6 +612,13 @@ namespace ClaFi
         Off
     };
 
+    // Whether a programmatic selection requests scrolling on the next alignment.
+    export enum class ScrollIntoView
+    {
+        Yes,
+        No
+    };
+
     // Whether a walk over a control's subtree counts the control itself.
     export enum class CheckSelf
     {
@@ -863,7 +870,7 @@ namespace ClaFi
         // setFocus where this control can take the focus; answers whether it did.
         bool trySetFocus();
         // Makes this control the current item of the container above it. The focus stays put.
-        void makeCurrentItem();
+        void makeCurrentItem(ScrollIntoView = ScrollIntoView::Yes);
         // How the focus scope this control stands in holds it as an item. See Control-Foundation
         [[nodiscard]] ItemHold hold() const;
         //
@@ -1248,7 +1255,7 @@ namespace ClaFi
         // Where showing this control enters it, null where it keeps no item.
         [[nodiscard]] virtual Control* currentItem() const { return nullptr; }
         // makeCurrentItem's question: a container keeping a current item takes it and answers yes.
-        [[nodiscard]] virtual bool takeCurrentItem(Control& /*item*/) { return false; }
+        [[nodiscard]] virtual bool takeCurrentItem(Control&, ScrollIntoView) { return false; }
         // hold's question: a container keeping a set of held items answers for the items it holds.
         [[nodiscard]] virtual ItemHold itemHold(const Control& /*item*/) const
         {

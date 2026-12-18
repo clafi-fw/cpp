@@ -61,12 +61,9 @@ namespace ClaFi::Controls
     // and raises the search through the one route typing takes.
     void SearchBox::startSearch(const std::wstring_view text)
     {
+        if (!text.empty())
+            setSearchText(text);
         m_field.selectAll();
-        if (!text.empty() && text != searchText())
-        {
-            m_field.replaceSelectedText(text);
-            m_field.selectAll();
-        }
         m_field.setFocus();
     }
 
@@ -74,7 +71,7 @@ namespace ClaFi::Controls
     // holds already raises nothing.
     void SearchBox::setSearchText(const std::wstring_view text)
     {
-        if (text == searchText())
+        if (text == searchText() || !SingleLinePrompt::accepts(text))
             return;
         m_field.selectAll();
         if (text.empty())

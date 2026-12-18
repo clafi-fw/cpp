@@ -357,7 +357,8 @@ namespace Themes_App
                 const Grids::Column* column = at.cell->column
                     ? m_grid.findColumnByTag(*at.cell->column)
                     : nullptr;
-                m_grid.selectCell(*row, column);
+                m_grid.selectCell(*row, column,
+                    takeFocus == TakeFocus::Yes ? ScrollIntoView::Yes : ScrollIntoView::No);
                 if (takeFocus == TakeFocus::Yes)
                     row->setFocus();
             }
@@ -641,7 +642,7 @@ namespace Themes_App
             const ControlStyle& base = *chain[level];
             std::size_t kept = 0ull;
             for (const ColorRule& rule : base.rules)
-                if (!droppingOf(chain, level, rule).dropped)
+                if (!ThemeStyles::dropLevel(chain, level, rule))
                     ++kept;
             Text header{ ColoredText{ InkGrade::Muted, L"from " } };
             writeElementLink(header, base.name);
@@ -672,13 +673,13 @@ namespace Themes_App
         const std::size_t level, const std::size_t rule)
     {
         const ColorRule& inherited = chain[level]->rules[rule];
-        const Dropping dropping = droppingOf(chain, level, inherited);
+        const auto dropping = ThemeStyles::dropLevel(chain, level, inherited);
         DropState state = DropState::Kept;
         std::wstring_view droppedBy{};
-        if (dropping.dropped)
+        if (dropping)
         {
-            state = dropping.level == 0ull ? DropState::DroppedHere : DropState::DroppedBetween;
-            droppedBy = nameOf(chain[dropping.level]->name);
+            state = *dropping == 0ull ? DropState::DroppedHere : DropState::DroppedBetween;
+            droppedBy = nameOf(chain[*dropping]->name);
         }
         InheritedRuleRow& row = body.add<InheritedRuleRow>(Tag{ rule });
         row.bind(inherited, *m_binding.colors, state, droppedBy);
@@ -693,20 +694,8 @@ namespace Themes_App
             .level = level,
             .rule = rule,
             .row = &row,
-            .dropped = dropping.dropped
+            .dropped = dropping.has_value()
         });
-    }
-
-    ElementPage::Dropping ElementPage::droppingOf(const StyleChain& chain,
-        const std::size_t level, const ColorRule& rule) const
-    {
-        for (std::size_t below = 0ull; below != level; ++below)
-        {
-            for (const RuleSelector& selector : chain[below]->dropped)
-                if (selector.matches(rule))
-                    return { .dropped = true, .level = below };
-        }
-        return {};
     }
 
     // What is dropped is the rule's selector, so every rule of the chain above answering to it

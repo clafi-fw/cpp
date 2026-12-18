@@ -59,11 +59,6 @@ namespace SeeDocs_App::Ui
             return server && !folder.has_relative_path();
         }
 
-        [[nodiscard]] wchar_t folded(const wchar_t value)
-        {
-            return static_cast<wchar_t>(std::towlower(value));
-        }
-
         // The folders in that folder whose names start with the leaf, case aside, by name. A name
         // starting with a dot is listed only for a leaf that does.
         [[nodiscard]] FolderNames subfolders(const std::filesystem::path& folder,
@@ -88,10 +83,7 @@ namespace SeeDocs_App::Ui
                 if (startsWithFolded(name, leaf))
                     names.push_back(std::move(name));
             }
-            std::ranges::sort(names, [](const std::wstring& left, const std::wstring& right) {
-                return std::ranges::lexicographical_compare(left, right, std::ranges::less{},
-                    folded, folded);
-            });
+            std::ranges::sort(names, lessFolded);
             if (names.size() > k_listedFolders)
                 names.resize(k_listedFolders);
             return names;

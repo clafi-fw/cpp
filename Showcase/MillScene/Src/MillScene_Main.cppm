@@ -852,7 +852,7 @@ void MillSceneForm::pickScene(const std::size_t index)
     {
         if (picker)
         {
-            picker->syncCurrentItem(true);
+            picker->syncCurrentItem(ScrollIntoView::Yes);
         }
     }
     if (previous != index && m_sceneOptionsLine)
@@ -1061,7 +1061,7 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView
             });
         }
     }
-    lanes.syncCurrentItem(true);
+    lanes.syncCurrentItem(ScrollIntoView::Yes);
 }
 
 void MillSceneForm::restoreScene()

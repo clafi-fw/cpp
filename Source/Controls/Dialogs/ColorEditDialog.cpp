@@ -38,6 +38,7 @@ import ClaFi.Core.TextEngine.Types;
 
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Controls.DialogTitle;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
@@ -183,12 +184,12 @@ namespace ClaFi::Controls
         if (m_dialog)
         {
             createTopBar<DialogCaption>(Elements::SectionHeader, Radius{ 0.0f },
-                Padding{ k_barPaddingX, k_barPaddingY }, Text{ title });
+                k_dialogBarPadding, Text{ title });
         }
         else if (!title.empty())
         {
             createTopBar<Label>(Elements::SectionHeader, Radius{ 0.0f },
-                Padding{ k_barPaddingX, k_barPaddingY }, Text{ title });
+                k_dialogBarPadding, Text{ title });
         }
         m_originalSample.setVisible(false);
         m_linker.onChange([this](SliderChangeEvent&) {
@@ -217,11 +218,8 @@ namespace ClaFi::Controls
     void ColorEditor::addCopyBar()
     {
         StackPanel& answers = m_scrollBox
-            ? m_scrollBox->createCorner<StackPanel>(
-                Orientation::Horizontal, ItemSizing::Equal, Padding{ 0.0f }, Spacing{ k_answerSpacing })
-            : createBottomBar<Panel>(
-                Elements::ToolBar, Radius{ 0.0f }, Padding{ k_barPaddingX, k_barPaddingY }
-            ).createBody<StackPanel>(Orientation::Horizontal, ItemSizing::Equal, Spacing{ k_answerSpacing });
+            ? m_scrollBox->createCorner<DialogAnswers>()
+            : createBottomBar<DialogAnswerBar>().buttons();
         Button& copyButton = answers.add<Button>(
             L"Copy",
             VerticalTextAnchor::Center,

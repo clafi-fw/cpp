@@ -79,9 +79,9 @@ namespace ClaFi::Controls
     public:
         std::wstring_view diagnosticText() const override { return L"SearchBox"; }
         [[nodiscard]] const std::wstring& searchText() const { return m_field.text().plainText(); }
-        // Focuses the box with its text selected, a text given replacing it.
+        // Selects and focuses the query, replacing it only for a nonempty single-line seed.
         void startSearch(std::wstring_view text = {});
-        // Puts the text in the box as typing would, the focus staying where it is.
+        // Edits the query without moving focus. Ignores text containing CR, LF or NUL.
         void setSearchText(std::wstring_view);
         // Counts by place - "15 on page" - in a box searching wider than it counts.
         void setCountPlace(std::wstring_view value) { m_countPlace = value; }

@@ -81,8 +81,15 @@ namespace ClaFi::Controls
         // Where showing this container enters it. See Item-Containers#containerbase-currentitem
         [[nodiscard]] Control* currentItem() const override { return m_currentItem; }
         // Names the item showing this container enters - any control inside it, or none.
-        virtual void setCurrentItem(Control* item) { m_currentItem = item; }
-        void setCurrentItem(Control& item) { setCurrentItem(&item); }
+        void setCurrentItem(Control* item, ScrollIntoView scroll = ScrollIntoView::Yes)
+        {
+            doSetCurrentItem(item, scroll);
+        }
+        void setCurrentItem(Control& item, ScrollIntoView scroll = ScrollIntoView::Yes)
+        {
+            doSetCurrentItem(&item, scroll);
+        }
+        virtual void doSetCurrentItem(Control* item, ScrollIntoView) { m_currentItem = item; }
         std::span<const OverlayEntry> overlayControls() const override { return { m_overlayControls }; }
         void tryRemoveOverlayControl(const Control&);
         template<IsControl ControlClass>
@@ -98,7 +105,7 @@ namespace ClaFi::Controls
         void nestedControlDeleted(Control*) override;
         void adjustText(AdjustTextEvent&) const override;
         // A window's root takes an item no container below it kept. See Item-Containers
-        bool takeCurrentItem(Control&) override;
+        bool takeCurrentItem(Control&, ScrollIntoView) override;
         void setSearchResult(SearchResult* value) override { m_searchResult = value; }
         [[nodiscard]] SearchResult* searchResult() const override { return m_searchResult; }
     protected:
@@ -250,7 +257,7 @@ namespace ClaFi::Controls
 
     // Stated rather than handed to the virtual setter: the root keeps it as the item a show enters
     // at, whether or not this is a focus scope that could make it current.
-    bool ContainerBase::takeCurrentItem(Control& item)
+    bool ContainerBase::takeCurrentItem(Control& item, ScrollIntoView)
     {
         if (parent())
             return false;

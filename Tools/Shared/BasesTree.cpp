@@ -111,14 +111,8 @@ namespace ClaFiApps
                     emitEvent(linkEvent);
                 } }
             );
-            if (!type.current)
-                continue;
-            line.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
-            line.onGetState([](GetStateEvent& event) {
-                event.state.selected = true;
-            });
-            line.makeCurrentItem();
-            line.scrollIntoViewOnAlign();
+            if (type.current)
+                menu.markCurrent(line);
         }
         menu.executeUnder(*secondaryPart(), FormPlacement::BottomRight);
     }

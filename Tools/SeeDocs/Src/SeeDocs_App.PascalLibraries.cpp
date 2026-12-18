@@ -1,5 +1,6 @@
 module SeeDocs_App.PascalLibraries;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace SeeDocs_App
@@ -194,30 +195,17 @@ namespace SeeDocs_App
             L"TVertScrollBox", L"TViewport3D", L"TWebBrowser", L"TWinControl",
             L"TWindowsWebBrowserOLEFrameworkDelegate", L"TWinNativeStyledControl"
         });
-
-        // Whether two names are one, the way the language reads them: in any case.
-        [[nodiscard]] bool sameName(const std::wstring_view left, const std::wstring_view right)
-        {
-            if (left.size() != right.size())
-                return false;
-            for (std::size_t i = 0; i != left.size(); ++i)
-            {
-                if (std::towlower(left[i]) != std::towlower(right[i]))
-                    return false;
-            }
-            return true;
-        }
     }
 
     bool isFireMonkeyUnit(const std::wstring_view unit)
     {
         return unit.size() > k_fireMonkeyPrefix.size()
-            && sameName(unit.substr(0, k_fireMonkeyPrefix.size()), k_fireMonkeyPrefix);
+            && ClaFi::startsWithFolded(unit, k_fireMonkeyPrefix);
     }
 
     bool isControlRoot(const std::wstring_view name)
     {
-        return sameName(name, k_controlRoot);
+        return ClaFi::equalFolded(name, k_controlRoot);
     }
 
     bool isLibraryControl(const std::wstring_view name, const ClassLibrary library)
@@ -226,7 +214,7 @@ namespace SeeDocs_App
             ? ClassNames{ k_fireMonkeyControls }
             : ClassNames{ k_vclControls };
         return std::ranges::any_of(controls, [name](const std::wstring_view listed){
-            return sameName(listed, name);
+            return ClaFi::equalFolded(listed, name);
         });
     }
 }

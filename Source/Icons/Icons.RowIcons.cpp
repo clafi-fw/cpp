@@ -87,13 +87,7 @@ namespace ClaFi::Icons::RowIcons
 
     void addCircle(PixelPath& path, const FloatPoint center, const float radius)
     {
-        const FloatPoint radii = { radius, radius };
-        const FloatPoint top = { center.x, center.y - radius };
-        const FloatPoint bottom = { center.x, center.y + radius };
-        path.moveTo(top);
-        path.arcTo(radii, 0.0f, ArcSize::Small, ArcSweep::Clockwise, bottom);
-        path.arcTo(radii, 0.0f, ArcSize::Small, ArcSweep::Clockwise, top);
-        path.close();
+        path.addEllipse(center, radius, radius);
     }
 
     void addRect(PixelPath& path, const FloatRect& rect)

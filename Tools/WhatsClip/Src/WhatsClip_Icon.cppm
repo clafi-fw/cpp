@@ -161,11 +161,8 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         constexpr float k_highlightWidth{ 0.030f };
         constexpr float k_highlightFromDegrees{ 194.4f };
         constexpr float k_highlightToDegrees{ 255.6f };
-        constexpr int k_highlightSteps{ 10 };
 
-        // Every shape is built through this. Left alone it hands the commands to the path as they
-        // come; through the lens it flattens each curve and moves every point by the law above,
-        // which is what bends the paper inside the glass.
+        // The lens bends each point of the paper underneath.
         class PathSink
         {
         public:
@@ -182,8 +179,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             FloatPoint m_subpathStart{};
         };
 
-        [[nodiscard]] FloatPoint mix(FloatPoint, FloatPoint, float amount);
-        [[nodiscard]] FloatPoint towards(FloatPoint from, FloatPoint to, float distance);
         [[nodiscard]] FloatPoint lensPoint(FloatPoint);
         [[nodiscard]] std::array<FloatPoint, 4> cornersOf(const Leaf&);
         [[nodiscard]] std::array<FloatPoint, 4> quadOf(const std::array<FloatPoint, 4>& leaf, const Band&);
@@ -191,9 +186,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         [[nodiscard]] Extent designExtent();
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
-        void addRoundedQuad(PathSink&, const std::array<FloatPoint, 4>&, const std::array<float, 4>& radii);
-        void addCircle(PathSink&, FloatPoint center, float radius);
-        void addArc(PathSink&, FloatPoint center, float radius, float fromDegrees, float toDegrees, int steps);
 
         void fillBand(Canvas&, const Matrix3x2&, bool throughLens, const std::array<FloatPoint, 4>& leaf, const Band&);
         void drawLeafShape(Canvas&, const Matrix3x2&, bool throughLens, const Leaf&, const PathDrawLayer&);
@@ -216,8 +208,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         // leaves drawn as paper, cut to the disc. The clip is the only thing that keeps the
         // second drawing inside the first.
         PixelPath lens;
-        PathSink lensSink{ lens, false };
-        addCircle(lensSink, k_glassCenter, k_lensRadius);
+        lens.drawCircle(k_glassCenter, k_lensRadius);
         canvas.pushClip(lens, &transform);
         drawLeaves(canvas, transform, Rendering::Paper);
         canvas.popClip();
@@ -256,7 +247,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             }
 
             for (int step = 1; step <= k_lensSteps; ++step)
-                emit(mix(m_current, point, static_cast<float>(step) / k_lensSteps));
+                emit(FloatPoint::between(m_current, point, static_cast<float>(step) / k_lensSteps));
 
             m_current = point;
         }
@@ -274,7 +265,9 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             for (int step = 1; step <= k_lensSteps; ++step)
             {
                 const float amount = static_cast<float>(step) / k_lensSteps;
-                emit(mix(mix(start, control, amount), mix(control, end, amount), amount));
+                const FloatPoint from = FloatPoint::between(start, control, amount);
+                const FloatPoint to = FloatPoint::between(control, end, amount);
+                emit(FloatPoint::between(from, to, amount));
             }
 
             m_current = end;
@@ -289,22 +282,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         void PathSink::emit(const FloatPoint point)
         {
             m_path.lineTo(lensPoint(point));
-        }
-
-        FloatPoint mix(const FloatPoint from, const FloatPoint to, const float amount)
-        {
-            return { from.x + (to.x - from.x) * amount, from.y + (to.y - from.y) * amount };
-        }
-
-        FloatPoint towards(const FloatPoint from, const FloatPoint to, const float distance)
-        {
-            const float dx = to.x - from.x;
-            const float dy = to.y - from.y;
-            const float length = distanceBetweenPoints(to, from);
-            if (length < k_epsilon)
-                return from;
-
-            return { from.x + dx / length * distance, from.y + dy / length * distance };
         }
 
         FloatPoint lensPoint(const FloatPoint point)
@@ -338,19 +315,19 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
         std::array<FloatPoint, 4> quadOf(const std::array<FloatPoint, 4>& leaf, const Band& band)
         {
-            const FloatPoint topLeft = mix(leaf[0], leaf[3], band.from);
-            const FloatPoint topRight = mix(leaf[1], leaf[2], band.from);
-            const FloatPoint bottomRight = mix(leaf[1], leaf[2], band.to);
-            const FloatPoint bottomLeft = mix(leaf[0], leaf[3], band.to);
+            const FloatPoint topLeft = FloatPoint::between(leaf[0], leaf[3], band.from);
+            const FloatPoint topRight = FloatPoint::between(leaf[1], leaf[2], band.from);
+            const FloatPoint bottomRight = FloatPoint::between(leaf[1], leaf[2], band.to);
+            const FloatPoint bottomLeft = FloatPoint::between(leaf[0], leaf[3], band.to);
 
             if (band.inset < k_epsilon)
                 return { topLeft, topRight, bottomRight, bottomLeft };
 
             return {
-                mix(topLeft, topRight, band.inset),
-                mix(topRight, topLeft, band.inset),
-                mix(bottomRight, bottomLeft, band.inset),
-                mix(bottomLeft, bottomRight, band.inset)
+                FloatPoint::between(topLeft, topRight, band.inset),
+                FloatPoint::between(topRight, topLeft, band.inset),
+                FloatPoint::between(bottomRight, bottomLeft, band.inset),
+                FloatPoint::between(bottomLeft, bottomRight, band.inset)
             };
         }
 
@@ -416,37 +393,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             };
         }
 
-        void addRoundedQuad(PathSink& sink, const std::array<FloatPoint, 4>& points, const std::array<float, 4>& radii)
-        {
-            bool started = false;
-            for (std::size_t index = 0; index < points.size(); ++index)
-            {
-                const FloatPoint previous = points[(index + 3) % points.size()];
-                const FloatPoint current = points[index];
-                const FloatPoint next = points[(index + 1) % points.size()];
-
-                const float toPrevious = distanceBetweenPoints(current, previous);
-                const float toNext = distanceBetweenPoints(next, current);
-                const float radius = std::min({ radii[index], toPrevious * 0.5f, toNext * 0.5f });
-
-                const FloatPoint entry = towards(current, previous, radius);
-                const FloatPoint exit = towards(current, next, radius);
-
-                if (started)
-                    sink.lineTo(entry);
-                else
-                {
-                    sink.moveTo(entry);
-                    started = true;
-                }
-
-                if (radius > k_epsilon)
-                    sink.quadTo(current, exit);
-            }
-
-            sink.close();
-        }
-
         std::array<FloatPoint, 4> tailQuad()
         {
             const float dx = k_tailEnd.x - k_glassCenter.x;
@@ -469,48 +415,13 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             };
         }
 
-        // Four quads, as the handle rings in Icons/CutIcon are built.
-        void addCircle(PathSink& sink, const FloatPoint center, const float radius)
-        {
-            const float control = radius * 0.4142f;
-            const float diagonal = radius * 0.7071f;
-
-            sink.moveTo({ center.x, center.y - radius });
-            sink.quadTo({ center.x + control, center.y - radius }, { center.x + diagonal, center.y - diagonal });
-            sink.quadTo({ center.x + radius, center.y - control }, { center.x + radius, center.y });
-            sink.quadTo({ center.x + radius, center.y + control }, { center.x + diagonal, center.y + diagonal });
-            sink.quadTo({ center.x + control, center.y + radius }, { center.x, center.y + radius });
-            sink.quadTo({ center.x - control, center.y + radius }, { center.x - diagonal, center.y + diagonal });
-            sink.quadTo({ center.x - radius, center.y + control }, { center.x - radius, center.y });
-            sink.quadTo({ center.x - radius, center.y - control }, { center.x - diagonal, center.y - diagonal });
-            sink.quadTo({ center.x - control, center.y - radius }, { center.x, center.y - radius });
-            sink.close();
-        }
-
-        void addArc(PathSink& sink, const FloatPoint center, const float radius,
-            const float fromDegrees, const float toDegrees, const int steps)
-        {
-            constexpr float k_radiansPerDegree = std::numbers::pi_v<float> / 180.0f;
-
-            for (int step = 0; step <= steps; ++step)
-            {
-                const float degrees = fromDegrees + (toDegrees - fromDegrees) * (static_cast<float>(step) / steps);
-                const float radians = degrees * k_radiansPerDegree;
-                const FloatPoint point{ center.x + std::cos(radians) * radius, center.y + std::sin(radians) * radius };
-                if (step == 0)
-                    sink.moveTo(point);
-                else
-                    sink.lineTo(point);
-            }
-        }
-
         void fillBand(Canvas& canvas, const Matrix3x2& transform, const bool throughLens,
             const std::array<FloatPoint, 4>& leaf, const Band& band)
         {
             PixelPath path;
             PathSink sink{ path, throughLens };
             const std::array<float, 4> radii{ band.topRadius, band.topRadius, band.bottomRadius, band.bottomRadius };
-            addRoundedQuad(sink, quadOf(leaf, band), radii);
+            traceRoundedPolygon(sink, quadOf(leaf, band), radii);
             canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
         }
 
@@ -519,7 +430,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         {
             PixelPath path;
             PathSink sink{ path, throughLens };
-            addRoundedQuad(sink, cornersOf(leaf), { leaf.radius, leaf.radius, leaf.radius, leaf.radius });
+            traceRoundedPolygon(sink, cornersOf(leaf), { &leaf.radius, 1 });
             canvas.drawPath(path, { layer }, &transform);
         }
 
@@ -561,23 +472,21 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         void drawGlass(Canvas& canvas, const Matrix3x2& transform)
         {
             PixelPath path;
-            PathSink sink{ path, false };
-
-            addCircle(sink, k_glassCenter, k_lensRadius - k_rimInset);
+            path.drawCircle(k_glassCenter, k_lensRadius - k_rimInset);
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_rimShade, k_rimWidth) }, &transform);
 
             path.clear();
-            addArc(sink, k_glassCenter, k_highlightRadius,
-                k_highlightFromDegrees, k_highlightToDegrees, k_highlightSteps);
+            constexpr float k_radians = std::numbers::pi_v<float> / 180.0f;
+            path.addCircularArc(k_glassCenter, k_highlightRadius,
+                k_highlightFromDegrees * k_radians, k_highlightToDegrees * k_radians);
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_highlight, k_highlightWidth) }, &transform);
 
             PixelPath ring;
-            PathSink ringSink{ ring, false };
-            addCircle(ringSink, k_glassCenter, k_glassRadius);
+            ring.drawCircle(k_glassCenter, k_glassRadius);
 
             PixelPath tail;
-            PathSink tailSink{ tail, false };
-            addRoundedQuad(tailSink, tailQuad(), { 0.0f, k_tailCorner, k_tailCorner, 0.0f });
+            tail.addRoundedPolygon(tailQuad(),
+                std::array{ 0.0f, k_tailCorner, k_tailCorner, 0.0f });
 
             // **Both edges before either fill.** Where the ring and the tail meet, the fill covers
             // the edge under it and only the fringe outside the two shapes is left showing.

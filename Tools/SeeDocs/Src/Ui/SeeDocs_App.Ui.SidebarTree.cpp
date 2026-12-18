@@ -177,7 +177,7 @@ namespace SeeDocs_App::Ui
             });
         if (found == m_projects.end())
             return;
-        if (holdsCurrentRow(**found))
+        if ((*found)->node->containsRow(currentItem()))
             setCurrentItem(nullptr);
         if ((*found)->above)
             (*found)->above->deleteSelf();
@@ -766,17 +766,10 @@ namespace SeeDocs_App::Ui
     void SidebarTree::showRow(Control& row, TreeNode* node)
     {
         row.reveal(*this);
-        setCurrentItem(row);
-        if (node && node->header().expanded())
+        const bool showNode = node && node->header().expanded();
+        setCurrentItem(row, showNode ? ScrollIntoView::No : ScrollIntoView::Yes);
+        if (showNode)
             node->scrollIntoViewOnAlign();
-    }
-
-    bool SidebarTree::holdsCurrentRow(const ProjectRows& rows) const
-    {
-        const Control* current = currentItem();
-        if (!current)
-            return false;
-        return current == &rows.node->header() || rows.node->rows().containsNested(current);
     }
 
     // The row an item is picked by: a page's is its row, a node's is its header; a divider has

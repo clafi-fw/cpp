@@ -83,13 +83,9 @@ namespace ClaFi::Controls
         void copy(InputStamp);
         void writeValues();
     private:
-        // What a bar keeps clear around its own content, and the gaps inside the middle.
-        static constexpr float k_barPaddingX = 12.0f;
-        static constexpr float k_barPaddingY = 8.0f;
         static constexpr float k_contentPadding = 12.0f;
         static constexpr float k_rowSpacing = 6.0f;
         static constexpr float k_cellSpacing = 8.0f;
-        static constexpr float k_answerSpacing = 8.0f;
         static constexpr float k_previewWidth = 300.0f;
         static constexpr float k_previewHeight = 96.0f;
         static constexpr float k_ringInset = 12.0f;

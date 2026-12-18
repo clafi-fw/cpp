@@ -23,23 +23,17 @@ import ClaFi.Core.TextEngine.Types;
 
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.Controls.DialogTitle;
 import ClaFi.Core.System.Utils;
 import ClaFi.Core.System.Props;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // What a bar keeps clear around its own content. The two bars carry the same numbers as each
-    // other so that the title and the answers sit the same distance in from the frame.
-    constexpr float k_barPaddingX = 12.0f;
-    constexpr float k_barPaddingY = 8.0f;
-
     // The middle is the one part with two things side by side, so it states a gap as well as a
     // padding: the icon stands off the text by the same distance the text stands off the frame.
     constexpr float k_contentPadding = 12.0f;
     constexpr float k_contentSpacing = 12.0f;
-
-    constexpr float k_answerSpacing = 8.0f;
 
     // Larger than the sixteen point icon a button carries. This one is not a mark on a command,
     // it is what the dialog is about, and it is read before the text beside it.
@@ -114,7 +108,7 @@ namespace ClaFi::Controls
         m_title{ createTopBar<DialogCaption>(
             Elements::SectionHeader,
             Radius{ 0.0f },
-            Padding{ k_barPaddingX, k_barPaddingY },
+            k_dialogBarPadding,
             Text{ title }
         ) },
         m_content{ createBody<Panel>(
@@ -141,20 +135,7 @@ namespace ClaFi::Controls
                 text
             }
         ) },
-        m_answerBar{ createBottomBar<Panel>(
-            Elements::ToolBar,
-            Radius{ 0.0f },
-            Padding{ k_barPaddingX, k_barPaddingY }
-        ) },
-        m_answers{ m_answerBar.createBody<StackPanel>(
-            Orientation::Horizontal,
-            Spacing{ k_answerSpacing },
-            // The answers divide the strip between them, so the row reads as one band of answers
-            // rather than as buttons of three widths gathered at one end. Every share is as wide
-            // as the widest answer at least, and the strip grows with the question above it, so
-            // nothing is squeezed by a word.
-            ItemSizing::Equal
-        ) }
+        m_answers{ createBottomBar<DialogAnswerBar>().buttons() }
     {
         // The window is whatever the question and its answers came out as. A dialog is never laid
         // out into a size it was given: it has no size until it has been filled.

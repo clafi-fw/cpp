@@ -488,8 +488,13 @@ the path first: <code>drawCircle(center, radius)</code>,
 <code>drawEllipse(center, radiusX, radiusY)</code>, and
 <code>drawRoundedRect(width, height, radius)</code>, which is centered on the origin, or
 <code>drawRoundedRect(rect, radiusX, radiusY)</code>, which is SVG's <code>rect</code>, each radius
-cut to half its own side. <code>addRoundedPolygon</code> appends a polygon with its corners rounded
-and keeps what the path already holds.</p>
+cut to half its own side.</p>
+
+<p><code>addRoundedPolygon</code> appends to the path. Pass one radius for the whole polygon
+or a span of radii in vertex order. A zero leaves that corner square. If the span length differs
+from the vertex count, the path stays unchanged. To transform each command as it is emitted,
+pass a sink with <code>moveTo</code>, <code>lineTo</code>, <code>quadTo</code> and <code>close</code>
+to <code>traceRoundedPolygon(sink, points, radii)</code>.</p>
 
 <p><strong>A path carries the rule every fill of it follows.</strong> The rule is
 <code>FillRule::Nonzero</code>, SVG's initial rule, until <code>setFillRule</code> changes it, and
@@ -1018,6 +1023,11 @@ lines retain the parent's stride.
 To address the first pixel of a clipped row, pass its absolute coordinates to
 <code>scanLineAbs(x, y)</code>.</p>
 
+<p><code>Graphics::validBitmapSize(width, height)</code> checks the limits used by the PNG
+reader and writer and the bitmap decoders. Each dimension must be between 1 and 65,535 pixels
+and the image can contain at most 2<sup>28</sup> pixels. A negative DIB height selects top-down
+rows. The decoder checks the magnitude of the height.</p>
+
 <p><code>PixelView::drawShortStroke(start, end, radius, color)</code> draws a solid, round-capped
 segment. Both endpoints and the positive radius are in device pixels. The stroke uses the view's
 rectangular clip. On a CPU canvas, <code>drawLine</code> selects this routine for short solid lines
@@ -1162,7 +1172,9 @@ is one pixel.</p>
 <tr><td><code>cubicTo(c1, c2, end)</code>, <code>cubicBy(d1, d2, dEnd)</code></td><td>A cubic curve.</td></tr>
 <tr><td><code>arcTo(radii, rotation, size, sweep, end)</code>, <code>arcBy(radii, rotation, size, sweep, delta)</code></td><td>An elliptical arc, as SVG's <code>A</code> and <code>a</code>: the rotation in degrees, an <code>ArcSize</code> and an <code>ArcSweep</code>.</td></tr>
 <tr><td><code>close()</code></td><td>The segment back to the figure's start. A segment after it starts a new figure there.</td></tr>
-<tr><td><code>addRoundedPolygon(points, radius)</code></td><td>A closed polygon with its corners rounded, each cut back by the radius or half its shorter edge.</td></tr>
+<tr><td><code>addRoundedPolygon(points, radius)</code>, <code>addRoundedPolygon(points, radii)</code></td><td>Appends a closed polygon. Each cut is limited to half the shorter adjacent edge.</td></tr>
+<tr><td><code>addEllipse(center, rx, ry)</code></td><td>Appends a closed ellipse.</td></tr>
+<tr><td><code>addCircularArc(center, radius, start, end)</code></td><td>Appends an open arc of up to one turn. Angles are in radians and increase clockwise.</td></tr>
 <tr><td><code>drawRoundedRect(w, h, r)</code>, <code>drawRoundedRect(rect, rx, ry)</code>, <code>drawCircle(center, r)</code>, <code>drawEllipse(center, rx, ry)</code></td><td>A whole figure of lines and arcs, in a path cleared first. The first rectangle is centered on the origin; the second is SVG's <code>rect</code>, each radius cut to half its own side.</td></tr>
 <tr><td><code>transform(m)</code></td><td>Every point moved through a matrix.</td></tr>
 <tr><td><code>clear()</code></td><td>Empties the path and returns its fill rule to <code>Nonzero</code>.</td></tr>

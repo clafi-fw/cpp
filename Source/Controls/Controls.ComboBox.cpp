@@ -266,10 +266,7 @@ namespace ClaFi::Controls
                 replaceValue(m_options.list->format(values));
             });
             if (!multiple && contains(name))
-            {
-                option.makeCurrentItem();
-                option.scrollIntoViewOnAlign();
-            }
+                menu.openOn(option);
         };
         for (const TextItem& item : m_options.items)
         {

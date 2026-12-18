@@ -426,10 +426,8 @@ namespace ClaFi::PathArt
                     const float span = std::max(1.0e-4f,
                         spineLengths[sample + 1] - spineLengths[sample]);
                     const float share = (target - spineLengths[sample]) / span;
-                    const FloatPoint at{ spinePoints[sample].x
-                        + (spinePoints[sample + 1].x - spinePoints[sample].x) * share,
-                        spinePoints[sample].y
-                        + (spinePoints[sample + 1].y - spinePoints[sample].y) * share };
+                    const FloatPoint at = FloatPoint::between(spinePoints[sample],
+                        spinePoints[sample + 1], share);
                     const FloatPoint along{
                         (spinePoints[sample + 1].x - spinePoints[sample].x) / span,
                         (spinePoints[sample + 1].y - spinePoints[sample].y) / span };

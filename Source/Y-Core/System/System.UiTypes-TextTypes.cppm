@@ -160,6 +160,8 @@ namespace ClaFi{
         float grade{ gradeOf(InkGrade::Strongest) };
     };
 
+    export using ColorDef = std::variant<Ink, Color>;
+
     // A run of a text, by where it starts and how long it is - unplaced while start is k_maxSize.
     export struct TextRange
     {
@@ -204,6 +206,13 @@ namespace ClaFi{
     // How far apart the tab stops of a paragraph stand, in spaces of the font it starts in - so in
     // a monospace font a tab reaches the next multiple of this many columns.
     export constexpr float k_tabStopSpaces = 4.0f;
+
+    // The next tab column. A zero width leaves the column unchanged.
+    export [[nodiscard]] constexpr std::size_t nextTabStop(const std::size_t column,
+        const std::size_t width = static_cast<std::size_t>(k_tabStopSpaces))
+    {
+        return width == 0 ? column : (column / width + 1) * width;
+    }
 }
 
 // =========================================================================
@@ -271,5 +280,4 @@ namespace ClaFi
                 static_cast<std::ptrdiff_t>(end - start) + firstDelta + secondDelta),
         };
     }
-
 }

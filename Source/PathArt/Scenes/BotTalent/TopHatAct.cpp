@@ -44,16 +44,6 @@ namespace ClaFi::PathArt
         constexpr float k_wolfRetreatStarts{ k_hatLiftEnds + k_wolfPeekEntrySeconds
             + k_wolfPeekHoldSeconds };
         constexpr float k_wolfRetreatEnds{ k_wolfRetreatStarts + k_wolfRetreatSeconds };
-
-        // Overshoots its end a little and settles back, as the rabbit pops up.
-        [[nodiscard]] float popUp(const float share)
-        {
-            if (share <= 0.0f)
-                return 0.0f;
-            constexpr float k_overshoot{ 1.70158f };
-            const float rest = std::min(share, 1.0f) - 1.0f;
-            return 1.0f + (k_overshoot + 1.0f) * rest * rest * rest + k_overshoot * rest * rest;
-        }
     }
 
     // Seconds: the hat shown empty to 1.7, three taps at 2, 2.5 and 3, the poof at 3.4, the rabbit
@@ -122,7 +112,7 @@ namespace ClaFi::PathArt
         m_wandTip = rightHand
             + FloatPoint{ std::cos(wandAngle), std::sin(wandAngle) } * k_wandLength;
 
-        m_rabbitRise = popUp((actTime - k_rabbitEmerges) / 0.6f);
+        m_rabbitRise = easeOutBack((actTime - k_rabbitEmerges) / 0.6f);
         m_rabbitLook = 3.0f * std::sin(k_2Pi * (actTime - 4.2f) / 2.4f)
             * smoothStep(4.2f, 4.6f, actTime);
         m_rightDrapeFoot = { frame.width - stage.drapeWidth, stage.floorY };

@@ -23,10 +23,6 @@ namespace ClaFi::Graphics
             constexpr std::uint32_t AlphaBitFields = 6;
         }
 
-        // Past these a header is read as damaged rather than allocated for.
-        constexpr int k_maxSide = 65535;
-        constexpr std::size_t k_maxPixels = std::size_t{ 1 } << 28;
-
         // One channel's place in a packed pixel.
         struct ChannelMask
         {
@@ -178,13 +174,7 @@ namespace ClaFi::Graphics
                 return std::nullopt;
             }
 
-            if (header.width <= 0 || header.height == 0)
-                return std::nullopt;
-            if (header.width > k_maxSide || std::abs(header.height) > k_maxSide)
-                return std::nullopt;
-            const std::size_t pixels = static_cast<std::size_t>(header.width)
-                * static_cast<std::size_t>(std::abs(header.height));
-            if (pixels > k_maxPixels)
+            if (!validBitmapSize(header.width, std::abs(static_cast<std::int64_t>(header.height))))
                 return std::nullopt;
             if (!validBitCount(header.bitCount))
                 return std::nullopt;

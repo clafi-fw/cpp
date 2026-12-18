@@ -451,13 +451,12 @@ namespace ClaFi::Browser
         {
             current->reveal(*this);
             const bool focusInside = isFocused();
-            current->makeCurrentItem();
+            current->makeCurrentItem(ScrollIntoView::No);
             setCurrentItem(*current);
             if (focusInside)
                 current->trySetFocus();
         }
-        // Selection can queue another layout and scroll-into-view. Apply the saved offsets again
-        // after that layout, when the scroll bars have their final ranges.
+        // Selection can change the layout. Reapply the offsets at the final scroll ranges.
         for (const ViewportPosition& saved : view.viewports)
         {
             const auto found = viewports.find(saved.control);

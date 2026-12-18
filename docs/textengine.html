@@ -529,6 +529,11 @@ style the destination box lays its text out in.</p>
 Press Enter for the next match or Shift+Enter for the previous one. When a result is selected
 in the open list, Enter takes that result.</p>
 
+<p><code>startSearch(text)</code> focuses the field and selects the query. If the selection
+supplied as <code>text</code> is empty or contains CR, LF or NUL, the previous query stays
+in the field. <code>setSearchText(text)</code> leaves focus alone. It rejects input containing
+CR, LF or NUL and clears the query for empty input.</p>
+
 <p>Give a <code>SearchBox</code> <code>DropListDismissal::ByOwner</code> to keep its results open
 while the user refines a query or presses Previous or Next. Call <code>showList</code> with the
 new rows when the search finishes. To step through the rows already on screen, read
@@ -1165,8 +1170,9 @@ the output is absolute ranges: <code>ColorSpan</code>,
 every link, and a <code>BakedInlineObject</code> for every inline object. The native layout is fed
 that form.</p>
 
-<p>A color span holds <code>ColorDef</code>, which is
-<code>std::variant&lt;Ink, Color&gt;</code> - the <em>name</em> of a color rather than a color.
+<p>A color span holds <code>ColorDef</code> from <code>ClaFi.Core.System.UiTypes</code>.
+Call <code>ControlPaintContext::colorOf</code> to resolve a themed <code>Ink</code> or
+return a literal <code>Color</code> unchanged.
 Colors are deliberately absent from the input of a build: they are applied to the native layout when
 it is drawn, so a theme change redraws the same shaping rather than shaping it again. Alignment is
 absent for the same reason: where finished lines sit inside their box is set on a built layout, not
@@ -1241,6 +1247,10 @@ the same four cells, and the glyphs use the same draw primitive -
 <code>DrawGlyphRun</code> on Direct2D, the glyph cache and the compositor on the CPU backends. The
 cell and the line height are the platform's own measurement of the font, the same one from which the
 tab stops are read.</p>
+
+<p>Import <code>ClaFi.Core.System.UiTypes</code> for <code>nextTabStop(column, width)</code>.
+The default width is four columns. A tab at a stop advances a full width.
+A width of zero leaves the column unchanged.</p>
 
 <div class="info">
 <strong>A paragraph on cells draws one glyph per character.</strong> Ligatures are not applied to it.

@@ -626,6 +626,10 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::Yes);
 dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<span class="fn">makeCurrentItem</span>();   <span class="cm">// opens on No</span>
 <span class="kw">return</span> dialog.<span class="fn">execute</span>() == <span class="tp">DialogAnswer</span>::Yes;</pre>
 
+            <p>For a custom dialog, import <code>ClaFi.Controls.DialogTitle</code> and add buttons to
+            <code>createBottomBar&lt;DialogAnswerBar&gt;().buttons()</code>. The buttons share the width
+            equally. Use <code>DialogAnswers</code> directly inside a bar that supplies its own padding.</p>
+
             <p><code>setFocus()</code> called before <code>execute()</code> throws, because the window is not up
             yet.</p>
             <p><strong>Escape closes a window that does not hold the root loop</strong>, such as a dialog, when the
@@ -730,6 +734,10 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             a page key goes to the end. Outside any focus scope, the focus does not move.</p>
             <p><strong>A menu's frame is a focus scope for these keys only.</strong> Its lines hold the focus
             themselves, and its list scrolls inside the frame, so the page keys page through the list.</p>
+
+            <p>While building a menu, call <code>menu.markCurrent(line)</code> to mark the current choice
+            and start keyboard navigation there. For a control that supplies its own selection state,
+            call <code>menu.openOn(control)</code>. Both scroll the choice into view when the menu opens.</p>
 
             <h3 id="taking-key">Taking a Key</h3>
             <p><strong>A control takes a key in <code>nestedKeyDown</code></strong> by setting
@@ -836,7 +844,8 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             the first selected child becomes current. If no child is selected, the view clears
             the current item. The default is <code>FollowSelection::No</code>.</p>
             <p>Call <code>syncCurrentItem()</code> after changing the setting from code.
-            Pass <code>true</code> to scroll the selected item into view on the next layout.</p>
+            Pass <code>ScrollIntoView::Yes</code> to scroll the selected item into view on the next
+            layout.</p>
 
             <p><strong><code>CurrentItemChangeEvent</code> reports every move</strong> and carries the item that
             was current before:</p>
@@ -846,10 +855,14 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
 });</pre>
 
             <p><strong><code>makeCurrentItem()</code> makes a control current from code</strong>, in the nearest
-            focus scope above it, or in its window's root where there is none. The focus stays where it is; a
-            focus scope that holds the focus shows the new item through its delegate. <code>setCurrentItem</code>
-            on the container does the same from the container's side, and on a stack it also scrolls the item into
-            view.</p>
+            focus scope above it, or in the window's root if there is none. The focus stays where it is.
+            A stack scrolls the item into view on the next layout. When restoring a saved position,
+            call <code>item.makeCurrentItem(ScrollIntoView::No)</code> or
+            <code>stack.setCurrentItem(item, ScrollIntoView::No)</code>. Both make the same selection
+            and leave scrolling to the caller.</p>
+            <p>To check whether a tree selection belongs to a branch, call
+            <code>node.containsRow(row)</code>. It accepts the node's header and descendants
+            in its rows. A null pointer returns false.</p>
 
             <h3 id="nested-containers">A Container Inside Another</h3>
             <p><strong>A container inside a focus scope contributes its items to that scope.</strong> A grid on a

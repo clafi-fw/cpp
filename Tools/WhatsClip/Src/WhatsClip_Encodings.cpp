@@ -38,21 +38,6 @@ namespace ClaFi::Tools::WhatsClip
             return startsWith(bytes, bom) ? bom.size() : 0;
         }
 
-        [[nodiscard]] bool isSurrogate(const char32_t codePoint)
-        {
-            return codePoint >= 0xD800 && codePoint <= 0xDFFF;
-        }
-
-        [[nodiscard]] bool isHighSurrogate(const char32_t unit)
-        {
-            return unit >= 0xD800 && unit <= 0xDBFF;
-        }
-
-        [[nodiscard]] bool isLowSurrogate(const char32_t unit)
-        {
-            return unit >= 0xDC00 && unit <= 0xDFFF;
-        }
-
         void appendCharacter(DecodedText& decoded, const char32_t codePoint,
             const std::size_t byteStart)
         {
@@ -140,27 +125,17 @@ namespace ClaFi::Tools::WhatsClip
             DecodedText result{};
             result.text.reserve(bytes.size() / 2);
             result.byteStarts.reserve(bytes.size() / 2 + 1);
+            const auto unitAt = [bytes](const std::size_t offset) {
+                const int unit = byteAt(bytes, offset) | (byteAt(bytes, offset + 1) << 8);
+                return static_cast<char16_t>(unit);
+            };
             std::size_t index = bomLength(bytes, k_utf16LeBom);
             while (index + 1 < bytes.size())
             {
-                const std::size_t characterStart = index;
-                const char32_t unit = byteAt(bytes, index) | (byteAt(bytes, index + 1) << 8);
-                index += 2;
-
-                if (isHighSurrogate(unit) && index + 1 < bytes.size())
-                {
-                    const char32_t low = byteAt(bytes, index) | (byteAt(bytes, index + 1) << 8);
-                    if (isLowSurrogate(low))
-                    {
-                        index += 2;
-                        appendCharacter(result,
-                            0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00),
-                            characterStart);
-                        continue;
-                    }
-                }
-
-                appendCharacter(result, isSurrogate(unit) ? k_replacement : unit, characterStart);
+                const char16_t second = bytes.size() - index >= 4 ? unitAt(index + 2) : 0;
+                const WideCharacter character = readUtf16Character(unitAt(index), second);
+                appendCharacter(result, character.codePoint, index);
+                index += character.length * 2;
             }
 
             if (index != bytes.size())

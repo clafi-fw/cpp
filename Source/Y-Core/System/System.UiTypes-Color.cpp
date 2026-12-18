@@ -410,6 +410,42 @@ namespace ClaFi
                 (std::max)(gamut, orderedKnee * 1.0009765625f),
             };
         }
+
+        [[nodiscard]] static Oklab oklabOf(const Color color)
+        {
+            return oklabFromLinearRgb({
+                srgbDecode(color.red / 255.0f),
+                srgbDecode(color.green / 255.0f),
+                srgbDecode(color.blue / 255.0f)
+            });
+        }
+
+        [[nodiscard]] static Color colorOf(const LinearRgb rgb, const ColorByte alpha)
+        {
+            const auto channel = [](const float value) {
+                const float encoded = srgbEncode(std::clamp(value, 0.0f, 1.0f));
+                return static_cast<ColorByte>(std::lround(encoded * 255.0f));
+            };
+            return { channel(rgb.red), channel(rgb.green), channel(rgb.blue), alpha };
+        }
+    }
+
+    Color Color::mixOklab(const Color from, const Color to, const float share)
+    {
+        if (share <= 0.0f)
+            return from;
+        if (share >= 1.0f)
+            return to;
+        const Okhsl::Oklab start = Okhsl::oklabOf(from);
+        const Okhsl::Oklab end = Okhsl::oklabOf(to);
+        const Okhsl::LinearRgb rgb = Okhsl::linearRgbFromOklab({
+            std::lerp(start.lightness, end.lightness, share),
+            std::lerp(start.a, end.a, share),
+            std::lerp(start.b, end.b, share)
+        });
+        const float alpha = std::lerp(static_cast<float>(from.alpha),
+            static_cast<float>(to.alpha), share);
+        return Okhsl::colorOf(rgb, static_cast<ColorByte>(std::lround(alpha)));
     }
 
     Color::Color(Color c1, Color c2, float k2)
@@ -515,11 +551,7 @@ namespace ClaFi
         :
         opacity{ color.alpha / 255.0f }
     {
-        const Okhsl::Oklab lab = Okhsl::oklabFromLinearRgb({
-            Okhsl::srgbDecode(color.red / 255.0f),
-            Okhsl::srgbDecode(color.green / 255.0f),
-            Okhsl::srgbDecode(color.blue / 255.0f),
-        });
+        const Okhsl::Oklab lab = Okhsl::oklabOf(color);
 
         const float chroma = std::sqrt(lab.a * lab.a + lab.b * lab.b);
         lightness = Okhsl::toe(lab.lightness);
@@ -609,12 +641,7 @@ namespace ClaFi
 
         // The cusp and the boundary through it are both fits, so a color asked for at the
         // very edge of the gamut can land a fraction of a byte outside it.
-        return {
-            static_cast<ColorByte>(std::round(Okhsl::srgbEncode(std::clamp(rgb.red, 0.0f, 1.0f)) * 255.0f)),
-            static_cast<ColorByte>(std::round(Okhsl::srgbEncode(std::clamp(rgb.green, 0.0f, 1.0f)) * 255.0f)),
-            static_cast<ColorByte>(std::round(Okhsl::srgbEncode(std::clamp(rgb.blue, 0.0f, 1.0f)) * 255.0f)),
-            alpha,
-        };
+        return Okhsl::colorOf(rgb, alpha);
     }
 
     void Hsl::offsetHue(float value)

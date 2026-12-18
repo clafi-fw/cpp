@@ -244,7 +244,6 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] std::optional<MenuRow> menuRowOf(const Control&) const;
         // An expanded node scrolls into view with its rows.
         void showRow(Control& row, TreeNode* node);
-        [[nodiscard]] bool holdsCurrentRow(const ProjectRows&) const;
         [[nodiscard]] static Control* rowOf(const ItemRows&);
         [[nodiscard]] static Control& rowOf(const MadeRow&);
         [[nodiscard]] static HeaderText projectText(const StyleSheet&, std::wstring_view name);

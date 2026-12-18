@@ -650,28 +650,6 @@ namespace SeeDocs_App
             return result;
         }
 
-        // A Delphi string runs between single quotes, two of them standing for one.
-        [[nodiscard]] std::size_t pascalStringEnd(const std::wstring_view text,
-            const std::size_t at)
-        {
-            std::size_t i = at + 1;
-            while (i < text.size())
-            {
-                if (text[i] != L'\'')
-                {
-                    ++i;
-                    continue;
-                }
-                if (i + 1 < text.size() && text[i + 1] == L'\'')
-                {
-                    i += 2;
-                    continue;
-                }
-                return i + 1;
-            }
-            return text.size();
-        }
-
         [[nodiscard]] SourceLines pascalLines(const FileLines& file)
         {
             SourceLines result;
@@ -736,7 +714,7 @@ namespace SeeDocs_App
                         continue;
                     }
                     tokens.push_back({ .start = i });
-                    i = current == L'\'' ? pascalStringEnd(text, i) : i + 1;
+                    i = current == L'\'' ? Syntax::pascalStringEnd(text, i) : i + 1;
                 }
                 result.push_back(sourceLineOf(tokens, insideComment, SourceLanguage::Pascal));
             }
@@ -857,15 +835,6 @@ namespace SeeDocs_App
                     packedName += current;
             }
             return packed.find(packedName) != std::wstring::npos;
-        }
-
-        [[nodiscard]] bool sameWordIgnoringCase(const std::wstring_view left,
-            const std::wstring_view right)
-        {
-            return left.size() == right.size() && std::ranges::equal(left, right,
-                [](const wchar_t a, const wchar_t b) {
-                    return std::towlower(a) == std::towlower(b);
-                });
         }
 
         // Where a comment the hint is read from stands to its declaration.
@@ -1038,26 +1007,6 @@ namespace SeeDocs_App
             return found;
         }
 
-        // The words with each run of blanks and line ends one blank, the ends trimmed.
-        [[nodiscard]] std::wstring folded(const std::wstring_view text)
-        {
-            std::wstring result;
-            bool blank = false;
-            for (const wchar_t current : text)
-            {
-                if (Syntax::isBlank(current) || current == L'\n')
-                {
-                    blank = true;
-                    continue;
-                }
-                if (blank && !result.empty())
-                    result += L' ';
-                blank = false;
-                result += current;
-            }
-            return result;
-        }
-
         // What a reader takes from a comment: the hint, and the See cut off it in the SeeLinks
         // syntax.
         struct ReadWords
@@ -1078,11 +1027,12 @@ namespace SeeDocs_App
             {
                 read.reference = cutReference(read.text, name);
                 if (read.reference)
-                    read.see = folded(std::wstring_view{ comment.words }.substr(read.text.size()));
+                    read.see = foldWhitespace(std::wstring_view{ comment.words }.substr(
+                        read.text.size()), L" \t\n");
             }
             const std::wstring_view bare = bareName(name);
             const bool label = language == SourceLanguage::Pascal
-                ? sameWordIgnoringCase(read.text, bare)
+                ? equalFolded(read.text, bare)
                 : read.text == bare;
             if (label)
                 read.text.clear();
@@ -1099,7 +1049,7 @@ namespace SeeDocs_App
                 const bool flows = block.kind == NoteBlockKind::Paragraph
                     || block.kind == NoteBlockKind::Bullet;
                 if (block.kind != NoteBlockKind::Blank)
-                    result.push_back(flows ? folded(block.flowed) : block.flowed);
+                    result.push_back(flows ? foldWhitespace(block.flowed, L" \t\n") : block.flowed);
             }
             return result;
         }

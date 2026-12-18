@@ -306,29 +306,19 @@ namespace ClaFi::PlatformImplementation::Windows
     static std::size_t runSignature(std::span<const ColorSpan> colors, std::span<const ScriptSpan> scripts,
         const ControlPaintContext& theme)
     {
-        std::size_t hash = 14695981039346656037ull;
-        auto combine = [&hash](std::size_t value)
-            {
-                hash ^= value;
-                hash *= 1099511628211ull;
-            };
-
-        combine(theme.textRgb(InkGrade::Strongest).asUint());
+        std::size_t hash = TextHash::k_offset;
+        TextHash::combine(hash, theme.textRgb(InkGrade::Strongest).asUint());
         for (const auto& colorSpan : colors)
         {
-            combine(colorSpan.range.start);
-            combine(colorSpan.range.length);
-            combine(colorSpan.value.index() == 0
-                ? theme.inkRgb(std::get<0>(colorSpan.value)).asUint()
-                : std::get<1>(colorSpan.value).asUint());
+            TextHash::combine(hash, colorSpan.range.start);
+            TextHash::combine(hash, colorSpan.range.length);
+            TextHash::combine(hash, theme.colorOf(colorSpan.value).asUint());
         }
         for (const ScriptSpan& script : scripts)
         {
-            combine(script.range.start);
-            combine(script.range.length);
-            std::uint32_t bits = 0;
-            std::memcpy(&bits, &script.value, sizeof(float));
-            combine(bits);
+            TextHash::combine(hash, script.range.start);
+            TextHash::combine(hash, script.range.length);
+            TextHash::combineFloat(hash, script.value);
         }
         return hash;
     }
@@ -830,9 +820,7 @@ namespace ClaFi::PlatformImplementation::Windows
             std::size_t scriptCursor = 0;
             for (const auto& colorSpan : colors)
             {
-                const Color color = colorSpan.value.index() == 0
-                    ? controlContext.inkRgb(std::get<0>(colorSpan.value))
-                    : std::get<1>(colorSpan.value);
+                const Color color = controlContext.colorOf(colorSpan.value);
 
                 // A piece in the default color standing on the baseline asks for exactly what the
                 // renderer falls back to when a run carries no effect, so applying one changes
@@ -1188,20 +1176,12 @@ namespace ClaFi::PlatformImplementation::Windows
         // canvas transform.
         FontGlyphs& fontGlyphs = glyphsOf(m_face.Get(), m_emSize, DWRITE_MEASURING_MODE_NATURAL);
 
-        const Graphics::Matrix3x2& canvasTransform = controlContext.canvas().transform();
-        const bool transformed = !(canvasTransform == Graphics::Matrix3x2::Identity());
-
         m_compositor.begin();
-        float penX = baselineOrigin.x;
-        for (const MonoGlyph glyph : glyphs)
-        {
-            FloatPoint origin = { penX, baselineOrigin.y };
-            if (transformed)
-                origin = canvasTransform.transform(origin);
-            m_compositor.place(coverageOf(fontGlyphs, glyph, m_emSize,
-                DWRITE_MEASURING_MODE_NATURAL), origin);
-            penX += m_cellWidth;
-        }
+        const Graphics::Matrix3x2& transform = controlContext.canvas().transform();
+        m_compositor.placeMonoRun(glyphs, baselineOrigin, m_cellWidth, transform,
+            [this, &fontGlyphs](const MonoGlyph glyph) -> const auto& {
+                return coverageOf(fontGlyphs, glyph, m_emSize, DWRITE_MEASURING_MODE_NATURAL);
+            });
         m_compositor.composite(*nativeCanvas, brush);
     }
 

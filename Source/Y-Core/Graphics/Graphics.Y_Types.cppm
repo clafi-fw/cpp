@@ -8,6 +8,16 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Graphics
 {
+    // Allocation limits for encoded images.
+    export [[nodiscard]] constexpr bool validBitmapSize(const std::int64_t width,
+        const std::int64_t height)
+    {
+        constexpr std::int64_t k_maxSide = 65535;
+        constexpr std::int64_t k_maxPixels = 1ll << 28;
+        return width > 0 && height > 0 && width <= k_maxSide && height <= k_maxSide
+            && width * height <= k_maxPixels;
+    }
+
     // A stretch along a line that ink covers, left edge first.
     export struct InkExtent
     {
@@ -353,6 +363,37 @@ namespace ClaFi::Graphics
     // The arc as cubics of at most a quarter turn each, the last ending exactly on end.
     export [[nodiscard]] ArcCubics arcCubics(const ArcEllipse& arc, FloatPoint end);
 
+    // Sends a closed outline to a path or a point transform. Supply one cut or one per corner.
+    export template<typename Sink>
+    void traceRoundedPolygon(Sink& sink, const std::span<const FloatPoint> points,
+        const std::span<const float> radii)
+    {
+        const std::size_t count = points.size();
+        if (count < 3 || (radii.size() != 1 && radii.size() != count))
+            return;
+
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const FloatPoint corner = points[i];
+            const FloatPoint previous = points[i == 0 ? count - 1 : i - 1];
+            const FloatPoint next = points[(i + 1) % count];
+            const float before = distanceBetweenPoints(corner, previous);
+            const float after = distanceBetweenPoints(corner, next);
+            const float radius = radii.size() == 1 ? radii.front() : radii[i];
+            const float cut = (std::min)(radius, (std::min)(before, after) * 0.5f);
+            const FloatPoint entry = cut > 0.0f
+                ? FloatPoint::between(corner, previous, cut / before)
+                : corner;
+            if (i == 0)
+                sink.moveTo(entry);
+            else
+                sink.lineTo(entry);
+            if (cut > 0.0f)
+                sink.quadTo(corner, FloatPoint::between(corner, next, cut / after));
+        }
+        sink.close();
+    }
+
     export class PixelPath {
     public:
         void moveTo(FloatPoint point) { m_commands.push_back({ PathCommandType::MoveTo, point }); m_currentPoint = point; }
@@ -393,6 +434,12 @@ namespace ClaFi::Graphics
         // one of them being combined with any other geometry. Fewer than three points is not a
         // polygon and appends nothing.
         void addRoundedPolygon(std::span<const FloatPoint> points, float radius);
+        // One cut per corner. A zero leaves the corner square. Counts must match.
+        void addRoundedPolygon(std::span<const FloatPoint> points, std::span<const float> radii);
+
+        // Appends an open arc in radians, clockwise for increasing angles, up to one turn.
+        void addCircularArc(FloatPoint center, float radius, float startAngle, float endAngle);
+        void addEllipse(FloatPoint center, float radiusX, float radiusY);
 
         void drawRoundedRect(float w, float h, float r);
         void drawRoundedRect(const FloatRect& rect, float radiusX, float radiusY); // as SVG's rect

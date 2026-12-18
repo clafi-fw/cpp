@@ -35,6 +35,9 @@ namespace ClaFi
         // A style's chain: the style first, then its base and so on up, ended where a base is
         // stated nowhere or has been walked already.
         [[nodiscard]] StyleChain chainOf(std::wstring_view name) const;
+        // The first style below the rule's level that drops it, starting at the named style.
+        [[nodiscard]] static std::optional<std::size_t> dropLevel(const StyleChain&,
+            std::size_t level, const ColorRule&);
         // A style's rules as the paint path applies them. See AppTheme#themestyles-resolvedrules
         [[nodiscard]] ColorRules resolvedRules(std::wstring_view name) const;
         // A style's sizes as the layout reads them. See AppTheme#themestyles-resolvedmetrics
@@ -103,21 +106,24 @@ namespace ClaFi
         return result;
     }
 
+    std::optional<std::size_t> ThemeStyles::dropLevel(const StyleChain& chain,
+        const std::size_t level, const ColorRule& rule)
+    {
+        for (std::size_t below = 0; below < level && below < chain.size(); ++below)
+        {
+            for (const RuleSelector& selector : chain[below]->dropped)
+                if (selector.matches(rule))
+                    return below;
+        }
+        return std::nullopt;
+    }
+
     // The chain's resting rules root first, then its state rules root first - a surface is
     // established before a state modifies it. A rule a style further down the chain has dropped
     // is left out.
     ColorRules ThemeStyles::resolvedRules(const std::wstring_view name) const
     {
         const StyleChain chain = chainOf(name);
-        auto isDropped = [&chain](const ColorRule& rule, const std::size_t level) {
-            for (std::size_t below = 0ull; below != level; ++below)
-            {
-                for (const RuleSelector& selector : chain[below]->dropped)
-                    if (selector.matches(rule))
-                        return true;
-            }
-            return false;
-        };
         ColorRules result{};
         for (const bool atRest : { true, false })
         {
@@ -126,7 +132,7 @@ namespace ClaFi
                 const std::size_t level = chain.size() - 1ull - step;
                 for (const ColorRule& rule : chain[level]->rules)
                 {
-                    if (rule.atRest() == atRest and !isDropped(rule, level))
+                    if (rule.atRest() == atRest and !dropLevel(chain, level, rule))
                         result.push_back(rule);
                 }
             }

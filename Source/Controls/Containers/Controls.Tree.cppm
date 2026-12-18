@@ -97,6 +97,8 @@ namespace ClaFi::Controls
         // The rows under the header.
         [[nodiscard]] StackPanel& rows() { return m_rows; }
         [[nodiscard]] const StackPanel& rows() const { return m_rows; }
+        // True for this node's header and the controls under it.
+        [[nodiscard]] bool containsRow(const Control* row) const;
         // Adds a row a pick can land on, one level in.
         template<typename... Args>
         TreeItem& addItem(Args&&...);
@@ -186,8 +188,6 @@ namespace ClaFi::Controls
         [[nodiscard]] bool isRow(const Control&) const;
         // The current row, kept by this tree or by the container above it; null while elsewhere.
         [[nodiscard]] Control* currentRow();
-        // Whether the node is the current row's own, or holds the current row in its rows.
-        [[nodiscard]] bool holdsCurrentRow(const TreeNode&);
         [[nodiscard]] bool hasNode(bool expanded) const;
         // Brings the current row back after the nodes have moved.
         void showCurrentRow();

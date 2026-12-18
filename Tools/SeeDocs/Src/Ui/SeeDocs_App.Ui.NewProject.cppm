@@ -62,13 +62,10 @@ namespace SeeDocs_App::Ui
             const std::filesystem::path& folder) const;
         void showRefusal(std::wstring_view reason);
     private:
-        static constexpr float k_barPaddingX = 12.0f;
-        static constexpr float k_barPaddingY = 8.0f;
         static constexpr float k_contentPadding = 12.0f;
         static constexpr float k_rowSpacing = 6.0f;      // between a caption and its answer
         static constexpr float k_groupSpacing = 16.0f;   // between one question and the next
         static constexpr float k_cellSpacing = 8.0f;
-        static constexpr float k_answerSpacing = 8.0f;
         static constexpr float k_columnWidth = 460.0f;
     private:
         ProjectMaker m_maker;
@@ -88,7 +85,6 @@ namespace SeeDocs_App::Ui
         Label& m_folderCaption;
         Label& m_folder;
         Label& m_refusal;
-        Panel& m_answerBar;
         StackPanel& m_answers;
         Button& m_create;   // grayed while no name is typed
     };

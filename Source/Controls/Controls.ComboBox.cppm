@@ -413,10 +413,9 @@ namespace ClaFi::Controls
             Control& newItem = add<ComboBoxItemControl>(comboBox, i);
             if (comboBox.itemIndex().has_value() && comboBox.itemIndex().value() == i)
             {
-                recordCurrentItem(newItem);
+                setCurrentItem(newItem);
                 // The combo box is already wearing this item, so reaching it asks for nothing.
                 recordPreviewItem(newItem);
-                newItem.scrollIntoViewOnAlign();
             }
         }
         m_modeChanged = comboBox.connectEvent([this](ComboBox::ItemsViewModeChangeEvent&) {

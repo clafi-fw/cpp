@@ -148,6 +148,10 @@ namespace ClaFi::Controls
     public:
         explicit Menu(Control& owner);
     public:
+        // Open on this control, keeping its own selection state.
+        void openOn(Control&);
+        // Mark this line selected and open on it.
+        void markCurrent(MenuItem&);
         // Every command as a line, a null as a separator, and one holding commands as a line
         // with its list beside it.
         void addActions(const ActionList&);

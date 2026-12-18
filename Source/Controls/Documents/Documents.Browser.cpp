@@ -298,12 +298,7 @@ namespace ClaFi::Documents
                 Spacing{ 0.0f }
             },
             m_fields{ createBody<Panel>(Elements::Page, Padding{ 12.0f }, Spacing{ 8.0f }) },
-            m_answers{ createBottomBar<StackPanel>(
-                Orientation::Horizontal,
-                ItemSizing::Equal,
-                Spacing{ 8.0f },
-                Padding{ 12.0f, 8.0f }
-            ) },
+            m_answers{ createBottomBar<DialogAnswers>(k_dialogBarPadding) },
             m_acceptButton{ m_answers.add<Button>(
                 closeOnly ? L"Close" : action,
                 HorizontalTextAnchor::Center

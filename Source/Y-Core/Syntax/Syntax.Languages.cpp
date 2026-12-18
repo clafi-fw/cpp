@@ -4,6 +4,7 @@ import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
@@ -27,21 +28,6 @@ namespace ClaFi::Syntax
                     return true;
             }
             return false;
-        }
-
-        // Whether the text opens with the word, whatever the case it is spelled in.
-        [[nodiscard]] bool opensWithNoCase(const std::wstring_view text,
-            const std::wstring_view lowerWord)
-        {
-            if (text.size() < lowerWord.size())
-                return false;
-
-            for (std::size_t i = 0; i != lowerWord.size(); ++i)
-            {
-                if (static_cast<wchar_t>(std::towlower(text[i])) != lowerWord[i])
-                    return false;
-            }
-            return true;
         }
     }
 
@@ -93,13 +79,6 @@ namespace ClaFi::Syntax
         return line;
     }
 
-    bool endsWithNoCase(const std::wstring_view text,
-        const std::wstring_view lowerWord)
-    {
-        return text.size() >= lowerWord.size()
-            && opensWithNoCase(text.substr(text.size() - lowerWord.size()), lowerWord);
-    }
-
     // Whether the text opens with one of the words whole - the word, and then no letter,
     // digit or underscore - whatever the case it is spelled in.
     bool opensWithAnyWordNoCase(const std::wstring_view text,
@@ -107,7 +86,7 @@ namespace ClaFi::Syntax
     {
         for (const std::wstring_view word : lowerWords)
         {
-            if (!opensWithNoCase(text, word))
+            if (!startsWithFolded(text, word))
                 continue;
             if (text.size() == word.size())
                 return true;
@@ -821,7 +800,7 @@ namespace ClaFi::Syntax
     Claim xmlDetector(const std::wstring_view text)
     {
         const std::wstring_view body = trimmed(text);
-        if (body.starts_with(L"<?xml") || opensWithNoCase(body, L"<!doctype"))
+        if (body.starts_with(L"<?xml") || startsWithFolded(body, L"<!doctype"))
             return Claim::Certain;
 
         // A tag or a comment: the bracket, a name character or the bang, and a close somewhere

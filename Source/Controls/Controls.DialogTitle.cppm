@@ -20,6 +20,25 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    export constexpr Padding k_dialogBarPadding{ 12.0f, 8.0f };
+
+    // An equal-width row of dialog buttons.
+    export class DialogAnswers : public StackPanel
+    {
+    public:
+        explicit DialogAnswers(const CreateParams&, Padding = Padding{ 0.0f });
+    };
+
+    // A dialog's bottom toolbar with a row of answers.
+    export class DialogAnswerBar : public Panel
+    {
+    public:
+        explicit DialogAnswerBar(const CreateParams&);
+        [[nodiscard]] DialogAnswers& buttons() { return m_buttons; }
+    private:
+        DialogAnswers& m_buttons;
+    };
+
     class SysMenuButton : public ToolButton
     {
     public:
@@ -210,4 +229,16 @@ namespace ClaFi::Controls
         event.setWindowSelectedAmount(1.0f);
     }
 
+    DialogAnswers::DialogAnswers(const CreateParams& params, const Padding padding)
+        :
+        StackPanel{ params, Orientation::Horizontal, ItemSizing::Equal, Spacing{ 8.0f }, padding }
+    {
+    }
+
+    DialogAnswerBar::DialogAnswerBar(const CreateParams& params)
+        :
+        Panel{ params, Elements::ToolBar, Radius{ 0.0f }, k_dialogBarPadding },
+        m_buttons{ createBody<DialogAnswers>() }
+    {
+    }
 }

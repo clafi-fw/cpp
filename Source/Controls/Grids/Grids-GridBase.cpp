@@ -104,9 +104,9 @@ namespace ClaFi::Controls::Grids
     }
 
     // The focus is left to the caller: a pick moves it, a restore of a grid off screen does not.
-    void GridBase::selectCell(RowBase& row, const Column* column)
+    void GridBase::selectCell(RowBase& row, const Column* column, const ScrollIntoView scroll)
     {
-        row.makeCurrentItem();
+        row.makeCurrentItem(scroll);
         if (column)
             row.selectColumn(*column);
         else

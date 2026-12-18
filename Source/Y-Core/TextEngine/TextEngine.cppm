@@ -147,19 +147,13 @@ namespace ClaFi
 
     std::size_t TextEngine::LayoutKeyHash::operator()(const LayoutKey& key) const
     {
-        std::size_t hash = 14695981039346656037ull;
-        auto combine = [&hash](std::size_t value)
-            {
-                hash ^= value;
-                hash *= 1099511628211ull;
-            };
-
-        combine(key.textHash);
-        combine(key.formatHash);
-        combine(key.scaleFactor);
-        combine(key.editable ? 1u : 0u);
-        combine(key.wrap ? 1u : 0u);
-        combine(static_cast<std::size_t>(key.phase));
+        std::size_t hash = TextHash::k_offset;
+        TextHash::combine(hash, key.textHash);
+        TextHash::combine(hash, key.formatHash);
+        TextHash::combine(hash, key.scaleFactor);
+        TextHash::combine(hash, key.editable ? 1u : 0u);
+        TextHash::combine(hash, key.wrap ? 1u : 0u);
+        TextHash::combine(hash, static_cast<std::size_t>(key.phase));
         return hash;
     }
 

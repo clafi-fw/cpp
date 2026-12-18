@@ -29,7 +29,7 @@ namespace ClaFi::Controls
 
     // StackBase
 
-    void StackBase::setCurrentItem(Control* item)
+    void StackBase::doSetCurrentItem(Control* item, const ScrollIntoView scroll)
     {
         Control* previousItem = currentItem();
         recordCurrentItem(item);
@@ -39,7 +39,7 @@ namespace ClaFi::Controls
         // The reveal is requested, not measured here. A caller picking an item programmatically is
         // usually still building the view around it, and whatever it shows or hides next only
         // invalidates the alignment - so where the item sits is the pass's to give.
-        if (item)
+        if (item && scroll == ScrollIntoView::Yes)
             item->scrollIntoViewOnAlign();
     }
 
@@ -155,12 +155,12 @@ namespace ClaFi::Controls
 
     // A focus scope is the one asked, and it answers yes for an item it cannot make current too:
     // nothing above it is the container that item is in.
-    bool StackBase::takeCurrentItem(Control& item)
+    bool StackBase::takeCurrentItem(Control& item, const ScrollIntoView scroll)
     {
         if (focusScope() != FocusScope::Yes)
-            return Container::takeCurrentItem(item);
+            return Container::takeCurrentItem(item, scroll);
         if (canFocusItem(&item))
-            setCurrentItem(&item);
+            setCurrentItem(&item, scroll);
         return true;
     }
 

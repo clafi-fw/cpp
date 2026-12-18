@@ -66,16 +66,6 @@ namespace ClaFi::PathArt
                 * (1.0f - smoothStep(to - 0.4f * span, to, actTime));
         }
 
-        // Overshoots its end a little and settles back, as the rabbit pops up.
-        [[nodiscard]] float popUp(const float share)
-        {
-            if (share <= 0.0f)
-                return 0.0f;
-            constexpr float k_overshoot{ 1.70158f };
-            const float rest = std::min(share, 1.0f) - 1.0f;
-            return 1.0f + (k_overshoot + 1.0f) * rest * rest * rest + k_overshoot * rest * rest;
-        }
-
         // A point along an arc from `from` over `over` to `to`, `share` of the way.
         [[nodiscard]] FloatPoint alongArc(const FloatPoint from, const FloatPoint over,
             const FloatPoint to, const float share)
@@ -163,7 +153,7 @@ namespace ClaFi::PathArt
             .rim = m_hat.brim,
             .turn = m_hat.turn,
             .size = hatSize,
-            .rise = popUp((actTime - 2.45f) / 0.55f) * (1.0f - 0.14f * rabbitNod),
+            .rise = easeOutBack((actTime - 2.45f) / 0.55f) * (1.0f - 0.14f * rabbitNod),
             .look = 3.0f * std::sin(k_2Pi * (actTime - 3.0f) / 2.4f) * between(3.0f, 3.3f),
             .time = actTime
         };

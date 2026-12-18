@@ -44,8 +44,6 @@ namespace ClaFi::Controls
     export [[nodiscard]] std::wstring typedForm(const Text&);
     // What an item is named by when typed - its text, or its placeholder while that is empty.
     export [[nodiscard]] std::wstring typedName(const TextItem&);
-    // Whether a name begins with what was typed, case aside. Nothing typed begins every name.
-    export [[nodiscard]] bool startsWithFolded(std::wstring_view name, std::wstring_view typed);
 
     export class TextItemsContainer
     {
@@ -146,16 +144,6 @@ namespace ClaFi::Controls
         if (name.empty())
             name = typedForm(item.placeHolderText());
         return name;
-    }
-
-    bool startsWithFolded(const std::wstring_view name, const std::wstring_view typed)
-    {
-        const auto foldCase = [](const wchar_t value){
-            return static_cast<wchar_t>(std::towlower(value));
-        };
-        return name.size() >= typed.size()
-            && std::ranges::equal(name.substr(0, typed.size()), typed, std::ranges::equal_to{},
-                foldCase, foldCase);
     }
 
     // TextItemsContainer

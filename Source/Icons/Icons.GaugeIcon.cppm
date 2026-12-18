@@ -26,9 +26,6 @@ namespace ClaFi::Icons::GaugeIcon
     constexpr float k_tickShare{ 0.22f };
     constexpr float k_needleShare{ 0.68f };
     constexpr float k_pivotShare{ 0.18f };
-    // Two cubics for the sweep: a cubic holds a circle to a hair up to a quarter turn and drifts
-    // past it.
-    constexpr int k_segments{ 2 };
     // The ends of the scale and its middle, which is also where the dial is highest.
     constexpr float k_tickDegrees[]{ 180.0f, 270.0f, 360.0f };
 
@@ -40,33 +37,6 @@ namespace ClaFi::Icons::GaugeIcon
     [[nodiscard]] FloatPoint pointAt(const FloatPoint center, const float radius, const float radians)
     {
         return center + FloatPoint{ std::cos(radians), std::sin(radians) } * radius;
-    }
-
-    // Where a clockwise sweep is heading at an angle, as a unit vector.
-    [[nodiscard]] FloatPoint headingAt(const float radians)
-    {
-        return { -std::sin(radians), std::cos(radians) };
-    }
-
-    // Each segment's control points lie on the tangents at its ends, at the distance that keeps
-    // the curve on the circle.
-    void buildDialPath(PixelPath& path, const FloatPoint center, const float radius)
-    {
-        const float step = radiansOf(k_sweepDegrees) / k_segments;
-        const float handle = 4.0f / 3.0f * std::tan(step / 4.0f) * radius;
-        float angle = radiansOf(k_startDegrees);
-        path.moveTo(pointAt(center, radius, angle));
-        for (int i = 0; i < k_segments; ++i)
-        {
-            const float next = angle + step;
-            const FloatPoint from = pointAt(center, radius, angle);
-            const FloatPoint to = pointAt(center, radius, next);
-            path.cubicTo(
-                from + headingAt(angle) * handle,
-                to - headingAt(next) * handle,
-                to);
-            angle = next;
-        }
     }
 
     // The scale's marks, hung inside the dial so that the dial stays the icon's outline.
@@ -90,7 +60,8 @@ namespace ClaFi::Icons::GaugeIcon
         Canvas& canvas = event.canvas();
         PixelPath path;
 
-        buildDialPath(path, pivot, radius);
+        path.addCircularArc(pivot, radius, radiansOf(k_startDegrees),
+            radiansOf(k_startDegrees + k_sweepDegrees));
         canvas.drawPath(path, { PathDrawLayer::Stroke(event.textRgb(InkGrade::Strong), strokeWidth) });
 
         path.clear();

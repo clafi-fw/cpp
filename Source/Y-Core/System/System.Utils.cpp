@@ -123,6 +123,37 @@ namespace ClaFi
             throw std::ios_base::failure("Could not finish writing the file", fileError());
     }
 
+    bool replaceFile(const std::filesystem::path& destination,
+        const std::filesystem::path& temporary,
+        const std::function<bool(const std::filesystem::path&)>& write)
+    {
+        std::error_code lookup;
+        if (destination.lexically_normal() == temporary.lexically_normal()
+            || std::filesystem::equivalent(destination, temporary, lookup))
+            throw std::invalid_argument{ "The temporary file must have a separate name." };
+
+        const auto discard = [&temporary] {
+            std::error_code error;
+            if (std::filesystem::is_regular_file(std::filesystem::symlink_status(temporary, error)))
+                std::filesystem::remove(temporary, error);
+        };
+        try
+        {
+            if (!write(temporary))
+            {
+                discard();
+                return false;
+            }
+            std::filesystem::rename(temporary, destination);
+            return true;
+        }
+        catch (...)
+        {
+            discard();
+            throw;
+        }
+    }
+
     void writeZerosIntoBinaryStream(std::ofstream& outFile, std::size_t count)
     {
         if (!(count && outFile.is_open()))
@@ -243,6 +274,25 @@ namespace ClaFi
         }
     }
 
+    std::wstring foldWhitespace(const std::wstring_view text, const std::wstring_view blanks)
+    {
+        std::wstring result;
+        bool blank = false;
+        for (const wchar_t current : text)
+        {
+            if (blanks.find(current) != std::wstring_view::npos)
+            {
+                blank = true;
+                continue;
+            }
+            if (blank && !result.empty())
+                result += L' ';
+            blank = false;
+            result += current;
+        }
+        return result;
+    }
+
     // The user's locale rather than std::towlower, which reads the C locale and folds A to Z alone.
     // Looked up once: a search in force folds every paragraph it draws.
     void foldCase(std::wstring& text)
@@ -250,6 +300,81 @@ namespace ClaFi
         static const std::locale locale = userLocale();
         static const std::ctype<wchar_t>& folding = std::use_facet<std::ctype<wchar_t>>(locale);
         folding.tolower(text.data(), text.data() + text.size());
+    }
+
+    [[nodiscard]] static wchar_t lowerUnit(const wchar_t value)
+    {
+        return static_cast<wchar_t>(std::towlower(value));
+    }
+
+    bool equalFolded(const std::wstring_view left, const std::wstring_view right)
+    {
+        return std::ranges::equal(left, right, std::ranges::equal_to{}, lowerUnit, lowerUnit);
+    }
+
+    bool lessFolded(const std::wstring_view left, const std::wstring_view right)
+    {
+        return std::ranges::lexicographical_compare(left, right, std::ranges::less{},
+            lowerUnit, lowerUnit);
+    }
+
+    bool startsWithFolded(const std::wstring_view name, const std::wstring_view typed)
+    {
+        return equalFolded(name.substr(0, typed.size()), typed);
+    }
+
+    bool endsWithFolded(const std::wstring_view text, const std::wstring_view suffix)
+    {
+        return text.size() >= suffix.size()
+            && equalFolded(text.substr(text.size() - suffix.size()), suffix);
+    }
+
+    std::wstring utcSpelling(const std::chrono::sys_seconds moment)
+    {
+        const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(moment);
+        const std::chrono::year_month_day date{ day };
+        const std::chrono::hh_mm_ss<std::chrono::seconds> time{ moment - day };
+        return std::format(L"{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+            static_cast<int>(date.year()),
+            static_cast<unsigned>(date.month()),
+            static_cast<unsigned>(date.day()),
+            time.hours().count(),
+            time.minutes().count(),
+            time.seconds().count());
+    }
+
+    std::optional<std::chrono::sys_seconds> parseUtcSpelling(const std::wstring_view spelling)
+    {
+        constexpr std::wstring_view k_shape = L"0000-00-00T00:00:00Z";
+        if (spelling.size() != k_shape.size())
+            return std::nullopt;
+        for (std::size_t i = 0; i < k_shape.size(); ++i)
+        {
+            const bool digit = spelling[i] >= L'0' && spelling[i] <= L'9';
+            const bool fits = k_shape[i] == L'0' ? digit : spelling[i] == k_shape[i];
+            if (!fits)
+                return std::nullopt;
+        }
+        const auto number = [spelling](const std::size_t start, const std::size_t length) {
+            unsigned value = 0;
+            for (const wchar_t chr : spelling.substr(start, length))
+                value = value * 10u + static_cast<unsigned>(chr - L'0');
+            return value;
+        };
+        const std::chrono::year_month_day date{
+            std::chrono::year{ static_cast<int>(number(0, 4)) },
+            std::chrono::month{ number(5, 2) },
+            std::chrono::day{ number(8, 2) }
+        };
+        const unsigned hours = number(11, 2);
+        const unsigned minutes = number(14, 2);
+        const unsigned seconds = number(17, 2);
+        if (!date.ok() || hours > 23u || minutes > 59u || seconds > 59u)
+            return std::nullopt;
+        return std::chrono::sys_days{ date }
+            + std::chrono::hours{ hours }
+            + std::chrono::minutes{ minutes }
+            + std::chrono::seconds{ seconds };
     }
 
     // A count of a unit, plural where it is not one, and how long ago.
@@ -343,6 +468,27 @@ namespace ClaFi
         return static_cast<char32_t>(static_cast<std::make_unsigned_t<wchar_t>>(text[i]));
     }
 
+    WideCharacter readUtf16Character(const char16_t first, const char16_t second)
+    {
+        if (isHighSurrogate(first) && second >= 0xDC00 && second <= 0xDFFF)
+            return { 0x10000u + ((first - 0xD800u) << 10) + (second - 0xDC00u), 2 };
+        return { isUnicodeScalar(first) ? static_cast<char32_t>(first) : k_replacement, 1 };
+    }
+
+    WideCharacter readWideCharacter(const std::wstring_view text)
+    {
+        if (text.empty())
+            return {};
+        const char32_t first = unitAt(text, 0);
+        if constexpr (sizeof(wchar_t) == 2)
+        {
+            const char16_t second = text.size() > 1 ? static_cast<char16_t>(unitAt(text, 1)) : 0;
+            return readUtf16Character(static_cast<char16_t>(first), second);
+        }
+        else
+            return { isUnicodeScalar(first) ? first : k_replacement, 1 };
+    }
+
     Utf8Character readUtf8Character(const std::string_view bytes)
     {
         if (bytes.empty())
@@ -420,40 +566,11 @@ namespace ClaFi
     {
         std::string result;
         result.reserve(text.size());
-        for (std::size_t i = 0; i != text.size(); ++i)
+        while (!text.empty())
         {
-            char32_t codePoint = unitAt(text, i);
-            if constexpr (sizeof(wchar_t) == 2)
-            {
-                if (codePoint >= 0xD800 && codePoint <= 0xDBFF)
-                {
-                    // The unit after a high surrogate is only consumed once it has been read as
-                    // a low one, so a high surrogate standing on its own leaves whatever
-                    // follows it to be encoded on its own terms.
-                    char32_t low = i + 1 != text.size() ? unitAt(text, i + 1) : 0;
-                    if (low >= 0xDC00 && low <= 0xDFFF)
-                    {
-                        codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (low - 0xDC00);
-                        ++i;
-                    }
-                    else
-                    {
-                        codePoint = k_replacement;
-                    }
-                }
-                else if (codePoint >= 0xDC00 && codePoint <= 0xDFFF)
-                {
-                    codePoint = k_replacement;
-                }
-            }
-            else
-            {
-                if (!isUnicodeScalar(codePoint))
-                {
-                    codePoint = k_replacement;
-                }
-            }
-            appendUtf8(result, codePoint);
+            const WideCharacter character = readWideCharacter(text);
+            appendUtf8(result, character.codePoint);
+            text.remove_prefix(character.length);
         }
         return result;
     }

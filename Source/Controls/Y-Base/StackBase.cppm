@@ -42,11 +42,8 @@ namespace ClaFi::Controls
         // Raised after the current item has changed.
         DECLARE_EVENT(CurrentItemChangeEvent, OnCurrentItemChange, onCurrentItemChange)
     protected:
-        // Makes item the current one from code: records it, tells the container the user was not
-        // what moved it, and scrolls it into view. This is the one to call from outside.
-        void setCurrentItem(Control*) override;
-        void setCurrentItem(Control& item) { setCurrentItem(&item); }
-    protected:
+        // Makes a programmatic pick and optionally scrolls the item into view.
+        void doSetCurrentItem(Control*, ScrollIntoView) override;
         // Records the change and nothing more - the state of both items is invalidated and the
         // change event raised. Every path funnels through here, a click and a key as much as
         // setCurrentItem, so whatever a particular path owes on top of it stays with that path.
@@ -94,7 +91,7 @@ namespace ClaFi::Controls
         void nestedControlDeleted(Control*) override;
         void getControlState(GetStateEvent&) const override;
         Control* focusDelegate() override;
-        bool takeCurrentItem(Control&) override;
+        bool takeCurrentItem(Control&, ScrollIntoView) override;
         void nestedClick(NestedClickEvent&) override;
         void nestedControlFocusing(FocusEvent&) override;
     private:

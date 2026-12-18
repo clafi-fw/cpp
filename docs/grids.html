@@ -982,6 +982,11 @@ the control immediately after creation and can appear anywhere in the argument l
 <tr><td><code>forEachRow(func)</code></td><td>Calls <code>func(RowContainer&amp;)</code> for every row in the grid and its sub-grids.</td></tr>
 </table>
 
+<p>Call <code>grid.selectCell(row, column)</code> to select a cell without moving focus.
+Pass a pointer to the column, or <code>nullptr</code> to select just the row.
+When restoring a viewport, use <code>grid.selectCell(row, column, ScrollIntoView::No)</code>.
+This suppresses the scroll request even when an enclosing focus scope keeps the current row.</p>
+
 <pre><code><span class="tp">ComboBox</span>&amp; mode = row.<span class="fn">controlAtColumnAs</span>&lt;<span class="tp">ComboBox</span>&gt;(m_grid.<span class="fn">columnByTag</span>(<span class="tp">Tag</span>{ <span class="tp">Col</span>::Mode }));
 
 m_grid.<span class="fn">forEachRow</span>([<span class="kw">this</span>](<span class="tp">Grids::Rt::RowContainer</span>&amp; row) {

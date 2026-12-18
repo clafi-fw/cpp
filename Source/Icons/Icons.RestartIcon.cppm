@@ -15,9 +15,6 @@ namespace ClaFi::Icons::RestartIcon
     // from three o'clock, increasing clockwise.
     constexpr float k_startDegrees{ -50.0f };
     constexpr float k_sweepDegrees{ 300.0f };
-    // The sweep is drawn in cubics, none longer than a quarter turn: a cubic holds a circle to a
-    // hair at that length and drifts past it.
-    constexpr int k_segments{ 4 };
 
     // How large the ring and its head stand in the icon's square.
     export struct RingShape
@@ -43,28 +40,13 @@ namespace ClaFi::Icons::RestartIcon
         return { -std::sin(radians), std::cos(radians) };
     }
 
-    // The ring in local space, in a square of `size`, which ResetIcon draws mirrored. Each
-    // segment's control points lie on the tangents at its ends, at the distance that keeps the
-    // curve on the circle.
+    // ResetIcon mirrors this ring.
     export void buildRingPath(PixelPath& path, const float size, const RingShape& shape = {})
     {
         const FloatPoint center = { size * 0.5f };
         const float radius = size * 0.5f * shape.radiusShare;
-        const float step = radiansOf(k_sweepDegrees) / k_segments;
-        const float handle = 4.0f / 3.0f * std::tan(step / 4.0f) * radius;
-        float angle = radiansOf(k_startDegrees);
-        path.moveTo(pointAt(center, radius, angle));
-        for (int i = 0; i < k_segments; ++i)
-        {
-            const float next = angle + step;
-            const FloatPoint from = pointAt(center, radius, angle);
-            const FloatPoint to = pointAt(center, radius, next);
-            path.cubicTo(
-                from + headingAt(angle) * handle,
-                to - headingAt(next) * handle,
-                to);
-            angle = next;
-        }
+        path.addCircularArc(center, radius, radiansOf(k_startDegrees),
+            radiansOf(k_startDegrees + k_sweepDegrees));
     }
 
     // The head, an open chevron on the tip the ring arrives at. It lies along the chord of the

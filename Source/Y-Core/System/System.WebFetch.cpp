@@ -19,15 +19,24 @@ namespace ClaFi
     // WebFetch - portable members. The constructor and destructor live in the platform
     // implementation unit, where Impl is a complete type.
 
-    void WebFetch::reportDone(const int status, std::string&& body, std::wstring failure)
+    std::thread WebFetch::startWorker(const std::atomic<bool>& cancelled, Fetch fetch)
     {
-        {
-            std::lock_guard<std::mutex> lock{ m_pendingMutex };
-            m_pendingStatus = status;
-            m_pendingBody = std::move(body);
-            m_pendingFailure = std::move(failure);
-        }
-        m_doneTimer.start(MilliSeconds{ 0u });
+        return std::thread{ [this, &cancelled, fetch = std::move(fetch)] {
+            std::string body;
+            std::wstring failure;
+            const int status = fetch(body, failure);
+            if (cancelled)
+                return;
+            if (status == 0)
+                body.clear();
+            {
+                std::lock_guard<std::mutex> lock{ m_pendingMutex };
+                m_pendingStatus = status;
+                m_pendingBody = std::move(body);
+                m_pendingFailure = std::move(failure);
+            }
+            m_doneTimer.start(MilliSeconds{ 0u });
+        } };
     }
 
     void WebFetch::deliver()

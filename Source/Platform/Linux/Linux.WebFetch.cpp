@@ -20,12 +20,11 @@ namespace ClaFi
         // Asks libcurl to abort, which it hears within a second, and joins the thread.
         ~Impl();
     private:
-        void threadFunc();
         // The status the server answered with and the body read - 0 where no answer came.
         [[nodiscard]] int fetch(std::string& body, std::wstring& failure) const;
     private:
         WebFetch& m_owner;
-        std::atomic<bool> m_canceled{ false };
+        std::atomic<bool> m_cancelled{ false };
         std::thread m_thread{};
     };
 }
@@ -100,26 +99,16 @@ namespace ClaFi
         :
         m_owner{ owner }
     {
-        m_thread = std::thread{ &Impl::threadFunc, this };
+        m_thread = owner.startWorker(m_cancelled, [this](std::string& body, std::wstring& failure) {
+            return fetch(body, failure);
+        });
     }
 
     WebFetch::Impl::~Impl()
     {
-        m_canceled = true;
+        m_cancelled = true;
         if (m_thread.joinable())
             m_thread.join();
-    }
-
-    void WebFetch::Impl::threadFunc()
-    {
-        std::string body{};
-        std::wstring failure;
-        const int status = fetch(body, failure);
-        if (m_canceled)
-            return;
-        if (status == 0)
-            body.clear();
-        m_owner.reportDone(status, std::move(body), std::move(failure));
     }
 
     int WebFetch::Impl::fetch(std::string& body, std::wstring& failure) const
@@ -140,7 +129,7 @@ namespace ClaFi
         }
         const std::string url = toUtf8(m_owner.url());
         const std::string userAgent = toUtf8(k_userAgent);
-        Download download{ body, m_canceled, k_maxBodySize };
+        Download download{ body, m_cancelled, k_maxBodySize };
         CurlCode code = k_curlOk;
         const auto setOption = [&](const int option, const auto value) {
             if (code == k_curlOk)

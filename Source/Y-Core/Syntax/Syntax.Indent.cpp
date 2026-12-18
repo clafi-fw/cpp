@@ -182,10 +182,10 @@ namespace ClaFi::Syntax
             std::wstring result;
             if (unit.tabs)
             {
-                while (nextStop(from, k_tabColumns) <= to)
+                while (nextTabStop(from, k_tabColumns) <= to)
                 {
                     result.push_back(L'\t');
-                    from = nextStop(from, k_tabColumns);
+                    from = nextTabStop(from, k_tabColumns);
                 }
             }
             if (to > from)
@@ -419,7 +419,7 @@ namespace ClaFi::Syntax
         for (std::size_t i = 0; i != end; ++i)
         {
             if (line[i] == L'\t')
-                column = nextStop(column, k_tabColumns);
+                column = nextTabStop(column, k_tabColumns);
             else
                 ++column;
         }
@@ -436,13 +436,6 @@ namespace ClaFi::Syntax
         return blanksBetween(0, columns, unit);
     }
 
-    std::size_t nextStop(const std::size_t column, const std::size_t width)
-    {
-        if (width == 0)
-            return column;
-        return (column / width + 1) * width;
-    }
-
     std::size_t previousStop(const std::size_t column, const std::size_t width)
     {
         if (width == 0 || column == 0)
@@ -452,7 +445,7 @@ namespace ClaFi::Syntax
 
     std::wstring stopInsertion(const std::size_t column, const IndentUnit unit)
     {
-        return blanksBetween(column, nextStop(column, unit.width), unit);
+        return blanksBetween(column, nextTabStop(column, unit.width), unit);
     }
 
     std::optional<IndentUnit> detectIndentUnit(const std::wstring_view text)
@@ -821,7 +814,7 @@ namespace ClaFi::Syntax
                 continue;
             const std::size_t target = back
                 ? previousStop(column, unit.width)
-                : nextStop(column, unit.width);
+                : nextTabStop(column, unit.width);
             std::wstring indent = indentText(target, unit);
             if (indent == text.substr(0, blanks))
                 continue;

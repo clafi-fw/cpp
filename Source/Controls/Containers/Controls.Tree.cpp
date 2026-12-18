@@ -113,6 +113,11 @@ namespace ClaFi::Controls
 
     // TreeNode
 
+    bool TreeNode::containsRow(const Control* row) const
+    {
+        return row && (row == &header() || rows().containsNested(row));
+    }
+
     // **Left from a row inside the node goes to its header.** The header opens on Right and closes
     // on Left by itself, and leaves Left on a closed node to the node holding this one, so a run
     // of presses climbs the tree a level at a time.
@@ -177,7 +182,7 @@ namespace ClaFi::Controls
         for (std::size_t i = 0; i != m_nodes.size(); ++i)
         {
             TreeNode& node = *m_nodes[i];
-            node.header().setExpanded(holdsCurrentRow(node));
+            node.header().setExpanded(node.containsRow(currentRow()));
         }
         showCurrentRow();
     }
@@ -413,14 +418,6 @@ namespace ClaFi::Controls
     {
         Control* item = containerCurrentItem(CheckSelf::Yes);
         return item && containsNested(item, CheckSelf::No) ? item : nullptr;
-    }
-
-    bool TreeView::holdsCurrentRow(const TreeNode& node)
-    {
-        const Control* row = currentRow();
-        if (!row)
-            return false;
-        return row == &node.header() || node.rows().containsNested(row);
     }
 
     bool TreeView::hasNode(const bool expanded) const

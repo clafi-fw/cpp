@@ -109,11 +109,6 @@ namespace ClaFi::Syntax
             scan.index = end;
         }
 
-        [[nodiscard]] wchar_t foldCase(const wchar_t value)
-        {
-            return static_cast<wchar_t>(std::towlower(value));
-        }
-
         // Delphi's prefixes: a class or record, an interface, an exception, a pointer type.
         [[nodiscard]] bool isPrefixedCapital(const std::wstring_view word)
         {
@@ -270,11 +265,7 @@ namespace ClaFi::Syntax
     // is what lets the bisection read it with either.
     bool isListedNoCase(const Words words, const std::wstring_view word)
     {
-        const auto less = [](const std::wstring_view left, const std::wstring_view right){
-            return std::ranges::lexicographical_compare(left, right, std::ranges::less{}, foldCase,
-                foldCase);
-        };
-        return std::ranges::binary_search(words, word, less);
+        return std::ranges::binary_search(words, word, lessFolded);
     }
 
     bool isBlank(const wchar_t value)

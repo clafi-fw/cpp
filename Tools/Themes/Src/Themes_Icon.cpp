@@ -4,6 +4,7 @@ import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Icons.RowIcons;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -49,16 +50,6 @@ namespace Themes_App::AppIcon
             float width{};
             float height{};
         };
-
-        // A color as a lightness and two opponent axes, over which a straight mix looks even.
-        struct Oklab
-        {
-            float lightness{};
-            float a{};
-            float b{};
-        };
-
-        constexpr float k_epsilon{ 0.0001f };
 
         constexpr Color k_outlineColor{ 0xFF9B9BA2 };
         constexpr Color k_edgeColor{ 0xFFF4F5F8 };
@@ -156,23 +147,14 @@ namespace Themes_App::AppIcon
 
         using SweepColors = std::array<Color, k_sweepSteps>;
 
-        [[nodiscard]] FloatPoint mix(FloatPoint from, FloatPoint to, float amount);
-        [[nodiscard]] FloatPoint towards(FloatPoint from, FloatPoint to, float distance);
         [[nodiscard]] Corners cornersOf(const Leaf&);
         [[nodiscard]] Corners bandCorners(const Corners& leaf, const Band&);
         [[nodiscard]] FloatPoint sweepPoint(float angle);
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
-        [[nodiscard]] float toLinear(ColorByte channel);
-        [[nodiscard]] ColorByte toChannel(float linear);
-        [[nodiscard]] Oklab toOklab(Color);
-        [[nodiscard]] Color fromOklab(const Oklab&);
-        [[nodiscard]] Color mixOklab(Color from, Color to, float amount);
         [[nodiscard]] SweepColors mixSweep();
         [[nodiscard]] const SweepColors& sweepColors();
 
-        void addRoundedQuad(PixelPath& path, const Corners&, const CornerRadii& radii);
-        void addCircle(PixelPath& path, FloatPoint center, float radius);
         void addOutline(PixelPath& path);
 
         void fillBand(Canvas&, const Matrix3x2& transform, const Leaf&, const Band&);
@@ -204,28 +186,6 @@ namespace Themes_App::AppIcon
 
     namespace
     {
-        FloatPoint mix(const FloatPoint from, const FloatPoint to, const float amount)
-        {
-            return {
-                from.x + (to.x - from.x) * amount,
-                from.y + (to.y - from.y) * amount
-            };
-        }
-
-        FloatPoint towards(const FloatPoint from, const FloatPoint to, const float distance)
-        {
-            const float dx = to.x - from.x;
-            const float dy = to.y - from.y;
-            const float length = std::hypot(dx, dy);
-            if (length < k_epsilon)
-                return from;
-
-            return {
-                from.x + dx / length * distance,
-                from.y + dy / length * distance
-            };
-        }
-
         Corners cornersOf(const Leaf& leaf)
         {
             const Corners base = {
@@ -250,8 +210,8 @@ namespace Themes_App::AppIcon
         Corners bandCorners(const Corners& leaf, const Band& band)
         {
             return {
-                mix(leaf[0], leaf[3], band.from),
-                mix(leaf[1], leaf[2], band.from),
+                FloatPoint::between(leaf[0], leaf[3], band.from),
+                FloatPoint::between(leaf[1], leaf[2], band.from),
                 leaf[2],
                 leaf[3]
             };
@@ -279,69 +239,6 @@ namespace Themes_App::AppIcon
             };
         }
 
-        float toLinear(const ColorByte channel)
-        {
-            const float value = static_cast<float>(channel) / 255.0f;
-            if (value <= 0.04045f)
-                return value / 12.92f;
-
-            return std::pow((value + 0.055f) / 1.055f, 2.4f);
-        }
-
-        ColorByte toChannel(const float linear)
-        {
-            const float clamped = std::clamp(linear, 0.0f, 1.0f);
-            const float value = clamped <= 0.0031308f
-                ? clamped * 12.92f
-                : 1.055f * std::pow(clamped, 1.0f / 2.4f) - 0.055f;
-
-            return static_cast<ColorByte>(std::lround(value * 255.0f));
-        }
-
-        Oklab toOklab(const Color color)
-        {
-            const float red = toLinear(color.red);
-            const float green = toLinear(color.green);
-            const float blue = toLinear(color.blue);
-            const float longCone = std::cbrt(0.4122214708f * red + 0.5363325363f * green + 0.0514459929f * blue);
-            const float mediumCone = std::cbrt(0.2119034982f * red + 0.6806995451f * green + 0.1073969566f * blue);
-            const float shortCone = std::cbrt(0.0883024619f * red + 0.2817188376f * green + 0.6299787005f * blue);
-
-            return {
-                0.2104542553f * longCone + 0.7936177850f * mediumCone - 0.0040720468f * shortCone,
-                1.9779984951f * longCone - 2.4285922050f * mediumCone + 0.4505937099f * shortCone,
-                0.0259040371f * longCone + 0.7827717662f * mediumCone - 0.8086757660f * shortCone
-            };
-        }
-
-        Color fromOklab(const Oklab& oklab)
-        {
-            const float longRoot = oklab.lightness + 0.3963377774f * oklab.a + 0.2158037573f * oklab.b;
-            const float mediumRoot = oklab.lightness - 0.1055613458f * oklab.a - 0.0638541728f * oklab.b;
-            const float shortRoot = oklab.lightness - 0.0894841775f * oklab.a - 1.2914855480f * oklab.b;
-            const float longCone = longRoot * longRoot * longRoot;
-            const float mediumCone = mediumRoot * mediumRoot * mediumRoot;
-            const float shortCone = shortRoot * shortRoot * shortRoot;
-
-            return {
-                toChannel(4.0767416621f * longCone - 3.3077115913f * mediumCone + 0.2309699292f * shortCone),
-                toChannel(-1.2684380046f * longCone + 2.6097574011f * mediumCone - 0.3413193965f * shortCone),
-                toChannel(-0.0041960863f * longCone - 0.7034186147f * mediumCone + 1.7076147010f * shortCone)
-            };
-        }
-
-        Color mixOklab(const Color from, const Color to, const float amount)
-        {
-            const Oklab start = toOklab(from);
-            const Oklab end = toOklab(to);
-
-            return fromOklab({
-                start.lightness + (end.lightness - start.lightness) * amount,
-                start.a + (end.a - start.a) * amount,
-                start.b + (end.b - start.b) * amount
-            });
-        }
-
         SweepColors mixSweep()
         {
             SweepColors colors = {};
@@ -350,7 +247,8 @@ namespace Themes_App::AppIcon
                 const std::size_t anchor = step / k_stepsPerAnchor;
                 const std::size_t within = step % k_stepsPerAnchor;
                 const float amount = static_cast<float>(within) / static_cast<float>(k_stepsPerAnchor);
-                colors[step] = mixOklab(k_rainbow[anchor], k_rainbow[(anchor + 1) % k_rainbow.size()], amount);
+                colors[step] = Color::mixOklab(k_rainbow[anchor],
+                    k_rainbow[(anchor + 1) % k_rainbow.size()], amount);
             }
 
             return colors;
@@ -363,61 +261,14 @@ namespace Themes_App::AppIcon
             return s_colors;
         }
 
-        void addRoundedQuad(PixelPath& path, const Corners& corners, const CornerRadii& radii)
-        {
-            bool started = false;
-            for (std::size_t index = 0; index < corners.size(); ++index)
-            {
-                const FloatPoint previous = corners[(index + 3) % corners.size()];
-                const FloatPoint current = corners[index];
-                const FloatPoint next = corners[(index + 1) % corners.size()];
-
-                const float toPrevious = std::hypot(current.x - previous.x, current.y - previous.y);
-                const float toNext = std::hypot(next.x - current.x, next.y - current.y);
-                const float radius = std::min({ radii[index], toPrevious * 0.5f, toNext * 0.5f });
-
-                const FloatPoint entry = towards(current, previous, radius);
-                const FloatPoint exit = towards(current, next, radius);
-
-                if (started)
-                    path.lineTo(entry);
-                else
-                {
-                    path.moveTo(entry);
-                    started = true;
-                }
-
-                if (radius > k_epsilon)
-                    path.quadTo(current, exit);
-            }
-
-            path.close();
-        }
-
-        void addCircle(PixelPath& path, const FloatPoint center, const float radius)
-        {
-            const float control = radius * 0.4142f;
-            const float diagonal = radius * 0.7071f;
-
-            path.moveTo({ center.x, center.y - radius });
-            path.quadTo({ center.x + control, center.y - radius }, { center.x + diagonal, center.y - diagonal });
-            path.quadTo({ center.x + radius, center.y - control }, { center.x + radius, center.y });
-            path.quadTo({ center.x + radius, center.y + control }, { center.x + diagonal, center.y + diagonal });
-            path.quadTo({ center.x + control, center.y + radius }, { center.x, center.y + radius });
-            path.quadTo({ center.x - control, center.y + radius }, { center.x - diagonal, center.y + diagonal });
-            path.quadTo({ center.x - radius, center.y + control }, { center.x - radius, center.y });
-            path.quadTo({ center.x - radius, center.y - control }, { center.x - diagonal, center.y - diagonal });
-            path.quadTo({ center.x - control, center.y - radius }, { center.x, center.y - radius });
-            path.close();
-        }
-
         // Each quad runs from the midpoint before its control to the midpoint after it.
         void addOutline(PixelPath& path)
         {
             const std::size_t count = k_outline.size();
-            path.moveTo(mix(k_outline[count - 1], k_outline[0], 0.5f));
+            path.moveTo(FloatPoint::between(k_outline[count - 1], k_outline[0], 0.5f));
             for (std::size_t index = 0; index < count; ++index)
-                path.quadTo(k_outline[index], mix(k_outline[index], k_outline[(index + 1) % count], 0.5f));
+                path.quadTo(k_outline[index],
+                    FloatPoint::between(k_outline[index], k_outline[(index + 1) % count], 0.5f));
 
             path.close();
         }
@@ -428,16 +279,14 @@ namespace Themes_App::AppIcon
             const CornerRadii radii = { top, top, leaf.radius, leaf.radius };
 
             PixelPath path;
-            addRoundedQuad(path, bandCorners(cornersOf(leaf), band), radii);
+            path.addRoundedPolygon(bandCorners(cornersOf(leaf), band), radii);
             canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
         }
 
         void strokeLeaf(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf)
         {
-            const CornerRadii radii = { leaf.radius, leaf.radius, leaf.radius, leaf.radius };
-
             PixelPath path;
-            addRoundedQuad(path, cornersOf(leaf), radii);
+            path.addRoundedPolygon(cornersOf(leaf), leaf.radius);
             canvas.drawPath(path, { PathDrawLayer::Stroke(k_outlineColor, k_outlineWidth) }, &transform);
         }
 
@@ -461,7 +310,7 @@ namespace Themes_App::AppIcon
             PixelPath outline;
             addOutline(outline);
             for (const Drop& drop : k_drops)
-                addCircle(outline, drop.center, drop.radius);
+                Icons::RowIcons::addCircle(outline, drop.center, drop.radius);
 
             const float edgeStroke = (k_keylineWidth + k_edgeWidth) * 2.0f;
             const float keylineStroke = k_keylineWidth * 2.0f;
