@@ -33,10 +33,9 @@ namespace ClaFi::Icons::SunIcon
         for (int i = 0; i < k_rayCount; ++i)
         {
             float angle = i * k_2Pi / k_rayCount;
-            float sa = std::sin(angle);
-            float ca = std::cos(angle);
-            path.moveTo(center.x + ca * rayStart, center.y + sa * rayStart);
-            path.lineTo(center.x + ca * rayEnd, center.y + sa * rayEnd);
+            const FloatPoint direction = pointOnCircle({}, 1.0f, angle);
+            path.moveTo(center + direction * rayStart);
+            path.lineTo(center + direction * rayEnd);
         }
     }
 

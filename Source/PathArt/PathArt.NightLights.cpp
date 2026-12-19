@@ -623,13 +623,13 @@ namespace ClaFi::PathArt
             constexpr float k_rayStep{ 0.008f };
             lightBlot(build.field, center, coreLight, 0.004f + 0.025f * size);
             const int rays = static_cast<int>(2.0f + 18.0f * size + 3.0f * random.next());
-            const float firstAngle = 2.0f * k_pi * random.next();
+            const float firstAngle = k_2Pi * random.next();
             std::vector<FloatPoint> path;
             for (int ray = 0; ray != rays; ++ray)
             {
                 const float length = (0.02f + 0.5f * std::pow(size, 0.7f))
                     * (0.3f + 0.7f * random.next());
-                float heading = firstAngle + 2.0f * k_pi * static_cast<float>(ray)
+                float heading = firstAngle + k_2Pi * static_cast<float>(ray)
                     / static_cast<float>(rays) + 0.35f * random.wobble();
                 float turn = 0.0f;
                 path.assign(1, center);
@@ -638,7 +638,7 @@ namespace ClaFi::PathArt
                     turn = std::clamp(0.85f * turn + 0.05f * random.wobble(), -0.1f, 0.1f);
                     heading += turn;
                     const FloatPoint next = movedOn(path.back(),
-                        { k_rayStep * std::cos(heading), k_rayStep * std::sin(heading) });
+                        Graphics::pointOnCircle({}, k_rayStep, heading));
                     if (!build.land.holds(next))
                         break;
                     path.push_back(next);
@@ -664,10 +664,10 @@ namespace ClaFi::PathArt
                     + 2.0f * random.next());
                 for (int village = 0; village != villages; ++village)
                 {
-                    const float angle = 2.0f * k_pi * random.next();
+                    const float angle = k_2Pi * random.next();
                     const float reach = 0.12f + (0.25f + 0.8f * town.size) * random.next();
                     const FloatPoint at = movedOn(town.lonLat,
-                        { reach * std::cos(angle), reach * std::sin(angle) });
+                        Graphics::pointOnCircle({}, reach, angle));
                     if (!build.land.holds(at))
                         continue;
                     const float light = k_villageLight * (0.1f + 0.5f * random.next()
@@ -779,7 +779,7 @@ namespace ClaFi::PathArt
                     };
                     std::vector<FloatPoint> path{ town.lonLat };
                     std::vector<float> alongs{ 0.0f };
-                    const float phase = 2.0f * k_pi * random.next();
+                    const float phase = k_2Pi * random.next();
                     const float inlandBase = 0.035f + 0.03f * random.next();
                     float along = 0.0f;
                     for (int step = 0; step < pointCount; ++step)
@@ -861,7 +861,7 @@ namespace ClaFi::PathArt
                         awayFromCoast = std::atan2(arc.y, arc.x);
                 }
                 const int inlandCount = spokeCount - coastSpokes;
-                const float base = awayFromCoast ? *awayFromCoast : 2.0f * k_pi * random.next();
+                const float base = awayFromCoast ? *awayFromCoast : k_2Pi * random.next();
                 for (int spoke = 0; spoke < inlandCount; ++spoke)
                 {
                     const float share = (static_cast<float>(spoke) + 0.5f)
@@ -869,7 +869,7 @@ namespace ClaFi::PathArt
                     const float heading = awayFromCoast
                         ? base + (inlandCount == 1 ? 0.0f : std::lerp(-1.3f, 1.3f, share))
                             + 0.3f * random.wobble()
-                        : base + 2.0f * k_pi * static_cast<float>(spoke)
+                        : base + k_2Pi * static_cast<float>(spoke)
                             / static_cast<float>(inlandCount) + 0.4f * random.wobble();
                     inlandSpokes.push_back({
                         .from = town.lonLat,
@@ -902,7 +902,7 @@ namespace ClaFi::PathArt
                         {
                             const float tried = heading + aside * side;
                             const FloatPoint next = movedOn(path.back(),
-                                { k_step * std::cos(tried), k_step * std::sin(tried) });
+                                Graphics::pointOnCircle({}, k_step, tried));
                             if (!land.holdsBetween(path.back(), next))
                                 continue;
                             path.push_back(next);
@@ -1002,7 +1002,7 @@ namespace ClaFi::PathArt
                         break;
                     }
                     const float wanted = std::atan2(left.y, left.x);
-                    heading += std::clamp(std::remainder(wanted - heading, 2.0f * k_pi), -0.12f,
+                    heading += std::clamp(std::remainder(wanted - heading, k_2Pi), -0.12f,
                         0.12f) + 0.05f * random.wobble();
                     bool moved = false;
                     for (const float aside : { 0.0f, 0.35f, -0.35f, 0.7f, -0.7f })
@@ -1427,7 +1427,7 @@ namespace ClaFi::PathArt
         PointLanes pointLanesOf(const std::array<const float*, 4>& from)
         {
             const __m256 turns = _mm256_mul_ps(_mm256_loadu_ps(from[0]),
-                _mm256_set1_ps(1.0f / (2.0f * k_pi)));
+                _mm256_set1_ps(1.0f / k_2Pi));
             const __m256 darkness = _mm256_loadu_ps(from[3]);
             return {
                 .longitudes = _mm256_mul_ps(_mm256_sub_ps(turns, _mm256_floor_ps(

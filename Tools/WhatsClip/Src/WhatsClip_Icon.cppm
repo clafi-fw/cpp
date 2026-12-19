@@ -48,14 +48,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             Paper
         };
 
-        struct Extent
-        {
-            float left;
-            float top;
-            float width;
-            float height;
-        };
-
         constexpr Color k_sky{ 0xFF4FA8D8 };
         constexpr Color k_periwinkle{ 0xFF7C8FE3 };
         constexpr Color k_amber{ 0xFFE5813C };
@@ -114,7 +106,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
         [[nodiscard]] std::array<FloatPoint, 4> quadOf(const std::array<FloatPoint, 4>& leaf, const Band&);
 #include "../../Artwork/Magnifier.inl"
-        [[nodiscard]] Extent designExtent();
+        [[nodiscard]] FloatRect designExtent();
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
 
 
@@ -175,7 +167,7 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         // Everything drawn, measured in design space: both leaves' offset corners and the hairline
         // on them, the ring's outer edge and the round cap on the end of the tail. It is what the
         // mark is stretched from, and it is settled at compile time because none of it moves.
-        Extent designExtent()
+        FloatRect designExtent()
         {
             constexpr float outer = k_glassRadius + k_glassWidth * 0.5f + k_frameEdgeWidth;
             PointBounds artwork{ FloatRect::FromCenter(k_glassCenter, { outer, outer }) };
@@ -197,17 +189,15 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
                 artwork.include(corner + tailMargin);
             }
 
-            const FloatRect& bounds = *artwork.bounds();
-            return { bounds.left, bounds.top, bounds.width(), bounds.height() };
+            return *artwork.bounds();
         }
 
         Matrix3x2 fitTo(const FloatRect& bounds)
         {
             // Settled once. Nothing in the drawing moves, so the bounds it is stretched from do not.
-            static const Extent s_design = designExtent();
+            static const FloatRect s_design = designExtent();
 
-            return Matrix3x2::FromExtent({ s_design.left, s_design.top },
-                { s_design.width, s_design.height }, bounds);
+            return Matrix3x2::FromExtent(s_design.topLeft(), s_design.dimensions(), bounds);
         }
 
         void fillBand(Canvas& canvas, const Matrix3x2& transform, const bool throughLens,

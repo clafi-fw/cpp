@@ -353,7 +353,7 @@ namespace Themes_App
             Spacing{ 4.0f },
             Events{
                 [](CanFocusItemEvent& event) {
-                    event.canFocus = event.item.tag().value == k_harmonyTag;
+                    event.canFocus = event.item.tag() == k_harmonyTag;
                 }
             }
         ) };

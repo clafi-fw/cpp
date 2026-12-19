@@ -1010,7 +1010,7 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView
         }
         // The scene is read off the button's own tag, so one painter answers for all of them.
         item->onDrawIcon([this](DrawIconEvent& event) {
-            sceneAt(event.tag().value).drawIcon(event.canvas(), event.iconRect());
+            sceneAt(event.tag().get<std::size_t>()).drawIcon(event.canvas(), event.iconRect());
         });
         item->bindChoice([this, index]() {
             return m_pickedScene == index;

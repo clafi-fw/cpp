@@ -1161,7 +1161,7 @@ namespace ClaFi::PathArt
                 return heights[static_cast<std::size_t>(atRow) * static_cast<std::size_t>(width)
                     + static_cast<std::size_t>((atColumn + width) % width)];
             };
-            const float radiansAcross = 2.0f * k_pi / static_cast<float>(width);
+            const float radiansAcross = k_2Pi / static_cast<float>(width);
             const float radiansUp = k_pi / static_cast<float>(height);
             const float latitude = 0.5f * k_pi - (static_cast<float>(row) + 0.5f) * radiansUp;
             const float circle = std::max(std::cos(latitude), 0.02f);
@@ -1289,7 +1289,7 @@ namespace ClaFi::PathArt
         __m256 levelFor(const TexelPyramid& pyramid, const __m256 longitudeSpans,
             const __m256 latitudeSpans)
         {
-            const float columnsPerRadian = static_cast<float>(pyramid.width) / (2.0f * k_pi);
+            const float columnsPerRadian = static_cast<float>(pyramid.width) / k_2Pi;
             const float rowsPerRadian = static_cast<float>(pyramid.height) / k_pi;
             return quickLog2(_mm256_max_ps(
                 _mm256_mul_ps(longitudeSpans, _mm256_set1_ps(columnsPerRadian)),
@@ -1336,7 +1336,7 @@ namespace ClaFi::PathArt
             const __m256 coarseness = _mm256_castsi256_ps(_mm256_slli_epi32(
                 _mm256_sub_epi32(_mm256_set1_epi32(127), level), 23));
             const __m256 columnsPerRadian = _mm256_mul_ps(coarseness,
-                _mm256_set1_ps(static_cast<float>(pyramid.width) / (2.0f * k_pi)));
+                _mm256_set1_ps(static_cast<float>(pyramid.width) / k_2Pi));
             const __m256 rowsPerRadian = _mm256_mul_ps(coarseness,
                 _mm256_set1_ps(static_cast<float>(pyramid.height) / k_pi));
             const __m256 half = _mm256_set1_ps(0.5f);

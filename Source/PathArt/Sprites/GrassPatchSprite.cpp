@@ -40,8 +40,8 @@ namespace ClaFi::PathArt
         {
             // the taller a blade, the further the lean bends it
             const float lean = blade.tilt + bladeLean * (0.7f + blade.height / 100.0f);
-            const FloatPoint up = { std::sin(lean), -std::cos(lean) };
-            const FloatPoint halfway = { std::sin(0.5f * lean), -std::cos(0.5f * lean) };
+            const FloatPoint up = rotated({ 0.0f, -1.0f }, lean);
+            const FloatPoint halfway = rotated({ 0.0f, -1.0f }, 0.5f * lean);
             const FloatPoint root = { blade.root, 1.0f };
             const FloatPoint tip = root + up * blade.height;
             PixelPath shape;

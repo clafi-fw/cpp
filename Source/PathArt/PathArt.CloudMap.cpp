@@ -4,6 +4,8 @@ module ClaFi.PathArt.CloudMap;
 
 import ClaFi.PathArt.EarthMap;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -43,7 +45,7 @@ namespace ClaFi::PathArt
     {
         const std::size_t texelCount = static_cast<std::size_t>(k_width) * k_height;
         const auto longitudeAt = [](int column) {
-            return (static_cast<float>(column) + 0.5f) / k_width * 2.0f * k_pi;
+            return (static_cast<float>(column) + 0.5f) / k_width * k_2Pi;
         };
         const auto latitudeAt = [](int row) {
             return k_pi / 2.0f - (static_cast<float>(row) + 0.5f) / k_height * k_pi;
@@ -125,7 +127,7 @@ namespace ClaFi::PathArt
     // short of eight is read from copies padded with its last point. See PathArt#cloudmap
     void CloudMap::readCover(const MapQuery& query, const std::span<float> covers) const
     {
-        constexpr float k_columnsPerRadian{ k_width / (2.0f * k_pi) };
+        constexpr float k_columnsPerRadian{ k_width / k_2Pi };
         constexpr float k_rowsPerRadian{ k_height / k_pi };
         const __m256 half = _mm256_set1_ps(0.5f);
         const __m256i one = _mm256_set1_epi32(1);
@@ -313,8 +315,7 @@ namespace ClaFi::PathArt
                 case CloudKind::Streaky:
                 {
                     // Noise on a cylinder round the axis, four times finer along it than round it.
-                    const float roundX = 3.0f * std::cos(longitude);
-                    const float roundY = 3.0f * std::sin(longitude);
+                    const auto [roundX, roundY] = Graphics::pointOnCircle({}, 3.0f, longitude);
                     const float along = 12.0f * latitude;
                     const float warp = fractalNoise({ 1.5f * roundX, 1.5f * roundY, 0.4f * along },
                         seed + 100u, 3);

@@ -105,7 +105,7 @@ namespace Themes_App
                 IconSize{ 32.0f },
                 ButtonViewMode::IconOnly,
                 OnDrawIcon{ [this](DrawIconEvent& event) {
-                    const std::size_t index = event.tag().value;
+                    const std::size_t index = event.tag().get<std::size_t>();
                     drawPaletteMap(event, m_harmony, m_harmony.maps()[index]);
                 } }
             );

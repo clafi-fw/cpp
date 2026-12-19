@@ -235,7 +235,7 @@ namespace ClaFi::Documents
     template<typename Page, typename T>
     Page* DocumentsBrowserBase::taggedPage(T* page, const TagValue tag)
     {
-        return page && page->tag().value == tag ? static_cast<Page*>(page) : nullptr;
+        return page && page->tag() == tag ? static_cast<Page*>(page) : nullptr;
     }
 
     export template<IsDocumentsHomePage HomePageType, IsDocumentPage DocumentPageType>

@@ -133,6 +133,7 @@ namespace ClaFi::Controls
         // path's - it is called for every line of every frame and allocates nothing, which is
         // what separates it from offsetText.
         static void appendHex(Text&, std::size_t value, int digits);
+        [[nodiscard]] TextRange bytesOnLine(std::size_t line) const;
         // A point in the form, in the view's own coordinates - which is what hitAt reads.
         // The byte a point in the view's own coordinates names, clamped into the line it fell
         // on. None where the point lies above the first line or below the last.

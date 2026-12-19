@@ -1243,7 +1243,7 @@ namespace ClaFi::PlatformImplementation::Wayland
                 const int radius = (radiusPixels * k_scaleUnit + m_scale120 - 1) / m_scale120;
                 const IntRect solid = geometry.inflated(-1);
                 opaque = ::wl_compositor_create_region(compositor);
-                if (solid.width() > 2 * radius && solid.height() > 2 * radius)
+                if (solid.shortSide() > 2 * radius)
                 {
                     ::wl_region_add(opaque, solid.left + radius, solid.top,
                         solid.width() - 2 * radius, solid.height());

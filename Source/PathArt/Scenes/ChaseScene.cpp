@@ -2301,7 +2301,7 @@ namespace ClaFi::PathArt
                 for (int petal = 0; petal != 5; ++petal)
                 {
                     const float angle = k_2Pi * static_cast<float>(petal) / 5.0f;
-                    const FloatPoint out = { std::cos(angle), std::sin(angle) };
+                    const FloatPoint out = pointOnCircle({}, 1.0f, angle);
                     flowerPetals.addCubicEllipse(flower + out * (3.0f * unit), petalRadius,
                         petalRadius);
                 }
@@ -3540,7 +3540,7 @@ namespace ClaFi::PathArt
             constexpr float k_fallSpeed = 18.0f;
             constexpr float k_fallGathering = 14.0f;
             const float nod = 0.08f + 0.8f * motion.gust;
-            const FloatPoint head = { 42.0f * std::sin(nod), -42.0f * std::cos(nod) };
+            const FloatPoint head = rotated({ 0.0f, -42.0f }, nod);
             PixelPath stem;
             stem.moveTo(0.0f, 0.5f);
             stem.quadTo({ 0.0f, -22.0f }, head);
@@ -3552,14 +3552,11 @@ namespace ClaFi::PathArt
             const SceneFrame bloom = onVerge.within(Matrix3x2::Translation(head)
                 * Matrix3x2::Rotation(nod));
             const SolidColor petalFill{ petalColor };
-            const FloatPoint headBlown = {
-                42.0f * std::sin(k_nodBlown),
-                -42.0f * std::cos(k_nodBlown)
-            };
+            const FloatPoint headBlown = rotated({ 0.0f, -42.0f }, k_nodBlown);
             for (int petal = 0; petal != 12; ++petal)
             {
                 const float angle = k_2Pi * static_cast<float>(petal) / 12.0f;
-                const FloatPoint out = { std::cos(angle), std::sin(angle) };
+                const FloatPoint out = pointOnCircle({}, 1.0f, angle);
                 const auto blown = std::ranges::find(k_blownOff, petal);
                 const float order = static_cast<float>(std::distance(k_blownOff.begin(), blown));
                 const float flying = motion.wolfTime - (k_blownAt + 0.035f * order);

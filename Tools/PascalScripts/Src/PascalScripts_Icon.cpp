@@ -190,13 +190,8 @@ namespace PascalScripts_App::AppIcon
         Matrix3x2 fitArrowTo(const Matrix3x2& sheet, const ArrowPlace& place)
         {
             const float scale = place.side / (k_arrow[2].y - k_arrow[0].y);
-            const auto [left, top] = place.topLeft - k_arrow[0] * scale;
-            return {
-                sheet.a * scale, 0.0f,
-                0.0f, sheet.d * scale,
-                sheet.e + left * sheet.a,
-                sheet.f + top * sheet.d
-            };
+            const FloatPoint offset = place.topLeft - k_arrow[0] * scale;
+            return sheet * Matrix3x2::Translation(offset) * Matrix3x2::Scale(scale);
         }
 
         // The sheet is white whatever the theme, so its inks are the theme's light side on white.
@@ -327,12 +322,10 @@ namespace PascalScripts_App::AppIcon
         void fillArrowBand(Canvas& canvas, const Matrix3x2& transform, const Band& band)
         {
             const float top = k_arrow[0].y + (k_arrow[2].y - k_arrow[0].y) * band.from;
-            const float left = k_markBox.left;
-            const float right = k_markBox.left + k_markBox.width;
-            const float bottom = k_markBox.top + k_markBox.height;
+            const FloatPoint bottomRight = k_markOrigin + k_markSize;
 
             PixelPath path;
-            path.addRect({ left, top, right, bottom });
+            path.addRect({ k_markOrigin.x, top, bottomRight.x, bottomRight.y });
             canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
         }
 

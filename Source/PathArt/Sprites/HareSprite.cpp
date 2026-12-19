@@ -59,7 +59,7 @@ namespace ClaFi::PathArt
         const float reach = std::lerp(std::lerp(0.2f, -0.9f, air) + 0.4f * pose.sitting, 2.4f,
             pose.holding);
         const auto pawOf = [](FloatPoint shoulder, float angle, float length) {
-            return shoulder + FloatPoint{ std::sin(angle), std::cos(angle) } * length;
+            return shoulder + rotated({ 0.0f, length }, -angle);
         };
         const FloatPoint farShoulder = { 14.0f, -14.0f };
         const FloatPoint nearShoulder = { 18.0f, -14.0f };

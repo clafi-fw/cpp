@@ -233,7 +233,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] float lightAtShell(const SwimPose& jelly, const float scale, const float flash,
             const FloatPoint opening)
         {
-            const FloatPoint bell = jelly.position + FloatPoint{ std::sin(jelly.tilt), -std::cos(jelly.tilt) } * (34 * scale);
+            const FloatPoint bell = jelly.position + rotated({ 0.0f, -34 * scale }, jelly.tilt);
             const float distance = (bell - opening).length();
             return smoothStep(40 + 210 * scale, 22, distance) * std::lerp(0.42f, 1.0f, flash);
         }
@@ -656,7 +656,7 @@ namespace ClaFi::PathArt
             fillOval(sand, { 0, -0.10f * size.y }, size.x * 0.83f, size.y * 0.20f, SolidColor{ 0x49102835 });
             const SceneFrame shell = sand.within(Matrix3x2::Rotation(tilt) * Matrix3x2::Scale(size));
             const auto rim = [](const float angle) -> FloatPoint {
-                return { std::sin(angle), -std::cos(angle) };
+                return rotated({ 0.0f, -1.0f }, angle);
             };
             constexpr int k_ribs{ 7 };
             constexpr float k_step{ 2.44f / k_ribs };

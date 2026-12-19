@@ -324,8 +324,8 @@ namespace ClaFi::Icons::ChannelTile
 
             Outline outline;
             buildInnerSquare(outline, size, margin);
-            clipOutline(outline, vertex, { std::cos(from), std::sin(from) });
-            clipOutline(outline, vertex, { -std::cos(to), -std::sin(to) });
+            clipOutline(outline, vertex, pointOnCircle({}, 1.0f, from));
+            clipOutline(outline, vertex, -pointOnCircle({}, 1.0f, to));
             if (outline.count < 3)
                 continue;
 

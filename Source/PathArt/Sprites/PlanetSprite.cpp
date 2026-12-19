@@ -58,7 +58,7 @@ namespace ClaFi::PathArt
         {
             const float turn = k_2Pi * (16.0f * earth.cycleTime + 0.4f);
             const float orbitRadius = earth.radius * 2.4f;
-            const FloatPoint offset = { std::cos(turn), std::sin(turn) * earth.orbitTilt };
+            const FloatPoint offset = pointOnEllipse({}, { 1.0f, earth.orbitTilt }, turn);
             const FloatPoint center = earth.center + offset * orbitRadius;
             const float radius = earth.radius * 0.3f;
             fillDisc(frame, center, radius, SolidColor{ PlanetColors::Moon });

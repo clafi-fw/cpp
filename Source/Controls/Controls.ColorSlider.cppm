@@ -275,8 +275,8 @@ namespace ClaFi::Controls
         constexpr float maxLightness = 0.9f;
         const float minLightness = std::lerp(0.08f, 0.2f, event.lightness());
 
-        Hsl slotColor = *m_editedColor;
-        slotColor.lightness = (std::min)((std::max)(slotColor.lightness, minLightness), maxLightness);
+        Hsl slotColor = m_editedColor->withLightness(
+            std::min(std::max(m_editedColor->lightness, minLightness), maxLightness));
 
         std::size_t valueOffset = (reinterpret_cast<std::size_t>(m_trackingValue) - reinterpret_cast<std::size_t>(m_editedColor));
 

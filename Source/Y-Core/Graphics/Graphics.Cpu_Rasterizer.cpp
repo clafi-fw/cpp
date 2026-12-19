@@ -689,7 +689,7 @@ namespace ClaFi::Graphics::Cpu
     {
         constexpr int k_bandHeight{ 32 };
         constexpr int k_minExtent{ 128 };
-        if (m_edgeCache.size() != 4 || bounds.width() < k_minExtent || bounds.height() < k_minExtent)
+        if (m_edgeCache.size() != 4 || bounds.shortSide() < k_minExtent)
         {
             return false;
         }

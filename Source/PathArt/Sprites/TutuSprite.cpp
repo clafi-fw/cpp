@@ -72,7 +72,7 @@ namespace ClaFi::PathArt
         for (int i = 0; i != k_pleatCount; ++i)
         {
             const float angle = k_2Pi * static_cast<float>(i) / k_pleatCount + turn;
-            const FloatPoint toward = { std::cos(angle), std::sin(angle) };
+            const FloatPoint toward = pointOnCircle({}, 1.0f, angle);
             pleats.moveTo(30.0f * toward.x, k_topY + 5.5f * toward.y);
             pleats.lineTo(69.0f * toward.x, k_topY + 12.6f * toward.y);
         }

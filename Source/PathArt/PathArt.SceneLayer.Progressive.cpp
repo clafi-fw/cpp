@@ -328,7 +328,7 @@ namespace ClaFi::PathArt
 
     bool ProgressiveSceneLayer::DetailWindow::covers(const FloatRect& area) const
     {
-        return FloatRect::intersection(bounds, area) == area;
+        return bounds.containsRect(area);
     }
 
     void ProgressiveSceneLayer::queueDetail(const SceneFrame& frame, const DetailWindow& next)

@@ -945,8 +945,9 @@ namespace ClaFi::PathArt
         fillDisc(coast, { moon.x + 7, moon.y - 10 }, 4, SolidColor{ 0x23A28A71 });
         const FloatPoint foot = FloatSize{ width, height } * k_towerFootShare;
         const float bearing = k_2Pi * time.cycleTime + 2.65f;
-        const float depth = std::sin(bearing);
-        const FloatPoint direction = { width * 1.06f * std::cos(bearing), 62.0f * depth };
+        const FloatPoint beam = pointOnCircle({}, 1.0f, bearing);
+        const float depth = beam.y;
+        const FloatPoint direction = beam * FloatPoint{ width * 1.06f, 62.0f };
         const float glowRadius = 17.0f + 13.0f * std::max(depth, 0.0f);
         constexpr float k_keeperStartSeconds{ 8.0f };
         const auto keeperCycle = wrappedIndex(time.cyclesPassed, 3);

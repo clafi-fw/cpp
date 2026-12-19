@@ -233,14 +233,10 @@ namespace ClaFi::Graphics::Cpu
             const float glowSpreadScale = brushTransform ? brushTransform->getScaleFactor() : 1.0f;
             g_rasterBuffers.composite(m_pixelView.subView(whole.toFloat()), brush, brushTransform,
                 glowSpreadScale, false);
-            fillCovered({ pixels.left, pixels.top, pixels.right, whole.top }, rect, brush,
-                brushTransform);
-            fillCovered({ pixels.left, whole.bottom, pixels.right, pixels.bottom }, rect, brush,
-                brushTransform);
-            fillCovered({ pixels.left, whole.top, whole.left, whole.bottom }, rect, brush,
-                brushTransform);
-            fillCovered({ whole.right, whole.top, pixels.right, whole.bottom }, rect, brush,
-                brushTransform);
+            for (const IntRect& strip : pixels.stripsAround(whole))
+            {
+                fillCovered(strip, rect, brush, brushTransform);
+            }
         }
     }
 

@@ -70,7 +70,7 @@ namespace ClaFi::PathArt
         m_brimEdge = m_brim + rotated({ 26.0f * k_hatSize, -k_hatSize }, m_hatTurn);
 
         // the wand in the right hand: down by the hip, over the hat for the taps, circling, up
-        const FloatPoint tapDirection = { std::cos(k_tapAngle), std::sin(k_tapAngle) };
+        const FloatPoint tapDirection = pointOnCircle({}, 1.0f, k_tapAngle);
         const FloatPoint overHat = m_brimEdge - tapDirection * k_wandLength
             - FloatPoint{ 0.0f, 6.0f };
         FloatPoint rightHand = ActHands::RightOnHip;

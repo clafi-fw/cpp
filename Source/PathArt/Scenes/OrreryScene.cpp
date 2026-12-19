@@ -105,13 +105,13 @@ namespace ClaFi::PathArt
             const Orbit& orbit = k_orbits[i];
             const float angle = k_2Pi * (orbit.startTurn + orbit.orbitsPerCycle * time.cycleTime);
             const float radius = outerRadius * orbit.radiusShare;
-            const float across = std::cos(angle) * radius;
-            const float toward = std::sin(angle) * radius;
+            const FloatPoint direction = pointOnCircle({}, 1.0f, angle);
+            const auto [across, toward] = direction * radius;
             planets[i] = {
                 .pose = {
                     .planet = orbit.planet,
                     .center = { center.x + across, center.y + toward * k_planeTilt },
-                    .radius = orbit.planetRadius * unit * (1.0f + 0.12f * std::sin(angle)),
+                    .radius = orbit.planetRadius * unit * (1.0f + 0.12f * direction.y),
                     .color = orbit.color,
                     .light = {
                         .x = -across / radius,
@@ -121,7 +121,7 @@ namespace ClaFi::PathArt
                     .orbitTilt = k_planeTilt,
                     .cycleTime = time.cycleTime
                 },
-                .depth = std::sin(angle),
+                .depth = direction.y,
                 .outer = orbit.radiusShare >= 0.5f
             };
         }

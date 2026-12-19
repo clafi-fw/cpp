@@ -4591,17 +4591,14 @@ namespace ClaFi::PathArt
             / step * step;
         if (top >= inView.bottom)
             return;
+        const auto [sunY, sunZ] = rotated({ globe.sun.y, globe.sun.z }, tip);
         picture.land = LandPicture{
             .map = m_earthMap.get(),
             .ground = sphereViewOf(toPixels, globe.center, globe.radius, globe.tilt, tip,
                 globe.spin),
             .look = look(),
             .step = step,
-            .sun = {
-                globe.sun.x,
-                globe.sun.y * std::cos(tip) - globe.sun.z * std::sin(tip),
-                globe.sun.y * std::sin(tip) + globe.sun.z * std::cos(tip)
-            },
+            .sun = { globe.sun.x, sunY, sunZ },
             .sphereCenter = sphereCenter,
             .sphereRadii = sphereRadii,
             .left = inView.left,

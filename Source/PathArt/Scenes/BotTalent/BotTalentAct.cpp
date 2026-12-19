@@ -117,7 +117,7 @@ namespace ClaFi::PathArt
             strokeShape(frame, pole, SolidColor{ StandColors::Pole }, 6.0f * unit,
                 StrokeCap::Butt);
         }
-        const FloatPoint armDirection = { std::cos(bend), std::sin(bend) };
+        const FloatPoint armDirection = pointOnCircle({}, 1.0f, bend);
         const FloatPoint hookDirection = { -armDirection.y, armDirection.x };
         const float poleToHook = stand.hook.x - stand.top.x;
         const FloatPoint hookTop = top + armDirection * poleToHook;

@@ -277,7 +277,7 @@ namespace ClaFi::PathArt
             {
                 return true;
             }
-            if (!drawing || FloatRect::intersection(visible, m_closeupBounds) != visible)
+            if (!drawing || !m_closeupBounds.containsRect(visible))
             {
                 const FloatRect padded = visible.inflated(visible.width() * .06f, visible.height() * .06f);
                 m_closeupBounds = FloatRect::intersection(padded, layer);

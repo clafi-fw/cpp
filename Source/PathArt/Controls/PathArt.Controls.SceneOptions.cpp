@@ -215,7 +215,8 @@ namespace ClaFi::PathArt::Controls
                 Tag{ index }, MouseFocus::Self, ButtonViewMode::LeftIcon, IconSize{ k_themeIconSize },
                 ShowSelectionOnSurface::Yes);
             button.onDrawIcon([](DrawIconEvent& event) {
-                Themes::allThemes[event.tag().value].drawIcon(event.canvas(), event.iconRect(),
+                const auto themeIndex = event.tag().get<std::size_t>();
+                Themes::allThemes[themeIndex].drawIcon(event.canvas(), event.iconRect(),
                     event.iconWidth() / 6.0f, 1.0f);
             });
             connectChoiceButton(*this, button, themes, [this, index]() {

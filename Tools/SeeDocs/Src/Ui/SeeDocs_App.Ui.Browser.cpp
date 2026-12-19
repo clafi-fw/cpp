@@ -96,12 +96,12 @@ namespace SeeDocs_App::Ui
         {
             const Text text = context.fileLink(path);
             const std::wstring& full = text.plainText();
-            const auto link = text.firstLinkSpan();
+            auto link = text.firstOwnedLink();
             if (!link)
                 return { Run{ .text = full, .style = RunStyle::Muted } };
             const std::size_t length = link->range.length;
             Runs runs{ Run{ .text = full.substr(0, length), .style = RunStyle::Muted,
-                .link = std::wstring{ link->value } } };
+                .link = std::move(link->target) } };
             if (length < full.size())
                 runs.push_back(Run{ .text = full.substr(length), .style = RunStyle::Muted });
             return runs;

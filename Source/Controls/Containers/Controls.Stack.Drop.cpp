@@ -116,7 +116,7 @@ namespace ClaFi::Controls
         }
         const DropMarkers markers = dropMarkers(*m_zoneDrag->target, m_zoneDrag->zone);
         const Color accent = event.accentRgb(InkGrade::Strong);
-        const float stroke = std::max(1.0f, event.scale(1.0f));
+        const float stroke = event.scaleBorder(1.0f);
         if (markers.frameRow == this)
         {
             event.canvas().drawRectangle(event.viewport(), accent, stroke);

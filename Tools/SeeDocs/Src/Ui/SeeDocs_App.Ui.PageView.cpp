@@ -1139,7 +1139,7 @@ namespace SeeDocs_App::Ui
             Grids::RowGroup& groupRow = grid.addGroup(collapsible);
             Grids::RowGroupSpan& span = groupRow.span();
             span.onCellContent([](Grids::CellContentEvent& event) {
-                event.hasContent = event.column().tag().value == k_groupColumn;
+                event.hasContent = event.column().tag() == k_groupColumn;
                 event.stopPropagation();
             });
             span.onGetCellText([this, &group](Grids::GetCellTextEvent& event) {
@@ -1216,7 +1216,7 @@ namespace SeeDocs_App::Ui
             if (!row.tooltip.empty())
             {
                 gridRow.onGetCellTooltip([this, &row](Grids::GetCellTooltipEvent& event) {
-                    if (event.column().tag().value != 0)
+                    if (event.column().tag() != 0)
                         return;
                     event.text() = Text{ *m_styles };
                     writeSignature(event.text(), row.tooltip, false, row.language);
@@ -1226,7 +1226,7 @@ namespace SeeDocs_App::Ui
             if (anchor.has_value())
             {
                 gridRow.onGetLinkTooltip([this, &row](Grids::GetCellLinkTooltipEvent& event) {
-                    if (event.column().tag().value != k_markColumn)
+                    if (event.column().tag() != k_markColumn)
                     {
                         return;
                     }
@@ -1471,7 +1471,7 @@ namespace SeeDocs_App::Ui
     void PageView::connectFullValue(Grids::Row& row, const Fact& fact)
     {
         row.onGetCellTooltip([this, &fact](Grids::GetCellTooltipEvent& event) {
-            if (event.column().tag().value == k_factValue)
+            if (event.column().tag() == k_factValue)
             {
                 if (fact.folder)
                     event.text() = appContext().fileLink(*fact.folder);
@@ -1484,7 +1484,7 @@ namespace SeeDocs_App::Ui
             }
         });
         row.onGetCellEditorText([this, &fact](Grids::GetCellEditorTextEvent& event) {
-            if (event.column().tag().value == k_factValue)
+            if (event.column().tag() == k_factValue)
                 event.text = Text{ *m_styles, fact.fullValue };
         });
     }

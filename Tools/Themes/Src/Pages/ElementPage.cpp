@@ -127,7 +127,7 @@ namespace Themes_App
                     text << L'\n';
                 text << lines[i];
             }
-            if (column.tag().get<RuleColumn>() != RuleColumn::ApplyTo)
+            if (column.tag() != RuleColumn::ApplyTo)
                 return;
             if (lines.size() == 1ull)
                 text << L'\n';
@@ -151,7 +151,7 @@ namespace Themes_App
             if (textBounds.empty())
                 return;
             const bool struck = m_dropState != DropState::Kept;
-            const bool hueColumn = column.tag().get<RuleColumn>() == RuleColumn::Hue;
+            const bool hueColumn = column.tag() == RuleColumn::Hue;
             if (hueColumn && namesHue())
             {
                 paintHue(event, textBounds);

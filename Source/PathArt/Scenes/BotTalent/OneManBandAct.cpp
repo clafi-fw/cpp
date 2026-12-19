@@ -160,14 +160,9 @@ namespace ClaFi::PathArt
             fillOval(drum, { 0.0f, -0.6f }, 40.0f, 7.0f, SolidColor{ DrumColors::Skin });
         }
 
-        [[nodiscard]] FloatPoint directionOf(const float angle)
-        {
-            return { std::cos(angle), std::sin(angle) };
-        }
-
         void drawStick(const SceneFrame& upper, const FloatPoint tail, const float angle)
         {
-            const FloatPoint tip = tail + directionOf(angle) * k_stickLength;
+            const FloatPoint tip = pointOnCircle(tail, k_stickLength, angle);
             drawSegment(upper, tail, tip, SolidColor{ DrumColors::Stick }, 3.6f);
             fillDisc(upper, tip, 3.0f, SolidColor{ DrumColors::StickTip });
         }
@@ -221,7 +216,7 @@ namespace ClaFi::PathArt
             drawSegment(kit, { 8.0f, 0.0f }, k_beaterAxle, metal, 3.0f, StrokeCap::Butt);
             const float beaterAngle = std::lerp(0.5f, -0.1f, press);
             const FloatPoint ball = k_beaterAxle
-                + FloatPoint{ std::sin(beaterAngle), -std::cos(beaterAngle) } * k_beaterLength;
+                + rotated({ 0.0f, -k_beaterLength }, beaterAngle);
             drawSegment(kit, k_beaterAxle, ball, metal, 3.0f);
             fillOval(kit, ball, 6.5f, 7.5f, SolidColor{ DrumColors::Felt });
             fillDisc(kit, k_beaterAxle, 3.2f, dark);
@@ -322,13 +317,13 @@ namespace ClaFi::PathArt
         const float strike = smoothStep(8.32f, k_crashAt, actTime);
         const FloatPoint earTail = androidHeadToUpper(m_android, k_stickTailBehindEar);
         const float earAngle = k_stickBehindEarAngle + m_android.headTurn;
-        const FloatPoint takenAt = earTail + directionOf(earAngle) * k_stickTakenAt;
+        const FloatPoint takenAt = pointOnCircle(earTail, k_stickTakenAt, earAngle);
         const FloatPoint struckPoint = androidFrameToUpper(frame, m_android,
             kitToFrame(k_cymbal + FloatPoint{ 20.0f, -4.0f }));
         const FloatPoint strikeGrip = struckPoint
-            - directionOf(k_stickStrikeAngle) * (k_stickLength - k_stickGrip);
+            - pointOnCircle({}, k_stickLength - k_stickGrip, k_stickStrikeAngle);
         FloatPoint hand = FloatPoint::between(onGuitar({ 28.0f, 15.0f * stroke }), takenAt, toEar);
-        hand = FloatPoint::between(hand, takenAt - directionOf(earAngle) * 44.0f, pulled);
+        hand = FloatPoint::between(hand, takenAt - pointOnCircle({}, 44.0f, earAngle), pulled);
         hand = FloatPoint::between(hand, strikeGrip + FloatPoint{ 4.0f, -20.0f }, raise);
         hand = FloatPoint::between(hand, strikeGrip, strike);
         hand = FloatPoint::between(hand, ActHands::LeftRaised, tada);
@@ -338,7 +333,7 @@ namespace ClaFi::PathArt
         const float gripAlong = std::lerp(k_stickTakenAt, k_stickGrip, raise);
         const bool taken = actTime >= 8.0f;
         m_stickAngle = taken ? stickAngle : earAngle;
-        m_stickTail = taken ? hand - directionOf(stickAngle) * gripAlong : earTail;
+        m_stickTail = taken ? hand - pointOnCircle({}, gripAlong, stickAngle) : earTail;
         m_stickInFront = raise > 0.7f;
         m_android.left.hand = hand;
         m_android.left.handShape = actTime >= 7.95f ? HandShape::Fist : HandShape::Open;

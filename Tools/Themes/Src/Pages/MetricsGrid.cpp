@@ -31,12 +31,6 @@ namespace Themes_App
     namespace
     {
         constexpr std::array k_thicknessNames = enumNames(Thickness{});
-
-        template <typename Tagged>
-        [[nodiscard]] bool isColumn(const Grids::Column& column, const Tagged tag)
-        {
-            return column.tag().get<Tagged>() == tag;
-        }
     }
 
     // MetricsGrid
@@ -184,13 +178,13 @@ namespace Themes_App
     {
         event.stopPropagation();
         Text& text = event.text();
-        if (isColumn(event.column(), SizeColumn::Name))
+        if (event.column().tag() == SizeColumn::Name)
         {
             text << nameOf(size);
             return;
         }
         const Source& source = sourceOf(size);
-        if (isColumn(event.column(), SizeColumn::From))
+        if (event.column().tag() == SizeColumn::From)
         {
             if (!source.stated)
                 text << ColoredText{ InkGrade::Muted, L"default" };
@@ -278,7 +272,7 @@ namespace Themes_App
         if (isPair(size))
         {
             FloatPoint pair = pairOf(size, m_resolved);
-            if (isColumn(column, SizeColumn::Across))
+            if (column.tag() == SizeColumn::Across)
                 pair.x = value;
             else
                 pair.y = value;
@@ -391,13 +385,13 @@ namespace Themes_App
         if (isPair(size))
         {
             const FloatPoint pair = pairOf(size, resolved);
-            if (isColumn(column, SizeColumn::Across))
+            if (column.tag() == SizeColumn::Across)
                 return pair.x;
-            if (isColumn(column, SizeColumn::Down))
+            if (column.tag() == SizeColumn::Down)
                 return pair.y;
             return std::nullopt;
         }
-        if (!isColumn(column, SizeColumn::Value))
+        if (column.tag() != SizeColumn::Value)
             return std::nullopt;
         switch (size)
         {
@@ -602,9 +596,9 @@ namespace Themes_App
     // A pair's numbers stand under Across and Down, and a single number spans the two.
     bool MetricsGrid::hasCell(const SizeRow size, const Grids::Column& column) const
     {
-        if (isColumn(column, SizeColumn::Name) || isColumn(column, SizeColumn::From))
+        if (column.tag() == SizeColumn::Name || column.tag() == SizeColumn::From)
             return true;
-        if (isColumn(column, SizeColumn::Value))
+        if (column.tag() == SizeColumn::Value)
             return !isPair(size);
         return isPair(size);
     }

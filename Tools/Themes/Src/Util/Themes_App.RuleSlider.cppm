@@ -185,14 +185,13 @@ namespace Themes_App
 
     Hsl RuleSlider::rampColor(const Hsl& base) const
     {
-        Hsl result = base;
         if (m_channel == RuleChannel::Saturation)
         {
-            result.lightness = std::clamp(result.lightness, k_minShownLightness, k_maxShownLightness);
-            return result;
+            return base.withLightness(
+                std::clamp(base.lightness, k_minShownLightness, k_maxShownLightness));
         }
 
-        // It's Elevation channel
+        Hsl result = base;
         result.saturation = (std::max)(result.saturation, k_minShownElevationSaturation);
         return result;
     }

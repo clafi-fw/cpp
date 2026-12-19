@@ -491,7 +491,7 @@ namespace SeeDocs_App::Ui
 
         bool SourceRow::isPath(const Grids::Column& column) const
         {
-            return column.tag().get<SourceList::SourceColumn>() == SourceList::SourceColumn::Path;
+            return column.tag() == SourceList::SourceColumn::Path;
         }
 
         void SourceRow::getCellText(const Grids::Column& column, Text& text)

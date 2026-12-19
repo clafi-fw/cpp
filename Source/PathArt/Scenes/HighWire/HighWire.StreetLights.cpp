@@ -50,16 +50,12 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint rightShoulder = { .2f, 1.45f + bob };
         fillDisc(face, { 0, 2.5f + bob }, k_headRadius, body);
         drawSegment(face, { 0, 1.95f + bob }, hip, body, .95f);
-        drawSegment(face, hip, { hip.x + std::sin(-legSwing) * k_legLength,
-            hip.y - std::cos(legSwing) * k_legLength }, body, .82f);
-        drawSegment(face, hip, { hip.x + std::sin(legSwing) * k_legLength,
-            hip.y - std::cos(legSwing) * k_legLength }, body, .82f);
-        const auto armEnd = [&](const FloatPoint shoulder, const float swing) {
-            return FloatPoint{ shoulder.x + std::sin(swing) * k_armLength,
-                shoulder.y - std::cos(swing) * k_armLength };
-        };
-        drawSegment(face, leftShoulder, armEnd(leftShoulder, -armSwing), body, .62f);
-        drawSegment(face, rightShoulder, armEnd(rightShoulder, armSwing), body, .62f);
+        const FloatPoint leg = { 0.0f, -k_legLength };
+        drawSegment(face, hip, hip + rotated(leg, -legSwing), body, .82f);
+        drawSegment(face, hip, hip + rotated(leg, legSwing), body, .82f);
+        const FloatPoint arm = { 0.0f, -k_armLength };
+        drawSegment(face, leftShoulder, leftShoulder + rotated(arm, -armSwing), body, .62f);
+        drawSegment(face, rightShoulder, rightShoulder + rotated(arm, armSwing), body, .62f);
     }
 
     void drawPedestrianSignal(const SceneFrame& pole, const int side, const Color light,

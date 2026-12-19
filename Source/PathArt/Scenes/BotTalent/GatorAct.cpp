@@ -151,7 +151,7 @@ namespace ClaFi::PathArt
         for (int i = 0; i != 5; ++i)
         {
             const float angle = -k_pi * 0.85f + static_cast<float>(i) * 0.35f;
-            const FloatPoint direction = { std::cos(angle), std::sin(angle) };
+            const FloatPoint direction = pointOnCircle({}, 1.0f, angle);
             const float inner = (12.0f + 26.0f * m_chomp) * unit;
             const float outer = inner + 12.0f * unit * (1.0f - m_chomp);
             lines.moveTo(tip + direction * inner);

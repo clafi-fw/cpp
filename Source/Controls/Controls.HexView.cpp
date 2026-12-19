@@ -68,9 +68,8 @@ namespace ClaFi::Controls
         if (m_bytes.empty())
             return {};
 
-        const std::size_t first = std::min(m_anchor, m_caret);
-        const std::size_t last = std::max(m_anchor, m_caret);
-        return { first, last - first + 1 };
+        const TextRange selected = TextRange{ m_anchor, 1 }.covering({ m_caret, 1 });
+        return { selected.start, selected.length };
     }
 
     // **Brought into view after the next pass**: a host may name a selection over bytes it has just
@@ -392,6 +391,10 @@ namespace ClaFi::Controls
         }
     }
 
+    TextRange HexView::bytesOnLine(const std::size_t line) const
+    {
+        return TextRange{ line * k_bytesPerLine, k_bytesPerLine }.clampedTo(m_bytes.size());
+    }
     std::optional<HexView::Hit> HexView::hitAt(const FloatPoint point) const
     {
         if (m_bytes.empty() || m_charWidth <= 0.0f || m_lineHeight <= 0.0f)
@@ -406,15 +409,14 @@ namespace ClaFi::Controls
         if (line >= lineCount())
             return {};
 
-        const std::size_t lineStart = line * k_bytesPerLine;
-        const std::size_t lineLast = std::min(lineStart + k_bytesPerLine, m_bytes.size()) - 1;
+        const TextRange bytes = bytesOnLine(line);
         const int column = static_cast<int>(std::floor((point.x - content.left) / m_charWidth));
 
         const int charactersStart = byteColumn(0, HexPane::Characters);
         if (column >= charactersStart)
         {
             const std::size_t indexInLine = static_cast<std::size_t>(column - charactersStart);
-            return Hit{ std::min(lineStart + indexInLine, lineLast), HexPane::Characters };
+            return Hit{ std::min(bytes.start + indexInLine, bytes.last()), HexPane::Characters };
         }
 
         // **Everything left of the characters names a byte in the digits.** The offset column and
@@ -428,7 +430,7 @@ namespace ClaFi::Controls
             withinField -= 1;
 
         const std::size_t indexInLine = static_cast<std::size_t>(withinField) / 3;
-        return Hit{ std::min(lineStart + indexInLine, lineLast), HexPane::Bytes };
+        return Hit{ std::min(bytes.start + indexInLine, bytes.last()), HexPane::Bytes };
     }
 
     bool HexView::pointerInSelection() const
@@ -461,7 +463,7 @@ namespace ClaFi::Controls
         // from where the run ended rather than from the middle of it.
         m_pane = hit->pane;
         m_anchor = hit->offset - hit->offset % span;
-        m_caret = std::min(m_anchor + span, m_bytes.size()) - 1;
+        m_caret = TextRange{ m_anchor, span }.clampedTo(m_bytes.size()).last();
         invalidate();
         announceSelectionMove();
         return true;
@@ -521,14 +523,13 @@ namespace ClaFi::Controls
 
     void HexView::buildLineText(const std::size_t line)
     {
-        const std::size_t start = line * k_bytesPerLine;
-        const std::size_t end = std::min(start + k_bytesPerLine, m_bytes.size());
+        const TextRange bytes = bytesOnLine(line);
 
         static_assert(k_offsetGap == 2 && k_paneGap == 2,
             "both gaps are written below as a pair of literal spaces");
 
         Text offset{};
-        appendHex(offset, start, m_offsetColumns);
+        appendHex(offset, bytes.start, m_offsetColumns);
         m_lineText.clear();
         m_lineText << ColoredText{ InkGrade::Muted, offset };
         m_lineText << L"  ";
@@ -536,11 +537,11 @@ namespace ClaFi::Controls
         // **A byte of nothing is drawn back towards the surface**, so what the buffer carries is
         // what the eye finds first. The runs of zeroes a structure is padded with are most of
         // what a dump shows, and reading them at full strength is reading the padding.
-        for (std::size_t at = start; at != end; ++at)
+        for (std::size_t at = bytes.start; at != bytes.end(); ++at)
         {
-            if (at != start)
+            if (at != bytes.start)
                 m_lineText << L' ';
-            if (at - start == k_groupSize)
+            if (at - bytes.start == k_groupSize)
                 m_lineText << L' ';
 
             const unsigned char value = m_bytes[at];
@@ -557,7 +558,7 @@ namespace ClaFi::Controls
 
         // The short last line is filled out to the width of a full one, so the characters beside
         // it stand in the column every other line put them in.
-        const int drawnTo = byteColumn(end - start - 1, HexPane::Bytes) + 2;
+        const int drawnTo = byteColumn(bytes.length - 1, HexPane::Bytes) + 2;
         const int fieldEnd = byteColumn(0, HexPane::Bytes) + k_bytesColumns;
         for (int column = drawnTo; column != fieldEnd; ++column)
         {
@@ -565,7 +566,7 @@ namespace ClaFi::Controls
         }
         m_lineText << L"  ";
 
-        for (std::size_t at = start; at != end; ++at)
+        for (std::size_t at = bytes.start; at != bytes.end(); ++at)
         {
             const unsigned char value = m_bytes[at];
             const bool printable = value >= k_firstPrintable && value <= k_lastPrintable;
@@ -620,9 +621,6 @@ namespace ClaFi::Controls
     void HexView::paintLineBands(PaintEvent& event, const FloatRect& content,
         const std::size_t line)
     {
-        const std::size_t lineStart = line * k_bytesPerLine;
-        const std::size_t lineEnd = std::min(lineStart + k_bytesPerLine, m_bytes.size());
-
         auto fillRun = [&](std::size_t from, std::size_t to, HexPane pane, Color color){
             FloatRect rect = byteRect(content, from, pane);
             rect.right = byteRect(content, to, pane).right;
@@ -630,7 +628,7 @@ namespace ClaFi::Controls
         };
 
         const HexRange range = selection();
-        const TextRange lineRange{ lineStart, lineEnd - lineStart };
+        const TextRange lineRange = bytesOnLine(line);
         const TextRange selectionOnLine = TextRange{ range.start, range.length }.overlap(lineRange);
         if (selectionOnLine.length)
         {
@@ -654,7 +652,7 @@ namespace ClaFi::Controls
         // The ring stands in the column the press landed in, and only while the view has the
         // focus: the band says what the commands act on, and the ring says where the keys are.
         const float focused = event.focusedFactor();
-        if (focused <= 0.0f || m_caret < lineStart || m_caret >= lineEnd)
+        if (focused <= 0.0f || !lineRange.contains(m_caret))
             return;
 
         const Color indicator = event.indicatorRgb();

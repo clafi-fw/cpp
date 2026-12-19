@@ -1859,7 +1859,7 @@ namespace ClaFi::Documents
         std::wstring pathToSelect{};
         if (tabPage)
         {
-            const TagValue tabTag = tabPage->tag().value;
+            const TagValue tabTag = tabPage->tag<TagValue>();
             // **A page is built for one page data and holds it by reference**, so a tab that has
             // moved to a different one needs a new page even where the kind of page is the same.
             // Kept, the editor would go on showing the document it was built for, and saving to
@@ -2008,7 +2008,7 @@ namespace ClaFi::Documents
             const FloatRect row = m_dropTarget->visibleRectInForm();
             const Color accent = event.accentRgb(InkGrade::Strong);
             event.canvas().fillRectangle(row, accent.withOpacity(0.18f));
-            event.canvas().drawRectangle(row, accent, std::max(1.0f, event.scale(2.0f)));
+            event.canvas().drawRectangle(row, accent, event.scaleBorder(2.0f));
         }
     }
 

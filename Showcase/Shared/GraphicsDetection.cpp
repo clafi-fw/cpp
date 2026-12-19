@@ -259,7 +259,8 @@ namespace ClaFiApps
             int percent = 100;
             if (m_started)
             {
-                if (bounds.roundedOut().dimensions() != display.size || FloatRect::intersection(event.canvas().clipBox(), bounds) != bounds)
+                if (bounds.roundedOut().dimensions() != display.size
+                    || !event.canvas().clipBox().containsRect(bounds))
                     return;
                 const Candidate& candidate = m_candidates[m_index];
                 percent = candidate.percent;

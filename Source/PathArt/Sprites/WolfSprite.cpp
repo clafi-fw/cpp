@@ -108,8 +108,8 @@ namespace ClaFi::PathArt
             // Hanging, each leg falls straight down from its hip, fore and hind a little apart.
             upper = std::lerp(upper, leg.hind ? -0.12f : 0.12f, pose.dangle);
             lower = std::lerp(lower, leg.hind ? -0.05f : 0.05f, pose.dangle);
-            const FloatPoint thighDirection = { std::sin(upper), std::cos(upper) };
-            const FloatPoint shinDirection = { std::sin(lower), std::cos(lower) };
+            const FloatPoint thighDirection = rotated({ 0.0f, 1.0f }, -upper);
+            const FloatPoint shinDirection = rotated({ 0.0f, 1.0f }, -lower);
             const FloatPoint knee = leg.hip + thighDirection * k_legSegmentLength;
             const FloatPoint paw = knee + shinDirection * k_legSegmentLength;
             const FloatPoint shinStart = knee + shinDirection * k_shinRadius;
