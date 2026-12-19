@@ -1176,7 +1176,7 @@ namespace ClaFi::PathArt
                 const float hour = static_cast<float>(i) * 0.2f;
                 const FloatPoint edge = hourOnRim(watch.hours, hour);
                 const bool numbered = i % 5 == 0;
-                if (!watch.wrapsOverBranch || (i >= 15 && i <= 50))
+                if (!watch.wrapsOverBranch || inRange(i, 15, 50))
                 {
                     marks.moveTo(onDial(watch, edge, 0.917f, sway));
                     marks.lineTo(onDial(watch, edge, numbered ? 0.86f : 0.89f, sway));
@@ -1184,7 +1184,7 @@ namespace ClaFi::PathArt
                 if (numbered)
                 {
                     const int numeral = i == 0 ? 12 : i / 5;
-                    if (numeral < watch.firstNumeral || numeral > watch.lastNumeral)
+                    if (!inRange(numeral, watch.firstNumeral, watch.lastNumeral))
                     {
                         continue;
                     }

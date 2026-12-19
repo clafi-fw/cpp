@@ -24,7 +24,7 @@ namespace MillScene_App
         std::optional<int> integerOf(const std::wstring_view text)
         {
             const auto value = ClaFi::parseNumber<int>(text, ClaFi::NumberFormat::CLocale);
-            if (!value || *value < 1 || *value > 100000)
+            if (!value || !ClaFi::inRange(*value, 1, 100000))
                 return std::nullopt;
             return value;
         }

@@ -310,54 +310,67 @@ namespace Themes_App
 
     void DesignPage::rebuildTree(std::wstring anchor, const TakeFocus takeFocus)
     {
-        m_rebuildingTree = true;
-        if (const TreeEntry* entry = pickedEntry(); entry && entry->elementPage)
         {
-            m_tree.setCurrentItem(nullptr);
-            m_pages.setCurrentItem(m_elementsPage);
-        }
+            const ScopedPushPop<bool> rebuilding{ m_rebuildingTree, true };
+            if (const TreeEntry* entry = pickedEntry(); entry && entry->elementPage)
+            {
+                m_tree.setCurrentItem(nullptr);
+                m_pages.setCurrentItem(m_elementsPage);
+            }
 
-        std::set<std::wstring> collapsed{};
-        for (const TreeEntry& entry : m_entries | std::views::drop(k_rootIndex + 1ull))
-        {
-            if (entry.node && !entry.node->header().expanded())
-                collapsed.insert(entry.name);
-            entry.page->deleteSelf();
-        }
-        TreeNode& root = *m_entries[k_rootIndex].node;
-        root.rows().clearControls();
-        m_entries.resize(k_rootIndex + 1ull);
+            std::set<std::wstring> collapsed{};
+            for (const TreeEntry& entry : m_entries | std::views::drop(k_rootIndex + 1ull))
+            {
+                if (entry.node && !entry.node->header().expanded())
+                {
+                    collapsed.insert(entry.name);
+                }
+                entry.page->deleteSelf();
+            }
+            TreeNode& root = *m_entries[k_rootIndex].node;
+            root.rows().clearControls();
+            m_entries.resize(k_rootIndex + 1ull);
 
-        m_links.clear();
-        Children children{};
-        ShownElements names{};
-        for (const ControlStyle& style : m_theme->styles.list)
-        {
-            m_links.push_back({ .name = style.name, .base = style.base });
-            if (!style.name.empty())
-                names.insert(style.name);
-        }
-        for (const ControlStyle& style : m_theme->styles.list)
-        {
-            if (style.name.empty())
-                continue;
-            const std::wstring_view parent = names.contains(style.base) ? style.base : std::wstring_view{};
-            children[parent].push_back(&style);
-        }
+            m_links.clear();
+            Children children{};
+            ShownElements names{};
+            for (const ControlStyle& style : m_theme->styles.list)
+            {
+                m_links.push_back({ .name = style.name, .base = style.base });
+                if (!style.name.empty())
+                {
+                    names.insert(style.name);
+                }
+            }
+            for (const ControlStyle& style : m_theme->styles.list)
+            {
+                if (style.name.empty())
+                {
+                    continue;
+                }
+                const std::wstring_view parent = names.contains(style.base) ? style.base : std::wstring_view{};
+                children[parent].push_back(&style);
+            }
 
-        ShownElements shown{};
-        for (const ControlStyle* style : children[{}])
-            addElementRow(*style, root, children, shown, collapsed);
-        // A cycle in a loaded file has no root. Show it once, starting at its first element.
-        for (const ControlStyle& style : m_theme->styles.list)
-        {
-            if (!style.name.empty())
-                addElementRow(style, root, children, shown, collapsed);
-        }
+            ShownElements shown{};
+            for (const ControlStyle* style : children[{}])
+            {
+                addElementRow(*style, root, children, shown, collapsed);
+            }
+            // A cycle in a loaded file has no root. Show it once, starting at its first element.
+            for (const ControlStyle& style : m_theme->styles.list)
+            {
+                if (!style.name.empty())
+                {
+                    addElementRow(style, root, children, shown, collapsed);
+                }
+            }
 
-        for (const TreeEntry& entry : m_entries | std::views::drop(k_rootIndex + 1ull))
-            bindPage(entry);
-        m_rebuildingTree = false;
+            for (const TreeEntry& entry : m_entries | std::views::drop(k_rootIndex + 1ull))
+            {
+                bindPage(entry);
+            }
+        }
         pickPage(anchor);
         if (takeFocus == TakeFocus::Yes)
         {

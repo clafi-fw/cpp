@@ -2,6 +2,7 @@ export module ClaFi.Core.Syntax.Types;
 
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
@@ -118,7 +119,7 @@ namespace ClaFi::Syntax
         CompletionEntry entry;    // the name, its kind and type, and the declaration as spelled
         TextRange scope;          // the run of the text the name is in force in
         std::size_t depth{ 0 };   // how many routines stand around the declaration
-        [[nodiscard]] bool inForceAt(std::size_t caret) const { return scope.start <= caret && caret <= scope.end(); }
+        [[nodiscard]] bool inForceAt(std::size_t caret) const { return inRange(caret, scope.start, scope.end()); }
         bool operator==(const Declaration&) const = default;
     };
 

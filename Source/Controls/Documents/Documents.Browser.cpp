@@ -455,9 +455,8 @@ namespace ClaFi::Documents
             }
             if (picked)
             {
-                m_location.text() = Text{ picked->wstring() };
                 m_location.setRefusal({});
-                m_location.invalidateFormAlign();
+                m_location.setDisplayText(Text{ picked->wstring() }, TextRefresh::Layout);
                 locationChanged();
             }
         }

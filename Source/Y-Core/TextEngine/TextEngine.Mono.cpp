@@ -52,7 +52,7 @@ namespace ClaFi
                 return true;
             for (const CodeRange& range : k_refusedRanges)
             {
-                if (code >= range.first && code <= range.last)
+                if (inRange(code, range.first, range.last))
                     return true;
             }
             return false;

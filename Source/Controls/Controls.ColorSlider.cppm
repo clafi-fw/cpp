@@ -14,6 +14,7 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Controls.Base.SliderBase;
 import ClaFi.Core.System.Events;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -326,7 +327,7 @@ namespace ClaFi::Controls
     void ColorSlider::paintNotch(PaintEvent& event, const FloatRect& slotRect, SlotSpan span) const
     {
         const float fraction = span.fractionOf(m_originalValue);
-        if (fraction < 0.0f || fraction > 1.0f)
+        if (!inRange(fraction, 0.0f, 1.0f))
             return;
         const float x = fraction * slotRect.width() + slotRect.left;
         const float half = event.scaleF(k_notchHalfWidth);

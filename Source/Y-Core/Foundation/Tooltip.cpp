@@ -132,7 +132,7 @@ namespace ClaFi
         // A tooltip on screen about the hovered control, or about one it stands in, is asked again
         // in place. An unchanged answer keeps the window where it stands, and an answer the new
         // zone ends - the control's own text shown over it - takes it down.
-        if (shown && shown->containsNested(hovered))
+        if (shown && shown->isHovered())
             s_current->showOrHide(hovered);
         else
             pointedControlChanged();

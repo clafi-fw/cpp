@@ -12,6 +12,7 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -144,7 +145,7 @@ namespace ClaFi::Controls
             {
                 const FloatRect view = event.viewport();
                 // A branch can extend past the viewport. Keep the ray inside the scroll fade.
-                if (start.y < view.top || start.y > view.bottom)
+                if (!inRange(start.y, view.top, view.bottom))
                 {
                     const float margin = std::min(radius * 2.0f, view.height() * 0.5f);
                     start.y = std::clamp(start.y, view.top + margin, view.bottom - margin);

@@ -138,7 +138,7 @@ namespace ClaFi
     {
         namespace VirtualKey = PlatformImplementation::Wayland::VirtualKey;
 
-        if ((key >= 'A' && key <= 'Z') || asciiDigit(key))
+        if (inRange(key, 'A', 'Z') || asciiDigit(key))
             return { static_cast<wchar_t>(key) };
 
         constexpr KeyCode k_functionKeys = 24;

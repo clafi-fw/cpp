@@ -22,6 +22,7 @@ import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 import ClaFi.Core.Graphics.Cpu.Canvas;
 
@@ -39,7 +40,7 @@ namespace
     // The block a single-byte code page reads the bytes it leaves unassigned into.
     [[nodiscard]] bool isPrivateUse(const wchar_t value)
     {
-        return value >= L'\xE000' && value <= L'\xF8FF';
+        return inRange(value, L'\xE000', L'\xF8FF');
     }
 
     // Byte for unit: a single-byte code page spells every character in one byte, and every one it

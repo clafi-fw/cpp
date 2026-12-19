@@ -442,9 +442,7 @@ namespace ClaFi::Graphics::Cpu
 
         if (!points.bounds())
             return {};
-        FloatRect result = points.bounds()->inflated(padding);
-        result.intersectWith(m_surface.clippedBounds());
-        return result;
+        return FloatRect::intersection(points.bounds()->inflated(padding), m_surface.clippedBounds());
     }
 
     // A figure not ended by a Close point is closed when forced and capped otherwise.

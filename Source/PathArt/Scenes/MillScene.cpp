@@ -1220,7 +1220,7 @@ namespace ClaFi::PathArt
             {
                 const FloatPoint from = line[i];
                 const FloatPoint to = line[i + 1];
-                if (share < from.x || share > to.x)
+                if (!inRange(share, from.x, to.x))
                     continue;
                 const float along = (share - from.x) / (to.x - from.x);
                 return frame.height * (from.y + (to.y - from.y) * along);
@@ -1769,7 +1769,7 @@ namespace ClaFi::PathArt
                 { 44.0f, 20.0f }
             } };
             const float flown = (story - k_birdsFly.from) / (k_birdsFly.until - k_birdsFly.from);
-            if (flown < 0.0f || flown > 1.0f)
+            if (!inRange(flown, 0.0f, 1.0f))
                 return;
             const float unit = frame.unit;
             const FloatPoint leader = pointAt(frame, FloatPoint::between({ 1.05f, 0.24f },
@@ -1859,7 +1859,7 @@ namespace ClaFi::PathArt
             for (const FishJump& jump : k_fishJumps)
             {
                 const float age = story - jump.at;
-                if (age < 0.0f || age > 4.0f)
+                if (!inRange(age, 0.0f, 4.0f))
                     continue;
                 const FloatPoint at = pointAt(frame, jump.share);
                 const float size = sizeAt(frame, at.y) * 0.7f;

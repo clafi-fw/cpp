@@ -91,16 +91,16 @@ namespace ClaFi::Platform::Linux
             if (isWhitespace(character))
                 return true;
             const std::uint32_t code = static_cast<std::uint32_t>(character);
-            return (code >= 0x0300 && code <= 0x036F)
-                || (code >= 0x1AB0 && code <= 0x1AFF)
-                || (code >= 0x1DC0 && code <= 0x1DFF)
-                || (code >= 0x200B && code <= 0x200F)
-                || (code >= 0x2060 && code <= 0x2064)
-                || (code >= 0x20D0 && code <= 0x20FF)
-                || (code >= 0xFE00 && code <= 0xFE0F)
-                || (code >= 0xFE20 && code <= 0xFE2F)
+            return inRange(code, 0x0300u, 0x036Fu)
+                || inRange(code, 0x1AB0u, 0x1AFFu)
+                || inRange(code, 0x1DC0u, 0x1DFFu)
+                || inRange(code, 0x200Bu, 0x200Fu)
+                || inRange(code, 0x2060u, 0x2064u)
+                || inRange(code, 0x20D0u, 0x20FFu)
+                || inRange(code, 0xFE00u, 0xFE0Fu)
+                || inRange(code, 0xFE20u, 0xFE2Fu)
                 || code == 0xFEFF
-                || (code >= 0xE0100 && code <= 0xE01EF);
+                || inRange(code, 0xE0100u, 0xE01EFu);
         }
 
         // The value of the span standing at pos, or the fallback. The cursor is advanced past the

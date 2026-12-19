@@ -539,7 +539,7 @@ namespace ClaFi::PathArt::HighWire
                 constexpr float k_baseHalfWidth{ 1.12f };
                 // A mast narrower than a pixel takes its darkness from where it lands on the
                 // canvas, and the sway makes a far post flicker between dark and light.
-                const float screenScale = std::hypot(post.toCanvas.a, post.toCanvas.b);
+                const float screenScale = FloatPoint{ post.toCanvas.a, post.toCanvas.b }.length();
                 const float mastWidth = std::max(k_mastWidth, k_minMastPixels / screenScale);
                 PixelPath mast;
                 mast.moveTo(0, -1.5f);

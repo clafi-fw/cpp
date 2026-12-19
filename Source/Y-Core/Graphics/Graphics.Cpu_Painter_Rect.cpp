@@ -23,8 +23,7 @@ namespace ClaFi::Graphics::Cpu
     void RectPainter::fill(const FloatRect& rect, const Brush& brush, const Matrix3x2* brushTransform)
     {
         FloatRect boundary = rect;
-        boundary.intersectWith(m_pixelView.clippedBounds());
-        if (boundary.empty())
+        if (!boundary.intersectWith(m_pixelView.clippedBounds()))
         {
             return;
         }
@@ -48,71 +47,56 @@ namespace ClaFi::Graphics::Cpu
         // ====================================================================
         if (isSnapped && std::holds_alternative<SolidColor>(brush))
         {
-            Color color = std::get<SolidColor>(brush).color;
+            const Color color = std::get<SolidColor>(brush).color;
             if (color.isTransparent())
             {
                 return;
             }
 
-            int startX = static_cast<int>(boundary.left);
-            int endX = static_cast<int>(boundary.right);
-            int startY = static_cast<int>(boundary.top);
-            int endY = static_cast<int>(boundary.bottom);
-            int rowWidth = endX - startX;
-            if (rowWidth <= 0 || endY <= startY)
+            const IntRect pixels = IntRect::FromCorners(boundary.topLeft().toInt(), boundary.bottomRight().toInt());
+            if (pixels.empty())
             {
                 return;
             }
 
-            const float finalAlpha = color.opacity();
-            std::intptr_t stride = m_pixelView.stride();
-
-            // **A fill larger than the cache would hold is written past the cache.** The row copy
-            // below reads the destination back into the cache to overwrite half of every line, so a
-            // whole-surface background is two passes over a frame's worth of memory rather than one.
-            constexpr long long k_streamingFillPixels{ 1 << 19 }; // 2 MB of pixels
-            if (finalAlpha >= 0.999f
-                && static_cast<long long>(rowWidth) * (endY - startY) >= k_streamingFillPixels)
+            const int rowWidth = pixels.width();
+            const int height = pixels.height();
+            const std::intptr_t stride = m_pixelView.stride();
+            Color* scanLine = m_pixelView.scanLineAbs(pixels.topLeft());
+            if (color.isFullyOpaque())
             {
-                const Color solidColor = color.fullyOpaque();
-                const std::uint32_t pixel = solidColor.asUint();
-                Color* row = m_pixelView.scanLineAbs({ startX, startY });
-                for (int py = startY; py < endY; ++py)
+                // **A fill larger than the cache would hold is written past the cache.** The row copy
+                // below reads the destination back into the cache to overwrite half of every line, so a
+                // whole-surface background is two passes over a frame's worth of memory rather than one.
+                constexpr long long k_streamingFillPixels{ 1 << 19 }; // 2 MB of pixels
+                if (static_cast<long long>(rowWidth) * height >= k_streamingFillPixels)
                 {
-                    streamFillPixels(row, rowWidth, pixel);
-                    row += stride;
-                }
-                _mm_sfence();
-                return;
-            }
-
-            if (finalAlpha >= 0.999f)
-            {
-                Color solidColor = color.fullyOpaque();
-                Color* scanLine = m_pixelView.scanLineAbs({ startX, startY });
-                PixelView::fillPixelLine(scanLine, rowWidth, solidColor);
-
-                std::size_t lineSize = rowWidth * sizeof(Color);
-                Color* endLine = scanLine + (endY - startY) * stride;
-                for (Color* currentLine = scanLine + stride; currentLine != endLine; currentLine += stride)
-                {
-                    std::memcpy(currentLine, scanLine, lineSize);
+                    const std::uint32_t pixel = color.asUint();
+                    for (int y = 0; y < height; ++y)
+                    {
+                        streamFillPixels(scanLine + y * stride, rowWidth, pixel);
+                    }
+                    _mm_sfence();
+                    return;
                 }
 
+                PixelView::fillPixelLine(scanLine, rowWidth, color);
+                if (height > 1)
+                {
+                    copyPixelRows(scanLine, 0, scanLine + stride, stride, { rowWidth, height - 1 });
+                }
                 return;
             }
 
-            Color* scanLine = m_pixelView.scanLineAbs({ startX, startY });
-
-            const __m256 vAlphaScale = _mm256_set1_ps(finalAlpha);
+            const __m256 vAlphaScale = _mm256_set1_ps(color.opacity());
             const __m256 v256 = _mm256_set1_ps(256.0f);
             const __m256i vColorSimd = _mm256_set1_epi32(color.fullyOpaque().asUint());
             const __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vAlphaScale, v256));
             const __m256i vMinusOne = _mm256_set1_epi32(-1);
 
-            for (int py = startY; py < endY; ++py)
+            for (int y = 0; y < height; ++y)
             {
-                Color* pixel = scanLine;
+                Color* pixel = scanLine + y * stride;
 
                 for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
                 {
@@ -126,8 +110,6 @@ namespace ClaFi::Graphics::Cpu
                     _mm256_maskstore_epi32(reinterpret_cast<int*>(pixel), vMask, vResult);
                     pixel += 8;
                 }
-
-                scanLine += stride;
             }
 
             return;
@@ -144,17 +126,17 @@ namespace ClaFi::Graphics::Cpu
                 return;
             }
 
-            const auto [startX, startY, endX, endY] = boundary.roundedOut();
-            int rowWidth = endX - startX;
-            if (rowWidth <= 0 || endY <= startY)
+            const IntRect pixels = boundary.roundedOut();
+            if (pixels.empty())
             {
                 return;
             }
 
+            const int rowWidth = pixels.width();
             const float baseAlpha = color.opacity();
             std::intptr_t stride = m_pixelView.stride();
 
-            Color* scanLine = m_pixelView.scanLineAbs({ startX, startY });
+            Color* scanLine = m_pixelView.scanLineAbs(pixels.topLeft());
 
             const __m256 vAlphaScale = _mm256_set1_ps(baseAlpha);
             const __m256 v256 = _mm256_set1_ps(256.0f);
@@ -172,7 +154,7 @@ namespace ClaFi::Graphics::Cpu
             const __m256 vLeft = _mm256_set1_ps(rectLeft);
             const __m256 vRight = _mm256_set1_ps(rectRight);
 
-            for (int py = startY; py < endY; ++py)
+            for (int py = pixels.top; py < pixels.bottom; ++py)
             {
                 float pyF = static_cast<float>(py);
                 float coverageY = std::max(0.0f, std::min(pyF + 1.0f, rectBottom) - std::max(pyF, rectTop));
@@ -193,7 +175,7 @@ namespace ClaFi::Graphics::Cpu
                         ? vMinusOne
                         : _mm256_loadu_si256(reinterpret_cast<const __m256i*>(g_maskTableMiddlePtr - remaining));
 
-                    __m256 vXStart = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(startX + xOffset)), vSteps);
+                    __m256 vXStart = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(pixels.left + xOffset)), vSteps);
                     __m256 vXEnd = _mm256_add_ps(vXStart, vOne);
 
                     __m256 vMin = _mm256_min_ps(vXEnd, vRight);

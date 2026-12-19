@@ -31,7 +31,8 @@ namespace ClaFi::PathArt::HighWire
         // The lens follows the car's perspective. Its halo spreads around the projected center.
         SceneFrame haloFrame = car;
         haloFrame.toCanvas = Matrix3x2::Identity();
-        const float haloRadius = (approaching ? 4.2f : 3.6f) * halfWidth * std::hypot(car.toCanvas.a, car.toCanvas.b);
+        const float screenScale = FloatPoint{ car.toCanvas.a, car.toCanvas.b }.length();
+        const float haloRadius = (approaching ? 4.2f : 3.6f) * halfWidth * screenScale;
         const Color haloColor = emission.withOpacity((approaching ? .48f : .43f) * presence);
         for (const float x : { -offset, offset })
         {

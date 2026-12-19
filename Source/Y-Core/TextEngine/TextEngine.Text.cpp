@@ -710,7 +710,7 @@ namespace ClaFi
         result.m_runs = result.runsOf(*this, start, end);
         for (const StatedParagraph& stated : m_paragraphs)
         {
-            if (stated.start >= start && stated.start <= end)
+            if (inRange(stated.start, start, end))
                 result.m_paragraphs.push_back({ stated.start - start, stated.look });
         }
         return result;

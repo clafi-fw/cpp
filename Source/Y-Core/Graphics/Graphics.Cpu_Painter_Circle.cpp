@@ -75,8 +75,7 @@ namespace ClaFi::Graphics::Cpu
     void CirclePainter::rasterize(const Matrix3x2* brushTransform)
     {
         FloatRect boundary = m_boundingBox;
-        boundary.intersectWith(m_pixelView.clippedBounds());
-        if (boundary.empty())
+        if (!boundary.intersectWith(m_pixelView.clippedBounds()))
         {
             return;
         }
@@ -151,8 +150,8 @@ namespace ClaFi::Graphics::Cpu
 
     void CirclePainter::rasterizeWithSolidColors(const FloatRect& boundary)
     {
-        const auto [startX, startY, endX, endY] = boundary.roundedOut();
-        int rowWidth = endX - startX;
+        const IntRect pixels = boundary.roundedOut();
+        const int rowWidth = pixels.width();
 
         const FloatPoint adjustedPivot = m_pivot - FloatPoint{ 0.5f, 0.5f };
 
@@ -172,7 +171,7 @@ namespace ClaFi::Graphics::Cpu
         const __m256i vBgColorSimd = _mm256_set1_epi32(bgColor.fullyOpaque().asUint());
         const __m256i vBorderColorSimd = _mm256_set1_epi32(borderColor.fullyOpaque().asUint());
 
-        Color* scanLine = m_pixelView.scanLineAbs({ startX, startY });
+        Color* scanLine = m_pixelView.scanLineAbs(pixels.topLeft());
 
         const __m256 vZero = _mm256_setzero_ps();
         const __m256 v05 = _mm256_set1_ps(0.5f);
@@ -198,7 +197,7 @@ namespace ClaFi::Graphics::Cpu
         const float radiusPlusOne = m_radius + 1.0f;
         const __m256 vRadiusPlusOneSquare = _mm256_set1_ps(radiusPlusOne * radiusPlusOne);
 
-        for (int py = startY; py < endY; ++py)
+        for (int py = pixels.top; py < pixels.bottom; ++py)
         {
             Color* pixel = scanLine;
             float dyVal = static_cast<float>(py) - adjustedPivot.y;
@@ -214,7 +213,7 @@ namespace ClaFi::Graphics::Cpu
                 int remaining = rowWidth - xOffset;
                 __m256i vMask = (remaining >= 8) ? vMinusOne : _mm256_loadu_si256(reinterpret_cast<const __m256i*>(g_maskTableMiddlePtr - remaining));
 
-                __m256 vXDiff = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(startX + xOffset) - adjustedPivot.x), vSteps);
+                __m256 vXDiff = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(pixels.left + xOffset) - adjustedPivot.x), vSteps);
 
                 __m256 vDx = (signs.x == 0.0f)
                     ? _mm256_and_ps(vXDiff, vSignMask)
@@ -259,8 +258,8 @@ namespace ClaFi::Graphics::Cpu
 
     void CirclePainter::rasterizeCircleMask(bool isRing, const FloatRect& bounds, float* mask, int stride)
     {
-        const auto [startX, startY, endX, endY] = bounds.roundedOut();
-        int rowWidth = endX - startX;
+        const IntRect pixels = bounds.roundedOut();
+        const int rowWidth = pixels.width();
 
         const FloatPoint adjustedPivot = m_pivot - FloatPoint{ 0.5f, 0.5f };
 
@@ -284,9 +283,9 @@ namespace ClaFi::Graphics::Cpu
         const float radiusPlusOne = m_radius + 1.0f;
         const __m256 vRadiusPlusOneSquare = _mm256_set1_ps(radiusPlusOne * radiusPlusOne);
 
-        for (int py = startY; py < endY; ++py)
+        for (int py = pixels.top; py < pixels.bottom; ++py)
         {
-            float* maskRow = &mask[(py - startY) * stride];
+            float* maskRow = &mask[(py - pixels.top) * stride];
             float dyVal = static_cast<float>(py) - adjustedPivot.y;
 
             __m256 vDy = (signs.y == 0.0f)
@@ -298,7 +297,7 @@ namespace ClaFi::Graphics::Cpu
             for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
             {
                 int remaining = rowWidth - xOffset;
-                __m256 vXDiff = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(startX + xOffset) - adjustedPivot.x), vSteps);
+                __m256 vXDiff = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(pixels.left + xOffset) - adjustedPivot.x), vSteps);
 
                 __m256 vDx = (signs.x == 0.0f)
                     ? _mm256_and_ps(vXDiff, vSignMask)

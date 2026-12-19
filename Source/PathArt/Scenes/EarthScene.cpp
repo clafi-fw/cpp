@@ -4338,7 +4338,7 @@ namespace ClaFi::PathArt
         });
         placeTowns(k_coastlineTownCount, 90001, [&](int seed) -> std::optional<Site> {
             const FloatPoint lonLat = coastlineSiteAt(inhabited, inhabitedPointCount, seed);
-            if (lonLat.y < k_townSouth || lonLat.y > k_townNorth)
+            if (!inRange(lonLat.y, k_townSouth, k_townNorth))
                 return std::nullopt;
             return Site{ .lonLat = lonLat, .coastWeight = 1.0f, .seed = seed };
         });

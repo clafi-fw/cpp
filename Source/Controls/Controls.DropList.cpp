@@ -224,7 +224,7 @@ namespace ClaFi::Controls
         StackPanel::getControlState(event);
         if (event.propagationStopped())
             return;
-        event.state.selected = &event.control == currentItem();
+        event.state.selected = isItemSelected(event.control);
         event.stopPropagation();
     }
 

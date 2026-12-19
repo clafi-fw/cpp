@@ -249,13 +249,13 @@ namespace ClaFi::Controls
 
     void ButtonSurface::paintOwnText(PaintEvent& event)
     {
-        if (m_viewMode != ButtonViewMode::IconOnly)
+        if (ButtonSurface::showsCaption())
             RichControl::paintOwnText(event);
     }
 
     void ButtonSurface::searchTexts(const SearchTextVisitor& visit)
     {
-        if (m_viewMode != ButtonViewMode::IconOnly)
+        if (ButtonSurface::showsCaption())
             RichControl::searchTexts(visit);
     }
 
@@ -398,7 +398,7 @@ namespace ClaFi::Controls
     ScaledSize ButtonSurface::measureText(AlignEvent& event, ScaledSize maxDimensions,
         const Text& text)
     {
-        if (m_viewMode == ButtonViewMode::IconOnly)
+        if (!ButtonSurface::showsCaption())
             return {};
 
         const float iconWidth = event.scale(m_iconSize).x;
@@ -442,7 +442,7 @@ namespace ClaFi::Controls
     // An icon-only button lays no text out, so its icon stands where the text would.
     ScaledSize ButtonSurface::calculateContent(AlignEvent& event)
     {
-        if (m_viewMode == ButtonViewMode::IconOnly)
+        if (!ButtonSurface::showsCaption())
             return contentAroundText(event, event.scale(m_iconSize));
         return RichControl::calculateContent(event);
     }

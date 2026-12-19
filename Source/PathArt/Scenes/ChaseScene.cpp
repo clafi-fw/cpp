@@ -1548,7 +1548,7 @@ namespace ClaFi::PathArt
                     const float x = tileLeft + tileWidth * ((static_cast<float>(i) + 0.2f
                         + 0.7f * pseudoRandom(i, 227.0f))
                         / static_cast<float>(k_lowCloudsPerStrip)) - lowDrift;
-                    if (x < -cloudWidth || x > frame.width + cloudWidth)
+                    if (!inRange(x, -cloudWidth, frame.width + cloudWidth))
                         continue;
                     const float phase = k_2Pi * pseudoRandom(i, 215.5f);
                     PixelPath cloud = cloudOutline({ x,
@@ -1571,7 +1571,7 @@ namespace ClaFi::PathArt
                         * ((static_cast<float>(i) + 0.1f
                             + 0.8f * pseudoRandom(i, 222.0f))
                             / static_cast<float>(k_cloudsPerStrip)) - heapDrift;
-                    if (x < -cloudWidth || x > frame.width + cloudWidth)
+                    if (!inRange(x, -cloudWidth, frame.width + cloudWidth))
                         continue;
                     const float phase = k_2Pi * pseudoRandom(i, 215.7f);
                     PixelPath cloud = cloudOutline({ x,
@@ -1604,7 +1604,7 @@ namespace ClaFi::PathArt
                             / static_cast<float>(k_flocksPerStrip)) - flown,
                         frame.height * (0.1f + 0.16f * pseudoRandom(flock, 232.0f))
                     };
-                    if (middle.x < -120.0f * unit || middle.x > frame.width + 120.0f * unit)
+                    if (!inRange(middle.x, -120.0f * unit, frame.width + 120.0f * unit))
                         continue;
                     const int birds = 3 + static_cast<int>(pseudoRandom(flock, 233.0f)
                         * 3.0f);
@@ -1732,7 +1732,7 @@ namespace ClaFi::PathArt
                     const float x = tileLeft + tileWidth
                         * ((static_cast<float>(i) + 0.8f * pseudoRandom(i, 241.0f))
                             / static_cast<float>(k_foothillClumps));
-                    if (x < -30.0f * unit || x > frame.width + 30.0f * unit)
+                    if (!inRange(x, -30.0f * unit, frame.width + 30.0f * unit))
                         continue;
                     const float footY = ridgeAt(x) + 2.0f * unit;
                     const float size = (6.0f + 3.0f * pseudoRandom(i, 242.0f)) * unit;
@@ -1771,7 +1771,7 @@ namespace ClaFi::PathArt
                 {
                     const float x = tileLeft + tileWidth * ((static_cast<float>(i) + 0.8f
                         * pseudoRandom(i, 251.0f)) / static_cast<float>(k_foothillTrees));
-                    if (x < -30.0f * unit || x > frame.width + 30.0f * unit)
+                    if (!inRange(x, -30.0f * unit, frame.width + 30.0f * unit))
                         continue;
                     const int seed = i * 13 + 7;
                     const float size = (6.0f + 4.0f * pseudoRandom(seed, 252.0f)) * unit;
@@ -2060,7 +2060,7 @@ namespace ClaFi::PathArt
                         * ((static_cast<float>(stand) + 0.8f
                             * pseudoRandom(stand, 251.0f))
                             / static_cast<float>(k_hillsideStands));
-                    if (x < -90.0f * unit || x > width + 90.0f * unit)
+                    if (!inRange(x, -90.0f * unit, width + 90.0f * unit))
                         continue;
                     standAt(x, stand);
                 }
@@ -3694,7 +3694,7 @@ namespace ClaFi::PathArt
                     const int seed = 4 * reed + tuft;
                     const float order = static_cast<float>(seed);
                     const float seconds = wolfTime - (1.02f + 0.25f * pseudoRandom(seed, 131.0f));
-                    if (seconds < 0.0f || seconds > k_lifeSeconds)
+                    if (!inRange(seconds, 0.0f, k_lifeSeconds))
                         continue;
                     const float alongHead = -33.5f + 4.5f * (static_cast<float>(tuft) - 1.5f);
                     const FloatPoint start = foot

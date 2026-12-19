@@ -141,9 +141,9 @@ namespace ClaFi::PlatformImplementation::Wayland
     // moment.
     [[nodiscard]] KeyCode namedKey(xkb_keysym_t keysym)
     {
-        if (keysym >= XKB_KEY_KP_0 && keysym <= XKB_KEY_KP_9)
+        if (inRange(keysym, XKB_KEY_KP_0, XKB_KEY_KP_9))
             return VirtualKey::Numpad0 + (keysym - XKB_KEY_KP_0);
-        if (keysym >= XKB_KEY_F1 && keysym <= XKB_KEY_F24)
+        if (inRange(keysym, XKB_KEY_F1, XKB_KEY_F24))
             return VirtualKey::F1 + (keysym - XKB_KEY_F1);
 
         switch (keysym)
@@ -248,11 +248,11 @@ namespace ClaFi::PlatformImplementation::Wayland
     // itself, upper case. Zero for any other keysym.
     [[nodiscard]] KeyCode latinKey(xkb_keysym_t keysym)
     {
-        if (keysym >= XKB_KEY_a && keysym <= XKB_KEY_z)
+        if (inRange(keysym, XKB_KEY_a, XKB_KEY_z))
             return static_cast<KeyCode>(keysym - XKB_KEY_a + 'A');
-        if (keysym >= XKB_KEY_A && keysym <= XKB_KEY_Z)
+        if (inRange(keysym, XKB_KEY_A, XKB_KEY_Z))
             return static_cast<KeyCode>(keysym);
-        if (keysym >= XKB_KEY_0 && keysym <= XKB_KEY_9)
+        if (inRange(keysym, XKB_KEY_0, XKB_KEY_9))
             return static_cast<KeyCode>(keysym);
         return 0;
     }
@@ -279,7 +279,7 @@ namespace ClaFi::PlatformImplementation::Wayland
     // last resort, for a key no layout of the keymap puts a Latin letter on.
     [[nodiscard]] KeyCode positionKey(std::uint32_t evdevCode)
     {
-        if (evdevCode >= KEY_1 && evdevCode <= KEY_9)
+        if (inRange(evdevCode, KEY_1, KEY_9))
             return static_cast<KeyCode>('1' + (evdevCode - KEY_1));
 
         switch (evdevCode)
@@ -547,7 +547,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // Cyrillic layout is the letter es, which a text box would happily type after the copy.
         if (m_modifiers.ctrl)
         {
-            if (key >= 'A' && key <= 'Z')
+            if (inRange(key, 'A', 'Z'))
                 return static_cast<wchar_t>(key - 'A' + 1);
             const std::uint32_t codePoint = ::xkb_state_key_get_utf32(m_state, keycode);
             const bool control = codePoint <= Keys::Space || codePoint == 0x7f;

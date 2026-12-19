@@ -96,8 +96,8 @@ namespace ClaFi::Graphics
             return;
 
         const Color* first = pixel(static_cast<int>(area.left - dx), static_cast<int>(area.top - dy));
-        const IntPoint corner = { static_cast<int>(area.left), static_cast<int>(area.top) };
-        const IntSize extent = { static_cast<int>(area.width()), static_cast<int>(area.height()) };
+        const IntPoint corner = area.topLeft().toInt();
+        const IntSize extent = area.dimensions().toInt();
         copyPixelRows(first, stride(), destination.scanLineAbs(corner), destination.stride(), extent);
     }
 

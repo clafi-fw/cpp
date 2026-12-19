@@ -111,11 +111,10 @@ namespace ClaFi::Graphics::Cpu
         // given. Direct2D reads PushAxisAlignedClip in the render target's current transform
         // space, so mapping here is what keeps a child clipped to the same pixels under either
         // backend while an ancestor is mid-animation.
-        FloatRect currentBounds = m_clipStack.empty() ? bounds() : m_clipStack.back().bounds;
-        currentBounds.intersectWith(mapRect(exactClipRect));
+        const FloatRect currentBounds = m_clipStack.empty() ? bounds() : m_clipStack.back().bounds;
 
         SavedClip newClip;
-        newClip.bounds = currentBounds;
+        newClip.bounds = FloatRect::intersection(currentBounds, mapRect(exactClipRect));
         newClip.prevPoolIndex = m_poolIndex;
 
         if (!m_clipStack.empty() && m_clipStack.back().hasGeometricClip)
@@ -147,7 +146,7 @@ namespace ClaFi::Graphics::Cpu
         g_rasterBuffers.hasActiveClip = wasActive;
 
         SavedClip newClip;
-        FloatRect currentBounds = m_clipStack.empty() ? bounds() : m_clipStack.back().bounds;
+        const FloatRect currentBounds = m_clipStack.empty() ? bounds() : m_clipStack.back().bounds;
 
         newClip.hasGeometricClip = true;
         newClip.clipBox = g_rasterBuffers.clipBox;
@@ -158,8 +157,7 @@ namespace ClaFi::Graphics::Cpu
         std::swap(*rentedMask, g_rasterBuffers.clipMask);
         newClip.clipMask = rentedMask;
 
-        newClip.bounds = currentBounds;
-        newClip.bounds.intersectWith(newClip.clipBox);
+        newClip.bounds = FloatRect::intersection(currentBounds, newClip.clipBox);
 
         if (!m_clipStack.empty() && m_clipStack.back().hasGeometricClip)
         {

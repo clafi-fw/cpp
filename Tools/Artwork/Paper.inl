@@ -32,12 +32,7 @@ constexpr Leaf k_frontLeaf{
 
 Corners cornersOf(const Leaf& leaf)
 {
-    const Corners base = {
-        FloatPoint{ leaf.left, leaf.top },
-        FloatPoint{ leaf.right, leaf.top },
-        FloatPoint{ leaf.right, leaf.bottom },
-        FloatPoint{ leaf.left, leaf.bottom }
-    };
+    const Corners base = FloatRect{ leaf.left, leaf.top, leaf.right, leaf.bottom }.corners();
 
     Corners result = {};
     for (std::size_t index = 0; index < base.size(); ++index)

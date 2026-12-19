@@ -614,7 +614,7 @@ namespace ClaFi
 
     [[nodiscard]] static bool isUnicodeScalar(const char32_t value)
     {
-        return value <= 0x10FFFF && (value < 0xD800 || value > 0xDFFF);
+        return value <= 0x10FFFF && !inRange(value, 0xD800u, 0xDFFFu);
     }
 
     static void appendUtf8(std::string& out, char32_t codePoint)
@@ -674,7 +674,7 @@ namespace ClaFi
 
     WideCharacter readUtf16Character(const char16_t first, const char16_t second)
     {
-        if (isHighSurrogate(first) && second >= 0xDC00 && second <= 0xDFFF)
+        if (isHighSurrogate(first) && inRange(second, 0xDC00, 0xDFFF))
             return { 0x10000u + ((first - 0xD800u) << 10) + (second - 0xDC00u), 2 };
         return { isUnicodeScalar(first) ? static_cast<char32_t>(first) : k_replacement, 1 };
     }

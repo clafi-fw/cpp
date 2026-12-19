@@ -1445,7 +1445,7 @@ namespace ClaFi::Controls
             ++last;
         std::erase_if(items, [&](const Control* carried) {
             const std::size_t index = indexOf(*carried);
-            return index < first || index > last;
+            return !inRange(index, first, last);
         });
         if (std::ranges::find(items, &item) == items.end())
             return;

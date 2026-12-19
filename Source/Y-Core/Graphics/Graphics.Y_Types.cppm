@@ -259,8 +259,8 @@ namespace ClaFi::Graphics
         [[nodiscard]] FloatPoint transformExtent(FloatPoint extent) const;
 
         float getScaleFactor() const {
-            float sx = std::sqrt(a * a + b * b);
-            float sy = std::sqrt(c * c + d * d);
+            const float sx = std::sqrt(FloatPoint{ a, b }.lengthSquared());
+            const float sy = std::sqrt(FloatPoint{ c, d }.lengthSquared());
             return std::max(sx, sy);
         }
 

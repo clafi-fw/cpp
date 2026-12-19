@@ -470,7 +470,7 @@ namespace ClaFi::Syntax
                 const std::size_t step = spaces > previousSpaces.value()
                     ? spaces - previousSpaces.value()
                     : previousSpaces.value() - spaces;
-                if (step >= 2 && step <= k_widestLevel)
+                if (inRange(step, std::size_t{ 2 }, k_widestLevel))
                     ++steps[step];
             }
             previousSpaces = spaces;

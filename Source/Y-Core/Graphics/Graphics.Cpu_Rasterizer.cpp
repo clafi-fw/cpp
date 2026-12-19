@@ -1327,8 +1327,7 @@ namespace ClaFi::Graphics::Cpu
         const FloatRect glowBox = FloatRect::FromCenter(p.lightPos, { radiusX, radiusY });
 
         FloatRect activeBounds = view.clippedBounds();
-        activeBounds.intersectWith(glowBox);
-        if (activeBounds.empty())
+        if (!activeBounds.intersectWith(glowBox))
         {
             return;
         }
@@ -1452,9 +1451,7 @@ namespace ClaFi::Graphics::Cpu
 
     FloatRect RasterBuffers::calculateEdgeBounds(const RenderEdge& edge, float radius, FloatRect bounds)
     {
-        FloatRect segBox = FloatRect::FromPoints(edge.p1, edge.p2).inflated(radius);
-        segBox.intersectWith(bounds);
-        return segBox;
+        return FloatRect::intersection(FloatRect::FromPoints(edge.p1, edge.p2).inflated(radius), bounds);
     }
 
     const EdgeIndices& RasterBuffers::edgeIndices(int y, int topOffset)

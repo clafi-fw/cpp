@@ -555,7 +555,7 @@ namespace ClaFi::Controls
         for (std::size_t at = bytes.start; at != bytes.end(); ++at)
         {
             const unsigned char value = m_bytes[at];
-            const bool printable = value >= k_firstPrintable && value <= k_lastPrintable;
+            const bool printable = inRange(value, k_firstPrintable, k_lastPrintable);
             if (printable)
                 m_lineText << static_cast<wchar_t>(value);
             else

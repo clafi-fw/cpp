@@ -834,7 +834,7 @@ namespace ClaFi::PathArt
                 * animation.followFrameShare;
         }
         // A seek starts a new shot. A paused scene can still finish a pan in real time.
-        if (!m_followCamera || seconds < 0 || seconds > 2 * k_followReturnSeconds)
+        if (!m_followCamera || !inRange(seconds, 0.0f, 2 * k_followReturnSeconds))
         {
             m_followCamera = FollowCamera{ { relativeX }, { facingX } };
         }

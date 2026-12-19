@@ -141,7 +141,7 @@ namespace ClaFi::Controls::Grids
 
     void GridBase::adjustViewPort(AdjustViewportEvent& event) const
     {
-        if (this == &m_descriptor.owner())
+        if (isFieldRoot())
             return;
         const float shared = m_descriptor.sharedLinePixel();
         event.viewport.inflateY(shared);

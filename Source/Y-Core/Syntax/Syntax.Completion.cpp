@@ -606,7 +606,7 @@ namespace ClaFi::Syntax
                 std::size_t itemEnd = text.find(L',', itemStart);
                 if (itemEnd == std::wstring_view::npos)
                     itemEnd = text.size();
-                if (itemStart <= caret && caret <= itemEnd)
+                if (inRange(caret, itemStart, itemEnd))
                 {
                     valueStart = itemStart;
                 }

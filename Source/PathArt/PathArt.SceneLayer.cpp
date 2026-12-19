@@ -333,13 +333,13 @@ namespace ClaFi::PathArt
         const Matrix3x2 pixelToScene = kept.inverseAxes();
         const Matrix3x2 devicePlacement = moved * pixelToScene;
         Matrix3x2 placement = devicePlacement * Matrix3x2::Scale(1.0f / m_resolution);
-        const float scaleSquared = placement.a * placement.a + placement.b * placement.b;
+        const float scaleSquared = FloatPoint{ placement.a, placement.b }.lengthSquared();
         const float areaScale = placement.determinant();
         // Bound each inverse sampling step to 2.5 source pixels, including in a zoomed-out pane.
         const float largestAxis = std::max({ placement.a, std::abs(placement.b), std::abs(placement.c), placement.d });
         if (placement.a <= 0 || placement.d <= 0 || areaScale < .4f * largestAxis
             || (zoomDetail == ZoomDetail::Automatic && (placement.a < .995f
-                || scaleSquared < .999998f || scaleSquared > k_maxCachedZoom * k_maxCachedZoom
+                || !inRange(scaleSquared, .999998f, k_maxCachedZoom * k_maxCachedZoom)
                 || std::abs(placement.b) > .1f * placement.a
                 || std::abs(placement.c + placement.b) > .05f * placement.a
                 || std::abs(placement.d - placement.a) > .05f * placement.a)))

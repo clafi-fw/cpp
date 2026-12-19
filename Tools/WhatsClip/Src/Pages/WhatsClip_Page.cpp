@@ -123,7 +123,7 @@ namespace ClaFi::Tools::WhatsClip
 
         [[nodiscard]] bool isControlCode(const wchar_t value)
         {
-            return value < L' ' || (value >= L'\x7F' && value <= L'\x9F');
+            return value < L' ' || inRange(value, L'\x7F', L'\x9F');
         }
 
         // A tab counts as text; a control and a replacement character - a failed reading - do not.
