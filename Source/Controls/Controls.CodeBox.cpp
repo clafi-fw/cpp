@@ -547,8 +547,7 @@ namespace ClaFi::Controls
         const EditProps* edit = editProps();
         if (edit && edit->selRange.start != k_maxSize)
         {
-            const std::size_t caretLine =
-                m_lines.lineAt(std::min(edit->caretPos(), plain.size()));
+            const std::size_t caretLine = m_lines.lineAt(caretPos());
             for (std::size_t index = 0; index != m_blocks.size(); ++index)
             {
                 const Syntax::SourceBlock& block = m_blocks[index];
@@ -997,8 +996,8 @@ namespace ClaFi::Controls
             // values are listed next; a value stands a blank off the sign or the comma before it.
             // See Controls#completionlist
             wordStart = place->wordStart;
-            const bool lineEnds =
-                line.text.find_first_not_of(L" \t", line.caret) == std::wstring_view::npos;
+            const bool lineEnds = ClaFi::leftTrimmedView(line.text.substr(place->caret),
+                L" \t").empty();
             const wchar_t before = wordStart != 0 ? line.text[wordStart - 1] : L'\0';
             if (!place->key && lineEnds)
             {
@@ -1192,7 +1191,7 @@ namespace ClaFi::Controls
         for (std::size_t line = first; line <= last; ++line)
         {
             const std::wstring_view lineText = lines.text(line);
-            const std::wstring_view content = lineText.substr(ClaFi::leadingBlanks(lineText));
+            const std::wstring_view content = ClaFi::leftTrimmedView(lineText, L" \t");
             if (!content.empty() && !content.starts_with(marker))
             {
                 uncomment = false;

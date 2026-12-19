@@ -54,8 +54,7 @@ namespace SeeDocs_App
         struct Match
         {
             MatchRank rank{ MatchRank::Inside };
-            std::size_t start{ 0 };
-            std::size_t length{ 0 };
+            TextRange range{};
         };
 
         // The best of the places the searcher finds in the name, read into the caller's vector.
@@ -71,14 +70,14 @@ namespace SeeDocs_App
                 const MatchRank rank = first.length == name.size()
                     ? MatchRank::Exact
                     : MatchRank::Start;
-                return Match{ rank, 0, first.length };
+                return Match{ rank, first };
             }
             for (const TextRange& place : places)
             {
                 if (isWordStart(name, place.start))
-                    return Match{ MatchRank::WordStart, place.start, place.length };
+                    return Match{ MatchRank::WordStart, place };
             }
-            return Match{ MatchRank::Inside, first.start, first.length };
+            return Match{ MatchRank::Inside, first };
         }
 
         // A query of two parts: the owner it names and the name, cut at its last ::, else at its
@@ -191,15 +190,8 @@ namespace SeeDocs_App
             }
         }
 
-        // Where the words stand in a text as a reader sees it, its code and bold marks taken out:
-        // the start and the length in the text as written.
-        struct WrittenPlace
-        {
-            std::size_t start{ 0 };
-            std::size_t length{ 0 };
-        };
-
-        [[nodiscard]] std::optional<WrittenPlace> findRead(const std::wstring_view written,
+        // Map the match back to the original text, including any markup inside it.
+        [[nodiscard]] std::optional<TextRange> findRead(const std::wstring_view written,
             const Searcher& searcher)
         {
             if (searcher.empty())
@@ -224,7 +216,7 @@ namespace SeeDocs_App
                 return std::nullopt;
             const std::size_t start = places[found.front().start];
             const std::size_t end = places[found.front().last()] + 1;
-            return WrittenPlace{ start, end - start };
+            return TextRange{ start, end - start };
         }
 
         // **A section's own words stop at the first heading under it**, which heads a section of
@@ -272,14 +264,14 @@ namespace SeeDocs_App
         // The sentence of the paragraph the words stand in, from the end of the one before it to
         // its own full stop.
         [[nodiscard]] std::wstring sentenceAt(const std::wstring& paragraph,
-            const std::size_t at, const std::size_t length)
+            const TextRange& match)
         {
             const std::wstring_view words = paragraph;
             std::size_t start = 0;
-            const std::size_t before = words.substr(0, at).rfind(k_sentenceEnd);
+            const std::size_t before = words.substr(0, match.start).rfind(k_sentenceEnd);
             if (before != std::wstring_view::npos)
                 start = before + k_sentenceEnd.size();
-            std::size_t end = words.find(k_sentenceEnd, at + length);
+            std::size_t end = words.find(k_sentenceEnd, match.end());
             end = end == std::wstring_view::npos ? words.size() : end + 1;
             return std::wstring{ trimmed(words.substr(start, end - start)) };
         }
@@ -292,14 +284,14 @@ namespace SeeDocs_App
             const std::vector<std::wstring> paragraphs = paragraphsOf(section.lines);
             for (const std::wstring& paragraph : paragraphs)
             {
-                if (const std::optional<WrittenPlace> place = findRead(paragraph, searcher))
-                    return sentenceAt(paragraph, place->start, place->length);
+                if (const std::optional<TextRange> match = findRead(paragraph, searcher))
+                    return sentenceAt(paragraph, *match);
             }
             if (!headingHolds)
                 return std::nullopt;
             if (paragraphs.empty())
                 return std::wstring{};
-            return sentenceAt(paragraphs.front(), 0, 0);
+            return sentenceAt(paragraphs.front(), { 0, 0 });
         }
 
         // The page's sections
@@ -659,7 +651,7 @@ namespace SeeDocs_App
             {
                 std::optional<Match> owner = matchName(entry.owner, ownerPart, places);
                 if (!owner && entry.kind != NameKind::Type && under.contains(entry.type))
-                    owner = Match{ MatchRank::Inside, 0, 0 };
+                    owner = Match{};
                 for (std::size_t at = 0; owner && at != spellings; ++at)
                 {
                     const std::optional<Match> match = matchName(spelledAt(at), namePart,
@@ -678,18 +670,18 @@ namespace SeeDocs_App
             if (!best)
                 continue;
 
-            NameHit hit{
+            NameHit hit = {
                 .entry = &entry,
                 .rank = best->rank,
-                .start = best->start,
-                .length = best->length
+                .range = best->range
             };
             if (bestSpelling != 0)
             {
                 matched->findIn(entry.name, places);
-                hit.start.reset();
-                if (!places.empty())
-                    hit.start = places.front().start;
+                if (places.empty())
+                    hit.range.reset();
+                else
+                    hit.range->start = places.front().start;
             }
             ranked.push_back({ .hit = hit, .ownerRank = ownerRank, .index = i });
         }

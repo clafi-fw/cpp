@@ -17,7 +17,7 @@ namespace ClaFi::Syntax
         forEachLineStartAfterLf(text, [this](const std::size_t start) {
             m_starts.push_back(start);
         });
-        m_states.assign(m_starts.size(), LineState{});
+        m_states.assign(lineCount(), LineState{});
         m_textLength = text.size();
         relexFrom(text, 0, lineCount());
     }
@@ -48,7 +48,7 @@ namespace ClaFi::Syntax
 
         // Everything past the edit moved by what the edit changed the length by, and nothing else.
         const std::ptrdiff_t delta = edit.delta();
-        for (std::size_t i = line; i != m_starts.size(); ++i)
+        for (std::size_t i = line; i != lineCount(); ++i)
         {
             const std::ptrdiff_t moved = static_cast<std::ptrdiff_t>(m_starts[i]) + delta;
             m_starts[i] = static_cast<std::size_t>(moved);

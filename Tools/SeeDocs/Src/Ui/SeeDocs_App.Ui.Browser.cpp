@@ -2680,11 +2680,11 @@ namespace SeeDocs_App::Ui
         if (entry.type && entry.kind != NameKind::Type)
             text << ColoredText{ InkGrade::Muted, entry.type->name, k_scope };
         const std::wstring_view name = entry.name;
-        if (hit.start.has_value() && *hit.start + hit.length <= name.size())
+        if (hit.range && hit.range->end() <= name.size())
         {
-            text << name.substr(0, *hit.start);
-            text << ColoredText{ InkWell::spotInk(), name.substr(*hit.start, hit.length) };
-            text << name.substr(*hit.start + hit.length);
+            text << name.substr(0, hit.range->start);
+            text << ColoredText{ InkWell::spotInk(), hit.range->viewOf(name) };
+            text << name.substr(hit.range->end());
         }
         else
         {

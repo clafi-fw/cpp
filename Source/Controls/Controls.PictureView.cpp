@@ -684,11 +684,11 @@ namespace ClaFi::Controls
         // between the centers of the two pixels around the sample
         const float offset = center - 0.5f;
         const int first = static_cast<int>(std::floor(offset));
-        const int blend = static_cast<int>((offset - static_cast<float>(first)) * 256.0f);
+        const int blend = blendFactor256(offset - static_cast<float>(first));
         return {
             std::clamp(first, 0, limit - 1),
             std::clamp(first + 1, 0, limit - 1),
-            std::clamp(blend, 0, 255),
+            std::min(blend, 255),
         };
     }
 

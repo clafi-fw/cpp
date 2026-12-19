@@ -117,7 +117,7 @@ namespace Themes_App
     void ColorHarmonyItem::DropDownMenu::nestedClick(NestedClickEvent& event)
     {
         StackPanel::nestedClick(event);
-        std::size_t tagValue = event.clickedControl.tag().value;
+        std::size_t tagValue = event.clickedControl.tag<std::size_t>();
         m_harmony.selectMap(m_harmony.maps()[tagValue]);
         m_owner.mapSelected();
     }

@@ -130,7 +130,7 @@ namespace Themes_App
     // Another operation is another run on the face, so the row is laid out again.
     void ValueRuleControl::setOperation(const ColorRuleOp value)
     {
-        if (m_value->operation() == value)
+        if (operation() == value)
             return;
         m_value->setOperation(value);
         invalidateFormAlign();
@@ -141,7 +141,7 @@ namespace Themes_App
     // left on it - otherwise one left at No change could never be moved at all.
     void ValueRuleControl::setNormalizedValue(const float value, const EditPhase phase)
     {
-        if (setOnly() && m_value->operation() != ColorRuleOp::Set)
+        if (setOnly() && operation() != ColorRuleOp::Set)
         {
             m_value->setOperation(ColorRuleOp::Set);
             invalidateFormAlign();

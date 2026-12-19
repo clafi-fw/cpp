@@ -271,13 +271,6 @@ namespace SeeDocs_App
 
         // Names in a text
 
-        // Where a name stands in a text: letters, digits and underscores, parts joined by ::.
-        struct NameSpan
-        {
-            std::size_t start{ 0 };
-            std::size_t end{ 0 };
-        };
-
         // Whether a scope mark with a name part after it stands at the index.
         [[nodiscard]] bool scopedNameAt(const std::wstring_view text, const std::size_t at)
         {
@@ -287,7 +280,7 @@ namespace SeeDocs_App
 
         // The first name at or after the index; a word opening with a digit is no name and is
         // passed over whole.
-        [[nodiscard]] std::optional<NameSpan> nextName(const std::wstring_view text,
+        [[nodiscard]] std::optional<ClaFi::TextRange> nextName(const std::wstring_view text,
             std::size_t from)
         {
             while (from < text.size())
@@ -301,13 +294,13 @@ namespace SeeDocs_App
                         ++from;
                     continue;
                 }
-                NameSpan span{ .start = from, .end = scoped ? from + k_scope.size() : from };
+                std::size_t end = scoped ? from + k_scope.size() : from;
                 while (true)
                 {
-                    span.end = Syntax::endOfName(text, span.end, Syntax::Languages::Text);
-                    if (!scopedNameAt(text, span.end))
-                        return span;
-                    span.end += k_scope.size();
+                    end = Syntax::endOfName(text, end, Syntax::Languages::Text);
+                    if (!scopedNameAt(text, end))
+                        return ClaFi::TextRange{ from, end - from };
+                    end += k_scope.size();
                 }
             }
             return std::nullopt;
@@ -316,9 +309,9 @@ namespace SeeDocs_App
         // The name with the argument list written right after it, where there is one -
         // TList<Integer> - which names the generic taking those arguments.
         [[nodiscard]] std::wstring_view spelledWithArguments(const std::wstring_view text,
-            const NameSpan& span)
+            const ClaFi::TextRange& span)
         {
-            std::size_t end = span.end;
+            std::size_t end = span.end();
             if (end < text.size() && text[end] == L'<')
             {
                 int depth = 0;
@@ -344,10 +337,10 @@ namespace SeeDocs_App
             const std::wstring_view text = run.text;
             std::size_t plainStart = 0;
             std::size_t at = 0;
-            while (const std::optional<NameSpan> span = nextName(text, at))
+            while (const std::optional<ClaFi::TextRange> span = nextName(text, at))
             {
-                at = span->end;
-                const std::wstring_view name = text.substr(span->start, span->end - span->start);
+                at = span->end();
+                const std::wstring_view name = span->viewOf(text);
                 const bool left = std::ranges::any_of(leftOut, [name](const std::wstring& out) {
                     return out == name;
                 });
@@ -368,7 +361,7 @@ namespace SeeDocs_App
                     .style = run.style,
                     .link = type->qualifiedName
                 });
-                plainStart = span->end;
+                plainStart = at;
             }
             if (plainStart == 0)
             {

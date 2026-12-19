@@ -11,6 +11,7 @@ import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -59,19 +60,12 @@ namespace SeeDocs_App
             return ClaFi::rightTrimmedView(text, L" \t");
         }
 
-        // A stretch of a line, from its first character to past its last.
-        struct Run
-        {
-            std::size_t start{ 0 };
-            std::size_t end{ 0 };
-        };
-
-        using Runs = std::vector<Run>;
+        using TextRanges = std::vector<TextRange>;
 
         // The string and character literals of a macro's body, which its expansion leaves alone.
-        [[nodiscard]] Runs literalRuns(const std::wstring_view text)
+        [[nodiscard]] TextRanges literalRuns(const std::wstring_view text)
         {
-            Runs runs;
+            TextRanges runs;
             std::size_t i = 0;
             while (i < text.size())
             {
@@ -85,7 +79,7 @@ namespace SeeDocs_App
                 while (end < text.size() && text[end] != quote)
                     end += text[end] == L'\\' ? 2 : 1;
                 end = std::min(end + 1, text.size());
-                runs.push_back({ i, end });
+                runs.push_back({ i, end - i });
                 i = end;
             }
             return runs;
@@ -145,7 +139,7 @@ namespace SeeDocs_App
         struct Macro
         {
             std::wstring body;             // comments taken out, its lines joined
-            Runs literals;                 // in the body
+            TextRanges literals;           // in the body
             bool takesArguments{ false };
         };
 
@@ -198,17 +192,17 @@ namespace SeeDocs_App
         struct Expansion
         {
             std::wstring text;
-            Runs origins;   // a character's own place, or the whole name of the macro that made it
-            void append(std::wstring_view piece, std::size_t at, std::optional<Run> origin);
+            TextRanges origins;   // each character maps to itself or to the full macro name
+            void append(std::wstring_view piece, std::size_t at, std::optional<TextRange> origin);
         };
 
         // A piece found at a place in the text, or made by the macro whose name is the origin.
         void Expansion::append(const std::wstring_view piece, const std::size_t at,
-            const std::optional<Run> origin)
+            const std::optional<TextRange> origin)
         {
             text += piece;
             for (std::size_t i = 0; i != piece.size(); ++i)
-                origins.push_back(origin.value_or(Run{ at + i, at + i + 1 }));
+                origins.push_back(origin.value_or(TextRange{ at + i, 1 }));
         }
 
         // **The tree's own macros**, expanded where their names stand in code read as any C++. An
@@ -232,12 +226,13 @@ namespace SeeDocs_App
             // The line with its code expanded, the kept runs - its comments and literals - left
             // as they stand. A dropped call's arguments may run on into the lines after it, and
             // the depth carries that from one line to the next.
-            [[nodiscard]] Expansion expanded(std::wstring_view line, std::span<const Run> kept,
-                int& dropDepth) const;
+            [[nodiscard]] Expansion expanded(std::wstring_view line,
+                std::span<const TextRange> kept, int& dropDepth) const;
         private:
             [[nodiscard]] const Macro* find(std::wstring_view name) const;
-            void expandInto(Expansion& result, std::wstring_view text, std::span<const Run> kept,
-                int& dropDepth, ActiveMacros& active, std::optional<Run> origin) const;
+            void expandInto(Expansion& result, std::wstring_view text,
+                std::span<const TextRange> kept, int& dropDepth, ActiveMacros& active,
+                std::optional<TextRange> origin) const;
         private:
             MacroTable m_read;
             MacroTable m_unread;
@@ -314,8 +309,8 @@ namespace SeeDocs_App
             return sameTable(m_read, other.m_read) && sameTable(m_unread, other.m_unread);
         }
 
-        Expansion Macros::expanded(const std::wstring_view line, const std::span<const Run> kept,
-            int& dropDepth) const
+        Expansion Macros::expanded(const std::wstring_view line,
+            const std::span<const TextRange> kept, int& dropDepth) const
         {
             Expansion result;
             ActiveMacros active;
@@ -335,20 +330,20 @@ namespace SeeDocs_App
 
         // A name being expanded is not expanded again inside itself, as C++ has it.
         void Macros::expandInto(Expansion& result, const std::wstring_view text,
-            const std::span<const Run> kept, int& dropDepth, ActiveMacros& active,
-            const std::optional<Run> origin) const
+            const std::span<const TextRange> kept, int& dropDepth, ActiveMacros& active,
+            const std::optional<TextRange> origin) const
         {
             std::size_t keptAt = 0;
             std::size_t i = 0;
             while (i < text.size())
             {
-                while (keptAt < kept.size() && kept[keptAt].end <= i)
+                while (keptAt < kept.size() && kept[keptAt].end() <= i)
                     ++keptAt;
                 if (keptAt < kept.size() && kept[keptAt].start <= i)
                 {
                     if (dropDepth == 0)
-                        result.append(text.substr(i, kept[keptAt].end - i), i, origin);
-                    i = kept[keptAt].end;
+                        result.append(text.substr(i, kept[keptAt].end() - i), i, origin);
+                    i = kept[keptAt].end();
                     continue;
                 }
                 const wchar_t current = text[i];
@@ -390,7 +385,7 @@ namespace SeeDocs_App
                     i = open + 1;
                     continue;
                 }
-                const Run written = origin.value_or(Run{ i, end });
+                const TextRange written = origin.value_or(TextRange{ i, end - i });
                 active.push_back(word);
                 int bodyDepth = 0;
                 result.append(L" ", i, written);
@@ -466,11 +461,11 @@ namespace SeeDocs_App
             [[nodiscard]] const Token* trailingToken(std::size_t line) const;
             [[nodiscard]] std::wstring_view writtenLine(std::size_t index) const;
             // Where a character of a line as read stands in the line as written.
-            [[nodiscard]] Run writtenRun(std::size_t line, std::size_t column) const;
+            [[nodiscard]] TextRange writtenRun(std::size_t line, std::size_t column) const;
         private:
             Lines m_lines;
             Lines m_writtenLines;          // preprocessed, the lines as the file has them
-            std::vector<Runs> m_origins;   // preprocessed, those of each line its macros changed
+            std::vector<TextRanges> m_origins;   // source ranges for lines changed by macros
             TokenList m_tokens;
             std::vector<LineKind> m_kinds;
             std::vector<std::size_t> m_firstTokens;   // per line, the index of its first token
@@ -544,7 +539,7 @@ namespace SeeDocs_App
         std::wstring SourceText::written(const Token& from, const Token& to) const
         {
             const std::size_t start = writtenRun(from.line, from.start).start;
-            const std::size_t end = writtenRun(to.line, to.end() - 1).end;
+            const std::size_t end = writtenRun(to.line, to.end() - 1).end();
             return writtenDeclaration([this](const std::size_t line) {
                 return writtenLine(line);
             }, from.line, to.line, start, end);
@@ -657,20 +652,18 @@ namespace SeeDocs_App
             Syntax::StateStrings scratch = strings;
             Syntax::Tokens lexed;
             std::ignore = Syntax::lexLine(Cpp, line, state, scratch, &lexed);
-            Runs kept;
+            TextRanges kept;
             for (const Syntax::Token& token : lexed)
             {
-                const std::size_t start = token.range.start;
-                const std::size_t end = token.range.end();
                 switch (token.kind)
                 {
                     case Syntax::TokenKind::Comment:
                     case Syntax::TokenKind::String:
                     case Syntax::TokenKind::Escape:
-                        kept.push_back({ start, end });
+                        kept.push_back(token.range);
                         break;
                     case Syntax::TokenKind::Directive:
-                        kept.push_back({ start, line.size() });
+                        kept.push_back({ token.range.start, line.size() - token.range.start });
                         break;
                     default:
                         break;
@@ -725,10 +718,10 @@ namespace SeeDocs_App
             return m_writtenLines.empty() ? m_lines[index] : m_writtenLines[index];
         }
 
-        Run SourceText::writtenRun(const std::size_t line, const std::size_t column) const
+        TextRange SourceText::writtenRun(const std::size_t line, const std::size_t column) const
         {
             if (m_origins.empty() || m_origins[line].empty())
-                return { column, column + 1 };
+                return { column, 1 };
             return m_origins[line][column];
         }
 

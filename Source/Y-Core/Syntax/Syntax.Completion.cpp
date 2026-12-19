@@ -234,20 +234,22 @@ namespace ClaFi::Syntax
         // What a title line spaces its parts with, a no-break space among them.
         constexpr std::wstring_view k_titleBlanks = L" \t\u00A0";
 
-        [[nodiscard]] std::size_t pastTitleBlanks(const std::wstring_view line, std::size_t pos,
-            const std::size_t end)
+        [[nodiscard]] std::size_t pastTitleBlanks(const std::wstring_view line,
+            const std::size_t start, const std::size_t end)
         {
-            while (pos < end && k_titleBlanks.find(line[pos]) != std::wstring_view::npos)
-                ++pos;
-            return pos;
+            if (start >= end)
+                return start;
+            const std::wstring_view part = line.substr(start, end - start);
+            return end - leftTrimmedView(part, k_titleBlanks).size();
         }
 
         [[nodiscard]] std::size_t beforeTitleBlanks(const std::wstring_view line,
-            const std::size_t start, std::size_t end)
+            const std::size_t start, const std::size_t end)
         {
-            while (end > start && k_titleBlanks.find(line[end - 1]) != std::wstring_view::npos)
-                --end;
-            return end;
+            if (start >= end)
+                return end;
+            const std::wstring_view part = line.substr(start, end - start);
+            return start + rightTrimmedView(part, k_titleBlanks).size();
         }
 
         // Whether the line holds nothing but comments and blanks, as a title block's lines do.

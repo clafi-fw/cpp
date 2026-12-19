@@ -297,7 +297,7 @@ namespace Themes_App
 
     std::optional<std::size_t> ElementPage::ruleIndex(const Control& row) const
     {
-        const std::size_t index = row.tag().value;
+        const std::size_t index = row.tag<std::size_t>();
         if (index < m_ruleRows.size() && m_ruleRows[index] == &row)
             return index;
         return std::nullopt;
@@ -326,7 +326,7 @@ namespace Themes_App
             }
         }
         for (const Control* row : m_pageBox.body().selection())
-            result.held.push_back(row->tag().value);
+            result.held.push_back(row->tag<std::size_t>());
         return result;
     }
 
@@ -589,7 +589,7 @@ namespace Themes_App
     // row.
     void ElementPage::bindEditors(Grids::RowContainer& row)
     {
-        const std::size_t index = row.tag().value;
+        const std::size_t index = row.tag<std::size_t>();
         ColorRules& list = *rules();
         ColorEffect& effect = list[index].effect;
         row.controlAtColumnAs<ApplyToControl>(column(RuleColumn::ApplyTo))

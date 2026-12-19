@@ -682,7 +682,7 @@ namespace ClaFi::Documents
             void scrollChildIntoView(Control& item, FloatRect rect) override
             {
                 // Tree rows span the whole tree. Reveal the indented label and its toggle.
-                rect.left += scaler().scaleF(TreeRows::indent(item.tag().value));
+                rect.left += scaler().scaleF(TreeRows::indent(item.tag<std::size_t>()));
                 rect.right = std::min(rect.right, rect.left + scaler().scaleF(140.0f));
                 ScrollBox::scrollChildIntoView(item, rect);
             }
@@ -1852,7 +1852,7 @@ namespace ClaFi::Documents
         if (isDocumentPage(data))
         {
             const bool hasRetainedDocument = tab.isOnRestoredPage()
-                || (tabPage && &tabPage->pageData() == &data && tabPage->tag().value == k_documentPageTag);
+                || (documentPageOf(tabPage) && &tabPage->pageData() == &data);
             const bool filePage = data.name.ends_with(m_folder.kind().extension);
             needTag = storageFolder(data).available() || !filePage || hasRetainedDocument
                 ? k_documentPageTag : k_homePageTag;
@@ -3262,8 +3262,7 @@ namespace ClaFi::Documents
             }
             const std::filesystem::path other =
                 std::filesystem::weakly_canonical(entry.folder->directory(), error);
-            if (error || std::mismatch(target.begin(), target.end(), other.begin(), other.end()).first
-                == target.end())
+            if (error || FileOperations::containsPath(target, other))
             {
                 return {};
             }

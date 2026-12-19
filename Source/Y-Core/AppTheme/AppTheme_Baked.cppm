@@ -434,9 +434,7 @@ namespace ClaFi
         if (difference < -0.5f)
             difference += 1.0f;
 
-        float result = fromHue + difference * (toWeight / sum);
-        result -= std::floor(result);
-        return result;
+        return fractionalPart(fromHue + difference * (toWeight / sum));
     }
 
     bool sameColors(const BakedColors& a, const BakedColors& b)

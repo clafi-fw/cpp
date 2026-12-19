@@ -615,7 +615,7 @@ namespace ClaFi::Controls
             const std::size_t line = caretLineColumn().line - 1;
             const auto block = std::ranges::find_if(m_collapsedBlocks,
                 [line](const FoldBlock& candidate){
-                    return candidate.opener < line && line < candidate.hiddenLines().end();
+                    return candidate.hiddenLines().contains(line);
                 });
             if (block != m_collapsedBlocks.end())
             {
@@ -639,7 +639,7 @@ namespace ClaFi::Controls
 
         const std::size_t line = caretLineColumn().line - 1;
         if (std::erase_if(m_collapsedBlocks, [line](const FoldBlock& block){
-            return block.opener < line && line < block.hiddenLines().end();
+            return block.hiddenLines().contains(line);
         }) != 0)
         {
             updateHiddenLines();

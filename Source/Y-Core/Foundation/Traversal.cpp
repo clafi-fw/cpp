@@ -42,7 +42,7 @@ namespace ClaFi
         // The padding is what the control's own text and icons are inset by; the child padding is
         // where its children start. They are the same value unless the control separates them.
         m_padding = m_control.scaledPadding();
-        m_contentPosition = m_controlBounds.topLeft() + m_control.childInset(formContext(), m_padding);
+        m_contentPosition = topLeft() + m_control.childInset(formContext(), m_padding);
 
         m_viewport.intersectWith(m_controlBounds);
         AdjustViewportEvent event{ formContext(), m_control, m_viewport };
@@ -168,9 +168,9 @@ namespace ClaFi
         // from the viewport walks the children around the clip, not every child between the two.
         // No system clip rect is no clip at all, which is what traverse() above already makes of
         // one, and the range stays the viewport's.
-        if (m_owner.clipMode() == ClipMode::SystemClipOnly && m_owner.systemClipRect())
+        if (m_owner.clipMode() == ClipMode::SystemClipOnly && systemClipRect())
         {
-            localViewPort = *m_owner.systemClipRect();
+            localViewPort = *systemClipRect();
             localViewPort.offset(-m_contentPosition);
         }
 

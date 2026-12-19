@@ -436,11 +436,8 @@ namespace ClaFi::Browser
             viewMode = icon.viewMode;
         }
         const bool hasIcon = size.x > 0.0f && size.y > 0.0f;
-        // A crumb with nothing to show keeps its title against its own left edge, rather than
-        // holding a slot open beside it.
-        setViewMode(hasIcon ? viewMode : ButtonViewMode::TextLabel);
-        if (hasIcon)
-            setIconSize(size);
+        applyButtonLayout(hasIcon ? viewMode : ButtonViewMode::TextLabel,
+            hasIcon ? size : iconSize(), indicatorPlacement());
     }
 
     void BreadCrumbBarItem::updateDropdownMode()

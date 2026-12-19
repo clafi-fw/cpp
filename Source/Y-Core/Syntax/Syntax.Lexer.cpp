@@ -387,7 +387,7 @@ namespace ClaFi::Syntax
 
     bool Scan::atLineStart() const
     {
-        return line.find_first_not_of(L" \t") == index;
+        return index < line.size() && pastBlanks(0) == index;
     }
 
     bool Scan::startsWith(const std::wstring_view prefix) const

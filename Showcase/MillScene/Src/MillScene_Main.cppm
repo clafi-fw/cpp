@@ -972,7 +972,7 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView
     scenePicker = &lanes;
     lanes.setPreviewMode(PreviewMode::Hover);
     lanes.onPreview([this](PreviewEvent& event) {
-        previewScene(m_menuSceneOptionsPreview.value_or(event.item.tag().value));
+        previewScene(m_menuSceneOptionsPreview.value_or(event.item.tag<std::size_t>()));
         });
     lanes.onDestroy([this, &scenePicker](DestroyEvent&) {
         previewScene(m_pickedScene);

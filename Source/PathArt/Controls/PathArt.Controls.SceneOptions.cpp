@@ -165,7 +165,7 @@ namespace ClaFi::PathArt::Controls
         SingleSelectionStackView& looks = add<SingleSelectionStackView>(
             Orientation::Vertical, PreviewMode::Hover, FollowSelection::OnFocusLoss);
         looks.onPreview([this](PreviewEvent& event) {
-            m_bindings.setLook(event.item.tag().value, SceneOptionEdit::Preview);
+            m_bindings.setLook(event.item.tag<std::size_t>(), SceneOptionEdit::Preview);
         });
         m_restore.emplace_back([this] {
             m_bindings.setLook(m_pickedLook, SceneOptionEdit::Preview);
@@ -202,7 +202,7 @@ namespace ClaFi::PathArt::Controls
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
         buildWeatherControls(weatherRow);
         themes.onPreview([this](PreviewEvent& event) {
-            m_bindings.setTheme(event.item.tag().value, SceneOptionEdit::Preview);
+            m_bindings.setTheme(event.item.tag<std::size_t>(), SceneOptionEdit::Preview);
         });
         m_restore.emplace_back([this] {
             m_bindings.setTheme(m_bindings.theme, SceneOptionEdit::Preview);
@@ -408,7 +408,7 @@ namespace ClaFi::PathArt::Controls
             m_bindings.viewChanged();
         };
         themes.onPreview([preview](PreviewEvent& event) {
-            preview(event.item.tag().value);
+            preview(event.item.tag<std::size_t>());
         });
         m_restore.emplace_back([picked, preview] {
             preview(*picked);

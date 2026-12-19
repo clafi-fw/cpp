@@ -243,8 +243,12 @@ namespace ClaFi::Controls
     RoundedRectangleParts ExpanderHeader::silhouette(const PaintEvent& hostEvent, const FloatRect& headerRect) const
     {
         const float radius = hostEvent.scaleF(designMetrics().radius);
-        const float bottomRadius = squaresBottomCorners() ? 0.0f : radius;
-        return { .bounds = headerRect, .radii = { radius, radius, bottomRadius, bottomRadius } };
+        return {
+            .bounds = headerRect,
+            .radii = squaresBottomCorners()
+                ? CornerRadii::TopSideRound(radius)
+                : CornerRadii::Uniform(radius)
+        };
     }
 
     void ExpanderHeader::adjustPaint(AdjustPaintEvent& event)

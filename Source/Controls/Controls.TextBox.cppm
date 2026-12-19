@@ -461,8 +461,9 @@ namespace ClaFi::Controls
         if (!pasted.has_value() || m_readOnly == ReadOnly::Yes || !acceptPaste(*pasted))
             return;
 
-        const std::size_t start = std::min(ensureCaret().start, text().plainText().size());
-        applyEdit(ensureCaret(), pasted.value(), EditKind::Replace, Text{ L"Paste" });
+        const TextRange range = ensureCaret();
+        const std::size_t start = range.clampedTo(text().plainText().size()).start;
+        applyEdit(range, pasted.value(), EditKind::Replace, Text{ L"Paste" });
         textPasted({ start, pasted->plainText().size() });
     }
 

@@ -218,16 +218,11 @@ namespace ClaFi::Browser
         if (!m_browserControl)
             return;
 
-        IconSize size = m_browserControl->tabIconSize(*this);
-        bool hasIcon = size.x > 0.0f && size.y > 0.0f;
-        setViewMode(hasIcon ? ButtonViewMode::LeftIcon : ButtonViewMode::TextLabel);
-        if (hasIcon)
-        {
-            setIconSize(size);
-        }
-        // What this tab shows has just been asked again, which is only ever done because the
-        // answer may have moved. A size that comes back the same still leaves a different picture
-        // to draw, and neither setter invalidates for one that has not changed.
+        const IconSize size = m_browserControl->tabIconSize(*this);
+        const bool hasIcon = size.x > 0.0f && size.y > 0.0f;
+        applyButtonLayout(hasIcon ? ButtonViewMode::LeftIcon : ButtonViewMode::TextLabel,
+            hasIcon ? size : iconSize(), indicatorPlacement());
+        // The picture can change while its size stays the same.
         invalidate();
     }
 

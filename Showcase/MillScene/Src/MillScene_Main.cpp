@@ -310,10 +310,11 @@ namespace MillScene_App
                         ButtonViewMode::TopCenterIcon, FixedSize{ 112.0f, k_cameraButtonHeight },
                         Padding{ 3.0f }, Spacing{ 3.0f }, HorizontalTextAnchor::Center, WordWrap::No);
                     button.onDrawIcon([this, &scene, index, &button](DrawIconEvent& event) {
-                        scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, button.tag().value, m_sceneTime);
+                        scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index,
+                            button.tag<std::size_t>(), m_sceneTime);
                     });
                     button.onClick([this, sceneIndex = m_shownScene, index, &button](ClickEvent&) {
-                        pickOption(sceneIndex, index, button.tag().value);
+                        pickOption(sceneIndex, index, button.tag<std::size_t>());
                     });
                     button.onNestedDoubleClick(stopDoubleClick);
                     m_refreshCanvasChoices.emplace_back([this, &scene, &button, choice, index, pane]() {

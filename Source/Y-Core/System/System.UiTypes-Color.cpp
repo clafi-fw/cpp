@@ -545,10 +545,7 @@ namespace ClaFi
                 hueDiff += 1.0f;
             }
 
-            hue = color1.hue + hueDiff * factor;
-
-            // normalization to [0.0, 1.0)
-            hue -= std::floor(hue);
+            hue = fractionalPart(color1.hue + hueDiff * factor);
             return;
         }
 

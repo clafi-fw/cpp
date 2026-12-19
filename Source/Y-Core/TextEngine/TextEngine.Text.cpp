@@ -691,7 +691,7 @@ namespace ClaFi
     void Text::restoreText(const TextRange& range, const Text& taken,
         const std::optional<ParagraphLook>& startParagraphLook)
     {
-        const std::size_t start = std::min(range.start, m_plainText.size());
+        const std::size_t start = range.clampedTo(m_plainText.size()).start;
         edit(range, taken, Insertion::Restored);
         if (startParagraphLook.has_value())
             stateParagraph(paragraphStartOf(start), startParagraphLook.value());
@@ -985,18 +985,19 @@ namespace ClaFi
         };
 
         Runs result;
+        const TextRange selection = { from, to - from };
         std::size_t start = 0;
         for (const Run& run : other.m_runs)
         {
             if (start >= to)
                 break;
-            const std::size_t end = start + run.length;
-            if (std::min(end, to) > std::max(start, from))
+            const TextRange overlap = selection.overlap({ start, run.length });
+            if (overlap.length != 0)
             {
                 if (styles[run.style] == k_unmapped)
                     styles[run.style] = adoptedIndexOf(other.styleAt(run.style), &other.m_styles);
                 Run copy = {
-                    .length = std::min(end, to) - std::max(start, from),
+                    .length = overlap.length,
                     .style = styles[run.style],
                     .link = mapName(run.link),
                     .anchor = mapName(run.anchor),
@@ -1008,7 +1009,7 @@ namespace ClaFi
                 }
                 result.push_back(copy);
             }
-            start = end;
+            start += run.length;
         }
         return result;
     }

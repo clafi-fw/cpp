@@ -322,7 +322,7 @@ namespace Themes_App
 
     void HueRuleControl::setOperation(ColorRuleHueOp value)
     {
-        if (m_rule->operation() == value)
+        if (operation() == value)
             return;
         m_rule->setOperation(value);
         changed(EditPhase::Settled);

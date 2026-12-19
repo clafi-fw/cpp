@@ -5,6 +5,7 @@ import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
 
 import ClaFi.Core.TextEngine.Searcher;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -57,14 +58,12 @@ namespace SeeDocs_App
         Inside       // it stands anywhere else in the name
     };
 
-    // A name found: its entry, how it holds the words, and where they stand in the name a row
-    // shows - nothing there for a name found by another of its spellings.
+    // A match in another spelling may have no range in the displayed name.
     export struct NameHit
     {
         const NamedEntry* entry{ nullptr };
         MatchRank rank{ MatchRank::Inside };
-        std::optional<std::size_t> start{};
-        std::size_t length{ 0 };
+        std::optional<ClaFi::TextRange> range{};
     };
 
     export using NameHits = std::vector<NameHit>;

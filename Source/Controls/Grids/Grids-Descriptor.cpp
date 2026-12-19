@@ -160,7 +160,7 @@ namespace ClaFi::Controls::Grids
 
     bool GridDescriptor::isColumnHovered(const Column& column) const
     {
-        const Column* hovered = m_hoverChannel.column();
+        const Column* hovered = hoveredColumn();
         return hovered && hovered->anyInPath([&](const Column& part) {
             return &part == &column;
         });
@@ -342,7 +342,7 @@ namespace ClaFi::Controls::Grids
 
     void GridDescriptor::setSelectedRow(Control* value)
     {
-        setSelectedCell(value, m_selectChannel.column());
+        setSelectedCell(value, selectedColumn());
     }
 
     void GridDescriptor::recordPress(const Control& row, const Column* column,

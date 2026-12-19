@@ -71,7 +71,7 @@ namespace ClaFi
 
         // Both calls below clamp the range against the text, so this is the position the edit
         // actually happened at rather than the one it was asked for at.
-        const std::size_t start = std::min(range.start, text.plainText().size());
+        const std::size_t start = range.clampedTo(text.plainText().size()).start;
         Text removed = text.restorableText(range);
         // A paragraph an edit empties takes the look of what goes in, and undo puts its own back.
         const ParagraphLook lookBefore = text.paragraphLookAt(start);
@@ -148,7 +148,7 @@ namespace ClaFi
         breakRun();
         if (!inSync(text))
             clear();
-        if (steps == 0 || steps > m_records.undoDepth())
+        if (steps == 0 || steps > undoDepth())
             return {};
 
         const EditSelection result = m_records.undoStep(steps - 1).before;
@@ -166,7 +166,7 @@ namespace ClaFi
         breakRun();
         if (!inSync(text))
             clear();
-        if (steps == 0 || steps > m_records.redoDepth())
+        if (steps == 0 || steps > redoDepth())
             return {};
 
         for (std::size_t i = 0; i != steps; ++i)

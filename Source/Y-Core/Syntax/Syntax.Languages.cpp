@@ -189,8 +189,8 @@ namespace ClaFi::Syntax
             if (!isListed(k_cppConditionWords, word) || !closesLikeSource(code))
                 return false;
 
-            const std::size_t open = code.find_first_not_of(L" \t", word.size());
-            if (open == std::wstring_view::npos || code[open] != L'(')
+            const std::size_t open = word.size() + leadingBlanks(code.substr(word.size()));
+            if (open == code.size() || code[open] != L'(')
                 return false;
 
             const std::size_t close = pastMatchingBracket(code, open);
@@ -476,10 +476,8 @@ namespace ClaFi::Syntax
                 ++index;
             }
 
-            index = line.find_first_not_of(L" \t", index);
-            if (index == std::wstring_view::npos || line[index] != L'=')
-                return false;
-            return !line.ends_with(L';');
+            return leftTrimmedView(line.substr(index), L" \t").starts_with(L'=')
+                && !line.ends_with(L';');
         }
 
         // Whether a trimmed line is one the format reads: a comment, a directive, a close, a

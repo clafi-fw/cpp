@@ -465,14 +465,14 @@ namespace ClaFi::PlatformImplementation::Wayland
         if (!userSized() || isLayerRole() || isMaximized() || isFullscreen())
             return XDG_TOPLEVEL_RESIZE_EDGE_NONE;
 
-        const IntSize size = m_buffers.size();
-        if (size.x <= 0 || size.y <= 0)
+        const IntRect buffer = IntRect::FromSize(m_buffers.size());
+        if (buffer.empty())
             return XDG_TOPLEVEL_RESIZE_EDGE_NONE;
 
         // **The edges are the window's and not the buffer's.** The buffer reaches into the shadow
         // by the frame's margins, and the shadow is not the window: what the user sees as the edge
         // is the geometry, and that is the line the zones are laid along.
-        const IntRect window = m_reportedFrame.margins.innerRect(IntRect::FromSize(size));
+        const IntRect window = m_reportedFrame.margins.innerRect(buffer);
         if (window.empty())
             return XDG_TOPLEVEL_RESIZE_EDGE_NONE;
 
