@@ -133,7 +133,9 @@ namespace Themes_App
         PageBase{ params, std::forward<Args>(args)... },
         m_themes{ *Props::require<ThemesManager*>(args...) }
     {
-        m_previewInAppButton.onClick([this](ClickEvent& event) {
+        m_previewInAppButton.bindChoice([this]() {
+            return previewInApp();
+        }, [this]() {
             const bool inApp = !previewInApp();
             (this->settings().appConfig() / k_previewInAppAttrName).set(inApp);
             invalidatePreview();
@@ -142,26 +144,24 @@ namespace Themes_App
                 themesManager().restoreSelectedTheme();
             }
             refreshSizesNote();
-            event.control->invalidateState();
-        });
-        m_previewInAppButton.bindChoiceState([this]() { return previewInApp(); });
+        }, { .refresh = ChoiceRefresh::Self });
 
-        m_previewInSidebarButton.onClick([this](ClickEvent& event) {
+        m_previewInSidebarButton.bindChoice([this]() {
+            return m_previewPanel.visible();
+        }, [this]() {
             m_previewPanel.toggleVisible();
             (this->tabConfig() / L"Preview").set(m_previewPanel.visible());
-            event.control->invalidateState();
-        });
-        m_previewInSidebarButton.bindChoiceState([this]() { return m_previewPanel.visible(); });
+        }, { .refresh = ChoiceRefresh::Self });
 
         for (ToolButton* button : { &m_darkModeButton, &m_lightModeButton })
         {
-            button->onClick([this](ClickEvent& event) {
-                themesManager().setColorMode(event.control->tag<ColorMode>() == ColorMode::Dark
+            const ColorMode mode = button->tag<ColorMode>();
+            button->bindChoice([this, mode]() {
+                return mode == themesManager().resolvedColorMode();
+            }, [this, mode]() {
+                themesManager().setColorMode(mode == ColorMode::Dark
                     ? ColorModeSetting::Dark
                     : ColorModeSetting::Light);
-            });
-            button->bindChoiceState([this, mode = button->tag<ColorMode>()]() {
-                return mode == themesManager().resolvedColorMode();
             });
         }
 

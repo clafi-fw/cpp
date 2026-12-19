@@ -1017,32 +1017,16 @@ namespace ClaFi::PlatformImplementation::Windows
 
         FontGlyphs& fontGlyphs = glyphsOf(glyphRun->fontFace, glyphRun->fontEmSize,
             measuringMode);
-        const bool rightToLeft = (glyphRun->bidiLevel & 1) != 0;
-        float penX = baselineOriginX;
-        for (UINT32 i = 0; i != glyphRun->glyphCount; ++i)
-        {
-            const float advance = glyphRun->glyphAdvances ? glyphRun->glyphAdvances[i] : 0.0f;
-            if (rightToLeft)
-                penX -= advance;
-
-            if (m_wanted[i])
-            {
-                FloatPoint origin = { penX, baselineOriginY - shift };
-                if (glyphRun->glyphOffsets)
-                {
-                    origin.x += glyphRun->glyphOffsets[i].advanceOffset;
-                    origin.y -= glyphRun->glyphOffsets[i].ascenderOffset;
-                }
-                const std::optional<Graphics::InkExtent> ink = coverageOf(fontGlyphs,
-                    glyphRun->glyphIndices[i], glyphRun->fontEmSize, measuringMode)
-                    .inkAcross(m_bandTop - origin.y, m_bandBottom - origin.y);
-                if (ink.has_value())
-                    m_result.push_back({ origin.x + ink->left, origin.x + ink->right });
-            }
-
-            if (!rightToLeft)
-                penX += advance;
-        }
+        const FloatPoint baseline{ baselineOriginX, baselineOriginY - shift };
+        forEachGlyphOrigin(*glyphRun, baseline, [&](UINT32 i, FloatPoint origin) {
+            if (!m_wanted[i])
+                return;
+            const std::optional<Graphics::InkExtent> ink = coverageOf(fontGlyphs,
+                glyphRun->glyphIndices[i], glyphRun->fontEmSize, measuringMode)
+                .inkAcross(m_bandTop - origin.y, m_bandBottom - origin.y);
+            if (ink.has_value())
+                m_result.push_back({ origin.x + ink->left, origin.x + ink->right });
+        });
         return S_OK;
     }
 

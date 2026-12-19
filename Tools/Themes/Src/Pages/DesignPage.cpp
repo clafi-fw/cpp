@@ -708,14 +708,7 @@ namespace Themes_App
             }
         }
         source->base = base;
-        if (source < position)
-        {
-            std::rotate(source, source + 1, position);
-        }
-        else
-        {
-            std::rotate(position, source, source + 1);
-        }
+        moveBefore(source, position);
         Text what{ L"Move element ", ColoredText{ InkWell::accentInk(), name } };
         if (target->name.empty())
         {

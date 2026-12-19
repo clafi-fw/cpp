@@ -867,12 +867,7 @@ namespace ClaFi::Documents
                 {
                     failures << k_endLine;
                 }
-                const Text target{ appContext().fileLink(file), L" ", k_trashDestination };
-                failures << Icons::fileErrorText(L"Could not move ", target, {});
-                if (error)
-                {
-                    failures << L" " << (nativeMessage.empty() ? errorDescription(error) : nativeMessage);
-                }
+                failures << trashErrorText(L"Could not move ", appContext().fileLink(file), error, nativeMessage);
             }
         }
         if (!failures.empty())

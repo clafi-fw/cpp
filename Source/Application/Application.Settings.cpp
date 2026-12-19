@@ -374,8 +374,7 @@ namespace ClaFi
 
     void FrameRateField::showDisplayRate()
     {
-        const double hz = std::round(appContext().playbackDisplayRate() * 1000.0) / 1000.0;
-        setPlaceHolderText(PlaceHolderText{ std::format(L"Auto ({} FPS)", hz) });
+        setPlaceHolderText(PlaceHolderText{ DisplayRate{ appContext().playbackDisplayRate() }.label(true) });
     }
 
     void FrameRateField::focusChanged()
@@ -456,31 +455,14 @@ namespace ClaFi
                 FixedWidth{ k_graphicsButtonWidth },
                 HorizontalTextAnchor::Center, VerticalTextAnchor::Center, VerticalAlign::Center
             );
-            button.bindChoiceState(selected);
-            const auto select = [&button, selected, pick](ClickEventBase& event) {
+            button.bindChoice(selected, [&button, selected, pick](ClickEventBase& event) {
                 event.stopPropagation();
                 if (!button.enabled(true))
-                {
                     return;
-                }
                 button.makeCurrentItem();
                 if (!selected())
-                {
                     pick();
-                }
-            };
-            button.onClick([select](ClickEvent& event) {
-                select(event);
-            });
-            if (!anchors)
-            {
-                button.onContextPopup([select](ContextPopupEvent& event) {
-                    if (event.mousePos)
-                    {
-                        select(event);
-                    }
-                });
-            }
+            }, { .pickOnMouseContext = !anchors });
             return button;
         };
 
@@ -537,11 +519,11 @@ namespace ClaFi
         }
         if (auto* renderScale = preferences.renderScale)
         {
-            const auto renderScaleState = [usingGpu](GetStateEvent& event) {
-                event.state.enabled = !usingGpu();
+            const auto renderScaleState = [usingGpu]() {
+                return !usingGpu();
             };
-            m_renderScaleRow.onGetState(renderScaleState);
-            m_renderScaleRow.add<RowCaption>(L"Render scale:").onGetState(renderScaleState);
+            m_renderScaleRow.bindEnabled(renderScaleState);
+            m_renderScaleRow.add<RowCaption>(L"Render scale:").bindEnabled(renderScaleState);
             for (const int percent : AppContext::k_renderScalePercents)
             {
                 ToolButton& button = addButton(m_renderScaleRow, Text{ std::format(L"{}%", percent) },
@@ -552,7 +534,7 @@ namespace ClaFi
                     [renderScale, percent]() {
                         renderScale->set(percent);
                     });
-                button.onGetState(renderScaleState);
+                button.bindEnabled(renderScaleState);
                 button.onAdjustTooltip([percent](AdjustTooltipEvent& event) {
                     event.header.caption = Text{ L"Render scale" };
                     if (percent == 100)
@@ -719,8 +701,9 @@ namespace ClaFi
                 MouseFocus::Self, ButtonViewMode::IconOnly, k_themeIconSize,
                 ShowSelectionOnSurface::Yes, VerticalAlign::Center);
             button.onDrawIcon(std::move(drawIcon));
-            button.bindChoiceState([this, mode]() { return appContext().colorMode().get() == mode; });
-            button.onClick([&themes, mode](ClickEvent&) {
+            button.bindChoice([this, mode]() {
+                return appContext().colorMode().get() == mode;
+            }, [&themes, mode]() {
                 themes.setColorMode(mode);
             });
             return button;
@@ -748,12 +731,12 @@ namespace ClaFi
         });
         // The window the menu stands on, not the menu: a popup is held above its owner already,
         // and what the user means by this is where the application sits among other applications.
-        m_alwaysOnTop.bindChoiceState([this]() { return form().rootForm().isAlwaysOnTop(); });
-        m_alwaysOnTop.onClick([this](ClickEvent&) {
+        m_alwaysOnTop.bindChoice([this]() {
+            return form().rootForm().isAlwaysOnTop();
+        }, [this]() {
             FormBase& root = form().rootForm();
             root.setAlwaysOnTop(!root.isAlwaysOnTop());
-            m_alwaysOnTop.invalidateState();
-        });
+        }, { .refresh = ChoiceRefresh::Self });
         // Hidden where the platform has no keep-above a client may ask for - see
         // IPlatformWindow::canSetAlwaysOnTop - since a check that could be turned on and would not
         // hold says something untrue about the window.
@@ -762,11 +745,11 @@ namespace ClaFi
 
         // Written, not acted on here: the node carries it to the context, which tells the focused
         // control - see AppContext::stateAlwaysShowFocus.
-        m_alwaysShowFocus.bindChoiceState([this]() { return appContext().focusAlwaysShown(); });
-        m_alwaysShowFocus.onClick([this](ClickEvent&) {
+        m_alwaysShowFocus.bindChoice([this]() {
+            return appContext().focusAlwaysShown();
+        }, [this]() {
             appContext().alwaysShowFocus().set(!appContext().focusAlwaysShown());
-            m_alwaysShowFocus.invalidateState();
-        });
+        }, { .refresh = ChoiceRefresh::Self });
 
         if (appContext().gpuAvailable() || appContext().renderScale() || appContext().frameLimit())
         {
@@ -781,14 +764,14 @@ namespace ClaFi
 
         // **The folder is the permission.** Nothing is stored until one exists, so the check reads
         // the folder rather than a value of its own - see AppContext::configFolderExists.
-        m_keepSettings.bindChoiceState([this]() { return appContext().configFolderExists(); });
-        m_keepSettings.onClick([this](ClickEvent&) {
+        m_keepSettings.bindChoice([this]() {
+            return appContext().configFolderExists();
+        }, [this]() {
             if (appContext().configFolderExists())
                 withdrawStorage();
             else
                 allowSettingsStorage(m_keepSettings);
-            m_keepSettings.invalidateState();
-        });
+        }, { .refresh = ChoiceRefresh::Self });
         // Unticked, what the answer is for. Ticked, where the settings are kept.
         m_keepSettings.onAdjustTooltip([this](AdjustTooltipEvent& event) {
             if (appContext().configFolderExists())

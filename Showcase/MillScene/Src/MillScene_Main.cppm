@@ -407,8 +407,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     const FloatRect& sceneRect = event.controlBounds();
     const bool scaled = sceneDrawsScaled(canvas);
     const IntSize renderSize = scaled ? sceneRenderSize(sceneRect, appContext().renderScalePercent())
-        : IntSize{ static_cast<int>(std::round(sceneRect.width())),
-            static_cast<int>(std::round(sceneRect.height())) };
+        : sceneRect.dimensions().rounded();
     m_benchmark.setDimensions(scaled ? renderSize.toFloat() : sceneRect.dimensions());
 
     // **A change of the share is a change of load**, so the readings start again, as they do for a
@@ -512,10 +511,8 @@ bool MillSceneForm::sceneDrawsScaled(const Graphics::Canvas& canvas) const
 IntSize MillSceneForm::sceneRenderSize(const FloatRect& bounds, const int scalePercent)
 {
     const float share = static_cast<float>(scalePercent) / 100.0f;
-    return {
-        std::max(1, static_cast<int>(std::round(bounds.width() * share))),
-        std::max(1, static_cast<int>(std::round(bounds.height() * share)))
-    };
+    const IntSize scaled = (bounds.dimensions() * share).rounded();
+    return { std::max(1, scaled.x), std::max(1, scaled.y) };
 }
 
 FloatRect MillSceneForm::sceneRenderBounds(const IntSize size)
@@ -658,8 +655,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
 
     const int sourceWidth = pixels.width();
     const int sourceHeight = pixels.height();
-    const int panelWidth = static_cast<int>(std::round(bounds.width()));
-    const int panelHeight = static_cast<int>(std::round(bounds.height()));
+    const auto [panelWidth, panelHeight] = bounds.dimensions().rounded();
     const int leftIndex = static_cast<int>(std::floor(bounds.left));
     const int topIndex = static_cast<int>(std::floor(bounds.top));
     const float shareX = static_cast<float>(sourceWidth) / bounds.width();
@@ -1041,8 +1037,9 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView
         item->onDrawIcon([this](DrawIconEvent& event) {
             sceneAt(event.tag().value).drawIcon(event.canvas(), event.iconRect());
         });
-        item->bindChoiceState([this, index]() { return m_pickedScene == index; });
-        item->onClick([this, index](ClickEvent&) {
+        item->bindChoice([this, index]() {
+            return m_pickedScene == index;
+        }, [this, index]() {
             pickScene(index);
         });
         if (closesOnDoubleClick)
@@ -1222,7 +1219,7 @@ MillSceneForm::WindowReadings MillSceneForm::windowReadings() const
         m_benchmark.recent(Diagnostic::FpsBenchmark::k_historySpan, Diagnostic::Clock::now());
     WindowReadings result;
     result.drawMs = recent.wholePaintMs;
-    result.fps = recent.frames * 1000.0 / static_cast<double>(Diagnostic::FpsBenchmark::k_historySpan.count());
+    result.fps = recent.fps;
     return result;
 }
 
@@ -1348,9 +1345,9 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
             buildSceneOptions(list, m_pickedScene);
         },
         Text{ L"Scene options" },
-        MenuItem::OnGetState{ [this](GetStateEvent& stateEvent) {
-            stateEvent.state.enabled = sceneOffersOptions(m_pickedScene);
-        } },
+        Control::enabledWhen([this]() {
+            return sceneOffersOptions(m_pickedScene);
+        }),
         OnEvent{ [this](DrawIconEvent& iconEvent) {
             sceneAt(m_pickedScene).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
         } }

@@ -182,6 +182,7 @@ namespace ClaFi
     // converts the same way one inside an Hsl does.
     export constexpr float hueFromDegree(int value) { return static_cast<float>(value) / 360.0f; }
     export [[nodiscard]] constexpr int hueDegreeOf(float hue) { return static_cast<int>(hue * 360.0f); }
+    export [[nodiscard]] int roundedHueDegreeOf(float hue);
 
     // Perceptual hue, saturation and lightness with independent opacity. See UI-Types
     export struct Hsl

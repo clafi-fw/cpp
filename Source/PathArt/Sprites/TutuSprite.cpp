@@ -59,10 +59,7 @@ namespace ClaFi::PathArt
         for (int i = 0; i != k_frillCount; ++i)
         {
             const float angle = k_2Pi * static_cast<float>(i) / k_frillCount + turn;
-            const FloatPoint at = {
-                75.0f * std::cos(angle),
-                k_topY + 4.0f + 15.0f * std::sin(angle),
-            };
+            const FloatPoint at = pointOnEllipse({ 0.0f, k_topY + 4.0f }, { 75.0f, 15.0f }, angle);
             fillDisc(tutu, at, 4.5f,
                 solid(i % 2 == 1 ? TutuColors::Frill : TutuColors::FrillShade));
         }

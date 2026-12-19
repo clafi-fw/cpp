@@ -1135,8 +1135,7 @@ namespace ClaFi
                 framePresented(shown);
         }
 
-        const bool reachesMargins = dirty.left < area.left || dirty.top < area.top
-            || dirty.right > area.right || dirty.bottom > area.bottom;
+        const bool reachesMargins = !area.containsRect(dirty);
         if constexpr (Diagnostic::Options::logWindowSteps())
         {
             if (reachesMargins)

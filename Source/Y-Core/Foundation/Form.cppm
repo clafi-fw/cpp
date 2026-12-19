@@ -424,6 +424,8 @@ namespace ClaFi
         void mouseTick(bool allowDrag = true);
         void mouseTick(PointInForm, bool allowDrag = true);
 
+        // Shows a hidden form or restores and focuses a visible one.
+        void showOrActivate(InputStamp);
         void show() { setVisible(true); }
         void hide() { setVisible(false); }
         bool visible() const { return m_visible; }

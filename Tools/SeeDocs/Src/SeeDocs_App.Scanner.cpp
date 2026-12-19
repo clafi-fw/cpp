@@ -49,19 +49,8 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_memberPrefix = L"m_";
         constexpr std::wstring_view k_ellipsis = L"...";   // ends the pack handed on to a base
 
-        enum class TokenType
-        {
-            Name,
-            Number,
-            Literal,
-            Punctuator,
-            Comment,
-            Directive,
-            Attribute
-        };
-
-        // One run of a line: where it is, and what it is. Its text is read off the line.
-        using Token = SourceToken<TokenType>;
+        using TokenType = SourceTokenKind;
+        using Token = SourceToken;
 
         using TokenList = std::vector<Token>;
 
@@ -474,8 +463,6 @@ namespace SeeDocs_App
             void expandLine(std::size_t index, const Syntax::LineState&,
                 const Syntax::StateStrings&);
             void followBlockComment(std::size_t index);
-            void takeGap(std::size_t line, std::size_t from, std::size_t to);
-            void push(TokenType, std::size_t line, std::size_t start, std::size_t end);
             void classifyLine(std::size_t firstToken, bool insideComment);
             [[nodiscard]] const Token* trailingToken(std::size_t line) const;
             [[nodiscard]] std::wstring_view writtenLine(std::size_t index) const;
@@ -576,61 +563,15 @@ namespace SeeDocs_App
             const bool continues = !meaningful.empty() && meaningful.back() == L'\\';
             if (directiveContinues)
             {
-                push(TokenType::Directive, index, 0, line.size());
+                addSourceToken(m_tokens, TokenType::Directive, index, 0, line.size());
                 directiveContinues = continues;
                 return;
             }
 
             Syntax::Tokens lexed;
             state = Syntax::lexLine(Cpp, line, state, strings, &lexed);
-            std::size_t cursor = 0;
-            for (const Syntax::Token& token : lexed)
-            {
-                const std::size_t start = token.range.start;
-                const std::size_t end = token.range.end();
-                takeGap(index, cursor, start);
-                cursor = end;
-                switch (token.kind)
-                {
-                    case Syntax::TokenKind::Comment:
-                        push(TokenType::Comment, index, start, end);
-                        break;
-                    case Syntax::TokenKind::String:
-                    case Syntax::TokenKind::Escape:
-                    {
-                        Token* last = m_tokens.empty() ? nullptr : &m_tokens.back();
-                        if (last && last->type == TokenType::Literal && last->line == index
-                            && last->end() == start)
-                        {
-                            last->length = end - last->start;
-                        }
-                        else
-                        {
-                            push(TokenType::Literal, index, start, end);
-                        }
-                        break;
-                    }
-                    case Syntax::TokenKind::Directive:
-                        // The lexer colors the directive's word alone; the line is the directive.
-                        push(TokenType::Directive, index, start, line.size());
-                        directiveContinues = continues;
-                        return;
-                    case Syntax::TokenKind::Attribute:
-                        push(TokenType::Attribute, index, start, end);
-                        break;
-                    case Syntax::TokenKind::Number:
-                        push(TokenType::Number, index, start, end);
-                        break;
-                    case Syntax::TokenKind::Operator:
-                    case Syntax::TokenKind::Punctuation:
-                        takeGap(index, start, end);
-                        break;
-                    default:
-                        push(TokenType::Name, index, start, end);
-                        break;
-                }
-            }
-            takeGap(index, cursor, line.size());
+            if (readSourceTokens(m_tokens, index, line, lexed, SourceLanguage::Cpp))
+                directiveContinues = continues;
         }
 
         // A directive is a token covering its lines, as the plain lexing has it; a line in a
@@ -643,14 +584,14 @@ namespace SeeDocs_App
             const bool continues = !ending.empty() && ending.back() == L'\\';
             if (m_directiveContinues)
             {
-                push(TokenType::Directive, index, 0, line.size());
+                addSourceToken(m_tokens, TokenType::Directive, index, 0, line.size());
                 m_directiveContinues = continues;
                 return;
             }
             if (!m_blockOpen && trimmed(line).starts_with(L'#'))
             {
                 readDirective(index);
-                push(TokenType::Directive, index, ClaFi::leadingBlanks(line), line.size());
+                addSourceToken(m_tokens, TokenType::Directive, index, ClaFi::leadingBlanks(line), line.size());
                 m_directiveContinues = continues;
                 return;
             }
@@ -768,54 +709,6 @@ namespace SeeDocs_App
                 open = comment.size() < shortest || !comment.ends_with(k_blockCommentEnd);
             }
             m_blockOpen = open;
-        }
-
-        // The characters between two tokens of the lexer's: names, numbers and single characters,
-        // with :: kept whole since it joins the names on either side of it.
-        void SourceText::takeGap(const std::size_t line, std::size_t from, const std::size_t to)
-        {
-            const std::wstring_view text = m_lines[line];
-            while (from < to)
-            {
-                const wchar_t current = text[from];
-                if (ClaFi::isHorizontalBlank(current))
-                {
-                    ++from;
-                    continue;
-                }
-                if (Syntax::isNameStart(current, Cpp))
-                {
-                    const std::size_t end = Syntax::endOfName(text.substr(0, to), from + 1, Cpp);
-                    push(TokenType::Name, line, from, end);
-                    from = end;
-                    continue;
-                }
-                if (std::iswdigit(current) != 0)
-                {
-                    std::size_t end = from + 1;
-                    while (end < to
-                        && (Syntax::isNameChar(text[end], Cpp) || text[end] == L'.'))
-                        ++end;
-                    push(TokenType::Number, line, from, end);
-                    from = end;
-                    continue;
-                }
-                if (current == L':' && from + 1 < to && text[from + 1] == L':')
-                {
-                    push(TokenType::Punctuator, line, from, from + 2);
-                    from += 2;
-                    continue;
-                }
-                push(TokenType::Punctuator, line, from, from + 1);
-                ++from;
-            }
-        }
-
-        void SourceText::push(const TokenType type, const std::size_t line, const std::size_t start,
-            const std::size_t end)
-        {
-            if (end > start)
-                m_tokens.push_back({ type, line, start, end - start });
         }
 
         // A /* */ comment is a comment line as // is, and so is a blank line inside one, so a doc
@@ -1819,24 +1712,9 @@ namespace SeeDocs_App
                 member.comment = commentAt(token->line, std::nullopt,
                     name + std::wstring{ k_scope } + member.name, token->line != keyword.line);
                 advance();
-                if (isPunctuator(peek(), L"="))
-                {
-                    advance();
-                    const std::size_t first = m_at;
-                    int depth = 0;
-                    while (const Token* value = peek())
-                    {
-                        if (isPunctuator(value, L"(") || isPunctuator(value, L"{"))
-                            ++depth;
-                        if (isPunctuator(value, L")") || isPunctuator(value, L"}"))
-                            --depth;
-                        if (depth < 0 || (depth == 0 && isPunctuator(value, L",")))
-                            break;
-                        advance();
-                    }
-                    if (m_at > first)
-                        member.value = textBetween(first, m_at - 1);
-                }
+                member.value = enumInitializer(m_text, m_at, SourceLanguage::Cpp, [this]() {
+                    return peek();
+                });
                 type.members.push_back(std::move(member));
                 if (isPunctuator(peek(), L","))
                     advance();

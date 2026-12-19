@@ -31,10 +31,10 @@ namespace ClaFi::PathArt
                     pseudoRandom(i, 3.0f));
                 // The belt has some thickness, and a rock on the near side is a little larger.
                 const float scatter = (pseudoRandom(i, 6.0f) - 0.5f) * 7.0f * frame.unit;
-                const FloatPoint at = {
-                    belt.center.x + std::cos(angle) * radius,
-                    belt.center.y + std::sin(angle) * radius * belt.tilt + scatter
-                };
+                FloatPoint offset = pointOnCircle({}, radius, angle);
+                offset.y *= belt.tilt;
+                FloatPoint at = belt.center + offset;
+                at.y += scatter;
                 const float nearness = 1.0f + 0.12f * std::sin(angle);
                 const float size = (0.7f + 1.3f * pseudoRandom(i, 5.0f)) * frame.unit * nearness;
                 rocks.next().addCubicEllipse(at, size, size);

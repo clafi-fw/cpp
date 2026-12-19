@@ -7,6 +7,7 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.AppTheme_Theme;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
@@ -129,6 +130,9 @@ namespace ClaFi::Controls
         template<typename Selected>
         void bindChoiceState(Selected selected, std::function<bool()> enabled = {},
             ChoiceState propagation = ChoiceState::Propagate);
+        // Binds selection and activation. See Controls-Base
+        template<typename Selected, typename Pick>
+        void bindChoice(Selected selected, Pick pick, ChoiceOptions options = {});
     };
 
     template<typename ...Args>
@@ -163,5 +167,47 @@ namespace ClaFi::Controls
             if (propagation == ChoiceState::Stop)
                 event.stopPropagation();
         });
+    }
+
+    template<typename Selected, typename Pick>
+    void ButtonBase::bindChoice(Selected selected, Pick pick, ChoiceOptions options)
+    {
+        bindChoiceState(selected, options.enabled, options.propagation);
+        const bool mouseContext = options.pickOnMouseContext;
+        const auto activate = [this, selected = std::move(selected), pick = std::move(pick),
+            options = std::move(options)](ClickEventBase& event) {
+            const ChoiceRefresh refresh = options.refresh;
+            ButtonBase* owner = this;
+            ScopedEventConnection gone;
+            if (refresh != ChoiceRefresh::Caller)
+            {
+                gone = ScopedEventConnection{ onDestroy([&owner](DestroyEvent&) {
+                    owner = nullptr;
+                }) };
+            }
+            if ((!options.enabled || options.enabled()) && (options.repeat == RepeatChoice::Pick || !selected()))
+            {
+                if constexpr (std::invocable<Pick, ClickEventBase&>)
+                    pick(event);
+                else
+                    pick();
+            }
+            if (!owner || refresh == ChoiceRefresh::Caller)
+                return;
+            if (refresh == ChoiceRefresh::Self)
+                owner->invalidateState();
+            else
+                owner->invalidateSiblingStates();
+        };
+        onClick([activate](ClickEvent& event) {
+            activate(event);
+        });
+        if (mouseContext)
+        {
+            onContextPopup([activate](ContextPopupEvent& event) {
+                if (event.mousePos)
+                    activate(event);
+            });
+        }
     }
 }

@@ -100,8 +100,8 @@ namespace ClaFi::Graphics::Cpu
 
     Bitmap CpuBackend::capturePixels(const IntRect& rect) const
     {
-        if (!m_hasFrame || rect.empty() || rect.left < 0 || rect.top < 0
-            || rect.right > m_backBuffer.width() || rect.bottom > m_backBuffer.height())
+        if (!m_hasFrame || rect.empty()
+            || !IntRect{ 0, 0, m_backBuffer.width(), m_backBuffer.height() }.containsRect(rect))
         {
             return {};
         }

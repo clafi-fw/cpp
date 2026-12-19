@@ -495,6 +495,9 @@ the path first: <code>drawCircle(center, radius)</code>,
 <code>drawRoundedRect(rect, radiusX, radiusY)</code>, which is SVG's <code>rect</code>, each radius
 cut to half its own side.</p>
 
+<p>Use <code>path.appendCubics(segments)</code> after positioning the pen. It adds
+one cubic curve per segment and leaves the figure open.</p>
+
 <p><code>addRoundedPolygon</code> appends to the path. Pass one radius for the whole polygon
 or a span of radii in vertex order. A zero leaves that corner square. If the span length differs
 from the vertex count, the path stays unchanged. To transform each command as it is emitted,
@@ -1231,6 +1234,20 @@ Use <code>fitRect</code> to preserve the aspect ratio.</p>
 at zero and moves clockwise as the angle increases. Use <code>radiansOf(degrees)</code>
 to convert an angle in degrees.</p>
 
+<p><code>pointOnEllipse(center, radii, radians)</code> uses the same angles with a separate
+radius on each axis. A negative radius reflects that axis.</p>
+
+<p><code>point.rounded()</code> rounds floating coordinates to the nearest integers,
+with ties away from zero. <code>toInt()</code> truncates and <code>roundOut()</code>
+takes the ceiling of each coordinate.</p>
+
+<p><code>outer.containsRect(inner)</code> checks all four edges and allows shared edges.
+Check <code>inner.empty()</code> separately when the rectangle must have area.</p>
+
+<p><code>PointBounds</code> starts with no samples, a point or a rectangle.
+Call <code>include(point)</code> for each point. The optional returned by
+<code>bounds()</code> holds a rectangle even for a single point.</p>
+
 <p>For two <code>FloatPoint</code> vectors, <code>a.dot(b)</code> gives their dot product.
 Use <code>(a - b).lengthSquared()</code> to compare a distance with a squared radius.</p>
 
@@ -1379,6 +1396,10 @@ display's refresh rate. Enter a value from 1 to 2000 FPS to set an explicit cap.
 Clicking the active button keeps the menu open. Pass an <code>AppMenuPage</code> pointer to
 register the <code>graphics-backend</code>, <code>render-scale</code> and <code>frame-limit</code> Settings anchors
 for the available rows.</p>
+
+<p><code>DisplayRate{refreshHz}</code> rounds the displayed rate to the nearest
+thousandth of a hertz. Read <code>hz</code> for the number or call <code>label(true)</code>
+for the automatic FPS label. Playback uses the original rate.</p>
 
 <p>A calibration window can create a backend with
 <code>AppContext::createBackend(window, size, choice)</code> and install it on its canvas between

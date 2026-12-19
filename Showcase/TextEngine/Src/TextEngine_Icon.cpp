@@ -98,9 +98,7 @@ namespace TextEngine_App::AppIcon
         void addLetter(PixelPath& path)
         {
             path.moveTo(k_letterStart);
-            for (const CubicSegment& cubic : k_letter)
-                path.cubicTo(cubic.control1, cubic.control2, cubic.end);
-
+            path.appendCubics(k_letter);
             path.close();
         }
 

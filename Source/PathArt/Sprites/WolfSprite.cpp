@@ -287,8 +287,7 @@ namespace ClaFi::PathArt
             {
                 const float angle = topEdgeAngle
                     - sweep * static_cast<float>(step) / static_cast<float>(steps);
-                const FloatPoint point = center
-                    + FloatPoint{ radiusX * std::cos(angle), radiusY * std::sin(angle) };
+                const FloatPoint point = pointOnEllipse(center, { radiusX, radiusY }, angle);
                 if (step == 0)
                     outline.moveTo(point);
                 else

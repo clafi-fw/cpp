@@ -5,6 +5,7 @@ import ClaFi.PathArt.ThemeBlend;
 import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.ComboBox;
@@ -40,21 +41,14 @@ namespace ClaFi::PathArt::Controls
         constexpr std::array<std::optional<bool>, 3> k_lightningChoices{ std::nullopt, true, false };
         constexpr std::array<std::wstring_view, 2> k_looks{ L"Stylized", L"Realistic" };
 
-        template<typename Pick>
-        void connectPick(Control& root, Control& item, Pick pick)
+        template<typename Selected, typename Pick>
+        void connectPick(Control& root, ButtonBase& item, Selected selected, Pick pick)
         {
-            const auto select = [&root, pick](ClickEventBase& event) {
+            item.bindChoice(std::move(selected), [&root, pick](ClickEventBase& event) {
                 event.stopPropagation();
                 pick();
                 root.invalidate();
-            };
-            item.onClick([select](ClickEvent& event) { select(event); });
-            item.onContextPopup([select](ContextPopupEvent& event) {
-                if (event.mousePos)
-                {
-                    select(event);
-                }
-            });
+            }, { .pickOnMouseContext = true });
         }
 
         Button& addChoiceButton(SingleSelectionStackView& row, const std::wstring_view caption, const bool illustrated)
@@ -66,15 +60,14 @@ namespace ClaFi::PathArt::Controls
                 IconSize{ 36.0f }, Spacing{ 2.0f }, Padding{ 5.0f, 3.0f }, ShowSelectionOnSurface::Yes);
         }
 
-        template<typename Pick>
-        void connectChoiceButton(Control& root, Button& button, Control& row, Pick pick)
+        template<typename Selected, typename Pick>
+        void connectChoiceButton(Control& root, ButtonBase& button, Control& row, Selected selected, Pick pick)
         {
-            const auto select = [&row, &button, pick]() {
+            connectPick(root, button, std::move(selected), [&row, &button, pick]() {
                 button.makeCurrentItem();
                 pick();
                 row.invalidateChildrenStates();
-            };
-            connectPick(root, button, select);
+            });
         }
 
         [[nodiscard]] Text themeDefaultText(const std::wstring_view value)
@@ -120,8 +113,9 @@ namespace ClaFi::PathArt::Controls
             add<Divider>();
             CheckBox& resume = add<CheckBox>(Text{ L"Resume playback on startup" },
                 TooltipText{ L"Continue from the last time when this scene opens again." });
-            resume.bindChoiceState([this]() { return m_scene.resumePlayback(); });
-            connectPick(*this, resume, [this, &resume] {
+            connectPick(*this, resume, [this]() {
+                return m_scene.resumePlayback();
+            }, [this, &resume] {
                 m_scene.setResumePlayback(!m_scene.resumePlayback());
                 resume.invalidateState();
             });
@@ -131,8 +125,9 @@ namespace ClaFi::PathArt::Controls
     void SceneOptions::addSwitch(StackPanel& group, const std::size_t index)
     {
         CheckBox& box = group.add<CheckBox>(Text{ m_scene.switches()[index] }, TooltipText{ m_scene.switchTooltip(index) });
-        box.bindChoiceState([this, index]() { return m_scene.isSwitchOn(index); });
-        connectPick(*this, box, [this, &box, index] {
+        connectPick(*this, box, [this, index]() {
+            return m_scene.isSwitchOn(index);
+        }, [this, &box, index] {
             m_bindings.toggle(index);
             box.invalidateState();
             m_bindings.viewChanged();
@@ -181,16 +176,12 @@ namespace ClaFi::PathArt::Controls
             item.onAdjustPaint([](AdjustPaintEvent& event) {
                 event.replaceRing(1.0f);
             });
-            item.bindChoiceState([this, index]() {
+            connectChoiceButton(*this, item, looks, [this, index]() {
                 return m_pickedLook == index;
-            });
-            const auto pick = [this, &item, &looks, index]() {
-                item.makeCurrentItem();
+            }, [this, index]() {
                 m_pickedLook = index;
                 m_bindings.setLook(index, SceneOptionEdit::Pick);
-                looks.invalidateChildrenStates();
-            };
-            connectPick(*this, item, pick);
+            });
         }
         looks.syncCurrentItem(ScrollIntoView::Yes);
     }
@@ -227,8 +218,9 @@ namespace ClaFi::PathArt::Controls
                 Themes::allThemes[event.tag().value].drawIcon(event.canvas(), event.iconRect(),
                     event.iconWidth() / 6.0f, 1.0f);
             });
-            button.bindChoiceState([this, index]() { return m_bindings.theme == index; });
-            connectChoiceButton(*this, button, themes, [this, index, &weatherRow]() {
+            connectChoiceButton(*this, button, themes, [this, index]() {
+                return m_bindings.theme == index;
+            }, [this, index, &weatherRow]() {
                 if (index != m_bindings.theme)
                 {
                     m_bindings.setTheme(index, SceneOptionEdit::Pick);
@@ -325,10 +317,9 @@ namespace ClaFi::PathArt::Controls
                         scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, option, m_bindings.time());
                     });
                 }
-                item.bindChoiceState([&scene, index, option, combined]() {
+                connectChoiceButton(*this, item, row, [&scene, index, option, combined]() {
                     return (!combined || !scene.isSwitchOn(*combined)) && scene.chosenOption(index) == option;
-                });
-                connectChoiceButton(*this, item, row, [this, index, option]() {
+                }, [this, index, option]() {
                     m_bindings.choose(index, option);
                 });
             }
@@ -337,7 +328,6 @@ namespace ClaFi::PathArt::Controls
                 const std::size_t split = *combined;
                 Button& item = addChoiceButton(row, scene.switches()[split], illustrated);
                 item.tooltipText() = TooltipText{ scene.switchTooltip(split) };
-                item.bindChoiceState([&scene, split]() { return scene.isSwitchOn(split); });
                 if (illustrated)
                 {
                     item.onDrawIcon([this, &scene, index](DrawIconEvent& event) {
@@ -349,7 +339,9 @@ namespace ClaFi::PathArt::Controls
                             index, 1, m_bindings.time());
                     });
                 }
-                connectChoiceButton(*this, item, row, [this, &scene, split]() {
+                connectChoiceButton(*this, item, row, [&scene, split]() {
+                    return scene.isSwitchOn(split);
+                }, [this, &scene, split]() {
                     if (!scene.isSwitchOn(split))
                     {
                         m_bindings.toggle(split);
@@ -431,9 +423,10 @@ namespace ClaFi::PathArt::Controls
                     icon(event.canvas(), event.iconRect());
                 });
             }
-            item.bindChoiceState([picked, option]() { return *picked == option; });
             item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-            connectChoiceButton(*this, item, themes, [this, picked, choiceIndex, option]() {
+            connectChoiceButton(*this, item, themes, [picked, option]() {
+                return *picked == option;
+            }, [this, picked, choiceIndex, option]() {
                 *picked = option;
                 m_bindings.choose(choiceIndex, option);
             });

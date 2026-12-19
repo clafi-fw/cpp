@@ -313,8 +313,7 @@ namespace TextEngine_App
                 MinSize{ k_windowWidth, k_windowHeight },
                 PreferredSize{ k_windowWidth * 1.2, k_windowHeight * 1.5 },
                 Elements::Section,
-                Radius{ params.styleMetrics(params.indices().dialog).radius },
-                params.styleMetrics(params.indices().dialog).shadow,
+                DialogFrame{},
             },
             BodyProps{ TabsOrientation::VerticalLeft }
         },

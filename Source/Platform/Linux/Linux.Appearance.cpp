@@ -59,7 +59,7 @@ namespace ClaFi::PlatformImplementation::Linux
             void connect();
             void closeConnection();
             void requestScheme(const char* method);
-            bool takeQueued();
+            bool takeQueued(int timeout);
             bool take(DBusMessage*);
             bool takeSignal(DBusMessage*);
             bool takeScheme(DBusMessageIter& value);
@@ -131,12 +131,7 @@ namespace ClaFi::PlatformImplementation::Linux
         {
             if (!m_connection)
                 return;
-            if (!dbus_connection_read_write(m_connection, 0))
-            {
-                closeConnection();
-                return;
-            }
-            if (takeQueued() && m_handler)
+            if (takeQueued(0) && m_handler)
                 m_handler();
         }
 
@@ -167,13 +162,8 @@ namespace ClaFi::PlatformImplementation::Linux
                         deadline - std::chrono::steady_clock::now());
                 if (left.count() <= 0)
                     break;
-                if (!dbus_connection_read_write(m_connection, static_cast<int>(left.count())))
-                {
-                    closeConnection();
-                    break;
-                }
                 // The answer goes back through colorMode, so no handler is told of it.
-                takeQueued();
+                takeQueued(static_cast<int>(left.count()));
             }
         }
 
@@ -209,16 +199,14 @@ namespace ClaFi::PlatformImplementation::Linux
 
         // **Every message the connection holds**, in the order they came. A connection the bus has
         // closed is let go once its last message is read. True where the mode has moved.
-        bool Portal::takeQueued()
+        bool Portal::takeQueued(const int timeout)
         {
             bool moved = false;
-            while (DBusMessage* message = dbus_connection_pop_message(m_connection))
-            {
+            const bool connected = drainSessionBus(m_connection, timeout, [&](DBusMessage* message) {
                 if (take(message))
                     moved = true;
-                dbus_message_unref(message);
-            }
-            if (!dbus_connection_get_is_connected(m_connection))
+            });
+            if (!connected)
                 closeConnection();
             return moved;
         }

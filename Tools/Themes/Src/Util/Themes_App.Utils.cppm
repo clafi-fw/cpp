@@ -2,7 +2,9 @@ export module Themes_App.Utils;
 
 import ClaFi;
 import ClaFi.App.ThemeIcon;
+import ClaFi.Controls.Button;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.ToolBarBox;
 import ClaFi.Controls.ColorSpelling;
 import ClaFi.Application.ThemesManager;
 import ClaFi.Diagnostic.Log;
@@ -49,15 +51,18 @@ namespace Themes_App
     export void paintHueBlob(PaintEvent&, const FloatRect& bounds, Color);
     // A square of the given side, centered on the run. A face's text anchors have centered the
     // glyph already, so centering the blob on the same run puts one over the other.
+    export [[nodiscard]] inline auto gridTools()
+    {
+        return ToolsProps{ FocusScope::No, NavigationReach::No, MouseFocus::Parent };
+    }
+
+    export ToolButton& addGridDeleteButton(ToolBarBox& box);
+
     export [[nodiscard]] FloatRect blobBounds(const FloatRect& textBounds, float side);
 
     export void writeColorCell(Text&, Color, bool extendedMode = false);
     export void drawPaletteMap(DrawIconEvent&, const ColorHarmony&, const PaletteMap&);
 
-
-    export inline auto disabledState = [](GetStateEvent& event) {
-        event.state.enabled = false;
-        };
 
     export struct NamedColor
     {

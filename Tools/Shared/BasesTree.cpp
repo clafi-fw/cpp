@@ -486,9 +486,9 @@ namespace ClaFiApps
                 m_parentCrumbs.emplace(&newCrumb, parentCrumb);
 
             newCrumb.onContextPopup([this, &newCrumb](ContextPopupEvent& event) {
-                if (const std::optional<LinkSpan> link = newCrumb.node().text.firstLinkSpan())
+                if (std::optional<TextLink> link = newCrumb.node().text.firstOwnedLink())
                 {
-                    LinkContextPopupEvent linkEvent{ newCrumb, TextLink::FromSpan(*link), event };
+                    LinkContextPopupEvent linkEvent{ newCrumb, std::move(*link), event };
                     emitEvent(linkEvent);
                 }
             });

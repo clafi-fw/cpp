@@ -106,21 +106,6 @@ namespace ClaFi::Transfer
         // **The clipboard's line end is CRLF here**, and the framework's is LF. The conversion
         // belongs in this layer: a caller made to think about it gets one of the two directions
         // wrong.
-        [[nodiscard]] std::wstring toCrLf(const std::wstring_view text)
-        {
-            std::wstring result{};
-            result.reserve(text.size());
-            for (const wchar_t letter : text)
-            {
-                if (letter == L'\n' && (result.empty() || result.back() != L'\r'))
-                    result.push_back(L'\r');
-
-                result.push_back(letter);
-            }
-
-            return result;
-        }
-
         [[nodiscard]] std::wstring toLf(const std::wstring_view text)
         {
             std::wstring result{};
@@ -1069,7 +1054,7 @@ namespace ClaFi::Transfer
                 case StandardFormat::Text:
                 {
                     const std::wstring* text = std::any_cast<std::wstring>(&content);
-                    return text ? wideBytes(toCrLf(*text)) : std::string{};
+                    return text ? wideBytes(withCrLf(*text, LineBreaks::CrLfOrLf)) : std::string{};
                 }
                 case StandardFormat::Files:
                     return dropBytes(std::any_cast<const FileSelection&>(content));

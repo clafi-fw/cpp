@@ -44,6 +44,9 @@ namespace ClaFi
         Layout
     };
 
+    // Uses the dialog style for the radius and window shadow.
+    export struct DialogFrame {};
+
     // Adds to Control the stored properties See Control-Foundation
     export class RichControl : public Control
     {
@@ -133,6 +136,7 @@ namespace ClaFi
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void styleMetricsChanged() override;
     private:
+        void applyDialogFrame(DialogFrame);
         // Takes the style's sizes, with the stated ones kept over them.
         void takeStyleMetrics(const ControlMetrics& resolved);
         void applyFixedWidth(FixedWidth size);
@@ -198,6 +202,8 @@ namespace ClaFi
         BIND_PROPERTY_CALL(Padding, setPadding);
         BIND_PROPERTY_CALL(Spacing, setSpacing); // space kept between the control's children
         BIND_PROPERTY_VALUE(Border, setBorder); // how heavy the control's border is
+        // Use the dialog radius and shadow. See Control-Foundation#richcontrol
+        BIND_PROPERTY_CALL(DialogFrame, applyDialogFrame);
         BIND_PROPERTY_VALUE(Radius, setRadius); // corner radius of the control's box
         // The shadow the control's window casts, where the control is a window's root.
         BIND_PROPERTY_CALL(WindowShadow, setWindowShadow);

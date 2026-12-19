@@ -55,10 +55,9 @@ namespace ClaFi::PathArt
                 const float from = start + k_pi * static_cast<float>(band) / k_bands;
                 const float to = start + k_pi * static_cast<float>(band + 1) / k_bands + 0.02f;
                 PixelPath& path = band % 2 == 0 ? red : cream;
-                path.moveTo(
-                    middle + FloatPoint{ std::cos(from) * radii.x, std::sin(from) * radii.y });
+                path.moveTo(pointOnEllipse(middle, radii, from));
                 path.arcTo(radii, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
-                    middle + FloatPoint{ std::cos(to) * radii.x, std::sin(to) * radii.y });
+                    pointOnEllipse(middle, radii, to));
             }
             strokeShape(frame, red, SolidColor{ HoopColors::Red }, 6.0f * unit, StrokeCap::Butt);
             strokeShape(frame, cream, SolidColor{ HoopColors::Cream }, 6.0f * unit,

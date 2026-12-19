@@ -24,6 +24,8 @@ namespace ClaFi
     public:
         [[nodiscard]] virtual std::size_t undoDepth() const = 0;
         [[nodiscard]] virtual std::size_t redoDepth() const = 0;
+        [[nodiscard]] bool canUndo() const { return undoDepth() != 0; }
+        [[nodiscard]] bool canRedo() const { return redoDepth() != 0; }
         virtual void writeUndoStep(std::size_t i, Text&) const = 0; // the newest at 0
         virtual void writeRedoStep(std::size_t i, Text&) const = 0; // the nearest at 0
         // Takes that many steps back; more than undoDepth takes none.

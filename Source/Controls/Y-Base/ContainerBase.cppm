@@ -222,12 +222,7 @@ namespace ClaFi::Controls
         if (from == to)
             return;
 
-        // Rotating the span between the two places moves the one control and carries the others
-        // one place the other way, which is what leaves their order between them as it was.
-        if (from < to)
-            std::rotate(found, found + 1, m_controls.begin() + to + 1);
-        else
-            std::rotate(m_controls.begin() + to, found, found + 1);
+        moveBefore(found, m_controls.begin() + to + (from < to ? 1 : 0));
 
         invalidateFormAlign();
     }

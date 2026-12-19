@@ -88,20 +88,10 @@ namespace ClaFi::PlatformImplementation::Linux
     {
         if (!m_connection)
             return;
-        if (!dbus_connection_read_write(m_connection, 0))
-        {
-            settle();
-            return;
-        }
-        while (m_connection)
-        {
-            DBusMessage* message = dbus_connection_pop_message(m_connection);
-            if (!message)
-                break;
+        const bool connected = drainSessionBus(m_connection, 0, [this](DBusMessage* message) {
             take(message);
-            dbus_message_unref(message);
-        }
-        if (m_connection && !dbus_connection_get_is_connected(m_connection))
+        });
+        if (m_connection && !connected)
             settle();
     }
 

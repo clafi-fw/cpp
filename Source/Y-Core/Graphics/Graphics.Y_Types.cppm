@@ -235,6 +235,7 @@ namespace ClaFi::Graphics
         return degrees * std::numbers::pi_v<float> / 180.0f;
     }
 
+    export [[nodiscard]] FloatPoint pointOnEllipse(FloatPoint center, FloatPoint radii, float radians);
     export [[nodiscard]] FloatPoint pointOnCircle(FloatPoint center, float radius, float radians);
 
     export struct Matrix3x2
@@ -424,6 +425,7 @@ namespace ClaFi::Graphics
         void bezierBy(FloatPoint dCtrl, FloatPoint dEnd);
 
         void cubicTo(FloatPoint ctrl1, FloatPoint ctrl2, FloatPoint end) { append({ PathCommandType::CubicTo, ctrl1, ctrl2, end }); }
+        void appendCubics(std::span<const CubicSegment> segments);
         void cubicBy(FloatPoint dCtrl1, FloatPoint dCtrl2, FloatPoint dEnd);
 
         // SVG's A and a, the rotation in degrees.

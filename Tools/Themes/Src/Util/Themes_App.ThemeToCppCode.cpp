@@ -241,15 +241,12 @@ namespace Themes_App
     {
         write(L".").write(designator).write(L"{ ");
         bool first = true;
-        for (std::size_t i = 0ull; i != k_ruleInputKeys.size(); ++i)
-        {
-            if (!inputs.has(static_cast<RuleInput>(i)))
-                continue;
+        forEachRuleInputKey(inputs, [&](const std::wstring_view key) {
             if (!first)
                 write(L", ");
-            enumValue(L"RuleInput", k_ruleInputKeys[i]);
+            enumValue(L"RuleInput", key);
             first = false;
-        }
+        });
         return write(L" }");
     }
 

@@ -178,35 +178,25 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
         Extent designExtent()
         {
             constexpr float outer = k_glassRadius + k_glassWidth * 0.5f + k_frameEdgeWidth;
-            float left = k_glassCenter.x - outer;
-            float top = k_glassCenter.y - outer;
-            float right = k_glassCenter.x + outer;
-            float bottom = k_glassCenter.y + outer;
-
-            const auto take = [&left, &top, &right, &bottom](const float x, const float y)
-            {
-                left = std::min(left, x);
-                top = std::min(top, y);
-                right = std::max(right, x);
-                bottom = std::max(bottom, y);
-            };
+            PointBounds artwork{ FloatRect::FromCenter(k_glassCenter, { outer, outer }) };
 
             for (const Leaf& leaf : k_leaves)
             {
                 for (const FloatPoint& corner : cornersOf(leaf))
                 {
-                    take(corner.x - k_leafEdgeWidth * 0.5f, corner.y - k_leafEdgeWidth * 0.5f);
-                    take(corner.x + k_leafEdgeWidth * 0.5f, corner.y + k_leafEdgeWidth * 0.5f);
+                    artwork.include({ corner.x - k_leafEdgeWidth * 0.5f, corner.y - k_leafEdgeWidth * 0.5f });
+                    artwork.include({ corner.x + k_leafEdgeWidth * 0.5f, corner.y + k_leafEdgeWidth * 0.5f });
                 }
             }
 
             for (const FloatPoint& corner : tailQuad())
             {
-                take(corner.x - k_frameEdgeWidth, corner.y - k_frameEdgeWidth);
-                take(corner.x + k_frameEdgeWidth, corner.y + k_frameEdgeWidth);
+                artwork.include({ corner.x - k_frameEdgeWidth, corner.y - k_frameEdgeWidth });
+                artwork.include({ corner.x + k_frameEdgeWidth, corner.y + k_frameEdgeWidth });
             }
 
-            return { left, top, right - left, bottom - top };
+            const FloatRect& bounds = *artwork.bounds();
+            return { bounds.left, bounds.top, bounds.width(), bounds.height() };
         }
 
         Matrix3x2 fitTo(const FloatRect& bounds)

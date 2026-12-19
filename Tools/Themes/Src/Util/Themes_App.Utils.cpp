@@ -2,8 +2,11 @@ module Themes_App.Utils;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.ToolBar;
 import ClaFi.Core.Foundation;
+import ClaFi.Controls.ToolBarBox;
 import ClaFi.Core.AppTheme_Elements;
+import ClaFi.StdActions;
 import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.TextEngine;
 import ClaFi.Core.TextEngine.Text;
@@ -16,6 +19,16 @@ namespace Themes_App
 {
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
+
+    ToolButton& addGridDeleteButton(ToolBarBox& box)
+    {
+        return box.tools().add<ToolButton>(
+            IconSize{ 18.0f },
+            ButtonViewMode::IconOnly,
+            StdActions::del,
+            NavigationReach::No
+        );
+    }
 
     RulePopup::RulePopup(const CreateParams& params)
     :

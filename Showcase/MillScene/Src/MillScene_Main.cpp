@@ -15,6 +15,7 @@ import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Menu;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Panel;
 
@@ -335,10 +336,9 @@ namespace MillScene_App
                     button.invalidateState();
                 });
                 button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-                button.bindChoiceState([&scene, index, option]() {
+                button.ButtonBase::bindChoice([&scene, index, option]() {
                     return scene.chosenOption(index) == option;
-                });
-                button.onClick([this, sceneIndex = m_shownScene, index, option](ClickEvent&) {
+                }, [this, sceneIndex = m_shownScene, index, option]() {
                     pickOption(sceneIndex, index, option);
                 });
             }
@@ -351,8 +351,9 @@ namespace MillScene_App
             auto& box = upperChoices.add<CanvasChoiceButton<CheckBox>>(
                 Text{ switches[index] }, FixedSize{ 112.0f, k_canvasSwitchHeight }, Spacing{ 6.0f }, IndicatorStyle::Custom);
             box.tooltipText() = TooltipText{ scene.switchTooltip(index) };
-            box.bindChoiceState([&scene, index]() { return scene.isSwitchOn(index); });
-            box.onClick([this, &scene, index](ClickEvent&) {
+            box.bindChoice([&scene, index]() {
+                return scene.isSwitchOn(index);
+            }, [this, &scene, index]() {
                 toggleSceneSwitch(scene, index);
             });
             box.onNestedDoubleClick([](NestedDoubleClickEvent& event) {

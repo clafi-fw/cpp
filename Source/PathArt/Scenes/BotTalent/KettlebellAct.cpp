@@ -197,10 +197,7 @@ namespace ClaFi::PathArt
                     const float length = (14.0f + 10.0f * pseudoRandom(index, 93.0f)) * unit
                         * grown;
                     const float wander = (pseudoRandom(index, 95.0f) - 0.5f) * 0.9f;
-                    at = at + FloatPoint{
-                        std::cos(angle + wander) * length * 1.9f,
-                        std::sin(angle + wander) * length * 0.35f,
-                    };
+                    at += pointOnCircle({}, length, angle + wander) * FloatPoint{ 1.9f, 0.35f };
                     cracks.lineTo(at);
                 }
             }

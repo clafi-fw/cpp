@@ -125,11 +125,11 @@ namespace ClaFi::StdActions
             }
 
             Text step{};
-            if (&action == &undo && history->undoDepth() != 0)
+            if (&action == &undo && history->canUndo())
             {
                 history->writeUndoStep(0, step);
             }
-            else if (&action == &redo && history->redoDepth() != 0)
+            else if (&action == &redo && history->canRedo())
             {
                 history->writeRedoStep(0, step);
             }

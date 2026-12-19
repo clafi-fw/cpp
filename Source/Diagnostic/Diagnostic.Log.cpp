@@ -89,8 +89,6 @@ namespace ClaFi
     struct DiagnosticWindow
     {
         explicit DiagnosticWindow(AppContext&);
-        // Shows the window, or brings it to the front when it is already up.
-        void showOrActivate(InputStamp);
         void restoreState();
         void storeState();
         [[nodiscard]] Dom::DomNodeBase& visibleNode() const;
@@ -150,7 +148,7 @@ namespace ClaFi
 
     void activateDiagnosticWindow(const InputStamp stamp)
     {
-        diagnosticWindow()->showOrActivate(stamp);
+        diagnosticWindow()->form.showOrActivate(stamp);
     }
 
     void restoreDiagnosticWindow()
@@ -315,8 +313,7 @@ namespace ClaFi
             HostProps{
                 Elements::Section,
                 // A section colored root in the primary window's frame.
-                Radius{ appContext.styleMetrics(appContext.indices().dialog).radius },
-                appContext.styleMetrics(appContext.indices().dialog).shadow,
+                DialogFrame{},
                 // Wide enough for the FPS page's four reading columns with their units - see FpsPage. The
                 // height is the first run's; from then on the window is what the user left it.
                 PreferredSize{ 400, 600 }
@@ -335,11 +332,11 @@ namespace ClaFi
 
         output.connectCopyActions();
 
-        onTopCheck.bindChoiceState([this]() { return form.isAlwaysOnTop(); });
-        onTopCheck.onClick([this](ClickEvent&) {
+        onTopCheck.bindChoice([this]() {
+            return form.isAlwaysOnTop();
+        }, [this]() {
             form.setAlwaysOnTop(!form.isAlwaysOnTop());
-            onTopCheck.invalidateState();
-        });
+        }, { .refresh = ChoiceRefresh::Self });
         if (!form.canSetAlwaysOnTop())
             onTopCheck.hide();
 
@@ -353,18 +350,6 @@ namespace ClaFi
         // FormBase::setConfigName. Nothing shows it here: whether it is up is the config's answer
         // too, and the config is not loaded yet - see restoreState.
         form.setConfigName(k_diagnosticFormName);
-    }
-
-    void DiagnosticWindow::showOrActivate(const InputStamp stamp)
-    {
-        if (!form.visible())
-        {
-            form.show();
-            return;
-        }
-        if (form.isMinimized())
-            form.restore();
-        form.window().setFocus(stamp);
     }
 
     // **The tab is opened here and nowhere else**, which is why the constructor selects none: the

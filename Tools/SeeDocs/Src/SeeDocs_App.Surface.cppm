@@ -363,6 +363,7 @@ namespace SeeDocs_App
     export using SourceFolders = std::vector<SourceFolder>;
     // The folders a surface's files are named from, in the order its roots count them.
     export using SourceRoots = std::vector<std::filesystem::path>;
+    export [[nodiscard]] std::optional<std::filesystem::path> sourcePath(const SourceRoots&, const SourceFile&);
     export using Bindings = std::vector<Binding>;
     export using Republications = std::vector<Republication>;
     export using EnclosedIncludes = std::vector<EnclosedInclude>;

@@ -151,9 +151,14 @@ namespace ClaFi::Graphics
     // Implementation: PixelPath
     // ========================================================================
 
+    FloatPoint pointOnEllipse(const FloatPoint center, const FloatPoint radii, const float radians)
+    {
+        return center + FloatPoint{ std::cos(radians), std::sin(radians) } * radii;
+    }
+
     FloatPoint pointOnCircle(const FloatPoint center, const float radius, const float radians)
     {
-        return center + FloatPoint{ std::cos(radians), std::sin(radians) } * radius;
+        return pointOnEllipse(center, { radius, radius }, radians);
     }
 
     Matrix3x2 Matrix3x2::inverseAxes() const
@@ -317,6 +322,12 @@ namespace ClaFi::Graphics
         close();
     }
 
+    void PixelPath::appendCubics(const std::span<const CubicSegment> segments)
+    {
+        for (const CubicSegment& segment : segments)
+            cubicTo(segment.control1, segment.control2, segment.end);
+    }
+
     void PixelPath::addCircularArc(const FloatPoint center, const float radius,
         const float startAngle, const float endAngle)
     {
@@ -331,11 +342,7 @@ namespace ClaFi::Graphics
         };
         moveTo(pointOnCircle(center, radius, startAngle));
         const ArcCubics cubics = arcCubics(arc, pointOnCircle(center, radius, endAngle));
-        for (std::size_t i = 0; i < cubics.count; ++i)
-        {
-            const CubicSegment& segment = cubics.segments[i];
-            cubicTo(segment.control1, segment.control2, segment.end);
-        }
+        appendCubics(std::span{ cubics.segments }.first(cubics.count));
     }
 
     void PixelPath::drawRoundedRect(float w, float h, float r)

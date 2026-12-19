@@ -18,6 +18,28 @@ namespace ClaFi::PlatformImplementation::Windows
 {
     using Microsoft::WRL::ComPtr;
 
+    export template<typename Visit>
+    void forEachGlyphOrigin(const DWRITE_GLYPH_RUN& run, FloatPoint pen, Visit visit)
+    {
+        const bool rightToLeft = (run.bidiLevel & 1) != 0;
+        for (UINT32 i = 0; i != run.glyphCount; ++i)
+        {
+            const float advance = run.glyphAdvances ? run.glyphAdvances[i] : 0.0f;
+            if (rightToLeft)
+                pen.x -= advance;
+
+            FloatPoint origin = pen;
+            if (run.glyphOffsets)
+            {
+                origin.x += run.glyphOffsets[i].advanceOffset;
+                origin.y -= run.glyphOffsets[i].ascenderOffset;
+            }
+            visit(i, origin);
+            if (!rightToLeft)
+                pen.x += advance;
+        }
+    }
+
     // {C0A20E41-52F0-492B-BFA8-29C72EE0A468}
     export const GUID IID_DWriteRunEffect = { 0xc0a20e41, 0x52f0, 0x492b, { 0xbf, 0xa8, 0x29, 0xc7, 0x2e, 0xe0, 0xa4, 0x68 } };
 
@@ -482,8 +504,6 @@ namespace ClaFi::PlatformImplementation::Windows
             // coverage is a fixed size, so a glyph cannot shrink - but its pen position can be
             // mapped, which leaves only a glyph body's worth of unscaled width instead of the whole
             // run's.
-            const bool rightToLeft = (glyphRun->bidiLevel & 1) != 0;
-
             // Sideways runs would need the whole pen walk rotated. Nothing here produces them, and
             // silently laying them out horizontally would be worse than not drawing them.
             if (glyphRun->isSideways || glyphRun->glyphCount == 0)
@@ -496,34 +516,13 @@ namespace ClaFi::PlatformImplementation::Windows
                 measuringMode);
 
             m_compositor.begin();
-            float penX = drawX;
-
-            for (UINT32 i = 0; i != glyphRun->glyphCount; ++i)
-            {
-                const float advance = glyphRun->glyphAdvances ? glyphRun->glyphAdvances[i] : 0.0f;
-                // The pen steps before the glyph in a right to left run, so the origin of the glyph
-                // about to be drawn is the far side of its own advance.
-                if (rightToLeft)
-                    penX -= advance;
-
+            forEachGlyphOrigin(*glyphRun, { drawX, drawY }, [&](UINT32 i, FloatPoint position) {
                 const Graphics::Cpu::GlyphCoverage& coverage = coverageOf(fontGlyphs,
                     glyphRun->glyphIndices[i], glyphRun->fontEmSize, measuringMode);
-
-                FloatPoint origin2 = { penX, drawY };
-                if (glyphRun->glyphOffsets)
-                {
-                    origin2.x += glyphRun->glyphOffsets[i].advanceOffset;
-                    // Positive ascenderOffset lifts the glyph, and y grows downwards.
-                    origin2.y -= glyphRun->glyphOffsets[i].ascenderOffset;
-                }
                 if (transformed)
-                    origin2 = canvasTransform.transform(origin2);
-
-                m_compositor.place(coverage, origin2);
-
-                if (!rightToLeft)
-                    penX += advance;
-            }
+                    position = canvasTransform.transform(position);
+                m_compositor.place(coverage, position);
+            });
 
             m_compositor.composite(*m_canvas->backend(), effectBrush);
         }

@@ -65,8 +65,7 @@ namespace SeeDocs_App::Ui
             owner,
             Elements::ToolBar,
             // In the primary window's frame.
-            Radius{ owner.styleMetrics(owner.indices().dialog).radius },
-            owner.styleMetrics(owner.indices().dialog).shadow,
+            DialogFrame{},
             ClickTarget::Self,
             MouseFocus::Keep,
             Border{ Thickness::Thin },
@@ -106,9 +105,9 @@ namespace SeeDocs_App::Ui
             L"Create",
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
-            Button::OnGetState{ [this](GetStateEvent& event) {
-                event.state.enabled = !typedName().empty();
-            } },
+            Control::enabledWhen([this]() {
+                return !typedName().empty();
+            }),
             Button::OnClick{ [this](ClickEvent&) {
                 create();
             } }
@@ -153,18 +152,6 @@ namespace SeeDocs_App::Ui
         // selected so that typing replaces it.
         m_name.makeCurrentItem();
         m_name.selectAll();
-    }
-
-    void NewProjectDialog::showOrActivate(const InputStamp stamp)
-    {
-        if (!visible())
-        {
-            show();
-            return;
-        }
-        if (isMinimized())
-            restore();
-        window().setFocus(stamp);
     }
 
     // A separator ending the folder is looked past, so that the folder and the name join once.

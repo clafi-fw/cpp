@@ -1012,10 +1012,8 @@ namespace ClaFi::PathArt
                     bool moved = false;
                     for (const float aside : { 0.0f, 0.35f, -0.35f, 0.7f, -0.7f })
                     {
-                        const FloatPoint next = movedOn(path.back(), {
-                            k_step * std::cos(heading + aside),
-                            k_step * std::sin(heading + aside)
-                        });
+                        const FloatPoint next = movedOn(path.back(),
+                            Graphics::pointOnCircle({}, k_step, heading + aside));
                         if (!build.land.holds(next))
                             continue;
                         path.push_back(next);

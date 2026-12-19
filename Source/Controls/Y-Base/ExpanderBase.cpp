@@ -204,11 +204,7 @@ namespace ClaFi::Controls
     {
         Text buffer;
         const Text& label = adjustedText(formContext(), buffer, EventPhase::Paint);
-        if (const std::optional<LinkSpan> link = label.firstLinkSpan())
-        {
-            return TextLink::FromSpan(*link);
-        }
-        return std::nullopt;
+        return label.firstOwnedLink();
     }
 
     bool ExpanderHeader::hoverLink(std::optional<TextLink> link)

@@ -94,8 +94,7 @@ namespace SeeDocs_App::Ui
         SurfaceBrowser{
             params,
             Elements::ToolBar,
-            Radius{ params.styleMetrics(params.indices().dialog).radius },
-            params.styleMetrics(params.indices().dialog).shadow,
+            DialogFrame{},
             Border{ Thickness::Thin },
             Padding{ 0.0f },
             Spacing{ 0.0f },

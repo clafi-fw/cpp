@@ -836,6 +836,10 @@ namespace ClaFi
         // How far the control is in edit mode. See Controls-Base#witheditmode
         [[nodiscard]] virtual float editFactor() const { return 0.0f; }
         //
+        template<typename Predicate>
+        [[nodiscard]] static auto enabledWhen(Predicate enabled, ChoiceState propagation = ChoiceState::Propagate);
+        template<typename Predicate>
+        void bindEnabled(Predicate enabled, ChoiceState propagation = ChoiceState::Propagate);
         void invalidateState(AnimationMode = AnimationMode::On);
         static void invalidateStates(std::span<Control* const>, AnimationMode = AnimationMode::On);
         static void invalidateStates(std::initializer_list<Control*>, AnimationMode = AnimationMode::On);
@@ -1621,4 +1625,19 @@ namespace ClaFi
         ScaledSize m_composedMinSize{};
     };
 
+    template<typename Predicate>
+    auto Control::enabledWhen(Predicate enabled, const ChoiceState propagation)
+    {
+        return OnEvent{ [enabled = std::move(enabled), propagation](GetStateEvent& event) {
+            event.state.enabled = enabled();
+            if (propagation == ChoiceState::Stop)
+                event.stopPropagation();
+        } };
+    }
+
+    template<typename Predicate>
+    void Control::bindEnabled(Predicate enabled, const ChoiceState propagation)
+    {
+        enabledWhen(std::move(enabled), propagation).connectTo(*this);
+    }
 }

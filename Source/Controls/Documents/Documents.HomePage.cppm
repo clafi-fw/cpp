@@ -254,10 +254,9 @@ namespace ClaFi::Documents
             });
         }
         // A folder the platform could not name is nowhere to make a file.
-        m_newButton.onGetState([this](GetStateEvent& event) {
-            event.state.enabled = m_storageTiles || storageFolder().canWrite();
-            event.stopPropagation();
-        });
+        m_newButton.bindEnabled([this]() {
+            return m_storageTiles || storageFolder().canWrite();
+        }, ChoiceState::Stop);
         m_newFolderButton.setVisible(!m_storageTiles);
         m_cutButton.setVisible(!m_storageTiles);
         m_copyButton.setVisible(!m_storageTiles);
@@ -274,10 +273,9 @@ namespace ClaFi::Documents
         m_copyButton.onDropdown([this](DropdownEvent&) {
             transferFiles(selectedPaths(), DocumentTransfer::Copy);
         });
-        m_newFolderButton.onGetState([this](GetStateEvent& event) {
-            event.state.enabled = !m_storageTiles && storageFolder().canWrite();
-            event.stopPropagation();
-        });
+        m_newFolderButton.bindEnabled([this]() {
+            return !m_storageTiles && storageFolder().canWrite();
+        }, ChoiceState::Stop);
         m_newFolderButton.onGetShortcut([](GetShortcutEvent& event) {
             event.shortcut = k_newFolderShortcut;
         });
@@ -299,17 +297,15 @@ namespace ClaFi::Documents
         m_exploreButton.onClick([this](ClickEvent&) {
             openFolder();
         });
-        m_exploreButton.onGetState([this](GetStateEvent& event) {
+        m_exploreButton.bindEnabled([this]() {
             std::error_code errorCode;
             const DocumentsFolder* storage = folderToExplore();
-            event.state.enabled = storage && storage->available()
+            return storage && storage->available()
                 && std::filesystem::is_directory(storage->directory(), errorCode);
-            event.stopPropagation();
-        });
-        m_propertiesButton.onGetState([this](GetStateEvent& event) {
-            event.state.enabled = availableTile() != nullptr;
-            event.stopPropagation();
-        });
+        }, ChoiceState::Stop);
+        m_propertiesButton.bindEnabled([this]() {
+            return availableTile() != nullptr;
+        }, ChoiceState::Stop);
         m_propertiesButton.onClick([this](ClickEvent&) {
             showProperties();
         });

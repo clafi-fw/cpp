@@ -2,6 +2,7 @@ module Themes_App.ApplyToControl;
 
 import Themes_App.RuleText;
 
+import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.RadioButton;
@@ -46,8 +47,6 @@ namespace Themes_App
     {
     public:
         OutputItem(const CreateParams&, ApplyToPopup&, PaintChannel);
-    protected:
-        void click(ClickEvent&) override;
     private:
         ApplyToPopup& m_popup;
         PaintChannel m_channel;
@@ -58,8 +57,6 @@ namespace Themes_App
     {
     public:
         InputItem(const CreateParams&, ApplyToPopup&, RuleClause, RuleInput);
-    protected:
-        void click(ClickEvent&) override;
     private:
         ApplyToPopup& m_popup;
         RuleClause m_clause;
@@ -225,15 +222,16 @@ namespace Themes_App
         m_popup{ popup },
         m_channel{ channel }
     {
-        bindChoiceState(
-            [this] { return m_popup.owner().output() == m_channel; },
-            [this] { return m_popup.owner().canWrite(m_channel); },
-            ChoiceState::Stop);
-    }
-
-    void OutputItem::click(ClickEvent&)
-    {
-        m_popup.setOutput(m_channel);
+        ButtonBase::bindChoice([this]() {
+            return m_popup.owner().output() == m_channel;
+        }, [this]() {
+            m_popup.setOutput(m_channel);
+        }, {
+            .propagation = ChoiceState::Stop,
+            .enabled = [this]() {
+                return m_popup.owner().canWrite(m_channel);
+            }
+        });
     }
 
     // InputItem
@@ -248,15 +246,16 @@ namespace Themes_App
         m_clause{ clause },
         m_input{ input }
     {
-        bindChoiceState([this]() { return m_popup.owner().reads(m_clause, m_input); },
-            [this]() {
+        bindChoice([this]() {
+            return m_popup.owner().reads(m_clause, m_input);
+        }, [this]() {
+            m_popup.toggleInput(m_clause, m_input);
+        }, {
+            .propagation = ChoiceState::Stop,
+            .enabled = [this]() {
                 return m_clause != &ColorRule::andInputs
                     or m_popup.owner().readsAny(&ColorRule::inputs);
-            }, ChoiceState::Stop);
-    }
-
-    void InputItem::click(ClickEvent&)
-    {
-        m_popup.toggleInput(m_clause, m_input);
+            }
+        });
     }
 }

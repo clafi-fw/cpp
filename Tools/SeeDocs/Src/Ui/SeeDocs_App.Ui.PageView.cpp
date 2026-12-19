@@ -1450,8 +1450,8 @@ namespace SeeDocs_App::Ui
     void PageView::connectSource(Button& button, const Fact& fact)
     {
         button.text() = Text{ k_openInEditorCaption };
-        button.onGetState([this, &fact](GetStateEvent& event) {
-            event.state.enabled = !editorCommand(appContext(), fact.source->language).empty();
+        button.bindEnabled([this, &fact]() {
+            return !editorCommand(appContext(), fact.source->language).empty();
         });
         button.onAdjustTooltip([this, &fact](AdjustTooltipEvent& event) {
             const SourceLanguage language = fact.source->language;

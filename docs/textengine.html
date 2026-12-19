@@ -939,6 +939,11 @@ or parent contributes text. See <a href="#events">Text Events</a> for the handle
 <p>The format is laid out under the text - see <a href="#format">Text Format</a>. A null format and
 an empty format are equivalent, and <code>isTextTrimmed</code> accepts one in the same way.</p>
 
+<p>For a noneditable layout, <code>measureWithTrimming(context, text, bounds, wrap, format)</code>
+returns a <code>TextMeasurement</code> with <code>dimensions</code> and <code>trimmed</code>.
+For flexible spaces, the dimensions come from measurement and the trimming flag from
+the layout used for painting.</p>
+
 <p>Colors arrive with the draw. A run names inks, and the paint context passed to the draw resolves
 them, so the same layout draws correctly through whichever backend owns the form it appears in.</p>
 
@@ -962,6 +967,10 @@ the size the control receives.</p>
 a layout. <code>text.paragraphRangeAt(pos)</code> limits the position to the end of the text
 and returns the paragraph including its terminating newline, if any. A trailing newline opens
 an empty final paragraph.</p>
+<p><code>text.formattingRangeAt(caret)</code> returns one character. At a paragraph start
+with text ahead, it takes the following character. Elsewhere it takes the preceding one.
+The caret is limited to the end of the text. Empty text gives an empty range.</p>
+
 <p><code>range.viewOf(text.plainText())</code> borrows the characters in a range. Keep the
 string alive and unchanged while using the view. If the range can extend past the text, call
 <code>range.clampedTo(text.plainText().size())</code> first. To keep a link after the text
@@ -1112,10 +1121,17 @@ can include it in a measurement cache key.</p>
 <p>A layout is normally given a whole text. A caller that tracks the change can report it
 instead, and then a paragraph the edit did not reach keeps the shaping it already has:</p>
 
-<pre><code><span class="kw">struct</span> <span class="tp">TextEdit</span> { <span class="tp">TextRange</span> replaced; <span class="tp">size_t</span> insertedLength; };
+<pre><code><span class="kw">struct</span> <span class="tp">TextEdit</span> {
+    <span class="tp">TextRange</span> replacedRange;
+    <span class="tp">size_t</span> insertedLength;
+    [[nodiscard]] <span class="kw">constexpr</span> std::ptrdiff_t delta() <span class="kw">const</span>;
+    <span class="kw">static</span> TextEdit merged(<span class="kw">const</span> TextEdit&amp; first, <span class="kw">const</span> TextEdit&amp; second);
+};
 
-[[nodiscard]] <span class="kw">bool</span> <span class="fn">applyTextEdit</span>(<span class="kw">const</span> <span class="tp">Text</span>&amp;, <span class="tp">TextEdit</span>);
-[[nodiscard]] <span class="tp">TextEdit</span> <span class="fn">mergedEdits</span>(<span class="tp">TextEdit</span> first, <span class="tp">TextEdit</span> second);</code></pre>
+[[nodiscard]] <span class="kw">bool</span> <span class="fn">applyTextEdit</span>(<span class="kw">const</span> <span class="tp">Text</span>&amp;, <span class="tp">TextEdit</span>);</code></pre>
+
+<p><code>edit.delta()</code> gives the signed change in length. It is negative when the
+replacement removes more characters than it inserts.</p>
 
 <p>The edit is stated in the coordinates of the text <em>before</em> it. The layout finds the
 paragraphs the edit reaches, re-shapes those, and moves the rest: their characters begin later or
@@ -1131,7 +1147,7 @@ the layout is already invalidated for it.
 </div>
 
 <p>One record carries one edit, and key repeat runs faster than the paint loop, so several edits can
-reach the text before anything queries the layout. <code>mergedEdits</code> folds a second edit into
+reach the text before anything queries the layout. <code>TextEdit::merged</code> folds a second edit into
 an existing record and returns the hull of the two. A hull can name text that neither edit touched,
 which may re-shape a paragraph unnecessarily, or cause a refusal; it never produces a wrong
 answer.</p>

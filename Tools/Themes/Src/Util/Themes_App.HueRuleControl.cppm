@@ -188,7 +188,6 @@ namespace Themes_App
     protected:
         void adjustText(AdjustTextEvent&) const override;
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
-        void click(ClickEvent&) override;
         DrawTextResult drawText(PaintEvent&, const FloatRect& textBounds, const Text&) override;
     private:
         HueRulePopup& m_popup;
@@ -358,9 +357,11 @@ namespace Themes_App
         m_operation{ operation },
         m_view{ view }
     {
-        bindChoiceState([this] {
+        ButtonBase::bindChoice([this]() {
             return m_popup.m_owner.operation() == m_operation;
-        }, {}, ChoiceState::Stop);
+        }, [this]() {
+            m_popup.pick(m_operation);
+        }, { .propagation = ChoiceState::Stop });
     }
 
     void HueRuleItem::adjustText(AdjustTextEvent& event) const
@@ -372,11 +373,6 @@ namespace Themes_App
     {
         event.text << k_hueOpNames[static_cast<std::size_t>(m_operation)];
         RadioButton::nestedAdjustTooltip(event);
-    }
-
-    void HueRuleItem::click(ClickEvent&)
-    {
-        m_popup.pick(m_operation);
     }
 
     DrawTextResult HueRuleItem::drawText(PaintEvent& event, const FloatRect& textBounds, const Text& text)
@@ -556,7 +552,7 @@ namespace Themes_App
         // The operation names the line and the hue is what the line is about, so the name is
         // written in the gray the page gives its own field labels and the value in the ordinary
         // ink - the reading order the grid's own rows are laid out in.
-        const int degrees = static_cast<int>(std::round(m_owner.hueOf(operation) * 360.0f));
+        const int degrees = roundedHueDegreeOf(m_owner.hueOf(operation));
         const std::wstring_view operationName = k_hueOpNames[static_cast<std::size_t>(operation)];
         text << ColoredText{ InkGrade::Muted, operationName, L": " };
         text << degrees << L' ' << k_degreeSign;

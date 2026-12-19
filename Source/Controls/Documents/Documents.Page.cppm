@@ -177,9 +177,9 @@ namespace ClaFi::Documents
             if (!m_editHistory)
                 return;
             if (&event.action == &StdActions::undo)
-                event.claim({ .enabled = m_editHistory->undoDepth() != 0 });
+                event.claim({ .enabled = m_editHistory->canUndo() });
             else if (&event.action == &StdActions::redo)
-                event.claim({ .enabled = m_editHistory->redoDepth() != 0 });
+                event.claim({ .enabled = m_editHistory->canRedo() });
         });
 
         onActionClick([this](ActionClickEvent& event) {

@@ -312,6 +312,7 @@ namespace ClaFi
         // The look stated for the paragraph starting there, empty where it states none.
         [[nodiscard]] ParagraphLook paragraphLookAt(std::size_t paragraphStart) const;
         [[nodiscard]] TextRange paragraphRangeAt(std::size_t pos) const;
+        [[nodiscard]] TextRange formattingRangeAt(std::size_t caret) const;
         // The runs in text order, a paragraph's look ahead of its runs where it changes.
         [[nodiscard]] TextPieces pieces() const;
         // The text the first anchor of that name holds, or nothing where no anchor has it.
@@ -321,6 +322,7 @@ namespace ClaFi
         // The target of the first link in the text, or nothing where it holds none.
         [[nodiscard]] std::optional<std::wstring_view> firstLink() const;
         [[nodiscard]] std::optional<LinkSpan> firstLinkSpan() const;
+        [[nodiscard]] std::optional<TextLink> firstOwnedLink() const;
 
         // Words put in where they go, in the style there. See TextEngine-Types#edits
         void replaceText(const TextRange&, const std::wstring_view = {});

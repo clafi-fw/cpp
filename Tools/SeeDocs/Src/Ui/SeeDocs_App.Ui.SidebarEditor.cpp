@@ -198,17 +198,14 @@ namespace SeeDocs_App::Ui
         m_subgroupOption->add<CheckBox>(
             k_subgroupCaption,
             Padding{ 0.0f, m_kinds.styleMetrics(m_kinds.indices().listItem).padding.y },
-            HorizontalAlign::Left,
-            CheckBox::OnClick{ [this](ClickEvent& event) {
-                const SidebarItem* item = selectedItem();
-                if (item)
-                    setSubgroup(!item->subgroup);
-                event.control->invalidateState();
-            } }
-        ).bindChoiceState([this]() {
+            HorizontalAlign::Left
+        ).bindChoice([this]() {
             const SidebarItem* item = selectedItem();
             return item && item->subgroup;
-        });
+        }, [this]() {
+            if (const SidebarItem* item = selectedItem())
+                setSubgroup(!item->subgroup);
+        }, { .refresh = ChoiceRefresh::Self });
     }
 
     // A category's node takes the carry, and its header the name; a divider is a row with no

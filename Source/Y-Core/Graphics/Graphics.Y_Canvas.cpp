@@ -260,16 +260,9 @@ namespace ClaFi::Graphics
 
     void Canvas::pushClip(const PixelPath& path, const Matrix3x2* transform)
     {
-        float minX = 1e10f;
-        float maxX = -1e10f;
-        float minY = 1e10f;
-        float maxY = -1e10f;
+        PointBounds points;
         const auto includePoint = [&](const FloatPoint point) {
-            const FloatPoint mapped = transform ? transform->transform(point) : point;
-            minX = std::min(minX, mapped.x);
-            maxX = std::max(maxX, mapped.x);
-            minY = std::min(minY, mapped.y);
-            maxY = std::max(maxY, mapped.y);
+            points.include(transform ? transform->transform(point) : point);
         };
 
         // A cubic lies inside its control points, so an arc's cubics' control points bound it.
@@ -297,7 +290,7 @@ namespace ClaFi::Graphics
                 includeArc(start, command.p1, command);
         });
 
-        FloatRect bounds = { minX, minY, maxX, maxY };
+        FloatRect bounds = points.bounds().value_or(FloatRect{});
         if (bounds.empty())
         {
             bounds = m_clipStack.back();

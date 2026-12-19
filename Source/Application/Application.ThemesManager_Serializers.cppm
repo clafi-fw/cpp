@@ -106,6 +106,16 @@ namespace ClaFi // AppTheme serializers
 
     export constexpr auto enumNames(RuleInput) { return k_ruleInputKeys; }
 
+    export template<typename Visit>
+    void forEachRuleInputKey(const RuleInputs& inputs, Visit visit)
+    {
+        for (std::size_t i = 0; i != k_ruleInputKeys.size(); ++i)
+        {
+            if (inputs.has(static_cast<RuleInput>(i)))
+                visit(k_ruleInputKeys[i]);
+        }
+    }
+
     export constexpr auto enumNames(PaintChannel)
     {
         return std::array{
@@ -251,14 +261,11 @@ namespace ClaFi::Dom
     std::wstring ScalarSerializer<RuleInputs>::toWString(const RuleInputs& inputs)
     {
         std::wstring result{};
-        for (std::size_t i = 0ull; i != k_ruleInputKeys.size(); ++i)
-        {
-            if (!inputs.has(static_cast<RuleInput>(i)))
-                continue;
+        forEachRuleInputKey(inputs, [&](const std::wstring_view key) {
             if (!result.empty())
                 result.push_back(L' ');
-            result.append(k_ruleInputKeys[i]);
-        }
+            result.append(key);
+        });
         return result;
     }
 

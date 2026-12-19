@@ -686,6 +686,12 @@ when an unmarked file contains invalid UTF-8. For files known to use code page 1
 <code>TextFileFallback::Windows1251</code> on either platform.
 <code>writeTextFile</code> writes UTF-8 with CRLF line endings.
 Pass <code>Utf8Bom::Write</code> to include the UTF-8 signature required by some readers.</p>
+
+<p><code>withCrLf(text, LineBreaks::LfOnly)</code> adds a carriage return before every LF.
+Use it for document text whose line breaks are LF. For mixed LF and CRLF input, use
+<code>LineBreaks::CrLfOrLf</code> to keep each existing pair together. Both modes
+preserve lone carriage returns.</p>
+
 <p>For a byte buffer, <code>fromUtf8(bytes, valid)</code> reports whether the whole input was
 valid while decoding it. Invalid sequences become U+FFFD. Call <code>isValidUtf8(bytes)</code>
 to check the bytes alone. To track byte offsets, read one sequence with

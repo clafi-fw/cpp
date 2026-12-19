@@ -304,16 +304,15 @@ namespace ClaFi::Tools::WhatsClip
             L"Wrap",
             TextFormat{ k_readoutStyle },
             Padding{ k_pickPaddingX, 0.0f },
-            VerticalTextAnchor::Center,
-            CheckBox::OnClick{ [this](ClickEvent&) {
-                wrapClicked();
-            } }
+            VerticalTextAnchor::Center
         ) },
         m_readLocale{ picks.readLocale }
     {
         setCurrentItem(body());
-        m_wrapCheck.bindChoiceState([this]() {
+        m_wrapCheck.bindChoice([this]() {
             return body().wordWrap();
+        }, [this]() {
+            wrapClicked();
         });
         // Until a page reads bytes through it - see decode.
         m_encodingPick.hide();

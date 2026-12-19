@@ -11,6 +11,7 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.Fit;
+import ClaFi.Core.TextEngine;
 import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -20,6 +21,14 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls::Grids
 {
+    namespace
+    {
+        [[nodiscard]] TextAnchor cellTextAnchor(const Column& column)
+        {
+            return { column.verticalTextAnchor(), HorizontalTextAnchor::None };
+        }
+    }
+
     CellLinkClickEvent::CellLinkClickEvent(RowBase& row, const Column& column,
         std::wstring target, InputStamp stamp)
         :
@@ -348,7 +357,7 @@ namespace ClaFi::Controls::Grids
         Text text;
         doGetCellText(column, text);
         const TextFormat& format = cellTextFormat(column);
-        const TextAnchor anchor = { column.verticalTextAnchor(), HorizontalTextAnchor::None };
+        const TextAnchor anchor = cellTextAnchor(column);
         const TextRange underlinedLink = &column == m_hoveredLink.column
             ? m_hoveredLink.range
             : TextRange{};
@@ -715,10 +724,7 @@ namespace ClaFi::Controls::Grids
         // vertical anchor moves the block inside that box - paintCell states the same anchor - and
         // the placement lands the window's own first glyph on this rect's top left. The width is
         // the box's, which is the width the lines were broken at.
-        const TextAnchor anchor = {
-            hoveredColumn->verticalTextAnchor(),
-            HorizontalTextAnchor::None,
-        };
+        const TextAnchor anchor = cellTextAnchor(*hoveredColumn);
         answer.setAnchor(textBounds, drawn, anchor);
         return true;
     }
@@ -1147,8 +1153,10 @@ namespace ClaFi::Controls::Grids
         const TextFormat& format = cellTextFormat(column);
         if (column.movingText() == MovingText::No)
         {
-            drawn = textEngine().measureText(formContext, text, bounds, false, true, &format);
-            return textEngine().isTextTrimmed(formContext, text, bounds, true, &format);
+            const TextMeasurement measurement = textEngine().measureWithTrimming(
+                formContext, text, bounds, true, &format);
+            drawn = measurement.dimensions;
+            return measurement.trimmed;
         }
 
         // A moving cell's layout is never put in the cache, so the block is read off the one
@@ -1201,7 +1209,7 @@ namespace ClaFi::Controls::Grids
         const FormContext& formContext = this->formContext();
         const TextFormat& format = cellTextFormat(column);
         const MaxSize bounds = textBounds.dimensions();
-        const TextAnchor anchor = { column.verticalTextAnchor(), HorizontalTextAnchor::None };
+        const TextAnchor anchor = cellTextAnchor(column);
         if (column.movingText() == MovingText::No)
             return textEngine().linkAt(formContext, cellText, textBounds, anchor, point, true, &format);
 
@@ -1222,9 +1230,9 @@ namespace ClaFi::Controls::Grids
             return std::nullopt;
         Text cellText;
         doGetCellText(*column, cellText);
-        if (const std::optional<LinkSpan> link = cellText.firstLinkSpan())
+        if (std::optional<TextLink> link = cellText.firstOwnedLink())
         {
-            return LinkTarget{ column, TextLink::FromSpan(*link) };
+            return LinkTarget{ column, std::move(*link) };
         }
         return std::nullopt;
     }

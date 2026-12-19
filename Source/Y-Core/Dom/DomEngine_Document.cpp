@@ -14,15 +14,9 @@ namespace ClaFi::Dom
         return std::move(buffer).str();
     }
 
-    void FileFormatBase::skipWs(std::wstring_view& text)
-    {
-        while (!text.empty() && std::iswspace(text.front()))
-            text.remove_prefix(1);
-    }
-
     bool FileFormatBase::match(std::wstring_view& text, const wchar_t character)
     {
-        skipWs(text);
+        skipWhitespace(text);
         if (text.empty() || text.front() != character)
             return false;
         text.remove_prefix(1);

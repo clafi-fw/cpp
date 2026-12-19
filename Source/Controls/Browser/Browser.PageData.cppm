@@ -2,6 +2,7 @@ export module ClaFi.Browser.PageData;
 
 import ClaFi.Browser.Consts;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Browser
@@ -182,10 +183,7 @@ namespace ClaFi::Browser
         // **The pointers in the list move, the pages they point at do not.** That is what lets a
         // tab go on holding a PageData* across a reorder of the list it stands in - and every tab
         // does.
-        if (current > index)
-            std::rotate(items.begin() + index, found, found + 1);
-        else
-            std::rotate(found, found + 1, items.begin() + index + 1);
+        moveBefore(found, items.begin() + index + (current < index ? 1 : 0));
     }
 
     void PageData::dropSubItemsFrom(const std::size_t index, const KeepPageDataCallback& keep)

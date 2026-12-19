@@ -92,8 +92,7 @@ namespace ClaFiApps
 
         bool eligible(IntSize size, int percent)
         {
-            const int width = static_cast<int>(std::lround(size.x * (percent / 100.0)));
-            const int height = static_cast<int>(std::lround(size.y * (percent / 100.0)));
+            const auto [width, height] = (size.toDouble() * (percent / 100.0)).rounded();
             return percent == 100 || (std::min(width, height) >= 1080
                 && static_cast<std::int64_t>(width) * height >= 1920 * 1080);
         }
@@ -534,16 +533,15 @@ namespace ClaFiApps
         const bool automatic = limit && !AppContext::validFrameRate(limit->get());
         if (useDisplayRate)
         {
-            const double shownRate = std::round(display.refreshHz * 1000.0) / 1000.0;
-            summary << BoldText{ automatic ? std::format(L"Auto ({} FPS)", shownRate) : std::format(L"{} FPS", shownRate) }
-                << std::format(L"\nThis cap matches your {} Hz display.", shownRate);
+            const DisplayRate rate{ display.refreshHz };
+            summary << BoldText{ rate.label(automatic) }
+                << std::format(L"\nThis cap matches your {} Hz display.", rate.hz);
         }
         else
         {
-            double currentRate = context.playbackFrameRate();
-            if (automatic)
-                currentRate = std::round(currentRate * 1000.0) / 1000.0;
-            summary << BoldText{ automatic ? std::format(L"Auto ({} FPS)", currentRate) : std::format(L"{} FPS", currentRate) }
+            const double currentRate = context.playbackFrameRate();
+            summary << BoldText{ automatic ? DisplayRate{ currentRate }.label(true)
+                : std::format(L"{} FPS", currentRate) }
                 << L"\nKeeping your setting because the display refresh rate is unavailable.";
         }
         summary << L"\n\n" << BoldText{ std::format(L"Test on a {} \u00d7 {} display", display.size.x, display.size.y) }

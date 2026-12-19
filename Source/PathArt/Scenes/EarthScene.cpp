@@ -4137,18 +4137,13 @@ namespace ClaFi::PathArt
         if (points.empty())
             return false;
         const Matrix3x2 screen = toScreen();
-        constexpr float k_far{ k_maxFloat };
-        FloatRect bounds = { k_far, k_far, -k_far, -k_far };
+        PointBounds projected;
         for (FloatPoint& point : points)
         {
             point = screen.transform(point);
-            bounds = {
-                std::min(bounds.left, point.x),
-                std::min(bounds.top, point.y),
-                std::max(bounds.right, point.x),
-                std::max(bounds.bottom, point.y)
-            };
+            projected.include(point);
         }
+        const FloatRect& bounds = *projected.bounds();
         const bool outside = bounds.right < view.left || bounds.left > view.right
             || bounds.bottom < view.top || bounds.top > view.bottom;
         if (outside)
@@ -4561,8 +4556,7 @@ namespace ClaFi::PathArt
             ? 1.0f + static_cast<float>(blurReach + 1) / radiusInPixels
             : 1.0f;
         std::vector<CoastEdge> coast;
-        constexpr float k_far{ k_maxFloat };
-        FloatRect landBox = { k_far, k_far, -k_far, -k_far };
+        PointBounds landBox;
         std::vector<Direction> outline;
         std::vector<FloatPoint> points;
         std::vector<std::size_t> loopEnds;
@@ -4582,19 +4576,14 @@ namespace ClaFi::PathArt
                     const std::size_t next = i + 1 == loopEnd ? loopStart : i + 1;
                     const FloatPoint from = viewToPixels.transform(points[i]);
                     coast.push_back({ from, viewToPixels.transform(points[next]) });
-                    landBox = {
-                        std::min(landBox.left, from.x),
-                        std::min(landBox.top, from.y),
-                        std::max(landBox.right, from.x),
-                        std::max(landBox.bottom, from.y)
-                    };
+                    landBox.include(from);
                 }
                 loopStart = loopEnd;
             }
         }
         if (coast.empty())
             return;
-        const IntRect inView = FloatRect::intersection(picture.inCanvas, landBox).roundedOut();
+        const IntRect inView = FloatRect::intersection(picture.inCanvas, *landBox.bounds()).roundedOut();
         if (inView.empty())
             return;
         const float tip = globe.tip;

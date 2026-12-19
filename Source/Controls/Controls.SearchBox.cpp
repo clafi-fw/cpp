@@ -185,11 +185,11 @@ namespace ClaFi::Controls
         m_clear.onClick([this](ClickEvent&){
             clear();
         });
-        const auto foundAny = [this](GetStateEvent& event){
-            event.state.enabled = m_foundCount > 0;
+        const auto foundAny = [this]() {
+            return m_foundCount > 0;
         };
-        m_previous.onGetState(foundAny);
-        m_next.onGetState(foundAny);
+        m_previous.bindEnabled(foundAny);
+        m_next.bindEnabled(foundAny);
         m_previous.onGetShortcut([](GetShortcutEvent& event) {
             event.shortcut = { Keys::Return, { .shift = true } };
         });

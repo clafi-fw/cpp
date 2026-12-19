@@ -17,6 +17,12 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    export struct TextMeasurement
+    {
+        ScaledSize dimensions{};
+        bool trimmed{ false };
+    };
+
     export class TextEngine
     {
     public:
@@ -39,6 +45,9 @@ namespace ClaFi
         // The height of a text's first count lines in a box that wide, or the whole text's.
         [[nodiscard]] float linesHeight(const FormContext&, const Text&, MaxSize,
             std::size_t count, bool wrap = true, const TextFormat* = nullptr);
+        [[nodiscard]] TextMeasurement measureWithTrimming(const FormContext&, const Text&,
+            MaxSize, bool wrap = true, const TextFormat* = nullptr);
+
         // Whether a box of that size cuts this text. calculatedDimensions is clamped to the box
         // it was measured against, so a measurement cannot answer this and the fit is asked for
         // outright - which is what a tooltip standing in for words a control has cut has to know
@@ -196,6 +205,17 @@ namespace ClaFi
     {
         return select(text, format, maxDimensions, formContext.scaleFactor(), false, wrap,
             EventPhase::Calculate).linesHeight(count);
+    }
+
+    TextMeasurement TextEngine::measureWithTrimming(const FormContext& context, const Text& text,
+        MaxSize bounds, bool wrap, const TextFormat* format)
+    {
+        TextLayout& layout = select(text, format, bounds, context.scaleFactor(), false, wrap, EventPhase::Calculate);
+        const ScaledSize dimensions = layout.calculatedDimensions();
+        const bool trimmed = !text.empty() && (text.hasFlexSpace()
+            ? isTextTrimmed(context, text, bounds, wrap, format)
+            : layout.isTrimmed());
+        return { dimensions, trimmed };
     }
 
     bool TextEngine::isTextTrimmed(const FormContext& formContext, const Text& text,

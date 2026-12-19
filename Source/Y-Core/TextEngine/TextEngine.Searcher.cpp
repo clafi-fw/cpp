@@ -15,17 +15,16 @@ namespace ClaFi
         std::vector<std::wstring> words;
         if (split == SearchSplit::Phrase && !text.empty())
             words.emplace_back(text);
-        std::size_t at = 0;
-        while (split == SearchSplit::Words && at < text.size())
+        std::wstring_view rest = text;
+        while (split == SearchSplit::Words && !rest.empty())
         {
-            while (at < text.size() && std::iswspace(text[at]))
-                ++at;
-            std::size_t end = at;
-            while (end < text.size() && !std::iswspace(text[end]))
+            skipWhitespace(rest);
+            std::size_t end = 0;
+            while (end < rest.size() && !std::iswspace(rest[end]))
                 ++end;
-            if (end > at)
-                words.emplace_back(text.substr(at, end - at));
-            at = end;
+            if (end != 0)
+                words.emplace_back(rest.substr(0, end));
+            rest.remove_prefix(end);
         }
         for (std::wstring& word : words)
             foldCase(word);

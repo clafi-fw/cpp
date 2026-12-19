@@ -301,14 +301,14 @@ namespace ClaFi::Documents
         const Text text = storage()
             ? Text{ ColoredText{ InkGrade::Muted, storage()->directory().wstring() } }
             : Text{ ColoredText{ InkGrade::Muted, m_metadata->secondLine } };
-        if (!textEngine().isTextTrimmed(context, text, bounds.dimensions(), false))
+        const TextMeasurement measurement = textEngine().measureWithTrimming(context, text, bounds.dimensions(), false);
+        if (!measurement.trimmed)
         {
             return false;
         }
-        const ScaledSize drawn = textEngine().measureText(context, text, bounds.dimensions(), false, false);
         answer.text = text;
         answer.textAnchor = HorizontalTextAnchor::Left;
-        answer.setAnchor(bounds, drawn, { VerticalTextAnchor::Center, answer.textAnchor });
+        answer.setAnchor(bounds, measurement.dimensions, { VerticalTextAnchor::Center, answer.textAnchor });
         return true;
     }
 

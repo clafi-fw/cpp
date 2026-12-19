@@ -163,15 +163,15 @@ namespace ClaFi
             VerticalAlign::Center
         );
         // Grayed while the question is out, so a second press cannot ask it twice.
-        m_checkButton->onGetState([this](GetStateEvent& event) {
-            event.state.enabled = appContext().updateCheck().state() != UpdateState::Checking;
+        m_checkButton->bindEnabled([this]() {
+            return appContext().updateCheck().state() != UpdateState::Checking;
         });
         m_checkButton->onClick([this](ClickEvent&) {
             appContext().updateCheck().start();
         });
-        m_checkAutomaticallyBox->bindChoiceState([this]() { return appContext().updateCheck().automatic(); });
-        // A dialog that commits on acceptance keeps this change pending with its other settings.
-        m_checkAutomaticallyBox->onClick([this, savesOnAccept = options.savesSettingsOnAccept](ClickEvent&) {
+        m_checkAutomaticallyBox->bindChoice([this]() {
+            return appContext().updateCheck().automatic();
+        }, [this, savesOnAccept = options.savesSettingsOnAccept]() {
             UpdateCheck& updates = appContext().updateCheck();
             const bool turningOn = !updates.automatic();
             if (turningOn && !savesOnAccept && !appContext().configFolderExists())

@@ -579,10 +579,7 @@ namespace ClaFi::PathArt
         const Color glowOnCloud = theme().sunGlow.withAlpha(cloud.alpha);
         for (const float turn : { a1, a1 + 3.1415f })
         {
-            const FloatPoint middle = {
-                w * 0.5f + std::cos(turn) * rX,
-                h * 0.2f + std::sin(turn) * rY,
-            };
+            const FloatPoint middle = pointOnEllipse({ w * 0.5f, h * 0.2f }, { rX, rY }, turn);
             const Matrix3x2 place = Matrix3x2::Translation(m_offset + middle)
                 * Matrix3x2::Scale((0.8f + (std::sin(turn) + 1.0f) * 0.2f) * m_objectsScale);
             drawCloud(canvas, place, Color::between(cloud, glowOnCloud,
@@ -2058,8 +2055,8 @@ namespace ClaFi::PathArt
                 {
                     const float angle = static_cast<float>(p) / 6.0f * k_2Pi
                         + static_cast<float>(i);
-                    petalRing.addCubicEllipse({ x + sway + std::cos(angle) * 4.5f * unit,
-                        y + std::sin(angle) * 3.0f * unit }, 3.0f * unit, 2.2f * unit);
+                    const FloatPoint offset = pointOnEllipse({}, { 4.5f, 3.0f }, angle) * unit;
+                    petalRing.addCubicEllipse(FloatPoint{ x + sway, y } + offset, 3.0f * unit, 2.2f * unit);
                 }
                 const Color petal = petals[static_cast<std::size_t>(flower.petal)];
                 fillShape(frame, petalRing, SolidColor{ petal });

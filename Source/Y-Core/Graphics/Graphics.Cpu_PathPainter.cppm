@@ -438,15 +438,16 @@ namespace ClaFi::Graphics::Cpu
         m_rasterBuffers.m_worldPoints.clear();
         m_rasterBuffers.m_worldPoints.reserve(path.points().size());
 
-        float minX = 1e10f, maxX = -1e10f, minY = 1e10f, maxY = -1e10f;
+        PointBounds points;
         for (const auto& p : path.points()) {
             FloatPoint pt = transform ? transform->transform(p.coord) : p.coord;
             m_rasterBuffers.m_worldPoints.emplace_back(pt, p.command);
-            minX = std::min(minX, pt.x); maxX = std::max(maxX, pt.x);
-            minY = std::min(minY, pt.y); maxY = std::max(maxY, pt.y);
+            points.include(pt);
         }
 
-        FloatRect result = { minX - padding, minY - padding, maxX + padding, maxY + padding };
+        if (!points.bounds())
+            return {};
+        FloatRect result = points.bounds()->inflated(padding);
         result.intersectWith(m_surface.clippedBounds());
         return result;
     }

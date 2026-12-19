@@ -250,6 +250,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             return m_toplevel || m_popup || m_layerSurface;
         }
         void ackConfigure(std::uint32_t serial);
+        void tracePlacement(const WindowPlacement&) const;
         PlacedWindow placePopup(const WindowPlacement&);
         [[nodiscard]] FloatRect currentPopupUserRect() const;
         [[nodiscard]] IntPoint popupParentPoint(IntPoint pt) const;
@@ -883,13 +884,19 @@ namespace ClaFi::PlatformImplementation::Wayland
             ::wl_surface_commit(m_surface);
         }
 
-        if (traceEnabled())
-            std::fprintf(stderr, "[wayland] place   %p %-7s ask=%dx%d -> %dx%d  configured=%d\n",
-                static_cast<void*>(this), roleName(m_role),
-                placement.size.toInt().x, placement.size.toInt().y, m_size.x, m_size.y,
-                m_configured ? 1 : 0);
+        tracePlacement(placement);
 
         return { geometryPixels().toFloat() };
+    }
+
+    void Window::tracePlacement(const WindowPlacement& placement) const
+    {
+        if (!traceEnabled())
+            return;
+        const IntSize requested = placement.size.toInt();
+        std::fprintf(stderr, "[wayland] place   %p %-7s ask=%dx%d -> %dx%d  configured=%d\n",
+            static_cast<const void*>(this), roleName(m_role), requested.x, requested.y,
+            m_size.x, m_size.y, m_configured ? 1 : 0);
     }
 
     // Zero unmaps; any other value is a commit or a repaint. See Platform#window-alpha
@@ -1631,11 +1638,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         if (m_configured && m_size != sizeBefore)
             applySize();
 
-        if (traceEnabled())
-            std::fprintf(stderr, "[wayland] place   %p %-7s ask=%dx%d -> %dx%d  configured=%d\n",
-                static_cast<void*>(this), roleName(m_role),
-                placement.size.toInt().x, placement.size.toInt().y, m_size.x, m_size.y,
-                m_configured ? 1 : 0);
+        tracePlacement(placement);
 
         return { geometryPixels().toFloat() };
     }
@@ -1677,20 +1680,14 @@ namespace ClaFi::PlatformImplementation::Wayland
     {
         const FrameMargins margins = appliedFrame().margins;
         const FloatRect actual = currentPopupUserRect();
-        return {
-            static_cast<int>(std::lround(actual.left)) - margins.left + pt.x,
-            static_cast<int>(std::lround(actual.top)) - margins.top + pt.y
-        };
+        return actual.topLeft().rounded() - IntPoint{ margins.left, margins.top } + pt;
     }
 
     void Window::beginPopupUserMove(IntPoint pt)
     {
         m_popupUserRect = currentPopupUserRect();
         const IntPoint parent = popupParentPoint(pt);
-        m_popupGrabOffset = {
-            parent.x - static_cast<int>(std::lround(m_popupUserRect.left)),
-            parent.y - static_cast<int>(std::lround(m_popupUserRect.top))
-        };
+        m_popupGrabOffset = parent - m_popupUserRect.topLeft().rounded();
         m_popupMoving = true;
     }
 
@@ -1804,9 +1801,9 @@ namespace ClaFi::PlatformImplementation::Wayland
         // **The anchor stays in the parent and the place is the offset.** A positioner refuses an
         // anchor outside the parent's window geometry; the offset may stand anywhere.
         ::xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
+        const IntPoint origin = m_popupUserRect.topLeft().rounded();
         ::xdg_positioner_set_offset(positioner,
-            toSurfaceLength(static_cast<int>(std::lround(m_popupUserRect.left)), m_scale120),
-            toSurfaceLength(static_cast<int>(std::lround(m_popupUserRect.top)), m_scale120));
+            toSurfaceLength(origin.x, m_scale120), toSurfaceLength(origin.y, m_scale120));
         ::xdg_positioner_set_anchor(positioner, XDG_POSITIONER_ANCHOR_TOP_LEFT);
         ::xdg_positioner_set_gravity(positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
         ::xdg_positioner_set_constraint_adjustment(positioner,

@@ -163,9 +163,7 @@ namespace MillScene_App::AppIcon
         void addOutline(PixelPath& path, const FloatPoint start, const std::span<const CubicSegment> curves)
         {
             path.moveTo(start);
-            for (const CubicSegment& cubic : curves)
-                path.cubicTo(cubic.control1, cubic.control2, cubic.end);
-
+            path.appendCubics(curves);
             path.close();
         }
 

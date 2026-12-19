@@ -181,7 +181,7 @@ namespace ClaFi::Browser
                 });
             if (!entry || found == entries.end())
                 continue;
-            std::rotate(entries.begin() + static_cast<std::ptrdiff_t>(placed), found, found + 1);
+            moveBefore(found, entries.begin() + static_cast<std::ptrdiff_t>(placed));
             ++placed;
         }
     }

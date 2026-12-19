@@ -586,11 +586,35 @@ namespace ClaFi
     // Below: the vocabulary the controls under Controls/Base take as construction properties.
     // It lives here so that using Button costs no import of the base it is built on.
 
-    // Stop skips the remaining state listeners on this button.
+    // Stop skips the remaining state listeners on this control.
     export enum class ChoiceState
     {
         Propagate,
         Stop
+    };
+
+    // Whether choosing the selected button runs the pick callback again.
+    export enum class RepeatChoice
+    {
+        Skip,
+        Pick
+    };
+
+    // Which controls the binding asks for state after a choice.
+    export enum class ChoiceRefresh
+    {
+        Caller,
+        Self,
+        Siblings
+    };
+
+    export struct ChoiceOptions
+    {
+        RepeatChoice repeat{ RepeatChoice::Pick };
+        ChoiceRefresh refresh{ ChoiceRefresh::Caller };
+        ChoiceState propagation{ ChoiceState::Propagate };
+        bool pickOnMouseContext{ false };
+        std::function<bool()> enabled{};
     };
 
     // Whether a button shows its selection indicator, and when.

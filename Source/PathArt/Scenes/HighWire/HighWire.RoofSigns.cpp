@@ -177,8 +177,8 @@ namespace ClaFi::PathArt::HighWire
             for (int step = 0; step < k_steps; ++step)
             {
                 const float angle = k_2Pi * step / k_steps;
-                const FloatPoint point = conePoint(centerX + radiusX * std::cos(angle),
-                    centerY + radiusY * std::sin(angle));
+                const FloatPoint rim = pointOnEllipse({ centerX, centerY }, { radiusX, radiusY }, angle);
+                const FloatPoint point = conePoint(rim.x, rim.y);
                 if (step == 0)
                 {
                     scoops.moveTo(point);

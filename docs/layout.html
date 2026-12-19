@@ -1508,6 +1508,13 @@ are.</li>
 both the size and the place, and the form stops following the control it was placed on.</li>
 </ul>
 
+<p>Call <code>form.showOrActivate(stamp)</code> to show a hidden form or give a visible
+one focus. A minimized form is restored before the focus request.</p>
+
+<p>Pass <code>DialogFrame{}</code> to a rich control to take the corner radius and
+window shadow from the dialog style. Later radius or shadow properties override those
+values independently.</p>
+
 <p><code>FormBase::placeUnder(anchor)</code> places a popup below the left edge of a
 control or a rectangle in the owner form. The default gap is one design unit and the
 popup is at least as wide as the anchor. Pass <code>DropdownPlacement</code> to set

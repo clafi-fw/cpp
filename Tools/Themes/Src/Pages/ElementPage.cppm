@@ -4,6 +4,7 @@ import Themes_App.ApplyToControl;
 import Themes_App.MetricsGrid;
 import Themes_App.PageKinds;
 import Themes_App.RuleSlider;
+import Themes_App.Utils;
 
 import ClaFiApps.BasesTree;
 
@@ -329,11 +330,7 @@ namespace Themes_App
 
         // The rules under their tool bar, the two as wide as the table.
         ToolBarBox& m_rulesBox{ m_rulesSection.createBody<ToolBarBox>(
-            ToolsProps{
-                FocusScope::No, // the page is the scope; the bar's buttons are its items
-                NavigationReach::No,
-                MouseFocus::Parent
-            },
+            gridTools(),
             HorizontalAlign::Left,
             Spacing{ 0.0f, k_toolsSpacing }
         ) };
@@ -345,13 +342,7 @@ namespace Themes_App
             L"Add rule"
         ) };
 
-        // Words, icon and state come from the action; Keep leaves the focus in the grid.
-        ToolButton& m_deleteButton{ m_rulesBox.tools().add<ToolButton>(
-            IconSize{ 18.0f },
-            ButtonViewMode::IconOnly,
-            StdActions::del,
-            NavigationReach::No
-        ) };
+        ToolButton& m_deleteButton{ addGridDeleteButton(m_rulesBox) };
 
         // A row names its rule by the rule's place in the list, carried as the row's tag.
         Grids::Dt::Grid& m_grid{ m_rulesBox.createBody<Grids::Dt::Grid>(
@@ -469,23 +460,21 @@ namespace Themes_App
             resetRules();
         });
         // Offered only where a reset would change something.
-        m_resetButton.onGetState([this](GetStateEvent& event) {
+        m_resetButton.bindEnabled([this]() {
             const ControlStyle* stated = shownStyle();
             const ControlStyle* defaults = m_binding.defaults;
-            event.state.enabled = stated && (defaults
+            return stated && (defaults
                 ? stated->rules != defaults->rules || stated->dropped != defaults->dropped
                     || stated->metrics != defaults->metrics
                 : !stated->rules.empty() || !stated->dropped.empty() || !stated->metrics.empty());
-            event.stopPropagation();
-        });
+        }, ChoiceState::Stop);
         m_addChildButton.onClick([this](ClickEvent&) {
             if (m_binding.onAddChild)
                 m_binding.onAddChild();
         });
-        m_deleteStyleButton.onGetState([this](GetStateEvent& event) {
-            event.state.enabled = static_cast<bool>(m_binding.onDeleteStyle);
-            event.stopPropagation();
-        });
+        m_deleteStyleButton.bindEnabled([this]() {
+            return static_cast<bool>(m_binding.onDeleteStyle);
+        }, ChoiceState::Stop);
         m_deleteStyleButton.onClick([this](ClickEvent&) {
             if (m_binding.onDeleteStyle)
             {

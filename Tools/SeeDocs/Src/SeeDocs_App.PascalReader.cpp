@@ -83,17 +83,8 @@ namespace SeeDocs_App
         });
         static_assert(std::ranges::is_sorted(k_compilerSymbols));
 
-        enum class TokenType
-        {
-            Name,
-            Number,
-            Literal,
-            Punctuator,
-            Comment,
-            Directive
-        };
-
-        using Token = SourceToken<TokenType>;
+        using TokenType = SourceTokenKind;
+        using Token = SourceToken;
 
         using TokenList = std::vector<Token>;
 
@@ -384,8 +375,6 @@ namespace SeeDocs_App
         private:
             void lexLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void takeDirective(const Token&);
-            void takeGap(std::size_t line, std::size_t from, std::size_t to);
-            void push(TokenType, std::size_t line, std::size_t start, std::size_t end);
             void followComment(std::size_t firstToken);
             void classifyLine(std::size_t firstToken, bool insideComment);
             [[nodiscard]] const Token* trailingToken(std::size_t line) const;
@@ -460,59 +449,11 @@ namespace SeeDocs_App
             const std::wstring_view line = m_lines[index];
             Syntax::Tokens lexed;
             state = Syntax::lexLine(Pascal, line, state, strings, &lexed);
-            std::size_t cursor = 0;
-            for (const Syntax::Token& token : lexed)
-            {
-                const std::size_t start = token.range.start;
-                const std::size_t end = token.range.end();
-                if (token.kind == Syntax::TokenKind::Directive)
-                {
-                    if (m_conditionals.reading())
-                        takeGap(index, cursor, start);
-                    push(TokenType::Directive, index, start, end);
-                    takeDirective(m_tokens.back());
-                    cursor = end;
-                    continue;
-                }
-                if (!m_conditionals.reading())
-                {
-                    cursor = end;
-                    continue;
-                }
-                takeGap(index, cursor, start);
-                cursor = end;
-                switch (token.kind)
-                {
-                    case Syntax::TokenKind::Comment:
-                        push(TokenType::Comment, index, start, end);
-                        break;
-                    case Syntax::TokenKind::String:
-                    case Syntax::TokenKind::Escape:
-                    {
-                        Token* last = m_tokens.empty() ? nullptr : &m_tokens.back();
-                        const bool abuts = last && last->type == TokenType::Literal
-                            && last->line == index && last->end() == start;
-                        if (abuts)
-                            last->length = end - last->start;
-                        else
-                            push(TokenType::Literal, index, start, end);
-                        break;
-                    }
-                    case Syntax::TokenKind::Number:
-                        push(TokenType::Number, index, start, end);
-                        break;
-                    case Syntax::TokenKind::Plain:
-                    case Syntax::TokenKind::Operator:
-                    case Syntax::TokenKind::Punctuation:
-                        takeGap(index, start, end);
-                        break;
-                    default:
-                        push(TokenType::Name, index, start, end);
-                        break;
-                }
-            }
-            if (m_conditionals.reading())
-                takeGap(index, cursor, line.size());
+            readSourceTokens(m_tokens, index, line, lexed, SourceLanguage::Pascal,
+                m_conditionals.reading(), [this](const Token& directive) {
+                    takeDirective(directive);
+                    return m_conditionals.reading();
+                });
         }
 
         // In braces or in (*$ *).
@@ -521,41 +462,6 @@ namespace SeeDocs_App
             const std::optional<Directive> directive = directiveOf(text(token));
             if (directive)
                 m_conditionals.take(*directive);
-        }
-
-        // What the lexer leaves between its tokens, as names, numbers and single marks. An
-        // ampersand makes a name of a reserved word, and stays the name's.
-        void UnitText::takeGap(const std::size_t line, std::size_t from, const std::size_t to)
-        {
-            const std::wstring_view text = m_lines[line];
-            while (from < to)
-            {
-                const wchar_t current = text[from];
-                if (ClaFi::isHorizontalBlank(current))
-                {
-                    ++from;
-                    continue;
-                }
-                const bool escaped = current == L'&' && from + 1 < to
-                    && Syntax::isNameStart(text[from + 1], Pascal);
-                const bool name = Syntax::isNameStart(current, Pascal) || escaped;
-                if (name || std::iswdigit(current) != 0)
-                {
-                    const std::size_t end = Syntax::endOfName(text.substr(0, to), from + 1, Pascal);
-                    push(name ? TokenType::Name : TokenType::Number, line, from, end);
-                    from = end;
-                    continue;
-                }
-                push(TokenType::Punctuator, line, from, from + 1);
-                ++from;
-            }
-        }
-
-        void UnitText::push(const TokenType type, const std::size_t line, const std::size_t start,
-            const std::size_t end)
-        {
-            if (end > start)
-                m_tokens.push_back({ type, line, start, end - start });
         }
 
         // A { } or a (* *) comment left open at the line's end makes the lines after it a
@@ -1233,24 +1139,9 @@ namespace SeeDocs_App
                     member.comment = commentAt(token->line, member.name);
                 lastLine = token->line;
                 advance();
-                if (isMark(peek(), L"="))
-                {
-                    advance();
-                    const std::size_t first = m_at;
-                    int depth = 0;
-                    while (const Token* value = peek())
-                    {
-                        if (isMark(value, L"("))
-                            ++depth;
-                        if (isMark(value, L")"))
-                            --depth;
-                        if (depth < 0 || (depth == 0 && isMark(value, L",")))
-                            break;
-                        advance();
-                    }
-                    if (m_at > first)
-                        member.value = textBetween(first, m_at - 1);
-                }
+                member.value = enumInitializer(m_text, m_at, SourceLanguage::Pascal, [this]() {
+                    return peek();
+                });
                 type.members.push_back(std::move(member));
                 if (isMark(peek(), L","))
                     advance();

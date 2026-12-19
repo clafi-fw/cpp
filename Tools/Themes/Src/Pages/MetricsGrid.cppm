@@ -1,5 +1,6 @@
 export module Themes_App.MetricsGrid;
 
+import Themes_App.Utils;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.Grids;
@@ -145,13 +146,7 @@ namespace Themes_App
         UiTimer m_refreshTimer{}; // builds the rows again outside the pick or the editor that asked
         std::optional<SizeRow> m_pendingRow{}; // the row the cell goes back to after the rebuild
 
-        // Words, icon and state come from the action; Keep leaves the focus in the grid.
-        ToolButton& m_clearButton{ tools().add<ToolButton>(
-            IconSize{ 18.0f },
-            ButtonViewMode::IconOnly,
-            StdActions::del,
-            NavigationReach::No
-        ) };
+        ToolButton& m_clearButton{ addGridDeleteButton(*this) };
 
         Grids::Dt::Grid& m_grid{ createBody<Grids::Dt::Grid>(
             HorizontalAlign::Left,
@@ -200,11 +195,7 @@ namespace Themes_App
         :
         ToolBarBox{
             params,
-            ToolsProps{
-                FocusScope::No, // the page is the scope; the bar's buttons are its items
-                NavigationReach::No,
-                MouseFocus::Parent
-            },
+            gridTools(),
             std::forward<Args>(args)...
         }
     {

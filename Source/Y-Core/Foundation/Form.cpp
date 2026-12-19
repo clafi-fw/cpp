@@ -854,6 +854,18 @@ namespace ClaFi
         mouseTick(allowDrag);
     }
 
+    void FormBase::showOrActivate(const InputStamp stamp)
+    {
+        if (!visible())
+        {
+            show();
+            return;
+        }
+        if (isMinimized())
+            restore();
+        window().setFocus(stamp);
+    }
+
     // A theme switch passes over a form nobody can see, so one coming into view states its frame
     // from the theme it comes into - here, because a tooltip replaces updateVisibility.
     void FormBase::setVisible(bool value)
@@ -2232,7 +2244,7 @@ namespace ClaFi
             found = std::prev(m_shadowPainters.end());
             (*found)->setDesign(design);
         }
-        std::rotate(m_shadowPainters.begin(), found, std::next(found));
+        moveBefore(found, m_shadowPainters.begin());
         return *m_shadowPainters.front();
     }
 

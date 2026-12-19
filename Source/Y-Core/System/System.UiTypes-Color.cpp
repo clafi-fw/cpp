@@ -5,6 +5,11 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    int roundedHueDegreeOf(const float hue)
+    {
+        return static_cast<int>(std::round(hue * 360.0f));
+    }
+
     // What carries an Hsl to and from sRGB. Every name below serves those two conversions and
     // nothing else reaches them.
     namespace Okhsl

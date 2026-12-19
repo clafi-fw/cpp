@@ -742,7 +742,7 @@ namespace ClaFi::Controls
 
         auto it = std::find(m_hotTabs.begin(), m_hotTabs.end(), &control);
         if (it != m_hotTabs.end())
-            std::rotate(it, it + 1, m_hotTabs.end());
+            moveBefore(it, m_hotTabs.end());
     }
 
     void TabStripBase::paintChildren(PaintEvent& event)

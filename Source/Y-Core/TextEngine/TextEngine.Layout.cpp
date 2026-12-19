@@ -657,8 +657,7 @@ namespace ClaFi
         if (m_paragraphs.size() != m_bakedText.paragraphs().size())
             noReach("An incremental text edit left a paragraph count the text does not have");
 
-        const std::ptrdiff_t textDelta = static_cast<std::ptrdiff_t>(edit.insertedLength)
-            - static_cast<std::ptrdiff_t>(edit.replacedRange.length);
+        const std::ptrdiff_t textDelta = edit.delta();
 
         // The untouched paragraphs keep their shaping. Their offsets into the text and the
         // line pool change by the characters and lines the edit added or removed.

@@ -207,7 +207,7 @@ namespace ClaFi::PathArt
             {
                 const float angle = 0.25f * std::numbers::pi_v<float>
                     + i * 0.5f * std::numbers::pi_v<float>;
-                const FloatPoint organ = { -3 + 7 * std::cos(angle), -29 + 4 * std::sin(angle) };
+                const FloatPoint organ = pointOnEllipse({ -3, -29 }, { 7, 4 }, angle);
                 fillOval(bell, organ, 5.5f, 2.7f, SolidColor{ colors.crown.withOpacity(0.44f) },
                     0.65f * std::sin(2 * angle));
             }

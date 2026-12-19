@@ -93,17 +93,10 @@ namespace ClaFi::PathArt
             if (baked.isEmpty())
                 return {};
 
-            const FloatPoint first = transform.transform(baked.points().front().coord);
-            FloatRect bounds{ first.x, first.y, first.x, first.y };
+            PointBounds bounds;
             for (const auto& point : baked.points())
-            {
-                const FloatPoint p = transform.transform(point.coord);
-                bounds.left = std::min(bounds.left, p.x);
-                bounds.top = std::min(bounds.top, p.y);
-                bounds.right = std::max(bounds.right, p.x);
-                bounds.bottom = std::max(bounds.bottom, p.y);
-            }
-            return bounds.inflated(padding + 1);
+                bounds.include(transform.transform(point.coord));
+            return bounds.bounds()->inflated(padding + 1);
         }
 
         void LayerBounds::pushClip(const FloatRect& rect)

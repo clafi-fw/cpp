@@ -14,7 +14,7 @@
 //   returns immediately if the document doesn't start with '{'. A bare
 //   top-level array or scalar, which RFC 8259 permits, isn't accepted.
 // - Whitespace and number scanning are more permissive than the spec:
-//   skipWs accepts any std::iswspace character (RFC 8259 only defines
+//   skipWhitespace accepts any std::iswspace character (RFC 8259 only defines
 //   space/tab/LF/CR as insignificant whitespace), and number tokens
 //   aren't validated against the grammar (leading zeros, a lone
 //   fractional part with no integer digit, etc. are all accepted rather
@@ -58,7 +58,7 @@ namespace ClaFi::Dom::FileFormat
         const std::wstring content = readStream(stream);
 
         std::wstring_view view = content;
-        skipWs(view);
+        skipWhitespace(view);
 
         if (view.empty() || view.front() != L'{')
         {
@@ -157,7 +157,7 @@ namespace ClaFi::Dom::FileFormat
 
     void Json::parseValue(std::wstring_view& s, DomNodeBase* target)
     {
-        skipWs(s);
+        skipWhitespace(s);
         if (s.empty())
         {
             return;
@@ -166,7 +166,7 @@ namespace ClaFi::Dom::FileFormat
         if (s.front() == L'{')
         {
             s.remove_prefix(1);
-            skipWs(s);
+            skipWhitespace(s);
 
             Section* sec = nullptr;
             if (target && (target->type() == DomNodeType::Section || target->type() == DomNodeType::CompositeValue))
@@ -187,7 +187,7 @@ namespace ClaFi::Dom::FileFormat
 
                 parseValue(s, childPtr);
                 match(s, L',');
-                skipWs(s);
+                skipWhitespace(s);
             }
             match(s, L'}');
         }
@@ -195,7 +195,7 @@ namespace ClaFi::Dom::FileFormat
         {
             // Each element is an object whose members are items, in the order written.
             s.remove_prefix(1);
-            skipWs(s);
+            skipWhitespace(s);
 
             MultiTypeSequence* list = static_cast<MultiTypeSequence*>(target);
             list->clear();
@@ -206,10 +206,10 @@ namespace ClaFi::Dom::FileFormat
                     list->emitSchemaError(*list, L"Schema mismatch: JSON expected an object for a named item.");
                     parseValue(s, nullptr);
                     match(s, L',');
-                    skipWs(s);
+                    skipWhitespace(s);
                     continue;
                 }
-                skipWs(s);
+                skipWhitespace(s);
                 while (!s.empty() && s.front() != L'}')
                 {
                     std::wstring name = parseString(s);
@@ -223,18 +223,18 @@ namespace ClaFi::Dom::FileFormat
 
                     parseValue(s, item);
                     match(s, L',');
-                    skipWs(s);
+                    skipWhitespace(s);
                 }
                 match(s, L'}');
                 match(s, L',');
-                skipWs(s);
+                skipWhitespace(s);
             }
             match(s, L']');
         }
         else if (s.front() == L'[')
         {
             s.remove_prefix(1);
-            skipWs(s);
+            skipWhitespace(s);
 
             SequenceBase* seq = nullptr;
             if (target && target->type() == DomNodeType::Sequence)
@@ -252,7 +252,7 @@ namespace ClaFi::Dom::FileFormat
                 DomNodeBase* child = seq ? &seq->addNode() : nullptr;
                 parseValue(s, child);
                 match(s, L',');
-                skipWs(s);
+                skipWhitespace(s);
             }
             match(s, L']');
         }

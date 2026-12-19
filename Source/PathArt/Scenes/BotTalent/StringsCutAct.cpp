@@ -144,10 +144,9 @@ namespace ClaFi::PathArt
                     const float angle = k_2Pi * (static_cast<float>(i)
                         + pseudoRandom(cloud * 5 + i, smoke.seed)) / 5.0f;
                     const float reach = (6.0f + 26.0f * std::sqrt(smoke.age)) * smoke.scale * unit;
-                    const FloatPoint at = middle + FloatPoint{
-                        std::cos(angle) * reach * 1.3f,
-                        std::sin(angle) * reach * 0.8f - 18.0f * unit * smoke.age * smoke.scale
-                    };
+                    FloatPoint offset = pointOnCircle({}, reach, angle) * FloatPoint{ 1.3f, 0.8f };
+                    offset.y -= 18.0f * unit * smoke.age * smoke.scale;
+                    const FloatPoint at = middle + offset;
                     drawGlow(frame, at, (30.0f + 22.0f * smoke.age) * smoke.scale * unit,
                         StringsCutActColors::Smoke.withOpacity(0.6f * smoke.density));
                 }

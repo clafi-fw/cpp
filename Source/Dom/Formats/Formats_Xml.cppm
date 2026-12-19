@@ -32,6 +32,7 @@ export module ClaFi.Dom.Formats.Xml;
 
 import ClaFi.Core.DomEngine_Document;
 import ClaFi.Core.DomEngine;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Dom::FileFormat
@@ -96,7 +97,7 @@ namespace ClaFi::Dom::FileFormat
         const std::wstring content = readStream(stream);
 
         std::wstring_view view = content;
-        skipWs(view);
+        skipWhitespace(view);
 
         // Skip an optional XML declaration: <?xml ... ?>
         // Not handled via readHeader(), same as ClaFi/Json: everything
@@ -109,7 +110,7 @@ namespace ClaFi::Dom::FileFormat
             {
                 view.remove_prefix(end + 2);
             }
-            skipWs(view);
+            skipWhitespace(view);
         }
 
         if (view.empty() || view.front() != L'<')
@@ -237,7 +238,7 @@ namespace ClaFi::Dom::FileFormat
 
     std::wstring Xml::parseElementName(std::wstring_view& s)
     {
-        skipWs(s);
+        skipWhitespace(s);
         match(s, L'<');
         return parseTagName(s);
     }
@@ -262,7 +263,7 @@ namespace ClaFi::Dom::FileFormat
             ? static_cast<Section*>(target)
             : nullptr;
 
-        skipWs(s);
+        skipWhitespace(s);
         while (!s.empty() && s.front() != L'/' && s.front() != L'>')
         {
             std::wstring attrName = parseTagName(s);
@@ -270,7 +271,7 @@ namespace ClaFi::Dom::FileFormat
             match(s, L'"');
             std::wstring attrValue = parseEscapedUntil(s, L'"');
             match(s, L'"');
-            skipWs(s);
+            skipWhitespace(s);
 
             if (sec)
             {
@@ -320,16 +321,16 @@ namespace ClaFi::Dom::FileFormat
         if (list || unnamedValue)
         {
             parseWordsAndElements(s, target, sec, list, unnamedValue);
-            skipWs(s);
+            skipWhitespace(s);
             match(s, L'<');
             match(s, L'/');
             parseTagName(s);
-            skipWs(s);
+            skipWhitespace(s);
             match(s, L'>');
             return;
         }
 
-        skipWs(s);
+        skipWhitespace(s);
 
         bool startsWithTag = !s.empty() && s.front() == L'<';
         bool startsWithClosingTag = startsWithTag && s.size() >= 2 && s[1] == L'/';
@@ -377,7 +378,7 @@ namespace ClaFi::Dom::FileFormat
                 }
 
                 parseElementBody(s, childTarget);
-                skipWs(s);
+                skipWhitespace(s);
             }
         }
         else if (startsWithClosingTag)
@@ -417,11 +418,11 @@ namespace ClaFi::Dom::FileFormat
         }
 
         // Consume the closing tag: </TagName>
-        skipWs(s);
+        skipWhitespace(s);
         match(s, L'<');
         match(s, L'/');
         parseTagName(s);
-        skipWs(s);
+        skipWhitespace(s);
         match(s, L'>');
     }
 

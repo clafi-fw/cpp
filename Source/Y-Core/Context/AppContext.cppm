@@ -114,6 +114,14 @@ namespace ClaFi
     export using InformationParagraphs = std::vector<std::wstring>;
     export using LinkHandler = std::function<bool(const Url&, IForm*, InputStamp)>;
 
+    export struct DisplayRate
+    {
+        explicit DisplayRate(double refreshHz);
+        [[nodiscard]] std::wstring label(bool automatic) const;
+
+        double hz;
+    };
+
     export class AppContext
     {
     public:

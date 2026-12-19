@@ -10,6 +10,8 @@ namespace ClaFi::Documents
 #else
     export constexpr std::wstring_view k_trashDestination = L"to Trash";
 #endif
+    export [[nodiscard]] Text trashErrorText(std::wstring_view operation, const Text& link,
+        const std::error_code& error, std::wstring_view nativeMessage = {});
 
     // What a question is about, written into the sentence in the spot ink.
     export [[nodiscard]] Text documentInQuestionText(std::wstring_view subject);

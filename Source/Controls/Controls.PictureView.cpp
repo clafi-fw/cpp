@@ -19,15 +19,6 @@ namespace ClaFi::Controls
         {
             return pixel.toFloat() + FloatPoint{ 0.5f, 0.5f };
         }
-
-        // The device pixel the picture's top left lands in, where the cache and the squares start.
-        [[nodiscard]] IntPoint originPixel(const FloatRect& pictureRect)
-        {
-            return {
-                static_cast<int>(std::lround(pictureRect.left)),
-                static_cast<int>(std::lround(pictureRect.top)),
-            };
-        }
     }
 
     // A new picture opens on its middle pixel, so the readout and the zoom have a pixel to stand
@@ -167,7 +158,7 @@ namespace ClaFi::Controls
         if (!visible.empty())
             covered = paintPicture(event, pictureRect, visible);
 
-        paintBare(event, shown.roundedOut(), covered, originPixel(pictureRect));
+        paintBare(event, shown.roundedOut(), covered, pictureRect.topLeft().rounded());
         paintCrosshair(event, pictureRect, covered);
     }
 
@@ -496,7 +487,7 @@ namespace ClaFi::Controls
     IntRect PictureView::paintPicture(PaintEvent& event, const FloatRect& pictureRect,
         const FloatRect& visible)
     {
-        const IntPoint at = originPixel(pictureRect);
+        const IntPoint at = pictureRect.topLeft().rounded();
         // The whole of the picture on screen, not the part this paint is asked for: a paint of
         // a corner must not shrink the cache to that corner.
         FloatRect onScreen = FloatRect::intersection(visibleRectInForm(), pictureRect);
@@ -618,7 +609,7 @@ namespace ClaFi::Controls
             return;
         }
 
-        const IntPoint at = originPixel(pictureRect);
+        const IntPoint at = pictureRect.topLeft().rounded();
 
         using Graphics::PixelView;
         using Graphics::Matrix3x2;

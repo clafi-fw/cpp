@@ -12,6 +12,13 @@ namespace SeeDocs_App
 {
     using namespace ClaFi;
 
+    std::optional<std::filesystem::path> sourcePath(const SourceRoots& roots, const SourceFile& file)
+    {
+        if (file.root >= roots.size())
+            return std::nullopt;
+        return (roots[file.root] / file.path).lexically_normal();
+    }
+
     namespace
     {
         constexpr std::wstring_view k_scope = L"::";

@@ -120,22 +120,34 @@ namespace ClaFi::Graphics
         }
     }
 
+    namespace
+    {
+        struct SurfaceTransfer
+        {
+            IntRect area;
+            float sourceX;
+            int offsetY;
+        };
+
+        [[nodiscard]] SurfaceTransfer surfaceTransfer(const PixelView& target, const PixelView& source,
+            const FloatPoint destPos)
+        {
+            const IntPoint offset = (destPos - source.topLeft()).rounded();
+            IntRect area = source.clippedBounds().roundedOut();
+            area.offset(offset);
+            if (!area.intersectWith(target.clippedBounds().roundedOut()))
+                return {};
+            return { area, static_cast<float>(area.left - offset.x), offset.y };
+        }
+    }
+
     void PixelView::drawSurface(const PixelView& source, const FloatPoint& destPos) const
     {
-        // A whole pixel offset, so a surface landing between two device pixels is placed on
-        // one of them and each row stays a straight memcpy.
-        const int offsetX = static_cast<int>(std::round(destPos.x - source.left()));
-        const int offsetY = static_cast<int>(std::round(destPos.y - source.top()));
-
-        IntRect area = source.clippedBounds().roundedOut();
-        area.offset(offsetX, offsetY);
-        if (!area.intersectWith(clippedBounds().roundedOut()))
-        {
+        const auto [area, srcX, offsetY] = surfaceTransfer(*this, source, destPos);
+        if (area.empty())
             return;
-        }
 
         const std::size_t bytesPerRow = static_cast<std::size_t>(area.width()) * sizeof(Color);
-        const float srcX = static_cast<float>(area.left - offsetX);
 
         for (int y = area.top; y < area.bottom; ++y)
         {
@@ -153,18 +165,11 @@ namespace ClaFi::Graphics
             return;
         }
 
-        const int offsetX = static_cast<int>(std::round(destPos.x - source.left()));
-        const int offsetY = static_cast<int>(std::round(destPos.y - source.top()));
-
-        IntRect area = source.clippedBounds().roundedOut();
-        area.offset(offsetX, offsetY);
-        if (!area.intersectWith(clippedBounds().roundedOut()))
-        {
+        const auto [area, srcX, offsetY] = surfaceTransfer(*this, source, destPos);
+        if (area.empty())
             return;
-        }
 
         const int width = area.width();
-        const float srcX = static_cast<float>(area.left - offsetX);
         // Taken in 1/256ths so the whole row runs in integers, which is the range
         // Color::blend_fixed states. An amount of 1 lands on 256, where the destination keeps
         // nothing and the source arrives exactly.
@@ -189,19 +194,11 @@ namespace ClaFi::Graphics
             return;
         }
 
-        // Placed and bounded as drawSurface and blendSurface are.
-        const int offsetX = static_cast<int>(std::round(destPos.x - source.left()));
-        const int offsetY = static_cast<int>(std::round(destPos.y - source.top()));
-
-        IntRect area = source.clippedBounds().roundedOut();
-        area.offset(offsetX, offsetY);
-        if (!area.intersectWith(clippedBounds().roundedOut()))
-        {
+        const auto [area, srcX, offsetY] = surfaceTransfer(*this, source, destPos);
+        if (area.empty())
             return;
-        }
 
         const int width = area.width();
-        const float srcX = static_cast<float>(area.left - offsetX);
         // In 1/256ths, as blendSurface takes its amount. A premultiplied pixel is faded by
         // scaling all four channels alike.
         const std::uint32_t scale =

@@ -169,6 +169,24 @@ namespace ClaFi
         return lines;
     }
 
+    std::wstring withCrLf(const std::wstring_view text, const LineBreaks breaks)
+    {
+        std::wstring result;
+        result.reserve(text.size());
+        forEachLine(text, [&](const std::wstring_view line, const std::wstring_view separator) {
+            result.append(line);
+            if (!separator.empty())
+                result.append(L"\r\n");
+        }, FinalEmptyLine::Omit, breaks);
+        return result;
+    }
+
+    void skipWhitespace(std::wstring_view& text)
+    {
+        while (!text.empty() && std::iswspace(text.front()))
+            text.remove_prefix(1);
+    }
+
     std::size_t leadingBlanks(const std::wstring_view line)
     {
         std::size_t count = 0;

@@ -143,7 +143,7 @@ namespace ClaFi::Controls
             if (calcOnly)
                 text << 360;
             else
-                text << static_cast<int>(std::round(*m_trackingValue * 360.0f));
+                text << roundedHueDegreeOf(*m_trackingValue);
             text << L'\xb0';
             break;
         }

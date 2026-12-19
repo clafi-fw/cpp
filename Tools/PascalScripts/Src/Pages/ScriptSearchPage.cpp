@@ -437,13 +437,7 @@ namespace PascalScripts_App
         showHits(index);
         const Url url{ path, match.line ? std::format(L"{}:{}", match.range.start, m_query)
             : std::wstring{} };
-        if (modifiers.alt)
-        {
-            browser.addTab(url, Browser::SelectTab::No);
-        }
-        else
-        {
-            browser.goToLater(url);
-        }
+        browser.openUrl(url, modifiers.alt
+            ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentLater);
     }
 }

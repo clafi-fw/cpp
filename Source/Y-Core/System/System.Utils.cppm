@@ -17,6 +17,17 @@ namespace ClaFi
     export constexpr std::size_t k_maxSize = std::numeric_limits<std::size_t>::max();
     export constexpr float k_2Pi = std::numbers::pi_v<float> * 2.0f;
 
+    export template<std::random_access_iterator Iterator>
+    void moveBefore(Iterator item, Iterator boundary)
+    {
+        if (item == boundary || item + 1 == boundary)
+            return;
+        if (item < boundary)
+            std::rotate(item, item + 1, boundary);
+        else
+            std::rotate(boundary, item, item + 1);
+    }
+
     export template<std::floating_point T>
     [[nodiscard]] constexpr float fractionalPart(const T value)
     {
@@ -285,6 +296,9 @@ namespace ClaFi
     export [[nodiscard]] std::vector<std::wstring> splitLines(std::wstring_view text,
         LineBreaks breaks = LineBreaks::CrLfOrLf);
 
+    export [[nodiscard]] std::wstring withCrLf(std::wstring_view text, LineBreaks breaks);
+    export void skipWhitespace(std::wstring_view& text);
+
     export template<typename Char>
     [[nodiscard]] std::basic_string<Char> normalizedLineEnds(
         const std::basic_string_view<Char> text)
@@ -335,8 +349,7 @@ namespace ClaFi
     {
         if (format == NumberFormat::CLocale)
         {
-            while (!text.empty() && std::iswspace(text.front()))
-                text.remove_prefix(1);
+            skipWhitespace(text);
             if constexpr (std::floating_point<T>)
             {
                 const std::wstring copy{ text };

@@ -90,10 +90,8 @@ namespace ClaFi::PathArt
 
         const Cpu::HeldRasterClip heldClip{};
         const float resolution = m_resolution;
-        const IntSize fullSize = {
-            std::max(1, static_cast<int>(std::round(scene.width() * resolution))),
-            std::max(1, static_cast<int>(std::round(scene.height() * resolution)))
-        };
+        const IntSize scaled = (scene.dimensions().toFloat() * resolution).rounded();
+        const IntSize fullSize{ std::max(1, scaled.x), std::max(1, scaled.y) };
         const FloatPoint sceneCorner = scene.topLeft().toFloat();
         const Matrix3x2 toPixels = Matrix3x2::Scale(resolution)
             * Matrix3x2::Translation(-sceneCorner) * params.transform;
@@ -186,8 +184,7 @@ namespace ClaFi::PathArt
             const FloatPoint displacement = pixelShift + offset;
             whole = { std::floor(displacement.x), std::floor(displacement.y) };
             const FloatPoint fraction = displacement - whole;
-            const int leftWeight = static_cast<int>(std::round(fraction.x * 256));
-            const int topWeight = static_cast<int>(std::round(fraction.y * 256));
+            const auto [leftWeight, topWeight] = (fraction * 256.0f).rounded();
             if (leftWeight != 0 || topWeight != 0)
             {
                 const PixelView target = backend.stagingView(surface);

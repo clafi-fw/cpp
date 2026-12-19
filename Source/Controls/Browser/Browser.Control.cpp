@@ -687,6 +687,22 @@ namespace ClaFi::Browser
         m_goToTimer.post();
     }
 
+    void BrowserControl::openUrl(const Url& url, const OpenTarget target)
+    {
+        switch (target)
+        {
+            case OpenTarget::Current:
+                goTo(url);
+                break;
+            case OpenTarget::CurrentLater:
+                goToLater(url);
+                break;
+            case OpenTarget::Background:
+                addTab(url, SelectTab::No);
+                break;
+        }
+    }
+
     PageData* BrowserControl::findPageData(std::wstring_view path)
     {
         if (const std::optional<std::wstring> canonical = canonicalPagePath(path))
@@ -863,8 +879,8 @@ namespace ClaFi::Browser
             goUp();
         });
 
-        m_upButton.onGetState([this](GetStateEvent& event) {
-            event.state.enabled = m_selectedPageData && m_selectedPageData->parent;
+        m_upButton.bindEnabled([this]() {
+            return m_selectedPageData && m_selectedPageData->parent;
         });
     }
 
@@ -892,15 +908,10 @@ namespace ClaFi::Browser
             if (path.empty())
                 return;
 
-            // **A command that navigates takes the page it was run from down with it**, and the
-            // frames above it - a menu item, the press under that - go on reading controls that
-            // went with the page. goToLater is the wait that answers it.
             if (&event.action == &Actions::Open)
-                goToLater(Url{ path });
-            // **A new tab opens behind the one shown**, so the page it was asked from stays on
-            // screen - several can be opened from it in turn, and there is nothing to wait for.
+                openUrl(Url{ path }, OpenTarget::CurrentLater);
             else if (&event.action == &Actions::OpenInNewTab)
-                addTab(Url{ path }, SelectTab::No);
+                openUrl(Url{ path }, OpenTarget::Background);
         });
     }
 

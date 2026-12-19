@@ -44,8 +44,6 @@ namespace SeeDocs_App::Ui
         {
             return L"NewProjectDialog";
         }
-        // Shows the dialog, or brings it forward where it stands, on the input that asked.
-        void showOrActivate(InputStamp);
         // Where the box says projects are stored, as it reads now.
         [[nodiscard]] std::filesystem::path location() const;
     protected:

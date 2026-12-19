@@ -231,6 +231,7 @@ namespace ClaFi{
         TextRange replacedRange;
         std::size_t insertedLength{ 0 };
 
+        [[nodiscard]] constexpr std::ptrdiff_t delta() const;
         static TextEdit merged(const TextEdit& first, const TextEdit& second);
     };
 
@@ -283,6 +284,11 @@ namespace ClaFi
         return { from, to - from };
     }
 
+    constexpr std::ptrdiff_t TextEdit::delta() const
+    {
+        return static_cast<std::ptrdiff_t>(insertedLength) - static_cast<std::ptrdiff_t>(replacedRange.length);
+    }
+
     TextEdit TextEdit::merged(const TextEdit& first, const TextEdit& second)
     {
         // Two edits as one, the second stated in the coordinates the first left behind and the answer
@@ -296,8 +302,7 @@ namespace ClaFi
         // and both of those are answers the caller already handles.
 
         const std::size_t firstEnd = first.replacedRange.end();
-        const std::ptrdiff_t firstDelta = static_cast<std::ptrdiff_t>(first.insertedLength)
-            - static_cast<std::ptrdiff_t>(first.replacedRange.length);
+        const std::ptrdiff_t firstDelta = first.delta();
 
         // A position in the text the first edit left behind, carried back to where it stood before
         // that edit. What the first edit inserted has no such place, so the far edge of what it
@@ -315,8 +320,7 @@ namespace ClaFi
         const std::size_t end = std::max(firstEnd,
             toBefore(second.replacedRange.end()));
 
-        const std::ptrdiff_t secondDelta = static_cast<std::ptrdiff_t>(second.insertedLength)
-            - static_cast<std::ptrdiff_t>(second.replacedRange.length);
+        const std::ptrdiff_t secondDelta = second.delta();
 
         // What the two did to the length is what the one has to do to it, whatever the hull came
         // to - which is the property the caller checks the record against.

@@ -3,7 +3,9 @@ module SeeDocs_App.Reading;
 import SeeDocs_App.Surface;
 
 import ClaFi.Core.Syntax.Indent;
+import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
+import ClaFi.Core.Syntax.Types;
 
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -11,6 +13,121 @@ import ClaFi.StdLib;
 namespace SeeDocs_App
 {
     namespace Syntax = ::ClaFi::Syntax;
+
+    void addSourceToken(std::vector<SourceToken>& tokens, const SourceTokenKind kind,
+        const std::size_t line, const std::size_t start, const std::size_t end)
+    {
+        if (end > start)
+            tokens.push_back({ kind, line, start, end - start });
+    }
+
+    namespace
+    {
+        void takeGap(std::vector<SourceToken>& tokens, const std::size_t index, const std::wstring_view line,
+            std::size_t from, const std::size_t to, const bool pascal)
+        {
+            const Syntax::Language& language = pascal ? Syntax::Languages::Pascal : Syntax::Languages::Cpp;
+            while (from < to)
+            {
+                const wchar_t current = line[from];
+                if (ClaFi::isHorizontalBlank(current))
+                {
+                    ++from;
+                    continue;
+                }
+
+                const bool escaped = pascal && current == L'&' && from + 1 < to
+                    && Syntax::isNameStart(line[from + 1], language);
+                const bool name = escaped || Syntax::isNameStart(current, language);
+                SourceTokenKind kind = SourceTokenKind::Punctuator;
+                std::size_t end = from + 1;
+                if (name || std::iswdigit(current) != 0)
+                {
+                    kind = name ? SourceTokenKind::Name : SourceTokenKind::Number;
+                    if (name || pascal)
+                    {
+                        end = Syntax::endOfName(line.substr(0, to), end, language);
+                    }
+                    else
+                    {
+                        while (end < to && (Syntax::isNameChar(line[end], language) || line[end] == L'.'))
+                            ++end;
+                    }
+                }
+                else if (!pascal && current == L':' && end < to && line[end] == L':')
+                {
+                    ++end;
+                }
+                addSourceToken(tokens, kind, index, from, end);
+                from = end;
+            }
+        }
+    }
+
+    bool readSourceTokens(std::vector<SourceToken>& tokens, const std::size_t index, const std::wstring_view line,
+        const Syntax::Tokens& lexed, const SourceLanguage language, bool reading,
+        const std::function<bool(const SourceToken&)>& readDirective)
+    {
+        const bool pascal = language == SourceLanguage::Pascal;
+        std::size_t cursor = 0;
+        for (const Syntax::Token& token : lexed)
+        {
+            const std::size_t start = token.range.start;
+            const std::size_t end = token.range.end();
+            if (reading)
+                takeGap(tokens, index, line, cursor, start, pascal);
+            cursor = end;
+            if (token.kind == Syntax::TokenKind::Directive)
+            {
+                addSourceToken(tokens, SourceTokenKind::Directive, index, start, pascal ? end : line.size());
+                if (!pascal)
+                    return true;
+                reading = readDirective(tokens.back());
+                continue;
+            }
+            if (!reading)
+                continue;
+
+            SourceTokenKind kind = SourceTokenKind::Name;
+            switch (token.kind)
+            {
+                case Syntax::TokenKind::Comment:
+                    kind = SourceTokenKind::Comment;
+                    break;
+                case Syntax::TokenKind::String:
+                case Syntax::TokenKind::Escape:
+                    if (!tokens.empty() && tokens.back().type == SourceTokenKind::Literal
+                        && tokens.back().line == index && tokens.back().end() == start)
+                    {
+                        tokens.back().length = end - tokens.back().start;
+                        continue;
+                    }
+                    kind = SourceTokenKind::Literal;
+                    break;
+                case Syntax::TokenKind::Number:
+                    kind = SourceTokenKind::Number;
+                    break;
+                case Syntax::TokenKind::Attribute:
+                    if (!pascal)
+                        kind = SourceTokenKind::Attribute;
+                    break;
+                case Syntax::TokenKind::Plain:
+                    if (!pascal)
+                        break;
+                    [[fallthrough]];
+                case Syntax::TokenKind::Operator:
+                case Syntax::TokenKind::Punctuation:
+                    takeGap(tokens, index, line, start, end, pascal);
+                    continue;
+                default:
+                    break;
+            }
+            addSourceToken(tokens, kind, index, start, end);
+        }
+        if (reading)
+            takeGap(tokens, index, line, cursor, line.size(), pascal);
+        return false;
+    }
 
     CommentLine paragraphBreak(const std::wstring_view lead)
     {

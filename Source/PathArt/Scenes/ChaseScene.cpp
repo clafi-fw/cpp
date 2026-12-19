@@ -3147,8 +3147,7 @@ namespace ClaFi::PathArt
             const float span = std::numbers::pi_v<float> * (1.0f + curl);
             const auto onBody = [&](float share, float reach) {
                 const float angle = firstAngle - span * share;
-                return middle
-                    + FloatPoint{ radiusX * std::cos(angle), -radiusY * std::sin(angle) } * reach;
+                return middle + pointOnEllipse({}, { radiusX, -radiusY }, angle) * reach;
             };
             PixelPath spines;
             PixelPath back;
@@ -4332,11 +4331,9 @@ namespace ClaFi::PathArt
                 const float landing = groundY + (12.0f + 18.0f * pseudoRandom(feather, 174.0f))
                     * unit;
                 const float spread = std::min(seconds, 0.4f);
-                FloatPoint at = contact + FloatPoint{
-                    std::cos(outward) * burst * (spread - 0.5f * spread * spread / 0.4f),
-                    std::sin(outward) * burst * (spread - 0.5f * spread * spread / 0.4f)
-                        + sinking * seconds
-                } * unit;
+                FloatPoint offset = pointOnCircle({}, burst, outward) * (spread - 0.5f * spread * spread / 0.4f);
+                offset.y += sinking * seconds;
+                FloatPoint at = contact + offset * unit;
                 const float swing = std::sin(k_2Pi * 0.9f * seconds + order);
                 at.x += 9.0f * swing * unit;
                 const bool landed = at.y >= landing;

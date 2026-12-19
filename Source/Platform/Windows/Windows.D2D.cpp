@@ -535,12 +535,13 @@ namespace ClaFi::PlatformImplementation::Windows
 
     Bitmap Direct2DBackend::capturePixels(const IntRect& rect) const
     {
-        if (!m_targetBitmap || m_isPainting || rect.empty() || rect.left < 0 || rect.top < 0)
+        if (!m_targetBitmap || m_isPainting || rect.empty())
         {
             return {};
         }
         const D2D1_SIZE_U size = m_targetBitmap->GetPixelSize();
-        if (static_cast<UINT32>(rect.right) > size.width || static_cast<UINT32>(rect.bottom) > size.height)
+        const Rect<std::int64_t> surface{ 0, 0, size.width, size.height };
+        if (!surface.containsRect({ rect.left, rect.top, rect.right, rect.bottom }))
         {
             return {};
         }

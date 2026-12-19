@@ -360,16 +360,8 @@ namespace SeeDocs_App::Ui
 
     TextRange ArticleEditor::formatRange() const
     {
-        TextRange range = selection();
-        const std::wstring& words = text().plainText();
-        if (!range.length && !words.empty())
-        {
-            // At a paragraph start, typing inherits from the character to the right.
-            const bool next = range.start < words.size()
-                && (range.start == 0 || words[range.start - 1] == k_endLine);
-            range = { next ? range.start : range.start - 1, 1 };
-        }
-        return range;
+        const TextRange range = selection();
+        return range.length ? range : text().formattingRangeAt(range.start);
     }
 
     template<typename Value>

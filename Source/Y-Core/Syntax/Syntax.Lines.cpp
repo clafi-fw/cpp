@@ -47,8 +47,7 @@ namespace ClaFi::Syntax
         }, edit.replacedRange.start);
 
         // Everything past the edit moved by what the edit changed the length by, and nothing else.
-        const std::ptrdiff_t delta = static_cast<std::ptrdiff_t>(edit.insertedLength)
-            - static_cast<std::ptrdiff_t>(edit.replacedRange.length);
+        const std::ptrdiff_t delta = edit.delta();
         for (std::size_t i = line; i != m_starts.size(); ++i)
         {
             const std::ptrdiff_t moved = static_cast<std::ptrdiff_t>(m_starts[i]) + delta;

@@ -97,7 +97,6 @@ namespace Themes_App
         void adjustText(AdjustTextEvent&) const override;
         void drawIcon(DrawIconEvent&) override;
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
-        void click(ClickEvent&) override;
     private:
         ValueRulePopup& m_popup;
         ColorRuleOp m_operation;
@@ -286,8 +285,8 @@ namespace Themes_App
         updateRamp();
         slider.setMaxPosition(1.0f);
         slider.setRelativePosition(m_owner.normalizedValue(), false);
-        slider.connectEvent([this](GetStateEvent& event) {
-            event.state.enabled = m_owner.setOnly()
+        slider.bindEnabled([this]() {
+            return m_owner.setOnly()
                 || m_owner.operation() != ColorRuleOp::NoChange;
         });
         // Every tile's caption is a value the slider sets, so the row is painted again with it.
@@ -350,9 +349,11 @@ namespace Themes_App
         m_popup{ popup },
         m_operation{ operation }
     {
-        bindChoiceState([this] {
+        ButtonBase::bindChoice([this]() {
             return m_popup.owner().operation() == m_operation;
-        }, {}, ChoiceState::Stop);
+        }, [this]() {
+            m_popup.pick(m_operation);
+        }, { .propagation = ChoiceState::Stop });
     }
 
     // The value the rule takes under this operation, sign included - the blob holds only the mark.
@@ -371,10 +372,5 @@ namespace Themes_App
     {
         event.text << operationName(m_operation);
         RadioButton::nestedAdjustTooltip(event);
-    }
-
-    void OperationItem::click(ClickEvent&)
-    {
-        m_popup.pick(m_operation);
     }
 }

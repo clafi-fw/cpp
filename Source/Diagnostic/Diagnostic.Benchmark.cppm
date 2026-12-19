@@ -112,6 +112,7 @@ namespace ClaFi::Diagnostic
             int frames{ 0 };
             int wholeFrames{ 0 };
             float wholePaintMs{ 0.0f };
+            double fps{ 0.0 };
         };
     public:
         FpsBenchmark();
@@ -151,8 +152,8 @@ namespace ClaFi::Diagnostic
         /// @brief Takes a frame timed by somebody else, as run takes the one it timed itself.
         /// The extent says whether its duration is a paint time - see FrameExtent.
         void record(TimePoint startedAt, TimePoint finishedAt, FrameExtent = FrameExtent::Whole);
-        /// @brief What the last `span` of the history holds as of `now`: the frames that arrived
-        /// in it, the whole ones among them, and what those cost on average - zero with none.
+        /// @brief Counts all frames in the requested span and averages the paint time of whole frames.
+        /// The rate is zero for a nonpositive span. See Diagnostic
         [[nodiscard]] Recent recent(std::chrono::milliseconds span, TimePoint now) const;
     private:
         // The slice `startedAt` falls in: the newest one while that is younger than a slice, and
@@ -360,6 +361,8 @@ namespace ClaFi::Diagnostic
         }
         if (result.wholeFrames > 0)
             result.wholePaintMs /= static_cast<float>(result.wholeFrames);
+        if (span.count() > 0)
+            result.fps = result.frames * 1000.0 / static_cast<double>(span.count());
         return result;
     }
 

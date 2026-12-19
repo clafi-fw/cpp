@@ -89,7 +89,7 @@ namespace ClaFi::PathArt
         {
             const float out = smoothStep(k_poof, 3.9f, actTime);
             const float circling = k_2Pi * (actTime - 3.9f) / 1.2f;
-            const FloatPoint circle = { std::cos(circling) * 10.0f, std::sin(circling) * 8.0f };
+            const FloatPoint circle = pointOnEllipse({}, { 10.0f, 8.0f }, circling);
             rightHand = FloatPoint::between(overHat, FloatPoint{ 66.0f, -118.0f } + circle, out);
             wandAngle = std::lerp(k_tapAngle - 0.45f,
                 -k_pi * 0.35f + 0.25f * std::sin(k_2Pi * actTime / 1.2f), out);
@@ -200,10 +200,10 @@ namespace ClaFi::PathArt
             {
                 const float angle = k_pi + k_pi * (static_cast<float>(i) + 0.5f) / 8.0f;
                 const float reach = (12.0f + 34.0f * std::sqrt(puff)) * unit;
-                const FloatPoint at = brim + FloatPoint{
-                    std::cos(angle) * reach * 1.3f,
-                    std::sin(angle) * reach - 10.0f * unit * puff
-                };
+                FloatPoint offset = pointOnCircle({}, reach, angle);
+                offset.x *= 1.3f;
+                offset.y -= 10.0f * unit * puff;
+                const FloatPoint at = brim + offset;
                 fillDisc(frame, at, (9.0f + 8.0f * puff) * unit,
                     SolidColor{ TopHatActColors::Puff.withOpacity(0.55f * (1.0f - puff)) });
             }

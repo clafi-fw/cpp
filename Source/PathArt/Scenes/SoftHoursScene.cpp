@@ -56,10 +56,7 @@ namespace ClaFi::PathArt
         {
             PixelPath path;
             path.moveTo(start);
-            for (const CubicSegment& segment : segments)
-            {
-                path.cubicTo(segment.control1, segment.control2, segment.end);
-            }
+            path.appendCubics(segments);
             return path;
         }
 

@@ -543,6 +543,10 @@ accept opacity as their fourth argument and default it to 1. Mixing two <code>Hs
 interpolates their opacity. Converting a <code>Color</code> to <code>Hsl</code> and back preserves
 its alpha byte.</p>
 
+<p>Use <code>roundedHueDegreeOf(hue)</code> for the nearest whole degree and
+<code>hueDegreeOf(hue)</code> to truncate toward zero. Both accept a fraction of a turn
+and preserve signed changes without wrapping them.</p>
+
 <div class="warning">
 <strong>Conversion to RGB rounds the color channels.</strong> Keep the original <code>Hsl</code>
 when applying further color rules. Call <code>toColor()</code> when a canvas method needs a

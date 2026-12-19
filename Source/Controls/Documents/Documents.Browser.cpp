@@ -324,10 +324,9 @@ namespace ClaFi::Documents
             const DocumentPropertiesTarget& target)
         {
             m_filePanel = &panel;
-            acceptButton().onGetState([&panel](GetStateEvent& event) {
-                event.state.enabled = panel.hasUnsavedEdits();
-                event.stopPropagation();
-            });
+            acceptButton().bindEnabled([&panel]() {
+                return panel.hasUnsavedEdits();
+            }, ChoiceState::Stop);
             panel.connectEvent([this](PropertiesChangedEvent&) {
                 acceptButton().invalidateState();
             });
@@ -381,10 +380,9 @@ namespace ClaFi::Documents
                 } }
             );
 
-            acceptButton().onGetState([this](GetStateEvent& event) {
-                event.state.enabled = hasLocation();
-                event.stopPropagation();
-            });
+            acceptButton().bindEnabled([this]() {
+                return hasLocation();
+            }, ChoiceState::Stop);
             acceptButton().onClick([this](ClickEvent&) {
                 accept();
             });
@@ -394,12 +392,16 @@ namespace ClaFi::Documents
             m_location.onTextEdit([this](TextEditEvent&) {
                 locationChanged();
             });
-            m_readOnly.bindChoiceState([this]() {
+            m_readOnly.bindChoice([this]() {
                 return m_userReadOnly || m_requiresReadOnly;
-            }, [this]() { return !m_requiresReadOnly; }, ChoiceState::Stop);
-            m_readOnly.onClick([this](ClickEvent&) {
+            }, [this]() {
                 m_userReadOnly = !m_userReadOnly;
-                m_readOnly.invalidateState();
+            }, {
+                .refresh = ChoiceRefresh::Self,
+                .propagation = ChoiceState::Stop,
+                .enabled = [this]() {
+                    return !m_requiresReadOnly;
+                }
             });
             PromptBox& first = location.empty() ? m_location : m_name;
             first.makeCurrentItem();
@@ -587,11 +589,11 @@ namespace ClaFi::Documents
             dialog.fields().createBody<LabelWithTextLayout>(std::move(message),
                 MaxSize{ 420.0f, k_maxFloat }, WordWrap::Yes);
             CheckBox& apply = dialog.fields().createBottomBar<CheckBox>(L"Apply to all similar conflicts");
-            apply.bindChoiceState([&applyToAll]() { return applyToAll; }, {}, ChoiceState::Stop);
-            apply.onClick([&apply, &applyToAll](ClickEvent&) {
+            apply.bindChoice([&applyToAll]() {
+                return applyToAll;
+            }, [&applyToAll]() {
                 applyToAll = !applyToAll;
-                apply.invalidateState();
-            });
+            }, { .refresh = ChoiceRefresh::Self, .propagation = ChoiceState::Stop });
             Conflict answer = Conflict::Cancel;
             const auto connect = [&answer](Button& button, const Conflict choice) {
                 button.onClick([&answer, choice](ClickEvent& event) {
@@ -1050,14 +1052,8 @@ namespace ClaFi::Documents
                 m_pick(path);
                 return;
             }
-            if (event.modifiers.ctrl || event.modifiers.alt)
-            {
-                m_browser.addTab(Url{ path }, SelectTab::No);
-            }
-            else
-            {
-                m_browser.goToLater(Url{ path });
-            }
+            m_browser.openUrl(Url{ path }, event.modifiers.ctrl || event.modifiers.alt
+                ? OpenTarget::Background : OpenTarget::CurrentLater);
         });
         row.onNestedMiddleClick([this, path](NestedMiddleClickEvent& event) {
             if (m_pick)
@@ -1065,7 +1061,7 @@ namespace ClaFi::Documents
                 return;
             }
             event.stopPropagation();
-            m_browser.addTab(Url{ path }, SelectTab::No);
+            m_browser.openUrl(Url{ path }, OpenTarget::Background);
         });
         if (m_target == path)
             setCurrentItem(row);
@@ -1530,16 +1526,15 @@ namespace ClaFi::Documents
             const std::filesystem::path path = storageToDelete(storage, error);
             if (path.empty())
             {
-                const Text target{ owner.appContext().fileLink(storage.directory()), L" ", k_trashDestination };
-                ContextMessage::show(owner, Icons::fileErrorText(L"Cannot move ", target, error));
+                ContextMessage::show(owner, trashErrorText(L"Cannot move ",
+                    owner.appContext().fileLink(storage.directory()), error));
                 return;
             }
             std::wstring nativeMessage;
             if (!FileOperations::moveToTrash(path, error, &nativeMessage))
             {
-                const Text target{ owner.appContext().fileLink(path), L" ", k_trashDestination };
-                ContextMessage::show(owner, Icons::fileErrorText(L"Could not move ", target, {},
-                    MessageIcon::Error, nativeMessage.empty() ? errorDescription(error) : nativeMessage));
+                ContextMessage::show(owner, trashErrorText(L"Could not move ",
+                    owner.appContext().fileLink(path), error, nativeMessage));
                 return;
             }
         }
@@ -2440,12 +2435,11 @@ namespace ClaFi::Documents
             selected = page ? &storageFolder(*page) : nullptr;
             Control::invalidateStates({ &create, &dialog.acceptButton() });
         });
-        const auto enabled = [&selected](GetStateEvent& event) {
-            event.state.enabled = selected && selected->canWrite();
-            event.stopPropagation();
+        const auto enabled = [&selected]() {
+            return selected && selected->canWrite();
         };
-        create.onGetState(enabled);
-        dialog.acceptButton().onGetState(enabled);
+        create.bindEnabled(enabled, ChoiceState::Stop);
+        dialog.acceptButton().bindEnabled(enabled, ChoiceState::Stop);
         dialog.acceptButton().onClick([&](ClickEvent& event) {
             if (selected && selected->canWrite())
             {
@@ -2845,8 +2839,9 @@ namespace ClaFi::Documents
             L"Folders", TooltipText{ L"Show or hide the folder tree" }
         );
         m_foldersButton = &folders;
-        folders.bindChoiceState([this]() { return m_showFolderTree; }, {}, ChoiceState::Stop);
-        folders.onClick([this, &config, &sidebar, &folders](ClickEvent&) {
+        folders.bindChoice([this]() {
+            return m_showFolderTree;
+        }, [this, &config, &sidebar, &folders]() {
             m_showFolderTree = !m_showFolderTree;
             sidebar.setVisible(m_showFolderTree);
             if (config.child(k_sidebarVisible))
@@ -2855,7 +2850,7 @@ namespace ClaFi::Documents
             }
             folders.invalidateState();
             m_tree->rebuild();
-        });
+        }, { .propagation = ChoiceState::Stop });
         ToolButton& refresh = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
             L"Refresh", TooltipText{ L"Refresh the folders and file list" }

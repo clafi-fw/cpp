@@ -368,14 +368,8 @@ namespace PascalScripts_App
         {
             return;
         }
-        if (modifiers.alt)
-        {
-            addTab(m_choices[line], Browser::SelectTab::No);
-        }
-        else
-        {
-            goToLater(m_choices[line]);
-        }
+        openUrl(m_choices[line], modifiers.alt
+            ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentLater);
     }
 
     void ScriptsBrowser::selectAnchor(ScriptPage& page, const Url& url)

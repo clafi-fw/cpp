@@ -232,8 +232,8 @@ namespace ClaFi::Tools::WhatsClip
         edit.setEndIcon(EndIcon::OpensWindow);
         if (!body().selectedColor())
         {
-            edit.onGetState([](GetStateEvent& stateEvent) {
-                stateEvent.state.enabled = false;
+            edit.bindEnabled([]() {
+                return false;
             });
         }
 

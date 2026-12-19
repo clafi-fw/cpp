@@ -73,6 +73,10 @@ namespace ClaFi
             //
             return { static_cast<int>(x), static_cast<int>(y) };
         }
+        [[nodiscard]] Point<int> rounded() const requires std::floating_point<T>
+        {
+            return { static_cast<int>(std::round(x)), static_cast<int>(std::round(y)) };
+        }
         const Point<int> roundOut() const
         {
             return {

@@ -980,20 +980,19 @@ namespace SeeDocs_App::Ui
         if (!shown)
             return;
         const SourceFile& file = shown->open.surface.files()[source.place.file];
-        const SourceRoots roots = shown->open.project.sourceRoots();
-        if (file.root >= roots.size())
+        const std::optional<std::filesystem::path> path = sourcePath(shown->open.project.sourceRoots(), file);
+        if (!path)
         {
             shown->noteGone({}, {});
             return;
         }
-        const std::filesystem::path path = (roots[file.root] / file.path).lexically_normal();
         std::error_code error{};
-        if (!std::filesystem::is_regular_file(path, error))
+        if (!std::filesystem::is_regular_file(*path, error))
         {
-            shown->noteGone(path, error);
+            shown->noteGone(*path, error);
             return;
         }
-        m_editors.open(source.language, path, source.place.line);
+        m_editors.open(source.language, *path, source.place.line);
     }
 
     // Said for every page as it is built, which is before anything asks for its list: a page
@@ -1400,10 +1399,7 @@ namespace SeeDocs_App::Ui
                 path = pathUnder(*project, event.item, event.folder, event.module, event.type);
                 break;
         }
-        if (event.tab == PickTab::New)
-            addTab(Url{ path }, SelectTab::No);
-        else
-            goTo(Url{ path });
+        openUrl(Url{ path }, event.tab == PickTab::New ? OpenTarget::Background : OpenTarget::Current);
     }
 
     // The move is done once goTo returns, unless the page shown refused to be left.
@@ -2351,7 +2347,7 @@ namespace SeeDocs_App::Ui
                 } },
                 MenuItem::OnClick{ [this, &from, url = place.url, select](ClickEvent&) {
                     if (select == SelectTab::No)
-                        addTab(url, SelectTab::No);
+                        openUrl(url, OpenTarget::Background);
                     else
                         openLinked(from, url);
                 } }
@@ -2794,21 +2790,14 @@ namespace SeeDocs_App::Ui
         const std::optional<Url> url = urlIn(*listed.project, listed.entry->link);
         if (!url.has_value())
             return;
-        if (modifiers.alt)
-        {
-            addTab(*url, SelectTab::No);
-            return;
-        }
-        m_searchOpens = *url;
-        goTo(*url);
+        if (!modifiers.alt)
+            m_searchOpens = *url;
+        openSearch(*url, modifiers);
     }
 
     void SurfaceBrowser::openSearch(const Url& url, const KeyModifiers modifiers)
     {
-        if (modifiers.alt)
-            addTab(url, SelectTab::No);
-        else
-            goTo(url);
+        openUrl(url, modifiers.alt ? OpenTarget::Background : OpenTarget::Current);
     }
 
     void SurfaceBrowser::dropListed()

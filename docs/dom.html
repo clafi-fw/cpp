@@ -1103,6 +1103,10 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
             and uses the current C locale for floating-point values. Check the field's range
             and any requirement for a finite value separately.</p>
 
+            <p><code>skipWhitespace(view)</code> advances a wide string view past leading
+            characters accepted by <code>std::iswspace</code>. Use <code>trimLeft</code>
+            for horizontal blanks only.</p>
+
             <p>For syntax defined in ASCII, use <code>asciiLetter</code>, <code>asciiDigit</code>,
             <code>lowerAscii</code> and <code>equalAsciiFolded</code> on byte or wide text.
             <code>hexDigit</code> gives a digit's value or -1. For a wide string that follows

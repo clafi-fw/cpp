@@ -224,6 +224,7 @@ namespace ClaFi
         static  Rect<T> intersection(Rect, const Rect&);
         bool intersects(const Rect&) const;
         [[nodiscard]] bool overlapsArea(const Rect&) const;
+        [[nodiscard]] bool containsRect(const Rect& other) const;
         bool contains(T x, T y) const;
         bool contains(const Point<T> pt) const { return contains(pt.x, pt.y); }
         void clampTo(Rect<T> boundary);
@@ -256,6 +257,19 @@ namespace ClaFi
     export using FloatRect  = Rect<float>;
     export using IntRect    = Rect<std::int32_t>; // WinApi compatible
 
+    export class PointBounds
+    {
+    public:
+        PointBounds() = default;
+        explicit PointBounds(FloatPoint point) { include(point); }
+        explicit PointBounds(const FloatRect& seed) : m_rect{ seed } {}
+
+        void include(FloatPoint point);
+        [[nodiscard]] const std::optional<FloatRect>& bounds() const { return m_rect; }
+    private:
+        std::optional<FloatRect> m_rect{};
+    };
+
     export struct CornerNook
     {
         Corner corner;
@@ -283,6 +297,19 @@ namespace ClaFi
 
     //----------------------------------------------------------------------------
 
+
+    void PointBounds::include(const FloatPoint point)
+    {
+        if (!m_rect)
+        {
+            m_rect.emplace(point.x, point.y, point.x, point.y);
+            return;
+        }
+        m_rect->left = std::min(m_rect->left, point.x);
+        m_rect->top = std::min(m_rect->top, point.y);
+        m_rect->right = std::max(m_rect->right, point.x);
+        m_rect->bottom = std::max(m_rect->bottom, point.y);
+    }
 
     template<IsArithmeticType T>
     Rect<T>::Rect() :
@@ -386,12 +413,16 @@ namespace ClaFi
     template<IsArithmeticType T>
     Rect<int> Rect<T>::rounded() const
     {
-        return {
-            static_cast<int>(std::round(left)),
-            static_cast<int>(std::round(top)),
-            static_cast<int>(std::round(right)),
-            static_cast<int>(std::round(bottom))
-        };
+        if constexpr (std::floating_point<T>)
+        {
+            const IntPoint first = topLeft().rounded();
+            const IntPoint last = bottomRight().rounded();
+            return { first.x, first.y, last.x, last.y };
+        }
+        else
+        {
+            return { static_cast<int>(left), static_cast<int>(top), static_cast<int>(right), static_cast<int>(bottom) };
+        }
     }
 
     template<IsArithmeticType T>
@@ -627,6 +658,12 @@ namespace ClaFi
             || red.top > bottom
             || red.bottom < top
             );
+    }
+
+    template<IsArithmeticType T>
+    bool Rect<T>::containsRect(const Rect& other) const
+    {
+        return left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom;
     }
 
     template<IsArithmeticType T>

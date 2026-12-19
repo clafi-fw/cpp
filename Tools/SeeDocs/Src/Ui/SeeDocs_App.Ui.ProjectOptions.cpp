@@ -309,17 +309,15 @@ namespace SeeDocs_App::Ui
             L"Use SeeLinks syntax",
             seeLinksTooltip(),
             Padding{ 0.0f, hints.styleMetrics(hints.indices().listItem).padding.y },
-            HorizontalAlign::Left,
-            CheckBox::OnClick{ [&workspace, &project, rescanned](ClickEvent& event) {
-                HintRules rules = project.project.hints;
-                rules.seeLinks = !rules.seeLinks;
-                workspace.setHints(project, rules);
-                rescanned();
-                event.control->invalidateState();
-            } }
-        ).bindChoiceState([&project]() {
+            HorizontalAlign::Left
+        ).bindChoice([&project]() {
             return project.project.hints.seeLinks;
-        });
+        }, [&workspace, &project, rescanned]() {
+            HintRules rules = project.project.hints;
+            rules.seeLinks = !rules.seeLinks;
+            workspace.setHints(project, rules);
+            rescanned();
+        }, { .refresh = ChoiceRefresh::Self });
 
         StackPanel& edits = page.addGroup(L"Edit hints");
         StackPanel& editChoices = addChoiceSet(edits);
@@ -481,15 +479,13 @@ namespace SeeDocs_App::Ui
                 L"Include subfolders",
                 VerticalAlign::Center,
                 TooltipText{ L"Scan this folder recursively" },
-                styleMetrics(indices().listItem).padding,
-                CheckBox::OnClick{ [this](ClickEvent& event) {
-                    m_list.workspace().setSubfolders(m_list.project(), m_source,
-                        !m_list.readsSubfolders(m_source));
-                    event.control->invalidateState();
-                    m_list.changed();
-                } }
-            ).bindChoiceState([this]() {
+                styleMetrics(indices().listItem).padding
+            ).bindChoice([this]() {
                 return m_list.readsSubfolders(m_source);
+            }, [this](ClickEventBase& event) {
+                m_list.workspace().setSubfolders(m_list.project(), m_source, !m_list.readsSubfolders(m_source));
+                event.control->invalidateState();
+                m_list.changed();
             });
             addControl<ToolButton>(
                 m_list.column(SourceList::SourceColumn::Remove),

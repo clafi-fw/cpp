@@ -560,7 +560,7 @@ namespace ClaFi::Diagnostic
         if (m_benchmark.frameInterval().timesNum() == 0)
             return std::nullopt;
         const FpsBenchmark::Recent recent = m_benchmark.recent(FpsBenchmark::k_historySpan, Clock::now());
-        return recent.frames * 1000.0 / static_cast<double>(FpsBenchmark::k_historySpan.count());
+        return recent.fps;
     }
 
     // The share is sampled once a second, so its window is its last ten samples - see

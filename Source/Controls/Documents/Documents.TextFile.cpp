@@ -39,20 +39,6 @@ namespace ClaFi::Documents
             }
             return text;
         }
-
-        [[nodiscard]] std::wstring withCarriageReturns(const std::wstring_view text)
-        {
-            std::wstring result{};
-            const std::size_t lineEnds = static_cast<std::size_t>(std::ranges::count(text, L'\n'));
-            result.reserve(text.size() + lineEnds);
-            for (const wchar_t unit : text)
-            {
-                if (unit == L'\n')
-                    result.push_back(L'\r');
-                result.push_back(unit);
-            }
-            return result;
-        }
     }
 
     std::optional<std::wstring> readTextFile(const std::filesystem::path& path,
@@ -101,7 +87,7 @@ namespace ClaFi::Documents
     bool writeTextFile(const std::filesystem::path& path, const std::wstring_view text,
         const Utf8Bom bom, std::error_code& error)
     {
-        std::string bytes = toUtf8(withCarriageReturns(text));
+        std::string bytes = toUtf8(withCrLf(text, LineBreaks::LfOnly));
         if (bom == Utf8Bom::Write)
             bytes.insert(0, k_utf8Bom);
         error = writeFileBytes(path, bytes);

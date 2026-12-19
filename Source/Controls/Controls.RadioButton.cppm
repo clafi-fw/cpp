@@ -8,9 +8,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // Whether choosing the selected button runs the pick callback again.
-    export enum class RepeatChoice { Skip, Pick };
-
     // A button drawn with a radio mark, one of a set.
     export class RadioButton : public ButtonBase
     {
@@ -47,11 +44,11 @@ namespace ClaFi::Controls
     void RadioButton::bindChoice(Selected selected, Pick pick, const RepeatChoice repeat,
         std::function<bool()> enabled, const ChoiceState propagation)
     {
-        bindChoiceState(selected, enabled, propagation);
-        onClick([this, selected, pick, repeat, enabled](ClickEvent&) {
-            if ((!enabled || enabled()) && (repeat == RepeatChoice::Pick || !selected()))
-                pick();
-            invalidateSiblingStates();
+        ButtonBase::bindChoice(std::move(selected), std::move(pick), {
+            .repeat = repeat,
+            .refresh = ChoiceRefresh::Siblings,
+            .propagation = propagation,
+            .enabled = std::move(enabled)
         });
     }
 }

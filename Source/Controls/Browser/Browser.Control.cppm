@@ -63,6 +63,14 @@ namespace ClaFi::Browser
         Yes
     };
 
+    // CurrentLater posts navigation so the current input handler can finish first.
+    export enum class OpenTarget
+    {
+        Current,
+        CurrentLater,
+        Background
+    };
+
     export struct ViewportPosition
     {
         std::wstring control;
@@ -279,6 +287,7 @@ namespace ClaFi::Browser
         // the page, because a page holding it would be destroying the very dispatcher delivering
         // the tick.
         void goToLater(const Url&);
+        void openUrl(const Url&, OpenTarget);
         PageData& homePageData() { return m_homePageData; }
         const PageData& homePageData() const { return m_homePageData; }
         PageData* findPageData(std::wstring_view);

@@ -816,20 +816,12 @@ namespace SeeDocs_App
             page.facts.push_back({ .label = std::move(label), .value = std::move(value) });
         }
 
-        // Empty where the project no longer reads the file's source.
-        [[nodiscard]] std::wstring fullPathOf(const SourceRoots& roots, const SourceFile& file)
-        {
-            if (file.root >= roots.size())
-                return {};
-            return (roots[file.root] / file.path).lexically_normal().wstring();
-        }
-
         // A file by its path in the project's tree, atLine after it as `:42` or empty.
         void addSourceFact(Page& page, const PathRoots& roots, const SourceFile& file,
             const std::wstring_view atLine, const SourcePlace& source)
         {
-            std::wstring fullValue = fullPathOf(roots.folders, file);
-            const std::filesystem::path path{ fullValue };
+            const std::filesystem::path path = sourcePath(roots.folders, file).value_or(std::filesystem::path{});
+            std::wstring fullValue = path.wstring();
             if (!fullValue.empty())
                 fullValue += atLine;
             std::wstring value = treePath(roots.project, file.relative);

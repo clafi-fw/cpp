@@ -567,6 +567,11 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             to <code>step</code>. Each call to <code>setResult</code> refreshes both step actions,
             even when the new page has the same number of matches.</p>
 
+            <p>Call <code>control.bindEnabled(predicate)</code> to supply just the enabled state.
+            During construction, pass <code>Control::enabledWhen(predicate)</code>. Both take
+            <code>ChoiceState::Stop</code> as an optional second argument to skip later listeners
+            on that control. Neither changes the selection.</p>
+
             <p><strong>Radio buttons.</strong> Call <code>button.bindChoice(selected, pick)</code> once.
             The first callback reads whether the choice is selected. The second applies it. Both take
             no arguments. A click refreshes the state of the buttons in the same container.
@@ -574,6 +579,17 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             Pass <code>RepeatChoice::Pick</code> to apply it again.</p>
             <p>The fourth argument is an optional availability test. It runs when the button reads its
             state and again on activation. The fifth argument controls propagation.</p>
+
+            <p>On <code>ButtonBase</code>, <code>bindChoice(selected, pick, options)</code>
+            calls <code>pick</code> on each activation. It can take a <code>ClickEventBase&amp;</code>.
+            Set <code>ChoiceOptions::repeat</code> to <code>RepeatChoice::Skip</code> to skip
+            a selected choice. Set <code>refresh</code> to <code>ChoiceRefresh::Self</code> or
+            <code>ChoiceRefresh::Siblings</code> for automatic state updates. The default,
+            <code>ChoiceRefresh::Caller</code>, leaves refresh to the caller.</p>
+
+            <p>Set <code>enabled</code> to a predicate to check availability on state queries
+            and activation. Set <code>pickOnMouseContext</code> to accept a mouse context click
+            as well. A keyboard context request leaves the choice alone.</p>
 
             <p><strong>Button state.</strong> Any <code>ButtonBase</code> can use
             <code>bindChoiceState(selected, enabled, propagation)</code> and handle activation
@@ -721,7 +737,9 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             The control that claims the command supplies its <code>IEditHistory</code> through
             <code>GetEditHistoryEvent</code>. The step matches the first item in the
             <code>HistoryButton</code> list. A control without a history leaves both commands for
-            another control to claim.</div>
+            another control to claim. Use <code>canUndo()</code> and <code>canRedo()</code>
+            to check availability. Use <code>undoDepth()</code> and <code>redoDepth()</code>
+            to count steps.</div>
             <p><code>StdActions::historyTarget(action, form, presenter)</code> resolves the subject and
             asks it for its history once. The result borrows both pointers. Check <code>history</code>
             before reading the steps. A subject may have no history.</p>

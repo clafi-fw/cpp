@@ -213,14 +213,9 @@ namespace ClaFi::Controls
             option.text() = item.text().empty() ? static_cast<const Text&>(item.placeHolderText()) : item.text();
             option.tooltipText() = item.tooltipText();
             const std::wstring name = typedForm(item.text());
-            option.bindChoiceState([&menu, &contains, name]() { return menu.popupTarget() && contains(name); },
-                [this, &menu]() { return menu.popupTarget() && m_box.readOnly() == ReadOnly::No; },
-                ChoiceState::Stop);
-            option.onClick([this, &menu, &option, &values, &contains, multiple, name](ClickEvent& event) {
-                if (!menu.popupTarget() || m_box.readOnly() == ReadOnly::Yes)
-                {
-                    return;
-                }
+            option.bindChoice([&menu, &contains, name]() {
+                return menu.popupTarget() && contains(name);
+            }, [this, &option, &values, &contains, multiple, name](ClickEventBase& event) {
                 if (!multiple)
                 {
                     if (!contains(name))
@@ -238,6 +233,11 @@ namespace ClaFi::Controls
                 }
                 option.invalidateState();
                 replaceValue(m_options.list->format(values));
+            }, {
+                .propagation = ChoiceState::Stop,
+                .enabled = [this, &menu]() {
+                    return menu.popupTarget() && m_box.readOnly() == ReadOnly::No;
+                }
             });
             if (!multiple && contains(name))
                 menu.openOn(option);

@@ -132,8 +132,6 @@ namespace ClaFi::Controls
         // Each walk leaves the caret where the last step it crossed left it, on what changed.
         void undo(std::size_t steps) override;
         void redo(std::size_t steps) override;
-        [[nodiscard]] bool canUndo() const { return undoDepth() != 0; }
-        [[nodiscard]] bool canRedo() const { return redoDepth() != 0; }
 
         // Selects the text of the anchor of that name and brings its line to the top of the view.
         bool goToAnchor(std::wstring_view name);
@@ -536,8 +534,7 @@ namespace ClaFi::Controls
         if (m_pendingEdit.has_value())
         {
             const std::ptrdiff_t expected = static_cast<std::ptrdiff_t>(m_layoutTextLength)
-                + static_cast<std::ptrdiff_t>(m_pendingEdit.value().insertedLength)
-                - static_cast<std::ptrdiff_t>(m_pendingEdit.value().replacedRange.length);
+                + m_pendingEdit.value().delta();
             incremental = expected == static_cast<std::ptrdiff_t>(text.plainText().size());
         }
 

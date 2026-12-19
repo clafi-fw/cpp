@@ -2,6 +2,7 @@ export module SeeDocs_App.Reading;
 
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -12,10 +13,20 @@ namespace SeeDocs_App
 {
     export enum class LineKind { Blank, CommentOnly, Code };
 
-    export template<typename Kind>
-    struct SourceToken
+    export enum class SourceTokenKind
     {
-        Kind type{ Kind::Name };
+        Name,
+        Number,
+        Literal,
+        Punctuator,
+        Comment,
+        Directive,
+        Attribute
+    };
+
+    export struct SourceToken
+    {
+        SourceTokenKind type{ SourceTokenKind::Name };
         std::size_t line{ 0 };
         std::size_t start{ 0 };
         std::size_t length{ 0 };
@@ -26,6 +37,43 @@ namespace SeeDocs_App
             return ClaFi::TextRange{ start, length }.viewOf(lines[line]);
         }
     };
+
+    export void addSourceToken(std::vector<SourceToken>&, SourceTokenKind, std::size_t line,
+        std::size_t start, std::size_t end);
+
+    export bool readSourceTokens(std::vector<SourceToken>&, std::size_t index, std::wstring_view line,
+        const ClaFi::Syntax::Tokens&, SourceLanguage, bool reading = true,
+        const std::function<bool(const SourceToken&)>& readDirective = {});
+
+    export template<typename Source, typename Peek>
+    [[nodiscard]] std::wstring enumInitializer(const Source& source, std::size_t& at, SourceLanguage language, Peek peek)
+    {
+        const auto mark = [&](const SourceToken* token) -> std::wstring_view {
+            if (token && token->type == SourceTokenKind::Punctuator)
+                return source.text(*token);
+            return {};
+        };
+        if (mark(peek()) != L"=")
+            return {};
+        ++at;
+        const SourceToken* first = peek();
+        const SourceToken* last = nullptr;
+        const bool braces = language == SourceLanguage::Cpp;
+        int depth = 0;
+        while (const SourceToken* token = peek())
+        {
+            const std::wstring_view value = mark(token);
+            if (value == L"(" || (braces && value == L"{"))
+                ++depth;
+            if (value == L")" || (braces && value == L"}"))
+                --depth;
+            if (depth < 0 || (depth == 0 && value == L","))
+                break;
+            last = token;
+            ++at;
+        }
+        return last ? source.slice(*first, *last) : std::wstring{};
+    }
 
     export [[nodiscard]] std::size_t continuationCount(std::span<const std::wstring> lines,
         std::span<const LineKind> kinds, std::size_t line, std::size_t start);

@@ -669,6 +669,13 @@ namespace ClaFi
         return std::nullopt;
     }
 
+    std::optional<TextLink> Text::firstOwnedLink() const
+    {
+        if (const std::optional<LinkSpan> link = firstLinkSpan())
+            return TextLink::FromSpan(*link);
+        return std::nullopt;
+    }
+
     void Text::replaceText(const TextRange& range, const std::wstring_view words)
     {
         edit(range, Text{ words }, Insertion::Nested);
@@ -809,6 +816,15 @@ namespace ClaFi
         const std::size_t newline = m_plainText.find(k_endLine, pos);
         const std::size_t end = newline == std::wstring::npos ? m_plainText.size() : newline + 1;
         return { start, end - start };
+    }
+
+    TextRange Text::formattingRangeAt(std::size_t caret) const
+    {
+        if (m_plainText.empty())
+            return {};
+        caret = std::min(caret, m_plainText.size());
+        const bool following = caret != m_plainText.size() && startsParagraph(caret);
+        return { following ? caret : caret - 1, 1 };
     }
 
     std::size_t Text::paragraphStartOf(std::size_t pos) const
@@ -1017,8 +1033,7 @@ namespace ClaFi
             };
         }
 
-        const bool takesAfter = start != size && startsParagraph(start);
-        const Run& sourceRun = m_runs[placeOf(takesAfter ? start : start - 1).index];
+        const Run& sourceRun = m_runs[placeOf(formattingRangeAt(start).start).index];
         std::uint32_t link = 0;
         if (start != 0 && start != size)
         {

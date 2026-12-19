@@ -129,10 +129,9 @@ namespace ClaFi::Documents
             m_destination.onDrawItemIcon([](DrawItemIconEvent& event) {
                 drawStorageIcon(event);
             });
-            acceptButton().onGetState([this](GetStateEvent& event) {
-                event.state.enabled = destination().has_value();
-                event.stopPropagation();
-            });
+            acceptButton().bindEnabled([this]() {
+                return destination().has_value();
+            }, ChoiceState::Stop);
             m_destination.onChange([this](ComboBoxChangeEvent&) {
                 acceptButton().invalidateState();
             });
