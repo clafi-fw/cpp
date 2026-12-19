@@ -148,12 +148,6 @@ namespace SeeDocs_App
             return scope.substr(0, scope.size() - bare.size() - k_scope.size());
         }
 
-        // Whether a type is declared inside another rather than at a namespace's scope.
-        [[nodiscard]] bool isNested(const Type& type)
-        {
-            return bareName(type.name).size() != type.name.size();
-        }
-
         // Whether a namespace is that one or stands inside it.
         [[nodiscard]] bool isWithin(const std::wstring_view nameSpace,
             const std::wstring_view outer)
@@ -192,7 +186,7 @@ namespace SeeDocs_App
             {
                 if (!result.empty())
                     result += L", ";
-                result += trimmed(std::wstring_view{ parameter }.substr(0, defaultOf(parameter)));
+                result += withoutDefault(parameter);
             }
             return result;
         }
@@ -1247,6 +1241,11 @@ namespace SeeDocs_App
         return declaration.name == bareName(withoutArguments(declaration.base));
     }
 
+    bool isNested(const Type& type)
+    {
+        return bareName(type.name).size() != type.name.size();
+    }
+
     std::wstring_view bareName(const std::wstring_view qualified)
     {
         int depth = 0;
@@ -1324,6 +1323,11 @@ namespace SeeDocs_App
         if (!last.empty())
             parts.emplace_back(last);
         return parts;
+    }
+
+    std::wstring_view withoutDefault(const std::wstring_view parameter)
+    {
+        return trimmed(parameter.substr(0, defaultOf(parameter)));
     }
 
     std::wstring_view trimmed(std::wstring_view text)
@@ -1406,8 +1410,7 @@ namespace SeeDocs_App
         Names names;
         for (const std::wstring& parameter : splitArguments(parameters))
         {
-            std::wstring_view declared = parameter;
-            declared = trimmed(declared.substr(0, declared.find(L'=')));
+            const std::wstring_view declared = withoutDefault(parameter);
             std::size_t end = declared.size();
             while (end != 0 && !Syntax::isNameChar(declared[end - 1], Syntax::Languages::Text))
                 --end;

@@ -206,12 +206,6 @@ namespace SeeDocs_App
             return ClaFi::lessFolded(left.name, right.name);
         }
 
-        // Whether a type stands inside another - a part of it rather than a type of its own.
-        [[nodiscard]] bool isNested(const Type& type)
-        {
-            return type.name.find(k_scope) != std::wstring::npos;
-        }
-
         [[nodiscard]] std::wstring countOf(const std::size_t value, const std::wstring_view noun)
         {
             return std::to_wstring(value) + L" " + std::wstring{ noun } + (value == 1 ? L"" : L"s");

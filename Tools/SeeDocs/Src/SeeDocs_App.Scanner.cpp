@@ -736,11 +736,7 @@ namespace SeeDocs_App
             Names names;
             for (const std::wstring& parameter : splitArguments(parameters))
             {
-                std::wstring_view spelled = parameter;
-                const std::size_t equals = spelled.find(L'=');
-                if (equals != std::wstring_view::npos)
-                    spelled = spelled.substr(0, equals);
-                spelled = trimmed(spelled);
+                const std::wstring_view spelled = withoutDefault(parameter);
                 const std::size_t nameStart = Syntax::startOfName(spelled, spelled.size(), Cpp);
                 if (nameStart < spelled.size())
                     names.emplace_back(spelled.substr(nameStart));

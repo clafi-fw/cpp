@@ -1723,13 +1723,14 @@ namespace SeeDocs_App
                 return std::nullopt;
             }
             const SourceFile& source = surface.files()[site.place.file];
-            if (source.root >= roots.size())
+            std::optional<std::filesystem::path> path = sourcePath(roots, source);
+            if (!path)
             {
                 refusal = L"The project no longer reads this source folder.";
                 return std::nullopt;
             }
             SiteInFile read;
-            read.path = roots[source.root] / source.path;
+            read.path = std::move(*path);
             std::error_code error;
             std::optional<FileLines> file = readLines(read.path, error);
             if (!file)

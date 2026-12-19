@@ -68,8 +68,7 @@ namespace SeeDocs_App
             std::size_t count = 0;
             for (const Type& type : surface.types())
             {
-                const bool nested = type.name.find(L"::") != std::wstring::npos;
-                if (type.isPublic() && type.kind == TypeKind::Class && !nested)
+                if (type.isPublic() && type.kind == TypeKind::Class && !isNested(type))
                     ++count;
             }
             return count;
@@ -236,7 +235,7 @@ namespace SeeDocs_App
 
         const std::filesystem::path folder = words.size() == 2 ? words[1] : L".";
         std::error_code error;
-        const std::filesystem::path project = std::filesystem::absolute(folder, error).lexically_normal();
+        const std::filesystem::path project = normalizedFolder(folder, error);
         if (error || !std::filesystem::is_directory(project, error))
         {
             writeErrorToConsole(L"No such folder: " + folder.wstring() + L"\n");

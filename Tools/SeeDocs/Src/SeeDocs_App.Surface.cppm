@@ -551,6 +551,7 @@ namespace SeeDocs_App
 
     // Whether a using-declaration names the base's constructors - using Base::Base.
     export [[nodiscard]] bool inheritsConstructors(const Using&);
+    export [[nodiscard]] bool isNested(const Type&);
     // The last component of a qualified name.
     export [[nodiscard]] std::wstring_view bareName(std::wstring_view qualified);
     // A spelled type with every argument list taken off - Outer::Inner of Outer<int>::Inner.
@@ -577,6 +578,7 @@ namespace SeeDocs_App
     export [[nodiscard]] bool isTemplateParameter(const Type&, std::wstring_view spelled);
     // The text cut at its top-level commas, each piece trimmed - a macro's or template's arguments.
     export [[nodiscard]] Names splitArguments(std::wstring_view text);
+    export [[nodiscard]] std::wstring_view withoutDefault(std::wstring_view parameter);
     // The text with its blanks trimmed off both ends.
     export [[nodiscard]] std::wstring_view trimmed(std::wstring_view text);
     export [[nodiscard]] bool isBlank(std::wstring_view line);
