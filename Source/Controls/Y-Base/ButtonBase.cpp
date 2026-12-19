@@ -75,6 +75,13 @@ namespace ClaFi::Controls
         invalidateFormAlign();
     }
 
+    void ButtonSurface::applyOptionalIconLayout(const ButtonViewMode mode, const IconSize size)
+    {
+        const bool hasIcon = size.x > 0.0f && size.y > 0.0f;
+        applyButtonLayout(hasIcon ? mode : ButtonViewMode::TextLabel,
+            hasIcon ? size : iconSize(), indicatorPlacement());
+    }
+
     void ButtonBase::setViewMode(const ButtonViewMode mode)
     {
         applyButtonLayout(mode, iconSize(), indicatorPlacement());

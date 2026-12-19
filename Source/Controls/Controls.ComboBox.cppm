@@ -413,7 +413,7 @@ namespace ClaFi::Controls
         for (std::size_t i = 0; i != comboBox.items().size(); ++i)
         {
             Control& newItem = add<ComboBoxItemControl>(comboBox, i);
-            if (comboBox.itemIndex().has_value() && comboBox.itemIndex().value() == i)
+            if (comboBox.itemIndex() == i)
             {
                 setCurrentItem(newItem);
                 // The combo box is already wearing this item, so reaching it asks for nothing.
@@ -480,11 +480,12 @@ namespace ClaFi::Controls
             BodyProps{ *this }
         );
 
-        // Restore preview after execute.
-        // That needs when popup is canceled with keyboard
-        if (itemIndex().has_value() && m_previewedItemIndex.has_value())
-          if (itemIndex().value() != m_previewedItemIndex.value())
-              previewItem(itemIndex().value());
+        // Restore the selection after a keyboard cancellation.
+        const ItemIndexValue selected = itemIndex();
+        if (selected && m_previewedItemIndex && selected != m_previewedItemIndex)
+        {
+            previewItem(*selected);
+        }
     }
 
     void ComboBox::itemIndexChanged()

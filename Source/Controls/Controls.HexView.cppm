@@ -129,10 +129,6 @@ namespace ClaFi::Controls
         // Connected from the constructor, the way TextBox connects the edit actions.
         void connectEditActions();
         void announceSelectionMove();
-        // The digits of a value, written into a text most significant first. This is the paint
-        // path's - it is called for every line of every frame and allocates nothing, which is
-        // what separates it from offsetText.
-        static void appendHex(Text&, std::size_t value, int digits);
         [[nodiscard]] TextRange bytesOnLine(std::size_t line) const;
         // A point in the form, in the view's own coordinates - which is what hitAt reads.
         // The byte a point in the view's own coordinates names, clamped into the line it fell
@@ -188,7 +184,6 @@ namespace ClaFi::Controls
         // The run measured to get one character's width. Long enough that the rounding of a
         // single advance does not set the whole grid.
         static constexpr std::wstring_view k_measuredRun = L"0000000000000000";
-        static constexpr std::wstring_view k_digits = L"0123456789abcdef";
         // What a byte no font draws is shown as, in both columns.
         static constexpr wchar_t k_unprintable = L'.';
         static constexpr unsigned char k_firstPrintable = 0x20;

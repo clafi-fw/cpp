@@ -17,6 +17,14 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
+    namespace
+    {
+        [[nodiscard]] float hipOffset(const WalkerPose& pose)
+        {
+            return rotated({ 1.7f, -5.5f }, pose.hipYaw).x;
+        }
+    }
+
     constexpr float k_hipHeight{ 68 };
 
     // One switch for the A-line and waist: false restores the longer bodice and wider skirt.
@@ -211,7 +219,7 @@ namespace ClaFi::PathArt::HighWire
             FloatPoint knee;
             FloatPoint ankle;
         };
-        const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
+        const float hipAcross = hipOffset(pose);
         const float rootHeight = 1.4f - .56f * std::max(pose.farFoot.lift, pose.nearFoot.lift);
         const auto legLine = [&](const WalkerFoot& foot, float hipX) {
             const float c = std::cos(foot.yaw);
@@ -791,7 +799,7 @@ namespace ClaFi::PathArt::HighWire
     void drawWalkerFigure(const SceneFrame& figure, const WirePass& pass, const WalkerPose& pose,
         const float seconds, const float angle, const HighWireTheme theme, const GroundHeight& height)
     {
-        const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
+        const float hipAcross = hipOffset(pose);
         const auto [bodyX, bodyHeight] = walkerBodyOrigin(pose, hipAcross, height);
         const bool night = theme == HighWireTheme::Night;
         const auto drawFootAndLeg = [&](const WalkerFoot& foot, float x) {
@@ -1143,7 +1151,7 @@ namespace ClaFi::PathArt::HighWire
         };
         const Matrix3x2 figure = avenue.frame.toCanvas * Matrix3x2::Translation(crossing.origin) *
             Matrix3x2::Scale(crossing.direction * crossing.scale, crossing.scale);
-        const float hipAcross = 1.7f * std::cos(pose.hipYaw) + 5.5f * std::sin(pose.hipYaw);
+        const float hipAcross = hipOffset(pose);
         const FloatPoint body = walkerBodyOrigin(pose, hipAcross, topOfWire);
         constexpr float k_crownHeight{ 143.0f };
         const float crown = figure.transform(body + FloatPoint{ 0, -k_crownHeight }).y;

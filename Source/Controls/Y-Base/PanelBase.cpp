@@ -776,8 +776,7 @@ namespace ClaFi::Controls
                 result = AxisSpan{ rect.top, rect.bottom };
                 continue;
             }
-            result->start = std::min(result->start, rect.top);
-            result->end = std::max(result->end, rect.bottom);
+            result->unionWith({ rect.top, rect.bottom });
         }
         return result;
     }

@@ -385,12 +385,17 @@ namespace ClaFi
         return true;
     }
 
+    bool StyleSheet::Entry::hasName(const std::wstring_view name) const
+    {
+        return !removed && !style.name.empty() && style.name == name;
+    }
+
     // The order is the one a file is written in and a reader lists, and no text draws from it.
     bool StyleSheet::moveTo(std::wstring_view name, std::size_t position)
     {
         const Entries::iterator found = std::ranges::find_if(m_entries,
             [name](const EntryPtr& entry) {
-                return !entry->removed && !entry->style.name.empty() && entry->style.name == name;
+                return entry->hasName(name);
             });
         if (found == m_entries.end())
             return false;
@@ -434,7 +439,7 @@ namespace ClaFi
     {
         for (const EntryPtr& entry : m_entries)
         {
-            if (!entry->removed && !entry->style.name.empty() && entry->style.name == name)
+            if (entry->hasName(name))
                 return entry.get();
         }
         return nullptr;

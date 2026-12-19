@@ -125,7 +125,7 @@ namespace ClaFi::PlatformImplementation::Wayland
 
     bool ShmBuffers::resize(IntSize value)
     {
-        if (value.x <= 0 || value.y <= 0)
+        if (!hasArea(value))
             return false;
         if (value == m_size && m_pool)
             return true;

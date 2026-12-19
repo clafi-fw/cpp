@@ -713,20 +713,23 @@ namespace ClaFi::Controls
 
         // The client rect is fixed to the box, and the content is what travels: the item is
         // carried by what is left of the glide, so this is where it comes to rest.
-        itemRect.offset(-scrollTravelRemaining());
+        const FloatPoint travel = scrollTravelRemaining();
+        itemRect.offset(-travel);
+        const float leftOverlap = revealBounds.left - itemRect.left;
+        const float rightOverlap = itemRect.right - revealBounds.right;
+        const float topOverlap = revealBounds.top - itemRect.top;
+        const float bottomOverlap = itemRect.bottom - revealBounds.bottom;
 
         // Temporary, for the scroll-into-view defect.
         if constexpr (Diagnostic::Options::logScrollIntoView())
         {
-            const FloatPoint travel{ scrollTravelRemaining() };
             diagnosticLog(std::format(
                 L"intoView item {:.0f} {:.0f} {:.0f} {:.0f}  client {:.0f} {:.0f} {:.0f} {:.0f}"
                 L"  lrtb {:.0f} {:.0f} {:.0f} {:.0f}  travel {:.0f} {:.0f}"
                 L"  h {:.0f} -> {:.0f}  v {:.0f} -> {:.0f}",
                 itemRect.left, itemRect.top, itemRect.right, itemRect.bottom,
                 revealBounds.left, revealBounds.top, revealBounds.right, revealBounds.bottom,
-                revealBounds.left - itemRect.left, itemRect.right - revealBounds.right,
-                revealBounds.top - itemRect.top, itemRect.bottom - revealBounds.bottom,
+                leftOverlap, rightOverlap, topOverlap, bottomOverlap,
                 travel.x, travel.y,
                 m_hScrollBar.position(), m_hScrollBar.positionTarget(),
                 m_vScrollBar.position(), m_vScrollBar.positionTarget()),
@@ -735,8 +738,6 @@ namespace ClaFi::Controls
 
         if (m_vScrollBar.visible())
         {
-            const float topOverlap = revealBounds.top - itemRect.top;
-            const float bottomOverlap = itemRect.bottom - revealBounds.bottom;
             if (itemRect.top < viewport.top && bottomOverlap < 0.0f)
             {
                 sendTo(m_vScrollBar, m_vScrollBar.positionTarget() - topOverlap);
@@ -748,8 +749,6 @@ namespace ClaFi::Controls
         }
         if (m_hScrollBar.visible())
         {
-            const float leftOverlap = revealBounds.left - itemRect.left;
-            const float rightOverlap = itemRect.right - revealBounds.right;
             if (itemRect.left < viewport.left && rightOverlap < 0.0f)
             {
                 sendTo(m_hScrollBar, m_hScrollBar.positionTarget() - leftOverlap);

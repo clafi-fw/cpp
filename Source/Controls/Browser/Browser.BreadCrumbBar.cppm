@@ -435,9 +435,7 @@ namespace ClaFi::Browser
             size = icon.size;
             viewMode = icon.viewMode;
         }
-        const bool hasIcon = size.x > 0.0f && size.y > 0.0f;
-        applyButtonLayout(hasIcon ? viewMode : ButtonViewMode::TextLabel,
-            hasIcon ? size : iconSize(), indicatorPlacement());
+        applyOptionalIconLayout(viewMode, size);
     }
 
     void BreadCrumbBarItem::updateDropdownMode()

@@ -668,19 +668,9 @@ namespace SeeDocs_App
         {
             if (lines[line].trailing == std::wstring::npos)
                 return 0;
-            const std::size_t column = Syntax::columnAt(file.lines[line].text,
-                lines[line].trailing);
-            std::size_t count = 0;
-            for (std::size_t next = line + 1; next < lines.size(); ++next)
-            {
-                if (lines[next].kind != LineKind::CommentOnly
-                    || Syntax::indentColumns(file.lines[next].text) != column)
-                {
-                    break;
-                }
-                ++count;
-            }
-            return count;
+            return continuationCount(line, lines[line].trailing, lines.size(),
+                [&](const std::size_t at) -> std::wstring_view { return file.lines[at].text; },
+                [&](const std::size_t at) { return lines[at].kind == LineKind::CommentOnly; });
         }
 
         // The first of the comment lines touching the line from above that are its own, the

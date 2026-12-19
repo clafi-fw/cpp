@@ -102,8 +102,7 @@ namespace ClaFi::Controls
                 result += L' ';
 
             const unsigned char value = m_bytes[at];
-            result += k_digits[value >> 4];
-            result += k_digits[value & 0x0f];
+            writeHexDigits(value, 2, HexCase::Lower, result);
         }
         return result;
     }
@@ -134,10 +133,7 @@ namespace ClaFi::Controls
     {
         std::wstring result{};
         result.reserve(static_cast<std::size_t>(m_offsetColumns));
-        for (int shift = (m_offsetColumns - 1) * 4; shift >= 0; shift -= 4)
-        {
-            result += k_digits[(offset >> shift) & 0xf];
-        }
+        writeHexDigits(offset, m_offsetColumns, HexCase::Lower, result);
         return result;
     }
 
@@ -383,14 +379,6 @@ namespace ClaFi::Controls
         emitEvent<SelectionMoveEvent>(*this);
     }
 
-    void HexView::appendHex(Text& text, const std::size_t value, const int digits)
-    {
-        for (int shift = (digits - 1) * 4; shift >= 0; shift -= 4)
-        {
-            text << k_digits[(value >> shift) & 0xf];
-        }
-    }
-
     TextRange HexView::bytesOnLine(const std::size_t line) const
     {
         return TextRange{ line * k_bytesPerLine, k_bytesPerLine }.clampedTo(m_bytes.size());
@@ -529,7 +517,9 @@ namespace ClaFi::Controls
             "both gaps are written below as a pair of literal spaces");
 
         Text offset{};
-        appendHex(offset, bytes.start, m_offsetColumns);
+        writeHexDigits(bytes.start, m_offsetColumns, HexCase::Lower, [&](const wchar_t digit) {
+            offset << digit;
+        });
         m_lineText.clear();
         m_lineText << ColoredText{ InkGrade::Muted, offset };
         m_lineText << L"  ";
@@ -547,12 +537,13 @@ namespace ClaFi::Controls
             const unsigned char value = m_bytes[at];
             if (value == 0)
             {
-                m_lineText << ColoredText{ InkGrade::Subtle, k_digits[0], k_digits[0] };
+                m_lineText << ColoredText{ InkGrade::Subtle, L"00" };
             }
             else
             {
-                m_lineText << k_digits[value >> 4];
-                m_lineText << k_digits[value & 0x0f];
+                writeHexDigits(value, 2, HexCase::Lower, [&](const wchar_t digit) {
+                    m_lineText << digit;
+                });
             }
         }
 

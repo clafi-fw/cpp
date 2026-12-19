@@ -1068,6 +1068,12 @@ views in target coordinates. It moves the source's clipped pixels by the integer
 before intersecting them with the target's clipped pixels. The offset defaults to zero.
 Subtract it from the target position to address the source.</p>
 
+<p>Import <code>ClaFi.Core.Graphics.Types</code> for
+<code>Graphics::expandDoubledRow(source, destination)</code>. It writes each source
+pixel twice in adjacent positions, including its alpha. Pass separate spans of
+<code>Color</code>. A destination shorter than twice the source length throws
+<code>std::invalid_argument</code>. Extra destination pixels stay unchanged.</p>
+
 <p><code>Graphics::validBitmapSize(width, height)</code> checks the limits used by the PNG
 reader and writer and the bitmap decoders. Each dimension must be between 1 and 65,535 pixels
 and the image can contain at most 2<sup>28</sup> pixels. A negative DIB height selects top-down
@@ -1250,6 +1256,10 @@ order to Direct2D's own <code>operator*</code>, which matters only to code that 
 <span class="tp">FloatPoint</span> v = m.<span class="fn">transformVector</span>(vector);  <span class="cm">// a direction, translation left out</span>
 <span class="tp">FloatRect</span> r = m.<span class="fn">mapRect</span>(rect);             <span class="cm">// the upright box between the two mapped corners</span>
 <span class="kw">float</span> k = m.<span class="fn">getScaleFactor</span>();             <span class="cm">// the larger of the two axes' scales</span></code></pre>
+<p><code>hasArea(size)</code> in <code>ClaFi.Core.System.UiTypes</code> returns
+true when both dimensions of an <code>IntSize</code> are positive. It checks each
+dimension separately. Use the bitmap size checks before allocating storage.</p>
+
 <p><code>rect.shortSide()</code> returns the smaller dimension.
 <code>FloatRect::FromCenter(center, halfSize)</code> takes the distance from the center to
 each edge along its axis. Pass a point for two distances or one value for a square.</p>

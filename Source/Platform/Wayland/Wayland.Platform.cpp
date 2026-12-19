@@ -92,7 +92,7 @@ namespace ClaFi
         auto& window = static_cast<FormWindow&>(form.wnd_window());
         window.setSessionName(toUtf8(name));
         const IntSize size = { (storage / L"Width").get<int>(), (storage / L"Height").get<int>() };
-        if (size.x > 0 && size.y > 0)
+        if (hasArea(size))
             window.setRememberedPlacement({ size, (storage / L"Maximized").get<bool>() });
     }
 

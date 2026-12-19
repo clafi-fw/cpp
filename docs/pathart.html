@@ -215,6 +215,12 @@ including either endpoint. A zero-length segment returns <code>false</code>.</p>
             then z. The easing function takes one fractional coordinate. The sampler takes three
             corner indices, each zero or one, relative to the cell origin.</p>
 
+            <p><code>MapGrid::onSphereDegrees(longitude, latitude)</code> and
+            <code>MapGrid::onSphereRadians(longitude, latitude)</code> return a
+            <code>MapGrid::SpacePoint</code> on the unit sphere. At the equator, longitude
+            zero points along positive Z and 90 degrees east points along positive X.
+            The north pole points along positive Y.</p>
+
             <h2 id="theme">Scene themes</h2>
             <p><code>Scene::offersThemes()</code> reports whether a scene uses
             <code>Themes::allThemes</code>. Pass an index from that collection to

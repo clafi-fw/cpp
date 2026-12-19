@@ -33,7 +33,7 @@ namespace ClaFi::PlatformImplementation::Windows
             info.cbSize = sizeof(info);
             if (!::GetMonitorInfoW(monitor, &info))
             {
-                error = std::error_code{ static_cast<int>(::GetLastError()), std::system_category() };
+                error = lastWindowsError();
                 return {};
             }
             error.clear();
@@ -162,12 +162,12 @@ namespace ClaFi::PlatformImplementation::Windows
         Enumeration enumeration{};
         if (!::EnumDisplayMonitors(nullptr, nullptr, collectMonitor, reinterpret_cast<LPARAM>(&enumeration)))
         {
-            const DWORD error = ::GetLastError();
+            const std::error_code error = lastWindowsError();
             if (enumeration.error)
             {
                 std::rethrow_exception(enumeration.error);
             }
-            throw std::system_error(static_cast<int>(error), std::system_category(), "Could not enumerate displays");
+            throw std::system_error(error, "Could not enumerate displays");
         }
         readDisplayModes(enumeration.displays);
         std::ranges::sort(enumeration.displays, [](const DisplayInfo& left, const DisplayInfo& right) {

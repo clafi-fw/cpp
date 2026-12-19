@@ -17,6 +17,18 @@ namespace ClaFi::PathArt
 {
     using namespace ::ClaFi::Graphics;
 
+    std::optional<IntSize> checkedCacheSize(const FloatSize size)
+    {
+        constexpr float k_limit = static_cast<float>(k_maxInt);
+        constexpr float k_minimum = static_cast<float>(std::numeric_limits<int>::min());
+        if (!(size.x >= k_minimum && size.x < k_limit
+            && size.y >= k_minimum && size.y < k_limit))
+        {
+            return std::nullopt;
+        }
+        return size.roundOut();
+    }
+
     namespace
     {
         // Rows kept as one band, each band cut to its own drawn columns and laid in with one blit.
@@ -296,13 +308,12 @@ namespace ClaFi::PathArt
             return true;
         }
         drawing = {};
-        constexpr float k_sizeLimit = static_cast<float>(k_maxInt);
-        if (!(end.x < k_sizeLimit && end.y < k_sizeLimit))
+        const std::optional<IntSize> size = checkedCacheSize(end);
+        if (!size)
         {
             return false;
         }
-        const IntSize size = end.roundOut();
-        drawing = backend.cacheDrawing(size, [&](std::unique_ptr<IBackend> target) {
+        drawing = backend.cacheDrawing(*size, [&](std::unique_ptr<IBackend> target) {
             Canvas canvas{ std::move(target) };
             const SceneFrame recording = { canvas, frame.width, frame.height,
                 frame.unit * resolution,
@@ -509,9 +520,7 @@ namespace ClaFi::PathArt
         void compositeScaledBand(const Bitmap& source, const FloatPoint at, const PixelView& target,
             const IntRect& area, const float scale)
         {
-            const bool doubled = std::abs(scale - 2.0f) < 0.01f;
-            const __m256i first = _mm256_setr_epi32(0, 0, 1, 1, 2, 2, 3, 3);
-            const __m256i second = _mm256_setr_epi32(4, 4, 5, 5, 6, 6, 7, 7);
+            const bool doubled = source.width() >= 8 && std::abs(scale - 2.0f) < 0.01f;
             for (int y = area.top; y < area.bottom; ++y)
             {
                 const int sy = std::clamp(
@@ -526,12 +535,9 @@ namespace ClaFi::PathArt
                         const int sx = std::clamp(
                             static_cast<int>((static_cast<float>(area.left + x) - at.x) / scale), 0,
                             source.width() - 8);
-                        const __m256i colors = _mm256_loadu_si256(
-                            reinterpret_cast<const __m256i*>(row + sx));
-                        Cpu::compositeEight(out + x,
-                            _mm256_permutevar8x32_epi32(colors, first), 256);
-                        Cpu::compositeEight(out + x + 8,
-                            _mm256_permutevar8x32_epi32(colors, second), 256);
+                        const Cpu::DoubledPixels pixels = Cpu::doubleEightPixels(row + sx);
+                        Cpu::compositeEight(out + x, pixels.first, 256);
+                        Cpu::compositeEight(out + x + 8, pixels.second, 256);
                     }
                 }
                 for (; x < area.width(); ++x)

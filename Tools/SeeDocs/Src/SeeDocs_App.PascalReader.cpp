@@ -359,13 +359,11 @@ namespace SeeDocs_App
             UnitText(std::wstring_view text, const PascalSymbols&);
             [[nodiscard]] const TokenList& tokens() const { return m_tokens; }
             [[nodiscard]] std::wstring_view text(const Token&) const;
+            [[nodiscard]] std::size_t lineCount() const { return m_lines.size(); }
             [[nodiscard]] LineKind kindOf(const std::size_t line) const { return m_kinds[line]; }
             [[nodiscard]] std::wstring_view line(std::size_t index) const;
             // The comment ending a line of code, or nothing.
-            [[nodiscard]] std::optional<std::wstring_view> trailingComment(std::size_t line) const;
-            // How many comment-only lines under a line carry its trailing comment on: those that
-            // open in the column the trailing comment opens in.
-            [[nodiscard]] std::size_t continuationsOf(std::size_t line) const;
+            [[nodiscard]] const Token* trailingToken(std::size_t line) const;
             // The text from one token to another, both included, its comments and directives cut
             // out and its blanks folded.
             [[nodiscard]] std::wstring slice(const Token& from, const Token& to) const;
@@ -376,7 +374,6 @@ namespace SeeDocs_App
             void lexLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void takeDirective(const Token&);
             void followComment(SourceLineTokens);
-            [[nodiscard]] const Token* trailingToken(std::size_t line) const;
         private:
             std::vector<std::wstring> m_lines;
             TokenList m_tokens;
@@ -415,19 +412,6 @@ namespace SeeDocs_App
         std::wstring_view UnitText::line(const std::size_t index) const
         {
             return m_lines[index];
-        }
-
-        std::optional<std::wstring_view> UnitText::trailingComment(const std::size_t line) const
-        {
-            if (const Token* tail = trailingToken(line))
-                return text(*tail);
-            return std::nullopt;
-        }
-
-        std::size_t UnitText::continuationsOf(const std::size_t line) const
-        {
-            const Token* tail = trailingToken(line);
-            return tail ? continuationCount(m_lines, m_kinds, line, tail->start) : 0;
         }
 
         std::wstring UnitText::slice(const Token& from, const Token& to) const

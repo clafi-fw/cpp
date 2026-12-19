@@ -89,7 +89,7 @@ namespace ClaFi::PlatformImplementation::Windows
     void ShadowWindow::fill(const Graphics::ShadowPainter& painter, IntSize surface,
         const FloatRect& geometry, const IntRect& hole, IntPoint screenPosition, ColorByte alpha)
     {
-        if (!m_handle || surface.x <= 0 || surface.y <= 0)
+        if (!m_handle || !hasArea(surface))
             return;
         ensureSurface(surface);
         m_size = surface;

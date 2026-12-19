@@ -9,6 +9,31 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
 {
+    std::size_t pastMatchingParenthesis(const std::wstring_view text, const std::size_t open)
+    {
+        if (open >= text.size() || text[open] != L'(')
+        {
+            return std::wstring_view::npos;
+        }
+        std::size_t depth = 1;
+        for (std::size_t i = open + 1; i < text.size(); ++i)
+        {
+            if (text[i] == L'(')
+            {
+                ++depth;
+            }
+            else if (text[i] == L')')
+            {
+                --depth;
+                if (depth == 0)
+                {
+                    return i + 1;
+                }
+            }
+        }
+        return std::wstring_view::npos;
+    }
+
     namespace
     {
         void takeToLineEnd(Scan& scan, const TokenKind kind)
@@ -156,23 +181,6 @@ namespace ClaFi::Syntax
             return trimmed(line.substr(0, line.find(L"//")));
         }
 
-        // One past the bracket matching the one at `open`, or npos where the line ends first.
-        [[nodiscard]] std::size_t pastMatchingBracket(const std::wstring_view line,
-            const std::size_t open)
-        {
-            int depth = 0;
-            for (std::size_t i = open; i != line.size(); ++i)
-            {
-                if (line[i] == L'(')
-                    ++depth;
-                if (line[i] == L')')
-                    --depth;
-                if (depth == 0)
-                    return i + 1;
-            }
-            return std::wstring_view::npos;
-        }
-
         // Whether the line, its comment taken off, closes like a line of source.
         [[nodiscard]] bool closesLikeSource(const std::wstring_view code)
         {
@@ -190,10 +198,7 @@ namespace ClaFi::Syntax
                 return false;
 
             const std::size_t open = word.size() + leadingBlanks(code.substr(word.size()));
-            if (open == code.size() || code[open] != L'(')
-                return false;
-
-            const std::size_t close = pastMatchingBracket(code, open);
+            const std::size_t close = pastMatchingParenthesis(code, open);
             if (close == std::wstring_view::npos)
                 return false;
 

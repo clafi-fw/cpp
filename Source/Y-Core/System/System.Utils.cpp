@@ -32,7 +32,7 @@ namespace ClaFi
             unsigned long native = 0;
             ::_get_doserrno(&native);
             if (native != 0)
-                return { static_cast<int>(native), std::system_category() };
+                return windowsError(native);
 #endif
             return saved ? std::error_code{ saved, std::generic_category() }
                 : std::make_error_code(std::errc::io_error);
@@ -110,6 +110,17 @@ namespace ClaFi
     }
 
 #ifdef _WIN32
+    std::error_code windowsError(const unsigned long code) noexcept
+    {
+        return { static_cast<int>(code), std::system_category() };
+    }
+
+    std::error_code lastWindowsError() noexcept
+    {
+        const DWORD code = ::GetLastError();
+        return windowsError(code);
+    }
+
     static std::wstring windowsMessage(const int code, const HMODULE module)
     {
         wchar_t* message = nullptr;

@@ -212,7 +212,7 @@ namespace ClaFi::PathArt
         Canvas& canvas = frame.canvas;
         const float top = std::floor(ripples.top);
         const IntSize size = FloatSize{ frame.width, frame.height - top }.roundOut();
-        if (size.x <= 0 || size.y <= 0)
+        if (!hasArea(size))
             return;
         if (!m_kept || size != m_keptSize || top != m_keptTop)
             keep(frame, water, still, top, size);

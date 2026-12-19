@@ -108,6 +108,7 @@ namespace ClaFi
         {
             TextStyle style{};
             bool removed{ false };
+            [[nodiscard]] bool hasName(std::wstring_view name) const;
         };
 
         using EntryPtr = std::unique_ptr<Entry>;

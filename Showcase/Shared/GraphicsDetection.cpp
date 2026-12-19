@@ -52,7 +52,7 @@ namespace ClaFiApps
             static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();
         if (!SetWindowPos(window, nullptr, center.x, center.y, 1, 1, SWP_NOZORDER | SWP_NOACTIVATE))
         {
-            throw std::system_error(GetLastError(), std::system_category(),
+            throw std::system_error(lastWindowsError(),
                 "Could not select the playback display");
         }
         form.setFullscreen(true);
@@ -298,7 +298,7 @@ namespace ClaFiApps
                     return;
                 }
                 display = displayMode(form());
-                if (display.size.x <= 0 || display.size.y <= 0)
+                if (!hasArea(display.size))
                 {
                     nextFrame();
                     return;

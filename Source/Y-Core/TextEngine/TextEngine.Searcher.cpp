@@ -60,7 +60,7 @@ namespace ClaFi
         std::size_t kept = 0;
         for (std::size_t i = 0; i != hits.size(); ++i)
         {
-            if (kept != 0 && hits[kept - 1].end() > hits[i].start)
+            if (kept != 0 && hits[kept - 1].contains(hits[i].start))
             {
                 TextRange& last = hits[kept - 1];
                 last = last.covering(hits[i]);

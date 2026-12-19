@@ -10,15 +10,13 @@ namespace ClaFi::Dom
     namespace
     {
         constexpr wchar_t k_colorMark = L'#';
-        constexpr std::wstring_view k_hexDigits = L"0123456789ABCDEF";
         constexpr std::size_t k_opaqueDigits = 6ull;
         constexpr std::size_t k_translucentDigits = 8ull;
         constexpr ColorByte k_opaqueAlpha = 0xFF;
 
         void appendHex(std::wstring& text, const ColorByte value)
         {
-            text += k_hexDigits[value >> 4];
-            text += k_hexDigits[value & 0x0F];
+            writeHexDigits(value, 2, HexCase::Upper, text);
         }
 
         [[nodiscard]] ColorByte byteAt(const std::uint32_t value, const std::uint32_t shift)

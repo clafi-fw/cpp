@@ -3,6 +3,7 @@ module;
 
 module ClaFi.Documents.TextFile;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Documents
@@ -23,13 +24,13 @@ namespace ClaFi::Documents
         const int length = ::MultiByteToWideChar(CP_ACP, 0, bytes.data(), byteCount, nullptr, 0);
         if (length == 0)
         {
-            error = { static_cast<int>(::GetLastError()), std::system_category() };
+            error = lastWindowsError();
             return std::nullopt;
         }
         std::wstring text(static_cast<std::size_t>(length), L'\0');
         if (::MultiByteToWideChar(CP_ACP, 0, bytes.data(), byteCount, text.data(), length) != length)
         {
-            error = { static_cast<int>(::GetLastError()), std::system_category() };
+            error = lastWindowsError();
             return std::nullopt;
         }
         return text;

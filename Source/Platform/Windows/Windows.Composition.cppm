@@ -150,7 +150,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     IDXGISurface* CompositionPresenter::renderSurface(IntSize size)
     {
-        if (!ensureDevice() || size.x <= 0 || size.y <= 0)
+        if (!ensureDevice() || !hasArea(size))
             return nullptr;
         if (m_frameSurface && m_frameSize == size)
             return m_frameSurface.Get();
@@ -274,7 +274,7 @@ namespace ClaFi::PlatformImplementation::Windows
     // Never made at zero: a window between sizes has nothing to show and a zero chain is an error.
     bool CompositionPresenter::ensureSwapChain()
     {
-        if (m_size.x <= 0 || m_size.y <= 0)
+        if (!hasArea(m_size))
         {
             return false;
         }

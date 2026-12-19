@@ -57,8 +57,6 @@ namespace Themes_App
             void nestedClick(NestedClickEvent&) override;
             void nestedDoubleClick(NestedDoubleClickEvent& event) override { event.closeForm(); }
         private:
-            static const TagValue kLabelTag = (std::numeric_limits<TagValue>::max)();
-        private:
             const ColorHarmonyItem& m_owner;
             ColorHarmony& m_harmony{ m_owner.m_harmony };
         };

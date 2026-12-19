@@ -239,7 +239,7 @@ namespace ClaFi::Graphics
 
     void Canvas::resize(IntSize newSize)
     {
-        if (newSize.x <= 0 || newSize.y <= 0)
+        if (!hasArea(newSize))
             return;
 
         m_imageRevisions.clear();

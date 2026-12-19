@@ -11,6 +11,26 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
+    namespace
+    {
+        constexpr float k_degree{ Graphics::radiansOf(1.0f) };
+    }
+
+    MapGrid::SpacePoint MapGrid::onSphereRadians(const float longitude, const float latitude)
+    {
+        const float radius = std::cos(latitude);
+        return {
+            radius * std::sin(longitude),
+            std::sin(latitude),
+            radius * std::cos(longitude)
+        };
+    }
+
+    MapGrid::SpacePoint MapGrid::onSphereDegrees(const float longitude, const float latitude)
+    {
+        return onSphereRadians(longitude * k_degree, latitude * k_degree);
+    }
+
     MapGrid::LatticeCell::LatticeCell(const SpacePoint point)
     {
         const float floorX = std::floor(point.x);
@@ -46,7 +66,6 @@ namespace ClaFi::PathArt
     namespace
     {
         constexpr float k_pi{ std::numbers::pi_v<float> };
-        constexpr float k_degree{ Graphics::radiansOf(1.0f) };
         // The detailed relief's texels round each circle of latitude.
         constexpr int k_detailedWidth{ 4096 };
         // The detailed relief's texels from pole to pole.
@@ -520,8 +539,6 @@ namespace ClaFi::PathArt
         // Octaves of noise folded into sharp crests, 0 to 1, each finer octave on the crests.
         [[nodiscard]] float ridgedNoise(SpacePoint, float frequency, int octaves,
             std::uint32_t seed);
-        // The point on the unit sphere at a longitude and latitude, in degrees.
-        [[nodiscard]] SpacePoint onSphereAt(float longitude, float latitude);
         // A difference of longitudes, in degrees, turned into -180 to 180.
         [[nodiscard]] float wrappedLongitude(float difference);
         // How far a point is from a line through `points`, in degrees of arc on a small patch.
@@ -738,13 +755,6 @@ namespace ClaFi::PathArt
             return total / amplitudeSum;
         }
 
-        SpacePoint onSphereAt(const float longitude, const float latitude)
-        {
-            const float lon = longitude * k_degree;
-            const float lat = latitude * k_degree;
-            return { std::cos(lat) * std::sin(lon), std::sin(lat), std::cos(lat) * std::cos(lon) };
-        }
-
         float wrappedLongitude(const float difference)
         {
             return difference - 360.0f * std::round(difference / 360.0f);
@@ -815,7 +825,7 @@ namespace ClaFi::PathArt
                 {
                     const float longitude = (static_cast<float>(column) + 0.5f) * 360.0f
                         / k_detailedWidth;
-                    const SpacePoint onSphere = onSphereAt(longitude, latitude);
+                    const SpacePoint onSphere = MapGrid::onSphereDegrees(longitude, latitude);
                     const float swell = fractalNoise(onSphere, 9.0f, 5, 7u);
                     const float grain = ridgedNoise(onSphere, 80.0f, 4, 9u);
                     rowHeights[column] = 0.05f * smoothStep(-0.1f, 0.6f, swell)
@@ -876,7 +886,7 @@ namespace ClaFi::PathArt
                     const float distance = distanceToLine(range.spine, false, longitude, latitude);
                     if (distance >= reach)
                         continue;
-                    const SpacePoint onSphere = onSphereAt(longitude, latitude);
+                    const SpacePoint onSphere = MapGrid::onSphereDegrees(longitude, latitude);
                     const float width = range.width
                         * (1.0f + 0.35f * fractalNoise(onSphere, 30.0f, 3, seed + 50u));
                     const float coreShare = distance / width;
@@ -933,7 +943,7 @@ namespace ClaFi::PathArt
                     if (!isInside(plateau.outline, longitude, latitude))
                         continue;
                     const float edge = distanceToLine(plateau.outline, true, longitude, latitude);
-                    const SpacePoint onSphere = onSphereAt(longitude, latitude);
+                    const SpacePoint onSphere = MapGrid::onSphereDegrees(longitude, latitude);
                     const float rough = ridgedNoise(onSphere, 70.0f, 5, seed);
                     const float swell = fractalNoise(onSphere, 25.0f, 3, seed + 30u);
                     const float raised = plateau.height * smoothStep(0.0f, 1.3f, edge)
@@ -966,7 +976,7 @@ namespace ClaFi::PathArt
                         heights[at],
                         slopes[0],
                         slopes[1],
-                        fractalNoise(onSphereAt(longitude, latitude), 40.0f, 4, 503u)
+                        fractalNoise(MapGrid::onSphereDegrees(longitude, latitude), 40.0f, 4, 503u)
                     };
                 }
             });
@@ -990,7 +1000,7 @@ namespace ClaFi::PathArt
                 {
                     const float longitude = (static_cast<float>(column) + 0.5f) * 360.0f
                         / k_coverWidth;
-                    const SpacePoint onSphere = onSphereAt(longitude, latitude);
+                    const SpacePoint onSphere = MapGrid::onSphereDegrees(longitude, latitude);
                     const float warpAcross = 5.0f * fractalNoise(onSphere, 7.0f, 3, 511u);
                     const float warpUp = 3.5f * fractalNoise(onSphere, 7.0f, 3, 512u);
                     float dryness = 0.0f;
@@ -1503,7 +1513,7 @@ namespace ClaFi::PathArt
         {
             for (FloatPoint& point : outline)
             {
-                const SpacePoint onSphere = onSphereAt(point.x, point.y);
+                const SpacePoint onSphere = MapGrid::onSphereDegrees(point.x, point.y);
                 const float east = k_coastWarpReach * fractalNoise(onSphere, 5.0f, 3, 11u)
                     + k_coastGrainReach * fractalNoise(onSphere, 45.0f, 3, 13u);
                 const float north = k_coastWarpReach * fractalNoise(onSphere, 5.0f, 3, 12u)

@@ -3,7 +3,6 @@ module SeeDocs_App.Reading;
 import SeeDocs_App.Notes;
 import SeeDocs_App.Surface;
 
-import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
@@ -192,19 +191,6 @@ namespace SeeDocs_App
             .speaks = false,
             .opensParagraph = true
         };
-    }
-
-    std::size_t continuationCount(const std::span<const std::wstring> lines,
-        const std::span<const LineKind> kinds, const std::size_t line, const std::size_t start)
-    {
-        const std::size_t column = Syntax::columnAt(lines[line], start);
-        std::size_t next = line + 1;
-        while (next < lines.size() && kinds[next] == LineKind::CommentOnly
-            && Syntax::indentColumns(lines[next]) == column)
-        {
-            ++next;
-        }
-        return next - line - 1;
     }
 
     namespace

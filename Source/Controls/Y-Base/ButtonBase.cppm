@@ -45,6 +45,7 @@ namespace ClaFi::Controls
         void setEndIcon(EndIcon);
     protected:
         void applyButtonLayout(ButtonViewMode, IconSize, IndicatorPlacement);
+        void applyOptionalIconLayout(ButtonViewMode, IconSize);
         ControlSpan controls() override;
         // The selection indicator, and nullptr while none has been asked for.
         [[nodiscard]] const Control* indicator() const { return m_indicator; }

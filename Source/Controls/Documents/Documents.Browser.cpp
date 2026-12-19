@@ -2005,10 +2005,7 @@ namespace ClaFi::Documents
         BrowserControl::paintOverlay(event);
         if (m_dropTarget)
         {
-            const FloatRect row = m_dropTarget->visibleRectInForm();
-            const Color accent = event.accentRgb(InkGrade::Strong);
-            event.canvas().fillRectangle(row, accent.withOpacity(0.18f));
-            event.canvas().drawRectangle(row, accent, event.scaleBorder(2.0f));
+            paintDropTarget(event, m_dropTarget->visibleRectInForm(), event.scaleBorder(2.0f));
         }
     }
 

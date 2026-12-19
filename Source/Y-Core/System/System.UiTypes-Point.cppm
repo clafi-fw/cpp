@@ -162,6 +162,11 @@ namespace ClaFi
     export using IntSize = IntPoint;
     export using FloatSize = FloatPoint;
 
+    export [[nodiscard]] constexpr bool hasArea(const IntSize size)
+    {
+        return size.x > 0 && size.y > 0;
+    }
+
     export using ScaledPosition = FloatPoint;
     export using ScaledSize = FloatPoint;
     export using ScaledMaxSize = FloatPoint;

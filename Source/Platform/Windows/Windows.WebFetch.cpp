@@ -52,8 +52,7 @@ namespace ClaFi
     {
         int failedRequest(std::wstring& failure, const std::wstring_view operation)
         {
-            const DWORD code = ::GetLastError();
-            const std::error_code error{ static_cast<int>(code), std::system_category() };
+            const std::error_code error = lastWindowsError();
             failure = operation;
             failure += L". ";
             failure += errorDescription(error, L"winhttp.dll");

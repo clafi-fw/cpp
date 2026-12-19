@@ -219,9 +219,7 @@ namespace ClaFi::Browser
             return;
 
         const IconSize size = m_browserControl->tabIconSize(*this);
-        const bool hasIcon = size.x > 0.0f && size.y > 0.0f;
-        applyButtonLayout(hasIcon ? ButtonViewMode::LeftIcon : ButtonViewMode::TextLabel,
-            hasIcon ? size : iconSize(), indicatorPlacement());
+        applyOptionalIconLayout(ButtonViewMode::LeftIcon, size);
         // The picture can change while its size stays the same.
         invalidate();
     }

@@ -6,6 +6,10 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
 {
+    // Returns the position after the matching ')' or npos for an invalid or unclosed '('.
+    export [[nodiscard]] std::size_t pastMatchingParenthesis(std::wstring_view text,
+        std::size_t open);
+
     // The position past a quoted Pascal string, or the end of the text if unclosed.
     export [[nodiscard]] std::size_t pascalStringEnd(std::wstring_view text, std::size_t at);
 

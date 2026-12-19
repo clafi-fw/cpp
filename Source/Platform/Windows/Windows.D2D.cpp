@@ -135,7 +135,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::resize(IntSize size)
     {
-        if (size.x <= 0 || size.y <= 0)
+        if (!hasArea(size))
         {
             return;
         }
@@ -447,7 +447,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     IBackend::CachedDrawing Direct2DBackend::cacheDrawing(const IntSize size, const DrawToTarget& draw)
     {
-        if (!m_isPainting || !m_d2dDevice || size.x <= 0 || size.y <= 0)
+        if (!m_isPainting || !m_d2dDevice || !hasArea(size))
         {
             return {};
         }
@@ -1362,7 +1362,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::createStagingBitmap()
     {
-        if (!m_renderTarget || m_size.x <= 0 || m_size.y <= 0)
+        if (!m_renderTarget || !hasArea(m_size))
         {
             m_d2dBitmap.Reset();
             return;

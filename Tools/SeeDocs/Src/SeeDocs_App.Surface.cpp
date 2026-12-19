@@ -89,6 +89,19 @@ namespace SeeDocs_App
             return knownKind(bareName(type));
         }
 
+        [[nodiscard]] int depthChange(const wchar_t value)
+        {
+            if (value == L'<' || value == L'(' || value == L'[' || value == L'{')
+            {
+                return 1;
+            }
+            if (value == L'>' || value == L')' || value == L']' || value == L'}')
+            {
+                return -1;
+            }
+            return 0;
+        }
+
         // Where the bracket opened at `open` closes, or the text's size where it never does.
         [[nodiscard]] std::size_t closeOf(const std::wstring_view text, const std::size_t open)
         {
@@ -96,10 +109,7 @@ namespace SeeDocs_App
             for (std::size_t i = open; i != text.size(); ++i)
             {
                 const wchar_t current = text[i];
-                if (current == L'<' || current == L'(' || current == L'[' || current == L'{')
-                    ++depth;
-                if (current == L'>' || current == L')' || current == L']' || current == L'}')
-                    --depth;
+                depth += depthChange(current);
                 if (depth == 0)
                     return i;
             }
@@ -162,10 +172,7 @@ namespace SeeDocs_App
             for (std::size_t i = 0; i != parameter.size(); ++i)
             {
                 const wchar_t current = parameter[i];
-                if (current == L'<' || current == L'(' || current == L'[' || current == L'{')
-                    ++depth;
-                if (current == L'>' || current == L')' || current == L']' || current == L'}')
-                    --depth;
+                depth += depthChange(current);
                 if (current != L'=' || depth != 0)
                     continue;
                 const bool joined = (i + 1 < parameter.size() && parameter[i + 1] == L'=')
@@ -1326,10 +1333,7 @@ namespace SeeDocs_App
         for (std::size_t i = 0; i != text.size(); ++i)
         {
             const wchar_t current = text[i];
-            if (current == L'<' || current == L'(' || current == L'[' || current == L'{')
-                ++depth;
-            if (current == L'>' || current == L')' || current == L']' || current == L'}')
-                --depth;
+            depth += depthChange(current);
             if (current == L',' && depth == 0)
             {
                 parts.emplace_back(trimmed(text.substr(start, i - start)));

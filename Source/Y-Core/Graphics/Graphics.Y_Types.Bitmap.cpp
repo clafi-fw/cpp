@@ -2,6 +2,7 @@ module ClaFi.Core.Graphics.Types;
 
 import :PixelView;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Graphics
@@ -110,7 +111,7 @@ namespace ClaFi::Graphics
 
         const std::int64_t width = static_cast<std::int64_t>(area.right) - area.left;
         const std::int64_t height = static_cast<std::int64_t>(area.bottom) - area.top;
-        if (width > std::numeric_limits<int>::max() / height)
+        if (width > k_maxInt / height)
             return {};
 
         Bitmap result{ area.dimensions() };

@@ -13,9 +13,17 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
+    namespace
+    {
+        [[nodiscard]] bool isWalkPhase(const float phase)
+        {
+            return phase >= k_walkStart && phase < k_walkEnd;
+        }
+    }
+
     Color pedestrianSignalLight(const float phase)
     {
-        return phase >= k_walkStart && phase < k_walkEnd
+        return isWalkPhase(phase)
             ? Color{ 0xFF79DCAC }
             : Color{ 0xFFF56853 };
     }
@@ -75,7 +83,7 @@ namespace ClaFi::PathArt::HighWire
         fillDisc(face, {}, k_lensRadius, SolidColor{ light });
         // The face's y grows down the canvas; the figure is drawn with its head up.
         const SceneFrame figure = face.within(Matrix3x2::Scale(k_figureScale, -k_figureScale));
-        const bool walking = phase >= k_walkStart && phase < k_walkEnd;
+        const bool walking = isWalkPhase(phase);
         if (!walking)
         {
             drawPedestrianFigure(figure, false, 0, 0xFF1E2226);

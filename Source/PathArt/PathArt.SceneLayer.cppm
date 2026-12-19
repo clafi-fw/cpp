@@ -10,6 +10,7 @@ import ClaFi.StdLib;
 namespace ClaFi::PathArt
 {
     [[nodiscard]] FloatRect visibleLayerBounds(const Graphics::Matrix3x2& layerToCanvas, const FloatRect& pane);
+    [[nodiscard]] std::optional<IntSize> checkedCacheSize(FloatSize size);
 
     // Stationary artwork kept as pixels for later frames. See PathArt
     export class SceneLayer

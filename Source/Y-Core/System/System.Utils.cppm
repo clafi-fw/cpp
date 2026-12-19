@@ -138,19 +138,52 @@ namespace ClaFi
         return std::fabs(alpha - b) < eps;
     }
 
-    export template<typename T>
-        std::wstring toHex(T i, bool skipLeadingZeroes = true)
+    // The case of the letters A through F in hexadecimal output.
+    export enum class HexCase
     {
-        std::wstringstream stream;
-        if (!skipLeadingZeroes)
-            stream << std::setfill(L'0') << std::setw(sizeof(T) * 2);
-        stream << std::hex << i;
-        std::wstring s = stream.str();
-        // let's uppercase a..z
-        for (wchar_t& c : s)
-            if ('a' <= c && c <= 'z')
-                c ^= 0x20;
-        return std::move(s);
+        Lower,
+        Upper
+    };
+
+    // Writes the requested low digits from left to right with leading zeroes.
+    export template<std::invocable<wchar_t> Write>
+    constexpr void writeHexDigits(const std::uint64_t value, const int digits,
+        const HexCase letterCase, Write write)
+    {
+        constexpr int k_digits = std::numeric_limits<std::uint64_t>::digits / 4;
+        const std::wstring_view alphabet = letterCase == HexCase::Lower
+            ? L"0123456789abcdef" : L"0123456789ABCDEF";
+        for (int remaining = digits; remaining > 0; --remaining)
+        {
+            if (remaining > k_digits)
+            {
+                write(L'0');
+                continue;
+            }
+            const int shift = (remaining - 1) * 4;
+            write(alphabet[(value >> shift) & 0xFu]);
+        }
+    }
+
+    export constexpr void writeHexDigits(const std::uint64_t value, const int digits,
+        const HexCase letterCase, std::wstring& text)
+    {
+        writeHexDigits(value, digits, letterCase, [&](const wchar_t digit) {
+            text += digit;
+        });
+    }
+
+    export template<std::integral T>
+    [[nodiscard]] std::wstring toHex(const T value, const bool skipLeadingZeroes = true)
+    {
+        const std::uint64_t bits = static_cast<std::uint64_t>(value);
+        constexpr int k_width = sizeof(T) * 2;
+        const int digits = skipLeadingZeroes
+            ? std::clamp((static_cast<int>(std::bit_width(bits)) + 3) / 4, 1, k_width) : k_width;
+        std::wstring result;
+        result.reserve(static_cast<std::size_t>(digits));
+        writeHexDigits(bits, digits, HexCase::Upper, result);
+        return result;
     }
 
     export float strToFloatDef(std::wstring_view sv, float def) {
@@ -224,6 +257,8 @@ namespace ClaFi
     export [[nodiscard]] std::wstring operationError(std::wstring_view operation,
         const std::error_code& error);
 #ifdef _WIN32
+    export [[nodiscard]] std::error_code windowsError(unsigned long code) noexcept;
+    export [[nodiscard]] std::error_code lastWindowsError() noexcept;
     export [[nodiscard]] std::wstring errorDescription(const std::error_code& error,
         const wchar_t* messageModule);
 #endif

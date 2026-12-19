@@ -26,6 +26,9 @@ namespace ClaFi::PathArt
             }
         };
 
+        [[nodiscard]] SpacePoint onSphereRadians(float longitude, float latitude);
+        [[nodiscard]] SpacePoint onSphereDegrees(float longitude, float latitude);
+
         struct LatticeCell
         {
             explicit LatticeCell(SpacePoint point);

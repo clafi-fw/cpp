@@ -952,28 +952,16 @@ namespace SeeDocs_App
                 open = signature.find(L'(');
             else
                 open += function.name.size();
-            if (open == std::wstring_view::npos)
-                return {};
-            int depth = 0;
-            for (std::size_t i = open; i != signature.size(); ++i)
+            const std::size_t past = Syntax::pastMatchingParenthesis(signature, open);
+            if (past == std::wstring_view::npos)
             {
-                if (signature[i] == L'(')
-                    ++depth;
-                if (signature[i] == L')')
-                {
-                    --depth;
-                    if (depth == 0)
-                    {
-                        const std::wstring_view trailing = signature.substr(i + 1);
-                        return {
-                            .parameters =
-                                splitArguments(signature.substr(open + 1, i - open - 1)).size(),
-                            .isConst = trailing.find(k_constWord) != std::wstring_view::npos
-                        };
-                    }
-                }
+                return {};
             }
-            return {};
+            const std::wstring_view arguments = signature.substr(open + 1, past - open - 2);
+            return {
+                .parameters = splitArguments(arguments).size(),
+                .isConst = signature.substr(past).find(k_constWord) != std::wstring_view::npos
+            };
         }
 
         // The name, the parameter count and the constness as one key - an overload's identity.

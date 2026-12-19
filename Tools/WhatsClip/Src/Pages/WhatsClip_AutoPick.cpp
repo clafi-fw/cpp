@@ -43,8 +43,7 @@ namespace ClaFi::Tools::WhatsClip
 
     bool AutoPicker::isAuto() const
     {
-        const ItemIndexValue picked = itemIndex();
-        return !picked.has_value() || picked.value() == k_autoItem;
+        return itemIndex().value_or(k_autoItem) == k_autoItem;
     }
 
     Controls::TextItems AutoPicker::itemsFor(const Names& names, const float fontSize)

@@ -10,17 +10,6 @@ namespace ClaFi::Tools::WhatsClip
 {
     namespace
     {
-        // Whether the name carries the word, whatever the case it is spelled in.
-        [[nodiscard]] bool nameCarries(const std::wstring_view name,
-            const std::wstring_view upperWord)
-        {
-            std::wstring upper{ name };
-            for (wchar_t& value : upper)
-                value = static_cast<wchar_t>(std::towupper(value));
-
-            return upper.find(upperWord) != std::wstring::npos;
-        }
-
         // The list's language of that name, if it offers one.
         [[nodiscard]] std::optional<Syntax::Language> listed(const LanguageList& languages,
             const std::wstring_view name)
@@ -46,7 +35,13 @@ namespace ClaFi::Tools::WhatsClip
                 || formatName == Transfer::ClaFiTextFormat::k_name)
                 return listed(languages, Syntax::Languages::ClaFi.name);
 
-            if (nameCarries(formatName, L"XML") || nameCarries(formatName, L"HTML"))
+            std::wstring upper{ formatName };
+            for (wchar_t& value : upper)
+            {
+                value = static_cast<wchar_t>(std::towupper(value));
+            }
+            if (upper.find(L"XML") != std::wstring::npos
+                || upper.find(L"HTML") != std::wstring::npos)
                 return listed(languages, Syntax::Languages::Xml.name);
 
             return std::nullopt;

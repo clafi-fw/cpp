@@ -440,10 +440,7 @@ namespace SeeDocs_App
             // The line's width with its trailing blanks taken off.
             [[nodiscard]] std::size_t width(std::size_t line) const;
             // The comment ending a line of code, or nothing.
-            [[nodiscard]] std::optional<std::wstring_view> trailingComment(std::size_t line) const;
-            // How many comment-only lines under a line carry its trailing comment on: those that
-            // open in the column the trailing comment opens in.
-            [[nodiscard]] std::size_t continuationsOf(std::size_t line) const;
+            [[nodiscard]] const Token* trailingToken(std::size_t line) const;
             // The text from one token to another, both included, comments cut out and lines joined
             // with one blank.
             [[nodiscard]] std::wstring slice(const Token& from, const Token& to) const;
@@ -458,7 +455,6 @@ namespace SeeDocs_App
             void expandLine(std::size_t index, const Syntax::LineState&,
                 const Syntax::StateStrings&);
             void followBlockComment(SourceLineTokens);
-            [[nodiscard]] const Token* trailingToken(std::size_t line) const;
             [[nodiscard]] std::wstring_view writtenLine(std::size_t index) const;
             // Where a character of a line as read stands in the line as written.
             [[nodiscard]] TextRange writtenRun(std::size_t line, std::size_t column) const;
@@ -516,19 +512,6 @@ namespace SeeDocs_App
         std::size_t SourceText::width(const std::size_t line) const
         {
             return rightTrimmed(m_lines[line]).size();
-        }
-
-        std::optional<std::wstring_view> SourceText::trailingComment(const std::size_t line) const
-        {
-            if (const Token* tail = trailingToken(line))
-                return text(*tail);
-            return std::nullopt;
-        }
-
-        std::size_t SourceText::continuationsOf(const std::size_t line) const
-        {
-            const Token* tail = trailingToken(line);
-            return tail ? continuationCount(m_lines, m_kinds, line, tail->start) : 0;
         }
 
         std::wstring SourceText::slice(const Token& from, const Token& to) const

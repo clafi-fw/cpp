@@ -5,6 +5,7 @@ module;
 export module ClaFi.Platform.Windows.Diagnostic;
 
 import ClaFi.Diagnostic.Options;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -28,9 +29,7 @@ namespace ClaFi::PlatformImplementation::Windows
         {
             if (!result)
             {
-                const std::error_code code(static_cast<int>(::GetLastError()),
-                    std::system_category());
-                reportApiError(code, loc);
+                reportApiError(lastWindowsError(), loc);
             }
         }
     }

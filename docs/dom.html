@@ -1118,6 +1118,16 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
             <code>hexDigit</code> gives a digit's value or -1. For a wide string that follows
             the case rule of <code>equalFolded</code>, take a copy with <code>lowered</code>.</p>
 
+            <p>Import <code>ClaFi.Core.System.Utils</code> for
+            <code>writeHexDigits(value, digits, letterCase, output)</code>. Choose
+            <code>HexCase::Lower</code> or <code>HexCase::Upper</code>. The function appends
+            to a wide string or calls a function once per wide character. It writes the low
+            digits from left to right, padding with leading zeroes. A nonpositive width
+            writes nothing.</p>
+
+            <p><code>toHex(value)</code> returns uppercase hexadecimal for an integer.
+            Use <code>toHex(value, false)</code> for two digits per byte of the input type.</p>
+
             <p>To integrate another parser, define a class that derives from <code>FileFormatBase</code>. The example below uses C++20 modules and the <code>nlohmann/json</code> library to read and write configurations.</p>
 
             <h3 id="json-implementation">Implementation (ThisApp.DomFormats.JsonNlohmann)</h3>

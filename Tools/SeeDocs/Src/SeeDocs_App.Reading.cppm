@@ -2,6 +2,7 @@ export module SeeDocs_App.Reading;
 
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -80,8 +81,27 @@ namespace SeeDocs_App
         return last ? source.slice(*first, *last) : std::wstring{};
     }
 
-    export [[nodiscard]] std::size_t continuationCount(std::span<const std::wstring> lines,
-        std::span<const LineKind> kinds, std::size_t line, std::size_t start);
+    export template<typename ReadLine, typename IsComment>
+    [[nodiscard]] std::size_t continuationCount(const std::size_t line, const std::size_t start,
+        const std::size_t lineCount, ReadLine readLine, IsComment isComment)
+    {
+        const std::size_t column = ClaFi::Syntax::columnAt(readLine(line), start);
+        std::size_t next = line + 1;
+        while (next < lineCount && isComment(next)
+            && ClaFi::Syntax::indentColumns(readLine(next)) == column)
+        {
+            ++next;
+        }
+        return next - line - 1;
+    }
+
+    export template<typename Source>
+    [[nodiscard]] std::size_t continuationCount(const Source& source, const SourceToken& tail)
+    {
+        return continuationCount(tail.line, tail.start, source.lineCount(),
+            [&](const std::size_t at) { return source.line(at); },
+            [&](const std::size_t at) { return source.kindOf(at) == LineKind::CommentOnly; });
+    }
 
     export template<typename IsComment, typename Continuations>
     [[nodiscard]] std::size_t commentStartAbove(const std::size_t line, IsComment isComment,
@@ -100,7 +120,10 @@ namespace SeeDocs_App
     {
         return commentStartAbove(line,
             [&source](std::size_t at) { return source.kindOf(at) == LineKind::CommentOnly; },
-            [&source](std::size_t at) { return source.continuationsOf(at); });
+            [&source](const std::size_t at) -> std::size_t {
+                const SourceToken* tail = source.trailingToken(at);
+                return tail ? continuationCount(source, *tail) : 0;
+            });
     }
 
     export [[nodiscard]] std::wstring declarationSlice(const std::vector<std::wstring>& lines,
@@ -212,12 +235,11 @@ namespace SeeDocs_App
     {
         Comment comment;
         std::wstring trailingWords;
-        if (const std::optional<std::wstring_view> trailing = source.trailingComment(line))
+        if (const SourceToken* tail = source.trailingToken(line))
         {
-            comment.trailing = withoutSeparators(body(*trailing));
-            const auto start = static_cast<std::size_t>(trailing->data() - source.line(line).data());
-            trailingWords = commentWords(source, line, line + 1 + source.continuationsOf(line),
-                start, language, rules.format);
+            comment.trailing = withoutSeparators(body(source.text(*tail)));
+            const std::size_t end = line + 1 + continuationCount(source, *tail);
+            trailingWords = commentWords(source, line, end, tail->start, language, rules.format);
         }
 
         if (aboveCounts)

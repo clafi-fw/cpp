@@ -16,6 +16,13 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    void paintDropTarget(PaintEvent& event, const FloatRect row, const float scaledStroke)
+    {
+        const Color accent = event.accentRgb(InkGrade::Strong);
+        event.canvas().fillRectangle(row, accent.withOpacity(0.18f));
+        event.canvas().drawRectangle(row, accent, scaledStroke);
+    }
+
     ItemsDropEvent::ItemsDropEvent(const std::span<Control* const> items, Control& target,
         const DropZone zone)
         :
@@ -123,9 +130,7 @@ namespace ClaFi::Controls
         }
         else if (markers.frameRow)
         {
-            const FloatRect row = markers.frameRow->boundsInForm();
-            event.canvas().fillRectangle(row, accent.withOpacity(0.18f));
-            event.canvas().drawRectangle(row, accent, stroke);
+            paintDropTarget(event, markers.frameRow->boundsInForm(), stroke);
         }
         if (markers.slotRow)
         {

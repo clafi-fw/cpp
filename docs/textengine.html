@@ -649,6 +649,12 @@ carriage return at the end of a line as whitespace.</p>
 alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
 <code>ClaFi.Core.Syntax.Languages</code>.</p>
 
+<p><code>Syntax::pastMatchingParenthesis(text, open)</code> in
+<code>ClaFi.Core.Syntax.Languages</code> returns the index just after the matching
+<code>)</code>. It returns <code>std::wstring_view::npos</code> if the index
+does not point to <code>(</code> or the close is missing. It counts nested
+parentheses, including those in strings and comments.</p>
+
 <p><code>Syntax::visitTokens(language, source, visit)</code> calls <code>visit(token)</code>
 with each token's range in the source. To work a line at a time, use
 <code>Syntax::visitTokenLines(language, source, visit)</code>. Its callback receives the line,

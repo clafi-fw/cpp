@@ -13,6 +13,7 @@ module;
 
 module ClaFi.Core.System.FileTransfer;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::FileOperations
@@ -60,7 +61,7 @@ namespace ClaFi::FileOperations
             const DWORD attributes = GetFileAttributesW(path.c_str());
             if (attributes == INVALID_FILE_ATTRIBUTES)
             {
-                throw std::system_error{ static_cast<int>(GetLastError()), std::system_category() };
+                throw std::system_error{ lastWindowsError() };
             }
             if (attributes & FILE_ATTRIBUTE_REPARSE_POINT)
             {
@@ -151,7 +152,7 @@ namespace ClaFi::FileOperations
                 {
                     return std::make_error_code(std::errc::cross_device_link);
                 }
-                return { static_cast<int>(code), std::system_category() };
+                return windowsError(code);
             }
 #else
             if (renameat2(AT_FDCWD, source.c_str(), AT_FDCWD, target.c_str(), RENAME_NOREPLACE) != 0)
@@ -185,7 +186,7 @@ namespace ClaFi::FileOperations
             if (!CopyFileExW(entry.path.c_str(), target.c_str(), reportProgress, &state, nullptr,
                 COPY_FILE_FAIL_IF_EXISTS))
             {
-                const std::error_code error{ static_cast<int>(GetLastError()), std::system_category() };
+                const std::error_code error = lastWindowsError();
                 checkCancelled(progress);
                 throw std::system_error{ error };
             }

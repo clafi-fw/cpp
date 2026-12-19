@@ -219,7 +219,7 @@ namespace ClaFi::Controls
             }
             else
             {
-                text << ColoredText{ channel.ink, std::format(L"{:02X}", value) };
+                text << ColoredText{ channel.ink, toHex(value, false) };
             }
             first = false;
         }

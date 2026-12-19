@@ -20,6 +20,9 @@ namespace ClaFi::Graphics
     void copyPixelRows(const Color* source, std::intptr_t sourceStride,
         Color* destination, std::intptr_t destinationStride, IntSize size);
 
+    // The destination is a separate row with room for two copies of each source pixel.
+    export void expandDoubledRow(std::span<const Color> source, std::span<Color> destination);
+
     export class PixelView
     {
     public:

@@ -1415,6 +1415,12 @@ in the stack and can drop a whole column out of the grid. A caption stated
 <code>WordWrap::No</code> is measured on one line at its own width instead, so a word longer
 than the icon widens the button rather than being cut.</p>
 
+<p>In a <code>ButtonSurface</code> subclass, call
+<code>applyOptionalIconLayout(mode, size)</code> when the icon can be absent.
+The button uses the requested mode and size when both dimensions are positive.
+Otherwise it shows the text label and retains the previous icon size. The indicator
+stays in place. If only the image changes, call <code>invalidate()</code> to repaint it.</p>
+
 <p>Controls derived from <code>DropdownControlBase</code> take their strip placement from
 <code>SecondaryPartPlacement</code> and <code>ButtonViewMode</code>. The strip sits on the
 right by default. Pass <code>SecondaryPartPlacement::Left</code> to put it on the left.

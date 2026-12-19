@@ -31,4 +31,10 @@ namespace ClaFi
         end += value;
     }
 
+    void AxisSpan::unionWith(const AxisSpan other)
+    {
+        start = std::min(start, other.start);
+        end = std::max(end, other.end);
+    }
+
 }

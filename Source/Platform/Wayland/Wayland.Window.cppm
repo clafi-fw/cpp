@@ -1222,7 +1222,7 @@ namespace ClaFi::PlatformImplementation::Wayland
     // tooltip takes the pointer only over its links.
     void Window::stateGeometry()
     {
-        if (!m_surface || !hasRole() || m_geometrySize.x <= 0 || m_geometrySize.y <= 0)
+        if (!m_surface || !hasRole() || !hasArea(m_geometrySize))
             return;
 
         const FrameMargins margins = surfaceMargins();
@@ -2194,7 +2194,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             // **A destination of zero is a protocol error**, and a protocol error takes the
             // connection down with it. A window reaching here before it has been given a size
             // states its destination at the first configure instead, which is where a size arrives.
-            if (m_surfaceSize.x > 0 && m_surfaceSize.y > 0)
+            if (hasArea(m_surfaceSize))
                 ::wp_viewport_set_destination(m_viewport, m_surfaceSize.x, m_surfaceSize.y);
             return;
         }

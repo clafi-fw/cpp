@@ -38,6 +38,8 @@ namespace ClaFi::Controls
         After
     };
 
+    export void paintDropTarget(PaintEvent&, FloatRect row, float scaledStroke);
+
     // A release over an accepted row zone. See Selection-Model#dragmode
     export struct ItemsDropEvent : public Event
     {
@@ -1299,8 +1301,7 @@ namespace ClaFi::Controls
             }
             else
             {
-                lane.cross.start = std::min(lane.cross.start, cross.start);
-                lane.cross.end = std::max(lane.cross.end, cross.end);
+                lane.cross.unionWith(cross);
             }
             previousShown = &item;
             if (!item.holdsNavigationStop())

@@ -5,7 +5,6 @@ import ClaFi.PathArt.Scene;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
@@ -421,17 +420,17 @@ namespace ClaFi::PathArt
         const FloatPoint corner = (next.bounds.topLeft() * pixels).floored() / pixels;
         aligned.bounds.left = corner.x;
         aligned.bounds.top = corner.y;
-        const FloatSize size = aligned.bounds.dimensions() * pixels;
-        const float limit = static_cast<float>(k_maxInt);
-        if (!(size.x < limit && size.y < limit))
+        const std::optional<IntSize> size = checkedCacheSize(aligned.bounds.dimensions() * pixels);
+        if (!size)
         {
             return false;
         }
         const Matrix3x2 toPixels = Matrix3x2::Scale(pixels) * Matrix3x2::Translation(-aligned.bounds.left, -aligned.bounds.top);
-        auto drawing = frame.canvas.backend()->cacheDrawing(size.roundOut(), [&](std::unique_ptr<IBackend> target) {
-            Canvas canvas{ std::move(target) };
-            m_drawing({ canvas, frame.width, frame.height, frame.unit, toPixels });
-        });
+        auto drawing = frame.canvas.backend()->cacheDrawing(*size,
+            [&](std::unique_ptr<IBackend> target) {
+                Canvas canvas{ std::move(target) };
+                m_drawing({ canvas, frame.width, frame.height, frame.unit, toPixels });
+            });
         if (!drawing)
         {
             return false;

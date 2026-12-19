@@ -340,7 +340,7 @@ namespace ClaFi::Transfer
             const int rows = ::GetDIBits(screen, bitmap, 0, static_cast<UINT>(shape.bmHeight),
                 bytes.data() + sizeof(BITMAPINFOHEADER), &info, DIB_RGB_COLORS);
             if (!rows)
-                error = { static_cast<int>(::GetLastError()), std::system_category() };
+                error = lastWindowsError();
             ::ReleaseDC(nullptr, screen);
             if (rows != shape.bmHeight)
                 return {};
@@ -967,7 +967,7 @@ namespace ClaFi::Transfer
                     ::GlobalUnlock(medium.hGlobal);
                 }
                 else
-                    m_readError = { static_cast<int>(::GetLastError()), std::system_category() };
+                    m_readError = lastWindowsError();
             }
             else if (medium.tymed == TYMED_ISTREAM && medium.pstm)
             {

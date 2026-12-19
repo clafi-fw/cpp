@@ -356,7 +356,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         m_form.wnd_beforePaint();
 
         const IntSize size = m_buffers.size();
-        if (size.x <= 0 || size.y <= 0)
+        if (!hasArea(size))
             return;
 
         // **Both frames are with the compositor**, which is not a fault to work around. It means

@@ -3454,9 +3454,10 @@ namespace ClaFi::PathArt
         const FloatPoint drawnOver = rotated(offCenter, -globe.tilt);
         const float behind = viewBehindAt(altitude);
         const FloatPoint below = rotated({ 0.0f, std::sin(behind) }, -globe.tilt);
+        const FloatPoint underScreen = FloatPoint::between(drawnOver, below, altitude);
         const Direction under = {
-            std::lerp(drawnOver.x, below.x, altitude),
-            std::lerp(drawnOver.y, below.y, altitude),
+            underScreen.x,
+            underScreen.y,
             std::lerp(0.35f, std::cos(behind), altitude)
         };
         const float sunlit = smoothStep(-0.14f, 0.06f, globe.sunlightAt(under.dividedBy(under.length())));
@@ -3885,8 +3886,7 @@ namespace ClaFi::PathArt
         return {
             .tilt = tilt,
             .tip = tip,
-            .spin = std::atan2(untilted.x,
-                untilted.y * std::sin(tip) + meridian.z * std::cos(tip))
+            .spin = std::atan2(untilted.x, rotated({ untilted.y, meridian.z }, tip).y)
         };
     }
 
@@ -3911,11 +3911,8 @@ namespace ClaFi::PathArt
         };
         const ViewAngles angles = ViewAngles::Of(fromEarth);
         const float sunAround = k_sunAround + k_2Pi * fractionalPart(sunTurns);
-        const Direction sun = inView({
-            std::cos(k_sunNorth) * std::sin(sunAround),
-            std::sin(k_sunNorth),
-            std::cos(k_sunNorth) * std::cos(sunAround)
-        });
+        const auto [sunX, sunY, sunZ] = MapGrid::onSphereRadians(sunAround, k_sunNorth);
+        const Direction sun = inView({ sunX, sunY, sunZ });
         // The Sun across and up the screen, turned back by the tilt as a direction is held.
         const FloatPoint sunOnScreen = rotated({ sun.x, sun.y }, -angles.tilt);
         return {
@@ -3967,13 +3964,8 @@ namespace ClaFi::PathArt
     // Unturned, longitude 0 faces the viewer and the north pole points up.
     EarthScene::Direction EarthScene::Globe::onEarthAt(const FloatPoint lonLat)
     {
-        const float latitude = lonLat.y * k_degree;
-        const float longitude = lonLat.x * k_degree;
-        return {
-            std::cos(latitude) * std::sin(longitude),
-            std::sin(latitude),
-            std::cos(latitude) * std::cos(longitude)
-        };
+        const auto [x, y, z] = MapGrid::onSphereDegrees(lonLat.x, lonLat.y);
+        return { x, y, z };
     }
 
     EarthScene::EarthTurn EarthScene::Globe::turn() const
@@ -4926,8 +4918,9 @@ namespace ClaFi::PathArt
         const float behind = viewBehindAt(m_view.altitude);
         // The orbit's axis as the view sees it at a track angle of 0, and the vertical it turns
         // about at another.
-        const Direction orbitAxis = { 0.0f, std::cos(behind), -std::sin(behind) };
-        const Direction vertical = { 0.0f, std::sin(behind), std::cos(behind) };
+        const auto [cosine, sine] = pointOnCircle({}, 1.0f, behind);
+        const Direction orbitAxis = { 0.0f, cosine, -sine };
+        const Direction vertical = { 0.0f, sine, cosine };
         // How the held point moves across the view for each radian the satellite flies, with the
         // orbit's axis at a track angle of 0 and at a quarter turn.
         const Direction byOrbit = orbitAxis.cross(held);

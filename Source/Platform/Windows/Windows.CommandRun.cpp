@@ -52,8 +52,7 @@ namespace ClaFi
     {
         if (!m_stop)
         {
-            m_owner.reportDone(CommandOutcome::NotStarted, 0,
-                { static_cast<int>(::GetLastError()), std::system_category() });
+            m_owner.reportDone(CommandOutcome::NotStarted, 0, lastWindowsError());
             return;
         }
         std::error_code error;
@@ -101,7 +100,7 @@ namespace ClaFi
         if (!::ShellExecuteExW(&info))
         {
             const DWORD code = ::GetLastError();
-            error = { static_cast<int>(code), std::system_category() };
+            error = windowsError(code);
             return refusalOf(code);
         }
         m_process = info.hProcess;

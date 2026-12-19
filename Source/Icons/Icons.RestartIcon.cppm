@@ -24,12 +24,6 @@ namespace ClaFi::Icons::RestartIcon
         float headHalfWidth{ 0.35f };   // of the radius, to each side of that chord
     };
 
-    // Where a clockwise sweep is heading at an angle, as a unit vector.
-    [[nodiscard]] FloatPoint headingAt(const float radians)
-    {
-        return { -std::sin(radians), std::cos(radians) };
-    }
-
     // ResetIcon mirrors this ring.
     export void buildRingPath(PixelPath& path, const float size, const RingShape& shape = {})
     {
@@ -50,8 +44,10 @@ namespace ClaFi::Icons::RestartIcon
         const FloatPoint tip = pointOnCircle(center, radius, end);
         // Where the ring's tangent runs parallel to that chord - at the chord's middle.
         const float axis = end - std::asin(shape.headLength * 0.5f);
-        const FloatPoint back = -headingAt(axis) * (radius * shape.headLength);
-        const FloatPoint aside = pointOnCircle({}, radius * shape.headHalfWidth, axis);
+        const FloatPoint direction = pointOnCircle({}, 1.0f, axis);
+        const FloatPoint back = FloatPoint{ direction.y, -direction.x }
+            * (radius * shape.headLength);
+        const FloatPoint aside = direction * (radius * shape.headHalfWidth);
         path.moveTo(tip + back + aside);
         path.lineTo(tip);
         path.lineTo(tip + back - aside);

@@ -10,6 +10,22 @@
 
 namespace ClaFi::Graphics::Cpu
 {
+    struct DoubledPixels
+    {
+        __m256i first;
+        __m256i second;
+    };
+
+    [[nodiscard]] inline DoubledPixels doubleEightPixels(const void* source)
+    {
+        const __m256i pixels = _mm256_loadu_si256(static_cast<const __m256i*>(source));
+        const __m256i first = _mm256_setr_epi32(0, 0, 1, 1, 2, 2, 3, 3);
+        const __m256i second = _mm256_setr_epi32(4, 4, 5, 5, 6, 6, 7, 7);
+        return {
+            _mm256_permutevar8x32_epi32(pixels, first),
+            _mm256_permutevar8x32_epi32(pixels, second)
+        };
+    }
     // **Writes pixels straight past the cache.** A store that does not read its line first is one
     // pass over the memory rather than two, and a fill larger than the cache would hold - a
     // background, a sky - is never read before it is overwritten. The caller states the question

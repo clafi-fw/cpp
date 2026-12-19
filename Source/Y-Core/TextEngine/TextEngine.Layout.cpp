@@ -1332,7 +1332,7 @@ namespace ClaFi
     {
         FloatRect cRect = getCaretRect(caretHit);
         FloatPoint targetPt;
-        targetPt.x = targetX.has_value() ? targetX.value() : cRect.left;
+        targetPt.x = targetX.value_or(cRect.left);
         // The point just past the edge: one float, not one pixel, so the step is never lost
         // to the float's spacing at a tall text's far end.
         targetPt.y = (dir == ScrollDirection::ToBegin)

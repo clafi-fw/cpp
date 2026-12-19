@@ -18,6 +18,7 @@ namespace ClaFi
         // enumeration order.
         [[nodiscard]] float clampInto(float value) const;
         void offset(float value);
+        void unionWith(AxisSpan other);
         bool operator==(const AxisSpan& other) const { return start == other.start && end == other.end; }
     };
 

@@ -1260,6 +1260,12 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             error code adds a space and the system description to the operation. A clear code
             leaves the operation unchanged. Add links and an icon when presenting the message.</p>
 
+            <p>On Windows, import <code>ClaFi.Core.System.Utils</code> and call
+            <code>lastWindowsError()</code> immediately after a failed call that sets the
+            thread's last error. Save the result before cleanup or a retry. If you have already
+            saved the native code, pass it to <code>windowsError(code)</code>. Both return
+            a <code>std::error_code</code> in <code>std::system_category()</code>.</p>
+
             <p>For a caught <code>std::system_error</code>, pass the exception to
             <code>errorDescription</code> to keep the operation named in <code>what()</code>
             along with the error category and number.</p>

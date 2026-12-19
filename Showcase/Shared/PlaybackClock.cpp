@@ -21,6 +21,7 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFiApps
@@ -83,18 +84,29 @@ namespace ClaFiApps
             CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, access);
         if (!state->timer)
         {
+            const std::error_code error = lastWindowsError();
             if (retry == Retry::OnAnyFailure)
+            {
                 state->timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
-            else if (GetLastError() == ERROR_INVALID_PARAMETER)
+            }
+            else if (error.value() == ERROR_INVALID_PARAMETER)
+            {
                 state->timer = CreateWaitableTimerExW(nullptr, nullptr, 0, access);
+            }
+            else
+            {
+                return error;
+            }
 
             if (!state->timer)
-                return { static_cast<int>(GetLastError()), std::system_category() };
+            {
+                return lastWindowsError();
+            }
         }
 
         state->wait = CreateThreadpoolWait(State::ready, state.get(), nullptr);
         if (!state->wait)
-            return { static_cast<int>(GetLastError()), std::system_category() };
+            return lastWindowsError();
 
         m_state = std::move(state);
         return {};
@@ -109,7 +121,7 @@ namespace ClaFiApps
         LARGE_INTEGER due{};
         due.QuadPart = -std::max<LONGLONG>(1, std::chrono::ceil<Tick>(delay).count());
         if (!SetWaitableTimer(m_state->timer, &due, 0, nullptr, nullptr, FALSE))
-            return { static_cast<int>(GetLastError()), std::system_category() };
+            return lastWindowsError();
 
         SetThreadpoolWait(m_state->wait, m_state->timer, nullptr);
         return {};

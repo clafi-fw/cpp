@@ -1,9 +1,6 @@
 module;
 #include <cstdio>
 #include <cstring>
-#if defined(__AVX2__)
-#include <immintrin.h>
-#endif
 export module MillScene_App.Main;
 
 import ClaFiApps.SceneViewPanel;
@@ -600,36 +597,6 @@ namespace
         int blue;
         int alpha;
     };
-
-    // Doubles each source pixel of a row into `expanded`, which holds `sourceWidth * 2` colors.
-    void expandDoubledRow(const Color* source, const int sourceWidth, Color* expanded)
-    {
-#if defined(__AVX2__)
-        const __m256i firstIndices = _mm256_setr_epi32(0, 0, 1, 1, 2, 2, 3, 3);
-        const __m256i secondIndices = _mm256_setr_epi32(4, 4, 5, 5, 6, 6, 7, 7);
-        int u = 0;
-        for (; u + 8 <= sourceWidth; u += 8)
-        {
-            const __m256i colors = _mm256_loadu_si256(
-                reinterpret_cast<const __m256i*>(source + u));
-            _mm256_storeu_si256(reinterpret_cast<__m256i*>(expanded + 2 * u),
-                _mm256_permutevar8x32_epi32(colors, firstIndices));
-            _mm256_storeu_si256(reinterpret_cast<__m256i*>(expanded + 2 * u + 8),
-                _mm256_permutevar8x32_epi32(colors, secondIndices));
-        }
-        for (; u < sourceWidth; ++u)
-        {
-            expanded[2 * u] = source[u];
-            expanded[2 * u + 1] = source[u];
-        }
-#else
-        for (int u = 0; u != sourceWidth; ++u)
-        {
-            expanded[2 * u] = source[u];
-            expanded[2 * u + 1] = source[u];
-        }
-#endif
-    }
 }
 
 void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
@@ -673,7 +640,9 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
                     const int sourceRow = (y - topIndex) / 2;
                     if (sourceRow != expandedSourceRow)
                     {
-                        expandDoubledRow(pixels.pixel(0, sourceRow), sourceWidth, expanded.data());
+                        const Color* row = pixels.pixel(0, sourceRow);
+                        Graphics::expandDoubledRow(
+                            { row, static_cast<std::size_t>(sourceWidth) }, expanded);
                         expandedSourceRow = sourceRow;
                     }
                     Color* row = view.scanLineAbs({ area.left, y });

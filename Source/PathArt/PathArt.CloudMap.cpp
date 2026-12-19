@@ -34,8 +34,6 @@ namespace ClaFi::PathArt
         [[nodiscard]] float edgeSoftness(CloudKind);
         // How a kind's cloud is shaded inside its shape, 1 where it is not.
         [[nodiscard]] float innerShade(CloudKind, SpacePoint onSphere, std::uint32_t seed);
-        // The point on the unit sphere at a longitude and latitude, in radians.
-        [[nodiscard]] SpacePoint onSphereAt(float longitude, float latitude);
     }
 
     // **The share covered is held exactly**: the cut is the noise's quantile for it, so a kind
@@ -58,8 +56,8 @@ namespace ClaFi::PathArt
             for (int column = 0; column != k_width; ++column)
             {
                 const float longitude = longitudeAt(column);
-                rowNoise[column] = shapeNoise(kind, onSphereAt(longitude, latitude), longitude,
-                    latitude, seed);
+                const SpacePoint point = MapGrid::onSphereRadians(longitude, latitude);
+                rowNoise[column] = shapeNoise(kind, point, longitude, latitude, seed);
             }
         });
 
@@ -91,7 +89,7 @@ namespace ClaFi::PathArt
                     rowCover[column] = 0;
                     continue;
                 }
-                const SpacePoint onSphere = onSphereAt(longitudeAt(column), latitude);
+                const SpacePoint onSphere = MapGrid::onSphereRadians(longitudeAt(column), latitude);
                 const float shaded = std::clamp(shape * innerShade(kind, onSphere, seed),
                     0.0f, 1.0f);
                 rowCover[column] = static_cast<std::uint8_t>(std::lround(shaded * 255.0f));
@@ -360,15 +358,6 @@ namespace ClaFi::PathArt
                 k_scale * onSphere.z
             }, seed + 400u, 4, 0.6f);
             return 0.62f + 0.5f * detail;
-        }
-
-        SpacePoint onSphereAt(const float longitude, const float latitude)
-        {
-            return {
-                std::cos(latitude) * std::sin(longitude),
-                std::sin(latitude),
-                std::cos(latitude) * std::cos(longitude)
-            };
         }
     }
 }

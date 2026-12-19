@@ -807,6 +807,11 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             or null to pass the step to the parent. The default returns null: a control must describe how its
             children are placed before a step moves among them.</p>
 
+<p>Use <code>AxisSpan</code> from <code>ClaFi.Core.Foundation</code> to track a
+row or column along one axis. Start with the first item's span. For each additional
+item, <code>span.unionWith(other)</code> extends the span to cover both intervals.
+A span with equal endpoints contributes that position.</p>
+
 <pre><span class="tp">Control</span>* <span class="tp">TreeNode</span>::<span class="fn">navigationNeighbor</span>(<span class="kw">const</span> <span class="tp">Control</span>&amp; child, <span class="kw">const</span> <span class="tp">NavigationStep</span>&amp; step)
 {
     <span class="kw">const bool</span> intoRows = &amp;child == &amp;<span class="fn">header</span>() &amp;&amp; step.direction == <span class="tp">NavigationDirection</span>::Right;
@@ -950,6 +955,13 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             to supply a custom label. A rejected destination shows only the rejection icon.
             Apply the model edit in <code>onItemsDrop</code>.
             Escape cancels the gesture.</p>
+            <p>To mark a drop row in an overlay, import <code>ClaFi.Controls.Stack</code>
+            and call <code>Controls::paintDropTarget(event, row, scaledStroke)</code>.
+            Pass the row bounds in form coordinates and a width such as
+            <code>event.scaleBorder(1.0f)</code>. The helper fills the row with the strong
+            accent at 18% opacity and outlines it with the same accent at full strength.
+            Pass the visible part of the row to limit the frame to that area.</p>
+
             <p>A control that accepts drops can call <code>FormBase::controlUnderPointer()</code>
             during drag and press-up handling. It returns the control hit at the pointer's current
             position, or <code>nullptr</code> where the pointer reaches no control in the form.</p>

@@ -75,7 +75,6 @@ namespace ClaFi
         void appendEncoded(std::wstring& spelling, const std::wstring_view text,
             const bool path = false, const bool escapeDots = false)
         {
-            constexpr std::wstring_view k_hex = L"0123456789ABCDEF";
             constexpr std::string_view k_pathPunctuation = "/!$&'()*+,;=@";
             for (const unsigned char byte : toUtf8(text))
             {
@@ -88,8 +87,7 @@ namespace ClaFi
                 else
                 {
                     spelling.push_back(L'%');
-                    spelling.push_back(k_hex[byte >> 4]);
-                    spelling.push_back(k_hex[byte & 0x0F]);
+                    writeHexDigits(byte, 2, HexCase::Upper, spelling);
                 }
             }
         }

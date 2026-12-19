@@ -31,6 +31,29 @@ namespace ClaFi::Graphics
             std::memcpy(destination + y * destinationStride, source + y * sourceStride, bytesPerRow);
     }
 
+    void expandDoubledRow(const std::span<const Color> source, const std::span<Color> destination)
+    {
+        if (source.size() > destination.size() / 2)
+        {
+            throw std::invalid_argument("Destination row is too short");
+        }
+        std::size_t x = 0;
+#if defined(__AVX2__)
+        for (; x + 8 <= source.size(); x += 8)
+        {
+            const Cpu::DoubledPixels pixels = Cpu::doubleEightPixels(source.data() + x);
+            Color* output = destination.data() + 2 * x;
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(output), pixels.first);
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(output + 8), pixels.second);
+        }
+#endif
+        for (; x < source.size(); ++x)
+        {
+            destination[2 * x] = source[x];
+            destination[2 * x + 1] = source[x];
+        }
+    }
+
     PixelView::PixelView(const FloatRect& bounds, const FloatRect& clip, const ScanLines& scanLines)
         :
         PixelView{ bounds, clip, scanLines, bounds.topLeft().flooredToInt() }
