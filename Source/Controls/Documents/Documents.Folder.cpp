@@ -339,11 +339,7 @@ namespace ClaFi::Documents
         {
             return {};
         }
-        std::filesystem::path path = m_directory.lexically_normal();
-        if (!path.has_filename())
-        {
-            path = path.parent_path();
-        }
+        const std::filesystem::path path = withoutTrailingSeparator(m_directory.lexically_normal());
         const std::filesystem::file_status status = std::filesystem::symlink_status(path, error);
         return !error && std::filesystem::is_directory(status) ? m_resolvedDirectory
             : std::filesystem::path{};

@@ -133,12 +133,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             {
                 return {};
             }
-            std::filesystem::path path{ toUtf8(url->path()) };
-            if (!path.has_filename())
-            {
-                path = path.parent_path();
-            }
-            files.paths.push_back(std::move(path));
+            files.paths.push_back(withoutTrailingSeparator(toUtf8(url->path())));
         }
         if (files.paths.empty())
         {

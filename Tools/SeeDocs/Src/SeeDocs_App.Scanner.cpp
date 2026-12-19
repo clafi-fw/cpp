@@ -1901,9 +1901,7 @@ namespace SeeDocs_App
                 property.name = propertyNameOf(arguments[0]);
                 if (arguments.size() > 1)
                 {
-                    std::wstring_view target = arguments[1];
-                    target = trimmed(target.substr(0, target.find(L" = ")));
-                    property.target = std::wstring{ target };
+                    property.target = withoutDefault(arguments[1]);
                 }
             }
             if (!owner)

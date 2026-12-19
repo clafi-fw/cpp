@@ -486,13 +486,13 @@ namespace ClaFi::Syntax
         // one and closes no value with it.
         [[nodiscard]] bool isClaFiKeyLine(const std::wstring_view line)
         {
-            if (line.empty())
+            if (line.empty() || !isNameStart(line.front(), Languages::ClaFi))
+            {
                 return false;
-            if (std::iswalpha(line.front()) == 0 && line.front() != L'_')
-                return false;
+            }
 
             std::size_t index = 1;
-            while (index < line.size() && (std::iswalnum(line[index]) != 0 || line[index] == L'_'
+            while (index < line.size() && (isNameChar(line[index], Languages::ClaFi)
                 || line[index] == L'.' || line[index] == L'-'))
             {
                 ++index;
@@ -794,7 +794,7 @@ namespace ClaFi::Syntax
         // A tag or a comment: the bracket, a name character or the bang, and a close somewhere
         // after.
         const bool opensAsMarkup = body.size() > 2 && body.front() == L'<'
-            && (std::iswalpha(body[1]) != 0 || body[1] == L'!')
+            && (isNameStart(body[1], Languages::Text) || body[1] == L'!')
             && body.find(L'>') != std::wstring_view::npos;
         return opensAsMarkup ? Claim::Likely : Claim::None;
     }
@@ -900,16 +900,17 @@ namespace ClaFi::Syntax
         // Whether an object opens with a key: the brace, a quoted name, a colon, blanks between.
         [[nodiscard]] bool opensWithKey(const std::wstring_view body)
         {
-            std::size_t at = body.find_first_not_of(k_blanks, 1);
-            if (at == std::wstring_view::npos || body[at] != L'"')
+            const StringRule& rule = Languages::Json.strings.front();
+            const std::size_t quote = body.find_first_not_of(k_blanks, 1);
+            if (quote == std::wstring_view::npos || body[quote] != rule.open)
+            {
                 return false;
+            }
 
-            const std::size_t close = body.find(L'"', at + 1);
-            if (close == std::wstring_view::npos)
-                return false;
-
-            at = body.find_first_not_of(k_blanks, close + 1);
-            return at != std::wstring_view::npos && body[at] == L':';
+            StateStrings strings;
+            Scan scan = { Languages::Json, body, strings, nullptr, quote };
+            scan.takeQuoted(quote, quote, rule.close, rule.escape);
+            return leftTrimmedView(body.substr(scan.index), k_blanks).starts_with(L':');
         }
 
         // Whether nothing but blanks stands between the opening bracket and the closing one.
