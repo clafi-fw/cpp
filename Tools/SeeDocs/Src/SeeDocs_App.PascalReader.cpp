@@ -384,14 +384,12 @@ namespace SeeDocs_App
         private:
             void lexLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void takeDirective(const Token&);
-            void followComment(SourceLineTokens);
         private:
             std::vector<std::wstring> m_lines;
             TokenList m_tokens;
             std::vector<LineKind> m_kinds;
             std::vector<std::size_t> m_firstTokens;
             Conditionals m_conditionals;
-            std::wstring_view m_closer;   // closes the comment a line ended inside; empty for none
         };
 
         UnitText::UnitText(const std::wstring_view text, const PascalSymbols& symbols)
@@ -407,10 +405,10 @@ namespace SeeDocs_App
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
                 m_firstTokens.push_back(m_tokens.size());
-                const bool insideComment = !m_closer.empty();
+                const bool insideComment = m_conditionals.reading()
+                    && state.mode == Syntax::Mode::BlockComment;
                 lexLine(i, state, strings);
                 const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, i);
-                followComment(tokens);
                 m_kinds.push_back(sourceLineKind(tokens, insideComment));
             }
         }
@@ -456,31 +454,6 @@ namespace SeeDocs_App
             const std::optional<Directive> directive = directiveOf(text(token));
             if (directive)
                 m_conditionals.take(*directive);
-        }
-
-        // A { } or a (* *) comment left open at the line's end makes the lines after it a
-        // comment's until the bracket that closes it.
-        void UnitText::followComment(const SourceLineTokens tokens)
-        {
-            for (const Token& token : tokens)
-            {
-                if (token.type != TokenType::Comment)
-                    continue;
-                const std::wstring_view comment = text(token);
-                if (!m_closer.empty() && &token == &tokens.front())
-                {
-                    if (comment.ends_with(m_closer))
-                        m_closer = {};
-                    continue;
-                }
-                const bool braceOpen = comment.starts_with(L'{') && !comment.ends_with(L'}');
-                const bool parenOpen = comment.starts_with(L"(*")
-                    && (comment.size() < 4 || !comment.ends_with(L"*)"));
-                if (braceOpen)
-                    m_closer = L"}";
-                else if (parenOpen)
-                    m_closer = L"*)";
-            }
         }
 
         const Token* UnitText::trailingToken(const std::size_t line) const

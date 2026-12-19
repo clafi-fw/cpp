@@ -7,6 +7,7 @@ import SeeDocs_App.Surface;
 import ClaFi.Core.Syntax.Indent;
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
+import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -427,13 +428,6 @@ namespace SeeDocs_App
 
         // Comments in a source file
 
-        enum class LineKind
-        {
-            Blank,
-            CommentOnly,
-            Code
-        };
-
         // What a line of a source file is to a reader of its comments.
         struct SourceLine
         {
@@ -445,215 +439,52 @@ namespace SeeDocs_App
 
         using SourceLines = std::vector<SourceLine>;
 
-        // A run of a line, as far as its comments go.
-        struct LineToken
+        [[nodiscard]] SourceLine sourceLineOf(const SourceLineTokens tokens, const bool insideComment)
         {
-            std::size_t start{ 0 };
-            bool comment{ false };
-            bool lineComment{ false };   // opens with //
-            bool blockOpener{ false };   // opens a C++ block comment
-            bool directive{ false };
-        };
-
-        using LineTokens = std::vector<LineToken>;
-
-        // **A comment line is one holding comments alone**, a blank line inside a block included. A
-        // comment ending a line of code is the line's last run - in C++ one that is not its first,
-        // opening with // or /*.
-        [[nodiscard]] SourceLine sourceLineOf(const LineTokens& tokens, const bool insideComment,
-            const SourceLanguage language)
-        {
-            SourceLine line{ .carried = insideComment };
-            if (tokens.empty())
-            {
-                line.kind = insideComment ? LineKind::CommentOnly : LineKind::Blank;
-                return line;
-            }
-            const bool commentsOnly = std::ranges::all_of(tokens, [](const LineToken& token) {
-                return token.comment;
-            });
-            line.kind = commentsOnly ? LineKind::CommentOnly : LineKind::Code;
-            const bool anyDirective = std::ranges::any_of(tokens, [](const LineToken& token) {
-                return token.directive;
-            });
-            const bool noCode = std::ranges::all_of(tokens, [](const LineToken& token) {
-                return token.comment || token.directive;
-            });
-            line.directive = anyDirective && noCode;
+            SourceLine line{
+                .kind = sourceLineKind(tokens, insideComment),
+                .carried = insideComment
+            };
             if (line.kind != LineKind::Code)
-                return line;
-            const LineToken& tail = tokens.back();
-            if (!tail.comment)
-                return line;
-            if (language == SourceLanguage::Pascal)
             {
-                line.trailing = tail.start;
                 return line;
             }
-            const bool opens = tail.lineComment || tail.blockOpener;
-            if (opens && tokens.size() > 1)
-                line.trailing = tail.start;
+            line.directive = std::ranges::all_of(tokens, [](const SourceToken& token) {
+                return token.type == SourceTokenKind::Directive || token.type == SourceTokenKind::Comment;
+            });
+            if (tokens.back().type == SourceTokenKind::Comment)
+            {
+                line.trailing = tokens.back().start;
+            }
             return line;
-        }
-
-        // Whether a quote stands inside a number, separating its digits - 1'000, 0xFF'66.
-        [[nodiscard]] bool separatesDigits(const std::wstring_view text, const std::size_t at)
-        {
-            std::size_t start = at;
-            while (start != 0 && (std::iswalnum(text[start - 1]) != 0 || text[start - 1] == L'\''))
-                --start;
-            return start != at && std::iswdigit(text[start]) != 0;
-        }
-
-        // Where a C++ string or character literal opening at a quote ends, past its closing quote.
-        [[nodiscard]] std::size_t literalEnd(const std::wstring_view text, const std::size_t at)
-        {
-            const wchar_t quote = text[at];
-            std::size_t i = at + 1;
-            while (i < text.size() && text[i] != quote)
-                i += text[i] == L'\\' ? 2 : 1;
-            return std::min(i + 1, text.size());
-        }
-
-        [[nodiscard]] SourceLines cppLines(const FileLines& file)
-        {
-            SourceLines result;
-            bool inBlock = false;
-            for (const FileLine& fileLine : file.lines)
-            {
-                const std::wstring_view text = fileLine.text;
-                LineTokens tokens;
-                const bool insideComment = inBlock;
-                std::size_t i = 0;
-                if (inBlock)
-                {
-                    const std::size_t close = text.find(k_blockCommentEnd);
-                    if (close != std::wstring_view::npos || !isBlank(text))
-                        tokens.push_back({ .start = 0, .comment = true });
-                    if (close == std::wstring_view::npos)
-                    {
-                        i = text.size();
-                    }
-                    else
-                    {
-                        i = close + k_blockCommentEnd.size();
-                        inBlock = false;
-                    }
-                }
-                while (i < text.size())
-                {
-                    const wchar_t current = text[i];
-                    if (ClaFi::isHorizontalBlank(current))
-                    {
-                        ++i;
-                        continue;
-                    }
-                    const std::wstring_view rest = text.substr(i);
-                    if (rest.starts_with(k_lineComment))
-                    {
-                        tokens.push_back({ .start = i, .comment = true, .lineComment = true });
-                        break;
-                    }
-                    if (rest.starts_with(k_blockComment))
-                    {
-                        tokens.push_back({ .start = i, .comment = true, .blockOpener = true });
-                        const std::size_t close = text.find(k_blockCommentEnd,
-                            i + k_blockComment.size());
-                        if (close == std::wstring_view::npos)
-                        {
-                            inBlock = true;
-                            break;
-                        }
-                        i = close + k_blockCommentEnd.size();
-                        continue;
-                    }
-                    const bool separator = current == L'\'' && separatesDigits(text, i);
-                    tokens.push_back({ .start = i });
-                    if ((current == L'"' || current == L'\'') && !separator)
-                        i = literalEnd(text, i);
-                    else
-                        ++i;
-                }
-                result.push_back(sourceLineOf(tokens, insideComment, SourceLanguage::Cpp));
-            }
-            return result;
-        }
-
-        [[nodiscard]] SourceLines pascalLines(const FileLines& file)
-        {
-            SourceLines result;
-            std::wstring_view closer;   // closes the comment a line ended inside
-            for (const FileLine& fileLine : file.lines)
-            {
-                const std::wstring_view text = fileLine.text;
-                LineTokens tokens;
-                const bool insideComment = !closer.empty();
-                std::size_t i = 0;
-                if (insideComment)
-                {
-                    const std::size_t close = text.find(closer);
-                    if (close != std::wstring_view::npos || !isBlank(text))
-                        tokens.push_back({ .start = 0, .comment = true });
-                    if (close == std::wstring_view::npos)
-                    {
-                        i = text.size();
-                    }
-                    else
-                    {
-                        i = close + closer.size();
-                        closer = {};
-                    }
-                }
-                while (i < text.size())
-                {
-                    const wchar_t current = text[i];
-                    if (ClaFi::isHorizontalBlank(current))
-                    {
-                        ++i;
-                        continue;
-                    }
-                    const std::wstring_view rest = text.substr(i);
-                    if (rest.starts_with(k_lineComment))
-                    {
-                        tokens.push_back({ .start = i, .comment = true, .lineComment = true });
-                        break;
-                    }
-                    const bool brace = rest.starts_with(k_braceComment);
-                    const bool paren = rest.starts_with(k_parenComment);
-                    if (brace || paren)
-                    {
-                        const std::wstring_view opener = brace ? k_braceComment : k_parenComment;
-                        const std::wstring_view ending = brace
-                            ? k_braceCommentEnd
-                            : k_parenCommentEnd;
-                        const bool directive = rest.substr(opener.size()).starts_with(L'$');
-                        tokens.push_back({
-                            .start = i,
-                            .comment = !directive,
-                            .directive = directive
-                        });
-                        const std::size_t close = text.find(ending, i + opener.size());
-                        if (close == std::wstring_view::npos)
-                        {
-                            if (!directive)
-                                closer = ending;
-                            break;
-                        }
-                        i = close + ending.size();
-                        continue;
-                    }
-                    tokens.push_back({ .start = i });
-                    i = current == L'\'' ? Syntax::pascalStringEnd(text, i) : i + 1;
-                }
-                result.push_back(sourceLineOf(tokens, insideComment, SourceLanguage::Pascal));
-            }
-            return result;
         }
 
         [[nodiscard]] SourceLines sourceLinesOf(const FileLines& file,
             const SourceLanguage language)
         {
-            return language == SourceLanguage::Pascal ? pascalLines(file) : cppLines(file);
+            const Syntax::Language& syntax = language == SourceLanguage::Pascal
+                ? Syntax::Languages::Pascal
+                : Syntax::Languages::Cpp;
+            Syntax::LineState state{};
+            Syntax::StateStrings strings;
+            Syntax::Tokens lexed;
+            std::vector<SourceToken> tokens;
+            SourceLines result;
+            result.reserve(file.lines.size());
+            for (const FileLine& fileLine : file.lines)
+            {
+                const bool insideComment = state.mode == Syntax::Mode::BlockComment;
+                lexed.clear();
+                tokens.clear();
+                state = Syntax::lexLine(syntax, fileLine.text, state, strings, &lexed);
+                // Editing needs the original positions in every branch.
+                readSourceTokens(tokens, result.size(), fileLine.text, lexed, language, true,
+                    [](const SourceToken&) {
+                        return true;
+                    });
+                result.push_back(sourceLineOf(tokens, insideComment));
+            }
+            return result;
         }
 
         // The comment lines under a line that carry on the comment ending it: those opening in its

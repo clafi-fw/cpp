@@ -66,47 +66,30 @@ namespace SeeDocs_App
         [[nodiscard]] TextRanges literalRuns(const std::wstring_view text)
         {
             TextRanges runs;
-            std::size_t i = 0;
-            while (i < text.size())
-            {
-                const wchar_t quote = text[i];
-                if (quote != L'"' && quote != L'\'')
+            Syntax::visitTokens(Cpp, text, [&](const Syntax::Token& token) {
+                if (Syntax::isCommentOrStringPart(token.kind))
                 {
-                    ++i;
-                    continue;
+                    runs.push_back(token.range);
                 }
-                std::size_t end = i + 1;
-                while (end < text.size() && text[end] != quote)
-                    end += text[end] == L'\\' ? 2 : 1;
-                end = std::min(end + 1, text.size());
-                runs.push_back({ i, end - i });
-                i = end;
-            }
+            });
             return runs;
         }
 
-        // A directive's text with its comments taken out: a // to the end, a /* */ where it stands.
-        [[nodiscard]] std::wstring withoutComments(const std::wstring_view text)
+        [[nodiscard]] std::wstring withoutComments(const std::wstring_view text,
+            const Syntax::Tokens& tokens)
         {
             std::wstring result;
-            std::size_t i = 0;
-            while (i < text.size())
+            std::size_t start = 0;
+            for (const Syntax::Token& token : tokens)
             {
-                const std::wstring_view rest = text.substr(i);
-                if (rest.starts_with(k_lineComment))
-                    break;
-                if (rest.starts_with(k_blockComment))
+                if (token.kind == Syntax::TokenKind::Comment)
                 {
-                    const std::size_t close = rest.find(k_blockCommentEnd, k_blockComment.size());
-                    if (close == std::wstring_view::npos)
-                        break;
+                    result.append(text.substr(start, token.range.start - start));
                     result += L' ';
-                    i += close + k_blockCommentEnd.size();
-                    continue;
+                    start = token.range.end();
                 }
-                result += text[i];
-                ++i;
             }
+            result.append(text.substr(start));
             return result;
         }
 
@@ -451,10 +434,9 @@ namespace SeeDocs_App
             void tokenizeLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&,
                 bool& directiveContinues);
             void preprocessLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
-            void readDirective(std::size_t index);
+            void readDirective(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void expandLine(std::size_t index, const Syntax::LineState&,
                 const Syntax::StateStrings&);
-            void followBlockComment(SourceLineTokens);
             [[nodiscard]] std::wstring_view writtenLine(std::size_t index) const;
             // Where a character of a line as read stands in the line as written.
             [[nodiscard]] TextRange writtenRun(std::size_t line, std::size_t column) const;
@@ -469,7 +451,6 @@ namespace SeeDocs_App
             Macros* m_macros{ nullptr };
             Branches m_branches;
             Includes m_includes;
-            bool m_blockOpen{ false };            // the line ended inside a /* */ comment
             bool m_directiveContinues{ false };   // the line ended a directive with a backslash
             int m_dropDepth{ 0 };                 // brackets a dropped macro call still holds open
         };
@@ -493,13 +474,13 @@ namespace SeeDocs_App
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
                 m_firstTokens.push_back(m_tokens.size());
-                const bool insideComment = m_blockOpen;
+                const bool insideComment = state.mode == Syntax::Mode::BlockComment
+                    && m_branches.reading();
                 if (preprocessed())
                     preprocessLine(i, state, strings);
                 else
                     tokenizeLine(i, state, strings, directiveContinues);
                 const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, i);
-                followBlockComment(tokens);
                 m_kinds.push_back(sourceLineKind(tokens, insideComment));
             }
         }
@@ -547,8 +528,6 @@ namespace SeeDocs_App
                 directiveContinues = continues;
         }
 
-        // A directive is a token covering its lines, as the plain lexing has it; a line in a
-        // branch left out is blanked before it is lexed, so nothing of it reaches the reader.
         void SourceText::preprocessLine(const std::size_t index, Syntax::LineState& state,
             Syntax::StateStrings& strings)
         {
@@ -561,15 +540,17 @@ namespace SeeDocs_App
                 m_directiveContinues = continues;
                 return;
             }
-            if (!m_blockOpen && trimmed(line).starts_with(L'#'))
+            if (state.mode == Syntax::Mode::Normal && trimmed(line).starts_with(L'#'))
             {
-                readDirective(index);
+                readDirective(index, state, strings);
                 addSourceToken(m_tokens, TokenType::Directive, index, ClaFi::leadingBlanks(line), line.size());
                 m_directiveContinues = continues;
                 return;
             }
             if (!m_branches.reading())
             {
+                // A raw string or comment can hide a directive even in a skipped branch.
+                state = Syntax::lexLine(Cpp, line, state, strings, nullptr);
                 line.clear();
                 return;
             }
@@ -581,7 +562,8 @@ namespace SeeDocs_App
 
         // The directive's lines joined, its comments out: a conditional steers the branches, a
         // define or undef is gathered, and an include in a branch read is one of the includes.
-        void SourceText::readDirective(const std::size_t index)
+        void SourceText::readDirective(const std::size_t index, Syntax::LineState& state,
+            Syntax::StateStrings& strings)
         {
             std::wstring joined;
             for (std::size_t i = index; i != m_lines.size(); ++i)
@@ -595,7 +577,9 @@ namespace SeeDocs_App
                 joined += piece.substr(0, piece.size() - 1);
                 joined += L' ';
             }
-            const std::wstring clean = withoutComments(joined);
+            Syntax::Tokens lexed;
+            state = Syntax::lexLine(Cpp, joined, state, strings, &lexed);
+            const std::wstring clean = withoutComments(joined, lexed);
             const Directive directive = directiveOf(clean);
             if (directive.word == L"define")
             {
@@ -648,27 +632,6 @@ namespace SeeDocs_App
                 return;
             line = std::move(expansion.text);
             m_origins[index] = std::move(expansion.origins);
-        }
-
-        // Whether the line ends inside a /* */ comment: a line read from inside one opens with
-        // the comment's own run.
-        void SourceText::followBlockComment(const SourceLineTokens tokens)
-        {
-            bool open = m_blockOpen;
-            for (const Token& token : tokens)
-            {
-                if (token.type != TokenType::Comment)
-                    continue;
-                const std::wstring_view comment = text(token);
-                const bool continued = open && &token == &tokens.front();
-                if (!continued && !comment.starts_with(k_blockComment))
-                    continue;
-                const std::size_t shortest = continued
-                    ? k_blockCommentEnd.size()
-                    : k_blockComment.size() + k_blockCommentEnd.size();
-                open = comment.size() < shortest || !comment.ends_with(k_blockCommentEnd);
-            }
-            m_blockOpen = open;
         }
 
         const Token* SourceText::trailingToken(const std::size_t line) const
