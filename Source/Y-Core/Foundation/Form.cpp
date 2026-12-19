@@ -1236,16 +1236,15 @@ namespace ClaFi
         }
 
         bool handled = false;
-        if (SearchControlResult searhResult = controlAt(pt))
-            if (searhResult.control == Input::hoveredControl())
+        if (Control* hit = controlAtPoint(pt); hit && hit->isDirectlyHovered())
+        {
+            Control& target = hit->clickReceiver();
+            if (target.canClick())
             {
-                Control& target = searhResult.control->clickReceiver();
-                if (target.canClick())
-                {
-                    DoubleClickEvent event{ target, *this };
-                    handled = target.doDoubleClick(event);
-                }
+                DoubleClickEvent event{ target, *this };
+                handled = target.doDoubleClick(event);
             }
+        }
         if (!handled)
             wnd_mouseDown(pt, stamp, handled);
     }
@@ -1260,16 +1259,15 @@ namespace ClaFi
         }
 
         bool handled = false;
-        if (SearchControlResult searhResult = controlAt(pt))
-            if (searhResult.control == Input::hoveredControl())
+        if (Control* hit = controlAtPoint(pt); hit && hit->isDirectlyHovered())
+        {
+            Control& target = hit->clickReceiver();
+            if (target.canClick())
             {
-                Control& target = searhResult.control->clickReceiver();
-                if (target.canClick())
-                {
-                    TripleClickEvent event{ target, *this };
-                    handled = target.doTripleClick(event);
-                }
+                TripleClickEvent event{ target, *this };
+                handled = target.doTripleClick(event);
             }
+        }
         // Most controls have nothing to say about a third press, and one that does not read it
         // gets the press it also is - so a run of clicks on a button is a run of clicks.
         if (!handled)

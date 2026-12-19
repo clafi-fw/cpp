@@ -1363,7 +1363,7 @@ namespace SeeDocs_App
         bool dash = false;
         for (const wchar_t current : bareName(text))
         {
-            const wchar_t lower = static_cast<wchar_t>(std::towlower(current));
+            const wchar_t lower = lowerUnit(current);
             const bool keep = ClaFi::asciiLetter(lower) || ClaFi::asciiDigit(lower);
             if (keep)
             {

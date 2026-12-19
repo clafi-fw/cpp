@@ -212,7 +212,7 @@ namespace ClaFi::Graphics::Cpu
             }
 
             // A solid brush never reaches here: compositing one needs the mask this skips.
-            const float glowSpreadScale = brushTransform ? brushTransform->getScaleFactor() : 1.0f;
+            const float glowSpreadScale = transformScale(brushTransform);
             g_rasterBuffers.composite(m_pixelView.subView(whole.toFloat()), brush, brushTransform,
                 glowSpreadScale, false);
             for (const IntRect& strip : pixels.stripsAround(whole))
@@ -245,7 +245,7 @@ namespace ClaFi::Graphics::Cpu
             row[width - 1] = rowCoverage * rightCoverage;
         }
 
-        const float glowSpreadScale = brushTransform ? brushTransform->getScaleFactor() : 1.0f;
+        const float glowSpreadScale = transformScale(brushTransform);
         buffers.composite(m_pixelView.subView(area.toFloat()), brush, brushTransform,
             glowSpreadScale);
     }

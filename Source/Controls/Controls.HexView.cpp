@@ -358,20 +358,11 @@ namespace ClaFi::Controls
         // Claiming says this control is what the command acts on; what it claims says whether it
         // can act right now. A view with no bytes claims both and reports them disabled, which is
         // not the same as the commands being about something else.
-        onGetActionState([this](GetActionStateEvent& event){
-            const bool hasBytes = !m_bytes.empty();
-            if (&event.action == &StdActions::copy)
-                event.claim({ .enabled = hasBytes });
-            else if (&event.action == &StdActions::selectAll)
-                event.claim({ .enabled = hasBytes });
+        const auto hasBytes = [this] { return !m_bytes.empty(); };
+        bindAction(*this, StdActions::copy, hasBytes, [this](ActionClickEvent& event) {
+            copySelection(event.stamp);
         });
-
-        onActionClick([this](ActionClickEvent& event){
-            if (&event.action == &StdActions::copy)
-                copySelection(event.stamp);
-            else if (&event.action == &StdActions::selectAll)
-                selectAll();
-        });
+        bindAction(*this, StdActions::selectAll, hasBytes, [this] { selectAll(); });
     }
 
     void HexView::announceSelectionMove()

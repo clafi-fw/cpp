@@ -127,11 +127,19 @@ namespace ClaFi::Transfer
             return bytes;
         }
 
+        [[nodiscard]] std::wstring wideUnits(const std::string_view bytes)
+        {
+            std::wstring text(bytes.size() / sizeof(wchar_t), L'\0');
+            if (!text.empty())
+            {
+                std::memcpy(text.data(), bytes.data(), text.size() * sizeof(wchar_t));
+            }
+            return text;
+        }
+
         [[nodiscard]] std::wstring fromWideBytes(const std::string_view bytes)
         {
-            const std::size_t characters = bytes.size() / sizeof(wchar_t);
-            std::wstring text(characters, L'\0');
-            std::memcpy(text.data(), bytes.data(), characters * sizeof(wchar_t));
+            std::wstring text = wideUnits(bytes);
 
             // **Up to the terminator.** The block can be larger than what was written into it, and
             // the rest of it is whatever was there before.
@@ -234,8 +242,7 @@ namespace ClaFi::Transfer
                 std::memcpy(&action, effect.data(), sizeof(action));
                 files.cut = action == DROPEFFECT_MOVE;
             }
-            std::wstring names((bytes.size() - header.pFiles) / sizeof(wchar_t), L'\0');
-            std::memcpy(names.data(), bytes.data() + header.pFiles, names.size() * sizeof(wchar_t));
+            const std::wstring names = wideUnits(bytes.substr(header.pFiles));
             for (std::size_t start = 0; start < names.size(); )
             {
                 const std::size_t end = names.find(L'\0', start);
@@ -1033,28 +1040,14 @@ namespace ClaFi::Transfer
 
     // **UTF-16, CRLF and the terminator**, which is what CF_UNICODETEXT is defined as and what a
     // reader on the other side of this clipboard is handed.
-    std::string nativeBytes(const Format& format, const Payload& content)
+    std::string nativeTextBytes(const std::wstring& text)
     {
-        if (format.kind() == Format::Kind::Standard)
-        {
-            switch (format.standard())
-            {
-                case StandardFormat::Text:
-                {
-                    const std::wstring* text = std::any_cast<std::wstring>(&content);
-                    return text ? wideBytes(withCrLf(*text, LineBreaks::CrLfOrLf)) : std::string{};
-                }
-                case StandardFormat::Files:
-                    return dropBytes(std::any_cast<const FileSelection&>(content));
-                case StandardFormat::Picture:
-                    // TODO: a picture held in a package is not spelled yet. Which header does a
-                    // copy out carry, is the alpha written as a V5 mask, and does a PNG go
-                    // beside it - the encoder is WIC's, as the icon writer's is?
-                    return {};
-            }
-        }
+        return wideBytes(withCrLf(text, LineBreaks::CrLfOrLf));
+    }
 
-        return toBytes(format, content);
+    std::string nativeFileBytes(const FileSelection& files)
+    {
+        return dropBytes(files);
     }
 
     Format platformFormatOf(const StandardFormat standard)
@@ -1148,22 +1141,19 @@ namespace ClaFi::Transfer
 
     std::string NativeClipboard::bytesFor(const Format& format)
     {
-        const Payload* content = owner.heldContent(format);
-        if (!content)
+        std::optional<std::string> payload = owner.heldBytes(format);
+        if (!payload)
+        {
             return {};
-
-        // **Framed only where this application spells the format itself.** A format nothing is
-        // registered for is bytes that arrived from elsewhere, and they go back out as they
-        // came.
-        const bool framed = ByteSpellingTable::instance().find(format) != nullptr;
-        const std::string payload = nativeBytes(format, *content);
-        if (!framed)
-            return payload;
-
-        const PayloadLength length = static_cast<PayloadLength>(payload.size());
+        }
+        if (!ByteSpellingTable::instance().find(format))
+        {
+            return std::move(*payload);
+        }
+        const PayloadLength length = static_cast<PayloadLength>(payload->size());
         std::string result(sizeof(length), '\0');
         std::memcpy(result.data(), &length, sizeof(length));
-        result.append(payload);
+        result.append(*payload);
         return result;
     }
 

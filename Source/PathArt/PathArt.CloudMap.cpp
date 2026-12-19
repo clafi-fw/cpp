@@ -127,7 +127,6 @@ namespace ClaFi::PathArt
     {
         constexpr float k_columnsPerRadian{ k_width / k_2Pi };
         constexpr float k_rowsPerRadian{ k_height / k_pi };
-        const __m256 half = _mm256_set1_ps(0.5f);
         const __m256i one = _mm256_set1_epi32(1);
         const __m256i byteMask = _mm256_set1_epi32(0xFF);
         const __m256i levelStarts = _mm256_loadu_si256(
@@ -140,37 +139,14 @@ namespace ClaFi::PathArt
                 _mm256_and_si256(_mm256_srli_epi32(pair, 8), byteMask));
             return _mm256_fmadd_ps(_mm256_sub_ps(rightTexel, leftTexel), acrossShare, leftTexel);
         };
-        // The maximum takes its second operand where the first is not a number, so every read
-        // stays inside its level.
         const auto coverAt = [&](__m256i level, __m256 longitudes, __m256 latitudes) {
-            const __m256i width = _mm256_srlv_epi32(_mm256_set1_epi32(k_width), level);
-            const __m256i lastRow = _mm256_sub_epi32(
-                _mm256_srlv_epi32(_mm256_set1_epi32(k_height), level), one);
-            // Two to the minus level, its exponent laid in the bits.
-            const __m256 coarseness = _mm256_castsi256_ps(_mm256_slli_epi32(
-                _mm256_sub_epi32(_mm256_set1_epi32(127), level), 23));
-            const __m256 across = _mm256_fmsub_ps(longitudes,
-                _mm256_mul_ps(coarseness, _mm256_set1_ps(k_columnsPerRadian)), half);
-            const __m256 down = _mm256_min_ps(_mm256_max_ps(_mm256_fmsub_ps(
-                _mm256_sub_ps(_mm256_set1_ps(k_pi / 2.0f), latitudes),
-                _mm256_mul_ps(coarseness, _mm256_set1_ps(k_rowsPerRadian)), half),
-                _mm256_setzero_ps()), _mm256_cvtepi32_ps(lastRow));
-            const __m256 leftColumn = _mm256_floor_ps(across);
-            const __m256 topRow = _mm256_floor_ps(down);
-            const __m256i left = _mm256_and_si256(_mm256_cvttps_epi32(leftColumn),
-                _mm256_sub_epi32(width, one));
-            const __m256i top = _mm256_cvttps_epi32(topRow);
-            const __m256i bottom = _mm256_min_epi32(_mm256_add_epi32(top, one), lastRow);
-            const __m256i rowLength = _mm256_add_epi32(width, one);
-            const __m256i levelStart = _mm256_permutevar8x32_epi32(levelStarts, level);
-            const __m256i upperPair = _mm256_i32gather_epi32(readBase, _mm256_add_epi32(levelStart,
-                _mm256_add_epi32(_mm256_mullo_epi32(top, rowLength), left)), 1);
-            const __m256i lowerPair = _mm256_i32gather_epi32(readBase, _mm256_add_epi32(levelStart,
-                _mm256_add_epi32(_mm256_mullo_epi32(bottom, rowLength), left)), 1);
-            const __m256 acrossShare = _mm256_sub_ps(across, leftColumn);
-            const __m256 upper = blendPair(upperPair, acrossShare);
-            const __m256 lower = blendPair(lowerPair, acrossShare);
-            return _mm256_fmadd_ps(_mm256_sub_ps(lower, upper), _mm256_sub_ps(down, topRow), upper);
+            const MapFootprint sample = mapFootprint(k_width, k_height, k_pi, levelStarts, level,
+                longitudes, latitudes);
+            const __m256i upperPair = _mm256_i32gather_epi32(readBase, sample.upper, 1);
+            const __m256i lowerPair = _mm256_i32gather_epi32(readBase, sample.lower, 1);
+            const __m256 upper = blendPair(upperPair, sample.acrossShare);
+            const __m256 lower = blendPair(lowerPair, sample.acrossShare);
+            return _mm256_fmadd_ps(_mm256_sub_ps(lower, upper), sample.downShare, upper);
         };
         // A point's ground spans as many texels as the greater of its two spans does.
         const auto read = [&](const std::array<const float*, 4>& from) {

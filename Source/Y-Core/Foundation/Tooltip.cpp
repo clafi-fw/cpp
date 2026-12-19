@@ -166,8 +166,10 @@ namespace ClaFi
     void Tooltip::mouseTookOver()
     {
         Control* delegate = Input::focusDelegate();
-        if (!(delegate && delegate == Input::hoveredControl()))
+        if (!delegate || !delegate->isDirectlyHovered())
+        {
             pointedControlChanged();
+        }
         overTextChanged();
     }
 

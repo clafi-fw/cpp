@@ -426,14 +426,8 @@ namespace Themes_App
         m_grid.onSelectedCellChange(&StdActions::del, &Action::invalidateState);
         // Delete is answered on the rules box, so its tool bar's button and the key in the grid
         // reach one handler, and the sizes' Delete never lands on a rule - see MetricsGrid.
-        m_rulesBox.onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::del)
-                event.claim({ .enabled = canDelete() });
-        });
-        m_rulesBox.onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::del)
-                deleteSelectedRules();
-        });
+        bindAction(m_rulesBox, StdActions::del, [this] { return canDelete(); },
+            [this] { deleteSelectedRules(); });
         m_bases.onBaseLink([this](LinkClickEvent& event) {
             if (m_binding.onFollowElementLink)
             {

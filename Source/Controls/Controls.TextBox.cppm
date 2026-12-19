@@ -351,6 +351,15 @@ namespace ClaFi::Controls
         mutable std::size_t m_layoutTextLength{ 0 };
     };
 
+    // A fixed-width line and column reading, aligned to the left as the digit count changes.
+    export class CaretReadout : public LabelWithTextLayout
+    {
+    public:
+        CaretReadout(const CreateParams&, TextBox& box, FixedWidth width, std::function<Text(std::wstring)> format);
+    private:
+        ScopedEventConnection m_move;
+    };
+
 
     //-------------------------------------------------------------------------
 

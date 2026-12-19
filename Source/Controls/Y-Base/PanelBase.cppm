@@ -226,8 +226,14 @@ namespace ClaFi::Controls
     // An owner-bound menu window with a panel for its content.
     export class MenuDialog : public Form<PanelBase>
     {
+    public:
+        [[nodiscard]] bool readyToClose() override;
     protected:
         explicit MenuDialog(Control& owner);
+        [[nodiscard]] std::optional<std::filesystem::path> browseFolder(std::wstring_view title,
+            const std::filesystem::path& start);
+    private:
+        bool m_browsing{};
     };
 
     // A static type over a host's body slot, built from its own props bag. See Controls-Base
@@ -237,8 +243,8 @@ namespace ClaFi::Controls
     public:
         template<typename... HProps, typename... BProps>
         WithBody(const CreateParams&, HostProps<HProps...>&&, BodyProps<BProps...>&&);
-        [[nodiscard]] BodyType& body() { return static_cast<BodyType&>(*HostClass::body()); }
-        [[nodiscard]] const BodyType& body() const { return static_cast<const BodyType&>(*HostClass::body()); }
+        [[nodiscard]] BodyType& body() { return HostClass::template bodyAs<BodyType>(); }
+        [[nodiscard]] const BodyType& body() const { return HostClass::template bodyAs<BodyType>(); }
     };
 
 

@@ -50,36 +50,6 @@ namespace SeeDocs_App
             return std::iswupper(previous) && at + 1 < name.size() && std::iswlower(name[at + 1]);
         }
 
-        // How a name holds the words, and where.
-        struct Match
-        {
-            MatchRank rank{ MatchRank::Inside };
-            TextRange range{};
-        };
-
-        // The best of the places the searcher finds in the name, read into the caller's vector.
-        [[nodiscard]] std::optional<Match> matchName(const std::wstring_view name,
-            const Searcher& searcher, std::vector<TextRange>& places)
-        {
-            searcher.findIn(name, places);
-            if (places.empty())
-                return std::nullopt;
-            const TextRange& first = places.front();
-            if (first.start == 0)
-            {
-                const MatchRank rank = first.length == name.size()
-                    ? MatchRank::Exact
-                    : MatchRank::Start;
-                return Match{ rank, first };
-            }
-            for (const TextRange& place : places)
-            {
-                if (isWordStart(name, place.start))
-                    return Match{ MatchRank::WordStart, place };
-            }
-            return Match{ MatchRank::Inside, first };
-        }
-
         // A query of two parts: the owner it names and the name, cut at its last ::, else at its
         // last space.
         struct QueryParts
@@ -630,7 +600,7 @@ namespace SeeDocs_App
         for (std::size_t i = 0; i != m_entries.size(); ++i)
         {
             const NamedEntry& entry = m_entries[i];
-            std::optional<Match> best;
+            std::optional<NameMatch> best;
             std::size_t bestSpelling = 0;
             const Searcher* matched = &whole;
             MatchRank ownerRank = MatchRank::Exact;
@@ -640,7 +610,7 @@ namespace SeeDocs_App
             };
             for (std::size_t at = 0; at != spellings; ++at)
             {
-                const std::optional<Match> match = matchName(spelledAt(at), whole, places);
+                const std::optional<NameMatch> match = whole.matchName(spelledAt(at), places, isWordStart);
                 if (match && (!best || match->rank < best->rank))
                 {
                     best = match;
@@ -649,13 +619,12 @@ namespace SeeDocs_App
             }
             if (parts.has_value())
             {
-                std::optional<Match> owner = matchName(entry.owner, ownerPart, places);
+                std::optional<NameMatch> owner = ownerPart.matchName(entry.owner, places, isWordStart);
                 if (!owner && entry.kind != NameKind::Type && under.contains(entry.type))
-                    owner = Match{};
+                    owner = NameMatch{};
                 for (std::size_t at = 0; owner && at != spellings; ++at)
                 {
-                    const std::optional<Match> match = matchName(spelledAt(at), namePart,
-                        places);
+                    const std::optional<NameMatch> match = namePart.matchName(spelledAt(at), places, isWordStart);
                     const bool better = match
                         && (!best || match->rank < best->rank
                             || (match->rank == best->rank && owner->rank < ownerRank));
@@ -991,7 +960,7 @@ namespace SeeDocs_App
         {
             if (entry.kind != NameKind::Type)
                 continue;
-            const std::optional<Match> match = matchName(entry.name, owner, places);
+            const std::optional<NameMatch> match = owner.matchName(entry.name, places, isWordStart);
             if (!match || match->rank != MatchRank::Exact)
                 continue;
             result.insert(entry.type);

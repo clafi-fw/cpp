@@ -309,6 +309,13 @@ namespace ClaFi
         // Each run in order, handed to visit as a TextRunView.
         template<typename Visit>
         void forEachRun(Visit visit) const;
+        // The intersecting parts of the runs, with positions in this text.
+        template<typename Visit>
+        void forEachRun(TextRange range, Visit visit) const;
+        [[nodiscard]] std::size_t runCount() const { return m_runs.size(); }
+        // An absent or invalid mark leaves the whole string in its surrounding style.
+        Text& appendMarked(std::wstring_view words, std::optional<TextRange> mark,
+            const TextLayer& layer = TextLayer{ .fields{ .ink = InkWell::spotInk() } });
         // The look stated for the paragraph starting there, empty where it states none.
         [[nodiscard]] ParagraphLook paragraphLookAt(std::size_t paragraphStart) const;
         [[nodiscard]] TextRange paragraphRangeAt(std::size_t pos) const;
@@ -410,6 +417,8 @@ namespace ClaFi
         void carryLook(std::size_t from);
         // The fields laid over the look of the paragraph the text has reached.
         void layLastLook(const ParagraphLook& fields);
+        template<typename Visit>
+        void visitRuns(TextRange range, Visit visit) const;
         [[nodiscard]] Runs runsOf(const Text& other, std::size_t from, std::size_t to);
         [[nodiscard]] Surroundings surroundingsOf(std::size_t start, std::size_t end) const;
         [[nodiscard]] Surroundings surroundingsAfterLineEnd(std::size_t end,
@@ -734,20 +743,47 @@ namespace ClaFi
     }
 
     template<typename Visit>
-    void Text::forEachRun(Visit visit) const
+    void Text::visitRuns(TextRange range, Visit visit) const
     {
+        const TextRange bounded = range.clampedTo(m_plainText.size());
+        if (!bounded.length)
+        {
+            return;
+        }
         std::size_t start = 0;
         for (const Run& run : m_runs)
         {
+            if (start >= bounded.end())
+            {
+                break;
+            }
+            const TextRange overlap = bounded.overlap({ start, run.length });
+            if (overlap.length)
+            {
+                visit(run, overlap);
+            }
+            start += run.length;
+        }
+    }
+
+    template<typename Visit>
+    void Text::forEachRun(Visit visit) const
+    {
+        forEachRun({ 0, m_plainText.size() }, std::ref(visit));
+    }
+
+    template<typename Visit>
+    void Text::forEachRun(TextRange range, Visit visit) const
+    {
+        visitRuns(range, [&](const Run& run, TextRange overlap) {
             visit(TextRunView{
-                .range = { start, run.length },
+                .range = overlap,
                 .style = styleAt(run.style),
                 .link = nameAt(run.link),
                 .anchor = nameAt(run.anchor),
                 .object = run.object ? &m_objects[run.object - 1] : nullptr,
             });
-            start += run.length;
-        }
+        });
     }
 
     template<typename... Args>

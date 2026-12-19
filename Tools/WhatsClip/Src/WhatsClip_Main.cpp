@@ -278,12 +278,9 @@ namespace ClaFi::Tools::WhatsClip
             [[nodiscard]] EditorMode editorMode() const override { return EditorMode::ReadOnly; }
             // The caption may carry the note; the reader takes the format name alone.
             void getEditorText(Text& text) const override { text << m_formatName; }
-            // A mouse click on the name of the tab already open.
-            [[nodiscard]] bool clickOpensEditor() const override;
-            void nestedPressDown(PressDownEvent&) override;
+            [[nodiscard]] bool useSelectionOnPress() const override { return true; }
         private:
             std::wstring m_formatName{};
-            bool m_openBeforePress{ false };   // whether the tab was open when the press came
         };
 
         void ReaderTab::setCaption(const std::wstring_view title, const std::wstring_view note)
@@ -297,22 +294,6 @@ namespace ClaFi::Tools::WhatsClip
             }
 
             setDisplayText(std::move(caption), TextRefresh::Layout);
-        }
-
-        // **The open tab is the one the user is on.** A press moves no focus onto a tab, so the
-        // framework's test - the focus resting on the control before the press - never passes on
-        // one, and the tab the press found open stands in for it.
-        bool ReaderTab::clickOpensEditor() const
-        {
-            return m_openBeforePress && isTextHovered();
-        }
-
-        // Read ahead of the base, whose press opens the tab.
-        void ReaderTab::nestedPressDown(PressDownEvent& event)
-        {
-            if (event.control == this)
-                m_openBeforePress = selected();
-            WithInPlaceEdit::nestedPressDown(event);
         }
     }
 

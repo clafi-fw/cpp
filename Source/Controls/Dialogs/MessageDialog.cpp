@@ -39,7 +39,7 @@ namespace ClaFi::Controls
         });
     }
 
-    Button& MessageDialog::add(const DialogAnswer answer)
+    Button& MessageDialog::add(const DialogAnswer answer, const std::wstring_view caption)
     {
         return addAnswer(answer, [this, answer](ClickEvent& event) {
             // Offered while the dialog is still standing, so that a handler with a question of
@@ -53,7 +53,7 @@ namespace ClaFi::Controls
             // dialog answering nothing at all.
             m_answer = answer;
             event.closeForm();
-        });
+        }, caption);
     }
 
     OptionalDialogAnswer MessageDialog::execute()
@@ -68,6 +68,14 @@ namespace ClaFi::Controls
         Button& no = add(DialogAnswer::No);
         if (initial == DialogAnswer::No)
             no.makeCurrentItem();
+        return execute();
+    }
+
+    OptionalDialogAnswer MessageDialog::executeWithCancel(const DialogAnswer affirmative,
+        const std::wstring_view caption)
+    {
+        add(affirmative, caption);
+        add(DialogAnswer::Cancel);
         return execute();
     }
 

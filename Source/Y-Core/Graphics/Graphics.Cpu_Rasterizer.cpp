@@ -659,8 +659,8 @@ namespace ClaFi::Graphics::Cpu
             }
             else if constexpr (std::is_same_v<T, LinearGradient>)
             {
-                FloatPoint worldStart = brushTransform ? brushTransform->transform(brushArg.startPoint) : brushArg.startPoint;
-                FloatPoint worldEnd = brushTransform ? brushTransform->transform(brushArg.endPoint) : brushArg.endPoint;
+                FloatPoint worldStart = transformPoint(brushTransform, brushArg.startPoint);
+                FloatPoint worldEnd = transformPoint(brushTransform, brushArg.endPoint);
                 compositeLinearGradient(target, worldStart, worldEnd, brushArg.stops, maskBase, maskStride);
             }
             else if constexpr (std::is_same_v<T, RadialGradient>)
@@ -671,10 +671,7 @@ namespace ClaFi::Graphics::Cpu
             else if constexpr (std::is_same_v<T, PointGlow>)
             {
                 PointGlow glowParams = brushArg;
-                if (brushTransform)
-                {
-                    glowParams.lightPos = brushTransform->transform(glowParams.lightPos);
-                }
+                glowParams.lightPos = transformPoint(brushTransform, glowParams.lightPos);
                 glowParams.lightSpread *= glowSpreadScale;
                 compositePointGlow(target, glowParams, maskBase, maskStride);
             }
@@ -800,12 +797,8 @@ namespace ClaFi::Graphics::Cpu
             }
             else if constexpr (std::is_same_v<T, LinearGradient>)
             {
-                const FloatPoint startPoint = brushTransform
-                    ? brushTransform->transform(brushArg.startPoint)
-                    : brushArg.startPoint;
-                const FloatPoint endPoint = brushTransform
-                    ? brushTransform->transform(brushArg.endPoint)
-                    : brushArg.endPoint;
+                const FloatPoint startPoint = transformPoint(brushTransform, brushArg.startPoint);
+                const FloatPoint endPoint = transformPoint(brushTransform, brushArg.endPoint);
                 const FloatPoint axis = endPoint - startPoint;
                 if (axis.x != 0.0f)
                 {

@@ -662,9 +662,7 @@ namespace ClaFi::PathArt
 
         // The sky's own motions run on the scene's seconds counted across cycles, so they carry
         // on through the loop's end instead of snapping back with the cycle's fraction.
-        const float skySeconds = static_cast<float>(
-            (static_cast<double>(time.cyclesPassed) + time.cycleTime)
-            * static_cast<double>(k_cycle.count()));
+        const float skySeconds = static_cast<float>(time.seconds(k_cycle));
         drawBackdrop(frame, theme, time.cycleTime, journey, groundY, skySeconds);
         drawGround(frame, theme, journey, groundY);
 
@@ -2408,8 +2406,7 @@ namespace ClaFi::PathArt
                     >= closeFrom
             };
         };
-        const double now = static_cast<double>(time.cyclesPassed)
-            + static_cast<double>(time.cycleTime);
+        const double now = time.totalCycles();
         // The first moment each came close; the hare can come close twice, hopping back past it
         // to her apple, and so can the wolf, falling back off the branch.
         struct CloseMoments

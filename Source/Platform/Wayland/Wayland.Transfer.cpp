@@ -352,28 +352,14 @@ namespace ClaFi::Transfer
 
     // **UTF-8 and LF**, which is what text/plain;charset=utf-8 carries. Nothing is written around
     // it: a compositor's stream ends where the payload does.
-    std::string nativeBytes(const Format& format, const Payload& content)
+    std::string nativeTextBytes(const std::wstring& text)
     {
-        if (format.kind() == Format::Kind::Standard)
-        {
-            switch (format.standard())
-            {
-                case StandardFormat::Text:
-                {
-                    const std::wstring* text = std::any_cast<std::wstring>(&content);
-                    return text ? toUtf8(*text) : std::string{};
-                }
-                case StandardFormat::Files:
-                    return fileUris(std::any_cast<const FileSelection&>(content), false);
-                case StandardFormat::Picture:
-                    // TODO: a picture held in a package is not spelled yet. Is a BMP file what a
-                    // copy out carries, and does it need image/png beside it to be taken - libpng
-                    // writes as well as it reads?
-                    return {};
-            }
-        }
+        return toUtf8(text);
+    }
 
-        return toBytes(format, content);
+    std::string nativeFileBytes(const FileSelection& files)
+    {
+        return fileUris(files, false);
     }
 
     Format platformFormatOf(const StandardFormat standard)
@@ -514,11 +500,7 @@ namespace ClaFi::Transfer
 
     std::string NativeClipboard::bytesFor(const Format& format)
     {
-        const Payload* content = owner.heldContent(format);
-        if (!content)
-            return {};
-
-        return nativeBytes(format, *content);
+        return owner.heldBytes(format).value_or(std::string{});
     }
 
     void NativeClipboard::send(const char* mimeName, const std::int32_t fd)

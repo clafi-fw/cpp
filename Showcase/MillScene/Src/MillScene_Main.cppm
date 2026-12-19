@@ -732,11 +732,7 @@ void MillSceneForm::advanceCycleTime()
     const float timeSincePreviousEvent = static_cast<float>(sincePreviousRun.count())
         / duration_cast<Diagnostic::Clock::duration>(cycleDuration).count();
 
-    m_sceneTime.cycleTime += timeSincePreviousEvent;
-    const float wholeCycles = std::floor(m_sceneTime.cycleTime);
-    m_sceneTime.cyclesPassed += static_cast<std::int64_t>(wholeCycles);
-    m_sceneTime.cycleTime -= wholeCycles;
-
+    m_sceneTime.advanceCycles(timeSincePreviousEvent);
 }
 
 PathArt::Scene& MillSceneForm::sceneAt(const std::size_t index)

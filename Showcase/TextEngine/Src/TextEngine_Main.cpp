@@ -92,19 +92,8 @@ namespace TextEngine_App
         // readout asks the same of either.
         void showCaretPosition(ScrollBox& page, TextBox& body)
         {
-            LabelWithTextLayout* readout = &page.createCorner<LabelWithTextLayout>(
-                Text{ StyledText{ TextStyles::SubBody, TextLineColumn{}.readout() } },
-                FixedWidth{ k_caretReadoutWidth },
-                WordWrap::No,
-                Padding{ 8.0f, 0.0f },
-                // Anchored Left, which is what holds the reading still. Centered, a line number
-                // gaining or losing a digit moves every character of both readings half a digit
-                // sideways, and the caret crossing back and forth over ten shakes the whole of it.
-                HorizontalTextAnchor::Left,
-                VerticalTextAnchor::Center
-            );
-            body.bindCaretReadout([readout](std::wstring reading) {
-                readout->setDisplayText(Text{ StyledText{ TextStyles::SubBody, std::move(reading) } }, TextRefresh::Paint);
+            page.createCorner<CaretReadout>(body, FixedWidth{ k_caretReadoutWidth }, [](std::wstring reading) {
+                return Text{ StyledText{ TextStyles::SubBody, std::move(reading) } };
             });
         }
 

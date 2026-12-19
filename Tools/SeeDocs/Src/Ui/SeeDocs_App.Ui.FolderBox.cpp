@@ -125,9 +125,7 @@ namespace SeeDocs_App::Ui
         {
             DropListLine line;
             line.text << rowIcon(RowIcon::Folder) << Space{ k_iconGap };
-            if (!leaf.empty())
-                line.text << ColoredText{ InkWell::spotInk(), name.substr(0, leaf.size()) };
-            line.text << name.substr(leaf.size());
+            line.text.appendMarked(name, TextRange{ 0, leaf.size() });
             lines.push_back(std::move(line));
         }
         return lines;

@@ -7,6 +7,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -795,6 +796,18 @@ namespace ClaFi::Controls
         return nullptr;
     }
 
+
+    bool MenuDialog::readyToClose()
+    {
+        return !m_browsing && Form<PanelBase>::readyToClose();
+    }
+
+    std::optional<std::filesystem::path> MenuDialog::browseFolder(const std::wstring_view title,
+        const std::filesystem::path& start)
+    {
+        const ScopedPushPop<bool> browsing{ m_browsing, true };
+        return Platform::pickFolder(&rootForm(), title, start);
+    }
 
     MenuDialog::MenuDialog(Control& owner)
         :

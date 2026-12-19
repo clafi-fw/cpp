@@ -237,7 +237,6 @@ namespace ClaFi::Documents
             [[nodiscard]] const std::filesystem::path& location() const { return m_acceptedLocation; }
             [[nodiscard]] const std::wstring& customName() const { return m_acceptedName; }
             [[nodiscard]] bool userReadOnly() const { return m_userReadOnly; }
-            [[nodiscard]] bool readyToClose() override;
         protected:
             void nestedKeyDown(KeyDownEvent&) override;
         private:
@@ -260,7 +259,6 @@ namespace ClaFi::Documents
             CheckBox& m_readOnly;
             bool m_userReadOnly;
             bool m_requiresReadOnly{};
-            bool m_browsing{ false };
         };
 
         enum class StorageRemoval
@@ -406,11 +404,6 @@ namespace ClaFi::Documents
             first.selectAll();
         }
 
-        bool StoragePropertiesDialog::readyToClose()
-        {
-            return !m_browsing && PropertiesDialog::readyToClose();
-        }
-
         void StoragePropertiesDialog::nestedKeyDown(KeyDownEvent& event)
         {
             if (takePromptReturn(event, { &m_name, &m_location }))
@@ -448,11 +441,7 @@ namespace ClaFi::Documents
             }
             start.make_preferred();
             // The native picker changes the owner window's focus while the popup is still in use.
-            std::optional<std::filesystem::path> picked;
-            {
-                const ScopedPushPop<bool> browsing{ m_browsing, true };
-                picked = Platform::pickFolder(&rootForm(), L"Select storage folder", start);
-            }
+            const auto picked = browseFolder(L"Select storage folder", start);
             if (picked)
             {
                 m_location.setRefusal({});
@@ -2328,9 +2317,7 @@ namespace ClaFi::Documents
             << (single ? L" and remove the original?" : L" and remove the originals?");
         MessageDialog confirm{ owner, L"Move files", std::move(message) };
         confirm.setPlacement(FormPlacement::Center, owner.form().geometry());
-        confirm.add(DialogAnswer::Yes);
-        confirm.add(DialogAnswer::Cancel);
-        return confirm.execute() == DialogAnswer::Yes;
+        return confirm.executeWithCancel(DialogAnswer::Yes) == DialogAnswer::Yes;
     }
 
     void DocumentsBrowserBase::pasteFiles(Control& owner, const Path& directory, const InputStamp stamp)

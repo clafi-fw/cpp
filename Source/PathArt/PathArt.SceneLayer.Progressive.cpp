@@ -355,7 +355,7 @@ namespace ClaFi::PathArt
             const FloatRect covered = FloatRect::intersection(visible, m_requested.bounds);
             const FloatRect previous = FloatRect::intersection(visible, m_ready.bounds);
             if (!covered.empty() && (previous.empty() || (m_requested.scale == scale
-                && (m_ready.scale != scale || covered.width() * covered.height() >= previous.width() * previous.height()))))
+                && (m_ready.scale != scale || static_cast<float>(covered.area()) >= static_cast<float>(previous.area())))))
             {
                 m_cpuDetail = std::move(finished);
                 m_ready = m_requested;

@@ -186,19 +186,8 @@ namespace ClaFi::Tools::WhatsClip
     // the focus rests on the page - the picture, the readout, the zoom slider.
     void PicturePage::connectCopyAction()
     {
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action != &StdActions::copy)
-                return;
-
-            // Claimed whether or not a pixel is selected: a page that cannot copy right now is not
-            // a page the command is about something else on.
-            event.claim({ .enabled = body().selectedColor().has_value() });
-        });
-
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::copy)
-                copyColor(event.stamp);
-        });
+        bindAction(*this, StdActions::copy, [this] { return body().selectedColor().has_value(); },
+            [this](ActionClickEvent& event) { copyColor(event.stamp); });
     }
 
     void PicturePage::copyColor(const InputStamp stamp)

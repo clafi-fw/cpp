@@ -124,34 +124,7 @@ namespace ClaFi::Graphics
 
     void PixelView::fillPixelLine(Color* lineStart, std::size_t lineLength, Color lineColor)
     {
-#if 1
         std::fill_n(lineStart, lineLength, lineColor);
-#else
-        // preparing the first segment of 64 pixels length
-        Color* currentPix = lineStart;
-        std::size_t bufferLengthInPixels = (std::min)(64ull, lineLength);
-        const Color* segmentEnd = currentPix + bufferLengthInPixels;
-        while (currentPix < segmentEnd)
-        {
-            *currentPix = lineColor;
-            ++currentPix;
-        }
-        // propagating prepared 64 pixels segment along the line
-        segmentEnd = lineStart + lineLength - bufferLengthInPixels;
-        std::size_t buffBytesNum = bufferLengthInPixels * sizeof(Color);
-        while (currentPix < segmentEnd)
-        {
-            std::memcpy(currentPix, lineStart, buffBytesNum);
-            currentPix += bufferLengthInPixels;
-        }
-        // fill remaining tail
-        segmentEnd += bufferLengthInPixels;
-        while (currentPix < segmentEnd)
-        {
-            *currentPix = lineColor;
-            ++currentPix;
-        }
-#endif
     }
 
     void PixelView::fill(Color color) const

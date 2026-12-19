@@ -65,6 +65,10 @@ namespace ClaFi::StdActions
     export void invalidateFind();
     export void invalidateHistory();
 
+    // A toolbar can forward both events to the editor and focus it on activation.
+    export void bindHistoryActions(Control& owner, std::function<IEditHistory*()> current,
+        Control* editor = nullptr);
+
     export struct HistoryTarget
     {
         Control* subject{};

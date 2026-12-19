@@ -1339,42 +1339,17 @@ namespace ClaFi::PathArt
             const __m256 longitudes, const __m256 latitudes)
         {
             const __m256i one = _mm256_set1_epi32(1);
-            const __m256i width = _mm256_srlv_epi32(_mm256_set1_epi32(pyramid.width), level);
-            const __m256i lastRow = _mm256_sub_epi32(
-                _mm256_srlv_epi32(_mm256_set1_epi32(pyramid.height), level), one);
-            // Two to the minus level, its exponent laid in the bits.
-            const __m256 coarseness = _mm256_castsi256_ps(_mm256_slli_epi32(
-                _mm256_sub_epi32(_mm256_set1_epi32(127), level), 23));
-            const __m256 columnsPerRadian = _mm256_mul_ps(coarseness,
-                _mm256_set1_ps(static_cast<float>(pyramid.width) / k_2Pi));
-            const __m256 rowsPerRadian = _mm256_mul_ps(coarseness,
-                _mm256_set1_ps(static_cast<float>(pyramid.height) / k_pi));
-            const __m256 half = _mm256_set1_ps(0.5f);
-            const __m256 across = _mm256_fmsub_ps(longitudes, columnsPerRadian, half);
-            const __m256 down = _mm256_min_ps(_mm256_max_ps(_mm256_fmsub_ps(
-                _mm256_sub_ps(_mm256_set1_ps(0.5f * k_pi), latitudes), rowsPerRadian, half),
-                _mm256_setzero_ps()), _mm256_cvtepi32_ps(lastRow));
-            const __m256 leftColumn = _mm256_floor_ps(across);
-            const __m256 topRow = _mm256_floor_ps(down);
-            const __m256i left = _mm256_and_si256(_mm256_cvttps_epi32(leftColumn),
-                _mm256_sub_epi32(width, one));
-            const __m256i top = _mm256_cvttps_epi32(topRow);
-            const __m256i bottom = _mm256_min_epi32(_mm256_add_epi32(top, one), lastRow);
-            const __m256i rowLength = _mm256_add_epi32(width, one);
-            const __m256i levelStart = _mm256_permutevar8x32_epi32(_mm256_loadu_si256(
-                reinterpret_cast<const __m256i*>(pyramid.offsets.data())), level);
-            const __m256i upper = _mm256_add_epi32(levelStart,
-                _mm256_add_epi32(_mm256_mullo_epi32(top, rowLength), left));
-            const __m256i lower = _mm256_add_epi32(levelStart,
-                _mm256_add_epi32(_mm256_mullo_epi32(bottom, rowLength), left));
+            const __m256i offsets = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(pyramid.offsets.data()));
+            const MapFootprint sample = mapFootprint(pyramid.width, pyramid.height, k_pi, offsets, level,
+                longitudes, latitudes);
             const int* texels = reinterpret_cast<const int*>(pyramid.texels.data());
             return {
-                .upperLeft = _mm256_i32gather_epi32(texels, upper, 4),
-                .upperRight = _mm256_i32gather_epi32(texels, _mm256_add_epi32(upper, one), 4),
-                .lowerLeft = _mm256_i32gather_epi32(texels, lower, 4),
-                .lowerRight = _mm256_i32gather_epi32(texels, _mm256_add_epi32(lower, one), 4),
-                .acrossShare = _mm256_sub_ps(across, leftColumn),
-                .downShare = _mm256_sub_ps(down, topRow)
+                .upperLeft = _mm256_i32gather_epi32(texels, sample.upper, 4),
+                .upperRight = _mm256_i32gather_epi32(texels, _mm256_add_epi32(sample.upper, one), 4),
+                .lowerLeft = _mm256_i32gather_epi32(texels, sample.lower, 4),
+                .lowerRight = _mm256_i32gather_epi32(texels, _mm256_add_epi32(sample.lower, one), 4),
+                .acrossShare = sample.acrossShare,
+                .downShare = sample.downShare
             };
         }
 

@@ -27,6 +27,7 @@ import ClaFi.Icons.RowIcons;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Colors;
+import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.AppTheme_Styles;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Context.FormContext;
@@ -215,7 +216,7 @@ namespace Themes_App
 
         bool InheritedRuleRow::namesHue() const
         {
-            return m_rule->effect.hue.operation() != ColorRuleHueOp::NoChange;
+            return hasHue(m_rule->effect.hue.operation());
         }
 
         void InheritedRuleRow::paintHue(PaintEvent& event, const FloatRect& textBounds)
@@ -538,8 +539,9 @@ namespace Themes_App
     {
         Grids::RowContainer& row = m_grid.addControlRow(Tag{ index });
         m_grid.moveControl(row, m_ruleRows.size() + 1ull);
-        const Padding padding = styleMetrics(indices().listItem).padding;
-        const Spacing spacing = styleMetrics(indices().listItem).spacing;
+        const ControlMetrics& item = styleMetrics(indices().listItem);
+        const Padding padding = item.padding;
+        const Spacing spacing = item.spacing;
         row.addControl<ApplyToControl>(
             column(RuleColumn::ApplyTo),
             padding,

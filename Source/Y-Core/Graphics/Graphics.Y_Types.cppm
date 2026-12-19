@@ -302,6 +302,16 @@ namespace ClaFi::Graphics
         bool operator==(const Matrix3x2& o) const = default;
     };
 
+    export [[nodiscard]] constexpr FloatPoint transformPoint(const Matrix3x2* matrix, FloatPoint point)
+    {
+        return matrix ? matrix->transform(point) : point;
+    }
+
+    export [[nodiscard]] constexpr float transformScale(const Matrix3x2* matrix)
+    {
+        return matrix ? matrix->getScaleFactor() : 1.0f;
+    }
+
     // Which of the two arcs between two points on an ellipse an arc takes, as SVG's large-arc flag.
     export enum class ArcSize : std::uint8_t
     {
@@ -377,6 +387,9 @@ namespace ClaFi::Graphics
     // The ellipse an arc from start to end lies on, or nothing where the arc is a straight line.
     export [[nodiscard]] std::optional<ArcEllipse> arcEllipse(FloatPoint start, FloatPoint end,
         FloatPoint radii, float rotation, ArcSize, ArcSweep);
+
+    // The command already has an absolute endpoint, as delivered by visitAbsolute.
+    export [[nodiscard]] std::optional<ArcEllipse> arcEllipse(FloatPoint start, const PathCommand& arc);
 
     // The arc as cubics of at most a quarter turn each, the last ending exactly on end.
     export [[nodiscard]] ArcCubics arcCubics(const ArcEllipse& arc, FloatPoint end);

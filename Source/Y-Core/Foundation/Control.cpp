@@ -1135,9 +1135,19 @@ namespace ClaFi
         return containsNested(Input::hoveredControl());
     }
 
+    bool Control::isDirectlyHovered() const
+    {
+        return Input::hoveredControl() == this;
+    }
+
+    bool Control::isFocusDelegate() const
+    {
+        return Input::focusDelegate() == this;
+    }
+
     bool Control::isTextHovered() const
     {
-        return isTextDrawn() && Input::hoveredControl() == this && Input::hoveredOverText();
+        return isTextDrawn() && isDirectlyHovered() && Input::hoveredOverText();
     }
 
     // A button press is on what the pointer is over, and a key's press is on the item the focus

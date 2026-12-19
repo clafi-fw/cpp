@@ -173,6 +173,18 @@ namespace ClaFi::Controls
         void paintBehindText(PaintEvent&, TextLayout&, FloatPoint origin) override;
         void foldsChanged() override;
     private:
+        // A refresh can follow an open request before the layout settles.
+        class PopupRequest
+        {
+        public:
+            void post(CodeBox& box, bool opening, void (CodeBox::*update)(bool));
+            void cancel();
+            [[nodiscard]] bool pending() const { return m_layout.pending(); }
+        private:
+            LayoutRequest m_layout;
+            bool m_opening{};
+        };
+
         // The line the caret stands on, and where the caret stands in it.
         struct CaretLine
         {
@@ -193,7 +205,7 @@ namespace ClaFi::Controls
         // down, and none is put up.
         void requestCompletion(bool opening);
         // Lists what the caret's place names, or takes the list down. See Controls#completionlist
-        void updateCompletion();
+        void updateCompletion(bool opening);
         // The place the caret names on a line of the title block, where it names one.
         [[nodiscard]] std::optional<Syntax::TitlePlace> titlePlace(const CaretLine&) const;
         // Shows the rows the place takes under the name being written, or takes the list down.
@@ -225,11 +237,12 @@ namespace ClaFi::Controls
         // caret or comes down, and none is put up.
         void requestParameterTooltip(bool opening);
         // Shows the call the caret is in, or takes the tooltip down. See Controls#parametertooltip
-        void updateParameterTooltip();
+        void updateParameterTooltip(bool opening);
         void hideParameterTooltip();
         // Makes the tooltip's window, on the first request.
         void ensureParameterTooltip();
         [[nodiscard]] CaretLine caretLine() const;
+        [[nodiscard]] FloatRect popupAnchor(std::size_t caret, std::size_t start) const;
         void connectCodeActions();
         [[nodiscard]] std::wstring_view lineCommentMarker() const;
         void toggleComment();
@@ -265,8 +278,7 @@ namespace ClaFi::Controls
         CompletionItems m_completionItems{};   // what the list can show, built when stale
         std::vector<std::size_t> m_completionListed{};   // the item each line stands for
         // The list asked for on a key, answered once the input that asked has been delivered.
-        LayoutRequest m_completionRequest{};
-        bool m_completionOpening{ false };    // whether the request may put the list up
+        PopupRequest m_completionRequest{};
         bool m_completionExplicit{ false };   // whether the request lists with nothing typed
         // Whether the items are to be built anew - the language, the list or the declarations
         // have changed.
@@ -284,8 +296,7 @@ namespace ClaFi::Controls
         // The tooltip, a window of its own over the box, shown while the caret stands in a call.
         std::optional<ParameterTooltipForm> m_parameterTooltip{};
         // The tooltip asked for on a key, answered once the input that asked has been delivered.
-        LayoutRequest m_parameterTooltipRequest{};
-        bool m_parameterTooltipOpening{ false };   // whether the request may put the tooltip up
+        PopupRequest m_parameterTooltipRequest{};
         // The unit the text read whole says it is indented in, where the box reads one.
         mutable std::optional<Syntax::IndentUnit> m_detectedIndent{};
         // Whether the key before this one was Escape, which hands a Tab on to the form.

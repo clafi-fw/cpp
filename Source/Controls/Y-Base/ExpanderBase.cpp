@@ -81,7 +81,7 @@ namespace ClaFi::Controls
 
     void ExpanderHeader::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        if (!m_hoveredLink || Input::hoveredControl() != this)
+        if (!m_hoveredLink || !isDirectlyHovered())
         {
             PanelBase::nestedAdjustTooltip(event);
             return;

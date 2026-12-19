@@ -207,8 +207,9 @@ namespace Themes_App
 
     Row ThemePage::pigmentRow(const InkColor ink) const
     {
-        const Padding padding = styleMetrics(indices().listItem).padding;
-        const Spacing spacing = styleMetrics(indices().listItem).spacing;
+        const ControlMetrics& item = styleMetrics(indices().listItem);
+        const Padding padding = item.padding;
+        const Spacing spacing = item.spacing;
         return Row{
             Tag{ ink },
             Cell{ Tag{ PigmentColumn::Name }, this, &ThemePage::pigmentNameCell },

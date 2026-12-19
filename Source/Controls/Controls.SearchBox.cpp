@@ -108,21 +108,16 @@ namespace ClaFi::Controls
     void SearchBox::bindFindActions(Control& host, std::function<void()> start,
         std::function<bool()> canStep, std::function<void(FindTarget)> step)
     {
-        FindActions& actions = m_findActions.emplace();
-        actions.state = host.onGetActionState([canStep = std::move(canStep)](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::find)
-                event.claim({});
-            else if (&event.action == &StdActions::findNext || &event.action == &StdActions::findPrevious)
-                event.claim({ .enabled = canStep() });
-        });
-        actions.click = host.onActionClick([start = std::move(start), step = std::move(step)](ActionClickEvent& event) {
-            if (&event.action == &StdActions::find)
-                start();
-            else if (&event.action == &StdActions::findNext)
-                step(FindTarget::Next);
-            else if (&event.action == &StdActions::findPrevious)
-                step(FindTarget::Previous);
-        });
+        m_findActions.clear();
+        const auto keep = [this](ActionBinding binding) {
+            m_findActions.emplace_back(std::move(binding.state));
+            m_findActions.emplace_back(std::move(binding.click));
+        };
+        keep(bindAction(host, StdActions::find, [] { return true; }, std::move(start)));
+        keep(bindAction(host, StdActions::findNext, canStep, [step] { step(FindTarget::Next); }));
+        keep(bindAction(host, StdActions::findPrevious, std::move(canStep), [step = std::move(step)] {
+            step(FindTarget::Previous);
+        }));
     }
 
     // **A count taken over a place says so**: none found there is a count like any other, since
@@ -160,8 +155,10 @@ namespace ClaFi::Controls
             m_count.setDisplayText(std::move(reading), TextRefresh::Layout);
             m_count.setVisible(!m_count.text().empty());
         }
-        if (m_findActions)
+        if (!m_findActions.empty())
+        {
             StdActions::invalidateFind();
+        }
     }
 
     void SearchBox::setResult(const SearchResult* result)

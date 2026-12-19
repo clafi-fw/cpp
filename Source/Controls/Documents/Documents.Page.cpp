@@ -63,9 +63,7 @@ namespace ClaFi::Documents
                 DocumentsBrowserBase::WritableStorages& folders);
         public:
             [[nodiscard]] ItemIndexValue destination() const { return m_destination.itemIndex(); }
-            [[nodiscard]] bool readyToClose() override;
         private:
-            bool m_browsing{};
             Panel& m_fields;
             Panel& m_row;
             ComboBox& m_destination;
@@ -98,11 +96,7 @@ namespace ClaFi::Documents
             Button& browse = m_row.createRightBar<Button>(L"Browse...", VerticalAlign::Center);
             browse.onClick([this, &folders, &browser, &destinations, &browse](ClickEvent&) {
                 const std::filesystem::path start = folders[destination().value_or(0)]->directory();
-                std::optional<std::filesystem::path> path;
-                {
-                    const ScopedPushPop<bool> browsing{ m_browsing, true };
-                    path = Platform::pickFolder(&rootForm(), L"Save in folder", start);
-                }
+                const auto path = browseFolder(L"Save in folder", start);
                 if (!path)
                 {
                     return;
@@ -139,11 +133,6 @@ namespace ClaFi::Documents
             {
                 m_destination.makeCurrentItem();
             }
-        }
-
-        bool SaveAsDialog::readyToClose()
-        {
-            return !m_browsing && PromptDialog::readyToClose();
         }
     }
 

@@ -203,14 +203,8 @@ namespace Themes_App
         });
         // Delete is answered here, so the tool bar's button and the key in the grid reach one
         // handler, and a Delete presented elsewhere on the page never lands on a size.
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::del)
-                event.claim({ .enabled = canClear() });
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::del)
-                clearCurrent();
-        });
+        bindAction(*this, StdActions::del, [this] { return canClear(); },
+            [this] { clearCurrent(); });
         m_grid.onSelectedCellChange(&StdActions::del, &Action::invalidateState);
     }
 }

@@ -13,6 +13,7 @@ namespace ClaFi::Tools::WhatsClip
         std::wstring text{};
         ByteStarts byteStarts{};   // one per unit of the text, then the end of the bytes read
 
+        void reserve(std::size_t units);
         // One unit of the text, out of a character that starts at that byte.
         void appendUnit(wchar_t unit, std::size_t byteStart);
         // Where the reading ends, stated once its last unit is in.

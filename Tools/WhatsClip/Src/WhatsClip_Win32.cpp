@@ -106,8 +106,7 @@ namespace
         if (info.CodePage == CP_UTF8)
             return Decode::utf8(bytes);
 
-        result.text.reserve(bytes.size());
-        result.byteStarts.reserve(bytes.size() + 1);
+        result.reserve(bytes.size());
         if (info.MaxCharSize == 1)
             readSingleByte(result, info.CodePage, bytes);
         else

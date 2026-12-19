@@ -28,6 +28,18 @@ namespace ClaFi
             std::rotate(boundary, item, item + 1);
     }
 
+    // The position the item will occupy after the move. Both iterators name elements.
+    export template<std::random_access_iterator Iterator>
+    bool moveToPosition(Iterator item, Iterator destination)
+    {
+        if (item == destination)
+        {
+            return false;
+        }
+        moveBefore(item, item < destination ? destination + 1 : destination);
+        return true;
+    }
+
     // The count must be positive.
     export template<std::signed_integral Index, std::signed_integral Count>
     [[nodiscard]] constexpr auto wrappedIndex(const Index index, const Count count)
@@ -238,6 +250,7 @@ namespace ClaFi
 
     export [[nodiscard]] bool equalAsciiFolded(std::string_view left, std::string_view right);
     export [[nodiscard]] bool equalAsciiFolded(std::wstring_view left, std::wstring_view right);
+    export [[nodiscard]] wchar_t lowerUnit(wchar_t value);
     export [[nodiscard]] std::wstring lowered(std::wstring_view text);
 
     export struct CommandParts

@@ -17,6 +17,7 @@ import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Url;
+import ClaFi.Controls.Label;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -579,66 +580,26 @@ namespace ClaFi::Controls
         //
         // Copy asks only that there is text to take. With nothing selected the click selects
         // all of it first, so an empty selection means the whole box rather than nothing.
-        onGetActionState([this](GetActionStateEvent& event) {
-            const bool hasSelection = m_editProps.selRange.length != 0;
-            const bool editable = m_readOnly == ReadOnly::No;
-
-            // Cut
-            if (&event.action == &StdActions::cut)
-                event.claim({ .enabled = editable && hasSelection });
-            // Copy
-            else if (&event.action == &StdActions::copy)
-                event.claim({ .enabled = !text().empty() });
-            // Paste
-            else if (&event.action == &StdActions::paste)
-                event.claim({ .enabled = editable
-                    && formContext().clipboard().accepts(pasteFormats()).has_value() });
-            // Delete
-            else if (&event.action == &StdActions::del)
-                event.claim({ .enabled = editable && hasSelection });
-            // Select All
-            else if (&event.action == &StdActions::selectAll)
-                event.claim({ .enabled = !text().empty() });
-            // Undo
-            else if (&event.action == &StdActions::undo)
-                event.claim({ .enabled = canUndo() });
-            // Redo
-            else if (&event.action == &StdActions::redo)
-                event.claim({ .enabled = canRedo() });
-            });
-
-        onActionClick([this](ActionClickEvent& event) {
-            // Cut
-            if (&event.action == &StdActions::cut)
-                cutSelectedText(event.stamp);
-            // Copy
-            else if (&event.action == &StdActions::copy)
-            {
-                if (m_editProps.selRange.length == 0)
-                    selectAll();
-                copySelectedText(event.stamp);
-            }
-            // Paste
-            else if (&event.action == &StdActions::paste)
-                pasteClipboardText();
-            // Delete
-            else if (&event.action == &StdActions::del)
-                deleteSelectedText();
-            // Select All
-            else if (&event.action == &StdActions::selectAll)
-                selectAll();
-            // Undo
-            else if (&event.action == &StdActions::undo)
-                undo(1);
-            // Redo
-            else if (&event.action == &StdActions::redo)
-                redo(1);
-            });
-
-        // The list behind an Undo or Redo button is this box's own steps.
-        bindEditHistory(*this, [this]() {
-            return this;
+        const auto canRemove = [this] {
+            return m_readOnly == ReadOnly::No && m_editProps.selRange.length != 0;
+        };
+        const auto hasText = [this] { return !text().empty(); };
+        bindAction(*this, StdActions::cut, canRemove, [this](ActionClickEvent& event) {
+            cutSelectedText(event.stamp);
         });
+        bindAction(*this, StdActions::copy, hasText, [this](ActionClickEvent& event) {
+            if (m_editProps.selRange.length == 0)
+            {
+                selectAll();
+            }
+            copySelectedText(event.stamp);
+        });
+        bindAction(*this, StdActions::paste, [this] {
+            return m_readOnly == ReadOnly::No && formContext().clipboard().accepts(pasteFormats()).has_value();
+        }, [this] { pasteClipboardText(); });
+        bindAction(*this, StdActions::del, canRemove, [this] { deleteSelectedText(); });
+        bindAction(*this, StdActions::selectAll, hasText, [this] { selectAll(); });
+        StdActions::bindHistoryActions(*this, [this] { return this; });
     }
 
     bool TextBox::followsLinks(KeyModifiers modifiers) const
@@ -832,5 +793,18 @@ namespace ClaFi::Controls
     {
         Action::invalidateAll({ StdActions::cut, StdActions::copy, StdActions::paste, StdActions::del, StdActions::selectAll });
         StdActions::invalidateHistory();
+    }
+
+    CaretReadout::CaretReadout(const CreateParams& params, TextBox& box, FixedWidth width,
+        std::function<Text(std::wstring)> format)
+        :
+        LabelWithTextLayout{
+            params, format(TextLineColumn{}.readout()), width, WordWrap::No, Padding{ 8.0f, 0.0f },
+            HorizontalTextAnchor::Left, VerticalTextAnchor::Center
+        },
+        m_move{ box.bindCaretReadout([this, format = std::move(format)](std::wstring reading) {
+            setDisplayText(format(std::move(reading)), TextRefresh::Paint);
+        }) }
+    {
     }
 }

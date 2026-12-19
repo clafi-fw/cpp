@@ -672,7 +672,7 @@ namespace ClaFi::Controls::Grids
         // **The cell's own tooltip**, where whoever answers for its text answers for its tooltip
         // too. The anchor is set ahead so a placement against the cell needs nothing more.
         event.anchorRect = cellRect;
-        if (m_hoveredLink.column == hoveredColumn && Input::hoveredControl() == this)
+        if (m_hoveredLink.column == hoveredColumn && isDirectlyHovered())
         {
             GetCellLinkTooltipEvent linkEvent{ *this, *hoveredColumn, m_hoveredLink.target,
                 m_hoveredLink.range, event, cellRect };
@@ -1003,7 +1003,7 @@ namespace ClaFi::Controls::Grids
             && m_descriptor.selectedColumn() == column;
         const bool rowHeld = !multiSelect || rowHold == ItemHold::Held;
         // Input names the control the press takes the focus from until the focusing walk ends.
-        const bool rowFocused = Input::focusDelegate() == this;
+        const bool rowFocused = isFocusDelegate();
         const CellPressKind kind = onSelectedCell && rowHeld && rowFocused
             ? CellPressKind::Act
             : CellPressKind::Pick;

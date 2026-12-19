@@ -224,6 +224,48 @@ namespace ClaFi
     };
 
 
+    // The listeners stay connected until the owner goes away or the caller disconnects them.
+    export struct ActionBinding
+    {
+        EventConnection state;
+        EventConnection click;
+    };
+
+    // A predicate claims the action. An event handler can leave it for the next subject.
+    export template<typename Query, typename Run>
+    ActionBinding bindAction(Control& owner, const Action& action, Query query, Run run)
+    {
+        return {
+            owner.onGetActionState([&action, query = std::move(query)](GetActionStateEvent& event) mutable {
+                if (&event.action != &action)
+                {
+                    return;
+                }
+                if constexpr (std::invocable<Query&, GetActionStateEvent&>)
+                {
+                    query(event);
+                }
+                else
+                {
+                    event.claim({ .enabled = query() });
+                }
+            }),
+            owner.onActionClick([&action, run = std::move(run)](ActionClickEvent& event) mutable {
+                if (&event.action == &action)
+                {
+                    if constexpr (std::invocable<Run&, ActionClickEvent&>)
+                    {
+                        run(event);
+                    }
+                    else
+                    {
+                        run();
+                    }
+                }
+            })
+        };
+    }
+
     // A set of actions a key can be looked up in. See Control-Foundation
     export class Actions
     {

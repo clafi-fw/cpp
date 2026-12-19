@@ -30,6 +30,36 @@ namespace ClaFi::PathArt
         constexpr std::wstring_view k_playbackSeconds{ L"PlaybackSeconds" };
     }
 
+    SceneTime SceneTime::FromCycles(const double cycles)
+    {
+        const double whole = std::floor(cycles);
+        const float fraction = std::min(static_cast<float>(cycles - whole), std::nextafter(1.0f, 0.0f));
+        return { fraction, static_cast<std::int64_t>(whole) };
+    }
+
+    double SceneTime::totalCycles() const
+    {
+        return static_cast<double>(cyclesPassed) + cycleTime;
+    }
+
+    double SceneTime::seconds(const std::chrono::seconds duration) const
+    {
+        return totalCycles() * duration.count();
+    }
+
+    void SceneTime::advanceCycles(const float increment)
+    {
+        const float elapsed = cycleTime + increment;
+        const float whole = std::floor(elapsed);
+        cyclesPassed += static_cast<std::int64_t>(whole);
+        cycleTime = std::min(elapsed - whole, std::nextafter(1.0f, 0.0f));
+    }
+
+    SceneTime Scene::timeAt(const double seconds) const
+    {
+        return SceneTime::FromCycles(seconds / cycleDuration().count());
+    }
+
     void Scene::setPlaybackSeconds(const double seconds)
     {
         m_playbackSeconds = std::isfinite(seconds) && seconds >= 0.0
@@ -40,7 +70,9 @@ namespace ClaFi::PathArt
     {
         draw(canvas, bounds, time);
         if (offersPlaybackResume())
-            setPlaybackSeconds((static_cast<double>(time.cyclesPassed) + time.cycleTime) * cycleDuration().count());
+        {
+            setPlaybackSeconds(time.seconds(cycleDuration()));
+        }
     }
 
     Dom::Dt::Section Scene::playbackSchema()

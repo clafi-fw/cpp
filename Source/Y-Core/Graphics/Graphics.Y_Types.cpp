@@ -27,6 +27,11 @@ namespace ClaFi::Graphics
     static constexpr float k_radiansPerDegree = radiansOf(1.0f);
     static constexpr float k_quarterTurn = std::numbers::pi_v<float> * 0.5f;
 
+    std::optional<ArcEllipse> arcEllipse(FloatPoint start, const PathCommand& arc)
+    {
+        return arcEllipse(start, arc.p1, arc.p2, arc.p3.x, arc.arcSize, arc.arcSweep);
+    }
+
     // In double: near radii that just span the ends, float rounding moves the center visibly.
     std::optional<ArcEllipse> arcEllipse(FloatPoint start, FloatPoint end,
         FloatPoint radii, float rotation, ArcSize arcSize, ArcSweep arcSweep)

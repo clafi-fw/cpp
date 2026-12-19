@@ -112,7 +112,12 @@ namespace ClaFi::PathArt
     // When a frame falls: how far into its cycle, and how many cycles came before. See PathArt
     export struct SceneTime
     {
-        float cycleTime{}; // 0 to 1
+        [[nodiscard]] static SceneTime FromCycles(double cycles);
+        [[nodiscard]] double totalCycles() const;
+        [[nodiscard]] double seconds(std::chrono::seconds duration) const;
+        void advanceCycles(float increment);
+
+        float cycleTime{}; // fractional part, less than one
         std::int64_t cyclesPassed{}; // for a motion that never comes round
     };
 
@@ -140,13 +145,7 @@ namespace ClaFi::PathArt
         // How long one cycle lasts at speed 1.
         [[nodiscard]] virtual std::chrono::seconds cycleDuration() const { return k_cycle; }
         // The cycle and position at an elapsed time in seconds.
-        [[nodiscard]] SceneTime timeAt(double seconds) const
-        {
-            const double cycles = seconds / cycleDuration().count();
-            const double whole = std::floor(cycles);
-            const float fraction = std::min(static_cast<float>(cycles - whole), std::nextafter(1.0f, 0.0f));
-            return { fraction, static_cast<std::int64_t>(whole) };
-        }
+        [[nodiscard]] SceneTime timeAt(double seconds) const;
         // The workloads this scene supplies for graphics detection. See PathArt#scene-benchmark
         [[nodiscard]] virtual SceneBenchmark benchmark() const { return {}; }
         // Whether the fully detailed scene is available for timing. See PathArt#scene-benchmark

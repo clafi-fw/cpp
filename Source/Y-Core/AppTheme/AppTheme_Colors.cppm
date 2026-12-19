@@ -92,6 +92,11 @@ namespace ClaFi
         Count
     };
 
+    export [[nodiscard]] constexpr bool hasHue(ColorRuleHueOp operation)
+    {
+        return operation != ColorRuleHueOp::NoChange;
+    }
+
     export class ColorRuleHue
     {
     public:
@@ -608,7 +613,7 @@ namespace ClaFi
 
         const float newHue = hue.actualHue(themeColors, hsl.hue);
         // An unchanged NaN would compare unequal to itself.
-        const bool changesHue = hue.operation() != ColorRuleHueOp::NoChange
+        const bool changesHue = hasHue(hue.operation())
             && hue.operation() != ColorRuleHueOp::Count && hsl.hue != newHue;
         const float appliedHueFactor = changesHue ? factor : 0.0f;
         const bool doMixHue = changesHue && hsl.saturation;
@@ -631,7 +636,7 @@ namespace ClaFi
 
     bool ColorEffect::changesNothing() const
     {
-        return hue.operation() == ColorRuleHueOp::NoChange
+        return !hasHue(hue.operation())
             and saturation.operation() == ColorRuleOp::NoChange
             and elevation.operation() == ColorRuleOp::NoChange;
     }

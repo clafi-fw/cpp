@@ -296,38 +296,36 @@ namespace ClaFi::Documents
         // Answered by the page, not by the button: the toolbar button, the Delete key and a menu
         // item carrying the same action all land here, and the selection they act on is this
         // page's.
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::del)
-            {
-                event.claim({ .enabled = canDeleteSelectedFiles() });
-            }
-            else if (!m_storageTiles && (&event.action == &StdActions::cut || &event.action == &StdActions::copy))
+        bindAction(*this, StdActions::del, [this] { return canDeleteSelectedFiles(); },
+            [this](ActionClickEvent& event) {
+                deleteSelectedFiles(event.presenter ? *event.presenter : m_deleteButton);
+            });
+        const auto query = [this](GetActionStateEvent& event) {
+            if (!m_storageTiles)
             {
                 const bool available = storageFolder().available()
                     && (m_tiles->currentTile() || !m_tiles->view().selection().empty());
                 event.claim({ .enabled = available && (&event.action == &StdActions::copy
                     || canMoveSelection()) });
             }
-            else if (!m_storageTiles && &event.action == &StdActions::paste)
-            {
-                event.claim({ .enabled = storageFolder().canWrite()
-                    && formContext().clipboard().accepts({ Transfer::FileList::format() }).has_value() });
-            }
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            // Under whatever presented the command, so a question about it stands where the user
-            // is looking. The Delete key presents nothing, and the toolbar button is where the
-            // command lives on this page.
-            if (&event.action == &StdActions::del)
-            {
-                deleteSelectedFiles(event.presenter ? *event.presenter : m_deleteButton);
-            }
-            else if (!m_storageTiles && (&event.action == &StdActions::cut || &event.action == &StdActions::copy))
+        };
+        const auto copyFiles = [this](ActionClickEvent& event) {
+            if (!m_storageTiles)
             {
                 DocumentsBrowserBase& browser = documentsBrowserOf(*this);
                 browser.setFileClipboard(selectedPaths(), &event.action == &StdActions::cut, event.stamp);
             }
-            else if (!m_storageTiles && &event.action == &StdActions::paste)
+        };
+        bindAction(*this, StdActions::cut, query, copyFiles);
+        bindAction(*this, StdActions::copy, query, copyFiles);
+        bindAction(*this, StdActions::paste, [this](GetActionStateEvent& event) {
+            if (!m_storageTiles)
+            {
+                event.claim({ .enabled = storageFolder().canWrite()
+                    && formContext().clipboard().accepts({ Transfer::FileList::format() }).has_value() });
+            }
+        }, [this](ActionClickEvent& event) {
+            if (!m_storageTiles)
             {
                 DocumentsBrowserBase& browser = documentsBrowserOf(*this);
                 browser.pasteFiles(m_pasteButton, storageFolder().directory(), event.stamp);

@@ -55,11 +55,11 @@ namespace ClaFi::Controls
         // with makeCurrentItem once its answers are in - its own box, where the answer is the
         // text it holds.
         template <typename Handler>
-        Button& addAnswer(DialogAnswer answer, Handler&& onClick)
+        Button& addAnswer(DialogAnswer answer, Handler&& onClick, std::wstring_view caption = {})
         {
             const bool isFirst = !m_answers.hasControls();
             Button& result = m_answers.add<Button>(
-                captionOf(answer),
+                caption.empty() ? captionOf(answer) : caption,
                 // The word sits in the middle of the answer. The row divides itself evenly, so an
                 // answer is wider than its own caption and a Left anchored one reads as a word
                 // resting against the edge of a box rather than as the answer that box is. Both

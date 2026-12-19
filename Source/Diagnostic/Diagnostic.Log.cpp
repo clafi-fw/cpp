@@ -218,19 +218,10 @@ namespace ClaFi
     // as the commands being about something else.
     void OutputPage::connectCopyActions()
     {
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::copy)
-                event.claim({ .enabled = body().currentItem() != nullptr });
-            else if (&event.action == &m_copyRows)
-                event.claim({ .enabled = body().hasControls() });
-        });
-
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::copy)
-                copyRows(body().currentItem(), event.stamp);
-            else if (&event.action == &m_copyRows)
-                copyRows(nullptr, event.stamp);
-        });
+        bindAction(*this, StdActions::copy, [this] { return body().currentItem() != nullptr; },
+            [this](ActionClickEvent& event) { copyRows(body().currentItem(), event.stamp); });
+        bindAction(*this, m_copyRows, [this] { return body().hasControls(); },
+            [this](ActionClickEvent& event) { copyRows(nullptr, event.stamp); });
     }
 
     void OutputPage::hoverEnter()
@@ -326,13 +317,7 @@ namespace ClaFi
 
         output.page.connectCopyActions();
 
-        onTopCheck.bindChoice([this]() {
-            return form.isAlwaysOnTop();
-        }, [this]() {
-            form.setAlwaysOnTop(!form.isAlwaysOnTop());
-        }, { .refresh = ChoiceRefresh::Self });
-        if (!form.canSetAlwaysOnTop())
-            onTopCheck.hide();
+        onTopCheck.bindAlwaysOnTop(form);
 
         std::wstring windowTitle{ L"Diagnostic - " };
         windowTitle.append(appContext.appName().plainText());

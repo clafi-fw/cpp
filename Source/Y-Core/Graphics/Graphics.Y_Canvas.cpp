@@ -262,15 +262,15 @@ namespace ClaFi::Graphics
     {
         PointBounds points;
         const auto includePoint = [&](const FloatPoint point) {
-            points.include(transform ? transform->transform(point) : point);
+            points.include(transformPoint(transform, point));
         };
 
         // A cubic lies inside its control points, so an arc's cubics' control points bound it.
-        auto includeArc = [&](FloatPoint start, FloatPoint end, const PathCommand& arc){
-            const std::optional<ArcEllipse> ellipse = arcEllipse(start, end, arc.p2, arc.p3.x, arc.arcSize, arc.arcSweep);
+        auto includeArc = [&](FloatPoint start, const PathCommand& arc){
+            const std::optional<ArcEllipse> ellipse = arcEllipse(start, arc);
             if (!ellipse)
                 return;
-            const ArcCubics cubics = arcCubics(*ellipse, end);
+            const ArcCubics cubics = arcCubics(*ellipse, arc.p1);
             for (const CubicSegment& segment : cubics.usedSegments())
             {
                 includePoint(segment.control1);
@@ -287,7 +287,7 @@ namespace ClaFi::Graphics
             if (command.type == PathCommandType::CubicTo)
                 includePoint(command.p3);
             if (command.type == PathCommandType::ArcTo)
-                includeArc(start, command.p1, command);
+                includeArc(start, command);
         });
 
         FloatRect bounds = points.bounds().value_or(FloatRect{});

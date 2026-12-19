@@ -225,9 +225,7 @@ namespace ClaFi
             message,
             MessageIcon::Question
         };
-        dialog.add(DialogAnswer::Ok);
-        dialog.add(DialogAnswer::Cancel);
-        if (dialog.execute() != DialogAnswer::Ok)
+        if (dialog.executeWithCancel(DialogAnswer::Ok) != DialogAnswer::Ok)
             return false;
 
         try
@@ -677,12 +675,12 @@ namespace ClaFi
         m_alwaysOnTop{ m_interfaceGroup.add<CheckBox>(
             L"Always on top",
             TooltipText{ L"Keep the ", params.appContext().appName(), L" window above all other open windows." },
-            Padding{ 0.0f, params.styleMetrics(params.indices().listItem).padding.y }
+            choicePadding(params)
         ) },
         m_alwaysShowFocus{ m_interfaceGroup.add<CheckBox>(
             L"Always show focus",
             TooltipText{ L"Show the focus ring even when using the mouse, instead of only during keyboard navigation." },
-            Padding{ 0.0f, params.styleMetrics(params.indices().listItem).padding.y }
+            choicePadding(params)
         ) },
         m_footer{ createBottomBar<StackPanel>(
             Orientation::Vertical,
@@ -728,17 +726,7 @@ namespace ClaFi
         });
         // The window the menu stands on, not the menu: a popup is held above its owner already,
         // and what the user means by this is where the application sits among other applications.
-        m_alwaysOnTop.bindChoice([this]() {
-            return form().rootForm().isAlwaysOnTop();
-        }, [this]() {
-            FormBase& root = form().rootForm();
-            root.setAlwaysOnTop(!root.isAlwaysOnTop());
-        }, { .refresh = ChoiceRefresh::Self });
-        // Hidden where the platform has no keep-above a client may ask for - see
-        // IPlatformWindow::canSetAlwaysOnTop - since a check that could be turned on and would not
-        // hold says something untrue about the window.
-        if (!form().rootForm().canSetAlwaysOnTop())
-            m_alwaysOnTop.hide();
+        m_alwaysOnTop.bindAlwaysOnTop(form().rootForm());
 
         // Written, not acted on here: the node carries it to the context, which tells the focused
         // control - see AppContext::stateAlwaysShowFocus.
@@ -809,9 +797,7 @@ namespace ClaFi
             message,
             Icons::DeleteIcon::drawSettingsDelete
         };
-        dialog.add(DialogAnswer::Yes).text() = Text{ L"Delete" };
-        dialog.add(DialogAnswer::Cancel);
-        if (dialog.execute() != DialogAnswer::Yes)
+        if (dialog.executeWithCancel(DialogAnswer::Yes, L"Delete") != DialogAnswer::Yes)
             return;
 
         std::error_code error;

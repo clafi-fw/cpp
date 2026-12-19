@@ -56,7 +56,7 @@ namespace Themes_App
     // text anchors center for it. Every descriptive name is the tooltip's.
     void writeHueOpContent(Text& text, ColorRuleHueOp value, bool onBlob)
     {
-        if (value == ColorRuleHueOp::NoChange)
+        if (!hasHue(value))
         {
             text << ColoredText{
                 InkGrade::Subtle,
@@ -132,7 +132,6 @@ namespace Themes_App
         /// one reads what the slider is holding, and No change has no hue at all - which is what
         /// the blob is omitted on rather than filled with some neutral color.
         [[nodiscard]] float hueOf(ColorRuleHueOp) const;
-        [[nodiscard]] bool hasHue(ColorRuleHueOp value) const { return value != ColorRuleHueOp::NoChange; }
         // The color an operation's blob is filled with.
         [[nodiscard]] Color blobColor(ColorRuleHueOp) const;
     protected:
@@ -357,7 +356,7 @@ namespace Themes_App
         const HueRuleControl& owner = m_popup.m_owner;
         // A Glyph item skips the blob and nothing else. It keeps its mark and its glyph, which are
         // what make it read as one of the four choices rather than as decoration beside a slider.
-        if (m_view == HueItemView::Tile and owner.hasHue(m_operation))
+        if (m_view == HueItemView::Tile and hasHue(m_operation))
             paintHueBlob(event, textBounds.centerRect(event.scaleF(k_blobSize)), owner.blobColor(m_operation));
         return RadioButton::drawText(event, textBounds, text);
     }
@@ -385,15 +384,9 @@ namespace Themes_App
         RulePopup{ params },
         m_owner{ owner }
     {
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::clear)
-                event.claim({ .enabled = m_owner.canClear()
-                    and m_owner.operation() != ColorRuleHueOp::NoChange });
-            });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::clear)
-                pick(ColorRuleHueOp::NoChange);
-            });
+        bindAction(*this, StdActions::clear, [this] {
+            return m_owner.canClear() and hasHue(m_owner.operation());
+        }, [this] { pick(ColorRuleHueOp::NoChange); });
 
         add<Controls::LabeledDivider>(
             L"Palette hues",
@@ -519,7 +512,7 @@ namespace Themes_App
         // No change has no hue to state, and says so in the subdued style the operation
         // combo boxes give their own No change item - which is what makes the two dropdowns read
         // alike.
-        if (!m_owner.hasHue(operation))
+        if (!hasHue(operation))
         {
             writeHueOpContent(text, operation, false);
             return;

@@ -41,7 +41,7 @@ namespace ClaFi::Graphics::Cpu
     private:
         void flattenQuadraticBezier(FloatPoint start, FloatPoint ctrl, FloatPoint end, float tolSq, int depth);
         void flattenCubicBezier(FloatPoint start, FloatPoint ctrl1, FloatPoint ctrl2, FloatPoint end, float tolSq, int depth);
-        void addArc(FloatPoint start, FloatPoint end, const PathCommand& arc, CurveQuality quality, float scaleHint);
+        void addArc(FloatPoint start, const PathCommand& arc, CurveQuality quality, float scaleHint);
         FloatPoint currentPoint() const;
 
         std::vector<BakedPathPoint>& m_points; // Pointer Reference [CP]
@@ -160,7 +160,7 @@ namespace ClaFi::Graphics::Cpu
                     cubicTo(command.p1, command.p2, command.p3, quality, scaleHint);
                     break;
                 case PathCommandType::ArcTo:
-                    addArc(start, command.p1, command, quality, scaleHint);
+                    addArc(start, command, quality, scaleHint);
                     break;
                 case PathCommandType::Close:
                     close();
@@ -290,16 +290,16 @@ namespace ClaFi::Graphics::Cpu
         }
     }
 
-    void BakedPixelPath::addArc(FloatPoint start, FloatPoint end, const PathCommand& arc, CurveQuality quality, float scaleHint)
+    void BakedPixelPath::addArc(FloatPoint start, const PathCommand& arc, CurveQuality quality, float scaleHint)
     {
-        const std::optional<ArcEllipse> ellipse = arcEllipse(start, end, arc.p2, arc.p3.x, arc.arcSize, arc.arcSweep);
+        const std::optional<ArcEllipse> ellipse = arcEllipse(start, arc);
         if (!ellipse)
         {
-            lineTo(end);
+            lineTo(arc.p1);
             return;
         }
 
-        const ArcCubics cubics = arcCubics(*ellipse, end);
+        const ArcCubics cubics = arcCubics(*ellipse, arc.p1);
         for (const CubicSegment& segment : cubics.usedSegments())
             cubicTo(segment.control1, segment.control2, segment.end, quality, scaleHint);
     }
@@ -316,7 +316,7 @@ namespace ClaFi::Graphics::Cpu
     {
         if (path.isEmpty() || layers.empty()) return;
 
-        float scaleFactor = transform ? transform->getScaleFactor() : 1.0f;
+        float scaleFactor = transformScale(transform);
         BakedPixelPath bakedPath;
         bakedPath.bake(path, CurveQuality::Medium, scaleFactor);
 
@@ -406,7 +406,7 @@ namespace ClaFi::Graphics::Cpu
     void PixelPathPainter::setClipPath(const PixelPath& path, const Matrix3x2* transform)
     {
         BakedPixelPath bakedPath;
-        float scaleFactor = transform ? transform->getScaleFactor() : 1.0f;
+        float scaleFactor = transformScale(transform);
         bakedPath.bake(path, CurveQuality::Medium, scaleFactor);
 
         FloatRect bounds = prepareWorldPointsAndBounds(bakedPath, transform, 0.5f);
@@ -435,7 +435,7 @@ namespace ClaFi::Graphics::Cpu
 
         PointBounds points;
         for (const auto& p : path.points()) {
-            FloatPoint pt = transform ? transform->transform(p.coord) : p.coord;
+            FloatPoint pt = transformPoint(transform, p.coord);
             m_rasterBuffers.m_worldPoints.emplace_back(pt, p.command);
             points.include(pt);
         }

@@ -159,8 +159,7 @@ namespace ClaFi::Tools::WhatsClip
         [[nodiscard]] DecodedText withControlsMarked(const DecodedText& decoded)
         {
             DecodedText result{};
-            result.text.reserve(decoded.text.size());
-            result.byteStarts.reserve(decoded.byteStarts.size());
+            result.reserve(decoded.text.size());
             std::size_t stringLength = 0;
             for (std::size_t unitIndex = 0; unitIndex != decoded.text.size(); ++unitIndex)
             {

@@ -354,32 +354,30 @@ namespace SeeDocs_App::Ui
     // anywhere else the browser answers the command for its page.
     void SidebarTree::connectActions()
     {
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (!m_menuRow.has_value())
-                return;
-            if (&event.action == &Browser::Actions::OpenInNewTab)
+        const auto query = [this](GetActionStateEvent& event) {
+            if (m_menuRow)
+            {
                 event.claim({});
-            else if (&event.action == &Actions::ProjectOptions)
-                event.claim({});
-            else if (&event.action == &Actions::EditSidebar)
-                event.claim({});
+            }
+        };
+        bindAction(*this, Actions::ProjectOptions, query, [this] {
+            if (m_menuRow)
+            {
+                emitEvent<TreeProjectOptionsEvent>(m_menuRow->rows->id);
+            }
         });
-        onActionClick([this](ActionClickEvent& event) {
-            if (!m_menuRow.has_value())
+        bindAction(*this, Actions::EditSidebar, query, [this] {
+            if (m_menuRow)
+            {
+                editSidebar(*m_menuRow);
+            }
+        });
+        bindAction(*this, Browser::Actions::OpenInNewTab, query, [this] {
+            if (!m_menuRow)
+            {
                 return;
+            }
             const MenuRow& row = *m_menuRow;
-            if (&event.action == &Actions::ProjectOptions)
-            {
-                emitEvent<TreeProjectOptionsEvent>(row.rows->id);
-                return;
-            }
-            if (&event.action == &Actions::EditSidebar)
-            {
-                editSidebar(row);
-                return;
-            }
-            if (&event.action != &Browser::Actions::OpenInNewTab)
-                return;
             switch (row.kind)
             {
                 case RowKind::Home:

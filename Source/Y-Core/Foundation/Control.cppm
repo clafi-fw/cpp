@@ -939,6 +939,8 @@ namespace ClaFi
         // framework driven states
         // The pointer is on this control or on something inside it.
         [[nodiscard]] bool isHovered() const;
+        [[nodiscard]] bool isDirectlyHovered() const;
+        [[nodiscard]] bool isFocusDelegate() const;
         // Whether this control has reached its first paint. Anything that moves from what is on
         // screen has nothing to move from until it has.
         [[nodiscard]] bool isPainted() const { return m_flags2 & cfPainted; }

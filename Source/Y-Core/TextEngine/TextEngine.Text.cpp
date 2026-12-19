@@ -697,6 +697,18 @@ namespace ClaFi
             stateParagraph(paragraphStartOf(start), startParagraphLook.value());
     }
 
+    Text& Text::appendMarked(const std::wstring_view words, const std::optional<TextRange> mark,
+        const TextLayer& layer)
+    {
+        const std::size_t start = m_plainText.size();
+        *this << words;
+        if (mark && mark->hasText() && mark->clampedTo(words.size()) == *mark)
+        {
+            applyLayer(start + mark->start, start + mark->end(), layer);
+        }
+        return *this;
+    }
+
     // A range starting where a paragraph starts carries that paragraph's look, so a copy of whole
     // paragraphs reads as they look.
     Text Text::selectedText(const TextRange& range) const
@@ -985,32 +997,24 @@ namespace ClaFi
         };
 
         Runs result;
-        const TextRange selection = { from, to - from };
-        std::size_t start = 0;
-        for (const Run& run : other.m_runs)
-        {
-            if (start >= to)
-                break;
-            const TextRange overlap = selection.overlap({ start, run.length });
-            if (overlap.length != 0)
+        other.visitRuns({ from, to - from }, [&](const Run& run, TextRange overlap) {
+            if (styles[run.style] == k_unmapped)
             {
-                if (styles[run.style] == k_unmapped)
-                    styles[run.style] = adoptedIndexOf(other.styleAt(run.style), &other.m_styles);
-                Run copy = {
-                    .length = overlap.length,
-                    .style = styles[run.style],
-                    .link = mapName(run.link),
-                    .anchor = mapName(run.anchor),
-                };
-                if (run.object)
-                {
-                    m_objects.push_back(other.m_objects[run.object - 1]);
-                    copy.object = static_cast<std::uint32_t>(m_objects.size());
-                }
-                result.push_back(copy);
+                styles[run.style] = adoptedIndexOf(other.styleAt(run.style), &other.m_styles);
             }
-            start += run.length;
-        }
+            Run copy = {
+                .length = overlap.length,
+                .style = styles[run.style],
+                .link = mapName(run.link),
+                .anchor = mapName(run.anchor),
+            };
+            if (run.object)
+            {
+                m_objects.push_back(other.m_objects[run.object - 1]);
+                copy.object = static_cast<std::uint32_t>(m_objects.size());
+            }
+            result.push_back(copy);
+        });
         return result;
     }
 

@@ -55,11 +55,12 @@ namespace ClaFi::Controls
         // A link in the message was followed. See Controls#messagedialog-onlinkclick
         DECLARE_EVENT(LinkClickEvent, OnLinkClick, onLinkClick)
         /// Adds an answer to the row. They read left to right in the order they arrive.
-        Button& add(DialogAnswer);
+        Button& add(DialogAnswer, std::wstring_view caption = {});
         /// Shows the question under the owner by default. Returns when the dialog closes.
         OptionalDialogAnswer execute();
         OptionalDialogAnswer executeYesNo(DialogAnswer initial = DialogAnswer::Yes);
         OptionalDialogAnswer executeOk();
+        OptionalDialogAnswer executeWithCancel(DialogAnswer affirmative, std::wstring_view caption = {});
     private:
         OptionalDialogAnswer m_answer{};
     };

@@ -69,15 +69,6 @@ namespace PascalScripts_App
             Padding{ 12.0f }
         ) };
         Panel& m_corner{ m_scrollBox.createCorner<Panel>() };
-        // Anchored left in a stated width: a digit gained moves neither the reading nor the bar.
-        LabelWithTextLayout& m_caretReadout{ m_corner.createBody<LabelWithTextLayout>(
-            caretReading(TextLineColumn{}.readout()),
-            FixedWidth{ k_caretReadoutWidth },
-            WordWrap::No,
-            Padding{ 8.0f, 0.0f },
-            HorizontalTextAnchor::Left,
-            VerticalTextAnchor::Center
-        ) };
     };
 
 
@@ -98,8 +89,6 @@ namespace PascalScripts_App
         // The box keeps the script's history, and the page's Undo and Redo walk it.
         setEditHistory(m_box);
         m_box.onTextEdit(this, &ScriptPage::storeViewState);
-        m_box.bindCaretReadout([this](std::wstring reading) {
-            m_caretReadout.setDisplayText(caretReading(std::move(reading)), TextRefresh::Paint);
-        });
+        m_corner.createBody<CaretReadout>(m_box, FixedWidth{ k_caretReadoutWidth }, caretReading);
     }
 }

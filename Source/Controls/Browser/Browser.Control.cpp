@@ -137,16 +137,6 @@ namespace ClaFi::Browser
             return renamed;
         }
 
-        // The step an action takes through a tab's history, and none for any other action.
-        [[nodiscard]] std::ptrdiff_t historyStep(const Action& action)
-        {
-            if (&action == &Actions::back)
-                return -1;
-            if (&action == &Actions::forward)
-                return 1;
-            return 0;
-        }
-
         void invalidateHistoryState()
         {
             Action::invalidateAll({ Actions::back, Actions::forward });
@@ -908,44 +898,35 @@ namespace ClaFi::Browser
         // the page knows what the user has picked in it. So the browser claims both wherever the
         // walk reaches it, and a page naming nothing is a state the commands are disabled in
         // rather than a reason to say nothing: the commands are still about this browser.
-        onGetActionState([this](GetActionStateEvent& event){
-            if (&event.action != &Actions::Open && &event.action != &Actions::OpenInNewTab)
-                return;
+        const auto canOpen = [this] {
             BrowserPage* page = currentPage();
-            event.claim({ .enabled = page && !page->pathToOpen().empty() });
-        });
-
-        onActionClick([this](ActionClickEvent& event){
+            return page && !page->pathToOpen().empty();
+        };
+        const auto open = [this](OpenTarget target) {
             BrowserPage* page = currentPage();
-            if (!page)
-                return;
-            const std::wstring path = page->pathToOpen();
-            if (path.empty())
-                return;
-
-            if (&event.action == &Actions::Open)
-                openUrl(Url{ path }, OpenTarget::CurrentLater);
-            else if (&event.action == &Actions::OpenInNewTab)
-                openUrl(Url{ path }, OpenTarget::Background);
-        });
+            if (page)
+            {
+                const std::wstring path = page->pathToOpen();
+                if (!path.empty())
+                {
+                    openUrl(Url{ path }, target);
+                }
+            }
+        };
+        bindAction(*this, Actions::Open, canOpen, [open] { open(OpenTarget::CurrentLater); });
+        bindAction(*this, Actions::OpenInNewTab, canOpen, [open] { open(OpenTarget::Background); });
     }
 
     void BrowserControl::connectHistory()
     {
-        onGetActionState([this](GetActionStateEvent& event){
-            const std::ptrdiff_t offset = historyStep(event.action);
-            if (offset == 0)
-                return;
-            const BrowserTab* tab = currentTab();
-            event.claim({ .enabled = tab && tab->historyVisit(offset) });
-        });
-
-        // Deferred for the reason Open is: a presenter standing on the page goes down with it.
-        onActionClick([this](ActionClickEvent& event){
-            const std::ptrdiff_t offset = historyStep(event.action);
-            if (offset != 0)
-                travelLater(offset);
-        });
+        const auto bindStep = [this](Action& action, std::ptrdiff_t offset) {
+            bindAction(*this, action, [this, offset] {
+                const BrowserTab* tab = currentTab();
+                return tab && tab->historyVisit(offset);
+            }, [this, offset] { travelLater(offset); });
+        };
+        bindStep(Actions::back, -1);
+        bindStep(Actions::forward, 1);
 
         // Connected here rather than given to the timer as a construction property: MSVC rejects
         // a this-capturing lambda in a default member initializer.
@@ -966,23 +947,14 @@ namespace ClaFi::Browser
 
     void BrowserControl::connectTabActions()
     {
-        onGetActionState([this](GetActionStateEvent& event){
-            if (&event.action == &Actions::newTab)
-                event.claim({ .enabled = true });
-            else if (&event.action == &Actions::closeTab)
-                event.claim({ .enabled = currentTab() != nullptr });
+        bindAction(*this, Actions::newTab, [] { return true; }, [this](ActionClickEvent& event) {
+            addTab();
+            event.form.mouseTick();
         });
-
-        onActionClick([this](ActionClickEvent& event){
-            if (&event.action == &Actions::newTab)
+        bindAction(*this, Actions::closeTab, [this] { return currentTab() != nullptr; }, [this] {
+            if (BrowserTab* tab = currentTab())
             {
-                addTab();
-                event.form.mouseTick();
-            }
-            else if (&event.action == &Actions::closeTab)
-            {
-                if (BrowserTab* tab = currentTab())
-                    closeTab(*tab);
+                closeTab(*tab);
             }
         });
     }

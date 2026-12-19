@@ -1,5 +1,5 @@
 module;
-#include <immintrin.h>
+#include "../PathArt.Simd.h"
 module ClaFi.PathArt.EarthScene;
 
 import ClaFi.PathArt.CloudMap;
@@ -702,10 +702,7 @@ namespace ClaFi::PathArt
         {
             const __m256 scaled = _mm256_mul_ps(_mm256_sub_ps(value, _mm256_set1_ps(edge0)),
                 _mm256_set1_ps(1.0f / (edge1 - edge0)));
-            const __m256 share = _mm256_min_ps(_mm256_max_ps(scaled, _mm256_setzero_ps()),
-                _mm256_set1_ps(1.0f));
-            return _mm256_mul_ps(_mm256_mul_ps(share, share),
-                _mm256_fnmadd_ps(_mm256_set1_ps(2.0f), share, _mm256_set1_ps(3.0f)));
+            return smoothShare(scaled);
         }
 
         // How far an edge is softened to either side, with the reciprocal of the width it softens
@@ -727,10 +724,7 @@ namespace ClaFi::PathArt
         {
             const __m256 scaled = _mm256_mul_ps(_mm256_add_ps(_mm256_sub_ps(value, edge),
                 soft.softness), soft.perWidth);
-            const __m256 share = _mm256_min_ps(_mm256_max_ps(scaled, _mm256_setzero_ps()),
-                _mm256_set1_ps(1.0f));
-            return _mm256_mul_ps(_mm256_mul_ps(share, share),
-                _mm256_fnmadd_ps(_mm256_set1_ps(2.0f), share, _mm256_set1_ps(3.0f)));
+            return smoothShare(scaled);
         }
 
         // The angle of each point x, y from the x axis, to within two millionths of a radian.
@@ -3417,9 +3411,9 @@ namespace ClaFi::PathArt
         const float radius = globeDisc.radius;
         // The orbit runs on through the cycles, so it never comes round, and the globe's motion
         // runs behind the scene's time by as long as it has stood still.
-        const double cycles = static_cast<double>(time.cyclesPassed) + time.cycleTime;
+        const double cycles = time.totalCycles();
         const double cycleSeconds = std::chrono::duration<double>{ k_cycle }.count();
-        const double sceneSeconds = cycles * cycleSeconds;
+        const double sceneSeconds = time.seconds(k_cycle);
         const double frameSeconds = secondsSinceLastFrame(sceneSeconds);
         const double globeCycles = cycles - stillSecondsAfter(frameSeconds) / cycleSeconds;
         moveShownSun(frameSeconds);

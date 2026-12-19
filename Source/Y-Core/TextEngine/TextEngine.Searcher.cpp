@@ -37,6 +37,32 @@ namespace ClaFi
         return true;
     }
 
+    std::optional<NameMatch> Searcher::matchName(const std::wstring_view name, std::vector<TextRange>& hits,
+        bool (*wordStart)(std::wstring_view, std::size_t)) const
+    {
+        findIn(name, hits);
+        if (hits.empty())
+        {
+            return std::nullopt;
+        }
+        const TextRange first = hits.front();
+        if (first.start == 0)
+        {
+            return NameMatch{ first.length == name.size() ? MatchRank::Exact : MatchRank::Start, first };
+        }
+        if (wordStart)
+        {
+            for (const TextRange hit : hits)
+            {
+                if (wordStart(name, hit.start))
+                {
+                    return NameMatch{ MatchRank::WordStart, hit };
+                }
+            }
+        }
+        return NameMatch{ MatchRank::Inside, first };
+    }
+
     // **A place is a word wherever it stands**, inside a longer word too, as a find reads it. Two
     // places that overlap are one, so the hits stand apart in the order a draw takes them and a
     // find steps through them.

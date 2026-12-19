@@ -540,18 +540,12 @@ namespace ClaFi::Controls
         //
         // What is claimed turns on the items the view holds, not on which of them are selected, so
         // selecting changes nothing here and doSelectionChanged has no invalidateState to make.
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (!isMultiSelect())
-                return;
-
-            if (&event.action == &StdActions::selectAll)
+        bindAction(*this, StdActions::selectAll, [this](GetActionStateEvent& event) {
+            if (isMultiSelect())
+            {
                 event.claim({ .enabled = hasSelectableItem() });
-        });
-
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::selectAll)
-                selectAll();
-        });
+            }
+        }, [this] { selectAll(); });
     }
 
     void StackView::invalidateSelectionOverlay()

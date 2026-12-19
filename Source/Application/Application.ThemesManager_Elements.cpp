@@ -128,7 +128,7 @@ namespace ClaFi
                     continue;
                 }
                 rule.effect.applyTo(color, 1.0f, theme.colors, mode);
-                if (rule.effect.hue.operation() != ColorRuleHueOp::NoChange)
+                if (hasHue(rule.effect.hue.operation()))
                 {
                     namesHue = true;
                 }

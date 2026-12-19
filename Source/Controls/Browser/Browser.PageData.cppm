@@ -184,15 +184,17 @@ namespace ClaFi::Browser
             return;
 
         const std::size_t current = subItemIndex(subItem);
-        if (current == items.size() || current == index)
+        if (current == items.size())
+        {
             return;
+        }
 
         const PageDataList::iterator found = items.begin() + current;
 
         // **The pointers in the list move, the pages they point at do not.** That is what lets a
         // tab go on holding a PageData* across a reorder of the list it stands in - and every tab
         // does.
-        moveBefore(found, items.begin() + index + (current < index ? 1 : 0));
+        moveToPosition(found, items.begin() + index);
     }
 
     void PageData::dropSubItemsFrom(const std::size_t index, const KeepPageDataCallback& keep)

@@ -170,12 +170,7 @@ namespace ClaFi::Controls
         };
         std::wstring m_countPlace{};   // what the count is taken over; empty for all of it
         std::size_t m_foundCount{ 0 };   // the count setResult was last given
-        struct FindActions
-        {
-            ScopedEventConnection state{};
-            ScopedEventConnection click{};
-        };
-        std::optional<FindActions> m_findActions{};
+        std::vector<ScopedEventConnection> m_findActions{};
     };
 
 

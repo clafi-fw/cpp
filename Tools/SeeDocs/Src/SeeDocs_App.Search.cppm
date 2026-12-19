@@ -49,20 +49,11 @@ namespace SeeDocs_App
 
     export using NamedEntries = std::vector<NamedEntry>;
 
-    // How a name holds what is typed, best first. See README
-    export enum class MatchRank
-    {
-        Exact,       // the name is what is typed
-        Start,       // the name starts with it
-        WordStart,   // a word of the name starts with it
-        Inside       // it stands anywhere else in the name
-    };
-
     // A match in another spelling may have no range in the displayed name.
     export struct NameHit
     {
         const NamedEntry* entry{ nullptr };
-        MatchRank rank{ MatchRank::Inside };
+        ClaFi::MatchRank rank{ ClaFi::MatchRank::Inside };
         std::optional<ClaFi::TextRange> range{};
     };
 

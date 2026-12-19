@@ -1527,11 +1527,7 @@ namespace ClaFi::PathArt
 
         __m256 smoothLanes(const __m256 edge0, const float width, const __m256 values)
         {
-            const __m256 share = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(
-                _mm256_sub_ps(values, edge0), _mm256_set1_ps(1.0f / width)), _mm256_setzero_ps()),
-                _mm256_set1_ps(1.0f));
-            return _mm256_mul_ps(_mm256_mul_ps(share, share),
-                _mm256_fnmadd_ps(_mm256_set1_ps(2.0f), share, _mm256_set1_ps(3.0f)));
+            return smoothShare(_mm256_mul_ps(_mm256_sub_ps(values, edge0), _mm256_set1_ps(1.0f / width)));
         }
     }
 }

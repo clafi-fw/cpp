@@ -291,7 +291,7 @@ namespace PascalScripts_App
                 const Documents::StorageTile* storage;
                 std::wstring name;
                 TextRange range;
-                int rank;
+                MatchRank rank;
             };
             Searcher searcher{};
             searcher.setText(words, SearchSplit::Phrase);
@@ -301,14 +301,10 @@ namespace PascalScripts_App
                 for (const auto& file : storage.folder->files())
                 {
                     std::wstring name = file.filename().wstring();
-                    searcher.findIn(name, ranges);
-                    if (ranges.empty())
+                    if (const auto match = searcher.matchName(name, ranges))
                     {
-                        continue;
+                        hits.push_back({ &storage, std::move(name), match->range, match->rank });
                     }
-                    const TextRange range = ranges.front();
-                    const int rank = range.length == name.size() ? 0 : range.start == 0 ? 1 : 2;
-                    hits.push_back({ &storage, std::move(name), range, rank });
                 }
             };
             if (current.folder)
@@ -335,9 +331,7 @@ namespace PascalScripts_App
             {
                 const std::wstring_view name = hit.name;
                 Text caption{};
-                caption << name.substr(0, hit.range.start)
-                    << ColoredText{ InkWell::spotInk(), hit.range.viewOf(name) }
-                    << name.substr(hit.range.end());
+                caption.appendMarked(name, hit.range);
                 if (!local && storages.size() > 1)
                 {
                     caption << FlexSpace{ 12.0f } << ColoredText{ InkGrade::Muted, hit.storage->folder->name() };

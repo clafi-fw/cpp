@@ -4,6 +4,7 @@ export module ClaFi.Controls.CheckBox;
 
 import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Core.AppTheme_Elements;
+import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.Foundation;
@@ -11,6 +12,13 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    // Align the choice to the left edge, keeping the list item's vertical padding.
+    export template<typename Context>
+    [[nodiscard]] Padding choicePadding(const Context& context)
+    {
+        return Padding{ 0.0f, context.styleMetrics(context.indices().listItem).padding.y };
+    }
+
     // A button drawn with a check, always showing its indicator.
     export class CheckBox : public ButtonBase
     {
@@ -65,10 +73,6 @@ namespace ClaFi::Controls
 
     void CheckBox2::click(ClickEvent&)
     {
-        if (m_checked == Checked::No)
-            m_checked = Checked::Yes;
-        else
-            m_checked = Checked::No;
-        invalidateState();
+        setChecked(m_checked == Checked::No ? Checked::Yes : Checked::No);
     }
 }

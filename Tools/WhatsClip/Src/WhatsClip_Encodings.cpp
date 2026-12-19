@@ -7,34 +7,12 @@ namespace ClaFi::Tools::WhatsClip
 {
     namespace
     {
-        using Bom = std::span<const unsigned char>;
-
         constexpr char32_t k_replacement = 0xFFFD;
-        constexpr auto k_utf16LeBom = std::to_array<unsigned char>({ 0xFF, 0xFE });
+        constexpr std::string_view k_utf16LeBom{ "\xFF\xFE" };
 
         [[nodiscard]] unsigned char byteAt(const std::string_view bytes, const std::size_t index)
         {
             return static_cast<unsigned char>(bytes[index]);
-        }
-
-        [[nodiscard]] bool startsWith(const std::string_view bytes, const Bom bom)
-        {
-            if (bytes.size() < bom.size())
-                return false;
-
-            for (std::size_t index = 0; index != bom.size(); ++index)
-            {
-                if (byteAt(bytes, index) != bom[index])
-                    return false;
-            }
-
-            return true;
-        }
-
-        // How many bytes the mark takes at the start - none where it is not there.
-        [[nodiscard]] std::size_t bomLength(const std::string_view bytes, const Bom bom)
-        {
-            return startsWith(bytes, bom) ? bom.size() : 0;
         }
 
         void appendCharacter(DecodedText& decoded, const char32_t codePoint,
@@ -70,6 +48,12 @@ namespace ClaFi::Tools::WhatsClip
         }
     }
 
+    void DecodedText::reserve(const std::size_t units)
+    {
+        text.reserve(units);
+        byteStarts.reserve(units + 1);
+    }
+
     void DecodedText::appendUnit(const wchar_t unit, const std::size_t byteStart)
     {
         text.push_back(unit);
@@ -99,7 +83,7 @@ namespace ClaFi::Tools::WhatsClip
         {
             // The W is the Windows convention for a format's sixteen-bit spelling - FileNameW,
             // UniformResourceLocatorW - and nothing else names a format that way.
-            return startsWith(bytes, k_utf16LeBom)
+            return bytes.starts_with(k_utf16LeBom)
                 || formatName.ends_with(L'W')
                 || looksUtf16Le(bytes);
         }
@@ -122,13 +106,12 @@ namespace ClaFi::Tools::WhatsClip
         DecodedText utf16Le(const std::string_view bytes)
         {
             DecodedText result{};
-            result.text.reserve(bytes.size() / 2);
-            result.byteStarts.reserve(bytes.size() / 2 + 1);
+            result.reserve(bytes.size() / 2);
             const auto unitAt = [bytes](const std::size_t offset) {
                 const int unit = byteAt(bytes, offset) | (byteAt(bytes, offset + 1) << 8);
                 return static_cast<char16_t>(unit);
             };
-            std::size_t index = bomLength(bytes, k_utf16LeBom);
+            std::size_t index = bytes.starts_with(k_utf16LeBom) ? k_utf16LeBom.size() : 0;
             while (index + 1 < bytes.size())
             {
                 const char16_t second = bytes.size() - index >= 4 ? unitAt(index + 2) : 0;
@@ -147,8 +130,7 @@ namespace ClaFi::Tools::WhatsClip
         DecodedText utf8(const std::string_view bytes)
         {
             DecodedText result{};
-            result.text.reserve(bytes.size());
-            result.byteStarts.reserve(bytes.size() + 1);
+            result.reserve(bytes.size());
             std::size_t index = bytes.size() - utf8Bytes(bytes).body.size();
             while (index != bytes.size())
             {
@@ -164,8 +146,7 @@ namespace ClaFi::Tools::WhatsClip
         DecodedText latin1(const std::string_view bytes)
         {
             DecodedText result{};
-            result.text.reserve(bytes.size());
-            result.byteStarts.reserve(bytes.size() + 1);
+            result.reserve(bytes.size());
             for (std::size_t index = 0; index != bytes.size(); ++index)
                 result.appendUnit(static_cast<wchar_t>(byteAt(bytes, index)), index);
 

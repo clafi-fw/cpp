@@ -101,6 +101,18 @@ namespace SeeDocs_App
             Compare
         };
 
+        void removeCommentEnd(std::wstring_view& words)
+        {
+            if (words.ends_with(L"*)"))
+            {
+                words.remove_suffix(2);
+            }
+            else if (words.ends_with(L'}'))
+            {
+                words.remove_suffix(1);
+            }
+        }
+
         // The words one line of a comment says: its brackets, slashes and stars taken off, and
         // the mark a doc comment opens with - //! and //< - after them.
         [[nodiscard]] std::wstring_view commentWords(std::wstring_view comment)
@@ -112,10 +124,7 @@ namespace SeeDocs_App
                 comment.remove_prefix(1);
             while (comment.starts_with(L'/'))
                 comment.remove_prefix(1);
-            if (comment.ends_with(L"*)"))
-                comment.remove_suffix(2);
-            else if (comment.ends_with(L'}'))
-                comment.remove_suffix(1);
+            removeCommentEnd(comment);
             comment = trimmed(comment);
             while (comment.starts_with(L'*'))
                 comment.remove_prefix(1);
@@ -185,7 +194,7 @@ namespace SeeDocs_App
                     for (const wchar_t current : spelled)
                     {
                         if (!ClaFi::isHorizontalBlank(current))
-                            type += static_cast<wchar_t>(std::towlower(current));
+                            type += lowerUnit(current);
                     }
                 }
                 const std::size_t count = piecesOf(typed.front(), L',').size();
@@ -211,10 +220,7 @@ namespace SeeDocs_App
                 body.remove_prefix(3);
             else
                 return std::nullopt;
-            if (body.ends_with(L"*)"))
-                body.remove_suffix(2);
-            else if (body.ends_with(L'}'))
-                body.remove_suffix(1);
+            removeCommentEnd(body);
             const std::size_t end = Syntax::endOfName(body, 0, Pascal);
             return Directive{
                 .word = ClaFi::lowered(body.substr(0, end)),

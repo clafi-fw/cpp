@@ -128,8 +128,7 @@ namespace Themes_App
             RequiredElementItem& append(std::wstring_view name);
             void acceptName(RequiredElementItem&, AcceptEditEvent&);
             void showMenu(ContextPopupEvent&);
-            void getCommandState(GetActionStateEvent&);
-            void runCommand(ActionClickEvent&);
+            void connectCommands();
             void addName();
             void copySelection(InputStamp);
             void paste();
@@ -180,13 +179,7 @@ namespace Themes_App
                 Action::invalidateAll({ StdActions::cut, StdActions::copy, StdActions::rename, StdActions::del });
             });
             m_list.parentAs<ScrollBox>().connectEvent(this, &ThemePropertiesPanel::showMenu);
-            onGetActionState([this](GetActionStateEvent& event) {
-                if (m_page.visible())
-                {
-                    getCommandState(event);
-                }
-            });
-            connectEvent(this, &ThemePropertiesPanel::runCommand);
+            connectCommands();
 
             // Wait for the menu or the edit event to finish before changing the list.
             m_editTimer.onTick([this](TimerEvent&) {
@@ -346,56 +339,37 @@ namespace Themes_App
             });
         }
 
-        void ThemePropertiesPanel::getCommandState(GetActionStateEvent& event)
+        void ThemePropertiesPanel::connectCommands()
         {
-            const bool selected = !m_list.selection().empty();
-            if (&event.action == &s_add)
-            {
-                event.claim({ .enabled = !m_readOnly && !m_newItem });
-            }
-            else if (m_newItem && std::ranges::find(s_commands, &event.action) != s_commands.end())
-            {
-                event.claim({ .enabled = false });
-            }
-            else if (&event.action == &StdActions::copy)
-            {
-                event.claim({ .enabled = selected });
-            }
-            else if (&event.action == &StdActions::cut || &event.action == &StdActions::del)
-            {
-                event.claim({ .enabled = !m_readOnly && selected });
-            }
-            else if (&event.action == &StdActions::rename)
-            {
-                event.claim({ .enabled = !m_readOnly && m_list.selection().singleItem() });
-            }
-            else if (&event.action == &StdActions::paste)
-            {
-                const Transfer::FormatList formats{ Transfer::PlainText::format() };
-                event.claim({ .enabled = !m_readOnly && formContext().clipboard().accepts(formats).has_value() });
-            }
-        }
-
-        void ThemePropertiesPanel::runCommand(ActionClickEvent& event)
-        {
-            if (&event.action == &StdActions::copy || &event.action == &StdActions::cut)
-            {
-                copySelection(event.stamp);
-            }
-            if (&event.action == &StdActions::paste)
-            {
-                paste();
-            }
-            else if (&event.action == &s_add || &event.action == &StdActions::rename
-                || &event.action == &StdActions::cut || &event.action == &StdActions::del)
-            {
-                if (&event.action == &s_add)
-                {
-                    m_list.setFocus();
-                }
+            const auto bind = [this](Action& action, auto enabled, auto run) {
+                bindAction(*this, action, [this, enabled](GetActionStateEvent& event) {
+                    if (m_page.visible())
+                    {
+                        event.claim({ .enabled = !m_newItem && enabled() });
+                    }
+                }, std::move(run));
+            };
+            const auto defer = [this](ActionClickEvent& event) {
                 m_pending = &event.action;
                 m_editTimer.post();
-            }
+            };
+            const auto canRemove = [this] { return !m_readOnly && !m_list.selection().empty(); };
+            bind(s_add, [this] { return !m_readOnly; }, [this, defer](ActionClickEvent& event) {
+                m_list.setFocus();
+                defer(event);
+            });
+            bind(StdActions::copy, [this] { return !m_list.selection().empty(); },
+                [this](ActionClickEvent& event) { copySelection(event.stamp); });
+            bind(StdActions::cut, canRemove, [this, defer](ActionClickEvent& event) {
+                copySelection(event.stamp);
+                defer(event);
+            });
+            bind(StdActions::del, canRemove, defer);
+            bind(StdActions::rename, [this] { return !m_readOnly && m_list.selection().singleItem(); }, defer);
+            bind(StdActions::paste, [this] {
+                const Transfer::FormatList formats{ Transfer::PlainText::format() };
+                return !m_readOnly && formContext().clipboard().accepts(formats).has_value();
+            }, [this] { paste(); });
         }
 
         void ThemePropertiesPanel::addName()

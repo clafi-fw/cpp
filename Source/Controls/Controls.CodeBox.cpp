@@ -663,6 +663,27 @@ namespace ClaFi::Controls
         }
     }
 
+    void CodeBox::PopupRequest::post(CodeBox& box, const bool opening, void (CodeBox::*update)(bool))
+    {
+        m_opening = m_opening || opening;
+        m_layout.post(box.form(), [this, &box, update] {
+            (box.*update)(std::exchange(m_opening, false));
+        });
+    }
+
+    void CodeBox::PopupRequest::cancel()
+    {
+        m_layout.cancel();
+        m_opening = false;
+    }
+
+    FloatRect CodeBox::popupAnchor(const std::size_t caret, const std::size_t start) const
+    {
+        FloatRect anchor = caretRectInForm(caret);
+        anchor.left = caretRectInForm(start).left;
+        return anchor;
+    }
+
     bool CodeBox::completionShown() const
     {
         // The window's own state rather than isDroppedDown, which any popup on the box answers -
@@ -675,13 +696,11 @@ namespace ClaFi::Controls
         // A box with nothing to complete from, or one nothing can be typed into, lists nothing.
         if ((!m_completion && !m_titleBlock) || readOnly() == ReadOnly::Yes)
             return;
-        m_completionOpening = m_completionOpening || opening;
-        m_completionRequest.post(form(), [this] { updateCompletion(); });
+        m_completionRequest.post(*this, opening, &CodeBox::updateCompletion);
     }
 
-    void CodeBox::updateCompletion()
+    void CodeBox::updateCompletion(const bool opening)
     {
-        const bool opening = std::exchange(m_completionOpening, false);
         const bool everything = std::exchange(m_completionExplicit, false);
         if (!opening && !completionShown())
             return;
@@ -770,8 +789,7 @@ namespace ClaFi::Controls
         // Under the caret's line, from where the name starts, so the rows stand under the letters
         // they complete, the first current - an exact match, where there is one. In the form's
         // coordinates, which a popup's placement is stated in.
-        FloatRect anchor = caretRectInForm(line.start + line.caret);
-        anchor.left = caretRectInForm(line.start + wordStart).left;
+        const FloatRect anchor = popupAnchor(line.start + line.caret, line.start + wordStart);
         m_completionList->show(std::move(lines), 0, FormPlacement::BottomLeft, anchor);
         // The tooltip takes the side of the line the list has left - see updateParameterTooltip.
         if (parameterTooltipShown())
@@ -908,9 +926,7 @@ namespace ClaFi::Controls
     {
         DropListLine line{};
         const std::wstring_view name = item.name;
-        if (typed)
-            line.text << ColoredText{ InkWell::spotInk(), name.substr(0, typed) };
-        line.text << name.substr(typed);
+        line.text.appendMarked(name, TextRange{ 0, typed });
         line.text << FlexSpace{ k_kindGap };
         line.text << ColoredText{ InkGrade::Muted, Syntax::completionKindName(item.kind) };
 
@@ -940,7 +956,6 @@ namespace ClaFi::Controls
     {
         // A request still pending would put the list back up after it was taken down.
         m_completionRequest.cancel();
-        m_completionOpening = false;
         m_completionExplicit = false;
         // The tooltip beside the current row goes with the list - see DropList::hide.
         if (m_completionList.has_value())
@@ -1035,13 +1050,11 @@ namespace ClaFi::Controls
         // one nothing can be typed into, or a language that reads no signature, shows none.
         if (!m_completion || readOnly() == ReadOnly::Yes || !m_lines.language().parameters)
             return;
-        m_parameterTooltipOpening = m_parameterTooltipOpening || opening;
-        m_parameterTooltipRequest.post(form(), [this] { updateParameterTooltip(); });
+        m_parameterTooltipRequest.post(*this, opening, &CodeBox::updateParameterTooltip);
     }
 
-    void CodeBox::updateParameterTooltip()
+    void CodeBox::updateParameterTooltip(const bool opening)
     {
-        const bool opening = std::exchange(m_parameterTooltipOpening, false);
         if (!opening && !parameterTooltipShown())
             return;
 
@@ -1087,8 +1100,7 @@ namespace ClaFi::Controls
         // Above the caret's line, from where the call's bracket stands - on that line, which
         // may be one above. In the form's coordinates, which a placement is stated in. A list
         // that stands above the line, for want of room below it, leaves the tooltip the side below.
-        FloatRect anchor = caretRectInForm(caret);
-        anchor.left = caretRectInForm(lines.start(call->line) + call->bracket).left;
+        const FloatRect anchor = popupAnchor(caret, lines.start(call->line) + call->bracket);
         const bool listAbove = m_completionList.has_value() && m_completionList->standsAbove();
         m_parameterTooltip->placeUnder(anchor, {
             .placement = listAbove ? FormPlacement::BottomLeft : FormPlacement::Top,
@@ -1103,7 +1115,6 @@ namespace ClaFi::Controls
     {
         // A request still pending would put the tooltip back up after it was taken down.
         m_parameterTooltipRequest.cancel();
-        m_parameterTooltipOpening = false;
         if (parameterTooltipShown())
             m_parameterTooltip->hide();
     }
@@ -1140,19 +1151,12 @@ namespace ClaFi::Controls
 
     void CodeBox::connectCodeActions()
     {
-        onGetActionState([this](GetActionStateEvent& event){
-            if (&event.action == &StdActions::reindent)
-                event.claim({ .enabled = readOnly() == ReadOnly::No });
-            if (&event.action == &StdActions::toggleComment)
-                event.claim({ .enabled = readOnly() == ReadOnly::No
-                    && !lineCommentMarker().empty() });
-        });
-        onActionClick([this](ActionClickEvent& event){
-            if (&event.action == &StdActions::reindent)
-                reindentLines();
-            if (&event.action == &StdActions::toggleComment)
-                toggleComment();
-        });
+        bindAction(*this, StdActions::reindent, [this] {
+            return readOnly() == ReadOnly::No;
+        }, [this] { reindentLines(); });
+        bindAction(*this, StdActions::toggleComment, [this] {
+            return readOnly() == ReadOnly::No && !lineCommentMarker().empty();
+        }, [this] { toggleComment(); });
     }
 
     std::wstring_view CodeBox::lineCommentMarker() const

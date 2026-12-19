@@ -123,22 +123,8 @@ namespace ClaFi::Documents
         m_saveButton.dropdownAction(StdActions::saveAs);
         m_propertiesButton.onClick(this, &DocumentPage::showProperties);
 
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::save)
-            {
-                event.claim({});
-            }
-            else if (&event.action == &StdActions::saveAs)
-            {
-                event.claim({ .enabled = canSaveAs() });
-            }
-        });
-
-        onActionClick([this](ActionClickEvent& event) {
+        const auto save = [this](ActionClickEvent& event) {
             const bool isSave = &event.action == &StdActions::save;
-            if (!isSave && &event.action != &StdActions::saveAs)
-                return;
-
             // Under whatever showed the command. The strip is half of the button, so the whole
             // button carries a question or a message about either half - which is also where the
             // shortcut, shown by nothing, puts it.
@@ -168,29 +154,11 @@ namespace ClaFi::Documents
             // arrives at is the answer: a message hung off this button would be raised about a
             // control the rebuild is about to destroy - see saveAs.
             saveAs(shownBy);
-        });
+        };
+        bindAction(*this, StdActions::save, [] { return true; }, save);
+        bindAction(*this, StdActions::saveAs, [this] { return canSaveAs(); }, save);
 
         // A page naming its history answers for Undo and Redo, and its buttons reach it first.
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (!m_editHistory)
-                return;
-            if (&event.action == &StdActions::undo)
-                event.claim({ .enabled = m_editHistory->canUndo() });
-            else if (&event.action == &StdActions::redo)
-                event.claim({ .enabled = m_editHistory->canRedo() });
-        });
-
-        onActionClick([this](ActionClickEvent& event) {
-            if (!m_editHistory)
-                return;
-            if (&event.action == &StdActions::undo)
-                m_editHistory->undo(1);
-            else if (&event.action == &StdActions::redo)
-                m_editHistory->redo(1);
-        });
-
-        bindEditHistory(*this, [this]() {
-            return m_editHistory;
-        });
+        StdActions::bindHistoryActions(*this, [this] { return m_editHistory; });
     }
 }

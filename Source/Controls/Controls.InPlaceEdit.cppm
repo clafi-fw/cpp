@@ -406,6 +406,8 @@ namespace ClaFi::Controls
         /// A control that wants a condition of its own **on top** of the default says it with the
         /// base's answer as well, the way editorMode is written.
         [[nodiscard]] virtual bool clickOpensEditor() const;
+        // Tabs can take the selection before the press instead of the focus before focusing.
+        [[nodiscard]] virtual bool useSelectionOnPress() const { return false; }
         [[nodiscard]] virtual EditorActivation editorActivation() const
         {
             return EditorActivation::Rename;
@@ -624,8 +626,10 @@ namespace ClaFi::Controls
         // than skipped.
         //
         // focusChanged cannot answer this: it is told after the move.
-        if (event.control == this)
-            m_wasCurrentBeforePress = Input::focusDelegate() == this;
+        if (event.control == this && !useSelectionOnPress())
+        {
+            m_wasCurrentBeforePress = this->isFocusDelegate();
+        }
         HostClass::nestedControlFocusing(event);
     }
 
@@ -650,6 +654,10 @@ namespace ClaFi::Controls
     void WithInPlaceEdit<HostClass>::nestedPressDown(PressDownEvent& event)
     {
         cancelClickEdit();
+        if (event.control == this && useSelectionOnPress())
+        {
+            m_wasCurrentBeforePress = this->selected();
+        }
         HostClass::nestedPressDown(event);
     }
 
@@ -707,18 +715,12 @@ namespace ClaFi::Controls
         // carries on up, and something above it may answer the same command for something else.
         // A host that has a sink and may not be renamed right now claims and reports disabled,
         // because the command is still about it: the line is grayed rather than dropped.
-        this->onGetActionState([this](GetActionStateEvent& event){
-            if (&event.action != &StdActions::rename)
-                return;
-            if (!this->template hasEventListeners<AcceptEditEvent>())
-                return;
-            event.claim({ .enabled = editorMode() == EditorMode::Editable });
-        });
-
-        this->onActionClick([this](ActionClickEvent& event){
-            if (&event.action == &StdActions::rename)
-                openEditorLater();
-        });
+        bindAction(*this, StdActions::rename, [this](GetActionStateEvent& event) {
+            if (this->template hasEventListeners<AcceptEditEvent>())
+            {
+                event.claim({ .enabled = editorMode() == EditorMode::Editable });
+            }
+        }, [this] { openEditorLater(); });
     }
 
     // **The editor cannot open inside the menu that asked for it**, and a menu item runs its

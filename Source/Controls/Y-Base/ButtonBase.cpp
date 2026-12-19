@@ -701,4 +701,16 @@ namespace ClaFi::Controls
             rect.left += spacing.x;
     }
 
-} // of namespace ClaFi
+    void ButtonBase::bindAlwaysOnTop(FormBase& target)
+    {
+        bindChoice([&target] {
+            return target.isAlwaysOnTop();
+        }, [&target] {
+            target.setAlwaysOnTop(!target.isAlwaysOnTop());
+        }, { .refresh = ChoiceRefresh::Self });
+        if (!target.canSetAlwaysOnTop())
+        {
+            hide();
+        }
+    }
+}

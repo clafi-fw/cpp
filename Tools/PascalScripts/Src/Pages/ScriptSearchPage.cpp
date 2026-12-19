@@ -79,8 +79,8 @@ namespace PascalScripts_App
                 m_preview << ColoredText{ InkGrade::Muted, k_fileNamePrefix };
                 m_hit.start += k_fileNamePrefix.size();
             }
-            m_preview << lineText.substr(0, hit.start) << BoldText{ ColoredText{ InkWell::spotInk(),
-                hit.viewOf(lineText) } } << lineText.substr(hit.end());
+            m_preview.appendMarked(lineText, hit,
+                TextLayer{ .fields{ .fontWeight = FontWeight::Bold, .ink = InkWell::spotInk() } });
             m_layout.setText(m_preview);
             m_layout.setWrap(false);
 

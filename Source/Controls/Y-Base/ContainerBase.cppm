@@ -216,15 +216,11 @@ namespace ClaFi::Controls
         if (found == m_controls.end())
             return;
 
-        const std::ptrdiff_t from = found - m_controls.begin();
-        const std::ptrdiff_t to = std::min(static_cast<std::ptrdiff_t>(index),
-            static_cast<std::ptrdiff_t>(m_controls.size()) - 1);
-        if (from == to)
-            return;
-
-        moveBefore(found, m_controls.begin() + to + (from < to ? 1 : 0));
-
-        invalidateFormAlign();
+        const std::size_t to = std::min(index, m_controls.size() - 1);
+        if (moveToPosition(found, m_controls.begin() + to))
+        {
+            invalidateFormAlign();
+        }
     }
 
     void ContainerBase::tryRemoveOverlayControl(const Control& control)

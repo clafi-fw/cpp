@@ -8,6 +8,7 @@ import ClaFi.Core.Graphics.Png;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.Transfer.Bytes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
@@ -131,11 +132,7 @@ namespace ClaFi::Transfer
         }
         const std::optional<StandardFormat> standard = standardBehind(format);
         const Format held = standard ? Format::Of(*standard) : format;
-        const Payload* content = source->content(held);
-        if (!content)
-            return {};
-
-        return nativeBytes(held, *content);
+        return m_owner.heldBytes(held).value_or(std::string{});
     }
 
     std::optional<StandardFormat> Clipboard::SourceOffer::standardBehind(const Format& format)
@@ -172,9 +169,30 @@ namespace ClaFi::Transfer
         return m_source.get();
     }
 
-    const Payload* Clipboard::heldContent(const Format& format)
+    std::optional<std::string> Clipboard::heldBytes(const Format& format)
     {
-        return m_source ? m_source->content(format) : nullptr;
+        const Payload* content = m_source ? m_source->content(format) : nullptr;
+        if (!content)
+        {
+            return std::nullopt;
+        }
+        if (format.kind() == Format::Kind::Standard)
+        {
+            switch (format.standard())
+            {
+                case StandardFormat::Text:
+                {
+                    const auto* text = std::any_cast<std::wstring>(content);
+                    return text ? nativeTextBytes(*text) : std::string{};
+                }
+                case StandardFormat::Files:
+                    return nativeFileBytes(std::any_cast<const FileSelection&>(*content));
+                case StandardFormat::Picture:
+                    // A PNG travels under its own format.
+                    return std::string{};
+            }
+        }
+        return toBytes(format, *content);
     }
 
     void Clipboard::dropSource()

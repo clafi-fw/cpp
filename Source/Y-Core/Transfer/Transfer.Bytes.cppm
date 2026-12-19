@@ -10,9 +10,7 @@ namespace ClaFi::Transfer
     // back by another running the same application, and no display server has a say in the
     // spelling.
     //
-    // The standard set states none. Its bytes **are** the platform's - UTF-16 and CRLF on one side,
-    // UTF-8 and LF on the other - and the platform layer answers for those itself, in
-    // nativeBytes.
+    // Text and file lists take their byte representation from the platform.
     export template<typename F>
         concept HasByteSpelling = IsTransferFormat<F>
             && requires (const typename F::Content& content, std::string_view bytes)

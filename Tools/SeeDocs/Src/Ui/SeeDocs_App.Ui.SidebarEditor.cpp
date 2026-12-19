@@ -154,14 +154,8 @@ namespace SeeDocs_App::Ui
     // The title bar is outside the tree. Its button acts on the tree even with focus elsewhere.
     void SidebarEditor::connectDelete(Control& target)
     {
-        target.onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::del)
-                event.claim({ .enabled = selectedItem() != nullptr });
-        });
-        target.onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::del)
-                deleteSelected(event.presenter);
-        });
+        bindAction(target, StdActions::del, [this] { return selectedItem() != nullptr; },
+            [this](ActionClickEvent& event) { deleteSelected(event.presenter); });
     }
 
     void SidebarEditor::connectKinds()
@@ -176,7 +170,7 @@ namespace SeeDocs_App::Ui
     {
         m_kindSet.add<RadioButton>(
             caption,
-            Padding{ 0.0f, m_kindSet.styleMetrics(m_kindSet.indices().listItem).padding.y },
+            choicePadding(m_kindSet),
             HorizontalAlign::Left
         ).bindChoice([this, kind]() {
             const SidebarItem* item = selectedItem();
@@ -197,7 +191,7 @@ namespace SeeDocs_App::Ui
         );
         m_subgroupOption->add<CheckBox>(
             k_subgroupCaption,
-            Padding{ 0.0f, m_kinds.styleMetrics(m_kinds.indices().listItem).padding.y },
+            choicePadding(m_kinds),
             HorizontalAlign::Left
         ).bindChoice([this]() {
             const SidebarItem* item = selectedItem();

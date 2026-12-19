@@ -6,6 +6,21 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    // Name matches in order of preference, from the whole name to part of a word.
+    export enum class MatchRank
+    {
+        Exact,
+        Start,
+        WordStart,
+        Inside
+    };
+
+    export struct NameMatch
+    {
+        MatchRank rank{ MatchRank::Inside };
+        TextRange range{};
+    };
+
     // How the text of a search is taken.
     export enum class SearchSplit
     {
@@ -25,6 +40,9 @@ namespace ClaFi
         [[nodiscard]] std::size_t revision() const { return m_revision; }
         // Fills the hits with the places the text holds a word, in text order and apart.
         void findIn(std::wstring_view text, std::vector<TextRange>& hits) const;
+        // Prefer a word start to an interior hit where the caller supplies the word rule.
+        [[nodiscard]] std::optional<NameMatch> matchName(std::wstring_view name, std::vector<TextRange>& hits,
+            bool (*wordStart)(std::wstring_view, std::size_t) = nullptr) const;
     private:
         std::wstring m_text{};                 // as it was given
         std::vector<std::wstring> m_words{};   // folded, none empty and none twice

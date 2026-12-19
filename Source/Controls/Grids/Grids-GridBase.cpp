@@ -658,7 +658,7 @@ namespace ClaFi::Controls::Grids
             return false;
         // The row itself, not a control hosted in one of its cells: that one holds the focus for
         // itself, and the row reads as focused around it.
-        return Input::focusDelegate() == sourceStop;
+        return sourceStop->isFocusDelegate();
     }
 
     bool GridBase::isFieldRoot() const

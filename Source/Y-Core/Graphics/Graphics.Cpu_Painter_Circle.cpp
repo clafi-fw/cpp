@@ -338,7 +338,7 @@ namespace ClaFi::Graphics::Cpu
 
     void CirclePainter::compositeBrush(const PixelView& target, const Brush& brush, const Matrix3x2* brushTransform)
     {
-        float glowSpreadScale = brushTransform ? brushTransform->getScaleFactor() : 1.0f;
+        float glowSpreadScale = transformScale(brushTransform);
         g_rasterBuffers.composite(target, brush, brushTransform, glowSpreadScale);
     }
 }

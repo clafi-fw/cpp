@@ -355,7 +355,7 @@ namespace ClaFi
     // out is the hue itself, so nothing downstream has a pigment left to resolve.
     BakedHue bake(const ColorRuleHue& hue, const ThemeColors& themeColors)
     {
-        if (hue.operation() == ColorRuleHueOp::NoChange)
+        if (!hasHue(hue.operation()))
             return {};
 
         return {

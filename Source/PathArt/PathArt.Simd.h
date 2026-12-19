@@ -3,6 +3,59 @@
 
 namespace ClaFi::PathArt
 {
+    [[nodiscard]] inline __m256 smoothShare(const __m256 scaled)
+    {
+        const __m256 share = _mm256_min_ps(_mm256_max_ps(scaled, _mm256_setzero_ps()),
+            _mm256_set1_ps(1.0f));
+        return _mm256_mul_ps(_mm256_mul_ps(share, share),
+            _mm256_fnmadd_ps(_mm256_set1_ps(2.0f), share, _mm256_set1_ps(3.0f)));
+    }
+
+    struct MapFootprint
+    {
+        __m256i upper;
+        __m256i lower;
+        __m256 acrossShare;
+        __m256 downShare;
+    };
+
+    // Each level repeats its first column after its last, so the right neighbor is one texel on.
+    [[nodiscard]] inline MapFootprint mapFootprint(const int columns, const int rows, const float pi,
+        const __m256i offsets, const __m256i level, const __m256 longitudes, const __m256 latitudes)
+    {
+        const __m256i one = _mm256_set1_epi32(1);
+        const __m256i width = _mm256_srlv_epi32(_mm256_set1_epi32(columns), level);
+        const __m256i lastRow = _mm256_sub_epi32(
+            _mm256_srlv_epi32(_mm256_set1_epi32(rows), level), one);
+        // Two to the minus level, its exponent laid in the bits.
+        const __m256 coarseness = _mm256_castsi256_ps(_mm256_slli_epi32(
+            _mm256_sub_epi32(_mm256_set1_epi32(127), level), 23));
+        const __m256 columnsPerRadian = _mm256_mul_ps(coarseness,
+            _mm256_set1_ps(static_cast<float>(columns) / (2.0f * pi)));
+        const __m256 rowsPerRadian = _mm256_mul_ps(coarseness,
+            _mm256_set1_ps(static_cast<float>(rows) / pi));
+        const __m256 half = _mm256_set1_ps(0.5f);
+        const __m256 across = _mm256_fmsub_ps(longitudes, columnsPerRadian, half);
+        // Put zero second so a NaN selects the first row.
+        const __m256 down = _mm256_min_ps(_mm256_max_ps(_mm256_fmsub_ps(
+            _mm256_sub_ps(_mm256_set1_ps(0.5f * pi), latitudes), rowsPerRadian, half),
+            _mm256_setzero_ps()), _mm256_cvtepi32_ps(lastRow));
+        const __m256 leftColumn = _mm256_floor_ps(across);
+        const __m256 topRow = _mm256_floor_ps(down);
+        const __m256i left = _mm256_and_si256(_mm256_cvttps_epi32(leftColumn),
+            _mm256_sub_epi32(width, one));
+        const __m256i top = _mm256_cvttps_epi32(topRow);
+        const __m256i bottom = _mm256_min_epi32(_mm256_add_epi32(top, one), lastRow);
+        const __m256i rowLength = _mm256_add_epi32(width, one);
+        const __m256i levelStart = _mm256_permutevar8x32_epi32(offsets, level);
+        return {
+            _mm256_add_epi32(levelStart, _mm256_add_epi32(_mm256_mullo_epi32(top, rowLength), left)),
+            _mm256_add_epi32(levelStart, _mm256_add_epi32(_mm256_mullo_epi32(bottom, rowLength), left)),
+            _mm256_sub_ps(across, leftColumn),
+            _mm256_sub_ps(down, topRow)
+        };
+    }
+
     // The exponent gives the integer part. A quadratic approximates the mantissa's logarithm.
     [[nodiscard]] inline __m256 quickLog2(const __m256 values)
     {

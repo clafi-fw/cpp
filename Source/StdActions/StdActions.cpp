@@ -67,15 +67,63 @@ namespace ClaFi::StdActions
         Action::OnDrawIcon{ Icons::WipeIcon::draw }
     };
 
+    namespace
+    {
+        [[nodiscard]] IEditHistory* historyOf(Control& subject)
+        {
+            GetEditHistoryEvent request{};
+            subject.emitEvent(request);
+            return request.history;
+        }
+    }
+
     HistoryTarget historyTarget(const Action& action, FormBase& form, Control& presenter)
     {
         Control* subject = action.subject(form, &presenter);
-        if (!subject)
-            return {};
+        return { subject, subject ? historyOf(*subject) : nullptr };
+    }
 
-        GetEditHistoryEvent request{};
-        subject->emitEvent(request);
-        return { subject, request.history };
+    void bindHistoryActions(Control& owner, std::function<IEditHistory*()> current, Control* editor)
+    {
+        bindEditHistory(owner, std::move(current));
+        const auto bind = [&](Action& action, bool undoing) {
+            bindAction(owner, action, [&owner, editor, undoing](GetActionStateEvent& event) {
+                IEditHistory* history = historyOf(owner);
+                if (!history)
+                {
+                    return;
+                }
+                if (editor)
+                {
+                    editor->emitEvent(event);
+                }
+                else
+                {
+                    event.claim({ .enabled = undoing ? history->canUndo() : history->canRedo() });
+                }
+            }, [&owner, editor, undoing](ActionClickEvent& event) {
+                IEditHistory* history = historyOf(owner);
+                if (!history)
+                {
+                    return;
+                }
+                if (editor)
+                {
+                    editor->trySetFocus();
+                    editor->emitEvent(event);
+                }
+                else if (undoing)
+                {
+                    history->undo(1);
+                }
+                else
+                {
+                    history->redo(1);
+                }
+            });
+        };
+        bind(undo, true);
+        bind(redo, false);
     }
 
     ActionList ExpansionActions::items()
@@ -85,26 +133,11 @@ namespace ClaFi::StdActions
 
     void ExpansionActions::connect(Control& owner, Handlers handlers)
     {
-        owner.onGetActionState([this, expand = std::move(handlers.canExpand),
-            collapse = std::move(handlers.canCollapse),
-            others = std::move(handlers.canCollapseOthers)](GetActionStateEvent& event) {
-            if (&event.action == &m_expandAll)
-                event.claim({ .enabled = expand() });
-            else if (&event.action == &m_collapseAll)
-                event.claim({ .enabled = collapse() });
-            else if (&event.action == &m_collapseOthers)
-                event.claim({ .enabled = !others || others() });
-        });
-        owner.onActionClick([this, expand = std::move(handlers.expandAll),
-            collapse = std::move(handlers.collapseAll),
-            others = std::move(handlers.collapseOthers)](ActionClickEvent& event) {
-            if (&event.action == &m_expandAll)
-                expand();
-            else if (&event.action == &m_collapseAll)
-                collapse();
-            else if (&event.action == &m_collapseOthers)
-                others();
-        });
+        bindAction(owner, m_expandAll, std::move(handlers.canExpand), std::move(handlers.expandAll));
+        bindAction(owner, m_collapseAll, std::move(handlers.canCollapse), std::move(handlers.collapseAll));
+        bindAction(owner, m_collapseOthers, [others = std::move(handlers.canCollapseOthers)] {
+            return !others || others();
+        }, std::move(handlers.collapseOthers));
     }
 
     namespace

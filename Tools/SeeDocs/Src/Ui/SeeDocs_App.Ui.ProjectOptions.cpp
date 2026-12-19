@@ -181,7 +181,7 @@ namespace SeeDocs_App::Ui
             set.add<RadioButton>(
                 caption,
                 TooltipText{ tooltip },
-                Padding{ 0.0f, set.styleMetrics(set.indices().listItem).padding.y },
+                choicePadding(set),
                 HorizontalAlign::Left
             ).bindChoice(isSelectedFunc, selectFunc, RepeatChoice::Skip, isEnabledFunc);
         }
@@ -306,7 +306,7 @@ namespace SeeDocs_App::Ui
         hints.add<CheckBox>(
             L"Use SeeLinks syntax",
             seeLinksTooltip(),
-            Padding{ 0.0f, hints.styleMetrics(hints.indices().listItem).padding.y },
+            choicePadding(hints),
             HorizontalAlign::Left
         ).bindChoice([&project]() {
             return project.project.hints.seeLinks;

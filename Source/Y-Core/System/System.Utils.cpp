@@ -243,7 +243,7 @@ namespace ClaFi
     void lowercaseFirst(std::wstring& text)
     {
         if (!text.empty())
-            text.front() = static_cast<wchar_t>(std::towlower(text.front()));
+            text.front() = lowerUnit(text.front());
     }
 
     std::wstring capitalized(const std::wstring_view words)
@@ -499,7 +499,7 @@ namespace ClaFi
         folding.tolower(text.data(), text.data() + text.size());
     }
 
-    [[nodiscard]] static wchar_t lowerUnit(const wchar_t value)
+    wchar_t lowerUnit(const wchar_t value)
     {
         return static_cast<wchar_t>(std::towlower(value));
     }

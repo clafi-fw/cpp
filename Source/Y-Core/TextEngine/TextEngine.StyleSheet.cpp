@@ -199,7 +199,7 @@ namespace ClaFi
     bool StyleSheet::reaches(const TextStyle* style) const
     {
         const bool listed = std::ranges::any_of(m_entries, [style](const EntryPtr& entry) {
-            return !entry->removed && !entry->style.name.empty() && &entry->style == style;
+            return entry->listed() && &entry->style == style;
         });
         if (listed)
             return true;
@@ -211,16 +211,28 @@ namespace ClaFi
         StyleList result;
         for (const EntryPtr& entry : m_entries)
         {
-            if (!entry->removed && !entry->style.name.empty())
+            if (entry->listed())
                 result.push_back(&entry->style);
         }
         return result;
     }
 
+    bool StyleSheet::Entry::listed() const
+    {
+        return !removed && !style.name.empty();
+    }
+
+    std::size_t StyleSheet::namedStyleCount() const
+    {
+        return static_cast<std::size_t>(std::ranges::count_if(m_entries, [](const EntryPtr& entry) {
+            return entry->listed();
+        }));
+    }
+
     bool StyleSheet::empty() const
     {
         return std::ranges::none_of(m_entries, [](const EntryPtr& entry) {
-            return !entry->removed && !entry->style.name.empty();
+            return entry->listed();
         });
     }
 
@@ -387,7 +399,7 @@ namespace ClaFi
 
     bool StyleSheet::Entry::hasName(const std::wstring_view name) const
     {
-        return !removed && !style.name.empty() && style.name == name;
+        return listed() && style.name == name;
     }
 
     // The order is the one a file is written in and a reader lists, and no text draws from it.

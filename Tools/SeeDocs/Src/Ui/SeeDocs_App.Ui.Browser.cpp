@@ -362,20 +362,19 @@ namespace SeeDocs_App::Ui
     // its home in this tab or in a new one.
     void SurfacePage::connectLinkActions()
     {
-        const auto isAnOpenAction = [](const Action& action) {
-            return &action == &Browser::Actions::Open || &action == &Browser::Actions::OpenInNewTab;
-        };
-        onGetActionState([this, isAnOpenAction](GetActionStateEvent& event) {
-            if (!isAnOpenAction(event.action))
-                return;
+        const auto query = [this](GetActionStateEvent& event) {
             const std::wstring_view link = m_view.menuLink();
             if (link.starts_with(RootTargets::Recent) || browser().namesSeveral(link, pageData()))
-                event.claim({ .enabled = true });
-        });
-        onActionClick([this, isAnOpenAction](ActionClickEvent& event) {
+            {
+                event.claim({});
+            }
+        };
+        const auto open = [this](ActionClickEvent& event) {
             Control* owner = m_view.menuOwner2();
-            if (!isAnOpenAction(event.action) || !owner)
+            if (!owner)
+            {
                 return;
+            }
             const bool here = &event.action == &Browser::Actions::Open;
             if (m_view.menuLink().starts_with(RootTargets::Recent))
             {
@@ -384,7 +383,9 @@ namespace SeeDocs_App::Ui
             }
             const SelectTab select = here ? SelectTab::Yes : SelectTab::No;
             browser().pickLater(pageData(), m_view.menuLink(), *owner, select);
-        });
+        };
+        bindAction(*this, Browser::Actions::Open, query, open);
+        bindAction(*this, Browser::Actions::OpenInNewTab, query, open);
     }
 
     void SurfacePage::runCommand(const std::wstring_view target, const InputStamp stamp)
@@ -2642,16 +2643,7 @@ namespace SeeDocs_App::Ui
         if (entry.type && entry.kind != NameKind::Type)
             text << ColoredText{ InkGrade::Muted, entry.type->name, k_scope };
         const std::wstring_view name = entry.name;
-        if (hit.range && hit.range->end() <= name.size())
-        {
-            text << name.substr(0, hit.range->start);
-            text << ColoredText{ InkWell::spotInk(), hit.range->viewOf(name) };
-            text << name.substr(hit.range->end());
-        }
-        else
-        {
-            text << name;
-        }
+        text.appendMarked(name, hit.range);
         Text kind{};
         kind << entry.kindWord;
         // A namesake's folder is written from the project's name, which names the project too.
@@ -2729,14 +2721,8 @@ namespace SeeDocs_App::Ui
     {
         AppActions::get().add(Actions::rescan);
         addNavigationButton(Actions::rescan);
-        onGetActionState([this](GetActionStateEvent& event) {
-            if (&event.action == &Actions::rescan)
-                event.claim({ .enabled = !m_projects.empty() });
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &Actions::rescan)
-                m_rescanTimer.post();
-        });
+        bindAction(*this, Actions::rescan, [this] { return !m_projects.empty(); },
+            [this] { m_rescanTimer.post(); });
         m_rescanTimer.onTick(this, &SurfaceBrowser::rescanShown);
     }
 

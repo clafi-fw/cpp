@@ -134,6 +134,7 @@ namespace ClaFi::Controls
         // Binds selection and activation. See Controls-Base
         template<typename Selected, typename Pick>
         void bindChoice(Selected selected, Pick pick, ChoiceOptions options = {});
+        void bindAlwaysOnTop(FormBase& target);
     };
 
     template<typename ...Args>

@@ -237,20 +237,7 @@ namespace SeeDocs_App::Ui
                     NavigationReach::No, MouseFocus::Keep);
             }
             // The toolbar belongs to this article even while another field has keyboard focus.
-            toolbar.onGetActionState([this](GetActionStateEvent& event) {
-                if (&event.action == &StdActions::undo || &event.action == &StdActions::redo)
-                    m_editor->emitEvent(event);
-            });
-            toolbar.onActionClick([this](ActionClickEvent& event) {
-                if (&event.action == &StdActions::undo || &event.action == &StdActions::redo)
-                {
-                    m_editor->trySetFocus();
-                    m_editor->emitEvent(event);
-                }
-            });
-            bindEditHistory(toolbar, [this]() {
-                return m_editor;
-            });
+            StdActions::bindHistoryActions(toolbar, [this] { return m_editor; }, m_editor);
             StackPanel& files = header.createRightBar<StackPanel>(
                 Orientation::Horizontal, Padding{ 0.0f }, Spacing{ 4.0f });
             connectSave(*this);
@@ -270,14 +257,7 @@ namespace SeeDocs_App::Ui
         // The header and the editor live in separate branches of the page.
         void ArticlePage::connectSave(Control& target)
         {
-            target.onGetActionState([](GetActionStateEvent& event) {
-                if (&event.action == &StdActions::save)
-                    event.claim({});
-            });
-            target.onActionClick([this](ActionClickEvent& event) {
-                if (&event.action == &StdActions::save)
-                    save();
-            });
+            bindAction(target, StdActions::save, [] { return true; }, [this] { save(); });
         }
 
         void ArticlePage::save()
@@ -373,7 +353,7 @@ namespace SeeDocs_App::Ui
             const TextStyle& body = text().styles().body();
             const Value* fallback = body.stated(field);
             active = range.length || (fallback && *fallback == enabled);
-            text().selectedText(range).forEachRun([&](const TextRunView& run) {
+            text().forEachRun(range, [&](const TextRunView& run) {
                 const Value* value = run.style.stated(field);
                 if (!value)
                     value = fallback;
@@ -406,9 +386,11 @@ namespace SeeDocs_App::Ui
             return std::wstring{ TextStyles::Body };
         std::wstring_view name;
         bool mixed = false;
-        text().forEachRun([&](const TextRunView& run) {
-            if (mixed || !run.range.overlap(range).length)
+        text().forEachRun(range, [&](const TextRunView& run) {
+            if (mixed)
+            {
                 return;
+            }
             const std::wstring_view style = run.style.base && !run.style.base->name.empty()
                 ? std::wstring_view{ run.style.base->name } : TextStyles::Body;
             mixed = !name.empty() && name != style;

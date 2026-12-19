@@ -197,17 +197,8 @@ namespace ClaFi::Controls
             m_editedHsl.opacity = alpha == m_original.alpha ? m_originalHsl.opacity : alpha / 255.0f;
             colorChanged();
         });
-        onGetActionState([](GetActionStateEvent& event) {
-            if (&event.action == &StdActions::copy)
-            {
-                event.claim({ .enabled = true });
-            }
-        });
-        onActionClick([this](ActionClickEvent& event) {
-            if (&event.action == &StdActions::copy)
-            {
-                copy(event.stamp);
-            }
+        bindAction(*this, StdActions::copy, [] { return true; }, [this](ActionClickEvent& event) {
+            copy(event.stamp);
         });
         writeValues();
     }

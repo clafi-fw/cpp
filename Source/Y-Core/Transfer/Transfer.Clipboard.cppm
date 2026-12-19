@@ -96,7 +96,7 @@ namespace ClaFi::Transfer
         // NativeClipboard.
         void holdSource(Source&&);
         [[nodiscard]] Source* heldSource();
-        [[nodiscard]] const Payload* heldContent(const Format&);
+        [[nodiscard]] std::optional<std::string> heldBytes(const Format&);
         void dropSource();
         void holdOffer(std::unique_ptr<Offer>);
         [[nodiscard]] Offer* heldOffer();
@@ -129,15 +129,9 @@ namespace ClaFi::Transfer
         NativePtr m_native;
     };
 
-    // **The bytes a content travels as on this platform.** The standard set states no spelling of
-    // its own - it is UTF-16 and CRLF on one side, UTF-8 and LF on the other - so the platform
-    // layer is the only side that can write one. A format that spells itself is spelled by toBytes,
-    // whichever platform is asked.
-    //
-    // **The content's bytes and not the envelope around them.** A platform that frames a payload
-    // for its own carriage puts the frame on where it writes it, so this answers what another
-    // application reads - see Offer::readBytes, which answers the same bytes off the wire.
-    [[nodiscard]] std::string nativeBytes(const Format&, const Payload&);
+    // Text and file lists use the platform's wire format. Framing belongs to the sender.
+    [[nodiscard]] std::string nativeTextBytes(const std::wstring&);
+    [[nodiscard]] std::string nativeFileBytes(const FileSelection&);
 
     // **The platform format this platform places a framework format under**, by its platform name -
     // CF_UNICODETEXT and CF_DIB on one side, text/plain;charset=utf-8 and image/bmp on the other.

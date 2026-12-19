@@ -1576,8 +1576,9 @@ namespace ClaFi::PlatformImplementation::Windows
         };
 
         // Direct2D draws the arc itself, given the radii grown as the CPU backend grows them.
-        auto addArc = [&](FloatPoint start, FloatPoint end, const PathCommand& arc){
-            const std::optional<ArcEllipse> ellipse = arcEllipse(start, end, arc.p2, arc.p3.x, arc.arcSize, arc.arcSweep);
+        auto addArc = [&](FloatPoint start, const PathCommand& arc){
+            const FloatPoint end = arc.p1;
+            const std::optional<ArcEllipse> ellipse = arcEllipse(start, arc);
             if (!ellipse)
             {
                 sink->AddLine(reinterpret_cast<const D2D1_POINT_2F&>(end));
@@ -1630,7 +1631,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
                 case PathCommandType::ArcTo:
                     if (joinFigure(start))
-                        addArc(start, command.p1, command);
+                        addArc(start, command);
                     break;
 
                 case PathCommandType::Close:

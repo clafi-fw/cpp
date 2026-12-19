@@ -79,6 +79,7 @@ namespace ClaFi
         // Whether the style is listed here or up the parents, where a text built here finds it.
         [[nodiscard]] bool reaches(const TextStyle*) const;
         [[nodiscard]] StyleList styles() const;
+        [[nodiscard]] std::size_t namedStyleCount() const;
         [[nodiscard]] bool empty() const; // whether no named style is listed
         bool operator==(const StyleSheet&) const;
 
@@ -108,6 +109,7 @@ namespace ClaFi
         {
             TextStyle style{};
             bool removed{ false };
+            [[nodiscard]] bool listed() const;
             [[nodiscard]] bool hasName(std::wstring_view name) const;
         };
 

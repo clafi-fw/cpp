@@ -61,7 +61,7 @@ namespace ClaFi::Tools::WhatsClip
                 Transfer::take<Transfer::ClaFiStyleSheet>(offer);
             if (carried.has_value())
             {
-                carriedCount = carried->styles().size();
+                carriedCount = carried->namedStyleCount();
                 carriedStyles().takeStyles(carried.value());
             }
             taken = Transfer::takeText(offer, &carriedStyles(), carried);
@@ -81,11 +81,7 @@ namespace ClaFi::Tools::WhatsClip
         Text status{};
         if (marked)
         {
-            std::size_t runCount = 0;
-            marked->forEachRun([&runCount](const TextRunView&){
-                ++runCount;
-            });
-            status << std::format(L"{} characters, {} runs", marked->plainText().size(), runCount);
+            status << std::format(L"{} characters, {} runs", marked->plainText().size(), marked->runCount());
             if (carriedCount)
                 status << std::format(L", {} carried {}", carriedCount,
                     carriedCount == 1 ? L"style" : L"styles");
