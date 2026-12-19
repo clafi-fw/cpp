@@ -1,5 +1,6 @@
 export module ClaFi.Icons.BrowseUpIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -43,8 +44,7 @@ namespace ClaFi::Icons::BrowseUpIcon
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);//std::max(1.0f, size * 0.08f);
         size -= strokeWidth;
 
-        const Matrix3x2 placement = Matrix3x2::Translation(
-            iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        const Matrix3x2 placement = strokeTransform(iconRect, strokeWidth);
         // The turn is the right operand: a point meets it first, and the placement second.
         const Matrix3x2 transform = placement * turnTo(heading, size);
         PixelPath path;

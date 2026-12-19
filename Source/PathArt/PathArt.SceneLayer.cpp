@@ -364,9 +364,7 @@ namespace ClaFi::PathArt
         {
             const FloatPoint half{ .5f * (band.pixels.width() - 1), .5f * (band.pixels.height() - 1) };
             const FloatPoint center = placement.transform(band.at * m_resolution + half - FloatPoint{ .5f, .5f });
-            const FloatPoint extent{ placement.a * half.x + std::abs(placement.c) * half.y,
-                std::abs(placement.b) * half.x + placement.d * half.y };
-            const FloatRect bounds = FloatRect::FromCenter(center, extent);
+            const FloatRect bounds = FloatRect::FromCenter(center, placement.transformExtent(half));
             const IntRect area = visiblePixels(bounds, reach);
             areas.push_back(area);
             if (!area.empty())

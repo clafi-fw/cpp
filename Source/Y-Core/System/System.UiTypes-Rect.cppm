@@ -159,6 +159,7 @@ namespace ClaFi
 
         T width() const { return right - left; }
         T height() const { return bottom - top; }
+        [[nodiscard]] double area() const;
         [[nodiscard]] T shortSide() const { return std::min(width(), height()); }
 
         bool operator==(const Rect& other) const;
@@ -233,7 +234,8 @@ namespace ClaFi
         // Cuts the rect to the boundary; one wholly outside collapses onto its nearest edge
         void clipTo(const Rect<T>& boundary);
         Point<T> closestPoint(Point<T> value) const;
-        Point<T> corner(Corner);
+        [[nodiscard]] Point<T> corner(Corner) const;
+        [[nodiscard]] std::array<Point<T>, k_cornersNum> corners() const;
     };
 
     //static constexpr auto k_serializedFields = std::make_tuple
@@ -307,10 +309,9 @@ namespace ClaFi
             m_rect = FloatRect::FromCorners(point, point);
             return;
         }
-        m_rect->left = std::min(m_rect->left, point.x);
-        m_rect->top = std::min(m_rect->top, point.y);
-        m_rect->right = std::max(m_rect->right, point.x);
-        m_rect->bottom = std::max(m_rect->bottom, point.y);
+        m_rect = FloatRect::FromCorners(
+            m_rect->topLeft().componentMin(point),
+            m_rect->bottomRight().componentMax(point));
     }
 
     template<IsArithmeticType T>
@@ -360,6 +361,12 @@ namespace ClaFi
         right{ other.right },
         bottom{ other.bottom }
     {
+    }
+
+    template<IsArithmeticType T>
+    double Rect<T>::area() const
+    {
+        return static_cast<double>(width()) * static_cast<double>(height());
     }
 
     template<IsArithmeticType T>
@@ -533,10 +540,7 @@ namespace ClaFi
     template<IsArithmeticType T>
     Rect<T> Rect<T>::FromPoints(const Point<T> first, const Point<T> second)
     {
-        return {
-            std::min(first.x, second.x), std::min(first.y, second.y),
-            std::max(first.x, second.x), std::max(first.y, second.y)
-        };
+        return FromCorners(first.componentMin(second), first.componentMax(second));
     }
 
     template<IsArithmeticType T>
@@ -711,7 +715,7 @@ namespace ClaFi
     }
 
     template<IsArithmeticType T>
-    Point<T> Rect<T>::corner(Corner value)
+    Point<T> Rect<T>::corner(Corner value) const
     {
         switch (value)
         {
@@ -721,6 +725,12 @@ namespace ClaFi
         case Corner::BottomLeft: return bottomLeft();
         }
         noReach();
+    }
+
+    template<IsArithmeticType T>
+    std::array<Point<T>, k_cornersNum> Rect<T>::corners() const
+    {
+        return { topLeft(), topRight(), bottomRight(), bottomLeft() };
     }
 
     CornerNook::CornerNook(Corner corner, FloatPoint pivot, float radius)

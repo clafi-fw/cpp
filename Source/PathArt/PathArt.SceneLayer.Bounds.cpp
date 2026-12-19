@@ -81,9 +81,7 @@ namespace ClaFi::PathArt
         {
             const FloatPoint center = m_transform.transform(rect.center());
             const FloatPoint half = rect.dimensions() * .5f;
-            const float dx = std::abs(m_transform.a) * half.x + std::abs(m_transform.c) * half.y + 1;
-            const float dy = std::abs(m_transform.b) * half.x + std::abs(m_transform.d) * half.y + 1;
-            return FloatRect::FromCenter(center, { dx, dy });
+            return FloatRect::FromCenter(center, m_transform.transformExtent(half) + FloatPoint{ 1.0f });
         }
 
         FloatRect LayerBounds::pathBounds(const PixelPath& path, const Matrix3x2& transform, const float padding) const

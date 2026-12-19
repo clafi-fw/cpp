@@ -859,10 +859,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             if (m_remembered && placement.placement == FormPlacement::Default)
             {
                 const IntSize surfaceMin = surfaceSizeFor(placement.minSize);
-                m_geometrySize = {
-                    std::max(m_remembered->size.x, surfaceMin.x),
-                    std::max(m_remembered->size.y, surfaceMin.y)
-                };
+                m_geometrySize = m_remembered->size.componentMax(surfaceMin);
                 m_restoreSize = m_geometrySize;
             }
             if (placement.placement == FormPlacement::ScreenRight && !isLayerRole())
@@ -1793,8 +1790,8 @@ namespace ClaFi::PlatformImplementation::Wayland
             stateGeometry();
 
         xdg_positioner* positioner = ::xdg_wm_base_create_positioner(m_display.windowManager());
-        ::xdg_positioner_set_size(positioner,
-            std::max(1, m_geometrySize.x), std::max(1, m_geometrySize.y));
+        const IntSize popupSize = IntSize{ 1 }.componentMax(m_geometrySize);
+        ::xdg_positioner_set_size(positioner, popupSize.x, popupSize.y);
         // **The anchor stays in the parent and the place is the offset.** A positioner refuses an
         // anchor outside the parent's window geometry; the offset may stand anywhere.
         ::xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
@@ -1907,7 +1904,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // connection down with it, and a window measured before its content has any is how one
         // would arrive here.
         const IntSize size = surfaceSizeFor(placement.size);
-        const IntSize popupSize{ std::max(1, size.x), std::max(1, size.y) };
+        const IntSize popupSize = IntSize{ 1 }.componentMax(size);
         ::xdg_positioner_set_size(positioner, popupSize.x, popupSize.y);
 
         // **The anchor is in the parent form's coordinates** - its surface, margins and all - and a
@@ -1928,8 +1925,10 @@ namespace ClaFi::PlatformImplementation::Wayland
             anchor.offset(-static_cast<float>(parentMargins.left), -static_cast<float>(parentMargins.top));
         }
         const IntPoint position{ toSurface(anchor.left), toSurface(anchor.top) };
-        const IntSize anchorSize{ std::max(1, toSurface(anchor.width())),
-            std::max(1, toSurface(anchor.height())) };
+        const IntSize anchorSize = IntSize{ 1 }.componentMax({
+            toSurface(anchor.width()),
+            toSurface(anchor.height())
+        });
         ::xdg_positioner_set_anchor_rect(positioner,
             position.x, position.y, anchorSize.x, anchorSize.y);
 

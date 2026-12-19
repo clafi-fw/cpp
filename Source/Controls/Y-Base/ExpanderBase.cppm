@@ -274,12 +274,8 @@ namespace ClaFi::Controls
     // Counted in the floor only where there is one, the way the padding is.
     ScaledSize ExpanderHeader::calculateContent(AlignEvent& event)
     {
-        ScaledSize result = PanelBase::calculateContent(event);
-        const float scaledLead = event.scale(contentLead());
-        result.x += scaledLead;
-        if (event.composedMinSize.x > 0.0f)
-            event.composedMinSize.x += scaledLead;
-        return result;
+        const ScaledSize content = PanelBase::calculateContent(event);
+        return event.addContentSpace(content, { event.scale(contentLead()), 0.0f });
     }
 
     // The parts are laid out in the width the lead leaves, then carried past it.

@@ -1,5 +1,6 @@
 export module ClaFi.Core.AppTheme_Colors;
 
+import ClaFi.Core.AppTheme_EnumSet;
 import ClaFi.Core.AppTheme_Palette;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -199,29 +200,21 @@ namespace ClaFi
         // Not explicit, so a rule names its set as a braced list of enumerators.
         template <std::same_as<RuleInput>... Inputs>
         constexpr RuleInputs(Inputs... inputs)
-            :
-            m_bits{ (0u | ... | bitOf(inputs)) }
         {
+            (m_inputs.add(inputs), ...);
         }
-        [[nodiscard]] constexpr bool empty() const { return m_bits == 0u; }
-        [[nodiscard]] constexpr bool has(RuleInput input) const
-        {
-            return (m_bits & bitOf(input)) != 0u;
-        }
-        void add(RuleInput input) { m_bits |= bitOf(input); }
-        void remove(RuleInput input) { m_bits &= ~bitOf(input); }
+    public:
+        [[nodiscard]] constexpr bool empty() const { return m_inputs.empty(); }
+        [[nodiscard]] constexpr bool has(RuleInput input) const { return m_inputs.has(input); }
+        void add(RuleInput input) { m_inputs.add(input); }
+        void remove(RuleInput input) { m_inputs.remove(input); }
         // How far the set stands at these levels: its inputs joined as "or", and 1 at rest.
         [[nodiscard]] float anyLevelIn(const RuleInputLevels&) const;
         // How far the set stands at these levels: its inputs joined as "and", and 1 at rest.
         [[nodiscard]] float allLevelIn(const RuleInputLevels&) const;
         [[nodiscard]] bool operator==(const RuleInputs&) const = default;
     private:
-        [[nodiscard]] static constexpr std::uint32_t bitOf(RuleInput input)
-        {
-            return 1u << static_cast<std::uint32_t>(input);
-        }
-    private:
-        std::uint32_t m_bits{ 0u };
+        detail::EnumSet<RuleInput> m_inputs{};
     };
 
     // Where a rule writes, each channel starting from a color of its own. See AppTheme

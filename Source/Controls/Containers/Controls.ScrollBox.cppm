@@ -800,9 +800,8 @@ namespace ClaFi::Controls
         FloatRect bounds = viewPort(event.form());
 
         // if the rect is too small making sure that scroll zones do not intersect each other
-        float enlargeX = std::max(m_autoScrollZone - bounds.width() / 2.0f, 0.0f);
-        float enlargeY = std::max(m_autoScrollZone - bounds.height() / 2.0f, 0.0f);
-        bounds.inflate(enlargeX, enlargeY);
+        const FloatPoint enlargement = FloatPoint{ m_autoScrollZone } - bounds.dimensions() / 2.0f;
+        bounds.inflate(enlargement.componentMax({}));
 
         const ScopedPushPop<bool> dragging{ m_inDrag, true };
         if (m_vScrollBar.visible())

@@ -104,11 +104,9 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             return distanceBetweenPoints(point, k_glassCenter);
         }
 
-        [[nodiscard]] std::array<FloatPoint, 4> quadOf(const std::array<FloatPoint, 4>& leaf, const Band&);
 #include "../../Artwork/Magnifier.inl"
         [[nodiscard]] FloatRect designExtent();
         [[nodiscard]] Matrix3x2 fitTo(const FloatRect& bounds);
-
 
         void fillBand(Canvas&, const Matrix3x2&, bool throughLens, const std::array<FloatPoint, 4>& leaf, const Band&);
         void drawLeafShape(Canvas&, const Matrix3x2&, bool throughLens, const Leaf&, const PathDrawLayer&);
@@ -146,24 +144,6 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
 
     namespace
     {
-        std::array<FloatPoint, 4> quadOf(const std::array<FloatPoint, 4>& leaf, const Band& band)
-        {
-            const FloatPoint topLeft = FloatPoint::between(leaf[0], leaf[3], band.from);
-            const FloatPoint topRight = FloatPoint::between(leaf[1], leaf[2], band.from);
-            const FloatPoint bottomRight = FloatPoint::between(leaf[1], leaf[2], band.to);
-            const FloatPoint bottomLeft = FloatPoint::between(leaf[0], leaf[3], band.to);
-
-            if (band.inset < k_epsilon)
-                return { topLeft, topRight, bottomRight, bottomLeft };
-
-            return {
-                FloatPoint::between(topLeft, topRight, band.inset),
-                FloatPoint::between(topRight, topLeft, band.inset),
-                FloatPoint::between(bottomRight, bottomLeft, band.inset),
-                FloatPoint::between(bottomLeft, bottomRight, band.inset)
-            };
-        }
-
         // Everything drawn, measured in design space: both leaves' offset corners and the hairline
         // on them, the ring's outer edge and the round cap on the end of the tail. It is what the
         // mark is stretched from, and it is settled at compile time because none of it moves.
@@ -207,13 +187,15 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             const std::array<float, 4> radii = {
                 band.topRadius, band.topRadius, band.bottomRadius, band.bottomRadius
             };
+            const float inset = band.inset < k_epsilon ? 0.0f : band.inset;
+            const Corners corners = bandCorners(leaf, band.from, band.to, inset);
             if (throughLens)
             {
                 PathSink sink{ path };
-                traceRoundedPolygon(sink, quadOf(leaf, band), radii);
+                traceRoundedPolygon(sink, corners, radii);
             }
             else
-                path.addRoundedPolygon(quadOf(leaf, band), radii);
+                path.addRoundedPolygon(corners, radii);
             canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
         }
 

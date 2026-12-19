@@ -130,9 +130,7 @@ namespace ClaFi::Documents
             Dom::DomNodeBase& into) const = 0;
         // Writes the node's document to a file, and answers whether it got there.
         [[nodiscard]] virtual bool writeDocument(const Dom::DomNodeBase&,
-            const std::filesystem::path&) const = 0;
-        [[nodiscard]] virtual bool writeDocument(const Dom::DomNodeBase&,
-            const std::filesystem::path&, std::error_code&) const;
+            const std::filesystem::path&, std::error_code&) const = 0;
         // Whether a file holds work, which is what is asked about before the file is deleted.
         [[nodiscard]] virtual bool isEdited(const std::filesystem::path&) const = 0;
         // A document's mark, in the inks of where it stands: a crumb, a tab, a tile.

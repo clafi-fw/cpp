@@ -91,7 +91,7 @@ namespace ClaFi
 
     static TextRange getLocalRange(const TextRange& globalRange, std::size_t pStart, std::size_t pEnd)
     {
-        if (globalRange.start == k_maxSize || !globalRange.length)
+        if (!globalRange.hasText())
             return {};
         if (pStart == pEnd && globalRange.start < pStart && globalRange.end() > pStart)
             return { 0, 0 };

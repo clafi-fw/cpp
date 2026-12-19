@@ -53,11 +53,7 @@ namespace ClaFi::Documents
             {
                 return {};
             }
-            if (resolved != resolved.root_path() && !resolved.has_filename())
-            {
-                resolved = resolved.parent_path();
-            }
-            return resolved;
+            return withoutTrailingSeparator(resolved);
         }
     }
 
@@ -373,13 +369,6 @@ namespace ClaFi::Documents
             && canWriteFile(path, error) && writeDocument(document, path, error);
     }
 
-    bool DocumentsFolder::writeDocument(const Dom::DomNodeBase& node,
-        const std::filesystem::path& path, std::error_code& error) const
-    {
-        error.clear();
-        return writeDocument(node, path);
-    }
-
     bool DocumentsFolder::deleteFile(const std::filesystem::path& path) const
     {
         std::error_code error;
@@ -665,11 +654,7 @@ namespace ClaFi::Documents
 
     std::wstring storageName(const std::filesystem::path& path)
     {
-        std::filesystem::path folder = path;
-        if (!folder.has_filename() && folder != folder.root_path())
-        {
-            folder = folder.parent_path();
-        }
+        const std::filesystem::path folder = withoutTrailingSeparator(path);
         return folder.has_filename() ? folder.filename().wstring() : folder.wstring();
     }
 }

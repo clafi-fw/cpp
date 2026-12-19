@@ -583,6 +583,11 @@ namespace ClaFi
         }
     }
 
+    bool GraphicsSettings::available(AppContext& appContext)
+    {
+        return appContext.gpuAvailable() || appContext.renderScale() || appContext.frameLimit();
+    }
+
     void GraphicsSettings::nestedKeyDown(KeyDownEvent& event)
     {
         StackPanel::nestedKeyDown(event);
@@ -743,7 +748,7 @@ namespace ClaFi
             appContext().alwaysShowFocus().set(!appContext().focusAlwaysShown());
         }, { .refresh = ChoiceRefresh::Self });
 
-        if (appContext().gpuAvailable() || appContext().renderScale() || appContext().frameLimit())
+        if (GraphicsSettings::available(appContext()))
         {
             m_options.addGroup(L"Graphics").add<GraphicsSettings>(&m_options);
         }

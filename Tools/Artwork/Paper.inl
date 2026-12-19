@@ -47,3 +47,20 @@ Corners cornersOf(const Leaf& leaf)
 
     return result;
 }
+
+[[nodiscard]] Corners bandCorners(const Corners& leaf, const float from,
+    const float to = 1.0f, const float inset = 0.0f)
+{
+    const FloatPoint topLeft = FloatPoint::between(leaf[0], leaf[3], from);
+    const FloatPoint topRight = FloatPoint::between(leaf[1], leaf[2], from);
+    const FloatPoint bottomRight = to == 1.0f ? leaf[2] : FloatPoint::between(leaf[1], leaf[2], to);
+    const FloatPoint bottomLeft = to == 1.0f ? leaf[3] : FloatPoint::between(leaf[0], leaf[3], to);
+    if (inset == 0.0f)
+        return { topLeft, topRight, bottomRight, bottomLeft };
+    return {
+        FloatPoint::between(topLeft, topRight, inset),
+        FloatPoint::between(topRight, topLeft, inset),
+        FloatPoint::between(bottomRight, bottomLeft, inset),
+        FloatPoint::between(bottomLeft, bottomRight, inset)
+    };
+}

@@ -182,9 +182,9 @@ namespace ClaFi::Controls::Grids
         const FloatRect visible = gridEvent.viewport();
         const FloatRect surface = gridEvent.surfaceViewport();
         using CornerPoints = std::array<FloatPoint, k_cornersNum>;
-        const CornerPoints ownCorners = { bounds.topLeft(), bounds.topRight(), bounds.bottomRight(), bounds.bottomLeft() };
-        const CornerPoints corners = { visible.topLeft(), visible.topRight(), visible.bottomRight(), visible.bottomLeft() };
-        const CornerPoints surfaceCorners = { surface.topLeft(), surface.topRight(), surface.bottomRight(), surface.bottomLeft() };
+        const CornerPoints ownCorners = bounds.corners();
+        const CornerPoints corners = visible.corners();
+        const CornerPoints surfaceCorners = surface.corners();
         CornerRadii result = gridEvent.cornerRadii();
         for (std::size_t i = 0; i < k_cornersNum; ++i)
         {

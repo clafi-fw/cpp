@@ -1,5 +1,6 @@
 export module ClaFi.Icons.MoonIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -85,7 +86,7 @@ namespace ClaFi::Icons::MoonIcon
 
         Color color = event.textRgb(InkGrade::Strongest);
         FloatPoint center = { size * 0.5f, size * 0.5f };
-        Matrix3x2 transform = Matrix3x2::Translation(iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         PixelPath path;
 
         const float radius = size * k_radiusRatio;

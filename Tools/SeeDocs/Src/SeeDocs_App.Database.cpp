@@ -586,27 +586,6 @@ namespace SeeDocs_App
             return entry.finish();
         }
 
-        // **A key an entry does not hold is at the layout's default** - the file leaves such a key
-        // out, and a document built from a surface never makes one - so each reader answers that
-        // default itself, and reads a document from either source alike.
-        [[nodiscard]] std::wstring textOf(const Dom::Section& entry, const std::wstring_view key)
-        {
-            const Dom::DomNodeBase* child = entry.child(key);
-            return child ? child->get<std::wstring>() : std::wstring{};
-        }
-
-        [[nodiscard]] bool flagOf(const Dom::Section& entry, const std::wstring_view key)
-        {
-            const Dom::DomNodeBase* child = entry.child(key);
-            return child ? child->get<bool>() : false;
-        }
-
-        [[nodiscard]] std::size_t numberOf(const Dom::Section& entry, const std::wstring_view key)
-        {
-            const Dom::DomNodeBase* child = entry.child(key);
-            return child ? child->get<std::size_t>() : 0;
-        }
-
         [[nodiscard]] Names listOf(const Dom::Section& entry, const std::wstring_view key)
         {
             Names names;
@@ -663,10 +642,10 @@ namespace SeeDocs_App
             for (const Dom::Section& entry : list)
             {
                 Module module{
-                    .name = textOf(entry, Keys::Name),
-                    .isInterface = flagOf(entry, Keys::Interface),
-                    .isHeader = flagOf(entry, Keys::Header),
-                    .language = textOf(entry, Keys::Language) == k_pascalWord
+                    .name = entry.valueOr<std::wstring>(Keys::Name),
+                    .isInterface = entry.valueOr<bool>(Keys::Interface),
+                    .isHeader = entry.valueOr<bool>(Keys::Header),
+                    .language = entry.valueOr<std::wstring>(Keys::Language) == k_pascalWord
                         ? SourceLanguage::Pascal
                         : SourceLanguage::Cpp
                 };
@@ -684,17 +663,17 @@ namespace SeeDocs_App
             for (const Dom::Section& entry : list)
             {
                 Type type{
-                    .name = textOf(entry, Keys::Name),
-                    .nameSpace = textOf(entry, Keys::NameSpace),
-                    .kind = typeKindOf(textOf(entry, Keys::Kind)).value_or(TypeKind::Class),
-                    .module = textOf(entry, Keys::Module),
-                    .templateParameters = textOf(entry, Keys::TemplateParameters),
+                    .name = entry.valueOr<std::wstring>(Keys::Name),
+                    .nameSpace = entry.valueOr<std::wstring>(Keys::NameSpace),
+                    .kind = typeKindOf(entry.valueOr<std::wstring>(Keys::Kind)).value_or(TypeKind::Class),
+                    .module = entry.valueOr<std::wstring>(Keys::Module),
+                    .templateParameters = entry.valueOr<std::wstring>(Keys::TemplateParameters),
                     .bases = listOf(entry, Keys::Bases),
-                    .target = textOf(entry, Keys::Target),
-                    .scoped = flagOf(entry, Keys::Scoped),
+                    .target = entry.valueOr<std::wstring>(Keys::Target),
+                    .scoped = entry.valueOr<bool>(Keys::Scoped),
                     .exported = true,
-                    .isControl = flagOf(entry, Keys::Control),
-                    .folder = textOf(entry, Keys::Folder)
+                    .isControl = entry.valueOr<bool>(Keys::Control),
+                    .folder = entry.valueOr<std::wstring>(Keys::Folder)
                 };
                 type.updateQualifiedName();
                 const std::size_t file = fileOf(entry, type.module);
@@ -704,15 +683,15 @@ namespace SeeDocs_App
                 for (const Dom::Section& item : itemsOf(entry, Keys::Properties))
                 {
                     type.properties.push_back({
-                        .name = textOf(item, Keys::Name),
-                        .type = textOf(item, Keys::Type),
+                        .name = item.valueOr<std::wstring>(Keys::Name),
+                        .type = item.valueOr<std::wstring>(Keys::Type),
                         .accepts = listOf(item, Keys::Accepts),
-                        .defaultValue = textOf(item, Keys::DefaultValue),
-                        .setter = textOf(item, Keys::Setter),
-                        .target = textOf(item, Keys::Target),
-                        .form = formOf(textOf(item, Keys::Form)).value_or(PropertyForm::Declared),
-                        .valueKind = textOf(item, Keys::ValueKind),
-                        .optional = flagOf(item, Keys::Optional),
+                        .defaultValue = item.valueOr<std::wstring>(Keys::DefaultValue),
+                        .setter = item.valueOr<std::wstring>(Keys::Setter),
+                        .target = item.valueOr<std::wstring>(Keys::Target),
+                        .form = formOf(item.valueOr<std::wstring>(Keys::Form)).value_or(PropertyForm::Declared),
+                        .valueKind = item.valueOr<std::wstring>(Keys::ValueKind),
+                        .optional = item.valueOr<bool>(Keys::Optional),
                         .access = accessIn(item),
                         .place = placeOf(item, file),
                         .comment = commentOf(item)
@@ -721,9 +700,9 @@ namespace SeeDocs_App
                 for (const Dom::Section& item : itemsOf(entry, Keys::Events))
                 {
                     type.events.push_back({
-                        .type = textOf(item, Keys::Name),
-                        .alias = textOf(item, Keys::Alias),
-                        .method = textOf(item, Keys::Method),
+                        .type = item.valueOr<std::wstring>(Keys::Name),
+                        .alias = item.valueOr<std::wstring>(Keys::Alias),
+                        .method = item.valueOr<std::wstring>(Keys::Method),
                         .access = accessIn(item),
                         .place = placeOf(item, file),
                         .comment = commentOf(item)
@@ -734,8 +713,8 @@ namespace SeeDocs_App
                 for (const Dom::Section& item : itemsOf(entry, Keys::Usings))
                 {
                     type.usings.push_back({
-                        .base = textOf(item, Keys::Base),
-                        .name = textOf(item, Keys::Name),
+                        .base = item.valueOr<std::wstring>(Keys::Base),
+                        .name = item.valueOr<std::wstring>(Keys::Name),
                         .access = accessIn(item),
                         .place = placeOf(item, file),
                         .comment = commentOf(item)
@@ -746,8 +725,8 @@ namespace SeeDocs_App
                 for (const Dom::Section& item : itemsOf(entry, Keys::Members))
                 {
                     type.members.push_back({
-                        .name = textOf(item, Keys::Name),
-                        .value = textOf(item, Keys::Value),
+                        .name = item.valueOr<std::wstring>(Keys::Name),
+                        .value = item.valueOr<std::wstring>(Keys::Value),
                         .place = placeOf(item, file),
                         .comment = commentOf(item)
                     });
@@ -755,9 +734,9 @@ namespace SeeDocs_App
                 for (const Dom::Section& item : itemsOf(entry, Keys::Restates))
                 {
                     type.restatements.push_back({
-                        .type = textOf(item, Keys::Type),
-                        .value = textOf(item, Keys::Value),
-                        .fixed = flagOf(item, Keys::Fixed),
+                        .type = item.valueOr<std::wstring>(Keys::Type),
+                        .value = item.valueOr<std::wstring>(Keys::Value),
+                        .fixed = item.valueOr<bool>(Keys::Fixed),
                         .place = placeOf(item, file)
                     });
                 }
@@ -770,8 +749,8 @@ namespace SeeDocs_App
             for (const Dom::Section& entry : list)
             {
                 FreeFunction free{
-                    .nameSpace = textOf(entry, Keys::NameSpace),
-                    .module = textOf(entry, Keys::Module),
+                    .nameSpace = entry.valueOr<std::wstring>(Keys::NameSpace),
+                    .module = entry.valueOr<std::wstring>(Keys::Module),
                     .exported = true
                 };
                 const std::size_t file = fileOf(entry, free.module);
@@ -785,21 +764,21 @@ namespace SeeDocs_App
             for (const Dom::Section& entry : list)
             {
                 Variable variable{
-                    .nameSpace = textOf(entry, Keys::NameSpace),
-                    .module = textOf(entry, Keys::Module),
+                    .nameSpace = entry.valueOr<std::wstring>(Keys::NameSpace),
+                    .module = entry.valueOr<std::wstring>(Keys::Module),
                     .exported = true
                 };
                 const std::size_t file = fileOf(entry, variable.module);
                 variable.field = fieldOf(entry, file, false);
-                variable.declaration = textOf(entry, Keys::Declaration);
+                variable.declaration = entry.valueOr<std::wstring>(Keys::Declaration);
                 m_surface.addVariable(std::move(variable));
             }
         }
 
         std::size_t Reader::fileOf(const Dom::Section& entry, const std::wstring& module)
         {
-            const std::wstring relative = textOf(entry, Keys::File);
-            const std::size_t root = numberOf(entry, Keys::Root);
+            const std::wstring relative = entry.valueOr<std::wstring>(Keys::File);
+            const std::size_t root = entry.valueOr<std::size_t>(Keys::Root);
             const auto found = m_files.find({ root, relative });
             if (found != m_files.end())
                 return found->second;
@@ -815,17 +794,17 @@ namespace SeeDocs_App
 
         Place Reader::placeOf(const Dom::Section& entry, const std::size_t file)
         {
-            return { .file = file, .line = numberOf(entry, Keys::Line) };
+            return { .file = file, .line = entry.valueOr<std::size_t>(Keys::Line) };
         }
 
         Comment Reader::commentOf(const Dom::Section& entry)
         {
             Comment comment{
-                .text = textOf(entry, Keys::Hint),
-                .readAt = numberOf(entry, Keys::HintLine),
-                .borrowed = flagOf(entry, Keys::Borrowed)
+                .text = entry.valueOr<std::wstring>(Keys::Hint),
+                .readAt = entry.valueOr<std::size_t>(Keys::HintLine),
+                .borrowed = entry.valueOr<bool>(Keys::Borrowed)
             };
-            const std::wstring note = textOf(entry, Keys::Note);
+            const std::wstring note = entry.valueOr<std::wstring>(Keys::Note);
             if (note.empty())
                 return comment;
             const std::size_t hash = note.find(L'#');
@@ -838,26 +817,26 @@ namespace SeeDocs_App
 
         Access Reader::accessIn(const Dom::Section& entry)
         {
-            return accessOf(textOf(entry, Keys::Access)).value_or(Access::Public);
+            return accessOf(entry.valueOr<std::wstring>(Keys::Access)).value_or(Access::Public);
         }
 
         Function Reader::functionOf(const Dom::Section& entry, const std::size_t file,
             const bool member)
         {
             Function function{
-                .name = textOf(entry, Keys::Name),
-                .kind = functionKindOf(textOf(entry, Keys::Kind)).value_or(FunctionKind::Function),
-                .signature = textOf(entry, Keys::Signature),
-                .returnType = textOf(entry, Keys::Type),
-                .templateParameters = textOf(entry, Keys::TemplateParameters),
+                .name = entry.valueOr<std::wstring>(Keys::Name),
+                .kind = functionKindOf(entry.valueOr<std::wstring>(Keys::Kind)).value_or(FunctionKind::Function),
+                .signature = entry.valueOr<std::wstring>(Keys::Signature),
+                .returnType = entry.valueOr<std::wstring>(Keys::Type),
+                .templateParameters = entry.valueOr<std::wstring>(Keys::TemplateParameters),
                 .place = placeOf(entry, file),
                 .comment = commentOf(entry)
             };
             if (member)
             {
-                function.isStatic = flagOf(entry, Keys::IsStatic);
-                function.isVirtual = flagOf(entry, Keys::IsVirtual);
-                function.isDeleted = flagOf(entry, Keys::IsDeleted);
+                function.isStatic = entry.valueOr<bool>(Keys::IsStatic);
+                function.isVirtual = entry.valueOr<bool>(Keys::IsVirtual);
+                function.isDeleted = entry.valueOr<bool>(Keys::IsDeleted);
                 function.access = accessIn(entry);
             }
             return function;
@@ -866,16 +845,16 @@ namespace SeeDocs_App
         Field Reader::fieldOf(const Dom::Section& entry, const std::size_t file, const bool member)
         {
             Field field{
-                .name = textOf(entry, Keys::Name),
-                .type = textOf(entry, Keys::Type),
-                .value = textOf(entry, Keys::Value),
-                .isConstant = flagOf(entry, Keys::IsConstant),
+                .name = entry.valueOr<std::wstring>(Keys::Name),
+                .type = entry.valueOr<std::wstring>(Keys::Type),
+                .value = entry.valueOr<std::wstring>(Keys::Value),
+                .isConstant = entry.valueOr<bool>(Keys::IsConstant),
                 .place = placeOf(entry, file),
                 .comment = commentOf(entry)
             };
             if (member)
             {
-                field.isStatic = flagOf(entry, Keys::IsStatic);
+                field.isStatic = entry.valueOr<bool>(Keys::IsStatic);
                 field.access = accessIn(entry);
             }
             return field;
@@ -885,12 +864,12 @@ namespace SeeDocs_App
         [[nodiscard]] Surface surfaceOf(const Dom::Section& root)
         {
             Surface surface;
-            surface.setScanned(parseUtcSpelling(textOf(root, Keys::Scanned)));
-            surface.setMode(scanModeOf(textOf(root, Keys::ReadAs))
+            surface.setScanned(parseUtcSpelling(root.valueOr<std::wstring>(Keys::Scanned)));
+            surface.setMode(scanModeOf(root.valueOr<std::wstring>(Keys::ReadAs))
                 .value_or(ScanMode::AnyCppAndDelphi));
             surface.setHintRules({
-                .format = hintFormatOf(textOf(root, Keys::Hints)).value_or(HintFormat::AnyComment),
-                .seeLinks = flagOf(root, Keys::SeeLinks)
+                .format = hintFormatOf(root.valueOr<std::wstring>(Keys::Hints)).value_or(HintFormat::AnyComment),
+                .seeLinks = root.valueOr<bool>(Keys::SeeLinks)
             });
             Reader reader{ surface };
             reader.readModules(itemsOf(root, Keys::Modules));

@@ -865,11 +865,9 @@ namespace ClaFi::PathArt
         const Matrix3x2 axes = cityToCanvas.inverseAxes();
         const Matrix3x2 canvasToCity = axes * Matrix3x2::Translation(-cityToCanvas.e, -cityToCanvas.f);
         const FloatPoint cityHalf = FloatSize{ frame.width, frame.height } * 0.5f / panSize;
-        const FloatPoint paneHalf{
-            .5f * (std::abs(axes.a) * pane.width() + std::abs(axes.c) * pane.height()) + margin / panSize.x,
-            .5f * (std::abs(axes.b) * pane.width() + std::abs(axes.d) * pane.height()) + margin / panSize.y
-        };
-        const FloatPoint travel{ std::max(0.0f, cityHalf.x - paneHalf.x), std::max(0.0f, cityHalf.y - paneHalf.y) };
+        const FloatPoint paneHalf = axes.transformExtent(pane.dimensions()) * .5f
+            + FloatPoint{ margin } / panSize;
+        const FloatPoint travel = FloatPoint{}.componentMax(cityHalf - paneHalf);
         const FloatPoint center = canvasToCity.transform(pane.center()) - cityHalf;
         const FloatRect allowedPan = FloatRect::FromDimensions(center - travel, travel * 2);
         const FloatPoint manualOrigin = allowedPan.closestPoint({});

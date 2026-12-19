@@ -47,24 +47,6 @@ namespace Themes_App
     class HueRulePopup;
     class HueSlider;
 
-    // What sits on a blob. One character, because the blob is the size of one and the name it
-    // stands for is in the tooltip.
-    constexpr std::array<std::wstring_view, 3> k_paletteDigits{ L"1", L"2", L"3" };
-    // The exact hue is set outright, and is marked with the character the operation combo boxes
-    // already give ColorRuleOp::Set.
-    constexpr std::wstring_view k_exactHueGlyph{ L"=" };
-    constexpr std::wstring_view hueOpGlyph(ColorRuleHueOp value)
-    {
-        if (value == ColorRuleHueOp::ExactValue)
-            return k_exactHueGlyph;
-        // Anything that is not a palette entry writes nothing: the digits table holds three, and
-        // NoChange sits past them. The guard is here rather than in the callers, so a second
-        // caller cannot index off the end of it.
-        if (value >= ColorRuleHueOp::EndPalette)
-            return {};
-        return k_paletteDigits[static_cast<std::size_t>(value)];
-    }
-
     // What an operation puts on the control, written the same way wherever it appears - the
     // cell's face and the popup's item are one statement about one rule.
     //
@@ -88,10 +70,10 @@ namespace Themes_App
         // See ThemePage::operationCells.
         if (onBlob)
         {
-            writeBlobGlyph(text, hueOpGlyph(value));
+            writeBlobGlyph(text, hueMark(value));
             return;
         }
-        text << ColoredText{ InkWell::spotInk(), BoldText{ hueOpGlyph(value) } };
+        text << ColoredText{ InkWell::spotInk(), BoldText{ hueMark(value) } };
     }
 
     // A degree sign, written as a hex code so the file needs no /utf-8 flag - the spelling
@@ -311,7 +293,7 @@ namespace Themes_App
     {
         // The popup tile's blob, so the face and the tile read as one mark.
         if (bound() and hasHue(operation()))
-            paintHueBlob(event, blobBounds(textBounds, event.scaleF(k_blobSize)), blobColor(operation()));
+            paintHueBlob(event, textBounds.centerRect(event.scaleF(k_blobSize)), blobColor(operation()));
         return DropdownControlBase::drawText(event, textBounds, {text});
     }
 
@@ -376,7 +358,7 @@ namespace Themes_App
         // A Glyph item skips the blob and nothing else. It keeps its mark and its glyph, which are
         // what make it read as one of the four choices rather than as decoration beside a slider.
         if (m_view == HueItemView::Tile and owner.hasHue(m_operation))
-            paintHueBlob(event, blobBounds(textBounds, event.scaleF(k_blobSize)), owner.blobColor(m_operation));
+            paintHueBlob(event, textBounds.centerRect(event.scaleF(k_blobSize)), owner.blobColor(m_operation));
         return RadioButton::drawText(event, textBounds, text);
     }
 

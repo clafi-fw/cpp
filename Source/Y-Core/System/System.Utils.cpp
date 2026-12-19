@@ -89,14 +89,18 @@ namespace ClaFi
         }
     }
 
+    std::filesystem::path withoutTrailingSeparator(const std::filesystem::path& path)
+    {
+        return !path.has_filename() && path != path.root_path() ? path.parent_path() : path;
+    }
+
     std::filesystem::path normalizedFolder(const std::filesystem::path& path,
         std::error_code& error)
     {
         std::filesystem::path result = std::filesystem::absolute(path, error);
         if (error)
             result = path;
-        result = result.lexically_normal();
-        return result.has_filename() ? result : result.parent_path();
+        return withoutTrailingSeparator(result.lexically_normal());
     }
 
     static std::wstring describeError(const std::wstring_view words, const std::error_code& error)
@@ -211,6 +215,11 @@ namespace ClaFi
         while (count < line.size() && isHorizontalBlank(line[count]))
             ++count;
         return count;
+    }
+
+    bool isBlankLine(const std::wstring_view line)
+    {
+        return leadingBlanks(line) == line.size();
     }
 
     bool hasForbiddenFilenameCharacter(const std::wstring_view name)

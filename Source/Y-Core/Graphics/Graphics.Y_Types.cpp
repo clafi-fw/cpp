@@ -9,8 +9,7 @@ namespace ClaFi::Graphics
 {
     IntSize roundedRenderSize(const FloatSize size)
     {
-        const IntSize scaled = size.rounded();
-        return { std::max(1, scaled.x), std::max(1, scaled.y) };
+        return IntSize{ 1 }.componentMax(size.rounded());
     }
 
     RoundedRectangleParts ShadowParams::silhouette(RoundedRectangleParts parts) const
@@ -165,6 +164,14 @@ namespace ClaFi::Graphics
     FloatPoint pointOnCircle(const FloatPoint center, const float radius, const float radians)
     {
         return pointOnEllipse(center, { radius, radius }, radians);
+    }
+
+    FloatPoint Matrix3x2::transformExtent(const FloatPoint extent) const
+    {
+        return {
+            std::abs(a) * extent.x + std::abs(c) * extent.y,
+            std::abs(b) * extent.x + std::abs(d) * extent.y
+        };
     }
 
     Matrix3x2 Matrix3x2::inverseAxes() const

@@ -1,5 +1,6 @@
 export module ClaFi.Icons.RefreshIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Icons.RestartIcon;
 
 import ClaFi.Core.Context.DrawIconEvent;
@@ -29,8 +30,7 @@ namespace ClaFi::Icons::RefreshIcon
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 
-        const Matrix3x2 transform = Matrix3x2::Translation(
-            iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        const Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         PixelPath path;
 
         RestartIcon::buildRingPath(path, size, k_shape);

@@ -528,8 +528,7 @@ namespace ClaFi::Controls
             Text face{};
             itemFaceText(item, face, EventPhase::Calculate);
             const ScaledSize faceSize = ComboBoxBaseClass::measureText(event, maxDimensions, face);
-            result.x = std::max(result.x, faceSize.x);
-            result.y = std::max(result.y, faceSize.y);
+            result = result.componentMax(faceSize);
         }
         return result;
     }

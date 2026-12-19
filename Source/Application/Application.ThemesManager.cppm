@@ -63,8 +63,6 @@ namespace ClaFi
         [[nodiscard]] bool readDocument(const std::filesystem::path&,
             Dom::DomNodeBase& into) const override;
         [[nodiscard]] bool writeDocument(const Dom::DomNodeBase&,
-            const std::filesystem::path&) const override;
-        [[nodiscard]] bool writeDocument(const Dom::DomNodeBase&,
             const std::filesystem::path&, std::error_code&) const override;
         [[nodiscard]] bool isEdited(const std::filesystem::path&) const override;
         void drawIcon(std::wstring_view, DrawIconEvent&) override {}

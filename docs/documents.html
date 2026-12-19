@@ -341,6 +341,11 @@ strip has no selection. A restored tab can have a destination before it has a pa
 read the loaded page's <code>pageData()</code> to identify its content. The tab's
 <code>pageData()</code> can already name the next destination.</p>
 
+<p>By default, <code>BrowserControl</code> uses <code>pageIconSize</code> and
+<code>drawPageIcon</code> for a tab's destination. A tab with no page data has no icon.
+Override <code>tabIconSize</code> or <code>drawTabIcon</code> for tab-specific artwork.
+A restored tab can request its icon before its page opens.</p>
+
 <p>When focus is inside a page, opening another page moves focus to its entry control.
 Back and Forward restore the visit's current control and scroll offsets after layout, without a
 scroll animation. Focus in the search box stays there during navigation. A custom page can give
@@ -610,7 +615,8 @@ in <code>BodyProps</code> followed by the tab properties. The page control owns 
 and the strip owns the tab. The returned pair contains references to them.</p>
 <pre><code>auto [details, tab] = addPage&lt;Panel&gt;(BodyProps{ Padding{ 8.0f } }, L"Details");</code></pre>
 <p>Call <code>tab.select()</code> when the new tab should become current.
-Both helpers leave the selection to the caller.</p>
+Both helpers leave the selection to the caller. <code>TabbedBox::currentPage()</code>
+returns the page control's current item, or null when it has none.</p>
 <p><code>readProperties</code> and <code>writeProperties</code> receive a
 <code>DocumentPropertiesTarget</code>. Its <code>storage</code>
 and <code>file</code> identify the document. From the editor, <code>page</code> points to the
@@ -643,6 +649,8 @@ to format the same error when saving a page directly.</p>
 
 <h2 id="files">Working with files</h2>
 
+<p><code>withoutTrailingSeparator(path)</code> removes a trailing folder separator and
+preserves the root. It accepts a relative path and leaves it relative.</p>
 <p><code>normalizedFolder(path, error)</code> makes a folder path absolute and simplifies it.
 If the absolute path is unavailable, the function simplifies the supplied path and reports
 the error. <code>nearestDirectory(path, error)</code> checks the path and then each parent,
@@ -678,8 +686,10 @@ for an empty file. Both calls return the new filename on success and an empty st
 <p>Use <code>DocumentsFolder::saveDocument</code>, <code>createFile</code>, <code>renameFile</code>,
 and <code>deleteFile</code> for browser commands. These functions enforce a storage's access setting.
 <code>canWriteFile</code> also checks the file's location and rejects symbolic links. The virtual
-<code>writeDocument</code> is the application's format implementation. Override its overload with a
-<code>std::error_code&amp;</code> to pass a native write failure to the Save and Save As messages.
+Implement <code>writeDocument(node, path, error) const</code> in the folder subclass.
+Return <code>true</code> on success. On failure, return <code>false</code> and pass the
+filesystem error through the <code>std::error_code&amp;</code> argument so that Save
+and Save As can show it.
 The checked overloads of <code>createFile</code>, <code>deleteFile</code>, and <code>saveDocument</code>
 also return the filesystem error to their caller. A storage policy can refuse an operation before
 the filesystem is called, leaving the code clear.</p>

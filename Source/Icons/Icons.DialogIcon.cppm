@@ -1,5 +1,6 @@
 export module ClaFi.Icons.DialogIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -67,8 +68,7 @@ namespace ClaFi::Icons::DialogIcon
         path.quadTo({ boxRight, size }, { boxRight, size - radius });
         path.lineTo(boxRight, boxTop + (size - boxTop) * k_breakY);
 
-        const Matrix3x2 transform = Matrix3x2::Translation(
-            iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        const Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
 
         event.canvas().drawPath(
             path,

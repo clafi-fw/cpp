@@ -101,11 +101,6 @@ namespace SeeDocs_App
             return { .text = std::move(text), .carriageReturn = carriageReturn };
         }
 
-        [[nodiscard]] bool isBlank(const std::wstring_view line)
-        {
-            return trimmed(line).empty();
-        }
-
         [[nodiscard]] std::wstring indentText(const std::wstring_view line)
         {
             return std::wstring{ line.substr(0, ClaFi::leadingBlanks(line)) };
@@ -1101,7 +1096,7 @@ namespace SeeDocs_App
 
         [[nodiscard]] bool saysWords(const CommentLine& line)
         {
-            return line.speaks && !trimmed(line.words).empty();
+            return line.speaks && !isBlank(line.words);
         }
 
         // The lead a line inside a segment takes where no later line of it shows one, made after
@@ -1170,7 +1165,7 @@ namespace SeeDocs_App
                 for (std::size_t i = segment.first + 1; i < segment.end; ++i)
                 {
                     const bool opener = leadMarks(lines[i].lead).has_value() && segment.block;
-                    if (opener || trimmed(lines[i].words).empty())
+                    if (opener || isBlank(lines[i].words))
                         continue;
                     if (saysWords(lines[i]))
                     {
@@ -1188,7 +1183,7 @@ namespace SeeDocs_App
                 for (std::size_t i = segment.first; i < segment.end; ++i)
                 {
                     const CommentLine& line = lines[i];
-                    const bool blank = line.speaks && trimmed(line.words).empty()
+                    const bool blank = line.speaks && isBlank(line.words)
                         && line.tail.empty() && leadWithoutBrief(line.lead) == line.lead;
                     if (blank)
                     {

@@ -58,9 +58,7 @@ namespace Themes_App
         const ControlMetrics& metrics = mockup.metrics();
         const Graphics::ShadowPainter& painter = owner.shadowPainter(
             owner.shadowDesign(mockup.style(), metrics.shadow, metrics.radius, windowFocusedFactor));
-        const FloatRect rect = FloatRect::FromDimensions(
-            event.contentPosition() + mockup.topLeft(), mockup.scaledSize());
-        painter.draw(event.canvas(), rect);
+        painter.draw(event.canvas(), event.childLayoutRect(mockup));
     }
 
     MenuItem& WindowsPreview::addMenuLine(const std::wstring_view caption)

@@ -242,7 +242,7 @@ inks; a control's <code>PaintEvent</code> provides the same.</p>
 {
     <span class="tp">Canvas</span>&amp; canvas = event.<span class="fn">canvas</span>();
     <span class="kw">const</span> <span class="tp">FloatRect</span>&amp; box = event.<span class="fn">iconRect</span>();
-    <span class="kw">const float</span> size = <span class="tp">std</span>::<span class="fn">min</span>(box.<span class="fn">width</span>(), box.<span class="fn">height</span>());
+    <span class="kw">const float</span> size = box.<span class="fn">shortSide</span>();
     <span class="kw">const float</span> stroke = event.<span class="fn">scaledStrokeWidth</span>(<span class="tp">Thickness</span>::Regular);
 
     <span class="cm">// The frame. Its stroke lies inside the rect it is given.</span>
@@ -259,6 +259,13 @@ inks; a control's <code>PaintEvent</code> provides the same.</p>
     <span class="kw">const</span> <span class="tp">Color</span> mark = event.<span class="fn">accentRgb</span>(<span class="tp">InkGrade</span>::Strongest);
     canvas.<span class="fn">drawPath</span>(path, { <span class="tp">PathDrawLayer</span>::<span class="fn">Stroke</span>(mark, stroke) }, &amp;place);
 }</code></pre>
+
+<p>For a plain plus, use <code>Icons::PlusMark::draw</code> as the icon callback.
+It uses the strongest text ink. Call <code>Icons::PlusMark::drawWithInk(event, InkGrade::Muted)</code>
+to choose a different grade. For a stroked path that starts at the top left,
+<code>Icons::strokeTransform(box, width)</code> translates the origin inward by half the
+scaled stroke width on both axes. Import <code>ClaFi.Icons.PlusMark</code> and
+<code>ClaFi.Icons.Geometry</code> for these operations.</p>
 
 <p>Colors come from the event rather than from the code: an ink is resolved against the surface it
 is drawn on, which the <a href="color.html">Color</a> manual covers. The sections below describe
@@ -291,6 +298,11 @@ through <code>scaledStrokeWidth</code>:</p>
 
 <pre><code><span class="kw">const float</span> radius = event.<span class="fn">scaleF</span>(<span class="kw">6.0f</span>);                         <span class="cm">// a design size in device pixels</span>
 <span class="kw">const float</span> line = event.<span class="fn">scaledStrokeWidth</span>(<span class="tp">Thickness</span>::Thin);    <span class="cm">// whole pixels, at least one</span></code></pre>
+
+<p><code>event.childLayoutRect(child)</code> gives a direct child's rectangle in the
+parent's paint coordinates. It uses the layout position and scaled size. Pass a second
+argument for an offset in device pixels, such as the distance a held header has moved.
+The rectangle excludes the child's floating offset.</p>
 
 <p>The weights run <code>Hairline</code>, <code>Thin</code>, <code>Regular</code>, <code>Bold</code>
 and <code>Heavy</code>. <code>scaledStrokeWidth</code> returns whole pixels, at least one, and from
@@ -1256,10 +1268,20 @@ order to Direct2D's own <code>operator*</code>, which matters only to code that 
 <span class="tp">FloatPoint</span> v = m.<span class="fn">transformVector</span>(vector);  <span class="cm">// a direction, translation left out</span>
 <span class="tp">FloatRect</span> r = m.<span class="fn">mapRect</span>(rect);             <span class="cm">// the upright box between the two mapped corners</span>
 <span class="kw">float</span> k = m.<span class="fn">getScaleFactor</span>();             <span class="cm">// the larger of the two axes' scales</span></code></pre>
+<p>Use <code>m.transformExtent(size)</code> for the width and height of an upright box
+enclosing a transformed rectangle. Supply nonnegative dimensions. Rotation, reflection and
+shear affect the result. Translation only affects the center. For bounds, pass
+<code>m.transform(rect.center())</code> and <code>m.transformExtent(rect.dimensions() * 0.5f)</code>
+to <code>FloatRect::FromCenter</code>. Use <code>mapRect</code> for translation and scaling.</p>
 <p><code>hasArea(size)</code> in <code>ClaFi.Core.System.UiTypes</code> returns
 true when both dimensions of an <code>IntSize</code> are positive. It checks each
 dimension separately. Use the bitmap size checks before allocating storage.</p>
 
+<p><code>point.componentMin(other)</code> and <code>point.componentMax(other)</code>
+compare each axis separately. The same operations work on sizes.
+<code>rect.corner(Corner::TopLeft)</code> returns one corner. <code>rect.corners()</code>
+returns all four clockwise from the top left. <code>rect.area()</code> multiplies width
+and height in double precision. For clipped areas, check <code>empty()</code> first.</p>
 <p><code>rect.shortSide()</code> returns the smaller dimension.
 <code>FloatRect::FromCenter(center, halfSize)</code> takes the distance from the center to
 each edge along its axis. Pass a point for two distances or one value for a square.</p>
@@ -1439,6 +1461,9 @@ answer as <code>RenderScale</code>. A new config starts on the application's
 <code>ApplicationProperties::defaults</code>, 100 percent where it states none. On the GPU,
 the row is disabled and shows 100 percent. Switching back to the CPU restores the saved scale.</p>
 
+<p>Call <code>GraphicsSettings::available(appContext)</code> to decide whether to offer
+the default graphics group. It is available when the application supports a GPU backend
+or exposes a render scale or frame limit setting.</p>
 <p><code>GraphicsSettings</code> from <code>ClaFi.App.Settings</code> provides the Backend,
 Render scale and Max frame rate rows for a settings page or menu. The backend and scale rows
 highlight the active tool button. Clearing the FPS field selects Auto and follows the playback

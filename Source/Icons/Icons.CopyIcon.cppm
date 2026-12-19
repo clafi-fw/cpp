@@ -1,5 +1,6 @@
 export module ClaFi.Icons.CopyIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -18,7 +19,7 @@ namespace ClaFi::Icons::CopyIcon
         float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 
-        Matrix3x2 transform = Matrix3x2::Translation(iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         Canvas& canvas = event.canvas();
         PixelPath path;
 

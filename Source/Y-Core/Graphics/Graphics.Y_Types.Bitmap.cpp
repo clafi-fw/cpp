@@ -129,8 +129,7 @@ namespace ClaFi::Graphics
             return;
         }
 
-        dimensions.x = std::max(dimensions.x, 0);
-        dimensions.y = std::max(dimensions.y, 0);
+        dimensions = dimensions.componentMax({});
         m_data.resize(static_cast<std::size_t>(dimensions.x * dimensions.y));
         m_dimensions = dimensions;
     }

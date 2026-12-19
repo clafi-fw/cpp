@@ -1,5 +1,6 @@
 export module ClaFi.Icons.SaveIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -72,7 +73,7 @@ namespace ClaFi::Icons::SaveIcon
         size -= strokeWidth;
 
         FloppyMetrics m(size);
-        Matrix3x2 transform = Matrix3x2::Translation(iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         PixelPath path;
 
         Color strokeColor = event.accentRgb(InkGrade::Strongest);
@@ -102,7 +103,7 @@ namespace ClaFi::Icons::SaveIcon
 
         FloppyMetrics m(size * 0.85f); // Slightly larger front icon
         float offset = size * 0.15f;
-        Matrix3x2 transform = Matrix3x2::Translation(iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         PixelPath path;
 
         // 1. Draw **back floppy** (The Shadow)

@@ -162,8 +162,7 @@ namespace ClaFi::Controls
         // only means the surface hugs its text. Here the part is placed against this box, so it
         // would be sized for one line of text and left sitting in a corner of a control that is
         // still full size. The part belongs to the control's box, so keep that.
-        dimensions.x = std::max(dimensions.x, offered.x);
-        dimensions.y = std::max(dimensions.y, offered.y);
+        dimensions = dimensions.componentMax(offered);
 
         // Child coordinates start at the child inset, not at the control's top left, so the part
         // is placed inside the box that inset leaves. Measuring it against the whole control would

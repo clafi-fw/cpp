@@ -1178,19 +1178,6 @@ namespace SeeDocs_App::Ui
             drawRowIcon(event, *icon);
     }
 
-    IconSize SurfaceBrowser::tabIconSize(BrowserTab& tab)
-    {
-        if (!tab.pageData())
-            return IconSize{ 0.0f };
-        return pageIconSize(*tab.pageData());
-    }
-
-    void SurfaceBrowser::drawTabIcon(BrowserTab& tab, DrawIconEvent& event)
-    {
-        if (tab.pageData())
-            drawPageIcon(*tab.pageData(), event);
-    }
-
     // The project is taken by its segment, its sidebar's items as far as the segments after it
     // name items down from the top - a category's items after it - then, where the items reach the
     // folders, the folders as far as the segments spell folders its surface has, and what follows

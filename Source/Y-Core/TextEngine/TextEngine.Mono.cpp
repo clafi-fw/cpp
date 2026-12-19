@@ -304,8 +304,6 @@ namespace ClaFi
         // A band under the shown part of a range of characters, from the leading edge of its
         // first to the trailing edge of its last.
         auto fillRange = [&](const TextRange& range, Color color){
-            if (range.length == 0 || range.start == k_maxSize)
-                return;
             const TextRange visible = range.overlap({ shownStart.index, shownEnd.index - shownStart.index });
             if (!visible.length)
                 return;

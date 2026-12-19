@@ -417,7 +417,7 @@ namespace ClaFi::Controls
 
         PaintEvent* stripEvent = event.parentEvent();
         const FloatRect contentRect = { stripEvent->controlBounds(), -stripEvent->padding() };
-        const FloatPoint pt = stripEvent->topLeft() + stripEvent->padding();
+        const FloatPoint pt = contentRect.topLeft();
         // Where the tab is drawn, in the strip's content space: a held tab stands away from where
         // it was laid out - see Control::floatOffset.
         FloatRect tabRect = event.controlBounds();
@@ -446,7 +446,7 @@ namespace ClaFi::Controls
         switch (m_profile.orientation)
         {
         case TabsOrientation::HorizontalTop:
-            m_profile.origin = contentRect.bottomLeft().toFloat();
+            m_profile.origin = contentRect.bottomLeft();
             m_profile.tabStart = tabRect.left + tabMargin;
             m_profile.tabEnd = tabRect.right - tabMargin;
             headerStart = outEvent->left() - pt.x;
@@ -455,7 +455,7 @@ namespace ClaFi::Controls
             break;
 
         case TabsOrientation::HorizontalBottom:
-            m_profile.origin = contentRect.topLeft().toFloat();
+            m_profile.origin = contentRect.topLeft();
             m_profile.tabStart = tabRect.left + tabMargin;
             m_profile.tabEnd = tabRect.right - tabMargin;
             headerStart = outEvent->left() - pt.x;
@@ -464,7 +464,7 @@ namespace ClaFi::Controls
             break;
 
         case TabsOrientation::VerticalLeft:
-            m_profile.origin = contentRect.topRight().toFloat();
+            m_profile.origin = contentRect.topRight();
             m_profile.tabStart = tabRect.top + tabMargin;
             m_profile.tabEnd = tabRect.bottom - tabMargin;
             // A page that squares the corners on the strip's side is met along its whole edge,
@@ -478,7 +478,7 @@ namespace ClaFi::Controls
             break;
 
         case TabsOrientation::VerticalRight:
-            m_profile.origin = contentRect.topLeft().toFloat();
+            m_profile.origin = contentRect.topLeft();
             m_profile.tabStart = tabRect.top + tabMargin;
             m_profile.tabEnd = tabRect.bottom - tabMargin;
             headerStart = outEvent->top() + outEvent->cornerRadii().topRight - pt.y;
@@ -699,8 +699,7 @@ namespace ClaFi::Controls
         default: noReach();
         }
         position += roomBefore;
-        contentDimensions.x = std::max(contentDimensions.x - roomBefore.x - roomAfter.x, 0.0f);
-        contentDimensions.y = std::max(contentDimensions.y - roomBefore.y - roomAfter.y, 0.0f);
+        contentDimensions = (contentDimensions - roomBefore - roomAfter).componentMax({});
         TabStripBaseClass::alignContent(event, position, contentDimensions);
         // The content answers where it ends, counted from the origin, so the room before the tabs
         // is in that answer already and only the room after them is added.

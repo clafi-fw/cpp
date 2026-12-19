@@ -111,9 +111,7 @@ namespace ClaFi::Controls
         const float travel = overlayChildOffset(*m_heldHeader).y;
         if (travel != 0.0f)
         {
-            const FloatRect rect = FloatRect::FromDimensions(
-                event.contentPosition() + m_heldHeader->topLeft() + FloatPoint{ 0.0f, travel },
-                m_heldHeader->scaledSize());
+            const FloatRect rect = event.childLayoutRect(*m_heldHeader, { 0.0f, travel });
             event.paintHeldBackdrop(m_heldHeader->silhouette(event, rect), travel);
         }
         event.paintChild(*m_heldHeader);

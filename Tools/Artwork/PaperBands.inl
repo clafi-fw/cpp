@@ -27,23 +27,13 @@ constexpr std::array<Band, 3> k_frontBands{
     Band{ .from = 0.67f, .color = k_frontLower }
 };
 
-Corners bandCorners(const Corners& leaf, const Band& band)
-{
-    return {
-        FloatPoint::between(leaf[0], leaf[3], band.from),
-        FloatPoint::between(leaf[1], leaf[2], band.from),
-        leaf[2],
-        leaf[3]
-    };
-}
-
 void fillBand(Canvas& canvas, const Matrix3x2& transform, const Leaf& leaf, const Band& band)
 {
     const float top = band.from > 0.0f ? 0.0f : leaf.radius;
     const CornerRadii radii = { top, top, leaf.radius, leaf.radius };
 
     PixelPath path;
-    path.addRoundedPolygon(bandCorners(cornersOf(leaf), band), radii);
+    path.addRoundedPolygon(bandCorners(cornersOf(leaf), band.from), radii);
     canvas.drawPath(path, { PathDrawLayer::Fill(band.color) }, &transform);
 }
 

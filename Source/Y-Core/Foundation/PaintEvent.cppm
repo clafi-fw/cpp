@@ -125,6 +125,7 @@ namespace ClaFi
         void applyDisabledFactorTo(Color&) const;
         Color applyDisabledFactor(Color) const;
         void paintChildren() const;
+        [[nodiscard]] FloatRect childLayoutRect(const Control& child, FloatPoint offset = {}) const;
         void paintChild(Control&) const;
         void defaultPaintSurface(const FloatInset& = {}); // inset in design units
         void defaultPaintFrame(const FloatInset& = {}); // inset in design units

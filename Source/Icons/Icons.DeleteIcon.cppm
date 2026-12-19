@@ -1,5 +1,6 @@
 export module ClaFi.Icons.DeleteIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Icons.GearIcon;
 
 import ClaFi.Core.Context.DrawIconEvent;
@@ -22,8 +23,7 @@ namespace ClaFi::Icons::DeleteIcon
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 
-        const Matrix3x2 transform = Matrix3x2::Translation(
-            iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        const Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         Canvas& canvas = event.canvas();
         PixelPath path;
 
@@ -56,8 +56,7 @@ namespace ClaFi::Icons::DeleteIcon
         const FloatRect& iconRect = event.iconRect();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         const float size = iconRect.shortSide() - strokeWidth;
-        const Matrix3x2 transform = Matrix3x2::Translation(
-            iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        const Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         Canvas& canvas = event.canvas();
         PixelPath path;
 
@@ -87,8 +86,7 @@ namespace ClaFi::Icons::DeleteIcon
         const FloatRect& iconRect = event.iconRect();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         const float size = iconRect.shortSide() - strokeWidth;
-        const Matrix3x2 transform = Matrix3x2::Translation(
-            iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        const Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         PixelPath path;
 
         path.moveTo(size * 0.48f, size * 0.48f);

@@ -433,7 +433,7 @@ namespace ClaFi::Tools::WhatsClip
                 return;
             }
             showColorPreview(m_box.formContext().clipboard().offer());
-            if (!m_colorTab.visible() && m_box.pageControl().currentItem() == &m_colorEditor)
+            if (!m_colorTab.visible() && m_box.currentPage() == &m_colorEditor)
             {
                 selectFirstVisible();
             }
@@ -506,7 +506,7 @@ namespace ClaFi::Tools::WhatsClip
         // on screen reading a clipboard that has moved on, so the first tab still standing is
         // opened instead, and with none left the strip is cleared. It is also what opens the
         // first tab of all.
-        const Control* open = m_box.pageControl().currentItem();
+        const Control* open = m_box.currentPage();
         const PreviewTab* preview = previewFor(open);
         const FormatTab* entry = entryFor(open);
         const bool stands = (open == &m_colorEditor && m_colorTab.visible())
@@ -696,7 +696,7 @@ namespace ClaFi::Tools::WhatsClip
 
     void MainForm::Viewer::showCurrentPage()
     {
-        const Control* open = m_box.pageControl().currentItem();
+        const Control* open = m_box.currentPage();
         PreviewTab* preview = previewFor(open);
         FormatTab* entry = entryFor(open);
         if (!preview && !entry)

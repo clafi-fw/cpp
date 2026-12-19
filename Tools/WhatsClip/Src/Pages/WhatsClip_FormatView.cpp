@@ -126,6 +126,6 @@ namespace ClaFi::Tools::WhatsClip
 
     RepresentationPage* FormatView::openPage()
     {
-        return static_cast<RepresentationPage*>(pageControl().currentItem());
+        return static_cast<RepresentationPage*>(currentPage());
     }
 }

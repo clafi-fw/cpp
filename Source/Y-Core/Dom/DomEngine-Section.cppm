@@ -27,6 +27,8 @@ namespace ClaFi::Dom
         ChildrenMap& children() { return m_children; };
         DomNodeBase* child(std::wstring_view key);
         const DomNodeBase* child(std::wstring_view key) const;
+        template<typename T>
+        [[nodiscard]] dom_storage_t<T> valueOr(std::wstring_view key, dom_storage_t<T> fallback = {}) const;
         const Section& childSection(std::wstring_view key) const;
         Section& childSection(std::wstring_view key);
         void deleteChildren() { m_children.clear(); }
@@ -194,6 +196,14 @@ namespace ClaFi::Dom
             return it->second.get();
         }
         return nullptr;
+    }
+
+    template<typename T>
+    dom_storage_t<T> Section::valueOr(const std::wstring_view key, dom_storage_t<T> fallback) const
+    {
+        if (const DomNodeBase* node = child(key))
+            return node->get<T>();
+        return fallback;
     }
 
     const Section& Section::childSection(std::wstring_view key) const

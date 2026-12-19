@@ -20,14 +20,7 @@ namespace ClaFi::Controls::Grids
         // The plus the placeholder leads with, in the placeholder's own ink.
         void drawMutedPlus(DrawIconEvent& event)
         {
-            Icons::PlusMark mark{
-                .canvas = event.canvas(),
-                .center = event.iconCenter(),
-                .size = event.iconWidth(),
-                .lineWidth = event.scaledStrokeWidth(Thickness::Thin),
-                .color = event.textRgb(InkGrade::Muted)
-            };
-            mark.drawPlusOrMinus(true);
+            Icons::PlusMark::drawWithInk(event, InkGrade::Muted);
         }
     }
 

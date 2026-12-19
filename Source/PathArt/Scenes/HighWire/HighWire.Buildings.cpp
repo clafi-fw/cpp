@@ -597,7 +597,7 @@ namespace ClaFi::PathArt::HighWire
                         }
                         else
                         {
-                            addQuad(litEndWindows, pane.topLeft(), pane.topRight(), pane.bottomRight(), pane.bottomLeft());
+                            litEndWindows.addRect(pane);
                             windowGlowReach = k_windowGlowShare * pane.shortSide();
                             if (!groupWindowGlows)
                             {

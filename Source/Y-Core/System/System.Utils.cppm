@@ -250,6 +250,7 @@ namespace ClaFi
     // On failure the result is the last path examined and error describes that path.
     export [[nodiscard]] std::filesystem::path nearestDirectory(std::filesystem::path path,
         std::error_code& error);
+    export [[nodiscard]] std::filesystem::path withoutTrailingSeparator(const std::filesystem::path& path);
     export [[nodiscard]] std::filesystem::path normalizedFolder(const std::filesystem::path& path,
         std::error_code& error);
     export [[nodiscard]] std::wstring errorDescription(const std::system_error& failure);
@@ -441,6 +442,7 @@ namespace ClaFi
         return value == L' ' || value == L'\t';
     }
     export [[nodiscard]] std::size_t leadingBlanks(std::wstring_view line);
+    export [[nodiscard]] bool isBlankLine(std::wstring_view line);
     export [[nodiscard]] bool hasForbiddenFilenameCharacter(std::wstring_view name);
     export [[nodiscard]] bool hasControlCharacter(std::wstring_view text);
     export void uppercaseFirst(std::wstring& text);

@@ -518,7 +518,7 @@ namespace SeeDocs_App
                     Block block{ .kind = BlockKind::Code };
                     while (i < lines.size())
                     {
-                        const bool blank = trimmed(lines[i]).empty();
+                        const bool blank = isBlank(lines[i]);
                         const bool continues = i + 1 < lines.size() && isCodeLine(lines[i + 1]);
                         if (!isCodeLine(lines[i]) && !(blank && continues))
                             break;
@@ -545,7 +545,7 @@ namespace SeeDocs_App
                                 block.items.push_back(runsOf(std::exchange(item, {})));
                             item = std::wstring{ trimmed(current.substr(k_bulletMark.size())) };
                         }
-                        else if (current.starts_with(L"  ") && !trimmed(current).empty())
+                        else if (current.starts_with(L"  ") && !isBlank(current))
                         {
                             item += L' ';
                             item += trimmed(current);
@@ -3535,7 +3535,7 @@ namespace SeeDocs_App
     {
         for (const ListKind kind : k_listKinds)
         {
-            if (spellingOf(kind).segment == segment)
+            if (listSegment(kind) == segment)
                 return kind;
         }
         return std::nullopt;
@@ -3551,7 +3551,7 @@ namespace SeeDocs_App
         std::wstring result{ path };
         if (!result.empty())
             result += k_folderSeparator;
-        result.append(spellingOf(kind).segment);
+        result.append(listSegment(kind));
         return result;
     }
 

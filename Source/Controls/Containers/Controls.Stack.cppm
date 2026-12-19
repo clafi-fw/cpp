@@ -731,9 +731,10 @@ namespace ClaFi::Controls
     {
         // The box the parent is handing over, held to whatever maximum this stack states. Read
         // main-first from here on, so that neither half of the pair can drift from the other.
-        ScaledSize granted = {
-            std::min(contentDimensions.x, event.maxContentWidth()),
-            std::min(contentDimensions.y, event.maxContentHeight()) };
+        ScaledSize granted = contentDimensions.componentMin({
+            event.maxContentWidth(),
+            event.maxContentHeight()
+        });
         // **A column is not broken at a height its host scrolls.** The measure breaks it at this
         // stack's own maximum alone, and a scroll box hands its body the viewport - so a cut
         // there makes lanes nobody measured. See Item-Containers

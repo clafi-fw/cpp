@@ -71,12 +71,8 @@ namespace SeeDocs_App::Ui
     template<typename Host>
     ScaledSize WithMark<Host>::calculateContent(AlignEvent& event)
     {
-        ScaledSize result = Host::calculateContent(event);
-        const float room = event.scale(k_markRoom);
-        result.x += room;
-        if (event.composedMinSize.x > 0.0f)
-            event.composedMinSize.x += room;
-        return result;
+        const ScaledSize content = Host::calculateContent(event);
+        return event.addContentSpace(content, { event.scale(k_markRoom), 0.0f });
     }
 
     template<typename Host>

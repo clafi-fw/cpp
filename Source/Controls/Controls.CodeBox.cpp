@@ -586,7 +586,7 @@ namespace ClaFi::Controls
             const Color& ink = index == caretBlock ? caretGuideInk : guideInk;
             const auto crosses = [&](const std::size_t line){
                 const std::wstring_view lineText = lines.text(line);
-                return ClaFi::leadingBlanks(lineText) == lineText.size()
+                return ClaFi::isBlankLine(lineText)
                     || Syntax::indentColumns(lineText) > column;
             };
 

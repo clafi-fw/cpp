@@ -338,8 +338,6 @@ namespace ClaFi::Platform::Linux
 
         // A band under a range of characters, one rectangle per line the range touches.
         auto fillRange = [&](const TextRange& range, Color color){
-            if (range.length == 0 || range.start == k_maxSize)
-                return;
             const TextRange visible = range.clampedTo(m_textLength);
             if (!visible.length)
                 return;

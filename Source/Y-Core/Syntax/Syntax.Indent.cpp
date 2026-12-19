@@ -34,11 +34,6 @@ namespace ClaFi::Syntax
         // The indent changes shorter than this share one step of a detected width.
         constexpr std::size_t k_widestLevel = 8;
 
-        [[nodiscard]] bool isBlankLine(const std::wstring_view line)
-        {
-            return leadingBlanks(line) == line.size();
-        }
-
         [[nodiscard]] bool opensBracket(const wchar_t value)
         {
             return value == L'(' || value == L'[' || value == L'{';

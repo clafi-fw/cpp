@@ -170,6 +170,7 @@ namespace ClaFi{
         std::size_t length{ 0 };
     public:
         void reset();
+        [[nodiscard]] constexpr bool hasText() const;
         // The last position the run covers, which a run of no length does not have.
         [[nodiscard]] std::size_t last() const { return start + length - 1; }
         [[nodiscard]] constexpr std::size_t end() const { return start + length; }
@@ -181,6 +182,11 @@ namespace ClaFi{
         [[nodiscard]] constexpr TextRange covering(const TextRange& other) const;
         bool operator==(const TextRange&) const = default;
     };
+
+    constexpr bool TextRange::hasText() const
+    {
+        return start != k_maxSize && length != 0;
+    }
 
     constexpr std::wstring_view TextRange::viewOf(const std::wstring_view text) const
     {

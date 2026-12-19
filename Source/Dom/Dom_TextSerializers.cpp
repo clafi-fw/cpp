@@ -310,13 +310,6 @@ namespace ClaFi::Dom
             return schema;
         }
 
-        // What an entry states under the key, empty where it states nothing.
-        [[nodiscard]] std::wstring valueAt(const Section& entry, std::wstring_view key)
-        {
-            const DomNodeBase* child = entry.child(key);
-            return child ? child->get<std::wstring>() : std::wstring{};
-        }
-
         // A value is put where it says something, so an entry holds the default elsewhere.
         void put(Section& entry, std::wstring_view key, std::wstring value)
         {
@@ -468,23 +461,23 @@ namespace ClaFi::Dom
         // The fields an entry states, the script levels included, written into the style.
         void readFields(const Section& entry, TextStyle& style)
         {
-            if (const std::wstring family = valueAt(entry, Keys::FontFamily); !family.empty())
+            if (const std::wstring family = entry.valueOr<std::wstring>(Keys::FontFamily); !family.empty())
                 style.fontFamily = family;
             float size = 0.0f;
-            if (tryStrToFloat(valueAt(entry, Keys::FontSize), size))
+            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::FontSize), size))
                 style.fontSize = size;
             const std::optional<FontWeight> weight = valueOf(k_weights,
-                valueAt(entry, Keys::FontWeight));
+                entry.valueOr<std::wstring>(Keys::FontWeight));
             if (weight)
                 style.fontWeight = weight;
             const std::optional<FontStyle> fontStyle = valueOf(k_fontStyles,
-                valueAt(entry, Keys::FontStyle));
+                entry.valueOr<std::wstring>(Keys::FontStyle));
             if (fontStyle)
                 style.fontStyle = fontStyle;
-            if (const std::optional<ColorDef> ink = inkOf(valueAt(entry, Keys::Ink)))
+            if (const std::optional<ColorDef> ink = inkOf(entry.valueOr<std::wstring>(Keys::Ink)))
                 style.ink = ink;
 
-            const std::wstring scripts = valueAt(entry, Keys::Scripts);
+            const std::wstring scripts = entry.valueOr<std::wstring>(Keys::Scripts);
             std::wstring_view rest = scripts;
             while (!rest.empty())
             {
@@ -515,7 +508,7 @@ namespace ClaFi::Dom
         {
             for (const std::wstring_view name : k_objectNames)
             {
-                const std::wstring value = valueAt(entry, name);
+                const std::wstring value = entry.valueOr<std::wstring>(name);
                 if (!value.empty())
                     return objectNamed(name, value);
             }
@@ -526,15 +519,15 @@ namespace ClaFi::Dom
         [[nodiscard]] ParagraphLook paragraphOf(const Section& entry)
         {
             ParagraphLook look;
-            look.align = valueOf(k_aligns, valueAt(entry, Keys::Align));
+            look.align = valueOf(k_aligns, entry.valueOr<std::wstring>(Keys::Align));
             float value = 0.0f;
-            if (tryStrToFloat(valueAt(entry, Keys::Indent), value))
+            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::Indent), value))
                 look.indent = value;
-            if (tryStrToFloat(valueAt(entry, Keys::LineSpacing), value))
+            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::LineSpacing), value))
                 look.lineSpacing = value;
-            if (tryStrToFloat(valueAt(entry, Keys::SpaceBefore), value))
+            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::SpaceBefore), value))
                 look.spaceBefore = value;
-            if (tryStrToFloat(valueAt(entry, Keys::SpaceAfter), value))
+            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::SpaceAfter), value))
                 look.spaceAfter = value;
             return look;
         }
@@ -567,10 +560,10 @@ namespace ClaFi::Dom
             const LookEntries& looks)
         {
             TextPiece piece{
-                .words = valueAt(entry, Keys::Words),
-                .style = styleNamed(valueAt(entry, Keys::Style), styles, looks),
-                .link = valueAt(entry, Keys::Link),
-                .anchor = valueAt(entry, Keys::Anchor),
+                .words = entry.valueOr<std::wstring>(Keys::Words),
+                .style = styleNamed(entry.valueOr<std::wstring>(Keys::Style), styles, looks),
+                .link = entry.valueOr<std::wstring>(Keys::Link),
+                .anchor = entry.valueOr<std::wstring>(Keys::Anchor),
                 .object = objectOf(entry),
             };
             if (piece.object)
@@ -667,8 +660,8 @@ namespace ClaFi::Dom
             {
                 const Section& entry = static_cast<const Section&>(*entries.child(i));
                 StatedStyle style{
-                    .base = valueAt(entry, Keys::Base),
-                    .style{ .name = valueAt(entry, Keys::Name) },
+                    .base = entry.valueOr<std::wstring>(Keys::Base),
+                    .style{ .name = entry.valueOr<std::wstring>(Keys::Name) },
                 };
                 const std::wstring& name = style.style.name;
                 if (name.empty())
@@ -816,9 +809,9 @@ namespace ClaFi::Dom
     void CompositeSerializer<TextFormat>::readTo(const Section& section, TextFormat& out)
     {
         TextFormat result;
-        if (const std::wstring style = valueAt(section, Keys::Style); !style.empty())
+        if (const std::wstring style = section.valueOr<std::wstring>(Keys::Style); !style.empty())
             result << std::wstring_view{ style };
-        if (const std::optional<ColorDef> ink = inkOf(valueAt(section, Keys::Ink)))
+        if (const std::optional<ColorDef> ink = inkOf(section.valueOr<std::wstring>(Keys::Ink)))
         {
             std::visit([&result](const auto& held) {
                 result << held;

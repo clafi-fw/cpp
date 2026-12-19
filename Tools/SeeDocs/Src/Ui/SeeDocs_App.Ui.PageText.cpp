@@ -118,7 +118,7 @@ namespace SeeDocs_App::Ui
                     kind = ProseLine::Code;
                     said = std::wstring{ line.substr(1, line.size() - 2) };
                 }
-                if (ClaFi::leadingBlanks(said) == said.size())
+                if (ClaFi::isBlankLine(said))
                     return;
                 if (previous)
                 {

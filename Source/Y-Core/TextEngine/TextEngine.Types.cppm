@@ -170,9 +170,12 @@ namespace ClaFi
         {
             const Color found = context.foundTextRgb();
             for (const TextRange& hit : hits)
-                fill(hit, found);
+            {
+                if (hit.hasText())
+                    fill(hit, found);
+            }
         }
-        if (!selection.length)
+        if (!selection.hasText())
             return;
 
         fill(selection, context.selectionRgb());
@@ -182,6 +185,8 @@ namespace ClaFi
         const Color both = context.selectedFoundRgb();
         for (const TextRange& hit : hits)
         {
+            if (!hit.hasText())
+                continue;
             const TextRange intersection = hit.overlap(selection);
             if (intersection.length)
                 fill(intersection, both);

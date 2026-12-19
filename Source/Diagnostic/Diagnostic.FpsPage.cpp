@@ -277,8 +277,8 @@ namespace ClaFi::Diagnostic
         // Every paint is an arrival; one covering the window is a whole frame - see the class note.
         const IntRect& painted = event.dirtyRect();
         const FloatRect window = event.sender().geometry();
-        const double paintedArea = static_cast<double>(painted.width()) * painted.height();
-        const double windowArea = static_cast<double>(window.width()) * window.height();
+        const double paintedArea = painted.area();
+        const double windowArea = window.area();
         const FrameExtent extent = paintedArea < windowArea * k_wholePaintShare
             ? FrameExtent::Partial
             : FrameExtent::Whole;

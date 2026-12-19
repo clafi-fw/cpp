@@ -14,6 +14,8 @@ namespace ClaFi
         constexpr Point<T>(const T oneValue);
         constexpr Point<T>(const T x, const T y);
         constexpr bool operator == (const Point other) const { return other.x == x && other.y == y; }
+        [[nodiscard]] constexpr Point componentMin(Point other) const;
+        [[nodiscard]] constexpr Point componentMax(Point other) const;
 
         Point<T> operator-() const { return Point<T>{ static_cast<T>(-x) , static_cast<T>(-y) }; }
 
@@ -103,6 +105,18 @@ namespace ClaFi
         }
         [[nodiscard]] static Point<float> between(Point from, Point to, float share);
     };
+
+    template<IsArithmeticType T>
+    constexpr Point<T> Point<T>::componentMin(const Point other) const
+    {
+        return { std::min(x, other.x), std::min(y, other.y) };
+    }
+
+    template<IsArithmeticType T>
+    constexpr Point<T> Point<T>::componentMax(const Point other) const
+    {
+        return { std::max(x, other.x), std::max(y, other.y) };
+    }
 
     template <IsArithmeticType T>
     Point<float> Point<T>::between(Point from, Point to, float share)

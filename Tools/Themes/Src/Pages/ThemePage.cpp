@@ -438,7 +438,7 @@ namespace Themes_App
 
     void ThemePage::storeView() const
     {
-        const Control* page = m_tabbedBox.pageControl().currentItem();
+        const Control* page = m_tabbedBox.currentPage();
         for (std::size_t i = 0ull; i != m_viewTabs.size(); ++i)
             if (m_viewTabs[i]->page() == page)
                 (tabConfig() / k_viewAttrName).set(static_cast<ThemeView>(i));
@@ -547,7 +547,7 @@ namespace Themes_App
 
     void ThemePage::generateCode()
     {
-        const Control* page = m_tabbedBox.pageControl().currentItem();
+        const Control* page = m_tabbedBox.currentPage();
         if (page == &m_cpp.page)
         {
             std::wstring_view name = pageData().name;

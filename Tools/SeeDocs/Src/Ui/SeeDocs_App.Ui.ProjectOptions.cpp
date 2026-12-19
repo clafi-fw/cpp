@@ -330,7 +330,7 @@ namespace SeeDocs_App::Ui
         addChoice(editChoices, L"Directly to the source tree (no undo)",
             L"A hint edited on a page is written into its source file at once",
             [&project]() {
-                return project.project.edits == HintEdits::Direct;
+                return project.project.writesHints();
             },
             [&workspace, &project]() {
                 workspace.setEdits(project, HintEdits::Direct);

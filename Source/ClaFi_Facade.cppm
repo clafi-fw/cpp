@@ -41,6 +41,7 @@ export import ClaFi.Controls.StackView;
 export import ClaFi.Controls.TabbedBox;
 export import ClaFi.Controls.TabStrip;
 
+export import ClaFi.Icons.Geometry;
 export import ClaFi.Icons.CheckMark;
 export import ClaFi.Icons.Chevron;
 export import ClaFi.Icons.OpenChevron;

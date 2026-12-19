@@ -125,8 +125,6 @@ namespace ClaFi::Documents
         bool canRenamePage(PageData&) override;
         std::wstring renamePage(PageData&, AcceptEditEvent&) override;
         void showPage(BrowserTab&) override;
-        IconSize tabIconSize(BrowserTab&) override;
-        void drawTabIcon(BrowserTab&, DrawIconEvent&) override;
         // The pages, built on the tab under the tag that tells them apart.
         [[nodiscard]] virtual DocumentsHomePageBase& createHomePage(BrowserTab&) = 0;
         [[nodiscard]] virtual DocumentPage& createDocumentPage(BrowserTab&) = 0;

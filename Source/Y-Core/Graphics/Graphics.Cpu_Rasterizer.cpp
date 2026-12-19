@@ -733,7 +733,7 @@ namespace ClaFi::Graphics::Cpu
             };
             if (!band.empty())
             {
-                pixelBudget -= static_cast<double>(band.width()) * band.height();
+                pixelBudget -= band.area();
                 if (pixelBudget < 0)
                 {
                     return false;

@@ -326,9 +326,7 @@ namespace ClaFi
                 ));
                 for (const NoticeCard* card : m_cards)
                 {
-                    const FloatRect rect = FloatRect::FromDimensions(
-                        event.contentPosition() + card->topLeft(), card->scaledSize());
-                    painter.draw(event.canvas(), rect);
+                    painter.draw(event.canvas(), event.childLayoutRect(*card));
                 }
             }
             ContainerBase::paintChildren(event);

@@ -274,6 +274,15 @@ namespace ClaFi
         return scaledSpacingY() * (itemsNum - 1);
     }
 
+    ScaledSize AlignEvent::addContentSpace(const ScaledSize content, const ScaledSize extra)
+    {
+        if (composedMinSize.x > 0.0f)
+            composedMinSize.x += extra.x;
+        if (composedMinSize.y > 0.0f)
+            composedMinSize.y += extra.y;
+        return content + extra;
+    }
+
     // HoverEnterEvent
 
     HoverEnterEvent::HoverEnterEvent(Control& control)
@@ -2163,10 +2172,7 @@ namespace ClaFi
                 contentMin.y = std::ceil(contentMin.y);
                 contentMin.y += event.scaledPaddingY() * 2.0f;
             }
-            m_composedMinSize.x = std::max(contentMin.x, event.scaledMinWidth());
-            m_composedMinSize.y = std::max(contentMin.y, event.scaledMinHeight());
-            m_composedMinSize.x = std::min(m_composedMinSize.x, m_scaledSize.x);
-            m_composedMinSize.y = std::min(m_composedMinSize.y, m_scaledSize.y);
+            m_composedMinSize = contentMin.componentMax(event.scaledMinSize()).componentMin(m_scaledSize);
         }
     }
 

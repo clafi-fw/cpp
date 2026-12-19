@@ -1,5 +1,6 @@
 export module ClaFi.Core.AppTheme_Metrics;
 
+import ClaFi.Core.AppTheme_EnumSet;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -32,29 +33,18 @@ namespace ClaFi
     export class MetricsFields
     {
     public:
-        [[nodiscard]] constexpr bool has(MetricsField field) const
-        {
-            return (m_bits & bitOf(field)) != 0u;
-        }
-        constexpr void add(MetricsField field) { m_bits |= bitOf(field); }
-        [[nodiscard]] constexpr std::size_t count() const
-        {
-            return static_cast<std::size_t>(std::popcount(m_bits));
-        }
+        [[nodiscard]] constexpr bool has(MetricsField field) const { return m_fields.has(field); }
+        constexpr void add(MetricsField field) { m_fields.add(field); }
+        [[nodiscard]] constexpr std::size_t count() const { return m_fields.count(); }
         // Every size, which is what a block given whole states.
         [[nodiscard]] static constexpr MetricsFields every()
         {
             MetricsFields result{};
-            result.m_bits = (1u << static_cast<std::uint32_t>(MetricsField::Count)) - 1u;
+            result.m_fields.addAll();
             return result;
         }
     private:
-        [[nodiscard]] static constexpr std::uint32_t bitOf(MetricsField field)
-        {
-            return 1u << static_cast<std::uint32_t>(field);
-        }
-    private:
-        std::uint32_t m_bits{ 0u };
+        detail::EnumSet<MetricsField> m_fields{};
     };
 
     // The shadow a window casts, in logical pixels. See AppTheme

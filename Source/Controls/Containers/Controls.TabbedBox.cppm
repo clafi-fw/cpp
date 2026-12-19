@@ -52,6 +52,8 @@ namespace ClaFi::Controls
     public:
         TabStripBase& strip() const { return m_strip; }
         PageControl& pageControl() const { return m_pageControl; }
+        [[nodiscard]] Control* currentPage() { return m_pageControl.currentItem(); }
+        [[nodiscard]] const Control* currentPage() const { return m_pageControl.currentItem(); }
         template<IsRichControl PageType, typename... PageArgs, typename... TabArgs>
         PageTab<PageType> addPage(BodyProps<PageArgs...> pageProps, TabArgs&&... tabArgs);
     protected:

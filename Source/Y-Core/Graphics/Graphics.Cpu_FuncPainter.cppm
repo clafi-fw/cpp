@@ -35,10 +35,20 @@ namespace ClaFi::Graphics::Cpu
             int cx, cy;
             switch (m_axis)
             {
-            case AxisDirection::xRightYUp:   cx = m_origX + x; cy = shiftY - y; break;
-            case AxisDirection::xRightYDown: cx = m_origX + x; cy = shiftY + y; break;
-            case AxisDirection::xDownYLeft:  cx = shiftY - y;  cy = m_origY + x; break;
-            default: return;
+                case AxisDirection::xRightYUp:
+                    cx = m_origin.x + x;
+                    cy = shiftY - y;
+                    break;
+                case AxisDirection::xRightYDown:
+                    cx = m_origin.x + x;
+                    cy = shiftY + y;
+                    break;
+                case AxisDirection::xDownYLeft:
+                    cx = shiftY - y;
+                    cy = m_origin.y + x;
+                    break;
+                default:
+                    return;
             }
             if (Color* px = m_pixelView.pixelAbs(static_cast<float>(cx), static_cast<float>(cy))) // m_canvas.pixelForPaint(cx, cy, true))
             {
@@ -52,7 +62,7 @@ namespace ClaFi::Graphics::Cpu
         void fillColumn(int xCoord, float pixW, const FuncResult& res1, const FuncResult& next);
     private:
         AxisDirection m_axis;
-        int m_origX, m_origY;
+        IntPoint m_origin{};
         Color m_color;
     };
 
@@ -61,17 +71,16 @@ namespace ClaFi::Graphics::Cpu
     {
         m_axis = axis;
         m_color = c;
-        m_origX = static_cast<int>(origin.x);
-        m_origY = static_cast<int>(origin.y);
+        m_origin = origin.toInt();
         switch (m_axis)
         {
             case AxisDirection::xRightYUp:
-                --m_origY;
+                --m_origin.y;
                 break;
             case AxisDirection::xRightYDown:
                 break;
             case AxisDirection::xDownYLeft:
-                --m_origX;
+                --m_origin.x;
                 break;
         }
     }
@@ -148,12 +157,12 @@ namespace ClaFi::Graphics::Cpu
         const IntRect clip = m_pixelView.clippedPixels();
         int solidsLast, solidsBegin;
 
-        int sTop = (m_axis == AxisDirection::xDownYLeft) ? m_origX : m_origY;
+        int sTop = (m_axis == AxisDirection::xDownYLeft) ? m_origin.x : m_origin.y;
         fillLedge(xCoord, pixW, res1.y2, next.y2, 1, solidsLast, sTop);
 
-        int sBottom = (m_axis == AxisDirection::xRightYUp) ? m_origY + 1 :
-            (m_axis == AxisDirection::xRightYDown) ? m_origY - 1 :
-            (m_axis == AxisDirection::xDownYLeft) ? m_origX + 1 : m_origY;
+        int sBottom = (m_axis == AxisDirection::xRightYUp) ? m_origin.y + 1 :
+            (m_axis == AxisDirection::xRightYDown) ? m_origin.y - 1 :
+            (m_axis == AxisDirection::xDownYLeft) ? m_origin.x + 1 : m_origin.y;
         fillLedge(xCoord, pixW, -res1.y1, -next.y1, -1, solidsBegin, sBottom);
 
         int yStart = 1 - solidsBegin;
@@ -167,7 +176,7 @@ namespace ClaFi::Graphics::Cpu
         }
         if (m_axis == AxisDirection::xDownYLeft)
         {
-            int cy = m_origY + xCoord;
+            int cy = m_origin.y + xCoord;
             if (cy >= clip.top && cy < clip.bottom)
             {
                 int cx1 = sBottom - yEnd;
@@ -204,7 +213,7 @@ namespace ClaFi::Graphics::Cpu
         }
         else
         {
-            int cx = m_origX + xCoord;
+            int cx = m_origin.x + xCoord;
             if (cx >= clip.left && cx < clip.right)
             {
                 int cy1 = sBottom - yStart;

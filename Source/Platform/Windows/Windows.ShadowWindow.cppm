@@ -142,10 +142,10 @@ namespace ClaFi::PlatformImplementation::Windows
     {
         if (m_bitmap && size.x <= m_capacity.x && size.y <= m_capacity.y)
             return;
-        const IntSize capacity = {
-            std::max(m_capacity.x, (size.x + k_capacityStep - 1) / k_capacityStep * k_capacityStep),
-            std::max(m_capacity.y, (size.y + k_capacityStep - 1) / k_capacityStep * k_capacityStep)
-        };
+        const IntSize capacity = m_capacity.componentMax({
+            (size.x + k_capacityStep - 1) / k_capacityStep * k_capacityStep,
+            (size.y + k_capacityStep - 1) / k_capacityStep * k_capacityStep
+        });
         releaseSurface();
 
         BITMAPINFO info{};

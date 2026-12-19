@@ -106,13 +106,6 @@ namespace PascalScripts_App
     }
 
     bool ScriptsFolder::writeDocument(const Dom::DomNodeBase& node,
-        const std::filesystem::path& path) const
-    {
-        std::error_code error;
-        return writeDocument(node, path, error);
-    }
-
-    bool ScriptsFolder::writeDocument(const Dom::DomNodeBase& node,
         const std::filesystem::path& path, std::error_code& error) const
     {
         const Documents::Utf8Bom bom = isGrandSmetaMacro(path)

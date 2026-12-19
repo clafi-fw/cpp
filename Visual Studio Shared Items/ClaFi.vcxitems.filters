@@ -451,6 +451,12 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Gears.cppm">
       <Filter>Icons</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Geometry.cppm">
+      <Filter>Icons</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Geometry.cpp">
+      <Filter>Icons</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.HomeIcon.cppm">
       <Filter>Icons</Filter>
     </ClCompile>
@@ -500,6 +506,9 @@
       <Filter>Icons</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.PlusMark.cppm">
+      <Filter>Icons</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.PlusMark.cpp">
       <Filter>Icons</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.PropertiesIcon.cppm">
@@ -1379,6 +1388,9 @@
       <Filter>Y_Core\AppTheme</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Colors.cppm">
+      <Filter>Y_Core\AppTheme</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_EnumSet.cppm">
       <Filter>Y_Core\AppTheme</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Elements.cpp">

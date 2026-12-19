@@ -617,7 +617,7 @@ namespace ClaFi
         const FloatPoint badge = badgePosition();
         const Graphics::ShadowPainter::Reach reach = form().wnd_shadowPainter().reach();
         const FloatPoint inset = (FloatPoint{ reach.left, reach.top } - badge).ceiled();
-        return { std::max(0.0f, inset.x), std::max(0.0f, inset.y) };
+        return FloatPoint{}.componentMax(inset);
     }
 
     FloatPoint TooltipWindow::dragHotspot() const

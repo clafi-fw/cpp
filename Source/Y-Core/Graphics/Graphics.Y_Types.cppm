@@ -256,6 +256,8 @@ namespace ClaFi::Graphics
             return { v.x * a + v.y * c, v.x * b + v.y * d };
         }
 
+        [[nodiscard]] FloatPoint transformExtent(FloatPoint extent) const;
+
         float getScaleFactor() const {
             float sx = std::sqrt(a * a + b * b);
             float sy = std::sqrt(c * c + d * d);

@@ -13,7 +13,7 @@ namespace SeeDocs_App
 
     bool isCodeLine(const std::wstring_view line)
     {
-        return line.starts_with(k_codeFence) && !trimmed(line).empty();
+        return line.starts_with(k_codeFence) && !isBlank(line);
     }
 
     bool isBulletLine(const std::wstring_view line)
@@ -35,10 +35,10 @@ namespace SeeDocs_App
 
     void trimBlankLines(Lines& lines)
     {
-        while (!lines.empty() && trimmed(lines.back()).empty())
+        while (!lines.empty() && isBlank(lines.back()))
             lines.pop_back();
         std::size_t leading = 0;
-        while (leading < lines.size() && trimmed(lines[leading]).empty())
+        while (leading < lines.size() && isBlank(lines[leading]))
             ++leading;
         lines.erase(lines.begin(), lines.begin() + static_cast<std::ptrdiff_t>(leading));
     }

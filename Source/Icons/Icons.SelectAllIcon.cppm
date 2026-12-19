@@ -1,5 +1,6 @@
 export module ClaFi.Icons.SelectAllIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -45,7 +46,7 @@ namespace ClaFi::Icons::SelectAllIcon
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         size -= strokeWidth;
 
-        const Matrix3x2 transform = Matrix3x2::Translation(iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        const Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         Canvas& canvas = event.canvas();
         PixelPath path;
 

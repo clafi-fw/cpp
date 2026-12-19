@@ -55,18 +55,8 @@ namespace ClaFi::Controls::Grids
         const FloatRect bounds = own.controlBounds();
         const FloatRect visible = own.viewport();
         using CornerPoints = std::array<FloatPoint, k_cornersNum>;
-        const CornerPoints ownCorners = {
-            bounds.topLeft(),
-            bounds.topRight(),
-            bounds.bottomRight(),
-            bounds.bottomLeft(),
-        };
-        const CornerPoints shownCorners = {
-            visible.topLeft(),
-            visible.topRight(),
-            visible.bottomRight(),
-            visible.bottomLeft(),
-        };
+        const CornerPoints ownCorners = bounds.corners();
+        const CornerPoints shownCorners = visible.corners();
         const RectSides onFrame = sidesOnGridFrame(own);
         const std::array<bool, k_cornersNum> atGridCorner = {
             onFrame.top && onFrame.left,

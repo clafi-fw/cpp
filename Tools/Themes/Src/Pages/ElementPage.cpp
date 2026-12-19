@@ -222,7 +222,7 @@ namespace Themes_App
         {
             FloatRect room = textBounds;
             room.right -= event.scaleF(DropdownWidth{}.value);
-            const FloatRect blob = blobBounds(room, event.scaleF(k_blobSize));
+            const FloatRect blob = room.centerRect(event.scaleF(k_blobSize));
             paintHueBlob(event, blob, hueBlobColor(m_rule->effect.hue, *m_colors));
             drawBlobGlyph(event.controlContext(), blob, hueMark(m_rule->effect.hue.operation()));
             if (m_dropState != DropState::Kept)

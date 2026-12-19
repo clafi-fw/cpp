@@ -699,51 +699,29 @@ namespace ClaFi::PlatformImplementation::Windows
             ? static_cast<ID2D1RenderTarget*>(nativeCanvas->getNativeRenderTarget())
             : nullptr;
 
-        auto drawLocalRangeBg = [&](const TextRange& range, Color color) {
-            if (range.length == 0 || range.start == k_maxSize)
+        const auto drawLocalRangeBg = [&](const TextRange& range, const Color color) {
+            const UINT32 start = static_cast<UINT32>(range.start);
+            const UINT32 length = static_cast<UINT32>(range.length);
+            UINT32 count{};
+            m_layout->HitTestTextRange(start, length, 0, 0, nullptr, 0, &count);
+            if (!count)
                 return;
 
-            if (rt) {
-                ComPtr<ID2D1SolidColorBrush> brush;
-                brush.Attach(static_cast<ID2D1SolidColorBrush*>(nativeCanvas->getNativeBrush(Graphics::SolidColor{ color })));
-                if (!brush) return;
+            g_hitTestMetrics.resize(count);
+            const HRESULT result = m_layout->HitTestTextRange(start, length, 0, 0,
+                g_hitTestMetrics.data(), count, &count);
+            checkHr(result);
+            if (FAILED(result))
+                return;
 
-                UINT32 count = 0;
-                checkHr(m_layout->HitTestTextRange(static_cast<UINT32>(range.start), static_cast<UINT32>(range.length), 0, 0, nullptr, 0, &count));
-                if (count > 0) {
-                    g_hitTestMetrics.resize(count);
-                    checkHr(m_layout->HitTestTextRange(static_cast<UINT32>(range.start), static_cast<UINT32>(range.length), 0, 0, g_hitTestMetrics.data(), count, &count));
-                    for (UINT32 i = 0; i < count; ++i) {
-                        const auto& htm = g_hitTestMetrics[i];
-                        D2D1_RECT_F d2dRect = {
-                          bounds.left + htm.left,
-                          bounds.top + htm.top,
-                          bounds.left + htm.left + htm.width,
-                          bounds.top + htm.top + htm.height
-                        };
-                        rt->FillRectangle(&d2dRect, brush.Get());
-                    }
-                }
+            const Graphics::SolidColor brush{ color };
+            for (UINT32 i = 0; i < count; ++i)
+            {
+                const DWRITE_HIT_TEST_METRICS& hit = g_hitTestMetrics[i];
+                const FloatPoint origin = bounds.topLeft() + FloatPoint{ hit.left, hit.top };
+                nativeCanvas->fillRectangle(FloatRect::FromDimensions(origin, { hit.width, hit.height }), brush);
             }
-            else {
-                // CPU Path: Draw selection/highlight background using native CPU Canvas fills [CP]
-                UINT32 count = 0;
-                checkHr(m_layout->HitTestTextRange(static_cast<UINT32>(range.start), static_cast<UINT32>(range.length), 0, 0, nullptr, 0, &count));
-                if (count > 0) {
-                    g_hitTestMetrics.resize(count);
-                    checkHr(m_layout->HitTestTextRange(static_cast<UINT32>(range.start), static_cast<UINT32>(range.length), 0, 0, g_hitTestMetrics.data(), count, &count));
-                    for (UINT32 i = 0; i < count; ++i) {
-                        const auto& htm = g_hitTestMetrics[i];
-                        nativeCanvas->fillRectangle({
-                          bounds.left + htm.left,
-                          bounds.top + htm.top,
-                          bounds.left + htm.left + htm.width,
-                          bounds.top + htm.top + htm.height
-                            }, Graphics::SolidColor{ color });
-                    }
-                }
-            }
-            };
+        };
 
         drawTextHighlights(controlContext, hitRanges, selectionRange, drawLocalRangeBg);
 

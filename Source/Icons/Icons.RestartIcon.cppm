@@ -1,5 +1,6 @@
 export module ClaFi.Icons.RestartIcon;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -60,7 +61,7 @@ namespace ClaFi::Icons::RestartIcon
 
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
         const float size = iconRect.shortSide() - strokeWidth;
-        Matrix3x2 transform = Matrix3x2::Translation(iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
         if constexpr (Mirrored)
             transform = transform * Matrix3x2::Translation(size, 0.0f) * Matrix3x2::Scale(-1.0f, 1.0f);
         Canvas& canvas = event.canvas();

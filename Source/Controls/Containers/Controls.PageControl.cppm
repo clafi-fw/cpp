@@ -157,8 +157,7 @@ namespace ClaFi::Controls
         {
             if (const Control* page = currentItem(); page && page->visible())
             {
-                result.x = std::max(result.x, page->scaledWidth());
-                result.y = std::max(result.y, page->scaledHeight());
+                result = result.componentMax(page->scaledSize());
                 event.composedMinSize = page->composedMinSize();
             }
             return result;
@@ -166,11 +165,8 @@ namespace ClaFi::Controls
 
         for (const ControlPtr& page : controls())
         {
-            result.x = std::max(result.x, page->scaledWidth());
-            result.y = std::max(result.y, page->scaledHeight());
-            const ScaledSize pageMin = page->composedMinSize();
-            event.composedMinSize.x = std::max(event.composedMinSize.x, pageMin.x);
-            event.composedMinSize.y = std::max(event.composedMinSize.y, pageMin.y);
+            result = result.componentMax(page->scaledSize());
+            event.composedMinSize = event.composedMinSize.componentMax(page->composedMinSize());
         }
         return result;
     }

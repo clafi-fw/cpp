@@ -102,6 +102,8 @@ namespace ClaFi
     public:
         explicit GraphicsSettings(const CreateParams&, AppMenuPage* anchors = nullptr);
         GraphicsSettings(const CreateParams&, GraphicsPreferences, AppMenuPage* anchors = nullptr);
+    public:
+        [[nodiscard]] static bool available(AppContext&);
     protected:
         void nestedKeyDown(KeyDownEvent&) override;
     private:

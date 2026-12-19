@@ -561,6 +561,7 @@ namespace SeeDocs_App
     export [[nodiscard]] Names splitArguments(std::wstring_view text);
     // The text with its blanks trimmed off both ends.
     export [[nodiscard]] std::wstring_view trimmed(std::wstring_view text);
+    export [[nodiscard]] bool isBlank(std::wstring_view line);
     // A markdown heading's anchor, the way a renderer makes one, of the name's last component.
     export [[nodiscard]] std::wstring slug(std::wstring_view text);
     // The reference a comment's words end with, cut off them: the word See, the note's stem, an

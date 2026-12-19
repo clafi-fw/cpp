@@ -152,16 +152,8 @@ namespace ClaFi::Controls::Grids
 
     ScaledSize Grid::calculateContent(AlignEvent& event)
     {
-        ScaledSize result = GridBase::calculateContent(event);
-        float border = m_descriptor.scaledBorderWidth();
-        result += border;
-        // The border stands outside the cells, so a floor the rows state carries it too. A floor
-        // of zero carries nothing: a grid nothing inside holds up gives way whole.
-        if (event.composedMinSize.x > 0.0f)
-            event.composedMinSize.x += border;
-        if (event.composedMinSize.y > 0.0f)
-            event.composedMinSize.y += border;
-        return result;
+        const ScaledSize content = GridBase::calculateContent(event);
+        return event.addContentSpace(content, ScaledSize{ m_descriptor.scaledBorderWidth() });
     }
 
     void Grid::alignContent(AlignEvent& event, ScaledPosition position, ScaledSize& contentSize)

@@ -183,6 +183,7 @@ namespace ClaFi
         float maxContentHeight() const;
         float totalSpacingX(std::size_t itemsNum) const;
         float totalSpacingY(std::size_t itemsNum) const;
+        [[nodiscard]] ScaledSize addContentSpace(ScaledSize content, ScaledSize extra);
     public:
         // The content's floor, composed out of the children's composedMinSize values.
         ScaledSize composedMinSize{ 0.0f, 0.0f };

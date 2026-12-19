@@ -155,7 +155,6 @@ namespace SeeDocs_App::Ui::AppIcon
             return (point - k_glassCenter).length();
         }
 
-        [[nodiscard]] Corners lineCorners(const Corners& leaf, const Line&);
 #include "../../../Artwork/Magnifier.inl"
         [[nodiscard]] float knotSpacing(FloatPoint from, FloatPoint to);
         [[nodiscard]] FloatPoint tangentAt(FloatPoint before, FloatPoint at, FloatPoint after,
@@ -211,21 +210,6 @@ namespace SeeDocs_App::Ui::AppIcon
 
     namespace
     {
-        Corners lineCorners(const Corners& leaf, const Line& line)
-        {
-            const FloatPoint topLeft = FloatPoint::between(leaf[0], leaf[3], line.from);
-            const FloatPoint topRight = FloatPoint::between(leaf[1], leaf[2], line.from);
-            const FloatPoint bottomRight = FloatPoint::between(leaf[1], leaf[2], line.to);
-            const FloatPoint bottomLeft = FloatPoint::between(leaf[0], leaf[3], line.to);
-
-            return {
-                FloatPoint::between(topLeft, topRight, line.inset),
-                FloatPoint::between(topRight, topLeft, line.inset),
-                FloatPoint::between(bottomRight, bottomLeft, line.inset),
-                FloatPoint::between(bottomLeft, bottomRight, line.inset)
-            };
-        }
-
         float knotSpacing(const FloatPoint from, const FloatPoint to)
         {
             return std::max(std::sqrt((to - from).length()), k_epsilon);
@@ -412,7 +396,8 @@ namespace SeeDocs_App::Ui::AppIcon
         {
             PixelPath path;
             PathSink sink{ path };
-            traceRoundedPolygon(sink, lineCorners(leaf, line), { &k_lineRadius, 1 });
+            traceRoundedPolygon(sink, bandCorners(leaf, line.from, line.to, line.inset),
+                { &k_lineRadius, 1 });
             canvas.drawPath(path, { PathDrawLayer::Fill(line.color) }, &transform);
         }
 

@@ -785,6 +785,18 @@ namespace ClaFi::Browser
         m_settings->deleteTabEntry(tab.id());
     }
 
+    IconSize BrowserControl::tabIconSize(BrowserTab& tab)
+    {
+        PageData* data = tab.pageData();
+        return data ? pageIconSize(*data) : IconSize{ 0.0f };
+    }
+
+    void BrowserControl::drawTabIcon(BrowserTab& tab, DrawIconEvent& event)
+    {
+        if (PageData* data = tab.pageData())
+            drawPageIcon(*data, event);
+    }
+
     void BrowserControl::alignContent(AlignEvent& event, ScaledPosition position, ScaledSize& newDimensions)
     {
         Panel::alignContent(event, position, newDimensions);

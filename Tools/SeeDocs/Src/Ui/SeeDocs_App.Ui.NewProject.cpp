@@ -150,11 +150,8 @@ namespace SeeDocs_App::Ui
     // A separator ending the folder is looked past, so that the folder and the name join once.
     std::filesystem::path NewProjectDialog::location() const
     {
-        std::filesystem::path typed{ std::wstring{ trimmed(m_location.text().plainText()) } };
-        typed = typed.lexically_normal();
-        if (!typed.has_filename() && typed != typed.root_path())
-            typed = typed.parent_path();
-        return typed;
+        const std::filesystem::path typed{ std::wstring{ trimmed(m_location.text().plainText()) } };
+        return withoutTrailingSeparator(typed.lexically_normal());
     }
 
     // Return creates from either box; on an answer it runs that answer, as a click would.

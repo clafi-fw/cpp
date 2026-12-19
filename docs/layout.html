@@ -573,6 +573,11 @@ because of what it holds, and cutting it back is what gives a strip of tabs or a
 columns room to fit into a narrower box. So the floor is a <code>MinSize</code> set here or
 below, and a tree with none set can be cut to nothing.</p>
 
+<p>When a control reserves extra space, measure its base content first. Then return
+<code>event.addContentSpace(content, extra)</code> from <code>calculateContent</code>.
+Both sizes are in scaled units. The event adds the extra space to the content and to each
+positive component of <code>composedMinSize</code>. A zero component stays zero.</p>
+
 <p>The floor is read by any code that divides space and has less of it than was asked for.
 The window placement cuts a window to the room its side of the screen has, and no further
 than this. A panel with a <a href="#splitter">splitter</a> gives the body its floor and cuts

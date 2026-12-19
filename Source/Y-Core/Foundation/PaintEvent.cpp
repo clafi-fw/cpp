@@ -424,6 +424,11 @@ namespace ClaFi
         m_context.traverseChildren();
     }
 
+    FloatRect PaintEvent::childLayoutRect(const Control& child, const FloatPoint offset) const
+    {
+        return FloatRect::FromDimensions(contentPosition() + child.topLeft() + offset, child.scaledSize());
+    }
+
     // A hidden control is not painted, wherever the call comes from. traverseChildren tests this
     // on its own walk, and a hand-written paint order - a tab strip's hover stack, an expander's
     // held header - **replaces** that walk rather than extending it, so the test belongs here,
@@ -652,8 +657,8 @@ namespace ClaFi
         const FloatRect bounds = surfaceBounds();
         const FloatRect visible = surfaceViewport();
         using CornerPoints = std::array<FloatPoint, k_cornersNum>;
-        const CornerPoints ownCorners = { bounds.topLeft(), bounds.topRight(), bounds.bottomRight(), bounds.bottomLeft() };
-        const CornerPoints corners = { visible.topLeft(), visible.topRight(), visible.bottomRight(), visible.bottomLeft() };
+        const CornerPoints ownCorners = bounds.corners();
+        const CornerPoints corners = visible.corners();
         for (std::size_t i = 0; i < k_cornersNum; ++i)
             m_cornerRadii.set(i, corners[i] == ownCorners[i] ? m_radius : 0.0f);
 
@@ -662,7 +667,7 @@ namespace ClaFi
             return;
 
         const FloatRect containerRect = container->surfaceViewport();
-        const CornerPoints containerCorners = { containerRect.topLeft(), containerRect.topRight(), containerRect.bottomRight(), containerRect.bottomLeft() };
+        const CornerPoints containerCorners = containerRect.corners();
         const float containerStroke = container->m_borderWidth;
 
         // The direction each corner's interior lies in, so every corner is worked in one frame:
@@ -811,7 +816,7 @@ namespace ClaFi
 
         FloatRect bounds = surfaceBounds();
         bounds.inset(scaleF(inset));
-        bounds.inflate(-std::max(0.0f, m_surfaceInset.x), -std::max(0.0f, m_surfaceInset.y));
+        bounds.inflate(-FloatPoint{}.componentMax(m_surfaceInset));
         SurfaceShape result{
             .bounds = FloatRect::intersection(bounds, surfaceViewport()),
             };

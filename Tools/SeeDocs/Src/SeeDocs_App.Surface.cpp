@@ -573,7 +573,7 @@ namespace SeeDocs_App
         std::wstring result = std::wstring{ spelled };
         for (std::size_t depth = 0; depth != k_aliasDepth; ++depth)
         {
-            const Type* type = lookUp(plainType(result), scope);
+            const Type* type = named(result, scope);
             if (!type || type->kind != TypeKind::Alias || type->isPublic())
                 return result;
             result = type->target;
@@ -1350,6 +1350,11 @@ namespace SeeDocs_App
     {
         trim(text);
         return text;
+    }
+
+    bool isBlank(const std::wstring_view line)
+    {
+        return trimmed(line).empty();
     }
 
     std::wstring slug(const std::wstring_view text)

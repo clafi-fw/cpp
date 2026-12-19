@@ -796,6 +796,12 @@
             <h3 id="reading-writing-nodes">Reading, Writing & Casting Nodes</h3>
             <p>Dom provides several ways to traverse and edit a value. For nested structures, the <code>/</code> operator follows a directory-style path and the <code>[]</code> subscript selects an index.</p>
 
+            <p>For an optional key in a <code>Section</code>, call
+            <code>section.valueOr&lt;int&gt;(L"Width", 800)</code>. A missing key returns the
+            fallback without adding a child. Omitting the fallback gives the value-initialized
+            storage type, such as zero or an empty string. A present child is read with
+            <code>get&lt;T&gt;()</code> and follows the same schema checks.</p>
+
             <p>The node types follow the layout declared in C++. Scalar primitives and reflected structs both live in <code>Value&lt;T&gt;</code>. A value is read directly, or a reference to the node is obtained with the <code>.as&lt;T&gt;()</code> helper:</p>
 
             <pre><code><span class="cm">// 1. Direct retrieval (using .get&lt;T&gt;())</span>

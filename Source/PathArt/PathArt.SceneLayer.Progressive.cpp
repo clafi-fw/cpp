@@ -95,12 +95,9 @@ namespace ClaFi::PathArt
         // Split at device pixel centers so translucent layers are composited once along a rotated edge.
         DetailCoverage detailCoverage(const FloatRect& bounds, const Matrix3x2& toDevice, const IntSize size)
         {
-            const std::array corners = {
-                toDevice.transform(bounds.topLeft()),
-                toDevice.transform(bounds.topRight()),
-                toDevice.transform(bounds.bottomRight()),
-                toDevice.transform(bounds.bottomLeft())
-            };
+            std::array<FloatPoint, k_cornersNum> corners = bounds.corners();
+            for (FloatPoint& corner : corners)
+                corner = toDevice.transform(corner);
             DetailCoverage coverage;
             const auto append = [&](const int top, const int bottom, const int left, const int right) {
                 if (left < right)
@@ -206,9 +203,7 @@ namespace ClaFi::PathArt
         const Matrix3x2 inverse = layerToCanvas.inverseAxes();
         const FloatPoint center = inverse.transformVector(pane.center() - FloatPoint{ layerToCanvas.e, layerToCanvas.f });
         const FloatPoint half = pane.dimensions() * .5f;
-        const float x = std::abs(inverse.a) * half.x + std::abs(inverse.c) * half.y;
-        const float y = std::abs(inverse.b) * half.x + std::abs(inverse.d) * half.y;
-        return FloatRect::FromCenter(center, { x, y });
+        return FloatRect::FromCenter(center, inverse.transformExtent(half));
     }
 
     ProgressiveSceneLayer::ProgressiveSceneLayer(const SceneLayer::Drawing drawing, const float resolution)

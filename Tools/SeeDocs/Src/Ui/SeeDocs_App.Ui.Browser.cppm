@@ -329,8 +329,6 @@ namespace SeeDocs_App::Ui
         IconSize pageIconSize(PageData&) override;
         void drawPageIcon(PageData&, DrawIconEvent&) override;
         ButtonViewMode rootCrumbViewMode() const override { return ButtonViewMode::IconOnly; }
-        IconSize tabIconSize(BrowserTab&) override;
-        void drawTabIcon(BrowserTab&, DrawIconEvent&) override;
         // Notes the control the focus comes into the search box from - Escape hands it back.
         void nestedControlFocusing(FocusEvent&) override;
         // Forgets a focus origin being deleted, and a pending pick's owner.

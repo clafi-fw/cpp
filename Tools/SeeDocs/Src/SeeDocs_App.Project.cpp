@@ -303,7 +303,7 @@ namespace SeeDocs_App
         (document / Keys::ReadAs).set(std::wstring{ modeWord(project.mode) });
         (document / Keys::Hints).set(std::wstring{ formatWord(project.hints.format) });
         (document / Keys::SeeLinks).set(project.hints.seeLinks);
-        (document / Keys::EditHints).set(project.edits == HintEdits::Direct);
+        (document / Keys::EditHints).set(project.writesHints());
         (document / Keys::Sidebar).set(project.sidebar);
         try
         {

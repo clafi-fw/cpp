@@ -388,23 +388,10 @@ namespace ClaFi::Browser
         // both for a name that was refused and for one the page already had: in either case the
         // page stands where it stood, and nothing below has to be put right.
         virtual std::wstring renamePage(PageData&, AcceptEditEvent&) { return {}; }
-        // What a tab shows in its icon slot. A tab reaches its icon by asking the browser rather
-        // than by being a class of its own, so a browser can answer per tab - from the page, its
-        // data, or nothing - without the strip needing a tab type per answer.
-        //
-        // A zero size is how a browser says this tab has no icon, and closes the slot. The size is
-        // asked for whenever the tab's page data is set, which is before the page behind it is
-        // built, so an answer that needs a page must have a second one for the tab that has none
-        // yet - a tab restored from settings carries its icon before it is first opened.
-        virtual IconSize tabIconSize(BrowserTab&) { return IconSize{ 0.0f }; }
-        virtual void drawTabIcon(BrowserTab&, DrawIconEvent&) {}
-        // What a page shows for itself, wherever the page rather than the tab is what is on
-        // screen: the root crumb of the path, and every line of the list a crumb drops. Keyed by
-        // page data rather than by control for that reason - one answer serves both.
-        //
-        // A zero size is how a browser says this page has no icon, and closes the slot. Only the
-        // root crumb asks it; a list line sizes its own slot and asks only for the paint, so a
-        // page with no icon there is one drawPageIcon leaves blank.
+        // A restored tab can have page data before its page exists.
+        virtual IconSize tabIconSize(BrowserTab&);
+        virtual void drawTabIcon(BrowserTab&, DrawIconEvent&);
+        // A zero size closes the icon slot on a tab or root crumb. A drop list sizes its own slot.
         virtual IconSize pageIconSize(PageData&) { return IconSize{ 0.0f }; }
         virtual void drawPageIcon(PageData&, DrawIconEvent&) {}
         // How the root crumb shows its icon: by its title, or alone with the title as its tooltip.

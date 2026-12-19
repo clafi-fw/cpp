@@ -50,16 +50,12 @@ namespace Themes_App
     // the custom hue's empty run leaves it bare. A rounded square, the shape the harmony picker
     // gives its palette map tiles.
     export void paintHueBlob(PaintEvent&, const FloatRect& bounds, Color);
-    // A square of the given side, centered on the run. A face's text anchors have centered the
-    // glyph already, so centering the blob on the same run puts one over the other.
     export [[nodiscard]] inline auto gridTools()
     {
         return ToolsProps{ FocusPolicy::Parent };
     }
 
     export ToolButton& addGridDeleteButton(ToolBarBox& box);
-
-    export [[nodiscard]] FloatRect blobBounds(const FloatRect& textBounds, float side);
 
     export void writeColorCell(Text&, Color, bool extendedMode = false);
     export void drawPaletteMap(DrawIconEvent&, const ColorHarmony&, const PaletteMap&);
@@ -113,13 +109,6 @@ namespace Themes_App
         const float radius = bounds.height() * k_blobCornerShare;
         event.canvas().fillRoundedRectangle(bounds, radius, radius,
             event.applyDisabledFactor(color));
-    }
-
-    FloatRect blobBounds(const FloatRect& textBounds, float side)
-    {
-        FloatRect result = textBounds;
-        result.inflate((side - result.width()) / 2.0f, (side - result.height()) / 2.0f);
-        return result;
     }
 
     void writeColorCell(Text& tt, Color color, bool extendedMode)

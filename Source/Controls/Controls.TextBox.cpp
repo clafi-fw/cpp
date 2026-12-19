@@ -216,10 +216,7 @@ namespace ClaFi::Controls
 
         const ScaledSize placeHolder = textEngine().measureText(event.formContext(),
             m_placeHolderText, maxDimensions, false, wordWrap(), textFormat());
-        return {
-            std::max(measured.x, placeHolder.x),
-            std::max(measured.y, placeHolder.y),
-        };
+        return measured.componentMax(placeHolder);
     }
 
     void TextBox::nestedContextPopup(ContextPopupEvent& event)

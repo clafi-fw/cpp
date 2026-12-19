@@ -25,12 +25,9 @@ namespace ClaFi::Graphics
     {
         const ShadowParams& shadow = m_design.shadow;
         const float out = shadow.blur + shadow.spread;
-        return {
-            std::max(0.0f, out - shadow.offset.x),
-            std::max(0.0f, out - shadow.offset.y),
-            std::max(0.0f, out + shadow.offset.x),
-            std::max(0.0f, out + shadow.offset.y)
-        };
+        const FloatPoint before = FloatPoint{}.componentMax(FloatPoint{ out } - shadow.offset);
+        const FloatPoint after = FloatPoint{}.componentMax(FloatPoint{ out } + shadow.offset);
+        return { before.x, before.y, after.x, after.y };
     }
 
     // **Baked once and drawn at any opacity**, so a shadow fading in costs one bake for the design

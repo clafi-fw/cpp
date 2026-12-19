@@ -418,8 +418,8 @@ void MillSceneForm::paintScene(PaintEvent& event)
     // would read as a spike. The 80% leaves room for the off-screen clipping a maximized
     // window brings.
     const IntRect& clipRect = canvas.clipBox().toInt();
-    const double clipArea = static_cast<double>(clipRect.width()) * clipRect.height();
-    const double sceneArea = static_cast<double>(sceneRect.width()) * sceneRect.height();
+    const double clipArea = clipRect.area();
+    const double sceneArea = sceneRect.area();
     const bool isSignificantPaint = (clipArea / sceneArea) > 0.8;
 
     // **A scene is taken up on a full paint only.** The picture it fades in over is drawn in that
@@ -1296,7 +1296,7 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
         } }
     );
     const ScopedPushPop<MenuGroupItem*> optionsWhileOpen{ m_sceneOptionsLine, &sceneOptions };
-    if (appContext().gpuAvailable() || appContext().renderScale() || appContext().frameLimit())
+    if (GraphicsSettings::available(appContext()))
     {
         menu.addGroup([](Menu& list) {
             list.addControl<GraphicsSettings>();

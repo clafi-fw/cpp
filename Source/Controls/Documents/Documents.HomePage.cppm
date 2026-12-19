@@ -346,10 +346,7 @@ namespace ClaFi::Documents
 
         // Filling the selection area before layout would stretch the rows or columns.
         const FloatRect& viewport = this->bodyRect();
-        this->setControlScaledSize(list, {
-            std::max(list.scaledWidth(), viewport.width()),
-            std::max(list.scaledHeight(), viewport.height())
-        });
+        this->setControlScaledSize(list, list.scaledSize().componentMax(viewport.dimensions()));
     }
 
     template<IsDocumentTiles ListType>

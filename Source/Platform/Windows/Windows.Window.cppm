@@ -691,10 +691,7 @@ namespace ClaFi::PlatformImplementation::Windows
     {
         const IntSize margins = appliedFrame().margins.total();
         const IntSize band = ring().total();
-        return {
-            std::max(0, clientSize.x - band.x + margins.x),
-            std::max(0, clientSize.y - band.y + margins.y)
-        };
+        return IntSize{}.componentMax(clientSize - band + margins);
     }
 
     bool Window::pointerOver(const FloatRect& bounds) const

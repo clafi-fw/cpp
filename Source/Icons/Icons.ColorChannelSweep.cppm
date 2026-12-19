@@ -1,5 +1,6 @@
 export module ClaFi.Icons.ColorChannelSweep;
 
+import ClaFi.Icons.Geometry;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -174,7 +175,7 @@ namespace ClaFi::Icons::ColorChannelSweep
             size -= bandWidth;
 
             FloatPoint center = { size * 0.5f, size * 0.5f };
-            Matrix3x2 transform = Matrix3x2::Translation(iconRect.topLeft() + FloatPoint{ bandWidth * 0.5f });
+            Matrix3x2 transform = strokeTransform(iconRect, bandWidth);
 
             drawRingSweep(canvas, center, size * k_ringRadiusRatio, bandWidth, colors, ends, transform);
         }

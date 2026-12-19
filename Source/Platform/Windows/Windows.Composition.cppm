@@ -138,7 +138,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void CompositionPresenter::resize(IntSize value)
     {
-        m_size = { std::max(0, value.x), std::max(0, value.y) };
+        m_size = IntSize{}.componentMax(value);
     }
 
     ID3D11Device* CompositionPresenter::d3dDevice()

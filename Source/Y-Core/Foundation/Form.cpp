@@ -2293,10 +2293,7 @@ namespace ClaFi
     {
         if (m_autoFit == AutoFit::No)
             return m_placed.size;
-        return {
-            std::min(m_calculatedSize.x, m_placed.size.x),
-            std::min(m_calculatedSize.y, m_placed.size.y)
-        };
+        return m_calculatedSize.componentMin(m_placed.size);
     }
 
     FloatRect FormBase::rootRect() const

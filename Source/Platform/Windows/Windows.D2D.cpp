@@ -19,6 +19,11 @@ namespace ClaFi::PlatformImplementation::Windows
     using namespace Graphics;
     using Microsoft::WRL::ComPtr;
 
+    [[nodiscard]] static D2D1_RECT_F nativeRect(const FloatRect& rect)
+    {
+        return D2D1::RectF(rect.left, rect.top, rect.right, rect.bottom);
+    }
+
     static ComPtr<ID2D1Factory1> getD2DFactory()
     {
         static ComPtr<ID2D1Factory1> s_factory;
@@ -157,7 +162,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return;
         }
 
-        m_renderTarget->PushAxisAlignedClip(reinterpret_cast<const D2D1_RECT_F&>(exactClipRect), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        m_renderTarget->PushAxisAlignedClip(nativeRect(exactClipRect), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         m_clipTypeStack.push_back({ ClipType::AxisAligned, nullptr });
     }
 
@@ -356,12 +361,10 @@ namespace ClaFi::PlatformImplementation::Windows
         m_renderTarget->GetTransform(&oldTransform);
         m_renderTarget->SetTransform(D2D1::IdentityMatrix());
 
-        const D2D1_RECT_F source = D2D1::RectF(static_cast<float>(owned.left),
-            static_cast<float>(owned.top), static_cast<float>(owned.right),
-            static_cast<float>(owned.bottom));
-        const D2D1_RECT_F destination = D2D1::RectF(source.left + static_cast<float>(offset.x),
-            source.top + static_cast<float>(offset.y), source.right + static_cast<float>(offset.x),
-            source.bottom + static_cast<float>(offset.y));
+        FloatRect bounds = owned.toFloat();
+        const D2D1_RECT_F source = nativeRect(bounds);
+        bounds.offset(offset.toFloat());
+        const D2D1_RECT_F destination = nativeRect(bounds);
         m_renderTarget->DrawBitmap(bitmap.Get(), &destination, opacity,
             D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, &source);
 
@@ -436,9 +439,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
         if (dirtyRect)
         {
-            const D2D1_RECT_F clip = D2D1::RectF(
-                static_cast<float>(dirtyRect->left), static_cast<float>(dirtyRect->top),
-                static_cast<float>(dirtyRect->right), static_cast<float>(dirtyRect->bottom));
+            const D2D1_RECT_F clip = nativeRect(dirtyRect->toFloat());
             m_deviceContext->PushAxisAlignedClip(clip, D2D1_ANTIALIAS_MODE_ALIASED);
             m_baseClip = true;
         }
@@ -761,12 +762,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // disappears with whatever happened to be staged nearby.
         //
         // Scaling a caller asks for still happens, through the render target transform.
-        D2D1_RECT_F blitRect = D2D1::RectF(
-            static_cast<float>(area.left),
-            static_cast<float>(area.top),
-            static_cast<float>(area.right),
-            static_cast<float>(area.bottom)
-        );
+        const D2D1_RECT_F blitRect = nativeRect(area.toFloat());
         m_renderTarget->DrawBitmap(
             m_d2dBitmap.Get(), &blitRect, opacity,
             D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &blitRect
@@ -807,7 +803,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // Direct2D strokes centered on the geometry, so the rect handed to it is the centerline
         // of a stroke whose outer edge has to land on the bounds we were given.
         const FloatRect centerline = rect.inflated(-strokeWidth * 0.5f);
-        m_renderTarget->DrawRectangle(reinterpret_cast<const D2D1_RECT_F&>(centerline), d2dBrush, strokeWidth);
+        m_renderTarget->DrawRectangle(nativeRect(centerline), d2dBrush, strokeWidth);
     }
 
     void Direct2DBackend::fillRectangle(const FloatRect& rect, const Brush& brush)
@@ -823,7 +819,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return;
         }
 
-        m_renderTarget->FillRectangle(reinterpret_cast<const D2D1_RECT_F&>(rect), d2dBrush);
+        m_renderTarget->FillRectangle(nativeRect(rect), d2dBrush);
     }
 
     void Direct2DBackend::drawRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush, float strokeWidth)
@@ -844,7 +840,8 @@ namespace ClaFi::PlatformImplementation::Windows
         const FloatRect centerline = rect.inflated(-strokeWidth * 0.5f);
         float centerRadiusX = (std::max)(0.0f, radiusX - strokeWidth * 0.5f);
         float centerRadiusY = (std::max)(0.0f, radiusY - strokeWidth * 0.5f);
-        m_renderTarget->DrawRoundedRectangle(D2D1::RoundedRect(reinterpret_cast<const D2D1_RECT_F&>(centerline), centerRadiusX, centerRadiusY), d2dBrush, strokeWidth);
+        m_renderTarget->DrawRoundedRectangle(
+            D2D1::RoundedRect(nativeRect(centerline), centerRadiusX, centerRadiusY), d2dBrush, strokeWidth);
     }
 
     void Direct2DBackend::fillRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush)
@@ -860,7 +857,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return;
         }
 
-        m_renderTarget->FillRoundedRectangle(D2D1::RoundedRect(reinterpret_cast<const D2D1_RECT_F&>(rect), radiusX, radiusY), d2dBrush);
+        m_renderTarget->FillRoundedRectangle(D2D1::RoundedRect(nativeRect(rect), radiusX, radiusY), d2dBrush);
     }
 
     bool Direct2DBackend::fillPartialRoundedRectangle(const RoundedRectangleParts&, const Brush&)
@@ -990,7 +987,7 @@ namespace ClaFi::PlatformImplementation::Windows
         auto fill = [&](const FloatRect& rect, ID2D1Brush* brush) {
             if (!rect.empty() && brush)
             {
-                m_renderTarget->FillRectangle(reinterpret_cast<const D2D1_RECT_F&>(rect), brush);
+                m_renderTarget->FillRectangle(nativeRect(rect), brush);
             }
         };
 

@@ -475,6 +475,10 @@ control is an independent copy.</p>
 
 <pre><code>m_title.<span class="fn">text</span>() = <span class="tp">Text</span>{ <span class="tp">StyledText</span>{ <span class="tp">TextStyles</span>::Heading, name } };   <span class="cm">// moved in</span>
 <span class="tp">Text</span> kept = m_title.<span class="fn">text</span>();                                               <span class="cm">// a copy</span></code></pre>
+<p><code>range.hasText()</code> tests for a placed start and a nonzero length.
+A caret can have a position and no text. <code>drawTextHighlights</code> skips empty and
+unplaced ranges. It fills search hits first, then the selection, then their intersections.
+The renderer clips each range to the text it displays.</p>
 <p>Before indexing a string, use <code>range.clampedTo(text.size())</code>. The returned
 <code>TextRange</code> bounds the start first and limits the length to the remaining text.
 A length of <code>k_maxSize</code> takes the rest of the string. <code>contains(index)</code>
@@ -677,6 +681,7 @@ each LF, including a final LF. Offsets count carriage returns and start from
 declaration's scope. An ordinary text range excludes its end.</p>
 <p>In <code>ClaFi.Core.System.Utils</code>, <code>isHorizontalBlank</code> accepts a space
 or tab and <code>leadingBlanks</code> counts them at the start of a line.
+<code>isBlankLine(line)</code> accepts an empty line or a line containing only spaces and tabs.
 <code>leftTrimmedView(text, characters)</code> skips only the characters in the supplied set.
 <code>uppercaseFirst</code> and <code>lowercaseFirst</code> change the first character in
 place. <code>capitalized</code> returns a copy. All three accept an empty string.</p>

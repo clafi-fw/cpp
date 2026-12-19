@@ -144,13 +144,6 @@ namespace ClaFi
     }
 
     bool ThemeFolder::writeDocument(const Dom::DomNodeBase& node,
-        const std::filesystem::path& path) const
-    {
-        std::error_code error;
-        return writeDocument(node, path, error);
-    }
-
-    bool ThemeFolder::writeDocument(const Dom::DomNodeBase& node,
         const std::filesystem::path& path, std::error_code& error) const
     {
         const Dom::FileFormat::ClaFi ff;

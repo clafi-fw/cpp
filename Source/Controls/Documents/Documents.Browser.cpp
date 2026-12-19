@@ -696,7 +696,6 @@ namespace ClaFi::Documents
                 { return m_source.descriptionReader(); }
             void checkNameShape(AcceptEditEvent&, std::wstring_view stem) const override;
             bool readDocument(const std::filesystem::path&, Dom::DomNodeBase&) const override;
-            bool writeDocument(const Dom::DomNodeBase&, const std::filesystem::path&) const override;
             bool writeDocument(const Dom::DomNodeBase&, const std::filesystem::path&,
                 std::error_code&) const override;
             bool isEdited(const std::filesystem::path&) const override;
@@ -726,13 +725,6 @@ namespace ClaFi::Documents
             return !path.empty() && path == fileOf(path.filename().wstring()) && directoryUnchanged(error)
                 && std::filesystem::is_regular_file(std::filesystem::symlink_status(path, error))
                 && m_source.readDocument(path, document);
-        }
-
-        bool BrowserStorage::writeDocument(const Dom::DomNodeBase& document,
-            const std::filesystem::path& path) const
-        {
-            std::error_code error;
-            return writeDocument(document, path, error);
         }
 
         bool BrowserStorage::writeDocument(const Dom::DomNodeBase& document,
@@ -1915,19 +1907,6 @@ namespace ClaFi::Documents
             home->restoreListViewMode();
         }
         tab.setPage(tabPage);
-    }
-
-    IconSize DocumentsBrowserBase::tabIconSize(BrowserTab& tab)
-    {
-        return tab.pageData() ? pageIconSize(*tab.pageData()) : IconSize{ 0.0f };
-    }
-
-    void DocumentsBrowserBase::drawTabIcon(BrowserTab& tab, DrawIconEvent& event)
-    {
-        if (tab.pageData())
-        {
-            drawPageIcon(*tab.pageData(), event);
-        }
     }
 
     bool DocumentsBrowserBase::isHomePage(const PageData& data)
