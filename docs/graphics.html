@@ -1043,8 +1043,19 @@ A subview keeps its requested coordinates even when part of it falls outside the
 Its <code>columns()</code> and <code>rows()</code> give the dimensions of the intersection of the
 outward-rounded request and the parent's outward-rounded <code>clippedBounds()</code>. Its scan
 lines retain the parent's stride.
-To address the first pixel of a clipped row, pass its absolute coordinates to
-<code>scanLineAbs(x, y)</code>.</p>
+To address a pixel, pass its absolute <code>IntPoint</code> to <code>scanLineAbs</code>.
+The two-float overload floors both coordinates. Both forms require a point inside the scan
+lines. Use <code>pixelAbs(x, y)</code> to check a point against the fractional clip.</p>
+
+<p><code>bitmap.pixel(x, y)</code> addresses a pixel in bitmap coordinates. The caller checks
+the bounds. A const bitmap returns a <code>const Color*</code>.</p>
+
+<p><code>bitmap.drawRegionTo(view, source, at, clip)</code> copies pixels into separate storage
+without blending. <code>source</code> is an integer rectangle in the bitmap. Its top left maps
+to <code>at</code> in the view's absolute coordinates. The copy respects the bitmap bounds,
+the view's <code>clippedPixels()</code> and the absolute destination rectangle <code>clip</code>.
+Clipping either side keeps the remaining pixels at the same positions. To copy only whole
+pixels inside a fractional clip, pass <code>view.clippedBounds().roundedIn()</code>.</p>
 
 <p><code>bitmap.copyRegion(area, Bitmap::OutsidePolicy::Reject)</code> copies an
 <code>IntRect</code> into an independent bitmap when the whole area is inside the source.

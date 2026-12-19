@@ -588,6 +588,9 @@
             <code>MouseFocus::Self</code>. <code>trySetFocus()</code> moves the focus if the control can take it,
             leaves the focus unchanged if it cannot, and returns whether the move happened. It suits a control
             obtained some time before the call, which may have been hidden or disabled since.</p>
+            <p>Pass <code>ScrollIntoView::Yes</code> to <code>trySetFocus</code> to scroll the control into view
+            immediately after it takes focus. The default is <code>ScrollIntoView::No</code>. A failed
+            attempt leaves the scroll position alone.</p>
             <p><strong>The focus is only on a control that is on screen.</strong> A window that is built but not
             yet shown opens at its root's current item - see
             <a href="#window-shown">When a Window Comes Up</a>.</p>
@@ -1004,7 +1007,8 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
                 <tr><th>Member</th><th>What it does</th></tr>
                 <tr><td><code>navigationReach()</code>, <code>mouseFocus()</code>, <code>clickTarget()</code>, <code>focusScope()</code></td><td>The four answers - see <a href="#answers">Four Answers</a>. <code>RichControl</code> sets them with <code>setNavigationReach()</code>, <code>setMouseFocus()</code>, <code>setClickTarget()</code> and <code>setFocusScope()</code>.</td></tr>
                 <tr><td><code>setFocus()</code></td><td>Moves the focus here. Throws where the control cannot take it.</td></tr>
-                <tr><td><code>trySetFocus()</code></td><td>Moves the focus here where the control can take it, and answers whether it did.</td></tr>
+                <tr><td><code>trySetFocus(scroll)</code></td><td>Returns whether the control took focus.
+                    Pass <code>ScrollIntoView::Yes</code> to scroll on success. The default is <code>No</code>.</td></tr>
                 <tr><td><code>isFocused()</code>, <code>isHovered()</code>, <code>isPressed()</code></td><td>Whether the state is on this control or on something inside it - the focus through the popups up as well.</td></tr>
                 <tr><td><code>isDroppedDown()</code></td><td>Whether the open popup of this control's window was opened on it.</td></tr>
                 <tr><td><code>canTakeFocus()</code></td><td>Enabled, and <code>NavigationReach::Yes</code> or <code>MouseFocus::Self</code>.</td></tr>

@@ -213,10 +213,8 @@ namespace TextEngine_App
     void MainForm::PageSearch::requested(const SearchRequest request)
     {
         const PageBox* shown = shownPage();
-        if (request == SearchRequest::End && shown)
-            shown->box->setFocus();
-        else
-            m_box->handlePhraseSearch(request, m_searcher, *m_pages, shown ? shown->found : nullptr);
+        m_box->handlePhraseSearch(request, m_searcher, *m_pages,
+            shown ? shown->found : nullptr, shown ? shown->box : nullptr);
         writeResult();
     }
 

@@ -79,6 +79,27 @@ namespace ClaFi::Graphics
         destination.drawSurface(source, origin);
     }
 
+    void Bitmap::drawRegionTo(PixelView destination, const IntRect source, const IntPoint at,
+        IntRect clip) const
+    {
+        const IntRect inside = IntRect::intersection(source, IntRect::FromSize(size()));
+        if (inside.empty() || !clip.intersectWith(destination.clippedPixels()))
+            return;
+
+        // The distance between two valid origins can exceed the range of either coordinate.
+        const std::int64_t dx = static_cast<std::int64_t>(at.x) - source.left;
+        const std::int64_t dy = static_cast<std::int64_t>(at.y) - source.top;
+        Rect<std::int64_t> area = { inside.left, inside.top, inside.right, inside.bottom };
+        area.offset(dx, dy);
+        if (!area.intersectWith({ clip.left, clip.top, clip.right, clip.bottom }))
+            return;
+
+        const Color* first = pixel(static_cast<int>(area.left - dx), static_cast<int>(area.top - dy));
+        const IntPoint corner = { static_cast<int>(area.left), static_cast<int>(area.top) };
+        const IntSize extent = { static_cast<int>(area.width()), static_cast<int>(area.height()) };
+        copyPixelRows(first, stride(), destination.scanLineAbs(corner), destination.stride(), extent);
+    }
+
     Bitmap Bitmap::copyRegion(const IntRect area, const OutsidePolicy outside) const
     {
         IntRect inside = area;
@@ -95,12 +116,8 @@ namespace ClaFi::Graphics
         Bitmap result{ area.dimensions() };
         if (inside != area)
             result.pixelView().fill(Color{});
-        for (int y = inside.top; y != inside.bottom; ++y)
-        {
-            const Color* row = data() + static_cast<std::ptrdiff_t>(y) * stride();
-            std::copy_n(row + inside.left, inside.width(),
-                result.pixel(inside.left - area.left, y - area.top));
-        }
+        copyPixelRows(pixel(inside.left, inside.top), stride(),
+            result.pixel(inside.left - area.left, inside.top - area.top), result.stride(), inside.dimensions());
         return result;
     }
 
@@ -115,10 +132,5 @@ namespace ClaFi::Graphics
         dimensions.y = std::max(dimensions.y, 0);
         m_data.resize(static_cast<std::size_t>(dimensions.x * dimensions.y));
         m_dimensions = dimensions;
-    }
-
-    Color* Bitmap::pixel(int x, int y)
-    {
-        return m_data.data() + stride() * y + x;
     }
 }

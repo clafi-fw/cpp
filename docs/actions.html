@@ -670,6 +670,11 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             marked S. <code>Shortcut::text()</code> renders the shortcut as the user's keyboard labels it, modifiers
             included, so a German layout reads <code>Strg+S</code> without any layout code in the application.</p>
 
+            <p>For a button with a fixed key, <code>button.onGetShortcut(reportShortcut({ Keys::Return }))</code>
+            supplies the shortcut shown in its tooltip. The same callback fits <code>Button::OnGetShortcut</code>.
+            Register the key handler separately. A button presenting an action already asks the action for its
+            current shortcut each time.</p>
+
             <h3 id="several-keys">More Than One Key</h3>
             <p>An action accepts any number of shortcuts, and each of them runs it. The first is the one shown: a
             menu line and a tooltip show that one, and the others also run the action.</p>

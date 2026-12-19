@@ -594,63 +594,50 @@ namespace ClaFi::Graphics::Cpu
         m_activeView = m_target->pixelView().subView(clip);
     }
 
-    // An image and the view share their coordinates - both span the whole surface - so the same
-    // absolute pixel is read from one and written to the other. The mask is indexed as the
-    // rasterizer indexes it: from the clip box's floored corner, at the clip stride.
-    void CpuBackend::blendImageThroughClip(const PixelView& source, float opacity) const
+    namespace
     {
-        IntRect area = m_activeView.transferArea(source);
-        if (area.empty())
-            return;
-
-        const RasterBuffers& buffers = g_rasterBuffers;
-        const IntRect clip = buffers.clipBox.roundedOut();
-        if (!area.intersectWith(clip))
-            return;
-        const float amount = std::clamp(opacity, 0.0f, 1.0f);
-
-        for (int y = area.top; y < area.bottom; ++y)
+        template<typename Apply>
+        void throughImageClip(const PixelView& destination, const PixelView& source,
+            const IntPoint offset, const float opacity, Apply apply)
         {
-            Color* destRow = m_activeView.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
-            const Color* srcRow = source.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
-            const float* clipRow = buffers.activeClipMaskPtr
-                + static_cast<std::ptrdiff_t>(y - clip.top) * buffers.m_clipStride;
-            for (int x = area.left; x < area.right; ++x)
+            IntRect area = destination.transferArea(source, offset);
+            if (area.empty())
+                return;
+
+            // The rasterizer counts mask pixels from the clip box's floored corner.
+            const RasterBuffers& buffers = g_rasterBuffers;
+            const IntRect clip = buffers.clipBox.roundedOut();
+            if (!area.intersectWith(clip))
+                return;
+
+            const float amount = std::clamp(opacity, 0.0f, 1.0f);
+            const int width = area.width();
+            for (int y = area.top; y < area.bottom; ++y)
             {
-                const int mix = static_cast<int>(amount * clipRow[x - clip.left] * 256.0f);
-                destRow[x - area.left].blend0256(srcRow[x - area.left], mix);
+                Color* target = destination.scanLineAbs({ area.left, y });
+                const Color* row = source.scanLineAbs({ area.left - offset.x, y - offset.y });
+                const float* mask = buffers.activeClipMaskPtr
+                    + static_cast<std::ptrdiff_t>(y - clip.top) * buffers.m_clipStride
+                    + (area.left - clip.left);
+                for (int x = 0; x < width; ++x)
+                    apply(target[x], row[x], static_cast<int>(amount * mask[x] * 256.0f));
             }
         }
     }
 
-    void CpuBackend::compositeImageThroughClip(const PixelView& source, IntPoint offset,
-        float opacity) const
+    void CpuBackend::blendImageThroughClip(const PixelView& source, const float opacity) const
     {
-        IntRect area = m_activeView.transferArea(source, offset);
-        if (area.empty())
-            return;
+        throughImageClip(m_activeView, source, {}, opacity, [](Color& target, Color pixel, int mix) {
+            target.blend0256(pixel, mix);
+        });
+    }
 
-        const RasterBuffers& buffers = g_rasterBuffers;
-        const IntRect clip = buffers.clipBox.roundedOut();
-        if (!area.intersectWith(clip))
-            return;
-        const float amount = std::clamp(opacity, 0.0f, 1.0f);
-
-        for (int y = area.top; y < area.bottom; ++y)
-        {
-            Color* destRow = m_activeView.scanLineAbs(static_cast<float>(area.left),
-                static_cast<float>(y));
-            const Color* srcRow = source.scanLineAbs(static_cast<float>(area.left - offset.x),
-                static_cast<float>(y - offset.y));
-            const float* clipRow = buffers.activeClipMaskPtr
-                + static_cast<std::ptrdiff_t>(y - clip.top) * buffers.m_clipStride;
-            for (int x = area.left; x < area.right; ++x)
-            {
-                const std::uint32_t scale = static_cast<std::uint32_t>(
-                    amount * clipRow[x - clip.left] * 256.0f);
-                compositePixel(destRow[x - area.left], srcRow[x - area.left], scale);
-            }
-        }
+    void CpuBackend::compositeImageThroughClip(const PixelView& source, const IntPoint offset,
+        const float opacity) const
+    {
+        throughImageClip(m_activeView, source, offset, opacity, [](Color& target, Color pixel, int scale) {
+            compositePixel(target, pixel, static_cast<std::uint32_t>(scale));
+        });
     }
 
     NoAllocFloatVector* CpuBackend::rentMask()

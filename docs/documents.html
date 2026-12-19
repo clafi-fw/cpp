@@ -335,6 +335,12 @@ to create a specialized file tile. The base class adds storage and folder tiles,
 the edit and menu handlers, and restores the current file and selection on a refresh.
 Use <code>selectFileNameAfterRebuild()</code> to select a different file on the next refresh.</p>
 
+<p>In a browser subclass, <code>currentTab()</code> returns the selected tab or null when the
+strip has no selection. A restored tab can have a destination before it has a page.
+<code>tab.browserPage()</code> returns the page loaded in that tab or null. During navigation,
+read the loaded page's <code>pageData()</code> to identify its content. The tab's
+<code>pageData()</code> can already name the next destination.</p>
+
 <p>When focus is inside a page, opening another page moves focus to its entry control.
 Back and Forward restore the visit's current control and scroll offsets after layout, without a
 scroll animation. Focus in the search box stays there during navigation. A custom page can give

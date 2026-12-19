@@ -10,6 +10,10 @@ namespace SeeDocs_App
 {
     export using Lines = std::vector<std::wstring>;
     export using Stems = std::vector<std::wstring>;
+    export inline constexpr std::wstring_view k_codeFence = L"    ";
+    export inline constexpr std::wstring_view k_bulletMark = L"- ";
+    export [[nodiscard]] bool isCodeLine(std::wstring_view line);
+    export [[nodiscard]] bool isBulletLine(std::wstring_view line);
     export [[nodiscard]] std::wstring joinedLines(const Lines& lines);
     export void trimBlankLines(Lines&);
 

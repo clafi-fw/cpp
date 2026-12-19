@@ -987,11 +987,13 @@ namespace ClaFi
             noReach("setFocus: the control is hidden, disabled, or takes no focus");
     }
 
-    bool Control::trySetFocus()
+    bool Control::trySetFocus(const ScrollIntoView scroll)
     {
         if (!canTakeFocus() || !visibleInTree() || !form().visible())
             return false;
         setFocusUnchecked();
+        if (scroll == ScrollIntoView::Yes)
+            scrollIntoView();
         return true;
     }
 

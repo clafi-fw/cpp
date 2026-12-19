@@ -97,16 +97,11 @@ namespace ClaFi::Tools::WhatsClip
     // is a reading of, and only from a page that read the clipboard the opened page has just read.
     void FormatView::carrySelection(const Control* leftPage, RepresentationPage& openedPage)
     {
-        for (const RepresentationPage* page : m_readPages)
-        {
-            if (page != leftPage)
-                continue;
-
-            const std::optional<ByteSelection> selection = page->byteSelection();
-            if (selection)
-                openedPage.setByteSelection(*selection);
+        const auto page = std::ranges::find(m_readPages, leftPage);
+        if (page == m_readPages.end())
             return;
-        }
+        if (const std::optional<ByteSelection> selection = (*page)->byteSelection())
+            openedPage.setByteSelection(*selection);
     }
 
     // **A view offering one representation offers no choice**, so it writes none: a handle format

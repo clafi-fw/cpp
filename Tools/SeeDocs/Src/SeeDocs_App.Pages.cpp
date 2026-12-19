@@ -44,8 +44,6 @@ namespace SeeDocs_App
             L"matched by name - the comment carries no See";
         constexpr std::wstring_view k_controlWord = L"control";
         constexpr std::wstring_view k_noteExtension = L".md";
-        constexpr std::wstring_view k_codeFence = L"    ";
-        constexpr std::wstring_view k_bulletMark = L"- ";
         constexpr std::wstring_view k_scope = L"::";
         constexpr std::wstring_view k_separator = L" \u00B7 ";
         constexpr std::wstring_view k_baseJoin = L": ";
@@ -478,17 +476,6 @@ namespace SeeDocs_App
             }
             flush();
             return linkNames(surface, runs, scope);
-        }
-
-
-        [[nodiscard]] bool isCodeLine(const std::wstring_view line)
-        {
-            return line.starts_with(k_codeFence) && !trimmed(line).empty();
-        }
-
-        [[nodiscard]] bool isBulletLine(const std::wstring_view line)
-        {
-            return line.starts_with(k_bulletMark);
         }
 
         // The lines of a section as blocks: paragraphs between blank lines, a heading inside the

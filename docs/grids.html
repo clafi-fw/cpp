@@ -930,6 +930,11 @@ Through the direct API, <code>grid.addGroup</code> takes the span's tag as
 and also takes <code>HeaderText</code>.
 </div>
 
+<p>During layout, a row subclass can call <code>cellRectAt(column, origin)</code> with the
+row's proposed top left. The result includes a blank cell's space, so a group mark can use it.
+A missing column gives an empty rectangle. For pointer input, <code>columnAt</code> skips
+blank cells.</p>
+
 <p>Use <code>RowGroupSpan::onToggleExpanded</code> to follow a row group's expansion.
 The handler receives a <code>ToggleExpandedEvent</code>. Its <code>expanded()</code>
 reports the new state.</p>

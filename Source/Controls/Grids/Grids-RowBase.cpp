@@ -211,6 +211,16 @@ namespace ClaFi::Controls::Grids
         traverseCell(m_descriptor.rootColumn(), origin, 0, 0, true, cellFlags.list(), visitor);
     }
 
+    FloatRect RowBase::cellRectAt(const Column& column, const FloatPoint origin) const
+    {
+        FloatRect rect{};
+        traverseCells(origin, [&](const RowCell& cell) {
+            if (&cell.column == &column)
+                rect = cell.rect;
+        });
+        return rect;
+    }
+
     void RowBase::traverseLanes(FloatPoint origin, const LaneVisitor& visitor) const
     {
         std::vector<RowCell> cells;
@@ -1158,12 +1168,7 @@ namespace ClaFi::Controls::Grids
     // cells in.
     FloatRect RowBase::cellRectInForm(const Column& column) const
     {
-        FloatRect cellRect;
-        traverseCells(boundsOriginInForm(), [&](const RowCell& cell) {
-            if (&cell.column == &column)
-                cellRect = cell.rect;
-        });
-        return cellRect;
+        return cellRectAt(column, boundsOriginInForm());
     }
 
     FloatRect RowBase::cellTextBounds(const Column& column, const FloatRect& innerRect) const

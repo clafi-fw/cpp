@@ -38,6 +38,11 @@ namespace SeeDocs_App
         }
     };
 
+    export using SourceLineTokens = std::span<const SourceToken>;
+    export [[nodiscard]] SourceLineTokens tokensOnLine(SourceLineTokens tokens,
+        std::span<const std::size_t> firstTokens, std::size_t line);
+    export [[nodiscard]] LineKind sourceLineKind(SourceLineTokens tokens, bool insideComment);
+
     export void addSourceToken(std::vector<SourceToken>&, SourceTokenKind, std::size_t line,
         std::size_t start, std::size_t end);
 
@@ -98,41 +103,9 @@ namespace SeeDocs_App
             [&source](std::size_t at) { return source.continuationsOf(at); });
     }
 
-    export template<typename Token>
-    [[nodiscard]] std::wstring declarationSlice(const std::vector<std::wstring>& lines,
-        const std::vector<Token>& tokens, const std::vector<std::size_t>& firstTokens,
-        const Token& from, const Token& to, const SourceLanguage language, const bool cutDirectives)
-    {
-        using TokenType = decltype(from.type);
-        const bool pascal = language == SourceLanguage::Pascal;
-        std::wstring result;
-        for (std::size_t line = from.line; line <= to.line; ++line)
-        {
-            const std::wstring_view whole = lines[line];
-            std::size_t at = line == from.line ? from.start : 0;
-            const std::size_t end = line == to.line ? to.end() : whole.size();
-            std::wstring piece;
-            for (std::size_t i = firstTokens[line]; i != tokens.size(); ++i)
-            {
-                const Token& token = tokens[i];
-                if (token.line != line || token.start >= end)
-                    break;
-                const bool cut = token.type == TokenType::Comment
-                    || (cutDirectives && token.type == TokenType::Directive);
-                if (!cut || token.end() <= at)
-                    continue;
-                piece += whole.substr(at, std::max(token.start, at) - at);
-                if (pascal)
-                    piece += L' ';
-                at = std::min(token.end(), end);
-            }
-            piece += whole.substr(at, end - at);
-            if (!result.empty())
-                result += L' ';
-            result += pascal ? std::wstring_view{ piece } : trimmed(piece);
-        }
-        return pascal ? ClaFi::foldWhitespace(result) : ClaFi::foldWhitespace(result, L" \t");
-    }
+    export [[nodiscard]] std::wstring declarationSlice(const std::vector<std::wstring>& lines,
+        SourceLineTokens tokens, std::span<const std::size_t> firstTokens,
+        const SourceToken& from, const SourceToken& to, SourceLanguage language, bool cutDirectives);
 
     export template<typename ReadLine>
     [[nodiscard]] std::wstring writtenDeclaration(ReadLine readLine, const std::size_t firstLine,

@@ -635,10 +635,7 @@ namespace SeeDocs_App::Ui
     bool PageView::focusFound() const
     {
         Control* holder = m_found.currentHolder();
-        if (!holder || !holder->trySetFocus())
-            return false;
-        holder->scrollIntoView();
-        return true;
+        return holder && holder->trySetFocus(ScrollIntoView::Yes);
     }
 
     // A row in a section shut since, or in a group folded, stands hidden and is passed over.
@@ -648,11 +645,8 @@ namespace SeeDocs_App::Ui
             return;
         for (Grids::Row* row : { m_anchoredRow, m_firstRow })
         {
-            if (row && row->trySetFocus())
-            {
-                row->scrollIntoView();
+            if (row && row->trySetFocus(ScrollIntoView::Yes))
                 return;
-            }
         }
     }
 

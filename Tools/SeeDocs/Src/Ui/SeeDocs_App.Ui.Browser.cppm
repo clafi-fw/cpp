@@ -546,6 +546,7 @@ namespace SeeDocs_App::Ui
         // Whether a change to the project reaches the page: one in the project, or the root,
         // which lists the projects. Null reaches the root alone.
         [[nodiscard]] static bool reaches(const Target&, const ShownProject*);
+        [[nodiscard]] const BrowserPage* selectedTabPage();
         // The selected tab's page, where it is one of the project's own.
         [[nodiscard]] const BrowserPage* selectedOwnPage(const ShownProject&);
         // Drops every page the project reaches but the one kept, and shows the selected tab's

@@ -172,7 +172,7 @@ namespace ClaFi::Graphics::Cpu
         const __m256i vBgColorSimd = _mm256_set1_epi32(bgColor.fullyOpaque().asUint());
         const __m256i vBorderColorSimd = _mm256_set1_epi32(borderColor.fullyOpaque().asUint());
 
-        Color* scanLine = m_pixelView.pixelAbs(static_cast<float>(startX), static_cast<float>(startY), false);
+        Color* scanLine = m_pixelView.scanLineAbs({ startX, startY });
 
         const __m256 vZero = _mm256_setzero_ps();
         const __m256 v05 = _mm256_set1_ps(0.5f);

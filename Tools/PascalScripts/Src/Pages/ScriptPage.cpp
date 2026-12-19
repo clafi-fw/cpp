@@ -57,10 +57,7 @@ namespace PascalScripts_App
 
     void ScriptPage::restoreViewState()
     {
-        m_box.text() = documentNode().get<std::wstring>();
-        // The document is what the box measures, so a new one is a new size for the scroll box
-        // around it.
-        m_box.invalidateFormAlign();
+        m_box.setPlainDisplayText(documentNode().get<std::wstring>(), TextRefresh::Layout);
     }
 
     void ScriptPage::storeViewState() const

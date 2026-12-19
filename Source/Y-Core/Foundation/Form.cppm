@@ -533,6 +533,7 @@ namespace ClaFi
     private:
         // Enters the root as a show enters a control, for every role that takes the focus at all.
         void focusEntryPoint();
+        [[nodiscard]] bool tryFocusEntry(Control* target);
         // Keeps the content control the focus is leaving for the top layer, to hand it back.
         void rememberContentFocus();
         // Walks nestedKeyDown from `from` up to `until`, exclusive, while the key is unhandled.

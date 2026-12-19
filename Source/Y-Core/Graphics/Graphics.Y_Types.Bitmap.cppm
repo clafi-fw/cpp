@@ -43,11 +43,16 @@ namespace ClaFi::Graphics
         int height() const { return m_dimensions.y; }
         [[nodiscard]] IntSize size() const { return m_dimensions; }
         void drawTo(PixelView destination, FloatPoint origin) const;
+        // Copies source to a separate view. At is the absolute destination of the source's top left.
+        void drawRegionTo(PixelView destination, IntRect source, IntPoint at, IntRect clip) const;
         [[nodiscard]] Bitmap copyRegion(IntRect area, OutsidePolicy outside) const;
         void resize(IntSize);
         bool empty() const { return !(m_dimensions.x && m_dimensions.y); }
-        Color* pixel(int x, int y);
+        [[nodiscard]] Color* pixel(int x, int y) { return data() + pixelOffset(x, y); }
+        [[nodiscard]] const Color* pixel(int x, int y) const { return data() + pixelOffset(x, y); }
         inline void setPixel(int x, int y, Color value) { *pixel(x, y) = value; }
+    private:
+        [[nodiscard]] std::intptr_t pixelOffset(int x, int y) const { return stride() * y + x; }
     private:
         IntSize m_dimensions{};
         BitmapData m_data{};

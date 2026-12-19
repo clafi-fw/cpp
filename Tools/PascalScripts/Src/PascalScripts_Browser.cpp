@@ -88,7 +88,8 @@ namespace PascalScripts_App
         const std::wstring query = queryOf(data);
         if (!query.empty() && data.parent)
         {
-            if (!tab.page() || &static_cast<Browser::BrowserPage*>(tab.page())->pageData() != &data)
+            const Browser::BrowserPage* loaded = tab.browserPage();
+            if (!loaded || &loaded->pageData() != &data)
             {
                 auto& page = tab.createPage<ScriptSearchPage>(Tag{ k_resultsTag }, &folder());
                 const auto& storages = *storageTilesFor(homePageData());

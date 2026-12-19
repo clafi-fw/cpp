@@ -234,8 +234,6 @@ namespace ClaFi::PathArt
         }
 
         const float bottom = top + static_cast<float>(size.y);
-        const Color* source = mirrored->data();
-        Color* target = m_rippled.data();
         // **The rows are the surface's own, and each writes only itself**, so a band wide enough to
         // be worth the waking is worked in stripes across the cores. A band over little water is
         // worked through on this thread, where the helpers' waking would cost more than the rows.
@@ -263,9 +261,8 @@ namespace ClaFi::PathArt
 
                 const std::size_t rowStart = static_cast<std::size_t>(row)
                     * static_cast<std::size_t>(size.x);
-                const Color* sourceRow = source + rowStart;
-                Color* targetRow = target + static_cast<std::ptrdiff_t>(row - m_waterBounds.top)
-                    * m_rippled.stride();
+                const Color* sourceRow = mirrored->pixel(0, row);
+                Color* targetRow = m_rippled.pixel(0, row - m_waterBounds.top);
                 const std::uint8_t* coverageRow = m_waterCoverage.data() + rowStart;
                 // Premultiplied, so all four channels scale alike: blue with red, green with
                 // alpha.
@@ -393,10 +390,11 @@ namespace ClaFi::PathArt
             ColumnSpan& span = m_waterSpans[static_cast<std::size_t>(row)];
             const std::size_t rowStart = static_cast<std::size_t>(row)
                 * static_cast<std::size_t>(size.x);
+            const Color* pixels = drawn->pixel(0, row);
             for (int x = 0; x != size.x; ++x)
             {
                 const std::size_t index = rowStart + static_cast<std::size_t>(x);
-                const std::uint8_t coverage = drawn->data()[index].alpha;
+                const std::uint8_t coverage = pixels[x].alpha;
                 m_waterCoverage[index] = coverage;
                 if (coverage == 0)
                     continue;

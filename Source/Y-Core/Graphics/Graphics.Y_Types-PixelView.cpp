@@ -23,6 +23,14 @@ namespace ClaFi::Graphics
         }
     }
 
+    void copyPixelRows(const Color* source, const std::intptr_t sourceStride,
+        Color* destination, const std::intptr_t destinationStride, const IntSize size)
+    {
+        const std::size_t bytesPerRow = static_cast<std::size_t>(size.x) * sizeof(Color);
+        for (int y = 0; y < size.y; ++y)
+            std::memcpy(destination + y * destinationStride, source + y * sourceStride, bytesPerRow);
+    }
+
     PixelView::PixelView(const FloatRect& bounds, const FloatRect& clip, const ScanLines& scanLines)
         :
         PixelView{ bounds, clip, scanLines, bounds.topLeft().flooredToInt() }
@@ -59,8 +67,7 @@ namespace ClaFi::Graphics
         }
 
         return { subBox, clip, {
-            .data = m_scanLines.data + (pixels.top - m_pixelOrigin.y) * m_scanLines.stride
-                + (pixels.left - m_pixelOrigin.x),
+            .data = scanLineAbs(pixels.topLeft()),
             .stride = m_scanLines.stride,
             .columns = pixels.width(),
             .rows = pixels.height()
@@ -117,7 +124,7 @@ namespace ClaFi::Graphics
         }
 
         int width = area.width();
-        Color* firstLinePtr = scanLineAbs(static_cast<float>(area.left), static_cast<float>(area.top));
+        Color* firstLinePtr = scanLineAbs(area.topLeft());
         PixelView::fillPixelLine(firstLinePtr, width, color);
 
         std::size_t lineSize = width * sizeof(Color);
@@ -133,7 +140,7 @@ namespace ClaFi::Graphics
         struct SurfaceTransfer
         {
             IntRect area;
-            float sourceX;
+            int sourceX;
             int offsetY;
         };
 
@@ -144,7 +151,7 @@ namespace ClaFi::Graphics
             const IntRect area = target.transferArea(source, offset);
             if (area.empty())
                 return {};
-            return { area, static_cast<float>(area.left - offset.x), offset.y };
+            return { area, area.left - offset.x, offset.y };
         }
     }
 
@@ -154,14 +161,8 @@ namespace ClaFi::Graphics
         if (area.empty())
             return;
 
-        const std::size_t bytesPerRow = static_cast<std::size_t>(area.width()) * sizeof(Color);
-
-        for (int y = area.top; y < area.bottom; ++y)
-        {
-            Color* destRow = scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
-            const Color* srcRow = source.scanLineAbs(srcX, static_cast<float>(y - offsetY));
-            std::memcpy(destRow, srcRow, bytesPerRow);
-        }
+        copyPixelRows(source.scanLineAbs({ srcX, area.top - offsetY }), source.stride(),
+            scanLineAbs(area.topLeft()), stride(), area.dimensions());
     }
 
     void PixelView::blendSurface(const PixelView& source, const FloatPoint& destPos,
@@ -181,8 +182,8 @@ namespace ClaFi::Graphics
 
         for (int y = area.top; y < area.bottom; ++y)
         {
-            Color* destRow = scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
-            const Color* srcRow = source.scanLineAbs(srcX, static_cast<float>(y - offsetY));
+            Color* destRow = scanLineAbs({ area.left, y });
+            const Color* srcRow = source.scanLineAbs({ srcX, y - offsetY });
             for (int x = 0; x < width; ++x)
             {
                 destRow[x].blend0256(srcRow[x], mix);
@@ -207,8 +208,8 @@ namespace ClaFi::Graphics
         // Eight pixels at a time, and the ones left over at the end of a row one at a time.
         for (int y = area.top; y < area.bottom; ++y)
         {
-            Color* destRow = scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
-            const Color* srcRow = source.scanLineAbs(srcX, static_cast<float>(y - offsetY));
+            Color* destRow = scanLineAbs({ area.left, y });
+            const Color* srcRow = source.scanLineAbs({ srcX, y - offsetY });
             int x = 0;
             for (; x + 8 <= width; x += 8)
             {

@@ -17,6 +17,9 @@ namespace ClaFi::Graphics
         int rows{ 0 };
     };
 
+    void copyPixelRows(const Color* source, std::intptr_t sourceStride,
+        Color* destination, std::intptr_t destinationStride, IntSize size);
+
     export class PixelView
     {
     public:
@@ -27,13 +30,18 @@ namespace ClaFi::Graphics
         inline const ScanLines& scanLines() const { return m_scanLines; }
         inline Color* data() const { return m_scanLines.data; }
         inline Color* scanLineRel(int yRel) const { return m_scanLines.data + yRel * m_scanLines.stride; }
-        inline Color* scanLineAbs(float yAbs) const {
-            return m_scanLines.data + (static_cast<int>(std::floor(yAbs)) - m_pixelOrigin.y) * m_scanLines.stride;
+        inline Color* scanLineAbs(float yAbs) const
+        {
+            return scanLineRel(static_cast<int>(std::floor(yAbs)) - m_pixelOrigin.y);
+        }
+        inline Color* scanLineAbs(IntPoint position) const
+        {
+            const IntPoint pixel = position - m_pixelOrigin;
+            return scanLineRel(pixel.y) + pixel.x;
         }
         inline Color* scanLineAbs(float xAbs, float yAbs) const
         {
-            const IntPoint pixel = FloatPoint{ xAbs, yAbs }.flooredToInt() - m_pixelOrigin;
-            return scanLineRel(pixel.y) + pixel.x;
+            return scanLineAbs(FloatPoint{ xAbs, yAbs }.flooredToInt());
         }
         inline Color* pixelAbs(float xAbs, float yAbs, bool checkClippedBounds = true) const;
         inline Color* pixelAbs(FloatPoint, bool checkClippedBounds = true) const;

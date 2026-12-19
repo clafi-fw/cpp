@@ -610,11 +610,8 @@ namespace ClaFi
             }
             pastFocus |= row->isFocused();
         }
-        if (target && target->trySetFocus())
-        {
-            target->scrollIntoView();
+        if (target && target->trySetFocus(ScrollIntoView::Yes))
             event.handled = true;
-        }
     }
 
     SettingsPage::SettingsPage(const CreateParams& params, ThemesManager& themes,

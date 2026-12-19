@@ -2147,13 +2147,17 @@ namespace ClaFi
     // where it has none. A Tab emulated from the entry would land one item past it.
     void FormBase::focusEntryPoint()
     {
-        if (Control* target = std::exchange(m_focusOnShow, nullptr); target && target->trySetFocus())
-        {
-            m_navigationLine = {};
-            target->scrollIntoView();
-            return;
-        }
-        FocusNavigator{ *this }.enterShown(m_content);
+        if (!tryFocusEntry(std::exchange(m_focusOnShow, nullptr)))
+            FocusNavigator{ *this }.enterShown(m_content);
+    }
+
+    bool FormBase::tryFocusEntry(Control* target)
+    {
+        if (!target || !target->trySetFocus())
+            return false;
+        m_navigationLine = {};
+        target->scrollIntoView();
+        return true;
     }
 
     // A move between the layer's own controls keeps the one the focus first came in from. Focus

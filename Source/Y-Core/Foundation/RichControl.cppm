@@ -102,6 +102,8 @@ namespace ClaFi
         ControlText& text() { return m_text; }
         const ControlText& text() const { return m_text; }
         void setDisplayText(Text, TextRefresh);
+        // Replaces the words and keeps the parent style sheet. See Control-Foundation#control-text
+        void setPlainDisplayText(std::wstring text, TextRefresh);
         TooltipText& tooltipText() { return m_tooltipText; }
         // What the control's text is laid out over, or none.
         [[nodiscard]] const TextFormat* textFormat() const override;
@@ -165,6 +167,7 @@ namespace ClaFi
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void styleMetricsChanged() override;
     private:
+        void refreshDisplayText(TextRefresh);
         // Takes the style's sizes, with the stated ones kept over them.
         void takeStyleMetrics(const ControlMetrics& resolved);
         void applyFixedWidth(FixedWidth size);

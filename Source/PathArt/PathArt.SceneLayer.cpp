@@ -410,8 +410,7 @@ namespace ClaFi::PathArt
             IntRect area{};
             for (int y = top; y != bottom; ++y)
             {
-                const Color* rowStart = bitmap.data()
-                    + static_cast<std::ptrdiff_t>(y) * bitmap.stride();
+                const Color* rowStart = bitmap.pixel(0, y);
                 const Color* rowEnd = rowStart + bitmap.width();
                 const Color* first = std::find_if(rowStart, rowEnd, isDrawn);
                 if (first == rowEnd)
@@ -486,9 +485,9 @@ namespace ClaFi::PathArt
             for (int y = area.top; y < area.bottom; ++y)
             {
                 const int sy = y - at.y;
-                const Color* upper = source.data() + static_cast<std::ptrdiff_t>(sy) * source.stride();
+                const Color* upper = source.pixel(0, sy);
                 const Color* lower = upper + source.stride();
-                Color* out = target.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
+                Color* out = target.scanLineAbs({ area.left, y });
                 int x = 0;
                 for (; x + 8 <= width; x += 8)
                 {
@@ -517,8 +516,8 @@ namespace ClaFi::PathArt
             {
                 const int sy = std::clamp(
                     static_cast<int>((static_cast<float>(y) - at.y) / scale), 0, source.height() - 1);
-                const Color* row = source.data() + static_cast<std::ptrdiff_t>(sy) * source.stride();
-                Color* out = target.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
+                const Color* row = source.pixel(0, sy);
+                Color* out = target.scanLineAbs({ area.left, y });
                 int x = 0;
                 if (doubled)
                 {
@@ -569,12 +568,12 @@ namespace ClaFi::PathArt
                 const double py = static_cast<double>(y) + .5;
                 auto u = xOffset + std::llround((.5 * inverse.a + py * inverse.c + inverse.e + .5) * unit);
                 auto v = yOffset + std::llround((.5 * inverse.b + py * inverse.d + inverse.f + .5) * unit);
-                Color* out = target.scanLineAbs(static_cast<float>(area.left), static_cast<float>(y));
+                Color* out = target.scanLineAbs({ area.left, y });
                 for (int x = 0; x < area.width(); ++x, u += stepX, v += stepY)
                 {
                     if (static_cast<std::uint64_t>(u) >= limitX || static_cast<std::uint64_t>(v) >= limitY)
                         continue;
-                    const Color* upper = source.data() + (v >> 24) * source.stride() + (u >> 24);
+                    const Color* upper = source.pixel(static_cast<int>(u >> 24), static_cast<int>(v >> 24));
                     const Color* lower = upper + source.stride();
                     // With a slight roll, most groups advance one column per pixel and stay on one row.
                     const auto lastU = u + 7 * stepX;

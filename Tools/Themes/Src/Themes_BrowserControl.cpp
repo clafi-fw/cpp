@@ -37,7 +37,7 @@ namespace Themes_App
     {
         // Written while the pages still stand; the base takes them down after this.
         for (BrowserTab& tab : tabs())
-            if (tab.page())
+            if (tab.browserPage())
                 ThemesBrowser::saveViewState(tab);
     }
 
@@ -129,7 +129,7 @@ namespace Themes_App
 
     const ThemeIconColors* ThemesBrowser::openTabIcon(const BrowserTab& tab)
     {
-        const auto* theme = static_cast<const ThemePage*>(documentPageOf(tab.page()));
+        const auto* theme = static_cast<const ThemePage*>(documentPageOf(tab.browserPage()));
         return theme ? &theme->tabIcon() : nullptr;
     }
 

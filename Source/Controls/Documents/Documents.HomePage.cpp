@@ -577,9 +577,8 @@ namespace ClaFi::Documents
         // **The file is renamed and this tile still says otherwise** until the folder reports, and
         // the watch behind that waits out a quiet period first. The rebuild replaces this tile
         // with one that reads the same.
-        tile.text() = event.text.plainText();
-        // A name is as many lines as it needs inside a fixed width, so a new one is a new height.
-        tile.invalidateFormAlign();
+        // A new name can wrap to a different height in the tile's fixed width.
+        tile.setPlainDisplayText(event.text.plainText(), TextRefresh::Layout);
         // **A rename moves the tile the list remembers.** The file name is the whole of a tile's
         // identity here, so the one to come back to after the rebuild is under the new name.
         m_tiles->selectFileNameAfterRebuild(newName);

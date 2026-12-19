@@ -119,10 +119,8 @@ namespace ClaFi
     Control* FocusNavigator::enterShown(Control& control)
     {
         Control* stop = shownEntry(control);
-        if (!stop || isFormRoot(stop) || !stop->trySetFocus())
+        if (!stop || isFormRoot(stop) || !m_form.tryFocusEntry(stop))
             return nullptr;
-        m_form.m_navigationLine = {};
-        stop->scrollIntoView();
         return stop;
     }
 

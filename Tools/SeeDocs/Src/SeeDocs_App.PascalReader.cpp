@@ -375,8 +375,7 @@ namespace SeeDocs_App
         private:
             void lexLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void takeDirective(const Token&);
-            void followComment(std::size_t firstToken);
-            void classifyLine(std::size_t firstToken, bool insideComment);
+            void followComment(SourceLineTokens);
             [[nodiscard]] const Token* trailingToken(std::size_t line) const;
         private:
             std::vector<std::wstring> m_lines;
@@ -399,12 +398,12 @@ namespace SeeDocs_App
             Syntax::StateStrings strings;
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
-                const std::size_t firstToken = m_tokens.size();
-                m_firstTokens.push_back(firstToken);
+                m_firstTokens.push_back(m_tokens.size());
                 const bool insideComment = !m_closer.empty();
                 lexLine(i, state, strings);
-                followComment(firstToken);
-                classifyLine(firstToken, insideComment);
+                const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, i);
+                followComment(tokens);
+                m_kinds.push_back(sourceLineKind(tokens, insideComment));
             }
         }
 
@@ -466,15 +465,14 @@ namespace SeeDocs_App
 
         // A { } or a (* *) comment left open at the line's end makes the lines after it a
         // comment's until the bracket that closes it.
-        void UnitText::followComment(const std::size_t firstToken)
+        void UnitText::followComment(const SourceLineTokens tokens)
         {
-            for (std::size_t i = firstToken; i != m_tokens.size(); ++i)
+            for (const Token& token : tokens)
             {
-                const Token& token = m_tokens[i];
                 if (token.type != TokenType::Comment)
                     continue;
                 const std::wstring_view comment = text(token);
-                if (!m_closer.empty() && i == firstToken)
+                if (!m_closer.empty() && &token == &tokens.front())
                 {
                     if (comment.ends_with(m_closer))
                         m_closer = {};
@@ -490,31 +488,12 @@ namespace SeeDocs_App
             }
         }
 
-        void UnitText::classifyLine(const std::size_t firstToken, const bool insideComment)
-        {
-            if (firstToken == m_tokens.size())
-            {
-                m_kinds.push_back(insideComment ? LineKind::CommentOnly : LineKind::Blank);
-                return;
-            }
-            const auto first = m_tokens.begin() + static_cast<std::ptrdiff_t>(firstToken);
-            const bool commentsOnly = std::all_of(first, m_tokens.end(), [](const Token& token){
-                return token.type == TokenType::Comment;
-            });
-            m_kinds.push_back(commentsOnly ? LineKind::CommentOnly : LineKind::Code);
-        }
-
         const Token* UnitText::trailingToken(const std::size_t line) const
         {
             if (m_kinds[line] != LineKind::Code)
                 return nullptr;
-            std::size_t last = m_firstTokens[line];
-            while (last != m_tokens.size() && m_tokens[last].line == line)
-                ++last;
-            const Token& tail = m_tokens[last - 1];
-            if (tail.type != TokenType::Comment)
-                return nullptr;
-            return &tail;
+            const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, line);
+            return !tokens.empty() && tokens.back().type == TokenType::Comment ? &tokens.back() : nullptr;
         }
 
         // Reads a unit's interface section into the surface. The interface is what the unit

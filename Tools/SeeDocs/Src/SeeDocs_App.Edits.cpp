@@ -29,8 +29,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_seeWord = L"See";
         constexpr std::wstring_view k_todo = L"TODO";
         constexpr std::wstring_view k_templateWord = L"template";
-        constexpr std::wstring_view k_codeFence = L"    ";
-        constexpr std::wstring_view k_bulletMark = L"- ";
         constexpr std::wstring_view k_bulletFollow = L"  ";
         constexpr std::size_t k_nameReach = 3;      // the lines a declaration's name is looked on
         constexpr std::size_t k_prefixReach = 12;   // the lines a template head is looked up over
@@ -148,16 +146,6 @@ namespace SeeDocs_App
         };
 
         using NoteBlocks = std::vector<NoteBlock>;
-
-        [[nodiscard]] bool isCodeLine(const std::wstring_view line)
-        {
-            return line.starts_with(k_codeFence) && !isBlank(line);
-        }
-
-        [[nodiscard]] bool isBulletLine(const std::wstring_view line)
-        {
-            return line.starts_with(k_bulletMark);
-        }
 
         // The lines cut into blocks the way a page reads them: a paragraph runs to a blank line,
         // a heading or a bullet, a bullet takes the lines set in under it, and a code line stands

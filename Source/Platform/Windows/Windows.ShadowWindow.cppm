@@ -216,7 +216,7 @@ namespace ClaFi::PlatformImplementation::Windows
         for (int y = strip.top; y < strip.bottom; ++y)
         {
             const std::size_t row = static_cast<std::size_t>(y);
-            const Color* source = from.data() + row * from.stride() + strip.left;
+            const Color* source = from.pixel(strip.left, y);
             Color* target = m_pixels + row * m_capacity.x + strip.left;
             std::memcpy(target, source, rowBytes);
         }

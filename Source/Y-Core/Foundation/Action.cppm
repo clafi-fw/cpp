@@ -91,6 +91,14 @@ namespace ClaFi
         Shortcut shortcut{};
     };
 
+    // Reports a fixed shortcut when a presenter asks which key to show.
+    export constexpr auto reportShortcut(const Shortcut shortcut)
+    {
+        return [shortcut](GetShortcutEvent& event) {
+            event.shortcut = shortcut;
+        };
+    }
+
     // A named command: what it says, what it draws, and what it does. See Control-Foundation
     export class Action : public EventComponent
     {

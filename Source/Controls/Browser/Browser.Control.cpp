@@ -177,6 +177,16 @@ namespace ClaFi::Browser
         });
     }
 
+    BrowserPage* BrowserTab::browserPage()
+    {
+        return static_cast<BrowserPage*>(page());
+    }
+
+    const BrowserPage* BrowserTab::browserPage() const
+    {
+        return static_cast<const BrowserPage*>(page());
+    }
+
     Url BrowserTab::url() const
     {
         return Url{ m_pageData->path(), m_anchor };
@@ -515,7 +525,7 @@ namespace ClaFi::Browser
         form().onClose([this](FormCloseEvent&) {
             for (const BrowserTab& tab : tabs())
             {
-                if (tab.page())
+                if (tab.browserPage())
                     storeTabSettings(tab);
             }
         });
@@ -712,14 +722,19 @@ namespace ClaFi::Browser
         return m_homePageData.findOrAdd(path, m_addPageDataCallback);
     }
 
+    BrowserTab* BrowserControl::currentTab()
+    {
+        return static_cast<BrowserTab*>(m_tabs.currentItem());
+    }
+
     // Everything in the page control was put there by BrowserTab::createPage, which takes an
     // IsBrowserPage, so there is nothing else a current item can be.
     BrowserPage* BrowserControl::currentPage()
     {
         if (m_showingPage)
         {
-            if (const BrowserTab* tab = currentTab())
-                return static_cast<BrowserPage*>(tab->page());
+            if (BrowserTab* tab = currentTab())
+                return tab->browserPage();
         }
         return static_cast<BrowserPage*>(m_pageControl.currentItem());
     }
@@ -768,7 +783,7 @@ namespace ClaFi::Browser
     // its page before the page goes, so nothing the page says as it goes down reaches the tab.
     void BrowserControl::deleteTabSettings(BrowserTab& tab)
     {
-        if (RichControl* page = tab.page())
+        if (BrowserPage* page = tab.browserPage())
         {
             saveViewState(tab);
             tab.setPage(nullptr);
@@ -789,7 +804,7 @@ namespace ClaFi::Browser
             m_tabs.fitTabs(delta);
             for (BrowserTab& tab : tabs())
             {
-                if (!tab.selected())
+                if (&tab != currentTab())
                 {
                     if (tab.scaledWidth() > event.scale(48.f))
                         break;
@@ -977,14 +992,9 @@ namespace ClaFi::Browser
         if (appContext().configFolderExists())
             return true;
         for (BrowserTab& tab : tabs())
-            if (tab.page() && !canLeavePage(tab, tab))
+            if (tab.browserPage() && !canLeavePage(tab, tab))
                 return false;
         return true;
-    }
-
-    BrowserTab* BrowserControl::currentTab()
-    {
-        return static_cast<BrowserTab*>(m_tabs.currentItem());
     }
 
     BrowserControl::TabMove BrowserControl::moveTab(BrowserTab& tab, PageData& pageData,
@@ -1008,14 +1018,14 @@ namespace ClaFi::Browser
 
     Visit BrowserControl::visitOf(const BrowserTab& tab) const
     {
-        const auto* page = static_cast<const BrowserPage*>(tab.page());
+        const BrowserPage* page = tab.browserPage();
         return { .url = tab.url(), .position = pagePosition(tab), .view = page ? page->captureView() : tab.m_view };
     }
 
     // Everything a tab shows was put there by BrowserTab::createPage, which takes an IsBrowserPage.
     float BrowserControl::pagePosition(const BrowserTab& tab) const
     {
-        const auto* page = static_cast<const BrowserPage*>(tab.page());
+        const BrowserPage* page = tab.browserPage();
         return page ? page->viewPosition() : tab.m_position.value_or(0.0f);
     }
 
@@ -1028,7 +1038,7 @@ namespace ClaFi::Browser
     void BrowserControl::setTabAnchor(BrowserTab& tab, const BrowserPage& page,
         const std::wstring_view anchor)
     {
-        if (m_showingPage || page.m_pendingView || tab.page() != &page || tab.anchor() == anchor)
+        if (m_showingPage || page.m_pendingView || tab.browserPage() != &page || tab.anchor() == anchor)
             return;
 
         readHistory(tab);
@@ -1210,17 +1220,17 @@ namespace ClaFi::Browser
         bool anchorToShow = false;
         if (tab)
         {
-            RichControl* pageBefore = tab->page();
+            BrowserPage* pageBefore = tab->browserPage();
             {
                 const ScopedPushPop<bool> showingPage{ m_showingPage, true };
                 showPage(*tab);
-                if (RichControl* page = tab->page())
+                if (BrowserPage* page = tab->browserPage())
                     page->show();
                 else
                     m_pageControl.setCurrentItem(nullptr);
                 tab->updateIconMode();
                 // The outgoing page still owns its focus when PageControl shows its successor.
-                if (pageBefore && pageBefore != tab->page()
+                if (pageBefore && pageBefore != tab->browserPage()
                     && std::ranges::any_of(childrenOf(m_pageControl), [pageBefore](const ControlPtr& item) {
                         return item.get() == pageBefore;
                     }))
@@ -1231,7 +1241,7 @@ namespace ClaFi::Browser
             // on it is an ordinary navigation.
             tab->m_onRestoredPage = false;
             // A page this show has just built has not been told its anchor, whatever the url did.
-            anchorToShow = urlChanged || tab->page() != pageBefore;
+            anchorToShow = urlChanged || tab->browserPage() != pageBefore;
         }
         else
             m_pageControl.setCurrentItem(nullptr);
@@ -1243,7 +1253,7 @@ namespace ClaFi::Browser
     // Everything a tab shows was put there by BrowserTab::createPage, which takes an IsBrowserPage.
     void BrowserControl::showAnchor(BrowserTab& tab, const std::optional<float> position)
     {
-        auto* page = static_cast<BrowserPage*>(tab.page());
+        BrowserPage* page = tab.browserPage();
         if (!page)
             return;
 
@@ -1301,7 +1311,7 @@ namespace ClaFi::Browser
         else
             releaseTabsWidth();
 
-        if (tab.selected())
+        if (&tab == currentTab())
         {
             // **The neighbor is selected before this one goes**, so a focus in the closing page is
             // still in the page control when the switch carries it to the page that shows.
@@ -1356,7 +1366,7 @@ namespace ClaFi::Browser
             // The tabs before a last one widen into its place, the gap before it included.
             width += closingTab.right() - (*std::prev(closing))->right();
         }
-        else if (closingTab.selected())
+        else if (&closingTab == currentTab())
         {
             // The tab opened in its place widens to an open tab's minimum.
             width += std::max(closingTab.fitData().minWidth - (*next)->scaledWidth(), 0.0f);
@@ -1411,7 +1421,7 @@ namespace ClaFi::Browser
     // rule for a move to the url the tab stands at.
     void BrowserControl::rebuildPage(BrowserTab& tab)
     {
-        RichControl* page = tab.page();
+        BrowserPage* page = tab.browserPage();
         if (page)
         {
             const Visit visit = visitOf(tab);
@@ -1419,7 +1429,7 @@ namespace ClaFi::Browser
             tab.m_view = visit.view;
             tab.setPage(nullptr);
         }
-        if (tab.selected() && tab.pageData())
+        if (&tab == currentTab() && tab.pageData())
             goTo(*tab.pageData(), tab.anchor(), tab);
         if (page)
             page->deleteSelf();

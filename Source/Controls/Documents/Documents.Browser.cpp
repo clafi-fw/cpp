@@ -654,9 +654,10 @@ namespace ClaFi::Documents
                         dialog.close();
                         return;
                     }
-                    label.text() = std::format(L"{} of {} items completed, {} files copied, {} KiB",
-                        index.load(), items.size(), progress.files.load(), progress.bytes.load() / 1024);
-                    label.invalidateFormAlign();
+                    label.setPlainDisplayText(std::format(
+                        L"{} of {} items completed, {} files copied, {} KiB",
+                        index.load(), items.size(), progress.files.load(), progress.bytes.load() / 1024),
+                        TextRefresh::Layout);
                     timer.start(MilliSeconds{ 90u });
                 });
                 timer.post();
@@ -1086,7 +1087,7 @@ namespace ClaFi::Documents
 
         for (BrowserTab& tab : tabs)
         {
-            DocumentPage* document = DocumentsBrowserBase::documentPageOf(tab.page());
+            DocumentPage* document = DocumentsBrowserBase::documentPageOf(tab.browserPage());
             if (document && document->documentFile() == file)
                 update(*document);
         }
@@ -1768,7 +1769,7 @@ namespace ClaFi::Documents
 
     bool DocumentsBrowserBase::canLeavePage(BrowserTab& tab, Control& initiator)
     {
-        const DocumentsBasePage* page = static_cast<const DocumentsBasePage*>(tab.page());
+        const DocumentsBasePage* page = static_cast<const DocumentsBasePage*>(tab.browserPage());
         // A tab restored from settings and never opened has no page.
         if (!page || !page->hasUnsavedEdits())
             return true;
@@ -1847,11 +1848,7 @@ namespace ClaFi::Documents
     {
         TagValue needTag = 0ull;
         const PageData& data = *tab.pageData();
-        DocumentsBasePage* tabPage{};
-        if (tab.page())
-        {
-            tabPage = static_cast<DocumentsBasePage*>(tab.page());
-        }
+        auto* tabPage = static_cast<DocumentsBasePage*>(tab.browserPage());
         if (isDocumentPage(data))
         {
             const bool hasRetainedDocument = tab.isOnRestoredPage()
@@ -2352,7 +2349,7 @@ namespace ClaFi::Documents
     {
         for (BrowserTab& tab : tabs())
         {
-            if (DocumentsHomePageBase* home = homePageOf(tab.page()))
+            if (DocumentsHomePageBase* home = homePageOf(tab.browserPage()))
             {
                 home->refreshCutItems();
             }
@@ -2787,7 +2784,7 @@ namespace ClaFi::Documents
         {
             for (BrowserTab& tab : tabs())
             {
-                if (DocumentPage* document = documentPageOf(tab.page());
+                if (DocumentPage* document = documentPageOf(tab.browserPage());
                     document && tab.pageData() == &sourcePage)
                 {
                     document->setStorage({ &destination, false });
@@ -2806,7 +2803,7 @@ namespace ClaFi::Documents
         m_transferSelection = targets;
         for (BrowserTab& tab : tabs())
         {
-            DocumentsHomePageBase* page = homePageOf(tab.page());
+            DocumentsHomePageBase* page = homePageOf(tab.browserPage());
             if (!page || page->storageTiles() || page->storageFolder().directory() != destination.directory())
             {
                 continue;
@@ -2854,17 +2851,13 @@ namespace ClaFi::Documents
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
             L"Refresh", TooltipText{ L"Refresh the folders and file list" }
         );
-        refresh.onGetShortcut([](GetShortcutEvent& event) {
-            event.shortcut = k_refreshShortcut;
-        });
+        refresh.onGetShortcut(reportShortcut(k_refreshShortcut));
         refresh.onClick(this, &DocumentsBrowserBase::refreshFolders);
         ToolButton& address = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RenameIcon::draw },
             L"Address", TooltipText{ L"Edit or copy the address" }
         );
-        address.onGetShortcut([](GetShortcutEvent& event) {
-            event.shortcut = k_editAddressShortcut;
-        });
+        address.onGetShortcut(reportShortcut(k_editAddressShortcut));
         address.onClick(this, &DocumentsBrowserBase::editAddress);
         crumbs().onClick(this, &DocumentsBrowserBase::editAddress);
     }
@@ -3184,7 +3177,7 @@ namespace ClaFi::Documents
     {
         for (BrowserTab& tab : tabs())
         {
-            if (DocumentsHomePageBase* page = homePageOf(tab.page()))
+            if (DocumentsHomePageBase* page = homePageOf(tab.browserPage()))
             {
                 page->rebuildStorageTiles(page == currentPage() ? m_storageToSelect : L"");
             }

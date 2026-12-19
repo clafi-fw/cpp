@@ -116,6 +116,8 @@ namespace ClaFi::Controls::Grids
         // because the columns are the grid's structure, not the row's state.
         void traverseCells(const CellVisitor& visitor) const { traverseCells({ 0.0f, 0.0f }, visitor); }
         void traverseCells(FloatPoint origin, const CellVisitor&) const;
+        // The cell at this row origin, including blank cells. Empty for an absent column.
+        [[nodiscard]] FloatRect cellRectAt(const Column&, FloatPoint origin) const;
         // Every cell a key or a press lands on, with its lane.
         void traverseLanes(FloatPoint origin, const LaneVisitor&) const;
         //

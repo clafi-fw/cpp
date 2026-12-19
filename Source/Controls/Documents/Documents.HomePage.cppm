@@ -275,9 +275,7 @@ namespace ClaFi::Documents
         m_newFolderButton.bindEnabled([this]() {
             return !m_storageTiles && storageFolder().canWrite();
         }, ChoiceState::Stop);
-        m_newFolderButton.onGetShortcut([](GetShortcutEvent& event) {
-            event.shortcut = k_newFolderShortcut;
-        });
+        m_newFolderButton.onGetShortcut(reportShortcut(k_newFolderShortcut));
         m_newFolderButton.onClick(this, &DocumentsHomePageBase::createNewFolder);
         m_handoffTimer.onTick(this, &DocumentsHomePageBase::handOffDrag);
         m_dropTimer.onTick(this, &DocumentsHomePageBase::finishDrop);

@@ -225,14 +225,10 @@ namespace SeeDocs_App::Ui
             StackPanel& toolbar = header.createBody<StackPanel>(
                 Orientation::Horizontal, Padding{ 0.0f }, Spacing{ 4.0f });
             toolbar.add<ToolButton>(Text{ BoldText{ L"B" } }, TooltipText{ L"Toggle bold" },
-                Button::OnGetShortcut{ [](GetShortcutEvent& event) {
-                    event.shortcut = k_boldShortcut;
-                } },
+                Button::OnGetShortcut{ reportShortcut(k_boldShortcut) },
                 makeOnEvent<ClickEvent>(m_editor, &ArticleEditor::toggleBold));
             toolbar.add<ToolButton>(Text{ ItalicText{ L"I" } }, TooltipText{ L"Toggle italic" },
-                Button::OnGetShortcut{ [](GetShortcutEvent& event) {
-                    event.shortcut = k_italicShortcut;
-                } },
+                Button::OnGetShortcut{ reportShortcut(k_italicShortcut) },
                 makeOnEvent<ClickEvent>(m_editor, &ArticleEditor::toggleItalic));
             toolbar.add<ArticleStylePicker>(m_styleChoices, *m_editor);
             for (const HistoryDirection direction : { HistoryDirection::Undo, HistoryDirection::Redo })

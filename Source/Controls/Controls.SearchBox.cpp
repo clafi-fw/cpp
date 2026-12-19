@@ -75,7 +75,7 @@ namespace ClaFi::Controls
     }
 
     void SearchBox::handlePhraseSearch(const SearchRequest request, Searcher& searcher,
-        Control& repaintScope, SearchResult* active) const
+        Control& repaintScope, SearchResult* active, Control* returnFocus) const
     {
         switch (request)
         {
@@ -88,6 +88,9 @@ namespace ClaFi::Controls
                     active->step(request == SearchRequest::Next ? FindTarget::Next : FindTarget::Previous);
                 break;
             case SearchRequest::End:
+                if (returnFocus)
+                    returnFocus->setFocus();
+                break;
             case SearchRequest::Pick:
                 break;
         }
@@ -219,12 +222,8 @@ namespace ClaFi::Controls
         };
         m_previous.bindEnabled(foundAny);
         m_next.bindEnabled(foundAny);
-        m_previous.onGetShortcut([](GetShortcutEvent& event) {
-            event.shortcut = { Keys::Return, { .shift = true } };
-        });
-        m_next.onGetShortcut([](GetShortcutEvent& event) {
-            event.shortcut = { Keys::Return };
-        });
+        m_previous.onGetShortcut(reportShortcut({ Keys::Return, { .shift = true } }));
+        m_next.onGetShortcut(reportShortcut({ Keys::Return }));
     }
 
     void SearchBox::textEdited()

@@ -660,14 +660,12 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
         {
             return;
         }
-        Color* const destination = view.scanLineAbs(static_cast<float>(area.left), static_cast<float>(area.top));
         const int stripeCount = (area.height() + k_stripeRows - 1) / k_stripeRows;
         if (doubled)
         {
             spreadOverCores(stripeCount, [&](const int stripe) {
                 const int top = area.top + stripe * k_stripeRows;
                 const int bottom = std::min(top + k_stripeRows, area.bottom);
-                const std::intptr_t stride = pixels.stride();
                 std::vector<Color> expanded(panelWidth);
                 int expandedSourceRow = -1;
                 for (int y = top; y != bottom; ++y)
@@ -675,12 +673,10 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
                     const int sourceRow = (y - topIndex) / 2;
                     if (sourceRow != expandedSourceRow)
                     {
-                        expandDoubledRow(
-                            pixels.data() + static_cast<std::ptrdiff_t>(sourceRow) * stride,
-                            sourceWidth, expanded.data());
+                        expandDoubledRow(pixels.pixel(0, sourceRow), sourceWidth, expanded.data());
                         expandedSourceRow = sourceRow;
                     }
-                    Color* row = destination + (y - area.top) * view.stride();
+                    Color* row = view.scanLineAbs({ area.left, y });
                     std::memcpy(row,
                         expanded.data() + (area.left - leftIndex),
                         static_cast<std::size_t>(area.width()) * sizeof(Color));
@@ -699,17 +695,14 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
         spreadOverCores(stripeCount, [&](const int stripe) {
             const int top = area.top + stripe * k_stripeRows;
             const int bottom = std::min(top + k_stripeRows, area.bottom);
-            const std::intptr_t stride = pixels.stride();
             std::vector<BoxColumn> columns(sourceWidth);
             for (int y = top; y != bottom; ++y)
             {
                 const float dy = static_cast<float>(y) - bounds.top;
                 const BoxSupport vertical = boxSupportOf(dy * shareY, shareY, sourceHeight);
-                const Color* firstRow =
-                    pixels.data() + static_cast<std::ptrdiff_t>(vertical.first) * stride;
+                const Color* firstRow = pixels.pixel(0, vertical.first);
                 const Color* secondRow = vertical.second != vertical.first
-                    ? pixels.data() + static_cast<std::ptrdiff_t>(vertical.second) * stride
-                    : firstRow;
+                    ? pixels.pixel(0, vertical.second) : firstRow;
                 std::fill(columns.begin(), columns.end(), BoxColumn{});
                 for (int u = 0; u != sourceWidth; ++u)
                 {
@@ -722,7 +715,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
                     columns[u].alpha = firstRow[u].alpha * vertical.firstWeight
                         + secondRow[u].alpha * vertical.secondWeight;
                 }
-                Color* row = destination + (y - area.top) * view.stride();
+                Color* row = view.scanLineAbs({ area.left, y });
                 for (int x = area.left; x != area.right; ++x)
                 {
                     const BoxSupport& span = horizontal[x - leftIndex];

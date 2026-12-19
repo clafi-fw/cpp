@@ -37,7 +37,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             Color* destination = static_cast<Color*>(frame->pixels);
             for (int y = 0; y < size.y; ++y)
             {
-                const Color* row = image.data() + (y * image.height() / size.y) * image.stride();
+                const Color* row = image.pixel(0, y * image.height() / size.y);
                 for (int x = 0; x < size.x; ++x)
                 {
                     const Color pixel = row[x * image.width() / size.x];

@@ -462,8 +462,7 @@ namespace SeeDocs_App
             void readDirective(std::size_t index);
             void expandLine(std::size_t index, const Syntax::LineState&,
                 const Syntax::StateStrings&);
-            void followBlockComment(std::size_t index);
-            void classifyLine(std::size_t firstToken, bool insideComment);
+            void followBlockComment(SourceLineTokens);
             [[nodiscard]] const Token* trailingToken(std::size_t line) const;
             [[nodiscard]] std::wstring_view writtenLine(std::size_t index) const;
             // Where a character of a line as read stands in the line as written.
@@ -502,19 +501,15 @@ namespace SeeDocs_App
             bool directiveContinues = false;
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
-                const std::size_t firstToken = m_tokens.size();
-                m_firstTokens.push_back(firstToken);
+                m_firstTokens.push_back(m_tokens.size());
                 const bool insideComment = m_blockOpen;
                 if (preprocessed())
-                {
                     preprocessLine(i, state, strings);
-                }
                 else
-                {
                     tokenizeLine(i, state, strings, directiveContinues);
-                    followBlockComment(i);
-                }
-                classifyLine(firstToken, insideComment);
+                const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, i);
+                followBlockComment(tokens);
+                m_kinds.push_back(sourceLineKind(tokens, insideComment));
             }
         }
 
@@ -604,7 +599,6 @@ namespace SeeDocs_App
                 expandLine(index, state, strings);
             bool directiveContinues = false;
             tokenizeLine(index, state, strings, directiveContinues);
-            followBlockComment(index);
         }
 
         // The directive's lines joined, its comments out: a conditional steers the branches, a
@@ -691,16 +685,15 @@ namespace SeeDocs_App
 
         // Whether the line ends inside a /* */ comment: a line read from inside one opens with
         // the comment's own run.
-        void SourceText::followBlockComment(const std::size_t index)
+        void SourceText::followBlockComment(const SourceLineTokens tokens)
         {
             bool open = m_blockOpen;
-            for (std::size_t i = m_firstTokens[index]; i != m_tokens.size(); ++i)
+            for (const Token& token : tokens)
             {
-                const Token& token = m_tokens[i];
                 if (token.type != TokenType::Comment)
                     continue;
                 const std::wstring_view comment = text(token);
-                const bool continued = open && i == m_firstTokens[index];
+                const bool continued = open && &token == &tokens.front();
                 if (!continued && !comment.starts_with(k_blockComment))
                     continue;
                 const std::size_t shortest = continued
@@ -711,36 +704,15 @@ namespace SeeDocs_App
             m_blockOpen = open;
         }
 
-        // A /* */ comment is a comment line as // is, and so is a blank line inside one, so a doc
-        // comment's paragraphs gather as one comment.
-        void SourceText::classifyLine(const std::size_t firstToken, const bool insideComment)
-        {
-            if (firstToken == m_tokens.size())
-            {
-                m_kinds.push_back(insideComment ? LineKind::CommentOnly : LineKind::Blank);
-                return;
-            }
-            bool commentsOnly = true;
-            for (std::size_t i = firstToken; i != m_tokens.size(); ++i)
-            {
-                if (m_tokens[i].type != TokenType::Comment)
-                    commentsOnly = false;
-            }
-            m_kinds.push_back(commentsOnly ? LineKind::CommentOnly : LineKind::Code);
-        }
-
         const Token* SourceText::trailingToken(const std::size_t line) const
         {
             if (m_kinds[line] != LineKind::Code)
                 return nullptr;
-            const std::size_t first = m_firstTokens[line];
-            std::size_t last = first;
-            while (last != m_tokens.size() && m_tokens[last].line == line)
-                ++last;
-            if (last == first)
+            const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, line);
+            if (tokens.size() < 2)
                 return nullptr;
-            const Token& tail = m_tokens[last - 1];
-            if (tail.type != TokenType::Comment || last - 1 == first)
+            const Token& tail = tokens.back();
+            if (tail.type != TokenType::Comment)
                 return nullptr;
             const std::wstring_view comment = text(tail);
             if (!comment.starts_with(k_lineComment) && !comment.starts_with(k_blockComment))

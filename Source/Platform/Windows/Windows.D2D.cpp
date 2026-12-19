@@ -739,8 +739,7 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         const D2D1_RECT_U destination = D2D1::RectU(area.left, area.top, area.right, area.bottom);
         const UINT32 pitch = static_cast<UINT32>(view.stride() * sizeof(Color));
-        const Color* pixels = view.scanLineAbs(static_cast<float>(area.left),
-            static_cast<float>(area.top));
+        const Color* pixels = view.scanLineAbs(area.topLeft());
         return SUCCEEDED(m_d2dBitmap->CopyFromMemory(&destination, pixels, pitch)) ? area : IntRect{};
     }
 

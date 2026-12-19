@@ -711,14 +711,11 @@ namespace SeeDocs_App::Ui
         }
         refreshPageTree();
         const BrowserPage* keep = nullptr;
-        for (BrowserTab& tab : tabs())
+        if (const BrowserPage* page = selectedTabPage())
         {
-            if (!tab.selected() || !tab.page())
-                continue;
-            const BrowserPage& page = static_cast<const BrowserPage&>(*tab.page());
-            const Target target = resolve(page.pageData());
+            const Target target = resolve(page->pageData());
             if (target.project == shown && target.ownPage == OwnPage::Sidebar)
-                keep = &page;
+                keep = page;
         }
         rebuildPages(shown, keep);
     }
@@ -741,11 +738,9 @@ namespace SeeDocs_App::Ui
         for (const TabTree& entry : m_tabTrees)
             entry.tree->renameProject(shown->id, open.project.name);
         refreshPageTree();
-        BrowserTab* selected = nullptr;
+        BrowserTab* selected = currentTab();
         for (BrowserTab& tab : tabs())
         {
-            if (tab.selected())
-                selected = &tab;
             if (!tab.pageData())
                 continue;
             const Target target = resolve(*tab.pageData());
@@ -774,6 +769,7 @@ namespace SeeDocs_App::Ui
         const ShownProject* removed = found->get();
         std::vector<BrowserTab*> closing;
         BrowserTab* survivor = nullptr;
+        const BrowserTab* selected = currentTab();
         bool selectedCloses = false;
         for (BrowserTab& tab : tabs())
         {
@@ -784,7 +780,7 @@ namespace SeeDocs_App::Ui
                 continue;
             }
             closing.push_back(&tab);
-            if (tab.selected())
+            if (&tab == selected)
                 selectedCloses = true;
         }
         if (selectedCloses && survivor)
@@ -818,16 +814,8 @@ namespace SeeDocs_App::Ui
         for (const TabTree& entry : m_tabTrees)
             entry.tree->orderProjects(ids);
         refreshPageTree();
-        const BrowserPage* keep = nullptr;
-        for (BrowserTab& tab : tabs())
-        {
-            if (!tab.selected() || !tab.page())
-                continue;
-            const BrowserPage& page = static_cast<const BrowserPage&>(*tab.page());
-            if (resolve(page.pageData()).isRoot())
-                keep = &page;
-        }
-        rebuildPages(nullptr, keep);
+        const BrowserPage* page = selectedTabPage();
+        rebuildPages(nullptr, page && resolve(page->pageData()).isRoot() ? page : nullptr);
     }
 
     void SurfaceBrowser::showRecent(RecentProjects recent)
@@ -1083,7 +1071,7 @@ namespace SeeDocs_App::Ui
         const Target target = resolve(data);
         data.title = titleOf(data, target);
 
-        const auto* page = static_cast<const BrowserPage*>(tab.page());
+        const BrowserPage* page = tab.browserPage();
         if (!page || &page->pageData() != &data)
         {
             if (target.ownPage == OwnPage::Sidebar)
@@ -1977,18 +1965,19 @@ namespace SeeDocs_App::Ui
         return project && target.project == project;
     }
 
+    const BrowserPage* SurfaceBrowser::selectedTabPage()
+    {
+        const BrowserTab* tab = currentTab();
+        return tab ? tab->browserPage() : nullptr;
+    }
+
     const BrowserPage* SurfaceBrowser::selectedOwnPage(const ShownProject& shown)
     {
-        for (BrowserTab& tab : tabs())
-        {
-            if (!tab.selected() || !tab.page())
-                continue;
-            const BrowserPage& page = static_cast<const BrowserPage&>(*tab.page());
-            const Target target = resolve(page.pageData());
-            if (target.project == &shown && target.isOwnPage())
-                return &page;
-        }
-        return nullptr;
+        const BrowserPage* page = selectedTabPage();
+        if (!page)
+            return nullptr;
+        const Target target = resolve(page->pageData());
+        return target.project == &shown && target.isOwnPage() ? page : nullptr;
     }
 
     // The selected tab's page is built again where it stands; any other tab's page is built
@@ -2000,7 +1989,7 @@ namespace SeeDocs_App::Ui
     {
         for (BrowserTab& tab : tabs())
         {
-            const BrowserPage* page = static_cast<const BrowserPage*>(tab.page());
+            const BrowserPage* page = tab.browserPage();
             if (!page || page == keep || !reaches(resolve(page->pageData()), project))
                 continue;
             rebuildPage(tab);
@@ -2017,13 +2006,13 @@ namespace SeeDocs_App::Ui
     {
         for (BrowserTab& tab : tabs())
         {
-            BrowserPage* standing = static_cast<BrowserPage*>(tab.page());
+            BrowserPage* standing = tab.browserPage();
             if (!standing)
                 continue;
             const Target target = resolve(standing->pageData());
             if (!reaches(target, &project))
                 continue;
-            if (!tab.selected())
+            if (&tab != currentTab())
             {
                 rebuildPage(tab);
                 continue;
@@ -2045,18 +2034,14 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::rebuildCurrentPage()
     {
         const std::optional<Reference> show = std::exchange(m_rebuildFootnote, std::nullopt);
-        BrowserTab* tab = nullptr;
-        for (BrowserTab& each : tabs())
-        {
-            if (each.selected())
-                tab = &each;
-        }
+        BrowserTab* tab = currentTab();
         if (!tab || !tab->pageData())
             return;
         rebuildPage(*tab);
-        if (!show || !tab->page() || resolve(*tab->pageData()).isOwnPage())
+        const BrowserPage* loaded = tab->browserPage();
+        if (!show || !loaded || resolve(loaded->pageData()).isOwnPage())
             return;
-        const SurfacePage& page = static_cast<const SurfacePage&>(*tab->page());
+        const SurfacePage& page = static_cast<const SurfacePage&>(*loaded);
         const std::wstring anchor = page.view().anchorOf(*show);
         if (!anchor.empty())
             goTo(Url{ tab->pageData()->path(), anchor }, HistoryEntry::Replace);

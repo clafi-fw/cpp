@@ -795,8 +795,7 @@ namespace ClaFi::Graphics::Cpu
                         if (rowIndex != cachedRow)
                         {
                             cachedRow = rowIndex;
-                            row = target.scanLineAbs(static_cast<float>(startX),
-                                static_cast<float>(startY + rowIndex));
+                            row = target.scanLineAbs({ startX, startY + rowIndex });
                         }
 
                         const __m256i vAlphaI = _mm256_cvtps_epi32(
@@ -858,8 +857,7 @@ namespace ClaFi::Graphics::Cpu
                             vColor = _mm256_set1_epi32(
                                 static_cast<int>(color | k_opaqueAlpha));
                             vColorAlpha = _mm256_set1_ps(static_cast<float>(color >> 24));
-                            row = target.scanLineAbs(static_cast<float>(startX),
-                                static_cast<float>(startY + rowIndex));
+                            row = target.scanLineAbs({ startX, startY + rowIndex });
                         }
 
                         const __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vColorAlpha,
@@ -917,8 +915,7 @@ namespace ClaFi::Graphics::Cpu
                 }
             }
 
-            Color* pixelRow = surface.scanLineAbs(static_cast<float>(rowLeft),
-                static_cast<float>(y));
+            Color* pixelRow = surface.scanLineAbs({ rowLeft, y });
 
             for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
             {
@@ -1032,8 +1029,7 @@ namespace ClaFi::Graphics::Cpu
             }
             auto positionAt = rowPosition(static_cast<float>(y) + 0.5f);
 
-            Color* pixelRow = target.scanLineAbs(static_cast<float>(rowLeft),
-                static_cast<float>(y));
+            Color* pixelRow = target.scanLineAbs({ rowLeft, y });
             const float* maskRow = maskBase
                 ? &maskBase[(y - geomTop) * maskStride + (rowLeft - geomLeft)]
                 : nullptr;
@@ -1167,8 +1163,7 @@ namespace ClaFi::Graphics::Cpu
                     _mm256_cvtps_epi32(_mm256_mul_ps(vT, env.v256))));
             const ColorAsUint color = ramp[_mm_cvtsi128_si32(_mm256_castsi256_si128(vTI))];
 
-            Color* pixelRow = target.scanLineAbs(static_cast<float>(rowLeft),
-                static_cast<float>(y));
+            Color* pixelRow = target.scanLineAbs({ rowLeft, y });
             const float* maskRow = maskBase
                 ? &maskBase[(y - geomTop) * maskStride + (rowLeft - geomLeft)]
                 : nullptr;
@@ -1386,8 +1381,7 @@ namespace ClaFi::Graphics::Cpu
             {
                 return;
             }
-            Color* pixelRow = view.scanLineAbs(static_cast<float>(covered.left),
-                static_cast<float>(y));
+            Color* pixelRow = view.scanLineAbs({ covered.left, y });
             const float* maskRow = maskBase
                 ? &maskBase[(y - geomTop) * maskStride + (covered.left - geomLeft)]
                 : nullptr;

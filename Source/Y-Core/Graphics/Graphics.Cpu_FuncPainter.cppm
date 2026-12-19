@@ -184,17 +184,19 @@ namespace ClaFi::Graphics::Cpu
                 if (pixW >= 0.999f /* && m_color.a == 255 */)
                 {
                     if constexpr (fillMode == FillMode::solidColor)
-                        PixelView::fillPixelLine(m_pixelView.pixelAbs(static_cast<float>(cx1), static_cast<float>(cy), false), cx2 - cx1 + 1, m_color);
+                        PixelView::fillPixelLine(m_pixelView.scanLineAbs({ cx1, cy }),
+                            cx2 - cx1 + 1, m_color);
                     else
                         for (int cx = cx1; cx <= cx2; ++cx)
-                            *m_pixelView.pixelAbs(static_cast<float>(cx), static_cast<float>(cy), false) = static_cast<Derived*>(this)->calculateColor(xCoord, cx2 - cx);
+                            *m_pixelView.scanLineAbs({ cx, cy }) =
+                                static_cast<Derived*>(this)->calculateColor(xCoord, cx2 - cx);
                 }
                 else
                     for (int cx = cx1; cx <= cx2; ++cx)
                         if constexpr (fillMode == FillMode::solidColor)
-                            m_pixelView.pixelAbs(static_cast<float>(cx), static_cast<float>(cy), false)->blend(m_color, pixW);
+                            m_pixelView.scanLineAbs({ cx, cy })->blend(m_color, pixW);
                         else
-                            m_pixelView.pixelAbs(static_cast<float>(cx), static_cast<float>(cy), false)->blend(
+                            m_pixelView.scanLineAbs({ cx, cy })->blend(
                                 static_cast<Derived*>(this)->calculateColor(xCoord, cx2 - cx),
                                 pixW
                             );
@@ -213,9 +215,9 @@ namespace ClaFi::Graphics::Cpu
                 cy2 = std::min(cy2, clip.bottom - 1);
                 for (int cy = cy1; cy <= cy2; ++cy)
                     if constexpr (fillMode == FillMode::solidColor)
-                        m_pixelView.pixelAbs(static_cast<float>(cx), static_cast<float>(cy), false)->blend(m_color, pixW);
+                        m_pixelView.scanLineAbs({ cx, cy })->blend(m_color, pixW);
                     else
-                        m_pixelView.pixelAbs(static_cast<float>(cx), static_cast<float>(cy), false)->blend(
+                        m_pixelView.scanLineAbs({ cx, cy })->blend(
                             static_cast<Derived*>(this)->calculateColor(xCoord, cy2 - cy),
                             pixW
                         );

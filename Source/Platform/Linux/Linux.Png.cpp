@@ -130,7 +130,7 @@ namespace ClaFi::Graphics
         rows.resize(height);
         for (png_uint_32 y = 0; y < height; ++y)
         {
-            Color* row = result->data() + static_cast<std::ptrdiff_t>(y) * result->stride();
+            Color* row = result->pixel(0, static_cast<int>(y));
             rows[y] = reinterpret_cast<png_bytep>(row);
         }
 
@@ -181,8 +181,7 @@ namespace ClaFi::Graphics
         rows.resize(static_cast<std::size_t>(height));
         for (int y = 0; y != height; ++y)
         {
-            Color* row = const_cast<Color*>(bitmap.data()
-                + static_cast<std::ptrdiff_t>(y) * bitmap.stride());
+            Color* row = const_cast<Color*>(bitmap.pixel(0, y));
             rows[static_cast<std::size_t>(y)] = reinterpret_cast<png_bytep>(row);
         }
         ::png_write_image(png, rows.data());

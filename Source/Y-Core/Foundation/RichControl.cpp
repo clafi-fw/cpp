@@ -68,10 +68,13 @@ namespace ClaFi
     void RichControl::setDisplayText(Text value, const TextRefresh refresh)
     {
         m_text = std::move(value);
-        if (refresh == TextRefresh::Layout)
-            invalidateFormAlign();
-        else
-            invalidate();
+        refreshDisplayText(refresh);
+    }
+
+    void RichControl::setPlainDisplayText(std::wstring text, const TextRefresh refresh)
+    {
+        m_text = text;
+        refreshDisplayText(refresh);
     }
 
     // None where the format is empty, so the cache keys an unformatted text the one way.
@@ -224,6 +227,14 @@ namespace ClaFi
     {
         if (m_style)
             takeStyleMetrics(styleMetrics(*m_style));
+    }
+
+    void RichControl::refreshDisplayText(const TextRefresh refresh)
+    {
+        if (refresh == TextRefresh::Layout)
+            invalidateFormAlign();
+        else
+            invalidate();
     }
 
     void RichControl::takeStyleMetrics(const ControlMetrics& resolved)

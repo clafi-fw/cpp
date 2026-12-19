@@ -32,10 +32,9 @@ namespace ClaFi::Graphics
         const __m256 vRadius = _mm256_set1_ps(radius);
         const __m256 opacity = _mm256_set1_ps(color.opacity());
         const __m256i ink = _mm256_set1_epi32(color.fullyOpaque().asUint());
-        Color* const firstRow = scanLineAbs(static_cast<float>(pixels.left), static_cast<float>(pixels.top));
         for (int y = pixels.top; y < pixels.bottom; ++y)
         {
-            Color* const row = firstRow + (y - pixels.top) * stride();
+            Color* const row = scanLineAbs({ pixels.left, y });
             const __m256 py = _mm256_set1_ps(static_cast<float>(y) + 0.5f);
             for (int x = pixels.left; x < pixels.right; x += 8)
             {

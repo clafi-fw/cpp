@@ -11,6 +11,16 @@ namespace SeeDocs_App
 {
     using namespace ClaFi;
 
+    bool isCodeLine(const std::wstring_view line)
+    {
+        return line.starts_with(k_codeFence) && !trimmed(line).empty();
+    }
+
+    bool isBulletLine(const std::wstring_view line)
+    {
+        return line.starts_with(k_bulletMark);
+    }
+
     std::wstring joinedLines(const Lines& lines)
     {
         std::wstring result;

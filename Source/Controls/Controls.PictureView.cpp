@@ -497,25 +497,15 @@ namespace ClaFi::Controls
 
         IntRect drawn = m_cacheRect;
         drawn.offset(at);
+        const IntPoint cacheOrigin = drawn.topLeft();
         if (!drawn.intersectWith(visible.roundedOut()))
             return {};
 
         using Graphics::PixelView;
         using Graphics::Matrix3x2;
         event.canvas().stagingDraw(drawn.toFloat(), [&](PixelView view, const Matrix3x2&) {
-            IntRect span = drawn;
-            if (!span.intersectWith(view.clippedBounds().roundedIn()))
-            {
-                return;
-            }
-
-            for (int y = span.top; y < span.bottom; ++y)
-            {
-                Color* line = view.scanLineAbs(static_cast<float>(span.left),
-                    static_cast<float>(y));
-                const Color* source = cacheRow(y - at.y) + (span.left - at.x - m_cacheRect.left);
-                std::copy_n(source, span.width(), line);
-            }
+            const IntRect clip = IntRect::intersection(drawn, view.clippedBounds().roundedIn());
+            m_cache.drawRegionTo(view, IntRect::FromSize(m_cache.size()), cacheOrigin, clip);
         });
         return drawn;
     }
@@ -564,8 +554,7 @@ namespace ClaFi::Controls
             for (int y = span.top; y < span.bottom; ++y)
             {
                 const Color* squares = rows.data() + (inOddBand(y - pictureAt.y) ? width : 0);
-                Color* line = view.scanLineAbs(static_cast<float>(span.left),
-                    static_cast<float>(y));
+                Color* line = view.scanLineAbs({ span.left, y });
                 std::copy_n(squares, width, line);
             }
         });
@@ -604,8 +593,7 @@ namespace ClaFi::Controls
 
             if (cross.y >= span.top && cross.y < span.bottom)
             {
-                Color* line = view.scanLineAbs(static_cast<float>(span.left),
-                    static_cast<float>(cross.y));
+                Color* line = view.scanLineAbs({ span.left, cross.y });
                 for (int x = span.left; x < span.right; ++x)
                     line[x - span.left] = crosshairPixelAt({ x, cross.y }, at, covered);
             }
@@ -613,8 +601,7 @@ namespace ClaFi::Controls
             {
                 for (int y = span.top; y < span.bottom; ++y)
                 {
-                    Color* pixel = view.scanLineAbs(static_cast<float>(cross.x),
-                        static_cast<float>(y));
+                    Color* pixel = view.scanLineAbs({ cross.x, y });
                     *pixel = crosshairPixelAt({ cross.x, y }, at, covered);
                 }
             }
@@ -662,9 +649,8 @@ namespace ClaFi::Controls
         const IntPoint at) const
     {
         const Tap row = tapAt(at.y, m_picture->height());
-        const std::ptrdiff_t stride = m_picture->stride();
-        const Color* first = m_picture->data() + static_cast<std::ptrdiff_t>(row.first) * stride;
-        const Color* second = m_picture->data() + static_cast<std::ptrdiff_t>(row.second) * stride;
+        const Color* first = m_picture->pixel(0, row.first);
+        const Color* second = m_picture->pixel(0, row.second);
         const bool nearest = m_zoom >= k_nearestFromZoom;
         for (int i = from; i < to; ++i)
         {
@@ -708,7 +694,7 @@ namespace ClaFi::Controls
 
     const Color* PictureView::cacheRow(const int y) const
     {
-        return m_cache.data() + static_cast<std::ptrdiff_t>(y - m_cacheRect.top) * m_cache.stride();
+        return m_cache.pixel(0, y - m_cacheRect.top);
     }
 
     Color PictureView::blendOf(const Color a, const Color b, const Color c, const Color d,
@@ -732,10 +718,7 @@ namespace ClaFi::Controls
     {
         const int column = std::clamp(x, 0, m_picture->width() - 1);
         const int row = std::clamp(y, 0, m_picture->height() - 1);
-        const std::size_t stride = static_cast<std::size_t>(m_picture->stride());
-        const std::size_t at = static_cast<std::size_t>(row) * stride
-            + static_cast<std::size_t>(column);
-        return m_picture->data()[at];
+        return *m_picture->pixel(column, row);
     }
 
     // A covered pixel is read from the cache: the picture is painted first, and brings the cache

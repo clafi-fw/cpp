@@ -87,7 +87,9 @@ namespace ClaFi::Controls
         // Selects and focuses the query, replacing it only for a nonempty single-line seed.
         void startSearch(std::wstring_view text = {});
         void startSearchFrom(const TextBox* source);
-        void handlePhraseSearch(SearchRequest, Searcher&, Control& repaintScope, SearchResult* active) const;
+        // End returns focus to the supplied control, if any.
+        void handlePhraseSearch(SearchRequest, Searcher&, Control& repaintScope,
+            SearchResult* active, Control* returnFocus = nullptr) const;
         // Edits the query without moving focus. Ignores text containing CR, LF or NUL.
         void setSearchText(std::wstring_view);
         // Counts by place - "15 on page" - in a box searching wider than it counts.

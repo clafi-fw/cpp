@@ -340,7 +340,7 @@ namespace ClaFi::Platform::Linux
         auto fillRange = [&](const TextRange& range, Color color){
             if (range.length == 0 || range.start == k_maxSize)
                 return;
-            const TextRange visible = range.overlap({ 0, m_textLength });
+            const TextRange visible = range.clampedTo(m_textLength);
             if (!visible.length)
                 return;
             for (const Line& line : m_lines)

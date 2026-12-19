@@ -76,8 +76,7 @@ namespace ClaFi::Graphics::Cpu
             {
                 const Color solidColor = color.fullyOpaque();
                 const std::uint32_t pixel = solidColor.asUint();
-                Color* row = m_pixelView.pixelAbs(static_cast<float>(startX),
-                    static_cast<float>(startY), false);
+                Color* row = m_pixelView.scanLineAbs({ startX, startY });
                 for (int py = startY; py < endY; ++py)
                 {
                     streamFillPixels(row, rowWidth, pixel);
@@ -90,7 +89,7 @@ namespace ClaFi::Graphics::Cpu
             if (finalAlpha >= 0.999f)
             {
                 Color solidColor = color.fullyOpaque();
-                Color* scanLine = m_pixelView.pixelAbs(static_cast<float>(startX), static_cast<float>(startY), false);
+                Color* scanLine = m_pixelView.scanLineAbs({ startX, startY });
                 PixelView::fillPixelLine(scanLine, rowWidth, solidColor);
 
                 std::size_t lineSize = rowWidth * sizeof(Color);
@@ -103,7 +102,7 @@ namespace ClaFi::Graphics::Cpu
                 return;
             }
 
-            Color* scanLine = m_pixelView.pixelAbs(static_cast<float>(startX), static_cast<float>(startY), false);
+            Color* scanLine = m_pixelView.scanLineAbs({ startX, startY });
 
             const __m256 vAlphaScale = _mm256_set1_ps(finalAlpha);
             const __m256 v256 = _mm256_set1_ps(256.0f);
@@ -155,7 +154,7 @@ namespace ClaFi::Graphics::Cpu
             const float baseAlpha = color.opacity();
             std::intptr_t stride = m_pixelView.stride();
 
-            Color* scanLine = m_pixelView.pixelAbs(static_cast<float>(startX), static_cast<float>(startY), false);
+            Color* scanLine = m_pixelView.scanLineAbs({ startX, startY });
 
             const __m256 vAlphaScale = _mm256_set1_ps(baseAlpha);
             const __m256 v256 = _mm256_set1_ps(256.0f);

@@ -1,5 +1,6 @@
 module SeeDocs_App.Reading;
 
+import SeeDocs_App.Notes;
 import SeeDocs_App.Surface;
 
 import ClaFi.Core.Syntax.Indent;
@@ -13,6 +14,25 @@ import ClaFi.StdLib;
 namespace SeeDocs_App
 {
     namespace Syntax = ::ClaFi::Syntax;
+
+    SourceLineTokens tokensOnLine(const SourceLineTokens tokens,
+        const std::span<const std::size_t> firstTokens, const std::size_t line)
+    {
+        const std::size_t first = firstTokens[line];
+        const std::size_t past = line + 1 < firstTokens.size() ? firstTokens[line + 1] : tokens.size();
+        return tokens.subspan(first, past - first);
+    }
+
+    LineKind sourceLineKind(const SourceLineTokens tokens, const bool insideComment)
+    {
+        // A blank line inside a block comment keeps the paragraphs in one comment.
+        if (tokens.empty())
+            return insideComment ? LineKind::CommentOnly : LineKind::Blank;
+        const bool commentsOnly = std::ranges::all_of(tokens, [](const SourceToken& token) {
+            return token.type == SourceTokenKind::Comment;
+        });
+        return commentsOnly ? LineKind::CommentOnly : LineKind::Code;
+    }
 
     void addSourceToken(std::vector<SourceToken>& tokens, const SourceTokenKind kind,
         const std::size_t line, const std::size_t start, const std::size_t end)
@@ -129,6 +149,40 @@ namespace SeeDocs_App
         return false;
     }
 
+    std::wstring declarationSlice(const std::vector<std::wstring>& lines,
+        const SourceLineTokens tokens, const std::span<const std::size_t> firstTokens,
+        const SourceToken& from, const SourceToken& to, const SourceLanguage language,
+        const bool cutDirectives)
+    {
+        const bool pascal = language == SourceLanguage::Pascal;
+        std::wstring result;
+        for (std::size_t line = from.line; line <= to.line; ++line)
+        {
+            const std::wstring_view whole = lines[line];
+            std::size_t at = line == from.line ? from.start : 0;
+            const std::size_t end = line == to.line ? to.end() : whole.size();
+            std::wstring piece;
+            for (const SourceToken& token : tokensOnLine(tokens, firstTokens, line))
+            {
+                if (token.start >= end)
+                    break;
+                const bool cut = token.type == SourceTokenKind::Comment
+                    || (cutDirectives && token.type == SourceTokenKind::Directive);
+                if (!cut || token.end() <= at)
+                    continue;
+                piece += whole.substr(at, std::max(token.start, at) - at);
+                if (pascal)
+                    piece += L' ';
+                at = std::min(token.end(), end);
+            }
+            piece += whole.substr(at, end - at);
+            if (!result.empty())
+                result += L' ';
+            result += pascal ? std::wstring_view{ piece } : trimmed(piece);
+        }
+        return pascal ? ClaFi::foldWhitespace(result) : ClaFi::foldWhitespace(result, L" \t");
+    }
+
     CommentLine paragraphBreak(const std::wstring_view lead)
     {
         return {
@@ -158,7 +212,6 @@ namespace SeeDocs_App
         constexpr std::size_t k_separatorRun = 3;   // the marks in a row a separator takes
         constexpr std::wstring_view k_separatorMarks = L"-=*~#_+";
         constexpr std::wstring_view k_todo = L"TODO";
-        constexpr std::wstring_view k_codeFence = L"    ";   // what sets a line of code in
         constexpr std::wstring_view k_lineComment = L"//";
         constexpr std::wstring_view k_tripleSlash = L"///";
         constexpr std::wstring_view k_cppBlock = L"/*";
@@ -539,7 +592,7 @@ namespace SeeDocs_App
                 parted = parted || line.speaks || line.opensParagraph;
                 continue;
             }
-            const bool code = std::wstring_view{ line.words }.starts_with(k_codeFence);
+            const bool code = isCodeLine(line.words);
             const bool apart = parted || line.opensParagraph || code != afterCode;
             if (!result.empty() && apart)
                 result.push_back({ .words = {}, .line = std::wstring::npos });

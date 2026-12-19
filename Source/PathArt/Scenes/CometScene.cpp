@@ -850,8 +850,8 @@ namespace ClaFi::PathArt
         spreadOverCores((size.y + 1) / 2, [&](const int pair) {
             const int row = pair * 2;
             const FogRow& fog = bandRows[static_cast<std::size_t>(row)];
-            Color* upper = pixels.data() + static_cast<std::ptrdiff_t>(row) * pixels.stride();
-            Color* lower = row + 1 < size.y ? upper + pixels.stride() : nullptr;
+            Color* upper = pixels.pixel(0, row);
+            Color* lower = row + 1 < size.y ? pixels.pixel(0, row + 1) : nullptr;
             for (int column = 0; column != size.x; ++column)
             {
                 const std::size_t index = static_cast<std::size_t>(column);

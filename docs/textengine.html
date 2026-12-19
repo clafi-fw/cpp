@@ -287,9 +287,11 @@ from, so a comparison of two numbers distinguishes an unchanged text from a new 
 either. A write does not change a pixel or a size by itself; the caller requests the pass the change
 requires.</p>
 
-<p>For a display control, <code>setDisplayText</code> assigns the text and requests the pass
-in one call. Use <code>TextRefresh::Layout</code> when the text can change the size of the
-control. Use <code>TextRefresh::Paint</code> for a reading with a fixed place.</p>
+<p>For a display control, <code>setDisplayText</code> assigns a complete <code>Text</code>.
+Use <code>setPlainDisplayText</code> for a string that should keep the control's parent style
+sheet. Both methods request a refresh in the same call. Use <code>TextRefresh::Layout</code>
+when the text can change the size of the control. Use <code>TextRefresh::Paint</code> for
+a reading with a fixed place.</p>
 
 <pre><code>m_status.<span class="fn">setDisplayText</span>(std::<span class="fn">move</span>(status), <span class="tp">TextRefresh</span>::Layout);
 m_readout.<span class="fn">setDisplayText</span>(std::<span class="fn">move</span>(reading), <span class="tp">TextRefresh</span>::Paint);</code></pre>
@@ -560,7 +562,11 @@ or rejected selection keeps the previous query.</p>
 
 <p><code>box.handlePhraseSearch(request, searcher, repaintScope, active)</code> handles
 Search, Next and Previous. Pass the current <code>SearchResult*</code>, or null when
-there is no page. The host handles End and Pick. To apply a phrase directly, call
+there is no page. To return focus on End, pass a fifth argument pointing to the control
+to focus. The box uses this pointer only for the current request. With the pointer omitted
+or null, the host handles End. The host always handles Pick.</p>
+
+<p>To apply a phrase directly, call
 <code>applyPhraseSearch(searcher, query, repaintScope, active)</code>. A changed phrase
 invalidates the supplied control. Include every page that displays the highlights.
 Each search steps to the selection, even when the phrase stays the same.</p>

@@ -491,8 +491,7 @@ namespace ClaFi::PlatformImplementation::Windows
             static_cast<UINT>(destination.y + sourceRect.height()),
             1
         };
-        const Color* pixels = source.data()
-            + static_cast<std::size_t>(sourceRect.top) * source.stride() + sourceRect.left;
+        const Color* pixels = source.pixel(sourceRect.left, sourceRect.top);
         m_d3dContext->UpdateSubresource(&texture, 0, &box, pixels,
             static_cast<UINT>(source.stride() * sizeof(Color)), 0);
     }

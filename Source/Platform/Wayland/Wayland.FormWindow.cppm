@@ -395,7 +395,6 @@ namespace ClaFi::PlatformImplementation::Wayland
         // **Row by row and not wholesale.** The two have different strides - the bitmap is as wide
         // as the backend made it, the frame as wide as the compositor asked for - so only a row is
         // contiguous in both.
-        const Color* source = backBuffer->data();
         Color* target = static_cast<Color*>(frame->pixels);
 
         // **The bitmap is already premultiplied**, which is what wl_shm's ARGB means, and it is so
@@ -409,7 +408,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             const std::size_t rowBytes = static_cast<std::size_t>(right - left) * sizeof(Color);
             for (int y = top; y < bottom; ++y)
                 std::memcpy(target + static_cast<std::size_t>(y) * size.x + left,
-                    source + static_cast<std::size_t>(y) * backBuffer->stride() + left,
+                    backBuffer->pixel(left, y),
                     rowBytes);
         }
         else
@@ -419,7 +418,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             constexpr ColorAsUint k_half = 0x00800080u;
             for (int y = top; y < bottom; ++y)
             {
-                const Color* in = source + static_cast<std::size_t>(y) * backBuffer->stride() + left;
+                const Color* in = backBuffer->pixel(left, y);
                 Color* out = target + static_cast<std::size_t>(y) * size.x + left;
                 for (int x = left; x < right; ++x, ++in, ++out)
                 {

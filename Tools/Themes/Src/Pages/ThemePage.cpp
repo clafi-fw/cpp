@@ -148,22 +148,23 @@ namespace Themes_App
         edited(phase, m_anchorStep);
     }
 
+    const ColorHarmonyItem* ThemePage::selectedHarmony() const
+    {
+        return static_cast<const ColorHarmonyItem*>(m_harmonyStack.currentItem());
+    }
+
     Text ThemePage::harmonyCaption() const
     {
         Text caption{ k_labelPush, L"Harmony:", m_labelsMargin, k_labelPop };
-        caption << L" "
-            << (m_harmonyStack.currentItem()
-                ? static_cast<const ColorHarmonyItem*>(m_harmonyStack.currentItem())->harmony().name()
-                : L"Not selected"); // add textInk(InkGrade::Muted) and subBody
+        const ColorHarmonyItem* item = selectedHarmony();
+        caption << L" " << (item ? item->harmony().name() : L"Not selected");
         return caption;
     }
 
     void ThemePage::harmonyChanged()
     {
-        if (m_harmonyStack.currentItem())
-            editColors().harmonyKind = static_cast<ColorHarmonyItem&>(*m_harmonyStack.currentItem()).harmony().kind();
-        else
-            editColors().harmonyKind = k_defaultHarmonyKind;
+        const ColorHarmonyItem* item = selectedHarmony();
+        editColors().harmonyKind = item ? item->harmony().kind() : k_defaultHarmonyKind;
         m_harmonyPanel.setDisplayText(harmonyCaption(), TextRefresh::Paint);
         writeOtherPigments();
         mapHuesToColors();
@@ -592,10 +593,7 @@ namespace Themes_App
 
     void ThemePage::showCode(const std::wstring& code, CodeBox& box)
     {
-        box.text() = code;
-        // The document is what the box measures, so a new one is a new size for the scroll
-        // box around it.
-        box.invalidateFormAlign();
+        box.setPlainDisplayText(code, TextRefresh::Layout);
     }
 
     void ThemePage::codeOptionPicked(ClickEvent&)

@@ -156,6 +156,7 @@ namespace Themes_App
         ThemeColors& editColors() { return m_editTheme.colors; }
         //
         void anchorChanged(EditPhase);
+        [[nodiscard]] const ColorHarmonyItem* selectedHarmony() const;
         void harmonyChanged();
         // The panel's caption: the label and the harmony picked, or that none is.
         [[nodiscard]] Text harmonyCaption() const;

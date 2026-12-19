@@ -879,8 +879,8 @@ namespace ClaFi
         [[nodiscard]] bool holdsNavigationStop() const;
         // Moves the focus to this control, which must be able to take it. See Control-Foundation
         void setFocus();
-        // setFocus where this control can take the focus; answers whether it did.
-        bool trySetFocus();
+        // Tries to focus this control. Only a successful move can request scrolling.
+        bool trySetFocus(ScrollIntoView = ScrollIntoView::No);
         // Makes this control the current item of the container above it. The focus stays put.
         void makeCurrentItem(ScrollIntoView = ScrollIntoView::Yes);
         // How the focus scope this control stands in holds it as an item. See Control-Foundation

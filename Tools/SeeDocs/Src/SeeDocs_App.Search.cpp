@@ -20,8 +20,6 @@ namespace SeeDocs_App
         constexpr wchar_t k_space = L' ';
         constexpr wchar_t k_anchorMark = L'#';
         constexpr std::wstring_view k_destructorMark = L"~";
-        constexpr std::wstring_view k_codeFence = L"    ";
-        constexpr std::wstring_view k_bulletMark = L"- ";
         constexpr std::wstring_view k_sentenceEnd = L". ";
         constexpr std::wstring_view k_noteJoin = L" › ";
         constexpr std::wstring_view k_searchWord = L"search";
@@ -248,7 +246,7 @@ namespace SeeDocs_App
                     close();
                     continue;
                 }
-                const bool code = std::wstring_view{ line }.starts_with(k_codeFence);
+                const bool code = isCodeLine(line);
                 if (!code && headingLevel(words) != 0)
                     break;
                 if (code)
@@ -257,7 +255,7 @@ namespace SeeDocs_App
                     result.push_back(std::wstring{ words });
                     continue;
                 }
-                if (words.starts_with(k_bulletMark))
+                if (isBulletLine(words))
                 {
                     close();
                     open = words.substr(k_bulletMark.size());

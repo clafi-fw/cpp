@@ -498,8 +498,8 @@ namespace ClaFi::Syntax
 
     std::wstring_view trimTitleValue(const std::wstring_view text)
     {
-        const std::size_t start = pastTitleBlanks(text, 0, text.size());
-        return text.substr(start, beforeTitleBlanks(text, start, text.size()) - start);
+        const std::wstring_view value = trimmedView(text, k_titleBlanks);
+        return value.empty() ? text.substr(text.size()) : value;
     }
 
     std::vector<TitleEntry> titleEntries(const Language& language, const std::wstring_view source,

@@ -106,6 +106,9 @@ namespace ClaFi::Browser
     public:
         template<IsBrowserPage PageClass, typename... Args>
         PageClass& createPage(Args&&... args);
+        // The loaded page, or null until one is built for this tab.
+        [[nodiscard]] BrowserPage* browserPage();
+        [[nodiscard]] const BrowserPage* browserPage() const;
         BrowserControl& browserControl() const { return *m_browserControl; }
         Control& closeButton() const { return m_closeButton; }
         PageData* pageData() const { return m_pageData; }
@@ -298,6 +301,8 @@ namespace ClaFi::Browser
         [[nodiscard]] StackPanel& navigationBar() { return m_navigationBar; }
         virtual void pathChanged(const PageData*) {}
         PageControl& pageControl() const { return m_pageControl; }
+        // The selected tab, even while its page is being built, or null for no selection.
+        [[nodiscard]] BrowserTab* currentTab();
         // The page on screen, and nothing when no tab is selected.
         [[nodiscard]] BrowserPage* currentPage();
         [[nodiscard]] virtual std::optional<std::wstring> canonicalPagePath(std::wstring_view) const
@@ -427,7 +432,6 @@ namespace ClaFi::Browser
         // Claims Browser::Actions::back and forward, and wires the buttons' history menus.
         void connectHistory();
         void connectTabActions(); // claims Browser::Actions::newTab and closeTab
-        [[nodiscard]] BrowserTab* currentTab(); // nothing when no tab is selected
         // Whether the window may close now: yes where the settings will keep every page's work,
         // and otherwise what every page with work of its own answers. See Browser#browsercontrol
         [[nodiscard]] bool canCloseWindow();

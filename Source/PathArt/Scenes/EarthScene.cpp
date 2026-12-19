@@ -1151,8 +1151,7 @@ namespace ClaFi::PathArt
             const int x = column - static_cast<int>(groundAt.x);
             if (y < 0 || y >= ground.height() || x + 8 <= 0 || x >= ground.width())
                 return _mm256_setzero_si256();
-            const int* pixels = reinterpret_cast<const int*>(ground.data()
-                + static_cast<std::ptrdiff_t>(y) * ground.stride());
+            const int* pixels = reinterpret_cast<const int*>(ground.pixel(0, y));
             if (x >= 0 && x + 8 <= ground.width())
                 return _mm256_loadu_si256(reinterpret_cast<const __m256i*>(pixels + x));
             std::array<int, 8> lanes{};
@@ -2981,8 +2980,7 @@ namespace ClaFi::PathArt
                 const int row = firstRow + y;
                 if (row < 0 || row >= bandRows)
                     continue;
-                const Color* pixels = landPixels.data() + static_cast<std::ptrdiff_t>(y)
-                    * landPixels.stride();
+                const Color* pixels = landPixels.pixel(0, y);
                 std::uint8_t* covers = landCover.data() + static_cast<std::ptrdiff_t>(row) * stride;
                 const int firstX = std::max(0, -firstColumn);
                 const int endX = std::min(landPixels.width(), stride - firstColumn);
