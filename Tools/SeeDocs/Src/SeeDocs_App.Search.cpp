@@ -76,15 +76,6 @@ namespace SeeDocs_App
             return QueryParts{ std::wstring{ owner }, std::wstring{ name } };
         }
 
-        // What a qualified name stands in: everything before its last ::.
-        [[nodiscard]] std::wstring_view scopeOf(const std::wstring_view qualified)
-        {
-            const std::size_t cut = qualified.rfind(k_scope);
-            if (cut == std::wstring_view::npos)
-                return {};
-            return qualified.substr(0, cut);
-        }
-
         [[nodiscard]] std::wstring_view parentOf(const std::wstring_view path)
         {
             const std::size_t cut = path.rfind(k_folderSeparator);
@@ -816,7 +807,7 @@ namespace SeeDocs_App
             .kindWord = type.isControl ? k_controlWord : kindWord(type.kind),
             .name = type.name,
             .spellings = {},
-            .owner = std::wstring{ scopeOf(type.qualifiedName) },
+            .owner = std::wstring{ type.enclosingScope() },
             .scope = type.qualifiedName,
             .type = &type,
             .module = &module,

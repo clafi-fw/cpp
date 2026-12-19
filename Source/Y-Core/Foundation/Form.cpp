@@ -1525,14 +1525,8 @@ namespace ClaFi
                 control = &m_content;
             if (control)
                 control = control->focusDelegate();
-            Control* until = nullptr;
             pressed = dragOrigin();
-            if (pressed)
-            {
-                until = control;
-                while (until && !until->containsNested(pressed))
-                    until = until->parent();
-            }
+            const Control* until = pressed ? Input::commonParent(control, pressed) : nullptr;
             dispatchKey(control, until, event);
         }
 
@@ -2539,15 +2533,8 @@ namespace ClaFi
     // opened on one of its controls.
     void FormBase::invalidateFocusedState()
     {
-        Control* delegate = Input::focusDelegate();
-        for (Control* step = delegate; step; step = Input::focusPathParent(*step))
-        {
-            if (step == &m_content)
-            {
-                Input::invalidateFocusPath(delegate, nullptr, InvalidateEvent::InputController);
-                return;
-            }
-        }
+        if (m_content.isFocused())
+            Input::invalidateFocusPath(Input::focusDelegate(), nullptr, InvalidateEvent::InputController);
     }
 
 

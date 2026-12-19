@@ -1036,12 +1036,8 @@ namespace ClaFi
     // it stands in, where its current item is kept. Under no scope, nothing holds it.
     ItemHold Control::hold() const
     {
-        for (const Control* container = m_parent; container; container = container->m_parent)
-        {
-            if (container->focusScope() == FocusScope::Yes)
-                return container->itemHold(*this);
-        }
-        return ItemHold::NoSet;
+        const Control* container = m_parent ? m_parent->navigationContainer(CheckSelf::Yes) : nullptr;
+        return container ? container->itemHold(*this) : ItemHold::NoSet;
     }
 
     void Control::animatedClick(FormBase& form, const InputStamp stamp)

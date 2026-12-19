@@ -576,13 +576,8 @@ namespace ClaFi
             return true;
         for (const OverlayEntry& entry : m_overlayHost->overlayControls())
         {
-            const Control* holder = static_cast<const Control*>(entry.control);
-            while (holder && holder != m_overlayHost)
-            {
-                if (holder == &child)
-                    return true;
-                holder = holder->parent();
-            }
+            if (child.containsNested(Control::overlayControlOf(entry)))
+                return true;
         }
         return false;
     }

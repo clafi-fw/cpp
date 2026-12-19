@@ -257,18 +257,9 @@ namespace ClaFi
 
     Control* Input::commonParent(Control* first, Control* second)
     {
-        while (first)
-        {
-            Control* control = second;
-            while (control)
-            {
-                if (control == first)
-                    return control;
-                control = control->parent();
-            }
+        while (first && !first->containsNested(second))
             first = first->parent();
-        }
-        return nullptr;
+        return first;
     }
 
     // Both factors reach the ring, so the control the focus is on has to be repainted as either
