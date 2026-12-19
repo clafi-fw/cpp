@@ -1173,8 +1173,7 @@ namespace ClaFi::Controls::Grids
 
     FloatRect RowBase::cellTextBounds(const Column& column, const FloatRect& innerRect) const
     {
-        FloatRect textBounds = innerRect;
-        textBounds.inflate(-m_descriptor.scaledCellPadding());
+        FloatRect textBounds = { innerRect, -m_descriptor.scaledCellPadding() };
         textBounds.left = std::min(textBounds.right, textBounds.left + cellLead(column).x);
         return textBounds;
     }

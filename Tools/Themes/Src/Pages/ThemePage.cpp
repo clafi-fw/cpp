@@ -112,7 +112,7 @@ namespace Themes_App
     {
         m_editTheme.properties.requiredElements = required;
         addMissingElements(m_editTheme);
-        m_designPage.rebuildRules();
+        m_design.page.rebuildRules();
         edited(EditPhase::Settled, changeStepName(L"Required elements"));
         if (visible())
         {
@@ -366,7 +366,7 @@ namespace Themes_App
         // the hues that came out of it?
         updateSamples();
         bindPigmentEditors();
-        m_designPage.rebuildRules();
+        m_design.page.rebuildRules();
     }
 
     void ThemePage::updateSamples()
@@ -388,7 +388,7 @@ namespace Themes_App
 
         storeViewState();
         m_history.record(m_editTheme, phase, what,
-            DesignPlace{ .page = std::wstring{ m_designPage.pickedPage() }, .selection = at });
+            DesignPlace{ .page = std::wstring{ m_design.page.pickedPage() }, .selection = at });
         // A presenter keeps the answer it was last given until it is told to ask again.
         StdActions::invalidateHistory();
     }
@@ -424,7 +424,7 @@ namespace Themes_App
         }
         // After the sync, which has rebuilt the rows the selection names. The tree's pick reaches
         // the browser as the tab's anchor the way a click on it does - see designPagePicked.
-        m_designPage.showPlace(*landing.place);
+        m_design.page.showPlace(*landing.place);
         storeViewState();
         // A code page states the theme, and one of them may be the page showing.
         generateCode();
@@ -455,7 +455,7 @@ namespace Themes_App
     // The preview follows every pick, the ones showAnchor makes included.
     void ThemePage::designPagePicked()
     {
-        showPreview(m_designPage.pickedPreview());
+        showPreview(m_design.page.pickedPreview());
         if (m_showingAnchor || !visible())
         {
             return;
@@ -464,13 +464,13 @@ namespace Themes_App
         const Browser::HistoryEntry entry = Input::mouse().active()
             ? Browser::HistoryEntry::Push
             : Browser::HistoryEntry::Replace;
-        tab().browserControl().goTo(Url{ tab().pageData()->path(), m_designPage.pickedPage() }, entry);
+        tab().browserControl().goTo(Url{ tab().pageData()->path(), m_design.page.pickedPage() }, entry);
     }
 
     void ThemePage::showAnchor(const Browser::ShowAnchorEvent& event)
     {
         const ScopedPushPop<bool> showing{ m_showingAnchor, true };
-        m_designPage.pickPage(event.url.fragment());
+        m_design.page.pickPage(event.url.fragment());
     }
 
     void ThemePage::followElementLink(LinkClickEvent& event)
@@ -548,7 +548,7 @@ namespace Themes_App
     void ThemePage::generateCode()
     {
         const Control* page = m_tabbedBox.pageControl().currentItem();
-        if (page == &m_cppCodePage)
+        if (page == &m_cpp.page)
         {
             std::wstring_view name = pageData().name;
             if (name.ends_with(k_themeFileExtension))
@@ -556,21 +556,21 @@ namespace Themes_App
                 name.remove_suffix(k_themeFileExtension.size());
             }
             m_cppModule = themeToModule(m_editTheme, name);
-            showCode(m_cppModule, m_cppCodePage.box());
+            showCode(m_cppModule, m_cpp.page.box());
             return;
         }
-        if (page == &m_claFiPage)
+        if (page == &m_claFi.page)
         {
-            writeThemeTo(Dom::FileFormat::ClaFi{}, m_claFiPage.box());
+            writeThemeTo(Dom::FileFormat::ClaFi{}, m_claFi.page.box());
             return;
         }
-        if (page == &m_xmlPage)
+        if (page == &m_xml.page)
         {
-            writeThemeTo(Dom::FileFormat::Xml{}, m_xmlPage.box());
+            writeThemeTo(Dom::FileFormat::Xml{}, m_xml.page.box());
             return;
         }
-        if (page == &m_jsonPage)
-            writeThemeTo(Dom::FileFormat::Json{}, m_jsonPage.box());
+        if (page == &m_json.page)
+            writeThemeTo(Dom::FileFormat::Json{}, m_json.page.box());
     }
 
     void ThemePage::writeThemeTo(const Dom::FileFormatBase& format, CodeBox& box)

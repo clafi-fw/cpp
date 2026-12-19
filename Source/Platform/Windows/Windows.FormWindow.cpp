@@ -408,7 +408,7 @@ namespace ClaFi
             // **A fullscreen window is placed by setFullscreen alone.** The system's own menu
             // still offers to move it, and a command that would move or size a shown window is
             // not passed on. A minimized one is still restored.
-            if (isFullscreen() && !::IsIconic(handle()))
+            if (isFullscreen() && !isMinimized())
             {
                 switch (msg.wParam & 0xFFF0)
                 {
@@ -1094,7 +1094,7 @@ namespace ClaFi
         if (!m_shadow)
             return;
         HWND wnd = handle();
-        const bool shown = !appliedFrame().margins.empty() && ::IsWindowVisible(wnd) && !::IsIconic(wnd);
+        const bool shown = !appliedFrame().margins.empty() && ::IsWindowVisible(wnd) && !isMinimized();
         if (!shown)
         {
             m_shadow->show(false);
@@ -1164,7 +1164,7 @@ namespace ClaFi
     {
         // **A window nobody can see is not painted**, hidden or minimized. Nothing it paints
         // reaches the screen, and the show asks for the whole surface - see WM_SHOWWINDOW.
-        if (!::IsWindowVisible(handle()) || ::IsIconic(handle()))
+        if (!::IsWindowVisible(handle()) || isMinimized())
             return;
         IntRect dirty = m_surfaceDirty;
         if (m_surfaceWholeDirty)

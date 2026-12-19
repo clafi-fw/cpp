@@ -63,7 +63,7 @@ namespace ClaFi::Icons::ChannelTile
         // side a part keeps.
         [[nodiscard]] float sideOf(FloatPoint origin, FloatPoint direction, FloatPoint point)
         {
-            return direction.x * (point.y - origin.y) - direction.y * (point.x - origin.x);
+            return direction.cross(point - origin);
         }
 
         // The inset shape is walked as a run of chords. Ten a quarter turn holds the deviation under a

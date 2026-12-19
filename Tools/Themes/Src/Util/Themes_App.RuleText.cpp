@@ -221,10 +221,7 @@ namespace Themes_App
     // A palette entry reads the theme's palette; an exact hue is the rule's own.
     Color hueBlobColor(const ColorRuleHue& rule, const ThemeColors& colors)
     {
-        const ColorRuleHueOp operation = rule.operation();
-        const float hue = operation == ColorRuleHueOp::ExactValue
-            ? rule.exactValue()
-            : colors.paletteHues[static_cast<std::size_t>(operation)];
+        const float hue = rule.actualHue(colors, 0.0f);
         const Hsl color = { hue, k_blobSaturation, k_blobLightness };
         return color.toColor();
     }

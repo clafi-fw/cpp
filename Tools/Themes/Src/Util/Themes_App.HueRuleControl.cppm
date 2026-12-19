@@ -270,17 +270,12 @@ namespace Themes_App
 
     float HueRuleControl::hueOf(ColorRuleHueOp value) const
     {
-        if (value == ColorRuleHueOp::ExactValue)
-            return m_exactColor.hue;
-        if (value < ColorRuleHueOp::EndPalette)
-            return m_colors->paletteHues[static_cast<std::size_t>(value)];
-        return 0.0f;
+        return ColorRuleHue{ value, m_exactColor.hue }.actualHue(*m_colors, 0.0f);
     }
 
     Color HueRuleControl::blobColor(ColorRuleHueOp value) const
     {
-        Hsl hsl = { hueOf(value), k_blobSaturation, k_blobLightness };
-        return hsl.toColor();
+        return hueBlobColor(ColorRuleHue{ value, m_exactColor.hue }, *m_colors);
     }
 
     void HueRuleControl::showDropdown(Control&)

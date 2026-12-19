@@ -2112,17 +2112,15 @@ namespace ClaFi
             //
             // TODO: ceiling, padding and the min clamp run only on this calculated-content path,
             // not on the fixed-minSize one above. Should they apply to both?
-            ScaledSize measured = calculateContent(event);
+            ScaledSize measured = calculateContent(event).ceiled();
             if (measured.x != k_maxFloat)
             {
-                measured.x = std::ceil(measured.x);
                 measured.x += event.scaledPaddingX() * 2.0f;
                 measured.x = std::max(measured.x, event.scaledMinWidth());
             }
             measured.x = std::min(measured.x, event.scaledMaxWidth());
             if (measured.y != k_maxFloat)
             {
-                measured.y = std::ceil(measured.y);
                 measured.y += event.scaledPaddingY() * 2.0f;
                 measured.y = std::max(measured.y, event.scaledMinHeight());
             }

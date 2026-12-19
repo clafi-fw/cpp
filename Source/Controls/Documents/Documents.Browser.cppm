@@ -14,6 +14,7 @@ import ClaFi.Browser.Settings;
 
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Panel;
+import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TabbedBox;
 
@@ -74,6 +75,7 @@ namespace ClaFi::Documents
         // Call after an edit so Save reflects hasUnsavedEdits().
         void propertiesChanged();
     private:
+        const PageTab<ScrollBox> m_general;
         StackPanel& m_generalPage;
     };
 

@@ -430,9 +430,8 @@ namespace ClaFi::Controls
         //pp.surface.paint();
 
         // Slot
-        FloatRect slotRect = bodyRect();
-        float radius = pp.scaler().scaled2;
-        slotRect.inflate(-radius);
+        const float radius = pp.scaler().scaled2;
+        FloatRect slotRect = bodyRect().inflated(-radius);
         float slotSize = radius * 2.0f;
         slotRect.offset(pp.topLeft() + pp.padding());
 

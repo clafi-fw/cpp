@@ -674,9 +674,7 @@ namespace ClaFi::Controls::Grids
     // since nothing further out is collected and no stop there can be landed on.
     std::size_t GridBase::collectField(const Scaler& scaler, FieldStops& stops, float lookAhead)
     {
-        FloatRect window = visibleRectInForm();
-        window.inflate(scaler.scaled48 + lookAhead);
-        return collectFieldIn(window, stops);
+        return collectFieldIn(visibleRectInForm().inflated(scaler.scaled48 + lookAhead), stops);
     }
 
     std::size_t GridBase::collectFieldAroundSelection(FieldStops& stops)
@@ -685,9 +683,7 @@ namespace ClaFi::Controls::Grids
         if (!sourceStop)
             return k_maxSize;
         const FloatRect viewport = visibleRectInForm();
-        FloatRect window = sourceStop->boundsInForm();
-        window.inflate(viewport.dimensions());
-        return collectFieldIn(window, stops);
+        return collectFieldIn({ sourceStop->boundsInForm(), viewport.dimensions() }, stops);
     }
 
     std::size_t GridBase::collectFieldIn(const FloatRect& window, FieldStops& stops)

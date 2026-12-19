@@ -1117,7 +1117,7 @@ namespace ClaFi
 
         m_mouseDownPos = pt;
         m_mouseDownStamp = stamp;
-        m_downItem = controlAt(m_mouseDownPos).control;
+        m_downItem = controlAtPoint(m_mouseDownPos);
 
         Tooltip::handleUserInput(this);
 
@@ -1155,7 +1155,7 @@ namespace ClaFi
         Input::mouseActed(m_appContext);
         mouseTick(pt);
 
-        Control* const hit = controlAt(m_mousePos).control;
+        Control* const hit = controlUnderPointer();
         // Each press has one release, even when a double click consumes the next press.
         Control* const downItem = std::exchange(m_downItem, nullptr);
         if (!downItem || hit != downItem)
@@ -1196,7 +1196,7 @@ namespace ClaFi
             Input::mouseActed(m_appContext);
             if (!m_activePopup)
             {
-                if (Control* hit = controlAt(pt).control)
+                if (Control* hit = controlAtPoint(pt))
                 {
                     m_middleButtonTarget = &hit->clickReceiver();
                     m_middleButtonStamp = stamp;
@@ -1210,7 +1210,7 @@ namespace ClaFi
         {
             return;
         }
-        Control* hit = controlAt(pt).control;
+        Control* hit = controlAtPoint(pt);
         if (!hit || &hit->clickReceiver() != target || !target->canClick())
         {
             return;
@@ -1230,7 +1230,7 @@ namespace ClaFi
         // The same question a single press asks, and for the same reason. A double click that
         // reached the form behind an open popup would act on a control the popup is sitting on
         // top of; one the popup refuses to go for is the whole of the gesture.
-        if (m_activePopup && !allowPopupPress(controlAt(pt).control))
+        if (m_activePopup && !allowPopupPress(controlAtPoint(pt)))
         {
             return;
         }
@@ -1254,7 +1254,7 @@ namespace ClaFi
     {
         // The third press is a press whatever else it is, so everything the second one settles is
         // settled here the same way - see wnd_doubleClick.
-        if (m_activePopup && !allowPopupPress(controlAt(pt).control))
+        if (m_activePopup && !allowPopupPress(controlAtPoint(pt)))
         {
             return;
         }

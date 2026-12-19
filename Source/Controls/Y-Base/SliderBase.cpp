@@ -217,8 +217,7 @@ namespace ClaFi::Controls
         float areaTop;
         float areaBottom;
 
-        FloatRect area = parent()->bodyRect();
-        area.inflate(-scaler().scaled2);
+        const FloatRect area = parent()->bodyRect().inflated(-scaler().scaled2);
 
         bool reversePos = false;
         if (parent()->m_axis == ScrollAxis::Vertical)
@@ -614,8 +613,7 @@ namespace ClaFi::Controls
 
     FloatPoint SliderBase::slotPoint(FloatPoint pointOnForm) const
     {
-        const FormBase& owner = form();
-        return pointOnForm - (boundsOriginInForm() + owner.scaler().scale(padding()));
+        return pointOnForm - toForm(scaler().scale(padding()));
     }
 
     float SliderBase::slotPosition(FloatPoint point) const

@@ -15,7 +15,6 @@ import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
-import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
@@ -95,9 +94,8 @@ namespace PascalScripts_App
         private:
             const Syntax::TitleBlock& m_block;
             BrowserTabs m_tabs;
-            ScrollBox& m_scroll;
+            const PageTab<ScrollBox> m_titleBlock;
             StackPanel& m_fields;
-            Tab& m_tab;
             std::wstring m_script{};
             std::vector<TitleField> m_entries{};
             std::vector<TitleLine> m_lines{};
@@ -151,11 +149,10 @@ namespace PascalScripts_App
             DocumentPropertiesPanel{ params },
             m_block{ block },
             m_tabs{ std::move(tabs) },
-            m_scroll{ pageControl().add<ScrollBox>(ScrollBars::Vertical) },
-            m_fields{ m_scroll.createBody<StackPanel>(
+            m_titleBlock{ addPage<ScrollBox>(BodyProps{ ScrollBars::Vertical }, L"Title block") },
+            m_fields{ m_titleBlock.page.createBody<StackPanel>(
                 Orientation::Vertical, VerticalAlign::Top, Padding{ 12.0f }, Spacing{ 8.0f }
-            ) },
-            m_tab{ strip().addTabFor(m_scroll, L"Title block") }
+            ) }
         {
         }
 
@@ -335,7 +332,7 @@ namespace PascalScripts_App
                 const std::wstring_view value = field.box.text().plainText();
                 if (!SingleLinePrompt::accepts(value))
                 {
-                    m_tab.select();
+                    m_titleBlock.tab.select();
                     field.box.setRefusal(L"Enter the value on one line.");
                     field.box.showRefusal();
                     return std::nullopt;

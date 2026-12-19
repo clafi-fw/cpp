@@ -327,7 +327,7 @@ namespace ClaFi::PathArt
         const float unit = frame.unit;
         SceneFrame dancer = frame;
         dancer.unit *= k_dancerScale;
-        const FloatRect stage = { 0.0f, 0.0f, frame.width, frame.height };
+        const FloatRect stage = FloatRect::FromSize({ frame.width, frame.height });
         const float light = 1.0f - m_blackout;
         Color stageWash = RobotDanceLighting::StageWash;
         stageWash.blend(stageWash.fullyOpaque(), m_blackout);
@@ -337,7 +337,7 @@ namespace ClaFi::PathArt
         const float lightX = std::lerp(frame.width * 0.56f, shadowX, 0.48f);
         drawGlow(frame, { lightX, m_backdropY - 126.0f * unit }, 255.0f * unit,
             RobotDanceLighting::Backlight.faded(light), 0.76f);
-        const FloatRect backdrop = { 0.0f, 0.0f, frame.width, m_backdropY };
+        const FloatRect backdrop = FloatRect::FromSize({ frame.width, m_backdropY });
         {
             const ScopedCanvasClip clipScope{ frame.canvas, frame.toCanvas.mapRect(backdrop) };
             const SceneFrame projection = dancer.within(

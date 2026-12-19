@@ -79,8 +79,7 @@ namespace MillScene_App
             const float width = event.borderWidth();
             if (width <= 0.0f)
                 return;
-            FloatRect bounds = event.surfaceBounds();
-            bounds.inflate(-.5f * width);
+            const FloatRect bounds = event.surfaceBounds().inflated(-0.5f * width);
             const float emphasis = std::max(event.hotFactor(), event.focusedFactor());
             const Color color = m_colors.series.withOpacity(std::lerp(.36f, 1.0f, emphasis));
             event.canvas().drawRoundedRectangle(bounds, event.radius(), event.radius(), color, width);
@@ -100,8 +99,7 @@ namespace MillScene_App
             if constexpr (std::is_same_v<Base, CheckBox>)
             {
                 const float selected = this->selectedFactor();
-                FloatRect box = event.controlBounds();
-                box.inflate(-stroke);
+                const FloatRect box = event.controlBounds().inflated(-stroke);
                 event.canvas().fillRoundedRectangle(box, stroke, stroke, m_colors.field.withOpacity(.38f + .48f * selected));
                 event.canvas().drawRoundedRectangle(box, stroke, stroke, m_colors.ink, stroke);
                 if (selected > 0)

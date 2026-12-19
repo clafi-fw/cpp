@@ -533,8 +533,7 @@ void MillSceneForm::drawScene(PathArt::Scene& scene, Graphics::Canvas& canvas, c
     const FloatPoint scale = renderSize.toFloat() / bounds.dimensions();
     const FloatPoint first = (painted.topLeft() - bounds.topLeft()) * scale;
     const FloatPoint last = (painted.bottomRight() - bounds.topLeft()) * scale;
-    IntRect dirty = FloatRect::FromPoints(first, last).roundedOut();
-    dirty.inflate(1);
+    IntRect dirty = FloatRect::FromPoints(first, last).roundedOut().inflated(1);
     if (!dirty.intersectWith(IntRect::FromSize(renderSize)))
         return;
 

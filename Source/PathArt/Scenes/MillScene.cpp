@@ -1258,7 +1258,7 @@ namespace ClaFi::PathArt
 
         void drawSky(const SceneFrame& frame, const SceneTheme& theme, const FloatPoint sun)
         {
-            fillBox(frame, { 0.0f, 0.0f, frame.width, frame.height },
+            fillBox(frame, FloatRect::FromSize({ frame.width, frame.height }),
                 LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, frame.height * k_horizonShare },
                 theme.skyTop, theme.skyBottom));
             

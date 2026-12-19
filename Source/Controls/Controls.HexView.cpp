@@ -472,19 +472,14 @@ namespace ClaFi::Controls
         return fieldStart + static_cast<int>(indexInLine) * 3 + groupBreak;
     }
 
-    FloatRect HexView::contentRect(const FloatRect& bounds, const ScaledPadding padding) const
-    {
-        return bounds.inflated(-padding.x, -padding.y);
-    }
-
     FloatRect HexView::contentRectInControl() const
     {
-        return contentRect({ 0.0f, 0.0f, scaledWidth(), scaledHeight() }, scaledPadding());
+        return { FloatRect::FromSize(scaledSize()), -scaledPadding() };
     }
 
     FloatRect HexView::contentRectInForm() const
     {
-        return contentRect(boundsInForm(), scaledPadding());
+        return { boundsInForm(), -scaledPadding() };
     }
 
     FloatRect HexView::byteRect(const FloatRect& content, const std::size_t offset,
@@ -573,7 +568,7 @@ namespace ClaFi::Controls
         if (m_bytes.empty() || m_lineHeight <= 0.0f)
             return;
 
-        const FloatRect content = contentRect(event.controlBounds(), event.padding());
+        const FloatRect content = { event.controlBounds(), -event.padding() };
         const FloatRect visible = FloatRect::intersection(event.viewport(), content);
         if (visible.empty())
             return;

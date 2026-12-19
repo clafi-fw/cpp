@@ -104,22 +104,22 @@ namespace ClaFi
         // **No bar on the width**, which is what makes a line wrap: a scrolled body keeps the width
         // it measured, and a line given somewhere to run to runs there instead of breaking. A
         // line nobody can read to the end of is a line that was not recorded.
-        OutputPage& output{ form.body().pageControl().add<OutputPage>(
-            HostProps{
-                ScrollBars::Vertical
-            },
+        const TabbedBox::PageTab<OutputPage> output{ form.body().addPage<OutputPage>(
             BodyProps{
-                Orientation::Vertical,
-                Padding{ 4.0f },
-                SelectionMode::Multi,
-                StackView::OnCanSelectItem{ [](CanSelectItemEvent& event) { event.canSelect = true; } }
-            }
+                HostProps{ ScrollBars::Vertical },
+                BodyProps{
+                    Orientation::Vertical,
+                    Padding{ 4.0f },
+                    SelectionMode::Multi,
+                    StackView::OnCanSelectItem{ [](CanSelectItemEvent& event) {
+                        event.canSelect = true;
+                    } }
+                }
+            },
+            k_outputTabCaption
         ) };
-        Diagnostic::FpsPage& fps{ form.body().pageControl().add<Diagnostic::FpsPage>() };
-        // Held so that restoreState can open one of them by name. Neither is selected here -
-        // which page the window opens on is the config's answer, and that is not read yet.
-        Tab& outputTab{ form.body().strip().addTabFor(output, k_outputTabCaption) };
-        Tab& fpsTab{ form.body().strip().addTabFor(fps, k_fpsTabCaption) };
+        // The saved settings determine which tab restoreState selects.
+        Tab& fpsTab{ form.body().addPage<Diagnostic::FpsPage>(BodyProps{}, k_fpsTabCaption).tab };
         ColorCodes<const Control*> controlColors{};   // the color a line names each control in
     };
 
@@ -165,7 +165,7 @@ namespace ClaFi
         const ScopedPushPop<bool> writing{ inDiagnosticLog, true };
 
         DiagnosticWindow& window = *diagnosticWindow();
-        OutputPage& output = window.output;
+        OutputPage& output = window.output.page;
         if (!output.stopped())
         {
             if (ptr && window.form.content().containsNested(ptr))
@@ -324,7 +324,7 @@ namespace ClaFi
         // nothing to take.
         form.body().strip().setHorizontalAlign(HorizontalAlign::Fill);
 
-        output.connectCopyActions();
+        output.page.connectCopyActions();
 
         onTopCheck.bindChoice([this]() {
             return form.isAlwaysOnTop();
@@ -354,7 +354,7 @@ namespace ClaFi
         if (tabNode().get<std::wstring>() == k_fpsTabCaption)
             fpsTab.select();
         else
-            outputTab.select();
+            output.tab.select();
         if (visibleNode().get<bool>())
             form.show();
     }

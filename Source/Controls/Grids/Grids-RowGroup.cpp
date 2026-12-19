@@ -95,8 +95,10 @@ namespace ClaFi::Controls::Grids
         }
         // Where the column puts a line of text: the cell as the walk reports it, less its lines
         // and its padding.
-        FloatRect contentRect = descriptor().cellInnerRect(cellRectAt(*column, position));
-        contentRect.inflate(-descriptor().scaledCellPadding());
+        const FloatRect contentRect = {
+            descriptor().cellInnerRect(cellRectAt(*column, position)),
+            -descriptor().scaledCellPadding()
+        };
         const ScaledSize markDimensions = m_mark->scaledSize();
         const TextAnchor anchor = { column->verticalTextAnchor(), HorizontalTextAnchor::Left };
         const ScaledPosition markPosition = anchoredOrigin(contentRect, markDimensions, anchor);

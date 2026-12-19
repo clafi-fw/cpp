@@ -1179,7 +1179,7 @@ namespace ClaFi::PathArt
     void CometScene::drawSky(const SceneFrame& frame)
     {
         const float lakeY = frame.height * k_lakeShare;
-        fillBox(frame, { 0.0f, 0.0f, frame.width, lakeY }, LinearGradient{
+        fillBox(frame, FloatRect::FromSize({ frame.width, lakeY }), LinearGradient{
             .startPoint = { 0.0f, 0.0f },
             .endPoint = { 0.0f, lakeY },
             .stops = {

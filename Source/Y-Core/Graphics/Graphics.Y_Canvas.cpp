@@ -383,7 +383,7 @@ namespace ClaFi::Graphics
     FloatRect Canvas::clipBox() const
     {
         if (m_clipStack.empty())
-            return { 0, 0, static_cast<float>(m_width), static_cast<float>(m_height) };
+            return FloatRect::FromSize(size().toFloat());
 
         return m_clipStack.back();
     }

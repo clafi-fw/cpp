@@ -1,7 +1,6 @@
 module Themes_App.ThemesBrowser;
 
 import Themes_App.Consts;
-import Themes_App.HomePage;
 import Themes_App.ThemePage;
 
 import ClaFi.Application.ThemesManager;
@@ -9,8 +8,6 @@ import ClaFi.App.ThemeIcon;
 
 import ClaFi.Documents.Browser;
 import ClaFi.Documents.Folder;
-import ClaFi.Documents.HomePage;
-import ClaFi.Documents.List;
 import ClaFi.Documents.Page;
 
 import ClaFi.Browser.Control;
@@ -84,34 +81,12 @@ namespace Themes_App
         return true;
     }
 
-    Documents::DocumentsHomePageBase& ThemesBrowser::createHomePage(BrowserTab& tab)
-    {
-        return tab.createPage<HomePage>(
-            &m_themes,
-            Tag{ Documents::k_homePageTag },
-            &folder(),
-            listingView(*tab.pageData()),
-            Documents::StorageTilesView{ storageTilesFor(*tab.pageData()) }
-        );
-    }
-
-    Documents::DocumentPage& ThemesBrowser::createDocumentPage(BrowserTab& tab)
-    {
-        const PageData& data = *tab.pageData();
-        return tab.createPage<ThemePage>(
-            &m_themes,
-            Tag{ Documents::k_documentPageTag },
-            &folder(),
-            Documents::DocumentStorageView{ &storageFolder(data), isHomePage(*data.parent) }
-        );
-    }
-
     void ThemesBrowser::drawTabIcon(BrowserTab& tab, DrawIconEvent& event)
     {
         const PageData* data = tab.pageData();
         if (!data || !isDocumentPage(*data))
         {
-            DocumentsBrowserBase::drawTabIcon(tab, event);
+            Base::drawTabIcon(tab, event);
             return;
         }
         drawThemeIcon(event, tabIconColors(tab));

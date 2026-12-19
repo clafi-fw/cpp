@@ -176,7 +176,7 @@ namespace ClaFi::PathArt
 
     void GhostScene::drawSky(const SceneFrame& frame)
     {
-        fillBox(frame, { 0.0f, 0.0f, frame.width, frame.height },
+        fillBox(frame, FloatRect::FromSize({ frame.width, frame.height }),
             LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, frame.height * 0.8f },
                 GhostSceneColors::SkyTop, GhostSceneColors::SkyBottom));
     }

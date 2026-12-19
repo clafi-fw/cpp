@@ -70,6 +70,7 @@ import ClaFi.Core.Context.FormContext;
 
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
+import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -142,6 +143,7 @@ namespace Themes_App
         void invalidatePreview() override;
     private:
         using Base = WithPreview<Documents::DocumentPage>;
+        using CodeView = TabbedBox::PageTab<CodePage>;
         using ViewTabs = std::array<Tab*, static_cast<std::size_t>(ThemeView::Count)>;
         using ThemeHistory = StateHistory<AppTheme, DesignPlace>;
         // The pigment grid's columns, as their tags name them.
@@ -257,51 +259,38 @@ namespace Themes_App
             TabsOrientation::HorizontalBottom
         ) };
 
-        DesignPage& m_designPage{ m_tabbedBox.pageControl().add<DesignPage>() };
-
-        CodePage& m_cppCodePage{ m_tabbedBox.pageControl().add<CodePage>() };
-        CodePage& m_claFiPage{ m_tabbedBox.pageControl().add<CodePage>() };
-        CodePage& m_xmlPage{ m_tabbedBox.pageControl().add<CodePage>() };
-        CodePage& m_jsonPage{ m_tabbedBox.pageControl().add<CodePage>() };
-
-        Button& m_exportCppButton{ m_cppCodePage.options().add<Button>(L"Export as C++") };
-
-        Tab& m_designTab{ m_tabbedBox.strip().addTabFor(m_designPage,
+        const TabbedBox::PageTab<DesignPage> m_design{ m_tabbedBox.addPage<DesignPage>(
+            BodyProps{},
             L"Design",
             IconSize{ 16.0f },
             ButtonViewMode::LeftIcon,
             Tab::OnDrawIcon{ Icons::SlidersIcon::draw }
-        )
-            .select()
-        };
-
-        Tab& m_cppCodeTab{ m_tabbedBox.strip().addTabFor(m_cppCodePage,
-            Text{ StyledText{ TextStyles::Code, L"C++" } }
         ) };
-
-        Tab& m_claFiTab{ m_tabbedBox.strip().addTabFor(m_claFiPage,
-            Text{ StyledText{ TextStyles::Code, L"ClaFi" } }
+        const CodeView m_cpp{ m_tabbedBox.addPage<CodePage>(
+            BodyProps{}, Text{ StyledText{ TextStyles::Code, L"C++" } }
         ) };
-
-        Tab& m_xmlTab{ m_tabbedBox.strip().addTabFor(m_xmlPage,
-            Text{ StyledText{ TextStyles::Code, L"XML" } }
+        const CodeView m_claFi{ m_tabbedBox.addPage<CodePage>(
+            BodyProps{}, Text{ StyledText{ TextStyles::Code, L"ClaFi" } }
         ) };
-
-        Tab& m_jsonTab{ m_tabbedBox.strip().addTabFor(m_jsonPage,
-            Text{ StyledText{ TextStyles::Code, L"JSON" } }
+        const CodeView m_xml{ m_tabbedBox.addPage<CodePage>(
+            BodyProps{}, Text{ StyledText{ TextStyles::Code, L"XML" } }
         ) };
+        const CodeView m_json{ m_tabbedBox.addPage<CodePage>(
+            BodyProps{}, Text{ StyledText{ TextStyles::Code, L"JSON" } }
+        ) };
+        Button& m_exportCppButton{ m_cpp.page.options().add<Button>(L"Export as C++") };
 
         // One tab per ThemeView, in its order.
         const ViewTabs m_viewTabs{
-            &m_designTab,
-            &m_cppCodeTab,
-            &m_claFiTab,
-            &m_xmlTab,
-            &m_jsonTab
+            &m_design.tab,
+            &m_cpp.tab,
+            &m_claFi.tab,
+            &m_xml.tab,
+            &m_json.tab
         };
 
         // As wide as it prefers, or as the page where the page is narrower.
-        StackPanel& m_paletteBody{ m_designPage.paletteView().add<StackPanel>(
+        StackPanel& m_paletteBody{ m_design.page.paletteView().add<StackPanel>(
             Orientation::Vertical,
             Padding{ 8.0f, 8.0f },
             PreferredSize{ k_paletteWidth, 0.0f },
@@ -434,6 +423,7 @@ namespace Themes_App
         // The page's Undo and Redo walk the theme's history, wherever the focus stands.
         setEditHistory(*this);
         // A show enters the page at the view it shows, past the tool bar.
+        m_design.tab.select();
         setCurrentItem(m_tabbedBox.pageControl());
 
         for (std::size_t i = 0ull; i != m_harmonySelector.count(); ++i)
@@ -461,13 +451,13 @@ namespace Themes_App
             edited(EditPhase::Settled, m_floorStep);
             });
 
-        m_cppCodePage.box().setLanguage(Syntax::Languages::Cpp);
-        m_claFiPage.box().setLanguage(Syntax::Languages::ClaFi);
-        m_xmlPage.box().setLanguage(Syntax::Languages::Xml);
-        m_jsonPage.box().setLanguage(Syntax::Languages::Json);
+        m_cpp.page.box().setLanguage(Syntax::Languages::Cpp);
+        m_claFi.page.box().setLanguage(Syntax::Languages::ClaFi);
+        m_xml.page.box().setLanguage(Syntax::Languages::Xml);
+        m_json.page.box().setLanguage(Syntax::Languages::Json);
 
-        m_cppCodePage.hideContentOptions();
-        for (CodePage* page : { &m_claFiPage, &m_xmlPage, &m_jsonPage })
+        m_cpp.page.hideContentOptions();
+        for (CodePage* page : { &m_claFi.page, &m_xml.page, &m_json.page })
         {
             for (Action* action : { &CodeOptions::onlyDifferences, &CodeOptions::full })
             {
@@ -489,11 +479,11 @@ namespace Themes_App
                 storeView();
             });
 
-        m_designPage.onPagePick(bindEventMethod<CurrentItemChangeEvent>(this, &ThemePage::designPagePicked));
+        m_design.page.onPagePick(bindEventMethod<CurrentItemChangeEvent>(this, &ThemePage::designPagePicked));
 
         connectEvent(this, &ThemePage::showAnchor);
 
-        m_designPage.bind(m_editTheme,
+        m_design.page.bind(m_editTheme,
             [this](const std::wstring_view style, const ColorRule& rule,
                 const RuleChannel channel) {
                 return elementRuleBase(style, rule, channel);

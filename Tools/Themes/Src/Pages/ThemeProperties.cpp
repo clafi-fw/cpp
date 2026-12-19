@@ -23,7 +23,6 @@ import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.StackView;
 import ClaFi.Controls.TabbedBox;
-import ClaFi.Controls.TabStrip;
 import ClaFi.Controls.ToolBar;
 import ClaFi.Icons.MessageIcons;
 import ClaFi.Icons.PlusMark;
@@ -46,6 +45,7 @@ import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
+import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -151,7 +151,9 @@ namespace Themes_App
             :
             DocumentPropertiesPanel{ params },
             m_tabs{ tabs },
-            m_page{ pageControl().add<Panel>(Padding{ 12.0f, 8.0f }, Spacing{ 0.0f, 8.0f }) },
+            m_page{ addPage<Panel>(
+                BodyProps{ Padding{ 12.0f, 8.0f }, Spacing{ 0.0f, 8.0f } }, L"Required elements"
+            ).page },
             m_list{ m_page.createBody<ScrollBox>(
                 ScrollBars::Vertical, Elements::Section, Border{ Thickness::Thin }
             ).createBody<StackView>(
@@ -159,7 +161,6 @@ namespace Themes_App
                 Padding{ 6.0f }, Spacing{ 4.0f }, VerticalAlign::Top
             ) }
         {
-            strip().addTabFor(m_page, L"Required elements");
             pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&) {
                 if (m_page.visible())
                 {

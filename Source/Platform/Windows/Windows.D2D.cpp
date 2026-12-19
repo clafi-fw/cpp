@@ -342,7 +342,10 @@ namespace ClaFi::PlatformImplementation::Windows
         }
 
         const D2D1_SIZE_U size = bitmap->GetPixelSize();
-        const IntRect whole = { 0, 0, static_cast<int>(size.width), static_cast<int>(size.height) };
+        const IntRect whole = IntRect::FromSize({
+            static_cast<int>(size.width),
+            static_cast<int>(size.height)
+        });
         IntRect owned = part;
         if (!owned.intersectWith(whole))
         {
@@ -540,7 +543,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return {};
         }
         const D2D1_SIZE_U size = m_targetBitmap->GetPixelSize();
-        const Rect<std::int64_t> surface{ 0, 0, size.width, size.height };
+        const auto surface = Rect<std::int64_t>::FromSize({ size.width, size.height });
         if (!surface.containsRect({ rect.left, rect.top, rect.right, rect.bottom }))
         {
             return {};
@@ -731,8 +734,10 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         const D2D1_SIZE_F targetSize = m_renderTarget->GetSize();
         IntRect area = view.clippedPixels();
-        const IntRect target{ 0, 0, static_cast<int>(targetSize.width),
-            static_cast<int>(targetSize.height) };
+        const IntRect target = IntRect::FromSize({
+            static_cast<int>(targetSize.width),
+            static_cast<int>(targetSize.height)
+        });
         if (!area.intersectWith(target))
         {
             return {};
@@ -801,8 +806,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
         // Direct2D strokes centered on the geometry, so the rect handed to it is the centerline
         // of a stroke whose outer edge has to land on the bounds we were given.
-        FloatRect centerline = rect;
-        centerline.inflate(-strokeWidth * 0.5f);
+        const FloatRect centerline = rect.inflated(-strokeWidth * 0.5f);
         m_renderTarget->DrawRectangle(reinterpret_cast<const D2D1_RECT_F&>(centerline), d2dBrush, strokeWidth);
     }
 
@@ -837,8 +841,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
         // As drawRectangle: the centerline sits half a stroke inside the bounds, and its radii
         // shrink by the same amount so the outer corner keeps the radius that was asked for.
-        FloatRect centerline = rect;
-        centerline.inflate(-strokeWidth * 0.5f);
+        const FloatRect centerline = rect.inflated(-strokeWidth * 0.5f);
         float centerRadiusX = (std::max)(0.0f, radiusX - strokeWidth * 0.5f);
         float centerRadiusY = (std::max)(0.0f, radiusY - strokeWidth * 0.5f);
         m_renderTarget->DrawRoundedRectangle(D2D1::RoundedRect(reinterpret_cast<const D2D1_RECT_F&>(centerline), centerRadiusX, centerRadiusY), d2dBrush, strokeWidth);

@@ -174,8 +174,7 @@ namespace Themes_App
         [](DrawIconEvent& event)
         {
             const Scaler& scaler = event.scaler();
-            FloatRect rect = event.iconRect();
-            rect.inflate(-scaler.scaleF(2.0f));
+            const FloatRect rect = event.iconRect().inflated(-scaler.scaleF(2.0f));
             const float radius = rect.height() / 2.0f;
             event.canvas().fillRoundedRectangle(rect, radius, radius, event.tag().get<Color>());
             // event.canvas().drawRoundedRectangle(rect, radius, radius, event.textRgb(InkGrade::Muted));

@@ -283,13 +283,11 @@ namespace ClaFi::Controls
         const Color white = { 255, 255, 255 };
         event.canvas().fillLeftRightGradientRectangle(bounds, black, white);
 
-        FloatRect ring = bounds;
-        ring.inflate(-event.scaleF(k_ringInset));
+        const FloatRect ring = bounds.inflated(-event.scaleF(k_ringInset));
         const float stroke = event.scaleF(k_ringStroke);
         event.canvas().drawRoundedRectangle(ring, radius, radius, m_shown, stroke);
 
-        FloatRect bar = bounds;
-        bar.inflate(-event.scaleF(k_barInset));
+        const FloatRect bar = bounds.inflated(-event.scaleF(k_barInset));
         event.canvas().fillRoundedRectangle(bar, radius, radius, m_shown);
     }
 

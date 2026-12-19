@@ -607,7 +607,7 @@ namespace ClaFi::PathArt
             const float farthest = std::max(disc.center.x, frame.width - disc.center.x);
             if (farthest >= disc.radius)
             {
-                fillBox(frame, { 0.0f, 0.0f, frame.width, frame.height },
+                fillBox(frame, FloatRect::FromSize({ frame.width, frame.height }),
                     LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, frame.height },
                         EarthSceneColors::SpaceTop, EarthSceneColors::SpaceBottom));
                 return;
@@ -615,7 +615,7 @@ namespace ClaFi::PathArt
             const float limbLowest = disc.center.y
                 - std::sqrt(disc.radius * disc.radius - farthest * farthest);
             const float bottom = std::min(frame.height, limbLowest + 2.0f * frame.unit);
-            fillBox(frame, { 0.0f, 0.0f, frame.width, bottom },
+            fillBox(frame, FloatRect::FromSize({ frame.width, bottom }),
                 LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, frame.height },
                     EarthSceneColors::SpaceTop, EarthSceneColors::SpaceBottom));
         }
@@ -626,7 +626,7 @@ namespace ClaFi::PathArt
             outline.drawCircle(disc.center, disc.radius);
             const ScopedCanvasClip clipScope{ frame.canvas, outline, &frame.toCanvas };
             const float top = disc.center.y - disc.radius;
-            fillBox(frame, { 0.0f, 0.0f, frame.width, frame.height },
+            fillBox(frame, FloatRect::FromSize({ frame.width, frame.height }),
                 LinearGradient::Simple({ 0.0f, top }, { 0.0f, top + disc.radius * 0.45f },
                 EarthSceneColors::OceanLimb, EarthSceneColors::OceanDeep));
         }
@@ -4360,7 +4360,7 @@ namespace ClaFi::PathArt
     // and both are cut to the globe's disc.
     void EarthScene::drawFlatLand(const SceneFrame& frame, const Globe& globe) const
     {
-        const FloatRect view = { 0.0f, 0.0f, frame.width, frame.height };
+        const FloatRect view = FloatRect::FromSize({ frame.width, frame.height });
         const EarthTurn turn = globe.turn();
         PixelPath disc;
         disc.drawCircle(globe.center, globe.radius);
@@ -4445,7 +4445,7 @@ namespace ClaFi::PathArt
         // The picture is cut to the canvas, and the backend cuts it to any clip.
         const FloatRect canvasPixels = FloatRect::FromSize(frame.canvas.size().toFloat());
         const FloatRect inCanvas = FloatRect::intersection(
-            toPixels.mapRect({ 0.0f, 0.0f, frame.width, frame.height }), canvasPixels);
+            toPixels.mapRect(FloatRect::FromSize({ frame.width, frame.height })), canvasPixels);
         const IntRect view = inCanvas.roundedOut();
         if (view.empty())
             return;

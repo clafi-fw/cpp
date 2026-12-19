@@ -261,8 +261,7 @@ namespace ClaFi::Controls
 
     FloatRect ButtonSurface::iconRect(const PaintEvent& event) const
     {
-        FloatRect result = event.controlBounds().toFloat();
-        result.inflate(-event.padding());
+        FloatRect result = { event.controlBounds(), -event.padding() };
         float contentBottom = result.bottom;
         adjustForIndicator(event.spacing(), result);
         FloatPoint contentBounds = result.dimensions();

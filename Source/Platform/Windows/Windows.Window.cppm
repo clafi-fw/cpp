@@ -930,7 +930,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // placed again whenever what is in it changes size, and put back in the middle of the
         // screen each time it would walk away from wherever the user moved it.
         const bool standing = !remembered && placement.placement == FormPlacement::Default
-            && ::IsWindowVisible(handle()) && !::IsZoomed(handle()) && !::IsIconic(handle());
+            && ::IsWindowVisible(handle()) && !::IsZoomed(handle()) && !isMinimized();
         ::HMONITOR hMon{};
         if (remembered)
             hMon = ::MonitorFromRect(
@@ -1060,7 +1060,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return;
 
         const bool zoomed = ::IsZoomed(handle());
-        const bool iconic = ::IsIconic(handle());
+        const bool iconic = isMinimized();
         const DWORD style = ::GetWindowLongW(handle(), GWL_STYLE);
         auto enable = [menu](UINT command, bool enabled) {
             ::EnableMenuItem(menu, command, MF_BYCOMMAND | (enabled ? MF_ENABLED : MF_GRAYED));

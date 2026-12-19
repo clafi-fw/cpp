@@ -476,8 +476,7 @@ namespace ClaFi::Graphics::Cpu
         {
             // As Direct2D: the centerline sits half a stroke inside, its radii shrunk by as much.
             const float halfStroke = strokeWidth * 0.5f;
-            FloatRect centerline = rect;
-            centerline.inflate(-halfStroke);
+            const FloatRect centerline = rect.inflated(-halfStroke);
             m_scratchPath.drawRoundedRect(centerline, (std::max)(0.0f, rx - halfStroke), (std::max)(0.0f, ry - halfStroke));
             drawPathWithBrush(m_scratchPath, brush, strokeWidth);
             return;

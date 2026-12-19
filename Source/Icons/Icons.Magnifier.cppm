@@ -86,11 +86,7 @@ namespace ClaFi::Icons::Magnifier
         // below. The lens is sized for the tail either way, so turning tails off does not hand
         // back a bigger circle - only a centered one.
         const FloatPoint middle = bounds.center();
-        const FloatPoint center = tail == Tail::Yes
-            ? FloatPoint{
-                middle.x - radius * (extent.left + extent.right) * 0.5f,
-                middle.y - radius * (extent.top + extent.bottom) * 0.5f }
-            : middle;
+        const FloatPoint center = tail == Tail::Yes ? middle - extent.center() * radius : middle;
 
         Canvas& canvas = event.canvas();
         const Color ink = event.textRgb(InkGrade::Strongest);

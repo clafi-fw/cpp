@@ -416,8 +416,7 @@ namespace ClaFi::Controls
         float headerEnd;
 
         PaintEvent* stripEvent = event.parentEvent();
-        FloatRect contentRect = stripEvent->controlBounds();
-        contentRect.inflate(-stripEvent->padding());
+        const FloatRect contentRect = { stripEvent->controlBounds(), -stripEvent->padding() };
         const FloatPoint pt = stripEvent->topLeft() + stripEvent->padding();
         // Where the tab is drawn, in the strip's content space: a held tab stands away from where
         // it was laid out - see Control::floatOffset.
@@ -525,8 +524,7 @@ namespace ClaFi::Controls
         if (travel == 0.0f)
             return;
         PaintEvent& stripEvent = *event.parentEvent();
-        FloatRect stripContent = stripEvent.controlBounds();
-        stripContent.inflate(-stripEvent.padding());
+        const FloatRect stripContent = { stripEvent.controlBounds(), -stripEvent.padding() };
         const Graphics::ScopedCanvasClip clipScope{ stripEvent.canvas(),
             FloatRect::intersection(stripContent, stripEvent.viewport()) };
         stripEvent.paintHeldBackdrop(silhouette(event), travel);

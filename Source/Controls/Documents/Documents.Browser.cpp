@@ -68,6 +68,7 @@ import ClaFi.Core.System.Events;
 import ClaFi.Core.System.FileTransfer;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.Scaler;
+import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.Url;
 import ClaFi.Core.System.UiTypes;
@@ -1092,7 +1093,8 @@ namespace ClaFi::Documents
     DocumentPropertiesPanel::DocumentPropertiesPanel(const CreateParams& params)
         :
         TabbedBox{ params, TabsOrientation::HorizontalTop },
-        m_generalPage{ pageControl().add<ScrollBox>(ScrollBars::Auto).createBody<StackPanel>(
+        m_general{ addPage<ScrollBox>(BodyProps{ ScrollBars::Auto }, L"General") },
+        m_generalPage{ m_general.page.createBody<StackPanel>(
             Orientation::Vertical,
             VerticalAlign::Top,
             Padding{ 12.0f },
@@ -1102,7 +1104,7 @@ namespace ClaFi::Documents
         pageControl().setRadius(0.0f);
         pageControl().setBorder(Thickness::None);
         pageControl().setPageSizing(PageSizing::WidestPage);
-        strip().addTabFor(m_generalPage.parentAs<ScrollBox>(), L"General").select();
+        m_general.tab.select();
     }
 
     bool DocumentPropertiesPanel::readProperties(const DocumentPropertiesTarget&, Control&)

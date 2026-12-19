@@ -154,8 +154,7 @@ namespace ClaFi::Controls
         if (!showsCaption() || m_trailingWidth == 0.0f)
             return;
 
-        FloatRect content = event.controlBounds();
-        content.inflate(-event.padding());
+        FloatRect content = { event.controlBounds(), -event.padding() };
         if (m_menuColumns)
             content.right = event.right() - m_menuColumns->padding;
         content.left = std::max(content.left, content.right - m_trailingWidth);

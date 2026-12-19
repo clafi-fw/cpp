@@ -772,7 +772,7 @@ namespace ClaFi
         if (!m_updateCheck.available())
             return;
         m_updateCheck.keepIn(m_config.childSection(k_updateCheckSectionName),
-            m_config.path().parent_path() / updates.historyFile);
+            configFolder() / updates.historyFile);
     }
 
     void AppContext::connectAlwaysShowFocus()

@@ -31,7 +31,6 @@ import ClaFi.Core.DomEngine;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Events;
-import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -52,7 +51,10 @@ namespace Themes_App
         template<typename... Args>
         explicit WithPreview(const CreateParams& params, Args&&... args);
     public:
-        [[nodiscard]] ThemesManager& themesManager() const { return m_themes; }
+        [[nodiscard]] ThemesManager& themesManager() const
+        {
+            return static_cast<ThemesManager&>(this->folder());
+        }
         void restoreViewState() override;
     protected:
         virtual void invalidatePreview();
@@ -62,11 +64,10 @@ namespace Themes_App
         void visibilityChanged() override;
     private:
         [[nodiscard]] bool previewInApp() const;
-        void refreshColorMode(AnimationMode = AnimationMode::On);
+        void refreshColorMode(AnimationMode);
         // The note stands while the node edits sizes and the application is not previewing them.
         void refreshSizesNote();
     private:
-        ThemesManager& m_themes;
         StackPanel& m_rightToolBar{ this->topPanel().template createRightBar<StackPanel>(
             Orientation::Horizontal,
             FocusPolicy::Own
@@ -128,8 +129,7 @@ namespace Themes_App
     template<typename... Args>
     WithPreview<PageBase>::WithPreview(const CreateParams& params, Args&&... args)
         :
-        PageBase{ params, std::forward<Args>(args)... },
-        m_themes{ *Props::require<ThemesManager*>(args...) }
+        PageBase{ params, std::forward<Args>(args)... }
     {
         m_previewInAppButton.bindChoice([this]() {
             return previewInApp();
@@ -165,13 +165,13 @@ namespace Themes_App
 
         m_colorModeConnection = this->appContext().colorMode().onChange(
             [this](Dom::ChangeEvent&) {
-                refreshColorMode();
+                refreshColorMode(AnimationMode::On);
             });
         m_systemColorModeConnection = Platform::events().connect(
             [this](SystemColorModeEvent&) {
                 if (this->appContext().colorMode().get() == ColorModeSetting::Auto)
                 {
-                    refreshColorMode();
+                    refreshColorMode(AnimationMode::On);
                 }
             });
         // The application menu restores the saved theme when it closes.

@@ -189,10 +189,9 @@ namespace ClaFi::Graphics
     Matrix3x2 Matrix3x2::FromExtent(const FloatPoint origin, const FloatSize dimensions,
         const FloatRect& destination)
     {
-        const float scaleX = destination.width() / dimensions.x;
-        const float scaleY = destination.height() / dimensions.y;
-        const FloatPoint translation = destination.topLeft() - origin * FloatPoint{ scaleX, scaleY };
-        return { scaleX, 0.0f, 0.0f, scaleY, translation.x, translation.y };
+        const FloatPoint scale = destination.dimensions() / dimensions;
+        const FloatPoint translation = destination.topLeft() - origin * scale;
+        return { scale.x, 0.0f, 0.0f, scale.y, translation.x, translation.y };
     }
 
     PathCommand PixelPath::Cursor::advance(PathCommand command)

@@ -148,9 +148,7 @@ namespace ClaFi::Controls
         [[nodiscard]] int lineColumns() const;
         // Where a byte's characters start, counted from the line's first column.
         [[nodiscard]] int byteColumn(std::size_t indexInLine, HexPane) const;
-        [[nodiscard]] FloatRect contentRect(const FloatRect& bounds, ScaledPadding) const;
-        // The same rect outside a paint, in the view's own coordinates and in the form's. The
-        // hit test and the scroll work in the first; a menu anchor is stated in the second.
+        // Hit testing and scrolling use control coordinates. The menu anchor uses form coordinates.
         [[nodiscard]] FloatRect contentRectInControl() const;
         [[nodiscard]] FloatRect contentRectInForm() const;
         [[nodiscard]] FloatRect byteRect(const FloatRect& content, std::size_t offset, HexPane) const;
