@@ -15,6 +15,7 @@ import ClaFi.Controls.Stack;
 
 import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.Context.AppContext;
+import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Graphics.Canvas;
@@ -163,7 +164,7 @@ namespace PascalScripts_App
                 m_layout.draw(event.controlContext(), origin);
             }
 
-            const Color surface = event.surfaceHsl().toColor();
+            const Color surface = event.controlContext().surfaceRgb();
             if (leftFade > 0.0f)
                 event.canvas().fadeEdge(bounds, CornerRadii::Square(), RectSide::Left, leftFade, surface);
             if (rightFade > 0.0f)

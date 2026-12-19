@@ -64,7 +64,6 @@ namespace SeeDocs_App::Articles
         using Sections = Dom::Sequence<Dom::Section>;
         using SectionPtr = std::unique_ptr<Dom::Section>;
         using SectionPtrs = std::vector<SectionPtr>;
-        using StringNode = Dom::Value<std::wstring>;
         using TextValueNode = Dom::Value<Text>;
 
         // The keys of every block a callout or a fold may hold, at its block's defaults.
@@ -132,7 +131,7 @@ namespace SeeDocs_App::Articles
             const std::wstring_view words)
         {
             if (!words.empty())
-                put(entry, key, std::make_unique<StringNode>(nullptr, std::wstring{ words }));
+                entry.addValue(key, std::wstring{ words });
         }
 
         template <typename T>
@@ -140,7 +139,7 @@ namespace SeeDocs_App::Articles
             const T& layoutValue)
         {
             if (value != layoutValue)
-                put(entry, key, std::make_unique<Dom::Value<T>>(nullptr, value));
+                entry.addValue(key, value);
         }
 
         // A text as its composite writes it, less the styles where it has none of its own.
@@ -161,14 +160,12 @@ namespace SeeDocs_App::Articles
         {
             if (items.empty())
                 return;
-            std::unique_ptr<Sections> list = std::make_unique<Sections>(nullptr,
-                Dom::Section{ nullptr });
+            Sections& list = entry.addSequence(key, Dom::Section{ nullptr });
             for (SectionPtr& item : items)
             {
-                item->setParent(list.get());
-                list->children().push_back(std::move(item));
+                item->setParent(&list);
+                list.children().push_back(std::move(item));
             }
-            put(entry, key, std::move(list));
         }
 
         // Every text of the list goes in, a blank one too, so that the rest keep their places.

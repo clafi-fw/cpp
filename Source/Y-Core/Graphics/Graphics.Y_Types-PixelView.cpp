@@ -146,15 +146,13 @@ namespace ClaFi::Graphics
             return;
         }
 
-        int width = area.width();
-        Color* firstLinePtr = scanLineAbs(area.topLeft());
-        PixelView::fillPixelLine(firstLinePtr, width, color);
-
-        std::size_t lineSize = width * sizeof(Color);
-        const std::intptr_t stride = m_scanLines.stride;
-        for (int row = 1; row < area.height(); ++row)
+        const int width = area.width();
+        Color* firstRow = scanLineAbs(area.topLeft());
+        fillPixelLine(firstRow, width, color);
+        if (area.height() > 1)
         {
-            std::memcpy(firstLinePtr + row * stride, firstLinePtr, lineSize);
+            const std::intptr_t stride = m_scanLines.stride;
+            copyPixelRows(firstRow, 0, firstRow + stride, stride, { width, area.height() - 1 });
         }
     }
 

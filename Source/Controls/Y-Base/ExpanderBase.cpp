@@ -141,10 +141,8 @@ namespace ClaFi::Controls
         if (opens || Shortcut{ Keys::Left }.matches(event))
         {
             const bool acts = opens != m_expanded;
-            if (acts && opens)
-                expandIntoView();
-            else if (acts)
-                setExpanded(false);
+            if (acts)
+                toggleIntoView();
             if (acts || m_viewMode != ExpanderViewMode::TreeNode)
             {
                 event.handled = true;

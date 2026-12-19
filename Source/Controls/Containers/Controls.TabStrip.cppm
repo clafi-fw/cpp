@@ -239,7 +239,7 @@ namespace ClaFi::Controls
     void Tab::takeOffWidth(float value)
     {
         setScaledWidth(scaledWidth() - value);
-        Control& strip = *TabBaseClass::parent();
+        Control& strip = parent();
         setControlScaledWidth(strip, strip.scaledWidth() - value);
     }
 

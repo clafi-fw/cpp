@@ -4,6 +4,7 @@ import :Descriptor;
 import :RowDivider;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.System.UiTypes;
 
 namespace ClaFi::Controls::Grids
@@ -54,7 +55,7 @@ namespace ClaFi::Controls::Grids
             event.canvas().fillRectangle(lineRect, lineColor);
         }
         const RectSides sides = { .top = true, .right = false, .bottom = true, .left = false };
-        paintSharedLinePixels(event, fillRect, sides, lineColor, event.surfaceHsl().toColor());
+        paintSharedLinePixels(event, fillRect, sides, lineColor, event.controlContext().surfaceRgb());
     }
 
 }

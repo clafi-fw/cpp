@@ -295,22 +295,13 @@ namespace ClaFi::Syntax
             for (const Token& token : tokens)
             {
                 appendNames(line, lineStart, at, token.range.start, words);
-                const std::wstring_view text = token.range.viewOf(line);
-                switch (token.kind)
-                {
-                    case TokenKind::Comment:
-                    case TokenKind::String:
-                    case TokenKind::Escape:
-                    case TokenKind::Directive:
-                        break;
-                    case TokenKind::Operator:
-                        appendMarks(line, lineStart, token.range, words);
-                        break;
-                    default:
-                        words.push_back({ text, lineStart + token.range.start, token.kind });
-                        break;
-                }
                 at = token.range.end();
+                if (isCommentOrStringPart(token.kind) || token.kind == TokenKind::Directive)
+                    continue;
+                if (token.kind == TokenKind::Operator)
+                    appendMarks(line, lineStart, token.range, words);
+                else
+                    words.push_back({ token.range.viewOf(line), lineStart + token.range.start, token.kind });
             }
             appendNames(line, lineStart, at, line.size(), words);
         }

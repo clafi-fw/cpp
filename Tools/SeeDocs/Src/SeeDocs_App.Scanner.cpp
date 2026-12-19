@@ -638,19 +638,10 @@ namespace SeeDocs_App
             TextRanges kept;
             for (const Syntax::Token& token : lexed)
             {
-                switch (token.kind)
-                {
-                    case Syntax::TokenKind::Comment:
-                    case Syntax::TokenKind::String:
-                    case Syntax::TokenKind::Escape:
-                        kept.push_back(token.range);
-                        break;
-                    case Syntax::TokenKind::Directive:
-                        kept.push_back({ token.range.start, line.size() - token.range.start });
-                        break;
-                    default:
-                        break;
-                }
+                if (Syntax::isCommentOrStringPart(token.kind))
+                    kept.push_back(token.range);
+                else if (token.kind == Syntax::TokenKind::Directive)
+                    kept.push_back({ token.range.start, line.size() - token.range.start });
             }
             Expansion expansion = m_macros->expanded(line, kept, m_dropDepth);
             if (expansion.text == line)

@@ -719,36 +719,25 @@ namespace SeeDocs_App::Ui
 
     Workspace::Names Workspace::storedRecent() const
     {
-        Names result;
-        const FoldersNode& node = (m_application.config() / k_recentNodeName).as<FoldersNode>();
-        for (const std::wstring& name : node.get())
-            result.push_back(name);
-        return result;
+        return (m_application.config() / k_recentNodeName).get<Names>();
     }
 
     void Workspace::storeRecent(const Names& names)
     {
-        FoldersNode& node = (m_application.config() / k_recentNodeName).as<FoldersNode>();
-        node.clear();
-        for (const std::wstring& name : names)
-            node.add().set(name);
+        (m_application.config() / k_recentNodeName).set(names);
     }
 
     Workspace::Names Workspace::storedOpen() const
     {
-        Names result;
-        const FoldersNode& node = (m_application.config() / k_openNodeName).as<FoldersNode>();
-        for (const std::wstring& name : node.get())
-            result.push_back(name);
-        return result;
+        return (m_application.config() / k_openNodeName).get<Names>();
     }
 
     void Workspace::storeOpen()
     {
         FoldersNode& node = (m_application.config() / k_openNodeName).as<FoldersNode>();
-        node.clear();
-        for (const std::unique_ptr<OpenProject>& open : m_projects)
-            node.add().set(open->project.folder.wstring());
+        node.set(m_projects | std::views::transform([](const std::unique_ptr<OpenProject>& open) {
+            return open->project.folder.wstring();
+        }));
     }
 
     std::filesystem::path Workspace::storedLocation() const

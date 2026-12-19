@@ -462,7 +462,7 @@ namespace ClaFi::Controls
             return;
 
         const TextRange range = ensureCaret();
-        const std::size_t start = range.clampedTo(text().plainText().size()).start;
+        const std::size_t start = selection().start;
         applyEdit(range, pasted.value(), EditKind::Replace, Text{ L"Paste" });
         textPasted({ start, pasted->plainText().size() });
     }

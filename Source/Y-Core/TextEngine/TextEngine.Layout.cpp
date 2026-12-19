@@ -357,7 +357,7 @@ namespace ClaFi
         const ParagraphLayoutState& paragraph, bool isFirstRow, bool isLastRow)
     {
         const TextRange& selection = editProps.selRange;
-        if (!editProps.hasCaret() || selection.length == 0)
+        if (!selection.hasText())
             return false;
 
         if (editProps.caretOnLeft)

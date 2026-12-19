@@ -115,10 +115,7 @@ namespace ClaFi::Controls::Grids
             && descriptor().selectedRow() == this
             && descriptor().selectedColumn() == markColumn())
         {
-            if (opens)
-                expandIntoView();
-            else
-                setExpanded(false);
+            toggleIntoView();
             event.handled = true;
             return;
         }

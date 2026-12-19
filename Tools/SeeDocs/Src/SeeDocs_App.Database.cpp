@@ -353,8 +353,7 @@ namespace SeeDocs_App
             if (names.empty())
                 return;
             std::unique_ptr<Strings> list = std::make_unique<Strings>(nullptr, std::wstring{});
-            for (const std::wstring& name : names)
-                list->children().push_back(std::make_unique<TextNode>(list.get(), name));
+            list->set(names);
             state(key, std::move(list));
         }
 
@@ -586,17 +585,6 @@ namespace SeeDocs_App
             return entry.finish();
         }
 
-        [[nodiscard]] Names listOf(const Dom::Section& entry, const std::wstring_view key)
-        {
-            Names names;
-            const Dom::DomNodeBase* child = entry.child(key);
-            if (!child)
-                return names;
-            for (const std::wstring& name : child->as<Strings>().get())
-                names.push_back(name);
-            return names;
-        }
-
         [[nodiscard]] const Sections& itemsOf(const Dom::Section& entry,
             const std::wstring_view key)
         {
@@ -650,9 +638,9 @@ namespace SeeDocs_App
                         : SourceLanguage::Cpp
                 };
                 module.file = fileOf(entry, module.name);
-                for (const std::wstring& name : listOf(entry, Keys::Imports))
+                for (const std::wstring& name : entry.valueOr<Names>(Keys::Imports))
                     module.imports.push_back({ .name = name, .exported = false });
-                for (const std::wstring& name : listOf(entry, Keys::ExportedImports))
+                for (const std::wstring& name : entry.valueOr<Names>(Keys::ExportedImports))
                     module.imports.push_back({ .name = name, .exported = true });
                 m_surface.addModule(std::move(module));
             }
@@ -668,7 +656,7 @@ namespace SeeDocs_App
                     .kind = typeKindOf(entry.valueOr<std::wstring>(Keys::Kind)).value_or(TypeKind::Class),
                     .module = entry.valueOr<std::wstring>(Keys::Module),
                     .templateParameters = entry.valueOr<std::wstring>(Keys::TemplateParameters),
-                    .bases = listOf(entry, Keys::Bases),
+                    .bases = entry.valueOr<Names>(Keys::Bases),
                     .target = entry.valueOr<std::wstring>(Keys::Target),
                     .scoped = entry.valueOr<bool>(Keys::Scoped),
                     .exported = true,
@@ -685,7 +673,7 @@ namespace SeeDocs_App
                     type.properties.push_back({
                         .name = item.valueOr<std::wstring>(Keys::Name),
                         .type = item.valueOr<std::wstring>(Keys::Type),
-                        .accepts = listOf(item, Keys::Accepts),
+                        .accepts = item.valueOr<Names>(Keys::Accepts),
                         .defaultValue = item.valueOr<std::wstring>(Keys::DefaultValue),
                         .setter = item.valueOr<std::wstring>(Keys::Setter),
                         .target = item.valueOr<std::wstring>(Keys::Target),

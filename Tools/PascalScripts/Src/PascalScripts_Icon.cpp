@@ -209,7 +209,7 @@ namespace PascalScripts_App::AppIcon
                 host.textHsl.saturation,
                 lightnessOf(1.0f, k_lightLightness)
             };
-            result.surface = result.surfaceHsl.toColor();
+            result.surface = result.surfaceRgb();
             return result;
         }
 

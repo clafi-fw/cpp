@@ -1,5 +1,6 @@
 module SeeDocs_App.PascalLibraries;
 
+import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
@@ -7,12 +8,10 @@ namespace SeeDocs_App
 {
     namespace
     {
-        using ClassNames = std::span<const std::wstring_view>;
-
         constexpr std::wstring_view k_controlRoot = L"TControl";
         constexpr std::wstring_view k_fireMonkeyPrefix = L"FMX.";
 
-        // Every class of the VCL and the LCL that descends from TControl. See README
+        // VCL and LCL descendants of TControl, sorted without regard to case. See README
         constexpr auto k_vclControls = std::to_array<std::wstring_view>({
             L"TAbstractGroupedEdit", L"TActionMainMenuBar", L"TActionToolBar", L"TActiveForm",
             L"TActivityIndicator", L"TAnimate", L"TArrow", L"TBaseNavigator", L"TBasePickerControl",
@@ -130,7 +129,7 @@ namespace SeeDocs_App
             L"TXPStyleAddRemoveItem", L"TXPStylePopupMenu", L"TXToolDockForm"
         });
 
-        // Every class of FMX that descends from TControl. See README
+        // FMX descendants of TControl, sorted without regard to case. See README
         constexpr auto k_fireMonkeyControls = std::to_array<std::wstring_view>({
             L"TActiveMaskedImage", L"TActiveOpacityObject", L"TActiveStyleObject",
             L"TActiveStyleTextObject", L"TAdapterListView", L"TAlphaTrackBar", L"TAniIndicator",
@@ -210,11 +209,9 @@ namespace SeeDocs_App
 
     bool isLibraryControl(const std::wstring_view name, const ClassLibrary library)
     {
-        const ClassNames controls = library == ClassLibrary::FireMonkey
-            ? ClassNames{ k_fireMonkeyControls }
-            : ClassNames{ k_vclControls };
-        return std::ranges::any_of(controls, [name](const std::wstring_view listed){
-            return ClaFi::equalFolded(listed, name);
-        });
+        const ClaFi::Syntax::Words controls = library == ClassLibrary::FireMonkey
+            ? ClaFi::Syntax::Words{ k_fireMonkeyControls }
+            : ClaFi::Syntax::Words{ k_vclControls };
+        return ClaFi::Syntax::isListedNoCase(controls, name);
     }
 }

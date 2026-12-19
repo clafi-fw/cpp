@@ -134,7 +134,6 @@ namespace SeeDocs_App::Ui
         }
 
         using TreeEntries = Dom::Sequence<Dom::Section>;
-        using NodeNames = Dom::Sequence<std::wstring>;
         constexpr wchar_t k_segmentSlash = L'-';   // a slash in a project's name, in its segment
 
         // The names down a path, the root's empty one left out: the project's first.
@@ -1420,19 +1419,13 @@ namespace SeeDocs_App::Ui
         const Dom::Section& config = settings().tabConfig(entry.tab->id());
         const TreeEntries& states = (config / k_treeNodeName).as<TreeEntries>();
         const std::wstring folder = shown.open.project.folder.wstring();
-        for (const Dom::Section& state : states)
+        if (const Dom::Section* state = states.childWhere(TreeKeys::Project, folder))
         {
-            if ((state / TreeKeys::Project).get<std::wstring>() != folder)
-                continue;
-            OpenRows open{ .home = (state / TreeKeys::Home).get<bool>() };
-            for (const std::wstring& name : (state / TreeKeys::Items).as<NodeNames>().get())
-                open.items.push_back(name);
-            for (const std::wstring& name : (state / TreeKeys::Folders).as<NodeNames>().get())
-                open.folders.push_back(name);
-            for (const std::wstring& name : (state / TreeKeys::Modules).as<NodeNames>().get())
-                open.modules.push_back(name);
+            OpenRows open{ .home = (*state / TreeKeys::Home).get<bool>() };
+            (*state / TreeKeys::Items).getTo(open.items);
+            (*state / TreeKeys::Folders).getTo(open.folders);
+            (*state / TreeKeys::Modules).getTo(open.modules);
             entry.tree->restoreRows(shown.id, open);
-            return;
         }
     }
 
@@ -1451,18 +1444,9 @@ namespace SeeDocs_App::Ui
         Dom::Section& state = found ? *found : states.add();
         (state / TreeKeys::Project).set(folder);
         (state / TreeKeys::Home).set(open.home);
-        NodeNames& items = (state / TreeKeys::Items).as<NodeNames>();
-        items.clear();
-        for (const std::wstring& name : open.items)
-            items.add().set(name);
-        NodeNames& folders = (state / TreeKeys::Folders).as<NodeNames>();
-        folders.clear();
-        for (const std::wstring& name : open.folders)
-            folders.add().set(name);
-        NodeNames& modules = (state / TreeKeys::Modules).as<NodeNames>();
-        modules.clear();
-        for (const std::wstring& name : open.modules)
-            modules.add().set(name);
+        (state / TreeKeys::Items).set(open.items);
+        (state / TreeKeys::Folders).set(open.folders);
+        (state / TreeKeys::Modules).set(open.modules);
     }
 
     void SurfaceBrowser::showTreeWidth(const BrowserTab& tab)

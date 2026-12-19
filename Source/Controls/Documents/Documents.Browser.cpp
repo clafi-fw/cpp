@@ -2995,18 +2995,12 @@ namespace ClaFi::Documents
 
     DocumentListViewMode DocumentsBrowserBase::savedListViewMode(const bool storages) const
     {
-        const Dom::DomNodeBase* node = settings().appConfig().child(
+        const std::wstring value = settings().appConfig().valueOr<std::wstring>(
             storages ? k_storageListMode : k_fileListMode);
-        if (node)
+        for (const DocumentListViewMode mode : k_documentListViewModes)
         {
-            const std::wstring value = node->get<std::wstring>();
-            for (const DocumentListViewMode mode : k_documentListViewModes)
-            {
-                if (listViewModeName(mode) == value)
-                {
-                    return mode;
-                }
-            }
+            if (listViewModeName(mode) == value)
+                return mode;
         }
         return k_defaultDocumentListViewMode;
     }
