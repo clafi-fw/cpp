@@ -57,6 +57,8 @@ namespace ClaFi
         // A style's chain: the style first, then its base and so on up, ended where a base is
         // stated nowhere or has been walked already.
         [[nodiscard]] StyleChain chainOf(std::wstring_view name) const;
+        // Follows standsOn from the style to the first missing or repeated background.
+        [[nodiscard]] StyleChain backgroundChainOf(std::wstring_view name) const;
         // The first style below the rule's level that drops it, starting at the named style.
         [[nodiscard]] static std::optional<std::size_t> dropLevel(const StyleChain&,
             std::size_t level, const ColorRule&);
@@ -113,20 +115,6 @@ namespace ClaFi
         std::erase_if(list, [name](const ControlStyle& style) {
             return style.name == name;
         });
-    }
-
-    StyleChain ThemeStyles::chainOf(const std::wstring_view name) const
-    {
-        StyleChain result{};
-        const ControlStyle* style = of(name);
-        while (style)
-        {
-            if (std::ranges::find(result, style) != result.end())
-                break;
-            result.push_back(style);
-            style = style->base.empty() ? nullptr : of(style->base);
-        }
-        return result;
     }
 
     std::optional<std::size_t> ThemeStyles::dropLevel(const StyleChain& chain,

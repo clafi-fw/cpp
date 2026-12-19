@@ -28,6 +28,13 @@ namespace ClaFi::Syntax
         bool caretOnLeft{ false };   // the caret at the selection's start rather than its end
     };
 
+    // Inclusive line numbers for a text edit. See Syntax
+    export struct LineInterval
+    {
+        std::size_t first{};
+        std::size_t last{};
+    };
+
     // A text's lines over its line states, some restated ahead of an edit.
     export class IndentLines : public SourceLines
     {
@@ -45,6 +52,8 @@ namespace ClaFi::Syntax
         // Where the line starts in the text, which a restated line keeps.
         [[nodiscard]] std::size_t start(std::size_t line) const;
         [[nodiscard]] std::size_t lineAt(std::size_t pos) const;
+        // An empty range covers the caret line. An end at column zero skips that line.
+        [[nodiscard]] LineInterval coveredLines(TextRange) const;
         // Reads the line as that text from here on, ahead of the edit that will put it there.
         void restate(std::size_t line, std::wstring lineText);
     private:

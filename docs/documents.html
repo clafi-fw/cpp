@@ -392,6 +392,15 @@ and visibility. Documents use the full width of the browser.</p>
 <p>In a derived browser, <code>crumbs()</code> returns the <code>BreadCrumbBar</code>.
 The document browser uses it as the target of <code>InPlaceEdit::run</code> for the full
 address. Each editable crumb has its own editor for renaming that item.</p>
+<p>Call <code>bar.crumbAt(hit)</code> to find the visible crumb containing the hit. The result pairs the
+control with the page bound to it, including for a hit on the dropdown arrow. An unbound or
+hidden crumb, bare bar space and a hit outside the bar all give two null pointers. The bar
+reuses controls, so resolve the hit again after navigation.</p>
+
+<p>Use <code>refreshPageData(page)</code> in a derived browser to clear the title, reset the fetch state
+to <code>Unfetched</code> and call <code>initPageData</code>. Use <code>refreshPageSubtree(page)</code> to do this for the
+page and its existing descendants, parent first. Tabs and history keep their page pointers.</p>
+
 <p>Choose <strong>New folder</strong> or press <strong>Ctrl+Shift+N</strong> in a writable
 folder. The browser creates a folder with an unused name and opens the name for editing.
 Renaming a folder updates open tabs and history entries under its address. Properties shows
@@ -531,6 +540,13 @@ Return an empty string if the file has no description. Set the error code on fai
 <code>Syntax::titleEntries(language, source, prefix)</code>. Each entry gives the ranges of the
 whole line, key and value in <code>source</code>. Use the value range to extract a description
 or replace it while keeping the surrounding spaces and line ending.</p>
+<p><code>Syntax::titleKeyNamed(language, block, name)</code> returns the first declared key matching the
+name under the language's case rules, or null. The pointer refers to the block's key list.</p>
+
+<p><code>Syntax::IndentLines::coveredLines(range)</code> returns the first and last line numbers, both
+inclusive. An empty range covers the caret line. A nonempty range ending at the start of
+a later line excludes that line.</p>
+
 <p>For tokenized source, <code>Syntax::isCommentOrStringPart(kind)</code> recognizes
 comments, strings and escapes. For a character, use <code>token.range.contains(position)</code>.
 For completion, the caret immediately after the token still belongs to it and the

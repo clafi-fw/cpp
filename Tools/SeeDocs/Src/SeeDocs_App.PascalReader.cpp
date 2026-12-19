@@ -39,15 +39,20 @@ namespace SeeDocs_App
         });
         static_assert(std::ranges::is_sorted(k_reservedWords));
 
-        // A directive that ends a routine's declaration with a semicolon of its own.
-        constexpr auto k_routineDirectives = std::to_array<std::wstring_view>({
-            L"abstract", L"assembler", L"cdecl", L"delayed", L"deprecated", L"dispid",
-            L"dynamic", L"experimental", L"export", L"external", L"far", L"final", L"forward",
-            L"inline", L"library", L"local", L"message", L"near", L"overload", L"override",
-            L"pascal", L"platform", L"register", L"reintroduce", L"safecall", L"static",
-            L"stdcall", L"unsafe", L"varargs", L"virtual", L"winapi"
+        constexpr auto k_interfaceTerminators = std::to_array<std::wstring_view>({
+            L"begin", L"end", L"implementation", L"initialization"
         });
-        static_assert(std::ranges::is_sorted(k_routineDirectives));
+        static_assert(std::ranges::is_sorted(k_interfaceTerminators));
+
+        constexpr auto k_accessLabels = std::to_array<std::wstring_view>({
+            L"automated", L"private", L"protected", L"public", L"published"
+        });
+        static_assert(std::ranges::is_sorted(k_accessLabels));
+
+        constexpr auto k_dispatchDirectives = std::to_array<std::wstring_view>({
+            L"abstract", L"dynamic", L"override", L"virtual"
+        });
+        static_assert(std::ranges::is_sorted(k_dispatchDirectives));
 
         // What a method type is called with, written after its semicolon.
         constexpr auto k_callingConventions = std::to_array<std::wstring_view>({
@@ -496,6 +501,7 @@ namespace SeeDocs_App
             [[nodiscard]] std::wstring_view text(const Token&) const;
             [[nodiscard]] bool isWord(const Token*, std::wstring_view word) const;
             [[nodiscard]] bool isMark(const Token*, std::wstring_view mark) const;
+            [[nodiscard]] bool isRoutineDirective() const;
             [[nodiscard]] bool isListedWord(const Token*, Syntax::Words) const;
             // A name the unit may declare: one the language does not reserve.
             [[nodiscard]] bool isDeclaredName(const Token*) const;
@@ -619,6 +625,12 @@ namespace SeeDocs_App
                 && Syntax::isListedNoCase(words, text(*token));
         }
 
+        bool UnitReader::isRoutineDirective() const
+        {
+            return (isListedWord(peek(), Syntax::k_pascalRoutineDirectives)
+                || isWord(peek(), L"local")) && !isMark(peek(1), L":") && !isMark(peek(1), L",");
+        }
+
         bool UnitReader::isDeclaredName(const Token* token) const
         {
             return token && token->type == TokenType::Name
@@ -706,10 +718,7 @@ namespace SeeDocs_App
         {
             while (const Token* token = peek())
             {
-                const bool ends = isWord(token, L"implementation")
-                    || isWord(token, L"initialization") || isWord(token, L"begin")
-                    || isWord(token, L"end");
-                if (ends)
+                if (isListedWord(token, k_interfaceTerminators))
                     return;
                 if (isWord(token, L"uses"))
                 {
@@ -962,9 +971,7 @@ namespace SeeDocs_App
                     advance();
                     continue;
                 }
-                const bool labels = isWord(token, L"private") || isWord(token, L"protected")
-                    || isWord(token, L"public") || isWord(token, L"published")
-                    || isWord(token, L"automated");
+                const bool labels = isListedWord(token, k_accessLabels);
                 if (labels && !isMark(peek(1), L":") && !isMark(peek(1), L","))
                 {
                     if (isWord(token, L"private"))
@@ -1265,14 +1272,9 @@ namespace SeeDocs_App
             }
             skipToSemicolon();
             std::size_t last = m_at - 1;
-            while (isListedWord(peek(), k_routineDirectives) && !isMark(peek(1), L":")
-                && !isMark(peek(1), L","))
+            while (isRoutineDirective())
             {
-                const std::wstring_view word = text(*peek());
-                const bool dispatches = equalFolded(word, L"virtual")
-                    || equalFolded(word, L"dynamic") || equalFolded(word, L"override")
-                    || equalFolded(word, L"abstract");
-                if (dispatches)
+                if (isListedWord(peek(), k_dispatchDirectives))
                     function.isVirtual = true;
                 skipToSemicolon();
                 last = m_at - 1;
@@ -1421,14 +1423,13 @@ namespace SeeDocs_App
             {
                 if (isMark(token, L";"))
                     break;
-                if (isWord(token, L"forward") || isWord(token, L"external"))
+                if (isListedWord(token, Syntax::k_pascalBodylessDirectives))
                     hasBody = false;
             }
             skipToSemicolon();
-            while (isListedWord(peek(), k_routineDirectives) && !isMark(peek(1), L":")
-                && !isMark(peek(1), L","))
+            while (isRoutineDirective())
             {
-                if (isWord(peek(), L"forward") || isWord(peek(), L"external"))
+                if (isListedWord(peek(), Syntax::k_pascalBodylessDirectives))
                     hasBody = false;
                 skipToSemicolon();
             }
@@ -1783,7 +1784,7 @@ namespace SeeDocs_App
                 const Type* type = surface.named(spelled, scope);
                 if (!type)
                     return MethodType::Unknown;
-                if (type->kind != TypeKind::Alias && type->kind != TypeKind::Defined)
+                if (!type->isAliasOrDefined())
                     return MethodType::No;
                 const std::wstring target = ClaFi::lowered(type->target);
                 if (target.starts_with(L"reference to"))

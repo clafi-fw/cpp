@@ -286,6 +286,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadCrumbBar.cppm">
       <Filter>Controls\Browser</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadCrumbBar.cpp">
+      <Filter>Controls\Browser</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Consts.cppm">
       <Filter>Controls\Browser</Filter>
     </ClCompile>
@@ -452,6 +455,9 @@
       <Filter>Icons</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Geometry.cppm">
+      <Filter>Icons</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Arrow.cppm">
       <Filter>Icons</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Geometry.cpp">
@@ -1387,6 +1393,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Styles.cppm">
       <Filter>Y_Core\AppTheme</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Styles.cpp">
+      <Filter>Y_Core\AppTheme</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\AppTheme\AppTheme_Colors.cppm">
       <Filter>Y_Core\AppTheme</Filter>
     </ClCompile>
@@ -1466,6 +1475,9 @@
       <Filter>Y_Core\Dom</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Dom\DomEngine_Rt_Facade.cppm">
+      <Filter>Y_Core\Dom</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Dom\DomEngine.cpp">
       <Filter>Y_Core\Dom</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Foundation\Action.cpp">

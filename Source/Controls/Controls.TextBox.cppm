@@ -52,6 +52,16 @@ namespace ClaFi::Controls
         Current
     };
 
+    // Selection and caret positions bounded by the current text. See Controls
+    export struct TextSelection
+    {
+        TextRange range{};
+        std::size_t caret{};
+        [[nodiscard]] constexpr bool caretAtStart() const { return caret == range.start; }
+        [[nodiscard]] constexpr std::size_t anchor() const
+            { return caretAtStart() ? range.end() : range.start; }
+    };
+
     export class TextBox;
 
     // The caret has come to rest somewhere new. See Controls
@@ -112,6 +122,8 @@ namespace ClaFi::Controls
         EventConnection bindCaretReadout(Write write, InitialCaretReadout initial = InitialCaretReadout::OnMove);
         // What is selected, clamped to the text: empty at a bare caret and before one is placed.
         [[nodiscard]] TextRange selection() const;
+        // The range and direction without the editor's typing state. See Controls
+        [[nodiscard]] TextSelection selectionEndpoints() const;
         [[nodiscard]] std::wstring_view selectedPlainText() const;
 
         void setReadOnly(ReadOnly);

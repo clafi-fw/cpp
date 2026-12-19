@@ -76,7 +76,7 @@ namespace ClaFi::Dom
     {
         for (const auto& key : other.getKeys())
         {
-            m_children[std::wstring{ key }] = other.child(key)->clone(this);
+            setChild(key, other.child(key)->clone(this));
         }
     }
 
@@ -153,7 +153,7 @@ namespace ClaFi::Dom
 
             if (!dstChild)
             {
-                m_children[std::wstring{ key }] = srcChild->clone(this);
+                setChild(key, srcChild->clone(this));
                 continue;
             }
 
@@ -234,11 +234,6 @@ namespace ClaFi::Dom
         noReach("Dom: Requested childSection does not exist in the schema.");
     }
 
-    void Section::setChild(std::wstring_view key, std::unique_ptr<DomNodeBase> node)
-    {
-        m_children[std::wstring{ key }] = std::move(node);
-    }
-
     void Section::forEachChild(const std::function<void(DomNodeBase&)>& action)
     {
         for (const auto& [key, child] : m_children)
@@ -255,7 +250,7 @@ namespace ClaFi::Dom
     {
         auto child = std::make_unique<Value<ValueT>>(this, defaultValue);
         auto& ref = *child;
-        m_children[std::wstring{ key }] = std::move(child);
+        setChild(key, std::move(child));
         return ref;
     }
 
@@ -264,7 +259,7 @@ namespace ClaFi::Dom
     {
         auto child = std::make_unique<Sequence<ValueT>>(this, defaultValue);
         auto& ref = *child;
-        m_children[std::wstring{ key }] = std::move(child);
+        setChild(key, std::move(child));
         return ref;
     }
 
@@ -272,7 +267,7 @@ namespace ClaFi::Dom
     {
         auto child = std::make_unique<Section>(this);
         auto& ref = *child;
-        m_children[std::wstring{ key }] = std::move(child);
+        setChild(key, std::move(child));
         return ref;
     }
 

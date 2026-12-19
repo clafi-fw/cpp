@@ -346,6 +346,10 @@ namespace ClaFi::Browser
         void storeSelectedTab(const BrowserTab*) const;
         void storeTabSettings(const BrowserTab&) const;
         void deleteTabSettings(BrowserTab&);
+        // Clears the title and fetch state, then calls initPageData. See Browser
+        void refreshPageData(PageData&);
+        // Refreshes existing pages in place, starting with the parent. See Browser
+        void refreshPageSubtree(PageData&);
         // Closes every tab, frees every page under home and opens one tab on home. See Browser
         void resetToHome();
         // Builds the tab's page again at the url and the position it stands at; nothing is

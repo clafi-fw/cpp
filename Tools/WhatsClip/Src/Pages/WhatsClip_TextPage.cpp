@@ -40,10 +40,8 @@ namespace ClaFi::Tools::WhatsClip
         if (m_byteStarts.empty())
             return std::nullopt;
 
-        const TextRange selection = body().selection();
-        const std::size_t caret = body().caretPos();
-        const std::size_t anchor = caret == selection.start ? selection.end() : selection.start;
-        return ByteSelection{ m_byteStarts[anchor], m_byteStarts[caret] };
+        const TextSelection selection = body().selectionEndpoints();
+        return ByteSelection{ m_byteStarts[selection.anchor()], m_byteStarts[selection.caret] };
     }
 
     // **Each end widens away from the other**, so a selected byte is never left out for sitting

@@ -222,9 +222,7 @@ namespace ClaFi::Controls
     {
         if (focusScope() == FocusScope::Yes)
             return itemAt(hit);
-        return findAncestor(hit, [this](const Control& part) {
-            return part.parent() == this;
-        });
+        return directChildContaining(hit);
     }
 
     void StackViewBase::updateDropTarget()

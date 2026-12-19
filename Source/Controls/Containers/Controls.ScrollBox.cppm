@@ -855,7 +855,7 @@ namespace ClaFi::Controls
     bool ScrollBox::barsPaintedByBody() const
     {
         const Control* content = body();
-        return content && content->visible();
+        return Control::isNotNullAndVisible(content);
     }
 
     bool ScrollBox::givesWay(const ScrollAxis axis) const

@@ -64,7 +64,7 @@ namespace ClaFi::Tools::WhatsClip
                 carriedCount = carried->styles().size();
                 carriedStyles().takeStyles(carried.value());
             }
-            taken = Transfer::takeText(offer, &carriedStyles());
+            taken = Transfer::takeText(offer, &carriedStyles(), carried);
             error = offer.readError();
             const std::optional<TextFormat> copiedFormat =
                 Transfer::take<Transfer::ClaFiTextFormat>(offer);

@@ -84,7 +84,7 @@ namespace ClaFi::Controls
         if (!m_headerHost || !m_heldHeader->visible())
             return nullptr;
         const Control* body = headedBody();
-        return body && body->visible() ? body : nullptr;
+        return Control::isNotNullAndVisible(body) ? body : nullptr;
     }
 
     template<IsControl Base, IsHeldHeader Header>

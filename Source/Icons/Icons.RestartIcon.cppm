@@ -1,8 +1,7 @@
 export module ClaFi.Icons.RestartIcon;
 
-import ClaFi.Icons.Geometry;
+import ClaFi.Icons.Arrow;
 import ClaFi.Core.Context.DrawIconEvent;
-import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
@@ -57,22 +56,7 @@ namespace ClaFi::Icons::RestartIcon
     export template<bool Mirrored>
     void drawArrow(DrawIconEvent& event)
     {
-        const FloatRect& iconRect = event.iconRect();
-
-        const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-        const float size = iconRect.shortSide() - strokeWidth;
-        Matrix3x2 transform = strokeTransform(iconRect, strokeWidth);
-        if constexpr (Mirrored)
-            transform = transform * Matrix3x2::Translation(size, 0.0f) * Matrix3x2::Scale(-1.0f, 1.0f);
-        Canvas& canvas = event.canvas();
-        PixelPath path;
-
-        buildRingPath(path, size);
-        canvas.drawPath(path, { PathDrawLayer::Stroke(event.textRgb(InkGrade::Strong), strokeWidth) }, &transform);
-
-        path.clear();
-        buildHeadPath(path, size);
-        canvas.drawPath(path, { PathDrawLayer::Stroke(event.accentRgb(InkGrade::Strongest), strokeWidth) }, &transform);
+        drawCurvedArrow<Mirrored>(event, buildRingPath, buildHeadPath, RingShape{});
     }
 
     export void draw(DrawIconEvent& event)

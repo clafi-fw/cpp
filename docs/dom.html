@@ -654,6 +654,9 @@
                 <li><code>addSequence(key, defaultItemTemplate)</code> adds an array sequence container for primitives, composites, or arbitrary nesting.</li>
             </ul>
 
+            <p><code>section.setChild(key, std::move(node))</code> takes ownership and sets the parent of a non-null
+            child. Replacing a key leaves its position unchanged.</p>
+
             <h3 id="full-example">A Complete Example</h3>
             <p>The example below uses every way of creating, merging, and transferring schemas between scopes. Real code rarely needs all of them at once; a typical application declares one const blueprint holding everything it needs.</p>
             <p>The schema is established before any file is read. A sequence follows the same rule: its <em>item count</em> changes as data is added and removed, but the sequence itself and the shape of each item are declared once, like every other node in the schema. At runtime only the set of present items varies; an item is found by searching the declared sequence with <code>childWhere</code>.</p>
@@ -846,6 +849,10 @@ widthNode.<span class="fn">set</span>(<span class="kw">1920</span>);
             <h2 id="sequences">Sequences</h2>
             <p>The Dom subsystem represents every array with the <code>Sequence&lt;T&gt;</code> component. A sequence holds primitives, reflected structs, or nested sequences of any depth, such as an array of arrays. Every sequence type supports allocation-free lazy evaluation and dynamic operations.</p>
             <p>Every <code>Sequence&lt;T&gt;</code> is homogeneous: every element has the same type <code>T</code>, whether <code>T</code> is a scalar, a reflected composite, or <code>Dom::Section</code> itself. The two forms below differ only in <code>T</code> and in how a value of that type is read and written.</p>
+            <p>To append a prebuilt child, pass a non-null <code>std::unique_ptr&lt;Sequence&lt;T&gt;::ChildNodeType&gt;</code>
+            to <code>add</code>. The sequence sets the parent and returns the child by reference. Omitted fields
+            stay absent. Call <code>add()</code> to create an item from the default template.</p>
+
 
             <h3 id="homogeneous-seq">Value Sequences</h3>
             <p>For a sequence of standard scalars or simple composites, the whole sequence is read or written in one call:</p>

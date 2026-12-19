@@ -72,6 +72,9 @@ namespace ClaFi::Transfer
     export void addText(Source&, const Text&, const TextFormat* format);
     // The text an offer holds, over the sheet given or the application's. See StdActions#taketext
     export [[nodiscard]] std::optional<Text> takeText(Offer&, const StyleSheet* sheet);
+    // Uses the completed sheet read, including an empty result. See StdActions#taketext
+    export [[nodiscard]] std::optional<Text> takeText(Offer&, const StyleSheet* sheet,
+        const std::optional<StyleSheet>& carried);
 
     // Rich down to plain is what lets a copy of one format paste into an application that has
     // never heard of ClaFi. Plain up to rich is the same text in one run of no style.

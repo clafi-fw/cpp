@@ -115,6 +115,7 @@ namespace ClaFi::Controls
         // landed on the surface.
         [[nodiscard]] Control* pressedItem(Control*);
         void selectItemsInRect(FloatRect&, KeyModifiers);
+        void applyBufferedSelection();
         bool replaceSelection(const ItemsViewSelection::UnorderedSet&);
         bool clearSelection();
         bool tryAddToSelection(Control* value);

@@ -94,20 +94,6 @@ namespace MillScene_App
     constexpr int k_outgoingSceneImage{ 0 }; // the kept image the scene being left fades out of
     constexpr int k_pausedSceneImage{ 1 };
 
-    // A look the picker offers, by the name it shows and the config keeps.
-    struct LookChoice
-    {
-        PathArt::SceneLook look;
-        std::wstring_view name;
-    };
-    constexpr std::array<LookChoice, 2> k_lookChoices{
-        LookChoice{ PathArt::SceneLook::Stylized, L"Stylized" },
-        LookChoice{ PathArt::SceneLook::Realistic, L"Realistic" }
-    };
-    // The look, at its index in k_lookChoices, a scene is drawn in until the user picks one.
-    constexpr std::size_t k_defaultLook{ 1 };
-    static_assert(k_lookChoices[k_defaultLook].look == PathArt::SceneLook::Realistic);
-
     constexpr std::wstring_view k_linkScheme{ L"millscene" };
 
     // **What the picked scene theme is kept under**, and it is kept by name: an index moves the
@@ -181,7 +167,7 @@ namespace MillScene_App
         void pickWeather(const PathArt::SceneWeather&);
         // The scene the look picker serves: the first that offers looks, none where none does.
         [[nodiscard]] std::optional<std::size_t> sceneWithLooks();
-        // Draws the scene that offers looks in the look at `index` of k_lookChoices.
+        // Previews a look by its SceneLook index.
         void previewLook(std::size_t index);
         void pickLook(std::size_t index);
         void buildCanvasChoices();
@@ -241,8 +227,8 @@ namespace MillScene_App
         // walks the picker - see previewSceneTheme.
         std::size_t m_pickedTheme{ 0 };
         PathArt::SceneWeather m_weather{};
-        // The look the user chose, at its index in k_lookChoices.
-        std::size_t m_pickedLook{ k_defaultLook };
+        // Closing during a preview saves the last accepted look.
+        PathArt::SceneLook m_pickedLook{ PathArt::SceneLook::Realistic };
 
         // The backstage's Scene page, refilled every time that page is built: a pick repaints the
         // button it left as well as the one it took, and the stack is what the preview returns to.
@@ -863,9 +849,10 @@ std::optional<std::size_t> MillSceneForm::sceneWithLooks()
 void MillSceneForm::previewLook(const std::size_t index)
 {
     const std::optional<std::size_t> scene = sceneWithLooks();
-    if (!scene || sceneAt(*scene).look() == k_lookChoices[index].look)
+    const auto look = static_cast<PathArt::SceneLook>(index);
+    if (!scene || sceneAt(*scene).look() == look)
         return;
-    sceneAt(*scene).setLook(k_lookChoices[index].look);
+    sceneAt(*scene).setLook(look);
     m_benchmark.reset();
 }
 
@@ -876,9 +863,9 @@ void MillSceneForm::pickLook(const std::size_t index)
     {
         return;
     }
-    m_pickedLook = index;
+    m_pickedLook = static_cast<PathArt::SceneLook>(index);
     PathArt::Scene& scene = sceneAt(*sceneIndex);
-    scene.setLook(k_lookChoices[index].look);
+    scene.setLook(m_pickedLook);
     m_benchmark.reset();
     storeSceneView(scene);
 }
@@ -1058,14 +1045,8 @@ void MillSceneForm::restoreLook()
         return;
     }
     const PathArt::SceneLook look = sceneAt(*sceneIndex).look();
-    for (std::size_t index = 0; index != k_lookChoices.size(); ++index)
-    {
-        if (k_lookChoices[index].look == look)
-        {
-            m_pickedLook = index;
-            return;
-        }
-    }
+    if (static_cast<std::size_t>(look) < enumNames(look).size())
+        m_pickedLook = look;
 }
 
 // A scene with no section under its name keeps no view.
@@ -1073,11 +1054,7 @@ void MillSceneForm::restoreSceneViews()
 {
     const Dom::Section& views = appContext().config().childSection(k_sceneViewsNodeName);
     for (std::size_t index = 0; index != sceneCount(); ++index)
-    {
-        PathArt::Scene& scene = sceneAt(index);
-        if (views.child(scene.name()) != nullptr)
-            scene.restorePlayback(views.childSection(scene.name()));
-    }
+        sceneAt(index).restorePlaybackFrom(views);
 }
 
 void MillSceneForm::storeSceneViews()
@@ -1085,7 +1062,7 @@ void MillSceneForm::storeSceneViews()
     // Closing can interrupt a hover preview.
     if (const std::optional<std::size_t> sceneIndex = sceneWithLooks())
     {
-        sceneAt(*sceneIndex).setLook(k_lookChoices[m_pickedLook].look);
+        sceneAt(*sceneIndex).setLook(m_pickedLook);
     }
     for (std::size_t index = 0; index != sceneCount(); ++index)
     {
@@ -1096,10 +1073,7 @@ void MillSceneForm::storeSceneViews()
 void MillSceneForm::storeSceneView(const PathArt::Scene& scene)
 {
     Dom::Section& views = appContext().config().childSection(k_sceneViewsNodeName);
-    if (views.child(scene.name()) != nullptr)
-    {
-        scene.storePlayback(views.childSection(scene.name()));
-    }
+    scene.storePlaybackIn(views);
 }
 
 void MillSceneForm::traceMetrics()

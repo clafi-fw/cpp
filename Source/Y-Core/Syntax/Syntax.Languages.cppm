@@ -19,6 +19,22 @@ namespace ClaFi::Syntax
     });
     static_assert(std::ranges::is_sorted(k_pascalParameterModifiers));
 
+    // Directives following the semicolon of a routine header. See Syntax
+    export constexpr auto k_pascalRoutineDirectives = std::to_array<std::wstring_view>({
+        L"abstract", L"assembler", L"cdecl", L"delayed", L"deprecated", L"dispid", L"dynamic",
+        L"experimental", L"export", L"external", L"far", L"final", L"forward", L"inline",
+        L"library", L"message", L"near", L"overload", L"override", L"pascal", L"platform",
+        L"register", L"reintroduce", L"safecall", L"static", L"stdcall", L"unsafe",
+        L"varargs", L"virtual", L"winapi"
+    });
+    static_assert(std::ranges::is_sorted(k_pascalRoutineDirectives));
+
+    // Either directive ends the declaration without a body. See Syntax
+    export constexpr auto k_pascalBodylessDirectives = std::to_array<std::wstring_view>({
+        L"external", L"forward"
+    });
+    static_assert(std::ranges::is_sorted(k_pascalBodylessDirectives));
+
     // What the language files share, defined in Languages.cpp.
     // Emits from `start` to the closer on this line, or to the line's end with the mode kept.
     void takeToCloser(Scan&, std::size_t start, std::wstring_view closer, TokenKind,

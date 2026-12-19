@@ -14,7 +14,7 @@ namespace ClaFi::Controls
 
     Control* SplitButtonBase::shownSecondaryPart() const
     {
-        if (!m_secondaryPart || !m_secondaryPart->visible())
+        if (!isNotNullAndVisible(m_secondaryPart))
             return nullptr;
 
         return m_secondaryPart;

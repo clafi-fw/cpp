@@ -20,17 +20,13 @@ namespace Themes_App::AppIcon
 
 #include "../../Artwork/PaperBands.inl"
 #include "../../Artwork/MarkBounds.inl"
+#include "../../Artwork/MarkOutline.inl"
 
         struct Drop
         {
             FloatPoint center{};
             float radius{};
         };
-
-        constexpr Color k_edgeColor{ 0xFFF4F5F8 };
-        constexpr Color k_keylineColor{ 0xFF3A3A44 };
-        constexpr float k_edgeWidth{ 0.020f };      // the light line round the blot
-        constexpr float k_keylineWidth{ 0.020f };   // the dark line inside the blot's light one
 
         // The blot, as the controls of a closed quadratic B-spline.
         constexpr std::array<FloatPoint, 48> k_outline{
@@ -154,10 +150,7 @@ namespace Themes_App::AppIcon
             for (const Drop& drop : k_drops)
                 Icons::RowIcons::addCircle(outline, drop.center, drop.radius);
 
-            const float edgeStroke = (k_keylineWidth + k_edgeWidth) * 2.0f;
-            const float keylineStroke = k_keylineWidth * 2.0f;
-            canvas.drawPath(outline, { PathDrawLayer::Stroke(k_edgeColor, edgeStroke) }, &transform);
-            canvas.drawPath(outline, { PathDrawLayer::Stroke(k_keylineColor, keylineStroke) }, &transform);
+            drawMarkOutline(canvas, outline, transform);
 
             const ScopedCanvasClip clipScope{ canvas, outline, &transform };
             drawSweep(canvas, transform);

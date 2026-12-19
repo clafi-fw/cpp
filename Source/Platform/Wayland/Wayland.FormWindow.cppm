@@ -405,11 +405,9 @@ namespace ClaFi::PlatformImplementation::Wayland
         const std::uint32_t opacity = pixelAlpha();
         if (!m_buffers.hasAlphaChannel() || opacity == 255)
         {
-            const std::size_t rowBytes = static_cast<std::size_t>(right - left) * sizeof(Color);
-            for (int y = top; y < bottom; ++y)
-                std::memcpy(target + static_cast<std::size_t>(y) * size.x + left,
-                    backBuffer->pixel(left, y),
-                    rowBytes);
+            const FloatRect bounds = FloatRect::FromSize(size.toFloat());
+            const Graphics::PixelView destination{ bounds, bounds, { target, size.x, size.x, size.y } };
+            backBuffer->drawRegionTo(destination, damage, damage.topLeft(), damage);
         }
         else
         {

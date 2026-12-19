@@ -101,9 +101,7 @@ namespace ClaFi::Syntax
         [[nodiscard]] std::wstring_view typeOfLink(const CompletionEntry& entry,
             const bool bracketed)
         {
-            const bool answersType = entry.kind == CompletionKind::Function
-                || entry.kind == CompletionKind::Procedure
-                || entry.kind == CompletionKind::Property;
+            const bool answersType = entry.isRoutine() || entry.kind == CompletionKind::Property;
             if (bracketed && !answersType)
                 return {};
             return entry.type;
@@ -286,17 +284,17 @@ namespace ClaFi::Syntax
             const std::size_t start = pastTitleBlanks(text, prefix.size(), end);
             return TitleLine{ { start, beforeTitleBlanks(text, start, end) - start }, equals };
         }
+    }
 
-        [[nodiscard]] const TitleKey* titleKeyNamed(const Language& language,
-            const TitleBlock& block, const std::wstring_view name)
+    const TitleKey* titleKeyNamed(const Language& language,
+        const TitleBlock& block, const std::wstring_view name)
+    {
+        for (const TitleKey& key : block.keys)
         {
-            for (const TitleKey& key : block.keys)
-            {
-                if (completionNamesEqual(language, key.entry.name, name))
-                    return &key;
-            }
-            return nullptr;
+            if (completionNamesEqual(language, key.entry.name, name))
+                return &key;
         }
+        return nullptr;
     }
 
     std::wstring_view completionKindName(const CompletionKind kind)

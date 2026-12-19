@@ -21,7 +21,7 @@ namespace ClaFi::Transfer
         {
             const bool served = wanted.kind() == Format::Kind::Standard
                 ? platformFormat(wanted.standard()) != nullptr
-                : std::ranges::find(advertised, wanted) != advertised.end();
+                : findFormat(advertised, wanted) != nullptr;
             if (served)
                 return Match{ wanted, wanted };
 

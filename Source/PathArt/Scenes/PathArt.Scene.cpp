@@ -51,6 +51,18 @@ namespace ClaFi::PathArt
         };
     }
 
+    void Scene::storePlaybackIn(Dom::Section& views) const
+    {
+        if (views.child(name()))
+            storePlayback(views.childSection(name()));
+    }
+
+    void Scene::restorePlaybackFrom(const Dom::Section& views)
+    {
+        if (views.child(name()))
+            restorePlayback(views.childSection(name()));
+    }
+
     void Scene::storePlayback(Dom::Section& view) const
     {
         storeView(view);

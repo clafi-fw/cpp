@@ -159,8 +159,7 @@ namespace ClaFi::Controls
             }
         );
 
-        if (replaceSelection(s_tempSelectionBuffer))
-            doSelectionChanged();
+        applyBufferedSelection();
     }
 
     bool StackView::canSelectItem(const Control* value) const
@@ -413,6 +412,11 @@ namespace ClaFi::Controls
                 context.traverseChildren();
             }
         );
+        applyBufferedSelection();
+    }
+
+    void StackView::applyBufferedSelection()
+    {
         if (replaceSelection(s_tempSelectionBuffer))
             doSelectionChanged();
     }
@@ -482,8 +486,7 @@ namespace ClaFi::Controls
             }
         );
 
-        if (replaceSelection(s_tempSelectionBuffer))
-            doSelectionChanged();
+        applyBufferedSelection();
     }
 
     // Asked of a view holding no set, it does nothing: the mode says what the view can hold, not
@@ -498,8 +501,7 @@ namespace ClaFi::Controls
             if (canSelectItem(item))
                 s_tempSelectionBuffer.insert(item);
 
-        if (replaceSelection(s_tempSelectionBuffer))
-            doSelectionChanged();
+        applyBufferedSelection();
     }
 
     // Stops at the first one, so the answer costs the same on a view of ten items and one of ten

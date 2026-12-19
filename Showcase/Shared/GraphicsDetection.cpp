@@ -65,41 +65,25 @@ namespace ClaFiApps
         constexpr int k_warmupFrames = 5;
         constexpr int k_sampleFrames = 40;
 
-        struct DisplayMode
-        {
-            IntSize size{};
-            double refreshHz{};
-            bool operator==(const DisplayMode&) const = default;
-        };
+#include "DisplayMode.inl"
 
 #ifdef _WIN32
-        HMONITOR playbackMonitor(FormBase& form)
+        void checkDisplay(const std::error_code& error)
         {
-            const HWND hwnd = static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();
-            return MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        }
-
-        PlatformImplementation::Windows::DisplayInfo monitorInfo(const HMONITOR monitor)
-        {
-            std::error_code error{};
-            PlatformImplementation::Windows::DisplayInfo info =
-                PlatformImplementation::Windows::displayInfo(monitor, error);
             if (error)
-            {
                 throw std::system_error(error, "Could not read the playback display");
-            }
-            return info;
         }
 #endif
 
         DisplayMode displayMode(FormBase& form)
         {
 #ifdef _WIN32
-            const PlatformImplementation::Windows::DisplayInfo info = monitorInfo(playbackMonitor(form));
-            return { info.bounds.dimensions(), info.refreshHz };
+            std::error_code error;
+            const DisplayMode mode = readDisplayMode(playbackMonitor(form), error);
+            checkDisplay(error);
+            return mode;
 #else
-            const auto [size, hz] = static_cast<PlatformImplementation::Wayland::Window&>(form.window()).outputMode();
-            return { size, hz };
+            return readDisplayMode(form);
 #endif
         }
 
@@ -502,7 +486,13 @@ namespace ClaFiApps
                 enterFullscreen(test);
 #ifdef _WIN32
             else
-            enterCalibrationFullscreen(test, monitorInfo(playbackMonitor(root)).bounds);
+            {
+                std::error_code displayError;
+                const PlatformImplementation::Windows::DisplayInfo info =
+                    PlatformImplementation::Windows::displayInfo(playbackMonitor(root), displayError);
+                checkDisplay(displayError);
+                enterCalibrationFullscreen(test, info.bounds);
+            }
 #endif
             test.start([&] {
 #ifdef _WIN32

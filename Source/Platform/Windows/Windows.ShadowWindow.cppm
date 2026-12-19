@@ -34,8 +34,6 @@ namespace ClaFi::PlatformImplementation::Windows
         void releaseSurface();
         // The margins around the hole, as four strips of the surface.
         [[nodiscard]] static Strips stripsAround(const IntRect& hole, IntSize surface);
-        void clearStrip(const IntRect&);
-        void copyStrip(const Graphics::Bitmap& from, const IntRect&);
         void present();
     private:
         // The DIB and the canvas grow by whole steps of this, so a drag outward grows them now
@@ -94,10 +92,12 @@ namespace ClaFi::PlatformImplementation::Windows
         ensureSurface(surface);
         m_size = surface;
 
-        // Only the strips are ever written, so taking the last ones back leaves the whole DIB
-        // clear - a wider window's strip cannot stand inside a narrower one's hole.
+        // After a shrink the old strips can extend past the new window.
+        const FloatRect bounds = FloatRect::FromSize(m_capacity.toFloat());
+        const Graphics::PixelView surfaceView{ bounds, bounds,
+            { m_pixels, m_capacity.x, m_capacity.x, m_capacity.y } };
         for (const IntRect& strip : m_strips)
-            clearStrip(strip);
+            surfaceView.subView(strip.toFloat()).fill(Color{});
 
         m_strips = stripsAround(hole, surface);
         for (const IntRect& strip : m_strips)
@@ -111,7 +111,7 @@ namespace ClaFi::PlatformImplementation::Windows
             }
             Graphics::Bitmap* painted = nullptr;
             m_canvas->endPaint(nullptr, strip, painted);
-            copyStrip(*painted, strip);
+            painted->drawRegionTo(surfaceView, strip, strip.topLeft(), strip);
         }
 
         m_position = screenPosition;
@@ -196,30 +196,6 @@ namespace ClaFi::PlatformImplementation::Windows
         if (!gap.intersectWith(bounds))
             gap = {};
         return bounds.stripsAround(gap);
-    }
-
-    void ShadowWindow::clearStrip(const IntRect& strip)
-    {
-        if (strip.empty())
-            return;
-        const std::size_t rowBytes = static_cast<std::size_t>(strip.width()) * sizeof(Color);
-        for (int y = strip.top; y < strip.bottom; ++y)
-        {
-            Color* target = m_pixels + static_cast<std::size_t>(y) * m_capacity.x + strip.left;
-            std::memset(target, 0, rowBytes);
-        }
-    }
-
-    void ShadowWindow::copyStrip(const Graphics::Bitmap& from, const IntRect& strip)
-    {
-        const std::size_t rowBytes = static_cast<std::size_t>(strip.width()) * sizeof(Color);
-        for (int y = strip.top; y < strip.bottom; ++y)
-        {
-            const std::size_t row = static_cast<std::size_t>(y);
-            const Color* source = from.pixel(strip.left, y);
-            Color* target = m_pixels + row * m_capacity.x + strip.left;
-            std::memcpy(target, source, rowBytes);
-        }
     }
 
     // The bitmap is premultiplied, which is what AC_SRC_ALPHA means; the window-wide alpha rides

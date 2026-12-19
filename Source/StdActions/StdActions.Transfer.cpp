@@ -177,8 +177,13 @@ namespace ClaFi::Transfer
     // own. See StdActions#taketext
     std::optional<Text> takeText(Offer& offer, const StyleSheet* sheet)
     {
+        return takeText(offer, sheet, take<ClaFiStyleSheet>(offer));
+    }
+
+    std::optional<Text> takeText(Offer& offer, const StyleSheet* sheet,
+        const std::optional<StyleSheet>& carried)
+    {
         const StyleSheet& stated = sheet ? *sheet : StyleSheet::application();
-        const std::optional<StyleSheet> carried = take<ClaFiStyleSheet>(offer);
         std::optional<Text> text;
         {
             const StyleSheet::ReadingScope scope{ carried.has_value() ? &carried.value() : &stated };

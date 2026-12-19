@@ -540,7 +540,6 @@ namespace SeeDocs_App::Ui
         // Puts the title and the list of every page data, the icon of every tab and Rescan's
         // tooltip right for the projects shown.
         void refreshPageTree();
-        void refreshPageData(PageData&);   // this one and every one under it
         // Whether a change to the project reaches the page: one in the project, or the root,
         // which lists the projects. Null reaches the root alone.
         [[nodiscard]] static bool reaches(const Target&, const ShownProject*);

@@ -64,7 +64,7 @@ namespace ClaFi::Transfer
             const Format listed = format.kind() == Format::Kind::Standard
                 ? nameOf(format.standard())
                 : format;
-            if (std::ranges::find(result, listed) == result.end())
+            if (!findFormat(result, listed))
                 result.push_back(listed);
         }
 

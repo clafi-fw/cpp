@@ -87,6 +87,8 @@ namespace ClaFi::Syntax
         std::wstring parent;           // the class this one derives from - empty for none
         CompletionEntries methods;     // a class's methods - empty elsewhere
         CompletionEntries properties;  // a class's properties - empty elsewhere
+        [[nodiscard]] constexpr bool isRoutine() const
+            { return kind == CompletionKind::Function || kind == CompletionKind::Procedure; }
         bool operator==(const CompletionEntry&) const = default;
     };
 

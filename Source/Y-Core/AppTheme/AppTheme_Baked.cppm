@@ -77,6 +77,8 @@ namespace ClaFi
     export struct BakedElementRules
     {
     public:
+        // The first resolved rule for this channel with no state inputs, if any.
+        [[nodiscard]] const BakedColorRule* firstRestingRule(PaintChannel) const;
         [[nodiscard]] bool operator==(const BakedElementRules&) const = default;
     public:
         BakedColorRules rules{};    // see ThemeStyles resolvedRules

@@ -155,7 +155,7 @@ namespace ClaFi::Controls
         ScaledSize result = StackBase::calculateContent(event);
         if (m_pageSizing == PageSizing::CurrentPage)
         {
-            if (const Control* page = currentItem(); page && page->visible())
+            if (const Control* page = currentItem(); Control::isNotNullAndVisible(page))
             {
                 result = result.componentMax(page->scaledSize());
                 event.composedMinSize = page->composedMinSize();

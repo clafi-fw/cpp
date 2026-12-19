@@ -246,7 +246,7 @@ namespace ClaFi::Transfer
             for (const std::string& mimeName : m_mimeNames)
             {
                 const Format format = formatForMimeName(mimeName);
-                if (std::ranges::find(m_formats, format) == m_formats.end())
+                if (!findFormat(m_formats, format))
                     m_formats.push_back(format);
             }
         }
@@ -299,7 +299,7 @@ namespace ClaFi::Transfer
                 {
                     const Format cut = KdeCut::format();
                     auto files = readFileUris(bytes, equalAsciiFolded(toUtf8(served->name()), k_gnomeMime),
-                        std::ranges::find(m_formats, cut) != m_formats.end() && readBytes(cut) == "1");
+                        findFormat(m_formats, cut) && readBytes(cut) == "1");
                     return files ? Payload{ std::move(*files) } : Payload{};
                 }
                 case StandardFormat::Picture:

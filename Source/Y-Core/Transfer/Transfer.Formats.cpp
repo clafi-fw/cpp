@@ -44,6 +44,22 @@ namespace ClaFi::Transfer
     {
     }
 
+    const Format* findFormat(const FormatList& formats, const Format& wanted)
+    {
+        const auto found = std::ranges::find(formats, wanted);
+        return found == formats.end() ? nullptr : &*found;
+    }
+
+    const Format* findFormat(const FormatList& formats, const std::wstring_view name)
+    {
+        for (const Format& format : formats)
+        {
+            if (format.kind() == Format::Kind::Custom && format.name() == name)
+                return &format;
+        }
+        return nullptr;
+    }
+
     namespace
     {
         template<typename Spelling, typename Name>

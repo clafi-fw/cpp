@@ -17,7 +17,11 @@ namespace ClaFi::Graphics
         int rows{ 0 };
     };
 
-    void copyPixelRows(const Color* source, std::intptr_t sourceStride,
+    // Copies nonoverlapping rows. Both signed strides count pixels. See Graphics-Types
+    export void copyPixelRows(const Color* source, std::intptr_t sourceStride,
+        Color* destination, std::intptr_t destinationStride, IntSize size);
+    // Source pitch counts bytes. Destination stride counts pixels. See Graphics-Types
+    export void copyPixelRowsFromBytes(const void* source, std::intptr_t sourcePitch,
         Color* destination, std::intptr_t destinationStride, IntSize size);
 
     // The destination is a separate row with room for two copies of each source pixel.

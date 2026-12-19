@@ -5,7 +5,6 @@ import ClaFi.Tools.WhatsClip.LanguagePick;
 import ClaFi.Tools.WhatsClip.Encodings;
 import ClaFi.Tools.WhatsClip.Languages;
 
-import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.CodeBox;
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.Label;
@@ -235,7 +234,6 @@ namespace ClaFi::Tools::WhatsClip
         std::wstring m_formatName{};
         EncodingPick& m_encodingPick;
         LanguagePick& m_languagePick;
-        CheckBox& m_wrapCheck;
         // The platform's locale resolver, or null where there is none - see PickLists::readLocale.
         void (*m_readLocale)(Transfer::Offer&) { nullptr };
     };

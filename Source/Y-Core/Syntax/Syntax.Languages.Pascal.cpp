@@ -190,17 +190,6 @@ namespace ClaFi::Syntax
         // Reading what a text declares
 
 
-        // The directives a header may close with, each ended by its own semicolon. A header with
-        // forward or external among them has no body. Sorted, and lower case.
-        constexpr auto k_pascalRoutineDirectives = std::to_array<std::wstring_view>({
-            L"abstract", L"assembler", L"cdecl", L"delayed", L"deprecated", L"dispid", L"dynamic",
-            L"experimental", L"export", L"external", L"far", L"final", L"forward", L"inline",
-            L"library", L"message", L"near", L"overload", L"override", L"pascal", L"platform",
-            L"register", L"reintroduce", L"safecall", L"static", L"stdcall", L"unsafe",
-            L"varargs", L"virtual", L"winapi"
-        });
-        static_assert(std::ranges::is_sorted(k_pascalRoutineDirectives));
-
         // The words that open a section, a routine or a block, at which an entry left without its
         // semicolon ends. Sorted, and lower case.
         constexpr auto k_pascalSectionWords = std::to_array<std::wstring_view>({
@@ -593,7 +582,7 @@ namespace ClaFi::Syntax
             bool hasBody = !headerOnly;
             while (!atEnd() && isListedNoCase(k_pascalRoutineDirectives, current().text))
             {
-                if (currentSpells(L"forward") || currentSpells(L"external"))
+                if (isListedNoCase(k_pascalBodylessDirectives, current().text))
                     hasBody = false;
                 while (!atEnd() && !currentIsMark(L";") && !endsSection())
                     ++m_at;
@@ -954,9 +943,7 @@ namespace ClaFi::Syntax
             {
                 --i;
                 const CompletionEntry& entry = m_out[i].entry;
-                const bool routine = entry.kind == CompletionKind::Function
-                    || entry.kind == CompletionKind::Procedure;
-                if (routine && m_out[i].depth == depth && equalFolded(entry.name, name))
+                if (entry.isRoutine() && m_out[i].depth == depth && equalFolded(entry.name, name))
                     return std::nullopt;
             }
             declare(name, kind, {}, {}, depth);

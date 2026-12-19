@@ -432,6 +432,11 @@ that differs by phase. The text remains the owner's; the event adjusts what is l
 <tr><td><code>OnLinkClick</code>, <code>OnGetLinkTooltip</code>, <code>OnLinkContextPopup</code></td><td>Controls that support links</td><td>See <a href="#links-events">Handling link events</a>.</td></tr>
 </table>
 
+<p><code>box.selectionEndpoints()</code> returns a <code>TextSelection</code> with the bounded <code>range</code> and <code>caret</code>.
+Use <code>anchor()</code> for the opposite end and <code>caretAtStart()</code> for the direction. A placed caret
+with no selection is at the start of its range. Before placement the caret is zero and
+the empty range is at the text end. Select-all ends at the current text length.</p>
+
 <p>Call <code>box.bindCaretReadout(write)</code> on a <code>TextBox</code> to pass
 <code>caretLineColumn().readout()</code> to <code>write</code> as a <code>std::wstring</code>
 on each caret move. The default, <code>InitialCaretReadout::OnMove</code>, leaves layout
@@ -542,6 +547,11 @@ application's sheet when none is given: a style whose name the sheet holds is ta
 and one the sheet lacks is stored as a style in the text, so the text draws as it was copied. A
 paste tries <code>ClaFiText</code> first and plain text after it; this order alone determines whether
 formatting survives a paste.</p>
+<p>If you already read the carried style sheet, pass that optional result as the third
+argument to <code>takeText</code>. An empty optional uses the destination sheet for decoding.
+The two-argument call reads the carried sheet once. Both calls copy the decoded text
+to the destination sheet.</p>
+
 
 <p><strong>The format is for a preview.</strong> A clipboard viewer, WhatsClip among them, draws the
 copied text with the copied format, as it was drawn where it was copied. A paste ignores it: the box

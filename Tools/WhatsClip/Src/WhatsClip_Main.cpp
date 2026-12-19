@@ -142,10 +142,11 @@ namespace ClaFi::Tools::WhatsClip
         // the system's derived form of it.
         constexpr std::wstring_view k_imageFormats[] = { L"PNG", L"image/png", L"CF_DIBV5", L"CF_DIB" };
 
-        [[nodiscard]] bool isPresent(const Transfer::FormatList& formats, const std::wstring_view name)
+        [[nodiscard]] bool anyPresent(const Transfer::FormatList& formats,
+            const std::span<const std::wstring_view> group)
         {
-            return std::ranges::any_of(formats, [name](const Transfer::Format& format) {
-                return format.kind() == Transfer::Format::Kind::Custom && format.name() == name;
+            return std::ranges::any_of(group, [&formats](const std::wstring_view name) {
+                return Transfer::findFormat(formats, name) != nullptr;
             });
         }
 
@@ -159,7 +160,7 @@ namespace ClaFi::Tools::WhatsClip
             {
                 if (member == name)
                     return richerPresent;
-                if (isPresent(formats, member))
+                if (Transfer::findFormat(formats, member))
                     richerPresent = true;
             }
 
@@ -174,22 +175,14 @@ namespace ClaFi::Tools::WhatsClip
             if (format.kind() != Transfer::Format::Kind::Custom)
                 return false;
 
-            const std::wstring name = format.name();
+            const std::wstring_view name = format.name();
             if (name == L"CF_LOCALE")
-            {
-                return isPresent(formats, L"CF_UNICODETEXT")
-                    || isPresent(formats, L"CF_TEXT")
-                    || isPresent(formats, L"CF_OEMTEXT");
-            }
+                return anyPresent(formats, k_textGroup);
 
             // CF_BITMAP is the derived GDI handle whenever a real image format is present - see
             // k_imageFormats - not only when a richer DIB happens to be listed.
             if (name == L"CF_BITMAP")
-            {
-                return std::ranges::any_of(k_imageFormats, [&formats](const std::wstring_view image) {
-                    return isPresent(formats, image);
-                });
-            }
+                return anyPresent(formats, k_imageFormats);
 
             return derivedInGroup(k_textGroup, name, formats)
                 || derivedInGroup(k_pictureGroup, name, formats)
@@ -228,13 +221,12 @@ namespace ClaFi::Tools::WhatsClip
         // Nothing where the clipboard cannot serve the kind at all, which is what takes its tab
         // down.
         [[nodiscard]] std::optional<PreviewSource> previewSourceOf(const Transfer::Offer& offer,
-            const Transfer::StandardFormat kind)
+            const Transfer::FormatList& formats, const Transfer::StandardFormat kind)
         {
             if (kind == Transfer::StandardFormat::Text)
             {
                 const Transfer::Format own = Transfer::ClaFiText::format();
-                const Transfer::FormatList advertised = offer.advertisedFormats();
-                if (std::ranges::find(advertised, own) != advertised.end())
+                if (Transfer::findFormat(formats, own))
                     return PreviewSource{ own, own.name() };
             }
 
@@ -375,7 +367,7 @@ namespace ClaFi::Tools::WhatsClip
         void addPreviewTab(RepresentationPage&, Transfer::StandardFormat, std::wstring_view name);
         void showColorPreview(Transfer::Offer*);
         void addTabFor(const Transfer::Format&);
-        void showPreviews(const Transfer::Offer*);
+        void showPreviews(const Transfer::Offer*, const Transfer::FormatList&);
         void orderTabs(const Transfer::FormatList&);
         void selectFirstVisible();
         void showCurrentPage();
@@ -466,13 +458,13 @@ namespace ClaFi::Tools::WhatsClip
             : Transfer::FormatList{};
 
         showColorPreview(offer);
-        showPreviews(offer);
+        showPreviews(offer, formats);
 
         // **A tab is never taken away**, only hidden. One whose format comes back is the same
         // tab in the place it was, showing the page it always was.
         for (FormatTab& entry : m_formatTabs)
         {
-            const bool onClipboard = std::ranges::find(formats, entry.format) != formats.end();
+            const bool onClipboard = Transfer::findFormat(formats, entry.format) != nullptr;
             entry.tab->setVisible(onClipboard);
             entry.current = false;
         }
@@ -612,12 +604,13 @@ namespace ClaFi::Tools::WhatsClip
     // list: a kind is served by whichever spelling the platform ranks first, and the tab says
     // which that was. A kind this clipboard cannot serve takes its tab down, and with every
     // preview down the divider goes with them.
-    void MainForm::Viewer::showPreviews(const Transfer::Offer* offer)
+    void MainForm::Viewer::showPreviews(const Transfer::Offer* offer,
+        const Transfer::FormatList& formats)
     {
         bool anyShown = m_colorTab.visible();
         for (PreviewTab& entry : m_previewTabs)
         {
-            entry.source = offer ? previewSourceOf(*offer, entry.kind) : std::nullopt;
+            entry.source = offer ? previewSourceOf(*offer, formats, entry.kind) : std::nullopt;
             entry.current = false;
             entry.tab->setVisible(entry.source.has_value());
             if (!entry.source)

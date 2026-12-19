@@ -900,6 +900,7 @@ namespace ClaFi
         [[nodiscard]] virtual Control& popupOwner() { return *this; }
         //
         [[nodiscard]] bool visible() const { return !(cfHidden & m_flags); }
+        static bool isNotNullAndVisible(const Control* item) { return item && item->visible(); }
         // Check the control and its parents up to the given ancestor, excluding that ancestor.
         [[nodiscard]] bool visibleInTree(const Control* until = nullptr) const;
         void setVisible(const bool value);
@@ -1127,6 +1128,15 @@ namespace ClaFi
                     return part;
             }
             return nullptr;
+        }
+        // The immediate child on the path from this control to the hit, if any.
+        template<typename T>
+        requires std::same_as<std::remove_const_t<T>, Control>
+        [[nodiscard]] T* directChildContaining(T* descendant) const
+        {
+            return findAncestor(descendant, [this](const Control& part) {
+                return part.parent() == this;
+            });
         }
         //
         virtual TraversalOrder traversalOrder() const { return {}; }

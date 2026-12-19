@@ -26,7 +26,7 @@ namespace ClaFi::Transfer
         {
             for (const Format& reachable : table.reachableFrom(slot->format))
             {
-                if (std::ranges::find(result, reachable) == result.end())
+                if (!findFormat(result, reachable))
                     result.push_back(reachable);
             }
         }

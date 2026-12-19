@@ -39,7 +39,7 @@ namespace ClaFi::PathArt::Controls
         constexpr std::size_t k_themeLaneSize{ 8 };
         constexpr float k_themeIconSize{ 24.0f };
         constexpr std::array<std::optional<bool>, 3> k_lightningChoices{ std::nullopt, true, false };
-        constexpr std::array<std::wstring_view, 2> k_looks{ L"Stylized", L"Realistic" };
+        constexpr auto k_looks = enumNames(SceneLook{});
 
         template<typename Selected, typename Pick>
         void connectPick(Control& root, ButtonBase& item, Selected selected, Pick pick)

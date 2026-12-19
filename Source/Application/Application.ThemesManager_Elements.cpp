@@ -148,16 +148,7 @@ namespace ClaFi
 
     RestingColors restingColors(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
     {
-        StyleChain backgrounds{};
-        for (const ControlStyle* layer = theme.styles.of(style); layer;
-            layer = theme.styles.of(layer->standsOn))
-        {
-            if (std::ranges::find(backgrounds, layer) != backgrounds.end())
-            {
-                break;
-            }
-            backgrounds.push_back(layer);
-        }
+        const StyleChain backgrounds = theme.styles.backgroundChainOf(style);
 
         RestingColors result = {
             .surface = theme.colors.rootSurface(mode),

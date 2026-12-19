@@ -13,8 +13,8 @@ namespace ClaFi::Dom
 
         SequenceBase(const SequenceBase& other);
         SequenceBase& operator=(const SequenceBase& other);
-        SequenceBase(SequenceBase&& other) noexcept = default;
-        SequenceBase& operator=(SequenceBase&& other) noexcept = default;
+        SequenceBase(SequenceBase&& other) noexcept;
+        SequenceBase& operator=(SequenceBase&& other) noexcept;
 
         [[nodiscard]] DomNodeType type() const noexcept override { return DomNodeType::Sequence; }
         [[nodiscard]] std::size_t size() const noexcept { return m_children.size(); }
@@ -73,8 +73,11 @@ namespace ClaFi::Dom
         DomNodeBase& operator[](std::size_t index);
 
     private:
+        void attachChildren();
         std::vector<std::unique_ptr<DomNodeBase>> m_children;
     };
+
+    void storeSequenceChild(SequenceBase& owner, std::size_t index, std::unique_ptr<DomNodeBase> node);
 
     export template <typename ItemValueT>
         class Sequence : public SequenceBase
@@ -169,10 +172,13 @@ namespace ClaFi::Dom
 
         ChildNodeType& add()
         {
-            auto node = makeChildNode(this);
-            auto& ref = static_cast<ChildNodeType&>(*node);
-            children().push_back(std::move(node));
-            return ref;
+            return add(makeChildNode(this));
+        }
+
+        ChildNodeType& add(std::unique_ptr<ChildNodeType> node)
+        {
+            storeSequenceChild(*this, size(), std::move(node));
+            return static_cast<ChildNodeType&>(*children().back());
         }
 
         [[nodiscard]] auto get() const
@@ -245,7 +251,7 @@ namespace ClaFi::Dom
             auto copy = std::make_unique<Sequence<ItemValueT>>(parent, m_defaultItemValue);
             for (std::size_t i = 0; i < size(); ++i)
             {
-                copy->children().push_back(child(i)->clone(copy.get()));
+                storeSequenceChild(*copy, i, child(i)->clone(copy.get()));
             }
             return copy;
         }
@@ -350,7 +356,7 @@ namespace ClaFi::Dom
         // add(), get() and set() all route through here, so the mapping is stated
         // once and cannot drift between them.
 
-        [[nodiscard]] std::unique_ptr<DomNodeBase> makeChildNode(DomNodeBase* parent) const
+        [[nodiscard]] std::unique_ptr<ChildNodeType> makeChildNode(DomNodeBase* parent) const
         {
             if constexpr (std::is_same_v<ItemValueT, Section>)
             {
@@ -461,7 +467,7 @@ namespace ClaFi::Dom
     {
         for (std::size_t i = 0; i < other.size(); ++i)
         {
-            m_children.push_back(other.child(i)->clone(this));
+            storeSequenceChild(*this, i, other.child(i)->clone(this));
         }
     }
 

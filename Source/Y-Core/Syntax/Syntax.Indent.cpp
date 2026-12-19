@@ -390,6 +390,15 @@ namespace ClaFi::Syntax
         return m_states.lineAt(pos);
     }
 
+    LineInterval IndentLines::coveredLines(const TextRange range) const
+    {
+        const std::size_t first = lineAt(range.start);
+        std::size_t last = lineAt(range.end());
+        if (last > first && start(last) == range.end())
+            --last;
+        return { first, last };
+    }
+
     void IndentLines::restate(const std::size_t line, std::wstring lineText)
     {
         m_restated[line] = std::move(lineText);
@@ -835,11 +844,7 @@ namespace ClaFi::Syntax
     {
         if (!pasted.length)
             return std::nullopt;
-        const std::size_t first = lines.lineAt(pasted.start);
-        std::size_t last = lines.lineAt(pasted.end());
-        // A paste ending with its newline wrote nothing of the line after it.
-        if (last > first && lines.start(last) == pasted.end())
-            --last;
+        const auto [first, last] = lines.coveredLines(pasted);
         if (last == first)
             return std::nullopt;
 

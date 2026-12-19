@@ -86,6 +86,9 @@ namespace ClaFi::Syntax
         TextRange value{};
     };
 
+    // The first declared key matching the name under the language's case rules.
+    export [[nodiscard]] const TitleKey* titleKeyNamed(const Language&, const TitleBlock&,
+        std::wstring_view name);
     export [[nodiscard]] std::wstring_view trimTitleValue(std::wstring_view text);
     export [[nodiscard]] std::vector<TitleEntry> titleEntries(const Language&,
         std::wstring_view source, std::wstring_view prefix);

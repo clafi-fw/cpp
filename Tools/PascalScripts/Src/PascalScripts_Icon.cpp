@@ -24,6 +24,7 @@ namespace PascalScripts_App::AppIcon
 
 #include "../../Artwork/PaperBands.inl"
 #include "../../Artwork/MarkBounds.inl"
+#include "../../Artwork/MarkOutline.inl"
 
         // A line of text on the sheet, from one column to another on one row.
         struct Bar
@@ -41,11 +42,6 @@ namespace PascalScripts_App::AppIcon
         };
 
         constexpr float k_epsilon{ 0.0001f };
-
-        constexpr Color k_edgeColor{ 0xFFF4F5F8 };
-        constexpr Color k_keylineColor{ 0xFF3A3A44 };
-        constexpr float k_edgeWidth{ 0.020f };      // the light line round the arrow
-        constexpr float k_keylineWidth{ 0.020f };   // the dark line inside the arrow's light one
 
         // The Themes sweep's green, lightest at the top band as the leaves are.
         constexpr Color k_arrowUpper{ 0xFF2CC968 };
@@ -335,10 +331,7 @@ namespace PascalScripts_App::AppIcon
             PixelPath arrow;
             addArrow(arrow);
 
-            const float edgeStroke = (k_keylineWidth + k_edgeWidth) * 2.0f;
-            const float keylineStroke = k_keylineWidth * 2.0f;
-            canvas.drawPath(arrow, { PathDrawLayer::Stroke(k_edgeColor, edgeStroke) }, &transform);
-            canvas.drawPath(arrow, { PathDrawLayer::Stroke(k_keylineColor, keylineStroke) }, &transform);
+            drawMarkOutline(canvas, arrow, transform);
 
             const ScopedCanvasClip clipScope{ canvas, arrow, &transform };
             for (const Band& band : k_arrowBands)

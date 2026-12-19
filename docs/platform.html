@@ -1211,6 +1211,10 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             <p>The constructor and destructor of <code>Clipboard</code> are defined in the platform unit, where
             <code>NativeClipboard</code> is complete. Code above the platform layer cannot observe the
             difference.</p>
+            <p><code>Transfer::findFormat(formats, format)</code> returns the first exact match, or null. Passing a
+            name instead searches custom formats with that spelling and case. The pointer is valid
+            while the list remains alive and unchanged. Use <code>Offer::match</code> to include conversions.</p>
+
             <p><code>Transfer::preferredFormat(formats, spellings)</code> searches custom formats
             in spelling preference order. It accepts UTF-8 or wide spellings and ignores ASCII
             letter case. For each spelling the first matching entry wins. The result is a pointer

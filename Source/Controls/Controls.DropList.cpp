@@ -268,7 +268,7 @@ namespace ClaFi::Controls
             if (static_cast<float>(i + 1) >= lines)
                 break;
             const Divider* divider = m_dividers[i];
-            if (divider && divider->visible())
+            if (Control::isNotNullAndVisible(divider))
                 result += event.unScale(divider->scaledHeight()) + spacing().y;
         }
         return result;

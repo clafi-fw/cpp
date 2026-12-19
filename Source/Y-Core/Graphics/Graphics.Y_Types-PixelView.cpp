@@ -21,14 +21,30 @@ namespace ClaFi::Graphics
             }
             return rounded;
         }
+
+        template<typename Pixel>
+        void copyRows(const Pixel* source, const std::intptr_t sourceStep,
+            Color* destination, const std::intptr_t destinationStride, const IntSize size)
+        {
+            if (!hasArea(size))
+                return;
+            const std::size_t bytes = static_cast<std::size_t>(size.x) * sizeof(Color);
+            for (int y = 0; y < size.y; ++y)
+                std::memcpy(destination + y * destinationStride, source + y * sourceStep, bytes);
+        }
     }
 
     void copyPixelRows(const Color* source, const std::intptr_t sourceStride,
         Color* destination, const std::intptr_t destinationStride, const IntSize size)
     {
-        const std::size_t bytesPerRow = static_cast<std::size_t>(size.x) * sizeof(Color);
-        for (int y = 0; y < size.y; ++y)
-            std::memcpy(destination + y * destinationStride, source + y * sourceStride, bytesPerRow);
+        copyRows(source, sourceStride, destination, destinationStride, size);
+    }
+
+    void copyPixelRowsFromBytes(const void* source, const std::intptr_t sourcePitch,
+        Color* destination, const std::intptr_t destinationStride, const IntSize size)
+    {
+        copyRows(static_cast<const std::byte*>(source), sourcePitch, destination,
+            destinationStride, size);
     }
 
     void expandDoubledRow(const std::span<const Color> source, const std::span<Color> destination)

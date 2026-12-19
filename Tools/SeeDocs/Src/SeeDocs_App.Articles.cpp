@@ -120,13 +120,6 @@ namespace SeeDocs_App::Articles
 
         // **An entry states only what it has**: a key at its layout's default is left out, and
         // the layout puts it back on reading.
-        void put(Dom::Section& entry, const std::wstring_view key,
-            std::unique_ptr<Dom::DomNodeBase> node)
-        {
-            node->setParent(&entry);
-            entry.setChild(key, std::move(node));
-        }
-
         void putWords(Dom::Section& entry, const std::wstring_view key,
             const std::wstring_view words)
         {
@@ -153,7 +146,7 @@ namespace SeeDocs_App::Articles
         void putText(Dom::Section& entry, const std::wstring_view key, const Text& text)
         {
             if (!text.empty())
-                put(entry, key, textEntry(text));
+                entry.setChild(key, textEntry(text));
         }
 
         void putEntries(Dom::Section& entry, const std::wstring_view key, SectionPtrs items)
@@ -162,10 +155,7 @@ namespace SeeDocs_App::Articles
                 return;
             Sections& list = entry.addSequence(key, Dom::Section{ nullptr });
             for (SectionPtr& item : items)
-            {
-                item->setParent(&list);
-                list.children().push_back(std::move(item));
-            }
+                list.add(std::move(item));
         }
 
         // Every text of the list goes in, a blank one too, so that the rest keep their places.
@@ -564,7 +554,7 @@ namespace SeeDocs_App::Articles
     void writeOrThrow(const Text& text, const std::filesystem::path& file)
     {
         Dom::Section root{ nullptr };
-        put(root, Keys::Text, textEntry(text));
+        root.setChild(Keys::Text, textEntry(text));
         const Dom::FileFormat::ClaFi format{};
         format.saveSectionToFileOrThrow(root, file);
     }

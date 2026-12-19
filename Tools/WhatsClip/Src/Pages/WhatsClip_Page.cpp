@@ -300,22 +300,20 @@ namespace ClaFi::Tools::WhatsClip
             Elements::Button,
             makeOnEvent<ComboBoxChangeEvent>(this, &TextPageBase::languagePicked)
         ) },
-        // **The mark reads the box and the click writes it**: the box's own property is the
-        // setting.
-        m_wrapCheck{ createStripBar<CheckBox>(
+        m_readLocale{ picks.readLocale }
+    {
+        CheckBox& wrap = createStripBar<CheckBox>(
             L"Wrap",
             TextFormat{ k_readoutStyle },
             Padding{ k_pickPaddingX, 0.0f },
             VerticalTextAnchor::Center
-        ) },
-        m_readLocale{ picks.readLocale }
-    {
+        );
         setCurrentItem(body());
-        m_wrapCheck.bindChoice([this]() {
+        wrap.bindChoice([this]() {
             return body().wordWrap();
         }, [this]() {
             wrapClicked();
-        });
+        }, { .refresh = ChoiceRefresh::Self });
         // Until a page reads bytes through it - see decode.
         m_encodingPick.hide();
         // The connections need no scope: the box and the picks are this page's own and go when
@@ -425,7 +423,6 @@ namespace ClaFi::Tools::WhatsClip
     void TextPageBase::wrapClicked()
     {
         body().setWordWrap(body().wordWrap() ? WordWrap::No : WordWrap::Yes);
-        m_wrapCheck.invalidateState();
         // The property is read on the next pass - see WithTextLayout::syncedLayout - and a text
         // shaped to another width is another height and another longest line, which is what the
         // bars range over.

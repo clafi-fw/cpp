@@ -257,6 +257,10 @@ namespace SeeDocs_App
         Place place;
         Comment comment;
         void updateQualifiedName();
+        [[nodiscard]] constexpr bool isStructOrUnion() const
+            { return kind == TypeKind::Struct || kind == TypeKind::Union; }
+        [[nodiscard]] constexpr bool isAliasOrDefined() const
+            { return kind == TypeKind::Alias || kind == TypeKind::Defined; }
         [[nodiscard]] bool opensScope() const;
         // The scope it is declared in: its namespace, or the type it is nested in.
         [[nodiscard]] std::wstring_view enclosingScope() const;

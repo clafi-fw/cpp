@@ -47,11 +47,8 @@ namespace ClaFi
         if (width >= 256 || height >= 256)
         {
             Graphics::Bitmap bitmap{ IntSize{ static_cast<int>(width), static_cast<int>(height) } };
-            for (int y = 0; y < bitmap.height(); ++y)
-            {
-                const Color* row = pixelData + (bitmap.height() - 1 - y) * rowStep;
-                std::copy_n(row, width, bitmap.pixel(0, y));
-            }
+            const Color* first = pixelData + (bitmap.height() - 1) * rowStep;
+            Graphics::copyPixelRows(first, -rowStep, bitmap.data(), bitmap.stride(), bitmap.size());
             const std::optional<std::string> bytes = Graphics::encodePng(bitmap);
             if (!bytes)
             {

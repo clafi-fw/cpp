@@ -314,7 +314,7 @@ namespace SeeDocs_App
 
     bool Type::opensScope() const
     {
-        return kind == TypeKind::Class || kind == TypeKind::Struct || kind == TypeKind::Union
+        return kind == TypeKind::Class || isStructOrUnion()
             || kind == TypeKind::Enum || kind == TypeKind::Interface;
     }
 

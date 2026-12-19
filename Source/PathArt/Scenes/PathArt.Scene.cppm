@@ -242,6 +242,10 @@ namespace ClaFi::PathArt
         static Dom::Dt::Section playbackSchema();
         virtual void storePlayback(Dom::Section&) const;
         virtual void restorePlayback(const Dom::Section&);
+        // Saves playback in this scene's named section when present. See PathArt
+        void storePlaybackIn(Dom::Section& views) const;
+        // Restores playback from this scene's named section when present. See PathArt
+        void restorePlaybackFrom(const Dom::Section& views);
         // Writes the view as the viewer left it into its own section. See PathArt#scene-storeview
         virtual void storeView(Dom::Section&) const {}
         // Takes the view back from the scene's section, as storeView wrote it or as it starts.

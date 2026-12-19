@@ -44,11 +44,11 @@ namespace PascalScripts_App
         const auto afterEdit = [end, newEnd](const std::size_t pos) {
             return pos < end ? std::min(pos, newEnd) : newEnd + (pos - end);
         };
-        const TextRange before = selection();
-        const std::size_t start = afterEdit(before.start);
+        const TextSelection before = selectionEndpoints();
+        const std::size_t start = afterEdit(before.range.start);
         const EditSelection landing = {
-            .range = { start, afterEdit(before.end()) - start },
-            .caretOnLeft = caretPos() == before.start
+            .range = { start, afterEdit(before.range.end()) - start },
+            .caretOnLeft = before.caretAtStart()
         };
         applyEdit({ prefix, end - prefix }, Text{ replacement.substr(prefix, newEnd - prefix) },
             continueEdit ? EditKind::Automatic : EditKind::Replace,

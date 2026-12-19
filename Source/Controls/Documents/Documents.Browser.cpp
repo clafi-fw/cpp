@@ -2220,18 +2220,9 @@ namespace ClaFi::Documents
         }
         else if (crumbs().containsNested(hit))
         {
-            const ControlSpanC parts = childrenOf(crumbs());
-            const PageData* ancestor = &currentPage()->pageData();
-            for (const auto& part : std::views::reverse(parts))
-            {
-                if (part->containsNested(hit))
-                {
-                    page = ancestor;
-                    target = part.get();
-                    break;
-                }
-                ancestor = ancestor ? ancestor->parent : nullptr;
-            }
+            const CrumbHit crumb = crumbs().crumbAt(hit);
+            target = crumb.control;
+            page = crumb.page;
         }
         else
         {

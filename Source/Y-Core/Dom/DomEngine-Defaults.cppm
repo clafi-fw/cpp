@@ -104,14 +104,15 @@ namespace ClaFi::Dom
             return copy;
 
         const Section& defaults = static_cast<const Section&>(*defaultItem);
-        for (std::unique_ptr<DomNodeBase>& item : static_cast<SequenceBase&>(*copy).children())
+        auto& items = static_cast<SequenceBase&>(*copy);
+        for (std::size_t index = 0; index < items.size(); ++index)
         {
-            if (!isSectionLike(item->type()))
-                continue;
-            std::unique_ptr<Section> stated = withoutDefaults(static_cast<const Section&>(*item),
-                defaults);
-            stated->setParent(copy.get());
-            item = std::move(stated);
+            const DomNodeBase& item = items[index];
+            if (isSectionLike(item.type()))
+            {
+                const auto& section = static_cast<const Section&>(item);
+                storeSequenceChild(items, index, withoutDefaults(section, defaults));
+            }
         }
         return copy;
     }
@@ -157,7 +158,6 @@ namespace ClaFi::Dom
             else
                 copy = child.clone(result.get());
 
-            copy->setParent(result.get());
             result->setChild(key, std::move(copy));
         }
         return result;

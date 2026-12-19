@@ -507,7 +507,7 @@ namespace ClaFi::Controls
 
     void ButtonSurface::alignContent(AlignEvent& event, ScaledPosition position, ScaledSize& dimensions)
     {
-        if (m_indicator && m_indicator->visible())
+        if (Control::isNotNullAndVisible(m_indicator))
         {
             switch (m_indicatorPlacement)
             {

@@ -1062,6 +1062,12 @@ lines. Use <code>pixelAbs(x, y)</code> to check a point against the fractional c
 <p><code>bitmap.pixel(x, y)</code> addresses a pixel in bitmap coordinates. The caller checks
 the bounds. A const bitmap returns a <code>const Color*</code>.</p>
 
+<p><code>Graphics::copyPixelRows(source, sourceStride, destination, destinationStride, size)</code>
+counts both strides in pixels. Use <code>copyPixelRowsFromBytes</code> for a source pitch in bytes.
+Start each buffer at its first logical row. A negative step walks toward lower addresses
+and a zero source step repeats the first row. The buffers must not overlap. An empty size
+copies nothing.</p>
+
 <p><code>bitmap.drawRegionTo(view, source, at, clip)</code> copies pixels into separate storage
 without blending. <code>source</code> is an integer rectangle in the bitmap. Its top left maps
 to <code>at</code> in the view's absolute coordinates. The copy respects the bitmap bounds,

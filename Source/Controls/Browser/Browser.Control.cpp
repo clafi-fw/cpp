@@ -1396,6 +1396,20 @@ namespace ClaFi::Browser
         return result;
     }
 
+    void BrowserControl::refreshPageData(PageData& data)
+    {
+        data.title.clear();
+        data.fetchState = FetchState::Unfetched;
+        initPageData(data);
+    }
+
+    void BrowserControl::refreshPageSubtree(PageData& data)
+    {
+        refreshPageData(data);
+        for (const PageDataPtr& item : data.items)
+            refreshPageSubtree(*item);
+    }
+
     // **Nothing a tab stood on is there afterwards**, and that is what lets the pages go: a tab
     // holds its page data by pointer, so the tabs go first and the sub-items of home after them.
     // The selection is let go of ahead of the tabs, so no tab is selected as its neighbor goes
@@ -1415,9 +1429,7 @@ namespace ClaFi::Browser
         // Home is built again as initialize built it, so a browser whose home has a list to give
         // is asked for it afresh.
         m_homePageData.items.clear();
-        m_homePageData.fetchState = FetchState::Unfetched;
-        m_homePageData.title.clear();
-        initPageData(m_homePageData);
+        refreshPageData(m_homePageData);
         addTab();
     }
 

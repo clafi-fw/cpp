@@ -867,10 +867,10 @@ namespace ClaFi::Controls::Grids
             GridBase* nested = row.subGrid();
             // A row comes before the span standing beside the rows it spans, and both come
             // before those rows. Read the other way round when the search runs from the end.
-            const bool spanCounts = span && span->visible() && rowHoldsCellStops(*span);
+            const bool spanCounts = Control::isNotNullAndVisible(span) && rowHoldsCellStops(*span);
             // The rows of a collapsed expander are hidden, so the end of the grid is the last
             // one still shown.
-            const bool nestedCounts = nested && nested->visible();
+            const bool nestedCounts = Control::isNotNullAndVisible(nested);
             if (toBegin)
             {
                 if (rowHoldsCellStops(row))

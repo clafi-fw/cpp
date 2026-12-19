@@ -570,12 +570,8 @@ namespace ClaFi::PlatformImplementation::Windows
         {
             return {};
         }
-        const BYTE* row = mapped.bits;
-        for (int y = 0; y < result.height(); ++y)
-        {
-            std::memcpy(result.pixel(0, y), row, result.width() * sizeof(Color));
-            row += mapped.pitch;
-        }
+        copyPixelRowsFromBytes(mapped.bits, mapped.pitch, result.data(), result.stride(),
+            result.size());
         staging->Unmap();
         return result;
     }

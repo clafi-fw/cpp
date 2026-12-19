@@ -109,6 +109,7 @@ namespace ClaFi::Browser
     using BreadCrumbBarItemBase = WithInPlaceEdit<DropdownControlBase>;
     class BreadCrumbBarItem : public BreadCrumbBarItemBase, public IFittable
     {
+        friend BreadCrumbBar;
     public:
         explicit BreadCrumbBarItem(const CreateParams&);
     public:
@@ -155,6 +156,13 @@ namespace ClaFi::Browser
 
     // BreadCrumbBar
 
+    // The visible crumb and the page it currently displays. See Browser
+    export struct CrumbHit
+    {
+        Control* control{};
+        const PageData* page{};
+    };
+
     // The path to the current page and menus for each step. See Browser
     export class BreadCrumbBar : public StackPanel, private IFittableList
     {
@@ -180,6 +188,8 @@ namespace ClaFi::Browser
         /// A null page empties the bar. Crumbs already standing are reused, so the bar keeps the
         /// controls a path shares with the one before it.
         void createItems(PageData*);
+        // Resolves a hit on any part of a visible crumb. See Browser
+        [[nodiscard]] CrumbHit crumbAt(Control* hit) const;
     protected:
         // The room a long path is short of comes off the widest crumbs. See Browser#breadcrumbbar
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;

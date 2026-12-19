@@ -171,21 +171,18 @@ namespace
         s_oemCodePage = CP_OEMCP;
 
         const Transfer::FormatList formats = offer.advertisedFormats();
-        for (const Transfer::Format& format : formats)
-        {
-            if (format.kind() != Transfer::Format::Kind::Custom || format.name() != L"CF_LOCALE")
-                continue;
-
-            const std::string bytes = offer.readBytes(format);
-            if (bytes.size() < sizeof(LCID))
-                return;
-
-            LCID locale{ 0 };
-            std::memcpy(&locale, bytes.data(), sizeof(locale));
-            s_ansiCodePage = codePageOf(locale, LOCALE_IDEFAULTANSICODEPAGE, CP_ACP);
-            s_oemCodePage = codePageOf(locale, LOCALE_IDEFAULTCODEPAGE, CP_OEMCP);
+        const Transfer::Format* format = Transfer::findFormat(formats, L"CF_LOCALE");
+        if (!format)
             return;
-        }
+
+        const std::string bytes = offer.readBytes(*format);
+        if (bytes.size() < sizeof(LCID))
+            return;
+
+        LCID locale{ 0 };
+        std::memcpy(&locale, bytes.data(), sizeof(locale));
+        s_ansiCodePage = codePageOf(locale, LOCALE_IDEFAULTANSICODEPAGE, CP_ACP);
+        s_oemCodePage = codePageOf(locale, LOCALE_IDEFAULTCODEPAGE, CP_OEMCP);
     }
 
     // **The encodings a Windows clipboard is read in. UTF-16** and UTF-8 claim by content; ANSI and

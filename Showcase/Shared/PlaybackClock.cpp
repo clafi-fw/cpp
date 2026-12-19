@@ -29,6 +29,11 @@ namespace ClaFiApps
     using namespace ClaFi;
     using Clock = std::chrono::steady_clock;
 
+    namespace
+    {
+#include "DisplayMode.inl"
+    }
+
 #ifdef _WIN32
     struct WindowsFrameTimer::State
     {
@@ -253,23 +258,22 @@ namespace ClaFiApps
         if (display != PlaybackDisplay::FormWindow)
             return;
 #ifdef _WIN32
-        const HMONITOR current = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        const HMONITOR current = playbackMonitor(form);
         if (!force && current == monitor)
             return;
         monitor = current;
-        std::error_code error{};
-        const PlatformImplementation::Windows::DisplayInfo info =
-            PlatformImplementation::Windows::displayInfo(monitor, error);
-        form.appContext().setPlaybackDisplaySize(info.bounds.dimensions());
-        form.appContext().setPlaybackDisplayRate(info.refreshHz);
+        std::error_code error;
+        const DisplayMode mode = readDisplayMode(current, error);
 #else
-        const auto [size, hz] = static_cast<PlatformImplementation::Wayland::Window&>(form.window()).outputMode();
-        form.appContext().setPlaybackDisplaySize(size);
-        if (!force && hz == lastRefreshHz)
-            return;
-        lastRefreshHz = hz;
-        form.appContext().setPlaybackDisplayRate(hz);
+        const DisplayMode mode = readDisplayMode(form);
 #endif
+        form.appContext().setPlaybackDisplaySize(mode.size);
+#ifndef _WIN32
+        if (!force && mode.refreshHz == lastRefreshHz)
+            return;
+        lastRefreshHz = mode.refreshHz;
+#endif
+        form.appContext().setPlaybackDisplayRate(mode.refreshHz);
     }
 
     void PlaybackClock::Timer::followRate()

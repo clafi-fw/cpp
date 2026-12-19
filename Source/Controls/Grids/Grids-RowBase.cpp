@@ -782,9 +782,8 @@ namespace ClaFi::Controls::Grids
             if (std::optional<TextLink> link = linkAt(*columnToHover, event.posOnForm))
                 hovered = { columnToHover, link->range, std::move(link->target) };
         }
-        if (hovered == m_hoveredLink)
+        if (!hoverLink(hovered))
             return;
-        hoverLink(hovered);
         // **A link is a part of the cell** the pointer enters and leaves, and the cell's tooltip
         // answers for it - so the tooltip is told the part changed, as a text box does for a link.
         Tooltip::hoveredZoneChanged();
@@ -1253,12 +1252,13 @@ namespace ClaFi::Controls::Grids
         return LinkTarget{ column, std::move(*link) };
     }
 
-    void RowBase::hoverLink(const HoveredLink& link)
+    bool RowBase::hoverLink(const HoveredLink& link)
     {
         if (link == m_hoveredLink)
-            return;
+            return false;
         m_hoveredLink = link;
         invalidate();
+        return true;
     }
 
 }

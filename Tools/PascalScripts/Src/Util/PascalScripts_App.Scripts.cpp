@@ -72,9 +72,8 @@ namespace PascalScripts_App
     Documents::DocumentDescriptionReader ScriptsFolder::descriptionReader() const
     {
         const Syntax::TitleBlock& block = m_language.titleBlock();
-        if (block.prefix.empty() || !std::ranges::any_of(block.keys, [](const Syntax::TitleKey& key) {
-            return Syntax::completionNamesEqual(Syntax::Languages::Pascal, key.entry.name, L"Description");
-        }))
+        if (block.prefix.empty()
+            || !Syntax::titleKeyNamed(Syntax::Languages::Pascal, block, L"Description"))
         {
             return {};
         }

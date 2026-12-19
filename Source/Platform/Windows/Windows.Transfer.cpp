@@ -581,7 +581,7 @@ namespace ClaFi::Transfer
                     ::CoTaskMemFree(entry.ptd);
 
                 const Format format = formatFor(entry.cfFormat);
-                if (std::ranges::find(result, format) != result.end())
+                if (findFormat(result, format))
                     continue;
 
                 result.push_back(format);
@@ -862,7 +862,7 @@ namespace ClaFi::Transfer
                 {
                     const Format effect = DropEffect::format();
                     const FormatList formats = advertisedFormats();
-                    return dropFiles(bytes, std::ranges::find(formats, effect) != formats.end()
+                    return dropFiles(bytes, findFormat(formats, effect)
                         ? readBytes(effect) : std::string{});
                 }
                 case StandardFormat::Picture:

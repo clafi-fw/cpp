@@ -820,20 +820,8 @@ namespace Themes_App
             {
                 if (name.token == m_binding.style)
                     continue;
-                bool standsOnThis = false;
-                std::vector<const ControlStyle*> walked{};
-                for (const ControlStyle* step = m_binding.styles->of(name.token); step;
-                    step = m_binding.styles->of(step->standsOn))
-                {
-                    const bool walkedAlready = std::ranges::find(walked, step) != walked.end();
-                    if (step->name == m_binding.style || walkedAlready)
-                    {
-                        standsOnThis = step->name == m_binding.style;
-                        break;
-                    }
-                    walked.push_back(step);
-                }
-                if (!standsOnThis)
+                const StyleChain chain = m_binding.styles->backgroundChainOf(name.token);
+                if (std::ranges::find(chain, m_binding.style, &ControlStyle::name) == chain.end())
                 {
                     m_standsOnItems.push_back(TextItem{ Text{ name.name } });
                     m_standsOnTokens.push_back(name.token);

@@ -914,7 +914,7 @@ namespace SeeDocs_App
                 addFact(page, L"requires", { code(type.target) });
                 return;
             }
-            const bool equated = type.kind == TypeKind::Alias || type.kind == TypeKind::Defined;
+            const bool equated = type.isAliasOrDefined();
             const std::wstring_view join = equated ? k_aliasJoin : k_baseJoin;
             Runs line = { muted(std::wstring{ join }) };
             const Runs target = linkNames(surface, { code(type.target) }, type.enclosingScope(),
@@ -2241,12 +2241,6 @@ namespace SeeDocs_App
             section.table.takesFootnotes = true;
         }
 
-        // Whether a type is its data - a struct or a union - whose fields lead its methods.
-        [[nodiscard]] bool leadsWithFields(const Type& type)
-        {
-            return type.kind == TypeKind::Struct || type.kind == TypeKind::Union;
-        }
-
         // The types with a property or an event of this type
 
         // Whether a property's type, or one it accepts, is the type.
@@ -3174,7 +3168,7 @@ namespace SeeDocs_App
                 lines.push_back(L"using " + name + L" = " + type.target + L";");
                 return lines;
             }
-            if (type.kind == TypeKind::Struct || type.kind == TypeKind::Union)
+            if (type.isStructOrUnion())
             {
                 Lines body;
                 for (const Field& field : type.fields)
@@ -3232,7 +3226,7 @@ namespace SeeDocs_App
                     + L">";
             }
             const std::wstring equals = name + L" = ";
-            if (type.kind == TypeKind::Alias || type.kind == TypeKind::Defined)
+            if (type.isAliasOrDefined())
                 return Lines{ equals + type.target + L";" };
             if (type.kind == TypeKind::Struct)
             {
@@ -3823,7 +3817,7 @@ namespace SeeDocs_App
         addDerivedTypes(page, derived, type);
         addProperties(page, surface, notes, type, bases);
         addEvents(page, surface, notes, type, bases);
-        if (leadsWithFields(type))
+        if (type.isStructOrUnion())
         {
             addFields(page, surface, notes, type, bases);
             addMethods(page, surface, type, bases);

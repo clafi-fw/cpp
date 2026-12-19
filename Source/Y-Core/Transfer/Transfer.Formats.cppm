@@ -51,6 +51,10 @@ namespace ClaFi::Transfer
     // carries, on both the offering and the accepting side.
     export using FormatList = std::vector<Format>;
 
+    // The first exact match, borrowed from the list. A name matches custom formats only.
+    export [[nodiscard]] const Format* findFormat(const FormatList&, const Format&);
+    export [[nodiscard]] const Format* findFormat(const FormatList&, std::wstring_view name);
+
     // Returns a matching custom format borrowed from formats, in spelling preference order.
     export [[nodiscard]] const Format* preferredFormat(const FormatList& formats,
         std::span<const std::wstring_view> spellings);

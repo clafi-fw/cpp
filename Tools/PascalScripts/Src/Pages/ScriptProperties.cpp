@@ -301,22 +301,21 @@ namespace PascalScripts_App
         void ScriptPropertiesPanel::readLines()
         {
             const std::wstring_view source = m_script;
-            for (const Syntax::TitleEntry& entry : Syntax::titleEntries(Syntax::Languages::Pascal, source, m_block.prefix))
+            for (const Syntax::TitleEntry& entry : Syntax::titleEntries(Syntax::Languages::Pascal,
+                source, m_block.prefix))
             {
-                const std::wstring_view name = entry.key.viewOf(source);
-                for (TitleField& field : m_entries)
+                const Syntax::TitleKey* key = Syntax::titleKeyNamed(Syntax::Languages::Pascal,
+                    m_block, entry.key.viewOf(source));
+                if (!key)
+                    continue;
+                // The fields were added in declaration order.
+                TitleField& field = m_entries[static_cast<std::size_t>(key - m_block.keys.data())];
+                if (!field.original)
                 {
-                    if (sameName(name, field.key.entry.name))
-                    {
-                        if (!field.original)
-                        {
-                            field.original = entry.value.viewOf(source);
-                            field.box.text() = Text{ *field.original };
-                        }
-                        m_lines.push_back({ field, entry.line, entry.value });
-                        break;
-                    }
+                    field.original = entry.value.viewOf(source);
+                    field.box.text() = Text{ *field.original };
                 }
+                m_lines.push_back({ field, entry.line, entry.value });
             }
         }
 

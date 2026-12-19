@@ -935,6 +935,13 @@ style's colors and sizes, including those inherited from its base.</p>
 <tr><td><code>metrics</code></td><td>The sizes it states over the ones its chain gives it - see <a href="layout.html#metrics">the Layout manual</a>.</td></tr>
 </table>
 
+<p><code>styles.chainOf(name)</code> follows <code>base</code>. <code>styles.backgroundChainOf(name)</code> follows <code>standsOn</code>.
+Both start at the named style and stop before a missing or repeated style. Apply the
+background chain in reverse order to paint the lowest background first.</p>
+
+<p><code>BakedElementRules::firstRestingRule(channel)</code> returns the first resolved rule for that
+channel with both input lists empty, or null. The pointer refers to the resolved list.</p>
+
 <p>Rules add up along the chain. <code>ThemeStyles::resolvedRules</code> is the list a control
 ends with: the chain's resting rules root first, then its state rules root first, so a surface is
 established before a state rule modifies it. The same selector in a style and in its base makes two

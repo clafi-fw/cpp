@@ -364,10 +364,7 @@ namespace SeeDocs_App
             std::unique_ptr<Sections> list =
                 std::make_unique<Sections>(nullptr, Dom::Section{ nullptr });
             for (std::unique_ptr<Dom::Section>& item : items)
-            {
-                item->setParent(list.get());
-                list->children().push_back(std::move(item));
-            }
+                list->add(std::move(item));
             state(key, std::move(list));
         }
 
@@ -377,10 +374,7 @@ namespace SeeDocs_App
             std::ranges::stable_sort(m_stated, {}, &Stated::rank);
             std::unique_ptr<Dom::Section> section = std::make_unique<Dom::Section>(nullptr);
             for (Stated& stated : m_stated)
-            {
-                stated.node->setParent(section.get());
                 section->setChild(stated.key, std::move(stated.node));
-            }
             return section;
         }
 

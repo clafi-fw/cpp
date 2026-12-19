@@ -759,6 +759,11 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             <code>ContextPropagation::StopOnMenu</code> stops the original event when a menu opens.
             <code>StopAlways</code> stops it even if adjustment cancels the menu.</p>
 
+            <p><code>container.directChildContaining(hit)</code> returns the immediate child containing the hit.
+            The result is null for the container itself, an outside control or a null hit.
+            <code>Control::isNotNullAndVisible(child)</code> checks the pointer and the child's own visibility
+            flag. Use <code>visibleInTree</code> to include ancestor visibility.</p>
+
             <p>To find the row under a pointer, call <code>container.findAncestor(hit, matches)</code>.
             The search tests the hit control first and stops before the container. A hit outside
             the container gives <code>nullptr</code>. Use <code>control.visibleInTree()</code> to

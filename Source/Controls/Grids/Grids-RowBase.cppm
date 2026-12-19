@@ -266,7 +266,7 @@ namespace ClaFi::Controls::Grids
         // The link under the pointer, or the selected cell's from the keyboard; nothing off both.
         [[nodiscard]] std::optional<LinkTarget> menuLink(const ContextPopupEvent&);
         // Underlines the link, or none for an empty one, repainting only when that changes.
-        void hoverLink(const HoveredLink&);
+        bool hoverLink(const HoveredLink&);
     private:
         std::vector<float> m_calculatedHeight;
         HoveredLink m_hoveredLink{};

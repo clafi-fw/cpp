@@ -49,6 +49,11 @@ namespace ClaFi::Controls
         return m_editProps.selRange.clampedTo(text().plainText().size());
     }
 
+    TextSelection TextBox::selectionEndpoints() const
+    {
+        return { selection(), caretPos() };
+    }
+
     std::wstring_view TextBox::selectedPlainText() const
     {
         return selection().viewOf(text().plainText());

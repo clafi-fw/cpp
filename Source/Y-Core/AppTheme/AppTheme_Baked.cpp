@@ -7,6 +7,16 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    const BakedColorRule* BakedElementRules::firstRestingRule(const PaintChannel channel) const
+    {
+        for (const BakedColorRule& rule : rules)
+        {
+            if (rule.output == channel && rule.atRest())
+                return &rule;
+        }
+        return nullptr;
+    }
+
     namespace
     {
         [[nodiscard]] BakedElementRules bakeStyle(const ThemeStyles& styles,

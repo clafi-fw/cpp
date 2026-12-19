@@ -438,6 +438,10 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>storePlayback(view)</code> writes the time, the resume preference and the scene's view.
             A scene that overrides <code>offersPlaybackResume()</code> to return true includes
             <code>playbackSchema()</code> in its view schema.</p>
+            <p>When a host keeps several scenes in a parent section, call <code>scene.restorePlaybackFrom(views)</code>
+            and <code>scene.storePlaybackIn(views)</code>. They call the virtual playback method on the section
+            named by <code>scene.name()</code> and skip a missing entry.</p>
+
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>. Override <code>Scene::showsSwitchOnCanvas(index)</code>
             to offer the switch as a checkbox beneath the canvas choices.</p>

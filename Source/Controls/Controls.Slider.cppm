@@ -371,13 +371,9 @@ namespace ClaFi::Controls
         //
         // The border a button states at rest, which the slot has always been drawn with. The rule
         // stands in the baked set the pass carries, which outlives the paint.
-        const BakedColorRules& buttonRules = event.bakedColors().rules.of(event.indices().button).rules;
-        const auto restingStroke = std::ranges::find_if(buttonRules,
-            [](const BakedColorRule& rule) {
-                return rule.output == PaintChannel::Stroke and rule.atRest();
-            });
-        if (restingStroke != buttonRules.end())
-            event.setOwnRules({ &*restingStroke, 1 });
+        const BakedElementRules& button = event.bakedColors().rules.of(event.indices().button);
+        if (const BakedColorRule* stroke = button.firstRestingRule(PaintChannel::Stroke))
+            event.setOwnRules({ stroke, 1 });
         event.setBorderWidth(event.scaledStrokeWidth(ThemeMetrics::Border));
     }
 

@@ -1913,19 +1913,10 @@ namespace SeeDocs_App::Ui
     // selected. Rescan's tooltip names those projects, and is put right with them.
     void SurfaceBrowser::refreshPageTree()
     {
-        refreshPageData(homePageData());
+        refreshPageSubtree(homePageData());
         for (BrowserTab& tab : tabs())
             tab.updateIconMode();
         writeRescanTooltip();
-    }
-
-    void SurfaceBrowser::refreshPageData(PageData& data)
-    {
-        data.title.clear();
-        data.fetchState = FetchState::Unfetched;
-        initPageData(data);
-        for (const PageDataPtr& item : data.items)
-            refreshPageData(*item);
     }
 
     // The root's search reads every project, as the root lists them.

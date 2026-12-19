@@ -168,7 +168,6 @@ namespace ClaFi::Controls
             float most{ 0.0f };
         };
     private:
-        static bool isNotNullAndVisible(const Control* item) { return item && item->visible(); }
         static bool isSideBar(PanelSlot value)
             { return value == PanelSlot::Left || value == PanelSlot::Right; }
         // Puts one part's floor onto a lane's, with the gap that stands between two parts that

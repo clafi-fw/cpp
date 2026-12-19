@@ -606,25 +606,14 @@ namespace ClaFi
             return 0.0f;
         }
 
-        float appliedHueFactor = 0.0f;
-        bool doMixHue = false;
-        float newHue = hsl.hue;
-
-        const bool exactHue = hue.operation() == ColorRuleHueOp::ExactValue;
-
-        if (const bool paletteHue = hue.operation() < ColorRuleHueOp::EndPalette; paletteHue || exactHue)
-        {
-            newHue = hue.actualHue(themeColors, hsl.hue);
-
-            if (hsl.hue != newHue)
-            {
-                appliedHueFactor = factor;
-                if (hsl.saturation)
-                    doMixHue = true;
-                else
-                    hsl.hue = newHue;
-            }
-        }
+        const float newHue = hue.actualHue(themeColors, hsl.hue);
+        // An unchanged NaN would compare unequal to itself.
+        const bool changesHue = hue.operation() != ColorRuleHueOp::NoChange
+            && hue.operation() != ColorRuleHueOp::Count && hsl.hue != newHue;
+        const float appliedHueFactor = changesHue ? factor : 0.0f;
+        const bool doMixHue = changesHue && hsl.saturation;
+        if (changesHue && !doMixHue)
+            hsl.hue = newHue;
 
         float appliedSatFactor = saturation.applyToSaturation(hsl.saturation, factor);
         float appliedLightnessFactor = elevation.applyToLightness(hsl.lightness, factor, mode,

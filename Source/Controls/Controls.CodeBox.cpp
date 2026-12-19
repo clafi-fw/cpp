@@ -272,15 +272,8 @@ namespace ClaFi::Controls
         const TextRange selection = selectedRange();
         Syntax::IndentLines lines = sourceLines();
         // Nothing selected is the whole text.
-        std::size_t first = 0;
-        std::size_t last = lines.count() - 1;
-        if (selection.length)
-        {
-            first = lines.lineAt(selection.start);
-            last = lines.lineAt(selection.end());
-            if (last > first && lines.start(last) == selection.end())
-                --last;
-        }
+        const auto [first, last] = selection.length ? lines.coveredLines(selection)
+            : Syntax::LineInterval{ 0, lines.count() - 1 };
         applyIndentEdit(Syntax::reindentEdit(lines, first, last, indentUnitInUse(), selection,
             editProps()->caretOnLeft), EditKind::Replace,
             linesStepName(L"Reindent", last - first + 1));
@@ -1083,9 +1076,7 @@ namespace ClaFi::Controls
         // A routine with no parameters says so. Any other name whose signature lists none - a type
         // or a class cast, a property with no index, a variable - shows nothing.
         const Syntax::SignatureParameters parameters = language.parameters(entry->signature);
-        const bool routine = entry->kind == Syntax::CompletionKind::Function
-            || entry->kind == Syntax::CompletionKind::Procedure;
-        if (parameters.names.empty() && !routine)
+        if (parameters.names.empty() && !entry->isRoutine())
         {
             hideParameterTooltip();
             return;
@@ -1182,10 +1173,7 @@ namespace ClaFi::Controls
         ensureCaret();
         const TextRange selection = selectedRange();
         const Syntax::IndentLines lines = sourceLines();
-        const std::size_t first = lines.lineAt(selection.start);
-        std::size_t last = lines.lineAt(selection.end());
-        if (last > first && lines.start(last) == selection.end())
-            --last;
+        const auto [first, last] = lines.coveredLines(selection);
 
         bool uncomment = true;
         for (std::size_t line = first; line <= last; ++line)
@@ -1312,11 +1300,7 @@ namespace ClaFi::Controls
         ensureCaret();
         const TextRange selection = selectedRange();
         Syntax::IndentLines lines = sourceLines();
-        const std::size_t first = lines.lineAt(selection.start);
-        std::size_t last = lines.lineAt(selection.end());
-        // A selection ending at a line's start takes nothing of that line.
-        if (last > first && lines.start(last) == selection.end())
-            --last;
+        const auto [first, last] = lines.coveredLines(selection);
         applyIndentEdit(Syntax::shiftEdit(lines, first, last, back, indentUnitInUse(), selection,
             editProps()->caretOnLeft), EditKind::Replace,
             linesStepName(back ? L"Outdent" : L"Indent", last - first + 1));

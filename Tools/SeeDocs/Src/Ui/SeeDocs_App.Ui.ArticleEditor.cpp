@@ -467,7 +467,8 @@ namespace SeeDocs_App::Ui
     void ArticleEditor::format(const TextLayer& change, const Text& what)
     {
         trySetFocus();
-        const TextRange range = selection();
+        const TextSelection selected = selectionEndpoints();
+        const TextRange range = selected.range;
         if (!range.length)
         {
             TextLayer typing = typingStyle();
@@ -486,7 +487,7 @@ namespace SeeDocs_App::Ui
             setTypingStyle(typing, what);
             return;
         }
-        const EditSelection landing{ .range = range, .caretOnLeft = caretPos() == range.start };
+        const EditSelection landing{ .range = range, .caretOnLeft = selected.caretAtStart() };
         EditKind kind = EditKind::Replace;
         formatRuns(text(), range, change, [&](const TextRange run, const Text& formatted) {
             applyEdit(run, formatted, kind, what, landing);
