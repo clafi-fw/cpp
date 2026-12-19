@@ -165,7 +165,6 @@ namespace ClaFi
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void styleMetricsChanged() override;
     private:
-        void applyDialogFrame(DialogFrame);
         // Takes the style's sizes, with the stated ones kept over them.
         void takeStyleMetrics(const ControlMetrics& resolved);
         void applyFixedWidth(FixedWidth size);
@@ -231,6 +230,11 @@ namespace ClaFi
         BIND_PROPERTY_CALL(Padding, setPadding);
         BIND_PROPERTY_CALL(Spacing, setSpacing); // space kept between the control's children
         BIND_PROPERTY_VALUE(Border, setBorder); // how heavy the control's border is
+        const auto applyDialogFrame = [&](DialogFrame) {
+            const ControlMetrics& metrics = params.styleMetrics(params.indices().dialog);
+            setRadius(metrics.radius);
+            setWindowShadow(metrics.shadow);
+        };
         // Use the dialog radius and shadow. See Control-Foundation#richcontrol
         BIND_PROPERTY_CALL(DialogFrame, applyDialogFrame);
         BIND_PROPERTY_VALUE(Radius, setRadius); // corner radius of the control's box

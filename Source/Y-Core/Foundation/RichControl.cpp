@@ -226,13 +226,6 @@ namespace ClaFi
             takeStyleMetrics(styleMetrics(*m_style));
     }
 
-    void RichControl::applyDialogFrame(DialogFrame)
-    {
-        const ControlMetrics& metrics = styleMetrics(indices().dialog);
-        setRadius(metrics.radius);
-        setWindowShadow(metrics.shadow);
-    }
-
     void RichControl::takeStyleMetrics(const ControlMetrics& resolved)
     {
         ControlMetrics metrics = resolved;
