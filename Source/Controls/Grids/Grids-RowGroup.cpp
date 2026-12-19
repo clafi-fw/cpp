@@ -64,7 +64,7 @@ namespace ClaFi::Controls::Grids
         // between the cell's edge and the mark.
         const ScaledSize markDimensions = m_mark->scaledSize();
         return {
-            markDimensions.x + descriptor().scaledCellMetrics().padding.x,
+            markDimensions.x + descriptor().scaledCellPadding().x,
             markDimensions.y,
         };
     }
@@ -100,9 +100,8 @@ namespace ClaFi::Controls::Grids
             if (&cell.column == column)
                 contentRect = cell.rect;
         });
-        const ScaledCellMetrics& cellMetrics = descriptor().scaledCellMetrics();
         contentRect = descriptor().cellInnerRect(contentRect);
-        contentRect.inflate(-cellMetrics.padding);
+        contentRect.inflate(-descriptor().scaledCellPadding());
         const ScaledSize markDimensions = m_mark->scaledSize();
         const TextAnchor anchor = { column->verticalTextAnchor(), HorizontalTextAnchor::Left };
         const ScaledPosition markPosition = anchoredOrigin(contentRect, markDimensions, anchor);

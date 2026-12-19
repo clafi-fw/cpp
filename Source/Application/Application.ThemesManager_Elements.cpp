@@ -55,7 +55,7 @@ namespace ClaFi
         for (std::size_t pigment = 0ull; pigment != k_pigmentsCount; ++pigment)
         {
             result.pigmentHues[pigment] = theme.colors.harmony()
-                .pigmentColor(static_cast<Pigment>(pigment)).hsl().hue;
+                .pigmentColor(static_cast<Pigment>(pigment)).hue();
         }
         result.rules = bake(theme.styles, theme.colors, elements);
         return result;
@@ -167,7 +167,7 @@ namespace ClaFi
         {
             if (layer->seed)
             {
-                result.surface.hue = theme.colors.harmony().pigmentColor(*layer->seed).hsl().hue;
+                result.surface.hue = theme.colors.harmony().pigmentColor(*layer->seed).hue();
             }
             const ColorRules rules = theme.styles.resolvedRules(layer->name);
             applyRestingRules(result.surface, theme, rules, PaintChannel::Surface, mode);

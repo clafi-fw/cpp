@@ -233,7 +233,6 @@ namespace ClaFi::Controls::Grids
             bool operator==(const HoveredLink&) const = default;
         };
     private:
-        Column* columnAt(ScaledPosition mousePosition, ScaledPosition topLeft) const;
         // The column whose lane holds the point: a press on a blank names the cell it stands for.
         [[nodiscard]] const Column* laneColumnAt(PointInForm position) const;
         // What this press is to the cell it lands on, taken before it moves the selection.

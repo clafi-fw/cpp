@@ -47,7 +47,7 @@ namespace ClaFi::Controls::Grids
         // The radius is the cell frame's rather than the grid's. A cell lays its stroke inside
         // the grid's own frame, so the outer corner it turns is one border tighter.
         CornerRadii radii = GridDescriptor::cornerRadiiOf(gridEvent);
-        radii.inset(descriptor().scaledCellMetrics().border);
+        radii.inset(descriptor().scaledBorderWidth());
         radii.bottomLeft = 0.0f;
         radii.bottomRight = 0.0f;
         return { .bounds = headerRect, .radii = radii };

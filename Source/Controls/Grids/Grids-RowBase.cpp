@@ -448,7 +448,7 @@ namespace ClaFi::Controls::Grids
         event.canvas().fillPartialRoundedRectangle(cellFrame, surfaceColor);
         // A line of odd width has its middle pixel on the last of the cell above or to the left of
         // it, which that cell's own half and its highlight both stop short of.
-        const float shared = m_descriptor.sharedLinePixel();
+        const float shared = sharedLinePixel();
         RoundedRectangleParts ownFrame = cellFrame;
         if (cellFrame.sides.bottom)
             ownFrame.bounds.bottom -= shared;
@@ -533,7 +533,7 @@ namespace ClaFi::Controls::Grids
     void RowBase::paintSharedLinePixels(PaintEvent& event, const FloatRect& bounds, RectSides sides,
         Color lineColor, Color surfaceColor) const
     {
-        const float shared = m_descriptor.sharedLinePixel();
+        const float shared = sharedLinePixel();
         if (shared == 0.0f || lineColor.isTransparent())
             return;
         // The pixel is the last of the cell above or to the left, which paints it first and in
@@ -755,7 +755,7 @@ namespace ClaFi::Controls::Grids
 
     void RowBase::adjustViewPort(AdjustViewportEvent& event) const
     {
-        const float shared = m_descriptor.sharedLinePixel();
+        const float shared = sharedLinePixel();
         // The grid's first row has the frame above it, which shares no pixel with it.
         if (!isFirstTopLevelRow())
             event.viewport.top -= shared;
@@ -872,14 +872,19 @@ namespace ClaFi::Controls::Grids
         LaneBase::nestedContextPopup(event);
     }
 
-    Column* RowBase::columnAt(PointInForm mousePosition) const
+    Column* RowBase::columnAt(const PointInForm mousePosition) const
     {
-        return columnAt(mousePosition, boundsOriginInForm());
+        return columnAt(toControl(mousePosition));
     }
 
-    Column* RowBase::columnAt(PointInControl mousePosition) const
+    Column* RowBase::columnAt(const PointInControl mousePosition) const
     {
-        return columnAt(mousePosition, { 0, 0 });
+        Column* result = nullptr;
+        traverseCells([&](const RowCell& cell) {
+            if (!result && !cell.blank && cell.rect.contains(mousePosition))
+                result = &cell.column;
+        });
+        return result;
     }
 
     void RowBase::selectColumnUnderMouse()
@@ -957,17 +962,6 @@ namespace ClaFi::Controls::Grids
         ScaledCellMetrics& cellMetrics = m_descriptor.scaledCellMetrics();
         float w = calculateCell(formContext, cellMetrics, column, k_maxFloat).x;
         column.addNeededWidth(w);
-    }
-
-    Column* RowBase::columnAt(ScaledPosition mousePosition, ScaledPosition topLeft) const
-    {
-        const FloatPoint point = mousePosition - topLeft;
-        Column* result = nullptr;
-        traverseCells([&](const RowCell& cell){
-            if (!result && !cell.blank && cell.rect.contains(point))
-                result = &cell.column;
-        });
-        return result;
     }
 
     const Column* RowBase::laneColumnAt(const PointInForm position) const
@@ -1175,7 +1169,7 @@ namespace ClaFi::Controls::Grids
     FloatRect RowBase::cellTextBounds(const Column& column, const FloatRect& innerRect) const
     {
         FloatRect textBounds = innerRect;
-        textBounds.inflate(-m_descriptor.scaledCellMetrics().padding);
+        textBounds.inflate(-m_descriptor.scaledCellPadding());
         textBounds.left = std::min(textBounds.right, textBounds.left + cellLead(column).x);
         return textBounds;
     }

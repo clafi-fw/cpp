@@ -503,7 +503,7 @@ namespace ClaFi::Controls
 
     void SliderBase::nestedPressDown(PressDownEvent& event)
     {
-        FloatPoint pt = slotPoint(form().mouseDownPos());
+        const FloatPoint pt = slotPoint(event.clickPos());
         if (!slotArea().contains(pt))
             return;
         beginPointerHold();

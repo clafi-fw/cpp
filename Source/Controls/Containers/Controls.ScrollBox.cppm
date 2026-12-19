@@ -527,7 +527,7 @@ namespace ClaFi::Controls
             return std::nullopt;
         const FloatRect& slot = bodyRect();
         const FloatRect& content = contentRect();
-        return FloatRect{ slot.left, slot.top, content.right, content.bottom };
+        return FloatRect::FromCorners(slot.topLeft(), content.bottomRight());
     }
 
     // **The bars stand inside the body's frame**, on the body's surface and turning the frame's

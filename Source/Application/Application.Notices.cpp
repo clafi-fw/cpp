@@ -321,7 +321,7 @@ namespace ClaFi
                 const Graphics::ShadowPainter& painter = owner.shadowPainter(owner.shadowDesign(
                     owner.indices().tooltip,
                     owner.styleMetrics(owner.indices().tooltip).shadow,
-                    m_cards.front()->metrics().radius,
+                    m_cards.front()->radius(),
                     event.windowFocusedFactor()
                 ));
                 for (const NoticeCard* card : m_cards)

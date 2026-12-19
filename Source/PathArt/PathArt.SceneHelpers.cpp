@@ -17,27 +17,24 @@ namespace ClaFi::PathArt
         [[nodiscard]] Brush brushOnCanvas(const Brush& brush, const Matrix3x2& toCanvas)
         {
             const float scale = toCanvas.a;
-            const auto place = [&](FloatPoint point) {
-                return FloatPoint{ point.x * scale + toCanvas.e, point.y * scale + toCanvas.f };
-            };
             return std::visit([&](const auto& source) -> Brush {
                 using Kind = std::decay_t<decltype(source)>;
                 Kind placed = source;
                 if constexpr (std::is_same_v<Kind, LinearGradient>)
                 {
-                    placed.startPoint = place(source.startPoint);
-                    placed.endPoint = place(source.endPoint);
+                    placed.startPoint = toCanvas.transform(source.startPoint);
+                    placed.endPoint = toCanvas.transform(source.endPoint);
                 }
                 else if constexpr (std::is_same_v<Kind, RadialGradient>)
                 {
-                    placed.center = place(source.center);
+                    placed.center = toCanvas.transform(source.center);
                     placed.offset = source.offset * scale;
                     placed.radiusX = source.radiusX * scale;
                     placed.radiusY = source.radiusY * scale;
                 }
                 else if constexpr (std::is_same_v<Kind, PointGlow>)
                 {
-                    placed.lightPos = place(source.lightPos);
+                    placed.lightPos = toCanvas.transform(source.lightPos);
                     placed.lightSpread = source.lightSpread * scale;
                 }
                 return placed;
@@ -276,13 +273,8 @@ namespace ClaFi::PathArt
         const bool square = toCanvas.b == 0.0f && toCanvas.c == 0.0f && toCanvas.a == toCanvas.d;
         if (square && toCanvas.a > 0.0f)
         {
-            const float scale = toCanvas.a;
-            const FloatRect onCanvas = {
-                box.left * scale + toCanvas.e,
-                box.top * scale + toCanvas.f,
-                box.right * scale + toCanvas.e,
-                box.bottom * scale + toCanvas.f
-            };
+            const FloatRect onCanvas = FloatRect::FromCorners(
+                toCanvas.transform(box.topLeft()), toCanvas.transform(box.bottomRight()));
             frame.canvas.fillRectangle(onCanvas, brushOnCanvas(brush, toCanvas));
             return;
         }

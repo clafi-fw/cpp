@@ -101,7 +101,7 @@ namespace Themes_App
 
         EditorMode RequiredElementItem::editorMode() const
         {
-            if (!adding && static_cast<const StackView*>(parent())->selection().singleItem() != this)
+            if (!adding && parentAs<StackView>().selection().singleItem() != this)
             {
                 return EditorMode::None;
             }

@@ -166,7 +166,7 @@ namespace ClaFiApps
                 HorizontalAlign::Center, VerticalAlign::Center,
                 HorizontalTextAnchor::Center, VerticalTextAnchor::Center) }
         {
-            onClick([this](ClickEvent&) { form().close(); });
+            onClick(&params.form, &FormBase::close);
             m_deferred.onTick([this](TimerEvent&) {
                 if (m_stopping)
                     form().close();

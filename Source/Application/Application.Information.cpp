@@ -166,9 +166,7 @@ namespace ClaFi
         m_checkButton->bindEnabled([this]() {
             return appContext().updateCheck().state() != UpdateState::Checking;
         });
-        m_checkButton->onClick([this](ClickEvent&) {
-            appContext().updateCheck().start();
-        });
+        m_checkButton->onClick(&appContext().updateCheck(), &UpdateCheck::start);
         m_checkAutomaticallyBox->bindChoice([this]() {
             return appContext().updateCheck().automatic();
         }, [this, savesOnAccept = options.savesSettingsOnAccept]() {

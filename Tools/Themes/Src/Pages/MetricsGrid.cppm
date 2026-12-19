@@ -211,8 +211,6 @@ namespace Themes_App
             if (&event.action == &StdActions::del)
                 clearCurrent();
         });
-        m_grid.onSelectedCellChange([](Grids::SelectedCellChangeEvent&) {
-            StdActions::del.invalidateState();
-        });
+        m_grid.onSelectedCellChange(&StdActions::del, &Action::invalidateState);
     }
 }

@@ -35,7 +35,7 @@ namespace ClaFi::Controls
         const bool shown = picture && !picture->empty();
         if (shown)
         {
-            m_crosshairPosition = pixelCenter({ picture->width() / 2, picture->height() / 2 });
+            m_crosshairPosition = pixelCenter(picture->size() / 2);
         }
         else
         {
@@ -59,8 +59,7 @@ namespace ClaFi::Controls
 
     void PictureView::setSelection(const std::optional<IntPoint> pixel)
     {
-        if (pixel && m_picture && pixel->x >= 0 && pixel->x < m_picture->width()
-            && pixel->y >= 0 && pixel->y < m_picture->height())
+        if (pixel && m_picture && IntRect::FromSize(m_picture->size()).contains(*pixel))
         {
             setCrosshairPosition(pixelCenter(*pixel));
         }
@@ -356,9 +355,7 @@ namespace ClaFi::Controls
             return std::nullopt;
 
         const FloatPoint picturePoint = picturePointAt(point);
-        const bool inside = picturePoint.x >= 0.0f && picturePoint.x < m_picture->width()
-            && picturePoint.y >= 0.0f && picturePoint.y < m_picture->height();
-        if (!inside)
+        if (!FloatRect::FromSize(m_picture->size().toFloat()).contains(picturePoint))
             return std::nullopt;
 
         return picturePoint;
@@ -495,10 +492,7 @@ namespace ClaFi::Controls
         if (!region.intersectWith(extent))
             return {};
 
-        const bool held = m_cacheZoom == m_zoom
-            && m_cacheRect.left <= region.left && m_cacheRect.top <= region.top
-            && m_cacheRect.right >= region.right && m_cacheRect.bottom >= region.bottom;
-        if (!held)
+        if (m_cacheZoom != m_zoom || !m_cacheRect.containsRect(region))
             renderCache(region);
 
         IntRect drawn = m_cacheRect;
@@ -538,13 +532,7 @@ namespace ClaFi::Controls
             return;
         }
 
-        const IntRect strips[] = {
-            { shown.left, shown.top, shown.right, covered.top },
-            { shown.left, covered.top, covered.left, covered.bottom },
-            { covered.right, covered.top, shown.right, covered.bottom },
-            { shown.left, covered.bottom, shown.right, shown.bottom },
-        };
-        for (const IntRect& strip : strips)
+        for (const IntRect& strip : shown.stripsAround(covered))
             paintSquares(event, strip, pictureAt);
     }
 
@@ -648,11 +636,10 @@ namespace ClaFi::Controls
             columns[static_cast<std::size_t>(i)] = tapAt(region.left + i, m_picture->width());
         }
 
-        Graphics::Bitmap fresh{ IntSize{ width, region.height() } };
+        Graphics::Bitmap fresh{ region.dimensions() };
         for (int y = region.top; y < region.bottom; ++y)
         {
-            const std::ptrdiff_t row = static_cast<std::ptrdiff_t>(y - region.top);
-            Color* line = fresh.data() + row * fresh.stride();
+            Color* line = fresh.pixel(0, y - region.top);
             const IntPoint at = { region.left, y };
             if (kept.empty() || y < kept.top || y >= kept.bottom)
             {

@@ -79,7 +79,7 @@ namespace ClaFi::PathArt
 
         FloatRect LayerBounds::rectBounds(const FloatRect& rect) const
         {
-            const FloatPoint center = m_transform.transform({ rect.centerX(), rect.centerY() });
+            const FloatPoint center = m_transform.transform(rect.center());
             const FloatPoint half = rect.dimensions() * .5f;
             const float dx = std::abs(m_transform.a) * half.x + std::abs(m_transform.c) * half.y + 1;
             const float dy = std::abs(m_transform.b) * half.x + std::abs(m_transform.d) * half.y + 1;

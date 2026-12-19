@@ -407,7 +407,7 @@ namespace ClaFi::Browser
         while (body->parent() != &viewport)
         {
             // A held grid header moves on screen as its box scrolls. Its layout position stays put.
-            origin += body->boundsInParent().topLeft();
+            origin += body->topLeft();
             body = body->parent();
             if (!body || body->scrollPosition())
                 return {};

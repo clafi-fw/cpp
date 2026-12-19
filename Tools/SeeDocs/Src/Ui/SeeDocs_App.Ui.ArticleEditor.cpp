@@ -228,16 +228,12 @@ namespace SeeDocs_App::Ui
                 Button::OnGetShortcut{ [](GetShortcutEvent& event) {
                     event.shortcut = k_boldShortcut;
                 } },
-                Button::OnClick{ [this](ClickEvent&) {
-                    m_editor->toggleBold();
-                } });
+                makeOnEvent<ClickEvent>(m_editor, &ArticleEditor::toggleBold));
             toolbar.add<ToolButton>(Text{ ItalicText{ L"I" } }, TooltipText{ L"Toggle italic" },
                 Button::OnGetShortcut{ [](GetShortcutEvent& event) {
                     event.shortcut = k_italicShortcut;
                 } },
-                Button::OnClick{ [this](ClickEvent&) {
-                    m_editor->toggleItalic();
-                } });
+                makeOnEvent<ClickEvent>(m_editor, &ArticleEditor::toggleItalic));
             toolbar.add<ArticleStylePicker>(m_styleChoices, *m_editor);
             for (const HistoryDirection direction : { HistoryDirection::Undo, HistoryDirection::Redo })
             {

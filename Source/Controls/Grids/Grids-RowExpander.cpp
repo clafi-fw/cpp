@@ -49,7 +49,7 @@ namespace ClaFi::Controls::Grids
         const GridDescriptor& descriptor = parentAs<RowExpander>().descriptor();
         const CornerRadii gridRadii = GridDescriptor::cornerRadiiOf(descriptor.gridPaintEvent());
         // One border tighter than the grid's corner: a cell's stroke lies inside the grid's frame.
-        const float border = descriptor.scaledCellMetrics().border;
+        const float border = descriptor.scaledBorderWidth();
 
         const PaintEvent& own = event.paintEvent();
         const FloatRect bounds = own.controlBounds();

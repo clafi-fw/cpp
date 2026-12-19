@@ -582,32 +582,11 @@ namespace ClaFi
 
     FloatRect DragEvent::selectionRect() const
     {
-        FloatPoint currentPt = m_currentPos;
-        FloatRect result;
-        if (m_currentPos.x > m_startPos.x)
-        {
-            result.left = m_startPos.x;
-            result.right = currentPt.x;
-        }
-        else
-        {
-            result.left = currentPt.x;
-            result.right = m_startPos.x;
-            if (result.right == result.left)
-                ++result.right;
-        }
-        if (m_currentPos.y > m_startPos.y)
-        {
-            result.top = m_startPos.y;
-            result.bottom = currentPt.y;
-        }
-        else
-        {
-            result.top = currentPt.y;
-            result.bottom = m_startPos.y;
-            if (result.bottom == result.top)
-                ++result.bottom;
-        }
+        FloatRect result = FloatRect::FromPoints(m_startPos, m_currentPos);
+        if (result.right == result.left)
+            ++result.right;
+        if (result.bottom == result.top)
+            ++result.bottom;
         return result;
     }
 
@@ -1091,7 +1070,7 @@ namespace ClaFi
         if (!m_parent)
             return;
         FloatRect rectInParent = rectInControl;
-        rectInParent.offset(boundsInParent().topLeft());
+        rectInParent.offset(topLeft());
         m_parent->scrollChildIntoView(*this, rectInParent);
     }
 

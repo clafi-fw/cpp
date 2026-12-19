@@ -817,9 +817,7 @@ namespace ClaFi::Tools::WhatsClip
 
         m_viewer = std::make_unique<Viewer>(body(), std::move(picks));
         m_clipboardChanged = formContext().clipboard().events()
-            .connect([this](Transfer::ClipboardChangeEvent&) {
-                m_viewer->refresh();
-            });
+            .connect<Transfer::ClipboardChangeEvent>(m_viewer.get(), &Viewer::refresh);
     }
 
     MainForm::~MainForm() = default;

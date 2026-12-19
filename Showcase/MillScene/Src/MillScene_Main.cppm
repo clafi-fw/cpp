@@ -1310,7 +1310,7 @@ void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneInde
         .viewChanged = [this] { applySceneColors(); m_scenePanel.invalidate(); },
         .time = [this] { return m_sceneTime; }
     });
-    options.onClose([&panel](FormCloseEvent&) { panel.restorePreview(); });
+    options.onClose(&panel, &SceneOptions::restorePreview);
 }
 
 // **A fullscreen window shows no bar to leave it by**, so the menu holds the full-screen toggle

@@ -401,9 +401,7 @@ namespace Themes_App
         } }
     {
         writePageTitle(m_title.text(), PageKind::Style, title);
-        m_addButton.onClick([this](ClickEvent&) {
-            m_grid.requestNewItem();
-        });
+        m_addButton.onClick(&m_grid, &Grids::GridBase::requestNewItem);
         m_grid.onNewItem(this, &ElementPage::addRule);
         m_grid.connectEvent(this, &ElementPage::rulesMoved);
         // Only the style's own rows are carried or held: a base's rows and their groups keep
@@ -424,12 +422,8 @@ namespace Themes_App
         // Delete reads the held rules and the selected cell, so a move of either asks again. The
         // cell is asked on, not the page's current item: the state is read as it is told, and the
         // item moves before the cell follows it.
-        m_pageBox.body().onSelectionChange([](SelectionChangeEvent&) {
-            StdActions::del.invalidateState();
-        });
-        m_grid.onSelectedCellChange([](Grids::SelectedCellChangeEvent&) {
-            StdActions::del.invalidateState();
-        });
+        m_pageBox.body().onSelectionChange(&StdActions::del, &Action::invalidateState);
+        m_grid.onSelectedCellChange(&StdActions::del, &Action::invalidateState);
         // Delete is answered on the rules box, so its tool bar's button and the key in the grid
         // reach one handler, and the sizes' Delete never lands on a rule - see MetricsGrid.
         m_rulesBox.onGetActionState([this](GetActionStateEvent& event) {

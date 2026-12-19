@@ -354,9 +354,7 @@ namespace ClaFi
             return;
         if (!m_form->contentAligned())
         {
-            m_aligned = m_form->onAligned([this](FormAlignedEvent&) {
-                m_timer.postIfIdle();
-            });
+            m_aligned = m_form->onAligned(&m_timer, &UiTimer::postIfIdle);
             return;
         }
 
@@ -2197,7 +2195,7 @@ namespace ClaFi
     // Whole pixels, as a stroke is drawn.
     int FormBase::borderWidth() const
     {
-        return static_cast<int>(scaler().scaledStrokeWidth(m_content.metrics().border));
+        return static_cast<int>(scaler().scaledStrokeWidth(m_content.border()));
     }
 
     // **Colored as the rule set colors a window's shadow**, at the focus it is given: the root's
@@ -2244,7 +2242,7 @@ namespace ClaFi
     // square root is square.
     Graphics::ShadowPainter::Design FormBase::shadowDesign() const
     {
-        const float radius = m_content.metrics().radius;
+        const float radius = m_content.radius();
         const float borderRadius = radius > 0.0f
             ? radius + scaler().unScale(static_cast<float>(borderWidth()))
             : 0.0f;

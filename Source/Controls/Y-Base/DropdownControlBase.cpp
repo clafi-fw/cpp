@@ -243,7 +243,7 @@ namespace ClaFi::Controls
         // radius would leave the two curves parallel along the straight edges and then spreading
         // apart around the corner. Taking the inset off keeps the gap between them the same the
         // whole way round, which is what the eye actually reads as even.
-        event.metrics.radius = std::max(metrics().radius - strokeWidth(ThemeMetrics::FocusedBorder), 0.0f);
+        event.metrics.radius = std::max(radius() - strokeWidth(ThemeMetrics::FocusedBorder), 0.0f);
     }
 
     void DropdownControlBase::adjustChildPaint(AdjustPaintEvent& event)

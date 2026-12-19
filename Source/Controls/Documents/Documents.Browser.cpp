@@ -646,9 +646,7 @@ namespace ClaFi::Documents
                 PropertiesDialog dialog{ owner, move ? L"Moving items" : L"Copying items", L"Cancel" };
                 dialog.setPlacement(FormPlacement::Center, owner.form().geometry());
                 Label& label = dialog.fields().createBody<Label>(MinSize{ 320.0f, 0.0f });
-                dialog.acceptButton().onClick([&dialog](ClickEvent&) {
-                    dialog.close();
-                });
+                dialog.acceptButton().onClick(&dialog, &FormBase::close);
                 UiTimer timer;
                 timer.onTick([&](TimerEvent&) {
                     if (work.wait_for(std::chrono::seconds{ 0 }) == std::future_status::ready)

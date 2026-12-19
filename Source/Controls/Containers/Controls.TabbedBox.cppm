@@ -258,7 +258,7 @@ namespace ClaFi::Controls
 
     Thickness TabbedBox::pageBorder() const
     {
-        return static_cast<const RichControl*>(body())->border();
+        return m_pageControl.border();
     }
 
     bool TabbedBox::pageMeetsTabLine() const

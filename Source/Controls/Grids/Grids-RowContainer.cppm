@@ -156,7 +156,7 @@ namespace ClaFi::Controls::Grids
         // the cell comes off the start of that box. calculateCell measures the cell as the
         // control's dimensions plus the border and the lead, so this hands the control back
         // exactly the size it asked for.
-        const float border = descriptor().scaledCellMetrics().border;
+        const float border = descriptor().scaledBorderWidth();
         using TraverseFunc = std::function<void (ColumnCollection& columns)>;
         TraverseFunc traverseColumns;
         traverseColumns = [&](ColumnCollection& columns) {

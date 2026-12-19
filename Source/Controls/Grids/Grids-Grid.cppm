@@ -153,7 +153,7 @@ namespace ClaFi::Controls::Grids
     ScaledSize Grid::calculateContent(AlignEvent& event)
     {
         ScaledSize result = GridBase::calculateContent(event);
-        float border = m_descriptor.scaledCellMetrics().border;
+        float border = m_descriptor.scaledBorderWidth();
         result += border;
         // The border stands outside the cells, so a floor the rows state carries it too. A floor
         // of zero carries nothing: a grid nothing inside holds up gives way whole.
@@ -170,7 +170,7 @@ namespace ClaFi::Controls::Grids
         float tmp = event.maxContentWidth();
         //if (tmp != k_maxFloat)
         //    tmp -= m_descriptor.scaledCellMetrics().border;
-        float border = m_descriptor.scaledCellMetrics().border;
+        float border = m_descriptor.scaledBorderWidth();
         contentSize.x = std::min(contentSize.x, tmp) - border;
         m_calculateLimit = contentSize.x;
         calculate(form());

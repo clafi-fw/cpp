@@ -706,7 +706,7 @@ namespace ClaFi
         const std::size_t start = bounded.start;
         const std::size_t end = bounded.end();
 
-        result.m_plainText = m_plainText.substr(start, end - start);
+        result.m_plainText = bounded.viewOf(m_plainText);
         result.m_runs = result.runsOf(*this, start, end);
         for (const StatedParagraph& stated : m_paragraphs)
         {
