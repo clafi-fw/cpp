@@ -23,6 +23,58 @@ namespace ClaFi::Graphics
         path.arcTo({ radius, radius }, 0.0f, ArcSize::Small, ArcSweep::Clockwise, end);
     }
 
+    struct ContourSegment
+    {
+        FloatPoint start{};
+        FloatPoint end{};
+        bool isArc{};
+        bool isDrawn{};
+        FloatPoint ctrl{};
+    };
+
+    using RoundedContour = std::array<ContourSegment, 8>;
+
+    [[nodiscard]] static RoundedContour roundedContour(const RoundedRectangleParts& parts)
+    {
+        const auto [left, top, right, bottom] = parts.bounds;
+        const CornerRadii radii = clampedRadii(parts);
+        const RectSides sides = parts.sides;
+        const FloatPoint topStart = { left + radii.topLeft, top };
+        const FloatPoint topEnd = { right - radii.topRight, top };
+        const FloatPoint rightStart = { right, top + radii.topRight };
+        const FloatPoint rightEnd = { right, bottom - radii.bottomRight };
+        const FloatPoint bottomStart = { right - radii.bottomRight, bottom };
+        const FloatPoint bottomEnd = { left + radii.bottomLeft, bottom };
+        const FloatPoint leftStart = { left, bottom - radii.bottomLeft };
+        const FloatPoint leftEnd = { left, top + radii.topLeft };
+        return {
+            ContourSegment{ topStart, topEnd, false, sides.top },
+            ContourSegment{ topEnd, rightStart, radii.topRight > 0.0f,
+                sides.top || sides.right, { right, top } },
+            ContourSegment{ rightStart, rightEnd, false, sides.right },
+            ContourSegment{ rightEnd, bottomStart, radii.bottomRight > 0.0f,
+                sides.right || sides.bottom, { right, bottom } },
+            ContourSegment{ bottomStart, bottomEnd, false, sides.bottom },
+            ContourSegment{ bottomEnd, leftStart, radii.bottomLeft > 0.0f,
+                sides.bottom || sides.left, { left, bottom } },
+            ContourSegment{ leftStart, leftEnd, false, sides.left },
+            ContourSegment{ leftEnd, topStart, radii.topLeft > 0.0f,
+                sides.left || sides.top, { left, top } }
+        };
+    }
+
+    static void appendSegment(PixelPath& path, const ContourSegment& segment, const bool keepEmpty)
+    {
+        if (segment.isArc)
+        {
+            addCornerArc(path, segment.ctrl, segment.end);
+        }
+        else if (keepEmpty || segment.start != segment.end)
+        {
+            path.lineTo(segment.end);
+        }
+    }
+
     // The distance an open end travels past the point the outline reaches. A stroke straddles the
     // outline it follows, so an end that stops on the outline stops half a stroke short of the
     // bounds, and a shape sharing that edge with another starts its ink half a stroke past it -
@@ -30,40 +82,7 @@ namespace ClaFi::Graphics
     static PixelPath buildDrawPartialPath(const RoundedRectangleParts& parts, float openEndExtent)
     {
         PixelPath path;
-        float l = parts.bounds.left;
-        float t = parts.bounds.top;
-        float r = parts.bounds.right;
-        float b = parts.bounds.bottom;
-        const CornerRadii radii = clampedRadii(parts);
-
-        FloatPoint pTL_H = { l + radii.topLeft, t };
-        FloatPoint pTR_H = { r - radii.topRight, t };
-        FloatPoint pTR_V = { r, t + radii.topRight };
-        FloatPoint pBR_V = { r, b - radii.bottomRight };
-        FloatPoint pBR_H = { r - radii.bottomRight, b };
-        FloatPoint pBL_H = { l + radii.bottomLeft, b };
-        FloatPoint pBL_V = { l, b - radii.bottomLeft };
-        FloatPoint pTL_V = { l, t + radii.topLeft };
-
-        struct Seg
-        {
-            FloatPoint start;
-            FloatPoint end;
-            bool isArc;
-            bool isDrawn;
-            FloatPoint ctrl;
-        };
-
-        const Seg segs[8] = {
-            { .start = pTL_H, .end = pTR_H, .isArc = false, .isDrawn = parts.sides.top, .ctrl = { 0.0f, 0.0f }},
-            { .start = pTR_H, .end = pTR_V, .isArc = radii.topRight > 0.0f, .isDrawn = (parts.sides.top || parts.sides.right), .ctrl = { r, t }},
-            { .start = pTR_V, .end = pBR_V, .isArc = false, .isDrawn = parts.sides.right, .ctrl = { 0.0f, 0.0f }},
-            { .start = pBR_V, .end = pBR_H, .isArc = radii.bottomRight > 0.0f, .isDrawn = (parts.sides.right || parts.sides.bottom), .ctrl = { r, b }},
-            { .start = pBR_H, .end = pBL_H, .isArc = false, .isDrawn = parts.sides.bottom, .ctrl = { 0.0f, 0.0f }},
-            { .start = pBL_H, .end = pBL_V, .isArc = radii.bottomLeft > 0.0f, .isDrawn = (parts.sides.bottom || parts.sides.left), .ctrl = { l, b }},
-            { .start = pBL_V, .end = pTL_V, .isArc = false, .isDrawn = parts.sides.left, .ctrl = { 0.0f, 0.0f }},
-            { .start = pTL_V, .end = pTL_H, .isArc = radii.topLeft > 0.0f, .isDrawn = (parts.sides.left || parts.sides.top), .ctrl = { l, t }}
-        };
+        const RoundedContour segs = roundedContour(parts);
 
         // A square corner is a segment of zero length and states no direction of its own, so a
         // walk that lands on one steps past it to the side it joins. It stops at the first
@@ -77,7 +96,7 @@ namespace ClaFi::Graphics
         auto departure = [&](int index) -> FloatPoint {
             for (int i = 0; i < 8; ++i)
             {
-                const Seg& seg = segs[(index + i) % 8];
+                const ContourSegment& seg = segs[(index + i) % 8];
                 if (!seg.isDrawn)
                     break;
                 FloatPoint direction = seg.isArc
@@ -91,7 +110,7 @@ namespace ClaFi::Graphics
         auto arrival = [&](int index) -> FloatPoint {
             for (int i = 0; i < 8; ++i)
             {
-                const Seg& seg = segs[(index + 8 - i) % 8];
+                const ContourSegment& seg = segs[(index + 8 - i) % 8];
                 if (!seg.isDrawn)
                     break;
                 FloatPoint direction = seg.isArc
@@ -108,14 +127,7 @@ namespace ClaFi::Graphics
             path.moveTo(segs[0].start);
             for (int i = 0; i < 8; ++i)
             {
-                if (segs[i].isArc)
-                {
-                    addCornerArc(path, segs[i].ctrl, segs[i].end);
-                }
-                else if (segs[i].start.x != segs[i].end.x || segs[i].start.y != segs[i].end.y)
-                {
-                    path.lineTo(segs[i].end);
-                }
+                appendSegment(path, segs[i], false);
             }
             path.close();
         }
@@ -135,7 +147,7 @@ namespace ClaFi::Graphics
             for (int i = 0; i < 8; ++i)
             {
                 int index = (startIndex + i) % 8;
-                const Seg& seg = segs[index];
+                const ContourSegment& seg = segs[index];
                 if (seg.isDrawn)
                 {
                     if (!inFigure)
@@ -147,14 +159,7 @@ namespace ClaFi::Graphics
                             path.lineTo(seg.start);
                         inFigure = true;
                     }
-                    if (seg.isArc)
-                    {
-                        addCornerArc(path, seg.ctrl, seg.end);
-                    }
-                    else if (seg.start.x != seg.end.x || seg.start.y != seg.end.y)
-                    {
-                        path.lineTo(seg.end);
-                    }
+                    appendSegment(path, seg, false);
                     if (!segs[(index + 1) % 8].isDrawn)
                     {
                         // The figure's last point carries the extension of the end it closes on.
@@ -173,50 +178,11 @@ namespace ClaFi::Graphics
     static PixelPath buildFillPartialPath(const RoundedRectangleParts& parts)
     {
         PixelPath path;
-        float l = parts.bounds.left;
-        float t = parts.bounds.top;
-        float r_bound = parts.bounds.right;
-        float b = parts.bounds.bottom;
-        const CornerRadii radii = clampedRadii(parts);
-
-        const FloatPoint pTL_H = { l + radii.topLeft, t };
-        const FloatPoint pTR_H = { r_bound - radii.topRight, t };
-        const FloatPoint pTR_V = { r_bound, t + radii.topRight };
-        const FloatPoint pBR_V = { r_bound, b - radii.bottomRight };
-        const FloatPoint pBR_H = { r_bound - radii.bottomRight, b };
-        const FloatPoint pBL_H = { l + radii.bottomLeft, b };
-        const FloatPoint pBL_V = { l, b - radii.bottomLeft };
-        const FloatPoint pTL_V = { l, t + radii.topLeft };
-
-        struct Seg
+        const RoundedContour contour = roundedContour(parts);
+        path.moveTo(contour.front().start);
+        for (const ContourSegment& segment : contour)
         {
-            FloatPoint end;
-            bool isArc;
-            FloatPoint ctrl;
-        };
-
-        Seg segs[8] = {
-            { pTR_H, false, { 0.0f, 0.0f } },
-            { pTR_V, radii.topRight > 0.0f, { r_bound, t } },
-            { pBR_V, false, { 0.0f, 0.0f } },
-            { pBR_H, radii.bottomRight > 0.0f, { r_bound, b } },
-            { pBL_H, false, { 0.0f, 0.0f } },
-            { pBL_V, radii.bottomLeft > 0.0f, { l, b } },
-            { pTL_V, false, { 0.0f, 0.0f } },
-            { pTL_H, radii.topLeft > 0.0f, { l, t } }
-        };
-
-        path.moveTo(pTL_H);
-        for (int i = 0; i < 8; ++i)
-        {
-            if (segs[i].isArc)
-            {
-                addCornerArc(path, segs[i].ctrl, segs[i].end);
-            }
-            else
-            {
-                path.lineTo(segs[i].end);
-            }
+            appendSegment(path, segment, true);
         }
         path.close();
         return path;

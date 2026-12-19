@@ -1296,31 +1296,40 @@ namespace ClaFi::Documents
         return result;
     }
 
+    static std::wstring pathInStorage(const DocumentsFolder& folder, const std::wstring_view id,
+        const Path& parent, const Path& relative)
+    {
+        if (!folder.available() || relative.empty() || relative.has_root_path()
+            || std::ranges::any_of(relative, [&folder](const Path& part) {
+                return folder.fileOf(part.wstring()).empty();
+            }))
+        {
+            return {};
+        }
+        return pagePathOfDocument(id).append(L"/").append((parent / relative).generic_wstring());
+    }
+
     std::wstring DocumentsBrowserBase::documentPath(const DocumentsFolder& storage,
         const std::wstring_view relativeName) const
     {
-        if (!storage.available() || relativeName.empty())
-        {
-            return {};
-        }
-        const std::filesystem::path relative{ relativeName };
-        if (relative.has_root_path() || std::ranges::any_of(relative, [&storage](const auto& part) {
-            return storage.fileOf(part.wstring()).empty();
-        }))
-        {
-            return {};
-        }
+        const auto [entry, parent] = storageLocation(storage);
+        return entry ? pathInStorage(storage, entry->id, parent, Path{ relativeName }) : std::wstring{};
+    }
+
+    DocumentsBrowserBase::StorageLocation DocumentsBrowserBase::storageLocation(
+        const DocumentsFolder& folder) const
+    {
         for (const StorageEntry& entry : m_storages)
         {
-            if (entry.folder.get() == &storage)
+            if (entry.folder.get() == &folder)
             {
-                return pagePathOfDocument(entry.id).append(L"/").append(relative.generic_wstring());
+                return { &entry, {} };
             }
-            const std::filesystem::path parent = storage.directory().lexically_relative(entry.folder->directory());
-            const auto found = entry.subfolders.find(parent);
-            if (found != entry.subfolders.end() && found->second.get() == &storage)
+            const Path relative = folder.directory().lexically_relative(entry.folder->directory());
+            const auto found = entry.subfolders.find(relative);
+            if (found != entry.subfolders.end() && found->second.get() == &folder)
             {
-                return pagePathOfDocument(entry.id).append(L"/").append((parent / relative).generic_wstring());
+                return { &entry, relative };
             }
         }
         return {};
@@ -1540,17 +1549,8 @@ namespace ClaFi::Documents
             capitalized(target.storage.kind().noun));
         DocumentPropertiesDialog dialog{ owner, title, closeOnly };
         DocumentPropertiesPanel& panel = createDocumentPropertiesPanel(dialog.fields());
-        const DocumentsFolder* root = &target.storage;
-        for (const StorageEntry& entry : m_storages)
-        {
-            const std::filesystem::path relative = target.storage.directory().lexically_relative(entry.folder->directory());
-            const auto found = entry.subfolders.find(relative);
-            if (found != entry.subfolders.end() && found->second.get() == &target.storage)
-            {
-                root = entry.folder.get();
-                break;
-            }
-        }
+        const StorageEntry* entry = storageLocation(target.storage).entry;
+        const DocumentsFolder* root = entry ? entry->folder.get() : &target.storage;
         addFileProperties(panel.generalPage(), target, fileName, root->name());
         if (!panel.readProperties(target, owner))
         {
@@ -2351,20 +2351,16 @@ namespace ClaFi::Documents
 
     PageData* DocumentsBrowserBase::folderPage(const DocumentsFolder& folder)
     {
-        for (const StorageEntry& entry : m_storages)
+        const auto [entry, relative] = storageLocation(folder);
+        if (!entry)
         {
-            if (entry.folder.get() == &folder)
-            {
-                return findPageData(pagePathOfDocument(entry.id));
-            }
-            const Path relative = folder.directory().lexically_relative(entry.folder->directory());
-            const auto child = entry.subfolders.find(relative);
-            if (child != entry.subfolders.end() && child->second.get() == &folder)
-            {
-                return findPageData(documentPath(*entry.folder, relative.generic_wstring()));
-            }
+            return nullptr;
         }
-        return nullptr;
+        if (relative.empty())
+        {
+            return findPageData(pagePathOfDocument(entry->id));
+        }
+        return findPageData(pathInStorage(*entry->folder, entry->id, {}, relative));
     }
 
     Path DocumentsBrowserBase::chooseDestination(Control& owner, DocumentsFolder& from,
@@ -2711,20 +2707,13 @@ namespace ClaFi::Documents
                 }
             }
         }
-        for (const StorageEntry& entry : m_storages)
+        if (const StorageEntry* entry = storageLocation(destination).entry)
         {
-            const Path& root = entry.folder->directory();
-            const auto found = entry.subfolders.find(destination.directory().lexically_relative(root));
-            if (entry.folder.get() != &destination
-                && (found == entry.subfolders.end() || found->second.get() != &destination))
-            {
-                continue;
-            }
+            const Path& root = entry->folder->directory();
             for (auto& [path, folder] : moved)
             {
-                entry.subfolders.insert_or_assign(path.lexically_relative(root), std::move(folder));
+                entry->subfolders.insert_or_assign(path.lexically_relative(root), std::move(folder));
             }
-            break;
         }
         if (isDocumentPage(sourcePage))
         {

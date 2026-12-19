@@ -148,13 +148,53 @@ namespace ClaFi::Graphics::Cpu
         rasterize(brushTransform);
     }
 
+    [[nodiscard]] static __m256 circleCoverage(const __m256 distance, const __m256 radius)
+    {
+        const __m256 alpha = _mm256_add_ps(_mm256_sub_ps(radius, distance), _mm256_set1_ps(0.5f));
+        return _mm256_max_ps(_mm256_min_ps(alpha, _mm256_set1_ps(1.0f)), _mm256_setzero_ps());
+    }
+
+    [[nodiscard]] static __m256 ringCoverage(const __m256 distance, const __m256 middle,
+        const __m256 halfWidth)
+    {
+        const __m256 fromMiddle = _mm256_andnot_ps(_mm256_set1_ps(-0.0f),
+            _mm256_sub_ps(distance, middle));
+        return circleCoverage(fromMiddle, halfWidth);
+    }
+
+    template<typename Visit>
+    static void walkCircle(const IntRect& pixels, const FloatPoint pivot, const float radius,
+        const CornerSigns signs, const Visit& visit)
+    {
+        const FloatPoint center = pivot - FloatPoint{ 0.5f, 0.5f };
+        const __m256 steps = _mm256_setr_ps(0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
+        const float reach = radius + 1.0f;
+        const __m256 limit = _mm256_set1_ps(reach * reach);
+        const auto folded = [](const __m256 delta, const float sign) {
+            return sign == 0.0f
+                ? _mm256_andnot_ps(_mm256_set1_ps(-0.0f), delta)
+                : _mm256_max_ps(_mm256_setzero_ps(), _mm256_mul_ps(delta, _mm256_set1_ps(-sign)));
+        };
+        for (int y = pixels.top; y < pixels.bottom; ++y)
+        {
+            const __m256 dy = folded(_mm256_set1_ps(static_cast<float>(y) - center.y), signs.y);
+            const __m256 dySquared = _mm256_mul_ps(dy, dy);
+            for (int x = pixels.left; x < pixels.right; x += 8)
+            {
+                const __m256 base = _mm256_set1_ps(static_cast<float>(x) - center.x);
+                const __m256 dx = folded(_mm256_add_ps(base, steps), signs.x);
+                const __m256 squared = _mm256_fmadd_ps(dx, dx, dySquared);
+                if (_mm256_movemask_ps(_mm256_cmp_ps(squared, limit, _CMP_GT_OQ)) != 0xFF)
+                {
+                    visit(y - pixels.top, x - pixels.left, pixels.right - x, _mm256_sqrt_ps(squared));
+                }
+            }
+        }
+    }
+
     void CirclePainter::rasterizeWithSolidColors(const FloatRect& boundary)
     {
         const IntRect pixels = boundary.roundedOut();
-        const int rowWidth = pixels.width();
-
-        const FloatPoint adjustedPivot = m_pivot - FloatPoint{ 0.5f, 0.5f };
-
         const bool hasBg = std::holds_alternative<SolidColor>(m_backGroundColor)
             && !std::get<SolidColor>(m_backGroundColor).color.isTransparent();
         const bool hasBorder = m_borderWidth > 0.0f && std::holds_alternative<SolidColor>(m_borderColor)
@@ -171,169 +211,55 @@ namespace ClaFi::Graphics::Cpu
         const __m256i vBgColorSimd = _mm256_set1_epi32(bgColor.fullyOpaque().asUint());
         const __m256i vBorderColorSimd = _mm256_set1_epi32(borderColor.fullyOpaque().asUint());
 
-        Color* scanLine = m_pixelView.scanLineAbs(pixels.topLeft());
-
-        const __m256 vZero = _mm256_setzero_ps();
-        const __m256 v05 = _mm256_set1_ps(0.5f);
-        const __m256 vOne = _mm256_set1_ps(1.0f);
-        const __m256i vMinusOne = _mm256_set1_epi32(-1);
-        const __m256 v256 = _mm256_set1_ps(256.0f);
-        const __m256 vSteps = _mm256_setr_ps(0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-        const __m256 vSignMask = _mm256_castsi256_ps(_mm256_set1_epi32(0x7FFFFFFF));
-
-        // Background Properties
-        const __m256 vBgRadius = _mm256_set1_ps(bgRadius);
-        const __m256 vBgAlphaScale = _mm256_set1_ps(bgAlphaScale);
-
-        // Border Properties (Analytical Midpoint Stroke setup)
-        const __m256 vRmid = _mm256_set1_ps(m_radius - m_borderWidth * 0.5f);
-        const __m256 vHalfWidth = _mm256_set1_ps(m_borderWidth * 0.5f);
-        const __m256 vBorderAlphaScale = _mm256_set1_ps(borderAlphaScale);
-
-        const CornerSigns signs = cornerSigns(m_corner);
-        const __m256 vSignX = _mm256_set1_ps(signs.x);
-        const __m256 vSignY = _mm256_set1_ps(signs.y);
-
-        const float radiusPlusOne = m_radius + 1.0f;
-        const __m256 vRadiusPlusOneSquare = _mm256_set1_ps(radiusPlusOne * radiusPlusOne);
-
-        for (int py = pixels.top; py < pixels.bottom; ++py)
-        {
-            Color* pixel = scanLine;
-            float dyVal = static_cast<float>(py) - adjustedPivot.y;
-
-            __m256 vDy = (signs.y == 0.0f)
-                ? _mm256_and_ps(_mm256_set1_ps(dyVal), vSignMask)
-                : _mm256_max_ps(vZero, _mm256_mul_ps(_mm256_set1_ps(dyVal), _mm256_sub_ps(vZero, vSignY)));
-
-            const __m256 vY2 = _mm256_mul_ps(vDy, vDy);
-
-            for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
-            {
-                int remaining = rowWidth - xOffset;
-                __m256i vMask = (remaining >= 8) ? vMinusOne : _mm256_loadu_si256(reinterpret_cast<const __m256i*>(g_maskTableMiddlePtr - remaining));
-
-                __m256 vXDiff = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(pixels.left + xOffset) - adjustedPivot.x), vSteps);
-
-                __m256 vDx = (signs.x == 0.0f)
-                    ? _mm256_and_ps(vXDiff, vSignMask)
-                    : _mm256_max_ps(vZero, _mm256_mul_ps(vXDiff, _mm256_sub_ps(vZero, vSignX)));
-
-                __m256 vDist2 = _mm256_fmadd_ps(vDx, vDx, vY2);
-
-                if (_mm256_movemask_ps(_mm256_cmp_ps(vDist2, vRadiusPlusOneSquare, _CMP_GT_OQ)) != 0xFF)
+        Color* const first = m_pixelView.scanLineAbs(pixels.topLeft());
+        const __m256 fillRadius = _mm256_set1_ps(bgRadius);
+        const __m256 middle = _mm256_set1_ps(m_radius - m_borderWidth * 0.5f);
+        const __m256 halfWidth = _mm256_set1_ps(m_borderWidth * 0.5f);
+        const auto weights = [](const __m256 coverage, const float opacity) {
+            const __m256 alpha = _mm256_mul_ps(_mm256_set1_ps(opacity), coverage);
+            return _mm256_cvtps_epi32(_mm256_mul_ps(alpha, _mm256_set1_ps(256.0f)));
+        };
+        walkCircle(pixels, m_pivot, m_radius, cornerSigns(m_corner),
+            [&](const int row, const int x, const int remaining, const __m256 distance) {
+                int* pixel = reinterpret_cast<int*>(first + row * m_pixelView.stride() + x);
+                const __m256i lanes = laneMask(remaining);
+                __m256i result = _mm256_maskload_epi32(pixel, lanes);
+                if (hasBg)
                 {
-                    __m256 vDist = _mm256_sqrt_ps(vDist2);
-                    __m256i vResult = _mm256_maskload_epi32(reinterpret_cast<const int*>(pixel), vMask);
-
-                    if (hasBg)
-                    {
-                        __m256 alpha = _mm256_add_ps(_mm256_sub_ps(vBgRadius, vDist), v05);
-                        __m256 vBgAlphaF = _mm256_max_ps(_mm256_min_ps(alpha, vOne), vZero);
-                        vBgAlphaF = _mm256_mul_ps(vBgAlphaScale, vBgAlphaF);
-                        __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vBgAlphaF, v256));
-                        vResult = blend8(vResult, vBgColorSimd, vAlphaI);
-                    }
-
-                    if (hasBorder)
-                    {
-                        __m256 vDistFromMid = _mm256_and_ps(_mm256_sub_ps(vDist, vRmid), vSignMask);
-                        __m256 vRingAlphaF = _mm256_add_ps(_mm256_sub_ps(vHalfWidth, vDistFromMid), v05);
-                        vRingAlphaF = _mm256_max_ps(_mm256_min_ps(vRingAlphaF, vOne), vZero);
-
-                        vRingAlphaF = _mm256_mul_ps(vBorderAlphaScale, vRingAlphaF);
-                        __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vRingAlphaF, v256));
-                        vResult = blend8(vResult, vBorderColorSimd, vAlphaI);
-                    }
-
-                    _mm256_maskstore_epi32(reinterpret_cast<int*>(pixel), vMask, vResult);
+                    result = blend8(result, vBgColorSimd,
+                        weights(circleCoverage(distance, fillRadius), bgAlphaScale));
                 }
-
-                pixel += 8;
-            }
-
-            scanLine += m_pixelView.stride();
-        }
+                if (hasBorder)
+                {
+                    result = blend8(result, vBorderColorSimd,
+                        weights(ringCoverage(distance, middle, halfWidth), borderAlphaScale));
+                }
+                _mm256_maskstore_epi32(pixel, lanes, result);
+            });
     }
 
     void CirclePainter::rasterizeCircleMask(bool isRing, const FloatRect& bounds, float* mask, int stride)
     {
         const IntRect pixels = bounds.roundedOut();
-        const int rowWidth = pixels.width();
-
-        const FloatPoint adjustedPivot = m_pivot - FloatPoint{ 0.5f, 0.5f };
-
-        float bgRadius = m_radius - (isRing ? m_borderWidth - 0.5f : 0.0f);
-
-        const __m256 vZero = _mm256_setzero_ps();
-        const __m256 v05 = _mm256_set1_ps(0.5f);
-        const __m256 vOne = _mm256_set1_ps(1.0f);
-        const __m256 vSteps = _mm256_setr_ps(0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
-        const __m256 vSignMask = _mm256_castsi256_ps(_mm256_set1_epi32(0x7FFFFFFF));
-
-        const __m256 vBgRadius = _mm256_set1_ps(bgRadius);
-
-        const __m256 vRmid = _mm256_set1_ps(m_radius - m_borderWidth * 0.5f);
-        const __m256 vHalfWidth = _mm256_set1_ps(m_borderWidth * 0.5f);
-
-        const CornerSigns signs = cornerSigns(m_corner);
-        const __m256 vSignX = _mm256_set1_ps(signs.x);
-        const __m256 vSignY = _mm256_set1_ps(signs.y);
-
-        const float radiusPlusOne = m_radius + 1.0f;
-        const __m256 vRadiusPlusOneSquare = _mm256_set1_ps(radiusPlusOne * radiusPlusOne);
-
-        for (int py = pixels.top; py < pixels.bottom; ++py)
-        {
-            float* maskRow = &mask[(py - pixels.top) * stride];
-            float dyVal = static_cast<float>(py) - adjustedPivot.y;
-
-            __m256 vDy = (signs.y == 0.0f)
-                ? _mm256_and_ps(_mm256_set1_ps(dyVal), vSignMask)
-                : _mm256_max_ps(vZero, _mm256_mul_ps(_mm256_set1_ps(dyVal), _mm256_sub_ps(vZero, vSignY)));
-
-            const __m256 vY2 = _mm256_mul_ps(vDy, vDy);
-
-            for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
-            {
-                int remaining = rowWidth - xOffset;
-                __m256 vXDiff = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(pixels.left + xOffset) - adjustedPivot.x), vSteps);
-
-                __m256 vDx = (signs.x == 0.0f)
-                    ? _mm256_and_ps(vXDiff, vSignMask)
-                    : _mm256_max_ps(vZero, _mm256_mul_ps(vXDiff, _mm256_sub_ps(vZero, vSignX)));
-
-                __m256 vDist2 = _mm256_fmadd_ps(vDx, vDx, vY2);
-
-                __m256 vAlpha = vZero;
-
-                if (_mm256_movemask_ps(_mm256_cmp_ps(vDist2, vRadiusPlusOneSquare, _CMP_GT_OQ)) != 0xFF)
-                {
-                    __m256 vDist = _mm256_sqrt_ps(vDist2);
-
-                    if (!isRing)
-                    {
-                        __m256 alpha = _mm256_add_ps(_mm256_sub_ps(vBgRadius, vDist), v05);
-                        vAlpha = _mm256_max_ps(_mm256_min_ps(alpha, vOne), vZero);
-                    }
-                    else
-                    {
-                        __m256 vDistFromMid = _mm256_and_ps(_mm256_sub_ps(vDist, vRmid), vSignMask);
-                        vAlpha = _mm256_add_ps(_mm256_sub_ps(vHalfWidth, vDistFromMid), v05);
-                        vAlpha = _mm256_max_ps(_mm256_min_ps(vAlpha, vOne), vZero);
-                    }
-                }
-
+        const __m256 radius = _mm256_set1_ps(m_radius);
+        const __m256 halfWidth = _mm256_set1_ps(m_borderWidth * 0.5f);
+        const __m256 middle = _mm256_sub_ps(radius, halfWidth);
+        // prepareForEffect cleared the mask, including blocks outside the circle.
+        walkCircle(pixels, m_pivot, m_radius, cornerSigns(m_corner),
+            [&](const int row, const int x, const int remaining, const __m256 distance) {
+                float* destination = mask + row * stride + x;
+                const __m256 alpha = isRing
+                    ? ringCoverage(distance, middle, halfWidth)
+                    : circleCoverage(distance, radius);
                 if (remaining >= 8)
                 {
-                    _mm256_storeu_ps(maskRow + xOffset, vAlpha);
+                    _mm256_storeu_ps(destination, alpha);
                 }
                 else
                 {
-                    _mm256_maskstore_ps(maskRow + xOffset, _mm256_loadu_si256(reinterpret_cast<const __m256i*>(g_maskTableMiddlePtr - remaining)), vAlpha);
+                    _mm256_maskstore_ps(destination, laneMask(remaining), alpha);
                 }
-            }
-        }
+            });
     }
 
     void CirclePainter::compositeBrush(const PixelView& target, const Brush& brush, const Matrix3x2* brushTransform)

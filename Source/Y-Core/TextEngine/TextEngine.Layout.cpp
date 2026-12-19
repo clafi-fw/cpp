@@ -1267,6 +1267,12 @@ namespace ClaFi
         };
     }
 
+    std::size_t TextLayout::paragraphIndexAtY(const float y)
+    {
+        ensureLayout();
+        return m_paragraphs.empty() ? 0 : paragraphAtY(y);
+    }
+
     TextRange TextLayout::paragraphRange(const std::size_t index)
     {
         ensureLayout();

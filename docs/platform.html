@@ -531,6 +531,13 @@
             if none overlap. It moves the window inside that monitor's work area and reduces the width or
             height only as needed to fit within the screen margin.</p>
 
+            <p>On Windows, <code>setFullscreen(true)</code> uses the window's current monitor.
+            To choose a monitor, import <code>ClaFi.Platform.Windows.Window</code> and call
+            <code>enterFullscreenOn(HMONITOR)</code> on the visible dialog's
+            <code>ClaFi::PlatformImplementation::Windows::Window</code>. The returned
+            <code>std::error_code</code> is clear on success. Changing monitors while fullscreen
+            keeps the original placement for <code>setFullscreen(false)</code>.</p>
+
             <p>When the display layout or work area changes, ClaFi checks the position and size of each
             open dialog. A maximized window fills the work area. A fullscreen window covers the monitor
             and keeps its return position within the work area. A minimized window stays minimized until

@@ -493,6 +493,20 @@ namespace SeeDocs_App
         // or taken out there.
         void shiftLines(std::size_t file, std::size_t fromLine, std::ptrdiff_t count);
     private:
+        enum class AliasStop
+        {
+            NonAlias,
+            PublicType
+        };
+        struct AliasTarget
+        {
+            const Type* type{};
+            std::wstring_view spelling{};
+            std::wstring_view scope{};
+        };
+    private:
+        [[nodiscard]] AliasTarget followAliases(std::wstring_view spelling, std::wstring_view scope,
+            AliasStop stop, std::size_t lookupDepth = 0) const;
         [[nodiscard]] const Type* lookUp(std::wstring_view spelled, std::wstring_view scope,
             std::size_t depth = 0) const;
         // The type of that qualified head taking that many arguments; null where there is none.

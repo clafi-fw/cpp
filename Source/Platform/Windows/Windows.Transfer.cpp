@@ -663,6 +663,7 @@ namespace ClaFi::Transfer
             [[nodiscard]] std::string readBytes(const Format&) override;
             [[nodiscard]] std::uint64_t readHandle(const Format&) override;
         private:
+            [[nodiscard]] bool readMedium(const Format&, CLIPFORMAT, DWORD media, STGMEDIUM&);
             // One native format's bytes off the object, as they arrive. Empty where it answers
             // nothing, and empty for a handle format, which has none.
             [[nodiscard]] std::string readNative(CLIPFORMAT, const Format&);
@@ -906,21 +907,9 @@ namespace ClaFi::Transfer
             if (!clipFormat || !m_data || !isHandleFormat(clipFormat))
                 return 0;
 
-            FORMATETC requested{};
-            requested.cfFormat = clipFormat;
-            requested.ptd = nullptr;
-            requested.dwAspect = DVASPECT_CONTENT;
-            requested.lindex = -1;
-            requested.tymed = handleMediumOf(clipFormat);
-
             STGMEDIUM medium{};
-            const HRESULT read = whileClipboardShut([this, &requested, &medium]() {
-                return m_data->GetData(&requested, &medium);
-            });
-            if (FAILED(read))
+            if (!readMedium(format, clipFormat, handleMediumOf(clipFormat), medium))
             {
-                m_readError = { static_cast<int>(read), std::system_category() };
-                reportFailedRead(L"GetData", read, labelOf(format, clipFormat));
                 return 0;
             }
 
@@ -932,6 +921,22 @@ namespace ClaFi::Transfer
             return value;
         }
 
+        bool ClipboardOffer::readMedium(const Format& format, const CLIPFORMAT clipFormat,
+            const DWORD media, STGMEDIUM& medium)
+        {
+            FORMATETC requested{ clipFormat, nullptr, DVASPECT_CONTENT, -1, media };
+            const HRESULT read = whileClipboardShut([this, &requested, &medium]() {
+                return m_data->GetData(&requested, &medium);
+            });
+            if (FAILED(read))
+            {
+                m_readError = { static_cast<int>(read), std::system_category() };
+                reportFailedRead(L"GetData", read, labelOf(format, clipFormat));
+                return false;
+            }
+            return true;
+        }
+
         std::string ClipboardOffer::readNative(const CLIPFORMAT clipFormat, const Format& format)
         {
             if (!clipFormat || !m_data || isHandleFormat(clipFormat))
@@ -941,23 +946,14 @@ namespace ClaFi::Transfer
             // hands over, and a stream is what some sources serve a format as, HTML among them. A
             // metafile picture is memory as well, under a medium of its own, and its bytes are the
             // METAFILEPICT it carries.
-            FORMATETC requested{};
-            requested.cfFormat = clipFormat;
-            requested.ptd = nullptr;
-            requested.dwAspect = DVASPECT_CONTENT;
-            requested.lindex = -1;
-            requested.tymed = TYMED_HGLOBAL | TYMED_ISTREAM;
+            DWORD media = TYMED_HGLOBAL | TYMED_ISTREAM;
             if (clipFormat == CF_METAFILEPICT)
-                requested.tymed |= TYMED_MFPICT;
-
-            STGMEDIUM medium{};
-            const HRESULT read = whileClipboardShut([this, &requested, &medium]() {
-                return m_data->GetData(&requested, &medium);
-            });
-            if (FAILED(read))
             {
-                m_readError = { static_cast<int>(read), std::system_category() };
-                reportFailedRead(L"GetData", read, labelOf(format, clipFormat));
+                media |= TYMED_MFPICT;
+            }
+            STGMEDIUM medium{};
+            if (!readMedium(format, clipFormat, media, medium))
+            {
                 return {};
             }
 
@@ -1004,21 +1000,9 @@ namespace ClaFi::Transfer
 
         Payload ClipboardOffer::readBitmapPicture(const Format& format)
         {
-            FORMATETC requested{};
-            requested.cfFormat = CF_BITMAP;
-            requested.ptd = nullptr;
-            requested.dwAspect = DVASPECT_CONTENT;
-            requested.lindex = -1;
-            requested.tymed = TYMED_GDI;
-
             STGMEDIUM medium{};
-            const HRESULT read = whileClipboardShut([this, &requested, &medium]() {
-                return m_data->GetData(&requested, &medium);
-            });
-            if (FAILED(read))
+            if (!readMedium(format, CF_BITMAP, TYMED_GDI, medium))
             {
-                m_readError = { static_cast<int>(read), std::system_category() };
-                reportFailedRead(L"GetData", read, labelOf(format, CF_BITMAP));
                 return {};
             }
 

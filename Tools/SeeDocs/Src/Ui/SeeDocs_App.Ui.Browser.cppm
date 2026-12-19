@@ -537,6 +537,7 @@ namespace SeeDocs_App::Ui
         // Fills a page with what the target names: the root's own page on the root, the words of
         // a page no project carries, and else the page the surface gives.
         void fill(SurfacePage&, const Target&, const PageData&) const;
+        [[nodiscard]] ShownProject* rebindTrees(OpenProject&, void (ShownProject::*read)());
         // Puts the title and the list of every page data, the icon of every tab and Rescan's
         // tooltip right for the projects shown.
         void refreshPageTree();

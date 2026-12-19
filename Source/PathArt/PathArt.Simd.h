@@ -1,6 +1,6 @@
 #pragma once
 #include <cstddef>
-#include <immintrin.h>
+#include "../Y-Core/Graphics/Graphics.Cpu_Simd.h"
 
 namespace ClaFi::PathArt
 {
@@ -26,8 +26,6 @@ namespace ClaFi::PathArt
 
         [[nodiscard]] __m256 load(const float* values, LaneFill = LaneFill::LastPoint) const;
         void store(float* values, __m256 lanes) const;
-    private:
-        [[nodiscard]] __m256i mask() const;
     };
 
     inline __m256 MapBatch::load(const float* values, const LaneFill fill) const
@@ -35,7 +33,7 @@ namespace ClaFi::PathArt
         const float* start = values + first;
         if (count == 8)
             return _mm256_loadu_ps(start);
-        const __m256i active = mask();
+        const __m256i active = Graphics::Cpu::laneMask(count);
         const __m256 lanes = _mm256_maskload_ps(start, active);
         if (fill == LaneFill::Zero)
             return lanes;
@@ -47,12 +45,7 @@ namespace ClaFi::PathArt
         if (count == 8)
             _mm256_storeu_ps(values + first, lanes);
         else
-            _mm256_maskstore_ps(values + first, mask(), lanes);
-    }
-
-    inline __m256i MapBatch::mask() const
-    {
-        return _mm256_cmpgt_epi32(_mm256_set1_epi32(count), _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+            _mm256_maskstore_ps(values + first, Graphics::Cpu::laneMask(count), lanes);
     }
 
     template<typename Visit>

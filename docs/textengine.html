@@ -1137,6 +1137,10 @@ overrides it and reports the change instead - see <a href="#editing">Editing a l
 <tr><td><code>posOnNextRow(CaretHit, ScrollDirection, targetX)</code></td><td>The position one row up or down. <code>targetX</code> is the column a run of arrow keys is holding, so a short row passed through does not pull the caret in with it.</td></tr>
 <tr><td><code>rowStart(CaretHit)</code>, <code>rowEnd(CaretHit)</code></td><td>The two ends of the row the position stands on - where Home and End go.</td></tr>
 <tr><td><code>lineColumnAt(size_t)</code></td><td>Which line the position is on and how far into it.</td></tr>
+<tr><td><code>paragraphIndexAtY(float y)</code></td><td>The zero-based document index of
+the visible paragraph at a layout-relative Y coordinate. All wrapped rows of a paragraph
+give the same index. Coordinates outside the layout select the first or last visible paragraph.
+An empty layout returns zero.</td></tr>
 <tr><td><code>paragraphRange(size_t index)</code></td><td>The <code>TextRange</code> of the paragraph at the zero-based index, excluding its newline. Hidden paragraphs retain their indices.</td></tr>
 </table>
 

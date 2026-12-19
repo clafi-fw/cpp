@@ -664,21 +664,10 @@ namespace SeeDocs_App::Ui
     // surface. Each tree's open nodes are asked for before the contents they were made over go.
     void SurfaceBrowser::rebindProject(OpenProject& open)
     {
-        ShownProject* shown = projectOf(open);
-        if (!shown)
-            return;
-        std::vector<OpenRows> opened;
-        for (const TabTree& entry : m_tabTrees)
-            opened.push_back(entry.tree->openRows(shown->id));
-        dropListed();
-        shown->read();
-        for (std::size_t i = 0; i != m_tabTrees.size(); ++i)
+        if (ShownProject* shown = rebindTrees(open, &ShownProject::read))
         {
-            m_tabTrees[i].tree->rebuildProject(shown->id, open.project.sidebar,
-                shown->contentsTree, opened[i]);
+            rebuildPages(shown, selectedOwnPage(*shown));
         }
-        refreshPageTree();
-        rebuildPages(shown, selectedOwnPage(*shown));
     }
 
     // **The selected tab's page of the project itself stands**, as in rebindProject. The surface
@@ -696,20 +685,11 @@ namespace SeeDocs_App::Ui
     // them from - are built again, as are every tree's nodes, the ones open standing open.
     void SurfaceBrowser::rebindSidebar(OpenProject& open)
     {
-        ShownProject* shown = projectOf(open);
+        ShownProject* shown = rebindTrees(open, &ShownProject::readSidebar);
         if (!shown)
-            return;
-        std::vector<OpenRows> opened;
-        for (const TabTree& entry : m_tabTrees)
-            opened.push_back(entry.tree->openRows(shown->id));
-        dropListed();
-        shown->readSidebar();
-        for (std::size_t i = 0; i != m_tabTrees.size(); ++i)
         {
-            m_tabTrees[i].tree->rebuildProject(shown->id, open.project.sidebar,
-                shown->contentsTree, opened[i]);
+            return;
         }
-        refreshPageTree();
         const BrowserPage* keep = nullptr;
         if (const BrowserPage* page = selectedTabPage())
         {
@@ -1905,6 +1885,31 @@ namespace SeeDocs_App::Ui
         }
         if (std::optional<Page> built = pageOf(target))
             view.show(std::move(*built), stylesOf(target));
+    }
+
+    SurfaceBrowser::ShownProject* SurfaceBrowser::rebindTrees(OpenProject& open,
+        void (ShownProject::*read)())
+    {
+        ShownProject* shown = projectOf(open);
+        if (!shown)
+        {
+            return nullptr;
+        }
+        std::vector<OpenRows> opened;
+        opened.reserve(m_tabTrees.size());
+        for (const TabTree& entry : m_tabTrees)
+        {
+            opened.push_back(entry.tree->openRows(shown->id));
+        }
+        dropListed();
+        (shown->*read)();
+        for (std::size_t i = 0; i != m_tabTrees.size(); ++i)
+        {
+            m_tabTrees[i].tree->rebuildProject(shown->id, open.project.sidebar,
+                shown->contentsTree, opened[i]);
+        }
+        refreshPageTree();
+        return shown;
     }
 
     // The page datas standing are the ones restored from the settings and the ones walked since;

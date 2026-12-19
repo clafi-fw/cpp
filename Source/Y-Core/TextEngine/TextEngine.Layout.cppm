@@ -275,6 +275,7 @@ namespace ClaFi
         // The line and column a position stands at - see TextLineColumn. A binary search over the
         // paragraphs, reading no text.
         [[nodiscard]] TextLineColumn lineColumnAt(std::size_t pos);
+        [[nodiscard]] std::size_t paragraphIndexAtY(float y);
         // The text of a zero-based paragraph, excluding its newline.
         [[nodiscard]] TextRange paragraphRange(std::size_t index);
         CaretHit posOnNextRow(CaretHit, ScrollDirection, std::optional<float> targetX);

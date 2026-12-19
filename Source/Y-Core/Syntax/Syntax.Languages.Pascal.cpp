@@ -1105,6 +1105,7 @@ namespace ClaFi::Syntax
             [[nodiscard]] bool opensBlock(const Place&);
             // Whether a class, an interface or an object word opens a body an end closes.
             [[nodiscard]] bool opensBody(const Place&);
+            [[nodiscard]] std::optional<Place> bodyBeforeParents(const Place& last);
             [[nodiscard]] bool opensAny(const Place&);
             // The else of a case, which follows its last branch's semicolon.
             [[nodiscard]] bool isCaseElse(const Place&);
@@ -1410,6 +1411,17 @@ namespace ClaFi::Syntax
             return !isMarkAt(next.value(), L";") && !isWord(next.value(), L"of");
         }
 
+        std::optional<PascalIndent::Place> PascalIndent::bodyBeforeParents(const Place& last)
+        {
+            if (!isMarkAt(last, L")"))
+            {
+                return std::nullopt;
+            }
+            const std::optional<Place> bracket = bracketOpener(last);
+            const std::optional<Place> named = bracket ? before(*bracket) : std::nullopt;
+            return named && opensBody(*named) ? named : std::nullopt;
+        }
+
         bool PascalIndent::opensAny(const Place& place)
         {
             return opensBlock(place) || opensBody(place);
@@ -1680,14 +1692,9 @@ namespace ClaFi::Syntax
             if (isFilePart(previous))
                 return previousColumn;
             // A class's parent list ends the line that opens its body.
-            if (isMarkAt(previous, L")"))
+            if (const std::optional<Place> opener = bodyBeforeParents(previous))
             {
-                const std::optional<Place> bracket = bracketOpener(previous);
-                const std::optional<Place> named = bracket.has_value()
-                    ? before(bracket.value())
-                    : std::nullopt;
-                if (named.has_value() && opensBody(named.value()))
-                    return columnOf(named->line) + m_width;
+                return columnOf(opener->line) + m_width;
             }
 
             const StatementStart start = statementStart(previous);
@@ -1730,17 +1737,9 @@ namespace ClaFi::Syntax
             if (words.empty())
                 return {};
             const Place last = { line, words.size() - 1 };
-            if (isListed(last, k_pascalCompletedOpeners) || opensBody(last))
-                return k_pascalBlockCloser;
-            if (isMarkAt(last, L")"))
+            if (isListed(last, k_pascalCompletedOpeners) || opensBody(last) || bodyBeforeParents(last))
             {
-                const std::optional<Place> bracket = bracketOpener(last);
-                const std::optional<Place> named = bracket.has_value()
-                    ? before(bracket.value())
-                    : std::nullopt;
-                if (named.has_value() && opensBody(named.value()))
-                    return k_pascalBlockCloser;
-                return {};
+                return k_pascalBlockCloser;
             }
             if (!isWord(last, L"of"))
                 return {};

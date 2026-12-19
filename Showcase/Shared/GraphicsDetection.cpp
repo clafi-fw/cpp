@@ -9,6 +9,7 @@ module ClaFiApps.GraphicsDetection;
 
 #ifdef _WIN32
 import ClaFi.Platform.Windows.FormWindow;
+import ClaFi.Platform.Windows.Window;
 #else
 import ClaFi.Platform.Wayland.Window;
 #endif
@@ -37,27 +38,6 @@ namespace ClaFiApps
 {
     using namespace ClaFi;
     using namespace ClaFi::Controls;
-
-#ifdef _WIN32
-    IntPoint playbackDisplayCenter(const IntRect& bounds)
-    {
-        return { std::midpoint(bounds.left, bounds.right),
-            std::midpoint(bounds.top, bounds.bottom) };
-    }
-
-    void enterCalibrationFullscreen(FormBase& form, const IntRect& bounds)
-    {
-        const IntPoint center = playbackDisplayCenter(bounds);
-        const HWND window =
-            static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();
-        if (!SetWindowPos(window, nullptr, center.x, center.y, 1, 1, SWP_NOZORDER | SWP_NOACTIVATE))
-        {
-            throw std::system_error(lastWindowsError(),
-                "Could not select the playback display");
-        }
-        form.setFullscreen(true);
-    }
-#endif
 
     namespace
     {
@@ -487,11 +467,11 @@ namespace ClaFiApps
 #ifdef _WIN32
             else
             {
-                std::error_code displayError;
-                const PlatformImplementation::Windows::DisplayInfo info =
-                    PlatformImplementation::Windows::displayInfo(playbackMonitor(root), displayError);
-                checkDisplay(displayError);
-                enterCalibrationFullscreen(test, info.bounds);
+                auto& window = static_cast<PlatformImplementation::Windows::Window&>(test.window());
+                if (const std::error_code error = window.enterFullscreenOn(playbackMonitor(root)))
+                {
+                    throw std::system_error(error, "Could not enter fullscreen on the playback display");
+                }
             }
 #endif
             test.start([&] {

@@ -10,6 +10,12 @@
 
 namespace ClaFi::Graphics::Cpu
 {
+    [[nodiscard]] inline __m256i laneMask(const int count)
+    {
+        return _mm256_cmpgt_epi32(_mm256_set1_epi32(count),
+            _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+    }
+
     struct DoubledPixels
     {
         __m256i first;

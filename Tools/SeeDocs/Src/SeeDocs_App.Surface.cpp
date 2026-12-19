@@ -524,17 +524,7 @@ namespace SeeDocs_App
     const Type* Surface::resolve(const std::wstring_view spelled,
         const std::wstring_view scope) const
     {
-        std::wstring_view name = plainType(spelled);
-        std::wstring_view from = scope;
-        for (std::size_t depth = 0; depth != k_aliasDepth; ++depth)
-        {
-            const Type* type = lookUp(name, from);
-            if (!type || type->kind != TypeKind::Alias)
-                return type;
-            name = plainType(type->target);
-            from = type->enclosingScope();
-        }
-        return nullptr;
+        return followAliases(spelled, scope, AliasStop::NonAlias).type;
     }
 
     const Type* Surface::named(const std::wstring_view spelled,
@@ -546,19 +536,8 @@ namespace SeeDocs_App
     const Type* Surface::publicType(const std::wstring_view spelled,
         const std::wstring_view scope) const
     {
-        std::wstring_view name = plainType(spelled);
-        std::wstring_view from = scope;
-        for (std::size_t depth = 0; depth != k_aliasDepth; ++depth)
-        {
-            const Type* type = lookUp(name, from);
-            if (!type || type->isPublic())
-                return type;
-            if (type->kind != TypeKind::Alias)
-                return nullptr;
-            name = plainType(type->target);
-            from = type->enclosingScope();
-        }
-        return nullptr;
+        const Type* type = followAliases(spelled, scope, AliasStop::PublicType).type;
+        return type && type->isPublic() ? type : nullptr;
     }
 
     SourceLanguage Surface::languageOf(const std::wstring_view module) const
@@ -570,16 +549,7 @@ namespace SeeDocs_App
     std::wstring Surface::resolvedBase(const std::wstring_view spelled,
         std::wstring_view scope) const
     {
-        std::wstring result = std::wstring{ spelled };
-        for (std::size_t depth = 0; depth != k_aliasDepth; ++depth)
-        {
-            const Type* type = named(result, scope);
-            if (!type || type->kind != TypeKind::Alias || type->isPublic())
-                return result;
-            result = type->target;
-            scope = type->enclosingScope();
-        }
-        return result;
+        return std::wstring{ followAliases(spelled, scope, AliasStop::PublicType).spelling };
     }
 
     // The chain is walked by spelling: an alias stands for its target, and a base that is one of
@@ -947,6 +917,23 @@ namespace SeeDocs_App
             shiftPlace(problem.place);
     }
 
+    Surface::AliasTarget Surface::followAliases(std::wstring_view spelling, std::wstring_view scope,
+        const AliasStop stop, const std::size_t lookupDepth) const
+    {
+        for (std::size_t step = 0; step != k_aliasDepth; ++step)
+        {
+            const Type* type = lookUp(plainType(spelling), scope, lookupDepth);
+            if (!type || type->kind != TypeKind::Alias
+                || (stop == AliasStop::PublicType && type->isPublic()))
+            {
+                return { type, spelling, scope };
+            }
+            spelling = type->target;
+            scope = type->enclosingScope();
+        }
+        return { nullptr, spelling, scope };
+    }
+
     // **A name is looked up the way C++ looks it up**, then among the types of that name at a
     // namespace's scope, the one nearest. Of the Delphi types of one name, the one taking the
     // arguments the spelling hands it. See README#names
@@ -1079,8 +1066,8 @@ namespace SeeDocs_App
             const Names arguments = argumentsOf(reached.spelling);
             for (const std::wstring& base : reached.type->bases)
             {
-                std::wstring spelling = base;
-                std::wstring scope{ reached.type->enclosingScope() };
+                std::wstring_view spelling = base;
+                std::wstring_view scope = reached.type->enclosingScope();
                 const BaseArgument argument = baseArgument(base, parameters, arguments);
                 if (argument.isParameter)
                 {
@@ -1089,16 +1076,9 @@ namespace SeeDocs_App
                     spelling = *argument.value;
                     scope = reached.scope;
                 }
-                const Type* type = nullptr;
-                for (std::size_t step = 0; step != k_aliasDepth; ++step)
-                {
-                    type = lookUp(plainType(spelling), scope, depth + 1);
-                    if (!type || type->kind != TypeKind::Alias)
-                        break;
-                    spelling = type->target;
-                    scope = type->enclosingScope();
-                }
-                if (!type || type->kind == TypeKind::Alias || !seen.insert(type).second)
+                const AliasTarget target = followAliases(spelling, scope, AliasStop::NonAlias, depth + 1);
+                const Type* type = target.type;
+                if (!type || !seen.insert(type).second)
                     continue;
                 const std::wstring qualified =
                     type->qualifiedName + std::wstring{ k_scope } + std::wstring{ name };
@@ -1106,8 +1086,8 @@ namespace SeeDocs_App
                     return nested;
                 pending.push_back({
                     .type = type,
-                    .spelling = std::move(spelling),
-                    .scope = std::move(scope)
+                    .spelling = std::wstring{ target.spelling },
+                    .scope = std::wstring{ target.scope }
                 });
             }
         }

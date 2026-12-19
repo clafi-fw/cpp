@@ -529,10 +529,8 @@ namespace ClaFi::Controls
 
         // The lines in view, by where the viewport's top and bottom fall in the text.
         const FloatRect view = event.viewport();
-        const std::size_t firstShown =
-            m_lines.lineAt(layout.caretPos({ 0.0f, view.top - origin.y }).pos);
-        const std::size_t lastShown =
-            m_lines.lineAt(layout.caretPos({ 0.0f, view.bottom - origin.y }).pos);
+        const std::size_t firstShown = layout.paragraphIndexAtY(view.top - origin.y);
+        const std::size_t lastShown = layout.paragraphIndexAtY(view.bottom - origin.y);
 
         // The caret's block: of the blocks whose opener and closer lie either side of its line,
         // the last to open, since the blocks stand in the order they open.

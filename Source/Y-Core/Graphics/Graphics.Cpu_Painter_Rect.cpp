@@ -92,7 +92,6 @@ namespace ClaFi::Graphics::Cpu
             const __m256 v256 = _mm256_set1_ps(256.0f);
             const __m256i vColorSimd = _mm256_set1_epi32(color.fullyOpaque().asUint());
             const __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vAlphaScale, v256));
-            const __m256i vMinusOne = _mm256_set1_epi32(-1);
 
             for (int y = 0; y < height; ++y)
             {
@@ -101,9 +100,7 @@ namespace ClaFi::Graphics::Cpu
                 for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
                 {
                     int remaining = rowWidth - xOffset;
-                    __m256i vMask = (remaining >= 8)
-                        ? vMinusOne
-                        : _mm256_loadu_si256(reinterpret_cast<const __m256i*>(g_maskTableMiddlePtr - remaining));
+                    const __m256i vMask = laneMask(remaining);
 
                     __m256i vResult = _mm256_maskload_epi32(reinterpret_cast<const int*>(pixel), vMask);
                     vResult = blend8(vResult, vColorSimd, vAlphaI);
@@ -143,7 +140,6 @@ namespace ClaFi::Graphics::Cpu
             const __m256 vOne = _mm256_set1_ps(1.0f);
             const __m256 vZero = _mm256_setzero_ps();
             const __m256i vColorSimd = _mm256_set1_epi32(color.fullyOpaque().asUint());
-            const __m256i vMinusOne = _mm256_set1_epi32(-1);
             const __m256 vSteps = _mm256_setr_ps(0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f);
 
             const float rectLeft = rect.left;
@@ -171,9 +167,7 @@ namespace ClaFi::Graphics::Cpu
                 for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
                 {
                     int remaining = rowWidth - xOffset;
-                    __m256i vMask = (remaining >= 8)
-                        ? vMinusOne
-                        : _mm256_loadu_si256(reinterpret_cast<const __m256i*>(g_maskTableMiddlePtr - remaining));
+                    const __m256i vMask = laneMask(remaining);
 
                     __m256 vXStart = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(pixels.left + xOffset)), vSteps);
                     __m256 vXEnd = _mm256_add_ps(vXStart, vOne);

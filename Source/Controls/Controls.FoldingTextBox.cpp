@@ -339,10 +339,11 @@ namespace ClaFi::Controls
     {
         const FloatRect bounds = textBounds(formContext(), boundsInForm());
         const auto [layout, origin] = positionedLayout(formContext(), bounds);
-        const CaretHit hit = layout.caretPos({ 0.0f, point.y - origin.y });
-        const std::size_t line = layout.lineColumnAt(hit.pos).line - 1;
-        const FloatRect row = layout.getCaretRect(
-            firstRowOnly ? CaretHit{ layout.paragraphRange(line).start, false } : hit);
+        const float y = point.y - origin.y;
+        const std::size_t line = layout.paragraphIndexAtY(y);
+        const FloatRect row = layout.getCaretRect(firstRowOnly
+            ? CaretHit{ layout.paragraphRange(line).start, false }
+            : layout.caretPos({ 0.0f, y }));
         if (point.y >= origin.y + row.top && point.y < origin.y + row.bottom)
         {
             return line;
@@ -384,10 +385,8 @@ namespace ClaFi::Controls
 
         const Color ink = event.textRgb(InkGrade::Muted);
         const float centerX = gutter.centerX();
-        const std::size_t firstLine = layout.lineColumnAt(
-            layout.caretPos({ 0.0f, visible.top - origin.y }).pos).line - 1;
-        const std::size_t lastLine = layout.lineColumnAt(
-            layout.caretPos({ 0.0f, visible.bottom - origin.y }).pos).line - 1;
+        const std::size_t firstLine = layout.paragraphIndexAtY(visible.top - origin.y);
+        const std::size_t lastLine = layout.paragraphIndexAtY(visible.bottom - origin.y);
         const FoldBlocks& blocks = foldBlocks();
         const auto first = std::ranges::lower_bound(blocks, firstLine, {},
             &FoldBlock::opener);
@@ -488,8 +487,7 @@ namespace ClaFi::Controls
         }
         const FloatRect bounds = textBounds(formContext(), boundsInForm());
         const auto [layout, origin] = positionedLayout(formContext(), bounds);
-        const CaretHit hit = layout.caretPos({ 0.0f, point.y - origin.y });
-        const std::size_t line = layout.lineColumnAt(hit.pos).line - 1;
+        const std::size_t line = layout.paragraphIndexAtY(point.y - origin.y);
         const auto block = std::ranges::lower_bound(m_collapsedBlocks, line, {},
             &FoldBlock::opener);
         if (block == m_collapsedBlocks.end() || block->opener != line || isLineHidden(line))
@@ -510,10 +508,8 @@ namespace ClaFi::Controls
 
         Graphics::Canvas& canvas = event.canvas();
         const FloatRect clip = canvas.clipBox();
-        const std::size_t firstLine = layout.lineColumnAt(
-            layout.caretPos({ 0.0f, clip.top - origin.y }).pos).line - 1;
-        const std::size_t lastLine = layout.lineColumnAt(
-            layout.caretPos({ 0.0f, clip.bottom - origin.y }).pos).line - 1;
+        const std::size_t firstLine = layout.paragraphIndexAtY(clip.top - origin.y);
+        const std::size_t lastLine = layout.paragraphIndexAtY(clip.bottom - origin.y);
         const auto first = std::ranges::lower_bound(m_collapsedBlocks, firstLine, {},
             &FoldBlock::opener);
 

@@ -938,31 +938,42 @@ namespace ClaFi::PathArt
             };
         }
 
-        // Where the points of a row fall on the layer's map, how far the ground about each spans
-        // and how clear of the haze each is, from the pixel center `firstPixelX` on, `step` pixels
-        // apart. See PathArt#earthscene
-        void projectRow(const SphereView& sphere, const float pixelY, const float firstPixelX,
-            const int step, MapPoints& onMap, std::span<float> clearness)
+        template<typename Visit>
+        void projectMapRow(const SphereView& sphere, const float pixelY, const float firstPixelX,
+            const int step, const std::size_t first, const std::size_t end, MapPoints& onMap,
+            const Visit& visit)
         {
             const SphereRow row = sphereRowAt(sphere, pixelY, firstPixelX, step);
             const __m256 spin = _mm256_set1_ps(sphere.spin);
             const FloatPoint perPoint = pointSpanOf(sphere, step);
             // At the pole east and north turn about the axis, and any pair of them will do.
             const __m256 leastAroundAxis = _mm256_set1_ps(1.0e-4f);
-            for (std::size_t i = 0; i != clearness.size(); i += 8)
+            for (std::size_t i = first; i != end; i += 8)
             {
-                // Off the sphere the depth is 0, which leaves the point wholly in the haze.
                 const SphereLanes lanes = sphereLanesAt(row, i);
                 _mm256_storeu_ps(onMap.longitudes.data() + i,
                     _mm256_sub_ps(quickAngle(lanes.x, lanes.z), spin));
                 _mm256_storeu_ps(onMap.latitudes.data() + i, quickAngle(lanes.y, lanes.aroundAxis));
-                const PointSpans spans = spansAt(row, lanes,
-                    _mm256_max_ps(lanes.aroundAxis, leastAroundAxis), perPoint);
+                const __m256 aroundAxis = _mm256_max_ps(lanes.aroundAxis, leastAroundAxis);
+                const PointSpans spans = spansAt(row, lanes, aroundAxis, perPoint);
                 _mm256_storeu_ps(onMap.longitudeSpans.data() + i, spans.longitudes);
                 _mm256_storeu_ps(onMap.latitudeSpans.data() + i, spans.latitudes);
-                _mm256_storeu_ps(clearness.data() + i, smoothStep8(0.0f, k_cloudHazeDepth,
-                    lanes.depth));
+                visit(i, lanes, aroundAxis);
             }
+        }
+
+        // Where the points of a row fall on the layer's map, how far the ground about each spans
+        // and how clear of the haze each is, from the pixel center `firstPixelX` on, `step` pixels
+        // apart. See PathArt#earthscene
+        void projectRow(const SphereView& sphere, const float pixelY, const float firstPixelX,
+            const int step, MapPoints& onMap, std::span<float> clearness)
+        {
+            projectMapRow(sphere, pixelY, firstPixelX, step, 0, clearness.size(), onMap,
+                [&](const std::size_t i, const SphereLanes& lanes, __m256) {
+                    // Off the sphere the depth is 0, which leaves the point wholly in the haze.
+                    _mm256_storeu_ps(clearness.data() + i, smoothStep8(0.0f, k_cloudHazeDepth,
+                        lanes.depth));
+                });
         }
 
         // **How much of the sky a map's cover hides when stylized**: two flat tones, each edge
@@ -1151,8 +1162,7 @@ namespace ClaFi::PathArt
                 _mm256_storeu_si256(reinterpret_cast<__m256i*>(out), color);
                 return;
             }
-            const __m256i inRow = _mm256_cmpgt_epi32(_mm256_set1_epi32(width - x),
-                _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+            const __m256i inRow = Graphics::Cpu::laneMask(width - x);
             _mm256_maskstore_epi32(out, inRow, color);
         }
 
@@ -1581,12 +1591,8 @@ namespace ClaFi::PathArt
         };
 
         // The ground's points along one row, `step` pixels apart, and the land at them.
-        struct GroundPoints
+        struct GroundPoints : MapPoints
         {
-            std::vector<float> longitudes;
-            std::vector<float> latitudes;
-            std::vector<float> longitudeSpans; // the longitudes the ground about a point spans
-            std::vector<float> latitudeSpans; // the latitudes it spans
             std::vector<float> sunlight; // how high the Sun stands: the cosine of its angle down
             std::vector<float> sunEast; // how far the Sun lies east along the ground
             std::vector<float> sunNorth; // how far it lies north
@@ -2069,35 +2075,21 @@ namespace ClaFi::PathArt
             const float firstPixelX, const std::size_t first, const std::size_t end,
             GroundPoints& points)
         {
-            const SphereRow row = sphereRowAt(picture.ground, pixelY, firstPixelX, picture.step);
-            const __m256 spin = _mm256_set1_ps(picture.ground.spin);
             const __m256 sunX = _mm256_set1_ps(picture.sun.x);
             const __m256 sunY = _mm256_set1_ps(picture.sun.y);
             const __m256 sunZ = _mm256_set1_ps(picture.sun.z);
-            const FloatPoint perPoint = pointSpanOf(picture.ground, picture.step);
-            // At the pole east and north turn about the axis, and any pair of them will do.
-            const __m256 leastAroundAxis = _mm256_set1_ps(1.0e-4f);
-            for (std::size_t i = first; i != end; i += 8)
-            {
-                const SphereLanes lanes = sphereLanesAt(row, i);
-                _mm256_storeu_ps(points.longitudes.data() + i,
-                    _mm256_sub_ps(quickAngle(lanes.x, lanes.z), spin));
-                _mm256_storeu_ps(points.latitudes.data() + i,
-                    quickAngle(lanes.y, lanes.aroundAxis));
-                const __m256 aroundAxis = _mm256_max_ps(lanes.aroundAxis, leastAroundAxis);
-                const PointSpans spans = spansAt(row, lanes, aroundAxis, perPoint);
-                _mm256_storeu_ps(points.longitudeSpans.data() + i, spans.longitudes);
-                _mm256_storeu_ps(points.latitudeSpans.data() + i, spans.latitudes);
-                const __m256 sunAcross = _mm256_fmadd_ps(lanes.x, sunX,
-                    _mm256_mul_ps(lanes.z, sunZ));
-                _mm256_storeu_ps(points.sunlight.data() + i,
-                    _mm256_fmadd_ps(lanes.y, sunY, sunAcross));
-                _mm256_storeu_ps(points.sunEast.data() + i, _mm256_div_ps(
-                    _mm256_fmsub_ps(lanes.z, sunX, _mm256_mul_ps(lanes.x, sunZ)), aroundAxis));
-                _mm256_storeu_ps(points.sunNorth.data() + i, _mm256_fmsub_ps(aroundAxis, sunY,
-                    _mm256_div_ps(_mm256_mul_ps(lanes.y, sunAcross), aroundAxis)));
-                _mm256_storeu_ps(points.depths.data() + i, lanes.depth);
-            }
+            projectMapRow(picture.ground, pixelY, firstPixelX, picture.step, first, end, points,
+                [&](const std::size_t i, const SphereLanes& lanes, const __m256 aroundAxis) {
+                    const __m256 sunAcross = _mm256_fmadd_ps(lanes.x, sunX,
+                        _mm256_mul_ps(lanes.z, sunZ));
+                    _mm256_storeu_ps(points.sunlight.data() + i,
+                        _mm256_fmadd_ps(lanes.y, sunY, sunAcross));
+                    _mm256_storeu_ps(points.sunEast.data() + i, _mm256_div_ps(
+                        _mm256_fmsub_ps(lanes.z, sunX, _mm256_mul_ps(lanes.x, sunZ)), aroundAxis));
+                    _mm256_storeu_ps(points.sunNorth.data() + i, _mm256_fmsub_ps(aroundAxis, sunY,
+                        _mm256_div_ps(_mm256_mul_ps(lanes.y, sunAcross), aroundAxis)));
+                    _mm256_storeu_ps(points.depths.data() + i, lanes.depth);
+                });
         }
 
         [[nodiscard]] ColorLanes colorLanesOf(const Color color)
@@ -2872,8 +2864,7 @@ namespace ClaFi::PathArt
             const __m256 shares)
         {
             int* const group = reinterpret_cast<int*>(pixels + x);
-            const __m256i inRow = _mm256_cmpgt_epi32(_mm256_set1_epi32(width - x),
-                _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+            const __m256i inRow = Graphics::Cpu::laneMask(width - x);
             const __m256i under = _mm256_maskload_epi32(group, inRow);
             const __m256 laid = _mm256_mul_ps(shares, _mm256_set1_ps(255.0f));
             const __m256 kept = _mm256_sub_ps(_mm256_set1_ps(1.0f), shares);

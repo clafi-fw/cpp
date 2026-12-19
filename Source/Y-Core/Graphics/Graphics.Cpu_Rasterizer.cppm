@@ -136,7 +136,11 @@ namespace ClaFi::Graphics::Cpu
             int right{};
             [[nodiscard]] int width() const { return right - left; }
         };
+        struct MaskRows;
     private:
+        template<typename Coverage>
+        void rasterizeEdge(const FloatRect& bounds, const RenderEdge& edge, float radius,
+            StrokeCap cap, float capExtension, float coverageRadius, const Coverage& coverage);
         static FloatRect calculateEdgeBounds(const RenderEdge& edge, float radius, FloatRect bounds);
         const EdgeIndices& edgeIndices(int y, int topOffset);
         // Clears what `left` to `right` adds to the run of `row` and takes it into the run.
@@ -171,10 +175,4 @@ namespace ClaFi::Graphics::Cpu
         FloatRect m_box{};
         int m_stride{};
     };
-
-    alignas(32) constexpr int g_maskTable2[16] = {
-        -1, -1, -1, -1, -1, -1, -1, -1,
-         0,  0,  0,  0,  0,  0,  0,  0
-    };
-    export const int* g_maskTableMiddlePtr = g_maskTable2 + 8;
 }

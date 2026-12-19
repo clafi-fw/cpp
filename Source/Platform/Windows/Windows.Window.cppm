@@ -183,6 +183,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // A display-required power request of the window's own, set or cleared. See Platform
         void setScreenHeldOn(bool value) override;
         // <---- IFormWindow
+        [[nodiscard]] std::error_code enterFullscreenOn(HMONITOR monitor);
         // **The placement a config remembered**, taken instead of the default by every placement
         // until the window is shown, and shown maximized and held on top where it says so.
         void setNormalPlacement(const NormalPlacement& value) { m_normalPlacement = value; }
@@ -219,6 +220,8 @@ namespace ClaFi::PlatformImplementation::Windows
         [[nodiscard]] static FrameMargins ringWithin(const FrameMargins& margins, int reach);
         // Writes the caption and sizing styles this window wears now; answers whether any changed.
         bool writeSystemStyles();
+        [[nodiscard]] std::error_code applyFullscreen(IntRect nextBounds,
+            std::optional<FullscreenReturn> returnTo);
         void stateFrameChange(); // has the system read the styles again, moving and sizing nothing
     private:
         static HWND getFocusedWnd() { return s_focusedWnd; }
@@ -1125,41 +1128,70 @@ namespace ClaFi::PlatformImplementation::Windows
     // The form stages its next frame before the move - see fullscreenChanged.
     void Window::setFullscreen(const bool value)
     {
-        if (m_Role != WindowRole::Dialog || value == isFullscreen())
+        if (value == isFullscreen())
+        {
             return;
-
-        IntRect nextBounds{};
+        }
         if (value)
         {
-            // A window not shown stands on no monitor yet, and its first placement is to come.
-            if (!::IsWindowVisible(handle()))
-                return;
-            const FullscreenReturn standing = {
-                .bounds = bounds(),
-                .placement = normalPlacement()
-            };
-            ::MONITORINFO monInfo{};
-            monInfo.cbSize = sizeof ::MONITORINFO;
-            const ::HMONITOR hMon = ::MonitorFromWindow(handle(), MONITOR_DEFAULTTONEAREST);
-            if (standing.placement.geometry.empty() || !::GetMonitorInfoW(hMon, &monInfo))
-            {
-                return;
-            }
-            m_fullscreenReturn = standing;
-            nextBounds = reinterpret_cast<const IntRect&>(monInfo.rcMonitor);
+            std::ignore = enterFullscreenOn(::MonitorFromWindow(handle(), MONITOR_DEFAULTTONEAREST));
         }
         else
         {
-            nextBounds = m_fullscreenReturn->bounds;
-            m_fullscreenReturn.reset();
+            std::ignore = applyFullscreen(m_fullscreenReturn->bounds, std::nullopt);
+        }
+    }
+
+    std::error_code Window::enterFullscreenOn(const HMONITOR monitor)
+    {
+        if (m_Role != WindowRole::Dialog || !::IsWindowVisible(handle()))
+        {
+            return windowsError(ERROR_INVALID_STATE);
+        }
+        ::MONITORINFO info{};
+        info.cbSize = sizeof info;
+        ::SetLastError(ERROR_SUCCESS);
+        if (!::GetMonitorInfoW(monitor, &info))
+        {
+            const std::error_code error = lastWindowsError();
+            return error ? error : windowsError(ERROR_INVALID_MONITOR_HANDLE);
         }
 
+        const IntRect& target = reinterpret_cast<const IntRect&>(info.rcMonitor);
+        if (isFullscreen())
+        {
+            return applyFullscreen(target, m_fullscreenReturn);
+        }
+        const FullscreenReturn standing{
+            .bounds = bounds(),
+            .placement = normalPlacement()
+        };
+        if (standing.placement.geometry.empty())
+        {
+            return windowsError(ERROR_INVALID_STATE);
+        }
+        return applyFullscreen(target, standing);
+    }
+
+    std::error_code Window::applyFullscreen(const IntRect nextBounds,
+        const std::optional<FullscreenReturn> returnTo)
+    {
+        const IntRect previousBounds = bounds();
+        const std::optional<FullscreenReturn> previous = m_fullscreenReturn;
+        m_fullscreenReturn = returnTo;
         writeSystemStyles();
         fullscreenChanged(nextBounds);
-        // Entering brings the window to the top of the z-order, where a fullscreen one stands.
-        const UINT zOrderFlags = value ? 0 : SWP_NOZORDER;
-        ::SetWindowPos(handle(), HWND_TOP, nextBounds.left, nextBounds.top, nextBounds.width(),
-            nextBounds.height(), SWP_NOOWNERZORDER | SWP_FRAMECHANGED | zOrderFlags);
+        const UINT zOrderFlags = returnTo ? 0 : SWP_NOZORDER;
+        if (!::SetWindowPos(handle(), HWND_TOP, nextBounds.left, nextBounds.top,
+            nextBounds.width(), nextBounds.height(), SWP_NOOWNERZORDER | SWP_FRAMECHANGED | zOrderFlags))
+        {
+            const std::error_code error = lastWindowsError();
+            m_fullscreenReturn = previous;
+            writeSystemStyles();
+            fullscreenChanged(previousBounds);
+            return error;
+        }
+        return {};
     }
 
     void Window::setScreenHeldOn(const bool value)

@@ -34,6 +34,15 @@ namespace ClaFi::PathArt
         constexpr Color Pompom{ 0xFFFFD34D };
     }
 
+    static void positionTorso(MarionetteJoints& puppet, const float unit)
+    {
+        puppet.neck = puppet.pelvis + rotated({ 0.0f, -40.0f * unit }, puppet.lean);
+        puppet.shoulderLeft = puppet.neck + rotated({ -14.0f * unit, 5.0f * unit }, puppet.lean);
+        puppet.shoulderRight = puppet.neck + rotated({ 14.0f * unit, 5.0f * unit }, puppet.lean);
+        puppet.hipLeft = puppet.pelvis + rotated({ -8.0f * unit, 0.0f }, puppet.lean * 0.5f);
+        puppet.hipRight = puppet.pelvis + rotated({ 8.0f * unit, 0.0f }, puppet.lean * 0.5f);
+    }
+
     MarionettePose danceMarionette(const float unit, const FloatPoint feet, const float sway)
     {
         const float step = 2.0f * sway;
@@ -53,12 +62,8 @@ namespace ClaFi::PathArt
         };
         puppet.pelvis = { puppetX, floorY - 50.0f * unit - 5.0f * unit * std::abs(std::sin(step)) };
         puppet.lean = 0.12f * std::sin(sway + 0.6f);
-        puppet.neck = puppet.pelvis + rotated({ 0.0f, -40.0f * unit }, puppet.lean);
+        positionTorso(puppet, unit);
         puppet.head = puppet.neck + rotated({ 0.0f, -17.0f * unit }, puppet.lean * 1.6f);
-        puppet.shoulderLeft = puppet.neck + rotated({ -14.0f * unit, 5.0f * unit }, puppet.lean);
-        puppet.shoulderRight = puppet.neck + rotated({ 14.0f * unit, 5.0f * unit }, puppet.lean);
-        puppet.hipLeft = puppet.pelvis + rotated({ -8.0f * unit, 0.0f }, puppet.lean * 0.5f);
-        puppet.hipRight = puppet.pelvis + rotated({ 8.0f * unit, 0.0f }, puppet.lean * 0.5f);
         puppet.legLeft = reachToward(puppet.hipLeft, footLeft, 27.0f * unit, 27.0f * unit,
             BendToward::Left);
         puppet.legRight = reachToward(puppet.hipRight, footRight, 27.0f * unit, 27.0f * unit,
@@ -104,13 +109,9 @@ namespace ClaFi::PathArt
         puppet.pelvis = control.center + rotated({ 0.0f, 232.0f * unit }, swing);
         puppet.lean = swing * 1.4f + 0.06f;
         puppet.headTilt = 0.25f;
-        puppet.neck = puppet.pelvis + rotated({ 0.0f, -40.0f * unit }, puppet.lean);
+        positionTorso(puppet, unit);
         puppet.head = puppet.neck
             + rotated({ 0.0f, -17.0f * unit }, puppet.lean * 1.6f + puppet.headTilt);
-        puppet.shoulderLeft = puppet.neck + rotated({ -14.0f * unit, 5.0f * unit }, puppet.lean);
-        puppet.shoulderRight = puppet.neck + rotated({ 14.0f * unit, 5.0f * unit }, puppet.lean);
-        puppet.hipLeft = puppet.pelvis + rotated({ -8.0f * unit, 0.0f }, puppet.lean * 0.5f);
-        puppet.hipRight = puppet.pelvis + rotated({ 8.0f * unit, 0.0f }, puppet.lean * 0.5f);
         puppet.legLeft = reachToward(puppet.hipLeft,
             puppet.hipLeft + rotated({ -4.0f * unit, 51.0f * unit }, swing), 27.0f * unit,
             27.0f * unit, BendToward::Left);
@@ -138,13 +139,9 @@ namespace ClaFi::PathArt
         puppet.lean = 0.05f * std::sin(k_2Pi * time / 2.2f) * (1.0f - curtsy);
         puppet.headTilt = 0.3f * curtsy;
         puppet.pelvis = { feet.x, feet.y - (50.0f - 12.0f * curtsy) * unit };
-        puppet.neck = puppet.pelvis + rotated({ 0.0f, -40.0f * unit }, puppet.lean);
+        positionTorso(puppet, unit);
         puppet.head = puppet.neck
             + rotated({ 0.0f, (-17.0f + 4.0f * curtsy) * unit }, puppet.lean * 1.6f);
-        puppet.shoulderLeft = puppet.neck + rotated({ -14.0f * unit, 5.0f * unit }, puppet.lean);
-        puppet.shoulderRight = puppet.neck + rotated({ 14.0f * unit, 5.0f * unit }, puppet.lean);
-        puppet.hipLeft = puppet.pelvis + rotated({ -8.0f * unit, 0.0f }, puppet.lean * 0.5f);
-        puppet.hipRight = puppet.pelvis + rotated({ 8.0f * unit, 0.0f }, puppet.lean * 0.5f);
         puppet.legLeft = reachToward(puppet.hipLeft,
             { feet.x - 9.0f * unit, feet.y - 3.0f * unit * curtsy }, 27.0f * unit, 27.0f * unit,
             BendToward::Left);

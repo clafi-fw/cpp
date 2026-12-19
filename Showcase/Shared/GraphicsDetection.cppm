@@ -8,11 +8,6 @@ import ClaFi.StdLib;
 
 namespace ClaFiApps
 {
-#ifdef _WIN32
-    export [[nodiscard]] ClaFi::IntPoint playbackDisplayCenter(const ClaFi::IntRect& bounds);
-    export void enterCalibrationFullscreen(ClaFi::FormBase&, const ClaFi::IntRect& bounds);
-#endif
-
     export using DrawCalibrationFrame = std::function<void(ClaFi::PathArt::Scene&, ClaFi::Graphics::Canvas&,
         const ClaFi::FloatRect&, int scalePercent, double seconds)>;
 

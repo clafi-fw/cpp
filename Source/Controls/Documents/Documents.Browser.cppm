@@ -150,6 +150,11 @@ namespace ClaFi::Documents
             mutable Subfolders subfolders{};
         };
         using StorageEntries = std::vector<StorageEntry>;
+        struct StorageLocation
+        {
+            const StorageEntry* entry{};
+            std::filesystem::path relative{};
+        };
     private:
         void setDropTarget(Control*);
         void fileDrag(FileDragEvent&);
@@ -158,6 +163,7 @@ namespace ClaFi::Documents
         [[nodiscard]] std::filesystem::path dropFolder(Control* hit, FileDragEvent&, bool desktop);
         [[nodiscard]] bool canDropMove(const FileDragEvent&, const std::filesystem::path&) const;
         [[nodiscard]] const DocumentsFolder* storageForPath(const std::filesystem::path&) const;
+        [[nodiscard]] StorageLocation storageLocation(const DocumentsFolder&) const;
         [[nodiscard]] const StorageEntry* enclosingStorage(const std::filesystem::path&) const;
         [[nodiscard]] static std::wstring dragSourceName(const FilePaths&);
         [[nodiscard]] static std::wstring dropInstruction(const FileDragEvent&, std::wstring_view source);

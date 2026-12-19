@@ -30,22 +30,70 @@ namespace ClaFi::Graphics::Cpu
                 std::min(endX, static_cast<int>(std::ceil(runRight)) + 2)
             };
         }
+    }
 
-        struct ActiveMask
+    struct RasterBuffers::MaskRows
+    {
+        struct Row
         {
-            const float* data{};
-            int rowOffset{};
-            int height{};
-            int left{};
+            MaskRun run{};
+            const float* path{};
+            const float* clip{};
+
+            [[nodiscard]] __m256 coverageAt(int offset, __m256i lanes) const;
         };
 
-        [[nodiscard]] ActiveMask activeMask(const RasterBuffers& buffers)
+        MaskRows(const RasterBuffers&, const PixelView&, const float* mask, int stride);
+
+        const RasterBuffers& buffers;
+        IntPoint origin;
+        const float* mask{};
+        int stride{};
+        IntRect clipBounds{};
+
+        [[nodiscard]] Row at(int y, int left, int right) const;
+    };
+
+    RasterBuffers::MaskRows::MaskRows(const RasterBuffers& buffers, const PixelView& view,
+        const float* mask, const int stride)
+        :
+        buffers{ buffers },
+        origin{ view.topLeft().flooredToInt() },
+        mask{ mask },
+        stride{ stride }
+    {
+        if (buffers.hasActiveClip)
         {
-            if (!buffers.hasActiveClip || !buffers.activeClipMaskPtr)
-                return {};
-            const IntRect pixels = buffers.clipBox.roundedOut();
-            return { buffers.activeClipMaskPtr, -pixels.top, pixels.height(), pixels.left };
+            clipBounds = buffers.clipBox.roundedOut();
         }
+    }
+
+    RasterBuffers::MaskRows::Row RasterBuffers::MaskRows::at(const int y, const int left,
+        const int right) const
+    {
+        const MaskRun run = mask ? buffers.coveredRun(y - origin.y, left, right) : MaskRun{ left, right };
+        if (run.width() <= 0)
+        {
+            return {};
+        }
+        const float* clip = nullptr;
+        if (buffers.hasActiveClip)
+        {
+            if (!buffers.activeClipMaskPtr || y < clipBounds.top || y >= clipBounds.bottom)
+            {
+                return {};
+            }
+            clip = buffers.activeClipMaskPtr + (y - clipBounds.top) * buffers.m_clipStride
+                + (run.left - clipBounds.left);
+        }
+        const float* path = mask ? mask + (y - origin.y) * stride + (run.left - origin.x) : nullptr;
+        return { run, path, clip };
+    }
+
+    __m256 RasterBuffers::MaskRows::Row::coverageAt(const int offset, const __m256i lanes) const
+    {
+        const __m256 alpha = path ? _mm256_maskload_ps(path + offset, lanes) : _mm256_set1_ps(1.0f);
+        return clip ? _mm256_mul_ps(alpha, _mm256_maskload_ps(clip + offset, lanes)) : alpha;
     }
 
     HeldRasterClip::HeldRasterClip()
@@ -73,8 +121,6 @@ namespace ClaFi::Graphics::Cpu
         const __m256 v256 = _mm256_set1_ps(256.0f);
         const __m256 vSteps = _mm256_setr_ps(0.5f, 1.5f, 2.5f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f);
         const __m256i vZeroi = _mm256_setzero_si256();
-
-        [[nodiscard]] __m256i loadMask(int remaining) const;
     };
 
     // Holds precalculated row invariants for distance field calculations
@@ -229,15 +275,6 @@ namespace ClaFi::Graphics::Cpu
         }
 
         return _mm256_max_ps(vDx, vDyNorm);
-    }
-
-    __m256i SimdEnv::loadMask(int remaining) const
-    {
-        if (remaining >= 8)
-        {
-            return _mm256_set1_epi32(-1);
-        }
-        return _mm256_loadu_si256(reinterpret_cast<const __m256i*>(g_maskTableMiddlePtr - remaining));
     }
 
     void RasterBuffers::prepareForEffect(int width, int height, bool clearMask)
@@ -478,7 +515,6 @@ namespace ClaFi::Graphics::Cpu
     void RasterBuffers::rasterizeFill(const FloatRect& bounds, const float outset,
         const FillRule rule)
     {
-        SimdEnv env;
         float* const maskStart = mask.data();
         const int stride = m_maskStride;
         walkFill(bounds, outset, rule,
@@ -490,60 +526,60 @@ namespace ClaFi::Graphics::Cpu
                 }
                 else
                 {
-                    _mm256_maskstore_ps(maskRow + xOffset, env.loadMask(remaining), alpha);
+                    _mm256_maskstore_ps(maskRow + xOffset, laneMask(remaining), alpha);
                 }
             });
     }
 
-    void RasterBuffers::rasterizeStrokeSegment(const FloatRect& totalBox, const RenderEdge& edge, float radius, StrokeCap cap)
+    template<typename Coverage>
+    void RasterBuffers::rasterizeEdge(const FloatRect& bounds, const RenderEdge& edge,
+        const float radius, const StrokeCap cap, const float capExtension,
+        const float coverageRadius, const Coverage& coverage)
     {
-        SimdEnv env;
-        const __m256 vRadius = _mm256_set1_ps(radius);
-
-        FloatRect segBox = calculateEdgeBounds(edge, radius, totalBox);
-        if (segBox.empty())
+        const FloatRect box = calculateEdgeBounds(edge, radius, bounds);
+        if (box.empty())
         {
             return;
         }
-
-        const auto [startX, startY, endX, endY] = segBox.roundedOut();
-
-        const auto [totalLeft, totalTop] = totalBox.topLeft().flooredToInt();
-
-        bool isStandard = (cap == StrokeCap::Round) || (!edge.isStartCap && !edge.isEndCap);
-
-        // A pixel's distance to the segment, butt ends included, is never less than its distance
-        // to the segment's line, so a pixel the radius and the ramp's half pixel or more from the
-        // line keeps the mask it has. A row of a slanting edge covers only the run within that
-        // reach of where the line crosses it, a pixel wider either side against rounding.
-        const float reach = (radius + 0.5f) * edge.len * std::abs(edge.invDy);
-
+        const auto [startX, startY, endX, endY] = box.roundedOut();
+        const auto [left, top] = bounds.topLeft().flooredToInt();
+        const bool round = cap == StrokeCap::Round || (!edge.isStartCap && !edge.isEndCap);
+        // Only pixels within the coverage radius of the infinite line can reach the segment.
+        const float reach = coverageRadius * edge.len * std::abs(edge.invDy);
+        const SimdEnv env;
         for (int y = startY; y < endY; ++y)
         {
-            const float py = static_cast<float>(y) + 0.5f;
-            const auto [runStart, runEnd] = maskRun(edge, py, reach, startX, endX);
-
+            const float centerY = static_cast<float>(y) + 0.5f;
+            const auto [runStart, runEnd] = maskRun(edge, centerY, reach, startX, endX);
             if (runStart >= runEnd)
             {
                 continue;
             }
-            claimMaskRun(y - totalTop, runStart, runEnd, totalLeft);
-            __m256 vPy = _mm256_set1_ps(py);
-            float* maskPtr = &mask[(y - totalTop) * m_maskStride + (runStart - totalLeft)];
-
+            claimMaskRun(y - top, runStart, runEnd, left);
+            const __m256 py = _mm256_set1_ps(centerY);
+            float* output = &mask[(y - top) * m_maskStride + (runStart - left)];
             for (int x = runStart; x < runEnd; x += 8)
             {
-                __m256i vLoadMask = env.loadMask(runEnd - x);
-                __m256 vPx = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(x)), env.vSteps);
-
-                __m256 distSq = isStandard ? calcEdgeDistSq(vPx, vPy, edge) : calcStrokeEdgeDistSq(vPx, vPy, edge, cap, radius);
-                __m256 newAlpha = _mm256_min_ps(env.vOne, _mm256_max_ps(env.vZero,
-                    _mm256_add_ps(_mm256_sub_ps(vRadius, _mm256_sqrt_ps(distSq)), env.v05)));
-
-                _mm256_maskstore_ps(maskPtr, vLoadMask, _mm256_max_ps(_mm256_maskload_ps(maskPtr, vLoadMask), newAlpha));
-                maskPtr += 8;
+                const __m256i lanes = laneMask(runEnd - x);
+                const __m256 px = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(x)), env.vSteps);
+                const __m256 squared = round ? calcEdgeDistSq(px, py, edge)
+                    : calcStrokeEdgeDistSq(px, py, edge, cap, capExtension);
+                const __m256 alpha = coverage(_mm256_sqrt_ps(squared));
+                const __m256 previous = _mm256_maskload_ps(output, lanes);
+                _mm256_maskstore_ps(output, lanes, _mm256_max_ps(previous, alpha));
+                output += 8;
             }
         }
+    }
+
+    void RasterBuffers::rasterizeStrokeSegment(const FloatRect& totalBox, const RenderEdge& edge,
+        const float radius, const StrokeCap cap)
+    {
+        const __m256 width = _mm256_set1_ps(radius);
+        rasterizeEdge(totalBox, edge, radius, cap, radius, radius + 0.5f, [&](const __m256 distance) {
+            const __m256 alpha = _mm256_add_ps(_mm256_sub_ps(width, distance), _mm256_set1_ps(0.5f));
+            return _mm256_min_ps(_mm256_set1_ps(1.0f), _mm256_max_ps(_mm256_setzero_ps(), alpha));
+        });
     }
 
     // A row starts with an empty run, and a segment reaching it clears only the columns its run
@@ -581,64 +617,15 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        SimdEnv env;
-        const __m256 vInvRadius = _mm256_set1_ps(1.0f / radius);
-        const bool squared = falloff == GlowFalloff::Smooth;
-
-        const auto [totalLeft, totalTop] = bounds.topLeft().flooredToInt();
-
+        const __m256 inverseRadius = _mm256_set1_ps(1.0f / radius);
+        const auto coverage = [&](const __m256 distance) {
+            const __m256 alpha = _mm256_max_ps(_mm256_setzero_ps(),
+                _mm256_sub_ps(_mm256_set1_ps(1.0f), _mm256_mul_ps(distance, inverseRadius)));
+            return falloff == GlowFalloff::Smooth ? _mm256_mul_ps(alpha, alpha) : alpha;
+        };
         for (const RenderEdge& edge : m_edgeCache)
         {
-            FloatRect segBox = calculateEdgeBounds(edge, radius, bounds);
-            if (segBox.empty())
-            {
-                continue;
-            }
-
-            const auto [startX, startY, endX, endY] = segBox.roundedOut();
-
-            bool isStandard = (cap == StrokeCap::Round) || (!edge.isStartCap && !edge.isEndCap);
-
-            // A pixel the radius or more from the segment's line takes no glow and keeps the mask
-            // it has, so a row of a slanting edge covers only the run within that reach of where
-            // the line crosses it, as rasterizeStrokeSegment's rows do.
-            const float reach = radius * edge.len * std::abs(edge.invDy);
-
-            for (int y = startY; y < endY; ++y)
-            {
-                const float py = static_cast<float>(y) + 0.5f;
-                const auto [runStart, runEnd] = maskRun(edge, py, reach, startX, endX);
-
-                if (runStart >= runEnd)
-                {
-                    continue;
-                }
-                claimMaskRun(y - totalTop, runStart, runEnd, totalLeft);
-                __m256 vPy = _mm256_set1_ps(py);
-                float* maskPtr = &mask[(y - totalTop) * m_maskStride + (runStart - totalLeft)];
-
-                for (int x = runStart; x < runEnd; x += 8)
-                {
-                    __m256i vLoadMask = env.loadMask(runEnd - x);
-                    __m256 vPx = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(x)), env.vSteps);
-
-                    __m256 distSq = isStandard ? calcEdgeDistSq(vPx, vPy, edge) : calcStrokeEdgeDistSq(vPx, vPy, edge, cap, 0.0f);
-                    __m256 dist = _mm256_sqrt_ps(distSq);
-                    __m256 glowAlpha = _mm256_max_ps(env.vZero, _mm256_sub_ps(env.vOne, _mm256_mul_ps(dist, vInvRadius)));
-                    // Squaring the linear ramp is the whole of the smooth curve: steep where the
-                    // shape is and level where it ends, at the cost of one multiply. The branch
-                    // is on a value that holds for the entire mask, so it predicts perfectly and
-                    // costs nothing the ramp does not already spend.
-                    if (squared)
-                    {
-                        glowAlpha = _mm256_mul_ps(glowAlpha, glowAlpha);
-                    }
-
-                    __m256 oldAlpha = _mm256_maskload_ps(maskPtr, vLoadMask);
-                    _mm256_maskstore_ps(maskPtr, vLoadMask, _mm256_max_ps(oldAlpha, glowAlpha));
-                    maskPtr += 8;
-                }
-            }
+            rasterizeEdge(bounds, edge, radius, cap, 0.0f, radius, coverage);
         }
     }
 
@@ -790,7 +777,7 @@ namespace ClaFi::Graphics::Cpu
 
                         const __m256i vAlphaI = _mm256_cvtps_epi32(
                             _mm256_mul_ps(_mm256_mul_ps(coverage, vBaseAlpha), env.v256));
-                        blendAndStoreBlock(row + xOffset, env.loadMask(remaining), vColor,
+                        blendAndStoreBlock(row + xOffset, laneMask(remaining), vColor,
                             vAlphaI, env);
                     });
                 return true;
@@ -848,7 +835,7 @@ namespace ClaFi::Graphics::Cpu
 
                         const __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vColorAlpha,
                             _mm256_mul_ps(vAlphaNorm, coverage)));
-                        blendAndStoreBlock(row + xOffset, env.loadMask(remaining), vColor,
+                        blendAndStoreBlock(row + xOffset, laneMask(remaining), vColor,
                             vAlphaI, env);
                     });
                 return true;
@@ -865,7 +852,6 @@ namespace ClaFi::Graphics::Cpu
         SimdEnv env;
         const __m256 vBaseAlpha = _mm256_set1_ps(color.opacity());
         const __m256i vColorSimd = _mm256_set1_epi32(color.fullyOpaque().asUint());
-        const bool useClip = hasActiveClip;
 
         const IntRect activeRect = surface.clippedPixels();
         if (activeRect.empty())
@@ -875,54 +861,28 @@ namespace ClaFi::Graphics::Cpu
 
         const auto [startX, startY, endX, endY] = activeRect;
 
-        const auto [geomLeft, geomTop] = surface.topLeft().flooredToInt();
-
-        const auto [clipBaseRow, clipYOffset, clipMaxHeight, clipLeft] = activeMask(*this);
+        const MaskRows masks{ *this, surface, mask.data(), m_maskStride };
 
         for (int y = startY; y < endY; ++y)
         {
-            const MaskRun covered = coveredRun(y - geomTop, startX, endX);
-            const int rowLeft = covered.left;
-            const int rowWidth = covered.width();
+            const MaskRows::Row row = masks.at(y, startX, endX);
+            const int rowLeft = row.run.left;
+            const int rowWidth = row.run.width();
             if (rowWidth <= 0)
             {
                 continue;
             }
-            float* maskRow = &mask[(y - geomTop) * m_maskStride + (rowLeft - geomLeft)];
-            const float* clipRow = nullptr;
-
-            // Zero float-to-int conversions inside the row loop [CP]
-            if (clipBaseRow)
-            {
-                int clipY = y + clipYOffset;
-                if (clipY >= 0 && clipY < clipMaxHeight)
-                {
-                    clipRow = &clipBaseRow[clipY * m_clipStride];
-                }
-            }
-
             Color* pixelRow = surface.scanLineAbs({ rowLeft, y });
 
             for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
             {
-                __m256i vLoadMask = env.loadMask(rowWidth - xOffset);
-                __m256 maskAlpha = _mm256_maskload_ps(maskRow, vLoadMask);
-
-                if (clipRow)
-                {
-                    int clipX = (rowLeft + xOffset) - clipLeft;
-                    maskAlpha = _mm256_mul_ps(maskAlpha, _mm256_maskload_ps(const_cast<float*>(clipRow + clipX), vLoadMask));
-                }
-                else if (useClip)
-                {
-                    maskAlpha = env.vZero;
-                }
+                __m256i vLoadMask = laneMask(rowWidth - xOffset);
+                const __m256 maskAlpha = row.coverageAt(xOffset, vLoadMask);
 
                 __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_mul_ps(maskAlpha, vBaseAlpha), env.v256));
                 blendAndStoreBlock(pixelRow, vLoadMask, vColorSimd, vAlphaI, env);
 
                 pixelRow += 8;
-                maskRow += 8;
             }
         }
     }
@@ -992,23 +952,17 @@ namespace ClaFi::Graphics::Cpu
         buildGradientRamp(stops, ramp);
 
         RasterBuffers& buffers = g_rasterBuffers;
-        const bool useClip = buffers.hasActiveClip;
-        const int clipStride = buffers.m_clipStride;
 
         const auto [startX, startY, endX, endY] = activeRect;
 
-        const auto [geomLeft, geomTop] = target.topLeft().flooredToInt();
-
-        const auto [clipBaseRow, clipYOffset, clipMaxHeight, clipLeft] = activeMask(buffers);
+        const MaskRows masks{ buffers, target, maskBase, maskStride };
 
         for (int y = startY; y < endY; ++y)
         {
             // Through the mask, a row is read only over the columns that hold coverage.
-            const MaskRun covered = maskBase
-                ? buffers.coveredRun(y - geomTop, startX, endX)
-                : MaskRun{ startX, endX };
-            const int rowLeft = covered.left;
-            const int rowWidth = covered.width();
+            const MaskRows::Row row = masks.at(y, startX, endX);
+            const int rowLeft = row.run.left;
+            const int rowWidth = row.run.width();
             if (rowWidth <= 0)
             {
                 continue;
@@ -1016,46 +970,18 @@ namespace ClaFi::Graphics::Cpu
             auto positionAt = rowPosition(static_cast<float>(y) + 0.5f);
 
             Color* pixelRow = target.scanLineAbs({ rowLeft, y });
-            const float* maskRow = maskBase
-                ? &maskBase[(y - geomTop) * maskStride + (rowLeft - geomLeft)]
-                : nullptr;
-            const float* clipRow = nullptr;
-
-            if (clipBaseRow)
-            {
-                int clipY = y + clipYOffset;
-                if (clipY >= 0 && clipY < clipMaxHeight)
-                {
-                    clipRow = &clipBaseRow[clipY * clipStride];
-                }
-            }
 
             for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
             {
-                __m256i vLoadMask = env.loadMask(rowWidth - xOffset);
+                __m256i vLoadMask = laneMask(rowWidth - xOffset);
 
-                __m256 vPathAlpha = maskRow ? _mm256_maskload_ps(const_cast<float*>(maskRow), vLoadMask) : env.vOne;
-
-                if (clipRow)
-                {
-                    int clipX = (rowLeft + xOffset) - clipLeft;
-                    __m256 vClipAlpha = _mm256_maskload_ps(const_cast<float*>(clipRow + clipX), vLoadMask);
-                    vPathAlpha = _mm256_mul_ps(vPathAlpha, vClipAlpha);
-                }
-                else if (useClip)
-                {
-                    vPathAlpha = env.vZero;
-                }
+                const __m256 vPathAlpha = row.coverageAt(xOffset, vLoadMask);
 
                 // Eight pixels the path and the clip leave uncovered take nothing, so the gradient
                 // is not looked up for them - most of a thin stroke's box.
                 if (_mm256_movemask_ps(_mm256_cmp_ps(vPathAlpha, env.vZero, _CMP_EQ_OQ)) == 0xFF)
                 {
                     pixelRow += 8;
-                    if (maskRow)
-                    {
-                        maskRow += 8;
-                    }
                     continue;
                 }
 
@@ -1079,10 +1005,6 @@ namespace ClaFi::Graphics::Cpu
                 }
 
                 pixelRow += 8;
-                if (maskRow)
-                {
-                    maskRow += 8;
-                }
             }
         }
     }
@@ -1113,27 +1035,21 @@ namespace ClaFi::Graphics::Cpu
         buildGradientRamp(stops, ramp);
 
         RasterBuffers& buffers = g_rasterBuffers;
-        const bool useClip = buffers.hasActiveClip;
-        const int clipStride = buffers.m_clipStride;
 
         const auto [startX, startY, endX, endY] = activeRect;
-
-        const auto [geomLeft, geomTop] = target.topLeft().flooredToInt();
 
         // A row as wide as a frame is written past the cache, as RectPainter's large fills are:
         // the row is a background nobody reads before overwriting it.
         constexpr int k_streamingRowPixels{ 2048 };
         bool streamed = false;
 
-        const auto [clipBaseRow, clipYOffset, clipMaxHeight, clipLeft] = activeMask(buffers);
+        const MaskRows masks{ buffers, target, maskBase, maskStride };
 
         for (int y = startY; y < endY; ++y)
         {
-            const MaskRun covered = maskBase
-                ? buffers.coveredRun(y - geomTop, startX, endX)
-                : MaskRun{ startX, endX };
-            const int rowLeft = covered.left;
-            const int rowWidth = covered.width();
+            const MaskRows::Row row = masks.at(y, startX, endX);
+            const int rowLeft = row.run.left;
+            const int rowWidth = row.run.width();
             if (rowWidth <= 0)
             {
                 continue;
@@ -1150,23 +1066,10 @@ namespace ClaFi::Graphics::Cpu
             const ColorAsUint color = ramp[_mm_cvtsi128_si32(_mm256_castsi256_si128(vTI))];
 
             Color* pixelRow = target.scanLineAbs({ rowLeft, y });
-            const float* maskRow = maskBase
-                ? &maskBase[(y - geomTop) * maskStride + (rowLeft - geomLeft)]
-                : nullptr;
-            const float* clipRow = nullptr;
-
-            if (clipBaseRow)
-            {
-                const int clipY = y + clipYOffset;
-                if (clipY >= 0 && clipY < clipMaxHeight)
-                {
-                    clipRow = &clipBaseRow[clipY * clipStride];
-                }
-            }
 
             // A row neither the mask nor the clip reaches, in a color already opaque, is the
             // color written whole: no destination pixel is read and no blend is done.
-            if (!maskRow && !clipRow && (color >> 24) == 0xFF)
+            if (!row.path && !row.clip && (color >> 24) == 0xFF)
             {
                 if (rowWidth >= k_streamingRowPixels)
                 {
@@ -1191,21 +1094,8 @@ namespace ClaFi::Graphics::Cpu
 
             for (int xOffset = 0; xOffset < rowWidth; xOffset += 8)
             {
-                const __m256i vLoadMask = env.loadMask(rowWidth - xOffset);
-                __m256 vCoverage = maskRow
-                    ? _mm256_maskload_ps(const_cast<float*>(maskRow), vLoadMask)
-                    : env.vOne;
-
-                if (clipRow)
-                {
-                    const int clipX = (rowLeft + xOffset) - clipLeft;
-                    vCoverage = _mm256_mul_ps(vCoverage,
-                        _mm256_maskload_ps(const_cast<float*>(clipRow + clipX), vLoadMask));
-                }
-                else if (useClip)
-                {
-                    vCoverage = env.vZero;
-                }
+                const __m256i vLoadMask = laneMask(rowWidth - xOffset);
+                const __m256 vCoverage = row.coverageAt(xOffset, vLoadMask);
 
                 const __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vColorAlpha,
                     _mm256_mul_ps(vAlphaNorm, vCoverage)));
@@ -1216,10 +1106,6 @@ namespace ClaFi::Graphics::Cpu
                 blendAndStoreBlock(pixelRow, vLoadMask, vColor, vAlphaI, env);
 
                 pixelRow += 8;
-                if (maskRow)
-                {
-                    maskRow += 8;
-                }
             }
         }
 
@@ -1339,9 +1225,7 @@ namespace ClaFi::Graphics::Cpu
 
         const auto [startX, startY, endX, endY] = activeBounds.roundedOut();
 
-        const auto [geomLeft, geomTop] = view.topLeft().flooredToInt();
-
-        const auto [clipBaseRow, clipYOffset, clipMaxHeight, clipLeft] = activeMask(buffers);
+        const MaskRows masks{ buffers, view, maskBase, maskStride };
 
         const auto compositeRow = [&](const int y) {
             float py = static_cast<float>(y) + 0.5f;
@@ -1359,31 +1243,17 @@ namespace ClaFi::Graphics::Cpu
             __m256 vDySq = _mm256_mul_ps(vDyNorm, vDyNorm);
             __m256 vDyQuad = _mm256_mul_ps(vDySq, vDySq);
 
-            const MaskRun covered = maskBase
-                ? buffers.coveredRun(y - geomTop, startX, endX)
-                : MaskRun{ startX, endX };
-            if (covered.left >= covered.right)
+            const MaskRows::Row row = masks.at(y, startX, endX);
+            const MaskRun covered = row.run;
+            if (covered.width() <= 0)
             {
                 return;
             }
             Color* pixelRow = view.scanLineAbs({ covered.left, y });
-            const float* maskRow = maskBase
-                ? &maskBase[(y - geomTop) * maskStride + (covered.left - geomLeft)]
-                : nullptr;
-            const float* clipRow = nullptr;
-
-            if (clipBaseRow)
-            {
-                int clipY = y + clipYOffset;
-                if (clipY >= 0 && clipY < clipMaxHeight)
-                {
-                    clipRow = &clipBaseRow[clipY * buffers.m_clipStride];
-                }
-            }
 
             for (int x = covered.left; x < covered.right; x += 8)
             {
-                __m256i vLoadMask = env.loadMask(covered.right - x);
+                __m256i vLoadMask = laneMask(covered.right - x);
 
                 __m256 vPx = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(x)), env.vSteps);
                 __m256 vDx = _mm256_mul_ps(mm256_abs_ps(_mm256_sub_ps(vPx, vLightX)), vXRatioSpread);
@@ -1391,33 +1261,15 @@ namespace ClaFi::Graphics::Cpu
                 __m256 vDist = calcGlowDist(vDx, vDyNorm, vDySq, vDyQuad, p.shape);
                 __m256 vIntensity = _mm256_mul_ps(_mm256_max_ps(env.vZero, _mm256_sub_ps(env.vOne, vDist)), vFactor);
 
-                // A glow goes through the path clip whether or not it has a mask of its own, as
-                // a gradient does.
-                if (maskRow || buffers.hasActiveClip)
+                if (row.path || row.clip)
                 {
-                    __m256 vPathAlpha = maskRow
-                        ? _mm256_maskload_ps(const_cast<float*>(maskRow), vLoadMask)
-                        : env.vOne;
-                    if (clipRow)
-                    {
-                        int clipX = x - clipLeft;
-                        vPathAlpha = _mm256_mul_ps(vPathAlpha, _mm256_maskload_ps(const_cast<float*>(clipRow + clipX), vLoadMask));
-                    }
-                    else if (buffers.hasActiveClip)
-                    {
-                        vPathAlpha = env.vZero;
-                    }
-                    vIntensity = _mm256_mul_ps(vIntensity, vPathAlpha);
+                    vIntensity = _mm256_mul_ps(vIntensity, row.coverageAt(x - covered.left, vLoadMask));
                 }
 
                 __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vIntensity, env.v256));
                 blendAndStoreBlock(pixelRow, vLoadMask, vColor, vAlphaI, env);
 
                 pixelRow += 8;
-                if (maskRow)
-                {
-                    maskRow += 8;
-                }
             }
         };
 

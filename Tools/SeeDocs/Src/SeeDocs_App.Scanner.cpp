@@ -882,6 +882,20 @@ namespace SeeDocs_App
                 ScanMode, HintRules, bool header, FileTrace&);
             void read();
         private:
+            struct Specifiers
+            {
+                std::size_t typeStart{};
+                bool isStatic{};
+                bool isVirtual{};
+                bool isConstant{};
+            };
+            enum class StatementPart
+            {
+                Declaration,
+                TypeTarget,
+                Initializer
+            };
+        private:
             [[nodiscard]] const Token* peek(std::size_t ahead = 0) const;
             [[nodiscard]] std::wstring_view text(const Token& token) const
             {
@@ -914,6 +928,7 @@ namespace SeeDocs_App
             void readConcept(const Prefix&);
             void readMacro(const Token& name, Type* owner, Access);
             void readDeclarator(const Prefix&);
+            [[nodiscard]] Specifiers leadingSpecifiers(std::size_t nameAt) const;
             void readFunction(const Prefix&, const Token& start, std::size_t nameAt,
                 std::wstring name, std::size_t parenAt);
             void readVariable(const Prefix&, const Token& start, std::size_t nameAt,
@@ -940,7 +955,8 @@ namespace SeeDocs_App
             [[nodiscard]] bool touches(std::size_t at, wchar_t next) const;
             [[nodiscard]] bool touchedBy(std::size_t at, wchar_t previous) const;
             void skipDeclaration();
-            void skipPast(std::wstring_view punctuator);
+            void skipToSemicolon(StatementPart part);
+            void skipThroughSemicolon();
             [[nodiscard]] std::wstring readQualifiedName();
             [[nodiscard]] std::wstring textBetween(std::size_t first, std::size_t last) const;
             [[nodiscard]] Comment commentAt(std::size_t line, std::optional<std::size_t> fallback,
@@ -1271,7 +1287,7 @@ namespace SeeDocs_App
                 const std::wstring name = readNamespaceName();
                 if (isPunctuator(peek(), L"="))
                 {
-                    skipPast(L";");
+                    skipThroughSemicolon();
                     return;
                 }
                 const std::wstring enclosing = currentNamespace();
@@ -1285,7 +1301,7 @@ namespace SeeDocs_App
             }
             if (!isPunctuator(peek(), L"{"))
             {
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
             advance();
@@ -1428,7 +1444,7 @@ namespace SeeDocs_App
             // template<...> class Outer<...>::Inner { ... } defines a class declared in Outer.
             if (isPunctuator(peek(), L"::"))
             {
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
             if (isName(peek(), Words::FinalWord))
@@ -1440,7 +1456,7 @@ namespace SeeDocs_App
             {
                 if (isPunctuator(peek(), L"{"))
                     skipBalanced(L"{", L"}");
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
             if (isPunctuator(peek(), L";"))
@@ -1541,7 +1557,7 @@ namespace SeeDocs_App
             if (isPunctuator(peek(), L"}"))
                 advance();
             // A declarator after the body - `} instance;` - belongs to no surface.
-            skipPast(L";");
+            skipThroughSemicolon();
             m_surface.addType(std::move(*read));
         }
 
@@ -1568,7 +1584,7 @@ namespace SeeDocs_App
             {
                 if (isPunctuator(peek(), L"{"))
                     skipBalanced(L"{", L"}");
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
 
@@ -1614,7 +1630,7 @@ namespace SeeDocs_App
             }
             if (isPunctuator(peek(), L"}"))
                 advance();
-            skipPast(L";");
+            skipThroughSemicolon();
             m_surface.addType(std::move(type));
         }
 
@@ -1626,7 +1642,7 @@ namespace SeeDocs_App
             advance();
             if (isName(peek(), Words::NameSpace) || isName(peek(), Words::EnumWord))
             {
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
             const Token* nameToken = peek();
@@ -1638,17 +1654,7 @@ namespace SeeDocs_App
             advance();
             advance();
             const std::size_t first = m_at;
-            int depth = 0;
-            while (const Token* token = peek())
-            {
-                if (isPunctuator(token, L"{") || isPunctuator(token, L"("))
-                    ++depth;
-                if (isPunctuator(token, L"}") || isPunctuator(token, L")"))
-                    --depth;
-                if (depth <= 0 && isPunctuator(token, L";"))
-                    break;
-                advance();
-            }
+            skipToSemicolon(StatementPart::TypeTarget);
             Scope* outer = typeScope();
             Type type;
             const std::wstring name = std::wstring{ text(*nameToken) };
@@ -1736,7 +1742,7 @@ namespace SeeDocs_App
             }
             if (!plain)
             {
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
             if (isPunctuator(peek(), L";"))
@@ -1768,23 +1774,13 @@ namespace SeeDocs_App
             const Token* nameToken = peek();
             if (!nameToken || nameToken->type != TokenType::Name || !isPunctuator(peek(1), L"="))
             {
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
             advance();
             advance();
             const std::size_t first = m_at;
-            int depth = 0;
-            while (const Token* token = peek())
-            {
-                if (isPunctuator(token, L"{") || isPunctuator(token, L"("))
-                    ++depth;
-                if (isPunctuator(token, L"}") || isPunctuator(token, L")"))
-                    --depth;
-                if (depth <= 0 && isPunctuator(token, L";"))
-                    break;
-                advance();
-            }
+            skipToSemicolon(StatementPart::TypeTarget);
             Type type;
             type.name = std::wstring{ text(*nameToken) };
             type.nameSpace = currentNamespace();
@@ -2035,10 +2031,41 @@ namespace SeeDocs_App
             if (nameAt == tokens.size())
             {
                 m_at = i;
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
             readVariable(prefix, start, nameAt, i);
+        }
+
+        FileReader::Specifiers FileReader::leadingSpecifiers(const std::size_t nameAt) const
+        {
+            Specifiers result{ .typeStart = m_at };
+            while (result.typeStart < nameAt)
+            {
+                const Token& token = m_text.tokens()[result.typeStart];
+                if (token.type == TokenType::Name && Syntax::isListed(k_specifiers, text(token)))
+                {
+                    const std::wstring_view word = text(token);
+                    if (word == Words::StaticWord)
+                    {
+                        result.isStatic = true;
+                    }
+                    else if (word == Words::VirtualWord)
+                    {
+                        result.isVirtual = true;
+                    }
+                    else if (word == Words::ConstexprWord || word == Words::ConstinitWord)
+                    {
+                        result.isConstant = true;
+                    }
+                }
+                else if (token.type != TokenType::Attribute)
+                {
+                    break;
+                }
+                ++result.typeStart;
+            }
+            return result;
         }
 
         void FileReader::readFunction(const Prefix& prefix, const Token& start,
@@ -2079,24 +2106,10 @@ namespace SeeDocs_App
             function.templateParameters = prefix.templateParameters;
             function.place = placeOf(start);
 
-            // The words ahead of the return type.
-            std::size_t typeStart = m_at;
-            while (typeStart < nameAt)
-            {
-                const Token& token = tokens[typeStart];
-                const bool specifier = token.type == TokenType::Name
-                    && Syntax::isListed(k_specifiers, text(token));
-                if (token.type == TokenType::Attribute || specifier)
-                {
-                    if (isName(&token, Words::StaticWord))
-                        function.isStatic = true;
-                    if (isName(&token, Words::VirtualWord))
-                        function.isVirtual = true;
-                    ++typeStart;
-                    continue;
-                }
-                break;
-            }
+            const Specifiers specifiers = leadingSpecifiers(nameAt);
+            function.isStatic = specifiers.isStatic;
+            function.isVirtual = specifiers.isVirtual;
+            const std::size_t typeStart = specifiers.typeStart;
             const std::size_t typeEnd = qualified ? qualifierStart : nameAt;
             const bool hasTilde = typeEnd > typeStart && isPunctuator(&tokens[typeEnd - 1], L"~");
             if (typeEnd > typeStart + (hasTilde ? 1 : 0))
@@ -2216,32 +2229,17 @@ namespace SeeDocs_App
             if (nameAt > m_at && isPunctuator(&tokens[nameAt - 1], L"::"))
             {
                 m_at = end;
-                skipPast(L";");
+                skipThroughSemicolon();
                 return;
             }
             Field field;
             field.name = std::wstring{ text(tokens[nameAt]) };
             field.place = placeOf(start);
 
-            std::size_t typeStart = m_at;
-            while (typeStart < nameAt)
-            {
-                const Token& token = tokens[typeStart];
-                const bool specifier = token.type == TokenType::Name
-                    && Syntax::isListed(k_specifiers, text(token));
-                if (token.type == TokenType::Attribute || specifier)
-                {
-                    if (isName(&token, Words::StaticWord))
-                        field.isStatic = true;
-                    const bool constant = isName(&token, Words::ConstexprWord)
-                        || isName(&token, Words::ConstinitWord);
-                    if (constant)
-                        field.isConstant = true;
-                    ++typeStart;
-                    continue;
-                }
-                break;
-            }
+            const Specifiers specifiers = leadingSpecifiers(nameAt);
+            field.isStatic = specifiers.isStatic;
+            field.isConstant = specifiers.isConstant;
+            const std::size_t typeStart = specifiers.typeStart;
             if (nameAt > typeStart)
                 field.type = textBetween(typeStart, nameAt - 1);
             if (field.isStatic && field.type.starts_with(Words::ConstWord))
@@ -2253,23 +2251,7 @@ namespace SeeDocs_App
             {
                 advance();
                 const std::size_t first = m_at;
-                int depth = 0;
-                while (const Token* token = peek())
-                {
-                    if (isPunctuator(token, L"(") || isPunctuator(token, L"{")
-                        || isPunctuator(token, L"["))
-                    {
-                        ++depth;
-                    }
-                    if (isPunctuator(token, L")") || isPunctuator(token, L"}")
-                        || isPunctuator(token, L"]"))
-                    {
-                        --depth;
-                    }
-                    if (depth <= 0 && isPunctuator(token, L";"))
-                        break;
-                    advance();
-                }
+                skipToSemicolon(StatementPart::Initializer);
                 if (m_at > first)
                     field.value = textBetween(first, m_at - 1);
             }
@@ -2279,7 +2261,7 @@ namespace SeeDocs_App
                 skipBalanced(L"{", L"}");
                 field.value = textBetween(first, m_at - 1);
             }
-            skipPast(L";");
+            skipThroughSemicolon();
             const Token& last = tokens[m_at - 1];
 
             Scope* scope = typeScope();
@@ -2660,27 +2642,39 @@ namespace SeeDocs_App
             }
         }
 
-        // To past the next such punctuator at bracket depth zero, or to the end.
-        void FileReader::skipPast(const std::wstring_view punctuator)
+        void FileReader::skipToSemicolon(const StatementPart part)
         {
+            const bool brackets = part != StatementPart::TypeTarget;
             int depth = 0;
             while (const Token* token = peek())
             {
-                const bool opens = isPunctuator(token, L"(") || isPunctuator(token, L"{")
-                    || isPunctuator(token, L"[");
-                const bool closes = isPunctuator(token, L")") || isPunctuator(token, L"}")
-                    || isPunctuator(token, L"]");
-                if (opens)
-                    ++depth;
-                if (closes)
-                    --depth;
-                if (depth < 0)
-                    return;
-                if (depth == 0 && isPunctuator(token, punctuator))
+                if (isPunctuator(token, L"(") || isPunctuator(token, L"{")
+                    || (brackets && isPunctuator(token, L"[")))
                 {
-                    advance();
+                    ++depth;
+                }
+                else if (isPunctuator(token, L")") || isPunctuator(token, L"}")
+                    || (brackets && isPunctuator(token, L"]")))
+                {
+                    --depth;
+                    if (depth < 0 && part == StatementPart::Declaration)
+                    {
+                        return;
+                    }
+                }
+                else if (depth <= 0 && isPunctuator(token, L";"))
+                {
                     return;
                 }
+                advance();
+            }
+        }
+
+        void FileReader::skipThroughSemicolon()
+        {
+            skipToSemicolon(StatementPart::Declaration);
+            if (isPunctuator(peek(), L";"))
+            {
                 advance();
             }
         }
