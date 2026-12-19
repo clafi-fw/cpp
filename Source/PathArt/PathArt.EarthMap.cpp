@@ -596,12 +596,6 @@ namespace ClaFi::PathArt
         [[nodiscard]] LandLanes landLanesAt(const TexelPyramid& relief, const TexelPyramid& cover,
             float leastReliefLevel, __m256 longitudes, __m256 latitudes, __m256 longitudeSpans,
             __m256 latitudeSpans);
-        // Reads a query 8 points at a time; lanes past its end repeat its last point.
-        template<typename Read, typename Store>
-        void readByEight(const MapQuery&, const Read&, const Store&);
-        // The first `lanesUsed` lanes stored from point `first` on.
-        void storeLanes(__m256 lanes, std::span<float> into, std::size_t first,
-            std::size_t lanesUsed);
         // The outline with a point at least every `spacing` degrees of arc along each edge.
         [[nodiscard]] LandOutline densified(std::span<const FloatPoint> outline, float spacing);
         // Each point moved by the coast's broad warp and its fine grain.
@@ -620,23 +614,22 @@ namespace ClaFi::PathArt
 
     // **Eight points at a time**, each read between the two levels nearest the ground it stands
     // for: four texels at each level from the relief and from the cover. A last group short of
-    // eight is read from copies padded with its last point.
+    // eight repeats its last point.
     void EarthMap::readLand(const MapQuery& query, const Relief relief,
         const LandPoints& points) const
     {
         const float leastReliefLevel = relief == Relief::Detailed ? 0.0f : k_broadLevel;
-        readByEight(query, [&](__m256 longitudes, __m256 latitudes, __m256 longitudeSpans,
-            __m256 latitudeSpans) {
-            return landLanesAt(m_relief, m_cover, leastReliefLevel, longitudes, latitudes,
-                longitudeSpans, latitudeSpans);
-        }, [&](const LandLanes& lanes, std::size_t first, std::size_t lanesUsed) {
-            storeLanes(lanes.heights, points.heights, first, lanesUsed);
-            storeLanes(lanes.slopesEast, points.slopesEast, first, lanesUsed);
-            storeLanes(lanes.slopesNorth, points.slopesNorth, first, lanesUsed);
-            storeLanes(lanes.variation, points.variation, first, lanesUsed);
-            storeLanes(lanes.dryness, points.dryness, first, lanesUsed);
-            storeLanes(lanes.forest, points.forest, first, lanesUsed);
-            storeLanes(lanes.tundra, points.tundra, first, lanesUsed);
+        forEachMapBatch(query.longitudes.size(), [&](const MapBatch& batch) {
+            const LandLanes lanes = landLanesAt(m_relief, m_cover, leastReliefLevel,
+                batch.load(query.longitudes.data()), batch.load(query.latitudes.data()),
+                batch.load(query.longitudeSpans.data()), batch.load(query.latitudeSpans.data()));
+            batch.store(points.heights.data(), lanes.heights);
+            batch.store(points.slopesEast.data(), lanes.slopesEast);
+            batch.store(points.slopesNorth.data(), lanes.slopesNorth);
+            batch.store(points.variation.data(), lanes.variation);
+            batch.store(points.dryness.data(), lanes.dryness);
+            batch.store(points.forest.data(), lanes.forest);
+            batch.store(points.tundra.data(), lanes.tundra);
         });
     }
 
@@ -644,13 +637,12 @@ namespace ClaFi::PathArt
     void EarthMap::readDepths(const MapQuery& query, const std::span<float> depths) const
     {
         const __m256 perByte = _mm256_set1_ps(1.0f / 255.0f);
-        readByEight(query, [&](__m256 longitudes, __m256 latitudes, __m256 longitudeSpans,
-            __m256 latitudeSpans) {
-            const TexelBlend texels = blendAt(m_cover,
-                levelFor(m_cover, longitudeSpans, latitudeSpans), 0.0f, longitudes, latitudes);
+        readMapValues(depths, [&](const MapBatch& batch) {
+            const __m256 level = levelFor(m_cover, batch.load(query.longitudeSpans.data()),
+                batch.load(query.latitudeSpans.data()));
+            const TexelBlend texels = blendAt(m_cover, level, 0.0f,
+                batch.load(query.longitudes.data()), batch.load(query.latitudes.data()));
             return _mm256_mul_ps(blended(texels, 3, Byte::Unsigned), perByte);
-        }, [&](__m256 lanes, std::size_t first, std::size_t lanesUsed) {
-            storeLanes(lanes, depths, first, lanesUsed);
         });
     }
 
@@ -1414,50 +1406,6 @@ namespace ClaFi::PathArt
                 .forest = _mm256_mul_ps(blended(coverTexels, 1, Byte::Unsigned), perByte),
                 .tundra = _mm256_mul_ps(blended(coverTexels, 2, Byte::Unsigned), perByte)
             };
-        }
-
-        template<typename Read, typename Store>
-        void readByEight(const MapQuery& query, const Read& read, const Store& store)
-        {
-            const std::size_t count = query.longitudes.size();
-            const std::array<std::span<const float>, 4> queried = {
-                query.longitudes, query.latitudes, query.longitudeSpans, query.latitudeSpans
-            };
-            for (std::size_t first = 0; first < count; first += 8)
-            {
-                const std::size_t lanesUsed = std::min<std::size_t>(8, count - first);
-                if (lanesUsed == 8)
-                {
-                    store(read(_mm256_loadu_ps(queried[0].data() + first),
-                        _mm256_loadu_ps(queried[1].data() + first),
-                        _mm256_loadu_ps(queried[2].data() + first),
-                        _mm256_loadu_ps(queried[3].data() + first)), first, lanesUsed);
-                    continue;
-                }
-                std::array<std::array<float, 8>, 4> padded{};
-                for (std::size_t value = 0; value != 4; ++value)
-                {
-                    for (std::size_t lane = 0; lane != 8; ++lane)
-                        padded[value][lane] = queried[value][first + std::min(lane, lanesUsed - 1)];
-                }
-                store(read(_mm256_loadu_ps(padded[0].data()), _mm256_loadu_ps(padded[1].data()),
-                    _mm256_loadu_ps(padded[2].data()), _mm256_loadu_ps(padded[3].data())), first,
-                    lanesUsed);
-            }
-        }
-
-        void storeLanes(const __m256 lanes, const std::span<float> into, const std::size_t first,
-            const std::size_t lanesUsed)
-        {
-            if (lanesUsed == 8)
-            {
-                _mm256_storeu_ps(into.data() + first, lanes);
-                return;
-            }
-            alignas(32) std::array<float, 8> values{};
-            _mm256_store_ps(values.data(), lanes);
-            std::copy_n(values.begin(), lanesUsed,
-                into.begin() + static_cast<std::ptrdiff_t>(first));
         }
 
         // An edge's length shortens its degrees of longitude by the cosine of its middle latitude.

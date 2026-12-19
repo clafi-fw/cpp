@@ -934,6 +934,7 @@ namespace SeeDocs_App
             [[nodiscard]] Type* ownerNamed(std::wstring_view qualifier);
 
             void readDeclarations();
+            [[nodiscard]] std::wstring readModuleName();
             void readModuleLine(bool exported);
             void readImport(bool exported);
             void readNamespace(bool exported, bool inlined);
@@ -1242,8 +1243,7 @@ namespace SeeDocs_App
             }
         }
 
-        // module X; export module X :Part; module; module :private;
-        void FileReader::readModuleLine(const bool exported)
+        std::wstring FileReader::readModuleName()
         {
             advance();
             std::wstring name;
@@ -1256,6 +1256,13 @@ namespace SeeDocs_App
                 advance();
             }
             advance();
+            return name;
+        }
+
+        // module X; export module X :Part; module; module :private;
+        void FileReader::readModuleLine(const bool exported)
+        {
+            const std::wstring name = readModuleName();
             if (name.empty() || name.starts_with(L':'))
                 return;
             Module module;
@@ -1267,17 +1274,7 @@ namespace SeeDocs_App
 
         void FileReader::readImport(const bool exported)
         {
-            advance();
-            std::wstring name;
-            while (const Token* token = peek())
-            {
-                if (isPunctuator(token, L";"))
-                    break;
-                if (token->type == TokenType::Name || token->type == TokenType::Punctuator)
-                    name += text(*token);
-                advance();
-            }
-            advance();
+            const std::wstring name = readModuleName();
             if (!m_module)
             {
                 Module module;

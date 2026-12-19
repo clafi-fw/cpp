@@ -122,7 +122,7 @@ namespace ClaFi::PathArt
     // for. Each level wraps round the longitudes and stops at the poles, and between texel
     // centers the cover is blended from the four nearest: one 4-byte read per row of texels holds
     // the texel and its right neighbor side by side, the last column's included. A last group
-    // short of eight is read from copies padded with its last point. See PathArt#cloudmap
+    // short of eight repeats its last point. See PathArt#cloudmap
     void CloudMap::readCover(const MapQuery& query, const std::span<float> covers) const
     {
         constexpr float k_columnsPerRadian{ k_width / k_2Pi };
@@ -149,12 +149,14 @@ namespace ClaFi::PathArt
             return _mm256_fmadd_ps(_mm256_sub_ps(lower, upper), sample.downShare, upper);
         };
         // A point's ground spans as many texels as the greater of its two spans does.
-        const auto read = [&](const std::array<const float*, 4>& from) {
-            const __m256 longitudes = _mm256_loadu_ps(from[0]);
-            const __m256 latitudes = _mm256_loadu_ps(from[1]);
+        readMapValues(covers, [&](const MapBatch& batch) {
+            const __m256 longitudes = batch.load(query.longitudes.data());
+            const __m256 latitudes = batch.load(query.latitudes.data());
             const __m256 level = quickLog2(_mm256_max_ps(
-                _mm256_mul_ps(_mm256_loadu_ps(from[2]), _mm256_set1_ps(k_columnsPerRadian)),
-                _mm256_mul_ps(_mm256_loadu_ps(from[3]), _mm256_set1_ps(k_rowsPerRadian))));
+                _mm256_mul_ps(batch.load(query.longitudeSpans.data()),
+                    _mm256_set1_ps(k_columnsPerRadian)),
+                _mm256_mul_ps(batch.load(query.latitudeSpans.data()),
+                    _mm256_set1_ps(k_rowsPerRadian))));
             const __m256 held = _mm256_min_ps(_mm256_max_ps(level, _mm256_setzero_ps()),
                 _mm256_set1_ps(static_cast<float>(k_levels - 1)));
             const __m256 finerLevel = _mm256_min_ps(_mm256_floor_ps(held),
@@ -171,35 +173,7 @@ namespace ClaFi::PathArt
                 latitudes);
             return _mm256_mul_ps(_mm256_fmadd_ps(_mm256_sub_ps(coarserCover, finerCover),
                 coarserShare, finerCover), _mm256_set1_ps(1.0f / 255.0f));
-        };
-        const std::array<std::span<const float>, 4> queried = {
-            query.longitudes, query.latitudes, query.longitudeSpans, query.latitudeSpans
-        };
-        const std::size_t count = covers.size();
-        for (std::size_t first = 0; first < count; first += 8)
-        {
-            const std::size_t lanesUsed = std::min<std::size_t>(8, count - first);
-            if (lanesUsed == 8)
-            {
-                _mm256_storeu_ps(covers.data() + first, read({
-                    queried[0].data() + first, queried[1].data() + first,
-                    queried[2].data() + first, queried[3].data() + first
-                }));
-                continue;
-            }
-            std::array<std::array<float, 8>, 4> padded{};
-            for (std::size_t value = 0; value != 4; ++value)
-            {
-                for (std::size_t lane = 0; lane != 8; ++lane)
-                    padded[value][lane] = queried[value][first + std::min(lane, lanesUsed - 1)];
-            }
-            alignas(32) std::array<float, 8> paddedCovers{};
-            _mm256_store_ps(paddedCovers.data(), read({
-                padded[0].data(), padded[1].data(), padded[2].data(), padded[3].data()
-            }));
-            std::copy_n(paddedCovers.begin(), lanesUsed,
-                covers.begin() + static_cast<std::ptrdiff_t>(first));
-        }
+        });
     }
 
     namespace

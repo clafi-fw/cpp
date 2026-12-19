@@ -318,6 +318,7 @@ namespace ClaFi
         // The paragraph's lines, out of the pool every paragraph's lines are kept in.
         [[nodiscard]] std::span<const NativeLineMetrics> linesOf(const ParagraphLayoutState&) const;
         [[nodiscard]] std::wstring_view paragraphText(const ParagraphLayoutState&) const;
+        [[nodiscard]] TextRange rowRange(CaretHit);
         // The paragraph holding a position - the last one starting at or before it, which the
         // upper bound of the starts finds - or k_maxSize where the position lies past that
         // paragraph's end. A binary search, since the starts are in order.

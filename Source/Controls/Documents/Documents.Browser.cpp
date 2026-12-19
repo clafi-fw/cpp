@@ -2232,14 +2232,11 @@ namespace ClaFi::Documents
         else if (DocumentsHomePageBase* list = currentHomePage())
         {
             IDocumentTiles& tiles = list->documentTiles();
-            for (DocumentTile* tile : tiles.tiles())
+            if (DocumentTile* tile = tiles.tileContaining(hit);
+                tile && (tile->isSubfolder() || tile->storage()))
             {
-                if ((tile->isSubfolder() || tile->storage()) && tile->containsNested(hit))
-                {
-                    target = tile;
-                    path = tile->storage() ? tile->storage()->directory() : tile->path();
-                    break;
-                }
+                target = tile;
+                path = tile->storage() ? tile->storage()->directory() : tile->path();
             }
             if (!target && (desktop || event.ask || keys.ctrl) && !list->storageTiles()
                 && tiles.view().parent()->containsNested(hit))

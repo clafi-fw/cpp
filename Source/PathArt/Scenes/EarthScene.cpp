@@ -652,6 +652,27 @@ namespace ClaFi::PathArt
             return EarthSceneColors::NightAir.withOpacity(0.3f);
         }
 
+        struct BandColumns
+        {
+            int left;
+            int right;
+        };
+
+        // The row nearest the center is the widest. Start on the same grid in every band.
+        [[nodiscard]] BandColumns bandColumns(const FloatPoint center, const FloatPoint radii,
+            const int top, const int rows, const BandColumns view, const int step)
+        {
+            const float nearestRow = std::clamp(center.y, static_cast<float>(top) + 0.5f,
+                static_cast<float>(top + rows) - 0.5f);
+            const float rise = (nearestRow - center.y) / radii.y;
+            const float halfWidth = rise * rise < 1.0f
+                ? radii.x * std::sqrt(1.0f - rise * rise)
+                : 0.0f;
+            const int left = static_cast<int>(std::floor(center.x - halfWidth));
+            const int right = static_cast<int>(std::ceil(center.x + halfWidth));
+            return { std::max(view.left, left) / step * step, std::min(view.right, right) };
+        }
+
         // The pixels a row's buffers hold, a whole number of the 8 one AVX2 step works on.
         [[nodiscard]] std::size_t groupedLength(const int pixels)
         {
@@ -1330,17 +1351,9 @@ namespace ClaFi::PathArt
         [[nodiscard]] FloatPoint rasterizeCloudBand(const CloudPicture& picture, const int top,
             const int rows, Bitmap& pixels)
         {
-            const float nearestRow = std::clamp(picture.sphereCenter.y,
-                static_cast<float>(top) + 0.5f, static_cast<float>(top + rows) - 0.5f);
-            const float rise = (nearestRow - picture.sphereCenter.y) / picture.sphereRadii.y;
-            const float halfWidth = rise * rise < 1.0f
-                ? picture.sphereRadii.x * std::sqrt(1.0f - rise * rise)
-                : 0.0f;
             const int step = picture.step;
-            const int sphereLeft = static_cast<int>(std::floor(picture.sphereCenter.x - halfWidth));
-            const int left = std::max(picture.left, sphereLeft) / step * step;
-            const int right = std::min(picture.right,
-                static_cast<int>(std::ceil(picture.sphereCenter.x + halfWidth)));
+            const auto [left, right] = bandColumns(picture.sphereCenter, picture.sphereRadii,
+                top, rows, { picture.left, picture.right }, step);
             if (left >= right)
             {
                 pixels.resize({});
@@ -1415,15 +1428,8 @@ namespace ClaFi::PathArt
         {
             const NightView& night = picture.night;
             const FloatPoint radii = FloatPoint{ 1.0f } / night.inverseRadii;
-            const float nearestRow = std::clamp(night.center.y, static_cast<float>(top) + 0.5f,
-                static_cast<float>(top + rows) - 0.5f);
-            const float rise = (nearestRow - night.center.y) / radii.y;
-            const float halfWidth = rise * rise < 1.0f ? radii.x * std::sqrt(1.0f - rise * rise)
-                : 0.0f;
-            const int left = std::max(picture.left,
-                static_cast<int>(std::floor(night.center.x - halfWidth)));
-            const int right = std::min(picture.right,
-                static_cast<int>(std::ceil(night.center.x + halfWidth)));
+            const auto [left, right] = bandColumns(night.center, radii, top, rows,
+                { picture.left, picture.right }, 1);
             if (left >= right)
             {
                 pixels.resize({});
@@ -2565,17 +2571,9 @@ namespace ClaFi::PathArt
             const LandPalette& palette, const std::span<const CoastEdge> coast, const int top,
             const int rows, Bitmap& pixels)
         {
-            const float nearestRow = std::clamp(picture.sphereCenter.y,
-                static_cast<float>(top) + 0.5f, static_cast<float>(top + rows) - 0.5f);
-            const float rise = (nearestRow - picture.sphereCenter.y) / picture.sphereRadii.y;
-            const float halfWidth = rise * rise < 1.0f
-                ? picture.sphereRadii.x * std::sqrt(1.0f - rise * rise)
-                : 0.0f;
             const int step = picture.step;
-            const int sphereLeft = static_cast<int>(std::floor(picture.sphereCenter.x - halfWidth));
-            const int left = std::max(picture.left, sphereLeft) / step * step;
-            const int right = std::min(picture.right,
-                static_cast<int>(std::ceil(picture.sphereCenter.x + halfWidth)));
+            const auto [left, right] = bandColumns(picture.sphereCenter, picture.sphereRadii,
+                top, rows, { picture.left, picture.right }, step);
             if (left >= right)
             {
                 pixels.resize({});
@@ -2725,16 +2723,9 @@ namespace ClaFi::PathArt
             const int rows, Bitmap& pixels, const FloatPoint targetAt)
         {
             const FloatPoint radii = picture.sphereRadii;
-            const float nearestRow = std::clamp(picture.sphereCenter.y,
-                static_cast<float>(top) + 0.5f, static_cast<float>(top + rows) - 0.5f);
-            const float rise = (nearestRow - picture.sphereCenter.y) / radii.y;
-            const float halfWidth = rise * rise < 1.0f ? radii.x * std::sqrt(1.0f - rise * rise)
-                : 0.0f;
             const int step = picture.step;
-            const int left = std::max(picture.left,
-                static_cast<int>(std::floor(picture.sphereCenter.x - halfWidth))) / step * step;
-            const int right = std::min(picture.right,
-                static_cast<int>(std::ceil(picture.sphereCenter.x + halfWidth)));
+            const auto [left, right] = bandColumns(picture.sphereCenter, radii,
+                top, rows, { picture.left, picture.right }, step);
             const int columnInPixels = left - static_cast<int>(targetAt.x);
             const int rowInPixels = top - static_cast<int>(targetAt.y);
             // The sample grid can start before the bitmap on either axis.

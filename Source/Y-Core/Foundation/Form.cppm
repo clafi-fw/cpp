@@ -536,6 +536,8 @@ namespace ClaFi
         [[nodiscard]] bool tryFocusEntry(Control* target);
         // Keeps the content control the focus is leaving for the top layer, to hand it back.
         void rememberContentFocus();
+        template<typename Click>
+        void dispatchMultiClick(PointInForm, InputStamp, bool (Control::*dispatch)(Click&));
         // Walks nestedKeyDown from `from` up to `until`, exclusive, while the key is unhandled.
         void dispatchKey(Control* from, const Control* until, KeyDownEvent&);
         // The frame this form asks for: the root's, at the scale the form is drawn at. Stated to

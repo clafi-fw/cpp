@@ -8,6 +8,7 @@ import ClaFi.PathArt.GrassPatchSprite;
 import ClaFi.PathArt.HareSprite;
 import ClaFi.PathArt.LightningEffect;
 import ClaFi.PathArt.ReedsSprite;
+import ClaFi.PathArt.RidgeGradient;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.StarsEffect;
 import ClaFi.PathArt.ThemeBlend;
@@ -584,8 +585,6 @@ namespace ClaFi::PathArt
         };
         // Where mountainTop sits, as a share of the frame's height, above every range's peaks.
         constexpr float k_mountainTopShare{ 0.25f };
-        // The steps a range's haze is drawn in, from its gradient's top down to the ground line.
-        constexpr std::size_t k_mountainHazeSteps{ 12 };
         constexpr MountainRange k_farRange{
             .parallax = 0.02f,
             .period = 1007.0f,
@@ -2126,24 +2125,8 @@ namespace ClaFi::PathArt
             }
             ridges.lineTo(width + 6.0f * unit, groundY);
             ridges.close();
-            const float gradientTop = height * k_mountainTopShare;
-            LinearGradient rock{
-                .startPoint = { 0.0f, gradientTop },
-                .endPoint = { 0.0f, groundY },
-                .stops = {}
-            };
-            rock.stops.reserve(k_mountainHazeSteps + 1);
-            for (std::size_t step = 0; step <= k_mountainHazeSteps; ++step)
-            {
-                const float position = static_cast<float>(step)
-                    / static_cast<float>(k_mountainHazeSteps);
-                const float aboveGround = (1.0f - position) * (groundY - gradientTop) / height;
-                const Color clear = Color::between(theme.mountainTop,
-                    theme.mountainFoot, position);
-                rock.stops.push_back({ .position = position,
-                    .color = theme.hazed(clear, range.parallax, aboveGround) });
-            }
-            fillShape(frame, ridges, rock);
+            fillShape(frame, ridges, hazedRidge(theme, frame.height, k_mountainTopShare,
+                groundY, range.parallax, theme.mountainTop, theme.mountainFoot));
         };
         drawMountains(k_farRange);
         drawMountains(k_nearRange);

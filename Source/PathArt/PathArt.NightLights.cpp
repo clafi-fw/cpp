@@ -211,11 +211,7 @@ namespace ClaFi::PathArt
             __m256 inverseFootprints);
         // The finest whole level any of 8 points in the dark asks for, and no less than 0.
         [[nodiscard]] float finestLevelOf(__m256 levels, __m256 dark);
-        [[nodiscard]] PointLanes pointLanesOf(const std::array<const float*, 4>& from);
-        // `read` over a query 8 points at a time; points past the end take the last point's place
-        // and no darkness.
-        void readByEight(const LightQuery&, std::span<float> values,
-            const std::function<__m256(const std::array<const float*, 4>&)>& read);
+        [[nodiscard]] PointLanes pointLanesOf(const LightQuery&, const MapBatch&);
         // The cosine of each angle between -pi / 2 and pi / 2, within three millionths.
         [[nodiscard]] __m256 quickCosine(__m256 angles);
         [[nodiscard]] __m256i mixedLanes(__m256i values);
@@ -316,8 +312,8 @@ namespace ClaFi::PathArt
         const KeptLight kept = { m_texels.data(), m_tileStarts.data(), m_levels };
         const __m256 zero = _mm256_setzero_ps();
         const __m256 one = _mm256_set1_ps(1.0f);
-        readByEight(query, lights, [&](const std::array<const float*, 4>& from) {
-            const PointLanes points = pointLanesOf(from);
+        readMapValues(lights, [&](const MapBatch& batch) {
+            const PointLanes points = pointLanesOf(query, batch);
             if (_mm256_movemask_ps(points.dark) == 0)
                 return zero;
             const __m256 cellLevels = quickLog2(_mm256_mul_ps(points.footprints,
@@ -360,8 +356,8 @@ namespace ClaFi::PathArt
         const KeptLight kept = { m_texels.data(), m_tileStarts.data(), m_levels };
         const __m256 zero = _mm256_setzero_ps();
         const __m256 one = _mm256_set1_ps(1.0f);
-        readByEight(query, glows, [&](const std::array<const float*, 4>& from) {
-            const PointLanes points = pointLanesOf(from);
+        readMapValues(glows, [&](const MapBatch& batch) {
+            const PointLanes points = pointLanesOf(query, batch);
             if (_mm256_movemask_ps(points.dark) == 0)
                 return zero;
             const __m256 levels = quickLog2(_mm256_mul_ps(points.footprints,
@@ -1424,58 +1420,21 @@ namespace ClaFi::PathArt
         }
 
         // The longitudes are brought within half a turn of the 0th meridian.
-        PointLanes pointLanesOf(const std::array<const float*, 4>& from)
+        PointLanes pointLanesOf(const LightQuery& query, const MapBatch& batch)
         {
-            const __m256 turns = _mm256_mul_ps(_mm256_loadu_ps(from[0]),
+            const __m256 turns = _mm256_mul_ps(batch.load(query.longitudes.data()),
                 _mm256_set1_ps(1.0f / k_2Pi));
-            const __m256 darkness = _mm256_loadu_ps(from[3]);
+            const __m256 darkness = batch.load(query.darkness.data(), LaneFill::Zero);
             return {
                 .longitudes = _mm256_mul_ps(_mm256_sub_ps(turns, _mm256_floor_ps(
                     _mm256_add_ps(turns, _mm256_set1_ps(0.5f)))), _mm256_set1_ps(360.0f)),
-                .latitudes = _mm256_mul_ps(_mm256_loadu_ps(from[1]),
+                .latitudes = _mm256_mul_ps(batch.load(query.latitudes.data()),
                     _mm256_set1_ps(1.0f / k_degree)),
-                .footprints = _mm256_mul_ps(_mm256_loadu_ps(from[2]),
+                .footprints = _mm256_mul_ps(batch.load(query.footprints.data()),
                     _mm256_set1_ps(1.0f / k_degree)),
                 .darkness = darkness,
                 .dark = _mm256_cmp_ps(darkness, _mm256_setzero_ps(), _CMP_GT_OQ)
             };
-        }
-
-        void readByEight(const LightQuery& query, const std::span<float> values,
-            const std::function<__m256(const std::array<const float*, 4>&)>& read)
-        {
-            const std::array<std::span<const float>, 4> queried = {
-                query.longitudes, query.latitudes, query.footprints, query.darkness
-            };
-            const std::size_t count = values.size();
-            for (std::size_t first = 0; first < count; first += 8)
-            {
-                const std::size_t lanesUsed = std::min<std::size_t>(8, count - first);
-                if (lanesUsed == 8)
-                {
-                    _mm256_storeu_ps(values.data() + first, read({
-                        queried[0].data() + first, queried[1].data() + first,
-                        queried[2].data() + first, queried[3].data() + first
-                    }));
-                    continue;
-                }
-                std::array<std::array<float, 8>, 4> padded{};
-                for (std::size_t value = 0; value != 4; ++value)
-                {
-                    for (std::size_t lane = 0; lane != 8; ++lane)
-                    {
-                        padded[value][lane] = lane < lanesUsed || value != 3
-                            ? queried[value][first + std::min(lane, lanesUsed - 1)]
-                            : 0.0f;
-                    }
-                }
-                std::array<float, 8> paddedValues{};
-                _mm256_storeu_ps(paddedValues.data(), read({
-                    padded[0].data(), padded[1].data(), padded[2].data(), padded[3].data()
-                }));
-                std::copy_n(paddedValues.begin(), lanesUsed,
-                    values.begin() + static_cast<std::ptrdiff_t>(first));
-            }
         }
 
         // Taylor's series to the 8th power.

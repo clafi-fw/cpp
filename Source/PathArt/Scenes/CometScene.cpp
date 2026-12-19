@@ -3,6 +3,7 @@ module ClaFi.PathArt.CometScene;
 import ClaFi.PathArt.CloudMap;
 import ClaFi.PathArt.CometSprite;
 import ClaFi.PathArt.Scene;
+import ClaFi.PathArt.RidgeGradient;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.ShootingStarsEffect;
@@ -113,7 +114,6 @@ namespace ClaFi::PathArt
 
         constexpr float k_farRidgeGradientTopShare{ 0.35f };
         constexpr float k_nearRidgeGradientTopShare{ 0.55f };
-        constexpr int k_ridgeHazeSteps{ 12 };
 
         // Where a share sits in its band, nudged so neighbours neither clump nor stand in a row.
         float spreadShare(const int index, const int count, const float seed)
@@ -146,32 +146,6 @@ namespace ClaFi::PathArt
             const float halfRun = halfRise * slope;
             return LinearGradient::Simple({ base.x - halfRun, base.y - (halfHeight + halfRise) },
                 { base.x + halfRun, base.y - (halfHeight - halfRise) }, top, bottom);
-        }
-
-        // A ridge's clear colors through air that thins with height above the lake.
-        LinearGradient hazedRidge(const SceneFrame& frame, const float parallax,
-            const float topShare, const CometSceneColors::TwoColors colors)
-        {
-            const float lakeY = frame.height * k_lakeShare;
-            const float top = frame.height * topShare;
-            LinearGradient rock{
-                .startPoint = { 0.0f, top },
-                .endPoint = { 0.0f, lakeY },
-                .stops = {}
-            };
-            rock.stops.reserve(k_ridgeHazeSteps + 1);
-            for (int step = 0; step <= k_ridgeHazeSteps; ++step)
-            {
-                const float position = static_cast<float>(step)
-                    / static_cast<float>(k_ridgeHazeSteps);
-                const float aboveGround = (1.0f - position) * (lakeY - top) / frame.height;
-                const Color clear = Color::between(colors.top, colors.bottom, position);
-                rock.stops.push_back({
-                    .position = position,
-                    .color = k_sceneTheme.hazed(clear, parallax, aboveGround)
-                });
-            }
-            return rock;
         }
 
         Color hazedRim(const SceneFrame& frame, const Color clear, const float parallax,
@@ -1202,8 +1176,9 @@ namespace ClaFi::PathArt
             farRidge.lineTo(x, farRidgeY(frame, x));
         farRidge.lineTo(width + 8.0f * unit, lakeY);
         farRidge.close();
-        fillShape(frame, farRidge, hazedRidge(frame, k_farRangeParallax, k_farRidgeGradientTopShare,
-            CometSceneColors::FarRidge));
+        fillShape(frame, farRidge, hazedRidge(k_sceneTheme, frame.height, k_farRidgeGradientTopShare,
+            lakeY, k_farRangeParallax, CometSceneColors::FarRidge.top,
+            CometSceneColors::FarRidge.bottom));
     }
 
     void CometScene::drawNearRidge(const SceneFrame& frame)
@@ -1217,8 +1192,8 @@ namespace ClaFi::PathArt
             nearRidge.lineTo(x, nearRidgeY(frame, x));
         nearRidge.lineTo(width + 6.0f * unit, lakeY);
         nearRidge.close();
-        fillShape(frame, nearRidge, hazedRidge(frame, k_nearRangeParallax, k_nearRidgeGradientTopShare,
-            k_rockTones));
+        fillShape(frame, nearRidge, hazedRidge(k_sceneTheme, frame.height, k_nearRidgeGradientTopShare,
+            lakeY, k_nearRangeParallax, k_rockTones.top, k_rockTones.bottom));
     }
 
     void CometScene::drawMirroredFarRidge(const SceneFrame& frame)

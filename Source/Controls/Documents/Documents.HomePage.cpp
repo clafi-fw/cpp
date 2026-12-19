@@ -117,14 +117,8 @@ namespace ClaFi::Documents
         const bool start = m_drag.files.empty();
         if (start)
         {
-            for (const DocumentTile* tile : m_tiles->tiles())
-            {
-                if (tile->containsNested(event.control()))
-                {
-                    m_drag.files = selectedPaths(tile);
-                    break;
-                }
-            }
+            if (const DocumentTile* tile = m_tiles->tileContaining(&event.control()))
+                m_drag.files = selectedPaths(tile);
             if (m_drag.files.empty())
             {
                 return;
@@ -364,14 +358,10 @@ namespace ClaFi::Documents
             openDocument(*tile, event.stamp);
         });
         view.onNestedMiddleClick([this](NestedMiddleClickEvent& event) {
-            for (const DocumentTile* tile : m_tiles->tiles())
+            if (const DocumentTile* tile = m_tiles->tileContaining(&event.clickedControl))
             {
-                if (tile->containsNested(&event.clickedControl, CheckSelf::Yes))
-                {
-                    event.stopPropagation();
-                    openTileInNewTab(*tile);
-                    return;
-                }
+                event.stopPropagation();
+                openTileInNewTab(*tile);
             }
         });
     }

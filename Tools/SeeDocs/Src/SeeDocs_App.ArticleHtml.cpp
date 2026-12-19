@@ -42,18 +42,6 @@ namespace SeeDocs_App::Articles
                 || link.starts_with(L"http://") || link.starts_with(L"mailto:");
         }
 
-        [[nodiscard]] bool usesStyle(const TextStyle& style, const std::wstring_view name)
-        {
-            for (const TextStyle* base = &style; base; base = base->base)
-            {
-                if (base->name == name)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         void writeAnchor(std::wstring& html, const std::wstring_view anchor,
             std::set<std::wstring>& anchors)
         {
@@ -139,6 +127,16 @@ namespace SeeDocs_App::Articles
                 html += L"</span>";
             }
         }
+    }
+
+    bool usesStyle(const TextStyle& style, const std::wstring_view name)
+    {
+        for (const TextStyle* base = &style; base; base = base->base)
+        {
+            if (base->name == name)
+                return true;
+        }
+        return false;
     }
 
     std::string proseHtml(const Text& article, const std::wstring_view fallbackTitle)

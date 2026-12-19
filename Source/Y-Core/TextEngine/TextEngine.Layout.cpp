@@ -1237,66 +1237,12 @@ namespace ClaFi
 
     std::size_t TextLayout::rowStart(CaretHit caretHit)
     {
-        ensureLayout();
-        const std::size_t index = paragraphAt(caretHit.pos);
-        if (index == k_maxSize)
-            return 0;
-
-        const ParagraphLayoutState& p = m_paragraphs[index];
-        const std::size_t pEnd = p.textStart + p.textLength;
-        const std::span<const NativeLineMetrics> lines = linesOf(p);
-        if (lines.empty())
-            return p.textStart;
-
-        // Map Logical index back to the underlying visual character index
-        const std::size_t relPos = caretHit.pos - p.textStart;
-        std::size_t testPos = relPos;
-        if (caretHit.trailing && testPos > 0)
-            testPos--;
-        if (testPos >= p.textLength && p.textLength > 0)
-            testPos = p.textLength - 1;
-
-        for (const NativeLineMetrics& line : lines)
-        {
-            if (testPos >= line.textStart && testPos < line.textStart + line.textLength)
-            {
-                const std::size_t startPos = p.textStart + line.textStart;
-                return startPos > pEnd ? pEnd : startPos;
-            }
-        }
-        return p.textStart;
+        return rowRange(caretHit).start;
     }
 
     std::size_t TextLayout::rowEnd(CaretHit caretHit)
     {
-        ensureLayout();
-        const std::size_t index = paragraphAt(caretHit.pos);
-        if (index == k_maxSize)
-            return m_bakedText.plainText().length();
-
-        const ParagraphLayoutState& p = m_paragraphs[index];
-        const std::size_t pEnd = p.textStart + p.textLength;
-        const std::span<const NativeLineMetrics> lines = linesOf(p);
-        if (lines.empty())
-            return p.textStart;
-
-        // Map Logical index back to the underlying visual character index
-        const std::size_t relPos = caretHit.pos - p.textStart;
-        std::size_t testPos = relPos;
-        if (caretHit.trailing && testPos > 0)
-            testPos--;
-        if (testPos >= p.textLength && p.textLength > 0)
-            testPos = p.textLength - 1;
-
-        for (const NativeLineMetrics& line : lines)
-        {
-            if (testPos >= line.textStart && testPos < line.textStart + line.textLength)
-            {
-                const std::size_t endPos = p.textStart + line.textStart + line.textLength;
-                return endPos > pEnd ? pEnd : endPos;
-            }
-        }
-        return pEnd;
+        return rowRange(caretHit).end();
     }
 
     TextLineColumn TextLayout::lineColumnAt(std::size_t pos)
@@ -1750,6 +1696,37 @@ namespace ClaFi
     std::wstring_view TextLayout::paragraphText(const ParagraphLayoutState& p) const
     {
         return std::wstring_view{ m_bakedText.plainText() }.substr(p.textStart, p.textLength);
+    }
+
+    TextRange TextLayout::rowRange(CaretHit caretHit)
+    {
+        ensureLayout();
+        const std::size_t index = paragraphAt(caretHit.pos);
+        if (index == k_maxSize)
+            return { 0, m_bakedText.plainText().length() };
+
+        const ParagraphLayoutState& paragraph = m_paragraphs[index];
+        const std::span<const NativeLineMetrics> lines = linesOf(paragraph);
+        if (lines.empty())
+            return { paragraph.textStart, 0 };
+
+        // At a wrap the trailing edge belongs to the character on the previous row.
+        std::size_t position = caretHit.pos - paragraph.textStart;
+        if (caretHit.trailing && position > 0)
+            --position;
+        if (position >= paragraph.textLength && paragraph.textLength > 0)
+            position = paragraph.textLength - 1;
+
+        for (const NativeLineMetrics& line : lines)
+        {
+            const TextRange row = { line.textStart, line.textLength };
+            if (row.contains(position))
+            {
+                const TextRange clipped = row.clampedTo(paragraph.textLength);
+                return { paragraph.textStart + clipped.start, clipped.length };
+            }
+        }
+        return { paragraph.textStart, paragraph.textLength };
     }
 
     std::size_t TextLayout::paragraphAt(std::size_t pos) const

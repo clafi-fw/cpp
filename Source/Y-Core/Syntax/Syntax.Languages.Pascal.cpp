@@ -1081,6 +1081,7 @@ namespace ClaFi::Syntax
             {
                 std::size_t line{ 0 };
                 std::size_t index{ 0 };
+                bool operator==(const Place&) const = default;
             };
             // A statement's first word, and the word before it that ended what came before -
             // nothing at the text's start.
@@ -1114,6 +1115,9 @@ namespace ClaFi::Syntax
             [[nodiscard]] bool opensRoutine(const Place&);
             // What a statement begun past this word cannot reach back over.
             [[nodiscard]] bool isStop(const Place&);
+            // The place itself for a single word, or the opener of the group it closes.
+            [[nodiscard]] std::optional<Place> groupStart(const Place&);
+            [[nodiscard]] std::optional<Place> beforeGroups(const Place&, std::size_t* bodies = nullptr);
             // The opener of the block the place stands in, read back from it.
             [[nodiscard]] std::optional<Place> openerBefore(const Place&);
             // The opening bracket the closing one at the place closes.
@@ -1460,27 +1464,36 @@ namespace ClaFi::Syntax
                 || isMiddle(place) || isFilePart(place);
         }
 
-        std::optional<PascalIndent::Place> PascalIndent::openerBefore(const Place& place)
+        std::optional<PascalIndent::Place> PascalIndent::groupStart(const Place& place)
+        {
+            if (isListed(place, k_pascalIndentClosers))
+                return openerBefore(place);
+            if (isMarkAt(place, L")") || isMarkAt(place, L"]"))
+                return bracketOpener(place);
+            return place;
+        }
+
+        std::optional<PascalIndent::Place> PascalIndent::beforeGroups(const Place& place,
+            std::size_t* bodies)
         {
             std::optional<Place> at = before(place);
+            while (at)
+            {
+                const std::optional<Place> first = groupStart(*at);
+                if (!first || *first == *at)
+                    return first;
+                if (bodies && (isWord(*first, L"begin") || isWord(*first, L"asm")))
+                    ++*bodies;
+                at = before(*first);
+            }
+            return std::nullopt;
+        }
+
+        std::optional<PascalIndent::Place> PascalIndent::openerBefore(const Place& place)
+        {
+            std::optional<Place> at = beforeGroups(place);
             while (at.has_value())
             {
-                if (isListed(at.value(), k_pascalIndentClosers))
-                {
-                    const std::optional<Place> opener = openerBefore(at.value());
-                    if (!opener.has_value())
-                        return std::nullopt;
-                    at = before(opener.value());
-                    continue;
-                }
-                if (isMarkAt(at.value(), L")") || isMarkAt(at.value(), L"]"))
-                {
-                    const std::optional<Place> bracket = bracketOpener(at.value());
-                    if (!bracket.has_value())
-                        return std::nullopt;
-                    at = before(bracket.value());
-                    continue;
-                }
                 if (opensAny(at.value()))
                 {
                     // A record's variant part opens with a case the record's own end closes.
@@ -1492,7 +1505,7 @@ namespace ClaFi::Syntax
                     }
                     return at;
                 }
-                at = before(at.value());
+                at = beforeGroups(at.value());
             }
             return std::nullopt;
         }
@@ -1522,25 +1535,16 @@ namespace ClaFi::Syntax
             std::optional<Place> at = last;
             while (at.has_value())
             {
-                if (at->line != last.line || at->index != last.index)
+                if (*at != last && isStop(*at))
                 {
-                    if (isStop(at.value()))
-                    {
-                        result.stop = at;
-                        return result;
-                    }
-                }
-                std::optional<Place> groupStart;
-                if (isListed(at.value(), k_pascalIndentClosers))
-                    groupStart = openerBefore(at.value());
-                else if (isMarkAt(at.value(), L")") || isMarkAt(at.value(), L"]"))
-                    groupStart = bracketOpener(at.value());
-                else
-                    groupStart = at;
-                if (!groupStart.has_value())
+                    result.stop = at;
                     return result;
-                result.first = groupStart.value();
-                at = before(groupStart.value());
+                }
+                const std::optional<Place> first = groupStart(*at);
+                if (!first)
+                    return result;
+                result.first = *first;
+                at = before(*first);
             }
             return result;
         }
@@ -1549,25 +1553,9 @@ namespace ClaFi::Syntax
         {
             // The then first, whole blocks and brackets read past, and then its if.
             bool thenFound = false;
-            std::optional<Place> at = before(elseWord);
+            std::optional<Place> at = beforeGroups(elseWord);
             while (at.has_value())
             {
-                if (isListed(at.value(), k_pascalIndentClosers))
-                {
-                    const std::optional<Place> opener = openerBefore(at.value());
-                    if (!opener.has_value())
-                        return std::nullopt;
-                    at = before(opener.value());
-                    continue;
-                }
-                if (isMarkAt(at.value(), L")") || isMarkAt(at.value(), L"]"))
-                {
-                    const std::optional<Place> bracket = bracketOpener(at.value());
-                    if (!bracket.has_value())
-                        return std::nullopt;
-                    at = before(bracket.value());
-                    continue;
-                }
                 if (thenFound ? isWord(at.value(), L"if") : isWord(at.value(), L"then"))
                 {
                     if (thenFound)
@@ -1576,7 +1564,7 @@ namespace ClaFi::Syntax
                 }
                 else if (isMarkAt(at.value(), L";") || opensAny(at.value()) || isMiddle(at.value()))
                     return std::nullopt;
-                at = before(at.value());
+                at = beforeGroups(at.value());
             }
             return std::nullopt;
         }
@@ -1587,31 +1575,13 @@ namespace ClaFi::Syntax
             // section the word closes stands before the routine's header. Each body read past
             // waits for its own header, nested routines' included.
             std::size_t bodies = 0;
-            std::optional<Place> at = before(place);
+            std::optional<Place> at = beforeGroups(place, &bodies);
             while (at.has_value())
             {
-                if (isListed(at.value(), k_pascalIndentClosers))
-                {
-                    const std::optional<Place> opener = openerBefore(at.value());
-                    if (!opener.has_value())
-                        return 0;
-                    if (isWord(opener.value(), L"begin") || isWord(opener.value(), L"asm"))
-                        ++bodies;
-                    at = before(opener.value());
-                    continue;
-                }
-                if (isMarkAt(at.value(), L")") || isMarkAt(at.value(), L"]"))
-                {
-                    const std::optional<Place> bracket = bracketOpener(at.value());
-                    if (!bracket.has_value())
-                        return 0;
-                    at = before(bracket.value());
-                    continue;
-                }
                 if (bodies != 0 && opensRoutine(at.value()))
                 {
                     --bodies;
-                    at = before(at.value());
+                    at = beforeGroups(at.value(), &bodies);
                     continue;
                 }
                 if (bodies == 0 && (isListed(at.value(), k_pascalIndentSections)
@@ -1624,7 +1594,7 @@ namespace ClaFi::Syntax
                 {
                     return std::nullopt;
                 }
-                at = before(at.value());
+                at = beforeGroups(at.value(), &bodies);
             }
             return 0;
         }
@@ -1636,27 +1606,9 @@ namespace ClaFi::Syntax
             // one stands beside; a header with none waiting is a routine still open, its body to
             // come, and this one stands inside it.
             std::size_t bodies = 0;
-            std::optional<Place> at = before(place);
+            std::optional<Place> at = beforeGroups(place, &bodies);
             while (at.has_value())
             {
-                if (isListed(at.value(), k_pascalIndentClosers))
-                {
-                    const std::optional<Place> opener = openerBefore(at.value());
-                    if (!opener.has_value())
-                        return std::nullopt;
-                    if (isWord(opener.value(), L"begin") || isWord(opener.value(), L"asm"))
-                        ++bodies;
-                    at = before(opener.value());
-                    continue;
-                }
-                if (isMarkAt(at.value(), L")") || isMarkAt(at.value(), L"]"))
-                {
-                    const std::optional<Place> bracket = bracketOpener(at.value());
-                    if (!bracket.has_value())
-                        return std::nullopt;
-                    at = before(bracket.value());
-                    continue;
-                }
                 if (isWord(at.value(), L"forward") || isWord(at.value(), L"external"))
                     ++bodies;
                 else if (opensRoutine(at.value()))
@@ -1666,7 +1618,7 @@ namespace ClaFi::Syntax
                     if (bodies != 0)
                     {
                         --bodies;
-                        at = before(at.value());
+                        at = beforeGroups(at.value(), &bodies);
                         continue;
                     }
                     if (declaresOnly(at.value()))
@@ -1675,7 +1627,7 @@ namespace ClaFi::Syntax
                 }
                 else if (isFilePart(at.value()) || opensAny(at.value()) || isMiddle(at.value()))
                     return std::nullopt;
-                at = before(at.value());
+                at = beforeGroups(at.value(), &bodies);
             }
             return std::nullopt;
         }

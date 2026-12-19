@@ -673,6 +673,11 @@ namespace ClaFi::Documents
         return result;
     }
 
+    DocumentTile* DocumentsListBase::tileContaining(Control* hit)
+    {
+        return static_cast<DocumentTile*>(itemPanel().directChildContaining(hit));
+    }
+
     DocumentTile* DocumentsListBase::tileByFileName(const std::wstring_view fileName)
     {
         for (DocumentTile& tile : itemPanel().controlsAs<DocumentTile>())

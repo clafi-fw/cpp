@@ -892,6 +892,12 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\OrreryScene.cppm">
       <Filter>PathArt\Scenes</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\RidgeGradient.cpp">
+      <Filter>PathArt\Scenes</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\RidgeGradient.cppm">
+      <Filter>PathArt\Scenes</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Scenes\SoftHoursScene.cpp">
       <Filter>PathArt\Scenes</Filter>
     </ClCompile>

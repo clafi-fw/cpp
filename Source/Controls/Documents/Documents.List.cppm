@@ -195,6 +195,8 @@ namespace ClaFi::Documents
         [[nodiscard]] virtual StackView& view() = 0;
         // Every tile, in the order it is listed.
         [[nodiscard]] virtual DocumentTiles tiles() = 0;
+        // The tile at the hit control or above it, or nullptr outside the tiles.
+        [[nodiscard]] virtual DocumentTile* tileContaining(Control* hit) = 0;
         // The tile standing for this file, and nullptr where the list holds none.
         [[nodiscard]] virtual DocumentTile* tileByFileName(std::wstring_view) = 0;
         // The tile the current item is on, which is the document the list stands for.
@@ -261,6 +263,7 @@ namespace ClaFi::Documents
         void setListViewMode(DocumentListViewMode) override;
         [[nodiscard]] StackView& view() override { return *this; }
         [[nodiscard]] DocumentTiles tiles() override;
+        [[nodiscard]] DocumentTile* tileContaining(Control* hit) override;
         [[nodiscard]] DocumentTile* tileByFileName(std::wstring_view) override;
         [[nodiscard]] DocumentTile* currentTile() const override;
         [[nodiscard]] std::wstring currentFileName() const override;

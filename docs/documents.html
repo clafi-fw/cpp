@@ -526,6 +526,9 @@ rename takes effect after the editor closes.</p>
 layout and <code>onDocumentsRebuilt</code> to read the new tiles after a rebuild.
 Both methods connect to the stack returned by <code>view()</code>. Use
 <code>currentFileName()</code> to read the selection.</p>
+<p>Use <code>tileContaining(hit)</code> to find the tile under the pointer without changing
+the selection. Pass the control from the hit test. The result is the tile itself when the
+pointer is over the tile or one of its children, and <code>nullptr</code> elsewhere.</p>
 
 <p>Override <code>DocumentsFolder::descriptionReader()</code> to supply descriptions.
 Tiles reads descriptions for the list. The other views request them on demand. All views

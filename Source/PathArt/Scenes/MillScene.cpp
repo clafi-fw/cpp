@@ -9,6 +9,7 @@ import ClaFi.PathArt.LightningEffect;
 import ClaFi.PathArt.PeekingWolfSprite;
 import ClaFi.PathArt.PosedCowSprite;
 import ClaFi.PathArt.TimberMillSprite;
+import ClaFi.PathArt.RidgeGradient;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.SpruceSprite;
 import ClaFi.PathArt.StarsEffect;
@@ -195,7 +196,6 @@ namespace ClaFi::PathArt
         constexpr float k_millSize{ 1.03f }; // units of the frame per unit of the mill
 
         constexpr float k_mountainTopShare{ 0.28f }; // where mountainTop sits, above every peak
-        constexpr std::size_t k_mountainHazeSteps{ 12 };
         constexpr std::array<Peak, 11> k_farPeaks{
             Peak{ -0.02f, 0.15f, 0.06f, 0.08f },
             Peak{ 0.09f, 0.20f, 0.07f, 0.05f },
@@ -1282,25 +1282,8 @@ namespace ClaFi::PathArt
                 ridges.lineTo(x, groundY - ridgeHeightShare(range, x / frame.width) * frame.height);
             ridges.lineTo(frame.width + step, groundY);
             ridges.close();
-            const float gradientTop = frame.height * k_mountainTopShare;
-            LinearGradient rock{
-                .startPoint = { 0.0f, gradientTop },
-                .endPoint = { 0.0f, groundY },
-                .stops = {}
-            };
-            rock.stops.reserve(k_mountainHazeSteps + 1);
-            for (std::size_t i = 0; i <= k_mountainHazeSteps; ++i)
-            {
-                const float position = static_cast<float>(i)
-                    / static_cast<float>(k_mountainHazeSteps);
-                const float aboveGround = (1.0f - position) * (groundY - gradientTop)
-                    / frame.height;
-                const Color clear = Color::between(theme.mountainTop,
-                    theme.mountainFoot, position);
-                rock.stops.push_back({ .position = position,
-                    .color = theme.hazed(clear, range.parallax, aboveGround) });
-            }
-            fillShape(frame, ridges, rock);
+            fillShape(frame, ridges, hazedRidge(theme, frame.height, k_mountainTopShare,
+                groundY, range.parallax, theme.mountainTop, theme.mountainFoot));
         }
 
         void drawFarHills(const SceneFrame& frame, const SceneTheme& theme)

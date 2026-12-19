@@ -1,6 +1,7 @@
 module SeeDocs_App.Ui.PageText;
 
 import SeeDocs_App.Pages;
+import SeeDocs_App.Articles;
 import SeeDocs_App.Surface;
 
 import ClaFi.Core.Syntax.Colorize;
@@ -220,9 +221,7 @@ namespace SeeDocs_App::Ui
         text.forEachRun([&plain, &marked, &markLook](const TextRunView& run){
             const FontWeight* weight = run.style.stated(&TextStyle::fontWeight);
             const bool bold = weight && *weight == FontWeight::Bold;
-            bool code = false;
-            for (const TextStyle* style = run.style.base; style && !code; style = style->base)
-                code = style->name == TextStyles::Code;
+            const bool code = Articles::usesStyle(run.style, TextStyles::Code);
             for (std::size_t at = run.range.start; at != run.range.end(); ++at)
             {
                 const bool atBreak = plain[at] == k_endLine;

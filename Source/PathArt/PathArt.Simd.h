@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <immintrin.h>
 
 namespace ClaFi::PathArt
@@ -9,6 +10,67 @@ namespace ClaFi::PathArt
             _mm256_set1_ps(1.0f));
         return _mm256_mul_ps(_mm256_mul_ps(share, share),
             _mm256_fnmadd_ps(_mm256_set1_ps(2.0f), share, _mm256_set1_ps(3.0f)));
+    }
+
+    enum class LaneFill
+    {
+        LastPoint,
+        Zero
+    };
+
+    // Padded coordinates must still address a valid texel. Darkness is zero outside the query.
+    struct MapBatch
+    {
+        std::size_t first;
+        int count;
+
+        [[nodiscard]] __m256 load(const float* values, LaneFill = LaneFill::LastPoint) const;
+        void store(float* values, __m256 lanes) const;
+    private:
+        [[nodiscard]] __m256i mask() const;
+    };
+
+    inline __m256 MapBatch::load(const float* values, const LaneFill fill) const
+    {
+        const float* start = values + first;
+        if (count == 8)
+            return _mm256_loadu_ps(start);
+        const __m256i active = mask();
+        const __m256 lanes = _mm256_maskload_ps(start, active);
+        if (fill == LaneFill::Zero)
+            return lanes;
+        return _mm256_blendv_ps(_mm256_set1_ps(start[count - 1]), lanes, _mm256_castsi256_ps(active));
+    }
+
+    inline void MapBatch::store(float* values, const __m256 lanes) const
+    {
+        if (count == 8)
+            _mm256_storeu_ps(values + first, lanes);
+        else
+            _mm256_maskstore_ps(values + first, mask(), lanes);
+    }
+
+    inline __m256i MapBatch::mask() const
+    {
+        return _mm256_cmpgt_epi32(_mm256_set1_epi32(count), _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7));
+    }
+
+    template<typename Visit>
+    void forEachMapBatch(const std::size_t count, const Visit& visit)
+    {
+        std::size_t first = 0;
+        for (; count - first >= 8; first += 8)
+            visit(MapBatch{ first, 8 });
+        if (first < count)
+            visit(MapBatch{ first, static_cast<int>(count - first) });
+    }
+
+    template<typename Output, typename Read>
+    void readMapValues(const Output& values, const Read& read)
+    {
+        forEachMapBatch(values.size(), [&](const MapBatch& batch) {
+            batch.store(values.data(), read(batch));
+        });
     }
 
     struct MapFootprint

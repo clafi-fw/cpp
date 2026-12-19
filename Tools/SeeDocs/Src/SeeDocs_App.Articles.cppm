@@ -4,6 +4,7 @@ import SeeDocs_App.Project;
 
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.TextEngine.Types;
 
 import ClaFi.StdLib;
 
@@ -166,6 +167,7 @@ namespace SeeDocs_App::Articles
         const StyleSheet&);
     export void writeOrThrow(const Text&, const std::filesystem::path&);
     export void writeOrThrow(const Article&, const std::filesystem::path&);
+    export [[nodiscard]] bool usesStyle(const ClaFi::TextStyle&, std::wstring_view name);
     // A standalone UTF-8 page for an article containing paragraphs and headings.
     export [[nodiscard]] std::string proseHtml(const Text&, std::wstring_view fallbackTitle);
     // Writes the article to the file, making the folders on the way; false where the file could

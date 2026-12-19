@@ -1227,51 +1227,12 @@ namespace ClaFi
 
     void FormBase::wnd_doubleClick(PointInForm pt, InputStamp stamp)
     {
-        // The same question a single press asks, and for the same reason. A double click that
-        // reached the form behind an open popup would act on a control the popup is sitting on
-        // top of; one the popup refuses to go for is the whole of the gesture.
-        if (m_activePopup && !allowPopupPress(controlAtPoint(pt)))
-        {
-            return;
-        }
-
-        bool handled = false;
-        if (Control* hit = controlAtPoint(pt); hit && hit->isDirectlyHovered())
-        {
-            Control& target = hit->clickReceiver();
-            if (target.canClick())
-            {
-                DoubleClickEvent event{ target, *this };
-                handled = target.doDoubleClick(event);
-            }
-        }
-        if (!handled)
-            wnd_mouseDown(pt, stamp, handled);
+        dispatchMultiClick(pt, stamp, &Control::doDoubleClick);
     }
 
     void FormBase::wnd_tripleClick(PointInForm pt, InputStamp stamp)
     {
-        // The third press is a press whatever else it is, so everything the second one settles is
-        // settled here the same way - see wnd_doubleClick.
-        if (m_activePopup && !allowPopupPress(controlAtPoint(pt)))
-        {
-            return;
-        }
-
-        bool handled = false;
-        if (Control* hit = controlAtPoint(pt); hit && hit->isDirectlyHovered())
-        {
-            Control& target = hit->clickReceiver();
-            if (target.canClick())
-            {
-                TripleClickEvent event{ target, *this };
-                handled = target.doTripleClick(event);
-            }
-        }
-        // Most controls have nothing to say about a third press, and one that does not read it
-        // gets the press it also is - so a run of clicks on a button is a run of clicks.
-        if (!handled)
-            wnd_mouseDown(pt, stamp, handled);
+        dispatchMultiClick(pt, stamp, &Control::doTripleClick);
     }
 
     void FormBase::wnd_mouseLeave()
@@ -1396,6 +1357,29 @@ namespace ClaFi
             control->nestedSideClick(event);
             control = nextControl;
         }
+    }
+
+    template<typename Click>
+    void FormBase::dispatchMultiClick(PointInForm pt, InputStamp stamp,
+        bool (Control::*dispatch)(Click&))
+    {
+        // Dismissing a popup can change what stands under the pointer. Test the point again.
+        if (m_activePopup && !allowPopupPress(controlAtPoint(pt)))
+            return;
+
+        bool handled = false;
+        if (Control* hit = controlAtPoint(pt); hit && hit->isDirectlyHovered())
+        {
+            Control& target = hit->clickReceiver();
+            if (target.canClick())
+            {
+                Click event{ target, *this };
+                handled = (target.*dispatch)(event);
+            }
+        }
+        // A control that leaves the gesture unhandled still gets the press.
+        if (!handled)
+            wnd_mouseDown(pt, stamp, handled);
     }
 
     void FormBase::dispatchKey(Control* from, const Control* until, KeyDownEvent& event)
