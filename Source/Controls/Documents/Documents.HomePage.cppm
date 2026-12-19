@@ -236,9 +236,7 @@ namespace ClaFi::Documents
     {
         if (!m_storageTiles && folder().templates().size() > 1)
         {
-            m_newButton.onDropdown([this](DropdownEvent& event) {
-                showTemplates(event);
-            });
+            m_newButton.connectEvent(this, &DocumentsHomePageBase::showTemplates);
         }
         else
         {
@@ -342,7 +340,7 @@ namespace ClaFi::Documents
                 ? ScrollBars::Horizontal : ScrollBars::Vertical);
         };
         updateScrollBars();
-        m_list.view().connectEvent([updateScrollBars](DocumentListViewModeChangeEvent&) {
+        m_list.onListViewModeChange([updateScrollBars](DocumentListViewModeChangeEvent&) {
             updateScrollBars();
         });
         m_listBox.template createTopBar<DocumentListHeader>(m_list);

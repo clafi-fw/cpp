@@ -760,8 +760,8 @@ namespace ClaFi::PathArt
         m_skyImageRevision = 0;
         m_landImageRevision = 0;
         const IntSize size = m_stillLayersSize.roundOut();
-        const IntRect whole = IntRect::FromDimensions({}, size);
-        const FloatRect local = FloatRect::FromDimensions({}, bounds.dimensions());
+        const IntRect whole = IntRect::FromSize(size);
+        const FloatRect local = FloatRect::FromSize(bounds.dimensions());
 
         const HeldRasterClip heldClip{};
         const auto keep = [&](Bitmap& layer, const bool transparent, const auto& drawing) {
@@ -826,12 +826,12 @@ namespace ClaFi::PathArt
             }
             {
                 const ScopedCanvasImage target{ canvas, image };
-                const FloatRect surface = FloatRect::FromDimensions({}, canvas.backend()->size().toFloat());
+                const FloatRect surface = FloatRect::FromSize(canvas.backend()->size().toFloat());
                 canvas.drawPixelView(bitmap.pixelView(m_offset, surface));
             }
             revision = canvas.imageRevision(image);
         }
-        const IntRect visible = view.clippedBounds().roundedOut();
+        const IntRect visible = view.clippedPixels();
         if (!visible.empty())
         {
             canvas.drawImagePart(image, visible, {}, 1.0f);
@@ -1132,14 +1132,8 @@ namespace ClaFi::PathArt
                 const FloatPoint from = at(i);
                 const FloatPoint to = at(i + 1);
                 const FloatPoint after = at(i + 2);
-                const FloatPoint fromHandle = {
-                    from.x + (to.x - before.x) / 6.0f,
-                    from.y + (to.y - before.y) / 6.0f
-                };
-                const FloatPoint toHandle = {
-                    to.x - (after.x - from.x) / 6.0f,
-                    to.y - (after.y - from.y) / 6.0f
-                };
+                const FloatPoint fromHandle = from + (to - before) / 6.0f;
+                const FloatPoint toHandle = to - (after - from) / 6.0f;
                 path.cubicTo(fromHandle, toHandle, to);
             }
             path.close();

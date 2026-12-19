@@ -740,6 +740,12 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             another control to claim. Use <code>canUndo()</code> and <code>canRedo()</code>
             to check availability. Use <code>undoDepth()</code> and <code>redoDepth()</code>
             to count steps.</div>
+            <p>Call <code>bindEditHistory(owner, provider)</code> to answer
+            <code>GetEditHistoryEvent</code> on the owner. The provider returns an
+            <code>IEditHistory*</code> or <code>nullptr</code>. Each request calls the provider
+            again, so a change of editor takes effect on the next request. The binding returns
+            an <code>EventConnection</code>.</p>
+
             <p><code>StdActions::historyTarget(action, form, presenter)</code> resolves the subject and
             asks it for its history once. The result borrows both pointers. Check <code>history</code>
             before reading the steps. A subject may have no history.</p>

@@ -257,8 +257,7 @@ namespace ClaFi::PathArt
                 const RowRipple ripple = rippleAt(ripples, top + static_cast<float>(row), top,
                     bottom, frame.unit);
                 const int shift = static_cast<int>(std::lround(ripple.shift));
-                const std::uint32_t rowOpacity = static_cast<std::uint32_t>(
-                    std::clamp(ripple.opacity, 0.0f, 1.0f) * 256.0f);
+                const std::uint32_t rowOpacity = static_cast<std::uint32_t>(blendFactor256(ripple.opacity));
                 for (std::uint32_t coverage = 0; coverage != scaleOfCoverage.size(); ++coverage)
                     scaleOfCoverage[coverage] = rowOpacity * coverage / 255;
 
@@ -297,8 +296,7 @@ namespace ClaFi::PathArt
             }
         });
         const FloatPoint at = frame.toCanvas.transform({ 0.0f, top });
-        const FloatPoint waterAt = FloatPoint{ std::floor(at.x), std::floor(at.y) }
-            + m_waterBounds.topLeft().toFloat();
+        const FloatPoint waterAt = at.floored() + m_waterBounds.topLeft().toFloat();
         const PixelView waterView = m_rippled.pixelView(waterAt, canvas.clipBox());
         canvas.drawPixelViews(std::array{ waterView });
     }
@@ -357,7 +355,7 @@ namespace ClaFi::PathArt
                 + (static_cast<float>(row) - bandTopLeft.y) / surfacePerFrame;
             const RowRipple ripple = rippleAt(ripples, y, ripples.top, frame.height, frame.unit);
             const int shift = static_cast<int>(std::lround(ripple.shift * surfacePerFrame));
-            const int opacity = static_cast<int>(std::clamp(ripple.opacity, 0.0f, 1.0f) * 256.0f);
+            const int opacity = blendFactor256(ripple.opacity);
             if (shift == pending.shift && opacity == pending.opacity)
             {
                 pending.bottom = row + 1;
@@ -374,7 +372,7 @@ namespace ClaFi::PathArt
         const Drawing& still, const float top, const IntSize size)
     {
         const Cpu::HeldRasterClip heldClip{};
-        const IntRect whole = IntRect::FromDimensions({}, size);
+        const IntRect whole = IntRect::FromSize(size);
         auto backend = std::make_unique<Cpu::CpuBackend>(size);
         backend->setTransparentBase(true);
         m_mirrorCanvas = std::make_unique<Canvas>(std::move(backend));

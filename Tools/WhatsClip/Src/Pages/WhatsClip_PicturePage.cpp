@@ -57,11 +57,9 @@ namespace ClaFi::Tools::WhatsClip
             OnEvent{ [this](ClickEvent&) {
                 openEditor(m_colorReadout);
             } },
-            SplitButton::OnDropdown{ [this](DropdownEvent& event) {
-                dropSpellings(event);
-            } }
+            makeOnEvent(this, &PicturePage::dropSpellings)
         ) },
-        m_zoomReadout{ createStripBar<ZoomReadout>(
+        m_zoomReadout{ createStripBar<LabelWithTextLayout>(
             FixedWidth{ k_zoomReadoutWidth },
             WordWrap::No,
             TextFormat{ k_readoutStyle },
@@ -93,9 +91,7 @@ namespace ClaFi::Tools::WhatsClip
         body().onPixelActivate([this](PixelActivateEvent&) {
             openEditor(m_colorReadout);
         });
-        body().onContextPopup([this](ContextPopupEvent& event) {
-            showPixelMenu(event);
-        });
+        body().connectEvent(this, &PicturePage::showPixelMenu);
         connectCopyAction();
         writePixelReadout();
         writeColorReadout();

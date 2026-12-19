@@ -120,7 +120,7 @@ namespace ClaFi::Browser
         m_appConfig{ appConfig },
         m_tabSchema{ k_tabFileSchema, std::move(tabSchema) }
     {
-        m_appConfigSaved = m_appConfig.connectEvent([this](Dom::SaveEvent&) {
+        m_appConfigSaved = m_appConfig.onSave([this](Dom::SaveEvent&) {
             save();
         });
     }

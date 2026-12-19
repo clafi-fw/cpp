@@ -159,8 +159,6 @@ namespace MillScene_App
             PathArt::SceneTime, int scalePercent);
         // The pixels the scene is drawn at, the panel's own where the setting names all of it.
         [[nodiscard]] static IntSize sceneRenderSize(const FloatRect& bounds, int scalePercent);
-        // The bounds the scene draws in for that size, at the canvas's origin.
-        [[nodiscard]] static FloatRect sceneRenderBounds(IntSize);
         // Lays `pixels` over `bounds`, each panel pixel the box average of the sources it covers.
         void drawScaledPixels(Graphics::Canvas&, const Graphics::Bitmap& pixels,
             const FloatRect& bounds);
@@ -305,8 +303,7 @@ namespace MillScene_App
         StackPanel& m_readoutBlock{ m_scenePanel.createRightBar<StackPanel>(
             Orientation::Vertical, VerticalAlign::Top
         ) };
-        using MetricsReadout = WithTextLayout<Label>;
-        MetricsReadout& m_metricsReadout{ m_readoutBlock.add<MetricsReadout>(
+        LabelWithTextLayout& m_metricsReadout{ m_readoutBlock.add<LabelWithTextLayout>(
             // **The width is stated**, and it is the chart's. The reading is rewritten every frame,
             // so a readout sized by its own words asks the bar for a new width every time a number
             // gains a digit - and an align pass per frame is paid by the whole form.
@@ -447,7 +444,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
 
     advanceCycleTime();
     m_scenePanel.showScene(sceneAt(m_shownScene), sceneRect,
-        scaled ? sceneRenderBounds(renderSize) : sceneRect);
+        scaled ? FloatRect::FromSize(renderSize.toFloat()) : sceneRect);
     m_scenePanel.advanceView();
 
     // **A scene keeps its layers for the size it settles on.** While a resize changes the size
@@ -511,13 +508,7 @@ bool MillSceneForm::sceneDrawsScaled(const Graphics::Canvas& canvas) const
 IntSize MillSceneForm::sceneRenderSize(const FloatRect& bounds, const int scalePercent)
 {
     const float share = static_cast<float>(scalePercent) / 100.0f;
-    const IntSize scaled = (bounds.dimensions() * share).rounded();
-    return { std::max(1, scaled.x), std::max(1, scaled.y) };
-}
-
-FloatRect MillSceneForm::sceneRenderBounds(const IntSize size)
-{
-    return FloatRect::FromDimensions({}, size.toFloat());
+    return Graphics::roundedRenderSize(bounds.dimensions() * share);
 }
 
 void MillSceneForm::drawScene(PathArt::Scene& scene, Graphics::Canvas& canvas, const FloatRect& bounds,
@@ -547,10 +538,10 @@ void MillSceneForm::drawScene(PathArt::Scene& scene, Graphics::Canvas& canvas, c
     const FloatPoint last = (painted.bottomRight() - bounds.topLeft()) * scale;
     IntRect dirty = FloatRect{ first.x, first.y, last.x, last.y }.roundedOut();
     dirty.inflate(1);
-    if (!dirty.intersectWith(IntRect::FromDimensions({}, renderSize)))
+    if (!dirty.intersectWith(IntRect::FromSize(renderSize)))
         return;
 
-    const FloatRect renderBounds = sceneRenderBounds(renderSize);
+    const FloatRect renderBounds = FloatRect::FromSize(renderSize.toFloat());
     Graphics::Bitmap* pixels = nullptr;
     m_sceneRenderCanvas->beginPaint(nullptr, dirty);
     m_sceneRenderCanvas->fillRectangle(dirty.toFloat(), background);
@@ -653,8 +644,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
     const int sourceWidth = pixels.width();
     const int sourceHeight = pixels.height();
     const auto [panelWidth, panelHeight] = bounds.dimensions().rounded();
-    const int leftIndex = static_cast<int>(std::floor(bounds.left));
-    const int topIndex = static_cast<int>(std::floor(bounds.top));
+    const auto [leftIndex, topIndex] = bounds.topLeft().flooredToInt();
     const auto [shareX, shareY] = pixels.size().toFloat() / bounds.dimensions();
     // **Two source pixels for every panel pixel is a block copy**, the box's answer at that
     // ratio, and the one fast enough to keep the 50% share worth taking.
@@ -665,7 +655,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
 
     canvas.stagingDraw(painted, [&](const Graphics::PixelView view,
         const Graphics::Matrix3x2&) {
-        const IntRect area = view.clippedBounds().roundedOut();
+        const IntRect area = view.clippedPixels();
         if (area.empty())
         {
             return;
@@ -767,7 +757,7 @@ PathArt::SceneParams MillSceneForm::sceneParamsFor(const Graphics::Canvas& canva
         };
     }
     return {
-        .bounds = sceneRenderBounds(sceneRenderSize(bounds, appContext().renderScalePercent())),
+        .bounds = FloatRect::FromSize(sceneRenderSize(bounds, appContext().renderScalePercent()).toFloat()),
         .transform = Graphics::Matrix3x2::Identity(),
         .backend = Graphics::BackendType::Cpu
     };

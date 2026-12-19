@@ -464,9 +464,7 @@ namespace SeeDocs_App::Ui
                     browse();
                 } }
             );
-            onAcceptCellText([this](Grids::AcceptCellTextEvent& event) {
-                accept(event);
-            });
+            connectEvent(this, &SourceRow::accept);
             if (!isStub())
                 addAnswers();
         }

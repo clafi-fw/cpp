@@ -127,6 +127,22 @@ namespace ClaFi::Documents
             );
         }
 
+        void addModifiedProperty(StackPanel& page, const std::filesystem::path& path,
+            const std::wstring_view failureLabel)
+        {
+            std::error_code error;
+            const std::filesystem::file_time_type modified = std::filesystem::last_write_time(path, error);
+            if (error)
+            {
+                addFileProperty(page, failureLabel,
+                    Icons::systemErrorText(L"Could not read the modification time.", error));
+                return;
+            }
+            addFileProperty(page, L"Modified", Text{
+                std::format(L"{:%F %T} UTC", std::chrono::floor<std::chrono::seconds>(modified))
+            });
+        }
+
         void addFileProperties(StackPanel& page, const DocumentPropertiesTarget& target,
             const std::wstring_view fileName, const std::wstring_view storageName)
         {
@@ -156,25 +172,12 @@ namespace ClaFi::Documents
             const std::uintmax_t bytes = std::filesystem::file_size(file, error);
             if (error)
             {
-                addFileProperty(page, L"Status",
-                    Text{ Icons::messageText(MessageIcon::Error, L"Could not read file properties. "),
-                        errorDescription(error) });
+                addFileProperty(page, L"Status", Icons::systemErrorText(L"Could not read file properties.", error));
                 return;
             }
             addFileProperty(page, L"Size",
                 Text{ std::to_wstring(bytes), bytes == 1 ? L" byte" : L" bytes" });
-            const std::filesystem::file_time_type modified =
-                std::filesystem::last_write_time(file, error);
-            if (error)
-            {
-                addFileProperty(page, L"Modified",
-                    Text{ Icons::messageText(MessageIcon::Error, L"Could not read the modification time. "),
-                        errorDescription(error) });
-                return;
-            }
-            addFileProperty(page, L"Modified", Text{
-                std::format(L"{:%F %T} UTC", std::chrono::floor<std::chrono::seconds>(modified))
-            });
+            addModifiedProperty(page, file, L"Modified");
         }
 
         PromptBox& addStorageField(Panel& panel, const std::wstring_view value)
@@ -997,7 +1000,7 @@ namespace ClaFi::Documents
         branch.onFetchRows([this, path](FetchRowsEvent& event) {
             populate(event.node, path);
         });
-        branch.header().connectEvent<ToggleExpandedEvent>([this, path](ToggleExpandedEvent& event) {
+        branch.header().onToggleExpanded([this, path](ToggleExpandedEvent& event) {
             if (event.expanded())
             {
                 m_expanded.insert(path);
@@ -1224,9 +1227,7 @@ namespace ClaFi::Documents
         m_expandTimer.onTick([this](TimerEvent&) {
             m_tree->expand(m_dropTarget);
         });
-        m_fileDrag = form().onFileDrag([this](FileDragEvent& event) {
-            fileDrag(event);
-        });
+        m_fileDrag = form().content().connectEvent(this, &DocumentsBrowserBase::fileDrag);
         form().window().enableFileDrops();
         m_clipboardChanged = formContext().clipboard().events()
             .connect<Transfer::ClipboardChangeEvent>([this](Transfer::ClipboardChangeEvent&) {
@@ -3026,20 +3027,7 @@ namespace ClaFi::Documents
         addFileProperty(fields, L"Folder", appContext().fileLink(path));
         addFileProperty(fields, L"Access", Text{ parent.readOnly() || requiresReadOnly(path)
             ? L"Read-only" : L"Read-write" });
-        std::error_code error;
-        const std::filesystem::file_time_type modified = std::filesystem::last_write_time(path, error);
-        if (error)
-        {
-            addFileProperty(fields, L"Status",
-                Text{ Icons::messageText(MessageIcon::Error, L"Could not read the modification time. "),
-                    errorDescription(error) });
-        }
-        else
-        {
-            addFileProperty(fields, L"Modified", Text{
-                std::format(L"{:%F %T} UTC", std::chrono::floor<std::chrono::seconds>(modified))
-            });
-        }
+        addModifiedProperty(fields, path, L"Status");
         dialog.execute();
     }
 

@@ -275,8 +275,8 @@ namespace ClaFi::Controls
     {
         layOutHeader(params.styleMetrics(params.indices().button));
         // Opening with no rows asks for them.
-        header().connectEvent<ToggleExpandedEvent>([this](ToggleExpandedEvent& event) {
-            if (event.expanded() && m_rows.controls().empty())
+        header().onToggleExpanded([this](ToggleExpandedEvent& event) {
+            if (event.expanded() && !m_rows.hasControls())
                 emitEvent<FetchRowsEvent>(*this);
         });
     }

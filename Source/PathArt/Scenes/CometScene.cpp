@@ -749,8 +749,7 @@ namespace ClaFi::PathArt
         // Where the band stands on the canvas, and how many pixels it takes there.
         const FloatPoint at = frame.toCanvas.transform({ 0.0f, top });
         const FloatPoint far = frame.toCanvas.transform({ width, bottom });
-        const IntSize scaled = (far - at).rounded();
-        const IntSize size{ std::max(1, scaled.x), std::max(1, scaled.y) };
+        const IntSize size = roundedRenderSize(far - at);
         if (pixels.size() != size)
         {
             pixels.resize(size);

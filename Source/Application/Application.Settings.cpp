@@ -356,7 +356,7 @@ namespace ClaFi
             const ScopedPushPop<bool> writing{ m_writing, true };
             m_limit.set(fps);
         });
-        m_connection = ScopedEventConnection{ limit.connectEvent([this](Dom::ChangeEvent&) {
+        m_connection = ScopedEventConnection{ limit.onChange([this](Dom::ChangeEvent&) {
             if (!m_writing)
                 showLimit();
         }) };
@@ -505,7 +505,7 @@ namespace ClaFi
                     anchors->anchorOption(L"graphics-backend", button);
                 }
             }
-            m_backendSwitchConnection = ScopedEventConnection{ preferences.backend->connectEvent(
+            m_backendSwitchConnection = ScopedEventConnection{ preferences.backend->onChange(
                 [this, usingGpu](Dom::ChangeEvent&) {
                     m_backendRow.syncCurrentItem();
                     if (m_renderScaleRow.isFocused() && usingGpu())
@@ -548,7 +548,7 @@ namespace ClaFi
                     }
                 });
             }
-            m_renderScaleConnection = ScopedEventConnection{ renderScale->connectEvent([this](Dom::ChangeEvent&) {
+            m_renderScaleConnection = ScopedEventConnection{ renderScale->onChange([this](Dom::ChangeEvent&) {
                 m_renderScaleRow.syncCurrentItem();
             }) };
             m_renderScaleRow.syncCurrentItem();
@@ -582,8 +582,7 @@ namespace ClaFi
             });
             m_detectButton->onClick([this](ClickEvent& event) {
                 event.stopPropagation();
-                DetectGraphicsSettingsEvent request{ *m_detectButton };
-                appContext().events().emit(request);
+                appContext().events().emit<DetectGraphicsSettingsEvent>(*m_detectButton);
             });
         }
     }
@@ -609,7 +608,7 @@ namespace ClaFi
             if (pastFocus && row->visible() && row->enabled(true))
             {
                 target = row == &m_detectionRow ? m_detectButton : row->currentItem();
-                if (!target && !row->controls().empty())
+                if (!target && row->hasControls())
                     target = row->controls().back().get();
                 break;
             }
@@ -667,7 +666,7 @@ namespace ClaFi
                 event.text << L"Adjust UI size on top of your system's display scaling.";
             } }
         ) },
-        m_scaleReadout{ m_scaleRow.add<PercentReadout>(
+        m_scaleReadout{ m_scaleRow.add<LabelWithTextLayout>(
             FixedWidth{ k_readoutWidth },
             WordWrap::No,
             HorizontalTextAnchor::Right,
@@ -712,7 +711,7 @@ namespace ClaFi
         autoMode.tooltipText() = TooltipText{ L"Match your system's light or dark theme." };
         addMode(L"Dark", ColorModeSetting::Dark, Icons::MoonIcon::draw);
         addMode(L"Light", ColorModeSetting::Light, Icons::SunIcon::draw);
-        m_colorModeConnection = ScopedEventConnection{ appContext().colorMode().connectEvent(
+        m_colorModeConnection = ScopedEventConnection{ appContext().colorMode().onChange(
             [this](Dom::ChangeEvent&) {
                 m_colorModes.syncCurrentItem();
             }) };

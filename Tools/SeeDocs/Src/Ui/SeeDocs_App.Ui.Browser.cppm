@@ -702,9 +702,7 @@ namespace SeeDocs_App::Ui
         m_view.onPageAnchor([this](PageAnchorEvent& event) {
             setAnchor(event.anchor);
         });
-        onShowAnchor([this](ShowAnchorEvent& event) {
-            arrive(event);
-        });
+        connectEvent(this, &SurfacePage::arrive);
         connectLinkActions();
     }
 

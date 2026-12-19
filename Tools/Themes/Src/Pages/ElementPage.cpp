@@ -160,7 +160,7 @@ namespace Themes_App
             if (!struck)
                 return;
             const TextFormat& format = cellTextFormat(column);
-            const TextAnchor anchor = { column.verticalTextAnchor(), HorizontalTextAnchor::None };
+            const TextAnchor anchor = column.cellTextAnchor();
             Text whole{};
             getCellText(column, whole);
             const ScaledSize block = textEngine().measureText(formContext(), whole,
@@ -651,7 +651,7 @@ namespace Themes_App
             // Shut again where the user shut it, before the toggles are listened to.
             if (m_shutBases.contains(base.name))
                 group.header().setExpanded(false);
-            group.header().connectEvent<ToggleExpandedEvent>(
+            group.header().onToggleExpanded(
                 [this, name = base.name](ToggleExpandedEvent& event) {
                     if (event.expanded())
                         m_shutBases.erase(name);
@@ -774,7 +774,7 @@ namespace Themes_App
 
         m_derivedTree.clearControls();
         addDerivedRows(m_derivedTree, m_binding.style);
-        m_derivedSection.setVisible(!m_derivedTree.controls().empty());
+        m_derivedSection.setVisible(m_derivedTree.hasControls());
     }
 
     StyleChain ElementPage::derivedStyles(const std::wstring_view base,

@@ -1002,6 +1002,12 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
             <h2 id="events-transactions">Events & Transactions</h2>
             <p>The Dom subsystem dispatches a <code>ChangeEvent</code> synchronously on the node whose value changed, and a <code>NestedChangeEvent</code> that bubbles from that node up through each ancestor in turn. Without batching, each field update in a group of related changes sends its own <code>NestedChangeEvent</code> up the tree.</p>
 
+            <p>Use <code>node.onChange(handler)</code> for a change to the node itself and
+            <code>node.onNestedChange(handler)</code> for changes that bubble through it.
+            <code>document.onSave(handler)</code> receives a <code>SaveEvent</code> after a
+            successful write. These connections belong to the live objects. Keep the result in
+            a <code>ScopedEventConnection</code> to disconnect when the observer goes out of scope.</p>
+
             <p>The <strong>Hierarchical Transaction System</strong> batches this bubbling. An RAII <code>Transaction</code> on any sub-tree separates local state updates from structural tree updates while it is alive:</p>
             <ul>
                 <li><strong>Immediate local updates.</strong> Local <code>ChangeEvent</code>s are dispatched immediately on the leaf nodes, so a bound input such as a text box or a toggle stays synchronized without layout work.</li>

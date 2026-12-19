@@ -1792,7 +1792,7 @@ namespace ClaFi
 
     FloatRect Control::scrollHotspot() const
     {
-        return FloatRect::FromDimensions({ 0.0f, 0.0f }, m_scaledSize);
+        return FloatRect::FromSize(m_scaledSize);
     }
 
     void Control::mouseMove(MouseMoveEvent& event)
@@ -2337,8 +2337,7 @@ namespace ClaFi
         // Where they disagreed, a wrapping text measured to a fraction of a pixel was handed a box
         // a fraction of a pixel short of itself - a text that does not fit by a hundredth of a
         // pixel, which is a text that collapses.
-        alignedDimensions.x = std::ceil(alignedDimensions.x);
-        alignedDimensions.y = std::ceil(alignedDimensions.y);
+        alignedDimensions = alignedDimensions.ceiled();
         alignedDimensions += doublePadding;
 
         float x = 0.0f;

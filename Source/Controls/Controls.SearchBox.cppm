@@ -102,9 +102,6 @@ namespace ClaFi::Controls
         // Enter takes the list's line or steps; Escape closes the list, then ends.
         void nestedKeyDown(KeyDownEvent&) override;
     private:
-        // Holds its own layout: a text per step would crowd the shared layout cache.
-        using CountReadout = WithTextLayout<Label>;
-    private:
         void connectParts();
         void textEdited();
         void step(SearchRequest, KeyModifiers);
@@ -125,7 +122,7 @@ namespace ClaFi::Controls
             Spacing{ 0.0f },
             Padding{ 2.0f, 0.0f }
         ) };
-        CountReadout& m_count{ m_tools.add<CountReadout>(
+        LabelWithTextLayout& m_count{ m_tools.add<LabelWithTextLayout>(
             WordWrap::No,
             Padding{ 6.0f, 0.0f },
             VerticalAlign::Center,

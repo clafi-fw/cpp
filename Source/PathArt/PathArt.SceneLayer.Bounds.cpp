@@ -74,7 +74,7 @@ namespace ClaFi::PathArt
         {
             m_size = size;
             m_ink = {};
-            m_clips.assign(1, FloatRect::FromDimensions({}, size.toFloat()));
+            m_clips.assign(1, FloatRect::FromSize(size.toFloat()));
         }
 
         FloatRect LayerBounds::rectBounds(const FloatRect& rect) const
@@ -168,7 +168,7 @@ namespace ClaFi::PathArt
         }
         catch (const NeedsFrame&)
         {
-            return IntRect::FromDimensions({}, size);
+            return IntRect::FromSize(size);
         }
         return ink.artwork();
     }

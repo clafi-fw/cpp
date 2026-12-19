@@ -550,7 +550,7 @@ namespace ClaFi::Browser
         }
 
         // A browser always has a tab, so a run that restores none starts on the home page.
-        if (m_tabs.controls().empty())
+        if (!m_tabs.hasControls())
             addTab();
     }
 
@@ -644,12 +644,12 @@ namespace ClaFi::Browser
     {
         // The tab stands in for a caller that cannot name what was pressed - it is what the
         // question would be about in any case.
-        goTo(*findPageData(url.path()), url.fragment(), *m_tabs.currentItem(), entry);
+        goTo(*findPageData(url.path()), url.fragment(), *currentTab(), entry);
     }
 
     void BrowserControl::goTo(PageData& pageData)
     {
-        goTo(pageData, *m_tabs.currentItem());
+        goTo(pageData, *currentTab());
     }
 
     void BrowserControl::goTo(PageData& pageData, Control& initiator)
@@ -1266,7 +1266,7 @@ namespace ClaFi::Browser
 
     void BrowserControl::handleTabSelect()
     {
-        const auto tab = static_cast<BrowserTab*>(m_tabs.currentItem());
+        BrowserTab* tab = currentTab();
         // The tab's own anchor, so selecting a tab moves it nowhere.
         if (tab)
             goTo(*tab->pageData(), tab->anchor(), *tab);

@@ -186,6 +186,9 @@ namespace ClaFi::Documents
     public:
         virtual ~IDocumentTiles() = default;
     public:
+        EventConnection onListViewModeChange(auto&& callback);
+        EventConnection onDocumentsRebuilt(auto&& callback);
+    public:
         [[nodiscard]] virtual DocumentListViewMode listViewMode() const = 0;
         virtual void setListViewMode(DocumentListViewMode) = 0;
         // The view the tiles stand in - the selection, the current item, the clicks.
@@ -216,6 +219,16 @@ namespace ClaFi::Documents
     {
         using EventOf<IDocumentTiles>::EventOf;
     };
+
+    EventConnection IDocumentTiles::onListViewModeChange(auto&& callback)
+    {
+        return view().connectEvent<DocumentListViewModeChangeEvent>(std::forward<decltype(callback)>(callback));
+    }
+
+    EventConnection IDocumentTiles::onDocumentsRebuilt(auto&& callback)
+    {
+        return view().connectEvent<DocumentsRebuiltEvent>(std::forward<decltype(callback)>(callback));
+    }
 
     // The fixed headings of a document list in Details mode.
     export class DocumentListHeader : public Label

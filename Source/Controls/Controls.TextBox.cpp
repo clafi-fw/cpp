@@ -630,9 +630,9 @@ namespace ClaFi::Controls
             });
 
         // The list behind an Undo or Redo button is this box's own steps.
-        connectEvent([this](GetEditHistoryEvent& event) {
-            event.history = this;
-            });
+        bindEditHistory(*this, [this]() {
+            return this;
+        });
     }
 
     bool TextBox::followsLinks(KeyModifiers modifiers) const

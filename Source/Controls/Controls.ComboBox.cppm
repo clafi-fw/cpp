@@ -489,8 +489,7 @@ namespace ClaFi::Controls
 
     void ComboBox::itemIndexChanged()
     {
-        ComboBoxChangeEvent event{ *this };
-        emitEvent<ComboBoxChangeEvent>(event);
+        emitEvent<ComboBoxChangeEvent>(*this);
         invalidate();
     }
 

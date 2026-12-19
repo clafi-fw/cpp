@@ -263,8 +263,8 @@ namespace ClaFi::Graphics::Cpu
             }
             else
             {
-                const float firstCross = std::abs(firstControl.x * chord.y - firstControl.y * chord.x);
-                const float secondCross = std::abs(secondControl.x * chord.y - secondControl.y * chord.x);
+                const float firstCross = std::abs(firstControl.cross(chord));
+                const float secondCross = std::abs(secondControl.cross(chord));
                 const float maxCross = std::max(firstCross, secondCross);
                 isFlat = maxCross * maxCross <= tolSq * chordSquared;
             }
@@ -300,7 +300,7 @@ namespace ClaFi::Graphics::Cpu
         }
 
         const ArcCubics cubics = arcCubics(*ellipse, end);
-        for (const CubicSegment& segment : std::span{ cubics.segments.data(), cubics.count })
+        for (const CubicSegment& segment : cubics.usedSegments())
             cubicTo(segment.control1, segment.control2, segment.end, quality, scaleHint);
     }
 

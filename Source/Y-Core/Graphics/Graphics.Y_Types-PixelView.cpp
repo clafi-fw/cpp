@@ -25,8 +25,7 @@ namespace ClaFi::Graphics
 
     PixelView::PixelView(const FloatRect& bounds, const FloatRect& clip, const ScanLines& scanLines)
         :
-        PixelView{ bounds, clip, scanLines,
-            { static_cast<int>(std::floor(bounds.left)), static_cast<int>(std::floor(bounds.top)) } }
+        PixelView{ bounds, clip, scanLines, bounds.topLeft().flooredToInt() }
     {
     }
 
@@ -54,7 +53,7 @@ namespace ClaFi::Graphics
     {
         const FloatRect clip = clippedBounds();
         IntRect pixels = subBox.roundedOut();
-        if (subBox.empty() || !pixels.intersectWith(clip.roundedOut()))
+        if (subBox.empty() || !pixels.intersectWith(clippedPixels()))
         {
             return { subBox, clip, { .stride = m_scanLines.stride } };
         }
@@ -66,6 +65,15 @@ namespace ClaFi::Graphics
             .columns = pixels.width(),
             .rows = pixels.height()
         }, pixels.topLeft() };
+    }
+
+    IntRect PixelView::transferArea(const PixelView& source, const IntPoint offset) const
+    {
+        IntRect area = source.clippedPixels();
+        area.offset(offset);
+        if (!area.intersectWith(clippedPixels()))
+            return {};
+        return area;
     }
 
     void PixelView::fillPixelLine(Color* lineStart, std::size_t lineLength, Color lineColor)
@@ -102,7 +110,7 @@ namespace ClaFi::Graphics
 
     void PixelView::fill(Color color) const
     {
-        const IntRect area = clippedBounds().roundedOut();
+        const IntRect area = clippedPixels();
         if (area.empty())
         {
             return;
@@ -133,9 +141,8 @@ namespace ClaFi::Graphics
             const FloatPoint destPos)
         {
             const IntPoint offset = (destPos - source.topLeft()).rounded();
-            IntRect area = source.clippedBounds().roundedOut();
-            area.offset(offset);
-            if (!area.intersectWith(target.clippedBounds().roundedOut()))
+            const IntRect area = target.transferArea(source, offset);
+            if (area.empty())
                 return {};
             return { area, static_cast<float>(area.left - offset.x), offset.y };
         }
@@ -170,10 +177,7 @@ namespace ClaFi::Graphics
             return;
 
         const int width = area.width();
-        // Taken in 1/256ths so the whole row runs in integers, which is the range
-        // Color::blend_fixed states. An amount of 1 lands on 256, where the destination keeps
-        // nothing and the source arrives exactly.
-        const int mix = static_cast<int>(std::clamp(amount, 0.0f, 1.0f) * 256.0f);
+        const int mix = blendFactor256(amount);
 
         for (int y = area.top; y < area.bottom; ++y)
         {
@@ -199,10 +203,7 @@ namespace ClaFi::Graphics
             return;
 
         const int width = area.width();
-        // In 1/256ths, as blendSurface takes its amount. A premultiplied pixel is faded by
-        // scaling all four channels alike.
-        const std::uint32_t scale =
-            static_cast<std::uint32_t>(std::clamp(opacity, 0.0f, 1.0f) * 256.0f);
+        const std::uint32_t scale = static_cast<std::uint32_t>(blendFactor256(opacity));
         // Eight pixels at a time, and the ones left over at the end of a row one at a time.
         for (int y = area.top; y < area.bottom; ++y)
         {

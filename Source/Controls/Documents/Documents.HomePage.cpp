@@ -275,7 +275,7 @@ namespace ClaFi::Documents
         }
         documentsRebuilt();
         StackView& view = tiles.view();
-        view.connectEvent([this](DocumentListViewModeChangeEvent& event) {
+        tiles.onListViewModeChange([this](DocumentListViewModeChangeEvent& event) {
             const DocumentListViewMode mode = event.sender().listViewMode();
             auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
             m_viewButton.invalidate();
@@ -340,7 +340,7 @@ namespace ClaFi::Documents
             Control::invalidateStates({ &m_propertiesButton, &m_exploreButton });
             Action::invalidateAll({ StdActions::del, StdActions::copy, StdActions::cut });
         });
-        view.connectEvent([this](DocumentsRebuiltEvent&) {
+        tiles.onDocumentsRebuilt([this](DocumentsRebuiltEvent&) {
             documentsRebuilt();
         });
 

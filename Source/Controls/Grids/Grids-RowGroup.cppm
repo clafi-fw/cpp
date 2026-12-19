@@ -11,6 +11,7 @@ import :Descriptor;
 import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Context.FormContext;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.Core.System.Props;
@@ -32,6 +33,10 @@ namespace ClaFi::Controls::Grids
     public:
         template<typename... Args>
         RowGroupSpan(const CreateParams&, GridDescriptor&, Collapsible, Args&&...);
+    public:
+        // Reports the new state when the group expands or collapses.
+        DECLARE_EVENT(ToggleExpandedEvent, OnToggleExpanded, onToggleExpanded)
+    public:
         // Whether the group's rows are showing, as they always are in a group that cannot fold.
         [[nodiscard]] bool expanded() const { return m_expanded; }
         void setExpanded(bool value);   // leaves the view as it is, unlike the group's gestures
@@ -79,8 +84,6 @@ namespace ClaFi::Controls::Grids
         void calculateCellControls(FormBase&) override;
         ScaledSize calculateContent(AlignEvent&) override;
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
-        // The rows are read folded or open, and the group opens to show a match in them.
-        [[nodiscard]] ChildSearch childSearch(const Control&) const override;
         void revealChild(Control&) override;
     private:
         // Shows and hides the body as the span opens and closes.

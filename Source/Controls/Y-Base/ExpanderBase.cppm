@@ -98,6 +98,8 @@ namespace ClaFi::Controls
         DECLARE_EVENT(GetLinkTooltipEvent, OnGetLinkTooltip, onGetLinkTooltip)
         // A keyboard request uses the first link. See Controls#linkcontextpopupevent
         DECLARE_EVENT(LinkContextPopupEvent, OnLinkContextPopup, onLinkContextPopup)
+        // Reports the new state when the header expands or collapses.
+        DECLARE_EVENT(ToggleExpandedEvent, OnToggleExpanded, onToggleExpanded)
     public:
         void invalidateChevron() const { m_button.invalidate(); }
         void toggleExpanded() { setExpanded(!expanded()); }

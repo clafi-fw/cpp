@@ -563,24 +563,25 @@ form-&gt;<span class="fn">onClose</span>([](<span class="tp">FormCloseEvent</spa
 <span class="fn">DECLARE_EVENT</span>(<span class="tp">ClickEvent</span>, <span class="tp">OnClick</span>, onClick)</pre>
             <p>The arguments run widest to narrowest, so a column of declarations lines up by event type. The macro
             generates the handler alias and the connect helper that both call-site spellings use.</p>
-            <p>No further declaration is needed: no per-event property type, and no binding line in the constructor.
-            The alias is a spelling of <code>OnEvent</code>, and every emitter's constructor connects every
-            <code>OnEvent</code> it is handed.</p>
+            <p>The alias names an <code>OnEvent</code> type. Pass it to a constructor that accepts
+            event handlers, or use the named method on an existing object. For example,
+            <code>DirWatch</code>, <code>Scaler</code> and <code>ColorSlidersLinker</code> each
+            expose <code>onChange</code> for their own event type.</p>
 
             <h3 id="emitting">Emitting</h3>
-            <p><code>emitEvent</code> deduces the event type from the object you hand it:</p>
+            <p>Use <code>emitEvent&lt;TEvent&gt;(args...)</code> to construct the event at the
+            point of dispatch. The combo box sends its change event before repainting.</p>
 <pre><span class="kw">void</span> <span class="tp">ComboBox</span>::<span class="fn">itemIndexChanged</span>()
 {
-    <span class="tp">ComboBoxChangeEvent</span> event{ *<span class="kw">this</span> };
-    <span class="fn">emitEvent</span>(event);
+    <span class="fn">emitEvent</span>&lt;<span class="tp">ComboBoxChangeEvent</span>&gt;(*<span class="kw">this</span>);
+    <span class="fn">invalidate</span>();
 }</pre>
             <p><code>ComboBox::onPick()</code> receives a <code>ComboBoxPickEvent</code> each time
             the user chooses an item from the dropdown, including the current item.
             <code>event.itemIndex()</code> gives the chosen index. The event follows any
             <code>ComboBoxChangeEvent</code> from updating the index.</p>
-            <p>A construct-in-place form, <code>emitEvent&lt;TEvent&gt;(args...)</code>, exists for an event
-            that does not need to be inspected afterwards. The dispatcher returns immediately when it holds no
-            listeners.</p>
+            <p>When the caller needs to inspect the result, construct the event first.
+            <code>emitEvent(event)</code> deduces its type and passes it by reference.</p>
             <p>A handler can call <code>event.stopPropagation()</code>. The emit loop stops at that handler, and the
             emitter can test <code>event.propagationStopped()</code> to determine whether to run its own default
             behavior. A caller overrides a control's default by stopping propagation:</p>

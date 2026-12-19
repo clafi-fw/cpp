@@ -16,13 +16,7 @@ namespace ClaFi::PathArt
         // How much finer each octave of the noise is than the one before.
         constexpr float k_lacunarity{ 2.03f };
 
-        // A point in space: on the unit sphere where the noise follows the sphere.
-        struct SpacePoint
-        {
-            float x;
-            float y;
-            float z;
-        };
+        using MapGrid::SpacePoint;
 
         // The noise's value at a corner of its lattice, 0 to 1, the same for one corner and seed.
         [[nodiscard]] float latticeValue(int x, int y, int z, std::uint32_t seed);
@@ -249,22 +243,13 @@ namespace ClaFi::PathArt
 
         float valueNoise(const SpacePoint point, const std::uint32_t seed)
         {
-            const float floorX = std::floor(point.x);
-            const float floorY = std::floor(point.y);
-            const float floorZ = std::floor(point.z);
-            const int x = static_cast<int>(floorX);
-            const int y = static_cast<int>(floorY);
-            const int z = static_cast<int>(floorZ);
-            const float shareX = smoothStep(0.0f, 1.0f, point.x - floorX);
-            const float shareY = smoothStep(0.0f, 1.0f, point.y - floorY);
-            const float shareZ = smoothStep(0.0f, 1.0f, point.z - floorZ);
-            const auto alongX = [&](int cornerY, int cornerZ) {
-                return MapGrid::interpolate(latticeValue(x, cornerY, cornerZ, seed),
-                    latticeValue(x + 1, cornerY, cornerZ, seed), shareX);
+            const MapGrid::LatticeCell cell{ point };
+            const auto eased = [](float share) {
+                return smoothStep(0.0f, 1.0f, share);
             };
-            const float near = MapGrid::interpolate(alongX(y, z), alongX(y + 1, z), shareY);
-            const float far = MapGrid::interpolate(alongX(y, z + 1), alongX(y + 1, z + 1), shareY);
-            return MapGrid::interpolate(near, far, shareZ);
+            return cell.interpolateCorners(eased, [&](int x, int y, int z) {
+                return latticeValue(cell.x + x, cell.y + y, cell.z + z, seed);
+            });
         }
 
         float fractalNoise(const SpacePoint point, const std::uint32_t seed, const int octaves,

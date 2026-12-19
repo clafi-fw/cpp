@@ -52,13 +52,9 @@ namespace PascalScripts_App
         [[nodiscard]] SearchResult& found() { return m_found; }
         [[nodiscard]] ScriptEditor& editor() { return m_box; }
     private:
-        // Holds its own layout: a text per caret move would crowd the shared layout cache.
-        using CaretReadout = WithTextLayout<Label>;
-    private:
         // Every edit ends here: the tab node takes the text as it stands on screen.
         void storeViewState() const;
-        void writeCaretReadout();
-        [[nodiscard]] static Text caretReading(TextLineColumn caret);
+        [[nodiscard]] static Text caretReading(std::wstring reading);
     private:
         static constexpr float k_caretReadoutWidth = 104.0f;
         static constexpr float k_caretReadoutFontSize = 11.0f;
@@ -75,8 +71,8 @@ namespace PascalScripts_App
         ) };
         Panel& m_corner{ m_scrollBox.createCorner<Panel>() };
         // Anchored left in a stated width: a digit gained moves neither the reading nor the bar.
-        CaretReadout& m_caretReadout{ m_corner.createBody<CaretReadout>(
-            caretReading(TextLineColumn{}),
+        LabelWithTextLayout& m_caretReadout{ m_corner.createBody<LabelWithTextLayout>(
+            caretReading(TextLineColumn{}.readout()),
             FixedWidth{ k_caretReadoutWidth },
             WordWrap::No,
             Padding{ 8.0f, 0.0f },
@@ -105,8 +101,8 @@ namespace PascalScripts_App
         m_box.onTextEdit([this](TextEditEvent&) {
             storeViewState();
         });
-        m_box.onCaretMove([this](CaretMoveEvent&) {
-            writeCaretReadout();
+        m_box.bindCaretReadout([this](std::wstring reading) {
+            m_caretReadout.setDisplayText(caretReading(std::move(reading)), TextRefresh::Paint);
         });
     }
 }

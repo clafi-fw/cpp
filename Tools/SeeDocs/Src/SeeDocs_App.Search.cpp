@@ -743,20 +743,9 @@ namespace SeeDocs_App
         std::unordered_set<std::wstring> added;
         for (const ContentsFolder& folder : folders)
         {
-            std::wstring way;
-            std::wstring_view rest = folder.path;
-            while (!rest.empty())
-            {
-                const std::size_t slash = rest.find(k_folderSeparator);
-                const std::wstring_view name = rest.substr(0, slash);
-                if (!way.empty())
-                    way += k_folderSeparator;
-                way += name;
-                rest = slash == std::wstring_view::npos
-                    ? std::wstring_view{}
-                    : rest.substr(slash + 1);
+            forEachFolderPrefix(folder.path, [&](const std::wstring& way, std::wstring_view name) {
                 if (!added.insert(way).second)
-                    continue;
+                    return;
                 add({
                     .kind = NameKind::Folder,
                     .kindWord = L"folder",
@@ -770,7 +759,7 @@ namespace SeeDocs_App
                     .comment = nullptr,
                     .link = way
                 });
-            }
+            });
         }
     }
 

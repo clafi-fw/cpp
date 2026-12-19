@@ -239,13 +239,6 @@ namespace ClaFi::Controls::Grids
         dimensions.y -= stackedSpanHeight;
     }
 
-    ChildSearch RowGroup::childSearch(const Control& child) const
-    {
-        if (&child == m_controls[k_body].get())
-            return ChildSearch::Revealed;
-        return RowGroupBase::childSearch(child);
-    }
-
     void RowGroup::revealChild(Control&)
     {
         span().setExpanded(true);
@@ -253,7 +246,7 @@ namespace ClaFi::Controls::Grids
 
     void RowGroup::connectFolding()
     {
-        span().connectEvent<ToggleExpandedEvent>([this](ToggleExpandedEvent& event) {
+        span().onToggleExpanded([this](ToggleExpandedEvent& event) {
             body().setVisible(event.expanded());
         });
         body().setVisible(span().expanded());

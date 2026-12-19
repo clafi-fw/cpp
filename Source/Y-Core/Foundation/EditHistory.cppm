@@ -40,6 +40,14 @@ namespace ClaFi
         IEditHistory* history{};   // the answer, null until a control gives one
     };
 
+    export template<typename Provider>
+    EventConnection bindEditHistory(EventComponent& owner, Provider current)
+    {
+        return owner.connectEvent([current = std::move(current)](GetEditHistoryEvent& event) {
+            event.history = current();
+        });
+    }
+
     // The states a subject has been through, a whole copy per step. See Control-Foundation
     export template<typename State, typename Place>
     class StateHistory

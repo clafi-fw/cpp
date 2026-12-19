@@ -320,7 +320,7 @@ namespace ClaFi::Controls
             VerticalTextAnchor::Center
         );
         // **The reading owns its layout**: it is a different text on every move of the slider.
-        auto& value = labels.add<WithTextLayout<Label>>(
+        auto& value = labels.add<LabelWithTextLayout>(
             FixedWidth{ k_valueWidth },
             WordWrap::No,
             HorizontalTextAnchor::Right,

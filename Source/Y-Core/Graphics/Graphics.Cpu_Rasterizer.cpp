@@ -12,6 +12,25 @@ namespace ClaFi::Graphics::Cpu
 {
     thread_local RasterBuffers g_rasterBuffers{};
 
+    namespace
+    {
+        struct ActiveMask
+        {
+            const float* data{};
+            int rowOffset{};
+            int height{};
+            int left{};
+        };
+
+        [[nodiscard]] ActiveMask activeMask(const RasterBuffers& buffers)
+        {
+            if (!buffers.hasActiveClip || !buffers.activeClipMaskPtr)
+                return {};
+            const IntRect pixels = buffers.clipBox.roundedOut();
+            return { buffers.activeClipMaskPtr, -pixels.top, pixels.height(), pixels.left };
+        }
+    }
+
     HeldRasterClip::HeldRasterClip()
         :
         m_active{ g_rasterBuffers.hasActiveClip },
@@ -472,8 +491,7 @@ namespace ClaFi::Graphics::Cpu
 
         const auto [startX, startY, endX, endY] = segBox.roundedOut();
 
-        int totalTop = static_cast<int>(std::floor(totalBox.top));
-        int totalLeft = static_cast<int>(std::floor(totalBox.left));
+        const auto [totalLeft, totalTop] = totalBox.topLeft().flooredToInt();
 
         bool isStandard = (cap == StrokeCap::Round) || (!edge.isStartCap && !edge.isEndCap);
 
@@ -562,8 +580,7 @@ namespace ClaFi::Graphics::Cpu
         const __m256 vInvRadius = _mm256_set1_ps(1.0f / radius);
         const bool squared = falloff == GlowFalloff::Smooth;
 
-        int totalTop = static_cast<int>(std::floor(bounds.top));
-        int totalLeft = static_cast<int>(std::floor(bounds.left));
+        const auto [totalLeft, totalTop] = bounds.topLeft().flooredToInt();
 
         for (const RenderEdge& edge : m_edgeCache)
         {
@@ -755,8 +772,7 @@ namespace ClaFi::Graphics::Cpu
         }
 
         SimdEnv env;
-        const int startX = static_cast<int>(std::floor(bounds.left));
-        const int startY = static_cast<int>(std::floor(bounds.top));
+        const auto [startX, startY] = bounds.topLeft().flooredToInt();
 
         return std::visit([&](const auto& brushArg) -> bool {
             using T = std::decay_t<decltype(brushArg)>;
@@ -867,31 +883,17 @@ namespace ClaFi::Graphics::Cpu
         const __m256i vColorSimd = _mm256_set1_epi32(color.fullyOpaque().asUint());
         const bool useClip = hasActiveClip;
 
-        FloatRect activeRect = surface.clippedBounds();
+        const IntRect activeRect = surface.clippedPixels();
         if (activeRect.empty())
         {
             return;
         }
 
-        const auto [startX, startY, endX, endY] = activeRect.roundedOut();
+        const auto [startX, startY, endX, endY] = activeRect;
 
-        int geomTop = static_cast<int>(std::floor(surface.top()));
-        int geomLeft = static_cast<int>(std::floor(surface.left()));
+        const auto [geomLeft, geomTop] = surface.topLeft().flooredToInt();
 
-        // --- **Hoist loop invariants** --- [CP]
-        const float* clipBaseRow = nullptr;
-        int clipYOffset = 0;
-        int clipMaxHeight = 0;
-        int clipLeft = 0;
-
-        if (useClip && activeClipMaskPtr)
-        {
-            const IntRect pixels = clipBox.roundedOut();
-            clipYOffset = -pixels.top;
-            clipMaxHeight = pixels.height();
-            clipLeft = pixels.left;
-            clipBaseRow = activeClipMaskPtr;
-        }
+        const auto [clipBaseRow, clipYOffset, clipMaxHeight, clipLeft] = activeMask(*this);
 
         for (int y = startY; y < endY; ++y)
         {
@@ -990,7 +992,7 @@ namespace ClaFi::Graphics::Cpu
     void RasterBuffers::compositeRamp(const PixelView& target, std::span<const GradientStop> stops,
         const RowPosition& rowPosition, const float* maskBase, int maskStride)
     {
-        const FloatRect activeRect = target.clippedBounds();
+        const IntRect activeRect = target.clippedPixels();
         if (activeRect.empty())
         {
             return;
@@ -1008,28 +1010,13 @@ namespace ClaFi::Graphics::Cpu
 
         RasterBuffers& buffers = g_rasterBuffers;
         const bool useClip = buffers.hasActiveClip;
-        const FloatRect& clipBounds = buffers.clipBox;
         const int clipStride = buffers.m_clipStride;
 
-        const auto [startX, startY, endX, endY] = activeRect.roundedOut();
+        const auto [startX, startY, endX, endY] = activeRect;
 
-        int geomTop = static_cast<int>(std::floor(target.top()));
-        int geomLeft = static_cast<int>(std::floor(target.left()));
+        const auto [geomLeft, geomTop] = target.topLeft().flooredToInt();
 
-        // --- **Hoist loop invariants** --- [CP]
-        const float* clipBaseRow = nullptr;
-        int clipYOffset = 0;
-        int clipMaxHeight = 0;
-        int clipLeft = 0;
-
-        if (useClip && buffers.activeClipMaskPtr)
-        {
-            const IntRect pixels = clipBounds.roundedOut();
-            clipYOffset = -pixels.top;
-            clipMaxHeight = pixels.height();
-            clipLeft = pixels.left;
-            clipBaseRow = buffers.activeClipMaskPtr;
-        }
+        const auto [clipBaseRow, clipYOffset, clipMaxHeight, clipLeft] = activeMask(buffers);
 
         for (int y = startY; y < endY; ++y)
         {
@@ -1131,7 +1118,7 @@ namespace ClaFi::Graphics::Cpu
     void RasterBuffers::compositeRampRows(const PixelView& target, std::span<const GradientStop> stops,
         const RowPosition& rowPosition, const float* maskBase, int maskStride)
     {
-        const FloatRect activeRect = target.clippedBounds();
+        const IntRect activeRect = target.clippedPixels();
         if (activeRect.empty())
         {
             return;
@@ -1145,33 +1132,18 @@ namespace ClaFi::Graphics::Cpu
 
         RasterBuffers& buffers = g_rasterBuffers;
         const bool useClip = buffers.hasActiveClip;
-        const FloatRect& clipBounds = buffers.clipBox;
         const int clipStride = buffers.m_clipStride;
 
-        const auto [startX, startY, endX, endY] = activeRect.roundedOut();
+        const auto [startX, startY, endX, endY] = activeRect;
 
-        const int geomTop = static_cast<int>(std::floor(target.top()));
-        const int geomLeft = static_cast<int>(std::floor(target.left()));
+        const auto [geomLeft, geomTop] = target.topLeft().flooredToInt();
 
         // A row as wide as a frame is written past the cache, as RectPainter's large fills are:
         // the row is a background nobody reads before overwriting it.
         constexpr int k_streamingRowPixels{ 2048 };
         bool streamed = false;
 
-        // --- **Hoist loop invariants** --- [CP]
-        const float* clipBaseRow = nullptr;
-        int clipYOffset = 0;
-        int clipMaxHeight = 0;
-        int clipLeft = 0;
-
-        if (useClip && buffers.activeClipMaskPtr)
-        {
-            const IntRect pixels = clipBounds.roundedOut();
-            clipYOffset = -pixels.top;
-            clipMaxHeight = pixels.height();
-            clipLeft = pixels.left;
-            clipBaseRow = buffers.activeClipMaskPtr;
-        }
+        const auto [clipBaseRow, clipYOffset, clipMaxHeight, clipLeft] = activeMask(buffers);
 
         for (int y = startY; y < endY; ++y)
         {
@@ -1387,22 +1359,9 @@ namespace ClaFi::Graphics::Cpu
 
         const auto [startX, startY, endX, endY] = activeBounds.roundedOut();
 
-        int geomTop = static_cast<int>(std::floor(view.top()));
-        int geomLeft = static_cast<int>(std::floor(view.left()));
+        const auto [geomLeft, geomTop] = view.topLeft().flooredToInt();
 
-        const float* clipBaseRow = nullptr;
-        int clipYOffset = 0;
-        int clipMaxHeight = 0;
-        int clipLeft = 0;
-
-        if (buffers.hasActiveClip && buffers.activeClipMaskPtr)
-        {
-            const IntRect pixels = buffers.clipBox.roundedOut();
-            clipYOffset = -pixels.top;
-            clipMaxHeight = pixels.height();
-            clipLeft = pixels.left;
-            clipBaseRow = buffers.activeClipMaskPtr;
-        }
+        const auto [clipBaseRow, clipYOffset, clipMaxHeight, clipLeft] = activeMask(buffers);
 
         const auto compositeRow = [&](const int y) {
             float py = static_cast<float>(y) + 0.5f;

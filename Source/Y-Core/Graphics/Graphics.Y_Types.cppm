@@ -18,6 +18,8 @@ namespace ClaFi::Graphics
             && width * height <= k_maxPixels;
     }
 
+    export [[nodiscard]] IntSize roundedRenderSize(FloatSize size);
+
     // A stretch along a line that ink covers, left edge first.
     export struct InkExtent
     {
@@ -364,6 +366,10 @@ namespace ClaFi::Graphics
     {
         std::array<CubicSegment, 4> segments{};
         std::size_t count{ 0 };
+        [[nodiscard]] constexpr std::span<const CubicSegment> usedSegments() const &
+        {
+            return std::span{ segments }.first(count);
+        }
     };
 
     // The ellipse an arc from start to end lies on, or nothing where the arc is a straight line.

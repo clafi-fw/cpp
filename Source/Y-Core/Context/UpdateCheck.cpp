@@ -140,7 +140,7 @@ namespace ClaFi
     {
         m_record = &record;
         m_historyPath = historyPath;
-        m_recordConnection = ScopedEventConnection{ record.connectEvent(
+        m_recordConnection = ScopedEventConnection{ record.onNestedChange(
             [this](Dom::NestedChangeEvent&) {
                 takeRecord();
             }) };

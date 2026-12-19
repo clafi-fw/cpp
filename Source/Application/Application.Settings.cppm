@@ -122,9 +122,6 @@ namespace ClaFi
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"SettingsPage"; }
     private:
-        // A percent as it stands, in a box of its own.
-        using PercentReadout = WithTextLayout<Label>;
-    private:
         void withdrawStorage(); // asks, and takes the folder away where the answer allows it
         void writeScaleReadout(); // writes the percent the application is drawn at into the readout
     private:
@@ -145,7 +142,7 @@ namespace ClaFi
         Label& m_scaleCaption;
         ScaleSlider& m_scaleSlider;
         // Stated after the slot, so the row's first control keeps the theme picker's left edge.
-        PercentReadout& m_scaleReadout;
+        LabelWithTextLayout& m_scaleReadout;
         CheckBox& m_alwaysOnTop;
         CheckBox& m_alwaysShowFocus;
         // The foot of the page, outside the box: the answer here is about the page as a whole,

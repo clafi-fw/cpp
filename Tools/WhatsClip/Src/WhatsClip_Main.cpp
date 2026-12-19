@@ -93,7 +93,7 @@ namespace ClaFi::Tools::WhatsClip
             Label& name = add<Label>(Text{ nameOf(current) }, tooltip, Padding{ 6.0f, 0.0f },
                 WordWrap::No, VerticalTextAnchor::Center);
 
-            m_changed = format.connectEvent([&picker, &name](Dom::ChangeEvent& event) {
+            m_changed = format.onChange([&picker, &name](Dom::ChangeEvent& event) {
                 const ColorSpelling spelling = event.sender().get<ColorSpelling>();
                 picker.setReadout(k_settingsSample, spelling);
                 name.setDisplayText(Text{ nameOf(spelling) }, TextRefresh::Layout);
@@ -420,7 +420,7 @@ namespace ClaFi::Tools::WhatsClip
         m_spellingChanged = m_colorEditor.onSpellingChange([this](ColorSpellingChangeEvent& event) {
             m_colorFormat.set(event.sender().spelling());
         });
-        m_formatChanged = m_colorFormat.connectEvent([this, &picture](Dom::ChangeEvent&) {
+        m_formatChanged = m_colorFormat.onChange([this, &picture](Dom::ChangeEvent&) {
             const ColorSpelling spelling = m_colorFormat.get<ColorSpelling>();
             picture.setSpelling(spelling);
             if (m_colorEditor.spelling() == spelling)

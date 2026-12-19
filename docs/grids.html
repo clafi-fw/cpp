@@ -930,6 +930,10 @@ Through the direct API, <code>grid.addGroup</code> takes the span's tag as
 and also takes <code>HeaderText</code>.
 </div>
 
+<p>Use <code>RowGroupSpan::onToggleExpanded</code> to follow a row group's expansion.
+The handler receives a <code>ToggleExpandedEvent</code>. Its <code>expanded()</code>
+reports the new state.</p>
+
 <h4>NewItem</h4>
 
 <p><code>NewItem{ PlaceHolderText{ ... } }</code> is the grid's new-item row. It accepts only the
@@ -1392,6 +1396,8 @@ blueprint, which is useful when one row requires something the blueprint does no
 <tr><td><code>column.createSubColumns()</code></td><td><code>ColumnCollection&amp;</code>, creating on first use</td></tr>
 <tr><td><code>column.subColumns()</code></td><td><code>ColumnCollection*</code>, null if none</td></tr>
 <tr><td><code>column.cellTextFormat()</code></td><td><code>const TextFormat&amp;</code> - what the column's data cells are laid out over, its alignment included</td></tr>
+<tr><td><code>column.cellTextAnchor()</code></td><td><code>TextAnchor</code> with the column's vertical alignment and <code>HorizontalTextAnchor::None</code>. The paragraph controls horizontal alignment.</td></tr>
+
 <tr><td><code>column.headerTextFormat()</code></td><td><code>const TextFormat&amp;</code> - the alignment alone, which the header cell is laid out over</td></tr>
 <tr><td><code>grid.addHeader()</code></td><td><code>Grids::GridHeader&amp;</code></td></tr>
 <tr><td><code>grid.addRow(props...)</code></td><td><code>Rt::Row&amp;</code></td></tr>

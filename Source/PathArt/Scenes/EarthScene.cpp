@@ -3573,15 +3573,11 @@ namespace ClaFi::PathArt
     {
         const Direction from = heldPointAt({ 0.0f, 0.0f }, bounds);
         const Direction to = heldPointAt(by, bounds);
-        const Direction square = {
-            from.y * to.z - from.z * to.y,
-            from.z * to.x - from.x * to.z,
-            from.x * to.y - from.y * to.x
-        };
+        const Direction square = from.cross(to);
         const float squareLength = std::hypot(square.x, square.y, square.z);
         if (squareLength < 1.0e-6f)
             return;
-        const float angle = std::atan2(squareLength, from.x * to.x + from.y * to.y + from.z * to.z);
+        const float angle = std::atan2(squareLength, from.dot(to));
         const Direction axisInView = {
             square.x / squareLength,
             square.y / squareLength,
@@ -3729,6 +3725,20 @@ namespace ClaFi::PathArt
         };
     }
 
+    float EarthScene::Direction::dot(const Direction& other) const
+    {
+        return x * other.x + y * other.y + z * other.z;
+    }
+
+    EarthScene::Direction EarthScene::Direction::cross(const Direction& other) const
+    {
+        return {
+            y * other.z - z * other.y,
+            z * other.x - x * other.z,
+            x * other.y - y * other.x
+        };
+    }
+
     // The Earth spins about its axis, and then tips its north pole toward the viewer.
     EarthScene::Direction EarthScene::EarthTurn::applied(const Direction onEarth) const
     {
@@ -3784,7 +3794,7 @@ namespace ClaFi::PathArt
             return Direction{ direction.x / length, direction.y / length, direction.z / length };
         };
         const Direction first = unit(x);
-        const float along = first.x * y.x + first.y * y.y + first.z * y.z;
+        const float along = first.dot(y);
         const Direction second = unit({
             y.x - along * first.x,
             y.y - along * first.y,
@@ -3793,11 +3803,7 @@ namespace ClaFi::PathArt
         return {
             .x = first,
             .y = second,
-            .z = {
-                first.y * second.z - first.z * second.y,
-                first.z * second.x - first.x * second.z,
-                first.x * second.y - first.y * second.x
-            }
+            .z = first.cross(second)
         };
     }
 
@@ -3898,10 +3904,11 @@ namespace ClaFi::PathArt
         const Rotation& camera, const double earthTurns, const double sunTurns)
     {
         const auto inView = [&](const Direction& direction) {
-            const auto along = [&](const Direction& axis) {
-                return axis.x * direction.x + axis.y * direction.y + axis.z * direction.z;
+            return Direction{
+                camera.x.dot(direction),
+                camera.y.dot(direction),
+                camera.z.dot(direction)
             };
-            return Direction{ along(camera.x), along(camera.y), along(camera.z) };
         };
         const Rotation earthAxes = earthAxesAt(earthTurns);
         const Rotation fromEarth = {
@@ -4162,7 +4169,7 @@ namespace ClaFi::PathArt
 
     float EarthScene::Globe::sunlightAt(const Direction direction) const
     {
-        return direction.x * sun.x + direction.y * sun.y + direction.z * sun.z;
+        return direction.dot(sun);
     }
 
     std::vector<EarthScene::Coastline> EarthScene::buildCoasts()
@@ -4176,7 +4183,7 @@ namespace ClaFi::PathArt
             {
                 const FloatPoint from = outline[i];
                 const FloatPoint to = outline[(i + 1) % outline.size()];
-                twiceArea += from.x * to.y - to.x * from.y;
+                twiceArea += from.cross(to);
             }
             std::vector<Direction> onEarth = outlineOnEarth(outline);
             const bool iceSheet = isIceSheet(outline);
@@ -4271,9 +4278,6 @@ namespace ClaFi::PathArt
         // The towns placed so far by the cell of the towns' grid each stands in.
         std::unordered_map<std::size_t, std::vector<Direction>> townsInCell;
         const float townSpacingCosine = std::cos(k_leastTownSpacing * k_degree);
-        const auto cosineBetween = [](const Direction& first, const Direction& second) {
-            return first.x * second.x + first.y * second.y + first.z * second.z;
-        };
         const auto standsNearTown = [&](const FloatPoint lonLat, const Direction& onEarth) {
             for (const std::size_t cell : townCellsNear(lonLat, k_leastTownSpacing))
             {
@@ -4282,7 +4286,7 @@ namespace ClaFi::PathArt
                     continue;
                 for (const Direction& town : placed->second)
                 {
-                    if (cosineBetween(town, onEarth) > townSpacingCosine)
+                    if (town.dot(onEarth) > townSpacingCosine)
                         return true;
                 }
             }
@@ -4454,7 +4458,7 @@ namespace ClaFi::PathArt
         // The scene is drawn under a scale and a move, so a pixel maps back by undoing them.
         const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas;
         // The picture is cut to the canvas, and the backend cuts it to any clip.
-        const FloatRect canvasPixels = FloatRect::FromDimensions({}, frame.canvas.size().toFloat());
+        const FloatRect canvasPixels = FloatRect::FromSize(frame.canvas.size().toFloat());
         const FloatRect inCanvas = FloatRect::intersection(
             toPixels.mapRect({ 0.0f, 0.0f, frame.width, frame.height }), canvasPixels);
         const IntRect view = inCanvas.roundedOut();
@@ -4928,16 +4932,6 @@ namespace ClaFi::PathArt
     // which the two add up to a motion along `speed`. See PathArt#earthscene
     float EarthScene::trackAngleFor(const FloatPoint speed, const FloatRect& bounds) const
     {
-        const auto cross = [](const Direction& first, const Direction& second) {
-            return Direction{
-                first.y * second.z - first.z * second.y,
-                first.z * second.x - first.x * second.z,
-                first.x * second.y - first.y * second.x
-            };
-        };
-        const auto across = [](const FloatPoint first, const FloatPoint second) {
-            return first.x * second.y - first.y * second.x;
-        };
         const Direction held = heldPointAt({ 0.0f, 0.0f }, bounds);
         const float behind = viewBehindAt(m_view.altitude);
         // The orbit's axis as the view sees it at a track angle of 0, and the vertical it turns
@@ -4946,32 +4940,29 @@ namespace ClaFi::PathArt
         const Direction vertical = { 0.0f, std::sin(behind), std::cos(behind) };
         // How the held point moves across the view for each radian the satellite flies, with the
         // orbit's axis at a track angle of 0 and at a quarter turn.
-        const Direction byOrbit = cross(orbitAxis, held);
-        const Direction byQuarterTurnedOrbit = cross(cross(vertical, orbitAxis), held);
+        const Direction byOrbit = orbitAxis.cross(held);
+        const Direction byQuarterTurnedOrbit = vertical.cross(orbitAxis).cross(held);
         const FloatPoint atNoAngle = { byOrbit.x, byOrbit.y };
         const FloatPoint atQuarterTurn = { -byQuarterTurnedOrbit.x, -byQuarterTurnedOrbit.y };
         // And for the Earth's turn over the same while, about its axis as the view sees it.
         const Rotation camera = cameraAt(m_shownOrbits, earthTurnsAt(m_shownTimeInOrbits));
         const Direction earthAxis = { camera.x.y, camera.y.y, camera.z.y };
         const float turnsPerOrbit = static_cast<float>(1.0 / k_orbitsPerEarthTurn);
-        const Direction byTurn = cross(earthAxis, held);
+        const Direction byTurn = earthAxis.cross(held);
         const FloatPoint byEarth = { byTurn.x * turnsPerOrbit, byTurn.y * turnsPerOrbit };
         // The way the pointer went, up the view.
         const FloatPoint way = { speed.x, -speed.y };
         // The angles at which the motion lies along the way solve a cos + b sin + c = 0.
-        const float cosineShare = across(atNoAngle, way);
-        const float sineShare = across(atQuarterTurn, way);
-        const float steadyShare = across(byEarth, way);
+        const float cosineShare = atNoAngle.cross(way);
+        const float sineShare = atQuarterTurn.cross(way);
+        const float steadyShare = byEarth.cross(way);
         const float middle = std::atan2(sineShare, cosineShare);
         const float spread = std::acos(std::clamp(
             -steadyShare / std::hypot(cosineShare, sineShare), -1.0f, 1.0f));
         const auto alongWayAt = [&](const float trackAngle) {
             const float cosine = std::cos(trackAngle);
             const float sine = std::sin(trackAngle);
-            const FloatPoint motion = {
-                atNoAngle.x * cosine + atQuarterTurn.x * sine + byEarth.x,
-                atNoAngle.y * cosine + atQuarterTurn.y * sine + byEarth.y
-            };
+            const FloatPoint motion = atNoAngle * cosine + atQuarterTurn * sine + byEarth;
             return motion.dot(way);
         };
         const float first = middle + spread;

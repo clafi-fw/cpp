@@ -626,14 +626,6 @@ namespace SeeDocs_App
             return child ? child->as<Sections>() : s_none;
         }
 
-        [[nodiscard]] std::wstring qualifiedNameOf(const std::wstring& nameSpace,
-            const std::wstring& name)
-        {
-            if (nameSpace.empty())
-                return name;
-            return nameSpace + L"::" + name;
-        }
-
         // The entries of the file, back into the records the scanner fills.
         class Reader
         {
@@ -704,7 +696,7 @@ namespace SeeDocs_App
                     .isControl = flagOf(entry, Keys::Control),
                     .folder = textOf(entry, Keys::Folder)
                 };
-                type.qualifiedName = qualifiedNameOf(type.nameSpace, type.name);
+                type.updateQualifiedName();
                 const std::size_t file = fileOf(entry, type.module);
                 type.place = placeOf(entry, file);
                 type.comment = commentOf(entry);

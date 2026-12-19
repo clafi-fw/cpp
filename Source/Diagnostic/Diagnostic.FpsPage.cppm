@@ -34,10 +34,6 @@ namespace ClaFi::Diagnostic
     protected:
         void visibilityChanged() override;
     private:
-        // The footer holds its **own** layout - see WithTextLayout. Its count moves with every
-        // frame, and a layout taken from the cache for each value would evict what the rest of
-        // the window draws from.
-        using Readout = WithTextLayout<Label>;
         using Grid = Controls::Grids::Dt::Grid;
         using CellSet = Controls::Grids::Dt::CellSet;
         using GetCellTextEvent = Controls::Grids::GetCellTextEvent;
@@ -181,7 +177,7 @@ namespace ClaFi::Diagnostic
         // The restart button and the count of what it would discard, on one line.
         StackPanel& m_footerBar;
         ToolButton& m_restartButton;
-        Readout& m_footer;
+        LabelWithTextLayout& m_footer;
         FpsChart& m_chart;
         EventRepeater m_drive;
         // On the application's dispatcher, which outlives this page - see FormPaintedEvent.

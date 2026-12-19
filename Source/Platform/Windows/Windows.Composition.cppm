@@ -393,7 +393,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return false;
 
         // Held inside both the source and the chain: a resize can leave the two a frame apart.
-        const IntRect chainBounds = IntRect::FromDimensions({}, m_chainSize);
+        const IntRect chainBounds = IntRect::FromSize(m_chainSize);
         const IntPoint shift = destination - sourceRect.topLeft();
         IntRect chainTarget = sourceRect;
         chainTarget.offset(shift);
@@ -414,7 +414,7 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         IntRect copySource = copyTarget;
         copySource.offset(-shift);
-        copySource.intersectWith(IntRect::FromDimensions({}, sourceSize));
+        copySource.intersectWith(IntRect::FromSize(sourceSize));
         copyTarget = copySource;
         copyTarget.offset(shift);
         if (copyTarget.empty())

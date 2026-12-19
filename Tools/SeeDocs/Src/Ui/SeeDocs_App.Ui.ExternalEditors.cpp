@@ -319,7 +319,7 @@ namespace SeeDocs_App::Ui
     EventConnection onEditorCommandChange(AppContext& context, const SourceLanguage language,
         std::function<void()> callback)
     {
-        return commandNode(context, language).connectEvent(
+        return commandNode(context, language).onChange(
             [callback = std::move(callback)](Dom::ChangeEvent&) {
                 callback();
             });

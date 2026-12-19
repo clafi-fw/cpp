@@ -256,6 +256,7 @@ namespace SeeDocs_App
         std::vector<Restatement> restatements;   // what its constructors hand its bases
         Place place;
         Comment comment;
+        void updateQualifiedName();
         [[nodiscard]] bool opensScope() const;
         // The scope it is declared in: its namespace, or the type it is nested in.
         [[nodiscard]] std::wstring_view enclosingScope() const;

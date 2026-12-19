@@ -478,7 +478,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return {};
         }
         // Include the antialiasing fringe around the ink, within the requested pixel dimensions.
-        const FloatRect extent = FloatRect::FromDimensions({}, size.toFloat());
+        const FloatRect extent = FloatRect::FromSize(size.toFloat());
         const FloatRect content = { ink.left, ink.top, ink.right, ink.bottom };
         const FloatRect clipped = FloatRect::intersection(content.inflated(1), extent);
         if (content.empty() || clipped.empty())
@@ -697,7 +697,7 @@ namespace ClaFi::PlatformImplementation::Windows
         int previousBottom = std::numeric_limits<int>::min();
         for (const PixelView& view : views)
         {
-            const IntRect area = view.clippedBounds().roundedOut();
+            const IntRect area = view.clippedPixels();
             if (area.top < previousBottom)
             {
                 IBackend::drawPixelViews(views, opacity);
@@ -730,7 +730,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return {};
         }
         const D2D1_SIZE_F targetSize = m_renderTarget->GetSize();
-        IntRect area = view.clippedBounds().roundedOut();
+        IntRect area = view.clippedPixels();
         const IntRect target{ 0, 0, static_cast<int>(targetSize.width),
             static_cast<int>(targetSize.height) };
         if (!area.intersectWith(target))

@@ -31,7 +31,7 @@ namespace ClaFi::Graphics::Cpu
 
     FloatRect CpuBackend::bounds() const
     {
-        return FloatRect::FromDimensions({}, m_size.toFloat());
+        return FloatRect::FromSize(m_size.toFloat());
     }
 
     void CpuBackend::resize(IntSize size)
@@ -101,7 +101,7 @@ namespace ClaFi::Graphics::Cpu
     Bitmap CpuBackend::capturePixels(const IntRect& rect) const
     {
         if (!m_hasFrame || rect.empty()
-            || !IntRect{ 0, 0, m_backBuffer.width(), m_backBuffer.height() }.containsRect(rect))
+            || !IntRect::FromSize(m_backBuffer.size()).containsRect(rect))
         {
             return {};
         }
@@ -191,13 +191,11 @@ namespace ClaFi::Graphics::Cpu
                 NoAllocFloatVector* combinedMask = rentMask();
                 combinedMask->resize(static_cast<std::size_t>(stride) * height + 8);
 
-                int parentLeft = static_cast<int>(std::floor(parent.clipBox.left));
-                int parentTop = static_cast<int>(std::floor(parent.clipBox.top));
+                const auto [parentLeft, parentTop] = parent.clipBox.topLeft().flooredToInt();
                 int parentStride = parent.clipStride;
                 const NoAllocFloatVector& parentVec = *parent.clipMask;
 
-                int newLeft = static_cast<int>(std::floor(newClip.clipBox.left));
-                int newTop = static_cast<int>(std::floor(newClip.clipBox.top));
+                const auto [newLeft, newTop] = newClip.clipBox.topLeft().flooredToInt();
                 int newStride = newClip.clipStride;
                 const NoAllocFloatVector& newVec = *newClip.clipMask;
 
@@ -610,8 +608,8 @@ namespace ClaFi::Graphics::Cpu
     // rasterizer indexes it: from the clip box's floored corner, at the clip stride.
     void CpuBackend::blendImageThroughClip(const PixelView& source, float opacity) const
     {
-        IntRect area = source.clippedBounds().roundedOut();
-        if (!area.intersectWith(m_activeView.clippedBounds().roundedOut()))
+        IntRect area = m_activeView.transferArea(source);
+        if (area.empty())
             return;
 
         const RasterBuffers& buffers = g_rasterBuffers;
@@ -637,9 +635,8 @@ namespace ClaFi::Graphics::Cpu
     void CpuBackend::compositeImageThroughClip(const PixelView& source, IntPoint offset,
         float opacity) const
     {
-        IntRect area = source.clippedBounds().roundedOut();
-        area.offset(offset);
-        if (!area.intersectWith(m_activeView.clippedBounds().roundedOut()))
+        IntRect area = m_activeView.transferArea(source, offset);
+        if (area.empty())
             return;
 
         const RasterBuffers& buffers = g_rasterBuffers;

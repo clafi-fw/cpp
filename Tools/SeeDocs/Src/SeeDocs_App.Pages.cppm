@@ -15,6 +15,22 @@ namespace SeeDocs_App
 
     export [[nodiscard]] std::wstring joinFolder(std::wstring_view folder, std::wstring_view name);
 
+    export template<typename Visit>
+    void forEachFolderPrefix(std::wstring_view path, Visit visit)
+    {
+        std::wstring prefix;
+        while (!path.empty())
+        {
+            const std::size_t slash = path.find(k_folderSeparator);
+            const std::wstring_view name = path.substr(0, slash);
+            prefix = joinFolder(prefix, name);
+            visit(prefix, name);
+            if (slash == std::wstring_view::npos)
+                break;
+            path.remove_prefix(slash + 1);
+        }
+    }
+
     export [[nodiscard]] constexpr bool hasFolderPrefix(const std::wstring_view path,
         const std::wstring_view folder)
     {

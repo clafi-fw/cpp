@@ -160,12 +160,8 @@ namespace Themes_App
             const TreeEntry* entry = entryAt(&event.item);
             event.canMove = entry && entry->elementPage && entry->name != k_rootStyle;
         });
-        m_tree.onCanDropItems([this](CanDropItemsEvent& event) {
-            queryDrop(event);
-        });
-        m_tree.onItemsDrop([this](ItemsDropEvent& event) {
-            dropElements(event);
-        });
+        m_tree.connectEvent(this, &DesignPage::queryDrop);
+        m_tree.connectEvent(this, &DesignPage::dropElements);
         buildTree();
         m_nameTimer.onTick([this](TimerEvent&) {
             nameAddedStyle();

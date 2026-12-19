@@ -256,8 +256,8 @@ namespace SeeDocs_App::Ui
                     m_editor->emitEvent(event);
                 }
             });
-            toolbar.connectEvent([this](GetEditHistoryEvent& event) {
-                event.history = m_editor;
+            bindEditHistory(toolbar, [this]() {
+                return m_editor;
             });
             StackPanel& files = header.createRightBar<StackPanel>(
                 Orientation::Horizontal, Padding{ 0.0f }, Spacing{ 4.0f });

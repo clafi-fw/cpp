@@ -155,10 +155,9 @@ namespace PascalScripts_App
                     }
                 }
             }
-            FloatPoint origin = anchoredOrigin(bounds, size,
-                { column.verticalTextAnchor(), HorizontalTextAnchor::None });
+            FloatPoint origin = anchoredOrigin(bounds, size, column.cellTextAnchor());
             origin.x -= offset;
-            m_layout.setBoundsAndScale({ std::ceil(size.x), std::ceil(size.y) }, event.scaleFactor());
+            m_layout.setBoundsAndScale(size.ceiled(), event.scaleFactor());
             {
                 const Graphics::ScopedCanvasClip clipScope{ event.canvas(), bounds };
                 m_layout.draw(event.controlContext(), origin);

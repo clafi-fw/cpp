@@ -90,13 +90,12 @@ namespace ClaFi::PathArt
 
         const Cpu::HeldRasterClip heldClip{};
         const float resolution = m_resolution;
-        const IntSize scaled = (scene.dimensions().toFloat() * resolution).rounded();
-        const IntSize fullSize{ std::max(1, scaled.x), std::max(1, scaled.y) };
+        const IntSize fullSize = roundedRenderSize(scene.dimensions().toFloat() * resolution);
         const FloatPoint sceneCorner = scene.topLeft().toFloat();
         const Matrix3x2 toPixels = Matrix3x2::Scale(resolution)
             * Matrix3x2::Translation(-sceneCorner) * params.transform;
         IntRect artwork = m_extent == Extent::Artwork ? artworkBounds(fullSize, toPixels, params.bounds)
-            : IntRect::FromDimensions({}, fullSize);
+            : IntRect::FromSize(fullSize);
         if (region)
         {
             artwork.intersectWith(toPixels.mapRect(*region).roundedOut());
@@ -112,7 +111,7 @@ namespace ClaFi::PathArt
         auto backend = std::make_unique<Cpu::CpuBackend>(layerSize);
         backend->setTransparentBase(true);
         Canvas canvas{ std::move(backend) };
-        const IntRect whole = IntRect::FromDimensions({}, layerSize);
+        const IntRect whole = IntRect::FromSize(layerSize);
         canvas.beginPaint(nullptr, whole);
         const FloatPoint origin = artwork.topLeft().toFloat();
         canvas.setTransform(Matrix3x2::Translation(-origin) * toPixels);
@@ -176,19 +175,19 @@ namespace ClaFi::PathArt
         }
         const FloatPoint pixelShift = frameToPixels.transformVector(shift);
         IBackend& backend = *frame.canvas.backend();
-        const FloatRect surface = FloatRect::FromDimensions({}, backend.size().toFloat());
+        const FloatRect surface = FloatRect::FromSize(backend.size().toFloat());
         const bool padded = m_sampling == Sampling::Bilinear;
         FloatPoint whole{};
         if (padded)
         {
             const FloatPoint displacement = pixelShift + offset;
-            whole = { std::floor(displacement.x), std::floor(displacement.y) };
+            whole = displacement.floored();
             const FloatPoint fraction = displacement - whole;
             const auto [leftWeight, topWeight] = (fraction * 256.0f).rounded();
             if (leftWeight != 0 || topWeight != 0)
             {
                 const PixelView target = backend.stagingView(surface);
-                const IntRect reach = target.clippedBounds().roundedOut();
+                const IntRect reach = target.clippedPixels();
                 if (reach.empty())
                     return;
                 // A common translation keeps each band's rows disjoint.
@@ -213,7 +212,7 @@ namespace ClaFi::PathArt
         if (m_resolution < 1.0f)
         {
             const PixelView target = backend.stagingView(surface);
-            const IntRect reach = target.clippedBounds().roundedOut();
+            const IntRect reach = target.clippedPixels();
             if (reach.empty())
                 return;
             const float scale = 1.0f / m_resolution;
@@ -273,9 +272,9 @@ namespace ClaFi::PathArt
             // Keep the magnified part at higher resolution. Spare pixels cover camera sway between frames.
             constexpr float k_detailScale{ 2.75f };
             scale = scale * Matrix3x2::Scale(k_detailScale);
-            const FloatRect layer = FloatRect::FromDimensions({}, m_frameSize);
+            const FloatRect layer = FloatRect::FromSize(m_frameSize);
             const FloatRect visible = FloatRect::intersection(layer,
-                visibleLayerBounds(transform * layerToCanvas, FloatRect::FromDimensions({}, backend.size().toFloat())));
+                visibleLayerBounds(transform * layerToCanvas, FloatRect::FromSize(backend.size().toFloat())));
             if (visible.empty())
             {
                 return true;
@@ -344,8 +343,8 @@ namespace ClaFi::PathArt
         placement.f = translation.y;
         const Matrix3x2 inverse = placement.inverseAxes() * Matrix3x2::Translation(-translation);
         IBackend& backend = *frame.canvas.backend();
-        const PixelView target = backend.stagingView(FloatRect::FromDimensions({}, backend.size().toFloat()));
-        const IntRect reach = target.clippedBounds().roundedOut();
+        const PixelView target = backend.stagingView(FloatRect::FromSize(backend.size().toFloat()));
+        const IntRect reach = target.clippedPixels();
         if (reach.empty())
             return true;
         std::vector<IntRect> areas;
@@ -431,7 +430,7 @@ namespace ClaFi::PathArt
         {
             Bitmap result{ area.dimensions() };
             IntRect inside = area;
-            if (!inside.intersectWith(IntRect::FromDimensions({}, bitmap.size())))
+            if (!inside.intersectWith(IntRect::FromSize(bitmap.size())))
                 return {};
             if (inside != area)
                 result.pixelView().fill(Color{});

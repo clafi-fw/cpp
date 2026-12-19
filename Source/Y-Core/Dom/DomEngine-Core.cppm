@@ -1,3 +1,5 @@
+module;
+#include "../System/EventBindings.h"
 export module ClaFi.Core.DomEngine :Core;
 
 export import ClaFi.Core.System.Serialization;
@@ -155,6 +157,9 @@ namespace ClaFi::Dom
         DomNodeBase(DomNodeBase&& other) noexcept;
         DomNodeBase& operator=(DomNodeBase&& other) noexcept;
 
+    public:
+        DECLARE_EVENT(ChangeEvent, OnChange, onChange)
+        DECLARE_EVENT(NestedChangeEvent, OnNestedChange, onNestedChange)
     public:
         [[nodiscard]] virtual DomNodeType type() const noexcept = 0;
         virtual void assign(const DomNodeBase& source) = 0;
@@ -627,8 +632,7 @@ namespace ClaFi::Dom
         }
 
         m_pendingNestedChange = false;
-        NestedChangeEvent event = NestedChangeEvent{ *this };
-        this->emitEvent(event);
+        emitEvent<NestedChangeEvent>(*this);
 
         if (m_parent)
         {

@@ -21,14 +21,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls::Grids
 {
-    namespace
-    {
-        [[nodiscard]] TextAnchor cellTextAnchor(const Column& column)
-        {
-            return { column.verticalTextAnchor(), HorizontalTextAnchor::None };
-        }
-    }
-
     CellLinkClickEvent::CellLinkClickEvent(RowBase& row, const Column& column,
         std::wstring target, InputStamp stamp)
         :
@@ -357,7 +349,7 @@ namespace ClaFi::Controls::Grids
         Text text;
         doGetCellText(column, text);
         const TextFormat& format = cellTextFormat(column);
-        const TextAnchor anchor = cellTextAnchor(column);
+        const TextAnchor anchor = column.cellTextAnchor();
         const TextRange underlinedLink = &column == m_hoveredLink.column
             ? m_hoveredLink.range
             : TextRange{};
@@ -724,7 +716,7 @@ namespace ClaFi::Controls::Grids
         // vertical anchor moves the block inside that box - paintCell states the same anchor - and
         // the placement lands the window's own first glyph on this rect's top left. The width is
         // the box's, which is the width the lines were broken at.
-        const TextAnchor anchor = cellTextAnchor(*hoveredColumn);
+        const TextAnchor anchor = hoveredColumn->cellTextAnchor();
         answer.setAnchor(textBounds, drawn, anchor);
         return true;
     }
@@ -1209,7 +1201,7 @@ namespace ClaFi::Controls::Grids
         const FormContext& formContext = this->formContext();
         const TextFormat& format = cellTextFormat(column);
         const MaxSize bounds = textBounds.dimensions();
-        const TextAnchor anchor = cellTextAnchor(column);
+        const TextAnchor anchor = column.cellTextAnchor();
         if (column.movingText() == MovingText::No)
             return textEngine().linkAt(formContext, cellText, textBounds, anchor, point, true, &format);
 

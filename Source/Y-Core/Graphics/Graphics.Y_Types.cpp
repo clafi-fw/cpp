@@ -7,6 +7,12 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Graphics
 {
+    IntSize roundedRenderSize(const FloatSize size)
+    {
+        const IntSize scaled = size.rounded();
+        return { std::max(1, scaled.x), std::max(1, scaled.y) };
+    }
+
     RoundedRectangleParts ShadowParams::silhouette(RoundedRectangleParts parts) const
     {
         parts.bounds.offset(offset);
@@ -342,7 +348,7 @@ namespace ClaFi::Graphics
         };
         moveTo(pointOnCircle(center, radius, startAngle));
         const ArcCubics cubics = arcCubics(arc, pointOnCircle(center, radius, endAngle));
-        appendCubics(std::span{ cubics.segments }.first(cubics.count));
+        appendCubics(cubics.usedSegments());
     }
 
     void PixelPath::drawRoundedRect(float w, float h, float r)

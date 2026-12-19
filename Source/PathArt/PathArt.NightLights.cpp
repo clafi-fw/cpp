@@ -448,8 +448,8 @@ namespace ClaFi::PathArt
 
         bool LandGrid::holds(const FloatPoint lonLat) const
         {
-            return holds(static_cast<int>(std::floor((k_north - lonLat.y) / k_texelDegrees)),
-                static_cast<int>(std::floor((lonLat.x + 180.0f) / k_texelDegrees)));
+            const auto [column, row] = (FloatPoint{ lonLat.x + 180.0f, k_north - lonLat.y } / k_texelDegrees).flooredToInt();
+            return holds(row, column);
         }
 
         bool LandGrid::holdsBetween(const FloatPoint from, const FloatPoint to) const
@@ -497,8 +497,7 @@ namespace ClaFi::PathArt
         {
             const float across = (lonLat.x + 180.0f) / k_texelDegrees - 0.5f;
             const float down = (k_north - lonLat.y) / k_texelDegrees - 0.5f;
-            const int column = static_cast<int>(std::floor(across));
-            const int row = static_cast<int>(std::floor(down));
+            const auto [column, row] = FloatPoint{ across, down }.flooredToInt();
             const float acrossShare = across - static_cast<float>(column);
             const float downShare = down - static_cast<float>(row);
             add(row, column, light * (1.0f - acrossShare) * (1.0f - downShare));
@@ -692,9 +691,11 @@ namespace ClaFi::PathArt
                 std::size_t outline;
                 std::size_t point;
             };
-            const auto coastCellOf = [](const FloatPoint lonLat) {
-                const int row = static_cast<int>(std::floor((90.0f - lonLat.y) / k_coastCell));
-                const int column = static_cast<int>(std::floor((lonLat.x + 180.0f) / k_coastCell));
+            const auto coastCoordinates = [](const FloatPoint lonLat) {
+                return (FloatPoint{ lonLat.x + 180.0f, 90.0f - lonLat.y } / k_coastCell).flooredToInt();
+            };
+            const auto coastCellOf = [&coastCoordinates](const FloatPoint lonLat) {
+                const auto [column, row] = coastCoordinates(lonLat);
                 return static_cast<std::int64_t>(row) * k_coastColumns
                     + (column % k_coastColumns + k_coastColumns) % k_coastColumns;
             };
@@ -737,10 +738,7 @@ namespace ClaFi::PathArt
                 // The nearest point of a coast the land joins the town to.
                 std::optional<CoastPoint> nearest;
                 float nearestArc = k_coastReach;
-                const int centerRow = static_cast<int>(std::floor((90.0f - town.lonLat.y)
-                    / k_coastCell));
-                const int centerColumn = static_cast<int>(std::floor((town.lonLat.x + 180.0f)
-                    / k_coastCell));
+                const auto [centerColumn, centerRow] = coastCoordinates(town.lonLat);
                 const int columnsAcross = static_cast<int>(std::ceil(k_coastReach
                     / std::max(std::cos((std::abs(town.lonLat.y) + k_coastReach) * k_degree),
                         0.05f) / k_coastCell));
@@ -942,8 +940,8 @@ namespace ClaFi::PathArt
         {
             const std::span<const LightTown> towns = build.towns;
             const auto bucketOf = [](const FloatPoint lonLat) {
-                return static_cast<std::int64_t>(std::floor(lonLat.y)) * 1000
-                    + static_cast<std::int64_t>(std::floor(lonLat.x));
+                const auto [longitude, latitude] = lonLat.flooredToInt();
+                return static_cast<std::int64_t>(latitude) * 1000 + longitude;
             };
             std::unordered_map<std::int64_t, std::vector<std::size_t>> buckets;
             for (std::size_t index = 0; index != towns.size(); ++index)
@@ -957,8 +955,7 @@ namespace ClaFi::PathArt
                     { k_corridorReach, towns.size() },
                     { k_corridorReach, towns.size() }
                 } };
-                const int latitude = static_cast<int>(std::floor(here.y));
-                const int longitude = static_cast<int>(std::floor(here.x));
+                const auto [longitude, latitude] = here.flooredToInt();
                 for (int north = -bucketReach; north <= bucketReach; ++north)
                 {
                     for (int east = -bucketReach * 2; east <= bucketReach * 2; ++east)
@@ -1074,9 +1071,8 @@ namespace ClaFi::PathArt
             const auto nearnessAt = [&](const float longitude, const float latitude) {
                 const float across = (longitude + 180.0f) / k_nearnessCell - 0.5f;
                 const float down = (k_north - latitude) / k_nearnessCell - 0.5f;
-                const int column = static_cast<int>(std::floor(across));
-                const int row = std::clamp(static_cast<int>(std::floor(down)), 0,
-                    k_nearnessRows - 2);
+                const auto [column, firstRow] = FloatPoint{ across, down }.flooredToInt();
+                const int row = std::clamp(firstRow, 0, k_nearnessRows - 2);
                 const float acrossShare = across - static_cast<float>(column);
                 const float downShare = std::clamp(down - static_cast<float>(row), 0.0f, 1.0f);
                 const auto at = [&](int atRow, int atColumn) {
@@ -1213,8 +1209,7 @@ namespace ClaFi::PathArt
 
         float planeNoise(const float x, const float y, const std::uint32_t seed)
         {
-            const float floorX = std::floor(x);
-            const float floorY = std::floor(y);
+            const auto [floorX, floorY] = FloatPoint{ x, y }.floored();
             const float acrossShare = x - floorX;
             const float downShare = y - floorY;
             const float smoothAcross = smoothStep(0.0f, 1.0f, acrossShare);

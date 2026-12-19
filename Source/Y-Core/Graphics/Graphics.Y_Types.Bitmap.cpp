@@ -75,7 +75,7 @@ namespace ClaFi::Graphics
 
     void Bitmap::drawTo(PixelView destination, const FloatPoint origin) const
     {
-        const PixelView source = pixelView({}, FloatRect::FromDimensions({}, size().toFloat()));
+        const PixelView source = pixelView({}, FloatRect::FromSize(size().toFloat()));
         destination.drawSurface(source, origin);
     }
 

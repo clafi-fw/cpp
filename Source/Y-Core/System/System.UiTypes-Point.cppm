@@ -32,6 +32,11 @@ namespace ClaFi
             return x * other.x + y * other.y;
         }
 
+        [[nodiscard]] constexpr T cross(const Point& other) const requires std::floating_point<T>
+        {
+            return x * other.y - y * other.x;
+        }
+
         [[nodiscard]] constexpr T lengthSquared() const requires std::floating_point<T>
         {
             return dot(*this);
@@ -72,6 +77,18 @@ namespace ClaFi
             // from a float point, and if you change it here it will break things there
             //
             return { static_cast<int>(x), static_cast<int>(y) };
+        }
+        [[nodiscard]] Point<T> floored() const requires std::floating_point<T>
+        {
+            return { std::floor(x), std::floor(y) };
+        }
+        [[nodiscard]] Point<T> ceiled() const requires std::floating_point<T>
+        {
+            return { std::ceil(x), std::ceil(y) };
+        }
+        [[nodiscard]] Point<int> flooredToInt() const
+        {
+            return { static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)) };
         }
         [[nodiscard]] Point<int> rounded() const requires std::floating_point<T>
         {

@@ -323,7 +323,7 @@ namespace ClaFi::Controls
 
     void PanelBase::alignContent(AlignEvent& event, ScaledPosition, ScaledSize& contentSize)
     {
-        m_contentRect = FloatRect::FromDimensions({}, contentSize);
+        m_contentRect = FloatRect::FromSize(contentSize);
         switch (m_textPlacement)
         {
         case TextPlacement::Top:

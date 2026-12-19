@@ -70,7 +70,7 @@ namespace ClaFi::Controls
         struct Row
         {
             TSlider& slider;
-            WithTextLayout<Label>& value;
+            LabelWithTextLayout& value;
             void writeValue() const;
         };
     private:

@@ -438,6 +438,10 @@ alpha 255.</p>
 <code>withOpacity(value)</code> sets alpha from a fraction and truncates to a byte.
 <code>faded(share)</code> multiplies the current alpha by the share and rounds.</p>
 
+<p>For pixel blending, <code>blendFactor256(opacity)</code> clamps the value to the range
+from zero to one, multiplies by 256 and truncates to an integer. Full coverage is 256.
+An alpha byte uses 255 for full opacity.</p>
+
 <h3 id="ref-inkwell">InkWell</h3>
 
 <p>This is the one place the framework's colors are declared, and the only set of names a caller

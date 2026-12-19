@@ -139,9 +139,7 @@ namespace ClaFi::Diagnostic
         // shape with it.
         m_windowGrid{ body().add<Grid>(
             GridLines::Horizontal,
-            OnEvent{ [this](GetCellTooltipEvent& event) {
-                writeWindowTooltip(event);
-            } },
+            makeOnEvent(this, &FpsPage::writeWindowTooltip),
             Columns{
                 Column{ Tag{ WindowColumn::Name }, TextFormat{ InkGrade::Muted } },
                 Column{ Tag{ WindowColumn::Value }, ColumnWidthMode::Fill, MovingText::Yes }
@@ -159,9 +157,7 @@ namespace ClaFi::Diagnostic
         // lines tall and makes every row its height.
         m_metricsGrid{ body().add<Grid>(
             GridLines::Horizontal,
-            OnEvent{ [this](GetCellTooltipEvent& event) {
-                writeReadingTooltip(event);
-            } },
+            makeOnEvent(this, &FpsPage::writeReadingTooltip),
             Columns{
                 Column{ Tag{ Reading::Stats }, Text{ L"Stats" }, TextAlign::Right,
                     TextFormat{ TextStyles::Code }, ColumnWidthMode::Fixed,
@@ -198,7 +194,7 @@ namespace ClaFi::Diagnostic
                 restartMeasurement();
             } }
         ) },
-        m_footer{ m_footerBar.add<Readout>(
+        m_footer{ m_footerBar.add<LabelWithTextLayout>(
             FixedWidth{ k_footerWidth },
             WordWrap::No,
             VerticalAlign::Center

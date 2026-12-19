@@ -1,3 +1,5 @@
+module;
+#include "EventBindings.h"
 export module ClaFi.Core.System.DirWatch;
 
 import ClaFi.Core.System.Events;
@@ -31,9 +33,7 @@ namespace ClaFi
         DirWatch& operator=(const DirWatch&) = delete;
         ~DirWatch();
     public:
-        EventConnection onChange(auto&& callback) {
-            return connectEvent<DirWatchChangeEvent>(std::forward<decltype(callback)>(callback));
-        }
+        DECLARE_EVENT(DirWatchChangeEvent, OnChange, onChange)
     public:
         // Re-establishes the watch. Needed after the directory itself is replaced, and useful
         // to drop notifications caused by the caller's own writes.

@@ -191,9 +191,7 @@ namespace MillScene_App
             }
             paintScene(event);
         });
-        m_readoutBlock.onAdjustTooltip([this](AdjustTooltipEvent& event) {
-            writeMetricsTooltip(event);
-        });
+        m_readoutBlock.connectEvent(this, &MillSceneForm::writeMetricsTooltip);
 
         appContext().addInformation(
             L"The Earth scene is an artistic interpretation and is not meant to be geographically accurate.");
@@ -249,7 +247,7 @@ namespace MillScene_App
         const auto draw = [this](PathArt::Scene& playback, Graphics::Canvas& canvas,
             const FloatRect& bounds, int scale, double seconds) {
             const bool scaled = scale < 100;
-            const FloatRect source = scaled ? sceneRenderBounds(sceneRenderSize(bounds, scale)) : bounds;
+            const FloatRect source = scaled ? FloatRect::FromSize(sceneRenderSize(bounds, scale).toFloat()) : bounds;
             playback.prepare({ source, scaled ? Graphics::Matrix3x2::Identity() : canvas.transform(),
                 canvas.backend()->type() });
             playback.animationTick();
@@ -369,7 +367,7 @@ namespace MillScene_App
             lowerChoices.setVisible(split);
             m_canvasChoices.setVerticalAlign(split ? VerticalAlign::Fill : VerticalAlign::Top);
         });
-        m_canvasChoices.setVisible(!upperChoices.controls().empty());
+        m_canvasChoices.setVisible(upperChoices.hasControls());
     }
 
     void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)

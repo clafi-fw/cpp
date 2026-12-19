@@ -205,6 +205,7 @@ namespace ClaFi
         void setTopLeft(Point<T> value);
         [[nodiscard]] static Rect<T> FromCenter(Point<T> center, Point<T> halfSize);
         static Rect<T> FromDimensions(Point<T> position, Point<T> dimensions);
+        [[nodiscard]] static Rect FromSize(Point<T> size);
         [[nodiscard]] static Rect FromPoints(Point<T> first, Point<T> second);
         // Top, bottom, left and right strips around a gap already inside the rectangle.
         [[nodiscard]] std::array<Rect, 4> stripsAround(const Rect& gap) const;
@@ -428,23 +429,17 @@ namespace ClaFi
     template<IsArithmeticType T>
     Rect<int> Rect<T>::roundedOut() const
     {
-        return {
-            static_cast<int>(std::floor(left)),
-            static_cast<int>(std::floor(top)),
-            static_cast<int>(std::ceil(right)),
-            static_cast<int>(std::ceil(bottom))
-        };
+        const IntPoint first = topLeft().flooredToInt();
+        const IntPoint last = bottomRight().roundOut();
+        return { first.x, first.y, last.x, last.y };
     }
 
     template<IsArithmeticType T>
     Rect<int> Rect<T>::roundedIn() const
     {
-        return {
-            static_cast<int>(std::ceil(left)),
-            static_cast<int>(std::ceil(top)),
-            static_cast<int>(std::floor(right)),
-            static_cast<int>(std::floor(bottom))
-        };
+        const IntPoint first = topLeft().roundOut();
+        const IntPoint last = bottomRight().flooredToInt();
+        return { first.x, first.y, last.x, last.y };
     }
 
     template<IsArithmeticType T>
@@ -534,6 +529,12 @@ namespace ClaFi
     Rect<T> Rect<T>::FromDimensions(Point<T> position, Point<T> dimensions)
     {
         return { position.x, position.y, position.x + dimensions.x, position.y + dimensions.y };
+    }
+
+    template<IsArithmeticType T>
+    Rect<T> Rect<T>::FromSize(const Point<T> size)
+    {
+        return FromDimensions({}, size);
     }
 
     template<IsArithmeticType T>

@@ -230,4 +230,52 @@ namespace SeeDocs_App
     // A comment line's words with its separators taken out: a run of three or more of one mark
     // - ---, ===, ***, ~~~, ###, ___, +++ - draws a line and says nothing.
     export [[nodiscard]] std::wstring withoutSeparators(std::wstring_view words);
+
+    export template<typename Source, typename Body, typename AppendLine>
+    [[nodiscard]] Comment declarationComment(const Source& source, const std::size_t line,
+        const std::wstring_view name, const SourceLanguage language, const HintRules& rules,
+        Body body, AppendLine appendLine, const bool aboveCounts = true,
+        const std::optional<std::size_t> fallback = {})
+    {
+        Comment comment;
+        std::wstring trailingWords;
+        if (const std::optional<std::wstring_view> trailing = source.trailingComment(line))
+        {
+            comment.trailing = withoutSeparators(body(*trailing));
+            const auto start = static_cast<std::size_t>(trailing->data() - source.line(line).data());
+            trailingWords = commentWords(source, line, line + 1 + source.continuationsOf(line),
+                start, language, rules.format);
+        }
+
+        if (aboveCounts)
+        {
+            const auto gatherAbove = [&](const std::size_t end) {
+                const std::size_t first = commentStartAbove(source, end);
+                if (first != end)
+                {
+                    comment.aboveLine = first + 1;
+                    for (std::size_t i = first; i != end; ++i)
+                        appendLine(comment, i);
+                }
+                return first;
+            };
+            std::size_t end = line;
+            std::size_t first = gatherAbove(end);
+            if (comment.above.empty() && fallback && *fallback != line)
+            {
+                end = *fallback;
+                first = gatherAbove(end);
+            }
+            if (first != end)
+            {
+                comment.text = commentWords(source, first, end, ClaFi::leadingBlanks(source.line(first)),
+                    language, rules.format);
+            }
+        }
+        if (comment.text.empty())
+            comment.text = std::move(trailingWords);
+        if (rules.seeLinks)
+            comment.reference = cutReference(comment.text, name);
+        return comment;
+    }
 }

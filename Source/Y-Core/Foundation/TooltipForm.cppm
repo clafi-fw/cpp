@@ -136,7 +136,7 @@ namespace ClaFi
         if (m_breakWidth == 0.0f)
             maxDimensions.x = std::min(maxDimensions.x, event.scaleF(Tooltip::k_lineWidth));
         TextLayout& layout = syncedLayout(event.formContext(),
-            FloatRect::FromDimensions({ 0.0f, 0.0f }, maxDimensions), text);
+            FloatRect::FromSize(maxDimensions), text);
         maxDimensions.y = std::min(maxDimensions.y, layout.linesHeight(m_maxLines));
         return WithTextLayout<FormControlBase>::measureText(event, maxDimensions, text);
     }

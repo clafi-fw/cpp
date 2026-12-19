@@ -318,18 +318,13 @@ namespace ClaFi::Tools::WhatsClip
         m_encodingPick.hide();
         // The connections need no scope: the box and the picks are this page's own and go when
         // it does.
-        body().onDetectLanguage([this](DetectLanguageEvent& event) {
-            answerLanguage(event);
-        });
+        body().connectEvent(this, &TextPageBase::answerLanguage);
         // Auto from the start. Safe before there is a form: the box holds no text yet, and
         // invalidate is a no-op until it stands in one.
         body().setDetectLanguage(DetectLanguage::Yes);
-        // The box says when its caret came to rest and answers where it now stands; nothing polls
-        // it.
-        body().onCaretMove([this](CaretMoveEvent&) {
-            writeCaretReadout();
-        });
-        writeCaretReadout();
+        body().bindCaretReadout([this](std::wstring reading) {
+            writeReadout(Text{ std::move(reading) });
+        }, InitialCaretReadout::Current);
     }
 
     void TextPageBase::showText(Text&& value, const Transfer::Format& format)
@@ -407,19 +402,6 @@ namespace ClaFi::Tools::WhatsClip
         body().setCaretPos(0);
     }
 
-    // **Both numbers counted from one** - see TextLineColumn. A caret that was never placed answers
-    // the start of the text, so a page nobody has clicked in reads the first character rather
-    // than nothing at all.
-    void TextPageBase::writeCaretReadout()
-    {
-        const TextLineColumn caret = body().caretLineColumn();
-
-        Text reading{};
-        reading << caret.readout();
-
-        writeReadout(std::move(reading));
-    }
-
     void TextPageBase::languagePicked()
     {
         const std::optional<Syntax::Language> picked = m_languagePick.pickedLanguage();
@@ -458,8 +440,7 @@ namespace ClaFi::Tools::WhatsClip
     Text clipboardReadFailure(const std::error_code& error)
     {
         return error
-            ? Text{ Icons::messageText(MessageIcon::Error, L"Could not read the clipboard format. "),
-                errorDescription(error) }
+            ? Icons::systemErrorText(L"Could not read the clipboard format.", error)
             : Text{ ColoredText{ InkGrade::Muted, L"The clipboard did not answer for this format." } };
     }
 }

@@ -86,11 +86,6 @@ namespace ClaFi::Tools::WhatsClip
     export class RepresentationPage : public ScrollBox
     {
     public:
-        // **The reading owns its layout.** It is a different text on every move, and a text the
-        // engine's cache has not seen is an entry it keeps - see WithTextLayout, and the bucket
-        // per text in the layout cache.
-        using Readout = WithTextLayout<Label>;
-    public:
         template<typename... Args>
         explicit RepresentationPage(const CreateParams&, Args&&...);
 
@@ -162,7 +157,7 @@ namespace ClaFi::Tools::WhatsClip
         ) };
         // The corner in two parts: the reading as its body, and what a page stands after it.
         Panel& m_corner;
-        Readout& m_readout;
+        LabelWithTextLayout& m_readout;
         StackPanel* m_cornerBars{ nullptr };   // null until a page asks - see cornerBars
         StackPanel* m_stripBars{ nullptr };    // null until a page asks - see stripBars
     };
@@ -218,7 +213,6 @@ namespace ClaFi::Tools::WhatsClip
     private:
         // The rest of showText, once the name is settled.
         void placeText(Text&&);
-        void writeCaretReadout();
         // What the pick says: Auto has the box ask, a language is stated to it.
         void languagePicked();
         // The box's question, put to the pick with the format's name and the text.
@@ -270,7 +264,7 @@ namespace ClaFi::Tools::WhatsClip
         :
         ScrollBox{ params, Spacing{ 4.0f }, Padding{ 4.0f }, std::forward<Args>(args)... },
         m_corner{ createCorner<Panel>() },
-        m_readout{ m_corner.createBody<Readout>(
+        m_readout{ m_corner.createBody<LabelWithTextLayout>(
             FixedWidth{ k_defaultReadoutWidth },
             WordWrap::No,
             Padding{ k_readoutPaddingX, 0.0f },

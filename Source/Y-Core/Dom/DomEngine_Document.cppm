@@ -1,3 +1,5 @@
+module;
+#include "../System/EventBindings.h"
 export module ClaFi.Core.DomEngine_Document;
 
 import ClaFi.Core.DomEngine;
@@ -65,6 +67,9 @@ namespace ClaFi::Dom
     public:
         explicit DocumentBase(const std::filesystem::path& path, AutoSave autosave = AutoSave::No,
             const Dt::Section& layout = {}, WriteDefaults = WriteDefaults::Yes);
+    public:
+        DECLARE_EVENT(SaveEvent, OnSave, onSave)
+    public:
         [[nodiscard]] const std::filesystem::path& path() const { return m_path; }
         // Reads the file, answering whether there was one.
         virtual bool load() = 0;
@@ -148,7 +153,7 @@ namespace ClaFi::Dom
             return;
         }
 
-        connectEvent<NestedChangeEvent>([this](NestedChangeEvent&)
+        onNestedChange([this](NestedChangeEvent&)
             {
                 autoSave();
             });
@@ -193,8 +198,7 @@ namespace ClaFi::Dom
         {
             m_format.saveSectionToFileOrThrow(*this, path());
         }
-        SaveEvent event = SaveEvent{ *this };
-        emitEvent(event);
+        emitEvent<SaveEvent>(*this);
     }
 
     template <IsFormatType Format>

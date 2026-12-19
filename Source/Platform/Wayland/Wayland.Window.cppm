@@ -178,10 +178,7 @@ namespace ClaFi::PlatformImplementation::Wayland
         // the rule matter more than the choice.
         [[nodiscard]] IntPoint toBufferPoint(IntPoint surfacePoint) const
         {
-            return {
-                (surfacePoint.x * m_scale120 + k_scaleUnit / 2) / k_scaleUnit,
-                (surfacePoint.y * m_scale120 + k_scaleUnit / 2) / k_scaleUnit
-            };
+            return (surfacePoint * m_scale120 + IntPoint{ k_scaleUnit / 2 }) / k_scaleUnit;
         }
     protected:
         // **What a window is told, all in real pixels.** These are the extension points; the ones
@@ -709,7 +706,7 @@ namespace ClaFi::PlatformImplementation::Wayland
     // when there is nothing else waiting.
     void Window::invalidateRect(const IntRect* value)
     {
-        const IntRect whole = IntRect::FromDimensions({ 0, 0 }, m_size);
+        const IntRect whole = IntRect::FromSize(m_size);
         const IntRect rect = value ? *value : whole;
 
         // **Told to the frames as well as to the window**, and the two mean different things. This
@@ -1282,7 +1279,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             if (userSized() && !isLayerRole())
             {
                 input.inflate(k_resizeGrab);
-                input.intersectWith(IntRect::FromDimensions({}, m_surfaceSize));
+                input.intersectWith(IntRect::FromSize(m_surfaceSize));
             }
             ::wl_region_add(inputRegion, input.left, input.top, input.width(), input.height());
         }

@@ -302,6 +302,11 @@ horizontal or vertical stroke by its radius before checking for an empty rectang
 every touched pixel. For a gap inside a rectangle, <code>stripsAround(gap)</code> returns
 the top, bottom, left and right strips.</p>
 
+<p><code>FloatRect::FromSize(size)</code> starts at the origin and uses the two components
+of <code>size</code> as its width and height. <code>IntRect</code> also provides
+<code>FromSize</code>. For a render target, <code>Graphics::roundedRenderSize(size)</code> rounds each
+dimension to the nearest integer and sets a minimum of one pixel per dimension.</p>
+
 <h3 id="strokes-inside">Strokes lie inside</h3>
 
 <p><strong>Every outline draws its stroke inside the bounds it is given.</strong> A rectangle, a
@@ -1031,13 +1036,18 @@ position)</code> draws it as it is. <code>decodePng</code> reads one out of a PN
 <code>ClaFi.Core.Graphics.Dib</code>. A <code>PixelView</code> is a window onto such a block - its
 bounds, its clip and its scan lines - and <code>drawPixelView</code> draws one.
 <code>clippedBounds()</code> intersects the bounds and clip with the pixels backed by the scan
-lines. Rounding this rectangle outward gives the whole pixels a painter can touch. A subview
-keeps its requested coordinates even when part of it falls outside the parent bitmap.
+lines. <code>clippedPixels()</code> rounds that intersection outward to whole pixels.
+A subview keeps its requested coordinates even when part of it falls outside the parent bitmap.
 Its <code>columns()</code> and <code>rows()</code> give the dimensions of the intersection of the
 outward-rounded request and the parent's outward-rounded <code>clippedBounds()</code>. Its scan
 lines retain the parent's stride.
 To address the first pixel of a clipped row, pass its absolute coordinates to
 <code>scanLineAbs(x, y)</code>.</p>
+
+<p><code>target.transferArea(source, offset)</code> returns the pixels shared by both
+views in target coordinates. It moves the source's clipped pixels by the integer offset
+before intersecting them with the target's clipped pixels. The offset defaults to zero.
+Subtract it from the target position to address the source.</p>
 
 <p><code>Graphics::validBitmapSize(width, height)</code> checks the limits used by the PNG
 reader and writer and the bitmap decoders. Each dimension must be between 1 and 65,535 pixels
@@ -1201,6 +1211,10 @@ is one pixel.</p>
 <tr><td><code>setFillRule(rule)</code>, <code>fillRule()</code></td><td>The rule every fill of the path follows, <code>Nonzero</code> or <code>EvenOdd</code>. A new path is <code>Nonzero</code>.</td></tr>
 </table>
 
+<p><code>arcCubics(ellipse, end)</code> returns an <code>ArcCubics</code>.
+Iterate over <code>usedSegments()</code> for the cubic segments in drawing order.
+The span borrows its storage from the result. Keep the result alive while using it.</p>
+
 <h3 id="ref-matrix">Matrix3x2</h3>
 
 <p>The type is an affine transform, binary compatible with Direct2D's
@@ -1248,7 +1262,14 @@ Check <code>inner.empty()</code> separately when the rectangle must have area.</
 Call <code>include(point)</code> for each point. The optional returned by
 <code>bounds()</code> holds a rectangle even for a single point.</p>
 
+<p>On a <code>FloatPoint</code>, <code>floored()</code> and <code>ceiled()</code> round both
+coordinates down and up respectively and keep floating-point coordinates.
+For an <code>IntPoint</code> result, use <code>flooredToInt()</code> to round down,
+<code>roundOut()</code> to round up, <code>rounded()</code> for the nearest integers or
+<code>toInt()</code> to truncate toward zero.</p>
+
 <p>For two <code>FloatPoint</code> vectors, <code>a.dot(b)</code> gives their dot product.
+<code>a.cross(b)</code> gives the signed value <code>a.x * b.y - a.y * b.x</code>.
 Use <code>(a - b).lengthSquared()</code> to compare a distance with a squared radius.</p>
 
 <h3 id="ref-parts">RoundedRectangleParts</h3>

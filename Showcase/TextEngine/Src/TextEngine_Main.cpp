@@ -68,12 +68,6 @@ namespace TextEngine_App
         // layout is held per paragraph for as long as the page exists.
         constexpr std::size_t k_generatedLines = 50000;
 
-        // The caret readout in a page's corner. A label holding its **own** layout rather than a
-        // plain one: the reading is rewritten on every caret move, and a text that changes takes a
-        // fresh entry in TextEngine's cache for every value it passes through, evicting the static
-        // layouts the rest of the form draws from.
-        using CaretReadout = WithTextLayout<Label>;
-
         // Stated rather than left to the words, and wide enough for the longest reading these
         // pages produce plus the padding it stands behind. A corner that resized itself would
         // shorten the horizontal bar under the pointer every time the caret crossed a power of ten.
@@ -98,7 +92,7 @@ namespace TextEngine_App
         // readout asks the same of either.
         void showCaretPosition(ScrollBox& page, TextBox& body)
         {
-            CaretReadout* readout = &page.createCorner<CaretReadout>(
+            LabelWithTextLayout* readout = &page.createCorner<LabelWithTextLayout>(
                 Text{ StyledText{ TextStyles::SubBody, TextLineColumn{}.readout() } },
                 FixedWidth{ k_caretReadoutWidth },
                 WordWrap::No,
@@ -109,12 +103,8 @@ namespace TextEngine_App
                 HorizontalTextAnchor::Left,
                 VerticalTextAnchor::Center
             );
-            body.onCaretMove([readout](CaretMoveEvent& event){
-                const TextLineColumn caret = event.sender().caretLineColumn();
-                readout->setDisplayText(Text{ StyledText{
-                    TextStyles::SubBody,
-                    caret.readout()
-                } }, TextRefresh::Paint);
+            body.bindCaretReadout([readout](std::wstring reading) {
+                readout->setDisplayText(Text{ StyledText{ TextStyles::SubBody, std::move(reading) } }, TextRefresh::Paint);
             });
         }
 

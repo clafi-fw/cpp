@@ -30,9 +30,10 @@ namespace ClaFi::Graphics
         inline Color* scanLineAbs(float yAbs) const {
             return m_scanLines.data + (static_cast<int>(std::floor(yAbs)) - m_pixelOrigin.y) * m_scanLines.stride;
         }
-        inline Color* scanLineAbs(float xAbs, float yAbs) const {
-            return m_scanLines.data + (static_cast<int>(std::floor(yAbs)) - m_pixelOrigin.y) * m_scanLines.stride
-                + (static_cast<int>(std::floor(xAbs)) - m_pixelOrigin.x);
+        inline Color* scanLineAbs(float xAbs, float yAbs) const
+        {
+            const IntPoint pixel = FloatPoint{ xAbs, yAbs }.flooredToInt() - m_pixelOrigin;
+            return scanLineRel(pixel.y) + pixel.x;
         }
         inline Color* pixelAbs(float xAbs, float yAbs, bool checkClippedBounds = true) const;
         inline Color* pixelAbs(FloatPoint, bool checkClippedBounds = true) const;
@@ -44,6 +45,8 @@ namespace ClaFi::Graphics
         // The requested bounds in absolute coordinates.
         inline const FloatRect& bounds() const { return m_bounds; }
         const FloatRect clippedBounds() const { return m_clippedBounds; }
+        [[nodiscard]] IntRect clippedPixels() const { return m_clippedBounds.roundedOut(); }
+        [[nodiscard]] IntRect transferArea(const PixelView& source, IntPoint offset = {}) const;
 
         inline float top() const { return m_bounds.top; }
         inline float left() const { return m_bounds.left; }

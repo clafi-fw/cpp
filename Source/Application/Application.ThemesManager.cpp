@@ -212,12 +212,12 @@ namespace ClaFi
         }
 
         m_themePathConnection = ScopedEventConnection{
-            m_context.themePath().connectEvent([this](Dom::ChangeEvent&) {
+            m_context.themePath().onChange([this](Dom::ChangeEvent&) {
                 restoreSelectedTheme();
             })
         };
         m_colorModeConnection = ScopedEventConnection{
-            m_context.colorMode().connectEvent([this](Dom::ChangeEvent&) {
+            m_context.colorMode().onChange([this](Dom::ChangeEvent&) {
                 restoreSelectedTheme();
             })
         };

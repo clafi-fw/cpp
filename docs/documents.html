@@ -484,6 +484,11 @@ button layout chosen by the list. List, Details and Tiles all use
 not accept a button mode at construction. The list raises
 <code>DocumentListViewModeChangeEvent</code> once per change. A change during an in-place
 rename takes effect after the editor closes.</p>
+<p>On <code>IDocumentTiles</code>, use <code>onListViewModeChange</code> for a change of
+layout and <code>onDocumentsRebuilt</code> to read the new tiles after a rebuild.
+Both methods connect to the stack returned by <code>view()</code>. Use
+<code>currentFileName()</code> to read the selection.</p>
+
 <p>Override <code>DocumentsFolder::descriptionReader()</code> to supply descriptions.
 Tiles reads descriptions for the list. The other views request them on demand. All views
 reuse the results until the list is rebuilt. Without a reader, the list omits the description
@@ -666,6 +671,10 @@ End the operation with a space. The helper adds a period after the link, then an
 and the system description of a nonzero error. The optional fourth and fifth arguments
 are the icon and the advice. Pass <code>MessageIcon::None</code> when the surrounding
 message already has an icon.</p>
+
+<p>For an error without a file link, pass a complete sentence with no trailing space to
+<code>Icons::systemErrorText(operation, error)</code>. It adds the error icon before the
+sentence and the system description after it if the error code is nonzero.</p>
 
 <p><code>DocumentsFolder::transferFile</code> transfers a direct document to another folder of
 the same document type. It requires an unused destination name. For a file or directory outside the

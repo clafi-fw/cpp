@@ -499,9 +499,7 @@ namespace Themes_App
             designPagePicked();
         });
 
-        onShowAnchor([this](Browser::ShowAnchorEvent& event) {
-            showAnchor(event);
-        });
+        connectEvent(this, &ThemePage::showAnchor);
 
         m_designPage.bind(m_editTheme,
             [this](const std::wstring_view style, const ColorRule& rule,

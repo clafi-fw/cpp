@@ -245,7 +245,7 @@ namespace ClaFi
         // which reads nothing else from it.
         m_measuredTextSize = syncedLayout(
             event.formContext(),
-            FloatRect::FromDimensions({ 0.0f, 0.0f }, maxDimensions)
+            FloatRect::FromSize(maxDimensions)
         ).calculatedDimensions();
         m_measurement = measurement;
         if (!m_measuredFormat.matches(format))

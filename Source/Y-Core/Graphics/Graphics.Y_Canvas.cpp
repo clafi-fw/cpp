@@ -246,7 +246,7 @@ namespace ClaFi::Graphics
         m_width = newSize.x;
         m_height = newSize.y;
         m_clipStack.clear();
-        m_clipStack.push_back(FloatRect::FromDimensions({}, newSize.toFloat()));
+        m_clipStack.push_back(FloatRect::FromSize(newSize.toFloat()));
         if (m_backend)
             m_backend->resize(newSize);
     }
@@ -271,7 +271,7 @@ namespace ClaFi::Graphics
             if (!ellipse)
                 return;
             const ArcCubics cubics = arcCubics(*ellipse, end);
-            for (const CubicSegment& segment : std::span{ cubics.segments.data(), cubics.count })
+            for (const CubicSegment& segment : cubics.usedSegments())
             {
                 includePoint(segment.control1);
                 includePoint(segment.control2);

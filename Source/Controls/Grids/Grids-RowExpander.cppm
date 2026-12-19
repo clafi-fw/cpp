@@ -58,8 +58,6 @@ namespace ClaFi::Controls::Grids
             const NavigationStep&) override;
         // declines selection
         void getControlState(GetStateEvent&) const override;
-        // The body is read shut or open, and opened to show a match in it.
-        [[nodiscard]] ChildSearch childSearch(const Control&) const override;
         void revealChild(Control&) override;
     private:
         void bodyToggled(ToggleExpandedEvent&);
@@ -88,9 +86,7 @@ namespace ClaFi::Controls::Grids
             }, std::forward<Args>(args)...);
 
         header().applyGridView(descriptor.viewMode());
-        header().connectEvent<ToggleExpandedEvent>([this](ToggleExpandedEvent& event) {
-            bodyToggled(event);
-        });
+        header().connectEvent(this, &RowExpander::bodyToggled);
         holdHeader(header());
     }
 

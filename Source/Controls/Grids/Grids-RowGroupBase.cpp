@@ -19,6 +19,13 @@ namespace ClaFi::Controls::Grids
         return static_cast<SubGrid&>(*m_controls[k_body]);
     }
 
+    ChildSearch RowGroupBase::childSearch(const Control& child) const
+    {
+        if (&child == m_controls[k_body].get())
+            return ChildSearch::Revealed;
+        return RowBase::childSearch(child);
+    }
+
     void RowGroupBase::preCalcColumn(const FormContext& formContext, Column& column)
     {
         for (RowBase& row : body().controlsAs<RowBase>())

@@ -100,9 +100,7 @@ namespace ClaFi::Controls
         // The header owns whether the section is open; the body is the host's to show. One
         // answer to the toggle keeps the two in step however the header was worked - the
         // button, a key, a double click on the header, or setExpanded from code.
-        m_header.connectEvent<ToggleExpandedEvent>([this](ToggleExpandedEvent& event) {
-            bodyToggled(event);
-        });
+        m_header.connectEvent(this, &Expander::bodyToggled);
         // A tree row keeps the tool button's radius it was given. The other looks turn the
         // expander's corner, less the padding that stands between the header and its edge.
         if (m_header.viewMode() != ExpanderViewMode::TreeNode)

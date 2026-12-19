@@ -55,6 +55,8 @@ namespace ClaFi::PathArt
             float x;
             float y;
             float z;
+            [[nodiscard]] float dot(const Direction& other) const;
+            [[nodiscard]] Direction cross(const Direction& other) const;
         };
         // How the Earth stands turned this frame, worked out once for the coasts' many points.
         struct EarthTurn

@@ -430,6 +430,13 @@ that differs by phase. The text remains the owner's; the event adjusts what is l
 <tr><td><code>OnLinkClick</code>, <code>OnGetLinkTooltip</code>, <code>OnLinkContextPopup</code></td><td>Controls that support links</td><td>See <a href="#links-events">Handling link events</a>.</td></tr>
 </table>
 
+<p>Call <code>box.bindCaretReadout(write)</code> on a <code>TextBox</code> to pass
+<code>caretLineColumn().readout()</code> to <code>write</code> as a <code>std::wstring</code>
+on each caret move. The default, <code>InitialCaretReadout::OnMove</code>, leaves layout
+untouched when connecting. Pass <code>InitialCaretReadout::Current</code> as the second
+argument to read the current position immediately. The method returns an
+<code>EventConnection</code>.</p>
+
 <p><strong>A tooltip is a caption and a body.</strong> The presenter that draws the control states
 the caption line - the control's name and the key that runs it - and <code>AdjustTooltipEvent</code>
 fills only the body. The body uses <a href="#line-wrap">balanced wrapping</a> and keeps explicit

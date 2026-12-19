@@ -543,8 +543,6 @@ namespace SeeDocs_App
             [[nodiscard]] const Token& code(std::size_t index) const;
             [[nodiscard]] Place placeOf(const Token&) const;
             [[nodiscard]] Comment commentAt(std::size_t line, std::wstring_view name);
-            // The first of the comment lines above the line that are its own; the line where none.
-            std::size_t gatherAbove(std::size_t line, Comment&) const;
 
             [[nodiscard]] bool readHeader();
             void readInterface();
@@ -686,51 +684,20 @@ namespace SeeDocs_App
             return { m_file, token.line + 1 };
         }
 
-        // The comment above comes before the one on the line, and a hint that only names the
-        // declaration is a label - { TName } - which tells nothing; with the SeeLinks syntax a See
-        // ending the words reaches a footnote. Either comment is read whole. The attributes a
-        // declaration is written under stand between it and the comment above.
         Comment UnitReader::commentAt(std::size_t line, const std::wstring_view name)
         {
             if (m_attributeLine)
                 line = std::min(line, *m_attributeLine);
             m_attributeLine.reset();
-            Comment comment;
-            std::wstring trailingWords;
-            if (const std::optional<std::wstring_view> trailing = m_text.trailingComment(line))
-            {
-                comment.trailing = withoutSeparators(commentWords(*trailing));
-                const std::wstring_view written = m_text.line(line);
-                const auto start = static_cast<std::size_t>(trailing->data() - written.data());
-                trailingWords = commentWords(m_text, line, line + 1 + m_text.continuationsOf(line),
-                     start, SourceLanguage::Pascal, m_rules.format);
-            }
-            const std::size_t first = gatherAbove(line, comment);
-            std::wstring aboveWords;
-            if (first != line)
-                aboveWords = commentWords(m_text, first, line, ClaFi::leadingBlanks(m_text.line(first)),
-                     SourceLanguage::Pascal, m_rules.format);
-            comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);
-            if (m_rules.seeLinks)
-                comment.reference = cutReference(comment.text, name);
+            Comment comment = declarationComment(m_text, line, name, SourceLanguage::Pascal, m_rules,
+                [](std::wstring_view written) {
+                    return commentWords(written);
+                }, [this](Comment& result, std::size_t i) {
+                    result.above.push_back(withoutSeparators(commentWords(m_text.line(i))));
+                });
             if (equalFolded(comment.text, name))
                 comment.text.clear();
             return comment;
-        }
-
-        // The lines carrying on the trailing comment of the line above them are that line's, not
-        // the comment of the declaration under them.
-        std::size_t UnitReader::gatherAbove(const std::size_t line, Comment& comment) const
-        {
-            const std::size_t first = commentStartAbove(m_text, line);
-            if (first == line)
-                return line;
-            comment.aboveLine = first + 1;
-            for (std::size_t i = first; i != line; ++i)
-            {
-                comment.above.push_back(withoutSeparators(commentWords(m_text.line(i))));
-            }
-            return first;
         }
 
         // unit A.B.C platform; interface - the unit's name is its module's, and with :: for its
@@ -1824,9 +1791,7 @@ namespace SeeDocs_App
             Type type;
             type.name = outer ? outer->name + std::wstring{ k_scope } + spelled : spelled;
             type.nameSpace = m_nameSpace;
-            type.qualifiedName = m_nameSpace.empty()
-                ? type.name
-                : m_nameSpace + std::wstring{ k_scope } + type.name;
+            type.updateQualifiedName();
             type.kind = TypeKind::Alias;
             type.module = m_module->name;
             type.exported = true;

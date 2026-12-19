@@ -359,7 +359,7 @@ namespace ClaFi
     {
         const Graphics::IBackend* backend = source.formContext().canvas().backend();
         IntRect rect = source.visibleRectInForm().rounded();
-        if (!backend || !rect.intersectWith(IntRect::FromDimensions({}, backend->size())))
+        if (!backend || !rect.intersectWith(IntRect::FromSize(backend->size())))
             return {};
         return { backend->capturePixels(rect), press - rect.toFloat().topLeft() };
     }

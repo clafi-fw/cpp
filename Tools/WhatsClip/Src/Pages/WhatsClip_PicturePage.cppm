@@ -39,7 +39,6 @@ namespace ClaFi::Tools::WhatsClip
     private:
         // Both readings own their layout: each is a different text on every move.
         using ColorReadout = WithTextLayout<SplitButton>;
-        using ZoomReadout = WithTextLayout<Label>;
     private:
         void writePixelReadout();
         void writeColorReadout();
@@ -75,7 +74,7 @@ namespace ClaFi::Tools::WhatsClip
         // What the readout shows in place of the pixel's color: the editor's, while it is open.
         std::optional<Color> m_editedColor{};
         ColorReadout& m_colorReadout;
-        ZoomReadout& m_zoomReadout;
+        LabelWithTextLayout& m_zoomReadout;
         Slider& m_zoomSlider;
     };
 }

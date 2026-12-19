@@ -191,8 +191,8 @@ namespace ClaFi::Documents
                 m_editHistory->redo(1);
         });
 
-        connectEvent([this](GetEditHistoryEvent& event) {
-            event.history = m_editHistory;
+        bindEditHistory(*this, [this]() {
+            return m_editHistory;
         });
     }
 }

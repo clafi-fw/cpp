@@ -14,6 +14,11 @@ namespace ClaFi::Controls::Grids
             delete m_subColumns;
     }
 
+    TextAnchor Column::cellTextAnchor() const
+    {
+        return { verticalTextAnchor(), HorizontalTextAnchor::None };
+    }
+
     ColumnCollection& Column::createSubColumns()
     {
         if (!m_subColumns)

@@ -191,7 +191,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     ShadowWindow::Strips ShadowWindow::stripsAround(const IntRect& hole, IntSize surface)
     {
-        const IntRect bounds = IntRect::FromDimensions({}, surface);
+        const IntRect bounds = IntRect::FromSize(surface);
         IntRect gap = hole;
         if (!gap.intersectWith(bounds))
             gap = {};

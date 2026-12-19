@@ -468,18 +468,10 @@ namespace SeeDocs_App::Ui
         for (const ContentsFolder& folder : contents)
         {
             targets[folder.path] = { .folder = folder.path, .contents = &folder };
-            // Every folder on the way to this one is a folder, whether or not it holds modules
-            // of its own, and a link names it by its path.
-            std::wstring way;
-            std::wstring_view rest = folder.path;
-            while (!rest.empty())
-            {
-                const std::size_t slash = rest.find(ConfigNames::PathSeparator);
-                way = joinFolder(way, rest.substr(0, slash));
+            forEachFolderPrefix(folder.path, [&](const std::wstring& way, std::wstring_view) {
                 folders.try_emplace(way, nullptr);
                 targets.try_emplace(way, Target{ .folder = way });
-                rest = slash == std::wstring_view::npos ? std::wstring_view{} : rest.substr(slash + 1);
-            }
+            });
             folders[folder.path] = &folder;
             for (const ContentsModule& module : folder.modules)
             {
@@ -1429,15 +1421,9 @@ namespace SeeDocs_App::Ui
         SidebarTree& tree = box.createBody<SidebarTree>(Padding{ 4.0f });
         m_tabTrees.push_back({ .tab = &tab, .box = &box, .tree = &tree });
         const std::size_t index = m_tabTrees.size() - 1;
-        tree.onPick([this](TreePickEvent& event) {
-            openPicked(event);
-        });
-        tree.onEditSidebar([this](TreeEditSidebarEvent& event) {
-            editSidebar(event);
-        });
-        tree.onProjectOptions([this](TreeProjectOptionsEvent& event) {
-            openProjectOptions(event);
-        });
+        tree.connectEvent(this, &SurfaceBrowser::openPicked);
+        tree.connectEvent(this, &SurfaceBrowser::editSidebar);
+        tree.connectEvent(this, &SurfaceBrowser::openProjectOptions);
         const BrowserTab* owner = &tab;
         tree.onToggle([this, owner](TreeToggleEvent& event) {
             for (const TabTree& entry : m_tabTrees)
@@ -2464,9 +2450,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::connectSearch()
     {
         m_search.setCountPlace(L"on page");
-        m_search.onSearch([this](SearchEvent& event) {
-            searchRequested(event);
-        });
+        m_search.connectEvent(this, &SurfaceBrowser::searchRequested);
         m_search.bindFindActions(*this,
             [this]() { m_search.startSearch(); },
             [this]() {

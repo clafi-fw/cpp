@@ -37,13 +37,6 @@ namespace ClaFiApps
             return Text{ styles, ColoredText{ InkGrade::Muted, k_ellipsis } };
         }
 
-        // A line's center where a stroke that wide covers whole pixels.
-        [[nodiscard]] float pixelCenter(const float value, const float strokeWidth)
-        {
-            const bool oddWidth = static_cast<int>(strokeWidth) % 2 == 1;
-            return std::floor(value) + (oddWidth ? 0.5f : 0.0f);
-        }
-
         // From a radius above the corner, the turn right into a line ending at endX.
         void turnInto(Graphics::PixelPath& path, const FloatPoint corner, const float endX,
             const float radius)
@@ -167,11 +160,9 @@ namespace ClaFiApps
         const FloatPoint origin = event.contentPosition();
         const Color ink = event.textRgb(InkGrade::Subtle);
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-        const auto snapped = [origin, strokeWidth](const FloatPoint point) {
-            return FloatPoint{
-                pixelCenter(origin.x + point.x, strokeWidth),
-                pixelCenter(origin.y + point.y, strokeWidth),
-            };
+        const FloatPoint inset{ static_cast<int>(strokeWidth) % 2 == 1 ? 0.5f : 0.0f };
+        const auto snapped = [origin, inset](const FloatPoint point) {
+            return (origin + point).floored() + inset;
         };
         Graphics::Canvas& canvas = event.canvas();
         for (const Line& link : m_links)

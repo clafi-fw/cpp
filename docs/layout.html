@@ -843,6 +843,9 @@ different way:</p>
 For keyboard navigation, <code>step.lineInContent(container)</code> gives the navigation
 line relative to the origin the container uses to lay out its children.</p>
 
+<p>On <code>StackPanel</code> and <code>StackViewBase</code>, <code>hasControls()</code>
+reports whether the container holds any children. Hidden children count.</p>
+
 <h3 id="stack">Stack</h3>
 
 <p>This container places its items in lanes. Three properties control the arrangement.</p>
@@ -1291,6 +1294,10 @@ against the top of the view while what it heads is scrolled under it.
 <code>ExpanderWith&lt;T&gt;</code> types the body.
 <code>ExpanderViewMode</code> picks what the expander draws of itself:
 <code>Section</code>, <code>Divider</code>, <code>Ellipsis</code> or <code>TreeNode</code>.</p>
+
+<p>Connect to <code>expander.header().onToggleExpanded(handler)</code> to follow changes
+in expansion. The <code>ExpanderHeader</code> sends a <code>ToggleExpandedEvent</code>
+with the new state in <code>event.expanded()</code>.</p>
 
 <p><strong><code>PageControl</code></strong> - a stack showing one of its pages at a time.
 Pages are hidden as they are added and the current one is shown, and a hidden control is not

@@ -363,6 +363,7 @@ namespace ClaFi::Controls
         using StackPanelBase::add;
         using StackPanelBase::reserve;
         using StackPanelBase::controls;
+        using StackPanelBase::hasControls;
         using StackPanelBase::clearControls;
     };
 
@@ -373,6 +374,7 @@ namespace ClaFi::Controls
         using StackPanelBase::add;
         using StackPanelBase::reserve;
         using StackPanelBase::controls;
+        using StackPanelBase::hasControls;
         using StackPanelBase::clearControls;
         using StackPanelBase::currentItem;
         using StackPanelBase::setCurrentItem;

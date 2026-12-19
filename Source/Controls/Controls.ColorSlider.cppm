@@ -88,13 +88,14 @@ namespace ClaFi::Controls
         float m_originalValue{};
     };
 
-    export class ColorSlidersLinker : private std::vector<ColorSlider*>, public EventComponent
+    export class ColorSlidersLinker : public EventComponent
     {
     public:
         ColorSlidersLinker(std::initializer_list<ColorSlider*>);
-        EventConnection onChange(auto&& callback) {
-            return connectEvent<SliderChangeEvent>(std::forward<decltype(callback)>(callback));
-        }
+    public:
+        DECLARE_EVENT(SliderChangeEvent, OnChange, onChange)
+    private:
+        std::vector<ColorSlider*> m_sliders;
     };
 
 
@@ -342,19 +343,21 @@ namespace ClaFi::Controls
 
     ColorSlidersLinker::ColorSlidersLinker(std::initializer_list<ColorSlider*> list)
         :
-        std::vector<ColorSlider*>{ list }
+        m_sliders{ list }
     {
-        for (ColorSlider* slider : list)
-            slider->onChange([slider, this](SliderChangeEvent& event)
+        for (ColorSlider* slider : m_sliders)
+        {
+            slider->onChange([slider, this](SliderChangeEvent& event) {
+                for (ColorSlider* otherSlider : m_sliders)
                 {
-                    for (ColorSlider* otherSlider : *this)
-                        if (otherSlider != slider)
-                        {
-                            otherSlider->invalidateSlot();
-                            if (otherSlider->trackingValue() == slider->trackingValue())
-                                otherSlider->trackingValueChanged();
-                        }
-                    emitEvent(event);
-                });
+                    if (otherSlider == slider)
+                        continue;
+                    otherSlider->invalidateSlot();
+                    if (otherSlider->trackingValue() == slider->trackingValue())
+                        otherSlider->trackingValueChanged();
+                }
+                emitEvent(event);
+            });
+        }
     }
 }

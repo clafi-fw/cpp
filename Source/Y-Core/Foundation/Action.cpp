@@ -218,11 +218,8 @@ namespace ClaFi
             }
         }
 
-        ActionClickEvent event{ *this, subject, presenter, form, stamp };
-        if (subject)
-            subject->emitEvent(event);
-        else
-            emitEvent(event);
+        EventDispatcher& dispatcher = subject ? subject->events() : events();
+        dispatcher.emit<ActionClickEvent>(*this, subject, presenter, form, stamp);
         return true;
     }
 
@@ -405,9 +402,7 @@ namespace ClaFi
         // **Every presenter is asked, and the role decides what its answer means.** The action
         // states the body; the caption and key are the presenter's own - see
         // Action::adjustTooltip and Control-Foundation#action-tooltip.
-        connections.push_back(presenter.onAdjustTooltip([this](AdjustTooltipEvent& event) {
-            adjustTooltip(event);
-        }));
+        connections.push_back(presenter.connectEvent(this, &Action::adjustTooltip));
 
         connections.push_back(presenter.onDrawIcon([this](DrawIconEvent& event) {
             emitEvent(event);

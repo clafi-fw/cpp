@@ -145,7 +145,7 @@ namespace ClaFi::Graphics::Cpu
     template<typename Derived, FillMode fillMode>
     void FuncPainterBase<Derived, fillMode>::fillColumn(int xCoord, float pixW, const FuncResult& res1, const FuncResult& next)
     {
-        const IntRect clip = m_pixelView.clippedBounds().roundedOut();
+        const IntRect clip = m_pixelView.clippedPixels();
         int solidsLast, solidsBegin;
 
         int sTop = (m_axis == AxisDirection::xDownYLeft) ? m_origX : m_origY;

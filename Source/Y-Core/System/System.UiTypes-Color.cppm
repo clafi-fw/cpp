@@ -8,6 +8,11 @@ namespace ClaFi
     export using ColorAsUint = std::uint32_t;
     export using Opacity = float; // 0.0f to 1.0f
 
+    export [[nodiscard]] constexpr int blendFactor256(const Opacity opacity)
+    {
+        return static_cast<int>(std::clamp(opacity, 0.0f, 1.0f) * 256.0f);
+    }
+
     export struct Color
     {
     public:

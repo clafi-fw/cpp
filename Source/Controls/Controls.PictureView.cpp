@@ -295,7 +295,7 @@ namespace ClaFi::Controls
         const FloatPoint target = previousOrigin + *m_crosshairPosition * m_zoom;
         const FloatPoint targetFraction = target / m_window;
         // A visible target near an edge can leave less than the usual pan margin after a resize.
-        const bool targetVisible = FloatRect::FromDimensions({}, m_window).contains(target);
+        const bool targetVisible = FloatRect::FromSize(m_window).contains(target);
         placeAt(previousOrigin + growth * targetFraction, targetVisible ? 0.0f : k_keepInView);
     }
 
@@ -491,7 +491,7 @@ namespace ClaFi::Controls
         onScreen.unionWith(visible);
         IntRect region = onScreen.roundedOut();
         region.offset(-at);
-        const IntRect extent = IntRect::FromDimensions({}, pictureSize().roundOut());
+        const IntRect extent = IntRect::FromSize(pictureSize().roundOut());
         if (!region.intersectWith(extent))
             return {};
 
@@ -594,10 +594,7 @@ namespace ClaFi::Controls
             return;
 
         const FloatPoint center = pictureRect.topLeft() + pixelCenter(*selectedPixel) * m_zoom;
-        const IntPoint cross = {
-            static_cast<int>(std::floor(center.x)),
-            static_cast<int>(std::floor(center.y)),
-        };
+        const IntPoint cross = center.flooredToInt();
         const int arm = static_cast<int>(std::lround(event.scaleF(k_crosshairArm)));
         IntRect reach = { cross.x - arm, cross.y - arm, cross.x + arm + 1, cross.y + arm + 1 };
         if (!reach.intersectWith(event.controlBounds().roundedOut())

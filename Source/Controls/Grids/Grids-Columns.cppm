@@ -133,6 +133,7 @@ namespace ClaFi::Controls::Grids
         [[nodiscard]] const Text& text() const { return m_text; }
         // What the column's cells are laid out over, its alignment included.
         [[nodiscard]] const TextFormat& cellTextFormat() const { return m_cellTextFormat; }
+        [[nodiscard]] TextAnchor cellTextAnchor() const;
         // What the header names the column over: the alignment alone.
         [[nodiscard]] const TextFormat& headerTextFormat() const { return m_headerTextFormat; }
         //

@@ -11,6 +11,17 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
+    MapGrid::LatticeCell::LatticeCell(const SpacePoint point)
+    {
+        const float floorX = std::floor(point.x);
+        const float floorY = std::floor(point.y);
+        const float floorZ = std::floor(point.z);
+        x = static_cast<int>(floorX);
+        y = static_cast<int>(floorY);
+        z = static_cast<int>(floorZ);
+        offset = { point.x - floorX, point.y - floorY, point.z - floorZ };
+    }
+
     void MapGrid::addCrossings(std::vector<std::vector<float>>& crossings, const std::span<const FloatPoint> outline,
         const float north, const float rowHeight)
     {
@@ -451,13 +462,7 @@ namespace ClaFi::PathArt
             DryRegion{ -77.0f, -12.0f, 1.2f, 6.0f, 0.8f } // the coast of Peru
         };
 
-        // A point in space: on the unit sphere where the noise follows the sphere.
-        struct SpacePoint
-        {
-            float x;
-            float y;
-            float z;
-        };
+        using MapGrid::SpacePoint;
 
         // Four values for each texel of a level, row by row from the north pole, before packing.
         struct TexelValues
@@ -665,45 +670,29 @@ namespace ClaFi::PathArt
         // The hash spreads the corner's bits with the multiplies and shifts of a 32-bit mixer.
         float gradientNoise(const SpacePoint point, const std::uint32_t seed)
         {
-            const float floorX = std::floor(point.x);
-            const float floorY = std::floor(point.y);
-            const float floorZ = std::floor(point.z);
-            const int x = static_cast<int>(floorX);
-            const int y = static_cast<int>(floorY);
-            const int z = static_cast<int>(floorZ);
-            const float offsetX = point.x - floorX;
-            const float offsetY = point.y - floorY;
-            const float offsetZ = point.z - floorZ;
+            const MapGrid::LatticeCell cell{ point };
             const auto eased = [](float share) {
                 return share * share * share * (share * (share * 6.0f - 15.0f) + 10.0f);
             };
             // One of twelve slopes along the edges of a cube, picked by the corner's hash.
             const auto slopeAt = [&](int cornerX, int cornerY, int cornerZ) {
                 std::uint32_t hash = seed * 0x9E3779B1u
-                    ^ static_cast<std::uint32_t>(x + cornerX) * 0x85EBCA77u
-                    ^ static_cast<std::uint32_t>(y + cornerY) * 0xC2B2AE3Du
-                    ^ static_cast<std::uint32_t>(z + cornerZ) * 0x27D4EB2Fu;
+                    ^ static_cast<std::uint32_t>(cell.x + cornerX) * 0x85EBCA77u
+                    ^ static_cast<std::uint32_t>(cell.y + cornerY) * 0xC2B2AE3Du
+                    ^ static_cast<std::uint32_t>(cell.z + cornerZ) * 0x27D4EB2Fu;
                 hash ^= hash >> 15;
                 hash *= 0x2C1B3C6Du;
                 hash ^= hash >> 12;
                 hash *= 0x297A2D39u;
                 hash ^= hash >> 15;
-                const float dx = offsetX - static_cast<float>(cornerX);
-                const float dy = offsetY - static_cast<float>(cornerY);
-                const float dz = offsetZ - static_cast<float>(cornerZ);
+                const float dx = cell.offset.x - static_cast<float>(cornerX);
+                const float dy = cell.offset.y - static_cast<float>(cornerY);
+                const float dz = cell.offset.z - static_cast<float>(cornerZ);
                 const float u = (hash & 8u) != 0u ? dy : dx;
                 const float v = (hash & 12u) == 0u ? dy : ((hash & 12u) == 12u ? dx : dz);
                 return ((hash & 1u) != 0u ? -u : u) + ((hash & 2u) != 0u ? -v : v);
             };
-            const float shareX = eased(offsetX);
-            const float shareY = eased(offsetY);
-            const float shareZ = eased(offsetZ);
-            const auto alongX = [&](int cornerY, int cornerZ) {
-                return MapGrid::interpolate(slopeAt(0, cornerY, cornerZ), slopeAt(1, cornerY, cornerZ), shareX);
-            };
-            const float near = MapGrid::interpolate(alongX(0, 0), alongX(1, 0), shareY);
-            const float far = MapGrid::interpolate(alongX(0, 1), alongX(1, 1), shareY);
-            return MapGrid::interpolate(near, far, shareZ);
+            return cell.interpolateCorners(eased, slopeAt);
         }
 
         float fractalNoise(const SpacePoint point, float frequency, const int octaves,

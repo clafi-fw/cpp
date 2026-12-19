@@ -410,9 +410,7 @@ namespace Themes_App
         m_grid.onNewItem([this](Grids::NewItemEvent&) {
             addRule();
         });
-        m_grid.onItemsMove([this](ItemsMoveEvent& event) {
-            rulesMoved(event);
-        });
+        m_grid.connectEvent(this, &ElementPage::rulesMoved);
         // Only the style's own rows are carried or held: a base's rows and their groups keep
         // their places under them, and the facts, the bars' buttons and the sizes stand outside
         // the page's set.

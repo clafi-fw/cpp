@@ -262,7 +262,7 @@ namespace ClaFi
         // node states is what the first one opens in - see AppContext::takeTheme.
         m_themesManager.restoreSelectedTheme();
         // Every write of the config is on record, whoever asked for it.
-        config().connectEvent([](Dom::SaveEvent& event) {
+        config().onSave([](Dom::SaveEvent& event) {
             diagnosticLog(std::format(L"config written {}", event.sender().path().wstring()));
         });
         if (configFolderExists())

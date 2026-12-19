@@ -57,7 +57,7 @@ namespace ClaFi::Controls
         template <typename Handler>
         Button& addAnswer(DialogAnswer answer, Handler&& onClick)
         {
-            const bool isFirst = m_answers.controls().empty();
+            const bool isFirst = !m_answers.hasControls();
             Button& result = m_answers.add<Button>(
                 captionOf(answer),
                 // The word sits in the middle of the answer. The row divides itself evenly, so an

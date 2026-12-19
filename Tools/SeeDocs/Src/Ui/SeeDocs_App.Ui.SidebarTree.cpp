@@ -665,7 +665,7 @@ namespace SeeDocs_App::Ui
             else
                 fillProject(*holder);
         });
-        node.header().connectEvent<ToggleExpandedEvent>([this, holder](ToggleExpandedEvent&) {
+        node.header().onToggleExpanded([this, holder](ToggleExpandedEvent&) {
             if (!m_restoring)
                 emitEvent<TreeToggleEvent>(holder->id);
         });

@@ -632,7 +632,7 @@ namespace ClaFi
             return;
         }
         m_usingGpu = m_backendChoice->get() == BackendChoice::Gpu;
-        m_backendChoiceConnection = ScopedEventConnection{ m_backendChoice->connectEvent(
+        m_backendChoiceConnection = ScopedEventConnection{ m_backendChoice->onChange(
             [this](Dom::ChangeEvent&) {
                 stateBackend(m_backendChoice->get() == BackendChoice::Gpu);
             }) };
@@ -721,7 +721,7 @@ namespace ClaFi
         {
             m_renderScale->set(m_renderScalePercent);
         }
-        m_renderScaleConnection = ScopedEventConnection{ m_renderScale->connectEvent(
+        m_renderScaleConnection = ScopedEventConnection{ m_renderScale->onChange(
             [this](Dom::ChangeEvent&) {
                 stateRenderScale(m_renderScale->get());
             }) };
@@ -749,7 +749,7 @@ namespace ClaFi
     void AppContext::connectScale()
     {
         m_scalePercent = std::clamp(m_scale.get(), k_minScalePercent, k_maxScalePercent);
-        m_scaleConnection = ScopedEventConnection{ m_scale.connectEvent(
+        m_scaleConnection = ScopedEventConnection{ m_scale.onChange(
             [this](Dom::ChangeEvent&) {
                 stateScale(m_scale.get());
             }) };
@@ -778,7 +778,7 @@ namespace ClaFi
     void AppContext::connectAlwaysShowFocus()
     {
         m_focusAlwaysShown = m_alwaysShowFocus.get();
-        m_alwaysShowFocusConnection = ScopedEventConnection{ m_alwaysShowFocus.connectEvent(
+        m_alwaysShowFocusConnection = ScopedEventConnection{ m_alwaysShowFocus.onChange(
             [this](Dom::ChangeEvent&) {
                 stateAlwaysShowFocus(m_alwaysShowFocus.get());
             }) };

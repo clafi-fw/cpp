@@ -197,6 +197,14 @@
 <code>ClaFi.PathArt.SceneHelpers</code>. The test uses the closest point on the segment,
 including either endpoint. A zero-length segment returns <code>false</code>.</p>
 
+            <p>For a three-dimensional grid, import <code>ClaFi.PathArt.EarthMap</code>.
+            Construct a <code>MapGrid::LatticeCell</code> from a <code>MapGrid::SpacePoint</code>.
+            Its <code>x</code>, <code>y</code> and <code>z</code> are the floor of each coordinate.
+            <code>offset</code> gives the position within the cell. Call
+            <code>cell.interpolateCorners(ease, sample)</code> to interpolate along x, then y,
+            then z. The easing function takes one fractional coordinate. The sampler takes three
+            corner indices, each zero or one, relative to the cell origin.</p>
+
             <h2 id="theme">Scene themes</h2>
             <p><code>Scene::offersThemes()</code> reports whether a scene uses
             <code>Themes::allThemes</code>. Pass an index from that collection to

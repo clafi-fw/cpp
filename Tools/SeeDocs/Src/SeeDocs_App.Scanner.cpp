@@ -1042,8 +1042,6 @@ namespace SeeDocs_App
             [[nodiscard]] std::wstring textBetween(std::size_t first, std::size_t last) const;
             [[nodiscard]] Comment commentAt(std::size_t line, std::optional<std::size_t> fallback,
                 std::wstring_view name, bool aboveCounts = true) const;
-            // The first of the comment lines above the line that are its own; the line where none.
-            std::size_t gatherAbove(std::size_t line, Comment&) const;
         private:
             Surface& m_surface;
             std::size_t m_file;
@@ -1556,9 +1554,7 @@ namespace SeeDocs_App
             Type type;
             type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
             type.nameSpace = currentNamespace();
-            type.qualifiedName = type.nameSpace.empty()
-                ? type.name
-                : type.nameSpace + std::wstring{ k_scope } + type.name;
+            type.updateQualifiedName();
             type.kind = kind;
             type.module = m_module ? m_module->name : std::wstring{};
             type.templateParameters = prefix.templateParameters;
@@ -1681,9 +1677,7 @@ namespace SeeDocs_App
             Type type;
             type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
             type.nameSpace = currentNamespace();
-            type.qualifiedName = type.nameSpace.empty()
-                ? type.name
-                : type.nameSpace + std::wstring{ k_scope } + type.name;
+            type.updateQualifiedName();
             type.kind = TypeKind::Enum;
             type.module = m_module ? m_module->name : std::wstring{};
             type.target = base;
@@ -1761,9 +1755,7 @@ namespace SeeDocs_App
             const std::wstring name = std::wstring{ text(*nameToken) };
             type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
             type.nameSpace = currentNamespace();
-            type.qualifiedName = type.nameSpace.empty()
-                ? type.name
-                : type.nameSpace + std::wstring{ k_scope } + type.name;
+            type.updateQualifiedName();
             type.kind = TypeKind::Alias;
             type.module = m_module ? m_module->name : std::wstring{};
             type.templateParameters = prefix.templateParameters;
@@ -1858,9 +1850,7 @@ namespace SeeDocs_App
             const std::wstring name{ text(tokens[last]) };
             type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
             type.nameSpace = currentNamespace();
-            type.qualifiedName = type.nameSpace.empty()
-                ? type.name
-                : type.nameSpace + std::wstring{ k_scope } + type.name;
+            type.updateQualifiedName();
             type.kind = TypeKind::Alias;
             type.module = m_module ? m_module->name : std::wstring{};
             type.target = textBetween(first, last - 1);
@@ -1899,9 +1889,7 @@ namespace SeeDocs_App
             Type type;
             type.name = std::wstring{ text(*nameToken) };
             type.nameSpace = currentNamespace();
-            type.qualifiedName = type.nameSpace.empty()
-                ? type.name
-                : type.nameSpace + std::wstring{ k_scope } + type.name;
+            type.updateQualifiedName();
             type.kind = TypeKind::Concept;
             type.module = m_module ? m_module->name : std::wstring{};
             type.templateParameters = prefix.templateParameters;
@@ -2823,69 +2811,23 @@ namespace SeeDocs_App
             return m_text.slice(tokens[first], tokens[last]);
         }
 
-        // **The comment above comes before the one on the line** when it says any words: a comment
-        // on a line is as often a tool's directive as words. Either is read whole - every line of
-        // the comment above, or the comment on the line with the lines carrying it on. With the
-        // SeeLinks syntax a See ending the words reaches a footnote; and words that only name the
-        // declaration are a label, which tells a reader nothing.
         Comment FileReader::commentAt(const std::size_t line,
             const std::optional<std::size_t> fallback, const std::wstring_view name,
             const bool aboveCounts) const
         {
-            Comment comment;
-            std::wstring trailingWords;
-            if (const std::optional<std::wstring_view> trailing = m_text.trailingComment(line))
-            {
-                comment.trailing = withoutSeparators(docCommentBody(*trailing));
-                const std::wstring_view written = m_text.line(line);
-                const auto start = static_cast<std::size_t>(trailing->data() - written.data());
-                trailingWords = commentWords(m_text, line, line + 1 + m_text.continuationsOf(line),
-                     start, SourceLanguage::Cpp, m_rules.format);
-            }
-            comment.lineWidth = m_text.width(line);
-            std::wstring aboveWords;
-            if (aboveCounts)
-            {
-                std::size_t end = line;
-                std::size_t first = gatherAbove(line, comment);
-                if (comment.above.empty() && fallback && *fallback != line)
-                {
-                    end = *fallback;
-                    first = gatherAbove(*fallback, comment);
-                }
-                if (first != end)
-                    aboveWords = commentWords(m_text, first, end, ClaFi::leadingBlanks(m_text.line(first)),
-                         SourceLanguage::Cpp, m_rules.format);
-            }
-
-            comment.text = aboveWords.empty() ? std::move(trailingWords) : std::move(aboveWords);
-            if (m_rules.seeLinks)
-                comment.reference = cutReference(comment.text, name);
+            Comment comment = declarationComment(m_text, line, name, SourceLanguage::Cpp, m_rules,
+                docCommentBody, [this](Comment& result, std::size_t i) {
+                    result.aboveWidth = std::max(result.aboveWidth, m_text.width(i));
+                    const std::wstring_view written = trimmed(m_text.line(i));
+                    if (!result.above.empty() && written.starts_with(k_blockComment))
+                        result.above.emplace_back();
+                    const std::wstring body = withoutSeparators(docCommentBody(written));
+                    if (!body.starts_with(k_todo))
+                        result.above.push_back(body);
+                }, aboveCounts, fallback);
             if (comment.text == bareName(name))
                 comment.text.clear();
             return comment;
-        }
-
-        // The lines carrying on the trailing comment of the line above them are that line's, not
-        // the comment of the declaration under them.
-        std::size_t FileReader::gatherAbove(const std::size_t line, Comment& comment) const
-        {
-            const std::size_t first = commentStartAbove(m_text, line);
-            if (first == line)
-                return line;
-            comment.aboveLine = first + 1;
-            for (std::size_t i = first; i != line; ++i)
-            {
-                comment.aboveWidth = std::max(comment.aboveWidth, m_text.width(i));
-                const std::wstring_view written = trimmed(m_text.line(i));
-                // A block opening under other lines - //! over /** - is a paragraph of its own.
-                if (!comment.above.empty() && written.starts_with(k_blockComment))
-                    comment.above.emplace_back();
-                const std::wstring body = withoutSeparators(docCommentBody(written));
-                if (!body.starts_with(k_todo))
-                    comment.above.push_back(body);
-            }
-            return first;
         }
 
         [[nodiscard]] std::wstring posixRelative(const std::filesystem::path& file,

@@ -199,9 +199,7 @@ namespace ClaFi::Controls
             else
                 owner->invalidateSiblingStates();
         };
-        onClick([activate](ClickEvent& event) {
-            activate(event);
-        });
+        onClick(activate);
         if (mouseContext)
         {
             onContextPopup([activate](ContextPopupEvent& event) {

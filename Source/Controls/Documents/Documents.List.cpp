@@ -448,10 +448,10 @@ namespace ClaFi::Documents
         Label{ params, Text{ L"Name" }, Padding{ 0.0f, 5.0f }, WordWrap::No },
         m_items{ items }
     {
-        m_modeChanged = items.view().connectEvent([this](DocumentListViewModeChangeEvent&) {
+        m_modeChanged = items.onListViewModeChange([this](DocumentListViewModeChangeEvent&) {
             updateVisibility();
         });
-        m_rebuilt = items.view().connectEvent([this](DocumentsRebuiltEvent&) {
+        m_rebuilt = items.onDocumentsRebuilt([this](DocumentsRebuiltEvent&) {
             updateVisibility();
         });
         updateVisibility();

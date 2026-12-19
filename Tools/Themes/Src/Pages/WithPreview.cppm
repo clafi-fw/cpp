@@ -165,7 +165,7 @@ namespace Themes_App
             });
         }
 
-        m_colorModeConnection = this->appContext().colorMode().connectEvent(
+        m_colorModeConnection = this->appContext().colorMode().onChange(
             [this](Dom::ChangeEvent&) {
                 refreshColorMode();
             });

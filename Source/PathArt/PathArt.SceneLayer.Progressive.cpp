@@ -242,7 +242,7 @@ namespace ClaFi::PathArt
     void ProgressiveSceneLayer::draw(const SceneFrame& frame, const FloatPoint shift, LayerView& view)
     {
         const Matrix3x2 placement = frame.toCanvas * Matrix3x2::Translation(shift);
-        const FloatRect layer = FloatRect::FromDimensions({}, { frame.width, frame.height });
+        const FloatRect layer = FloatRect::FromSize({ frame.width, frame.height });
         const FloatRect visible = FloatRect::intersection(layer, visibleLayerBounds(placement, view.pane));
         if (visible.empty())
         {
@@ -333,7 +333,7 @@ namespace ClaFi::PathArt
 
     void ProgressiveSceneLayer::queueDetail(const SceneFrame& frame, const DetailWindow& next)
     {
-        const SceneParams params{ FloatRect::FromDimensions({}, { frame.width, frame.height }),
+        const SceneParams params{ FloatRect::FromSize({ frame.width, frame.height }),
             Matrix3x2::Scale(next.scale), BackendType::Cpu };
         // The worker owns its input and result even if the scene or its window has already closed.
         auto task = std::make_shared<DetailTask>([drawing = m_drawing, resolution = m_resolution, params, next] {
@@ -418,16 +418,17 @@ namespace ClaFi::PathArt
         const float pixels = next.scale * m_resolution;
         // Keep the detail window on the scene's pixel grid as the camera moves its edges.
         DetailWindow aligned = next;
-        aligned.bounds.left = std::floor(next.bounds.left * pixels) / pixels;
-        aligned.bounds.top = std::floor(next.bounds.top * pixels) / pixels;
-        const FloatRect extent = FloatRect::FromDimensions({}, aligned.bounds.dimensions() * pixels);
+        const FloatPoint corner = (next.bounds.topLeft() * pixels).floored() / pixels;
+        aligned.bounds.left = corner.x;
+        aligned.bounds.top = corner.y;
+        const FloatSize size = aligned.bounds.dimensions() * pixels;
         const float limit = static_cast<float>(k_maxInt);
-        if (!(extent.right < limit && extent.bottom < limit))
+        if (!(size.x < limit && size.y < limit))
         {
             return false;
         }
         const Matrix3x2 toPixels = Matrix3x2::Scale(pixels) * Matrix3x2::Translation(-aligned.bounds.left, -aligned.bounds.top);
-        auto drawing = frame.canvas.backend()->cacheDrawing(extent.roundedOut().dimensions(), [&](std::unique_ptr<IBackend> target) {
+        auto drawing = frame.canvas.backend()->cacheDrawing(size.roundOut(), [&](std::unique_ptr<IBackend> target) {
             Canvas canvas{ std::move(target) };
             m_drawing({ canvas, frame.width, frame.height, frame.unit, toPixels });
         });

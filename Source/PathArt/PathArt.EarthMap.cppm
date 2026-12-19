@@ -14,6 +14,40 @@ namespace ClaFi::PathArt
             return from + (to - from) * share;
         }
 
+        struct SpacePoint
+        {
+            float x;
+            float y;
+            float z;
+        };
+
+        struct LatticeCell
+        {
+            explicit LatticeCell(SpacePoint point);
+
+            int x;
+            int y;
+            int z;
+            SpacePoint offset;
+
+            template<typename Ease, typename Sample>
+            [[nodiscard]] float interpolateCorners(Ease ease, Sample sample) const;
+        };
+
+        template<typename Ease, typename Sample>
+        float LatticeCell::interpolateCorners(Ease ease, Sample sample) const
+        {
+            const float shareX = ease(offset.x);
+            const float shareY = ease(offset.y);
+            const float shareZ = ease(offset.z);
+            const auto alongX = [&](int cornerY, int cornerZ) {
+                return interpolate(sample(0, cornerY, cornerZ), sample(1, cornerY, cornerZ), shareX);
+            };
+            const float near = interpolate(alongX(0, 0), alongX(1, 0), shareY);
+            const float far = interpolate(alongX(0, 1), alongX(1, 1), shareY);
+            return interpolate(near, far, shareZ);
+        }
+
         void addCrossings(std::vector<std::vector<float>>& crossings, std::span<const FloatPoint> outline,
             float north, float rowHeight);
     }

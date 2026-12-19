@@ -178,18 +178,14 @@ namespace Themes_App
             m_list.onSelectionChange([](SelectionChangeEvent&) {
                 Action::invalidateAll({ StdActions::cut, StdActions::copy, StdActions::rename, StdActions::del });
             });
-            m_list.parentAs<ScrollBox>().onContextPopup([this](ContextPopupEvent& event) {
-                showMenu(event);
-            });
+            m_list.parentAs<ScrollBox>().connectEvent(this, &ThemePropertiesPanel::showMenu);
             onGetActionState([this](GetActionStateEvent& event) {
                 if (m_page.visible())
                 {
                     getCommandState(event);
                 }
             });
-            onActionClick([this](ActionClickEvent& event) {
-                runCommand(event);
-            });
+            connectEvent(this, &ThemePropertiesPanel::runCommand);
 
             // Wait for the menu or the edit event to finish before changing the list.
             m_editTimer.onTick([this](TimerEvent&) {

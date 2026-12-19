@@ -45,6 +45,13 @@ namespace ClaFi::Controls
         Yes
     };
 
+    // When the caret readout receives its first position.
+    export enum class InitialCaretReadout
+    {
+        OnMove,
+        Current
+    };
+
     export class TextBox;
 
     // The caret has come to rest somewhere new. See Controls
@@ -101,6 +108,8 @@ namespace ClaFi::Controls
         // that was never placed answers the start of the text, which is where ensureCaret puts
         // one.
         [[nodiscard]] TextLineColumn caretLineColumn() const;
+        template<typename Write>
+        EventConnection bindCaretReadout(Write write, InitialCaretReadout initial = InitialCaretReadout::OnMove);
         // What is selected, clamped to the text: empty at a bare caret and before one is placed.
         [[nodiscard]] TextRange selection() const;
 
@@ -395,6 +404,16 @@ namespace ClaFi::Controls
         // about yet into the paragraph offsets this reads. Asking here does the work the next
         // paint would have done and nothing more.
         return syncedLayout(formContext(), textBoundsInControl()).lineColumnAt(caretPos());
+    }
+
+    template<typename Write>
+    EventConnection TextBox::bindCaretReadout(Write write, const InitialCaretReadout initial)
+    {
+        if (initial == InitialCaretReadout::Current)
+            write(caretLineColumn().readout());
+        return onCaretMove([write = std::move(write)](CaretMoveEvent& event) {
+            write(event.sender().caretLineColumn().readout());
+        });
     }
 
     Transfer::FormatList TextBox::pasteFormats()
@@ -726,7 +745,7 @@ namespace ClaFi::Controls
 
     FloatRect TextBox::textBoundsInControl() const
     {
-        return textBounds(formContext(), FloatRect::FromDimensions({ 0.0f, 0.0f }, scaledSize()));
+        return textBounds(formContext(), FloatRect::FromSize(scaledSize()));
     }
 
     CaretHit TextBox::caretHitAt(const FormContext& formContext, const FloatRect& textBounds,

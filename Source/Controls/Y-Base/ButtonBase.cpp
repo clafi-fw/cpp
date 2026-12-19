@@ -401,7 +401,7 @@ namespace ClaFi::Controls
         // it.
         if (wordWrap())
         {
-            FloatRect box = FloatRect::FromDimensions({ 0.0f, 0.0f }, maxDimensions.toFloat());
+            FloatRect box = FloatRect::FromSize(maxDimensions.toFloat());
             adjustForSideParts(event.scaledSpacing(), iconWidth, box);
             maxDimensions.x = std::max(box.width(), 0.0f);
         }

@@ -268,7 +268,7 @@ namespace ClaFi::Controls
         if (!m_collapsedBlocks.empty() && text.hasFlexSpace())
         {
             // TextBox measures flex spaces at their minimum width on a layout without folds.
-            const FloatRect bounds = FloatRect::FromDimensions({}, { size.x, maxDimensions.y });
+            const FloatRect bounds = FloatRect::FromSize({ size.x, maxDimensions.y });
             size.y = syncedLayout(event.formContext(), bounds, text).calculatedDimensions().y;
         }
         size.x += gutterWidth;

@@ -1,3 +1,5 @@
+module;
+#include "../Y-Core/System/EventBindings.h"
 export module SeeDocs_App.Ui.FileWriter;
 
 import ClaFi.Core.System.Events;
@@ -35,9 +37,8 @@ namespace SeeDocs_App::Ui
         FileWriter& operator=(const FileWriter&) = delete;
         ~FileWriter();   // the writes asked for are done first
     public:
-        // Connects a handler raised on the UI thread when a file could not be written.
-        template<typename F>
-        EventConnection onWriteFailed(F&& callback);
+        // Reports a failed write on the UI thread.
+        DECLARE_EVENT(WriteFailedEvent, OnWriteFailed, onWriteFailed)
     public:
         // Writes the file beside itself and renames it over the old one; a write of the file still
         // waiting gives way to this one.
@@ -69,10 +70,4 @@ namespace SeeDocs_App::Ui
         UiTimer m_failedTimer{};
         std::thread m_thread{};   // started once every member it reaches stands
     };
-
-    template<typename F>
-    EventConnection FileWriter::onWriteFailed(F&& callback)
-    {
-        return connectEvent<WriteFailedEvent>(std::forward<F>(callback));
-    }
 }

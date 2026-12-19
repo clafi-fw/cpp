@@ -222,7 +222,7 @@ namespace ClaFi
             if (&event.action == &StdActions::copy)
                 event.claim({ .enabled = body().currentItem() != nullptr });
             else if (&event.action == &m_copyRows)
-                event.claim({ .enabled = !body().controls().empty() });
+                event.claim({ .enabled = body().hasControls() });
         });
 
         onActionClick([this](ActionClickEvent& event) {

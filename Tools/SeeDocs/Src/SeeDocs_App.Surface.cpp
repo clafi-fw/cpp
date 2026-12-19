@@ -300,6 +300,11 @@ namespace SeeDocs_App
         m_steps->push_back({ .name = std::wstring{ step }, .took = took });
     }
 
+    void Type::updateQualifiedName()
+    {
+        qualifiedName = nameSpace.empty() ? name : nameSpace + std::wstring{ k_scope } + name;
+    }
+
     bool Type::opensScope() const
     {
         return kind == TypeKind::Class || kind == TypeKind::Struct || kind == TypeKind::Union
@@ -1214,9 +1219,7 @@ namespace SeeDocs_App
         Type& type = m_types[index];
         std::erase(m_byQualifiedHead[withoutArguments(type.qualifiedName)], index);
         type.nameSpace = std::move(nameSpace);
-        type.qualifiedName = type.nameSpace.empty()
-            ? type.name
-            : type.nameSpace + std::wstring{ k_scope } + type.name;
+        type.updateQualifiedName();
         m_byQualifiedHead[withoutArguments(type.qualifiedName)].push_back(index);
     }
 

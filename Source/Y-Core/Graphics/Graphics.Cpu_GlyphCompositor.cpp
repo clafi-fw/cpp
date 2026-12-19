@@ -115,8 +115,7 @@ namespace ClaFi::Graphics::Cpu
 
             const float fx = fractionalPart(placed.x);
             const float fy = fractionalPart(placed.y);
-            const int baseCol = static_cast<int>(std::floor(placed.x)) - maskBounds.left;
-            const int baseRow = static_cast<int>(std::floor(placed.y)) - maskBounds.top;
+            const auto [baseCol, baseRow] = FloatPoint{ placed.x, placed.y }.flooredToInt() - maskBounds.topLeft();
             const bool exact = fx == 0.0f && fy == 0.0f;
 
             // Sampling at a fixed offset means every output pixel takes the same four weights -

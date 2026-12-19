@@ -139,7 +139,7 @@ namespace ClaFi::Graphics
         auto backend = std::make_unique<Cpu::CpuBackend>(surface);
         backend->setTransparentBase(true);
         Canvas canvas{ std::move(backend) };
-        const IntRect whole = IntRect::FromDimensions({}, surface);
+        const IntRect whole = IntRect::FromSize(surface);
         canvas.beginPaint(nullptr, whole);
         const FloatRect rect = FloatRect::FromDimensions(
             { static_cast<float>(extent.left), static_cast<float>(extent.top) },

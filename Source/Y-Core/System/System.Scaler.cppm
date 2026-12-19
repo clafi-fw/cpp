@@ -1,3 +1,5 @@
+module;
+#include "EventBindings.h"
 export module ClaFi.Core.System.Scaler;
 
 import ClaFi.Core.System.Events;
@@ -15,9 +17,9 @@ namespace ClaFi
     {
     public:
         explicit Scaler(ScaleFactor systemFactor);
-        EventConnection onChange(auto&& callback) {
-            return connectEvent<ScaleFactorChangeEvent>(std::forward<decltype(callback)>(callback));
-        }
+    public:
+        DECLARE_EVENT(ScaleFactorChangeEvent, OnChange, onChange)
+    public:
         int systemPercent() const;
         void setSystemPercent(float value);
         void setSystemPercent(int value);

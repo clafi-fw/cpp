@@ -69,17 +69,9 @@ namespace PascalScripts_App
         documentNode().set(m_box.text().plainText());
     }
 
-    void ScriptPage::writeCaretReadout()
+    Text ScriptPage::caretReading(std::wstring reading)
     {
-        m_caretReadout.setDisplayText(caretReading(m_box.caretLineColumn()), TextRefresh::Paint);
-    }
-
-    Text ScriptPage::caretReading(const TextLineColumn caret)
-    {
-        return Text{ SizedText{
-            k_caretReadoutFontSize,
-            caret.readout()
-        } };
+        return Text{ SizedText{ k_caretReadoutFontSize, std::move(reading) } };
     }
 
     void ScriptPage::setQuery(const std::wstring_view query)
