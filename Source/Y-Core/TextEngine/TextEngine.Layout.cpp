@@ -1251,16 +1251,7 @@ namespace ClaFi
         if (m_paragraphs.empty())
             return {};
 
-        // The last paragraph starting at or before the position. A paragraph's range stops short
-        // of the newline that ends it, so the position one past its last character is still that
-        // paragraph's own end rather than the next one's start - which is what the upper bound of
-        // the starts tells apart and a search for a containing range does not. The first
-        // paragraph starts at zero, so the bound is never the beginning of the range.
-        const auto above = std::upper_bound(m_paragraphs.begin(), m_paragraphs.end(), pos,
-            [](std::size_t position, const ParagraphLayoutState& paragraph){
-                return position < paragraph.textStart;
-            });
-        const std::size_t index = static_cast<std::size_t>(above - m_paragraphs.begin()) - 1;
+        const std::size_t index = paragraphStartingAtOrBefore(pos);
         return {
             index + 1,
             pos - m_paragraphs[index].textStart + 1,
@@ -1735,14 +1726,23 @@ namespace ClaFi
         return { paragraph.textStart, paragraph.textLength };
     }
 
-    std::size_t TextLayout::paragraphAt(std::size_t pos) const
+    std::size_t TextLayout::paragraphStartingAtOrBefore(const std::size_t pos) const
     {
-        // The first paragraph starts at zero, so the bound is never the beginning of the range.
+        // The last paragraph starting at or before the position. A paragraph's range stops short
+        // of the newline that ends it, so the position one past its last character is still that
+        // paragraph's own end rather than the next one's start - which is what the upper bound of
+        // the starts tells apart and a search for a containing range does not. The first
+        // paragraph starts at zero, so the bound is never the beginning of the range.
         const auto above = std::upper_bound(m_paragraphs.begin(), m_paragraphs.end(), pos,
             [](std::size_t position, const ParagraphLayoutState& paragraph){
                 return position < paragraph.textStart;
             });
-        const std::size_t index = static_cast<std::size_t>(above - m_paragraphs.begin()) - 1;
+        return static_cast<std::size_t>(above - m_paragraphs.begin()) - 1;
+    }
+
+    std::size_t TextLayout::paragraphAt(const std::size_t pos) const
+    {
+        const std::size_t index = paragraphStartingAtOrBefore(pos);
         const ParagraphLayoutState& p = m_paragraphs[index];
         return pos <= p.textStart + p.textLength ? index : k_maxSize;
     }

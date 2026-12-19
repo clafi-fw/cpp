@@ -1166,6 +1166,15 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             <p><code>FormWindow::monitorRefreshRate(monitor)</code> returns the active refresh rate of a
             Windows monitor in Hz. It uses the fractional rate reported by the display path when available,
             then the current display mode. Zero means the rate is unknown.</p>
+            <p>Subscribe through <code>FormWindow::onDisplayChange</code> and keep the returned
+            connection in a <code>ScopedEventConnection</code>. Windows display notifications
+            pending for the same window produce one <code>DisplayChangeEvent</code> on the UI
+            thread. Check <code>monitorChanged</code> to detect a move to a different monitor.
+            Check <code>configurationChanged</code> to refresh the display list or the current
+            mode, even when the monitor stays the same. Both flags can be set.</p>
+            <p>Read the initial state with <code>connectedDisplays()</code> or
+            <code>displayInfo</code>. For an embedded preview, attach the window to its parent
+            before subscribing so the framework can receive broadcasts for the child.</p>
             <p><strong><code>MessageWindow</code></strong> is a message-only HWND built on <code>WindowBase</code>
             alone, with no frame, placement, or alpha. Its holder registers itself as the window's
             <code>IMessageSink</code> and receives every message the window receives, as a <code>Window</code>

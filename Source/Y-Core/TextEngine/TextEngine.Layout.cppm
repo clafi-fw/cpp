@@ -320,6 +320,7 @@ namespace ClaFi
         [[nodiscard]] std::span<const NativeLineMetrics> linesOf(const ParagraphLayoutState&) const;
         [[nodiscard]] std::wstring_view paragraphText(const ParagraphLayoutState&) const;
         [[nodiscard]] TextRange rowRange(CaretHit);
+        [[nodiscard]] std::size_t paragraphStartingAtOrBefore(std::size_t pos) const;
         // The paragraph holding a position - the last one starting at or before it, which the
         // upper bound of the starts finds - or k_maxSize where the position lies past that
         // paragraph's end. A binary search, since the starts are in order.

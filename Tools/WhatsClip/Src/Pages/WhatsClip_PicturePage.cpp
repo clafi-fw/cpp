@@ -74,7 +74,7 @@ namespace ClaFi::Tools::WhatsClip
         ) }
     {
         setCurrentItem(body());
-        m_zoomSlider.setMaxPosition(k_zoomNotches);
+        m_zoomSlider.setMaxPosition(PictureView::maxZoomPosition());
         m_zoomSlider.setPaintTails(true);
         // The view says when its selection and its zoom move; nothing polls it. The connections
         // need no scope: the view is this page's own and goes when it does.
@@ -160,12 +160,12 @@ namespace ClaFi::Tools::WhatsClip
 
     void PicturePage::followZoom()
     {
-        m_zoomSlider.setPosition(positionOf(body().zoom()), false);
+        m_zoomSlider.setPosition(PictureView::positionOfZoom(body().zoom()), false);
     }
 
     void PicturePage::zoomFromSlider(const float position)
     {
-        body().setZoom(zoomOf(position));
+        body().setZoom(PictureView::zoomAtPosition(position));
     }
 
     // Every spelling of the color on the readout, the one in use marked and opened on; a line
@@ -250,15 +250,5 @@ namespace ClaFi::Tools::WhatsClip
 
         m_editedColor.reset();
         writeColorReadout();
-    }
-
-    float PicturePage::zoomOf(const float position)
-    {
-        return PictureView::k_minZoom * std::pow(PictureView::k_zoomStep, position);
-    }
-
-    float PicturePage::positionOf(const float zoom)
-    {
-        return std::log(zoom / PictureView::k_minZoom) / std::log(PictureView::k_zoomStep);
     }
 }

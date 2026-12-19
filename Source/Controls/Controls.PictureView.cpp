@@ -19,6 +19,11 @@ namespace ClaFi::Controls
         {
             return pixel.toFloat() + FloatPoint{ 0.5f, 0.5f };
         }
+
+        [[nodiscard]] float zoomAfterSteps(const float zoom, const float steps)
+        {
+            return zoom * std::pow(PictureView::k_zoomStep, steps);
+        }
     }
 
     // A new picture opens on its middle pixel, so the readout and the zoom have a pixel to stand
@@ -93,9 +98,29 @@ namespace ClaFi::Controls
         announceZoom();
     }
 
-    void PictureView::zoomBySteps(const int steps)
+    void PictureView::zoomBySteps(const float steps)
     {
-        setZoom(m_zoom * std::pow(k_zoomStep, static_cast<float>(steps)));
+        setZoom(zoomAfterSteps(m_zoom, steps));
+    }
+
+    float PictureView::zoomAtPosition(const float position)
+    {
+        if (position <= 0.0f)
+            return k_minZoom;
+        if (position >= maxZoomPosition())
+            return k_maxZoom;
+        return zoomAfterSteps(k_minZoom, position);
+    }
+
+    float PictureView::positionOfZoom(const float zoom)
+    {
+        const float bounded = std::clamp(zoom, k_minZoom, k_maxZoom);
+        return std::log(bounded / k_minZoom) / std::log(k_zoomStep);
+    }
+
+    float PictureView::maxZoomPosition()
+    {
+        return positionOfZoom(k_maxZoom);
     }
 
     float PictureView::fitZoom() const
@@ -217,7 +242,7 @@ namespace ClaFi::Controls
         event.handled = true;
         selectAt(event.posOnForm);
 
-        setZoom(m_zoom * std::pow(k_zoomStep, event.delta));
+        zoomBySteps(event.delta);
     }
 
     // **The menu is about the pixel it was raised on**: the press selects that pixel first, as a

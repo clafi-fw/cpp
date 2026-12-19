@@ -116,23 +116,34 @@ namespace ClaFi::Graphics::Cpu
         m_figureStart = 0;
     }
 
-    void BakedPixelPath::cubicTo(FloatPoint ctrl1, FloatPoint ctrl2, FloatPoint end, CurveQuality quality, float scaleHint)
+    [[nodiscard]] static float squaredCurveTolerance(const CurveQuality quality, const float scaleHint)
     {
-        if (m_points.empty()) moveTo({ 0.0f, 0.0f });
-        BakedPathPoint start = m_points.back();
-
         float tolerance = 0.5f;
-        switch (quality) {
-        case CurveQuality::Low:      tolerance = 2.0f; break;
-        case CurveQuality::Medium:   tolerance = 0.5f; break;
-        case CurveQuality::High:     tolerance = 0.1f; break;
-        case CurveQuality::VeryHigh: tolerance = 0.01f; break;
+        switch (quality)
+        {
+            case CurveQuality::Low:
+                tolerance = 2.0f;
+                break;
+            case CurveQuality::Medium:
+                break;
+            case CurveQuality::High:
+                tolerance = 0.1f;
+                break;
+            case CurveQuality::VeryHigh:
+                tolerance = 0.01f;
+                break;
         }
+        tolerance /= std::max(0.001f, std::abs(scaleHint));
+        return tolerance * tolerance;
+    }
 
-        float effectiveScale = std::max(0.001f, std::abs(scaleHint));
-        tolerance /= effectiveScale;
-
-        flattenCubicBezier(start.coord, ctrl1, ctrl2, end, tolerance * tolerance, 0);
+    void BakedPixelPath::cubicTo(FloatPoint ctrl1, FloatPoint ctrl2, FloatPoint end,
+        CurveQuality quality, float scaleHint)
+    {
+        if (m_points.empty())
+            moveTo({ 0.0f, 0.0f });
+        flattenCubicBezier(m_points.back().coord, ctrl1, ctrl2, end,
+            squaredCurveTolerance(quality, scaleHint), 0);
     }
 
     void BakedPixelPath::transform(const Matrix3x2& matrix)
@@ -218,22 +229,12 @@ namespace ClaFi::Graphics::Cpu
         int depth;
     };
 
-    void BakedPixelPath::quadTo(FloatPoint ctrl, FloatPoint end, CurveQuality quality, float scaleHint) {
-        if (m_points.empty()) moveTo({ 0,0 });
-        BakedPathPoint start = m_points.back();
-
-        float tolerance = 0.5f;
-        switch (quality) {
-        case CurveQuality::Low:      tolerance = 2.0f; break;
-        case CurveQuality::Medium:   tolerance = 0.5f; break;
-        case CurveQuality::High:     tolerance = 0.1f; break;
-        case CurveQuality::VeryHigh: tolerance = 0.01f; break;
-        }
-
-        float effectiveScale = std::max(0.001f, std::abs(scaleHint));
-        tolerance /= effectiveScale;
-
-        flattenQuadraticBezier(start.coord, ctrl, end, tolerance * tolerance, 0);
+    void BakedPixelPath::quadTo(FloatPoint ctrl, FloatPoint end, CurveQuality quality, float scaleHint)
+    {
+        if (m_points.empty())
+            moveTo({ 0.0f, 0.0f });
+        flattenQuadraticBezier(m_points.back().coord, ctrl, end,
+            squaredCurveTolerance(quality, scaleHint), 0);
     }
 
     void BakedPixelPath::flattenCubicBezier(FloatPoint p0, FloatPoint p1, FloatPoint p2, FloatPoint p3, float tolSq, int depth)

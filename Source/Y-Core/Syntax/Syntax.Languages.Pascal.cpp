@@ -114,10 +114,14 @@ namespace ClaFi::Syntax
         // past a routine's parameters and a property's own name, where the directives begin.
         [[nodiscard]] bool pastSignature(const Scan& scan)
         {
+            if (!scan.tokens)
+                return false;
             int depth = 0;
-            for (std::size_t i = 0; i != scan.index; ++i)
+            for (const Token& token : *scan.tokens)
             {
-                switch (scan.line[i])
+                if (token.kind != TokenKind::Punctuation && token.kind != TokenKind::Operator)
+                    continue;
+                switch (scan.line[token.range.start])
                 {
                     case L'(':
                     case L'[':
@@ -175,7 +179,7 @@ namespace ClaFi::Syntax
 
                 if (line.back() == L';' && opensWithAnyWordNoCase(line, k_pascalHeaders))
                     signs.header = true;
-                if (line.starts_with(L"{$"))
+                if (line.starts_with(L"{$") || line.starts_with(L"(*$"))
                     signs.directive = true;
                 if (opensWithAnyWordNoCase(line, k_pascalBlockWords))
                     signs.block = true;
@@ -968,37 +972,6 @@ namespace ClaFi::Syntax
             const std::size_t start = m_words[from].start;
             const std::size_t end = atEnd() ? m_text.size() : std::max(start, current().start);
             return foldWhitespace(m_text.substr(start, end - start));
-        }
-
-
-        //---------------------------------------------------------------------
-        // Reading a signature's parameters
-
-
-        // Steps `at` past the comment or the string opening there and answers whether one did.
-        // A string's quote is doubled inside it; a line comment runs to the text's end.
-        [[nodiscard]] bool skipPascalLiteral(const std::wstring_view text, std::size_t& at)
-        {
-            const std::wstring_view rest = text.substr(at);
-            std::wstring_view closer;
-            if (rest.starts_with(L'\''))
-            {
-                at = pascalStringEnd(text, at);
-                return true;
-            }
-            if (rest.starts_with(L"{"))
-                closer = L"}";
-            else if (rest.starts_with(L"(*"))
-                closer = L"*)";
-            else if (rest.starts_with(L"//"))
-                closer = {};
-            else
-                return false;
-            const std::size_t close = closer.empty()
-                ? std::wstring_view::npos
-                : text.find(closer, at + 1);
-            at = close == std::wstring_view::npos ? text.size() : close + closer.size();
-            return true;
         }
 
 
@@ -1827,8 +1800,9 @@ namespace ClaFi::Syntax
     // A file's header, a compiler directive, or a program closed with `end.` past a begin: no
     // other language here spells them. A block with an assignment or a routine in it is the
     // shape of a script, which a text of another language could share.
-    Claim pascalDetector(const std::wstring_view text)
+    Claim pascalDetector(const std::wstring_view source)
     {
+        const std::wstring text = codeOnly(Languages::Pascal, source);
         const PascalSigns signs = readPascalSigns(text);
         const bool closesProgram = signs.block && endsWithFolded(trimmed(text), L"end.");
         if (signs.header || signs.directive || closesProgram)
@@ -1850,77 +1824,43 @@ namespace ClaFi::Syntax
     SignatureParameters pascalParameters(const std::wstring_view signature)
     {
         SignatureParameters result = { .bracket = signature.size() };
-        std::size_t at = 0;
-        while (at < signature.size() && !skipPascalLiteral(signature, at))
-        {
-            if (signature[at] == L'(' || signature[at] == L'[')
-                break;
-            ++at;
-        }
-        if (at >= signature.size())
-            return result;
-        result.bracket = at;
-        ++at;
-
-        // A group is its names, a modifier ahead of them, up to its colon; what follows the
-        // colon - the type, a default - is stepped over to the semicolon that ends the group
-        // or the bracket that ends the list. An attribute's or an array type's brackets stand a
-        // depth down, where no name counts.
-        std::size_t depth = 1;
+        const PascalWords words = pascalWords(signature);
+        std::size_t depth = 0;
         bool namesOpen = true;
-        std::vector<TextRange> group;
-        std::optional<std::size_t> wordStart;
-        const auto endWord = [&](const std::size_t end){
-            if (wordStart && depth == 1 && namesOpen)
-                group.push_back({ *wordStart, end - *wordStart });
-            wordStart.reset();
-        };
-        const auto closeGroup = [&](){
-            std::size_t first = 0;
-            if (!group.empty())
-            {
-                const std::wstring_view word = group[0].viewOf(signature);
-                if (isListedNoCase(k_pascalParameterModifiers, word))
-                    first = 1;
-            }
-            for (std::size_t i = first; i != group.size(); ++i)
-                result.names.push_back(group[i]);
-            group.clear();
-            namesOpen = true;
-        };
-        while (at < signature.size())
+        bool firstName = true;
+        for (const PascalWord& word : words)
         {
-            const wchar_t value = signature[at];
-            if (isNameChar(value, Languages::Pascal))
+            if (isMark(word, L"(") || isMark(word, L"["))
             {
-                if (!wordStart)
-                    wordStart = at;
-                ++at;
-                continue;
-            }
-            endWord(at);
-            if (skipPascalLiteral(signature, at))
-                continue;
-            if (value == L'(' || value == L'[')
+                if (depth == 0)
+                    result.bracket = word.start;
                 ++depth;
-            else if (value == L')' || value == L']')
+            }
+            else if (depth == 0)
+                continue;
+            else if (isMark(word, L")") || isMark(word, L"]"))
             {
                 --depth;
                 if (depth == 0)
+                    break;
+            }
+            else if (depth == 1)
+            {
+                if (isMark(word, L";"))
                 {
-                    closeGroup();
-                    return result;
+                    namesOpen = true;
+                    firstName = true;
+                }
+                else if (isMark(word, L":") || isMark(word, L"="))
+                    namesOpen = false;
+                else if (namesOpen && isNameStart(word.text.front(), Languages::Pascal))
+                {
+                    if (!firstName || !isListedNoCase(k_pascalParameterModifiers, word.text))
+                        result.names.push_back({ word.start, word.text.size() });
+                    firstName = false;
                 }
             }
-            else if (depth == 1 && value == L';')
-                closeGroup();
-            else if (depth == 1 && (value == L':' || value == L'='))
-                namesOpen = false;
-            ++at;
         }
-        // A list left open is being written.
-        endWord(at);
-        closeGroup();
         return result;
     }
 

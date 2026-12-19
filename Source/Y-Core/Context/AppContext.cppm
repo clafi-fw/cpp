@@ -275,6 +275,12 @@ namespace ClaFi
         static constexpr std::wstring_view k_mainFormName = L"MainForm";
         //
     private:
+        template<typename Schema>
+        AppContext(Schema&& schema, Platform&, const Text& appName, std::wstring_view publisher,
+            const Text& description, std::wstring_view version, std::wstring_view site,
+            const UpdateSource& updates, ElementTable elements, const std::filesystem::path& configPath,
+            BackendFactory createGpuBackend, bool offersRenderScale, const AppDefaults& defaults);
+    private:
         void connectStandardLinks();
         // What the two factors make of the two sets, and every window told to repaint in it.
         void stateBakedColors();
@@ -415,31 +421,9 @@ namespace ClaFi
         const std::filesystem::path& configPath, BackendFactory createGpuBackend,
         const bool offersRenderScale, const AppDefaults& defaults, Dom::Dt::Section&& schema)
         :
-        m_platform{ platform },
-        m_appName{ appName },
-        m_publisher{ publisher },
-        m_description{ description },
-        m_version{ version },
-        m_site{ site },
-        m_elements{ std::move(elements) },
-        m_updateCheck{ updates, version },
-        m_createGpuBackend{ createGpuBackend },
-        m_configFolderExists{ std::filesystem::exists(configPath.parent_path()) },
-        m_config{ configPath, Dom::AutoSave::No,
-            Dom::Dt::Section{
-                std::move(schema),
-                coreConfigSchema(createGpuBackend != nullptr, offersRenderScale,
-                    m_updateCheck.available(), defaults)
-            },
-            Dom::WriteDefaults::No
-        }
+        AppContext{ std::move(schema), platform, appName, publisher, description, version, site,
+            updates, std::move(elements), configPath, createGpuBackend, offersRenderScale, defaults }
     {
-        connectStandardLinks();
-        connectBackendChoice();
-        connectRenderScale();
-        connectScale();
-        connectUpdateCheck(updates);
-        connectAlwaysShowFocus();
     }
 
     AppContext::AppContext(Platform& platform, const Text& appName, const std::wstring_view publisher,
@@ -447,6 +431,18 @@ namespace ClaFi
         const UpdateSource& updates, ElementTable elements,
         const std::filesystem::path& configPath, BackendFactory createGpuBackend,
         const bool offersRenderScale, const AppDefaults& defaults, const Dom::Dt::Section& schema)
+        :
+        AppContext{ schema, platform, appName, publisher, description, version, site,
+            updates, std::move(elements), configPath, createGpuBackend, offersRenderScale, defaults }
+    {
+    }
+
+    template<typename Schema>
+    AppContext::AppContext(Schema&& schema, Platform& platform, const Text& appName,
+        const std::wstring_view publisher, const Text& description, const std::wstring_view version,
+        const std::wstring_view site, const UpdateSource& updates, ElementTable elements,
+        const std::filesystem::path& configPath, BackendFactory createGpuBackend,
+        const bool offersRenderScale, const AppDefaults& defaults)
         :
         m_platform{ platform },
         m_appName{ appName },
@@ -460,7 +456,7 @@ namespace ClaFi
         m_configFolderExists{ std::filesystem::exists(configPath.parent_path()) },
         m_config{ configPath, Dom::AutoSave::No,
             Dom::Dt::Section{
-                schema,
+                std::forward<Schema>(schema),
                 coreConfigSchema(createGpuBackend != nullptr, offersRenderScale,
                     m_updateCheck.available(), defaults)
             },

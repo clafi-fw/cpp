@@ -54,20 +54,6 @@ namespace ClaFi::Transfer
             format.loadSectionFromStream(node, stream);
             return node.get();
         }
-
-        // **A style goes by its name**, as a text's do: the one of that name the sheet reaches
-        // stands for it, and where it reaches none, a copy based on its base as found here becomes
-        // one of the sheet's own.
-        const TextStyle* carryStyle(StyleSheet& sheet, const TextStyle* style)
-        {
-            if (!style)
-                return nullptr;
-            if (const TextStyle* named = sheet.find(style->name))
-                return named;
-            TextStyle copy = *style;
-            copy.base = carryStyle(sheet, style->base);
-            return sheet.carry(copy);
-        }
     }
 
     Format ClaFiText::format()
@@ -164,7 +150,7 @@ namespace ClaFi::Transfer
         StyleSheet styles{ &StyleSheet::framework() };
         styles.takeStyles(carried.styles());
         if (format && !format->style().empty())
-            carryStyle(styles, text.styles().find(format->style()));
+            detail::carryStyle(styles, text.styles().find(format->style()), &text.styles());
         source.add<ClaFiText>(std::move(carried));
         if (!styles.empty())
             source.add<ClaFiStyleSheet>(std::move(styles));

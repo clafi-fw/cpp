@@ -4,6 +4,8 @@ import SeeDocs_App.PascalLibraries;
 
 import ClaFi.Core.Syntax.Languages;
 import ClaFi.Core.Syntax.Lexer;
+import ClaFi.Core.Syntax.Types;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
@@ -89,31 +91,52 @@ namespace SeeDocs_App
             return knownKind(bareName(type));
         }
 
-        [[nodiscard]] int depthChange(const wchar_t value)
+        // A matched template list replaces all the marks inside it. An unmatched less-than
+        // in a default expression leaves the following commas at the enclosing level.
+        [[nodiscard]] std::vector<TextRange> argumentMarks(const std::wstring_view text)
         {
-            if (value == L'<' || value == L'(' || value == L'[' || value == L'{')
-            {
-                return 1;
-            }
-            if (value == L'>' || value == L')' || value == L']' || value == L'}')
-            {
-                return -1;
-            }
-            return 0;
-        }
-
-        // Where the bracket opened at `open` closes, or the text's size where it never does.
-        [[nodiscard]] std::size_t closeOf(const std::wstring_view text, const std::size_t open)
-        {
+            std::vector<TextRange> marks;
+            std::vector<std::size_t> angles;
             int depth = 0;
-            for (std::size_t i = open; i != text.size(); ++i)
-            {
-                const wchar_t current = text[i];
-                depth += depthChange(current);
-                if (depth == 0)
-                    return i;
-            }
-            return text.size();
+            Syntax::visitTokens(Syntax::Languages::Cpp, text, [&](const Syntax::Token& token) {
+                if (token.kind != Syntax::TokenKind::Punctuation
+                    && token.kind != Syntax::TokenKind::Operator)
+                    return;
+                for (std::size_t i = token.range.start; i < token.range.end(); ++i)
+                {
+                    const wchar_t current = text[i];
+                    if (current == L'(' || current == L'[' || current == L'{')
+                        ++depth;
+                    else if (current == L')' || current == L']' || current == L'}')
+                        --depth;
+                    if (depth != 0)
+                        continue;
+
+                    const wchar_t before = i == 0 ? L' ' : text[i - 1];
+                    const wchar_t after = i + 1 == text.size() ? L' ' : text[i + 1];
+                    if (current == L'<' && after != L'=' && before != L'<' && after != L'<')
+                    {
+                        angles.push_back(marks.size());
+                        marks.push_back({ i, 1 });
+                    }
+                    else if (current == L'>' && before != L'-' && !angles.empty()
+                        && (after != L'=' || text.substr(i + 1).starts_with(L"==")))
+                    {
+                        marks.resize(angles.back() + 1);
+                        angles.pop_back();
+                        marks.back().length = i + 1 - marks.back().start;
+                    }
+                    else if (current == L':' && after == L':')
+                    {
+                        marks.push_back({ i, 2 });
+                        ++i;
+                    }
+                    else if (current == L',' || (current == L'=' && after != L'='
+                        && std::wstring_view{ L"=!<>" }.find(before) == std::wstring_view::npos))
+                        marks.push_back({ i, 1 });
+                }
+            });
+            return marks;
         }
 
         constexpr std::wstring_view k_see = L"See";
@@ -156,26 +179,6 @@ namespace SeeDocs_App
                 return false;
             const std::wstring_view rest = nameSpace.substr(outer.size());
             return rest.empty() || rest.starts_with(k_scope);
-        }
-
-        // Where a declaration's default stands: the first = at the top level that is no
-        // comparison.
-        [[nodiscard]] std::size_t defaultOf(const std::wstring_view parameter)
-        {
-            int depth = 0;
-            for (std::size_t i = 0; i != parameter.size(); ++i)
-            {
-                const wchar_t current = parameter[i];
-                depth += depthChange(current);
-                if (current != L'=' || depth != 0)
-                    continue;
-                const bool joined = (i + 1 < parameter.size() && parameter[i + 1] == L'=')
-                    || (i > 0 && std::wstring_view{ L"=!<>" }.find(parameter[i - 1])
-                        != std::wstring_view::npos);
-                if (!joined)
-                    return i;
-            }
-            return std::wstring_view::npos;
         }
 
         // A parameter list as a declaration and its definition both spell it: defaults off.
@@ -1248,45 +1251,48 @@ namespace SeeDocs_App
 
     std::wstring_view bareName(const std::wstring_view qualified)
     {
-        int depth = 0;
-        std::size_t cut = std::wstring_view::npos;
-        for (std::size_t i = 0; i != qualified.size(); ++i)
-        {
-            const wchar_t current = qualified[i];
-            if (current == L'<')
-                ++depth;
-            if (current == L'>')
-                --depth;
-            if (depth == 0 && qualified.substr(i).starts_with(k_scope))
-                cut = i;
-        }
+        std::size_t cut = qualified.rfind(k_scope);
         if (cut == std::wstring_view::npos)
             return qualified;
-        return qualified.substr(cut + k_scope.size());
+        if (qualified.find(L'<') != std::wstring_view::npos)
+        {
+            cut = std::wstring_view::npos;
+            for (const TextRange mark : argumentMarks(qualified))
+            {
+                if (qualified[mark.start] == L':')
+                    cut = mark.start;
+            }
+        }
+        return cut == std::wstring_view::npos ? qualified : qualified.substr(cut + k_scope.size());
     }
 
     std::wstring withoutArguments(const std::wstring_view spelled)
     {
+        if (spelled.find(L'<') == std::wstring_view::npos)
+            return std::wstring{ trimmed(spelled) };
         std::wstring result;
-        for (std::size_t i = 0; i < spelled.size(); ++i)
+        std::size_t start = 0;
+        for (const TextRange mark : argumentMarks(spelled))
         {
-            if (spelled[i] == L'<')
-            {
-                i = closeOf(spelled, i);
+            if (spelled[mark.start] != L'<' || mark.length == 1)
                 continue;
-            }
-            result += spelled[i];
+            result += spelled.substr(start, mark.start - start);
+            start = mark.end();
         }
+        result += spelled.substr(start);
         return std::wstring{ trimmed(result) };
     }
 
     Names argumentsOf(const std::wstring_view spelled)
     {
-        const std::size_t open = spelled.find(L'<');
-        if (open == std::wstring_view::npos)
+        if (spelled.find(L'<') == std::wstring_view::npos)
             return {};
-        const std::size_t close = closeOf(spelled, open);
-        return splitArguments(spelled.substr(open + 1, close - open - 1));
+        for (const TextRange mark : argumentMarks(spelled))
+        {
+            if (spelled[mark.start] == L'<' && mark.length > 1)
+                return splitArguments(spelled.substr(mark.start + 1, mark.length - 2));
+        }
+        return {};
     }
 
     std::wstring_view plainType(std::wstring_view spelled)
@@ -1307,17 +1313,13 @@ namespace SeeDocs_App
     Names splitArguments(const std::wstring_view text)
     {
         Names parts;
-        int depth = 0;
         std::size_t start = 0;
-        for (std::size_t i = 0; i != text.size(); ++i)
+        for (const TextRange mark : argumentMarks(text))
         {
-            const wchar_t current = text[i];
-            depth += depthChange(current);
-            if (current == L',' && depth == 0)
-            {
-                parts.emplace_back(trimmed(text.substr(start, i - start)));
-                start = i + 1;
-            }
+            if (text[mark.start] != L',')
+                continue;
+            parts.emplace_back(trimmed(text.substr(start, mark.start - start)));
+            start = mark.end();
         }
         const std::wstring_view last = trimmed(text.substr(start));
         if (!last.empty())
@@ -1327,7 +1329,15 @@ namespace SeeDocs_App
 
     std::wstring_view withoutDefault(const std::wstring_view parameter)
     {
-        return trimmed(parameter.substr(0, defaultOf(parameter)));
+        if (parameter.find(L'=') != std::wstring_view::npos)
+        {
+            for (const TextRange mark : argumentMarks(parameter))
+            {
+                if (parameter[mark.start] == L'=')
+                    return trimmed(parameter.substr(0, mark.start));
+            }
+        }
+        return trimmed(parameter);
     }
 
     std::wstring_view trimmed(std::wstring_view text)

@@ -435,11 +435,13 @@ namespace SeeDocs_App
             std::size_t trailing{ std::wstring::npos };   // where a comment ending its code opens
             bool directive{ false };                      // a compiler directive, no code
             bool carried{ false };                        // inside a block a line above opened
+            int parenthesisBalance{};
         };
 
         using SourceLines = std::vector<SourceLine>;
 
-        [[nodiscard]] SourceLine sourceLineOf(const SourceLineTokens tokens, const bool insideComment)
+        [[nodiscard]] SourceLine sourceLineOf(const SourceLineTokens tokens, const bool insideComment,
+            const std::wstring_view text)
         {
             SourceLine line{
                 .kind = sourceLineKind(tokens, insideComment),
@@ -452,6 +454,15 @@ namespace SeeDocs_App
             line.directive = std::ranges::all_of(tokens, [](const SourceToken& token) {
                 return token.type == SourceTokenKind::Directive || token.type == SourceTokenKind::Comment;
             });
+            for (const SourceToken& token : tokens)
+            {
+                if (token.type != SourceTokenKind::Punctuator)
+                    continue;
+                if (text[token.start] == L'(')
+                    ++line.parenthesisBalance;
+                else if (text[token.start] == L')')
+                    --line.parenthesisBalance;
+            }
             if (tokens.back().type == SourceTokenKind::Comment)
             {
                 line.trailing = tokens.back().start;
@@ -482,7 +493,7 @@ namespace SeeDocs_App
                     [](const SourceToken&) {
                         return true;
                     });
-                result.push_back(sourceLineOf(tokens, insideComment));
+                result.push_back(sourceLineOf(tokens, insideComment, fileLine.text));
             }
             return result;
         }
@@ -1409,20 +1420,6 @@ namespace SeeDocs_App
 
         using Replacements = std::vector<Replacement>;
 
-        // Whether the code closes every bracket it opens, so the declaration ends on its line.
-        [[nodiscard]] bool closesItsBrackets(const std::wstring_view code)
-        {
-            int depth = 0;
-            for (const wchar_t current : code)
-            {
-                if (current == L'(')
-                    ++depth;
-                else if (current == L')')
-                    --depth;
-            }
-            return depth <= 0;
-        }
-
         // The nearest line of code over or under a line, comment lines passed over; npos for none.
         [[nodiscard]] std::size_t codeLineBeside(const SourceLines& lines, std::size_t line,
             const bool under)
@@ -1576,7 +1573,7 @@ namespace SeeDocs_App
             const std::size_t line = found.line;
             const bool oneLine = words.find(L'\n') == std::wstring::npos;
             const bool mayRide = !site.opensScope && !found.attributed
-                && closesItsBrackets(found.code);
+                && lines[line].parenthesisBalance <= 0;
             const std::wstring indent = indentText(file.lines[found.head].text);
             const auto rideRefusal = [&refusal]() {
                 refusal = L"This declaration shares its line with the one above it, so its "

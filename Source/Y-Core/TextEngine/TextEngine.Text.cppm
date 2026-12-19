@@ -8,6 +8,12 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    namespace detail
+    {
+        export const TextStyle* carryStyle(StyleSheet& destination, const TextStyle* style,
+            const StyleSheet* from);
+    }
+
     // **Which** text, and **which** state of it. See TextEngine-Types
     export struct TextStamp
     {
@@ -396,8 +402,6 @@ namespace ClaFi
         [[nodiscard]] const TextStyle& styleAt(std::uint32_t style) const;
         [[nodiscard]] std::wstring_view nameAt(std::uint32_t name) const;
         [[nodiscard]] std::uint32_t styleIndexOf(const TextStyle&);
-        // A style from that sheet, or one unknown, found here. See TextEngine-Types#text-styles
-        [[nodiscard]] const TextStyle* adopted(const TextStyle*, const StyleSheet* from);
         // A run style from elsewhere, its base found here.
         [[nodiscard]] std::uint32_t adoptedIndexOf(const TextStyle&, const StyleSheet* from);
         // The style a layer lays, its own found here by name. See TextEngine-Types#styledtext

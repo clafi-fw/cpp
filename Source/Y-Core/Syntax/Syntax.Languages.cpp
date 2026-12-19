@@ -9,29 +9,52 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
 {
-    std::size_t pastMatchingParenthesis(const std::wstring_view text, const std::size_t open)
+    std::wstring codeOnly(const Language& language, const std::wstring_view text)
     {
-        if (open >= text.size() || text[open] != L'(')
-        {
-            return std::wstring_view::npos;
-        }
-        std::size_t depth = 1;
-        for (std::size_t i = open + 1; i < text.size(); ++i)
-        {
-            if (text[i] == L'(')
+        std::wstring code{ text };
+        visitTokens(language, text, [&](const Token& token) {
+            if (isCommentOrStringPart(token.kind))
+                std::fill_n(code.data() + token.range.start, token.range.length, L' ');
+            else if (token.kind == TokenKind::Attribute && token.range.length > 2)
             {
-                ++depth;
+                // The opening [[ identifies C++ even when the attribute holds a string.
+                std::fill_n(code.data() + token.range.start + 2, token.range.length - 2, L' ');
             }
-            else if (text[i] == L')')
+        });
+        return code;
+    }
+
+    namespace
+    {
+        [[nodiscard]] std::size_t pastClosingBracket(const std::wstring_view text, const std::size_t open)
+        {
+            if (open >= text.size() || text[open] != L'(')
             {
-                --depth;
-                if (depth == 0)
+                return std::wstring_view::npos;
+            }
+            std::size_t depth = 1;
+            for (std::size_t i = open + 1; i < text.size(); ++i)
+            {
+                if (text[i] == L'(')
                 {
-                    return i + 1;
+                    ++depth;
+                }
+                else if (text[i] == L')')
+                {
+                    --depth;
+                    if (depth == 0)
+                    {
+                        return i + 1;
+                    }
                 }
             }
+            return std::wstring_view::npos;
         }
-        return std::wstring_view::npos;
+    }
+
+    std::size_t pastMatchingParenthesis(const std::wstring_view text, const std::size_t open)
+    {
+        return pastClosingBracket(codeOnly(Languages::Cpp, text), open);
     }
 
     namespace
@@ -175,12 +198,6 @@ namespace ClaFi::Syntax
             return line.substr(0, endOfName(line, 0, Languages::Cpp));
         }
 
-        // The line without a comment ending it, its blanks trimmed.
-        [[nodiscard]] std::wstring_view withoutLineComment(const std::wstring_view line)
-        {
-            return trimmed(line.substr(0, line.find(L"//")));
-        }
-
         // Whether the line, its comment taken off, closes like a line of source.
         [[nodiscard]] bool closesLikeSource(const std::wstring_view code)
         {
@@ -198,7 +215,7 @@ namespace ClaFi::Syntax
                 return false;
 
             const std::size_t open = word.size() + leadingBlanks(code.substr(word.size()));
-            const std::size_t close = pastMatchingParenthesis(code, open);
+            const std::size_t close = pastClosingBracket(code, open);
             if (close == std::wstring_view::npos)
                 return false;
 
@@ -262,8 +279,7 @@ namespace ClaFi::Syntax
             CppSigns signs;
             while (!text.empty())
             {
-                const std::wstring_view line = trimmed(takeLine(text).text);
-                const std::wstring_view code = withoutLineComment(line);
+                const std::wstring_view code = trimmed(takeLine(text).text);
                 if (code.empty())
                     continue;
 
@@ -440,8 +456,9 @@ namespace ClaFi::Syntax
     // them. The shape of a source - a namespace or a template line, a bracketed condition, a
     // declaration, a label, or a qualified name or an arrow among lines closed like source - is
     // one a text of another language could share.
-    Claim cppDetector(const std::wstring_view text)
+    Claim cppDetector(const std::wstring_view source)
     {
+        const std::wstring text = codeOnly(Languages::Cpp, source);
         const CppSigns signs = readCppSigns(text);
         if (signs.signature || text.find(L"std::") != std::wstring_view::npos)
             return Claim::Certain;

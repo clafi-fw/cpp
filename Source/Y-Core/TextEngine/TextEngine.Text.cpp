@@ -767,22 +767,23 @@ namespace ClaFi
     // **A style goes by its name.** The one of that name the text reaches draws the words; where
     // it reaches none, a copy of the style becomes one of the text's own, based on its base as
     // found here. See TextEngine-Types#text-styles
-    const TextStyle* Text::adopted(const TextStyle* style, const StyleSheet* from)
+    const TextStyle* detail::carryStyle(StyleSheet& destination, const TextStyle* style,
+        const StyleSheet* from)
     {
         if (!style)
             return nullptr;
-        TextStyle copy = foldedIn(*style, from);
-        if (const TextStyle* named = m_styles.find(copy.name))
+        if (const TextStyle* named = destination.find(style->name))
             return named;
-        copy.base = adopted(copy.base, from);
-        return m_styles.carry(copy);
+        TextStyle copy = foldedIn(*style, from);
+        copy.base = carryStyle(destination, copy.base, from);
+        return destination.carry(copy);
     }
 
     std::uint32_t Text::adoptedIndexOf(const TextStyle& style, const StyleSheet* from)
     {
         TextStyle own = foldedIn(style, from);
         own.name.clear();
-        own.base = adopted(own.base, from);
+        own.base = detail::carryStyle(m_styles, own.base, from);
         return styleIndexOf(own);
     }
 

@@ -487,31 +487,24 @@ namespace ClaFi
         return showFileDialog(*dialog.Get(), form, title, FOS_OVERWRITEPROMPT);
     }
 
-    std::wstring Platform::appDataPath()
+    [[nodiscard]] static std::wstring knownFolderPath(REFKNOWNFOLDERID folder)
     {
         wchar_t* path = nullptr;
-        if (!SUCCEEDED(::SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &path)))
-        {
-            ::CoTaskMemFree(path);
+        const HRESULT result = ::SHGetKnownFolderPath(folder, 0, nullptr, &path);
+        const std::unique_ptr<wchar_t, decltype(&::CoTaskMemFree)> allocated{ path, &::CoTaskMemFree };
+        if (FAILED(result) || !allocated)
             return {};
-        }
-        std::wstring resutl = path;
-        ::CoTaskMemFree(path);
-        return resutl.append(L"\\");
+        return std::wstring{ allocated.get() }.append(L"\\");
+    }
 
+    std::wstring Platform::appDataPath()
+    {
+        return knownFolderPath(FOLDERID_RoamingAppData);
     }
 
     std::wstring Platform::documentsPath()
     {
-        wchar_t* path = nullptr;
-        if (!SUCCEEDED(::SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &path)))
-        {
-            ::CoTaskMemFree(path);
-            return {};
-        }
-        std::wstring result = path;
-        ::CoTaskMemFree(path);
-        return result.append(L"\\");
+        return knownFolderPath(FOLDERID_Documents);
     }
 
     std::wstring Platform::executablePath()

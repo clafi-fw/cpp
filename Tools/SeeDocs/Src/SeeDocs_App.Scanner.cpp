@@ -431,8 +431,7 @@ namespace SeeDocs_App
             // and comments kept, each line after the first set back by the first one's indent.
             [[nodiscard]] std::wstring written(const Token& from, const Token& to) const;
         private:
-            void tokenizeLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&,
-                bool& directiveContinues);
+            void tokenizeLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void preprocessLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void readDirective(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void expandLine(std::size_t index, const Syntax::LineState&,
@@ -455,6 +454,12 @@ namespace SeeDocs_App
             int m_dropDepth{ 0 };                 // brackets a dropped macro call still holds open
         };
 
+        // A directive continues past the last nonblank character when it is a backslash.
+        [[nodiscard]] bool continuesDirective(const std::wstring_view line)
+        {
+            return rightTrimmed(line).ends_with(L'\\');
+        }
+
         SourceText::SourceText(const std::wstring_view text, const Preprocess preprocess,
             Macros* macros)
             :
@@ -470,16 +475,20 @@ namespace SeeDocs_App
 
             Syntax::LineState state{};
             Syntax::StateStrings strings;
-            bool directiveContinues = false;
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
                 m_firstTokens.push_back(m_tokens.size());
                 const bool insideComment = state.mode == Syntax::Mode::BlockComment
                     && m_branches.reading();
-                if (preprocessed())
+                if (m_directiveContinues)
+                {
+                    addSourceToken(m_tokens, TokenType::Directive, i, 0, m_lines[i].size());
+                    m_directiveContinues = continuesDirective(m_lines[i]);
+                }
+                else if (preprocessed())
                     preprocessLine(i, state, strings);
                 else
-                    tokenizeLine(i, state, strings, directiveContinues);
+                    tokenizeLine(i, state, strings);
                 const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, i);
                 m_kinds.push_back(sourceLineKind(tokens, insideComment));
             }
@@ -510,41 +519,24 @@ namespace SeeDocs_App
         }
 
         void SourceText::tokenizeLine(const std::size_t index, Syntax::LineState& state,
-            Syntax::StateStrings& strings, bool& directiveContinues)
+            Syntax::StateStrings& strings)
         {
             const std::wstring_view line = m_lines[index];
-            const std::wstring_view meaningful = rightTrimmed(line);
-            const bool continues = !meaningful.empty() && meaningful.back() == L'\\';
-            if (directiveContinues)
-            {
-                addSourceToken(m_tokens, TokenType::Directive, index, 0, line.size());
-                directiveContinues = continues;
-                return;
-            }
-
             Syntax::Tokens lexed;
             state = Syntax::lexLine(Cpp, line, state, strings, &lexed);
-            if (readSourceTokens(m_tokens, index, line, lexed, SourceLanguage::Cpp))
-                directiveContinues = continues;
+            if (readSourceTokens(m_tokens, index, line, lexed, SourceLanguage::Cpp) && !preprocessed())
+                m_directiveContinues = continuesDirective(line);
         }
 
         void SourceText::preprocessLine(const std::size_t index, Syntax::LineState& state,
             Syntax::StateStrings& strings)
         {
             std::wstring& line = m_lines[index];
-            const std::wstring_view ending = rightTrimmed(line);
-            const bool continues = !ending.empty() && ending.back() == L'\\';
-            if (m_directiveContinues)
-            {
-                addSourceToken(m_tokens, TokenType::Directive, index, 0, line.size());
-                m_directiveContinues = continues;
-                return;
-            }
             if (state.mode == Syntax::Mode::Normal && trimmed(line).starts_with(L'#'))
             {
                 readDirective(index, state, strings);
                 addSourceToken(m_tokens, TokenType::Directive, index, ClaFi::leadingBlanks(line), line.size());
-                m_directiveContinues = continues;
+                m_directiveContinues = continuesDirective(line);
                 return;
             }
             if (!m_branches.reading())
@@ -556,8 +548,7 @@ namespace SeeDocs_App
             }
             if (m_preprocess == Preprocess::Expand && m_macros)
                 expandLine(index, state, strings);
-            bool directiveContinues = false;
-            tokenizeLine(index, state, strings, directiveContinues);
+            tokenizeLine(index, state, strings);
         }
 
         // The directive's lines joined, its comments out: a conditional steers the branches, a
@@ -569,7 +560,7 @@ namespace SeeDocs_App
             for (std::size_t i = index; i != m_lines.size(); ++i)
             {
                 const std::wstring_view piece = rightTrimmed(m_lines[i]);
-                if (!piece.ends_with(L'\\'))
+                if (!continuesDirective(piece))
                 {
                     joined += piece;
                     break;

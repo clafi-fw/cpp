@@ -61,8 +61,11 @@ namespace ClaFi::Controls
         [[nodiscard]] float zoom() const { return m_zoom; }
         // Zooms about the crosshair position, or about the middle of the view with no selection.
         void setZoom(float);
-        // One notch out or in, about the same point setZoom uses.
-        void zoomBySteps(int steps);
+        // A step multiplies the zoom by k_zoomStep. See Controls#pictureview
+        void zoomBySteps(float steps);
+        [[nodiscard]] static float zoomAtPosition(float position);
+        [[nodiscard]] static float positionOfZoom(float zoom);
+        [[nodiscard]] static float maxZoomPosition();
         // The zoom that shows the whole picture in the view, never above one for one.
         [[nodiscard]] float fitZoom() const;
         static constexpr float k_minZoom = 0.05f;

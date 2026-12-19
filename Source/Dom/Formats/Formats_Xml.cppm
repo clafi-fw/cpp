@@ -287,28 +287,8 @@ namespace ClaFi::Dom::FileFormat
             }
         }
 
-        bool selfClosing = match(s, L'/');
+        const bool selfClosing = match(s, L'/');
         match(s, L'>');
-
-        if (selfClosing)
-        {
-            if (target)
-            {
-                if (target->type() == DomNodeType::ScalarValue)
-                {
-                    static_cast<ScalarValueBase*>(target)->setFromRaw(L"");
-                }
-                else if (target->type() == DomNodeType::Sequence)
-                {
-                    static_cast<SequenceBase*>(target)->clear();
-                }
-                else if (target->type() == DomNodeType::MultiTypeSequence)
-                {
-                    static_cast<MultiTypeSequence*>(target)->clear();
-                }
-            }
-            return;
-        }
 
         // A multi-type sequence, and a section with an unnamed value, are read to the character.
         MultiTypeSequence* list = target && target->type() == DomNodeType::MultiTypeSequence
@@ -318,24 +298,25 @@ namespace ClaFi::Dom::FileFormat
         ScalarValueBase* unnamedValue = unnamed && unnamed->type() == DomNodeType::ScalarValue
             ? static_cast<ScalarValueBase*>(unnamed)
             : nullptr;
-        if (list || unnamedValue)
+        if (!selfClosing && !list && !unnamedValue)
+            skipWhitespace(s);
+
+        if (selfClosing || s.starts_with(L"</"))
         {
-            parseWordsAndElements(s, target, sec, list, unnamedValue);
-            skipWhitespace(s);
-            match(s, L'<');
-            match(s, L'/');
-            parseTagName(s);
-            skipWhitespace(s);
-            match(s, L'>');
-            return;
+            if (unnamedValue)
+                unnamedValue->setFromRaw(L"");
+            else if (list)
+                list->clear();
+            else if (target && target->type() == DomNodeType::ScalarValue)
+                static_cast<ScalarValueBase*>(target)->setFromRaw(L"");
+            else if (target && target->type() == DomNodeType::Sequence)
+                static_cast<SequenceBase*>(target)->clear();
+            if (selfClosing)
+                return;
         }
-
-        skipWhitespace(s);
-
-        bool startsWithTag = !s.empty() && s.front() == L'<';
-        bool startsWithClosingTag = startsWithTag && s.size() >= 2 && s[1] == L'/';
-
-        if (startsWithTag && !startsWithClosingTag)
+        else if (list || unnamedValue)
+            parseWordsAndElements(s, target, sec, list, unnamedValue);
+        else if (s.starts_with(L'<'))
         {
             // Nested child elements: target should be a Section/CompositeValue
             // (children looked up by tag name) or a Sequence (tag name
@@ -379,25 +360,6 @@ namespace ClaFi::Dom::FileFormat
 
                 parseElementBody(s, childTarget);
                 skipWhitespace(s);
-            }
-        }
-        else if (startsWithClosingTag)
-        {
-            // "<Tag></Tag>" — immediately closed, empty content.
-            if (target)
-            {
-                if (target->type() == DomNodeType::ScalarValue)
-                {
-                    static_cast<ScalarValueBase*>(target)->setFromRaw(L"");
-                }
-                else if (target->type() == DomNodeType::Sequence)
-                {
-                    static_cast<SequenceBase*>(target)->clear();
-                }
-                // Section/CompositeValue: nothing to do here — an empty
-                // body just means none of this section's keys were given
-                // as nested elements (they may still have arrived as
-                // attributes, already applied above).
             }
         }
         else

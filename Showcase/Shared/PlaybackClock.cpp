@@ -154,13 +154,13 @@ namespace ClaFiApps
         Timer(FormBase&, std::function<void()>, PlaybackDisplay);
         ~Timer();
         void followRate();
-        void followDisplay(bool force);
+        void followDisplay();
         void arm();
         void tickIfDue();
         void stop();
 #ifdef _WIN32
         static LRESULT CALLBACK message(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
-        HMONITOR monitor{};
+        ScopedEventConnection monitorChange;
         HWND window{};
         WindowsFrameTimer frameTimer;
 #else
@@ -198,7 +198,15 @@ namespace ClaFiApps
                 });
         }
 #ifdef _WIN32
-        window = static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();
+        auto& formWindow = static_cast<PlatformImplementation::Windows::FormWindow&>(form.window());
+        window = formWindow.handle();
+        if (display == PlaybackDisplay::FormWindow)
+        {
+            monitorChange = formWindow.onDisplayChange(
+                [this](PlatformImplementation::Windows::DisplayChangeEvent&) {
+                    followDisplay();
+                });
+        }
         if (SetWindowSubclass(window, message, reinterpret_cast<UINT_PTR>(this),
             reinterpret_cast<DWORD_PTR>(this)))
         {
@@ -206,7 +214,7 @@ namespace ClaFiApps
             (void)frameTimer.open(form, WindowsFrameTimer::Retry::OnAnyFailure);
         }
 #endif
-        followDisplay(true);
+        followDisplay();
         followRate();
     }
 
@@ -224,8 +232,6 @@ namespace ClaFiApps
         UINT_PTR, DWORD_PTR data)
     {
         auto& clock = *reinterpret_cast<Timer*>(data);
-        if (msg == WM_WINDOWPOSCHANGED || msg == WM_DISPLAYCHANGE || msg == WM_DEVICECHANGE)
-            clock.followDisplay(msg != WM_WINDOWPOSCHANGED);
         if (msg == WM_NCDESTROY)
         {
             clock.stop();
@@ -253,23 +259,19 @@ namespace ClaFiApps
 #endif
     }
 
-    void PlaybackClock::Timer::followDisplay(bool force)
+    void PlaybackClock::Timer::followDisplay()
     {
         if (display != PlaybackDisplay::FormWindow)
             return;
 #ifdef _WIN32
-        const HMONITOR current = playbackMonitor(form);
-        if (!force && current == monitor)
-            return;
-        monitor = current;
         std::error_code error;
-        const DisplayMode mode = readDisplayMode(current, error);
+        const DisplayMode mode = readDisplayMode(playbackMonitor(form), error);
 #else
         const DisplayMode mode = readDisplayMode(form);
 #endif
         form.appContext().setPlaybackDisplaySize(mode.size);
 #ifndef _WIN32
-        if (!force && mode.refreshHz == lastRefreshHz)
+        if (mode.refreshHz == lastRefreshHz)
             return;
         lastRefreshHz = mode.refreshHz;
 #endif
@@ -317,7 +319,7 @@ namespace ClaFiApps
         if (!running)
             return;
 #ifndef _WIN32
-        followDisplay(false);
+        followDisplay();
 #endif
         const auto now = Clock::now();
         if (period == Clock::duration::zero() || now >= deadline)

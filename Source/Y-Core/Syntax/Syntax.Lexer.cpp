@@ -150,9 +150,16 @@ namespace ClaFi::Syntax
         // apart from each other changes nothing on screen.
         void takeOperators(Scan& scan)
         {
-            std::size_t end = scan.index;
+            std::size_t end = scan.index + 1;
             while (end != scan.line.size() && holds(scan.language.operators, scan.line[end]))
+            {
+                const std::wstring_view rest = scan.line.substr(end);
+                if (std::ranges::any_of(scan.language.comments, [rest](const CommentRule& rule) {
+                    return rest.starts_with(rule.open);
+                }))
+                    break;
                 ++end;
+            }
 
             scan.emit(scan.index, end, TokenKind::Operator);
             scan.index = end;
@@ -179,7 +186,10 @@ namespace ClaFi::Syntax
     LineState lexLine(const Language& language, const std::wstring_view line, const LineState state,
         StateStrings& strings, Tokens* tokens)
     {
-        Scan scan{ language, line, strings, tokens, 0, state };
+        // A hook reads token offsets against this line even when the caller appends several lines.
+        Tokens currentLine;
+        const bool appending = tokens && !tokens->empty();
+        Scan scan{ language, line, strings, appending ? &currentLine : tokens, 0, state };
         while (scan.index < line.size())
         {
             if (scan.state.mode == Mode::BlockComment)
@@ -229,6 +239,8 @@ namespace ClaFi::Syntax
             }
             ++scan.index;
         }
+        if (appending)
+            tokens->insert(tokens->end(), currentLine.begin(), currentLine.end());
         return scan.state;
     }
 

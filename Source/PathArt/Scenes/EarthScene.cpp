@@ -1353,6 +1353,42 @@ namespace ClaFi::PathArt
             }
         }
 
+        // The last group of 8 pixels reads 8 points from the one under its first pixel.
+        [[nodiscard]] std::size_t sampleRowLength(const int width, const int step)
+        {
+            return groupedLength(static_cast<int>(groupedLength(width)) / step + 8);
+        }
+
+        [[nodiscard]] MapPoints mapPointsForRow(const std::size_t pointLength)
+        {
+            return {
+                .longitudes = std::vector<float>(pointLength),
+                .latitudes = std::vector<float>(pointLength),
+                .longitudeSpans = std::vector<float>(pointLength),
+                .latitudeSpans = std::vector<float>(pointLength)
+            };
+        }
+
+        template<typename Points, typename Sample, typename Write>
+        void interpolateRows(const int firstY, const int endY, const int step,
+            Points& upper, Points& lower, const Sample& sample, const Write& write)
+        {
+            // A clipped band still samples on the same grid as the full band.
+            const int firstSampleY = firstY / step * step;
+            sample(firstSampleY, upper);
+            sample(firstSampleY + step, lower);
+            for (int y = firstY; y < endY; ++y)
+            {
+                const int pastPoints = y % step;
+                if (y != firstY && pastPoints == 0)
+                {
+                    std::swap(upper, lower);
+                    sample(y + step, lower);
+                }
+                write(y, static_cast<float>(pastPoints) / static_cast<float>(step));
+            }
+        }
+
         // **The band's bitmap spans the columns the highest layer covers in its widest row**; a
         // band that misses the sphere is left empty. The points stand on the canvas's columns and
         // rows a step apart, so neighboring bands blend from the same points, and the cover is
@@ -1376,15 +1412,8 @@ namespace ClaFi::PathArt
             const auto pixelYAt = [&](int bandRow) {
                 return static_cast<float>(top + bandRow) + 0.5f;
             };
-            // The last group of 8 pixels reads 8 points from the one under its first pixel.
-            const std::size_t pointLength =
-                groupedLength(static_cast<int>(groupedLength(width)) / step + 8);
-            MapPoints onMap = {
-                .longitudes = std::vector<float>(pointLength),
-                .latitudes = std::vector<float>(pointLength),
-                .longitudeSpans = std::vector<float>(pointLength),
-                .latitudeSpans = std::vector<float>(pointLength)
-            };
+            const std::size_t pointLength = sampleRowLength(width, step);
+            MapPoints onMap = mapPointsForRow(pointLength);
             const auto pointsOfRow = [&]() {
                 CloudPoints points;
                 for (LayerPoints& layer : points)
@@ -1395,24 +1424,15 @@ namespace ClaFi::PathArt
                 return points;
             };
 
-            // At a step of 1 every row is a row of points, and the row below gives the change
-            // down each pixel.
             CloudPoints upper = pointsOfRow();
             CloudPoints lower = pointsOfRow();
-            samplePoints(picture, pixelYAt(0), firstPixelX, onMap, upper);
-            samplePoints(picture, pixelYAt(step), firstPixelX, onMap, lower);
-            for (int y = 0; y != rows; ++y)
-            {
-                const int pastPoints = y % step;
-                if (y != 0 && pastPoints == 0)
-                {
-                    std::swap(upper, lower);
-                    samplePoints(picture, pixelYAt(y + step), firstPixelX, onMap, lower);
-                }
-                const float downShare = static_cast<float>(pastPoints) / static_cast<float>(step);
+            const auto sampleRow = [&](const int y, CloudPoints& points) {
+                samplePoints(picture, pixelYAt(y), firstPixelX, onMap, points);
+            };
+            interpolateRows(0, rows, step, upper, lower, sampleRow, [&](int y, float downShare) {
                 writeCloudRow(picture, upper, lower, downShare, pixelYAt(y), firstPixelX,
                     pixels.pixel(0, y), width);
-            }
+            });
             return { static_cast<float>(left), static_cast<float>(top) };
         }
 
@@ -2578,9 +2598,7 @@ namespace ClaFi::PathArt
             const auto pixelYAt = [&](int bandRow) {
                 return static_cast<float>(top + bandRow) + 0.5f;
             };
-            // The last group of 8 pixels reads 8 points from the one under its first pixel.
-            const std::size_t pointLength =
-                groupedLength(static_cast<int>(groupedLength(width)) / step + 8);
+            const std::size_t pointLength = sampleRowLength(width, step);
             const auto pointsOfRow = [&]() {
                 GroundPoints points;
                 for (std::vector<float>* values : {
@@ -2617,25 +2635,13 @@ namespace ClaFi::PathArt
                 sampleGround(picture, palette, pixelYAt(pointRow), firstPixelX, needed, points);
             };
 
-            // At a step of 1 every row is a row of points, and the row below gives the change
-            // down each pixel.
             GroundPoints upper = pointsOfRow();
             GroundPoints lower = pointsOfRow();
-            sampleRow(0, upper);
-            sampleRow(step, lower);
-            for (int y = 0; y != rows; ++y)
-            {
-                const int pastPoints = y % step;
-                if (y != 0 && pastPoints == 0)
-                {
-                    std::swap(upper, lower);
-                    sampleRow(y + step, lower);
-                }
-                const float downShare = static_cast<float>(pastPoints) / static_cast<float>(step);
+            interpolateRows(0, rows, step, upper, lower, sampleRow, [&](int y, float downShare) {
                 writeLandRow(picture, palette, upper, lower, downShare,
                     std::span<const float>{ coverage }.subspan(static_cast<std::size_t>(y) * stride,
                         static_cast<std::size_t>(stride)), pixels.pixel(0, y), width);
-            }
+            });
             return { static_cast<float>(left), static_cast<float>(top) };
         }
 
@@ -2730,15 +2736,8 @@ namespace ClaFi::PathArt
                 return;
             }
             const float firstPixelX = static_cast<float>(left) + 0.5f;
-            // The last group of 8 pixels reads 8 points from the one under its first pixel.
-            const std::size_t pointLength =
-                groupedLength(static_cast<int>(groupedLength(endX)) / step + 8);
-            MapPoints onMap = {
-                .longitudes = std::vector<float>(pointLength),
-                .latitudes = std::vector<float>(pointLength),
-                .longitudeSpans = std::vector<float>(pointLength),
-                .latitudeSpans = std::vector<float>(pointLength)
-            };
+            const std::size_t pointLength = sampleRowLength(endX, step);
+            MapPoints onMap = mapPointsForRow(pointLength);
             std::vector<float> clearness(pointLength);
             std::vector<float> upper(pointLength);
             std::vector<float> lower(pointLength);
@@ -2777,21 +2776,10 @@ namespace ClaFi::PathArt
                 };
                 return ColorLanes{ channelOf(16), channelOf(8), channelOf(0) };
             };
-            const int firstSampleY = firstY / step * step;
-            depthsAt(firstSampleY, upper);
-            depthsAt(firstSampleY + step, lower);
             const int firstGroupX = firstX / 8 * 8;
             const int endColumn = columnInPixels + endX;
-            for (int y = firstY; y < endY; ++y)
-            {
-                const int pastPoints = y % step;
-                if (y != firstY && pastPoints == 0)
-                {
-                    std::swap(upper, lower);
-                    depthsAt(y + step, lower);
-                }
-                const __m256 down = _mm256_set1_ps(
-                    static_cast<float>(pastPoints) / static_cast<float>(step));
+            interpolateRows(firstY, endY, step, upper, lower, depthsAt, [&](int y, float downShare) {
+                const __m256 down = _mm256_set1_ps(downShare);
                 const float pixelY = static_cast<float>(top + y) + 0.5f;
                 const float up = (picture.sphereCenter.y - pixelY) / radii.y;
                 Color* row = pixels.pixel(0, rowInPixels + y);
@@ -2834,7 +2822,7 @@ namespace ClaFi::PathArt
                         storeEight(row, column, endColumn, colors);
                     }
                 }
-            }
+            });
         }
 
         // A circle in the canvas's pixels.

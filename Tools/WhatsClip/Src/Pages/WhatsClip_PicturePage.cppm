@@ -54,13 +54,7 @@ namespace ClaFi::Tools::WhatsClip
         // Owned by whatever raised it, so a menu's editor stands over the menu and not over the
         // corner the readout sits in.
         void openEditor(Control& owner);
-        [[nodiscard]] static float zoomOf(float position);
-        [[nodiscard]] static float positionOf(float zoom);
     private:
-        // The slider runs over the view's zoom range one notch a position, so a press of its
-        // button is one notch and the thumb lands between them: 1.25 to the 31st is the first
-        // power past the thousandfold from 5% to 5000%.
-        static constexpr float k_zoomNotches = 31.0f;
         static constexpr float k_readoutWidth = 176.0f;
         static constexpr float k_zoomReadoutWidth = 44.0f;
         static constexpr float k_zoomSliderWidth = 250.0f;

@@ -151,23 +151,25 @@ namespace ClaFi::Documents
 
     bool DocumentPage::saveEdits(Control& initiator) const
     {
+        const SaveResult result = saveToCurrentFile(initiator);
+        if (result == SaveResult::NeedsName)
+            return !saveAsFile(initiator).empty();
+        return result == SaveResult::Saved;
+    }
+
+    DocumentPage::SaveResult DocumentPage::saveToCurrentFile(Control& initiator) const
+    {
         std::error_code error;
         if (canWriteBack(error))
         {
-            // The leaving question stays up on a failed write, so the reason stands under the
-            // answer that was pressed.
             if (writeDocument(error))
-                return true;
-            ContextMessage::show(initiator, notSavedText(appContext(), documentFile(), error));
-            return false;
+                return SaveResult::Saved;
         }
-        if (error)
-        {
-            ContextMessage::show(initiator, notSavedText(appContext(), documentFile(), error));
-            return false;
-        }
-        // Save As writes the copy without navigating because the tab is already leaving this page.
-        return !saveAsFile(initiator).empty();
+        else if (!error)
+            return SaveResult::NeedsName;
+
+        ContextMessage::show(initiator, notSavedText(appContext(), documentFile(), error));
+        return SaveResult::Failed;
     }
 
     Dom::DomNodeBase& DocumentPage::documentNode() const

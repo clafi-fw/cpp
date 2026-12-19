@@ -1,5 +1,8 @@
 module;
 #include "Windows.Headers.h"
+#include <dbt.h>
+#include <initguid.h>
+#include <ntddvdeo.h>
 module ClaFi.Platform.Windows.FormWindow;
 
 import ClaFi.Platform.Windows.Diagnostic;
@@ -9,6 +12,7 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Utils;
 
 import ClaFi.Core.TextEngine.Text;
@@ -208,6 +212,66 @@ namespace ClaFi
         }
     }
 
+    class FormWindow::DisplayObserver
+    {
+    public:
+        explicit DisplayObserver(FormWindow&);
+        ~DisplayObserver();
+    public:
+        EventDispatcher events;
+        HMONITOR monitor{};
+        bool configurationChanged{};
+    private:
+        // Windows sends display broadcasts to top-level windows. A preview is a child.
+        class BroadcastWindow final : public MessageWindow
+        {
+        public:
+            explicit BroadcastWindow(FormWindow&);
+        public:
+            void wndProc(WinApiMsg&) override;
+        private:
+            FormWindow& m_window;
+        };
+    private:
+        std::optional<BroadcastWindow> m_receiver;
+        HDEVNOTIFY m_notification{};
+    };
+
+    FormWindow::DisplayObserver::DisplayObserver(FormWindow& window)
+    {
+        HWND target = window.handle();
+        monitor = ::MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST);
+        if (::GetWindowLongPtrW(target, GWL_STYLE) & WS_CHILD)
+            target = m_receiver.emplace(window).handle();
+
+        DEV_BROADCAST_DEVICEINTERFACE_W filter{};
+        filter.dbcc_size = sizeof(filter);
+        filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+        filter.dbcc_classguid = GUID_DEVINTERFACE_MONITOR;
+        m_notification = ::RegisterDeviceNotificationW(target, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+        if (!m_notification)
+            ::OutputDebugStringW(L"Could not register for monitor notifications.\n");
+    }
+
+    FormWindow::DisplayObserver::~DisplayObserver()
+    {
+        if (m_notification)
+            ::UnregisterDeviceNotification(m_notification);
+    }
+
+    FormWindow::DisplayObserver::BroadcastWindow::BroadcastWindow(FormWindow& window)
+        :
+        MessageWindow{ reinterpret_cast<HINSTANCE>(
+            ::GetWindowLongPtrW(window.handle(), GWLP_HINSTANCE)), nullptr },
+        m_window{ window }
+    {
+    }
+
+    void FormWindow::DisplayObserver::BroadcastWindow::wndProc(WinApiMsg& msg)
+    {
+        m_window.displayBroadcast(msg);
+    }
+
     FormWindow::FormWindow(WindowsManager& owner, IForm& form, WindowRole role, IForm* parentForm)
         :
         Window{ owner, role,
@@ -235,6 +299,13 @@ namespace ClaFi
     {
         std::error_code error{};
         return displayInfo(monitor, error).refreshHz;
+    }
+
+    EventConnection FormWindow::onDisplayChange(std::function<void(DisplayChangeEvent&)> handler)
+    {
+        if (!m_displayObserver)
+            m_displayObserver = std::make_unique<DisplayObserver>(*this);
+        return m_displayObserver->events.connect<DisplayChangeEvent>(std::move(handler));
     }
 
     void FormWindow::show()
@@ -387,6 +458,7 @@ namespace ClaFi
     void FormWindow::wndProc(WinApiMsg& msg)
     {
         Window::wndProc(msg);
+        displayBroadcast(msg);
         switch (msg.msg)
         {
         // **The system asking** - Alt+F4, the taskbar, a shutdown. The form closes itself the way
@@ -865,7 +937,7 @@ namespace ClaFi
                 if (m_fitOnRestore)
                 {
                     m_fitOnRestore = false;
-                    scheduleDisplayFit();
+                    scheduleDisplayUpdate(DisplayUpdate::Fit);
                 }
                 const IntSize client{ LOWORD(msg.lParam), HIWORD(msg.lParam) };
                 m_form.wnd_resize(surfaceSize(client), appliedFrame());
@@ -905,6 +977,7 @@ namespace ClaFi
             // What the system made of the rect, which the WM_SIZE that follows is measured against.
             m_statedBounds = bounds();
             syncShadow(nullptr);
+            scheduleDisplayUpdate(DisplayUpdate::Position);
             m_form.wnd_posChanged();
             break;
 
@@ -922,21 +995,9 @@ namespace ClaFi
             msg.handled = true;
             break;
 
-        case WM_DISPLAYCHANGE:
-            scheduleDisplayFit();
-            break;
-
-        case WM_SETTINGCHANGE:
-            if (msg.wParam == SPI_SETWORKAREA)
-            {
-                scheduleDisplayFit();
-            }
-            break;
-
-        case k_fitDisplayMessage:
-            m_displayFitPosted = false;
-            fitToDisplay();
+        case k_displayUpdateMessage:
             msg.handled = true;
+            applyDisplayUpdate();
             break;
 
         case WM_DPICHANGED:
@@ -957,7 +1018,7 @@ namespace ClaFi
             m_form.wnd_setScalePercent(newPercent);
             if (!m_lockDpiChange && !m_inSizeMove)
             {
-                scheduleDisplayFit();
+                scheduleDisplayUpdate(DisplayUpdate::Fit);
             }
             break;
         }
@@ -1219,14 +1280,62 @@ namespace ClaFi
         ::PostMessageW(handle(), k_paintMessage, 0, 0);
     }
 
-    // Let Windows finish moving windows and updating monitor work areas before measuring them.
-    void FormWindow::scheduleDisplayFit()
+    void FormWindow::displayBroadcast(const WinApiMsg& msg)
     {
-        if (m_displayFitPosted || role() != WindowRole::Dialog || !::IsWindowVisible(handle()))
-        {
+        if (msg.msg == WM_DISPLAYCHANGE || (msg.msg == WM_SETTINGCHANGE && msg.wParam == SPI_SETWORKAREA))
+            scheduleDisplayUpdate(DisplayUpdate::Configuration);
+        else if (msg.msg == WM_DEVICECHANGE && m_displayObserver)
+            scheduleDisplayUpdate(DisplayUpdate::Devices);
+    }
+
+    // Let Windows finish moving windows and updating monitor work areas before measuring them.
+    void FormWindow::scheduleDisplayUpdate(const DisplayUpdate update)
+    {
+        if (!handle())
             return;
+        const bool fit = update == DisplayUpdate::Fit || update == DisplayUpdate::Configuration;
+        if (fit && role() == WindowRole::Dialog && ::IsWindowVisible(handle()))
+            m_displayFitPending = true;
+        if (m_displayObserver && (update == DisplayUpdate::Configuration || update == DisplayUpdate::Devices))
+            m_displayObserver->configurationChanged = true;
+
+        if (m_displayUpdatePosted)
+            return;
+        if (!m_displayFitPending)
+        {
+            if (!m_displayObserver)
+                return;
+            if (!m_displayObserver->configurationChanged
+                && m_displayObserver->monitor == ::MonitorFromWindow(handle(), MONITOR_DEFAULTTONEAREST))
+                return;
         }
-        m_displayFitPosted = ::PostMessageW(handle(), k_fitDisplayMessage, 0, 0) != FALSE;
+        m_displayUpdatePosted = ::PostMessageW(handle(), k_displayUpdateMessage, 0, 0) != FALSE;
+    }
+
+    void FormWindow::applyDisplayUpdate()
+    {
+        if (std::exchange(m_displayFitPending, false))
+            fitToDisplay();
+        m_displayUpdatePosted = false;
+        if (!m_displayObserver)
+            return;
+
+        DisplayObserver& observer = *m_displayObserver;
+        const HMONITOR monitor = ::MonitorFromWindow(handle(), MONITOR_DEFAULTTONEAREST);
+        DisplayChangeEvent event;
+        event.monitorChanged = std::exchange(observer.monitor, monitor) != monitor;
+        event.configurationChanged = std::exchange(observer.configurationChanged, false);
+        if (!event.monitorChanged && !event.configurationChanged)
+            return;
+        try
+        {
+            observer.events.emit(event);
+        }
+        catch (const std::exception& error)
+        {
+            ::OutputDebugStringA(error.what());
+            ::OutputDebugStringA("\n");
+        }
     }
 
     void FormWindow::fitToDisplay()

@@ -262,6 +262,8 @@ namespace ClaFi::PlatformImplementation::Windows
         MessageWindow& operator=(const MessageWindow&) = delete;
         void setSink(IMessageSink* value) { m_sink = value; }
         void wndProc(WinApiMsg&) override;
+    protected:
+        MessageWindow(HINSTANCE instance, HWND parent);
     private:
         IMessageSink* m_sink{ nullptr };
     };
@@ -1418,8 +1420,14 @@ namespace ClaFi::PlatformImplementation::Windows
 
     MessageWindow::MessageWindow(WindowsManager& owner)
         :
+        MessageWindow{ owner.appHandle(), HWND_MESSAGE }
+    {
+    }
+
+    MessageWindow::MessageWindow(HINSTANCE instance, HWND parent)
+        :
         WindowBase{ ::CreateWindowExW(0, k_messageClassName, nullptr, WS_POPUP, 0, 0, 0, 0,
-            HWND_MESSAGE, nullptr, owner.appHandle(), nullptr) }
+            parent, nullptr, instance, nullptr) }
     {
         check(handle());
         ::SetWindowLongPtr(handle(), GWLP_USERDATA,

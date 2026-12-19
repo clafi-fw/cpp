@@ -57,6 +57,14 @@ namespace ClaFi::Documents
     protected:
         static constexpr IconSize k_toolButtonIconSize{ 18.0f };
     private:
+        enum class SaveResult
+        {
+            Saved,
+            NeedsName,
+            Failed
+        };
+    private:
+        [[nodiscard]] SaveResult saveToCurrentFile(Control& initiator) const;
         void showProperties();
         [[nodiscard]] bool canWriteBack(std::error_code&) const;
         [[nodiscard]] bool canSaveAs() const;
@@ -132,28 +140,21 @@ namespace ClaFi::Documents
                 ? *event.presenter
                 : m_saveButton;
 
-            std::error_code error;
-            if (isSave && canWriteBack(error))
+            if (!isSave)
             {
-                // A write leaves nothing on screen to say it happened - the page looks exactly as
-                // it did - so the command says so itself, beside the button that ran it.
+                saveAs(shownBy);
+                return;
+            }
+
+            const SaveResult result = saveToCurrentFile(shownBy);
+            if (result == SaveResult::NeedsName)
+                saveAs(shownBy);
+            else if (result == SaveResult::Saved)
+            {
                 const std::wstring_view noun = folder().kind().noun;
-                ContextMessage::show(shownBy, writeDocument(error)
-                    ? Icons::messageText(MessageIcon::Ok, capitalized(noun).append(L" saved"))
-                    : notSavedText(appContext(), documentFile(), error));
-                return;
+                ContextMessage::show(shownBy,
+                    Icons::messageText(MessageIcon::Ok, capitalized(noun).append(L" saved")));
             }
-
-            if (error)
-            {
-                ContextMessage::show(shownBy, notSavedText(appContext(), documentFile(), error));
-                return;
-            }
-
-            // **Save as says nothing here.** It takes the tab to the file it wrote, and the page it
-            // arrives at is the answer: a message hung off this button would be raised about a
-            // control the rebuild is about to destroy - see saveAs.
-            saveAs(shownBy);
         };
         bindAction(*this, StdActions::save, [] { return true; }, save);
         bindAction(*this, StdActions::saveAs, [this] { return canSaveAs(); }, save);
