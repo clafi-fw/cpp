@@ -210,9 +210,7 @@ namespace ClaFi::Controls
     void StackViewBase::enableZoneDrop()
     {
         m_zoneDrag = std::make_unique<ZoneDrag>();
-        m_zoneDrag->hoverTimer.onTick([this](TimerEvent&) {
-            onDropHoverTimer();
-        });
+        m_zoneDrag->hoverTimer.onTick(this, &StackViewBase::onDropHoverTimer);
     }
 
     Control* StackViewBase::dropItemAt(Control* hit)

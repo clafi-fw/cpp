@@ -95,9 +95,7 @@ namespace ClaFi::Controls
         void hitTest(HitTestEvent& event) const override { event.zone = HitTest::Title; };
     private:
         StackPanel& m_sysButtons{ createRightBar<StackPanel>(
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             Orientation::Horizontal,
             Padding{ 4.0f, 4.0f }
         ) };

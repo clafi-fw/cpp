@@ -5,6 +5,7 @@ export module ClaFi.Platform.Wayland.Keyboard;
 import ClaFi.Platform.Linux.Diagnostic;
 
 import ClaFi.Core.System.Animation;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
@@ -383,9 +384,7 @@ namespace ClaFi::PlatformImplementation::Wayland
     Keyboard::Keyboard(const PressHandler& onPress)
         :
         m_onPress{ onPress },
-        m_repeater{ [this](RepeatEvent& event) {
-            repeat(event);
-        } }
+        m_repeater{ bindEventMethod<RepeatEvent>(this, &Keyboard::repeat) }
     {
         m_context = ::xkb_context_new(XKB_CONTEXT_NO_FLAGS);
         if (!m_context)

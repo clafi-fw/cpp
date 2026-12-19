@@ -19,6 +19,11 @@ namespace ClaFi::PathArt
             float x;
             float y;
             float z;
+
+            [[nodiscard]] constexpr SpacePoint scaled(const float factor) const
+            {
+                return { x * factor, y * factor, z * factor };
+            }
         };
 
         struct LatticeCell

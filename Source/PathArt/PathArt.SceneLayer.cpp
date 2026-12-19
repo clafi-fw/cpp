@@ -25,8 +25,6 @@ namespace ClaFi::PathArt
 
         // The smallest rect holding every pixel not clear in rows `top` to `bottom` of the bitmap.
         [[nodiscard]] IntRect drawnArea(const Bitmap&, int top, int bottom);
-        // The pixels of `area` copied out of the bitmap.
-        [[nodiscard]] Bitmap copied(const Bitmap&, const IntRect& area);
         // Clip in device coordinates before converting a possibly off-screen band to integers.
         [[nodiscard]] IntRect visiblePixels(FloatRect band, const IntRect& reach);
         void compositeShiftedBand(const Bitmap& source, IntPoint at, const PixelView& target,
@@ -137,7 +135,7 @@ namespace ClaFi::PathArt
             }
             const IntRect source{ area.left - border, area.top - border, area.right, area.bottom };
             const FloatPoint cell = (artwork.topLeft() + area.topLeft()).toFloat();
-            m_bands.push_back({ copied(*drawn, source),
+            m_bands.push_back({ drawn->copyRegion(source, Bitmap::OutsidePolicy::TransparentPad),
                 sceneCorner + cell / resolution });
         }
         m_kept = true;
@@ -424,23 +422,6 @@ namespace ClaFi::PathArt
                     static_cast<int>(last - rowStart), y + 1 });
             }
             return area;
-        }
-
-        Bitmap copied(const Bitmap& bitmap, const IntRect& area)
-        {
-            Bitmap result{ area.dimensions() };
-            IntRect inside = area;
-            if (!inside.intersectWith(IntRect::FromSize(bitmap.size())))
-                return {};
-            if (inside != area)
-                result.pixelView().fill(Color{});
-            const std::size_t rowBytes = static_cast<std::size_t>(inside.width()) * sizeof(Color);
-            for (int y = inside.top; y != inside.bottom; ++y)
-            {
-                const Color* from = bitmap.data() + static_cast<std::ptrdiff_t>(y) * bitmap.stride() + inside.left;
-                std::memcpy(result.pixel(inside.left - area.left, y - area.top), from, rowBytes);
-            }
-            return result;
         }
 
         IntRect visiblePixels(FloatRect band, const IntRect& reach)

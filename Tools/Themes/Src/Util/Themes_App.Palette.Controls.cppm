@@ -91,9 +91,7 @@ namespace Themes_App
         StackPanel{
             params,
             Orientation::HorizontalWrap,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             LaneSize{ 3 }
         },
         m_owner{ item }

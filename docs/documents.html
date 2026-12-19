@@ -341,6 +341,20 @@ scroll animation. Focus in the search box stays there during navigation. A custo
 dynamic controls stable names with <code>BrowserPage::identifyHistoryControl</code>, so a
 document tile or result row can be found again when its position in the list changes.</p>
 
+<p><code>PageData::topLevel()</code> follows parent links to the first page under the root.
+The root itself returns the root. The walk reads only existing links.</p>
+<p>Use <code>documentsBrowserOf(page)</code> to reach the browser that owns a
+<code>DocumentsBasePage</code>. A const page gives a const browser.
+<code>currentHomePage()</code> and <code>currentDocumentPage()</code> return the current page
+of that kind. On a <code>DocumentsBrowser</code> they return the configured page types.
+Use <code>homePageOf(tab.page())</code> and <code>documentPageOf(tab.page())</code> for
+a particular tab of this browser. Each returns null for an absent page or a different tag.</p>
+<p>Connect the home page's tiles before calling <code>documentTiles()</code>.
+<code>storageTiles()</code> identifies a storage listing. <code>selectFiles(paths)</code>
+and <code>refreshCutItems()</code> update the displayed file selection and cut marks.
+When moving an open document between storages, the browser updates the page's
+<code>DocumentStorageView</code> with <code>setStorage</code>.</p>
+
 <h2 id="folders">Navigating folders</h2>
 <p>Home lists the registered storages. Open a storage to see its immediate subfolders followed
 by documents of the application's file type. Double-click a folder or select it and press
@@ -579,9 +593,14 @@ Override <code>DocumentsBrowserBase::createDocumentPropertiesPanel</code> to cre
 per window. For a panel named <code>ReportProperties</code>, return
 <code>parent.createBody&lt;ReportProperties&gt;()</code>. General opens first.
 Use <code>generalPage()</code> to append controls in <code>readProperties</code>.
-To add a tab, create its page and associate it with a tab in the strip.</p>
-<pre><code>Panel&amp; details = pageControl().add&lt;Panel&gt;();
-strip().addTab(L"Details", Page{ details });</code></pre>
+For an existing page, call <code>strip().addTabFor(details, L"Details")</code>.
+Pass a tab subclass as the template argument to create that type of tab.</p>
+<p>To create both in a <code>TabbedBox</code>, pass the page's constructor arguments
+in <code>BodyProps</code> followed by the tab properties. The page control owns the page
+and the strip owns the tab. The returned pair contains references to them.</p>
+<pre><code>auto [details, tab] = addPage&lt;Panel&gt;(BodyProps{ Padding{ 8.0f } }, L"Details");</code></pre>
+<p>Call <code>tab.select()</code> when the new tab should become current.
+Both helpers leave the selection to the caller.</p>
 <p><code>readProperties</code> and <code>writeProperties</code> receive a
 <code>DocumentPropertiesTarget</code>. Its <code>storage</code>
 and <code>file</code> identify the document. From the editor, <code>page</code> points to the

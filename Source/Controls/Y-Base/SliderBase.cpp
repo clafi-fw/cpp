@@ -7,6 +7,7 @@ import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Scaler;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
@@ -61,7 +62,7 @@ namespace ClaFi::Controls
         :
         ChildItem{ params },
         m_direction{ direction },
-        m_clickRepeater{ [this](RepeatEvent& event) { repeat(event); } }
+        m_clickRepeater{ bindEventMethod<RepeatEvent>(this, &ScrollButton::repeat) }
     {
     }
 
@@ -614,7 +615,7 @@ namespace ClaFi::Controls
     FloatPoint SliderBase::slotPoint(FloatPoint pointOnForm) const
     {
         const FormBase& owner = form();
-        return pointOnForm - (owner.boundsOriginOfControl(this) + owner.scaler().scale(padding()));
+        return pointOnForm - (boundsOriginInForm() + owner.scaler().scale(padding()));
     }
 
     float SliderBase::slotPosition(FloatPoint point) const

@@ -159,7 +159,7 @@ namespace Themes_App
                 Padding{ 6.0f }, Spacing{ 4.0f }, VerticalAlign::Top
             ) }
         {
-            strip().addTab(L"Required elements", Page{ m_page });
+            strip().addTabFor(m_page, L"Required elements");
             pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&) {
                 if (m_page.visible())
                 {

@@ -22,9 +22,7 @@ namespace SeeDocs_App::Ui
 
     FileWriter::FileWriter()
     {
-        m_failedTimer.onTick([this](TimerEvent&) {
-            deliver();
-        });
+        m_failedTimer.onTick(this, &FileWriter::deliver);
         m_thread = std::thread{ &FileWriter::run, this };
     }
 
@@ -73,7 +71,7 @@ namespace SeeDocs_App::Ui
         }
         if (error)
         {
-            return L"Could not create the save folder. " + errorDescription(error);
+            return operationError(L"Could not create the save folder.", error);
         }
         const std::wstring reason = replaceFrom(file, staging / L"content", content);
         std::filesystem::remove(staging, error);
@@ -118,13 +116,13 @@ namespace SeeDocs_App::Ui
         const std::filesystem::path& temporary, const FileContent& content)
     {
         std::wstring reason;
-        std::wstring_view operation = L"Could not write the temporary file. ";
+        std::wstring_view operation = L"Could not write the temporary file.";
         try
         {
             const bool saved = replaceFile(file, temporary, [&](const auto& output) {
                 if (!content(output))
                     return false;
-                operation = L"Could not replace the saved file. ";
+                operation = L"Could not replace the saved file.";
                 return true;
             });
             if (saved)
@@ -133,7 +131,7 @@ namespace SeeDocs_App::Ui
         }
         catch (const std::system_error& error)
         {
-            reason = std::wstring{ operation } + errorDescription(error.code());
+            reason = operationError(operation, error.code());
         }
         catch (const std::exception& error)
         {

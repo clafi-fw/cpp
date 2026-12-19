@@ -2,6 +2,7 @@ module;
 #include "../Y-Core/System/EventBindings.h"
 export module ClaFi.Documents.Browser;
 
+import ClaFi.Documents.BasePage;
 import ClaFi.Documents.Folder;
 import ClaFi.Documents.HomePage;
 import ClaFi.Documents.List;
@@ -87,6 +88,12 @@ namespace ClaFi::Documents
         explicit DocumentsBrowserBase(const CreateParams&, Args&&...);
         ~DocumentsBrowserBase() override;
     public:
+        [[nodiscard]] static DocumentsHomePageBase* homePageOf(RichControl* page);
+        [[nodiscard]] static const DocumentsHomePageBase* homePageOf(const RichControl* page);
+        [[nodiscard]] static DocumentPage* documentPageOf(RichControl* page);
+        [[nodiscard]] static const DocumentPage* documentPageOf(const RichControl* page);
+        [[nodiscard]] DocumentsHomePageBase* currentHomePage() { return homePageOf(currentPage()); }
+        [[nodiscard]] DocumentPage* currentDocumentPage() { return documentPageOf(currentPage()); }
         void initialize(BrowserSettings&);
         [[nodiscard]] DocumentsFolder& folder() const { return m_folder; }
         [[nodiscard]] static Dom::Dt::Section storageSettingsSchema();
@@ -220,12 +227,24 @@ namespace ClaFi::Documents
         std::uint64_t m_cutGeneration{};
     };
 
+    export [[nodiscard]] DocumentsBrowserBase& documentsBrowserOf(DocumentsBasePage& page);
+    export [[nodiscard]] const DocumentsBrowserBase& documentsBrowserOf(const DocumentsBasePage& page);
+
     export template<IsDocumentsHomePage HomePageType, IsDocumentPage DocumentPageType>
         // The browser with its two page types named. See Documents
         class DocumentsBrowser : public DocumentsBrowserBase
     {
     public:
         using DocumentsBrowserBase::DocumentsBrowserBase;
+    public:
+        [[nodiscard]] HomePageType* currentHomePage()
+        {
+            return static_cast<HomePageType*>(DocumentsBrowserBase::currentHomePage());
+        }
+        [[nodiscard]] DocumentPageType* currentDocumentPage()
+        {
+            return static_cast<DocumentPageType*>(DocumentsBrowserBase::currentDocumentPage());
+        }
     protected:
         DocumentsHomePageBase& createHomePage(BrowserTab&) override;
         DocumentPage& createDocumentPage(BrowserTab&) override;

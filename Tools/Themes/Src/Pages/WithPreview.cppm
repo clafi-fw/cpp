@@ -69,9 +69,7 @@ namespace Themes_App
         ThemesManager& m_themes;
         StackPanel& m_rightToolBar{ this->topPanel().template createRightBar<StackPanel>(
             Orientation::Horizontal,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self
+            FocusPolicy::Own
         ) };
 
         bool m_showSizesNote{};
@@ -169,7 +167,7 @@ namespace Themes_App
             [this](Dom::ChangeEvent&) {
                 refreshColorMode();
             });
-        m_systemColorModeConnection = Platform::events().connect<SystemColorModeEvent>(
+        m_systemColorModeConnection = Platform::events().connect(
             [this](SystemColorModeEvent&) {
                 if (this->appContext().colorMode().get() == ColorModeSetting::Auto)
                 {

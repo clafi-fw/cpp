@@ -430,9 +430,7 @@
 <span class="cm">// The tool bar: one stop for Tab, and the arrows move between its buttons.</span>
 <span class="tp">StackPanel</span>&amp; tools = topBar.<span class="fn">createRightBar</span>&lt;<span class="tp">StackPanel</span>&gt;(
     <span class="tp">Orientation</span>::Horizontal,
-    <span class="tp">FocusScope</span>::Yes,
-    <span class="tp">NavigationReach</span>::Yes,
-    <span class="tp">MouseFocus</span>::Self,
+    <span class="tp">FocusPolicy</span>::Own,
     <span class="tp">Spacing</span>{ <span class="st">4.0f</span> }
 );
 
@@ -465,6 +463,13 @@
                 <tr><td><code>FocusScope</code></td><td>Does it hold the focus for a current item?</td><td><code>Yes</code>, <code>No</code></td><td><code>No</code></td></tr>
             </table>
 
+            <p>Pass <code>FocusPolicy::Own</code> to a <code>RichControl</code> to set
+            <code>FocusScope::Yes</code>, <code>NavigationReach::Yes</code> and <code>MouseFocus::Self</code>.
+            <code>FocusPolicy::Parent</code> sets <code>FocusScope::No</code>,
+            <code>NavigationReach::No</code> and <code>MouseFocus::Parent</code>.
+            Properties apply in argument order. For example, <code>FocusPolicy::Own, MouseFocus::Keep</code>
+            keeps the scope and keyboard navigation while leaving mouse focus where it is.
+            <code>ClickTarget</code> is independent.</p>
             <p><strong>The defaults match a label</strong>: Tab and the arrow keys skip it, and a mouse press
             on it belongs to its parent in every respect. The stock controls set their own answers:</p>
 
@@ -514,9 +519,8 @@
                         acts on - see <a href="actions.html#presenter-rules">Actions</a>.</li>
                         <li>Set only <code>MouseFocus::Keep</code> on a button that is placed beside the work and
                         must be reachable from the keyboard. A <code>ToolButton</code> already does.</li>
-                        <li>Set <code>FocusScope::Yes</code> on a container that keeps the item the user is on,
-                        with <code>NavigationReach::Yes</code> and <code>MouseFocus::Self</code>. A
-                        <code>StackView</code> already does.</li>
+                        <li>Use <code>FocusPolicy::Own</code> on a container that keeps a current item.
+                        A <code>StackView</code> already does.</li>
                     </ul>
                 </div>
                 <div class="rule-card donts">
@@ -885,8 +889,8 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
 
             <h3 id="nested-containers">A Container Inside Another</h3>
             <p><strong>A container inside a focus scope contributes its items to that scope.</strong> A grid on a
-            page that keeps the current item is built with <code>FocusScope::No</code>,
-            <code>NavigationReach::No</code> and <code>MouseFocus::Parent</code>. Its rows are the page's items,
+            page that keeps the current item is built with <code>FocusPolicy::Parent</code>.
+            Its rows are the page's items,
             one selection applies to the whole page, and the arrow keys move over every item that the page
             holds.</p>
             <p><strong><code>nestedCurrentItemChange</code> reports the item that the move left behind</strong>, so

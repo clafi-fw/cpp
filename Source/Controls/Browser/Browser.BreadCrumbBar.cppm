@@ -454,7 +454,7 @@ namespace ClaFi::Browser
 
     BreadCrumbBar::BreadCrumbBar(const CreateParams& params)
         :
-        StackPanel{ params, Elements::Page, FocusScope::Yes, NavigationReach::Yes, MouseFocus::Self }
+        StackPanel{ params, Elements::Page, FocusPolicy::Own }
     {
         setPadding(8.0f, 2.0f);
         setOrientation(Orientation::Horizontal);

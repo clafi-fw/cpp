@@ -1004,7 +1004,7 @@ namespace ClaFi::PathArt
         const FloatPoint bottomCorner = frame.toCanvas.transform({ frame.width, frame.height });
         {
             const ScopedCanvasClip clipScope{ canvas,
-                FloatRect{ waterCorner.x, waterCorner.y, bottomCorner.x, bottomCorner.y } };
+                FloatRect::FromCorners(waterCorner, bottomCorner) };
             const FloatPoint bend = foot + k_shoreBend;
             const std::array<ShoreEdge, 3> shore{ {
                 { foot + k_headlandToe, bend }, { bend, { foot.x + k_shoreFootX, height } },

@@ -35,6 +35,19 @@ namespace Themes_App::CodeOptions
             // on every page and in every tab.
             Action::invalidateAll({ onlyDifferences, full });
         }
+
+        [[nodiscard]] Action contentAction(const std::wstring_view caption, const CodeContent value)
+        {
+            return Action{
+                Text{ caption },
+                Action::OnGetState{ [value](GetActionStateEvent& event) {
+                    event.claim({ .selected = s_content == value });
+                } },
+                Action::OnClick{ [value](ActionClickEvent& event) {
+                    setContent(value, event.form);
+                } }
+            };
+        }
     }
 
     CodeContent content()
@@ -47,25 +60,6 @@ namespace Themes_App::CodeOptions
         s_content = (appConfig / k_codeContentAttrName).get<CodeContent>();
     }
 
-    Action onlyDifferences{
-        Text{ L"Only differences" },
-        Action::OnGetState{ [](GetActionStateEvent& event) {
-            event.claim({ .selected = s_content == CodeContent::Differences });
-        } },
-        Action::OnClick{ [](ActionClickEvent& event) {
-            setContent(CodeContent::Differences, event.form);
-        } }
-    };
-
-    Action full{
-        Text{ L"Full" },
-        Action::OnGetState{ [](GetActionStateEvent& event) {
-            event.claim({ .selected = s_content == CodeContent::Full });
-        } },
-        Action::OnClick{ [](ActionClickEvent& event) {
-            setContent(CodeContent::Full, event.form);
-        } }
-    };
-
-
+    Action onlyDifferences{ contentAction(L"Only differences", CodeContent::Differences) };
+    Action full{ contentAction(L"Full", CodeContent::Full) };
 }

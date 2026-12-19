@@ -118,8 +118,8 @@ namespace ClaFi
         Diagnostic::FpsPage& fps{ form.body().pageControl().add<Diagnostic::FpsPage>() };
         // Held so that restoreState can open one of them by name. Neither is selected here -
         // which page the window opens on is the config's answer, and that is not read yet.
-        Tab& outputTab{ form.body().strip().addTab(k_outputTabCaption, Page{ output }) };
-        Tab& fpsTab{ form.body().strip().addTab(k_fpsTabCaption, Page{ fps }) };
+        Tab& outputTab{ form.body().strip().addTabFor(output, k_outputTabCaption) };
+        Tab& fpsTab{ form.body().strip().addTabFor(fps, k_fpsTabCaption) };
         ColorCodes<const Control*> controlColors{};   // the color a line names each control in
     };
 

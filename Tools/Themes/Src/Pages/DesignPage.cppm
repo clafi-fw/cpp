@@ -163,18 +163,10 @@ namespace Themes_App
         m_tree.connectEvent(this, &DesignPage::queryDrop);
         m_tree.connectEvent(this, &DesignPage::dropElements);
         buildTree();
-        m_nameTimer.onTick([this](TimerEvent&) {
-            nameAddedStyle();
-        });
-        m_renameTimer.onTick([this](TimerEvent&) {
-            renamePendingStyle();
-        });
-        m_deleteTimer.onTick([this](TimerEvent&) {
-            deletePendingStyle();
-        });
-        m_moveTimer.onTick([this](TimerEvent&) {
-            movePendingStyle();
-        });
+        m_nameTimer.onTick(this, &DesignPage::nameAddedStyle);
+        m_renameTimer.onTick(this, &DesignPage::renamePendingStyle);
+        m_deleteTimer.onTick(this, &DesignPage::deletePendingStyle);
+        m_moveTimer.onTick(this, &DesignPage::movePendingStyle);
         setCurrentItem(m_pages);
     }
 

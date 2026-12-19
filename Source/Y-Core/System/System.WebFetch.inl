@@ -5,9 +5,7 @@ namespace ClaFi
         :
         m_url{ url }
     {
-        m_doneTimer.onTick([this](TimerEvent&) {
-            deliver();
-        });
+        m_doneTimer.onTick(this, &WebFetch::deliver);
         m_impl = std::make_unique<Impl>(*this);
     }
 

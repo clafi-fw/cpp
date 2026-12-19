@@ -13,6 +13,7 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Scaler;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdActions;
@@ -279,9 +280,9 @@ namespace ClaFi::Controls
         ActionList items;
         if (!m_nodes.empty())
             items = m_expansion.items();
-        Menu::executeContext(*event.control, event, items, [this](AdjustContextPopupEvent& request) {
-            adjustContextPopup(request);
-        }, { .propagation = ContextPropagation::StopOnMenu });
+        Menu::executeContext(*event.control, event, items,
+            bindEventMethod<AdjustContextPopupEvent>(this, &TreeView::adjustContextPopup),
+            { .propagation = ContextPropagation::StopOnMenu });
     }
 
     void TreeView::nestedControlDeleted(Control* item)

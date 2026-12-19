@@ -9,6 +9,7 @@ import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
 
 import ClaFi.Core.Foundation;
+import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Context.FormContext;
@@ -66,6 +67,30 @@ namespace ClaFi::Controls
             setSearchText(text);
         m_field.selectAll();
         m_field.setFocus();
+    }
+
+    void SearchBox::startSearchFrom(const TextBox* source)
+    {
+        startSearch(source && source->isFocused() ? source->selectedPlainText() : std::wstring_view{});
+    }
+
+    void SearchBox::handlePhraseSearch(const SearchRequest request, Searcher& searcher,
+        Control& repaintScope, SearchResult* active) const
+    {
+        switch (request)
+        {
+            case SearchRequest::Search:
+                applyPhraseSearch(searcher, searchText(), repaintScope, active);
+                break;
+            case SearchRequest::Next:
+            case SearchRequest::Previous:
+                if (active)
+                    active->step(request == SearchRequest::Next ? FindTarget::Next : FindTarget::Previous);
+                break;
+            case SearchRequest::End:
+            case SearchRequest::Pick:
+                break;
+        }
     }
 
     // An edit like typing, so it reaches the field's history and raises the search; a text the box
@@ -136,6 +161,14 @@ namespace ClaFi::Controls
             StdActions::invalidateFind();
     }
 
+    void SearchBox::setResult(const SearchResult* result)
+    {
+        if (result)
+            setResult(result->currentIndex(), result->count());
+        else
+            setResult(std::nullopt, 0);
+    }
+
     void SearchBox::showList(DropListLines lines, const std::optional<std::size_t> current)
     {
         m_list.show(std::move(lines), current, m_listPlacement, *this);
@@ -173,18 +206,14 @@ namespace ClaFi::Controls
     {
         m_tools.hide();
         m_count.hide();
-        m_field.onTextEdit([this](TextEditEvent&){
-            textEdited();
-        });
+        m_field.onTextEdit(this, &SearchBox::textEdited);
         m_previous.onClick([this](ClickEvent& event){
             step(SearchRequest::Previous, event.modifiers);
         });
         m_next.onClick([this](ClickEvent& event){
             step(SearchRequest::Next, event.modifiers);
         });
-        m_clear.onClick([this](ClickEvent&){
-            clear();
-        });
+        m_clear.onClick(this, &SearchBox::clear);
         const auto foundAny = [this]() {
             return m_foundCount > 0;
         };

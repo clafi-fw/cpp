@@ -207,7 +207,7 @@ namespace ClaFi
 
     AnimationController::AnimationController(const OnEndAnimation& onEndAnimation)
         :
-        m_timer{ OnEvent{ [this](TimerEvent&) { timerTick(); } } },
+        m_timer{ makeOnEvent<TimerEvent>(this, &AnimationController::timerTick) },
         m_onEndAnimation{ onEndAnimation }
     // Moving this to the class declaration causes red wiggles in every other module
     // that uses AnimationController ("incomplete class AnimationController not allowed").

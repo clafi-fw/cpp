@@ -2098,6 +2098,9 @@ its parent and its form. A control is not constructed directly.
 <tr><td><code>scaledWidth()</code>, <code>scaledHeight()</code>, <code>scaledSize()</code></td><td>the size the last pass gave it</td></tr>
 <tr><td><code>left()</code>, <code>top()</code>, <code>topLeft()</code>, <code>boundsInParent()</code></td><td>where it sits in its parent's content space</td></tr>
 <tr><td><code>boundsInForm()</code></td><td>the same, in form coordinates</td></tr>
+<tr><td><code>boundsOriginInForm()</code></td><td>the bounds origin in form coordinates, including the parent content offset and the control's floating offset</td></tr>
+<tr><td><code>toControl(PointInForm)</code></td><td>a <code>PointInControl</code> relative to that origin, before applying the control's own content inset</td></tr>
+<tr><td><code>toForm(PointInControl)</code></td><td>the corresponding <code>PointInForm</code></td></tr>
 <tr><td><code>visibleRectInForm()</code></td><td>what of it lies inside every viewport above it</td></tr>
 <tr><td><code>composedMinSize()</code></td><td>the least it may be made</td></tr>
 <tr><td><code>isHostedAsBody()</code></td><td>whether its size is its host's to give</td></tr>

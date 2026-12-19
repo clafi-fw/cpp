@@ -329,9 +329,7 @@ namespace ClaFi::Controls
         // The tooltip stands where the window stood when it was placed, and it is the box's alone
         // to take down: the window moving out from under it, or losing the focus, takes it down
         // the way the form takes a popup down.
-        m_formMoved = form().onPositionChange([this](FormPositionChangeEvent&){
-            hideParameterTooltip();
-        });
+        m_formMoved = form().onPositionChange(this, &CodeBox::hideParameterTooltip);
         m_formFocusChanged = form().onFocusChange([this](FormFocusChangeEvent&){
             if (!form().window().isFocused())
             {

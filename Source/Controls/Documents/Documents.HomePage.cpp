@@ -129,9 +129,7 @@ namespace ClaFi::Documents
             {
                 return;
             }
-            m_dragSourceGone = event.control().onDestroy([this](DestroyEvent&) {
-                resetDrag();
-            });
+            m_dragSourceGone = event.control().onDestroy(this, &DocumentsHomePageBase::resetDrag);
             m_drag.local = true;
             m_drag.ask = form().rightButtonDown();
             if (!m_drag.ask)
@@ -150,7 +148,7 @@ namespace ClaFi::Documents
         {
             return;
         }
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         if (!form().geometry().contains(event.currentPos()))
         {
             browser.setDropTarget(nullptr);
@@ -196,7 +194,7 @@ namespace ClaFi::Documents
         {
             Tooltip::stopAndHide();
         }
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         if (m_dragCancelled)
         {
             resetDrag();
@@ -221,7 +219,7 @@ namespace ClaFi::Documents
         {
             m_dragCancelled = true;
             m_handoffTimer.stop();
-            static_cast<DocumentsBrowserBase&>(tab().browserControl()).setDropTarget(nullptr);
+            documentsBrowserOf(*this).setDropTarget(nullptr);
             if (Tooltip::control() == this)
             {
                 Tooltip::stopAndHide();
@@ -239,7 +237,7 @@ namespace ClaFi::Documents
             DocumentsBasePage::nestedAdjustTooltip(event);
             return;
         }
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         event.text = browser.dropHint(m_drag, m_dragSourceName, m_dropFolder);
         event.placeDragHint(form().mousePos());
     }
@@ -250,6 +248,13 @@ namespace ClaFi::Documents
     std::wstring DocumentsHomePageBase::pathToOpen()
     {
         return tilePagePath(m_tiles->currentFileName());
+    }
+
+    IDocumentTiles& DocumentsHomePageBase::documentTiles()
+    {
+        if (!m_tiles)
+            noReach("The document tiles have not been connected");
+        return *m_tiles;
     }
 
     void DocumentsHomePageBase::connectTiles(IDocumentTiles& tiles)
@@ -263,9 +268,7 @@ namespace ClaFi::Documents
                 menu.add(StdActions::paste);
                 if (storageFolder().canWrite())
                 {
-                    menu.add(L"New folder", MenuItem::OnClick{ [this](ClickEvent&) {
-                        createNewFolder();
-                    } });
+                    menu.add(L"New folder", makeOnEvent<ClickEvent>(this, &DocumentsHomePageBase::createNewFolder));
                 }
                 menu.add(L"Refresh", MenuItem::OnClick{ [this](ClickEvent&) {
                     storageFolder().refresh();
@@ -277,16 +280,14 @@ namespace ClaFi::Documents
         StackView& view = tiles.view();
         tiles.onListViewModeChange([this](DocumentListViewModeChangeEvent& event) {
             const DocumentListViewMode mode = event.sender().listViewMode();
-            auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+            DocumentsBrowserBase& browser = documentsBrowserOf(*this);
             m_viewButton.invalidate();
             browser.saveListViewMode(m_storageTiles != nullptr, mode);
         });
         m_viewButton.onDrawIcon([this](DrawIconEvent& event) {
             drawListViewIcon(event, m_tiles->listViewMode());
         });
-        m_viewButton.onDropdown([this](DropdownEvent&) {
-            showViewMenu();
-        });
+        m_viewButton.onDropdown(this, &DocumentsHomePageBase::showViewMenu);
         m_deleteButton.onAdjustTooltip([this](AdjustTooltipEvent& event) {
             event.text = m_storageTiles ? Text{ L"Remove the selected storage" }
                 : Text{ L"Move the selection ", k_trashDestination };
@@ -323,12 +324,12 @@ namespace ClaFi::Documents
             }
             else if (!m_storageTiles && (&event.action == &StdActions::cut || &event.action == &StdActions::copy))
             {
-                auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+                DocumentsBrowserBase& browser = documentsBrowserOf(*this);
                 browser.setFileClipboard(selectedPaths(), &event.action == &StdActions::cut, event.stamp);
             }
             else if (!m_storageTiles && &event.action == &StdActions::paste)
             {
-                auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+                DocumentsBrowserBase& browser = documentsBrowserOf(*this);
                 browser.pasteFiles(m_pasteButton, storageFolder().directory(), event.stamp);
             }
         });
@@ -340,9 +341,7 @@ namespace ClaFi::Documents
             Control::invalidateStates({ &m_propertiesButton, &m_exploreButton });
             Action::invalidateAll({ StdActions::del, StdActions::copy, StdActions::cut });
         });
-        tiles.onDocumentsRebuilt([this](DocumentsRebuiltEvent&) {
-            documentsRebuilt();
-        });
+        tiles.onDocumentsRebuilt(this, &DocumentsHomePageBase::documentsRebuilt);
 
         // **A press on the tile opens the document, and the keyboard's press is a press.** Return
         // and Space on the tile the keyboard stands on arrive as an ordinary click, so the mouse's
@@ -381,7 +380,7 @@ namespace ClaFi::Documents
 
     DocumentListViewMode DocumentsHomePageBase::savedListViewMode() const
     {
-        const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+        const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         return browser.savedListViewMode(m_storageTiles != nullptr);
     }
 
@@ -404,7 +403,7 @@ namespace ClaFi::Documents
         refreshCutItems();
         for (DocumentTile* tile : m_tiles->tiles())
             identifyHistoryControl(*tile, std::wstring{ tile->fileName() });
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         if (!browser.m_transferSelection.empty()
             && browser.m_transferSelection.front().parent_path() == storageFolder().directory())
         {
@@ -421,7 +420,7 @@ namespace ClaFi::Documents
         {
             return pagePathOfDocument(fileName);
         }
-        const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+        const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         return browser.documentPath(storageFolder(), fileName);
     }
 
@@ -489,7 +488,7 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::editStorage(DocumentsFolder* storage)
     {
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         Control& button = storage ? m_propertiesButton : static_cast<Control&>(m_newButton);
         browser.editStorage(button, storage);
     }
@@ -506,7 +505,7 @@ namespace ClaFi::Documents
             editStorage(storage);
             return;
         }
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         if (tile->isSubfolder())
         {
             browser.showFolderProperties(m_propertiesButton, tile->folder(), tile->path());
@@ -528,7 +527,7 @@ namespace ClaFi::Documents
         return storageFolder().canWrite() && !selection.empty()
             && std::ranges::all_of(selection, [this](const Control* item) {
                 const auto& tile = static_cast<const DocumentTile&>(*item);
-                const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+                const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
                 return tile.isSubfolder() ? browser.canChangeFolder(storageFolder(), tile.path())
                     : storageFolder().canWriteFile(tile.path());
             });
@@ -562,7 +561,7 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::acceptTileEdit(DocumentTile& tile, AcceptEditEvent& event)
     {
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         Browser::PageData* data = browser.findPageData(tilePagePath(tile.fileName()));
         if (!data || tile.isSubfolder() != browser.isFolderPage(*data))
         {
@@ -616,9 +615,7 @@ namespace ClaFi::Documents
             }
         }
         menu.addSeparator();
-        menu.add(L"Properties", MenuItem::OnClick{ [this](ClickEvent&) {
-            showProperties();
-        } });
+        menu.add(L"Properties", makeOnEvent<ClickEvent>(this, &DocumentsHomePageBase::showProperties));
         // The tile has answered, so nothing above it raises a second menu behind this one. Said
         // before the menu runs, because a command is free to take this tile down with it.
         event.stopPropagation();
@@ -635,7 +632,7 @@ namespace ClaFi::Documents
         {
             return;
         }
-        const auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         FileDragEvent drag = std::exchange(m_drag, {});
         const InputStamp stamp = m_dragStamp;
         drag.canMove = std::ranges::all_of(drag.files, [&](const std::filesystem::path& path) {
@@ -663,7 +660,7 @@ namespace ClaFi::Documents
         {
             Tooltip::stopAndHide();
         }
-        static_cast<DocumentsBrowserBase&>(tab().browserControl()).setDropTarget(nullptr);
+        documentsBrowserOf(*this).setDropTarget(nullptr);
         m_handoffTimer.stop();
         m_drag = {};
         m_dropFolder.clear();
@@ -675,7 +672,7 @@ namespace ClaFi::Documents
     {
         FileDragEvent drag = std::exchange(m_drag, {});
         const std::filesystem::path destination = std::exchange(m_dropFolder, {});
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         browser.finishDrop(drag, destination);
     }
 
@@ -702,7 +699,7 @@ namespace ClaFi::Documents
         {
             return false;
         }
-        const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+        const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         const auto movable = [&](const DocumentTile& tile) {
             return !tile.isSubfolder() || browser.canChangeFolder(storageFolder(), tile.path());
         };
@@ -721,7 +718,7 @@ namespace ClaFi::Documents
     {
         if (!m_storageTiles && m_tiles)
         {
-            const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+            const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
             for (DocumentTile* tile : m_tiles->tiles())
             {
                 tile->setCut(std::ranges::find(browser.m_cutFiles, tile->path()) != browser.m_cutFiles.end());
@@ -753,7 +750,7 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::transferFiles(const FilePaths& files, const DocumentTransfer transfer)
     {
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         Control& button = transfer == DocumentTransfer::Copy ? m_copyButton : m_cutButton;
         const std::filesystem::path path = browser.chooseDestination(button, storageFolder(), transfer);
         if (!path.empty())
@@ -771,7 +768,7 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::openTileInNewTab(const DocumentTile& tile)
     {
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         const std::wstring path = tilePagePath(tile.fileName());
         if (path.empty())
         {
@@ -824,7 +821,7 @@ namespace ClaFi::Documents
         {
             if (DocumentsFolder* storage = selectedStorage())
             {
-                auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+                DocumentsBrowserBase& browser = documentsBrowserOf(*this);
                 browser.removeStorage(initiator, *storage);
             }
             return;
@@ -853,7 +850,7 @@ namespace ClaFi::Documents
             return;
         }
         m_tiles->selectFileNameAfterRebuild(next);
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         Text failures;
         for (const auto& [file, folder] : selection)
         {

@@ -51,9 +51,7 @@ namespace Themes_App
         // down the list on a held key would ask for one per step and the application would never
         // arrive anywhere. A preview is raised once the tile settles, whether the pointer or the
         // keyboard brought it there, so the application crosses to the theme that was stopped on.
-        list().onPreview([this](PreviewEvent&) {
-            invalidatePreview();
-        });
+        list().onPreview(this, &HomePage::invalidatePreview);
         // A show enters the page at the list, and the list starts on its first tile.
         setCurrentItem(list());
         const Documents::DocumentTiles tiles = list().tiles();

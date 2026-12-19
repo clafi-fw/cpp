@@ -749,9 +749,7 @@ namespace SeeDocs_App::Ui
             return;
         Grids::Grid& grid = m_pageBox.body().add<Grids::Grid>(
             Grids::GridLines::Horizontal,
-            FocusScope::No, // the page is the container; the rows are its items
-            NavigationReach::No,
-            MouseFocus::Parent
+            FocusPolicy::Parent
         );
         grid.columns().add(Tag{ k_factLabel }, TextFormat{ InkGrade::Muted });
         const bool opens = std::ranges::any_of(m_page.facts, takesButton);
@@ -965,9 +963,7 @@ namespace SeeDocs_App::Ui
     {
         Grids::Grid& grid = body.add<Grids::Grid>(
             Grids::GridLines::Horizontal,
-            FocusScope::No, // the page is the container; the rows are its items
-            NavigationReach::No,
-            MouseFocus::Parent,
+            FocusPolicy::Parent,
             table.rearrangeable ? ItemsOrder::Rearrangeable : ItemsOrder::Fixed
         );
         if (table.rearrangeable)

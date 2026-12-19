@@ -211,14 +211,10 @@ namespace ClaFi
             }
         }
 
-        m_themePathConnection = m_context.themePath().onChange([this](Dom::ChangeEvent&) {
-            restoreSelectedTheme();
-        });
-        m_colorModeConnection = m_context.colorMode().onChange([this](Dom::ChangeEvent&) {
-            restoreSelectedTheme();
-        });
+        m_themePathConnection = m_context.themePath().onChange(this, &ThemesManager::restoreSelectedTheme);
+        m_colorModeConnection = m_context.colorMode().onChange(this, &ThemesManager::restoreSelectedTheme);
         m_systemColorModeConnection =
-            Platform::events().connect<SystemColorModeEvent>([this](SystemColorModeEvent&) {
+            Platform::events().connect([this](SystemColorModeEvent&) {
                 if (m_context.colorMode().get() == ColorModeSetting::Auto)
                 {
                     restoreSelectedTheme();

@@ -121,9 +121,7 @@ namespace ClaFi::Documents
         // The second half of the button **is** Save as: behind the strip the command names itself
         // in the strip's tooltip and runs off one press.
         m_saveButton.dropdownAction(StdActions::saveAs);
-        m_propertiesButton.onClick([this](ClickEvent&) {
-            showProperties();
-        });
+        m_propertiesButton.onClick(this, &DocumentPage::showProperties);
 
         onGetActionState([this](GetActionStateEvent& event) {
             if (&event.action == &StdActions::save)

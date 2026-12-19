@@ -28,9 +28,14 @@
 // event types: the type is what a reader sees at the connect site, and the only
 // thing that tells them which of the two they are on.
 #define DECLARE_EVENT(eventType, handlerAlias, methodName) \
-    template <typename F> using handlerAlias = OnEvent<F>;\
-    EventConnection methodName(auto&& callback) {\
-        return this->template connectEvent<eventType>(std::forward<decltype(callback)>(callback));\
+    template <typename F> using handlerAlias = OnEvent<F>; \
+    EventConnection methodName(auto&& callback) \
+    { \
+        return this->template connectEvent<eventType>(std::forward<decltype(callback)>(callback)); \
+    } \
+    EventConnection methodName(auto* object, auto method) \
+    { \
+        return this->template connectEvent<eventType>(object, method); \
     }
 
 

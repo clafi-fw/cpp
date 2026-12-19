@@ -1127,8 +1127,7 @@ namespace ClaFi::PathArt
         const FloatPoint lakeBottomRight = frame.toCanvas.transform({ frame.width,
             frame.height });
         const ScopedCanvasClip clipScope{ frame.canvas,
-            FloatRect{ lakeTopLeft.x, lakeTopLeft.y, lakeBottomRight.x,
-            lakeBottomRight.y } };
+            FloatRect::FromCorners(lakeTopLeft, lakeBottomRight) };
 
         // The stone and its shadow: no sparkle in the band they make - a little past the stone's
         // own width and down to its reflection, so none leaks along the waterline. Worked out once a

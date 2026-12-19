@@ -253,9 +253,7 @@ namespace Themes_App
 
             tileRow = &add<StackPanel>(
                 Orientation::HorizontalWrap,
-                FocusScope::Yes,
-                NavigationReach::Yes,
-                MouseFocus::Self,
+                FocusPolicy::Own,
                 LaneSize{ k_tileOperations.size() },
                 Spacing{ k_spacing }
             );

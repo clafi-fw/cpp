@@ -24,7 +24,6 @@ namespace ClaFi::Documents
     // A page of a documents browser: a tool bar, and the browser's questions. See Documents
     export class DocumentsBasePage : public Browser::BrowserPage
     {
-        friend class DocumentsBrowserBase;
     public:
         template<typename... Args>
         explicit DocumentsBasePage(const CreateParams&, Args&&...);
@@ -32,6 +31,7 @@ namespace ClaFi::Documents
         [[nodiscard]] DocumentsFolder& folder() const { return m_folder; }
         [[nodiscard]] DocumentsFolder& storageFolder() const { return *m_storage.folder; }
         [[nodiscard]] bool primaryStorage() const { return m_storage.primary; }
+        void setStorage(DocumentStorageView storage) { m_storage = storage; }
         // Brings the page up on what its tab's view state holds.
         virtual void restoreViewState() {}
         // Whether this page holds work the file behind it has never seen.
@@ -65,9 +65,7 @@ namespace ClaFi::Documents
         ) };
         StackPanel& m_toolBar{ m_topPanel.createBody<StackPanel>(
             Orientation::Horizontal,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self
+            FocusPolicy::Own
         ) };
     };
 

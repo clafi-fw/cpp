@@ -222,7 +222,7 @@ namespace ClaFi::StdActions
         //
         // Never disconnected, and it does not need to be: the handler holds nothing, and the
         // dispatcher is the clipboard's, which the platform keeps up past the last window.
-        clipboard.events().connect<Transfer::ClipboardChangeEvent>(
+        clipboard.events().connect(
             [](Transfer::ClipboardChangeEvent&) {
                 paste.invalidateState();
             });

@@ -194,7 +194,7 @@ namespace ClaFi
     // application was starting.
     void connectNotices(AppContext& context)
     {
-        context.events().connect<RootLoopEvent>([](RootLoopEvent& event) {
+        context.events().connect([](RootLoopEvent& event) {
             FormBase& form = event.sender();
             form.setTopLayer(std::make_unique<NoticesLayer>(CreateParams{ form }));
         });
@@ -275,13 +275,9 @@ namespace ClaFi
         NoticesLayer::NoticesLayer(const CreateParams& params)
             :
             ContainerBase{ params, HorizontalAlign::Fill, VerticalAlign::Fill },
-            m_noticesChanged{ notices().onChange([this](NoticesChangeEvent&) {
-                sync();
-            }) }
+            m_noticesChanged{ notices().onChange(this, &NoticesLayer::sync) }
         {
-            m_collectTimer.onTick([this](TimerEvent&) {
-                deleteGoneCards();
-            });
+            m_collectTimer.onTick(this, &NoticesLayer::deleteGoneCards);
             sync();
         }
 

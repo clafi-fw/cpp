@@ -567,7 +567,7 @@ namespace SeeDocs_App::Ui
         const NoteSection* section = open.notes.section(reference.note, reference.anchor, error);
         if (!section)
         {
-            draft.refusal = error ? L"Could not read the footnote. " + errorDescription(error)
+            draft.refusal = error ? operationError(L"Could not read the footnote.", error)
                 : L"The note no longer holds this section.";
             return draft;
         }
@@ -2529,13 +2529,8 @@ namespace SeeDocs_App::Ui
     // A page of a project itself counts as a page holding none.
     void SurfaceBrowser::writeFound()
     {
-        if (const SurfacePage* page = surfacePage())
-        {
-            const SearchResult& found = page->view().found();
-            m_search.setResult(found.currentIndex(), found.count());
-        }
-        else
-            m_search.setResult(std::nullopt, 0);
+        const SurfacePage* page = surfacePage();
+        m_search.setResult(page ? &page->view().found() : nullptr);
     }
 
     void SurfaceBrowser::openLinked(const PageData& from, const Url& url)
@@ -2795,9 +2790,7 @@ namespace SeeDocs_App::Ui
             if (&event.action == &Actions::rescan)
                 m_rescanTimer.post();
         });
-        m_rescanTimer.onTick([this](TimerEvent&) {
-            rescanShown();
-        });
+        m_rescanTimer.onTick(this, &SurfaceBrowser::rescanShown);
     }
 
     // **A scan keeps the selected tab's options page standing** - see rebindProject - and the page

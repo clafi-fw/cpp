@@ -15,6 +15,7 @@ import ClaFi.Core.Transfer.Formats;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -29,9 +30,7 @@ namespace ClaFi::Tools::WhatsClip
         m_question{ createMessageBar() }
     {
         // The connection needs no scope: the band is this page's own and goes when it does.
-        m_question.addAnswer(L"Read as text", [this](ClickEvent&) {
-            readHeldBack();
-        });
+        m_question.addAnswer(L"Read as text", bindEventMethod<ClickEvent>(this, &TextPage::readHeldBack));
         m_question.hide();
     }
 

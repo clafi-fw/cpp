@@ -102,7 +102,7 @@ namespace SeeDocs_App::Ui
         {
             std::error_code error;
             if (!std::filesystem::is_directory(folder, error))
-                return error ? L"Could not read the source folder. " + errorDescription(error)
+                return error ? operationError(L"Could not read the source folder.", error)
                     : L"The source must be a folder.";
             const bool known = std::ranges::any_of(project.sources,
                 [&project, &folder, replaced](const ProjectSource& entry) {
@@ -240,9 +240,7 @@ namespace SeeDocs_App::Ui
         {
             if (!error || error == std::errc::no_such_file_or_directory)
                 forget(folder);
-            Text message{ L"Could not open the project folder." };
-            if (error)
-                message << L" " << errorDescription(error);
+            Text message{ operationError(L"Could not open the project folder.", error) };
             writeFolder(message, m_form.appContext(), folder);
             refuse(m_asker, L"Open project", message);
             return false;
@@ -314,7 +312,7 @@ namespace SeeDocs_App::Ui
                 std::error_code error;
                 std::optional<Project> made = createProject(folder, stated, source, error);
                 if (!made)
-                    return L"Could not create the project. " + errorDescription(error);
+                    return operationError(L"Could not create the project.", error);
                 m_made = std::move(made);
                 m_madeTimer.post();
                 return std::wstring{};
@@ -478,9 +476,8 @@ namespace SeeDocs_App::Ui
                 }
                 catch (const std::filesystem::filesystem_error& failure)
                 {
-                    Text message{ L"Could not move the sidebar article or folder. ",
-                        errorDescription(failure.code()), k_endLine,
-                        m_form.appContext().fileLink(failure.path1()) };
+                    Text message{ operationError(L"Could not move the sidebar article or folder.", failure.code()),
+                        k_endLine, m_form.appContext().fileLink(failure.path1()) };
                     if (!failure.path2().empty())
                         message << k_endLine << m_form.appContext().fileLink(failure.path2());
                     refuse(m_asker, L"Rename sidebar item", message);

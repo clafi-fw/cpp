@@ -264,9 +264,8 @@ namespace SeeDocs_App::Ui
             connectSave(*this);
             connectSave(header);
             files.add<ToolButton>(StdActions::save, L"Save article");
-            files.add<ToolButton>(L"Export HTML", EndIcon::OpensWindow, Button::OnClick{ [this](ClickEvent&) {
-                exportHtml();
-            } });
+            files.add<ToolButton>(L"Export HTML", EndIcon::OpensWindow,
+            makeOnEvent<ClickEvent>(this, &ArticlePage::exportHtml));
         }
 
         void ArticlePage::focusChanged()

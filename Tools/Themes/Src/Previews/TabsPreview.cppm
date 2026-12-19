@@ -6,6 +6,7 @@ import ClaFi.Controls.Label;
 import ClaFi.Controls.TabbedBox;
 import ClaFi.Controls.TabStrip;
 
+import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -32,46 +33,28 @@ namespace Themes_App
             TabsOrientation::HorizontalTop
         ) };
 
-        Label& m_pondPage{ m_waters.pageControl().add<Label>(
-            L"Carp and tench under the lilies.",
-            k_pagePadding
-        ) };
-
-        Label& m_reefPage{ m_waters.pageControl().add<Label>(
-            L"Clownfish among the anemones.",
-            k_pagePadding
-        ) };
-
-        Label& m_riverPage{ m_waters.pageControl().add<Label>(
-            L"Trout in the riffles below the weir.",
-            k_pagePadding
-        ) };
-
-        Tab& m_pondTab{ m_waters.strip().addTab(L"Pond", Page{ m_pondPage }).select() };
-        Tab& m_reefTab{ m_waters.strip().addTab(L"Reef", Page{ m_reefPage }) };
-        Tab& m_riverTab{ m_waters.strip().addTab(L"River", Page{ m_riverPage }) };
+        Tab& m_pondTab{ m_waters.addPage<Label>(
+            BodyProps{ L"Carp and tench under the lilies.", k_pagePadding }, L"Pond"
+        ).tab.select() };
+        Tab& m_reefTab{ m_waters.addPage<Label>(
+            BodyProps{ L"Clownfish among the anemones.", k_pagePadding }, L"Reef"
+        ).tab };
+        Tab& m_riverTab{ m_waters.addPage<Label>(
+            BodyProps{ L"Trout in the riffles below the weir.", k_pagePadding }, L"River"
+        ).tab };
 
         TabbedBox& m_hours{ add<TabbedBox>(
             TabsOrientation::VerticalLeft
         ) };
 
-        Label& m_dawnPage{ m_hours.pageControl().add<Label>(
-            L"The pike hunts the margins.",
-            k_pagePadding
-        ) };
-
-        Label& m_noonPage{ m_hours.pageControl().add<Label>(
-            L"The carp bask near the surface.",
-            k_pagePadding
-        ) };
-
-        Label& m_duskPage{ m_hours.pageControl().add<Label>(
-            L"The eels leave the mud.",
-            k_pagePadding
-        ) };
-
-        Tab& m_dawnTab{ m_hours.strip().addTab(L"Dawn", Page{ m_dawnPage }) };
-        Tab& m_noonTab{ m_hours.strip().addTab(L"Noon", Page{ m_noonPage }).select() };
-        Tab& m_duskTab{ m_hours.strip().addTab(L"Dusk", Page{ m_duskPage }) };
+        Tab& m_dawnTab{ m_hours.addPage<Label>(
+            BodyProps{ L"The pike hunts the margins.", k_pagePadding }, L"Dawn"
+        ).tab };
+        Tab& m_noonTab{ m_hours.addPage<Label>(
+            BodyProps{ L"The carp bask near the surface.", k_pagePadding }, L"Noon"
+        ).tab.select() };
+        Tab& m_duskTab{ m_hours.addPage<Label>(
+            BodyProps{ L"The eels leave the mud.", k_pagePadding }, L"Dusk"
+        ).tab };
     };
 }

@@ -436,9 +436,7 @@ namespace SeeDocs_App::Ui
             if (pending)
                 pending();
         });
-        m_pageBox.body().onCurrentItemChange([this](CurrentItemChangeEvent&) {
-            reportAnchor();
-        });
+        m_pageBox.body().onCurrentItemChange(this, &PageView::reportAnchor);
     }
 
     template<typename Holder>

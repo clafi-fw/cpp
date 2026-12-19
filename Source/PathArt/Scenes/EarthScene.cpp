@@ -3462,12 +3462,7 @@ namespace ClaFi::PathArt
             std::lerp(drawnOver.y, below.y, altitude),
             std::lerp(0.35f, std::cos(behind), altitude)
         };
-        const float underLength = std::hypot(under.x, under.y, under.z);
-        const float sunlit = smoothStep(-0.14f, 0.06f, globe.sunlightAt({
-            under.x / underLength,
-            under.y / underLength,
-            under.z / underLength
-        }));
+        const float sunlit = smoothStep(-0.14f, 0.06f, globe.sunlightAt(under.dividedBy(under.length())));
 
         if (altitude == 0.0f)
             m_space.draw(frame);
@@ -3570,15 +3565,11 @@ namespace ClaFi::PathArt
         const Direction from = heldPointAt({ 0.0f, 0.0f }, bounds);
         const Direction to = heldPointAt(by, bounds);
         const Direction square = from.cross(to);
-        const float squareLength = std::hypot(square.x, square.y, square.z);
+        const float squareLength = square.length();
         if (squareLength < 1.0e-6f)
             return;
         const float angle = std::atan2(squareLength, from.dot(to));
-        const Direction axisInView = {
-            square.x / squareLength,
-            square.y / squareLength,
-            square.z / squareLength
-        };
+        const Direction axisInView = square.dividedBy(squareLength);
         if (m_view.hanging)
         {
             const Rotation lean = Rotation::About({ 1.0f, 0.0f, 0.0f },
@@ -3721,6 +3712,16 @@ namespace ClaFi::PathArt
         };
     }
 
+    float EarthScene::Direction::length() const
+    {
+        return std::hypot(x, y, z);
+    }
+
+    EarthScene::Direction EarthScene::Direction::dividedBy(const float length) const
+    {
+        return { x / length, y / length, z / length };
+    }
+
     float EarthScene::Direction::dot(const Direction& other) const
     {
         return x * other.x + y * other.y + z * other.z;
@@ -3786,8 +3787,7 @@ namespace ClaFi::PathArt
     EarthScene::Rotation EarthScene::Rotation::orthonormal() const
     {
         const auto unit = [](const Direction direction) {
-            const float length = std::hypot(direction.x, direction.y, direction.z);
-            return Direction{ direction.x / length, direction.y / length, direction.z / length };
+            return direction.dividedBy(direction.length());
         };
         const Direction first = unit(x);
         const float along = first.dot(y);
@@ -5022,14 +5022,10 @@ namespace ClaFi::PathArt
             (section / ViewNodes::AxisY).get<float>(),
             (section / ViewNodes::AxisZ).get<float>()
         };
-        const float axisLength = std::hypot(axis.x, axis.y, axis.z);
+        const float axisLength = axis.length();
         if (axisLength == 0.0f)
             return fallback;
-        const Direction unitAxis = {
-            axis.x / axisLength,
-            axis.y / axisLength,
-            axis.z / axisLength
-        };
+        const Direction unitAxis = axis.dividedBy(axisLength);
         return Rotation::About(unitAxis, (section / ViewNodes::Degrees).get<float>() * k_degree);
     }
 

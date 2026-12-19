@@ -229,13 +229,16 @@ namespace ClaFi
         // dispatcher. That is what lets a handler given as a construction property reach a form
         // event: the pack goes to the root control, and this is the dispatcher it went into.
         //
-        // These two forwarders exist so DECLARE_EVENT and the emit sites below can be written the
-        // usual way. m_content is set by the root control itself, in FormControlBase's
-        // constructor, so it is already there for a child that connects a form event while it
-        // is being built.
-        template <IsEvent TEvent>
-        EventConnection connectEvent(auto&& callback) {
-            return m_content.connectEvent<TEvent>(std::forward<decltype(callback)>(callback));
+        template<IsEvent... TEvent, typename... Args>
+            requires (sizeof...(TEvent) <= 1)
+        EventConnection connectEvent(Args&&... args)
+        {
+            return m_content.connectEvent<TEvent...>(std::forward<Args>(args)...);
+        }
+        template<IsEvent TEvent, typename... Args>
+        void emitEvent(Args&&... args) const
+        {
+            m_content.emitEvent<TEvent>(std::forward<Args>(args)...);
         }
         template <IsEvent TEvent>
         void emitEvent(TEvent& event) const { m_content.emitEvent(event); }

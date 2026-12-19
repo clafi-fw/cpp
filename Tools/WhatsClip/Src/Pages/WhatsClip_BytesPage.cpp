@@ -29,7 +29,7 @@ namespace ClaFi::Tools::WhatsClip
     {
         setCurrentItem(body());
         setReadoutWidth(236.0f);
-        body().onSelectionMove([this](SelectionMoveEvent&) { writeSelectionReadout(); });
+        body().onSelectionMove(this, &BytesPage::writeSelectionReadout);
     }
 
     // **The view's caret is a selected byte**, and alone it is a caret standing before that byte. A

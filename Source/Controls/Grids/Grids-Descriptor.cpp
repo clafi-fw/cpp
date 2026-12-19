@@ -216,20 +216,20 @@ namespace ClaFi::Controls::Grids
 
     void GridDescriptor::rememberCellPosition(const FloatPoint inForm)
     {
-        m_desiredCell = inForm - owner().form().boundsOriginOfControl(&owner());
+        m_desiredCell = owner().toControl(inForm);
     }
 
     float GridDescriptor::cellLineXIn(const Control& row) const
     {
         if (m_desiredCell.x == k_maxFloat)
             return 0.0f;
-        const float gridLeft = owner().form().boundsOriginOfControl(&owner()).x;
-        return m_desiredCell.x + gridLeft - row.form().boundsOriginOfControl(&row).x;
+        const float gridLeft = owner().boundsOriginInForm().x;
+        return m_desiredCell.x + gridLeft - row.boundsOriginInForm().x;
     }
 
     FloatPoint GridDescriptor::cellBand(const FloatRect& sourceRect)
     {
-        const FloatPoint origin = owner().form().boundsOriginOfControl(&owner());
+        const FloatPoint origin = owner().boundsOriginInForm();
         FloatPoint result = sourceRect.center();
         if (m_desiredCell.x == k_maxFloat)
             m_desiredCell.x = result.x - origin.x;
@@ -245,7 +245,7 @@ namespace ClaFi::Controls::Grids
     void GridDescriptor::rememberCellLine(const FloatRect& targetRect, const float band,
         const bool horizontal)
     {
-        const FloatPoint origin = owner().form().boundsOriginOfControl(&owner());
+        const FloatPoint origin = owner().boundsOriginInForm();
         if (horizontal)
             m_desiredCell.x = AxisSpan{ targetRect.left, targetRect.right }.clampInto(band) - origin.x;
         else

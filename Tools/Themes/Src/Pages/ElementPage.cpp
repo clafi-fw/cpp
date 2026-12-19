@@ -295,18 +295,22 @@ namespace Themes_App
         form().invalidateAlign();
     }
 
-    // A row's tag is its rule's place, and only a rule row stands in m_ruleRows at its own place -
-    // which is what tells one from the header, whose tag says nothing. A base's row is known by
-    // its address.
+    std::optional<std::size_t> ElementPage::ruleIndex(const Control& row) const
+    {
+        const std::size_t index = row.tag().value;
+        if (index < m_ruleRows.size() && m_ruleRows[index] == &row)
+            return index;
+        return std::nullopt;
+    }
+
     RuleSelection ElementPage::selection() const
     {
         RuleSelection result{};
         const Grids::GridDescriptor& descriptor = m_grid.descriptor();
         if (const Control* row = descriptor.selectedRow())
         {
-            const std::size_t index = row->tag().value;
-            if (index < m_ruleRows.size() && m_ruleRows[index] == row)
-                result.cell = RuleSelection::Cell{ .rule = index };
+            if (const std::optional<std::size_t> index = ruleIndex(*row))
+                result.cell = RuleSelection::Cell{ .rule = *index };
             for (const InheritedRow& inherited : m_inheritedRows)
             {
                 if (inherited.row == row)
@@ -498,14 +502,11 @@ namespace Themes_App
         rows.reserve(m_ruleRows.size());
         for (ControlPtr& control : m_grid.controls())
         {
-            const RuleRows::iterator row = std::ranges::find_if(m_ruleRows,
-                [&control](const Grids::RowContainer* candidate) {
-                    return candidate == &*control;
-                });
-            if (row == m_ruleRows.end())
-                continue;
-            moved.push_back(list[(*row)->tag().value]);
-            rows.push_back(*row);
+            if (const std::optional<std::size_t> index = ruleIndex(*control))
+            {
+                moved.push_back(list[*index]);
+                rows.push_back(m_ruleRows[*index]);
+            }
         }
         list = std::move(moved);
         m_ruleRows = std::move(rows);
@@ -518,11 +519,7 @@ namespace Themes_App
         if (event.items.size() == 1ull)
         {
             // The place is read off the rows: the grid counts its header among its children.
-            const RuleRows::iterator movedRow = std::ranges::find_if(m_ruleRows,
-                [&event](const Grids::RowContainer* candidate) {
-                    return candidate == event.items.front();
-                });
-            const std::size_t place = static_cast<std::size_t>(movedRow - m_ruleRows.begin());
+            const std::size_t place = ruleIndex(*event.items.front()).value_or(m_ruleRows.size());
             movedRules << L"rule " << (place + 1);
         }
         else

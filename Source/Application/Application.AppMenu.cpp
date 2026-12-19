@@ -289,14 +289,13 @@ namespace ClaFi
     // every index after it, and a config read by hand should show a name.
     void AppMenu::addPageTab(const std::wstring_view caption, RichControl& page, const DrawIconFunc& drawIcon)
     {
-        Controls::Tab& tab = strip().addTab(
+        Controls::Tab& tab = strip().addTabFor(page,
             Text{ StyledText{ TextStyles::Heading, caption } },
             k_itemPadding,
             ButtonViewMode::LeftIcon,
             k_iconSize,
             k_textAnchor,
-            Controls::Tab::OnDrawIcon{ drawIcon },
-            Page{ page }
+            Controls::Tab::OnDrawIcon{ drawIcon }
         );
         // A tab is what opens a page, so the press that opens one is where the answer changes.
         tab.onClick([this, caption](ClickEvent&) {

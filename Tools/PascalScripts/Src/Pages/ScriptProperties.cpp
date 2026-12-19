@@ -155,7 +155,7 @@ namespace PascalScripts_App
             m_fields{ m_scroll.createBody<StackPanel>(
                 Orientation::Vertical, VerticalAlign::Top, Padding{ 12.0f }, Spacing{ 8.0f }
             ) },
-            m_tab{ strip().addTab(L"Title block", Page{ m_scroll }) }
+            m_tab{ strip().addTabFor(m_scroll, L"Title block") }
         {
         }
 
@@ -200,9 +200,7 @@ namespace PascalScripts_App
             {
                 for (const TitleField& field : m_entries)
                 {
-                    field.box.onTextEdit([this](TextEditEvent&) {
-                        propertiesChanged();
-                    });
+                    field.box.onTextEdit(this, &ScriptPropertiesPanel::propertiesChanged);
                 }
             }
             return true;

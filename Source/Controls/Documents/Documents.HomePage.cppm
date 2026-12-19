@@ -43,7 +43,6 @@ namespace ClaFi::Documents
     // The commands over the folder's documents, worked over the tiles connected. See Documents
     export class DocumentsHomePageBase : public DocumentsBasePage
     {
-        friend class DocumentsBrowserBase;
     public:
         template<typename... Args>
         explicit DocumentsHomePageBase(const CreateParams&, Args&&...);
@@ -52,6 +51,12 @@ namespace ClaFi::Documents
         void restoreListViewMode();
         void selectItemByPagePath(std::wstring_view);
         void rebuildStorageTiles(std::wstring_view selection);
+        [[nodiscard]] IDocumentTiles& documentTiles();
+        [[nodiscard]] const StorageTiles* storageTiles() const { return m_storageTiles; }
+        void selectFiles(const FilePaths& paths);
+        void refreshCutItems();
+    public:
+        static constexpr Shortcut k_newFolderShortcut{ L'N', { .shift = true, .ctrl = true } };
     protected:
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
         [[nodiscard]] bool draggingItems() const { return !m_drag.files.empty(); }
@@ -67,7 +72,6 @@ namespace ClaFi::Documents
         // The handlers for tile renames and context menus.
         [[nodiscard]] DocumentEditHandler editHandler();
         [[nodiscard]] DocumentMenuHandler menuHandler();
-        [[nodiscard]] const StorageTiles* storageTiles() const { return m_storageTiles; }
         // What the page owes tiles that have just been built afresh: the tile a new document is
         // waiting to be named on. A derived page adds what it owes, after this.
         virtual void documentsRebuilt();
@@ -100,9 +104,7 @@ namespace ClaFi::Documents
         void resetDrag();
         void handOffDrag();
         void finishDrop();
-        void selectFiles(const FilePaths& paths);
         [[nodiscard]] bool canMoveSelection() const;
-        void refreshCutItems();
         [[nodiscard]] FilePaths selectedPaths(const DocumentTile* pressed = nullptr) const;
         void transferFiles(const FilePaths&, DocumentTransfer);
         // Runs Open on the tile the list stands on. The stamp is the press behind the gesture.
@@ -120,7 +122,6 @@ namespace ClaFi::Documents
         // A selection with folders or edited documents requires one confirmation.
         [[nodiscard]] bool confirmDeleting(Control& initiator);
     private:
-        static constexpr Shortcut k_newFolderShortcut{ L'N', { .shift = true, .ctrl = true } };
         static constexpr IconSize k_buttonIconSize{ 18.0f };
         const StorageTiles* m_storageTiles;
         // The tiles the page works over, and nullptr until the page that built them connects
@@ -277,24 +278,12 @@ namespace ClaFi::Documents
         m_newFolderButton.onGetShortcut([](GetShortcutEvent& event) {
             event.shortcut = k_newFolderShortcut;
         });
-        m_newFolderButton.onClick([this](ClickEvent&) {
-            createNewFolder();
-        });
-        // Connected here rather than given to the timer as a construction property: MSVC rejects
-        // a this-capturing lambda in a default member initializer.
-        m_handoffTimer.onTick([this](TimerEvent&) {
-            handOffDrag();
-        });
-        m_dropTimer.onTick([this](TimerEvent&) {
-            finishDrop();
-        });
-        m_renameTimer.onTick([this](TimerEvent&) {
-            renamePendingTile();
-        });
+        m_newFolderButton.onClick(this, &DocumentsHomePageBase::createNewFolder);
+        m_handoffTimer.onTick(this, &DocumentsHomePageBase::handOffDrag);
+        m_dropTimer.onTick(this, &DocumentsHomePageBase::finishDrop);
+        m_renameTimer.onTick(this, &DocumentsHomePageBase::renamePendingTile);
 
-        m_exploreButton.onClick([this](ClickEvent&) {
-            openFolder();
-        });
+        m_exploreButton.onClick(this, &DocumentsHomePageBase::openFolder);
         m_exploreButton.bindEnabled([this]() {
             std::error_code errorCode;
             const DocumentsFolder* storage = folderToExplore();
@@ -304,9 +293,7 @@ namespace ClaFi::Documents
         m_propertiesButton.bindEnabled([this]() {
             return availableTile() != nullptr;
         }, ChoiceState::Stop);
-        m_propertiesButton.onClick([this](ClickEvent&) {
-            showProperties();
-        });
+        m_propertiesButton.onClick(this, &DocumentsHomePageBase::showProperties);
     }
 
     // DocumentsHomePage

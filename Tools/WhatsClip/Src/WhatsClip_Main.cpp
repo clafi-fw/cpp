@@ -449,9 +449,7 @@ namespace ClaFi::Tools::WhatsClip
         // them.
         m_divider = &m_box.strip().add<Divider>(Thickness::Heavy, k_dividerPadding);
 
-        m_pageChanged = m_box.pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&) {
-            showCurrentPage();
-        });
+        m_pageChanged = m_box.pageControl().onCurrentItemChange(this, &Viewer::showCurrentPage);
         refresh();
     }
 
@@ -544,11 +542,10 @@ namespace ClaFi::Tools::WhatsClip
 
     ReaderTab& MainForm::Viewer::addReaderTab(RichControl& page, const std::wstring_view caption)
     {
-        return m_box.strip().add<ReaderTab>(
+        return m_box.strip().addTabFor<ReaderTab>(page,
             Text{ caption },
             WordWrap::Yes,
-            Padding{ k_tabPaddingX, k_tabPaddingY },
-            Page{ page }
+            Padding{ k_tabPaddingX, k_tabPaddingY }
         );
     }
 
@@ -820,7 +817,7 @@ namespace ClaFi::Tools::WhatsClip
 
         m_viewer = std::make_unique<Viewer>(body(), std::move(picks));
         m_clipboardChanged = formContext().clipboard().events()
-            .connect<Transfer::ClipboardChangeEvent>([this](Transfer::ClipboardChangeEvent&) {
+            .connect([this](Transfer::ClipboardChangeEvent&) {
                 m_viewer->refresh();
             });
     }

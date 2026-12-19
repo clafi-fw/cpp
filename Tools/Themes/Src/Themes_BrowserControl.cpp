@@ -53,10 +53,10 @@ namespace Themes_App
         {
             return false;
         }
-        if (page->tag().value == Documents::k_documentPageTag
-            && page->pageData().path() == themePath)
+        if (const auto* theme = static_cast<const ThemePage*>(documentPageOf(page));
+            theme && theme->pageData().path() == themePath)
         {
-            if (!static_cast<const ThemePage&>(*page).tabTheme().styles.of(name))
+            if (!theme->tabTheme().styles.of(name))
             {
                 return false;
             }
@@ -129,10 +129,8 @@ namespace Themes_App
 
     const ThemeIconColors* ThemesBrowser::openTabIcon(const BrowserTab& tab)
     {
-        const Control* page = tab.page();
-        if (!page || page->tag().value != Documents::k_documentPageTag)
-            return nullptr;
-        return &static_cast<const ThemePage*>(page)->tabIcon();
+        const auto* theme = static_cast<const ThemePage*>(documentPageOf(tab.page()));
+        return theme ? &theme->tabIcon() : nullptr;
     }
 
     ThemeIconColors ThemesBrowser::tabIconColors(const BrowserTab& tab)

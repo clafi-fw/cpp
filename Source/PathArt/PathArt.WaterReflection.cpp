@@ -338,7 +338,7 @@ namespace ClaFi::PathArt
         const float surfacePerFrame = toSurface.getScaleFactor();
         const FloatPoint bandTopLeft = toSurface.transform({ 0.0f, ripples.top });
         const FloatPoint bandBottomRight = toSurface.transform({ frame.width, frame.height });
-        const FloatRect band = { bandTopLeft.x, bandTopLeft.y, bandBottomRight.x, bandBottomRight.y };
+        const FloatRect band = FloatRect::FromCorners(bandTopLeft, bandBottomRight);
         const auto [left, firstRow, right, endRow] = band.roundedOut();
         const auto lay = [&](const Strip& strip) {
             if (strip.bottom <= strip.top || strip.opacity <= 0)

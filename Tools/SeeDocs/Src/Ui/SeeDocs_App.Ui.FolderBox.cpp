@@ -21,6 +21,13 @@ namespace SeeDocs_App::Ui
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
+    std::optional<std::filesystem::path> pickFolder(FormBase& owner, const std::wstring_view title,
+        std::filesystem::path candidate)
+    {
+        std::error_code error;
+        return Platform::pickFolder(&owner, title, nearestDirectory(std::move(candidate), error));
+    }
+
     namespace
     {
         // What parts the folders of a path on the desktop it runs on.

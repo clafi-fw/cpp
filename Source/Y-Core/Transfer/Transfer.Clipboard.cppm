@@ -54,7 +54,7 @@ namespace ClaFi::Transfer
         void release();
         // **What to connect to instead of asking on a timer**:
         //
-        //     clipboard.events().connect<ClipboardChangeEvent>([](ClipboardChangeEvent&) { ... });
+        //     clipboard.events().connect([](ClipboardChangeEvent&) { ... });
         //
         // The first connect is what starts the platform watching, so nothing is registered with
         // the display server in an application that never asks.

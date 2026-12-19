@@ -169,9 +169,7 @@ namespace TextEngine_App
             requested(event.request);
         });
         // Another page holds another text, so the count is read again.
-        m_pageChanged = pages.onCurrentItemChange([this](CurrentItemChangeEvent&) {
-            writeResult();
-        });
+        m_pageChanged = pages.onCurrentItemChange(this, &PageSearch::writeResult);
         box.bindFindActions(root,
             [this]() { startSearch(); },
             [this]() {
@@ -189,9 +187,7 @@ namespace TextEngine_App
             .page = &page,
             .box = &box,
             .found = &found,
-            .caretMoved = box.onCaretMove([this](CaretMoveEvent&) {
-                writeResult();
-            })
+            .caretMoved = box.onCaretMove(this, &PageSearch::writeResult)
         });
     }
 
@@ -210,41 +206,17 @@ namespace TextEngine_App
     // selection is one line - a longer one is not a search.
     void MainForm::PageSearch::startSearch()
     {
-        std::wstring_view selected{};
         const PageBox* shown = shownPage();
-        if (shown && shown->box->isFocused())
-        {
-            const TextRange range = shown->box->selection();
-            selected = range.viewOf(shown->box->text().plainText());
-        }
-        m_box->startSearch(selected);
+        m_box->startSearchFrom(shown ? shown->box : nullptr);
     }
 
     void MainForm::PageSearch::requested(const SearchRequest request)
     {
-        switch (request)
-        {
-            case SearchRequest::Search:
-                // The searcher knows none of the pages, so the one shown is repainted here;
-                // the rest are painted anew as they are shown.
-                if (m_searcher.setText(m_box->searchText(), SearchSplit::Phrase))
-                    m_pages->invalidate();
-                step(FindTarget::AtSelection);
-                break;
-            case SearchRequest::Next:
-                step(FindTarget::Next);
-                break;
-            case SearchRequest::Previous:
-                step(FindTarget::Previous);
-                break;
-            case SearchRequest::End:
-                if (const PageBox* shown = shownPage())
-                    shown->box->setFocus();
-                break;
-            // The box is given no lines, so nothing is picked from a list.
-            case SearchRequest::Pick:
-                break;
-        }
+        const PageBox* shown = shownPage();
+        if (request == SearchRequest::End && shown)
+            shown->box->setFocus();
+        else
+            m_box->handlePhraseSearch(request, m_searcher, *m_pages, shown ? shown->found : nullptr);
         writeResult();
     }
 
@@ -258,10 +230,8 @@ namespace TextEngine_App
     {
         if (!m_box)
             return;
-        if (const PageBox* shown = shownPage())
-            m_box->setResult(shown->found->currentIndex(), shown->found->count());
-        else
-            m_box->setResult(std::nullopt, 0);
+        const PageBox* shown = shownPage();
+        m_box->setResult(shown ? shown->found : nullptr);
     }
 
     ApplicationProperties textEngineAppParams()
@@ -395,39 +365,34 @@ namespace TextEngine_App
         showCaretPosition(m_emojiPage, m_emojiPage.body());
         showCaretPosition(m_scriptsPage, m_scriptsPage.body());
 
-        body().strip().addTab(
+        body().strip().addTabFor(m_ledgerPage,
             Text{ FamilyText{ L"Gabriola", L"The Ledger" } },
-            k_tabPadding, k_tabSize, k_tabAnchor,
-            Page{ m_ledgerPage }
+            k_tabPadding, k_tabSize, k_tabAnchor
         )
         .select();
 
-        body().strip().addTab(
+        body().strip().addTabFor(m_codePage,
             Text{ StyledText{ TextStyles::Code, L"Syntax" } },
-            k_tabPadding, k_tabSize, k_tabAnchor,
-            Page{ m_codePage }
+            k_tabPadding, k_tabSize, k_tabAnchor
         );
 
-        body().strip().addTab(
+        body().strip().addTabFor(m_formulasPage,
             Text{ FamilyText{ L"Cambria", ItalicText{ L"Formulas" } } },
-            k_tabPadding, k_tabSize, k_tabAnchor,
-            Page{ m_formulasPage }
+            k_tabPadding, k_tabSize, k_tabAnchor
         );
 
         // The emoji stands **inside** the word, so the label is one run broken into three by a face
         // change and closed up again. A tab measures and draws through the same path a page does,
         // over a MinSize of 32 and a centered anchor - so a label taller than the strip allows for,
         // or a gap where the faces meet, shows here and nowhere else on the form.
-        body().strip().addTab(
+        body().strip().addTabFor(m_emojiPage,
             Text{ L"Em😮ji" },
-            k_tabPadding, k_tabSize, k_tabAnchor,
-            Page{ m_emojiPage }
+            k_tabPadding, k_tabSize, k_tabAnchor
         );
 
-        body().strip().addTab(
+        body().strip().addTabFor(m_scriptsPage,
             Text{ L"Scripts" },
-            k_tabPadding, k_tabSize, k_tabAnchor,
-            Page{ m_scriptsPage }
+            k_tabPadding, k_tabSize, k_tabAnchor
         );
 
         body().strip().add<Controls::Divider>(
@@ -435,10 +400,9 @@ namespace TextEngine_App
             Padding{ 48.0f, 8.0f }
         );
 
-        body().strip().addTab(
+        body().strip().addTabFor(m_featuresPage,
             Text{ L"Features reference" },
-            k_tabPadding, k_tabSize, k_tabAnchor,
-            Page{ m_featuresPage }
+            k_tabPadding, k_tabSize, k_tabAnchor
         );
 
         m_search->attach(*this, m_searchBox, body().pageControl());

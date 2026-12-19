@@ -153,10 +153,7 @@ namespace ClaFi::Dom
             return;
         }
 
-        onNestedChange([this](NestedChangeEvent&)
-            {
-                autoSave();
-            });
+        onNestedChange(this, &DocumentBase::autoSave);
     }
 
     // --- Document<Format> ---

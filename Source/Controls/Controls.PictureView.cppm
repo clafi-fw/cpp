@@ -250,8 +250,6 @@ namespace ClaFi::Controls
             WordWrap::No,
             std::forward<Args>(args)... }
     {
-        m_aligned = params.form.onAligned([this](FormAlignedEvent&) {
-            aligned();
-        });
+        m_aligned = params.form.onAligned(this, &PictureView::aligned);
     }
 }

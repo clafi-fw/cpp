@@ -57,15 +57,16 @@ namespace ClaFi::Icons::RestartIcon
         path.lineTo(tip + back - aside);
     }
 
-    export void draw(DrawIconEvent& event)
+    export template<bool Mirrored>
+    void drawArrow(DrawIconEvent& event)
     {
         const FloatRect& iconRect = event.iconRect();
 
-        float size = iconRect.shortSide();
         const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-        size -= strokeWidth;
-
+        const float size = iconRect.shortSide() - strokeWidth;
         Matrix3x2 transform = Matrix3x2::Translation(iconRect.topLeft() + FloatPoint{ strokeWidth * 0.5f });
+        if constexpr (Mirrored)
+            transform = transform * Matrix3x2::Translation(size, 0.0f) * Matrix3x2::Scale(-1.0f, 1.0f);
         Canvas& canvas = event.canvas();
         PixelPath path;
 
@@ -75,5 +76,10 @@ namespace ClaFi::Icons::RestartIcon
         path.clear();
         buildHeadPath(path, size);
         canvas.drawPath(path, { PathDrawLayer::Stroke(event.accentRgb(InkGrade::Strongest), strokeWidth) }, &transform);
+    }
+
+    export void draw(DrawIconEvent& event)
+    {
+        drawArrow<false>(event);
     }
 }

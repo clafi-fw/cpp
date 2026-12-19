@@ -839,7 +839,7 @@ namespace ClaFi
                 const FloatPoint origin = center();
                 const FloatPoint topLeft = FloatPoint::between(origin, result.bounds.topLeft(), scale);
                 const FloatPoint bottomRight = FloatPoint::between(origin, result.bounds.bottomRight(), scale);
-                result.bounds = { topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
+                result.bounds = FloatRect::FromCorners(topLeft, bottomRight);
                 // Kept proportional, so the shape that grows in is the shape that settles.
                 result.radii.scale(scale);
             }

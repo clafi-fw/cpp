@@ -324,9 +324,7 @@ namespace ClaFi
 
     LayoutRequest::LayoutRequest()
     {
-        m_timer.onTick([this](TimerEvent&) {
-            deliver();
-        });
+        m_timer.onTick(this, &LayoutRequest::deliver);
     }
 
     void LayoutRequest::post(FormBase& form, std::function<void()> task)
@@ -629,7 +627,7 @@ namespace ClaFi
         default:
             break;
         }
-        content().emitEvent<FormCloseEvent>(*this);
+        emitEvent<FormCloseEvent>(*this);
     }
 
     // A form that is not ready stays up, and the request is spent.
@@ -884,7 +882,7 @@ namespace ClaFi
         // Accepting an edit can move focus while the editor still answers toolbar commands.
         if (m_popupTargetForm && wasEditor != (inPlaceEditor() != nullptr))
         {
-            m_popupTargetForm->content().emitEvent<ActionTargetChangeEvent>();
+            m_popupTargetForm->emitEvent<ActionTargetChangeEvent>();
         }
     }
 
@@ -1734,14 +1732,14 @@ namespace ClaFi
 
     void FormBase::wnd_posChanged()
     {
-        content().emitEvent<FormPositionChangeEvent>(*this);
+        emitEvent<FormPositionChangeEvent>(*this);
     }
 
     void FormBase::wnd_focusChanged()
     {
         stateWindowFocus();
         stateScreenHold();
-        content().emitEvent<FormFocusChangeEvent>(*this);
+        emitEvent<FormFocusChangeEvent>(*this);
 
         // A focus change is not always the user going elsewhere. A popup being moved or sized
         // takes the focus and gives it back, and the owner held it from the start of that gesture;
@@ -1760,7 +1758,7 @@ namespace ClaFi
 
     void FormBase::wnd_fullscreenChanged()
     {
-        content().emitEvent<FormFullscreenChangeEvent>(*this);
+        emitEvent<FormFullscreenChangeEvent>(*this);
     }
 
     void FormBase::wnd_minimize()
@@ -1956,27 +1954,27 @@ namespace ClaFi
         m_context{ appContext.platform(), appContext.indices(), appContext.theme(),
             appContext.bakedColors(), appContext.styleMetrics(), m_canvas, *m_scaler },
         m_themeSwitchConnection{
-            appContext.events().connect<ThemeSwitchEvent>(this, &FormBase::themeSwitched)
+            appContext.events().connect(this, &FormBase::themeSwitched)
         },
         m_styleMetricsSwitchConnection{
-            appContext.events().connect<StyleMetricsSwitchEvent>(this,
+            appContext.events().connect(this,
                 &FormBase::styleMetricsSwitched)
         },
         m_backendSwitchConnection{
-            appContext.events().connect<BackendSwitchEvent>(this, &FormBase::backendSwitched)
+            appContext.events().connect(this, &FormBase::backendSwitched)
         },
         m_scaleSwitchConnection{
-            appContext.events().connect<ScaleSwitchEvent>(this, &FormBase::scaleSwitched)
+            appContext.events().connect(this, &FormBase::scaleSwitched)
         },
         m_inputSwitchConnection{
-            appContext.events().connect<InputSwitchEvent>(this, &FormBase::inputSwitched)
+            appContext.events().connect(this, &FormBase::inputSwitched)
         },
         m_focusVisibilitySwitchConnection{
-            appContext.events().connect<FocusVisibilitySwitchEvent>(this,
+            appContext.events().connect(this,
                 &FormBase::focusVisibilitySwitched)
         },
         m_stylesEditConnection{
-            StyleSheet::events().connect<StylesEditedEvent>(this, &FormBase::stylesEdited)
+            StyleSheet::events().connect(this, &FormBase::stylesEdited)
         },
         m_popupTargetForm{ ownerForm },
         // Whichever part of its face the popup was opened on. See Control-Foundation#popup-owner
@@ -2624,7 +2622,7 @@ namespace ClaFi
         // measuring what to ask a window for lays nothing out into one.
         if (m_aligned && !initPlacementMode)
         {
-            content().emitEvent<FormAlignedEvent>(*this);
+            emitEvent<FormAlignedEvent>(*this);
         }
     }
 

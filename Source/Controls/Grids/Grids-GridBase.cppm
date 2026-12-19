@@ -309,9 +309,7 @@ namespace ClaFi::Controls::Grids
         GridBaseClass{
             params,
             Orientation::Vertical,
-            FocusScope::No,
-            NavigationReach::No,
-            MouseFocus::Parent,
+            FocusPolicy::Parent,
             std::forward<Args>(args)...,
             Spacing{ 0.0f },
             Padding{ 0.0f }

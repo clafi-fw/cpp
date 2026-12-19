@@ -138,7 +138,7 @@ namespace SeeDocs_App
         {
             std::vector<std::wstring> names;
             const ScopedEventConnection listening{
-                StyleSheet::events().connect<UnknownStyleEvent>([&names](UnknownStyleEvent& event) {
+                StyleSheet::events().connect([&names](UnknownStyleEvent& event) {
                     if (std::ranges::find(names, event.name()) == names.end())
                         names.emplace_back(event.name());
                 })

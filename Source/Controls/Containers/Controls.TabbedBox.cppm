@@ -33,6 +33,13 @@ namespace ClaFi::Controls
     export class TabbedBox : public PanelBase
     {
     public:
+        template<IsRichControl PageType>
+        struct PageTab
+        {
+            PageType& page;
+            Tab& tab;
+        };
+    public:
         template<typename... Args>
         explicit TabbedBox(const CreateParams&, Args&&...);
     public:
@@ -45,6 +52,8 @@ namespace ClaFi::Controls
     public:
         TabStripBase& strip() const { return m_strip; }
         PageControl& pageControl() const { return m_pageControl; }
+        template<IsRichControl PageType, typename... PageArgs, typename... TabArgs>
+        PageTab<PageType> addPage(BodyProps<PageArgs...> pageProps, TabArgs&&... tabArgs);
     protected:
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
         void adjustChildPaint(AdjustPaintEvent&) override;
@@ -108,6 +117,15 @@ namespace ClaFi::Controls
 
     //----------------------------------------------------------------------------
 
+
+    template<IsRichControl PageType, typename... PageArgs, typename... TabArgs>
+    TabbedBox::PageTab<PageType> TabbedBox::addPage(BodyProps<PageArgs...> pageProps, TabArgs&&... tabArgs)
+    {
+        PageType& page = std::apply([this](auto&&... args) -> PageType& {
+            return m_pageControl.add<PageType>(std::forward<decltype(args)>(args)...);
+        }, std::move(pageProps.data));
+        return { page, m_strip.addTabFor(page, std::forward<TabArgs>(tabArgs)...) };
+    }
 
     // TabbedBox::TabStrip2
 

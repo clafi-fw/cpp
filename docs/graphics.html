@@ -296,8 +296,10 @@ through <code>scaledStrokeWidth</code>:</p>
 and <code>Heavy</code>. <code>scaledStrokeWidth</code> returns whole pixels, at least one, and from
 <code>Thin</code> up each grade is a pixel wider than the one below, so a line keeps its weight
 against its neighbors at every scale the application is drawn at.</p>
-<p><code>FloatRect::FromPoints(a, b)</code> orders the endpoints on each axis. Inflate a
-horizontal or vertical stroke by its radius before checking for an empty rectangle.
+<p><code>FloatRect::FromPoints(a, b)</code> orders the endpoints on each axis.
+<code>FloatRect::FromCorners(topLeft, bottomRight)</code> keeps the coordinates in the
+order supplied. Use it when crossed edges should leave the rectangle empty.
+Inflate a horizontal or vertical stroke by its radius before checking for an empty rectangle.
 <code>roundedIn()</code> keeps only whole pixels and <code>roundedOut()</code> includes
 every touched pixel. For a gap inside a rectangle, <code>stripsAround(gap)</code> returns
 the top, bottom, left and right strips.</p>
@@ -1043,6 +1045,12 @@ outward-rounded request and the parent's outward-rounded <code>clippedBounds()</
 lines retain the parent's stride.
 To address the first pixel of a clipped row, pass its absolute coordinates to
 <code>scanLineAbs(x, y)</code>.</p>
+
+<p><code>bitmap.copyRegion(area, Bitmap::OutsidePolicy::Reject)</code> copies an
+<code>IntRect</code> into an independent bitmap when the whole area is inside the source.
+Use <code>Bitmap::OutsidePolicy::TransparentPad</code> for a partially clipped area.
+The copy keeps the requested size and fills pixels outside the source with transparent black.
+Both policies return an empty bitmap for an empty or disjoint area.</p>
 
 <p><code>target.transferArea(source, offset)</code> returns the pixels shared by both
 views in target coordinates. It moves the source's clipped pixels by the integer offset

@@ -523,9 +523,8 @@ namespace ClaFi::Controls
         ScopedEventConnection gone{ this->onDestroy([&owner](DestroyEvent&) {
             owner = nullptr;
         }) };
-        const EditResult result = InPlaceEdit::run(target, source, [this](AcceptEditEvent& event) {
-            acceptEditorText(event);
-        });
+        const EditResult result = InPlaceEdit::run(target, source,
+            bindEventMethod<AcceptEditEvent>(this, &WithInPlaceEdit::acceptEditorText));
         if (owner)
         {
             owner->template emitEvent<EditFinishedEvent>(result);

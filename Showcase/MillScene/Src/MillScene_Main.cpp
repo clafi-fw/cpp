@@ -213,11 +213,9 @@ namespace MillScene_App
         buildCanvasChoices();
         restoreLook();
         // Written as the window closes, while every scene still stands.
-        form().onClose([this](FormCloseEvent&) {
-            storeSceneViews();
-        });
+        form().onClose(this, &MillSceneForm::storeSceneViews);
 
-        m_detectionConnection = appContext().events().connect<DetectGraphicsSettingsEvent>(
+        m_detectionConnection = appContext().events().connect(
             [this](DetectGraphicsSettingsEvent& request) {
                 detectGraphics(request.sender());
             });
@@ -285,6 +283,15 @@ namespace MillScene_App
         PathArt::Scene& scene = sceneAt(m_shownScene);
         StackPanel& upperChoices = m_canvasChoices.add<StackPanel>(Orientation::Vertical, VerticalAlign::Top);
         StackPanel& lowerChoices = m_canvasChoices.add<StackPanel>(Orientation::Vertical, VerticalAlign::Top);
+        const auto stopDoubleClick = [](NestedDoubleClickEvent& event) {
+            event.stopPropagation();
+        };
+        const auto trackChoice = [this](auto& choice) {
+            m_refreshCanvasChoices.emplace_back([this, &choice]() {
+                choice.setColors(m_readoutColors);
+                choice.invalidateState();
+            });
+        };
         const std::span<const PathArt::SceneChoice> choices = scene.choices();
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
@@ -308,9 +315,7 @@ namespace MillScene_App
                     button.onClick([this, sceneIndex = m_shownScene, index, &button](ClickEvent&) {
                         pickOption(sceneIndex, index, button.tag().value);
                     });
-                    button.onNestedDoubleClick([](NestedDoubleClickEvent& event) {
-                        event.stopPropagation();
-                    });
+                    button.onNestedDoubleClick(stopDoubleClick);
                     m_refreshCanvasChoices.emplace_back([this, &scene, &button, choice, index, pane]() {
                         const std::span<const PathArt::SceneReadoutColors> panes = scene.canvasChoicePanes(index);
                         const bool split = panes.size() == 2;
@@ -331,10 +336,7 @@ namespace MillScene_App
             {
                 auto& button = upperChoices.add<CanvasChoiceButton<RadioButton>>(
                     Text{ choice.options[option] }, k_canvasRadioSize, Spacing{ 8.0f }, IndicatorStyle::Custom);
-                m_refreshCanvasChoices.emplace_back([this, &button]() {
-                    button.setColors(m_readoutColors);
-                    button.invalidateState();
-                });
+                trackChoice(button);
                 button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
                 button.ButtonBase::bindChoice([&scene, index, option]() {
                     return scene.chosenOption(index) == option;
@@ -356,13 +358,8 @@ namespace MillScene_App
             }, [this, &scene, index]() {
                 toggleSceneSwitch(scene, index);
             });
-            box.onNestedDoubleClick([](NestedDoubleClickEvent& event) {
-                event.stopPropagation();
-            });
-            m_refreshCanvasChoices.emplace_back([this, &box]() {
-                box.setColors(m_readoutColors);
-                box.invalidateState();
-            });
+            box.onNestedDoubleClick(stopDoubleClick);
+            trackChoice(box);
         }
         m_refreshCanvasChoices.emplace_back([this, &lowerChoices]() {
             const bool split = lowerChoices.hasVisibleChild();

@@ -8,6 +8,7 @@ import ClaFi.Controls.DropList;
 import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
+import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Stack;
 
 import ClaFi.Icons.OpenChevron;
@@ -16,6 +17,7 @@ import ClaFi.Icons.XMark;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.System.Events;
@@ -84,12 +86,15 @@ namespace ClaFi::Controls
             std::function<bool()> canStep, std::function<void(FindTarget)> step);
         // Selects and focuses the query, replacing it only for a nonempty single-line seed.
         void startSearch(std::wstring_view text = {});
+        void startSearchFrom(const TextBox* source);
+        void handlePhraseSearch(SearchRequest, Searcher&, Control& repaintScope, SearchResult* active) const;
         // Edits the query without moving focus. Ignores text containing CR, LF or NUL.
         void setSearchText(std::wstring_view);
         // Counts by place - "15 on page" - in a box searching wider than it counts.
         void setCountPlace(std::wstring_view value) { m_countPlace = value; }
         // Shows which found range is selected, and how many were found.
         void setResult(std::optional<std::size_t> selected, std::size_t count);
+        void setResult(const SearchResult* result);
         // Drops the lines under the box, the one given current.
         void showList(DropListLines, std::optional<std::size_t> current);
         [[nodiscard]] std::optional<std::size_t> currentListLine() { return m_list.current(); }

@@ -448,12 +448,8 @@ namespace ClaFi::Documents
         Label{ params, Text{ L"Name" }, Padding{ 0.0f, 5.0f }, WordWrap::No },
         m_items{ items }
     {
-        m_modeChanged = items.onListViewModeChange([this](DocumentListViewModeChangeEvent&) {
-            updateVisibility();
-        });
-        m_rebuilt = items.onDocumentsRebuilt([this](DocumentsRebuiltEvent&) {
-            updateVisibility();
-        });
+        m_modeChanged = items.onListViewModeChange(this, &DocumentListHeader::updateVisibility);
+        m_rebuilt = items.onDocumentsRebuilt(this, &DocumentListHeader::updateVisibility);
         updateVisibility();
     }
 
@@ -470,7 +466,7 @@ namespace ClaFi::Documents
             return;
         }
         FloatRect bounds = item->boundsInForm();
-        bounds.offset(event.left() - form().boundsOriginOfControl(this).x, 0.0f);
+        bounds.offset(event.left() - boundsOriginInForm().x, 0.0f);
         bounds.top = event.top();
         bounds.bottom = event.bottom();
         AdjustTextRectEvent text{ formContext(), *item, bounds };
@@ -1075,13 +1071,11 @@ namespace ClaFi::Documents
         if (anchor)
         {
             m_anchorName = anchor->fileName();
-            m_anchorOffset = changeAxis ? 0.0f : form().boundsOriginOfControl(anchor).y - clip.top;
+            m_anchorOffset = changeAxis ? 0.0f : anchor->boundsOriginInForm().y - clip.top;
             if (!m_trackingPosition)
             {
                 m_trackingPosition = true;
-                m_aligned = form().onAligned([this](FormAlignedEvent&) {
-                    restorePosition();
-                });
+                m_aligned = form().onAligned(this, &DocumentsListBase::restorePosition);
             }
         }
     }
@@ -1100,7 +1094,7 @@ namespace ClaFi::Documents
             if (std::optional<FloatPoint> position = viewport->scrollPosition())
             {
                 const FloatRect clip = viewport->viewPort(form());
-                const FloatPoint origin = form().boundsOriginOfControl(anchor);
+                const FloatPoint origin = anchor->boundsOriginInForm();
                 if (m_listViewMode == DocumentListViewMode::List)
                 {
                     position->x += origin.x - clip.left;

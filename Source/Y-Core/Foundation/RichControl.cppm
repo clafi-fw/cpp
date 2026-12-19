@@ -47,6 +47,35 @@ namespace ClaFi
     // Uses the dialog style for the radius and window shadow.
     export struct DialogFrame {};
 
+    // Sets the focus scope, keyboard navigation and mouse focus together.
+    export enum class FocusPolicy
+    {
+        Own,
+        Parent
+    };
+
+    namespace Props
+    {
+        template<typename T, typename... Args>
+            requires (std::same_as<T, FocusScope> || std::same_as<T, NavigationReach>
+                || std::same_as<T, MouseFocus>)
+                && (std::same_as<std::decay_t<Args>, FocusPolicy> || ...)
+        T get(T fallback, Args&&... args)
+        {
+            const auto expand = [](const auto& value) -> decltype(auto) {
+                if constexpr (!std::same_as<std::decay_t<decltype(value)>, FocusPolicy>)
+                    return value;
+                else if constexpr (std::same_as<T, FocusScope>)
+                    return value == FocusPolicy::Own ? FocusScope::Yes : FocusScope::No;
+                else if constexpr (std::same_as<T, NavigationReach>)
+                    return value == FocusPolicy::Own ? NavigationReach::Yes : NavigationReach::No;
+                else
+                    return value == FocusPolicy::Own ? MouseFocus::Self : MouseFocus::Parent;
+            };
+            return get(fallback, expand(args)...);
+        }
+    }
+
     // Adds to Control the stored properties See Control-Foundation
     export class RichControl : public Control
     {

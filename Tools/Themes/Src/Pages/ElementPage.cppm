@@ -146,6 +146,7 @@ namespace Themes_App
         };
         using InheritedRows = std::vector<InheritedRow>;
     private:
+        [[nodiscard]] std::optional<std::size_t> ruleIndex(const Control& row) const;
         // The style, and nullptr while the theme states no style of that name.
         [[nodiscard]] ControlStyle* shownStyle() const;
         // The style's own rules, and nullptr while the theme states no style of that name.
@@ -315,9 +316,7 @@ namespace Themes_App
         TreeView& m_derivedTree{ m_derivedSection.createBody<TreeView>(
             Padding{ 4.0f },
             HorizontalAlign::Left,
-            FocusScope::No,
-            NavigationReach::No,
-            MouseFocus::Parent
+            FocusPolicy::Parent
         ) };
 
         Expander& m_rulesSection{ m_pageBox.body().add<Expander>(
@@ -348,9 +347,7 @@ namespace Themes_App
         Grids::Dt::Grid& m_grid{ m_rulesBox.createBody<Grids::Dt::Grid>(
             HorizontalAlign::Left,
             Grids::GridLines::Horizontal,
-            FocusScope::No, // the page is the scope; the rows are its items, the held ones its set
-            NavigationReach::No,
-            MouseFocus::Parent,
+            FocusPolicy::Parent,
             DragMode::LiveShuffle,
             ItemsOrder::Rearrangeable,
             Grids::Dt::Columns{
@@ -407,9 +404,7 @@ namespace Themes_App
         m_addButton.onClick([this](ClickEvent&) {
             m_grid.requestNewItem();
         });
-        m_grid.onNewItem([this](Grids::NewItemEvent&) {
-            addRule();
-        });
+        m_grid.onNewItem(this, &ElementPage::addRule);
         m_grid.connectEvent(this, &ElementPage::rulesMoved);
         // Only the style's own rows are carried or held: a base's rows and their groups keep
         // their places under them, and the facts, the bars' buttons and the sizes stand outside
@@ -421,9 +416,7 @@ namespace Themes_App
         m_pageBox.body().onCanSelectItem([this](CanSelectItemEvent& event) {
             event.canSelect = isOwnRow(event.item);
         });
-        m_deleteTimer.onTick([this](TimerEvent&) {
-            deletePendingRules();
-        });
+        m_deleteTimer.onTick(this, &ElementPage::deletePendingRules);
         m_rebuildTimer.onTick([this](TimerEvent&) {
             rebuild();
             select(m_pendingSelection, TakeFocus::Yes);
@@ -454,9 +447,7 @@ namespace Themes_App
             }
         });
 
-        m_resetButton.onClick([this](ClickEvent&) {
-            resetRules();
-        });
+        m_resetButton.onClick(this, &ElementPage::resetRules);
         // Offered only where a reset would change something.
         m_resetButton.bindEnabled([this]() {
             const ControlStyle* stated = shownStyle();
@@ -479,12 +470,8 @@ namespace Themes_App
                 m_binding.onDeleteStyle();
             }
         });
-        m_standsOnPick.onChange([this](ComboBoxChangeEvent&) {
-            standsOnPicked();
-        });
-        m_seedPick.onChange([this](ComboBoxChangeEvent&) {
-            seedPicked();
-        });
+        m_standsOnPick.onChange(this, &ElementPage::standsOnPicked);
+        m_seedPick.onChange(this, &ElementPage::seedPicked);
         // A show enters the page in its body, past the title and its tools; the body stands on
         // its first rule, past the facts - see selectFirstRule.
         setCurrentItem(m_pageBox);

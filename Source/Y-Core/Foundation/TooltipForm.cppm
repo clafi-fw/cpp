@@ -170,9 +170,7 @@ namespace ClaFi
         }
     {
         content().setLinksEnabled(linkInput);
-        onAligned([this](FormAlignedEvent&) {
-            updateLinkInput();
-        });
+        onAligned(this, &TooltipWindow::updateLinkInput);
         window().setAlpha(0);
         // A tooltip is sized by what is in it, and its text changes under it: the same control
         // answers differently as its state moves, and a control it never left can hand it a

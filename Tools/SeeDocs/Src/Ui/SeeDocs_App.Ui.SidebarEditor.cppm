@@ -142,12 +142,8 @@ namespace SeeDocs_App::Ui
     {
         connectDelete(m_tree);
         connectKinds();
-        m_rebuildTimer.onTick([this](TimerEvent&) {
-            rebuildRows();
-        });
-        m_tree.onCurrentItemChange([this](CurrentItemChangeEvent&) {
-            selectionChanged();
-        });
+        m_rebuildTimer.onTick(this, &SidebarEditor::rebuildRows);
+        m_tree.onCurrentItemChange(this, &SidebarEditor::selectionChanged);
         m_root.rows().onItemsMove([this](ItemsMoveEvent&) {
             itemsMoved({}, m_root.rows());
         });

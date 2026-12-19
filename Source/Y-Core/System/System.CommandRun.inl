@@ -3,9 +3,7 @@ namespace ClaFi
 {
     CommandRun::CommandRun(const std::wstring_view commandLine)
     {
-        m_doneTimer.onTick([this](TimerEvent&) {
-            deliver();
-        });
+        m_doneTimer.onTick(this, &CommandRun::deliver);
         m_impl = std::make_unique<Impl>(*this, commandLine);
     }
 

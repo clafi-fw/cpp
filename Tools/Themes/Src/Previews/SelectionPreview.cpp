@@ -10,7 +10,6 @@ import ClaFi.Controls.StackView;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
@@ -50,29 +49,12 @@ namespace Themes_App
         );
     }
 
-    // The searcher knows nothing of the passage, so the bands are repainted from here.
     void SelectionPreview::searchRequested(const SearchRequest request)
     {
-        switch (request)
-        {
-            case SearchRequest::Search:
-                if (m_searcher.setText(m_search.searchText(), SearchSplit::Phrase))
-                    m_passage.invalidate();
-                m_found.step(FindTarget::AtSelection);
-                break;
-            case SearchRequest::Next:
-                m_found.step(FindTarget::Next);
-                break;
-            case SearchRequest::Previous:
-                m_found.step(FindTarget::Previous);
-                break;
-            case SearchRequest::End:
-                m_passage.setFocus();
-                break;
-            // The box shows no list, so nothing is picked from one.
-            case SearchRequest::Pick:
-                break;
-        }
-        m_search.setResult(m_found.currentIndex(), m_found.count());
+        if (request == SearchRequest::End)
+            m_passage.setFocus();
+        else
+            m_search.handlePhraseSearch(request, m_searcher, m_passage, &m_found);
+        m_search.setResult(&m_found);
     }
 }

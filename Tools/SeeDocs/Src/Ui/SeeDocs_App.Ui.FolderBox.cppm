@@ -2,6 +2,7 @@ export module SeeDocs_App.Ui.FolderBox;
 
 import ClaFi.Controls.DropList;
 import ClaFi.Controls.InPlaceEdit;
+import ClaFi.Core.Foundation;
 import ClaFi.StdLib;
 
 // **A folder typed into a box**, with the folders under what is typed listed under the box: a
@@ -10,6 +11,9 @@ namespace SeeDocs_App::Ui
 {
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
+
+    export [[nodiscard]] std::optional<std::filesystem::path> pickFolder(FormBase& owner,
+        std::wstring_view title, std::filesystem::path candidate);
 
     using FolderNames = std::vector<std::wstring>;
 

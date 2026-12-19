@@ -72,10 +72,8 @@ namespace ClaFiApps
         AppContext& context = form.appContext();
         if (auto* limit = context.frameLimit())
         {
-            limitChange = limit->onChange([this](Dom::ChangeEvent&) {
-                followRate();
-            });
-            displayChange = context.events().connect<PlaybackDisplayRateChangeEvent>(
+            limitChange = limit->onChange(this, &Timer::followRate);
+            displayChange = context.events().connect(
                 [this, limit](PlaybackDisplayRateChangeEvent&) {
                     if (!AppContext::validFrameRate(limit->get()))
                         followRate();

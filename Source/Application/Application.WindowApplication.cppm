@@ -249,7 +249,7 @@ namespace ClaFi
         // **A style name no sheet holds is logged** the first time it is met, written in code or
         // read from a file, and the words are set in no style.
         m_unknownStyleConnection =
-            StyleSheet::events().connect<UnknownStyleEvent>([this](UnknownStyleEvent& event) {
+            StyleSheet::events().connect([this](UnknownStyleEvent& event) {
                 const std::wstring_view name = event.name();
                 if (std::ranges::find(m_unknownStyles, name) != m_unknownStyles.end())
                     return;

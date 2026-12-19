@@ -55,6 +55,7 @@ namespace ClaFi
         DECLARE_EVENT(TimerEvent, OnTick, onTick)
     public:
         void start(MilliSeconds);
+        void startIfIdle(MilliSeconds delay) { schedule(delay, true); }
         // Restarts the timer with zero delay.
         void post();
         // Requests a zero-delay tick only if the timer is inactive.
@@ -89,12 +90,12 @@ namespace ClaFi
 
     void UiTimer::post()
     {
-        schedule(MilliSeconds{ 0u }, false);
+        start(MilliSeconds{ 0u });
     }
 
     void UiTimer::postIfIdle()
     {
-        schedule(MilliSeconds{ 0u }, true);
+        startIfIdle(MilliSeconds{ 0u });
     }
 
     void UiTimer::schedule(const MilliSeconds delay, const bool onlyIfIdle)

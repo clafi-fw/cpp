@@ -29,6 +29,7 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.Core.System.Props;
+import ClaFi.Core.System.Events;
 import ClaFi.StdLib;
 
 namespace ClaFi::Tools::WhatsClip
@@ -283,9 +284,7 @@ namespace ClaFi::Tools::WhatsClip
             Padding{ k_pickPaddingX, k_pickPaddingY },
             VerticalTextAnchor::Center,
             Elements::Button,
-            ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
-                encodingPicked();
-            } }
+            makeOnEvent<ComboBoxChangeEvent>(this, &TextPageBase::encodingPicked)
         ) },
         m_languagePick{ createCornerBar<LanguagePick>(
             picks.languages,
@@ -294,9 +293,7 @@ namespace ClaFi::Tools::WhatsClip
             Padding{ k_pickPaddingX, k_pickPaddingY },
             VerticalTextAnchor::Center,
             Elements::Button,
-            ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
-                languagePicked();
-            } }
+            makeOnEvent<ComboBoxChangeEvent>(this, &TextPageBase::languagePicked)
         ) },
         // **The mark reads the box and the click writes it**: the box's own property is the
         // setting.

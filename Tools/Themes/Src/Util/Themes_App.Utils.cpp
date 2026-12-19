@@ -32,8 +32,8 @@ namespace Themes_App
 
     RulePopup::RulePopup(const CreateParams& params)
     :
-        StackPanel{ params, Orientation::Vertical, FocusScope::Yes, NavigationReach::Yes,
-            MouseFocus::Self, Elements::Menu, Padding{ k_spacing }, Spacing{ k_spacing },
+        StackPanel{ params, Orientation::Vertical, FocusPolicy::Own,
+            Elements::Menu, Padding{ k_spacing }, Spacing{ k_spacing },
             MinSize{ 220.0f, 0.0f } }
     {
     }

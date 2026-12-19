@@ -429,9 +429,7 @@ namespace Themes_App
         // straight into paletteHues - a storage concern, not a reading one.
         StackPanel& tileRow = add<StackPanel>(
             Orientation::HorizontalWrap,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             LaneSize{ 3 },
             Spacing{ k_spacing }
         );

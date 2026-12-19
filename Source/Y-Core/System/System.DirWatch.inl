@@ -5,9 +5,7 @@ namespace ClaFi
         :
         m_path{ path }
     {
-        m_coalesceTimer.onTick([this](TimerEvent&) {
-            notifyListeners();
-        });
+        m_coalesceTimer.onTick(this, &DirWatch::notifyListeners);
         m_impl = std::make_unique<Impl>(*this);
     }
 

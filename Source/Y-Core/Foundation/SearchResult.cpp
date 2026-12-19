@@ -329,4 +329,12 @@ namespace ClaFi
         return true;
     }
 
+    void applyPhraseSearch(Searcher& searcher, const std::wstring_view query, Control& repaintScope,
+        SearchResult* active)
+    {
+        if (searcher.setText(query, SearchSplit::Phrase))
+            repaintScope.invalidate();
+        if (active)
+            active->step(FindTarget::AtSelection);
+    }
 }

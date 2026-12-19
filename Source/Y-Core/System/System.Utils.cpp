@@ -159,6 +159,13 @@ namespace ClaFi
 #endif
     }
 
+    std::wstring operationError(const std::wstring_view operation, const std::error_code& error)
+    {
+        if (!error)
+            return std::wstring{ operation };
+        return std::format(L"{} {}", operation, errorDescription(error));
+    }
+
     std::vector<std::wstring> splitLines(const std::wstring_view text, const LineBreaks breaks)
     {
         std::vector<std::wstring> lines;

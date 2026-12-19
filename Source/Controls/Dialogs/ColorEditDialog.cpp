@@ -191,9 +191,7 @@ namespace ClaFi::Controls
                 k_dialogBarPadding, Text{ title });
         }
         m_originalSample.hide();
-        m_linker.onChange([this](SliderChangeEvent&) {
-            colorChanged();
-        });
+        m_linker.onChange(this, &ColorEditor::colorChanged);
         m_opacity.slider.onChange([this](SliderChangeEvent&) {
             const ColorByte alpha = m_opacity.slider.alpha();
             m_editedHsl.opacity = alpha == m_original.alpha ? m_originalHsl.opacity : alpha / 255.0f;

@@ -16,6 +16,7 @@ import ClaFi.Core.Transfer.Clipboard;
 
 import ClaFi.Core.Graphics.Canvas;
 
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
@@ -194,7 +195,7 @@ namespace ClaFi::Controls
         if (event.propagationStopped())
             return;
 
-        takeHit(pointInControl(event.clickPos()), event.modifiers.shift);
+        takeHit(toControl(event.clickPos()), event.modifiers.shift);
     }
 
     void HexView::doubleClick(DoubleClickEvent& event)
@@ -206,7 +207,7 @@ namespace ClaFi::Controls
         // A gesture that claimed bytes is the whole of the press: letting it through would put
         // the caret back on the one byte under it. One that claimed none is let through as the
         // press it also is, so the view still takes the focus from it.
-        if (takeAlignedSpan(pointInControl(event.clickPos()), k_groupSize))
+        if (takeAlignedSpan(toControl(event.clickPos()), k_groupSize))
             event.stopPropagation();
     }
 
@@ -216,13 +217,13 @@ namespace ClaFi::Controls
         if (event.propagationStopped())
             return;
 
-        if (takeAlignedSpan(pointInControl(event.clickPos()), k_bytesPerLine))
+        if (takeAlignedSpan(toControl(event.clickPos()), k_bytesPerLine))
             event.stopPropagation();
     }
 
     void HexView::nestedDrag(DragEvent& event)
     {
-        const std::optional<Hit> hit = hitAt(pointInControl(event.currentPos()));
+        const std::optional<Hit> hit = hitAt(toControl(event.currentPos()));
         if (!hit)
             return;
 
@@ -265,7 +266,7 @@ namespace ClaFi::Controls
         // collapse that range before the menu is even up. A menu the keyboard raised moves
         // nothing: the caret already stands where the user put it.
         if (Input::mouse().active() && !pointerInSelection())
-            takeHit(pointInControl(form().mouseDownPos()), false);
+            takeHit(toControl(form().mouseDownPos()), false);
 
         // The application gets first refusal, and a handler that stops the event has replaced
         // the menu outright.
@@ -279,9 +280,9 @@ namespace ClaFi::Controls
             &StdActions::selectAll,
         };
 
-        Menu::executeContext(*this, event, items, [this](AdjustContextPopupEvent& request) {
-            adjustContextPopup(request);
-        }, { .whenEmpty = EmptyContextMenu::Open });
+        Menu::executeContext(*this, event, items,
+            bindEventMethod<AdjustContextPopupEvent>(this, &HexView::adjustContextPopup),
+            { .whenEmpty = EmptyContextMenu::Open });
     }
 
     void HexView::nestedKeyDown(KeyDownEvent& event)
@@ -391,11 +392,6 @@ namespace ClaFi::Controls
         }
     }
 
-    FloatPoint HexView::pointInControl(const PointInForm point) const
-    {
-        return point - form().boundsOriginOfControl(this);
-    }
-
     std::optional<HexView::Hit> HexView::hitAt(const FloatPoint point) const
     {
         if (m_bytes.empty() || m_charWidth <= 0.0f || m_lineHeight <= 0.0f)
@@ -437,7 +433,7 @@ namespace ClaFi::Controls
 
     bool HexView::pointerInSelection() const
     {
-        const std::optional<Hit> hit = hitAt(pointInControl(form().mouseDownPos()));
+        const std::optional<Hit> hit = hitAt(toControl(form().mouseDownPos()));
         if (!hit)
             return false;
 

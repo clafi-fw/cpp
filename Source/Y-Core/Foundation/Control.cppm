@@ -1017,6 +1017,9 @@ namespace ClaFi
         // The same distinction scrollHotspot draws, and asked the same way - of the control, at
         // the moment the menu opens.
         [[nodiscard]] virtual FloatRect contextMenuAnchor() const { return boundsInForm(); }
+        [[nodiscard]] PointInForm boundsOriginInForm() const;
+        [[nodiscard]] PointInControl toControl(PointInForm point) const;
+        [[nodiscard]] PointInForm toForm(PointInControl point) const;
         [[nodiscard]] FloatRect boundsInForm() const;
         [[nodiscard]] FloatRect boundsInForm(const FormBase&) const;
         [[nodiscard]] virtual FloatRect viewPort(FormBase&) const;

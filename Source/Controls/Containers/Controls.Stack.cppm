@@ -460,10 +460,6 @@ namespace ClaFi::Controls
         // short enough to read as the answer to stopping on an item.
         static constexpr MilliSeconds k_previewDelay{ 110 };
         std::unique_ptr<ZoneDrag> m_zoneDrag{};
-        // Connected in the constructor rather than handed its handler here. The constructor is a
-        // template, so a default member initializer is instantiated in whatever translation unit
-        // builds a Stack, and OnEvent's deduction does not survive the trip - onTick names
-        // the event and deduces nothing.
         UiTimer m_previewTimer;
         Control* m_previewItem{ nullptr };
     };
@@ -544,14 +540,12 @@ namespace ClaFi::Controls
         :
         StackPanelBase{
             params,
-            FocusScope::Yes, // keeps a current item unless the caller says not
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(dragMode),
         INIT_PROPERTY(previewMode),
-        m_previewTimer{ UiTimer::OnTick{ [this](TimerEvent&) { onPreviewTimer(); } } }
+        m_previewTimer{ makeOnEvent<TimerEvent>(this, &StackViewBase::onPreviewTimer) }
     {
         if (dragMode() == DragMode::ZoneDrop)
         {

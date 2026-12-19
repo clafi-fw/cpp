@@ -315,9 +315,7 @@ namespace ClaFi::Controls
         // The window is whatever the items came out as. A menu is never laid out into a size it
         // was given: it has no size until it has been filled.
         setAutoFit(AutoFit::Yes);
-        m_hoverTimer.onTick([this](TimerEvent&) {
-            hoverSettled();
-        });
+        m_hoverTimer.onTick(this, &Menu::hoverSettled);
     }
 
     void Menu::addActions(const ActionList& actions)
@@ -562,7 +560,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         }
     {
-        connectEvent<GetMenuItemEvent>([this](GetMenuItemEvent& event) {
+        connectEvent([this](GetMenuItemEvent& event) {
             event.item = this;
         });
     }

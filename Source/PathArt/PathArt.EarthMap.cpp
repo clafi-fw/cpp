@@ -703,11 +703,7 @@ namespace ClaFi::PathArt
             float amplitudeSum = 0.0f;
             for (int octave = 0; octave != octaves; ++octave)
             {
-                const SpacePoint scaled = {
-                    point.x * frequency,
-                    point.y * frequency,
-                    point.z * frequency
-                };
+                const SpacePoint scaled = point.scaled(frequency);
                 total += amplitude
                     * gradientNoise(scaled, seed + static_cast<std::uint32_t>(octave));
                 amplitudeSum += amplitude;
@@ -728,11 +724,7 @@ namespace ClaFi::PathArt
             float weight = 1.0f;
             for (int octave = 0; octave != octaves; ++octave)
             {
-                const SpacePoint scaled = {
-                    point.x * frequency,
-                    point.y * frequency,
-                    point.z * frequency
-                };
+                const SpacePoint scaled = point.scaled(frequency);
                 const float noise = gradientNoise(scaled,
                     seed + static_cast<std::uint32_t>(octave));
                 float crest = std::clamp(1.0f - std::abs(noise * 1.4f), 0.0f, 1.0f);

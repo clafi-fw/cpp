@@ -30,6 +30,7 @@ namespace ClaFi::Browser
         PageData& addSubItem(std::wstring_view, const AddPageDataCallback&);
         PageData& addSubPath(std::wstring_view, const AddPageDataCallback&);
         std::size_t level();
+        [[nodiscard]] constexpr const PageData& topLevel() const;
         void writeText(Text&) const;
         std::wstring_view displayTitle() const;
         std::wstring path() const;
@@ -102,6 +103,14 @@ namespace ClaFi::Browser
     std::size_t PageData::level()
     {
         return parent ? parent->level() + 1ull : 0;
+    }
+
+    constexpr const PageData& PageData::topLevel() const
+    {
+        const PageData* page = this;
+        while (page->parent && page->parent->parent)
+            page = page->parent;
+        return *page;
     }
 
     void PageData::writeText(Text& tt) const

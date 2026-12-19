@@ -11,7 +11,6 @@ import ClaFi.Core.DomEngine;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.History;
-import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.UiTypes;
@@ -76,27 +75,12 @@ namespace PascalScripts_App
 
     void ScriptPage::setQuery(const std::wstring_view query)
     {
-        if (m_searcher.setText(query, SearchSplit::Phrase))
-        {
-            m_box.invalidate();
-        }
-        m_found.step(FindTarget::AtSelection);
+        applyPhraseSearch(m_searcher, query, m_box, &m_found);
     }
 
     void ScriptPage::selectHit(const std::size_t offset)
     {
         m_box.setCaretPos(offset);
         m_found.stepFrom(m_box);
-    }
-
-    std::wstring_view ScriptPage::selectedWords() const
-    {
-        if (!m_box.isFocused())
-        {
-            return {};
-        }
-        const TextRange range = m_box.selection();
-        const std::wstring_view script = m_box.text().plainText();
-        return range.viewOf(script);
     }
 }

@@ -14,6 +14,7 @@ import Themes_App.Consts;
 
 import ClaFi.Core.Context.ControlContext;
 import ClaFi.Core.Context.DrawIconEvent;
+import ClaFi.Core.Foundation;
 import ClaFi.Core.AppTheme_Palette;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Graphics.Canvas;
@@ -53,7 +54,7 @@ namespace Themes_App
     // glyph already, so centering the blob on the same run puts one over the other.
     export [[nodiscard]] inline auto gridTools()
     {
-        return ToolsProps{ FocusScope::No, NavigationReach::No, MouseFocus::Parent };
+        return ToolsProps{ FocusPolicy::Parent };
     }
 
     export ToolButton& addGridDeleteButton(ToolBarBox& box);

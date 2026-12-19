@@ -252,9 +252,7 @@ namespace ClaFi
         :
         StackPanel{
             params,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             Orientation::Vertical,
             Padding{ k_pagePadding },
             Spacing{ k_pageSpacing }
@@ -340,9 +338,7 @@ namespace ClaFi
         setFixedWidth(166.0f);
         showDisplayRate();
         m_displayChange = appContext().events().connect<PlaybackDisplayRateChangeEvent>(
-            [this](PlaybackDisplayRateChangeEvent&) {
-                showDisplayRate();
-            });
+            this, &FrameRateField::showDisplayRate);
         showLimit();
         onTextEdit([this](TextEditEvent&) {
             const std::wstring& value = text().plainText();
@@ -785,7 +781,7 @@ namespace ClaFi
         // **Another page can make the folder** while this one stands in the menu - see
         // allowSettingsStorage - so the check re-reads whenever the folder comes or goes.
         m_configFolderConnection =
-            appContext().events().connect<ConfigFolderSwitchEvent>(
+            appContext().events().connect(
                 [this](ConfigFolderSwitchEvent&) {
                     m_keepSettings.invalidateState();
                 });

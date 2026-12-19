@@ -755,12 +755,8 @@ namespace SeeDocs_App::Ui
         onBarExtentChange(PanelSlot::Left, [this](const float width) {
             storeTreeWidth(width);
         });
-        m_rebuildTimer.onTick([this](TimerEvent&) {
-            rebuildCurrentPage();
-        });
-        m_pickTimer.onTick([this](TimerEvent&) {
-            showPendingPick();
-        });
+        m_rebuildTimer.onTick(this, &SurfaceBrowser::rebuildCurrentPage);
+        m_pickTimer.onTick(this, &SurfaceBrowser::showPendingPick);
         connectSearch();
         connectRescan();
     }

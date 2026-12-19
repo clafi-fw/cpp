@@ -198,9 +198,7 @@ namespace PascalScripts_App
                 m_files.push_back({ storage.folder, path, relative });
             }
         }
-        m_searchTimer.onTick([this](TimerEvent&) {
-            searchBatch();
-        });
+        m_searchTimer.onTick(this, &ScriptSearchPage::searchBatch);
         m_searchTimer.post();
     }
 
@@ -368,7 +366,7 @@ namespace PascalScripts_App
             const ScriptFile& file = m_files[match.fileIndex];
             if (lastFile != &file)
             {
-                const auto& browser = static_cast<const Documents::DocumentsBrowserBase&>(browserControl());
+                const Documents::DocumentsBrowserBase& browser = Documents::documentsBrowserOf(*this);
                 path = browser.documentPath(*file.folder, file.name);
                 if (!lastFile || lastFile->folder != file.folder)
                 {
@@ -424,7 +422,7 @@ namespace PascalScripts_App
     {
         const Match& match = m_matches[index];
         const ScriptFile& file = m_files[match.fileIndex];
-        auto& browser = static_cast<Documents::DocumentsBrowserBase&>(tab().browserControl());
+        Documents::DocumentsBrowserBase& browser = Documents::documentsBrowserOf(*this);
         const std::wstring path = browser.documentPath(*file.folder, file.name);
         std::error_code error;
         if (path.empty() || !std::filesystem::is_regular_file(file.path, error))

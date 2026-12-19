@@ -112,6 +112,7 @@ namespace ClaFi::Controls
         EventConnection bindCaretReadout(Write write, InitialCaretReadout initial = InitialCaretReadout::OnMove);
         // What is selected, clamped to the text: empty at a bare caret and before one is placed.
         [[nodiscard]] TextRange selection() const;
+        [[nodiscard]] std::wstring_view selectedPlainText() const;
 
         void setReadOnly(ReadOnly);
         void setPlaceHolderText(PlaceHolderText);
@@ -356,9 +357,7 @@ namespace ClaFi::Controls
         INIT_PROPERTY(readOnly),
         INIT_PROPERTY(placeHolderText)
     {
-        m_caretTimer.onTick([this](TimerEvent&){
-            blinkCaret();
-        });
+        m_caretTimer.onTick(this, &TextBox::blinkCaret);
         // Phase and editable never change for a box: it is drawn in the paint phase, and it keeps
         // the row a trailing newline opens because a caret has to be able to stand on it.
         m_layout.setEventPhase(EventPhase::Paint);

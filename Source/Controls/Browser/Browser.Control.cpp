@@ -839,9 +839,7 @@ namespace ClaFi::Browser
 
         m_tabs.setOverlayHost(m_title);
 
-        m_tabs.onCurrentItemChange([this](CurrentItemChangeEvent&) {
-            handleTabSelect();
-        });
+        m_tabs.onCurrentItemChange(this, &BrowserControl::handleTabSelect);
 
         m_breadCrumbBar.onSelectBrowserData([this](SelectBrowserDataEvent& event) {
             goTo(event.pageData, event.initiator);
@@ -874,9 +872,7 @@ namespace ClaFi::Browser
             acceptPageName(event.pageData, event.accept);
         });
 
-        m_upButton.onClick([this](ClickEvent&) {
-            goUp();
-        });
+        m_upButton.onClick(this, &BrowserControl::goUp);
 
         m_upButton.bindEnabled([this]() {
             return m_selectedPageData && m_selectedPageData->parent;

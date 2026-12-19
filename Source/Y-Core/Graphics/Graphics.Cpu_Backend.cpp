@@ -100,18 +100,9 @@ namespace ClaFi::Graphics::Cpu
 
     Bitmap CpuBackend::capturePixels(const IntRect& rect) const
     {
-        if (!m_hasFrame || rect.empty()
-            || !IntRect::FromSize(m_backBuffer.size()).containsRect(rect))
-        {
+        if (!m_hasFrame)
             return {};
-        }
-        Bitmap result{ rect.dimensions() };
-        for (int y = 0; y < result.height(); ++y)
-        {
-            const Color* row = m_backBuffer.data() + (rect.top + y) * m_backBuffer.stride();
-            std::copy_n(row + rect.left, result.width(), result.pixel(0, y));
-        }
-        return result;
+        return m_backBuffer.copyRegion(rect, Bitmap::OutsidePolicy::Reject);
     }
 
     void CpuBackend::pushClip(const FloatRect& exactClipRect)

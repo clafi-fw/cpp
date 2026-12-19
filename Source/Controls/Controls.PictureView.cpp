@@ -321,7 +321,7 @@ namespace ClaFi::Controls
 
     FloatPoint PictureView::scrolledBy() const
     {
-        return windowInForm().topLeft() - form().boundsOriginOfControl(this);
+        return toControl(windowInForm().topLeft());
     }
 
     FloatPoint PictureView::originNow() const
@@ -346,7 +346,7 @@ namespace ClaFi::Controls
     {
         // Another wheel event can arrive before layout applies the previous notch's scroll.
         const FloatPoint viewOrigin = m_scrollWanted
-            ? windowInForm().topLeft() - *m_scrollWanted : form().boundsOriginOfControl(this);
+            ? windowInForm().topLeft() - *m_scrollWanted : boundsOriginInForm();
         return viewOrigin + m_pictureAt + picturePoint * m_zoom;
     }
 

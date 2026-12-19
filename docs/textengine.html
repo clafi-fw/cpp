@@ -553,6 +553,22 @@ supplied as <code>text</code> is empty or contains CR, LF or NUL, the previous q
 in the field. <code>setSearchText(text)</code> leaves focus alone. It rejects input containing
 CR, LF or NUL and clears the query for empty input.</p>
 
+<p><code>TextBox::selectedPlainText()</code> returns a view into the box's plain text.
+Use it before editing the text. <code>box.startSearchFrom(editor)</code> uses that
+selection when the editor has focus. A null editor, an unfocused editor or an empty
+or rejected selection keeps the previous query.</p>
+
+<p><code>box.handlePhraseSearch(request, searcher, repaintScope, active)</code> handles
+Search, Next and Previous. Pass the current <code>SearchResult*</code>, or null when
+there is no page. The host handles End and Pick. To apply a phrase directly, call
+<code>applyPhraseSearch(searcher, query, repaintScope, active)</code>. A changed phrase
+invalidates the supplied control. Include every page that displays the highlights.
+Each search steps to the selection, even when the phrase stays the same.</p>
+
+<p><code>box.setResult(active)</code> reads the selected index and count.
+Pass null to clear both or supply the index and count directly for results spanning
+several documents.</p>
+
 <p>Give a <code>SearchBox</code> <code>DropListDismissal::ByOwner</code> to keep its results open
 while the user refines a query or presses Previous or Next. Call <code>showList</code> with the
 new rows when the search finishes. To step through the rows already on screen, read

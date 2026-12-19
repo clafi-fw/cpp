@@ -103,4 +103,7 @@ namespace ClaFi
         mutable std::vector<TextRange> m_places{};   // what one text holds, the buffer reused
         ScopedEventConnection m_containerGone;
     };
+
+    export void applyPhraseSearch(Searcher&, std::wstring_view query, Control& repaintScope,
+        SearchResult* active);
 }

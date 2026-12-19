@@ -157,6 +157,18 @@ namespace ClaFi
     concept NotSelfCopy = !(sizeof...(Args) == 1
                             && (std::is_same_v<std::decay_t<Args>, Self> && ...));
 
+    export template<typename TEvent, typename TObject, IsMethod Method>
+        requires (std::invocable<Method, TObject*, TEvent&> || std::invocable<Method, TObject*>)
+    auto bindEventMethod(TObject* object, Method method)
+    {
+        return [object, method](TEvent& event) {
+            if constexpr (std::invocable<Method, TObject*, TEvent&>)
+                (object->*method)(event);
+            else
+                (object->*method)();
+        };
+    }
+
     export class EventDispatcher
     {
         friend EventConnection;
@@ -185,6 +197,14 @@ namespace ClaFi
         EventConnection connect(auto&& callback);
 
         template<IsEvent TEvent, typename TObject, IsMethod Method>
+        EventConnection connect(TObject* object, Method method);
+
+        template<NamesAnEvent F>
+            requires (!IsEvent<std::decay_t<F>>)
+        EventConnection connect(F&& callback);
+
+        template<typename TObject, IsMethod Method>
+            requires (!IsEvent<TObject> && NamesAnEvent<Method>)
         EventConnection connect(TObject* object, Method method);
 
         void disconnect(const EventConnection& conn);
@@ -246,31 +266,17 @@ namespace ClaFi
         EventConnection connectEvent(TObject* object, Method method) noexcept {
             return m_events.connect<TEvent, TObject, Method>(object, method);
         }
-        // Reading the event off the handler's own parameter, so it is written once:
-        //
-        //     control.connectEvent([](ClickEvent& event) { ... });
-        //     control.connectEvent(this, &Page::colorModeClicked);
-        //
-        // The guard is what keeps these apart from the two above. With TEvent given explicitly,
-        // the first template parameter here binds to that event type, and an event is neither a
-        // handler nor an object, so this overload drops out and only the explicit one remains.
-        template<typename F>
+        template<NamesAnEvent F>
             requires (!IsEvent<std::decay_t<F>>)
-        EventConnection connectEvent(F&& callback) noexcept {
-            static_assert(NamesAnEvent<F>,
-                "connectEvent: the handler must take exactly one parameter and it must be an "
-                "Event. A generic [](auto&) handler names no event - write the event type in "
-                "the parameter, or pass the event type explicitly as connectEvent<TEvent>(...).");
-            return m_events.connect<event_param_t<F>>(std::forward<F>(callback));
+        EventConnection connectEvent(F&& callback) noexcept
+        {
+            return m_events.connect(std::forward<F>(callback));
         }
         template<typename TObject, IsMethod Method>
-            requires (!IsEvent<TObject>)
-        EventConnection connectEvent(TObject* object, Method method) noexcept {
-            static_assert(NamesAnEvent<Method>,
-                "connectEvent: the method must take exactly one parameter and it must be an "
-                "Event. Pass the event type explicitly as connectEvent<TEvent>(...) if it "
-                "cannot.");
-            return m_events.connect<event_param_t<Method>, TObject, Method>(object, method);
+            requires (!IsEvent<TObject> && NamesAnEvent<Method>)
+        EventConnection connectEvent(TObject* object, Method method) noexcept
+        {
+            return m_events.connect(object, method);
         }
     protected:
         // Constructors are protected for the reason the destructor is: EventComponent is only
@@ -339,11 +345,11 @@ namespace ClaFi
 
     export template <typename... Handlers> Events(Handlers...) -> Events<Handlers...>;
 
-    // makeOnEvent(this, &Page::method) - the event comes off the method
-    // signature. A function rather than a constructor: a deduction guide cannot
-    // synthesise the std::function wrapper the pointer-to-member pair needs.
-    export template <typename TObject, typename Method>
-        requires std::is_member_function_pointer_v<Method>
+    export template<IsEvent TEvent, typename TObject, IsMethod Method>
+    [[nodiscard]] auto makeOnEvent(TObject* object, Method method);
+
+    export template<typename TObject, IsMethod Method>
+        requires (!IsEvent<TObject> && NamesAnEvent<Method>)
     [[nodiscard]] auto makeOnEvent(TObject* object, Method method);
 
 
@@ -451,11 +457,21 @@ namespace ClaFi
     template<IsEvent TEvent, typename TObject, IsMethod Method>
     EventConnection EventDispatcher::connect(TObject* object, Method method)
     {
-        return connect<TEvent>(
-            [object, method](TEvent& e) {
-                (object->*method)(e);
-            }
-        );
+        return connect<TEvent>(bindEventMethod<TEvent>(object, method));
+    }
+
+    template<NamesAnEvent F>
+        requires (!IsEvent<std::decay_t<F>>)
+    EventConnection EventDispatcher::connect(F&& callback)
+    {
+        return connect<event_param_t<F>>(std::forward<F>(callback));
+    }
+
+    template<typename TObject, IsMethod Method>
+        requires (!IsEvent<TObject> && NamesAnEvent<Method>)
+    EventConnection EventDispatcher::connect(TObject* object, Method method)
+    {
+        return connect<event_param_t<Method>>(object, method);
     }
 
     void EventDispatcher::disconnect(const EventConnection& conn)
@@ -543,17 +559,17 @@ namespace ClaFi
         emitter.connectEvent(handler);
     }
 
-    template <typename TObject, typename Method>
-        requires std::is_member_function_pointer_v<Method>
+    template<IsEvent TEvent, typename TObject, IsMethod Method>
     auto makeOnEvent(TObject* object, Method method)
     {
-        using Event = typename EventParamOfImpl<Method>::type;
-        using Handler = std::function<void(Event&)>;
+        return OnEvent{ bindEventMethod<TEvent>(object, method) };
+    }
 
-        Handler handler = [object, method](Event& event) {
-            (object->*method)(event);
-        };
-        return OnEvent<Handler>{ std::move(handler) };
+    template<typename TObject, IsMethod Method>
+        requires (!IsEvent<TObject> && NamesAnEvent<Method>)
+    auto makeOnEvent(TObject* object, Method method)
+    {
+        return makeOnEvent<event_param_t<Method>>(object, method);
     }
 
     // Events

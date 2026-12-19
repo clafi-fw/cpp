@@ -14,6 +14,7 @@ import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.InkWell;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Url;
 import ClaFi.StdLib;
@@ -48,6 +49,11 @@ namespace ClaFi::Controls
     {
         // An unplaced caret stands past the text, and a whole-text selection runs past it.
         return m_editProps.selRange.clampedTo(text().plainText().size());
+    }
+
+    std::wstring_view TextBox::selectedPlainText() const
+    {
+        return selection().viewOf(text().plainText());
     }
 
     void TextBox::setReadOnly(ReadOnly value)
@@ -247,13 +253,13 @@ namespace ClaFi::Controls
             &StdActions::selectAll,
         };
 
-        Menu::executeContext(*this, event, items, [this](AdjustContextPopupEvent& request) {
-            adjustContextPopup(request);
-        }, {
-            .whenEmpty = EmptyContextMenu::Open,
-            .commandBar = { &StdActions::cut, &StdActions::copy, &StdActions::paste,
-                &StdActions::selectAll, &StdActions::del }
-        });
+        Menu::executeContext(*this, event, items,
+            bindEventMethod<AdjustContextPopupEvent>(this, &TextBox::adjustContextPopup),
+            {
+                .whenEmpty = EmptyContextMenu::Open,
+                .commandBar = { &StdActions::cut, &StdActions::copy, &StdActions::paste,
+                    &StdActions::selectAll, &StdActions::del }
+            });
     }
 
     void TextBox::editModeKeyDown(KeyDownEvent& event)

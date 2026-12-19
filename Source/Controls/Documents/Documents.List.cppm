@@ -186,8 +186,8 @@ namespace ClaFi::Documents
     public:
         virtual ~IDocumentTiles() = default;
     public:
-        EventConnection onListViewModeChange(auto&& callback);
-        EventConnection onDocumentsRebuilt(auto&& callback);
+        EventConnection onListViewModeChange(auto&&... args);
+        EventConnection onDocumentsRebuilt(auto&&... args);
     public:
         [[nodiscard]] virtual DocumentListViewMode listViewMode() const = 0;
         virtual void setListViewMode(DocumentListViewMode) = 0;
@@ -220,14 +220,14 @@ namespace ClaFi::Documents
         using EventOf<IDocumentTiles>::EventOf;
     };
 
-    EventConnection IDocumentTiles::onListViewModeChange(auto&& callback)
+    EventConnection IDocumentTiles::onListViewModeChange(auto&&... args)
     {
-        return view().connectEvent<DocumentListViewModeChangeEvent>(std::forward<decltype(callback)>(callback));
+        return view().connectEvent<DocumentListViewModeChangeEvent>(std::forward<decltype(args)>(args)...);
     }
 
-    EventConnection IDocumentTiles::onDocumentsRebuilt(auto&& callback)
+    EventConnection IDocumentTiles::onDocumentsRebuilt(auto&&... args)
     {
-        return view().connectEvent<DocumentsRebuiltEvent>(std::forward<decltype(callback)>(callback));
+        return view().connectEvent<DocumentsRebuiltEvent>(std::forward<decltype(args)>(args)...);
     }
 
     // The fixed headings of a document list in Details mode.
@@ -370,9 +370,7 @@ namespace ClaFi::Documents
         // Opens the context menu for a file, folder or storage.
         m_tileMenu{ READ_PROPERTY(DocumentMenuHandler, nullptr) }
     {
-        m_readTimer.onTick([this](TimerEvent&) {
-            collectMetadata();
-        });
+        m_readTimer.onTick(this, &DocumentsListBase::collectMetadata);
         m_changeTimer.onTick([this](TimerEvent&) {
             if (m_pendingMode)
             {

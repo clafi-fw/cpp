@@ -23,6 +23,7 @@ import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
+import ClaFi.Core.System.Events;
 import ClaFi.StdLib;
 
 namespace Themes_App
@@ -132,9 +133,7 @@ namespace Themes_App
             m_grid.columnByTag(Tag{ SizeColumn::Value }),
             std::move(weights),
             VerticalAlign::Fill,
-            ComboBox::OnChange{ [this](ComboBoxChangeEvent&) {
-                borderPicked();
-            } }
+            makeOnEvent<ComboBoxChangeEvent>(this, &MetricsGrid::borderPicked)
         );
         const Thickness border = m_resolved.border;
         const ScopedPushPop<bool> showingBorder{ m_showingBorder, true };

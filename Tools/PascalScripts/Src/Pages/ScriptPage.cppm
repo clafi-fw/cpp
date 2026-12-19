@@ -48,7 +48,6 @@ namespace PascalScripts_App
         void restoreViewState() override;
         void setQuery(std::wstring_view);
         void selectHit(std::size_t offset);
-        [[nodiscard]] std::wstring_view selectedWords() const;
         [[nodiscard]] SearchResult& found() { return m_found; }
         [[nodiscard]] ScriptEditor& editor() { return m_box; }
     private:
@@ -98,9 +97,7 @@ namespace PascalScripts_App
         m_box.setTitleBlock(&scripts.language().titleBlock());
         // The box keeps the script's history, and the page's Undo and Redo walk it.
         setEditHistory(m_box);
-        m_box.onTextEdit([this](TextEditEvent&) {
-            storeViewState();
-        });
+        m_box.onTextEdit(this, &ScriptPage::storeViewState);
         m_box.bindCaretReadout([this](std::wstring reading) {
             m_caretReadout.setDisplayText(caretReading(std::move(reading)), TextRefresh::Paint);
         });

@@ -48,8 +48,8 @@ namespace MillScene_App
             const std::filesystem::path failures{ options.render + L".error.txt" };
             if (const std::error_code error = writeFileBytes(failures, toUtf8(line), std::ios::out))
             {
-                writeErrorToConsole(L"cannot write " + failures.wstring() + L". "
-                    + errorDescription(error) + L"\n");
+                writeErrorToConsole(operationError(L"cannot write " + failures.wstring() + L".", error)
+                    + L"\n");
             }
         }
     }
@@ -126,8 +126,7 @@ namespace MillScene_App
             const std::filesystem::path path = framePath(options.render, frame, options.frames);
             if (const std::error_code error = writeFileBytes(path, *png))
             {
-                reportRenderFailure(options, L"cannot write " + path.wstring() + L". "
-                    + errorDescription(error));
+                reportRenderFailure(options, operationError(L"cannot write " + path.wstring() + L".", error));
                 return ExitCode::Failed;
             }
         }

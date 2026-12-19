@@ -79,9 +79,7 @@ namespace ClaFi::Controls::Grids
             params,
             m_descriptor,
             Elements::Grid,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             std::forward<Args>(args)...
         },
         m_descriptor{ *this,

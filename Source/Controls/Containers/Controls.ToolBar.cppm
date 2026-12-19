@@ -34,9 +34,7 @@ namespace ClaFi::Controls
             params,
             Orientation::Horizontal,
             Elements::ToolBar,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             std::forward<Args>(args)...
         }
     {

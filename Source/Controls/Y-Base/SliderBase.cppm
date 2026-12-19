@@ -98,9 +98,6 @@ namespace ClaFi::Controls
             ScrollDirection m_direction;
             bool m_autoScrolling{ false };
             float m_autoScrollSpeed{ 1.0f };
-            // Bound in the constructor rather than by a default member initializer: the handler
-            // captures this and calls repeat(), whose body lives in the implementation unit, so
-            // the closure has no business being in this interface.
             EventRepeater m_clickRepeater;
         };
 

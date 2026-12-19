@@ -8,20 +8,9 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Icons
 {
-    namespace
-    {
-        void appendError(Text& message, const std::error_code& error)
-        {
-            if (error)
-                message << L" " << errorDescription(error);
-        }
-    }
-
     Text systemErrorText(const std::wstring_view operation, const std::error_code& error)
     {
-        Text message = messageText(MessageIcon::Error, operation);
-        appendError(message, error);
-        return message;
+        return messageText(MessageIcon::Error, operationError(operation, error));
     }
 
     Text fileErrorText(const std::wstring_view operation, const Text& file,
@@ -31,7 +20,8 @@ namespace ClaFi::Icons
         message << file << L".";
         if (!advice.empty())
             message << L" " << advice;
-        appendError(message, error);
+        if (error)
+            message << L" " << errorDescription(error);
         return message;
     }
 }

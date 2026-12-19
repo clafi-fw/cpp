@@ -190,9 +190,7 @@ namespace ClaFi::Diagnostic
             ButtonViewMode::IconOnly,
             OnDrawIcon{ Icons::RestartIcon::draw },
             L"Start the measurement over",
-            OnEvent{ [this](ClickEvent&) {
-                restartMeasurement();
-            } }
+            makeOnEvent<ClickEvent>(this, &FpsPage::restartMeasurement)
         ) },
         m_footer{ m_footerBar.add<LabelWithTextLayout>(
             FixedWidth{ k_footerWidth },
@@ -205,11 +203,9 @@ namespace ClaFi::Diagnostic
                 writeChartTooltip(event);
             } }
         ) },
-        m_drive{ [this](RepeatEvent&) {
-            drive();
-        }, k_driveInterval },
+        m_drive{ bindEventMethod<RepeatEvent>(this, &FpsPage::drive), k_driveInterval },
         m_paintConnection{
-            appContext().events().connect<FormPaintedEvent>(this, &FpsPage::formPainted)
+            appContext().events().connect(this, &FpsPage::formPainted)
         }
     {
         writeFooter();

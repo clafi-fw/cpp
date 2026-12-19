@@ -213,6 +213,8 @@ namespace ClaFi
         std::error_code& error);
     export [[nodiscard]] std::wstring errorDescription(const std::system_error& failure);
     export [[nodiscard]] std::wstring errorDescription(const std::error_code&);
+    export [[nodiscard]] std::wstring operationError(std::wstring_view operation,
+        const std::error_code& error);
 #ifdef _WIN32
     export [[nodiscard]] std::wstring errorDescription(const std::error_code& error,
         const wchar_t* messageModule);

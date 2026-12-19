@@ -261,11 +261,7 @@ namespace ClaFi::PathArt
             float frequency = 1.0f;
             for (int octave = 0; octave != octaves; ++octave)
             {
-                const SpacePoint scaled = {
-                    point.x * frequency,
-                    point.y * frequency,
-                    point.z * frequency
-                };
+                const SpacePoint scaled = point.scaled(frequency);
                 const std::uint32_t octaveSeed = seed + static_cast<std::uint32_t>(octave) * 17u;
                 total += amplitude * valueNoise(scaled, octaveSeed);
                 amplitudeSum += amplitude;

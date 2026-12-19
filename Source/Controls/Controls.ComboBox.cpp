@@ -189,9 +189,7 @@ namespace ClaFi::Controls
         {
             noReach("A dropdown list format needs both parse and format");
         }
-        m_button.onClick([this](ClickEvent&) {
-            dropDown();
-        });
+        m_button.onClick(this, &EditableDropdown::dropDown);
     }
 
     void EditableDropdown::dropDown()

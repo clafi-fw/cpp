@@ -132,6 +132,9 @@ namespace ClaFi::Controls
         void traverseFittables(const FittableFunc func) override;
         template<typename...Args>
         Tab& addTab(Args&&... args) { return add<Tab>(std::forward<Args>(args)...); }
+        template<typename TabType = Tab, typename... Args>
+            requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, Page> && ...)
+        TabType& addTabFor(RichControl& page, Args&&... args);
         virtual Thickness pageBorder() const = 0;
         TabsOrientation tabsOrientation() const { return m_tabsOrientation; }
         void setTabsOrientation(TabsOrientation value);
@@ -250,15 +253,14 @@ namespace ClaFi::Controls
         m_actualPageRadii = {};
 
         if (RichControl* visPage = visualPage(m_page))
-            m_pageConnection = std::move(visPage->onPaint(
+            m_pageConnection = visPage->onPaint(
                 [this](PaintEvent& event) {
                     m_actualPageColor = event.surfaceRgb().fullyOpaque();
                     m_actualPageHsl = event.surfaceHsl();
                     m_actualPageTextHsl = event.textHsl();
                     m_actualPageLightness = event.lightness();
                     m_actualPageRadii = event.cornerRadii();
-                })
-            );
+                });
     }
 
     TabStripBase& Tab::parent() const
@@ -601,6 +603,13 @@ namespace ClaFi::Controls
     void TabStripBase::fitTabs(float delta)
     {
         shrinkBy(delta);
+    }
+
+    template<typename TabType, typename... Args>
+        requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, Page> && ...)
+    TabType& TabStripBase::addTabFor(RichControl& page, Args&&... args)
+    {
+        return add<TabType>(std::forward<Args>(args)..., Page{ page });
     }
 
     void TabStripBase::tabCreated(Tab* tab)

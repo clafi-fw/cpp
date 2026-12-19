@@ -55,6 +55,8 @@ namespace ClaFi::PathArt
             float x;
             float y;
             float z;
+            [[nodiscard]] float length() const;
+            [[nodiscard]] Direction dividedBy(float length) const;
             [[nodiscard]] float dot(const Direction& other) const;
             [[nodiscard]] Direction cross(const Direction& other) const;
         };

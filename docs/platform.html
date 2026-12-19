@@ -1251,6 +1251,10 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             format can have a clear error code. Use <code>errorDescription(code)</code> to display a
             native message with its category and number.</p>
 
+            <p><code>operationError(operation, code)</code> returns a plain string. A nonzero
+            error code adds a space and the system description to the operation. A clear code
+            leaves the operation unchanged. Add links and an icon when presenting the message.</p>
+
             <p>For a caught <code>std::system_error</code>, pass the exception to
             <code>errorDescription</code> to keep the operation named in <code>what()</code>
             along with the error category and number.</p>

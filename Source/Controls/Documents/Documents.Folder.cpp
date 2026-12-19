@@ -243,7 +243,7 @@ namespace ClaFi::Documents
         std::error_code error;
         if (!canWrite() || path.empty() || path != subdirectory(path.filename(), error))
         {
-            event.refuse(error ? L"Could not check the folder. " + errorDescription(error)
+            event.refuse(error ? operationError(L"Could not check the folder.", error)
                 : L"This folder cannot be renamed.");
             return {};
         }
@@ -264,7 +264,7 @@ namespace ClaFi::Documents
         }
         if (error)
         {
-            event.refuse(L"Could not rename the folder. " + errorDescription(error));
+            event.refuse(operationError(L"Could not rename the folder.", error));
             return {};
         }
         return name;
@@ -473,7 +473,7 @@ namespace ClaFi::Documents
         std::error_code errorCode;
         if (!canWriteFile(oldPath, errorCode))
         {
-            event.refuse(errorCode ? L"Could not check the file. " + errorDescription(errorCode)
+            event.refuse(errorCode ? operationError(L"Could not check the file.", errorCode)
                 : L"This file is read-only.");
             return {};
         }
@@ -490,7 +490,7 @@ namespace ClaFi::Documents
         newPath.replace_filename(newName);
         if (!canWriteFile(newPath, errorCode))
         {
-            event.refuse(errorCode ? L"Could not check the new name. " + errorDescription(errorCode)
+            event.refuse(errorCode ? operationError(L"Could not check the new name.", errorCode)
                 : L"This name cannot be used.");
             return {};
         }
@@ -504,7 +504,7 @@ namespace ClaFi::Documents
         {
             if (errorCode)
             {
-                event.refuse(L"Could not compare the files. " + errorDescription(errorCode));
+                event.refuse(operationError(L"Could not compare the files.", errorCode));
                 return {};
             }
             event.refuse(std::wstring{ L"Another " }.append(m_kind.noun)
@@ -514,13 +514,13 @@ namespace ClaFi::Documents
 
         if (errorCode)
         {
-            event.refuse(L"Could not check the new name. " + errorDescription(errorCode));
+            event.refuse(operationError(L"Could not check the new name.", errorCode));
             return {};
         }
         std::filesystem::rename(oldPath, newPath, errorCode);
         if (errorCode)
         {
-            event.refuse(L"Could not rename the file. " + errorDescription(errorCode));
+            event.refuse(operationError(L"Could not rename the file.", errorCode));
             return {};
         }
 
@@ -651,9 +651,7 @@ namespace ClaFi::Documents
         else
         {
             m_dirWatcher.emplace(m_directory);
-            m_dirWatchConnection = m_dirWatcher->onChange([this](DirWatchChangeEvent&) {
-                refresh();
-            });
+            m_dirWatchConnection = m_dirWatcher->onChange(this, &DocumentsFolder::refresh);
         }
         // Whatever the list holds was read while nothing was watching, so it is read again.
         m_loaded = false;

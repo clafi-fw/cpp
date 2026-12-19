@@ -209,7 +209,7 @@ namespace ClaFi::Documents
 
     void DocumentPage::showProperties()
     {
-        auto& browser = static_cast<DocumentsBrowserBase&>(tab().browserControl());
+        DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         browser.showDocumentProperties(m_propertiesButton, {
             .storage = storageFolder(),
             .file = documentFile(),
@@ -224,7 +224,7 @@ namespace ClaFi::Documents
 
     bool DocumentPage::canSaveAs() const
     {
-        const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+        const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         return !browser.writableStorages().empty();
     }
 
@@ -261,7 +261,7 @@ namespace ClaFi::Documents
 
     std::wstring DocumentPage::saveAsFile(Control& initiator) const
     {
-        const auto& browser = static_cast<const DocumentsBrowserBase&>(browserControl());
+        const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         DocumentsBrowserBase::WritableStorages storages = browser.writableStorages();
         if (storageFolder().canWrite() && std::ranges::find(storages, &storageFolder()) == storages.end())
         {
@@ -314,7 +314,7 @@ namespace ClaFi::Documents
             std::error_code errorCode;
             if (!selected.canWriteFile(path, errorCode))
             {
-                event.refuse(errorCode ? L"Could not check the file. " + errorDescription(errorCode)
+                event.refuse(errorCode ? operationError(L"Could not check the file.", errorCode)
                     : L"This file cannot be written.");
                 return;
             }
@@ -325,7 +325,7 @@ namespace ClaFi::Documents
             const bool exists = std::filesystem::exists(path, errorCode);
             if (errorCode)
             {
-                event.refuse(L"Could not check the destination. " + errorDescription(errorCode));
+                event.refuse(operationError(L"Could not check the destination.", errorCode));
                 return;
             }
             if (exists && !confirmReplacing(event.askedBy, path))

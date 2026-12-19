@@ -206,6 +206,7 @@ namespace ClaFi
         [[nodiscard]] static Rect<T> FromCenter(Point<T> center, Point<T> halfSize);
         static Rect<T> FromDimensions(Point<T> position, Point<T> dimensions);
         [[nodiscard]] static Rect FromSize(Point<T> size);
+        [[nodiscard]] static Rect FromCorners(Point<T> topLeft, Point<T> bottomRight);
         [[nodiscard]] static Rect FromPoints(Point<T> first, Point<T> second);
         // Top, bottom, left and right strips around a gap already inside the rectangle.
         [[nodiscard]] std::array<Rect, 4> stripsAround(const Rect& gap) const;
@@ -303,7 +304,7 @@ namespace ClaFi
     {
         if (!m_rect)
         {
-            m_rect.emplace(point.x, point.y, point.x, point.y);
+            m_rect = FloatRect::FromCorners(point, point);
             return;
         }
         m_rect->left = std::min(m_rect->left, point.x);
@@ -408,7 +409,7 @@ namespace ClaFi
         {
             const IntPoint first = topLeft().rounded();
             const IntPoint last = bottomRight().rounded();
-            return { first.x, first.y, last.x, last.y };
+            return IntRect::FromCorners(first, last);
         }
         else
         {
@@ -421,7 +422,7 @@ namespace ClaFi
     {
         const IntPoint first = topLeft().flooredToInt();
         const IntPoint last = bottomRight().roundOut();
-        return { first.x, first.y, last.x, last.y };
+        return IntRect::FromCorners(first, last);
     }
 
     template<IsArithmeticType T>
@@ -429,7 +430,7 @@ namespace ClaFi
     {
         const IntPoint first = topLeft().roundOut();
         const IntPoint last = bottomRight().flooredToInt();
-        return { first.x, first.y, last.x, last.y };
+        return IntRect::FromCorners(first, last);
     }
 
     template<IsArithmeticType T>
@@ -459,7 +460,7 @@ namespace ClaFi
     {
         const FloatPoint first = relativePt(topLeft);
         const FloatPoint last = relativePt(bottomRight);
-        return { first.x, first.y, last.x, last.y };
+        return FloatRect::FromCorners(first, last);
     }
 
     template<IsArithmeticType T>
@@ -521,6 +522,12 @@ namespace ClaFi
     Rect<T> Rect<T>::FromSize(const Point<T> size)
     {
         return FromDimensions({}, size);
+    }
+
+    template<IsArithmeticType T>
+    Rect<T> Rect<T>::FromCorners(const Point<T> topLeft, const Point<T> bottomRight)
+    {
+        return { topLeft.x, topLeft.y, bottomRight.x, bottomRight.y };
     }
 
     template<IsArithmeticType T>

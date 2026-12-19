@@ -51,7 +51,7 @@ namespace ClaFi
                 pointedControlChanged(false);
             }
         } } },
-        m_overTextTimer{ OnEvent{ [this](TimerEvent&) { showOrHideOverText(); } } }
+        m_overTextTimer{ makeOnEvent<TimerEvent>(this, &Tooltip::showOrHideOverText) }
     {
     }
 
@@ -192,10 +192,7 @@ namespace ClaFi
         }
 
         // Movement across the transparent body may leave the underlying control's hover unchanged.
-        if (!s_current->m_linkHandoffTimer.isActive())
-        {
-            s_current->m_linkHandoffTimer.start(MilliSeconds{ 50u });
-        }
+        s_current->m_linkHandoffTimer.startIfIdle(MilliSeconds{ 50u });
         return true;
     }
 
@@ -250,8 +247,7 @@ namespace ClaFi
         if (allowLinkHandoff && Input::mouse().active() && s_current
             && s_current->m_form->hasLinkInput())
         {
-            if (!s_current->m_linkHandoffTimer.isActive())
-                s_current->m_linkHandoffTimer.start(MilliSeconds{ 250u });
+            s_current->m_linkHandoffTimer.startIfIdle(MilliSeconds{ 250u });
             return;
         }
 

@@ -444,12 +444,20 @@ panel.<span class="fn">connectEvent</span>&lt;<span class="tp">PaintEvent</span>
             one taking a base of the event type.</p>
 
             <h3 id="methods">Member Functions as Handlers</h3>
-            <p>A pointer-to-member pair works in both places. The event type is deduced from the method's own
-            signature:</p>
+            <p>Pass an object and a member function to connect a method. A method taking an event
+            reference supplies the event type.</p>
 <pre>m_darkButton.<span class="fn">connectEvent</span>(<span class="kw">this</span>, &amp;<span class="tp">ThemePage</span>::onColorModeClick);      <span class="cm">// connect later</span>
 <span class="tp">Button</span>{ params, <span class="fn">makeOnEvent</span>(<span class="kw">this</span>, &amp;<span class="tp">ThemePage</span>::onColorModeClick) }  <span class="cm">// at construction</span></pre>
-            <div class="info"><code>makeOnEvent</code> is a function rather than a constructor because a deduction
-            guide cannot synthesize the <code>std::function</code> wrapper the object/method pair needs.</div>
+            <p>A method that takes no arguments can use the event named by the connector.
+            For a construction property, name the event in <code>makeOnEvent</code>.</p>
+<pre>button.<span class="fn">onClick</span>(<span class="kw">this</span>, &amp;<span class="tp">Editor</span>::save);
+<span class="tp">UiTimer</span> timer{ <span class="fn">makeOnEvent</span>&lt;<span class="tp">TimerEvent</span>&gt;(<span class="kw">this</span>, &amp;<span class="tp">Editor</span>::refresh) };</pre>
+            <p>For a callback that expects a function taking an event reference, use
+            <code>bindEventMethod&lt;ClickEvent&gt;(this, &amp;Editor::save)</code>. It passes the event
+            if the method accepts it. Otherwise it calls the method with no arguments. A parameter
+            with a default value still counts as a parameter in a method pointer.</p>
+            <p>The object must live through the last call. Keep a <code>ScopedEventConnection</code>
+            when the object can be destroyed before the emitter.</p>
 
             <h3 id="disconnecting">Disconnecting</h3>
             <p>Every connect call returns an <code>EventConnection</code>. If the return value is ignored, the
@@ -627,23 +635,29 @@ form-&gt;<span class="fn">onClose</span>([](<span class="tp">FormCloseEvent</spa
 };
 
 <span class="cm">// and then</span>
-<span class="tp">UiTimer</span> timer{ <span class="tp">OnEvent</span>{ [<span class="kw">this</span>](<span class="tp">TimerEvent</span>&amp;) { <span class="fn">tick</span>(); } } };</pre>
+<span class="tp">UiTimer</span> timer{ <span class="fn">makeOnEvent</span>&lt;<span class="tp">TimerEvent</span>&gt;(<span class="kw">this</span>, &amp;<span class="tp">Editor</span>::refresh) };</pre>
             <div class="warning"><strong>The <code>NotSelfCopy</code> guard is not optional.</strong> A variadic
             constructor can otherwise capture the class's own copy constructor. For the same reason,
             declare <code>MyType() = default;</code> explicitly if the type needs a default constructor - declaring
             any constructor suppresses the implicit one.</div>
             <p><code>Scaler</code>, <code>DirWatch</code>, <code>UiTimer</code>, <code>FormBase</code> and the Dom
             nodes are all emitters this way.</p>
-            <p>A class of statics provides a dispatcher instead of being one. Its static <code>events()</code>
-            returns a dispatcher for the whole process, and a listener connects to it by naming the event:</p>
-<pre><span class="tp">EventConnection</span> connection = <span class="tp">Platform</span>::<span class="fn">events</span>().<span class="fn">connect</span>&lt;<span class="tp">SystemColorModeEvent</span>&gt;(
+            <p><code>timer.start(delay)</code> restarts the countdown. <code>timer.startIfIdle(delay)</code>
+            keeps a pending deadline, even when the new delay would expire sooner. Both take
+            <code>MilliSeconds</code>. Their zero-delay forms are <code>post()</code> and
+            <code>postIfIdle()</code>. The idle check concerns this timer only. All four calls use
+            the same delivery priority. The timer becomes inactive before it calls its handlers.</p>
+            <p><code>EventDispatcher::connect</code> reads the event type from a callback or a method
+            just as <code>connectEvent</code> does. For a generic callback or a parameterless method,
+            name the type explicitly with <code>connect&lt;TEvent&gt;</code>.</p>
+<pre><span class="tp">EventConnection</span> connection = <span class="tp">Platform</span>::<span class="fn">events</span>().<span class="fn">connect</span>(
     [](<span class="tp">SystemColorModeEvent</span>&amp;) {
         ...
     });</pre>
             <p>An object that serves the whole process provides its dispatcher the same way. The clipboard is one:
             the platform owns it, a form's context provides it as <code>formContext().clipboard()</code>, and
             <code>ClipboardChangeEvent</code> is raised on its <code>events()</code>:</p>
-<pre><span class="tp">EventConnection</span> connection = <span class="fn">formContext</span>().<span class="fn">clipboard</span>().<span class="fn">events</span>().<span class="fn">connect</span>&lt;<span class="tp">ClipboardChangeEvent</span>&gt;(
+<pre><span class="tp">EventConnection</span> connection = <span class="fn">formContext</span>().<span class="fn">clipboard</span>().<span class="fn">events</span>().<span class="fn">connect</span>(
     [](<span class="tp">ClipboardChangeEvent</span>&amp;) {
         ...
     });</pre>
@@ -674,21 +688,16 @@ form-&gt;<span class="fn">onClose</span>([](<span class="tp">FormCloseEvent</spa
             connects a handler, or emits it; all of those calls use the one dispatcher the object owns. A base class
             constructor can therefore connect a handler for an event only a derived class will raise.</p>
 
-            <p>A <code>Form</code> derives from both <code>FormBase</code> and its root control, but only the
-            control is an <code>EventComponent</code>. <code>FormBase</code> holds a pointer to that control and
-            forwards its own connect and emit calls to it. The form has one dispatcher, whichever base class a call
-            is made through.</p>
+            <p><code>FormBase</code> forwards <code>connectEvent</code> and <code>emitEvent</code> to
+            its root control. Both use the same dispatcher. Connect a callback or an object and method
+            directly on the form. Use <code>form.emitEvent&lt;TEvent&gt;(args...)</code> to construct
+            the event or <code>form.emitEvent(event)</code> to read the reply from the same object.</p>
 
             <h3 id="deduction">Reading the Event off the Handler</h3>
-            <p><code>OnEvent</code> and the deducing <code>connectEvent</code> inspect the handler's own parameter
-            list to find the event type. <code>EventParamOf</code> matches a lambda, a functor, a function pointer
-            or a pointer-to-member; <code>event_param_t</code> extracts the type; <code>NamesAnEvent</code> is
-            satisfied when the handler names exactly one parameter and that parameter is an <code>Event</code>.</p>
-            <p>A generic <code>[](auto&amp;)</code>, the wrong arity, or an overloaded <code>operator()</code>
-            fails at that check rather than inside the dispatcher, with a <code>static_assert</code> that states
-            what to do about it.</p>
-            <p>The connectors that name their event explicitly are kept alongside, and are selected by a guard on
-            the first template parameter, so both spellings coexist without ambiguity.</p>
+            <p><code>OnEvent</code>, <code>connectEvent</code> and <code>EventDispatcher::connect</code>
+            use <code>event_param_t</code> to read the event type. <code>NamesAnEvent</code> requires
+            a single event reference parameter. A generic lambda or an overloaded call operator
+            needs an explicit event type.</p>
 
             <h3 id="one-channel">One Event Type, One Channel</h3>
             <p>An event type is itself a channel. A second channel cannot be opened on a type already in use, by
@@ -714,7 +723,8 @@ form-&gt;<span class="fn">onClose</span>([](<span class="tp">FormCloseEvent</spa
                 <tr><td><code>ScopedEventConnection</code></td><td>RAII wrapper that disconnects on destruction. R-value construction only.</td></tr>
                 <tr><td><code>OnEvent{ handler }</code></td><td>One handler as a construction property. Deduces its event.</td></tr>
                 <tr><td><code>Events{ h1, h2, ... }</code></td><td>Several handlers as one construction property.</td></tr>
-                <tr><td><code>makeOnEvent(obj, method)</code></td><td>An <code>OnEvent</code> from an object and a member function.</td></tr>
+                <tr><td><code>makeOnEvent(obj, method)</code></td><td>Build a construction property. Use <code>makeOnEvent&lt;TEvent&gt;</code> for a parameterless method.</td></tr>
+                <tr><td><code>bindEventMethod&lt;TEvent&gt;(obj, method)</code></td><td>Return a callback taking <code>TEvent&amp;</code>.</td></tr>
                 <tr><td><code>IsEvent&lt;T&gt;</code></td><td>T derives from <code>Event</code>.</td></tr>
                 <tr><td><code>NamesAnEvent&lt;F&gt;</code></td><td>F takes exactly one parameter and it is an event.</td></tr>
                 <tr><td><code>IsOnEvent&lt;T&gt;</code></td><td>T is an <code>OnEvent</code>, an <code>Events</code> list, or a named alias of one.</td></tr>

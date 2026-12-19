@@ -1930,7 +1930,7 @@ namespace SeeDocs_App
             std::optional<FileLines> file = readLines(read.path, error);
             if (!file)
             {
-                refusal = L"Could not read the source. " + errorDescription(error);
+                refusal = operationError(L"Could not read the source.", error);
                 return std::nullopt;
             }
             if (!file->utf8)
@@ -2038,7 +2038,7 @@ namespace SeeDocs_App
             if (!givenBack)
                 return L"These words would not read back as written, so nothing was written.";
             if (const std::error_code error = writeLines(read->path, read->file))
-                return L"Could not write the source. " + errorDescription(error);
+                return operationError(L"Could not write the source.", error);
             for (const Replacement& replacement : *placed)
             {
                 const std::ptrdiff_t delta = static_cast<std::ptrdiff_t>(replacement.lines.size())
@@ -2118,7 +2118,7 @@ namespace SeeDocs_App
         std::error_code error;
         const NoteSection* shown = notes.section(reference.note, reference.anchor, error);
         if (!shown)
-            return error ? L"Could not read the footnote. " + errorDescription(error)
+            return error ? operationError(L"Could not read the footnote.", error)
                 : L"The note no longer holds this section.";
         const Lines shownLines = shown->lines;
         const std::size_t level = shown->level;
@@ -2129,7 +2129,7 @@ namespace SeeDocs_App
         const std::filesystem::path path = notePath(notes, reference.note);
         std::optional<FileLines> file = readLines(path, error);
         if (!file)
-            return L"Could not read the footnote. " + errorDescription(error);
+            return operationError(L"Could not read the footnote.", error);
         const std::optional<SectionRange> range = sectionRange(*file, reference.anchor);
         Lines onDisk = range
             ? textsOf(file->lines, range->heading + 1, range->end)
@@ -2168,7 +2168,7 @@ namespace SeeDocs_App
         file->lines.insert(file->lines.begin() + static_cast<std::ptrdiff_t>(lead),
             lines.begin(), lines.end());
         if (const std::error_code writeError = writeLines(path, *file))
-            return L"Could not write the footnote. " + errorDescription(writeError);
+            return operationError(L"Could not write the footnote.", writeError);
         notes.forget(reference.note);
         return {};
     }
@@ -2212,15 +2212,15 @@ namespace SeeDocs_App
         {
             file = readLines(path, error);
             if (!file)
-                return L"Could not read the footnote. " + errorDescription(error);
+                return operationError(L"Could not read the footnote.", error);
         }
         else
         {
             if (error)
-                return L"Could not inspect the footnote. " + errorDescription(error);
+                return operationError(L"Could not inspect the footnote.", error);
             std::filesystem::create_directories(notes.folder(), error);
             if (error)
-                return L"Could not create the footnotes folder. " + errorDescription(error);
+                return operationError(L"Could not create the footnotes folder.", error);
             file = newNote(notes, placed.reference.note);
         }
         // After the section named, past whatever it holds, and never inside the section of a
@@ -2247,7 +2247,7 @@ namespace SeeDocs_App
         file->lines.insert(file->lines.begin() + static_cast<std::ptrdiff_t>(at), lines.begin(),
             lines.end());
         if (const std::error_code writeError = writeLines(path, *file))
-            return L"Could not write the footnote. " + errorDescription(writeError);
+            return operationError(L"Could not write the footnote.", writeError);
         notes.forget(placed.reference.note);
         return {};
     }

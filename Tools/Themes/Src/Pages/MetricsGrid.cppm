@@ -150,9 +150,7 @@ namespace Themes_App
 
         Grids::Dt::Grid& m_grid{ createBody<Grids::Dt::Grid>(
             HorizontalAlign::Left,
-            FocusScope::No, // the page is the scope; the rows are its items
-            NavigationReach::No,
-            MouseFocus::Parent,
+            FocusPolicy::Parent,
             Grids::Dt::Columns{
                 Grids::Dt::Column{ Tag{ SizeColumn::Name },
                     Text{ L"Size" },

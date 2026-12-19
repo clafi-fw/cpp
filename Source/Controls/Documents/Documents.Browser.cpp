@@ -86,6 +86,12 @@ namespace ClaFi::Documents
 
     namespace
     {
+        template<typename Page, typename T>
+        [[nodiscard]] Page* taggedPage(T* page, const TagValue tag)
+        {
+            return page && page->tag().value == tag ? static_cast<Page*>(page) : nullptr;
+        }
+
         constexpr Shortcut k_editAddressShortcut{ L'L', { .ctrl = true } };
         constexpr Shortcut k_alternateAddressShortcut{ L'D', { .alt = true } };
         constexpr Shortcut k_refreshShortcut{ Keys::F5 };
@@ -378,23 +384,17 @@ namespace ClaFi::Documents
             m_locationField.createTopBar<Label>(L"Location");
             m_locationRow.createRightBar<Button>(
                 L"Browse...",
-                OnClick{ [this](ClickEvent&) {
-                    browse();
-                } }
+                makeOnEvent<ClickEvent>(this, &StoragePropertiesDialog::browse)
             );
 
             acceptButton().bindEnabled([this]() {
                 return hasLocation();
             }, ChoiceState::Stop);
-            acceptButton().onClick([this](ClickEvent&) {
-                accept();
-            });
+            acceptButton().onClick(this, &StoragePropertiesDialog::accept);
             m_name.onTextEdit([this](TextEditEvent&) {
                 m_useFolderName = leftTrimmedView(m_name.text().plainText(), L" \t\r\n").empty();
             });
-            m_location.onTextEdit([this](TextEditEvent&) {
-                locationChanged();
-            });
+            m_location.onTextEdit(this, &StoragePropertiesDialog::locationChanged);
             m_readOnly.bindChoice([this]() {
                 return m_userReadOnly || m_requiresReadOnly;
             }, [this]() {
@@ -1088,11 +1088,9 @@ namespace ClaFi::Documents
 
         for (BrowserTab& tab : tabs)
         {
-            if (!tab.page() || tab.page()->tag().value != k_documentPageTag)
-                continue;
-            auto& document = static_cast<DocumentPage&>(*tab.page());
-            if (document.documentFile() == file)
-                update(document);
+            DocumentPage* document = DocumentsBrowserBase::documentPageOf(tab.page());
+            if (document && document->documentFile() == file)
+                update(*document);
         }
         return true;
     }
@@ -1111,7 +1109,7 @@ namespace ClaFi::Documents
         pageControl().setRadius(0.0f);
         pageControl().setBorder(Thickness::None);
         pageControl().setPageSizing(PageSizing::WidestPage);
-        strip().addTab(L"General", Page{ m_generalPage.parentAs<ScrollBox>() }).select();
+        strip().addTabFor(m_generalPage.parentAs<ScrollBox>(), L"General").select();
     }
 
     bool DocumentPropertiesPanel::readProperties(const DocumentPropertiesTarget&, Control&)
@@ -1139,6 +1137,26 @@ namespace ClaFi::Documents
         m_clipboardChanged = {};
         m_tree = nullptr;
         clearControls();
+    }
+
+    DocumentsHomePageBase* DocumentsBrowserBase::homePageOf(RichControl* page)
+    {
+        return taggedPage<DocumentsHomePageBase>(page, k_homePageTag);
+    }
+
+    const DocumentsHomePageBase* DocumentsBrowserBase::homePageOf(const RichControl* page)
+    {
+        return taggedPage<const DocumentsHomePageBase>(page, k_homePageTag);
+    }
+
+    DocumentPage* DocumentsBrowserBase::documentPageOf(RichControl* page)
+    {
+        return taggedPage<DocumentPage>(page, k_documentPageTag);
+    }
+
+    const DocumentPage* DocumentsBrowserBase::documentPageOf(const RichControl* page)
+    {
+        return taggedPage<const DocumentPage>(page, k_documentPageTag);
     }
 
     void DocumentsBrowserBase::initialize(BrowserSettings& settings)
@@ -1220,17 +1238,15 @@ namespace ClaFi::Documents
         updateStorageAccess();
         collectStorageTiles();
         createExplorer(config);
-        m_storageRefresh.onTick([this](TimerEvent&) {
-            refreshStoragePages();
-        });
+        m_storageRefresh.onTick(this, &DocumentsBrowserBase::refreshStoragePages);
         BrowserControl::initialize(settings);
         m_expandTimer.onTick([this](TimerEvent&) {
             m_tree->expand(m_dropTarget);
         });
-        m_fileDrag = form().content().connectEvent(this, &DocumentsBrowserBase::fileDrag);
+        m_fileDrag = form().connectEvent(this, &DocumentsBrowserBase::fileDrag);
         form().window().enableFileDrops();
         m_clipboardChanged = formContext().clipboard().events()
-            .connect<Transfer::ClipboardChangeEvent>([this](Transfer::ClipboardChangeEvent&) {
+            .connect([this](Transfer::ClipboardChangeEvent&) {
                 if (!m_cutFiles.empty() && formContext().clipboard().generation() != m_cutGeneration)
                 {
                     m_cutFiles.clear();
@@ -1271,19 +1287,15 @@ namespace ClaFi::Documents
         {
             return *m_storages.front().folder;
         }
-        const PageData* root = &data;
-        while (root->parent && root->parent->parent)
-        {
-            root = root->parent;
-        }
-        const StorageEntry* entry = storageEntry(isStoragePage(*root) ? root->name : k_primaryStorageId);
+        const PageData& root = data.topLevel();
+        const StorageEntry* entry = storageEntry(isStoragePage(root) ? root.name : k_primaryStorageId);
         if (!entry || !entry->folder->available())
         {
             return *m_missingStorage;
         }
         const PageData* directory = isFolderPage(data) ? &data : data.parent;
         std::filesystem::path relative;
-        for (const PageData* part = directory; part && part->parent && part != root; part = part->parent)
+        for (const PageData* part = directory; part && part->parent && part != &root; part = part->parent)
         {
             if (entry->folder->fileOf(part->name).empty())
             {
@@ -1602,13 +1614,13 @@ namespace ClaFi::Documents
             event.handled = true;
             editAddress();
         }
-        else if (DocumentsHomePageBase::k_newFolderShortcut.matches(event)
-            && currentPage() && currentPage()->tag().value == k_homePageTag)
+        else if (DocumentsHomePageBase* home = currentHomePage();
+            home && DocumentsHomePageBase::k_newFolderShortcut.matches(event))
         {
             event.handled = true;
             if (!event.isRepeat)
             {
-                static_cast<DocumentsHomePageBase&>(*currentPage()).createNewFolder();
+                home->createNewFolder();
             }
         }
         else if (k_refreshShortcut.matches(event))
@@ -1907,9 +1919,9 @@ namespace ClaFi::Documents
             if (tabPage)
                 tabPage->restoreViewState();
         }
-        else if (needTag == k_homePageTag)
+        else if (DocumentsHomePageBase* home = homePageOf(tabPage))
         {
-            static_cast<DocumentsHomePageBase&>(*tabPage).restoreListViewMode();
+            home->restoreListViewMode();
         }
         tab.setPage(tabPage);
     }
@@ -2271,10 +2283,10 @@ namespace ClaFi::Documents
         {
             path = storageFolder(*page).directory();
         }
-        else if (currentPage()->tag().value == k_homePageTag)
+        else if (DocumentsHomePageBase* list = currentHomePage())
         {
-            auto& list = static_cast<DocumentsHomePageBase&>(*currentPage());
-            for (DocumentTile* tile : list.m_tiles->tiles())
+            IDocumentTiles& tiles = list->documentTiles();
+            for (DocumentTile* tile : tiles.tiles())
             {
                 if ((tile->isSubfolder() || tile->storage()) && tile->containsNested(hit))
                 {
@@ -2283,11 +2295,11 @@ namespace ClaFi::Documents
                     break;
                 }
             }
-            if (!target && (desktop || event.ask || keys.ctrl) && !list.m_storageTiles
-                && list.m_tiles->view().parent()->containsNested(hit))
+            if (!target && (desktop || event.ask || keys.ctrl) && !list->storageTiles()
+                && tiles.view().parent()->containsNested(hit))
             {
-                target = list.m_tiles->view().parent();
-                path = list.storageFolder().directory();
+                target = tiles.view().parent();
+                path = list->storageFolder().directory();
             }
         }
         if (path.empty() || std::ranges::any_of(sources, [&](const Path& source) {
@@ -2342,9 +2354,9 @@ namespace ClaFi::Documents
     {
         for (BrowserTab& tab : tabs())
         {
-            if (tab.page() && tab.page()->tag().value == k_homePageTag)
+            if (DocumentsHomePageBase* home = homePageOf(tab.page()))
             {
-                static_cast<DocumentsHomePageBase&>(*tab.page()).refreshCutItems();
+                home->refreshCutItems();
             }
         }
     }
@@ -2460,7 +2472,7 @@ namespace ClaFi::Documents
                 selected->needDirectory();
                 if (!std::filesystem::create_directory(target, error))
                 {
-                    event.refuse(error ? L"Could not create the folder. " + errorDescription(error)
+                    event.refuse(error ? operationError(L"Could not create the folder.", error)
                         : L"An item with that name already exists.");
                     return;
                 }
@@ -2734,15 +2746,11 @@ namespace ClaFi::Documents
             });
         }
         m_tree->disconnect();
-        const PageData* sourceRoot = &sourcePage;
-        while (sourceRoot->parent && sourceRoot->parent->parent)
-        {
-            sourceRoot = sourceRoot->parent;
-        }
+        const PageData& sourceRoot = sourcePage.topLevel();
         Subfolders moved;
         for (const StorageEntry& entry : m_storages)
         {
-            if (entry.id != sourceRoot->name)
+            if (entry.id != sourceRoot.name)
             {
                 continue;
             }
@@ -2781,9 +2789,10 @@ namespace ClaFi::Documents
         {
             for (BrowserTab& tab : tabs())
             {
-                if (tab.pageData() == &sourcePage && tab.page() && tab.page()->tag().value == k_documentPageTag)
+                if (DocumentPage* document = documentPageOf(tab.page());
+                    document && tab.pageData() == &sourcePage)
                 {
-                    static_cast<DocumentPage&>(*tab.page()).m_storage = { &destination, false };
+                    document->setStorage({ &destination, false });
                 }
             }
         }
@@ -2799,16 +2808,12 @@ namespace ClaFi::Documents
         m_transferSelection = targets;
         for (BrowserTab& tab : tabs())
         {
-            if (!tab.page() || tab.page()->tag().value != k_homePageTag)
+            DocumentsHomePageBase* page = homePageOf(tab.page());
+            if (!page || page->storageTiles() || page->storageFolder().directory() != destination.directory())
             {
                 continue;
             }
-            auto& page = static_cast<DocumentsHomePageBase&>(*tab.page());
-            if (page.m_storageTiles || page.storageFolder().directory() != destination.directory())
-            {
-                continue;
-            }
-            page.selectFiles(targets);
+            page->selectFiles(targets);
             m_transferSelection.clear();
         }
     }
@@ -2854,9 +2859,7 @@ namespace ClaFi::Documents
         refresh.onGetShortcut([](GetShortcutEvent& event) {
             event.shortcut = k_refreshShortcut;
         });
-        refresh.onClick([this](ClickEvent&) {
-            refreshFolders();
-        });
+        refresh.onClick(this, &DocumentsBrowserBase::refreshFolders);
         ToolButton& address = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RenameIcon::draw },
             L"Address", TooltipText{ L"Edit or copy the address" }
@@ -2864,12 +2867,8 @@ namespace ClaFi::Documents
         address.onGetShortcut([](GetShortcutEvent& event) {
             event.shortcut = k_editAddressShortcut;
         });
-        address.onClick([this](ClickEvent&) {
-            editAddress();
-        });
-        crumbs().onClick([this](ClickEvent&) {
-            editAddress();
-        });
+        address.onClick(this, &DocumentsBrowserBase::editAddress);
+        crumbs().onClick(this, &DocumentsBrowserBase::editAddress);
     }
 
     void DocumentsBrowserBase::editAddress()
@@ -3187,10 +3186,9 @@ namespace ClaFi::Documents
     {
         for (BrowserTab& tab : tabs())
         {
-            if (tab.page() && tab.page()->tag().value == k_homePageTag)
+            if (DocumentsHomePageBase* page = homePageOf(tab.page()))
             {
-                auto& page = static_cast<DocumentsHomePageBase&>(*tab.page());
-                page.rebuildStorageTiles(&page == currentPage() ? m_storageToSelect : L"");
+                page->rebuildStorageTiles(page == currentPage() ? m_storageToSelect : L"");
             }
         }
         m_tree->rebuild();
@@ -3242,7 +3240,7 @@ namespace ClaFi::Documents
         const std::filesystem::path selected = std::filesystem::canonical(path, error);
         if (error || !std::filesystem::is_directory(selected, error))
         {
-            return error ? L"Could not open the storage folder. " + errorDescription(error)
+            return error ? operationError(L"Could not open the storage folder.", error)
                 : L"Choose an existing folder.";
         }
         for (const StorageEntry& entry : m_storages)
@@ -3280,5 +3278,15 @@ namespace ClaFi::Documents
             }
         }
         return target;
+    }
+
+    DocumentsBrowserBase& documentsBrowserOf(DocumentsBasePage& page)
+    {
+        return static_cast<DocumentsBrowserBase&>(page.tab().browserControl());
+    }
+
+    const DocumentsBrowserBase& documentsBrowserOf(const DocumentsBasePage& page)
+    {
+        return static_cast<const DocumentsBrowserBase&>(page.browserControl());
     }
 }

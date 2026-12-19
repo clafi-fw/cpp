@@ -21,6 +21,12 @@ namespace ClaFi::Graphics
     export class Bitmap
     {
     public:
+        enum class OutsidePolicy
+        {
+            Reject,
+            TransparentPad
+        };
+    public:
         Bitmap() = default;
         Bitmap(IntSize);
         Color* data() { return m_data.data(); }
@@ -37,6 +43,7 @@ namespace ClaFi::Graphics
         int height() const { return m_dimensions.y; }
         [[nodiscard]] IntSize size() const { return m_dimensions; }
         void drawTo(PixelView destination, FloatPoint origin) const;
+        [[nodiscard]] Bitmap copyRegion(IntRect area, OutsidePolicy outside) const;
         void resize(IntSize);
         bool empty() const { return !(m_dimensions.x && m_dimensions.y); }
         Color* pixel(int x, int y);

@@ -265,34 +265,29 @@ namespace Themes_App
 
         Button& m_exportCppButton{ m_cppCodePage.options().add<Button>(L"Export as C++") };
 
-        Tab& m_designTab{ m_tabbedBox.strip().addTab(
+        Tab& m_designTab{ m_tabbedBox.strip().addTabFor(m_designPage,
             L"Design",
             IconSize{ 16.0f },
             ButtonViewMode::LeftIcon,
-            Tab::OnDrawIcon{ Icons::SlidersIcon::draw },
-            Page{ m_designPage }
+            Tab::OnDrawIcon{ Icons::SlidersIcon::draw }
         )
             .select()
         };
 
-        Tab& m_cppCodeTab{ m_tabbedBox.strip().addTab(
-            Text{ StyledText{ TextStyles::Code, L"C++" } },
-            Page{ m_cppCodePage }
+        Tab& m_cppCodeTab{ m_tabbedBox.strip().addTabFor(m_cppCodePage,
+            Text{ StyledText{ TextStyles::Code, L"C++" } }
         ) };
 
-        Tab& m_claFiTab{ m_tabbedBox.strip().addTab(
-            Text{ StyledText{ TextStyles::Code, L"ClaFi" } },
-            Page{ m_claFiPage }
+        Tab& m_claFiTab{ m_tabbedBox.strip().addTabFor(m_claFiPage,
+            Text{ StyledText{ TextStyles::Code, L"ClaFi" } }
         ) };
 
-        Tab& m_xmlTab{ m_tabbedBox.strip().addTab(
-            Text{ StyledText{ TextStyles::Code, L"XML" } },
-            Page{ m_xmlPage }
+        Tab& m_xmlTab{ m_tabbedBox.strip().addTabFor(m_xmlPage,
+            Text{ StyledText{ TextStyles::Code, L"XML" } }
         ) };
 
-        Tab& m_jsonTab{ m_tabbedBox.strip().addTab(
-            Text{ StyledText{ TextStyles::Code, L"JSON" } },
-            Page{ m_jsonPage }
+        Tab& m_jsonTab{ m_tabbedBox.strip().addTabFor(m_jsonPage,
+            Text{ StyledText{ TextStyles::Code, L"JSON" } }
         ) };
 
         // One tab per ThemeView, in its order.
@@ -485,9 +480,7 @@ namespace Themes_App
 
         writeOtherPigments();
 
-        m_harmonyStack.onCurrentItemChange([this](CurrentItemChangeEvent&) {
-                harmonyChanged();
-            });
+        m_harmonyStack.onCurrentItemChange(this, &ThemePage::harmonyChanged);
 
         m_tabbedBox.pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&)
             {
@@ -495,9 +488,7 @@ namespace Themes_App
                 storeView();
             });
 
-        m_designPage.onPagePick([this](CurrentItemChangeEvent&) {
-            designPagePicked();
-        });
+        m_designPage.onPagePick(bindEventMethod<CurrentItemChangeEvent>(this, &ThemePage::designPagePicked));
 
         connectEvent(this, &ThemePage::showAnchor);
 
@@ -509,9 +500,7 @@ namespace Themes_App
             [this](const EditPhase phase, const Text& what, const RuleSelection& at) {
                 rulesChanged(phase, what, at);
             },
-            [this](LinkClickEvent& event) {
-                followElementLink(event);
-            }
+            bindEventMethod<LinkClickEvent>(this, &ThemePage::followElementLink)
         );
         bindPigmentEditors();
     }

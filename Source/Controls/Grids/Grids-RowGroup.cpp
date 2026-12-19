@@ -167,9 +167,7 @@ namespace ClaFi::Controls::Grids
         m_mark->onDrawIcon([this](DrawIconEvent& event) {
             Icons::ExpanderMark::draw(event, m_expandedFactor);
         });
-        m_mark->onClick([this](ClickEvent&) {
-            toggleIntoView();
-        });
+        m_mark->onClick(this, &RowGroupSpan::toggleIntoView);
     }
 
     const Column* RowGroupSpan::markColumn() const

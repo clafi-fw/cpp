@@ -24,7 +24,6 @@ import ClaFi.Icons.XMark;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
-import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -347,9 +346,7 @@ namespace SeeDocs_App::Ui
             :
             Grids::Grid{
                 params,
-                FocusScope::No,
-                NavigationReach::No,
-                MouseFocus::Parent,
+                FocusPolicy::Parent,
                 Grids::GridLines::Horizontal,
                 ItemsOrder::Rearrangeable
             },
@@ -361,9 +358,7 @@ namespace SeeDocs_App::Ui
             columns().add(Tag{ SourceColumn::Browse }, Grids::CellHighlightMode::Control);
             columns().add(Tag{ SourceColumn::Subfolders });
             columns().add(Tag{ SourceColumn::Remove });
-            m_removeTimer.onTick([this](TimerEvent&) {
-                removePending();
-            });
+            m_removeTimer.onTick(this, &SourceList::removePending);
             for (const ProjectSource& source : m_project.project.sources)
                 m_rows.push_back(&add<SourceRow>(*this, source.written));
             m_rows.push_back(&add<SourceRow>(*this, std::wstring{}));
@@ -456,9 +451,7 @@ namespace SeeDocs_App::Ui
                 HorizontalTextAnchor::Center,
                 VerticalTextAnchor::Center,
                 TooltipText{ k_browseTooltip },
-                Button::OnClick{ [this](ClickEvent&) {
-                    browse();
-                } }
+                makeOnEvent<ClickEvent>(this, &SourceRow::browse)
             );
             connectEvent(this, &SourceRow::accept);
             if (!isStub())
@@ -574,10 +567,7 @@ namespace SeeDocs_App::Ui
                 start = project.readSource(m_source);
             else if (!project.sources.empty())
                 start = project.readSource(project.sources.back().written);
-            std::error_code error;
-        start = nearestDirectory(std::move(start), error);
-            const std::optional<std::filesystem::path> picked =
-                Platform::pickFolder(&form(), k_pickTitle, start);
+            const std::optional<std::filesystem::path> picked = pickFolder(form(), k_pickTitle, std::move(start));
             if (!picked)
                 return;
             const std::wstring refusal = take(project.writtenSource(*picked));

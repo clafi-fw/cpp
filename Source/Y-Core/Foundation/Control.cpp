@@ -1184,6 +1184,21 @@ namespace ClaFi
         return it->form().contentOriginOfControl(m_parent);
     }
 
+    PointInForm Control::boundsOriginInForm() const
+    {
+        return form().boundsOriginOfControl(this);
+    }
+
+    PointInControl Control::toControl(const PointInForm point) const
+    {
+        return point - boundsOriginInForm();
+    }
+
+    PointInForm Control::toForm(const PointInControl point) const
+    {
+        return boundsOriginInForm() + point;
+    }
+
     FloatRect Control::boundsInForm() const
     {
         Control* it = const_cast<Control*>(this);
@@ -1226,7 +1241,7 @@ namespace ClaFi
     {
         FormBase& owner = const_cast<Control*>(this)->form();
         FloatRect view = visibleRectInForm(owner);
-        view.offset(-owner.boundsOriginOfControl(this));
+        view.offset(-boundsOriginInForm());
         return view;
     }
 
@@ -2954,7 +2969,7 @@ namespace ClaFi
             // An outside press can pick another item after the editor returns focus to the list.
             if (!event.form.activePopup())
             {
-                event.form.content().emitEvent<ActionTargetChangeEvent>();
+                event.form.emitEvent<ActionTargetChangeEvent>();
             }
         }
     }

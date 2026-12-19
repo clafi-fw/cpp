@@ -79,6 +79,31 @@ namespace ClaFi::Graphics
         destination.drawSurface(source, origin);
     }
 
+    Bitmap Bitmap::copyRegion(const IntRect area, const OutsidePolicy outside) const
+    {
+        IntRect inside = area;
+        if (area.empty() || !inside.intersectWith(IntRect::FromSize(size())))
+            return {};
+        if (outside == OutsidePolicy::Reject && inside != area)
+            return {};
+
+        const std::int64_t width = static_cast<std::int64_t>(area.right) - area.left;
+        const std::int64_t height = static_cast<std::int64_t>(area.bottom) - area.top;
+        if (width > std::numeric_limits<int>::max() / height)
+            return {};
+
+        Bitmap result{ area.dimensions() };
+        if (inside != area)
+            result.pixelView().fill(Color{});
+        for (int y = inside.top; y != inside.bottom; ++y)
+        {
+            const Color* row = data() + static_cast<std::ptrdiff_t>(y) * stride();
+            std::copy_n(row + inside.left, inside.width(),
+                result.pixel(inside.left - area.left, y - area.top));
+        }
+        return result;
+    }
+
     void Bitmap::resize(IntSize dimensions)
     {
         if (dimensions == m_dimensions)

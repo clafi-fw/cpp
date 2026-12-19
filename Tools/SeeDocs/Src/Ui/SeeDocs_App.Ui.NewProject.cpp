@@ -18,7 +18,6 @@ import ClaFi.Icons.MessageIcons;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.AppContext;
-import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -108,9 +107,7 @@ namespace SeeDocs_App::Ui
             Control::enabledWhen([this]() {
                 return !typedName().empty();
             }),
-            Button::OnClick{ [this](ClickEvent&) {
-                create();
-            } }
+            makeOnEvent<ClickEvent>(this, &NewProjectDialog::create)
         ) }
     {
         setAutoFit(AutoFit::Yes);
@@ -125,9 +122,7 @@ namespace SeeDocs_App::Ui
             EndIcon::OpensWindow,
             VerticalAlign::Center,
             TooltipText{ L"Pick the folder in the desktop's own dialog" },
-            Button::OnClick{ [this](ClickEvent&) {
-                browse();
-            } }
+            makeOnEvent<ClickEvent>(this, &NewProjectDialog::browse)
         );
         m_answers.add<Button>(
             L"Cancel",
@@ -143,9 +138,7 @@ namespace SeeDocs_App::Ui
             writeFolder();
             m_create.invalidateState();
         });
-        m_location.onTextEdit([this](TextEditEvent&) {
-            writeFolder();
-        });
+        m_location.onTextEdit(this, &NewProjectDialog::writeFolder);
         m_refusal.hide();
         writeFolder();
         // The name is what is typed first, so the dialog opens on it, and a name offered arrives
@@ -189,11 +182,7 @@ namespace SeeDocs_App::Ui
     // that stands.
     void NewProjectDialog::browse()
     {
-        std::filesystem::path start = location();
-        std::error_code error;
-        start = nearestDirectory(std::move(start), error);
-        const std::optional<std::filesystem::path> picked = Platform::pickFolder(this,
-            k_pickTitle, start);
+        const std::optional<std::filesystem::path> picked = pickFolder(*this, k_pickTitle, location());
         if (!picked)
             return;
         m_location.text() = Text{ picked->wstring() };
@@ -250,16 +239,16 @@ namespace SeeDocs_App::Ui
             && (!error || error == std::errc::no_such_file_or_directory))
             return {};
         if (error)
-            return L"Could not inspect the project folder. " + errorDescription(error);
+            return operationError(L"Could not inspect the project folder.", error);
         if (!std::filesystem::is_directory(status))
             return L"A file of that name stands there already.";
         if (std::filesystem::is_regular_file(folder / k_projectFileName, error))
             return L"A project is stored there already. The Open page opens it.";
         if (error && error != std::errc::no_such_file_or_directory)
-            return L"Could not inspect the project file. " + errorDescription(error);
+            return operationError(L"Could not inspect the project file.", error);
         const bool empty = std::filesystem::is_empty(folder, error);
         if (error)
-            return L"Could not read the project folder. " + errorDescription(error);
+            return operationError(L"Could not read the project folder.", error);
         if (!empty)
             return L"That folder already contains files. Choose another name or location.";
         return {};

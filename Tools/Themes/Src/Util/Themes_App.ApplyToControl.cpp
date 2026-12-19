@@ -153,9 +153,7 @@ namespace Themes_App
         :
         StackPanel{ params,
             Orientation::Horizontal,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             Elements::Menu,
             Padding{ 4.0f },
             Spacing{ 12.0f }
@@ -185,9 +183,7 @@ namespace Themes_App
     {
         StackPanel& result = add<StackPanel>(
             Orientation::Vertical,
-            FocusScope::Yes,
-            NavigationReach::Yes,
-            MouseFocus::Self,
+            FocusPolicy::Own,
             VerticalAlign::Top
         );
         result.add<Label>(
