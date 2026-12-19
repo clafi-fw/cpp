@@ -74,6 +74,8 @@ namespace ClaFi
         Down
     };
 
+    export [[nodiscard]] std::optional<NavigationDirection> arrowDirection(KeyCode key);
+
     // What a navigation step stands for.
     export enum class NavigationSource
     {
@@ -1008,6 +1010,8 @@ namespace ClaFi
         // The point this control's own topLeft is measured from, in form space: the parent's
         // content origin, or the form origin when there is no parent.
         [[nodiscard]] FloatPoint parentContentOrigin() const;
+        // The layout position includes the parent's displacement and excludes the control's own.
+        [[nodiscard]] PointInForm layoutOriginInForm() const;
         // **Which part of this control a menu is about**, in form coordinates. A menu raised by the
         // keyboard has no pointer to drop at, and the whole control is the wrong answer for
         // anything that has a place inside itself: a text box's menu belongs at the caret, which

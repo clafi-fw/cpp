@@ -232,8 +232,8 @@ namespace ClaFi::Controls
     FloatRect FoldingTextBox::scrollHotspot() const
     {
         FloatRect hotspot = TextBox::scrollHotspot();
-        if (m_gutterStyle != GutterStyle::None && editProps()
-            && editProps()->selRange.start != k_maxSize)
+        const EditProps* edit = editProps();
+        if (m_gutterStyle != GutterStyle::None && edit && edit->hasCaret())
         {
             hotspot.left -= scaler().scale(k_gutterWidth);
         }
@@ -610,7 +610,7 @@ namespace ClaFi::Controls
     void FoldingTextBox::applyFoldChange()
     {
         const EditProps* edit = editProps();
-        if (!m_collapsedBlocks.empty() && edit && edit->selRange.start != k_maxSize)
+        if (!m_collapsedBlocks.empty() && edit && edit->hasCaret())
         {
             const std::size_t line = caretLineColumn().line - 1;
             const auto block = std::ranges::find_if(m_collapsedBlocks,
@@ -631,7 +631,7 @@ namespace ClaFi::Controls
     void FoldingTextBox::revealCaretBlock()
     {
         const EditProps* edit = editProps();
-        if (m_collapsedBlocks.empty() || !edit || edit->selRange.start == k_maxSize
+        if (m_collapsedBlocks.empty() || !edit || !edit->hasCaret()
             || edit->selRange.length == k_maxSize)
         {
             return;

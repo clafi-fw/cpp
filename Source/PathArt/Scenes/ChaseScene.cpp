@@ -2534,7 +2534,7 @@ namespace ClaFi::PathArt
                 continue;
             const float onScreen = width * 0.5f
                 + static_cast<float>(place - cameraNow) * unit * closeness;
-            const std::int64_t inTurn = (index % count + count) % count;
+            const std::int64_t inTurn = wrappedIndex(index, count);
             const Roadside roadside = roadsides[static_cast<std::size_t>(inTurn)];
             const CloseMoments moments = closeMomentsAt(place);
             const float sinceHareClose = secondsSince(moments.hare);
@@ -2591,7 +2591,7 @@ namespace ClaFi::PathArt
         {
             const auto inTurn = [](std::int64_t passed, std::size_t count) {
                 const std::int64_t turns = static_cast<std::int64_t>(count);
-                return static_cast<std::size_t>((passed % turns + turns) % turns);
+                return static_cast<std::size_t>(wrappedIndex(passed, turns));
             };
             const std::int64_t turnsPassed = (cyclesPassed
                 - static_cast<std::int64_t>(inTurn(cyclesPassed, k_leapEnds.size())))
@@ -3365,7 +3365,7 @@ namespace ClaFi::PathArt
         Color petalOf(const SceneTheme& theme, const std::int64_t index)
         {
             const Color petals[] = { theme.petal1, theme.petal2, theme.petal3 };
-            return petals[(index % 3 + 3) % 3];
+            return petals[wrappedIndex(index, 3)];
         }
 
         void drawRoadside(const SceneFrame& frame, const SceneTheme& theme, const Roadside roadside,

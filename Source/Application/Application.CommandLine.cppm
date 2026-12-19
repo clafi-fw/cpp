@@ -4,6 +4,11 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    export [[nodiscard]] std::vector<std::wstring> programArguments(int count,
+        const char* const* arguments);
+    export [[nodiscard]] std::vector<std::wstring> programArguments(int count,
+        const wchar_t* const* arguments);
+
     // What the application accepts from the command line, and what this run asked for.
     export class CommandLine
     {

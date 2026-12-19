@@ -189,6 +189,8 @@ namespace ClaFi
     export [[nodiscard]] constexpr int hueDegreeOf(float hue) { return static_cast<int>(hue * 360.0f); }
     export [[nodiscard]] int roundedHueDegreeOf(float hue);
 
+    export [[nodiscard]] float interpolateHue(float from, float to, float factor);
+
     // Perceptual hue, saturation and lightness with independent opacity. See UI-Types
     export struct Hsl
     {

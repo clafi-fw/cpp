@@ -1279,7 +1279,7 @@ namespace ClaFi::PathArt
             return;
         }
         const SceneFrame frame = SceneFrame::FromBounds(canvas, bounds);
-        drawBackdrop(frame, { bounds, canvas.transform(), canvas.backend()->type() });
+        drawBackdrop(frame, SceneParams::FromCanvas(canvas, bounds));
         const Composition picture = compositionIn(frame);
         const float phase = time.cycleTime * k_2Pi;
         const float hours = static_cast<float>(time.cyclesPassed % 12) + time.cycleTime;

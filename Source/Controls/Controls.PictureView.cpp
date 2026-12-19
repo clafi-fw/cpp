@@ -756,6 +756,6 @@ namespace ClaFi::Controls
     bool PictureView::inOddBand(const int offset)
     {
         constexpr int k_period = k_checkerSize * 2;
-        return (offset % k_period + k_period) % k_period >= k_checkerSize;
+        return wrappedIndex(offset, k_period) >= k_checkerSize;
     }
 }

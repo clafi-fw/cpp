@@ -121,12 +121,17 @@ namespace ClaFi::Tools::WhatsClip
             decoded.byteStarts.resize(keptLength + 1);
         }
 
+        [[nodiscard]] bool isControlCode(const wchar_t value)
+        {
+            return value < L' ' || (value >= L'\x7F' && value <= L'\x9F');
+        }
+
         // A tab counts as text; a control and a replacement character - a failed reading - do not.
         [[nodiscard]] bool isStringCharacter(const wchar_t value)
         {
             if (value == L'\t')
                 return true;
-            if (value < L' ' || (value >= L'\x7F' && value <= L'\x9F'))
+            if (isControlCode(value))
                 return false;
             return value != L'\uFFFD';
         }
@@ -146,7 +151,7 @@ namespace ClaFi::Tools::WhatsClip
         {
             if (value == L'\t' || value == L'\n')
                 return false;
-            return value < L' ' || (value >= L'\x7F' && value <= L'\x9F');
+            return isControlCode(value);
         }
 
         // A stand-in keeps the byte its character started at. The break after a NUL covers no

@@ -11,6 +11,11 @@ namespace ClaFi
         return std::format(L"Ln {}, Col {}", line, column);
     }
 
+    bool EditProps::hasCaret() const
+    {
+        return selRange.start != k_maxSize;
+    }
+
     TextLink TextLink::FromSpan(const LinkSpan& link)
     {
         return { std::wstring{ link.value }, link.range };

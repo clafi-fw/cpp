@@ -93,12 +93,7 @@ namespace MillScene_App
 
         Graphics::Canvas canvas{ std::make_unique<Graphics::Cpu::CpuBackend>(options.size) };
         const FloatRect bounds = FloatRect::FromSize(options.size.toFloat());
-        const PathArt::SceneParams params = {
-            .bounds = bounds,
-            .transform = canvas.transform(),
-            .backend = Graphics::BackendType::Cpu
-        };
-        scene->prepare(params);
+        scene->prepare(PathArt::SceneParams::FromCanvas(canvas, bounds));
 
         const IntRect whole = IntRect::FromSize(options.size);
         for (int frame = 0; frame != options.frames; ++frame)

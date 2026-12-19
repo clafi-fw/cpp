@@ -12,7 +12,7 @@ import MillScene_App.Main;
 
 import ClaFi.Platform.Wayland;
 
-import ClaFi.Core.System.Utils;
+import ClaFi.App.CommandLine;
 
 import ClaFi.StdLib;
 
@@ -21,13 +21,9 @@ int main(int argumentCount, char** argumentList)
     using namespace ClaFi;
 
     // The arguments arrive as bytes; the showcase reads them as the text they stand for.
-    std::vector<std::wstring> arguments{};
-    for (int index = 1; index < argumentCount; ++index)
-        arguments.push_back(fromUtf8(argumentList[index]));
-
     MillScene_App::MillSceneApplication<WaylandPlatform> app{
         WaylandPlatform::Params{},
-        std::move(arguments)
+        programArguments(argumentCount, argumentList)
     };
 
     return app.run();

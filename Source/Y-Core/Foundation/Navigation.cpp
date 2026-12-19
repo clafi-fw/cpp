@@ -17,8 +17,7 @@ namespace ClaFi
     // after it.
     [[nodiscard]] static FloatRect laidOutRect(const Control& control)
     {
-        return FloatRect::FromDimensions(control.parentContentOrigin() + control.topLeft(),
-            control.scaledSize());
+        return FloatRect::FromDimensions(control.layoutOriginInForm(), control.scaledSize());
     }
 
     // The part of a rect a step travels over.
@@ -27,21 +26,6 @@ namespace ClaFi
         if (step.vertical())
             return { rect.top, rect.bottom };
         return { rect.left, rect.right };
-    }
-
-    [[nodiscard]] static NavigationDirection directionOf(const KeyCode key)
-    {
-        switch (key)
-        {
-        case Keys::Left:
-            return NavigationDirection::Left;
-        case Keys::Right:
-            return NavigationDirection::Right;
-        case Keys::Up:
-            return NavigationDirection::Up;
-        default:
-            return NavigationDirection::Down;
-        }
     }
 
     void FocusNavigator::formKeyDown(KeyDownEvent& event)
@@ -79,19 +63,9 @@ namespace ClaFi
         // whole, the arrows and the page keys move inside it, and Home and End go to its ends.
         Control* sourceContainer = focusedItem->navigationContainer(CheckSelf::Yes);
 
-        switch (key)
+        if (const std::optional<NavigationDirection> direction = arrowDirection(key))
         {
-        case Keys::Tab:
-            if (Control* stop = tabStop(*focusedItem, sourceContainer, event.modifiers.shift))
-                land(*stop, event.modifiers);
-            return;
-        case Keys::Left:
-        case Keys::Right:
-        case Keys::Up:
-        case Keys::Down:
-        {
-            const NavigationStep step = stepFrom(*focusedItem, directionOf(key),
-                NavigationSource::Key);
+            const NavigationStep step = stepFrom(*focusedItem, *direction, NavigationSource::Key);
             // The scope holding the focus itself, with no item current, is entered - and so is
             // the form, when nothing in it holds the focus.
             const bool entersItem = focusedItem == sourceContainer || isFormRoot(focusedItem);
@@ -102,15 +76,20 @@ namespace ClaFi
                 land(*stop, step, event.modifiers);
             return;
         }
-        case Keys::Home:
-        case Keys::End:
-        case Keys::Prior:
-        case Keys::Next:
-            // These four address a container. With none in scope there is nothing for them to
-            // move within, and the focus stays where it is.
-            if (sourceContainer)
-                moveInContainer(*sourceContainer, *focusedItem, key, event.modifiers);
-            return;
+
+        switch (key)
+        {
+            case Keys::Tab:
+                if (Control* stop = tabStop(*focusedItem, sourceContainer, event.modifiers.shift))
+                    land(*stop, event.modifiers);
+                return;
+            case Keys::Home:
+            case Keys::End:
+            case Keys::Prior:
+            case Keys::Next:
+                if (sourceContainer)
+                    moveInContainer(*sourceContainer, *focusedItem, key, event.modifiers);
+                return;
         }
     }
 

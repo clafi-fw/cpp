@@ -824,19 +824,7 @@ namespace ClaFi::Transfer
 
         const Format* ClipboardOffer::platformFormat(const StandardFormat standard) const
         {
-            for (const std::wstring_view spelling : spellingsOf(standard))
-            {
-                for (const Format& listed : m_formats)
-                {
-                    if (listed.kind() == Format::Kind::Custom
-                        && equalAsciiFolded(listed.name(), spelling))
-                    {
-                        return &listed;
-                    }
-                }
-            }
-
-            return nullptr;
+            return preferredFormat(m_formats, spellingsOf(standard));
         }
 
         Payload ClipboardOffer::read(const Format& format)

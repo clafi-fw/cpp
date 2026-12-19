@@ -20,10 +20,6 @@ namespace ClaFi::Controls::Grids
                 return false;
             switch (event.key)
             {
-                case Keys::Left:
-                case Keys::Right:
-                case Keys::Up:
-                case Keys::Down:
                 case Keys::Home:
                 case Keys::End:
                 case Keys::Prior:
@@ -31,7 +27,7 @@ namespace ClaFi::Controls::Grids
                 case Keys::Tab:
                     return true;
             }
-            return false;
+            return arrowDirection(event.key).has_value();
         }
     }
 

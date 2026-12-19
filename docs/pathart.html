@@ -143,6 +143,11 @@
             <code>ClaFi.PathArt.Scenes</code> for <code>createScenes()</code>. For a scene options
             panel, list <code>PathArtControls</code>. It includes <code>PathArt</code>.</p>
 
+            <p>When drawing directly to a canvas, pass <code>SceneParams::FromCanvas(canvas, bounds)</code>
+            to <code>scene.prepare()</code>. It uses those bounds, the current transform and the attached
+            backend type. For an offscreen render, supply the bounds, transform and backend of the
+            render target.</p>
+
             <p>A <code>SceneLayer</code> can cache stationary artwork on the CPU and move it by
             the offset passed to <code>draw()</code>. Its default sampling rounds to the nearest
             pixel. Pass <code>SceneLayer::Sampling::Bilinear</code> to the constructor for a slow
@@ -186,6 +191,11 @@
             Use distinct edges in either order. The fraction is measured from the floor, so
             <code>fractionalPart(-0.25)</code> returns <code>0.75f</code>. Double inputs keep their
             precision until the fraction is converted to float.</p>
+
+            <p>For a repeating index, use <code>wrappedIndex(index, count)</code> from
+            <code>ClaFi.Core.System.Utils</code>. Both arguments are signed integers and
+            <code>count</code> must be positive. The result runs from zero through
+            <code>count - 1</code>. For example, <code>wrappedIndex(-1, 12)</code> returns 11.</p>
 
             <p>For motion that goes past its target and settles back, use
             <code>easeOutBack(share)</code> from <code>ClaFi.PathArt.SceneHelpers</code>.

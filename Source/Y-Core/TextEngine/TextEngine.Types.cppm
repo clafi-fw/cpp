@@ -46,6 +46,7 @@ namespace ClaFi
             caretOnLeft = false;
             affinityTrailing = false;
         }
+        [[nodiscard]] bool hasCaret() const;
         std::size_t caretPos() const {
             return caretOnLeft ? selRange.start : selRange.end();
         }

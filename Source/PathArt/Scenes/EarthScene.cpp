@@ -405,8 +405,7 @@ namespace ClaFi::PathArt
         // The towns' grid's column for a column counted past either end, round the circle.
         [[nodiscard]] std::size_t wrappedTownColumn(const int column)
         {
-            return static_cast<std::size_t>((column % k_townGridColumns + k_townGridColumns)
-                % k_townGridColumns);
+            return static_cast<std::size_t>(wrappedIndex(column, k_townGridColumns));
         }
 
         // The towns' grid's row a latitude falls in, counted on past either end.

@@ -44,6 +44,40 @@ namespace ClaFi::Transfer
     {
     }
 
+    namespace
+    {
+        template<typename Spelling, typename Name>
+        [[nodiscard]] const Format* findPreferred(const FormatList& formats,
+            std::span<const Spelling> spellings, Name name)
+        {
+            for (const Spelling spelling : spellings)
+            {
+                for (const Format& listed : formats)
+                {
+                    if (listed.kind() == Format::Kind::Custom
+                        && equalAsciiFolded(name(listed.name()), spelling))
+                    {
+                        return &listed;
+                    }
+                }
+            }
+
+            return nullptr;
+        }
+    }
+
+    const Format* preferredFormat(const FormatList& formats,
+        const std::span<const std::wstring_view> spellings)
+    {
+        return findPreferred(formats, spellings, std::identity{});
+    }
+
+    const Format* preferredFormat(const FormatList& formats,
+        const std::span<const std::string_view> spellings)
+    {
+        return findPreferred(formats, spellings, toUtf8);
+    }
+
     Format PlainText::format()
     {
         return Format::Of(StandardFormat::Text);

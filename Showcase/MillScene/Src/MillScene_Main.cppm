@@ -743,11 +743,7 @@ PathArt::SceneParams MillSceneForm::sceneParamsFor(const Graphics::Canvas& canva
 {
     if (!sceneDrawsScaled(canvas))
     {
-        return {
-            .bounds = bounds,
-            .transform = canvas.transform(),
-            .backend = canvas.backend()->type()
-        };
+        return PathArt::SceneParams::FromCanvas(canvas, bounds);
     }
     return {
         .bounds = FloatRect::FromSize(sceneRenderSize(bounds, appContext().renderScalePercent()).toFloat()),

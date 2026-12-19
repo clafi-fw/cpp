@@ -58,7 +58,7 @@ namespace ClaFi::Controls::Grids
             // belongs to the same field: reaching it is a step sideways out of a child row.
             if (RowBase* span = row.spanRow())
                 if (span->visible())
-                    visitor(*span, span->parentContentOrigin() + span->topLeft());
+                    visitor(*span, span->layoutOriginInForm());
             // A collapsed expander keeps its rows, hidden. They paint nothing and no click can
             // reach them, so no key may either.
             if (GridBase* nested = row.subGrid())
@@ -192,13 +192,10 @@ namespace ClaFi::Controls::Grids
             StackView::nestedKeyDown(event);
             return;
         }
-        switch (event.key)
+        if (const std::optional<NavigationDirection> direction = arrowDirection(event.key))
         {
-        case Keys::Left:
-        case Keys::Right:
-        case Keys::Up:
-        case Keys::Down:
-            if (moveCellSelection(event))
+            const NavigationStep step = { *direction, NavigationSource::Key };
+            if (moveCellSelection(event, step))
             {
                 event.handled = true;
                 return;
@@ -207,13 +204,16 @@ namespace ClaFi::Controls::Grids
             // whole of it. The key travels on: to the root, and past it to the focus navigator,
             // which leaves the grid. Which band a row is entered at belongs to the move rather than
             // to the row, so the descriptor carries it to whichever row the navigator lands on.
-            if (event.key == Keys::Up || event.key == Keys::Down)
-                m_descriptor.setCellEntryEdge(event.key == Keys::Down
+            if (step.vertical())
+                m_descriptor.setCellEntryEdge(step.forward()
                     ? ScrollDirection::ToBegin
                     : ScrollDirection::ToEnd);
-            break;
-        case Keys::Home:
-        case Keys::End:
+        }
+
+        switch (event.key)
+        {
+            case Keys::Home:
+            case Keys::End:
             {
                 // The ends of the line are the row's wherever the grid stands. Under Ctrl the keys
                 // address a container, as the page keys do: a grid standing in one leaves them to
@@ -233,8 +233,8 @@ namespace ClaFi::Controls::Grids
                 }
                 break;
             }
-        case Keys::Prior:
-        case Keys::Next:
+            case Keys::Prior:
+            case Keys::Next:
             {
                 // The page keys address a container, and a grid standing in one leaves them to it.
                 if (focusScope() != FocusScope::Yes)
@@ -249,15 +249,15 @@ namespace ClaFi::Controls::Grids
                 }
                 break;
             }
-        // Return follows the selected cell's link first, and both keys open the editor otherwise.
-        // A cell answers them whenever its column opens an editor at all - which every text column
-        // does, since EditorMode::ReadOnly is the default. So Return reaches the panel underneath
-        // from a cell holding a control, and from a column that says EditorMode::None and holds no
-        // link, and nowhere else. Nothing is taken from it here: Control::nestedKeyDown does
-        // nothing with Return, and the form's keyboard-click flag is a visual pressed state rather
-        // than a click.
-        case Keys::F2:
-        case Keys::Return:
+            // Return follows the selected cell's link first, and both keys open the editor
+            // otherwise. A cell answers them whenever its column opens an editor at all - which
+            // every text column does, since EditorMode::ReadOnly is the default. So Return reaches
+            // the panel underneath from a cell holding a control, and from a column that says
+            // EditorMode::None and holds no link, and nowhere else. Nothing is taken from it here:
+            // Control::nestedKeyDown does nothing with Return, and the form's keyboard-click flag
+            // is a visual pressed state rather than a click.
+            case Keys::F2:
+            case Keys::Return:
             {
                 if (event.key == Keys::Return && followSelectedCellLink(event))
                     return;
@@ -429,7 +429,7 @@ namespace ClaFi::Controls::Grids
     // **The field root answers every arrow**, over the whole field. A nested grid holds part of
     // it, and the line a run keeps wins over distance - so the nearest stop on the line inside a
     // sub-grid is not the nearest on it in the field, which may stand past the sub-grid's rows.
-    bool GridBase::moveCellSelection(const KeyDownEvent& event)
+    bool GridBase::moveCellSelection(const KeyDownEvent& event, const NavigationStep& step)
     {
         if (!cellKeysApply() || !isFieldRoot())
             return false;
@@ -449,11 +449,10 @@ namespace ClaFi::Controls::Grids
         const FieldTable table{ stops };
         const FloatRect sourceRect = stops[sourceIndex].rect;
         const FloatPoint band = m_descriptor.cellBand(sourceRect);
-        const bool horizontal = event.key == Keys::Left || event.key == Keys::Right;
-        const bool forward = event.key == Keys::Right || event.key == Keys::Down;
+        const bool horizontal = !step.vertical();
         const std::size_t line = horizontal ? table.bandAt(band.y) : table.columnAt(band.x);
         const std::size_t bestIndex = stopAlong(table, stops, sourceIndex, line, !horizontal,
-            forward, FieldReach::Nearest);
+            step.forward(), FieldReach::Nearest);
         if (bestIndex == k_maxSize)
             // Left and Right are the field's own axis, the columns being what they address, so a
             // press at the end of a line rests there rather than leaving the grid sideways. Up
@@ -518,7 +517,7 @@ namespace ClaFi::Controls::Grids
         RowBase* row = edgeRow(edge);
         if (!row)
             return true;
-        const FloatPoint rowOrigin = row->parentContentOrigin() + row->topLeft();
+        const FloatPoint rowOrigin = row->layoutOriginInForm();
 
         const bool toBegin = edge == ScrollDirection::ToBegin;
         Column* targetColumn = nullptr;

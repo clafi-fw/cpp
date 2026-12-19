@@ -824,6 +824,11 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
                 <li><code>NavigationStep</code> carries the <code>direction</code>, the <code>source</code> -
                 an arrow press or one step of a page press - and the <code>line</code> in form space, with
                 <code>vertical()</code> and <code>forward()</code>.</li>
+                <li><code>arrowDirection(key)</code> returns a <code>NavigationDirection</code> for
+                Left, Right, Up and Down. Other keys return <code>std::nullopt</code>.</li>
+                <li><code>control.layoutOriginInForm()</code> returns the top left of the control in
+                form coordinates. It includes the parent's displacement and leaves out the control's
+                own floating offset, so a floating row keeps its place in the navigation order.</li>
             </ul>
 
             <h2 id="current-item">The Current Item</h2>

@@ -5,6 +5,28 @@ import ClaFi.StdLib;
 
 namespace ClaFiApps
 {
+#ifdef _WIN32
+    export class WindowsFrameTimer
+    {
+    public:
+        enum class Retry
+        {
+            OnUnsupportedResolution,
+            OnAnyFailure
+        };
+        WindowsFrameTimer();
+        ~WindowsFrameTimer();
+        [[nodiscard]] std::error_code open(ClaFi::FormBase&, Retry);
+        [[nodiscard]] std::error_code arm(std::chrono::steady_clock::duration delay);
+        [[nodiscard]] bool takeFrame();
+        void cancel();
+        void close();
+    private:
+        struct State;
+        std::unique_ptr<State> m_state;
+    };
+#endif
+
     export enum class PlaybackDisplay
     {
         FormWindow,

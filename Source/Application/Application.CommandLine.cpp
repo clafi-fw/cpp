@@ -9,6 +9,23 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    std::vector<std::wstring> programArguments(const int count, const char* const* arguments)
+    {
+        std::vector<std::wstring> result{};
+        for (int i = 1; i < count; ++i)
+            result.push_back(fromUtf8(arguments[i]));
+
+        return result;
+    }
+
+    std::vector<std::wstring> programArguments(const int count, const wchar_t* const* arguments)
+    {
+        if (count <= 1)
+            return {};
+
+        return { arguments + 1, arguments + count };
+    }
+
     CommandLine::CommandLine(std::vector<std::wstring> arguments, const std::wstring_view programName,
         const std::wstring_view version, const std::wstring_view description,
         const std::span<const Option> options)

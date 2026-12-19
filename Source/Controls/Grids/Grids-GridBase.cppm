@@ -237,7 +237,7 @@ namespace ClaFi::Controls::Grids
         // released on the cell the press landed on, that press having found the user on it.
         [[nodiscard]] bool clickEditsCell(const NestedClickEvent&) const;
         // One step of the selected cell, answered by the field root; false lets Up and Down leave.
-        bool moveCellSelection(const KeyDownEvent& event);
+        bool moveCellSelection(const KeyDownEvent& event, const NavigationStep& step);
         // Home and End: the first or last stop of the line the selection sits on.
         bool moveCellToLineEdge(const Scaler&, ScrollDirection edge, KeyModifiers);
         // Ctrl with Home or End: the first or last cell of the whole grid.

@@ -125,8 +125,7 @@ namespace ClaFi::PathArt
         const std::int64_t actCount = static_cast<std::int64_t>(m_acts.size());
         const std::int64_t actNumber = time.cyclesPassed * static_cast<std::int64_t>(k_actsPerCycle)
             + static_cast<std::int64_t>(std::floor(actsIntoCycle));
-        BotTalentAct& act = *m_acts[static_cast<std::size_t>((actNumber % actCount + actCount)
-            % actCount)];
+        BotTalentAct& act = *m_acts[static_cast<std::size_t>(wrappedIndex(actNumber, actCount))];
         const float actTime = fractionalPart(actsIntoCycle) * k_actSeconds;
         act.pose(stage, actTime, time);
 

@@ -378,11 +378,12 @@ namespace ClaFi::PathArt::HighWire
         }
         // The last runner can still be crossing when the next red starts gathering its crowd.
         constexpr int k_trips{ 2 * k_passersPerSide };
+        const auto currentTrip = static_cast<int>(signal.cyclesPassed % k_trips);
         const float stopGapFraction = k_vehicleStopGap * avenue.roadHalfWidth / (k_roadHalfWidth * (avenue.height - avenue.horizon));
         for (const int previous : { 1, 0 })
         {
             const float seconds = (signal.cycleTime - k_walkEnd + previous) * k_signalCycleSeconds;
-            const int trip = (static_cast<int>(signal.cyclesPassed % k_trips) + k_trips - previous) % k_trips;
+            const int trip = wrappedIndex(currentTrip - previous, k_trips);
             for (int bank = 0; bank < 2; ++bank)
             {
                 const float lastCurbArrival = addCrosswalkPassers(crowd.people, corners, bank, trip, sidewalkCycle, seconds,

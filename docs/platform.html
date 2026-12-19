@@ -1211,6 +1211,11 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             <p>The constructor and destructor of <code>Clipboard</code> are defined in the platform unit, where
             <code>NativeClipboard</code> is complete. Code above the platform layer cannot observe the
             difference.</p>
+            <p><code>Transfer::preferredFormat(formats, spellings)</code> searches custom formats
+            in spelling preference order. It accepts UTF-8 or wide spellings and ignores ASCII
+            letter case. For each spelling the first matching entry wins. The result is a pointer
+            into <code>formats</code>, or null if no spelling matches. Keep the list and its
+            elements alive while using the pointer.</p>
             <h2 id="teardown">Teardown</h2>
             <p>Construction order is straightforward: the framework's own objects are constructed by whoever owns
             them, in the order the owner declares. Destruction is harder, because objects being destroyed still
@@ -1258,6 +1263,12 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             <p>For a caught <code>std::system_error</code>, pass the exception to
             <code>errorDescription</code> to keep the operation named in <code>what()</code>
             along with the error category and number.</p>
+
+            <p>For arguments already separated by the operating system or runtime, import
+            <code>ClaFi.App.CommandLine</code> and call <code>programArguments(argc, argv)</code>.
+            It skips the executable name and returns a vector of wide strings. It decodes narrow
+            arguments as UTF-8 and copies wide arguments. Empty strings and embedded spaces stay
+            in their original arguments.</p>
 
             <p><code>splitCommandLine(text)</code> reads a program name between double quotes or up
             to the first space or tab. It skips spaces and tabs before each part. The returned

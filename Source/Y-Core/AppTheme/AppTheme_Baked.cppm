@@ -428,13 +428,7 @@ namespace ClaFi
         if (sum <= 0.0f)
             return std::lerp(fromHue, toHue, factor);
 
-        float difference = toHue - fromHue;
-        if (difference > 0.5f)
-            difference -= 1.0f;
-        if (difference < -0.5f)
-            difference += 1.0f;
-
-        return fractionalPart(fromHue + difference * (toWeight / sum));
+        return interpolateHue(fromHue, toHue, toWeight / sum);
     }
 
     bool sameColors(const BakedColors& a, const BakedColors& b)

@@ -545,7 +545,7 @@ namespace ClaFi::Controls
         // the last to open, since the blocks stand in the order they open.
         std::size_t caretBlock = m_blocks.size();
         const EditProps* edit = editProps();
-        if (edit && edit->selRange.start != k_maxSize)
+        if (edit && edit->hasCaret())
         {
             const std::size_t caretLine = m_lines.lineAt(caretPos());
             for (std::size_t index = 0; index != m_blocks.size(); ++index)
@@ -1259,7 +1259,8 @@ namespace ClaFi::Controls
 
     TextRange CodeBox::selectedRange() const
     {
-        if (editProps()->selRange.start == k_maxSize)
+        const EditProps* edit = editProps();
+        if (!edit || !edit->hasCaret())
             return { 0, 0 };
         return selection();
     }
@@ -1332,7 +1333,8 @@ namespace ClaFi::Controls
     bool CodeBox::unindentAtCaret()
     {
         const TextRange selection = selectedRange();
-        if (editProps()->selRange.start == k_maxSize || selection.length)
+        const EditProps* edit = editProps();
+        if (!edit || !edit->hasCaret() || selection.length)
             return false;
         const CaretLine line = caretLine();
         const std::optional<TextRange> blanks =

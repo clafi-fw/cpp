@@ -5,6 +5,17 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
+    float interpolateHue(const float from, const float to, const float factor)
+    {
+        float difference = to - from;
+        if (difference > 0.5f)
+            difference -= 1.0f;
+        if (difference < -0.5f)
+            difference += 1.0f;
+
+        return fractionalPart(from + difference * factor);
+    }
+
     int roundedHueDegreeOf(const float hue)
     {
         return static_cast<int>(std::round(hue * 360.0f));
@@ -532,20 +543,7 @@ namespace ClaFi
         // hue and it has to be interpolated directly.
         if (saturation <= 0.00001f)
         {
-            float hueDiff = color2.hue - color1.hue;
-
-            // Wrap the difference so it takes the shortest path around the wheel
-            if (hueDiff > 0.5f)
-            {
-                hueDiff -= 1.0f;
-            }
-
-            if (hueDiff < -0.5f)
-            {
-                hueDiff += 1.0f;
-            }
-
-            hue = fractionalPart(color1.hue + hueDiff * factor);
+            hue = interpolateHue(color1.hue, color2.hue, factor);
             return;
         }
 

@@ -86,12 +86,6 @@ namespace ClaFi::Documents
 
     namespace
     {
-        template<typename Page, typename T>
-        [[nodiscard]] Page* taggedPage(T* page, const TagValue tag)
-        {
-            return page && page->tag().value == tag ? static_cast<Page*>(page) : nullptr;
-        }
-
         constexpr Shortcut k_editAddressShortcut{ L'L', { .ctrl = true } };
         constexpr Shortcut k_alternateAddressShortcut{ L'D', { .alt = true } };
         constexpr Shortcut k_refreshShortcut{ Keys::F5 };

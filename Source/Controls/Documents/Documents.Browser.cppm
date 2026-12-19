@@ -106,6 +106,8 @@ namespace ClaFi::Documents
         void removeStorage(Control& owner, DocumentsFolder& storage);
         void showDocumentProperties(Control& owner, DocumentPropertiesTarget target);
     protected:
+        template<typename Page, typename T>
+        [[nodiscard]] static Page* taggedPage(T* page, TagValue tag);
         void paintOverlay(PaintEvent&) override;
         void pathChanged(const PageData*) override;
         void nestedKeyDown(KeyDownEvent&) override;
@@ -229,6 +231,12 @@ namespace ClaFi::Documents
 
     export [[nodiscard]] DocumentsBrowserBase& documentsBrowserOf(DocumentsBasePage& page);
     export [[nodiscard]] const DocumentsBrowserBase& documentsBrowserOf(const DocumentsBasePage& page);
+
+    template<typename Page, typename T>
+    Page* DocumentsBrowserBase::taggedPage(T* page, const TagValue tag)
+    {
+        return page && page->tag().value == tag ? static_cast<Page*>(page) : nullptr;
+    }
 
     export template<IsDocumentsHomePage HomePageType, IsDocumentPage DocumentPageType>
         // The browser with its two page types named. See Documents

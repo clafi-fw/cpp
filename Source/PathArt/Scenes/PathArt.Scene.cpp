@@ -4,11 +4,17 @@ import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
+    SceneParams SceneParams::FromCanvas(const Graphics::Canvas& canvas, const FloatRect& bounds)
+    {
+        return { bounds, canvas.transform(), canvas.backend()->type() };
+    }
+
     void SceneWeather::readNames(const std::wstring_view effectName, const std::wstring_view lightningName)
     {
         const auto found = std::ranges::find(k_weatherEffectNames, effectName);

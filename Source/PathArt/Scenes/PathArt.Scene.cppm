@@ -17,6 +17,9 @@ namespace ClaFi::PathArt
         Graphics::Matrix3x2 transform{}; // the canvas's, from the bounds' coordinates to pixels
         Graphics::BackendType backend{ Graphics::BackendType::Cpu };
 
+        [[nodiscard]] static SceneParams FromCanvas(const Graphics::Canvas&,
+            const FloatRect& bounds);
+
         bool operator==(const SceneParams&) const = default;
     };
 

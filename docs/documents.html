@@ -355,6 +355,10 @@ The root itself returns the root. The walk reads only existing links.</p>
 of that kind. On a <code>DocumentsBrowser</code> they return the configured page types.
 Use <code>homePageOf(tab.page())</code> and <code>documentPageOf(tab.page())</code> for
 a particular tab of this browser. Each returns null for an absent page or a different tag.</p>
+<p>In a <code>DocumentsBrowserBase</code> subclass, use
+<code>taggedPage&lt;Page&gt;(page, tag)</code> for a page type you supply. Reserve a
+distinct tag for that type. The helper checks the tag before casting and returns null for
+a missing page or a different tag. Use <code>const Page</code> for a const page pointer.</p>
 <p>Connect the home page's tiles before calling <code>documentTiles()</code>.
 <code>storageTiles()</code> identifies a storage listing. <code>selectFiles(paths)</code>
 and <code>refreshCutItems()</code> update the displayed file selection and cut marks.

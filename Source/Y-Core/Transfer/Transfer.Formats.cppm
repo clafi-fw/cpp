@@ -51,6 +51,12 @@ namespace ClaFi::Transfer
     // carries, on both the offering and the accepting side.
     export using FormatList = std::vector<Format>;
 
+    // Returns a matching custom format borrowed from formats, in spelling preference order.
+    export [[nodiscard]] const Format* preferredFormat(const FormatList& formats,
+        std::span<const std::wstring_view> spellings);
+    export [[nodiscard]] const Format* preferredFormat(const FormatList& formats,
+        std::span<const std::string_view> spellings);
+
     // What a format needs to be usable at compile time: the type its content is captured as,
     // and its runtime identity.
     export template<typename F>

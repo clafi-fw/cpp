@@ -1454,7 +1454,7 @@ namespace ClaFi::Controls
             .anchor = &item,
             .first = first,
             .last = last,
-            .grab = mainOf(event.currentPos() - item.parentContentOrigin()) - leadingOf(item),
+            .grab = mainOf(event.currentPos() - item.layoutOriginInForm()),
             .pointer = event.currentPos()
         };
         for (std::size_t i = first; i <= last; ++i)
@@ -1585,16 +1585,12 @@ namespace ClaFi::Controls
         const Control& block = *carry.items.front();
         const Control& blockEnd = *carry.items.back();
         const Control& runEnd = *children[carry.last];
-        const float blockLeading = leadingOf(block);
-        const float pointer = mainOf(carry.pointer - block.parentContentOrigin());
-        const float runLeading = leadingOf(*children[carry.first]);
-        const float runTrailing = leadingOf(runEnd) + extentOf(runEnd);
-        const float blockExtent = leadingOf(blockEnd) + extentOf(blockEnd) - blockLeading;
-        const float drawn = std::clamp(
-            pointer - carry.grab - (leadingOf(*carry.anchor) - blockLeading),
-            runLeading,
-            std::max(runLeading, runTrailing - blockExtent));
-        return drawn - blockLeading;
+        const float offset = mainOf(carry.pointer - carry.anchor->layoutOriginInForm())
+            - carry.grab;
+        const float firstOffset = leadingOf(*children[carry.first]) - leadingOf(block);
+        const float lastOffset = leadingOf(runEnd) + extentOf(runEnd)
+            - (leadingOf(blockEnd) + extentOf(blockEnd));
+        return std::clamp(offset, firstOffset, std::max(firstOffset, lastOffset));
     }
 
     bool StackPanelBase::isCarried(const Control& child) const

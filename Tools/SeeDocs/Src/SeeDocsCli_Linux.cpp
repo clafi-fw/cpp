@@ -1,8 +1,6 @@
 import SeeDocs_App.Cli;
 
-import ClaFi.Core.System.Utils;
-
-import ClaFi.StdLib;
+import ClaFi.App.CommandLine;
 
 // **The whole of what this entry point knows about Linux**: the arguments arrive as UTF-8 and are
 // widened once, here. The commands are in SeeDocs_App.Cli, beside the Win32 entry point that
@@ -15,9 +13,5 @@ import ClaFi.StdLib;
 
 int main(int argc, char** argv)
 {
-    SeeDocs_App::Arguments arguments;
-    for (int i = 1; i < argc; ++i)
-        arguments.push_back(ClaFi::fromUtf8(argv[i]));
-
-    return SeeDocs_App::run(std::move(arguments));
+    return SeeDocs_App::run(ClaFi::programArguments(argc, argv));
 }

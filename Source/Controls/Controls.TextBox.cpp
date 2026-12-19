@@ -36,9 +36,7 @@ namespace ClaFi::Controls
     {
         // The start of the text is where a caret that was never placed belongs - the same answer
         // ensureCaret gives an edit made in a box nobody has clicked in yet.
-        const std::size_t pos = m_editProps.selRange.start == k_maxSize
-            ? 0
-            : m_editProps.caretPos();
+        const std::size_t pos = m_editProps.hasCaret() ? m_editProps.caretPos() : 0;
         // selRange.length holds k_maxSize while the whole text is selected, so a caret at the far
         // end of that range names a position past the last character. The end of the text is what
         // it stands for.
@@ -658,7 +656,7 @@ namespace ClaFi::Controls
 
     std::optional<LinkSpan> TextBox::linkAtCaret() const
     {
-        if (m_editProps.selRange.start == k_maxSize)
+        if (!m_editProps.hasCaret())
             return std::nullopt;
         return text().linkAtCaret(m_editProps.caretPos());
     }

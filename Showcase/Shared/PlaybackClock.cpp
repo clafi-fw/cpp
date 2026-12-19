@@ -28,6 +28,110 @@ namespace ClaFiApps
     using namespace ClaFi;
     using Clock = std::chrono::steady_clock;
 
+#ifdef _WIN32
+    struct WindowsFrameTimer::State
+    {
+        ~State();
+        void cancel();
+        static void CALLBACK ready(PTP_CALLBACK_INSTANCE, void* data, PTP_WAIT, TP_WAIT_RESULT);
+
+        HWND window{};
+        HANDLE timer{};
+        PTP_WAIT wait{};
+        std::atomic_bool frameDue{};
+    };
+
+    WindowsFrameTimer::State::~State()
+    {
+        cancel();
+        if (wait)
+            CloseThreadpoolWait(wait);
+        if (timer)
+            CloseHandle(timer);
+    }
+
+    void WindowsFrameTimer::State::cancel()
+    {
+        if (!wait)
+            return;
+
+        SetThreadpoolWait(wait, nullptr, nullptr);
+        WaitForThreadpoolWaitCallbacks(wait, TRUE);
+        CancelWaitableTimer(timer);
+        frameDue.store(false);
+    }
+
+    void CALLBACK WindowsFrameTimer::State::ready(PTP_CALLBACK_INSTANCE, void* data,
+        PTP_WAIT, TP_WAIT_RESULT)
+    {
+        auto& state = *static_cast<State*>(data);
+        state.frameDue.store(true);
+        ::InvalidateRect(state.window, nullptr, FALSE);
+    }
+
+    WindowsFrameTimer::WindowsFrameTimer() = default;
+    WindowsFrameTimer::~WindowsFrameTimer() = default;
+
+    std::error_code WindowsFrameTimer::open(FormBase& form, const Retry retry)
+    {
+        close();
+        auto state = std::make_unique<State>();
+        state->window = static_cast<PlatformImplementation::Windows::FormWindow&>(
+            form.window()).handle();
+        constexpr DWORD access = TIMER_MODIFY_STATE | SYNCHRONIZE;
+        state->timer = CreateWaitableTimerExW(nullptr, nullptr,
+            CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, access);
+        if (!state->timer)
+        {
+            if (retry == Retry::OnAnyFailure)
+                state->timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
+            else if (GetLastError() == ERROR_INVALID_PARAMETER)
+                state->timer = CreateWaitableTimerExW(nullptr, nullptr, 0, access);
+
+            if (!state->timer)
+                return { static_cast<int>(GetLastError()), std::system_category() };
+        }
+
+        state->wait = CreateThreadpoolWait(State::ready, state.get(), nullptr);
+        if (!state->wait)
+            return { static_cast<int>(GetLastError()), std::system_category() };
+
+        m_state = std::move(state);
+        return {};
+    }
+
+    std::error_code WindowsFrameTimer::arm(const Clock::duration delay)
+    {
+        if (!m_state)
+            return std::make_error_code(std::errc::bad_file_descriptor);
+
+        using Tick = std::chrono::duration<LONGLONG, std::ratio<1, 10'000'000>>;
+        LARGE_INTEGER due{};
+        due.QuadPart = -std::max<LONGLONG>(1, std::chrono::ceil<Tick>(delay).count());
+        if (!SetWaitableTimer(m_state->timer, &due, 0, nullptr, nullptr, FALSE))
+            return { static_cast<int>(GetLastError()), std::system_category() };
+
+        SetThreadpoolWait(m_state->wait, m_state->timer, nullptr);
+        return {};
+    }
+
+    bool WindowsFrameTimer::takeFrame()
+    {
+        return m_state && m_state->frameDue.exchange(false);
+    }
+
+    void WindowsFrameTimer::cancel()
+    {
+        if (m_state)
+            m_state->cancel();
+    }
+
+    void WindowsFrameTimer::close()
+    {
+        m_state.reset();
+    }
+#endif
+
     struct PlaybackClock::Timer
     {
         Timer(FormBase&, std::function<void()>, PlaybackDisplay);
@@ -38,13 +142,10 @@ namespace ClaFiApps
         void tickIfDue();
         void stop();
 #ifdef _WIN32
-        static void CALLBACK ready(PTP_CALLBACK_INSTANCE, void* data, PTP_WAIT, TP_WAIT_RESULT);
         static LRESULT CALLBACK message(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
         HMONITOR monitor{};
         HWND window{};
-        HANDLE timer{};
-        PTP_WAIT wait{};
-        std::atomic_bool frameDue{};
+        WindowsFrameTimer frameTimer;
 #else
         double lastRefreshHz{ -1.0 };
 #endif
@@ -81,13 +182,12 @@ namespace ClaFiApps
         }
 #ifdef _WIN32
         window = static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();
-        timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-            TIMER_MODIFY_STATE | SYNCHRONIZE);
-        if (!timer)
-            timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
         if (SetWindowSubclass(window, message, reinterpret_cast<UINT_PTR>(this),
-            reinterpret_cast<DWORD_PTR>(this)) && timer)
-            wait = CreateThreadpoolWait(ready, this, nullptr);
+            reinterpret_cast<DWORD_PTR>(this)))
+        {
+            // An unavailable frame timer falls back to the UI timer in arm().
+            (void)frameTimer.open(form, WindowsFrameTimer::Retry::OnAnyFailure);
+        }
 #endif
         followDisplay(true);
         followRate();
@@ -97,23 +197,12 @@ namespace ClaFiApps
     {
         stop();
 #ifdef _WIN32
-        if (wait)
-            CloseThreadpoolWait(wait);
-        if (timer)
-            CloseHandle(timer);
         if (IsWindow(window))
             RemoveWindowSubclass(window, message, reinterpret_cast<UINT_PTR>(this));
 #endif
     }
 
 #ifdef _WIN32
-    void CALLBACK PlaybackClock::Timer::ready(PTP_CALLBACK_INSTANCE, void* data, PTP_WAIT, TP_WAIT_RESULT)
-    {
-        auto& clock = *static_cast<Timer*>(data);
-        clock.frameDue.store(true);
-        ::InvalidateRect(clock.window, nullptr, FALSE);
-    }
-
     LRESULT CALLBACK PlaybackClock::Timer::message(HWND window, UINT msg, WPARAM wParam, LPARAM lParam,
         UINT_PTR, DWORD_PTR data)
     {
@@ -127,7 +216,7 @@ namespace ClaFiApps
         }
         // Windows delivers queued input before WM_PAINT. Rearm after drawing so a slow frame
         // leaves its missed deadlines behind when control returns to the message loop.
-        if (msg == WM_PAINT && clock.frameDue.exchange(false))
+        if (msg == WM_PAINT && clock.frameTimer.takeFrame())
         {
             clock.tickIfDue();
             const LRESULT result = DefSubclassProc(window, msg, wParam, lParam);
@@ -143,13 +232,7 @@ namespace ClaFiApps
         running = false;
         fallback.stop();
 #ifdef _WIN32
-        if (wait)
-        {
-            SetThreadpoolWait(wait, nullptr, nullptr);
-            WaitForThreadpoolWaitCallbacks(wait, TRUE);
-            CancelWaitableTimer(timer);
-            frameDue.store(false);
-        }
+        frameTimer.cancel();
 #endif
     }
 
@@ -207,17 +290,8 @@ namespace ClaFiApps
             deadline += (1 + (now - deadline) / period) * period;
         const Clock::duration delay = deadline - now;
 #ifdef _WIN32
-        if (wait)
-        {
-            using Tick = std::chrono::duration<LONGLONG, std::ratio<1, 10000000>>;
-            LARGE_INTEGER due{};
-            due.QuadPart = -std::max<LONGLONG>(1, std::chrono::ceil<Tick>(delay).count());
-            if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE))
-            {
-                SetThreadpoolWait(wait, timer, nullptr);
-                return;
-            }
-        }
+        if (!frameTimer.arm(delay))
+            return;
 #endif
         fallback.start(MilliSeconds{ static_cast<unsigned>(std::chrono::ceil<std::chrono::milliseconds>(delay).count()) });
     }

@@ -160,6 +160,23 @@ namespace ClaFi
         return { cross, main };
     }
 
+    std::optional<NavigationDirection> arrowDirection(const KeyCode key)
+    {
+        switch (key)
+        {
+            case Keys::Left:
+                return NavigationDirection::Left;
+            case Keys::Right:
+                return NavigationDirection::Right;
+            case Keys::Up:
+                return NavigationDirection::Up;
+            case Keys::Down:
+                return NavigationDirection::Down;
+            default:
+                return std::nullopt;
+        }
+    }
+
     // NavigationStep
 
     bool NavigationStep::vertical() const
@@ -1165,6 +1182,11 @@ namespace ClaFi
         return it->form().contentOriginOfControl(m_parent);
     }
 
+    PointInForm Control::layoutOriginInForm() const
+    {
+        return parentContentOrigin() + topLeft();
+    }
+
     PointInForm Control::boundsOriginInForm() const
     {
         return form().boundsOriginOfControl(this);
@@ -1561,10 +1583,9 @@ namespace ClaFi
 
     FloatPoint Control::heldHeaderOffset(const Control& header, float headedBottom) const
     {
-        const float restLine = restLineInForm() - header.parentContentOrigin().y;
-        const float home = header.top();
-        const float lastStand = std::max(home, headedBottom - header.scaledHeight());
-        return { 0.0f, std::clamp(restLine, home, lastStand) - home };
+        const float offset = restLineInForm() - header.layoutOriginInForm().y;
+        const float limit = std::max(0.0f, headedBottom - header.bottom());
+        return { 0.0f, std::clamp(offset, 0.0f, limit) };
     }
 
     float Control::heldHeaderStrip() const
@@ -2055,7 +2076,7 @@ namespace ClaFi
         if (shown.empty())
             return;
         const EditProps* edit = editProps();
-        const bool placed = edit && edit->selRange.start != k_maxSize;
+        const bool placed = edit && edit->hasCaret();
         visit(0, shown.plainText(), placed ? &edit->selRange : nullptr);
     }
 

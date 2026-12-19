@@ -247,9 +247,14 @@ namespace MillScene_App
         const auto draw = [this](PathArt::Scene& playback, Graphics::Canvas& canvas,
             const FloatRect& bounds, int scale, double seconds) {
             const bool scaled = scale < 100;
-            const FloatRect source = scaled ? FloatRect::FromSize(sceneRenderSize(bounds, scale).toFloat()) : bounds;
-            playback.prepare({ source, scaled ? Graphics::Matrix3x2::Identity() : canvas.transform(),
-                canvas.backend()->type() });
+            if (scaled)
+            {
+                const auto size = sceneRenderSize(bounds, scale);
+                playback.prepare({ FloatRect::FromSize(size.toFloat()),
+                    Graphics::Matrix3x2::Identity(), canvas.backend()->type() });
+            }
+            else
+                playback.prepare(PathArt::SceneParams::FromCanvas(canvas, bounds));
             playback.animationTick();
             if (!scaled)
                 canvas.fillRectangle(bounds, m_sceneBackground);

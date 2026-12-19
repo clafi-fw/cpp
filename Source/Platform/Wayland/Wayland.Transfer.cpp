@@ -272,19 +272,7 @@ namespace ClaFi::Transfer
                     break;
             }
 
-            for (const std::string_view spelling : spellings)
-            {
-                for (const Format& listed : m_formats)
-                {
-                    if (listed.kind() == Format::Kind::Custom
-                        && equalAsciiFolded(toUtf8(listed.name()), spelling))
-                    {
-                        return &listed;
-                    }
-                }
-            }
-
-            return nullptr;
+            return preferredFormat(m_formats, spellings);
         }
 
         Payload CompositorOffer::read(const Format& format)

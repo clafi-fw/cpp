@@ -551,6 +551,11 @@ its alpha byte.</p>
 <code>hueDegreeOf(hue)</code> to truncate toward zero. Both accept a fraction of a turn
 and preserve signed changes without wrapping them.</p>
 
+<p><code>interpolateHue(from, to, factor)</code> follows the shorter arc between two
+hues in turns and wraps the result into the interval from zero up to one. For an exact
+half turn it follows the sign of <code>to - from</code>. Halfway from <code>0.875</code>
+to <code>0.125</code> the hue is zero.</p>
+
 <div class="warning">
 <strong>Conversion to RGB rounds the color channels.</strong> Keep the original <code>Hsl</code>
 when applying further color rules. Call <code>toColor()</code> when a canvas method needs a

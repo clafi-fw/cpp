@@ -135,8 +135,7 @@ namespace PascalScripts_App
 
     ScriptSearchPage* ScriptsBrowser::resultsPage()
     {
-        auto* page = currentPage();
-        return page && page->tag().value == k_resultsTag ? static_cast<ScriptSearchPage*>(page) : nullptr;
+        return taggedPage<ScriptSearchPage>(currentPage(), k_resultsTag);
     }
 
     const Documents::StorageTile* ScriptsBrowser::currentStorage()

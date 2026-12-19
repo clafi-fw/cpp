@@ -38,6 +38,27 @@ namespace ClaFiApps
     using namespace ClaFi;
     using namespace ClaFi::Controls;
 
+#ifdef _WIN32
+    IntPoint playbackDisplayCenter(const IntRect& bounds)
+    {
+        return { std::midpoint(bounds.left, bounds.right),
+            std::midpoint(bounds.top, bounds.bottom) };
+    }
+
+    void enterCalibrationFullscreen(FormBase& form, const IntRect& bounds)
+    {
+        const IntPoint center = playbackDisplayCenter(bounds);
+        const HWND window =
+            static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();
+        if (!SetWindowPos(window, nullptr, center.x, center.y, 1, 1, SWP_NOZORDER | SWP_NOACTIVATE))
+        {
+            throw std::system_error(GetLastError(), std::system_category(),
+                "Could not select the playback display");
+        }
+        form.setFullscreen(true);
+    }
+#endif
+
     namespace
     {
         using Clock = std::chrono::steady_clock;
@@ -480,14 +501,7 @@ namespace ClaFiApps
                 enterFullscreen(test);
 #ifdef _WIN32
             else
-            {
-                const IntRect screen = monitorInfo(playbackMonitor(root)).bounds;
-                const HWND window = static_cast<PlatformImplementation::Windows::FormWindow&>(test.window()).handle();
-                if (!SetWindowPos(window, nullptr, std::midpoint(screen.left, screen.right),
-                    std::midpoint(screen.top, screen.bottom), 1, 1, SWP_NOZORDER | SWP_NOACTIVATE))
-                    throw std::system_error(GetLastError(), std::system_category(), "Could not select the playback display");
-                test.setFullscreen(true);
-            }
+            enterCalibrationFullscreen(test, monitorInfo(playbackMonitor(root)).bounds);
 #endif
             test.start([&] {
 #ifdef _WIN32

@@ -357,7 +357,7 @@ namespace ClaFi
         const ParagraphLayoutState& paragraph, bool isFirstRow, bool isLastRow)
     {
         const TextRange& selection = editProps.selRange;
-        if (selection.start == k_maxSize || selection.length == 0)
+        if (!editProps.hasCaret() || selection.length == 0)
             return false;
 
         if (editProps.caretOnLeft)
@@ -1026,7 +1026,7 @@ namespace ClaFi
 
             // Whether a caret was ever placed is the range's **start**: a whole-text selection holds
             // k_maxSize as its **length**, so caretPos answers what an unplaced caret answers.
-            if (editProps && editProps->caretVisible && editProps->selRange.start != k_maxSize)
+            if (editProps && editProps->caretVisible && editProps->hasCaret())
             {
                 FloatRect cRect = getCaretRect({ editProps->caretPos(), editProps->affinityTrailing });
                 const float caretWidth = controlContext.scaledStrokeWidth(Thickness::Thin);

@@ -488,7 +488,7 @@ namespace ClaFi::Controls
     FloatRect TextBox::scrollHotspot() const
     {
         // Placed or not is the range's start: a whole-text selection holds k_maxSize as its length.
-        if (!isInEditMode() || m_editProps.selRange.start == k_maxSize)
+        if (!isInEditMode() || !m_editProps.hasCaret())
             return TextBoxBase::scrollHotspot();
 
         const FloatRect textBounds = textBoundsInControl();
@@ -503,7 +503,7 @@ namespace ClaFi::Controls
     {
         // A box that was never given a caret has no place inside itself to name, and the whole
         // box is then the honest answer.
-        if (m_editProps.selRange.start == k_maxSize)
+        if (!m_editProps.hasCaret())
             return TextBoxBase::contextMenuAnchor();
 
         // Measured in **form** space by handing the form rect in: textBounds and caretRect both
@@ -699,7 +699,7 @@ namespace ClaFi::Controls
 
     TextRange TextBox::ensureCaret()
     {
-        if (m_editProps.selRange.start == k_maxSize)
+        if (!m_editProps.hasCaret())
             m_editProps.selRange = { 0, 0 };
         return m_editProps.selRange;
     }

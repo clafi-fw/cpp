@@ -14,6 +14,23 @@ namespace ClaFi::Graphics::Cpu
 
     namespace
     {
+        [[nodiscard]] std::pair<int, int> maskRun(const RenderEdge& edge, const float py,
+            const float reach, const int startX, const int endX)
+        {
+            if (edge.invDy == 0.0f)
+                return { startX, endX };
+
+            const float boxLeft = static_cast<float>(startX);
+            const float boxRight = static_cast<float>(endX);
+            const float lineX = edge.p1.x + (py - edge.p1.y) * edge.dx * edge.invDy;
+            const float runLeft = std::clamp(lineX - reach, boxLeft, boxRight);
+            const float runRight = std::clamp(lineX + reach, boxLeft, boxRight);
+            return {
+                std::max(startX, static_cast<int>(std::floor(runLeft)) - 1),
+                std::min(endX, static_cast<int>(std::ceil(runRight)) + 2)
+            };
+        }
+
         struct ActiveMask
         {
             const float* data{};
@@ -499,24 +516,12 @@ namespace ClaFi::Graphics::Cpu
         // to the segment's line, so a pixel the radius and the ramp's half pixel or more from the
         // line keeps the mask it has. A row of a slanting edge covers only the run within that
         // reach of where the line crosses it, a pixel wider either side against rounding.
-        const bool slanting = edge.invDy != 0.0f;
         const float reach = (radius + 0.5f) * edge.len * std::abs(edge.invDy);
-        const float boxLeft = static_cast<float>(startX);
-        const float boxRight = static_cast<float>(endX);
 
         for (int y = startY; y < endY; ++y)
         {
             const float py = static_cast<float>(y) + 0.5f;
-            int runStart = startX;
-            int runEnd = endX;
-            if (slanting)
-            {
-                const float lineX = edge.p1.x + (py - edge.p1.y) * edge.dx * edge.invDy;
-                const float runLeft = std::clamp(lineX - reach, boxLeft, boxRight);
-                const float runRight = std::clamp(lineX + reach, boxLeft, boxRight);
-                runStart = std::max(startX, static_cast<int>(std::floor(runLeft)) - 1);
-                runEnd = std::min(endX, static_cast<int>(std::ceil(runRight)) + 2);
-            }
+            const auto [runStart, runEnd] = maskRun(edge, py, reach, startX, endX);
 
             if (runStart >= runEnd)
             {
@@ -597,24 +602,12 @@ namespace ClaFi::Graphics::Cpu
             // A pixel the radius or more from the segment's line takes no glow and keeps the mask
             // it has, so a row of a slanting edge covers only the run within that reach of where
             // the line crosses it, as rasterizeStrokeSegment's rows do.
-            const bool slanting = edge.invDy != 0.0f;
             const float reach = radius * edge.len * std::abs(edge.invDy);
-            const float boxLeft = static_cast<float>(startX);
-            const float boxRight = static_cast<float>(endX);
 
             for (int y = startY; y < endY; ++y)
             {
                 const float py = static_cast<float>(y) + 0.5f;
-                int runStart = startX;
-                int runEnd = endX;
-                if (slanting)
-                {
-                    const float lineX = edge.p1.x + (py - edge.p1.y) * edge.dx * edge.invDy;
-                    const float runLeft = std::clamp(lineX - reach, boxLeft, boxRight);
-                    const float runRight = std::clamp(lineX + reach, boxLeft, boxRight);
-                    runStart = std::max(startX, static_cast<int>(std::floor(runLeft)) - 1);
-                    runEnd = std::min(endX, static_cast<int>(std::ceil(runRight)) + 2);
-                }
+                const auto [runStart, runEnd] = maskRun(edge, py, reach, startX, endX);
 
                 if (runStart >= runEnd)
                 {

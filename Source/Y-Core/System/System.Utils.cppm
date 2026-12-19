@@ -28,6 +28,14 @@ namespace ClaFi
             std::rotate(boundary, item, item + 1);
     }
 
+    // The count must be positive.
+    export template<std::signed_integral Index, std::signed_integral Count>
+    [[nodiscard]] constexpr auto wrappedIndex(const Index index, const Count count)
+    {
+        const auto remainder = index % count;
+        return remainder < 0 ? remainder + count : remainder;
+    }
+
     export template<std::floating_point T>
     [[nodiscard]] constexpr float fractionalPart(const T value)
     {

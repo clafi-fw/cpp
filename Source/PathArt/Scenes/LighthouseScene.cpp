@@ -949,7 +949,7 @@ namespace ClaFi::PathArt
         const FloatPoint direction = { width * 1.06f * std::cos(bearing), 62.0f * depth };
         const float glowRadius = 17.0f + 13.0f * std::max(depth, 0.0f);
         constexpr float k_keeperStartSeconds{ 8.0f };
-        const auto keeperCycle = (time.cyclesPassed % 3 + 3) % 3;
+        const auto keeperCycle = wrappedIndex(time.cyclesPassed, 3);
         const float keeperSeconds = (static_cast<float>(keeperCycle) + time.cycleTime)
             * static_cast<float>(cycleDuration().count()) - k_keeperStartSeconds;
         const KeeperVisit keeper = keeperVisitAt(keeperSeconds);
@@ -959,7 +959,7 @@ namespace ClaFi::PathArt
         const FloatPoint farGlint{ frame.width * k_moonShare, waterTop + 0.008f * frame.height };
         const FloatPoint nearGlint{ farGlint.x, 0.98f * frame.height };
         const FloatPoint reef = foot + k_reef;
-        const auto whaleCycle = static_cast<int>((time.cyclesPassed % 384 + 384) % 384);
+        const auto whaleCycle = static_cast<int>(wrappedIndex(time.cyclesPassed, 384));
         const float whaleSeconds = (whaleCycle + time.cycleTime) * static_cast<float>(cycleDuration().count());
         const int breach = static_cast<int>(whaleSeconds / k_breachInterval);
         const float breachElapsed = whaleSeconds - breachStartAt(breach);

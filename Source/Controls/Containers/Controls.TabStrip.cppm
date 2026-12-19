@@ -800,11 +800,9 @@ namespace ClaFi::Controls
         // Only a lifted tab is held. One painted in its place would slide under the tabs after it.
         if (!m_overlayHost || &child != currentItem() || orientation() != Orientation::Vertical)
             return {};
-        const float origin = child.parentContentOrigin().y;
-        const float restTop = restLineInForm() - origin;
-        const float restBottom = footLineInForm() - origin;
-        const float home = child.top();
-        const float drawnTop = std::max(restTop, std::min(home, restBottom - child.scaledHeight()));
+        const float home = child.layoutOriginInForm().y;
+        const float last = footLineInForm() - child.scaledHeight();
+        const float drawnTop = std::max(restLineInForm(), std::min(home, last));
         return { 0.0f, drawnTop - home };
     }
 

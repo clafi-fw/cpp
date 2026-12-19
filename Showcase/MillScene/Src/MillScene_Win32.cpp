@@ -10,6 +10,7 @@
 
 import MillScene_App.Main;
 
+import ClaFi.App.CommandLine;
 import ClaFi.Platform.Windows;
 
 import ClaFi.StdLib;
@@ -25,9 +26,7 @@ int __stdcall wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, wchar_t
     // named "Clear Day" arrives as one argument.
     int argumentCount = 0;
     wchar_t** argumentList = ::CommandLineToArgvW(::GetCommandLineW(), &argumentCount);
-    std::vector<std::wstring> arguments{};
-    for (int index = 1; index < argumentCount; ++index)
-        arguments.emplace_back(argumentList[index]);
+    auto arguments = programArguments(argumentCount, argumentList);
     if (argumentList)
         ::LocalFree(argumentList);
 

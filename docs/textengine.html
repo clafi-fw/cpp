@@ -992,6 +992,10 @@ text, not a convenience. An editable text keeps the empty paragraph that a trail
 because the caret must be able to sit on it. Measured as not editable, that row is missing from
 the size the control receives.</p>
 
+<p><code>EditProps::hasCaret()</code> reports whether the caret has a position. A caret
+can be hidden or have a selection of length zero and still have a position.
+<code>reset()</code> clears the position.</p>
+
 <p><code>TextEngine::nextWord</code>, <code>prevWord</code> and <code>wordAt</code> work without
 a layout. <code>text.paragraphRangeAt(pos)</code> limits the position to the end of the text
 and returns the paragraph including its terminating newline, if any. A trailing newline opens

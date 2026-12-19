@@ -870,8 +870,7 @@ namespace ClaFi::PathArt
                     + static_cast<std::size_t>(row) * k_detailedWidth;
                 for (int unwrapped = firstColumn; unwrapped <= lastColumn; ++unwrapped)
                 {
-                    const int column = (unwrapped % k_detailedWidth + k_detailedWidth)
-                        % k_detailedWidth;
+                    const int column = wrappedIndex(unwrapped, k_detailedWidth);
                     const float longitude = (static_cast<float>(column) + 0.5f) * 360.0f
                         / k_detailedWidth;
                     const float distance = distanceToLine(range.spine, false, longitude, latitude);
@@ -928,8 +927,7 @@ namespace ClaFi::PathArt
                     + static_cast<std::size_t>(row) * k_detailedWidth;
                 for (int unwrapped = firstColumn; unwrapped <= lastColumn; ++unwrapped)
                 {
-                    const int column = (unwrapped % k_detailedWidth + k_detailedWidth)
-                        % k_detailedWidth;
+                    const int column = wrappedIndex(unwrapped, k_detailedWidth);
                     const float longitude = wrappedLongitude((static_cast<float>(column) + 0.5f)
                         * 360.0f / k_detailedWidth);
                     if (!isInside(plateau.outline, longitude, latitude))
@@ -1118,7 +1116,7 @@ namespace ClaFi::PathArt
                         values.begin() + static_cast<std::ptrdiff_t>(rowStart + rowLength));
                     const auto at = [&](int column) {
                         return static_cast<double>(
-                            line[static_cast<std::size_t>((column % width + width) % width)]);
+                            line[static_cast<std::size_t>(wrappedIndex(column, width))]);
                     };
                     // The box slides along the row, taking in one texel and letting one go.
                     double sum = 0.0;

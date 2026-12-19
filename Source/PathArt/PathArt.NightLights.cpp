@@ -427,8 +427,8 @@ namespace ClaFi::PathArt
                         std::floor((rowCrossings[i + 1] + 180.0f) / k_texelDegrees - 0.5f));
                     for (int column = firstColumn; column <= lastColumn; ++column)
                     {
-                        const std::size_t wrapped = static_cast<std::size_t>(
-                            (column % k_columns + k_columns) % k_columns);
+                        const auto wrapped = static_cast<std::size_t>(
+                            wrappedIndex(column, k_columns));
                         const std::size_t bit = static_cast<std::size_t>(row) * k_columns + wrapped;
                         m_bits[bit / 64] |= std::uint64_t{ 1 } << (bit % 64);
                     }
@@ -440,8 +440,8 @@ namespace ClaFi::PathArt
         {
             if (row < 0 || row >= k_rows)
                 return false;
-            const std::size_t wrapped = static_cast<std::size_t>(
-                (column % k_columns + k_columns) % k_columns);
+            const auto wrapped = static_cast<std::size_t>(
+                wrappedIndex(column, k_columns));
             const std::size_t bit = static_cast<std::size_t>(row) * k_columns + wrapped;
             return (m_bits[bit / 64] >> (bit % 64) & 1) != 0;
         }
@@ -480,7 +480,7 @@ namespace ClaFi::PathArt
         {
             if (row < 0 || row >= m_rows)
                 return;
-            column = (column % m_columns + m_columns) % m_columns;
+            column = wrappedIndex(column, m_columns);
             std::int32_t& index = m_tileIndexes[static_cast<std::size_t>(row / k_tileSide
                 * m_tilesAcross + column / k_tileSide)];
             if (index < 0)
@@ -697,7 +697,7 @@ namespace ClaFi::PathArt
             const auto coastCellOf = [&coastCoordinates](const FloatPoint lonLat) {
                 const auto [column, row] = coastCoordinates(lonLat);
                 return static_cast<std::int64_t>(row) * k_coastColumns
-                    + (column % k_coastColumns + k_coastColumns) % k_coastColumns;
+                    + wrappedIndex(column, k_coastColumns);
             };
             std::unordered_map<std::int64_t, std::vector<CoastPoint>> coastCells;
             for (std::size_t outline = 0; outline != outlines.size(); ++outline)
@@ -748,8 +748,7 @@ namespace ClaFi::PathArt
                         column <= centerColumn + columnsAcross; ++column)
                     {
                         const auto found = coastCells.find(static_cast<std::int64_t>(row)
-                            * k_coastColumns + (column % k_coastColumns + k_coastColumns)
-                                % k_coastColumns);
+                            * k_coastColumns + wrappedIndex(column, k_coastColumns));
                         if (found == coastCells.end())
                             continue;
                         for (const CoastPoint& coastPoint : found->second)
@@ -776,8 +775,7 @@ namespace ClaFi::PathArt
                     const std::span<const FloatPoint> outline = outlines[nearest->outline];
                     const int pointCount = static_cast<int>(outline.size());
                     const auto pointAt = [&](int point) {
-                        return outline[static_cast<std::size_t>(
-                            (point % pointCount + pointCount) % pointCount)];
+                        return outline[static_cast<std::size_t>(wrappedIndex(point, pointCount))];
                     };
                     std::vector<FloatPoint> path{ town.lonLat };
                     std::vector<float> alongs{ 0.0f };
@@ -1056,8 +1054,7 @@ namespace ClaFi::PathArt
                         static_cast<float>(cellsAcross) / cosLatitude));
                     for (int east = -columnsAcross; east <= columnsAcross; ++east)
                     {
-                        const int column = ((centerColumn + east) % k_nearnessColumns
-                            + k_nearnessColumns) % k_nearnessColumns;
+                        const int column = wrappedIndex(centerColumn + east, k_nearnessColumns);
                         const float eastArc = static_cast<float>(east) * k_nearnessCell
                             * cosLatitude;
                         const float northArc = static_cast<float>(north) * k_nearnessCell;
@@ -1076,8 +1073,7 @@ namespace ClaFi::PathArt
                 const float acrossShare = across - static_cast<float>(column);
                 const float downShare = std::clamp(down - static_cast<float>(row), 0.0f, 1.0f);
                 const auto at = [&](int atRow, int atColumn) {
-                    atColumn = (atColumn % k_nearnessColumns + k_nearnessColumns)
-                        % k_nearnessColumns;
+                    atColumn = wrappedIndex(atColumn, k_nearnessColumns);
                     return nearness[static_cast<std::size_t>(atRow) * k_nearnessColumns
                         + static_cast<std::size_t>(atColumn)];
                 };

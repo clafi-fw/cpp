@@ -1907,7 +1907,8 @@ namespace ClaFi::PlatformImplementation::Wayland
         // connection down with it, and a window measured before its content has any is how one
         // would arrive here.
         const IntSize size = surfaceSizeFor(placement.size);
-        ::xdg_positioner_set_size(positioner, std::max(1, size.x), std::max(1, size.y));
+        const IntSize popupSize{ std::max(1, size.x), std::max(1, size.y) };
+        ::xdg_positioner_set_size(positioner, popupSize.x, popupSize.y);
 
         // **The anchor is in the parent form's coordinates** - its surface, margins and all - and a
         // positioner states it against the parent's window geometry, so the parent's margins come
@@ -1926,9 +1927,11 @@ namespace ClaFi::PlatformImplementation::Wayland
             const FrameMargins parentMargins = m_parent->appliedFrame().margins;
             anchor.offset(-static_cast<float>(parentMargins.left), -static_cast<float>(parentMargins.top));
         }
+        const IntPoint position{ toSurface(anchor.left), toSurface(anchor.top) };
+        const IntSize anchorSize{ std::max(1, toSurface(anchor.width())),
+            std::max(1, toSurface(anchor.height())) };
         ::xdg_positioner_set_anchor_rect(positioner,
-            toSurface(anchor.left), toSurface(anchor.top),
-            std::max(1, toSurface(anchor.width())), std::max(1, toSurface(anchor.height())));
+            position.x, position.y, anchorSize.x, anchorSize.y);
 
         switch (placement.placement)
         {
@@ -2013,10 +2016,9 @@ namespace ClaFi::PlatformImplementation::Wayland
                 static_cast<const void*>(this),
                 static_cast<int>(placement.placement), scale,
                 anchor.left, anchor.top, anchor.width(), anchor.height(),
-                toSurface(anchor.left), toSurface(anchor.top),
-                std::max(1, toSurface(anchor.width())), std::max(1, toSurface(anchor.height())),
+                position.x, position.y, anchorSize.x, anchorSize.y,
                 placement.size.x, placement.size.y,
-                std::max(1, size.x), std::max(1, size.y),
+                popupSize.x, popupSize.y,
                 placement.clearance);
 
         return positioner;
