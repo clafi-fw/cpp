@@ -211,24 +211,19 @@ namespace ClaFi
             }
         }
 
-        m_themePathConnection = ScopedEventConnection{
-            m_context.themePath().onChange([this](Dom::ChangeEvent&) {
-                restoreSelectedTheme();
-            })
-        };
-        m_colorModeConnection = ScopedEventConnection{
-            m_context.colorMode().onChange([this](Dom::ChangeEvent&) {
-                restoreSelectedTheme();
-            })
-        };
-        m_systemColorModeConnection = ScopedEventConnection{
+        m_themePathConnection = m_context.themePath().onChange([this](Dom::ChangeEvent&) {
+            restoreSelectedTheme();
+        });
+        m_colorModeConnection = m_context.colorMode().onChange([this](Dom::ChangeEvent&) {
+            restoreSelectedTheme();
+        });
+        m_systemColorModeConnection =
             Platform::events().connect<SystemColorModeEvent>([this](SystemColorModeEvent&) {
                 if (m_context.colorMode().get() == ColorModeSetting::Auto)
                 {
                     restoreSelectedTheme();
                 }
-            })
-        };
+            });
     }
 
     std::unique_ptr<Dom::Section> ThemesManager::statedTheme(const Dom::Section& themeNode) const

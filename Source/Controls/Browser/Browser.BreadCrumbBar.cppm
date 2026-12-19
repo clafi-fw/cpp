@@ -355,9 +355,8 @@ namespace ClaFi::Browser
         if (!m_data->parent)
         {
             bool added = false;
-            for (const ControlPtr& control : bar.controls())
+            for (BreadCrumbBarItem& crumb : bar.controlsAs<BreadCrumbBarItem>())
             {
-                auto& crumb = static_cast<BreadCrumbBarItem&>(*control);
                 if (!crumb.visible() && crumb.m_data && crumb.m_data != m_pathSubItem)
                 {
                     addPage(crumb.m_data);
@@ -560,10 +559,10 @@ namespace ClaFi::Browser
 
     void BreadCrumbBar::traverseFittables(const FittableFunc visit)
     {
-        for (const ControlPtr& control : controls())
+        for (BreadCrumbBarItem& crumb : controlsAs<BreadCrumbBarItem>())
         {
-            if (control->visible())
-                visit(static_cast<BreadCrumbBarItem&>(*control));
+            if (crumb.visible())
+                visit(crumb);
         }
     }
 }

@@ -77,7 +77,7 @@ namespace ClaFi::Controls
 
             constexpr int k_swatchSide = 32;
             Graphics::Bitmap swatch{ IntSize{ k_swatchSide, k_swatchSide } };
-            std::fill_n(swatch.data(), k_swatchSide * k_swatchSide, color);
+            swatch.pixelView().fill(color);
             if (std::optional<std::string> png = Graphics::encodePng(swatch))
             {
                 source.add<Transfer::Png>(std::move(*png));

@@ -667,45 +667,39 @@ namespace ClaFi
 
         // The direction each corner's interior lies in, so every corner is worked in one frame:
         // both axes running inward from the container's corner point.
-        struct Inward
-        {
-            float x;
-            float y;
-        };
-        constexpr std::array<Inward, k_cornersNum> inward = { { { 1.0f, 1.0f }, { -1.0f, 1.0f }, { -1.0f, -1.0f }, { 1.0f, -1.0f } } };
+        constexpr CornerPoints inward{ {
+            { 1.0f, 1.0f },
+            { -1.0f, 1.0f },
+            { -1.0f, -1.0f },
+            { 1.0f, -1.0f }
+        } };
 
         for (std::size_t i = 0; i < k_cornersNum; ++i)
         {
             const float containerRadius = container->m_cornerRadii.get(i);
             if (containerRadius <= 0.0f)
                 continue;
-            const float insetX = (corners[i].x - containerCorners[i].x) * inward[i].x;
-            const float insetY = (corners[i].y - containerCorners[i].y) * inward[i].y;
-            if (insetX < 0.0f || insetY < 0.0f)
+            const FloatPoint inset = (corners[i] - containerCorners[i]) * inward[i];
+            if (inset.x < 0.0f || inset.y < 0.0f)
                 continue;
-            const float concentric = containerRadius - std::max(insetX, insetY);
+            const float concentric = containerRadius - std::max(inset.x, inset.y);
             if (concentric <= 0.0f)
                 continue;
 
-            // This corner's arc runs between (insetX, insetY + own) and (insetX + own, insetY),
-            // bulging toward the container's corner point. Its farthest point from the
-            // container's arc center lies along the line through the two centers while this
-            // center is nearer the corner on both axes, and at one of the two ends otherwise.
+            // The farthest point on the arc lies on the line through the two centers if the
+            // inner center is nearer the corner on both axes. Otherwise it is an endpoint.
             const float own = m_cornerRadii.get(i);
-            const float centerX = insetX + own - containerRadius;
-            const float centerY = insetY + own - containerRadius;
+            const FloatPoint centerOffset = inset + FloatPoint{ own } - FloatPoint{ containerRadius };
             float reach = 0.0f;
-            if (centerX <= 0.0f && centerY <= 0.0f)
+            if (centerOffset.x <= 0.0f && centerOffset.y <= 0.0f)
             {
-                reach = std::sqrt(centerX * centerX + centerY * centerY) + own;
+                reach = std::sqrt(centerOffset.lengthSquared()) + own;
             }
             else
             {
-                const float startX = insetX - containerRadius;
-                const float startY = centerY;
-                const float endX = centerX;
-                const float endY = insetY - containerRadius;
-                reach = std::sqrt(std::max(startX * startX + startY * startY, endX * endX + endY * endY));
+                const FloatPoint start{ inset.x - containerRadius, centerOffset.y };
+                const FloatPoint end{ centerOffset.x, inset.y - containerRadius };
+                reach = std::sqrt(std::max(start.lengthSquared(), end.lengthSquared()));
             }
             if (reach <= containerRadius - containerStroke)
                 continue;

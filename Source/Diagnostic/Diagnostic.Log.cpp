@@ -278,13 +278,13 @@ namespace ClaFi
     void OutputPage::copyRows(const Control* single, const InputStamp stamp)
     {
         std::wstring gathered{};
-        for (const ControlPtr& row : body().controls())
+        for (const RichControl& row : body().controlsAs<RichControl>())
         {
-            if (single and row.get() != single)
+            if (single && &row != single)
                 continue;
             if (!gathered.empty())
                 gathered += L'\n';
-            gathered += static_cast<const RichControl*>(row.get())->text().plainText();
+            gathered += row.text().plainText();
         }
         if (gathered.empty())
             return;

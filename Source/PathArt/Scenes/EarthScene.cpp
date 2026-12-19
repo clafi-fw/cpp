@@ -800,7 +800,7 @@ namespace ClaFi::PathArt
             const FloatPoint pixelScale = { toPixels.a, toPixels.d };
             const FloatPoint pixelShift = { toPixels.e, toPixels.f };
             return {
-                .fromPixel = { 1.0f / (pixelScale.x * radius), -1.0f / (pixelScale.y * radius) },
+                .fromPixel = FloatPoint{ 1.0f, -1.0f } / (pixelScale * radius),
                 .atOrigin = {
                     -(pixelShift.x / pixelScale.x + center.x) / radius,
                     (center.y + pixelShift.y / pixelScale.y) / radius
@@ -1422,7 +1422,7 @@ namespace ClaFi::PathArt
             const int rows, const Bitmap& ground, const FloatPoint groundAt, Bitmap& pixels)
         {
             const NightView& night = picture.night;
-            const FloatPoint radii = { 1.0f / night.inverseRadii.x, 1.0f / night.inverseRadii.y };
+            const FloatPoint radii = FloatPoint{ 1.0f } / night.inverseRadii;
             const float nearestRow = std::clamp(night.center.y, static_cast<float>(top) + 0.5f,
                 static_cast<float>(top + rows) - 0.5f);
             const float rise = (nearestRow - night.center.y) / radii.y;
@@ -2974,8 +2974,7 @@ namespace ClaFi::PathArt
         void keepLandCover(const Bitmap& landPixels, const FloatPoint at, const int top,
             const int left, const int stride, std::vector<std::uint8_t>& landCover)
         {
-            const int firstColumn = static_cast<int>(at.x) - left;
-            const int firstRow = static_cast<int>(at.y) - top;
+            const auto [firstColumn, firstRow] = at.toInt() - IntPoint{ left, top };
             const int bandRows = static_cast<int>(landCover.size()) / stride;
             for (int y = 0; y != landPixels.height(); ++y)
             {
@@ -3557,10 +3556,7 @@ namespace ClaFi::PathArt
     bool EarthScene::dragMovesViewFrom(const FloatPoint start, const FloatRect& bounds) const
     {
         const GlobeDisc disc = globeDiscAt(bounds.width(), bounds.height(), m_view.altitude);
-        const FloatPoint fromCenter = {
-            start.x - bounds.left - disc.center.x,
-            start.y - bounds.top - disc.center.y
-        };
+        const FloatPoint fromCenter = start - bounds.topLeft() - disc.center;
         return fromCenter.length() <= disc.radius;
     }
 
@@ -4712,7 +4708,7 @@ namespace ClaFi::PathArt
         // The cloud maps' texels are twice the land's, and so are the points' steps.
         const int step = 2 * pointStepFor(globe.radius * pixelScale.x);
         const FloatPoint sphereCenter = toPixels.transform(globe.center);
-        const FloatPoint sphereRadii = { outerRadius * pixelScale.x, outerRadius * pixelScale.y };
+        const FloatPoint sphereRadii = pixelScale * outerRadius;
         const float sphereTop = sphereCenter.y - sphereRadii.y;
         const int top = std::max(inView.top, static_cast<int>(std::floor(sphereTop)))
             / step * step;

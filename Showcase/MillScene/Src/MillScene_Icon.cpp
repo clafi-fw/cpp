@@ -157,7 +157,7 @@ namespace MillScene_App::AppIcon
         {
             const float scale = bounds.shortSide() * k_cowScale;
             const FloatPoint origin = bounds.relativePt(k_cowOrigin);
-            return { scale, 0.0f, 0.0f, scale, origin.x, origin.y };
+            return Matrix3x2::Translation(origin) * Matrix3x2::Scale(scale);
         }
 
         void addOutline(PixelPath& path, const FloatPoint start, const std::span<const CubicSegment> curves)

@@ -182,11 +182,11 @@ namespace ClaFi
             updates.setAutomatic(turningOn);
             m_checkAutomaticallyBox->invalidateState();
         });
-        m_updateConnection = ScopedEventConnection{ appContext().updateCheck().onChange(
+        m_updateConnection = appContext().updateCheck().onChange(
             [this](UpdateCheckEvent&) {
                 stateUpdateRows();
                 invalidateFormAlign();
-            }) };
+            });
         stateUpdateRows();
     }
 

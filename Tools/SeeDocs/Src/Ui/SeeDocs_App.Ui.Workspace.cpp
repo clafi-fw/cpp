@@ -426,22 +426,7 @@ namespace SeeDocs_App::Ui
         const std::span<const std::wstring_view> sources)
     {
         change(open, [sources](Project& project) {
-            ProjectSources ordered{};
-            ordered.reserve(project.sources.size());
-            for (const std::wstring_view source : sources)
-            {
-                const ProjectSources::iterator found = std::ranges::find_if(project.sources,
-                    [source](const ProjectSource& entry) {
-                        return entry.written == source;
-                    });
-                if (found == project.sources.end())
-                    continue;
-                ordered.push_back(std::move(*found));
-                project.sources.erase(found);
-            }
-            for (ProjectSource& entry : project.sources)
-                ordered.push_back(std::move(entry));
-            project.sources = std::move(ordered);
+            reorderProjects(project.sources, sources, &ProjectSource::written);
         }, Reread::Sources);
     }
 

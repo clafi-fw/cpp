@@ -864,7 +864,7 @@ namespace ClaFi::PathArt
         const Matrix3x2 cityToCanvas = frame.toCanvas * Matrix3x2::Scale(panSize);
         const Matrix3x2 axes = cityToCanvas.inverseAxes();
         const Matrix3x2 canvasToCity = axes * Matrix3x2::Translation(-cityToCanvas.e, -cityToCanvas.f);
-        const FloatPoint cityHalf{ .5f * frame.width / panSize.x, .5f * frame.height / panSize.y };
+        const FloatPoint cityHalf = FloatSize{ frame.width, frame.height } * 0.5f / panSize;
         const FloatPoint paneHalf{
             .5f * (std::abs(axes.a) * pane.width() + std::abs(axes.c) * pane.height()) + margin / panSize.x,
             .5f * (std::abs(axes.b) * pane.width() + std::abs(axes.d) * pane.height()) + margin / panSize.y

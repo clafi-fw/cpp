@@ -447,7 +447,7 @@ namespace ClaFiApps
         const ScopedEventConnection holdPage{ page.onClosing(keepOpen) };
         ScopedEventConnection holdRoot;
         if (&root != &page)
-            holdRoot = ScopedEventConnection{ root.onClosing(keepOpen) };
+            holdRoot = root.onClosing(keepOpen);
         AppContext& context = owner.appContext();
         std::optional<Candidate> result;
         DisplayMode display;

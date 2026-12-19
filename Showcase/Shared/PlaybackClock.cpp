@@ -72,14 +72,14 @@ namespace ClaFiApps
         AppContext& context = form.appContext();
         if (auto* limit = context.frameLimit())
         {
-            limitChange = ScopedEventConnection{ limit->onChange([this](Dom::ChangeEvent&) {
+            limitChange = limit->onChange([this](Dom::ChangeEvent&) {
                 followRate();
-            }) };
-            displayChange = ScopedEventConnection{ context.events().connect<PlaybackDisplayRateChangeEvent>(
+            });
+            displayChange = context.events().connect<PlaybackDisplayRateChangeEvent>(
                 [this, limit](PlaybackDisplayRateChangeEvent&) {
                     if (!AppContext::validFrameRate(limit->get()))
                         followRate();
-                }) };
+                });
         }
 #ifdef _WIN32
         window = static_cast<PlatformImplementation::Windows::FormWindow&>(form.window()).handle();

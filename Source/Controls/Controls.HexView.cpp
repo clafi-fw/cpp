@@ -634,22 +634,20 @@ namespace ClaFi::Controls
         };
 
         const HexRange range = selection();
-        const std::size_t selectedFrom = std::max(range.start, lineStart);
-        const std::size_t selectedTo = std::min(range.end(), lineEnd);
-        if (selectedFrom < selectedTo)
+        const TextRange lineRange{ lineStart, lineEnd - lineStart };
+        const TextRange selectionOnLine = TextRange{ range.start, range.length }.overlap(lineRange);
+        if (selectionOnLine.length)
         {
             const Color band = event.controlContext().selectionRgb();
-            fillRun(selectedFrom, selectedTo - 1, HexPane::Bytes, band);
-            fillRun(selectedFrom, selectedTo - 1, HexPane::Characters, band);
+            fillRun(selectionOnLine.start, selectionOnLine.last(), HexPane::Bytes, band);
+            fillRun(selectionOnLine.start, selectionOnLine.last(), HexPane::Characters, band);
         }
 
         // **The pointer's byte is marked in both columns at once**, which is the whole of what says
         // that the digits and the character beside them are one byte. Inside the selection there
         // is a band there already, and a second mark over it would read as a third state.
-        const bool hoveredHere = m_hovered
-            && *m_hovered >= lineStart
-            && *m_hovered < lineEnd
-            && (*m_hovered < selectedFrom || *m_hovered >= selectedTo);
+        const bool hoveredHere = m_hovered && lineRange.contains(*m_hovered)
+            && !selectionOnLine.contains(*m_hovered);
         if (hoveredHere)
         {
             const Color tint = event.textRgb(InkGrade::Faint);

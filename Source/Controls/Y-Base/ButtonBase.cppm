@@ -181,9 +181,9 @@ namespace ClaFi::Controls
             ScopedEventConnection gone;
             if (refresh != ChoiceRefresh::Caller)
             {
-                gone = ScopedEventConnection{ onDestroy([&owner](DestroyEvent&) {
+                gone = onDestroy([&owner](DestroyEvent&) {
                     owner = nullptr;
-                }) };
+                });
             }
             if ((!options.enabled || options.enabled()) && (options.repeat == RepeatChoice::Pick || !selected()))
             {

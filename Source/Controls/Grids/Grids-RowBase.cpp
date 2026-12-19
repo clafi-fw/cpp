@@ -388,8 +388,8 @@ namespace ClaFi::Controls::Grids
         // On whole pixels, so lines of whole pixels land crisp. A cell ending the row ends with it:
         // its sections are measured, and the row is laid out rounded up.
         cellFrame.bounds = cellRect;
-        if (event.controlBounds().bottom - cellFrame.bounds.bottom < 1.0f)
-            cellFrame.bounds.bottom = event.controlBounds().bottom;
+        if (event.bottom() - cellFrame.bounds.bottom < 1.0f)
+            cellFrame.bounds.bottom = event.bottom();
         cellFrame.bounds = cellFrame.bounds.rounded().toFloat();
         const CornerRadii gridRadii = GridDescriptor::cornerRadiiOf(gridEvent);
 

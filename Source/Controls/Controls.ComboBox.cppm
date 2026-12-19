@@ -500,10 +500,10 @@ namespace ClaFi::Controls
 
     void ComboBox::drawIcon(DrawIconEvent& event)
     {
-        if (itemIndex().has_value())
+        if (const TextItem* item = selectedItem())
         {
-            DrawItemIconEvent event2{ event, items()[itemIndex().value()] };
-            drawItemIcon(event2);
+            DrawItemIconEvent itemEvent{ event, *item };
+            drawItemIcon(itemEvent);
         }
     }
 
@@ -511,12 +511,8 @@ namespace ClaFi::Controls
     {
         // Only the selected item. Where the mark goes, and whether it goes here or on a strip,
         // is the base's business.
-        // TODO: selected index routine
-        if (itemIndex())
-        {
-            const TextItem& item = items()[itemIndex().value()];
-            itemFaceText(item, event.text, event.phase());
-        }
+        if (const TextItem* item = selectedItem())
+            itemFaceText(*item, event.text, event.phase());
         else
             event.text << m_placeHolderText;
     }

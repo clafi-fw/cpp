@@ -27,7 +27,7 @@ namespace ClaFi
 
         float scale = size / 100.0f;
         // Direct matrix initialization: uniform scale with origin shift to center
-        Matrix3x2 transform = { scale, 0.0f, 0.0f, scale, center.x, center.y };
+        const Matrix3x2 transform = Matrix3x2::Translation(center) * Matrix3x2::Scale(scale);
 
         float strokeWidth = 9.0f;
 

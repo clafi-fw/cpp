@@ -1109,7 +1109,7 @@ namespace ClaFi::PathArt
 
         FloatPoint pointAt(const SceneFrame& frame, const FloatPoint share)
         {
-            return { frame.width * share.x, frame.height * share.y };
+            return FloatSize{ frame.width, frame.height } * share;
         }
 
         SceneFrame mirroredAbout(const SceneFrame& frame, const float groundY)
@@ -1147,9 +1147,8 @@ namespace ClaFi::PathArt
             {
                 const FloatPoint before = pointAt(frame, stream[i == 0 ? 0 : i - 1].share);
                 const FloatPoint after = pointAt(frame, stream[std::min(i + 1, last)].share);
-                const float length = std::max(0.001f, (after - before).length());
-                const FloatPoint along = { (after.x - before.x) / length,
-                    (after.y - before.y) / length };
+                const FloatPoint delta = after - before;
+                const FloatPoint along = delta / std::max(0.001f, delta.length());
                 const FloatPoint middle = pointAt(frame, stream[i].share);
                 const float halfWidth = frame.width * stream[i].widthShare * 0.5f;
                 left.push_back({ middle.x + along.y * halfWidth, middle.y - along.x * halfWidth });

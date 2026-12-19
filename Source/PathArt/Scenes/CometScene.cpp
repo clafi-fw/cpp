@@ -753,8 +753,7 @@ namespace ClaFi::PathArt
         if (pixels.size() != size)
         {
             pixels.resize(size);
-            std::fill_n(pixels.data(), static_cast<std::size_t>(size.x)
-                * static_cast<std::size_t>(size.y), Color{});
+            pixels.pixelView().fill(Color{});
         }
         // Each band turns the map once in its own number of cycles, a whole turn, so its loop meets
         // itself and the fog never jumps; a longer period is a slower band.
@@ -1088,7 +1087,7 @@ namespace ClaFi::PathArt
         // is a little wider than the stone, so the rows' sideways shifts stay inside it, and its top
         // starts above the waterline so that row is covered whole. The rows still take the lake's
         // own Ripples, and a column outside the patch mirrors nothing.
-        const FloatPoint stoneBase = { width * k_stoneAt.x, height * k_stoneAt.y };
+        const FloatPoint stoneBase = FloatSize{ width, height } * k_stoneAt;
         const float stoneReach = 22.0f * width * k_stoneWidth + k_nearRippleReach * frame.unit;
         PixelPath stoneWater;
         stoneWater.addRect({
@@ -1105,12 +1104,12 @@ namespace ClaFi::PathArt
             .opacity = k_stoneReflectionOpacity
         };
         m_stoneReflection.draw(frame, stoneWater, {}, [&](const SceneFrame& mirror) {
-            drawRoundedBoulder(mirroredAbout(mirror, height * k_stoneAt.y), stoneBase,
+            drawRoundedBoulder(mirroredAbout(mirror, stoneBase.y), stoneBase,
                 width * k_stoneWidth, k_stoneSquish);
         }, stoneRipples);
         m_lakeShade.draw(frame);
         
-        drawRoundedBoulder(frame, { width * k_stoneAt.x, height * k_stoneAt.y },
+        drawRoundedBoulder(frame, stoneBase,
             width * k_stoneWidth, k_stoneSquish);
         drawGlitterPath(frame, mirrorRipples);
         m_shore.draw(frame);

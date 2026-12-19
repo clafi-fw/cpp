@@ -613,9 +613,8 @@ namespace ClaFi::Controls
 
     FloatPoint SliderBase::slotPoint(FloatPoint pointOnForm) const
     {
-        const FormBase& frm = form();
-        const FloatRect rect = boundsInForm(frm);
-        return pointOnForm - (rect.topLeft() + frm.scaler().scale(padding()));
+        const FormBase& owner = form();
+        return pointOnForm - (owner.boundsOriginOfControl(this) + owner.scaler().scale(padding()));
     }
 
     float SliderBase::slotPosition(FloatPoint point) const

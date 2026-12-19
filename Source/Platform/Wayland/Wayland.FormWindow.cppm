@@ -387,12 +387,10 @@ namespace ClaFi::PlatformImplementation::Wayland
         // **Clipped to both**, because they can disagree for one frame. A configure resizes the
         // pool at once and the backend is resized when the form is laid out into the new size, so a
         // paint caught between the two has a buffer of one size and a bitmap of another.
-        const int left = std::max(0, damage.left);
-        const int top = std::max(0, damage.top);
-        const int right = std::min({ damage.right, size.x, backBuffer->width() });
-        const int bottom = std::min({ damage.bottom, size.y, backBuffer->height() });
-        if (right <= left || bottom <= top)
+        if (!damage.intersectWith(IntRect::FromSize(size))
+            || !damage.intersectWith(IntRect::FromSize(backBuffer->size())))
             return;
+        const auto& [left, top, right, bottom] = damage;
 
         // **Row by row and not wholesale.** The two have different strides - the bitmap is as wide
         // as the backend made it, the frame as wide as the compositor asked for - so only a row is
@@ -435,7 +433,7 @@ namespace ClaFi::PlatformImplementation::Wayland
             }
         }
 
-        presentFrame(*frame, { left, top, right, bottom });
+        presentFrame(*frame, damage);
         if (framePresented)
             framePresented(true);
     }

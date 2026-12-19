@@ -527,10 +527,7 @@ namespace ClaFi::Controls
         else if (caretPos > otherPos)
             m_editProps.caretOnLeft = false;
 
-        if (m_editProps.caretOnLeft)
-            m_editProps.selRange = { caretPos, otherPos - caretPos };
-        else
-            m_editProps.selRange = { otherPos, caretPos - otherPos };
+        m_editProps.selRange = TextRange{ caretPos, 0 }.covering({ otherPos, 0 });
         caretMoved();
     }
 

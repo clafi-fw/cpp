@@ -423,17 +423,13 @@ namespace SeeDocs_App::Ui
         {
             Rows rows{};
             std::vector<std::wstring_view> order{};
-            for (ControlPtr& control : controls())
+            rows.reserve(m_rows.size());
+            order.reserve(m_rows.size());
+            for (SourceRow& row : controlsAs<SourceRow>())
             {
-                const Rows::iterator found = std::ranges::find_if(m_rows,
-                    [&control](const SourceRow* row) {
-                        return row == &*control;
-                    });
-                if (found == m_rows.end())
-                    continue;
-                rows.push_back(*found);
-                if (!(*found)->isStub())
-                    order.push_back((*found)->source());
+                rows.push_back(&row);
+                if (!row.isStub())
+                    order.push_back(row.source());
             }
             m_rows = std::move(rows);
             m_workspace.orderSources(m_project, order);

@@ -182,10 +182,8 @@ namespace PascalScripts_App::AppIcon
         Matrix3x2 fitSheetTo(const FloatRect& bounds)
         {
             const float scale = scaleFor(bounds);
-            const FloatPoint origin = bounds.topLeft();
-            const float left = origin.x + (bounds.width() - k_designSize * scale) * 0.5f;
-            const float top = origin.y + (bounds.height() - k_designSize * scale) * 0.5f;
-            return { scale, 0.0f, 0.0f, scale, left, top };
+            const FloatPoint origin = bounds.centerRect(k_designSize * scale).topLeft();
+            return Matrix3x2::Translation(origin) * Matrix3x2::Scale(scale);
         }
 
         // The app mark's Run arrow laid onto the sheet's design square at the place given.

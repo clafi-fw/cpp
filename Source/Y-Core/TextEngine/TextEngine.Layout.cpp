@@ -1845,8 +1845,7 @@ namespace ClaFi
     {
         const FloatRect leading = charRect(paragraph, localPos, false);
         const FloatRect trailing = charRect(paragraph, localPos, true);
-        return { std::min(leading.left, trailing.left), leading.top,
-            std::max(leading.left, trailing.left), leading.bottom };
+        return FloatRect::FromPoints(leading.topLeft(), { trailing.left, leading.bottom });
     }
 
     FloatRect TextLayout::charRect(const ParagraphLayoutState& p, std::size_t localPos,

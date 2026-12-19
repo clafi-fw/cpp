@@ -441,7 +441,7 @@ namespace ClaFi::Diagnostic
 
         auto drawReading = [&](float value, float topY){
             const FloatRect bounds{
-                event.controlBounds().left,
+                event.left(),
                 topY,
                 plot.left - event.scale(k_axisLabelMargin),
                 topY + labelHeight + event.scale(k_axisLabelSpacing)

@@ -97,10 +97,9 @@ namespace ClaFi::Graphics
 
     Inset<int> ShadowPainter::Reach::roundedOut() const
     {
-        return {
-            static_cast<int>(std::ceil(left)), static_cast<int>(std::ceil(top)),
-            static_cast<int>(std::ceil(right)), static_cast<int>(std::ceil(bottom))
-        };
+        const IntPoint nearSides = FloatPoint{ left, top }.roundOut();
+        const IntPoint farSides = FloatPoint{ right, bottom }.roundOut();
+        return { nearSides.x, nearSides.y, farSides.x, farSides.y };
     }
 
     ShadowPainter::Extent ShadowPainter::extent() const

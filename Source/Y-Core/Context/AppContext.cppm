@@ -632,10 +632,10 @@ namespace ClaFi
             return;
         }
         m_usingGpu = m_backendChoice->get() == BackendChoice::Gpu;
-        m_backendChoiceConnection = ScopedEventConnection{ m_backendChoice->onChange(
+        m_backendChoiceConnection = m_backendChoice->onChange(
             [this](Dom::ChangeEvent&) {
                 stateBackend(m_backendChoice->get() == BackendChoice::Gpu);
-            }) };
+            });
     }
 
     // **A window is built on what the application is wearing at that moment**, so one opened after
@@ -721,10 +721,10 @@ namespace ClaFi
         {
             m_renderScale->set(m_renderScalePercent);
         }
-        m_renderScaleConnection = ScopedEventConnection{ m_renderScale->onChange(
+        m_renderScaleConnection = m_renderScale->onChange(
             [this](Dom::ChangeEvent&) {
                 stateRenderScale(m_renderScale->get());
-            }) };
+            });
     }
 
     // **The answer is kept where the next frame reads it**, and a value between two offered shares
@@ -749,10 +749,10 @@ namespace ClaFi
     void AppContext::connectScale()
     {
         m_scalePercent = std::clamp(m_scale.get(), k_minScalePercent, k_maxScalePercent);
-        m_scaleConnection = ScopedEventConnection{ m_scale.onChange(
+        m_scaleConnection = m_scale.onChange(
             [this](Dom::ChangeEvent&) {
                 stateScale(m_scale.get());
-            }) };
+            });
     }
 
     // **The answer moves once and every window hears it.** The percent is brought inside the band
@@ -778,10 +778,10 @@ namespace ClaFi
     void AppContext::connectAlwaysShowFocus()
     {
         m_focusAlwaysShown = m_alwaysShowFocus.get();
-        m_alwaysShowFocusConnection = ScopedEventConnection{ m_alwaysShowFocus.onChange(
+        m_alwaysShowFocusConnection = m_alwaysShowFocus.onChange(
             [this](Dom::ChangeEvent&) {
                 stateAlwaysShowFocus(m_alwaysShowFocus.get());
-            }) };
+            });
     }
 
     void AppContext::stateAlwaysShowFocus(const bool always)

@@ -2376,13 +2376,8 @@ namespace ClaFi::Documents
         std::optional<Transfer::FileSelection> files = Transfer::take<Transfer::FileList>(*offer);
         if (!files)
         {
-            Text message = Icons::messageText(MessageIcon::Error,
-                L"Could not read the file list from the clipboard.");
-            if (offer->readError())
-            {
-                message << L" " << errorDescription(offer->readError());
-            }
-            ContextMessage::show(*this, std::move(message));
+            ContextMessage::show(*this, Icons::systemErrorText(
+                L"Could not read the file list from the clipboard.", offer->readError()));
             return;
         }
         if (files->cut && (generation != m_cutGeneration || m_cutFiles.empty())
@@ -2496,13 +2491,15 @@ namespace ClaFi::Documents
             return {};
         }
         Text failures;
-        const auto report = [&](const Path& path, const std::wstring_view reason) {
+        const auto report = [&](const Path& path, const std::error_code& failure,
+            const std::wstring_view reason = {}) {
             if (!failures.empty())
             {
                 failures << k_endLine;
             }
             failures << Icons::fileErrorText(move ? L"Could not move " : L"Could not copy ",
-                appContext().fileLink(path, storageName(path)), {}) << L" " << reason;
+                appContext().fileLink(path, storageName(path)), failure,
+                MessageIcon::Error, reason);
         };
         TransferItems items;
         std::map<std::pair<bool, bool>, Conflict> choices;
@@ -2519,7 +2516,7 @@ namespace ClaFi::Documents
             const std::filesystem::file_status status = std::filesystem::symlink_status(source, error);
             if (error)
             {
-                report(source, errorDescription(error));
+                report(source, error);
                 continue;
             }
             const bool folder = std::filesystem::is_directory(status);
@@ -2529,24 +2526,25 @@ namespace ClaFi::Documents
                 || (!folder && (!std::filesystem::is_regular_file(status)
                     || source.extension() != m_folder.kind().extension)))
             {
-                report(source, L"Choose a folder or a document of this application's file type.");
+                report(source, {},
+                    L"Choose a folder or a document of this application's file type.");
                 continue;
             }
             if (folder && FileOperations::containsPath(source, directory))
             {
-                report(source, L"The destination is inside the source folder.");
+                report(source, {}, L"The destination is inside the source folder.");
                 continue;
             }
             if (std::ranges::any_of(sources, [&](const Path& other) {
                 return &other != &source && FileOperations::containsPath(other, source);
             }))
             {
-                report(source, L"The selection includes this item more than once.");
+                report(source, {}, L"The selection includes this item more than once.");
                 continue;
             }
             if (move && !canMoveFrom(source))
             {
-                report(source, L"The item is read-only or contains a registered storage.");
+                report(source, {}, L"The item is read-only or contains a registered storage.");
                 continue;
             }
             const bool sameFolder = sameDirectory(source.parent_path(), directory);
@@ -2563,7 +2561,7 @@ namespace ClaFi::Documents
             const std::filesystem::file_status existing = std::filesystem::symlink_status(target, error);
             if (error && error != std::errc::no_such_file_or_directory)
             {
-                report(target, errorDescription(error));
+                report(target, error);
                 continue;
             }
             error.clear();
@@ -2622,7 +2620,7 @@ namespace ClaFi::Documents
                 }
                 if (error)
                 {
-                    report(source, errorDescription(error));
+                    report(source, error);
                     continue;
                 }
             }
@@ -2630,7 +2628,7 @@ namespace ClaFi::Documents
             if ((previous && isPageInUse(*previous)) || !canMoveFrom(target)
                 || openAt(target))
             {
-                report(target, L"The destination is open or protected.");
+                report(target, {}, L"The destination is open or protected.");
                 continue;
             }
             PageData* page{};
@@ -2648,14 +2646,16 @@ namespace ClaFi::Documents
                     const std::wstring address = documentPath(*entry.folder, relative.generic_wstring());
                     if (entry.folder->readOnly() || address.empty())
                     {
-                        report(source, L"The source storage is read-only or the address is invalid.");
+                        report(source, {},
+                            L"The source storage is read-only or the address is invalid.");
                         blocked = true;
                         break;
                     }
                     PageData* candidate = findPageData(address);
                     if (candidate && isPageInUse(*candidate) && page && isPageInUse(*page))
                     {
-                        report(source, L"Close the tabs for this item in one of the overlapping storages.");
+                        report(source, {},
+                            L"Close the tabs for this item in one of the overlapping storages.");
                         blocked = true;
                         break;
                     }
@@ -2705,7 +2705,7 @@ namespace ClaFi::Documents
                     }
                     else
                     {
-                        report(item.result.failedPath, errorDescription(item.result.error));
+                        report(item.result.failedPath, item.result.error);
                     }
                 }
                 if (move ? item.result.moved : item.result.published)

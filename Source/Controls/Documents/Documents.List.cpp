@@ -470,9 +470,9 @@ namespace ClaFi::Documents
             return;
         }
         FloatRect bounds = item->boundsInForm();
-        bounds.offset(event.controlBounds().left - form().boundsOriginOfControl(this).x, 0.0f);
-        bounds.top = event.controlBounds().top;
-        bounds.bottom = event.controlBounds().bottom;
+        bounds.offset(event.left() - form().boundsOriginOfControl(this).x, 0.0f);
+        bounds.top = event.top();
+        bounds.bottom = event.bottom();
         AdjustTextRectEvent text{ formContext(), *item, bounds };
         item->drawFields(event, item->textRegions(text), true);
     }

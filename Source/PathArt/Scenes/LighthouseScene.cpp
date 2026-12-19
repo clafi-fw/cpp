@@ -943,7 +943,7 @@ namespace ClaFi::PathArt
         fillOval(coast, { moon.x - 8, moon.y + 4 }, 6, 4, SolidColor{ 0x29A28A71 }, -0.6f);
         fillDisc(coast, { moon.x - 13, moon.y - 3 }, 3, SolidColor{ 0x20A28A71 });
         fillDisc(coast, { moon.x + 7, moon.y - 10 }, 4, SolidColor{ 0x23A28A71 });
-        const FloatPoint foot = { width * k_towerFootShare.x, height * k_towerFootShare.y };
+        const FloatPoint foot = FloatSize{ width, height } * k_towerFootShare;
         const float bearing = k_2Pi * time.cycleTime + 2.65f;
         const float depth = std::sin(bearing);
         const FloatPoint direction = { width * 1.06f * std::cos(bearing), 62.0f * depth };
@@ -1050,7 +1050,7 @@ namespace ClaFi::PathArt
         const float width = frame.width / frame.unit;
         const float height = frame.height / frame.unit;
         const SceneFrame coast = frame.within(Matrix3x2::Scale(frame.unit));
-        const FloatPoint foot = { width * k_towerFootShare.x, height * k_towerFootShare.y };
+        const FloatPoint foot = FloatSize{ width, height } * k_towerFootShare;
         drawHeadland(coast, foot, width, height);
         drawTower(towerFrame(coast, foot));
         drawReef(coast.within(Matrix3x2::Translation(foot + k_reef)));

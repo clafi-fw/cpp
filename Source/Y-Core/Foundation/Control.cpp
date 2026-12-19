@@ -225,36 +225,36 @@ namespace ClaFi
 
     float AlignEvent::minContentWidth() const
     {
-        return std::max(0.0f, m_scaledMetrics.minSize.x - m_scaledMetrics.padding.x * 2.0f);
+        return std::max(0.0f, scaledMinWidth() - scaledPaddingX() * 2.0f);
     }
 
     float AlignEvent::minContentHeight() const
     {
-        return std::max(0.0f, m_scaledMetrics.minSize.y - m_scaledMetrics.padding.y * 2.0f);
+        return std::max(0.0f, scaledMinHeight() - scaledPaddingY() * 2.0f);
     }
 
     float AlignEvent::maxContentWidth() const
     {
-        return m_scaledMetrics.maxSize.x - m_scaledMetrics.padding.x * 2.0f;
+        return scaledMaxWidth() - scaledPaddingX() * 2.0f;
     }
 
     float AlignEvent::maxContentHeight() const
     {
-        return m_scaledMetrics.maxSize.y - m_scaledMetrics.padding.y * 2.0f;
+        return scaledMaxHeight() - scaledPaddingY() * 2.0f;
     }
 
     float AlignEvent::totalSpacingX(std::size_t itemsNum) const
     {
         if (itemsNum == 0)
             return 0;
-        return m_scaledMetrics.spacing.x * (itemsNum - 1);
+        return scaledSpacingX() * (itemsNum - 1);
     }
 
     float AlignEvent::totalSpacingY(std::size_t itemsNum) const
     {
         if (itemsNum == 0)
             return 0;
-        return m_scaledMetrics.spacing.y * (itemsNum - 1);
+        return scaledSpacingY() * (itemsNum - 1);
     }
 
     // HoverEnterEvent

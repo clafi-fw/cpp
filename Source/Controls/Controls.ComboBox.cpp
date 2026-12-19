@@ -129,10 +129,11 @@ namespace ClaFi::Controls
 
     std::wstring ComboBox::valueText() const
     {
-        if (!itemIndex().has_value())
+        const TextItem* item = selectedItem();
+        if (!item)
             return {};
         Text value{};
-        adjustItemText(items()[itemIndex().value()], value, EventPhase::Paint);
+        adjustItemText(*item, value, EventPhase::Paint);
         return typedForm(value);
     }
 

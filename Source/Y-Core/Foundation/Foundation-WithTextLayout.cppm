@@ -534,8 +534,7 @@ namespace ClaFi
         const std::size_t end = std::min(m_pointedLink.range.end(), layout.rowEnd(hit));
         const FloatRect first = layout.getCaretRect({ start, false });
         const FloatRect last = layout.getCaretRect({ std::max(end, start + 1), true });
-        FloatRect rect{ std::min(first.left, last.left), first.top,
-            std::max(first.left, last.left), first.bottom };
+        FloatRect rect = FloatRect::FromPoints(first.topLeft(), { last.left, first.bottom });
         rect.offset(origin);
         return rect;
     }

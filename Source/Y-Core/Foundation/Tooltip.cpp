@@ -361,7 +361,7 @@ namespace ClaFi
         IntRect rect = source.visibleRectInForm().rounded();
         if (!backend || !rect.intersectWith(IntRect::FromSize(backend->size())))
             return {};
-        return { backend->capturePixels(rect), press - rect.toFloat().topLeft() };
+        return { backend->capturePixels(rect), press - rect.topLeft().toFloat() };
     }
 
     void Tooltip::showDragPreview(Control& target, Graphics::Bitmap snapshot, const FloatPoint hotspot)
@@ -569,9 +569,10 @@ namespace ClaFi
         const FloatPoint inset = snapshotInset();
         m_badge = FloatRect::FromDimensions(inset + badgePosition(), badgeSize);
         const Graphics::ShadowPainter::Reach reach = form().wnd_shadowPainter().reach();
+        const FloatPoint allowance = FloatPoint{ reach.right, reach.bottom }.ceiled();
         return {
-            std::max(inset.x + m_snapshot.width(), m_badge.right + std::ceil(reach.right)),
-            std::max(inset.y + m_snapshot.height(), m_badge.bottom + std::ceil(reach.bottom))
+            std::max(inset.x + m_snapshot.width(), m_badge.right + allowance.x),
+            std::max(inset.y + m_snapshot.height(), m_badge.bottom + allowance.y)
         };
     }
 
@@ -619,10 +620,8 @@ namespace ClaFi
     {
         const FloatPoint badge = badgePosition();
         const Graphics::ShadowPainter::Reach reach = form().wnd_shadowPainter().reach();
-        return {
-            std::max(0.0f, std::ceil(reach.left - badge.x)),
-            std::max(0.0f, std::ceil(reach.top - badge.y))
-        };
+        const FloatPoint inset = (FloatPoint{ reach.left, reach.top } - badge).ceiled();
+        return { std::max(0.0f, inset.x), std::max(0.0f, inset.y) };
     }
 
     FloatPoint TooltipWindow::dragHotspot() const

@@ -248,15 +248,14 @@ namespace ClaFi
             diagnosticLog(line);
         // **A style name no sheet holds is logged** the first time it is met, written in code or
         // read from a file, and the words are set in no style.
-        m_unknownStyleConnection = ScopedEventConnection{
+        m_unknownStyleConnection =
             StyleSheet::events().connect<UnknownStyleEvent>([this](UnknownStyleEvent& event) {
                 const std::wstring_view name = event.name();
                 if (std::ranges::find(m_unknownStyles, name) != m_unknownStyles.end())
                     return;
                 m_unknownStyles.emplace_back(name);
                 diagnosticLog(std::format(L"no style named {}", name));
-            })
-        };
+            });
         // **Before the config is read**, so that the theme the file names is carried in by the load
         // itself rather than applied a second time after it. No window exists yet, so what the
         // node states is what the first one opens in - see AppContext::takeTheme.
@@ -355,13 +354,13 @@ namespace ClaFi
             return;
         }
         m_startAnswerAwaited = true;
-        m_updateCheckConnection = ScopedEventConnection{ updates.onChange(
+        m_updateCheckConnection = updates.onChange(
             [this](UpdateCheckEvent& event) {
                 if (!m_startAnswerAwaited || event.sender().state() == UpdateState::Checking)
                     return;
                 m_startAnswerAwaited = false;
                 postUpdateNotice();
-            }) };
+            });
     }
 
     void WindowApplicationBase::postUpdateNotice()

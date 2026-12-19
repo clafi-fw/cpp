@@ -339,10 +339,10 @@ namespace ClaFi
     {
         setFixedWidth(166.0f);
         showDisplayRate();
-        m_displayChange = ScopedEventConnection{ appContext().events().connect<PlaybackDisplayRateChangeEvent>(
+        m_displayChange = appContext().events().connect<PlaybackDisplayRateChangeEvent>(
             [this](PlaybackDisplayRateChangeEvent&) {
                 showDisplayRate();
-            }) };
+            });
         showLimit();
         onTextEdit([this](TextEditEvent&) {
             const std::wstring& value = text().plainText();
@@ -356,10 +356,10 @@ namespace ClaFi
             const ScopedPushPop<bool> writing{ m_writing, true };
             m_limit.set(fps);
         });
-        m_connection = ScopedEventConnection{ limit.onChange([this](Dom::ChangeEvent&) {
+        m_connection = limit.onChange([this](Dom::ChangeEvent&) {
             if (!m_writing)
                 showLimit();
-        }) };
+        });
     }
 
     void FrameRateField::showLimit()
@@ -505,7 +505,7 @@ namespace ClaFi
                     anchors->anchorOption(L"graphics-backend", button);
                 }
             }
-            m_backendSwitchConnection = ScopedEventConnection{ preferences.backend->onChange(
+            m_backendSwitchConnection = preferences.backend->onChange(
                 [this, usingGpu](Dom::ChangeEvent&) {
                     m_backendRow.syncCurrentItem();
                     if (m_renderScaleRow.isFocused() && usingGpu())
@@ -514,7 +514,7 @@ namespace ClaFi
                     }
                     m_renderScaleRow.invalidateState();
                     m_renderScaleRow.syncCurrentItem();
-                }) };
+                });
             m_backendRow.syncCurrentItem();
         }
         if (auto* renderScale = preferences.renderScale)
@@ -548,9 +548,9 @@ namespace ClaFi
                     }
                 });
             }
-            m_renderScaleConnection = ScopedEventConnection{ renderScale->onChange([this](Dom::ChangeEvent&) {
+            m_renderScaleConnection = renderScale->onChange([this](Dom::ChangeEvent&) {
                 m_renderScaleRow.syncCurrentItem();
-            }) };
+            });
             m_renderScaleRow.syncCurrentItem();
             if (anchors)
             {
@@ -711,10 +711,10 @@ namespace ClaFi
         autoMode.tooltipText() = TooltipText{ L"Match your system's light or dark theme." };
         addMode(L"Dark", ColorModeSetting::Dark, Icons::MoonIcon::draw);
         addMode(L"Light", ColorModeSetting::Light, Icons::SunIcon::draw);
-        m_colorModeConnection = ScopedEventConnection{ appContext().colorMode().onChange(
+        m_colorModeConnection = appContext().colorMode().onChange(
             [this](Dom::ChangeEvent&) {
                 m_colorModes.syncCurrentItem();
-            }) };
+            });
         m_colorModes.syncCurrentItem();
 
         m_scaleSlider.setMaxPosition(positionOf(AppContext::k_maxScalePercent));
@@ -784,11 +784,11 @@ namespace ClaFi
         });
         // **Another page can make the folder** while this one stands in the menu - see
         // allowSettingsStorage - so the check re-reads whenever the folder comes or goes.
-        m_configFolderConnection = ScopedEventConnection{
+        m_configFolderConnection =
             appContext().events().connect<ConfigFolderSwitchEvent>(
                 [this](ConfigFolderSwitchEvent&) {
                     m_keepSettings.invalidateState();
-                }) };
+                });
     }
 
     // The whole folder goes, which is what the question names. The publisher's folder above it

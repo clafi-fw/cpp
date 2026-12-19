@@ -642,7 +642,7 @@ namespace ClaFi::Controls
 
     bool TextBox::clickFollowsLink(const ClickEvent& event) const
     {
-        return m_editProps.selRange.length == 0 && followsLinks(event.modifiers);
+        return m_editProps.selRange.length == 0 && TextBoxBase::clickFollowsLink(event);
     }
 
     std::optional<LinkSpan> TextBox::contextLink(const ContextPopupEvent& event) const

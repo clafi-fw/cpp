@@ -217,8 +217,10 @@ namespace MillScene_App
             storeSceneViews();
         });
 
-        m_detectionConnection = ScopedEventConnection{ appContext().events().connect<DetectGraphicsSettingsEvent>(
-            [this](DetectGraphicsSettingsEvent& request) { detectGraphics(request.sender()); }) };
+        m_detectionConnection = appContext().events().connect<DetectGraphicsSettingsEvent>(
+            [this](DetectGraphicsSettingsEvent& request) {
+                detectGraphics(request.sender());
+            });
         connectAppPage(L"Scene", drawSceneIcon, [this](AppMenuPage& page) {
             buildScenePicker(page);
         });

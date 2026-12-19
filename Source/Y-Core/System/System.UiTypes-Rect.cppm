@@ -331,29 +331,24 @@ namespace ClaFi
     }
 
     template<IsArithmeticType T>
-    Rect<T>::Rect(const Rect& other, const T inflate) :
-        left{ other.left - inflate },
-        top{ other.top - inflate },
-        right{ other.right + inflate },
-        bottom{ other.bottom + inflate }
+    Rect<T>::Rect(const Rect& other, const T inflate)
+        :
+        Rect{ other, inflate, inflate }
     {
     }
 
     template<IsArithmeticType T>
-    Rect<T>::Rect(const Rect& other, const T inflateX, const T inflateY) :
-        left{ other.left - inflateX },
-        top{ other.top - inflateY },
-        right{ other.right + inflateX },
-        bottom{ other.bottom + inflateY }
+    Rect<T>::Rect(const Rect& other, const T inflateX, const T inflateY)
+        :
+        Rect{ other }
     {
+        inflate(inflateX, inflateY);
     }
 
     template<IsArithmeticType T>
-    Rect<T>::Rect(const Rect& other, const Point<T> inflate) :
-        left{ other.left - inflate.x },
-        top{ other.top - inflate.y },
-        right{ other.right + inflate.x },
-        bottom{ other.bottom + inflate.y }
+    Rect<T>::Rect(const Rect& other, const Point<T> inflate)
+        :
+        Rect{ other, inflate.x, inflate.y }
     {
     }
 
@@ -403,12 +398,7 @@ namespace ClaFi
     template<IsArithmeticType T>
     void Rect<T>::toFloat(Rect<float>& outValue) const
     {
-        outValue = {
-            static_cast<float>(left),
-            static_cast<float>(top),
-            static_cast<float>(right),
-            static_cast<float>(bottom)
-        };
+        outValue = toFloat();
     }
 
     template<IsArithmeticType T>
@@ -448,8 +438,7 @@ namespace ClaFi
         Rect<float> result;
         result.left = left + (right - left - w) / 2.0f;
         result.top = top + (bottom - top - h) / 2.0f;
-        result.right = result.left + w;
-        result.bottom = result.top + h;
+        result.setDimensions(w, h);
         return result;
     }
 
@@ -468,11 +457,9 @@ namespace ClaFi
     template <IsArithmeticType T>
     Rect<float> Rect<T>::relativeRect(FloatPoint topLeft, FloatPoint bottomRight) const
     {
-        const FloatPoint dims = dimensions();
-        const FloatPoint origin = this->topLeft().toFloat();
-        const FloatPoint lt = origin + topLeft * dims;
-        const FloatPoint rb = origin + bottomRight * dims;
-        return { lt.x, lt.y, rb.x, rb.y };
+        const FloatPoint first = relativePt(topLeft);
+        const FloatPoint last = relativePt(bottomRight);
+        return { first.x, first.y, last.x, last.y };
     }
 
     template<IsArithmeticType T>
@@ -502,8 +489,7 @@ namespace ClaFi
     template<IsArithmeticType T>
     void Rect<T>::setDimensions(const Point<T> value)
     {
-        right = left + value.x;
-        bottom = top + value.y;
+        setDimensions(value.x, value.y);
     }
 
     template<IsArithmeticType T>
@@ -574,10 +560,8 @@ namespace ClaFi
     template<IsArithmeticType T>
     void Rect<T>::inflate(T dx, T dy)
     {
-        left -= dx;
-        top -= dy;
-        right += dx;
-        bottom += dy;
+        inflateX(dx);
+        inflateY(dy);
     }
 
     template <IsArithmeticType T>
@@ -743,24 +727,8 @@ namespace ClaFi
 
     CornerNook::CornerNook(Corner corner, const FloatRect& rect, float radius)
         :
-        corner{ corner },
-        radius{ radius }
+        CornerNook{ corner, rect.inflated(-radius).corner(corner), radius }
     {
-        switch (corner) {
-        case Corner::TopLeft:
-            pivot = { rect.left + radius, rect.top + radius };
-            break;
-        case Corner::TopRight:
-            pivot = { rect.right - radius, rect.top + radius };
-            break;
-        case Corner::BottomRight:
-            pivot = { rect.right - radius, rect.bottom - radius };
-            break;
-        case Corner::BottomLeft:
-            pivot = { rect.left + radius, rect.bottom - radius };
-            break;
-        }
-        computeOtherPoints();
     }
 
     void CornerNook::computeOtherPoints()
