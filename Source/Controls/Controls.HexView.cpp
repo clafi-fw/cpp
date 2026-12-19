@@ -380,8 +380,7 @@ namespace ClaFi::Controls
 
     void HexView::announceSelectionMove()
     {
-        SelectionMoveEvent event{ *this };
-        emitEvent(event);
+        emitEvent<SelectionMoveEvent>(*this);
     }
 
     void HexView::appendHex(Text& text, const std::size_t value, const int digits)
@@ -394,7 +393,7 @@ namespace ClaFi::Controls
 
     FloatPoint HexView::pointInControl(const PointInForm point) const
     {
-        return point - boundsInForm().topLeft();
+        return point - form().boundsOriginOfControl(this);
     }
 
     std::optional<HexView::Hit> HexView::hitAt(const FloatPoint point) const

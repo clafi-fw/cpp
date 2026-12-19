@@ -79,7 +79,7 @@ namespace ClaFi::Icons::SlidersIcon
         const Color knobColor = event.accentRgb(InkGrade::Strongest);
         for (const Knob& knob : k_knobs)
         {
-            const FloatPoint center{ box.left + size * knob.x, box.top + size * knob.y };
+            const FloatPoint center = box.topLeft() + FloatPoint{ knob.x, knob.y } * size;
             canvas.fillCircle(center, size * k_haloRadiusShare, haloColor);
             canvas.fillCircle(center, size * k_knobRadiusShare, knobColor);
         }

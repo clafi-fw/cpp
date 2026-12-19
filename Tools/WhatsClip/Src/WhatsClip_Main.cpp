@@ -449,7 +449,7 @@ namespace ClaFi::Tools::WhatsClip
         // them.
         m_divider = &m_box.strip().add<Divider>(Thickness::Heavy, k_dividerPadding);
 
-        m_pageChanged = m_box.pageControl().connectEvent([this](CurrentItemChangeEvent&) {
+        m_pageChanged = m_box.pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&) {
             showCurrentPage();
         });
         refresh();

@@ -509,7 +509,7 @@ namespace ClaFi::Controls
                     // The content box does not begin at {0, 0} when the control separates its child
                     // padding from its content padding, so the indicator follows the given position
                     // rather than the placeholder placement calculateChildren() left it at.
-                    setControlPlacement(*m_indicator, { position.x, m_indicator->top() }, m_indicator->scaledSize());
+                    setControlScaledLeft(*m_indicator, position.x);
                     placeControlToVerticalCenter(*m_indicator, position.y, position.y + dimensions.y);
                     position.x += m_indicator->scaledWidth();
                     if (dimensions.x)

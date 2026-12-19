@@ -369,8 +369,7 @@ namespace ClaFi::Controls
 
         if (m_dialog)
         {
-            ColorEditEvent event{ *m_dialog };
-            m_dialog->emitEvent(event);
+            m_dialog->emitEvent<ColorEditEvent>(*m_dialog);
         }
     }
 

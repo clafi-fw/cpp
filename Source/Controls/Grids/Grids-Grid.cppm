@@ -14,7 +14,6 @@ import :GridHeader;
 
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Core.Foundation;
-import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.System.Props;
@@ -33,16 +32,6 @@ namespace ClaFi::Controls::Grids
         template<typename... Args>
         Grid(const CreateParams& params, Args&&... args);
         ~Grid() override;
-    public:
-        EventConnection onCellContent(auto&& callback) {
-            return connectEvent<CellContentEvent>(std::forward<decltype(callback)>(callback));
-        }
-        EventConnection onGetCellText(auto&& callback) {
-            return connectEvent<GetCellTextEvent>(std::forward<decltype(callback)>(callback));
-        }
-        EventConnection onAcceptCellText(auto&& callback) {
-            return connectEvent<AcceptCellTextEvent>(std::forward<decltype(callback)>(callback));
-        }
     protected:
         // Cell Content
         virtual void hasCellContent(CellContentEvent&) const;

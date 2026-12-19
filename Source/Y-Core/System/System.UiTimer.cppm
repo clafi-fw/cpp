@@ -121,7 +121,6 @@ namespace ClaFi
             std::lock_guard<std::mutex> scopeGuard{ m_mutex };
             m_active = false;
         }
-        TimerEvent event{ *this };
-        emitEvent(event);
+        emitEvent<TimerEvent>(*this);
     }
 }

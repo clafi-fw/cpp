@@ -73,7 +73,8 @@ namespace ClaFi::PathArt
         // Every other backend's: the mirror in kept images, laid into the water strip by strip.
         void drawStrips(const SceneFrame&, const PixelPath& water, const Drawing& still,
             const Drawing& moving, const Ripples&);
-        void keep(const SceneFrame&, const PixelPath& water, const Drawing& still, float top);
+        void keep(const SceneFrame&, const PixelPath& water, const Drawing& still, float top,
+            IntSize size);
     private:
         std::unique_ptr<Canvas> m_mirrorCanvas{}; // where each frame's reflection is drawn
         Bitmap m_still{}; // what `still` drew, from the water's top row down

@@ -47,7 +47,7 @@ namespace ClaFi::Controls
         );
         // The pointer has left this step for another, which names the run now, or for anything
         // else, which names none. Input has already moved on, so it says which.
-        item.connectEvent([this](HoverLeaveEvent&) {
+        item.onHoverLeave([this](HoverLeaveEvent&) {
             setRun(runOf(Input::hoveredControl()));
         });
         m_items.push_back(&item);

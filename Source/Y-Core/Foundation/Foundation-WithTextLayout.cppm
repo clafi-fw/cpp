@@ -389,8 +389,7 @@ namespace ClaFi
     {
         if (const std::optional<LinkSpan> link = contextLink(event))
         {
-            LinkContextPopupEvent linkEvent{ *this, TextLink::FromSpan(*link), event };
-            this->emitEvent(linkEvent);
+            this->template emitEvent<LinkContextPopupEvent>(*this, TextLink::FromSpan(*link), event);
             if (event.propagationStopped())
                 return;
         }

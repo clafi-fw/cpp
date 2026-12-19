@@ -1,3 +1,5 @@
+module;
+#include "../Y-Core/System/EventBindings.h"
 export module SeeDocs_App.Ui.Browser;
 
 import SeeDocs_App.Ui.AppIcon;
@@ -251,30 +253,15 @@ namespace SeeDocs_App::Ui
         template<typename... Args>
         explicit SurfaceBrowser(const CreateParams&, Args&&...);
     public:
-        // Connects a handler raised when the tab shown stands in another project than before.
-        template<typename F>
-        EventConnection onProjectShown(F&& callback);
-        // Connects a handler raised when a page asks for a project to be closed.
-        template<typename F>
-        EventConnection onCloseProject(F&& callback);
-        // Connects a handler raised when the root page's rows were carried into another order.
-        template<typename F>
-        EventConnection onOrderProjects(F&& callback);
-        // Connects a handler raised when Rescan asks for a project to be scanned again.
-        template<typename F>
-        EventConnection onRescanProject(F&& callback);
-        // Connects a handler raised when a page's edit changed a project's surface.
-        template<typename F>
-        EventConnection onSurfaceEdited(F&& callback);
-        // Connects a handler raised when the sidebar page said what a project's sidebar is to be.
-        template<typename F>
-        EventConnection onSidebarEdited(F&& callback);
-        // Connects a handler raised when a page asks for a new project to be made.
-        template<typename F>
-        EventConnection onNewProject(F&& callback);
-        // Connects a handler raised when a page asks for a project's folder to be opened.
-        template<typename F>
-        EventConnection onOpenFolder(F&& callback);
+        DECLARE_EVENT(ProjectShownEvent, OnProjectShown, onProjectShown)
+        DECLARE_EVENT(CloseProjectEvent, OnCloseProject, onCloseProject)
+        DECLARE_EVENT(OrderProjectsEvent, OnOrderProjects, onOrderProjects)
+        DECLARE_EVENT(RescanProjectEvent, OnRescanProject, onRescanProject)
+        DECLARE_EVENT(SurfaceEditedEvent, OnSurfaceEdited, onSurfaceEdited)
+        DECLARE_EVENT(SidebarEditedEvent, OnSidebarEdited, onSidebarEdited)
+        DECLARE_EVENT(NewProjectEvent, OnNewProject, onNewProject)
+        DECLARE_EVENT(OpenFolderEvent, OnOpenFolder, onOpenFolder)
+    public:
         // Shows a project opened: a node of its own at the end of the tree, and its pages under a
         // segment of its name. The project is held by reference until it is removed, and what its
         // pages edit is written into it - its sources, its footnotes and its database - as its
@@ -778,53 +765,5 @@ namespace SeeDocs_App::Ui
         });
         connectSearch();
         connectRescan();
-    }
-
-    template<typename F>
-    EventConnection SurfaceBrowser::onProjectShown(F&& callback)
-    {
-        return connectEvent<ProjectShownEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection SurfaceBrowser::onCloseProject(F&& callback)
-    {
-        return connectEvent<CloseProjectEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection SurfaceBrowser::onOrderProjects(F&& callback)
-    {
-        return connectEvent<OrderProjectsEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection SurfaceBrowser::onRescanProject(F&& callback)
-    {
-        return connectEvent<RescanProjectEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection SurfaceBrowser::onSurfaceEdited(F&& callback)
-    {
-        return connectEvent<SurfaceEditedEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection SurfaceBrowser::onSidebarEdited(F&& callback)
-    {
-        return connectEvent<SidebarEditedEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection SurfaceBrowser::onNewProject(F&& callback)
-    {
-        return connectEvent<NewProjectEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection SurfaceBrowser::onOpenFolder(F&& callback)
-    {
-        return connectEvent<OpenFolderEvent>(std::forward<F>(callback));
     }
 }

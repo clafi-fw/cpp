@@ -450,7 +450,7 @@ namespace Themes_App
         // an argument list has no way to say which of the theme's floats a float* is.
         m_anchorSlider.setEditedHue(editColors().anchorHue);
 
-        m_anchorSlider.connectEvent([this](SliderChangeEvent& event) {
+        m_anchorSlider.onChange([this](SliderChangeEvent& event) {
             anchorChanged(event.slider.editPhase());
             });
         m_anchorSlider.onSettle([this](SliderSettleEvent&) {
@@ -458,7 +458,7 @@ namespace Themes_App
             });
 
         m_darkModeFloorSlider.setMaxPosition(k_maxDarkModeFloor);
-        m_darkModeFloorSlider.connectEvent([this](SliderChangeEvent& event) {
+        m_darkModeFloorSlider.onChange([this](SliderChangeEvent& event) {
             darkModeFloorChanged(event.slider.editPhase());
             });
         m_darkModeFloorSlider.onSettle([this](SliderSettleEvent&) {
@@ -485,11 +485,11 @@ namespace Themes_App
 
         writeOtherPigments();
 
-        m_harmonyStack.connectEvent([this](CurrentItemChangeEvent&) {
+        m_harmonyStack.onCurrentItemChange([this](CurrentItemChangeEvent&) {
                 harmonyChanged();
             });
 
-        m_tabbedBox.pageControl().connectEvent([this](CurrentItemChangeEvent&)
+        m_tabbedBox.pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&)
             {
                 generateCode();
                 storeView();

@@ -145,7 +145,7 @@ namespace ClaFi::Graphics::Cpu
     template<typename Derived, FillMode fillMode>
     void FuncPainterBase<Derived, fillMode>::fillColumn(int xCoord, float pixW, const FuncResult& res1, const FuncResult& next)
     {
-        FloatRect clip = m_pixelView.clippedBounds();
+        const IntRect clip = m_pixelView.clippedBounds().roundedOut();
         int solidsLast, solidsBegin;
 
         int sTop = (m_axis == AxisDirection::xDownYLeft) ? m_origX : m_origY;
@@ -168,15 +168,15 @@ namespace ClaFi::Graphics::Cpu
         if (m_axis == AxisDirection::xDownYLeft)
         {
             int cy = m_origY + xCoord;
-            if (cy >= static_cast<int>(std::floor(clip.top)) && cy < static_cast<int>(std::ceil(clip.bottom)))
+            if (cy >= clip.top && cy < clip.bottom)
             {
                 int cx1 = sBottom - yEnd;
                 int cx2 = sBottom - yStart;
                 if (cx1 > cx2)
                     std::swap(cx1, cx2);
 
-                cx1 = std::max(cx1, static_cast<int>(std::floor(clip.left)));
-                cx2 = std::min(cx2, static_cast<int>(std::ceil(clip.right)) - 1);
+                cx1 = std::max(cx1, clip.left);
+                cx2 = std::min(cx2, clip.right - 1);
                 if (cx1 > cx2)
                 {
                     return;
@@ -203,14 +203,14 @@ namespace ClaFi::Graphics::Cpu
         else
         {
             int cx = m_origX + xCoord;
-            if (cx >= static_cast<int>(std::floor(clip.left)) && cx < static_cast<int>(std::ceil(clip.right)))
+            if (cx >= clip.left && cx < clip.right)
             {
                 int cy1 = sBottom - yStart;
                 int cy2 = sBottom - yEnd;
                 if (cy1 > cy2)
                     std::swap(cy1, cy2);
-                cy1 = std::max(cy1, static_cast<int>(std::floor(clip.top)));
-                cy2 = std::min(cy2, static_cast<int>(std::ceil(clip.bottom)) - 1);
+                cy1 = std::max(cy1, clip.top);
+                cy2 = std::min(cy2, clip.bottom - 1);
                 for (int cy = cy1; cy <= cy2; ++cy)
                     if constexpr (fillMode == FillMode::solidColor)
                         m_pixelView.pixelAbs(static_cast<float>(cx), static_cast<float>(cy), false)->blend(m_color, pixW);

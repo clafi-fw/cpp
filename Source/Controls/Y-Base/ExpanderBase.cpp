@@ -111,8 +111,7 @@ namespace ClaFi::Controls
         }
         if (link)
         {
-            LinkContextPopupEvent linkEvent{ *this, std::move(*link), event };
-            emitEvent(linkEvent);
+            emitEvent<LinkContextPopupEvent>(*this, std::move(*link), event);
             if (event.propagationStopped())
                 return;
         }

@@ -85,8 +85,7 @@ namespace ClaFi::Controls::Grids
     void GridBase::requestNewItem()
     {
         m_rowAdded = nullptr;
-        NewItemEvent event{ *this };
-        emitEvent(event);
+        emitEvent<NewItemEvent>(*this);
         if (!m_rowAdded)
             return;
         // Every child of a grid is a row.
@@ -933,8 +932,7 @@ namespace ClaFi::Controls::Grids
 
     void GridBase::selectedCellChanged()
     {
-        SelectedCellChangeEvent event{ *this };
-        emitEvent(event);
+        emitEvent<SelectedCellChangeEvent>(*this);
     }
 
     // GridBase::FieldTable

@@ -70,7 +70,7 @@ namespace ClaFi::Graphics
 
     PixelView Bitmap::pixelView()
     {
-        return pixelView({}, FloatRect::FromDimensions({}, m_dimensions.toFloat()));
+        return pixelView(FloatPoint{});
     }
 
     void Bitmap::drawTo(PixelView destination, const FloatPoint origin) const

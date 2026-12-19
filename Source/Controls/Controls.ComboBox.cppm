@@ -582,15 +582,13 @@ namespace ClaFi::Controls
     void ComboBox::adjustItemText(const TextItem& item, Text& text, EventPhase phase) const
     {
         text << item.text();
-        AdjustItemTextEvent event{ *this, item, text, phase };
-        emitEvent(event);
+        emitEvent<AdjustItemTextEvent>(*this, item, text, phase);
     }
 
     void ComboBox::previewItem(std::size_t itemIndex)
     {
         m_previewedItemIndex = itemIndex;
-        PreviewItemEvent event{ *this, itemIndex };
-        emitEvent(event);
+        emitEvent<PreviewItemEvent>(*this, itemIndex);
     }
 
 }

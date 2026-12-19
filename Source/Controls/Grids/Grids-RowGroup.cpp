@@ -31,8 +31,7 @@ namespace ClaFi::Controls::Grids
                 m_mark->invalidate();
             }
         );
-        ToggleExpandedEvent event{ m_expanded };
-        emitEvent(event);
+        emitEvent<ToggleExpandedEvent>(m_expanded);
     }
 
     void RowGroupSpan::hitTest(HitTestEvent& event) const
@@ -165,7 +164,7 @@ namespace ClaFi::Controls::Grids
     void RowGroupSpan::createMark()
     {
         m_mark = &addOwnControl<ExpanderButton>(MouseFocus::Parent); // a press on it is the row's
-        m_mark->connectEvent<DrawIconEvent>([this](DrawIconEvent& event) {
+        m_mark->onDrawIcon([this](DrawIconEvent& event) {
             Icons::ExpanderMark::draw(event, m_expandedFactor);
         });
         m_mark->onClick([this](ClickEvent&) {
@@ -255,9 +254,9 @@ namespace ClaFi::Controls::Grids
     void RowGroup::connectFolding()
     {
         span().connectEvent<ToggleExpandedEvent>([this](ToggleExpandedEvent& event) {
-            m_controls[k_body]->setVisible(event.expanded());
+            body().setVisible(event.expanded());
         });
-        m_controls[k_body]->setVisible(span().expanded());
+        body().setVisible(span().expanded());
     }
 
     bool RowGroup::outerSpanFills(const Column& column) const

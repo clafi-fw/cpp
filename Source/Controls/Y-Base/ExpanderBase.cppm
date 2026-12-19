@@ -184,7 +184,7 @@ namespace ClaFi::Controls
         },
         m_viewMode{ READ_PROPERTY(ExpanderViewMode, ExpanderViewMode::Section) } // the same, kept
     {
-        m_button.connectEvent<DrawIconEvent>(this, &ExpanderHeader::drawButton);
+        m_button.connectEvent(this, &ExpanderHeader::drawButton);
         m_button.onClick([this](ClickEvent& event) {
             toggleIntoView();
             // In the tree look the header is a row of the view around it, and a click climbing
@@ -218,8 +218,7 @@ namespace ClaFi::Controls
         }
         else
             m_expandedFactor = newValue;
-        ToggleExpandedEvent event{ m_expanded };
-        emitEvent(event);
+        emitEvent<ToggleExpandedEvent>(m_expanded);
         if (!m_expanded && travel != 0.0f)
         {
             // A held header goes home on collapse, and home is above the window: the strip under

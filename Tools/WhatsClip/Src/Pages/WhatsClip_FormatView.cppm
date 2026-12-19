@@ -97,7 +97,7 @@ namespace ClaFi::Tools::WhatsClip
     {
         // A tab picked reads what it shows. The connection needs no scope: the page control is
         // this control's own member and goes when it does.
-        pageControl().connectEvent([this](CurrentItemChangeEvent& event) {
+        pageControl().onCurrentItemChange([this](CurrentItemChangeEvent& event) {
             rememberOpen();
             showOpenPage(event.previousItem);
         });

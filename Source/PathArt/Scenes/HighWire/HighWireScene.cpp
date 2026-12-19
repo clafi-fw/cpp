@@ -146,7 +146,7 @@ namespace ClaFi::PathArt
 
         Matrix3x2 cameraTurn(const FloatPoint aim, const FloatRect& bounds)
         {
-            const FloatPoint shift = { aim.x * bounds.width(), aim.y * bounds.height() };
+            const FloatPoint shift = aim * bounds.dimensions();
             const float focalLength = std::max(bounds.width(), bounds.height());
             const FloatPoint slope = shift * (1 / focalLength);
             const float horizontal = std::hypot(1.0f, slope.x);

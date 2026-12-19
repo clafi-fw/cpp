@@ -530,8 +530,7 @@ namespace SeeDocs_App::Ui
                 NoticeAnswer{
                     .caption = L"Rescan",
                     .run = [this](ClickEvent&) {
-                        RescanProjectEvent event{ open };
-                        browser.emitEvent(event);
+                        browser.emitEvent<RescanProjectEvent>(open);
                     }
                 }
             }
@@ -560,8 +559,7 @@ namespace SeeDocs_App::Ui
             site, hint);
         if (!refusal.empty())
             return refusal;
-        SurfaceEditedEvent edited{ open };
-        browser.emitEvent(edited);
+        browser.emitEvent<SurfaceEditedEvent>(open);
         browser.refreshPages(*this, std::nullopt);
         return {};
     }
@@ -911,8 +909,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::openRecent(const std::wstring_view target, const HomeTab homeTab)
     {
         const std::filesystem::path folder = target.substr(RootTargets::Recent.size());
-        OpenFolderEvent event{ folder, homeTab };
-        emitEvent(event);
+        emitEvent<OpenFolderEvent>(std::filesystem::path{ folder }, homeTab);
     }
 
     void SurfaceBrowser::pickLater(const PageData& from, const std::wstring_view target,
@@ -935,14 +932,12 @@ namespace SeeDocs_App::Ui
     {
         if (target == RootTargets::Create)
         {
-            NewProjectEvent event{ stamp };
-            emitEvent(event);
+            emitEvent<NewProjectEvent>(stamp);
             return;
         }
         if (target == RootTargets::Open)
         {
-            OpenFolderEvent event{ std::filesystem::path{}, HomeTab::Open };
-            emitEvent(event);
+            emitEvent<OpenFolderEvent>(std::filesystem::path{}, HomeTab::Open);
             return;
         }
         if (!target.starts_with(ConfigNames::PathSeparator))
@@ -950,8 +945,7 @@ namespace SeeDocs_App::Ui
         ShownProject* shown = projectOf(target.substr(1));
         if (!shown)
             return;
-        CloseProjectEvent event{ shown->open };
-        emitEvent(event);
+        emitEvent<CloseProjectEvent>(shown->open);
     }
 
     void SurfaceBrowser::answerOrder(const std::span<const std::wstring> targets)
@@ -967,8 +961,7 @@ namespace SeeDocs_App::Ui
         }
         if (projects.empty())
             return;
-        OrderProjectsEvent event{ std::move(projects) };
-        emitEvent(event);
+        emitEvent<OrderProjectsEvent>(std::move(projects));
     }
 
     // **The database keeps a file by its path under its source's folder**, so the place is read
@@ -1138,8 +1131,7 @@ namespace SeeDocs_App::Ui
         if (shown != m_shownProject)
         {
             m_shownProject = shown;
-            ProjectShownEvent event{ shown };
-            emitEvent(event);
+            emitEvent<ProjectShownEvent>(shown);
             writeRescanTooltip();
         }
         if (target.searching && trimmed(m_search.searchText()) != target.search)
@@ -1176,9 +1168,8 @@ namespace SeeDocs_App::Ui
         editor.addCommands(page.head().titleCommandBar());
         OpenProject* open = &shown.open;
         editor.onEdit([this, open](SidebarEditEvent& event) {
-            SidebarEditedEvent edited{ *open, std::move(event.items),
-                std::move(event.renamedItem) };
-            emitEvent(edited);
+            emitEvent<SidebarEditedEvent>(*open, std::move(event.items),
+                std::move(event.renamedItem));
         });
     }
 
@@ -2832,8 +2823,7 @@ namespace SeeDocs_App::Ui
     {
         for (const ShownProject* project : searchedProjects())
         {
-            RescanProjectEvent event{ project->open };
-            emitEvent(event);
+            emitEvent<RescanProjectEvent>(project->open);
         }
         const BrowserPage* page = currentPage();
         if (page && resolve(page->pageData()).ownPage == OwnPage::Options)

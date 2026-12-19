@@ -705,8 +705,7 @@ namespace ClaFi::Controls
         if (barSizing(slotId).extent == extent)
             return;
         setBarExtent(slotId, extent);
-        BarResizeEvent event{ *this, slotId, extent };
-        emitEvent(event);
+        emitEvent<BarResizeEvent>(*this, slotId, extent);
     }
 
     // Run as the children stand measured and before anything is laid out, so the measurement
@@ -721,8 +720,7 @@ namespace ClaFi::Controls
             sizing.fitAsked = false;
             const PanelSlot slotId = static_cast<PanelSlot>(i);
             sizing.extent = barExtent(slotId);
-            BarResizeEvent event{ *this, slotId, *sizing.extent };
-            emitEvent(event);
+            emitEvent<BarResizeEvent>(*this, slotId, *sizing.extent);
         }
     }
 

@@ -370,8 +370,7 @@ namespace SeeDocs_App::Ui
             const MenuRow& row = *m_menuRow;
             if (&event.action == &Actions::ProjectOptions)
             {
-                TreeProjectOptionsEvent optionsEvent{ row.rows->id };
-                emitEvent(optionsEvent);
+                emitEvent<TreeProjectOptionsEvent>(row.rows->id);
                 return;
             }
             if (&event.action == &Actions::EditSidebar)
@@ -674,24 +673,22 @@ namespace SeeDocs_App::Ui
 
     void SidebarTree::pickItem(const ProjectRows& rows, const std::size_t item, const PickTab tab)
     {
-        TreePickEvent event{ rows.id, RowKind::Item, rows.items[item].path, {}, nullptr, nullptr,
-            tab };
-        emitEvent(event);
+        emitEvent<TreePickEvent>(rows.id, RowKind::Item, rows.items[item].path,
+            std::wstring_view{}, nullptr, nullptr, tab);
     }
 
     void SidebarTree::pickContents(const ProjectRows& rows, const std::size_t item,
         const std::size_t contents, const PickTab tab)
     {
         const ContentsRow& row = rows.contents->rows()[contents];
-        TreePickEvent event{ rows.id, RowKind::Contents, foldersPathOf(rows, item), row.folder,
-            row.module, row.type, tab };
-        emitEvent(event);
+        emitEvent<TreePickEvent>(rows.id, RowKind::Contents, foldersPathOf(rows, item),
+            row.folder, row.module, row.type, tab);
     }
 
     void SidebarTree::pickHome(const ProjectId id, const PickTab tab)
     {
-        TreePickEvent event{ id, RowKind::Home, {}, {}, nullptr, nullptr, tab };
-        emitEvent(event);
+        emitEvent<TreePickEvent>(id, RowKind::Home, std::wstring_view{}, std::wstring_view{},
+            nullptr, nullptr, tab);
     }
 
     void SidebarTree::editSidebar(const MenuRow& row)
@@ -699,8 +696,7 @@ namespace SeeDocs_App::Ui
         IndexPath item;
         if (row.kind != RowKind::Home)
             item = indexPathOf(*row.rows, row.item);
-        TreeEditSidebarEvent event{ row.rows->id, std::move(item) };
-        emitEvent(event);
+        emitEvent<TreeEditSidebarEvent>(row.rows->id, std::move(item));
     }
 
     // A node's header holds its mark and its text but none of the rows under it, so one row at

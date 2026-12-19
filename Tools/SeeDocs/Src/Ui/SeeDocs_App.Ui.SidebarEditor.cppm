@@ -1,3 +1,5 @@
+module;
+#include "../Y-Core/System/EventBindings.h"
 export module SeeDocs_App.Ui.SidebarEditor;
 
 import SeeDocs_App.Ui.Icons;
@@ -42,9 +44,8 @@ namespace SeeDocs_App::Ui
         explicit SidebarEditor(const CreateParams&, std::wstring_view projectName,
             const SidebarItems&, Args&&...);
     public:
-        // Connects a handler raised when an edit says what the sidebar is to be.
-        template<typename F>
-        EventConnection onEdit(F&& callback);
+        DECLARE_EVENT(SidebarEditEvent, OnSidebarEdit, onEdit)
+    public:
         // Puts Add and Delete into the bar, which the editor reads the selected item for.
         void addCommands(StackPanel& bar);
         // Shows the items as they now read, once whatever asked for it has unwound.
@@ -151,11 +152,5 @@ namespace SeeDocs_App::Ui
             itemsMoved({}, m_root.rows());
         });
         rebuildRows();
-    }
-
-    template<typename F>
-    EventConnection SidebarEditor::onEdit(F&& callback)
-    {
-        return connectEvent<SidebarEditEvent>(std::forward<F>(callback));
     }
 }

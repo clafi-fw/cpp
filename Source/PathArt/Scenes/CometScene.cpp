@@ -391,8 +391,7 @@ namespace ClaFi::PathArt
                     const float b = 3.0f * u * u * t;
                     const float c = 3.0f * u * t * t;
                     const float d = t * t * t;
-                    return FloatPoint{ a * from.x + b * lift.x + c * sag.x + d * to.x,
-                        a * from.y + b * lift.y + c * sag.y + d * to.y };
+                    return from * a + lift * b + sag * c + to * d;
                 };
                 // The spine, sampled finely so the needles can be laid by distance along it.
                 constexpr int k_samples{ 16 };
@@ -428,9 +427,7 @@ namespace ClaFi::PathArt
                     const float share = (target - spineLengths[sample]) / span;
                     const FloatPoint at = FloatPoint::between(spinePoints[sample],
                         spinePoints[sample + 1], share);
-                    const FloatPoint along{
-                        (spinePoints[sample + 1].x - spinePoints[sample].x) / span,
-                        (spinePoints[sample + 1].y - spinePoints[sample].y) / span };
+                    const FloatPoint along = (spinePoints[sample + 1] - spinePoints[sample]) / span;
                     const float length = reach * (0.40f + 0.45f * (target / total))
                         * (0.8f + 0.4f * pseudoRandom(index++, seed + 13.0f));
                     for (int side = 0; side != 2; ++side)

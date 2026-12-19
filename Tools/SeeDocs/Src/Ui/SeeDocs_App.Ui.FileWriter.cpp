@@ -155,8 +155,7 @@ namespace SeeDocs_App::Ui
         }
         for (WriteFailure& failure : failed)
         {
-            WriteFailedEvent event{ std::move(failure) };
-            emitEvent(event);
+            emitEvent<WriteFailedEvent>(std::move(failure));
         }
     }
 }

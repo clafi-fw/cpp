@@ -94,8 +94,7 @@ namespace SeeDocs_App::Ui
             [[nodiscard]] bool readsSubfolders(std::wstring_view source) const;
             void changed() const
             {
-                auto event = SourceChangeEvent{};
-                emitEvent(event);
+                emitEvent<SourceChangeEvent>();
             }
             void addStub();
             // Stops reading the row's folder and takes the row out on the next tick, outside the

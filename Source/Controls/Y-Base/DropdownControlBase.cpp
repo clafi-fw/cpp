@@ -227,8 +227,7 @@ namespace ClaFi::Controls
 
         // A strip at either side is as wide as the caller asked for. Its own content would only
         // size it to the mark.
-        float zoneWidth = form.scaler().scale(m_config.dropdownWidth);
-        setControlPlacement(*part, part->topLeft(), { zoneWidth, part->scaledHeight() });
+        setControlScaledWidth(*part, form.scaler().scale(m_config.dropdownWidth));
     }
 
     void DropdownControlBase::adjustChildMetrics(AdjustMetricsEvent& event) const

@@ -672,7 +672,7 @@ namespace ClaFi
         // First, so that anything holding a pointer to this control drops it before the rest of
         // the teardown runs. A handler may not disconnect: the vector this emit walks is the one
         // disconnect erases from.
-        emitEvent<DestroyEvent>(DestroyEvent{ *this });
+        emitEvent<DestroyEvent>(*this);
 
         stopAnimations();
 
@@ -1226,7 +1226,7 @@ namespace ClaFi
     {
         FormBase& owner = const_cast<Control*>(this)->form();
         FloatRect view = visibleRectInForm(owner);
-        view.offset(-boundsInForm(owner).topLeft());
+        view.offset(-owner.boundsOriginOfControl(this));
         return view;
     }
 
@@ -1846,12 +1846,12 @@ namespace ClaFi
 
     void Control::hoverEnter()
     {
-        emitEvent<HoverEnterEvent>(HoverEnterEvent{ *this });
+        emitEvent<HoverEnterEvent>(*this);
     }
 
     void Control::hoverLeave()
     {
-        emitEvent<HoverLeaveEvent>(HoverLeaveEvent{ *this });
+        emitEvent<HoverLeaveEvent>(*this);
     }
 
     void Control::nestedContextPopup(ContextPopupEvent& event)
@@ -2955,8 +2955,7 @@ namespace ClaFi
             // An outside press can pick another item after the editor returns focus to the list.
             if (!event.form.activePopup())
             {
-                ActionTargetChangeEvent change{};
-                event.form.emitEvent(change);
+                event.form.content().emitEvent<ActionTargetChangeEvent>();
             }
         }
     }

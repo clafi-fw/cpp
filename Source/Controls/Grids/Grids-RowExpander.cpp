@@ -2,6 +2,7 @@ module ClaFi.Controls.Grids;
 
 import :RowExpander;
 import :RowGroupBase;
+import :SubGrid;
 import :Columns;
 import :Descriptor;
 
@@ -130,13 +131,13 @@ namespace ClaFi::Controls::Grids
     // line is above the header's foot, in the body under it.
     Control* RowExpander::navigationEntry(const NavigationStep& step)
     {
-        Control& head = *m_controls[k_head];
-        Control& body = *m_controls[k_body];
+        Control& head = header();
+        Control& rows = body();
         const bool headFirst = step.vertical()
             ? step.forward()
             : step.lineInContent(*this).y < head.bottom();
-        Control& first = headFirst ? head : body;
-        Control& second = headFirst ? body : head;
+        Control& first = headFirst ? head : rows;
+        Control& second = headFirst ? rows : head;
         if (first.holdsNavigationStop())
             return &first;
         return second.holdsNavigationStop() ? &second : nullptr;
@@ -171,9 +172,8 @@ namespace ClaFi::Controls::Grids
     // key moves on from, and the item the container holds.
     void RowExpander::bodyToggled(ToggleExpandedEvent& event)
     {
-        Control& body = *m_controls[k_body];
-        body.setVisible(event.expanded());
-        if (event.expanded() || !body.containsNested(m_descriptor.selectedRow()))
+        body().setVisible(event.expanded());
+        if (event.expanded() || !body().containsNested(m_descriptor.selectedRow()))
             return;
         selectNavigationStop();
         header().makeCurrentItem();

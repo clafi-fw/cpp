@@ -180,19 +180,21 @@ namespace ClaFi::Tools::WhatsClip::AppIcon
             constexpr float outer = k_glassRadius + k_glassWidth * 0.5f + k_frameEdgeWidth;
             PointBounds artwork{ FloatRect::FromCenter(k_glassCenter, { outer, outer }) };
 
+            const FloatPoint leafMargin{ k_leafEdgeWidth * 0.5f };
             for (const Leaf& leaf : k_leaves)
             {
                 for (const FloatPoint& corner : cornersOf(leaf))
                 {
-                    artwork.include({ corner.x - k_leafEdgeWidth * 0.5f, corner.y - k_leafEdgeWidth * 0.5f });
-                    artwork.include({ corner.x + k_leafEdgeWidth * 0.5f, corner.y + k_leafEdgeWidth * 0.5f });
+                    artwork.include(corner - leafMargin);
+                    artwork.include(corner + leafMargin);
                 }
             }
 
+            const FloatPoint tailMargin{ k_frameEdgeWidth };
             for (const FloatPoint& corner : tailQuad())
             {
-                artwork.include({ corner.x - k_frameEdgeWidth, corner.y - k_frameEdgeWidth });
-                artwork.include({ corner.x + k_frameEdgeWidth, corner.y + k_frameEdgeWidth });
+                artwork.include(corner - tailMargin);
+                artwork.include(corner + tailMargin);
             }
 
             const FloatRect& bounds = *artwork.bounds();

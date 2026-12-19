@@ -477,7 +477,7 @@ namespace ClaFi::Controls
         // The box answers in the form's coordinates, which start at the surface's top left. A
         // text origin is measured from this root's, which is the window's geometry - the two
         // stand a frame margin apart.
-        return body().textOriginInForm() - boundsInForm().topLeft();
+        return body().textOriginInForm() - form().boundsOriginOfControl(this);
     }
 
     // **The editor owns the pointer for as long as it is up.** Nothing behind it can be reached

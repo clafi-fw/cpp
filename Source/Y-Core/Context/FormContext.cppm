@@ -94,15 +94,15 @@ namespace ClaFi
         const ControlMetrics& styleMetrics(ElementIndex element) const { return m_formContext.styleMetrics(element); }
         //
         const Scaler& scaler() const { return m_formContext.scaler(); }
-        ScaleFactor scaleFactor() const { return m_formContext.scaler().factor(); }
-        float scale(float value) const { return m_formContext.scaler().scale(value); }
-        FloatPoint scale(FloatPoint value) const { return m_formContext.scaler().scale(value); }
-        float scaleF(float value) const { return m_formContext.scaler().scaleF(value); }
+        ScaleFactor scaleFactor() const { return m_formContext.scaleFactor(); }
+        float scale(float value) const { return m_formContext.scale(value); }
+        FloatPoint scale(FloatPoint value) const { return m_formContext.scale(value); }
+        float scaleF(float value) const { return m_formContext.scaleF(value); }
         float unScale(float value) const { return m_formContext.scaler().unScale(value); }
-        FloatPoint scaleF(FloatPoint value) const { return m_formContext.scaler().scaleF(value); }
+        FloatPoint scaleF(FloatPoint value) const { return m_formContext.scaleF(value); }
         FloatInset scaleF(const FloatInset& value) const { return m_formContext.scaler().scaleF(value); }
-        float scaleBorder(float value) const { return m_formContext.scaler().scaleBorder(value); }
-        float scaledStrokeWidth(Thickness thickness) const { return m_formContext.scaler().scaledStrokeWidth(thickness); }
+        float scaleBorder(float value) const { return m_formContext.scaleBorder(value); }
+        float scaledStrokeWidth(Thickness thickness) const { return m_formContext.scaledStrokeWidth(thickness); }
         //
         Graphics::Canvas& canvas() { return m_formContext.canvas(); }
     private:
@@ -124,12 +124,12 @@ namespace ClaFi
         const ControlMetrics& styleMetrics(ElementIndex element) const { return m_formContext.styleMetrics(element); }
         //
         const Scaler& scaler() const { return m_formContext.scaler(); }
-        ScaleFactor scaleFactor() const { return m_formContext.scaler().factor(); }
-        float scale(float value) const { return m_formContext.scaler().scale(value); }
-        FloatPoint scale(FloatPoint value) const { return m_formContext.scaler().scale(value); }
-        float scaleF(float value) const { return m_formContext.scaler().scaleF(value); }
-        float scaleBorder(float value) const { return m_formContext.scaler().scaleBorder(value); }
-        float scaledStrokeWidth(Thickness thickness) const { return m_formContext.scaler().scaledStrokeWidth(thickness); }
+        ScaleFactor scaleFactor() const { return m_formContext.scaleFactor(); }
+        float scale(float value) const { return m_formContext.scale(value); }
+        FloatPoint scale(FloatPoint value) const { return m_formContext.scale(value); }
+        float scaleF(float value) const { return m_formContext.scaleF(value); }
+        float scaleBorder(float value) const { return m_formContext.scaleBorder(value); }
+        float scaledStrokeWidth(Thickness thickness) const { return m_formContext.scaledStrokeWidth(thickness); }
         //
         const Graphics::Canvas& canvas2() const { return m_formContext.canvas(); }
     private:

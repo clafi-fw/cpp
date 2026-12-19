@@ -224,9 +224,8 @@ namespace ClaFi::Graphics::Cpu
 
     void RasterBuffers::prepareEdgeBuckets(const FloatRect& bounds, float padding)
     {
-        int top = static_cast<int>(std::floor(bounds.top));
-        int bottom = static_cast<int>(std::ceil(bounds.bottom));
-        int height = bottom - top;
+        const IntRect pixels = bounds.roundedOut();
+        const int height = pixels.height();
 
         // An inverted rect would otherwise reach resize() with a negative count, which converts
         // to a size_t large enough to throw.
@@ -249,11 +248,11 @@ namespace ClaFi::Graphics::Cpu
         {
             const RenderEdge& edge = m_edgeCache[edgeIndex];
 
-            int startY = static_cast<int>(std::floor(edge.minY - padding)) - top;
+            int startY = static_cast<int>(std::floor(edge.minY - padding)) - pixels.top;
             int endY = static_cast<int>(std::ceil(edge.maxY + padding));
 
             startY = std::max(startY, 0);
-            endY = std::min(endY, bottom) - top;
+            endY = std::min(endY, pixels.bottom) - pixels.top;
 
             for (int y = startY; y < endY; ++y)
             {
@@ -528,8 +527,7 @@ namespace ClaFi::Graphics::Cpu
     // adds. The columns between a row's runs are cleared with them, so the run stays one span.
     void RasterBuffers::rasterizeStrokeMask(const FloatRect& bounds, float radius, StrokeCap cap)
     {
-        const int rows = static_cast<int>(std::ceil(bounds.bottom))
-            - static_cast<int>(std::floor(bounds.top));
+        const int rows = bounds.roundedOut().height();
         m_maskRuns.assign(static_cast<std::size_t>(std::max(rows, 0)), MaskRun{});
         for (const RenderEdge& edge : m_edgeCache)
         {
@@ -541,8 +539,7 @@ namespace ClaFi::Graphics::Cpu
     // only the columns its run adds.
     void RasterBuffers::rasterizeGlowMask(const FloatRect& bounds, float radius, StrokeCap cap, GlowFalloff falloff)
     {
-        const int rows = static_cast<int>(std::ceil(bounds.bottom))
-            - static_cast<int>(std::floor(bounds.top));
+        const int rows = bounds.roundedOut().height();
         m_maskRuns.assign(static_cast<std::size_t>(std::max(rows, 0)), MaskRun{});
         rasterizeGlowOver(bounds, radius, cap, falloff);
     }

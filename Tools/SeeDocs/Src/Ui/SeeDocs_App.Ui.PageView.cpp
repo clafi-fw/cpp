@@ -1386,8 +1386,7 @@ namespace SeeDocs_App::Ui
         m_shownAnchor.clear();
         if (const Control* item = selectedAnchored())
             m_shownAnchor = m_anchorsOf.find(item)->second;
-        PageAnchorEvent event{ m_shownAnchor };
-        emitEvent(event);
+        emitEvent<PageAnchorEvent>(std::wstring{ m_shownAnchor });
     }
 
     void PageView::reportOrder(Grids::Grid& grid)
@@ -1411,8 +1410,7 @@ namespace SeeDocs_App::Ui
             }
             targets.push_back(std::move(target));
         }
-        PageOrderEvent event{ std::move(targets) };
-        emitEvent(event);
+        emitEvent<PageOrderEvent>(std::move(targets));
     }
 
     void PageView::connectCommand(Button& button, const Command& command)
@@ -1464,8 +1462,7 @@ namespace SeeDocs_App::Ui
                 << LinkText{ editorSettingsLink(language), L"Settings" } << L".";
         });
         button.onClick([this, &fact](ClickEvent&) {
-            PageSourceEvent event{ *fact.source };
-            emitEvent(event);
+            emitEvent<PageSourceEvent>(*fact.source);
         });
         m_editorWatches.push_back(onEditorCommandChange(appContext(), fact.source->language,
             [&button]() {
@@ -1767,8 +1764,7 @@ namespace SeeDocs_App::Ui
 
     void PageView::open(std::wstring target, Control& source) const
     {
-        PageLinkEvent event{ std::move(target), source };
-        emitEvent(event);
+        emitEvent<PageLinkEvent>(std::move(target), source);
     }
 
     // **A command is answered by whoever shows the page**, as a link is: what it is about was
@@ -1776,8 +1772,7 @@ namespace SeeDocs_App::Ui
     // down.
     void PageView::ask(std::wstring target, const InputStamp stamp) const
     {
-        PageCommandEvent event{ std::move(target), stamp };
-        emitEvent(event);
+        emitEvent<PageCommandEvent>(std::move(target), stamp);
     }
 
     // **The menu names two commands and settles neither**: Open and Open in new tab are the

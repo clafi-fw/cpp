@@ -617,7 +617,7 @@ namespace ClaFi::Controls
 
     ScaledSize StackPanelBase::calculateContent(AlignEvent& event)
     {
-        if (controls().empty())
+        if (!hasControls())
             // placeHolderText
             return StackBase::calculateContent(event);
 

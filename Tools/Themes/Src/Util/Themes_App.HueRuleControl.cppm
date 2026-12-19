@@ -488,7 +488,7 @@ namespace Themes_App
         // as well as the value: the user takes hold of the slider and the rule follows, rather
         // than having to name the custom hue first and then say which. A press that never moves
         // the thumb says the same thing and reaches HueSlider::thumbPressDown instead.
-        m_slider->connectEvent([this, &exactMark](SliderChangeEvent&) {
+        m_slider->onChange([this, &exactMark](SliderChangeEvent&) {
             // Guarded, because pick() asks every item for its state. A drag reports continuously,
             // and only its first report changes the operation.
             if (m_owner.operation() != ColorRuleHueOp::ExactValue)

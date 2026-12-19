@@ -2494,19 +2494,14 @@ namespace ClaFi::Documents
                 L"Choose a folder in a writable storage."));
             return {};
         }
-        const auto containsStorage = [this](const Path& path) {
-            return std::ranges::any_of(m_storages, [&](const StorageEntry& entry) {
-                return entry.folder->available() && FileOperations::containsPath(path, entry.folder->directory());
-            });
-        };
         Text failures;
         const auto report = [&](const Path& path, const std::wstring_view reason) {
             if (!failures.empty())
             {
                 failures << k_endLine;
             }
-            failures << Icons::messageText(MessageIcon::Error, move ? L"Could not move " : L"Could not copy ")
-                << appContext().fileLink(path, storageName(path)) << L". " << reason;
+            failures << Icons::fileErrorText(move ? L"Could not move " : L"Could not copy ",
+                appContext().fileLink(path, storageName(path)), {}) << L" " << reason;
         };
         TransferItems items;
         std::map<std::pair<bool, bool>, Conflict> choices;
@@ -2548,7 +2543,7 @@ namespace ClaFi::Documents
                 report(source, L"The selection includes this item more than once.");
                 continue;
             }
-            if (move && (containsStorage(source) || requiresReadOnly(source)))
+            if (move && !canMoveFrom(source))
             {
                 report(source, L"The item is read-only or contains a registered storage.");
                 continue;
@@ -2577,7 +2572,7 @@ namespace ClaFi::Documents
             {
                 PageData* previous = parent->findSubItem(name);
                 const bool canReplace = !planned(target) && existing.type() == status.type()
-                    && !containsStorage(target) && !requiresReadOnly(target) && !openAt(target)
+                    && canMoveFrom(target) && !openAt(target)
                     && (!previous || !isPageInUse(*previous))
                     && std::ranges::none_of(sources, [&](const Path& path) {
                         return FileOperations::containsPath(target, path);
@@ -2631,7 +2626,7 @@ namespace ClaFi::Documents
                 }
             }
             PageData* previous = parent->findSubItem(target.filename().wstring());
-            if ((previous && isPageInUse(*previous)) || containsStorage(target) || requiresReadOnly(target)
+            if ((previous && isPageInUse(*previous)) || !canMoveFrom(target)
                 || openAt(target))
             {
                 report(target, L"The destination is open or protected.");
@@ -2941,14 +2936,7 @@ namespace ClaFi::Documents
     bool DocumentsBrowserBase::canChangeFolder(const DocumentsFolder& parent,
         const std::filesystem::path& path) const
     {
-        if (!parent.canChangeFolder(path) || requiresReadOnly(path))
-        {
-            return false;
-        }
-        return std::ranges::none_of(m_storages, [&path](const StorageEntry& entry) {
-            return entry.folder->available()
-                && FileOperations::containsPath(path, entry.folder->directory());
-        });
+        return parent.canChangeFolder(path) && canMoveFrom(path);
     }
 
     std::wstring DocumentsBrowserBase::renameSubfolder(PageData& data, AcceptEditEvent& event)

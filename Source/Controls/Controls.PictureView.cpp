@@ -321,7 +321,7 @@ namespace ClaFi::Controls
 
     FloatPoint PictureView::scrolledBy() const
     {
-        return windowInForm().topLeft() - boundsInForm().topLeft();
+        return windowInForm().topLeft() - form().boundsOriginOfControl(this);
     }
 
     FloatPoint PictureView::originNow() const
@@ -346,7 +346,7 @@ namespace ClaFi::Controls
     {
         // Another wheel event can arrive before layout applies the previous notch's scroll.
         const FloatPoint viewOrigin = m_scrollWanted
-            ? windowInForm().topLeft() - *m_scrollWanted : boundsInForm().topLeft();
+            ? windowInForm().topLeft() - *m_scrollWanted : form().boundsOriginOfControl(this);
         return viewOrigin + m_pictureAt + picturePoint * m_zoom;
     }
 
@@ -465,20 +465,17 @@ namespace ClaFi::Controls
 
     void PictureView::announceSelection()
     {
-        PixelSelectEvent event{ *this };
-        emitEvent(event);
+        emitEvent<PixelSelectEvent>(*this);
     }
 
     void PictureView::announceActivate()
     {
-        PixelActivateEvent event{ *this };
-        emitEvent(event);
+        emitEvent<PixelActivateEvent>(*this);
     }
 
     void PictureView::announceZoom()
     {
-        ZoomChangeEvent event{ *this };
-        emitEvent(event);
+        emitEvent<ZoomChangeEvent>(*this);
     }
 
     // **Sampled once, copied after.** The cache holds the part of the picture on screen at the

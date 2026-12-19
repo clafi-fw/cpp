@@ -1,3 +1,5 @@
+module;
+#include "../Y-Core/System/EventBindings.h"
 export module SeeDocs_App.Ui.PageView;
 
 import ClaFi.Browser.Control;
@@ -156,24 +158,13 @@ namespace SeeDocs_App::Ui
         template<typename... Args>
         explicit PageView(const CreateParams&, Browser::BrowserPage&, const Searcher&, Args&&...);
     public:
-        // Connects a handler raised when a link on the page is clicked.
-        template<typename F>
-        EventConnection onPageLink(F&& callback);
-        // Connects a handler raised when a link's tooltip asks which type the link names.
-        template<typename F>
-        EventConnection onPageLinkType(F&& callback);
-        // Connects a handler raised when a command's button on the page is clicked.
-        template<typename F>
-        EventConnection onPageCommand(F&& callback);
-        // Connects a handler raised when a rearrangeable table's rows were carried about.
-        template<typename F>
-        EventConnection onPageOrder(F&& callback);
-        // Connects a handler raised when a fact's Open in editor button is clicked.
-        template<typename F>
-        EventConnection onPageSource(F&& callback);
-        // Connects a handler raised when the page's selection moved.
-        template<typename F>
-        EventConnection onPageAnchor(F&& callback);
+        DECLARE_EVENT(PageLinkEvent, OnPageLink, onPageLink)
+        DECLARE_EVENT(PageLinkTypeEvent, OnPageLinkType, onPageLinkType)
+        DECLARE_EVENT(PageCommandEvent, OnPageCommand, onPageCommand)
+        DECLARE_EVENT(PageOrderEvent, OnPageOrder, onPageOrder)
+        DECLARE_EVENT(PageSourceEvent, OnPageSource, onPageSource)
+        DECLARE_EVENT(PageAnchorEvent, OnPageAnchor, onPageAnchor)
+    public:
         // What the page writes edited words back through. A page with none shows them only.
         void setWriter(IPageWriter&);
         // Builds the page's controls, their words set in the sheet's styles; the page is kept for
@@ -448,42 +439,6 @@ namespace SeeDocs_App::Ui
         m_pageBox.body().onCurrentItemChange([this](CurrentItemChangeEvent&) {
             reportAnchor();
         });
-    }
-
-    template<typename F>
-    EventConnection PageView::onPageLink(F&& callback)
-    {
-        return connectEvent<PageLinkEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection PageView::onPageLinkType(F&& callback)
-    {
-        return connectEvent<PageLinkTypeEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection PageView::onPageCommand(F&& callback)
-    {
-        return connectEvent<PageCommandEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection PageView::onPageOrder(F&& callback)
-    {
-        return connectEvent<PageOrderEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection PageView::onPageSource(F&& callback)
-    {
-        return connectEvent<PageSourceEvent>(std::forward<F>(callback));
-    }
-
-    template<typename F>
-    EventConnection PageView::onPageAnchor(F&& callback)
-    {
-        return connectEvent<PageAnchorEvent>(std::forward<F>(callback));
     }
 
     template<typename Holder>

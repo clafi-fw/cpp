@@ -787,9 +787,8 @@ namespace ClaFi::Browser
         if (delta > 0.0f)
         {
             m_tabs.fitTabs(delta);
-            for (const ControlPtr& ptr : m_tabs.controls())
+            for (BrowserTab& tab : tabs())
             {
-                BrowserTab& tab = static_cast<BrowserTab&>(*ptr);
                 if (!tab.selected())
                 {
                     if (tab.scaledWidth() > event.scale(48.f))
@@ -825,7 +824,7 @@ namespace ClaFi::Browser
 
     bool BrowserControl::idExists(std::wstring value)
     {
-        for (const BrowserTab& tab : m_tabs.controlsAs<BrowserTab>())
+        for (const BrowserTab& tab : tabs())
             if (tab.id() == value)
                 return true;
 
@@ -1255,8 +1254,7 @@ namespace ClaFi::Browser
         const Url url = tab.url();
         page->m_pendingView = tab.m_view.empty() ? std::nullopt : std::optional{ tab.m_view };
         page->m_currentRestored = false;
-        ShowAnchorEvent event{ url, position };
-        page->emitEvent(event);
+        page->emitEvent<ShowAnchorEvent>(url, position);
         if (position && !page->m_pendingView)
         {
             if (Control* viewport = page->legacyScrollViewport())

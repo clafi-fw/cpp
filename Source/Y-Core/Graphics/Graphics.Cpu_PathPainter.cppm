@@ -194,11 +194,9 @@ namespace ClaFi::Graphics::Cpu
                 continue;
             }
 
-            float dx = node.start.x - 2.0f * node.ctrl.x + node.end.x;
-            float dy = node.start.y - 2.0f * node.ctrl.y + node.end.y;
-            float distSq = dx * dx + dy * dy;
-
-            if (distSq <= 16.0f * tolSq) {
+            const FloatPoint difference = node.start - node.ctrl * 2.0f + node.end;
+            if (difference.lengthSquared() <= 16.0f * tolSq)
+            {
                 lineTo(node.end);
                 continue;
             }
@@ -253,29 +251,26 @@ namespace ClaFi::Graphics::Cpu
                 continue;
             }
 
-            float dx = node.p3.x - node.p0.x;
-            float dy = node.p3.y - node.p0.y;
-            float d2 = dx * dx + dy * dy;
+            const FloatPoint chord = node.p3 - node.p0;
+            const FloatPoint firstControl = node.p1 - node.p0;
+            const FloatPoint secondControl = node.p2 - node.p0;
+            const float chordSquared = chord.lengthSquared();
 
-            bool isFlat = false;
-            if (d2 == 0.0f) {
-                float d1sq = (node.p1.x - node.p0.x) * (node.p1.x - node.p0.x) + (node.p1.y - node.p0.y) * (node.p1.y - node.p0.y);
-                float d2sq = (node.p2.x - node.p0.x) * (node.p2.x - node.p0.x) + (node.p2.y - node.p0.y) * (node.p2.y - node.p0.y);
-                if (std::max(d1sq, d2sq) <= tolSq) {
-                    isFlat = true;
-                }
+            bool isFlat;
+            if (chordSquared == 0.0f)
+            {
+                isFlat = std::max(firstControl.lengthSquared(), secondControl.lengthSquared()) <= tolSq;
             }
-            else {
-                float cross1 = std::abs((node.p1.x - node.p0.x) * dy - (node.p1.y - node.p0.y) * dx);
-                float cross2 = std::abs((node.p2.x - node.p0.x) * dy - (node.p2.y - node.p0.y) * dx);
-                float maxCross = std::max(cross1, cross2);
-
-                if (maxCross * maxCross <= tolSq * d2) {
-                    isFlat = true;
-                }
+            else
+            {
+                const float firstCross = std::abs(firstControl.x * chord.y - firstControl.y * chord.x);
+                const float secondCross = std::abs(secondControl.x * chord.y - secondControl.y * chord.x);
+                const float maxCross = std::max(firstCross, secondCross);
+                isFlat = maxCross * maxCross <= tolSq * chordSquared;
             }
 
-            if (isFlat) {
+            if (isFlat)
+            {
                 lineTo(node.p3);
                 continue;
             }
@@ -496,16 +491,15 @@ namespace ClaFi::Graphics::Cpu
     void PixelPathPainter::addEdge(FloatPoint p1, FloatPoint p2)
     {
         if (p1 == p2) return;
-        float dx = p2.x - p1.x;
-        float dy = p2.y - p1.y;
-        float lenSq = dx * dx + dy * dy;
-        float len = std::sqrt(lenSq);
+        const FloatPoint delta = p2 - p1;
+        const float lengthSquared = delta.lengthSquared();
+        const float length = std::sqrt(lengthSquared);
         m_rasterBuffers.m_edgeCache.push_back({
-            p1, p2, dx, dy,
-            (std::abs(dy) > 1e-6f) ? (1.0f / dy) : 0.0f,
-            (lenSq > 0.0f) ? (1.0f / lenSq) : 0.0f,
-            (len > 0.0f) ? (1.0f / len) : 0.0f,
-            len,
+            p1, p2, delta.x, delta.y,
+            (std::abs(delta.y) > 1e-6f) ? (1.0f / delta.y) : 0.0f,
+            (lengthSquared > 0.0f) ? (1.0f / lengthSquared) : 0.0f,
+            (length > 0.0f) ? (1.0f / length) : 0.0f,
+            length,
             std::min(p1.y, p2.y), std::max(p1.y, p2.y),
             false, false
         });

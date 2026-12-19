@@ -90,8 +90,7 @@ namespace ClaFi::Controls
         m_zoneDrag->pressedControl = nullptr;
         if (target)
         {
-            ItemsDropEvent dropped{ items, *target, zone };
-            emitEvent(dropped);
+            emitEvent<ItemsDropEvent>(items, *target, zone);
         }
     }
 

@@ -211,14 +211,11 @@ namespace ClaFi::PathArt
     {
         Canvas& canvas = frame.canvas;
         const float top = std::floor(ripples.top);
-        const IntSize size = {
-            static_cast<int>(std::ceil(frame.width)),
-            static_cast<int>(std::ceil(frame.height - top))
-        };
+        const IntSize size = FloatSize{ frame.width, frame.height - top }.roundOut();
         if (size.x <= 0 || size.y <= 0)
             return;
         if (!m_kept || size != m_keptSize || top != m_keptTop)
-            keep(frame, water, still, top);
+            keep(frame, water, still, top, size);
 
         // Ripples sample other columns, always within the same row.
         const IntRect mirrorRows = { 0, m_waterBounds.top, size.x, m_waterBounds.bottom };
@@ -274,7 +271,7 @@ namespace ClaFi::PathArt
                 // Premultiplied, so all four channels scale alike: blue with red, green with
                 // alpha.
                 const auto scaled = [&](const Color color, const std::uint8_t coverage) {
-                    const std::uint32_t pixel = std::bit_cast<std::uint32_t>(color);
+                    const std::uint32_t pixel = color.asUint();
                     const std::uint32_t scale = scaleOfCoverage[coverage];
                     const std::uint32_t blueRed = (((pixel & 0x00FF00FFu) * scale) >> 8)
                         & 0x00FF00FFu;
@@ -343,10 +340,8 @@ namespace ClaFi::PathArt
         const float surfacePerFrame = toSurface.getScaleFactor();
         const FloatPoint bandTopLeft = toSurface.transform({ 0.0f, ripples.top });
         const FloatPoint bandBottomRight = toSurface.transform({ frame.width, frame.height });
-        const int left = static_cast<int>(std::floor(bandTopLeft.x));
-        const int right = static_cast<int>(std::ceil(bandBottomRight.x));
-        const int firstRow = static_cast<int>(std::floor(bandTopLeft.y));
-        const int endRow = static_cast<int>(std::ceil(bandBottomRight.y));
+        const FloatRect band = { bandTopLeft.x, bandTopLeft.y, bandBottomRight.x, bandBottomRight.y };
+        const auto [left, firstRow, right, endRow] = band.roundedOut();
         const auto lay = [&](const Strip& strip) {
             if (strip.bottom <= strip.top || strip.opacity <= 0)
                 return;
@@ -376,13 +371,9 @@ namespace ClaFi::PathArt
 
     // The water's coverage is drawn as white on clear, and its alpha read per pixel.
     void WaterReflection::keep(const SceneFrame& frame, const PixelPath& water,
-        const Drawing& still, const float top)
+        const Drawing& still, const float top, const IntSize size)
     {
         const Cpu::HeldRasterClip heldClip{};
-        const IntSize size = {
-            static_cast<int>(std::ceil(frame.width)),
-            static_cast<int>(std::ceil(frame.height - top))
-        };
         const IntRect whole = IntRect::FromDimensions({}, size);
         auto backend = std::make_unique<Cpu::CpuBackend>(size);
         backend->setTransparentBase(true);

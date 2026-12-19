@@ -87,12 +87,11 @@ namespace ClaFi::Controls::Grids
             header().setHeaderText(headerText);
             }, std::forward<Args>(args)...);
 
-        RowExpanderHeader& hdr = static_cast<RowExpanderHeader&>(*m_controls[k_head]);
-        hdr.applyGridView(descriptor.viewMode());
-        hdr.connectEvent<ToggleExpandedEvent>([this](ToggleExpandedEvent& event) {
+        header().applyGridView(descriptor.viewMode());
+        header().connectEvent<ToggleExpandedEvent>([this](ToggleExpandedEvent& event) {
             bodyToggled(event);
         });
-        holdHeader(hdr);
+        holdHeader(header());
     }
 
     RowStop RowExpander::navigationStop()

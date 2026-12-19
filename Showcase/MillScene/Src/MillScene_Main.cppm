@@ -542,14 +542,11 @@ void MillSceneForm::drawScene(PathArt::Scene& scene, Graphics::Canvas& canvas, c
     const FloatRect painted = FloatRect::intersection(bounds, canvas.clipBox());
     if (painted.empty())
         return;
-    const float shareX = static_cast<float>(renderSize.x) / bounds.width();
-    const float shareY = static_cast<float>(renderSize.y) / bounds.height();
-    IntRect dirty = {
-        static_cast<int>(std::floor((painted.left - bounds.left) * shareX)) - 1,
-        static_cast<int>(std::floor((painted.top - bounds.top) * shareY)) - 1,
-        static_cast<int>(std::ceil((painted.right - bounds.left) * shareX)) + 1,
-        static_cast<int>(std::ceil((painted.bottom - bounds.top) * shareY)) + 1,
-    };
+    const FloatPoint scale = renderSize.toFloat() / bounds.dimensions();
+    const FloatPoint first = (painted.topLeft() - bounds.topLeft()) * scale;
+    const FloatPoint last = (painted.bottomRight() - bounds.topLeft()) * scale;
+    IntRect dirty = FloatRect{ first.x, first.y, last.x, last.y }.roundedOut();
+    dirty.inflate(1);
     if (!dirty.intersectWith(IntRect::FromDimensions({}, renderSize)))
         return;
 
@@ -658,8 +655,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
     const auto [panelWidth, panelHeight] = bounds.dimensions().rounded();
     const int leftIndex = static_cast<int>(std::floor(bounds.left));
     const int topIndex = static_cast<int>(std::floor(bounds.top));
-    const float shareX = static_cast<float>(sourceWidth) / bounds.width();
-    const float shareY = static_cast<float>(sourceHeight) / bounds.height();
+    const auto [shareX, shareY] = pixels.size().toFloat() / bounds.dimensions();
     // **Two source pixels for every panel pixel is a block copy**, the box's answer at that
     // ratio, and the one fast enough to keep the 50% share worth taking.
     const bool doubled = panelWidth == 2 * sourceWidth && panelHeight == 2 * sourceHeight

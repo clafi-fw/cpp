@@ -629,8 +629,7 @@ namespace ClaFi
         default:
             break;
         }
-        FormCloseEvent event{ *this };
-        emitEvent(event);
+        content().emitEvent<FormCloseEvent>(*this);
     }
 
     // A form that is not ready stays up, and the request is spent.
@@ -885,8 +884,7 @@ namespace ClaFi
         // Accepting an edit can move focus while the editor still answers toolbar commands.
         if (m_popupTargetForm && wasEditor != (inPlaceEditor() != nullptr))
         {
-            ActionTargetChangeEvent event{};
-            m_popupTargetForm->emitEvent(event);
+            m_popupTargetForm->content().emitEvent<ActionTargetChangeEvent>();
         }
     }
 
@@ -955,8 +953,7 @@ namespace ClaFi
         using Clock = std::chrono::steady_clock;
         const Clock::time_point startedAt = Clock::now();
         paintWindow(nativeContext, dirtyRect, outData);
-        FormPaintedEvent event{ *this, dirtyRect, startedAt, Clock::now() };
-        appEvents.emit(event);
+        appEvents.emit<FormPaintedEvent>(*this, dirtyRect, startedAt, Clock::now());
     }
 
     HitTest FormBase::wnd_hitTest(PointInForm pt)
@@ -1737,16 +1734,14 @@ namespace ClaFi
 
     void FormBase::wnd_posChanged()
     {
-        FormPositionChangeEvent event{ *this };
-        emitEvent(event);
+        content().emitEvent<FormPositionChangeEvent>(*this);
     }
 
     void FormBase::wnd_focusChanged()
     {
         stateWindowFocus();
         stateScreenHold();
-        FormFocusChangeEvent event{ *this };
-        emitEvent(event);
+        content().emitEvent<FormFocusChangeEvent>(*this);
 
         // A focus change is not always the user going elsewhere. A popup being moved or sized
         // takes the focus and gives it back, and the owner held it from the start of that gesture;
@@ -1765,8 +1760,7 @@ namespace ClaFi
 
     void FormBase::wnd_fullscreenChanged()
     {
-        FormFullscreenChangeEvent event{ *this };
-        emitEvent(event);
+        content().emitEvent<FormFullscreenChangeEvent>(*this);
     }
 
     void FormBase::wnd_minimize()
@@ -1948,7 +1942,7 @@ namespace ClaFi
         m_scaler{ ownerForm ? ownerForm->m_scaler : &m_ownScaler },
         // Connected to whichever that is: a change to the scale this form is drawn at is a
         // change to this form, whether or not the scaler belongs to it.
-        m_scalerConnection{ m_scaler->connectEvent<ScaleFactorChangeEvent>(this, &FormBase::scaleFactorChanged) }, // red squiggles in declaration
+        m_scalerConnection{ m_scaler->connectEvent(this, &FormBase::scaleFactorChanged) },
 
         m_windowRole{ windowRole },
 
@@ -2630,8 +2624,7 @@ namespace ClaFi
         // measuring what to ask a window for lays nothing out into one.
         if (m_aligned && !initPlacementMode)
         {
-            FormAlignedEvent event{ *this };
-            emitEvent(event);
+            content().emitEvent<FormAlignedEvent>(*this);
         }
     }
 
@@ -2719,8 +2712,7 @@ namespace ClaFi
     void FormBase::stateScaler(Scaler& scaler)
     {
         m_scaler = &scaler;
-        m_scalerConnection = m_scaler->connectEvent<ScaleFactorChangeEvent>(
-            this, &FormBase::scaleFactorChanged);
+        m_scalerConnection = m_scaler->connectEvent(this, &FormBase::scaleFactorChanged);
         m_context.setScaler(*m_scaler);
     }
 

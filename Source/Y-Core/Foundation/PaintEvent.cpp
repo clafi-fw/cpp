@@ -96,8 +96,8 @@ namespace ClaFi
         m_controlContext.searcher = m_searchResult ? &m_searchResult->searcher() : nullptr;
 
         const ControlMetrics metrics = control.designMetrics(formContext());
-        m_borderWidth = scaler().scaledStrokeWidth(metrics.border);
-        m_bandWidth = scaler().scaleBorder(metrics.band);
+        m_borderWidth = scaledStrokeWidth(metrics.border);
+        m_bandWidth = scaleBorder(metrics.band);
         m_radius = scaleF(metrics.radius);
         m_spacing = scale(metrics.spacing);
         m_surfaceGrowInScale = metrics.surfaceGrowInScale;

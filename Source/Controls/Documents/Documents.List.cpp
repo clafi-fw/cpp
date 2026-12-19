@@ -470,7 +470,7 @@ namespace ClaFi::Documents
             return;
         }
         FloatRect bounds = item->boundsInForm();
-        bounds.offset(event.controlBounds().left - boundsInForm().left, 0.0f);
+        bounds.offset(event.controlBounds().left - form().boundsOriginOfControl(this).x, 0.0f);
         bounds.top = event.controlBounds().top;
         bounds.bottom = event.controlBounds().bottom;
         AdjustTextRectEvent text{ formContext(), *item, bounds };
@@ -1075,7 +1075,7 @@ namespace ClaFi::Documents
         if (anchor)
         {
             m_anchorName = anchor->fileName();
-            m_anchorOffset = changeAxis ? 0.0f : anchor->boundsInForm().top - clip.top;
+            m_anchorOffset = changeAxis ? 0.0f : form().boundsOriginOfControl(anchor).y - clip.top;
             if (!m_trackingPosition)
             {
                 m_trackingPosition = true;
@@ -1100,15 +1100,16 @@ namespace ClaFi::Documents
             if (std::optional<FloatPoint> position = viewport->scrollPosition())
             {
                 const FloatRect clip = viewport->viewPort(form());
+                const FloatPoint origin = form().boundsOriginOfControl(anchor);
                 if (m_listViewMode == DocumentListViewMode::List)
                 {
-                    position->x += anchor->boundsInForm().left - clip.left;
+                    position->x += origin.x - clip.left;
                     position->y = 0.0f;
                 }
                 else
                 {
                     position->x = 0.0f;
-                    position->y += anchor->boundsInForm().top - clip.top - m_anchorOffset;
+                    position->y += origin.y - clip.top - m_anchorOffset;
                 }
                 viewport->setScrollPosition(*position);
             }

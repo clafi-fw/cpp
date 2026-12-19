@@ -192,8 +192,7 @@ namespace PascalScripts_App::AppIcon
         Matrix3x2 fitArrowTo(const Matrix3x2& sheet, const ArrowPlace& place)
         {
             const float scale = place.side / (k_arrow[2].y - k_arrow[0].y);
-            const float left = place.topLeft.x - k_arrow[0].x * scale;
-            const float top = place.topLeft.y - k_arrow[0].y * scale;
+            const auto [left, top] = place.topLeft - k_arrow[0] * scale;
             return {
                 sheet.a * scale, 0.0f,
                 0.0f, sheet.d * scale,

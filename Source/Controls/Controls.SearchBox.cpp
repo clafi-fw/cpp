@@ -230,7 +230,6 @@ namespace ClaFi::Controls
 
     void SearchBox::pick(const DropListPick& picked)
     {
-        SearchEvent event{ *this, picked };
-        emitEvent(event);
+        emitEvent<SearchEvent>(*this, picked);
     }
 }

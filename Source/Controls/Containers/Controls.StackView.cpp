@@ -348,8 +348,7 @@ namespace ClaFi::Controls
     void StackView::doSelectionChanged()
     {
         selectionChanged();
-        SelectionChangeEvent event{ *this };
-        emitEvent(event);
+        emitEvent<SelectionChangeEvent>(*this);
     }
 
     void StackView::recordSelectionAnchor(Control* item)

@@ -46,19 +46,13 @@ namespace ClaFi
 {
     using namespace Controls;
 
-    class DiagnosticLogView : public StackView
-    {
-    public:
-        using StackView::StackView;
-    };
-
     // The Output page: the lines, newest at the bottom and scrolled to, under a bar saying whether
     // lines are being taken. They are not while the pointer is over the page, so what is being
     // read stays where it is.
-    class OutputPage : public ScrollBoxWith<DiagnosticLogView>
+    class OutputPage : public ScrollBoxWith<StackView>
     {
     public:
-        using ScrollBoxWith<DiagnosticLogView>::ScrollBoxWith;
+        using ScrollBoxWith<StackView>::ScrollBoxWith;
     public:
         std::wstring_view diagnosticText() const override { return L"OutputPage"; }
         bool stopped() const { return m_stopped; }

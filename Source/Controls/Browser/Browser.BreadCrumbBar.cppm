@@ -528,14 +528,12 @@ namespace ClaFi::Browser
 
     void BreadCrumbBar::selectBrowserData(PageData& value, Control& initiator)
     {
-        SelectBrowserDataEvent event{ value, initiator };
-        emitEvent(event);
+        emitEvent<SelectBrowserDataEvent>(value, initiator);
     }
 
     void BreadCrumbBar::fetchSubItems(PageData& value)
     {
-        FetchSubItemsEvent event{ value };
-        emitEvent(event);
+        emitEvent<FetchSubItemsEvent>(value);
     }
 
     void BreadCrumbBar::getPageIcon(GetPageIconSizeEvent& event)
@@ -545,8 +543,7 @@ namespace ClaFi::Browser
 
     void BreadCrumbBar::drawPageIcon(PageData& value, DrawIconEvent& iconEvent)
     {
-        DrawPageIconEvent event{ iconEvent, value };
-        emitEvent(event);
+        emitEvent<DrawPageIconEvent>(iconEvent, value);
     }
 
     bool BreadCrumbBar::canRenamePage(PageData& value) const
@@ -558,8 +555,7 @@ namespace ClaFi::Browser
 
     void BreadCrumbBar::renamePage(PageData& value, AcceptEditEvent& acceptEvent)
     {
-        RenamePageEvent event{ value, acceptEvent };
-        emitEvent(event);
+        emitEvent<RenamePageEvent>(value, acceptEvent);
     }
 
     void BreadCrumbBar::traverseFittables(const FittableFunc visit)

@@ -463,8 +463,7 @@ namespace SeeDocs_App::Ui
     void SidebarEditor::edit(SidebarItems items, const bool rebuild,
         std::optional<IndexPath> renamedAt)
     {
-        SidebarEditEvent event{ std::move(items), std::move(renamedAt) };
-        emitEvent(event);
+        emitEvent<SidebarEditEvent>(std::move(items), std::move(renamedAt));
         if (rebuild)
             reload();
     }

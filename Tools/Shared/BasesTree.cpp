@@ -95,8 +95,7 @@ namespace ClaFiApps
                 Text{ type.name },
                 OnDrawIcon{ type.drawIcon },
                 OnClick{ [this, target = type.target](ClickEvent& event) {
-                    LinkClickEvent linkEvent{ *this, target, event.stamp };
-                    emitEvent(linkEvent);
+                    emitEvent<LinkClickEvent>(*this, std::wstring{ target }, event.stamp);
                 } }
             );
             if (type.current)
@@ -110,8 +109,7 @@ namespace ClaFiApps
         DropdownControlBase::click(event);
         if (const std::optional<std::wstring_view> target = m_node.text.firstLink())
         {
-            LinkClickEvent linkEvent{ *this, std::wstring{ *target }, event.stamp };
-            emitEvent(linkEvent);
+            emitEvent<LinkClickEvent>(*this, std::wstring{ *target }, event.stamp);
         }
     }
 
@@ -488,8 +486,7 @@ namespace ClaFiApps
             newCrumb.onContextPopup([this, &newCrumb](ContextPopupEvent& event) {
                 if (std::optional<TextLink> link = newCrumb.node().text.firstOwnedLink())
                 {
-                    LinkContextPopupEvent linkEvent{ newCrumb, std::move(*link), event };
-                    emitEvent(linkEvent);
+                    emitEvent<LinkContextPopupEvent>(newCrumb, std::move(*link), event);
                 }
             });
             newCrumb.onBaseLink([this](LinkClickEvent& event) {

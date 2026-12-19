@@ -145,8 +145,7 @@ namespace ClaFi::Icons::Magnifier
         {
             const float lens = 1.0f + k_strokeRatio * 0.5f;
             const float halfWidth = k_strokeRatio * k_tailWidthShare * 0.5f;
-            const float endX = k_tailDirection.x * k_tailTo;
-            const float endY = k_tailDirection.y * k_tailTo;
+            const auto [endX, endY] = k_tailDirection * k_tailTo;
             const float acrossX = -k_tailDirection.y * halfWidth;
             const float acrossY = k_tailDirection.x * halfWidth;
             const float band = halo == Halo::Yes ? k_strokeRatio : 0.0f;

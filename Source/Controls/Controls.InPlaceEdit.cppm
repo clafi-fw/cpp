@@ -1,3 +1,5 @@
+module;
+#include "../Y-Core/System/EventBindings.h"
 export module ClaFi.Controls.InPlaceEdit;
 
 import ClaFi.Controls.DropList;
@@ -350,20 +352,8 @@ namespace ClaFi::Controls
         template <typename... Args>
         explicit WithInPlaceEdit(const CreateParams&, Args&&...);
     public:
-        // Written out rather than taken from DECLARE_EVENT: the macro's connect helper names
-        // connectEvent unqualified, which does not find a dependent base.
-        template <typename F> using OnAcceptEdit = OnEvent<F>;
-        EventConnection onAcceptEdit(auto&& callback)
-        {
-            return this->template connectEvent<AcceptEditEvent>(
-                std::forward<decltype(callback)>(callback));
-        }
-        template <typename F> using OnEditFinished = OnEvent<F>;
-        EventConnection onEditFinished(auto&& callback)
-        {
-            return this->template connectEvent<EditFinishedEvent>(
-                std::forward<decltype(callback)>(callback));
-        }
+        DECLARE_EVENT(AcceptEditEvent, OnAcceptEdit, onAcceptEdit)
+        DECLARE_EVENT(EditFinishedEvent, OnEditFinished, onEditFinished)
     public:
         // True if the editor ran or will open after layout. See Controls
         bool openEditor(std::wstring_view typed = {});

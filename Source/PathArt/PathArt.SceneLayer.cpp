@@ -452,10 +452,10 @@ namespace ClaFi::PathArt
         Color samplePixel(const Color* upper, const Color* lower, const unsigned tl, const unsigned tr,
             const unsigned bl, const unsigned br)
         {
-            const auto p = std::bit_cast<std::uint32_t>(upper[0]);
-            const auto q = std::bit_cast<std::uint32_t>(upper[1]);
-            const auto r = std::bit_cast<std::uint32_t>(lower[0]);
-            const auto s = std::bit_cast<std::uint32_t>(lower[1]);
+            const std::uint32_t p = upper[0].asUint();
+            const std::uint32_t q = upper[1].asUint();
+            const std::uint32_t r = lower[0].asUint();
+            const std::uint32_t s = lower[1].asUint();
             const auto channels = [&](const unsigned shift) {
                 constexpr unsigned mask{ 0x00FF00FFu };
                 const unsigned mix = ((p >> shift) & mask) * tl + ((q >> shift) & mask) * tr

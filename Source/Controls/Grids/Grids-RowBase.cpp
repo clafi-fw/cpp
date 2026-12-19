@@ -643,7 +643,7 @@ namespace ClaFi::Controls::Grids
         selectColumn(*column);
         // The match is the selection, and the selection is the current item wherever that is kept.
         makeCurrentItem(ScrollIntoView::No);
-        m_descriptor.rememberCellPosition(boundsInForm().topLeft() + cellRect.center());
+        m_descriptor.rememberCellPosition(form().boundsOriginOfControl(this) + cellRect.center());
         scrollCellIntoView(cellRect);
     }
 
@@ -882,7 +882,7 @@ namespace ClaFi::Controls::Grids
 
     Column* RowBase::columnAt(PointInForm mousePosition) const
     {
-        return columnAt(mousePosition, boundsInForm().topLeft());
+        return columnAt(mousePosition, form().boundsOriginOfControl(this));
     }
 
     Column* RowBase::columnAt(PointInControl mousePosition) const
@@ -981,7 +981,7 @@ namespace ClaFi::Controls::Grids
     const Column* RowBase::laneColumnAt(const PointInForm position) const
     {
         const Column* result = nullptr;
-        traverseLanes(boundsInForm().topLeft(), [&](const RowCell& cell, const FloatRect& lane){
+        traverseLanes(form().boundsOriginOfControl(this), [&](const RowCell& cell, const FloatRect& lane) {
             if (!result && lane.contains(position))
                 result = &cell.column;
         });
@@ -1173,7 +1173,7 @@ namespace ClaFi::Controls::Grids
     FloatRect RowBase::cellRectInForm(const Column& column) const
     {
         FloatRect cellRect;
-        traverseCells(boundsInForm().topLeft(), [&](const RowCell& cell) {
+        traverseCells(form().boundsOriginOfControl(this), [&](const RowCell& cell) {
             if (&cell.column == &column)
                 cellRect = cell.rect;
         });

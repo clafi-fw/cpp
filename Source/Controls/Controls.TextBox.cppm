@@ -663,8 +663,7 @@ namespace ClaFi::Controls
         invalidateEditActions();
         // **Last**, once the box has finished with the edit. A listener is free to do anything with
         // the text it has just been told about, the box included.
-        TextEditEvent event{ *this };
-        emitEvent(event);
+        emitEvent<TextEditEvent>(*this);
     }
 
     void TextBox::caretMoved()
@@ -873,8 +872,7 @@ namespace ClaFi::Controls
 
     void TextBox::announceCaretMove()
     {
-        CaretMoveEvent event{ *this };
-        emitEvent(event);
+        emitEvent<CaretMoveEvent>(*this);
     }
 
     void TextBox::rememberTargetX(const FloatRect& textBounds, std::size_t caretPos)
