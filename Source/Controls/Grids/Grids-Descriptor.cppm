@@ -199,7 +199,7 @@ namespace ClaFi::Controls::Grids
         GridLines m_gridLines;
         // No editor: the one row holding a cell of the root is the new-item row, a command.
         Column m_rootColumn{ *this, nullptr, L"Root menu", ShowInHeader::No, ColumnWidthMode::Fill,
-            EditorMode::None };
+            EditorAccess::None };
         ColumnCollection& m_columns{ m_rootColumn.createSubColumns() };
         ElementIndex m_headerStyle;
         ElementIndex m_rowStyle;

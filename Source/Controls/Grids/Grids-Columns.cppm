@@ -113,8 +113,8 @@ namespace ClaFi::Controls::Grids
         DECLARE_WRITABLE_PROPERTY(ShowInHeader, showInHeader, setShowInHeader, ShowInHeader::Yes)
         // What a hover or a selection highlights in this column.
         DECLARE_WRITABLE_PROPERTY(CellHighlightMode, cellHighlightMode, setCellHighlightMode, CellHighlightMode::Grid)
-        // What an in-place editor over this column's cells is for, and whether one opens.
-        DECLARE_WRITABLE_PROPERTY(EditorMode, editorMode, setEditorMode, EditorMode::ReadOnly)
+        // Access to the in-place editor for this column's text cells. See UI-Types#editoraccess
+        DECLARE_WRITABLE_PROPERTY(EditorAccess, editorAccess, setEditorAccess, EditorAccess::ReadOnly)
         // How the text of this column's cells is aligned.
         DECLARE_PROPERTY(TextAlign, textAlign, TextAlign::Left)
         // Where that text sits down its cell.
@@ -147,7 +147,7 @@ namespace ClaFi::Controls::Grids
 
         void setShowInHeader(ShowInHeader value) { m_showInHeader = value; }
         void setCellHighlightMode(CellHighlightMode value) { m_cellHighlightMode = value; }
-        void setEditorMode(EditorMode value) { m_editorMode = value; }
+        void setEditorAccess(EditorAccess value) { m_editorAccess = value; }
     public:
         float calculatedWidth() const { return m_calculatedWidth; }
         float finalWidth() const { return m_finalWidth; }
@@ -268,7 +268,7 @@ namespace ClaFi::Controls::Grids
         INIT_PROPERTY(calcMode),
         INIT_PROPERTY(showInHeader),
         INIT_PROPERTY(cellHighlightMode),
-        INIT_PROPERTY(editorMode),
+        INIT_PROPERTY(editorAccess),
         INIT_PROPERTY(textAlign),
         INIT_PROPERTY(verticalTextAnchor),
         INIT_PROPERTY(movingText),

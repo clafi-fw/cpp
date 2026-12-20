@@ -150,9 +150,9 @@ namespace Themes_App
         changed(phase);
     }
 
-    EditorMode ValueRuleControl::editorMode() const
+    EditorAccess ValueRuleControl::editorAccess() const
     {
-        return m_value ? EditorMode::Editable : EditorMode::None;
+        return m_value ? EditorAccess::Editable : EditorAccess::None;
     }
 
     void ValueRuleControl::showDropdown(Control&)

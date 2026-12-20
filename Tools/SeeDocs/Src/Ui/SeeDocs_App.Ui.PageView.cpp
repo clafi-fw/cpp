@@ -593,9 +593,9 @@ namespace SeeDocs_App::Ui
             return *this;
         for (const PageFootnote& footnote : m_footnotes)
         {
-            TextBox& shown = footnote.slot->shown();
-            if (shown.goToAnchor(anchor))
-                return shown;
+            TextBox& displayBox = footnote.slot->displayBox();
+            if (displayBox.goToAnchor(anchor))
+                return displayBox;
         }
         const Anchors::const_iterator found = m_anchors.find(anchor);
         if (found == m_anchors.end())
@@ -857,7 +857,7 @@ namespace SeeDocs_App::Ui
         );
         FootnoteSlot& slot = addFootnoteSlot(body, { .excerpt = &section.excerpt },
             Padding{ k_prosePadding });
-        anchorItem(wordsOf(section.heading), {}, slot.shown());
+        anchorItem(wordsOf(section.heading), {}, slot.displayBox());
     }
 
     void PageView::addTree(Expander& expander, const Branches& branches, const bool nodesOpen)
@@ -999,7 +999,7 @@ namespace SeeDocs_App::Ui
                     Tag{ acrossColumn(i) },
                     Grids::ColumnWidthMode::Fill,
                     Grids::ShowInHeader::No,
-                    editable ? EditorMode::Editable : EditorMode::ReadOnly
+                    editable ? EditorAccess::Editable : EditorAccess::ReadOnly
                 );
                 into = &across.createSubColumns();
             }
@@ -1011,13 +1011,13 @@ namespace SeeDocs_App::Ui
                 into = &parent.createSubColumns();
                 named = Grids::ShowInHeader::No;
             }
-            EditorMode editor = EditorMode::ReadOnly;
+            EditorAccess cellAccess = EditorAccess::ReadOnly;
             if (column.hint && editable)
             {
                 hintColumn = i;
-                editor = EditorMode::Editable;
+                cellAccess = EditorAccess::Editable;
             }
-            into->add(Tag{ i }, Text{ *m_styles, column.name }, width, maxLines, named, editor);
+            into->add(Tag{ i }, Text{ *m_styles, column.name }, width, maxLines, named, cellAccess);
         }
         if (footnoted)
         {
@@ -1102,7 +1102,7 @@ namespace SeeDocs_App::Ui
             {
                 FootnoteSlot& slot = addFootnoteSlot(entry, { .excerpt = &*signature.excerpt },
                     Padding{ 0.0f });
-                anchorItem(name, {}, slot.shown());
+                anchorItem(name, {}, slot.displayBox());
             }
         }
         m_parts.push_back(&block);
@@ -1553,7 +1553,7 @@ namespace SeeDocs_App::Ui
     void PageView::connectHintBox(HintBox& box, const std::optional<CommentSite>& site)
     {
         if (writesHint(site))
-            box.connectSite(*m_writer, *site);
+            box.bindHintSource(*m_writer, *site);
     }
 
     // Every slot claims Edit footnote for the words it shows, and offers it on the box's menu
@@ -1566,22 +1566,22 @@ namespace SeeDocs_App::Ui
         const std::size_t index = m_footnotes.size();
         const std::wstring anchor = footnote.anchor;
         m_footnotes.push_back(std::move(footnote));
-        TextBox& shown = slot.shown();
-        connectLinks(shown);
+        TextBox& displayBox = slot.displayBox();
+        connectLinks(displayBox);
         if (!anchor.empty())
-            anchorItem(anchor, {}, shown);
-        shown.onGetActionState([this](GetActionStateEvent& event) {
+            anchorItem(anchor, {}, displayBox);
+        displayBox.onGetActionState([this](GetActionStateEvent& event) {
             if (&event.action == &Actions::editFootnote)
                 event.claim({ .enabled = m_writer != nullptr });
         });
-        shown.onActionClick([this, index](ActionClickEvent& event) {
+        displayBox.onActionClick([this, index](ActionClickEvent& event) {
             if (&event.action != &Actions::editFootnote)
                 return;
             deferAction([this, index]() {
                 editFootnote(m_footnotes[index]);
             });
         });
-        shown.onAdjustContextPopup([](AdjustContextPopupEvent& event) {
+        displayBox.onAdjustContextPopup([](AdjustContextPopupEvent& event) {
             event.actions.push_back(nullptr);
             event.actions.push_back(&Actions::editFootnote);
         });
@@ -1606,7 +1606,7 @@ namespace SeeDocs_App::Ui
             {
                 writeBlocks(text, excerpt.blocks);
             }
-            entry.slot->shown().text() = text;
+            entry.slot->displayBox().text() = text;
         });
         return slot;
     }
@@ -1634,7 +1634,7 @@ namespace SeeDocs_App::Ui
         else
         {
             slot = &notes.add<FootnoteSlot>(Padding{ k_prosePadding, k_footnotePadding });
-            connectLinks(slot->shown());
+            connectLinks(slot->displayBox());
             m_newFootnotes.emplace(&row, slot);
         }
         if (slot->editing())

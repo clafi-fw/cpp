@@ -222,7 +222,7 @@ namespace ClaFi::Controls::Grids
     private:
         // Runs an in-place editor over the selected cell and gives the row what it comes back
         // with. False when there is nothing here to edit - no cell selected, a cell holding a
-        // control, or a column whose EditorMode is None - which is what lets the key travel on.
+        // control, or a column whose EditorAccess is None - which is what lets the key travel on.
         //
         // The editor runs a message loop, so this call lasts the whole edit and the user is free
         // to work in the form behind it meanwhile. The row and the column are therefore

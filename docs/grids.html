@@ -566,6 +566,13 @@ bordered cell that can be hovered and that has no text. Both are valid; choose o
 deliberately.
 </div>
 
+<p>Text cells use the column's <code>EditorAccess</code>. The default,
+<code>EditorAccess::ReadOnly</code>, lets the user press F2 to read and copy the full text.
+Use <code>EditorAccess::Editable</code> to send changes to <code>RowBase::acceptCellText</code>,
+or <code>EditorAccess::None</code> to keep the editor closed. Read the setting with
+<code>column.editorAccess()</code> and change it with <code>column.setEditorAccess()</code>.
+A cell containing a control leaves editing to that control.</p>
+
 <p>A format shared by every cell of a column belongs to the column rather than to each
 provider. Declared as the column's <code>TextFormat</code> - see the
 <a href="textengine.html#format">Text in Controls manual</a> - it is applied to the text

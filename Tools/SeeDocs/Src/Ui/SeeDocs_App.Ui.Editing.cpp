@@ -53,26 +53,26 @@ namespace SeeDocs_App::Ui
         }
     }
 
-    // WordsBox
+    // InPlaceTextBox
 
     // A first click can edit even an empty box. Ctrl+click follows a link.
-    bool WordsBox::clickOpensEditor() const
+    bool InPlaceTextBox::clickOpensEditor() const
     {
         return !Platform::keyModifiers().ctrl && !selection().length;
     }
 
     // The press puts a caret in the read-only text for selection. A click that opens
     // the editor leaves the caret to the editor.
-    void WordsBox::click(ClickEvent& event)
+    void InPlaceTextBox::click(ClickEvent& event)
     {
-        if (editorMode() == EditorMode::Editable && !selection().length)
+        if (editorAccess() == EditorAccess::Editable && !selection().length)
             setEditMode(EditMode::No);
         WithInPlaceEdit::click(event);
     }
 
     // HintBox
 
-    void HintBox::connectSite(IPageWriter& writer, const CommentSite& site)
+    void HintBox::bindHintSource(IPageWriter& writer, const CommentSite& site)
     {
         onAcceptEdit([&writer, &site](AcceptEditEvent& event) {
             // A successful write refreshes the page and replaces the site.
@@ -85,7 +85,7 @@ namespace SeeDocs_App::Ui
 
     bool HintBox::linksRequireCtrl() const
     {
-        return editorMode() == EditorMode::Editable;
+        return editorAccess() == EditorAccess::Editable;
     }
 
     // FootnoteSlot
@@ -95,26 +95,28 @@ namespace SeeDocs_App::Ui
         m_writer = &writer;
         m_draft = std::move(draft);
         buildEditor();
-        const bool refused = !m_draft.refusal.empty();
-        m_box->text() = Text{ m_draft.text };
-        m_box->setVisible(!refused);
-        m_save->setVisible(!refused);
-        if (refused)
+        const bool cannotOpen = !m_draft.openError.empty();
+        m_markdownBox->text() = Text{ m_draft.text };
+        m_markdownBox->setVisible(!cannotOpen);
+        m_saveButton->setVisible(!cannotOpen);
+        if (cannotOpen)
         {
-            showRefusal(m_draft.refusal);
+            showEditError(m_draft.openError);
         }
         else
         {
-            m_place->text() = Text{ appContext().fileLink(m_draft.file, m_draft.file.filename().wstring()),
-                ColoredText{ InkGrade::Muted, m_draft.place } };
+            m_statusLabel->text() = Text{
+                appContext().fileLink(m_draft.file, m_draft.file.filename().wstring()),
+                ColoredText{ InkGrade::Muted, m_draft.sectionDescription }
+            };
         }
-        m_shown.setVisible(false);
-        m_editor->setVisible(true);
+        m_displayBox.setVisible(false);
+        m_editorPanel->setVisible(true);
         m_editing = true;
-        if (refused)
-            m_cancel->setFocus();
+        if (cannotOpen)
+            m_cancelButton->setFocus();
         else
-            m_box->setFocus();
+            m_markdownBox->setFocus();
         invalidateFormAlign();
     }
 
@@ -125,13 +127,13 @@ namespace SeeDocs_App::Ui
             if (event.key == Keys::Escape)
             {
                 event.handled = true;
-                finish(false);
+                finishEditing(false);
                 return;
             }
             if (event.key == k_saveKey && event.modifiers.ctrl && !event.modifiers.alt)
             {
                 event.handled = true;
-                finish(true);
+                finishEditing(true);
                 return;
             }
         }
@@ -142,28 +144,29 @@ namespace SeeDocs_App::Ui
     // footnotes, and most are never opened.
     void FootnoteSlot::buildEditor()
     {
-        if (m_editor)
+        if (m_editorPanel)
             return;
-        m_editor = &add<StackPanel>(Orientation::Vertical, Spacing{ k_editorSpacing });
-        m_box = &m_editor->add<TextBox>(
+        m_editorPanel = &add<StackPanel>(Orientation::Vertical, Spacing{ k_editorSpacing });
+        m_markdownBox = &m_editorPanel->add<TextBox>(
             TextFormat{ TextStyles::Code },
             Padding{ k_editorPadding }
         );
-        StackPanel& bar = m_editor->add<StackPanel>(Orientation::Horizontal, Spacing{ k_barSpacing });
-        m_place = &bar.add<LabelWithTextLayout>(WordWrap::Yes);
+        StackPanel& bar = m_editorPanel->add<StackPanel>(
+            Orientation::Horizontal, Spacing{ k_barSpacing });
+        m_statusLabel = &bar.add<LabelWithTextLayout>(WordWrap::Yes);
         bar.add<FlexSpacer>();
-        m_cancel = &bar.add<Button>(
+        m_cancelButton = &bar.add<Button>(
             L"Cancel",
             TooltipText{ L"Leave the footnote as it was - Escape" },
             Button::OnClick{ [this](ClickEvent&) {
-                finish(false);
+                finishEditing(false);
             } }
         );
-        m_save = &bar.add<Button>(
+        m_saveButton = &bar.add<Button>(
             L"Save",
             TooltipText{ L"Write the footnote into its note - Ctrl+S" },
             Button::OnClick{ [this](ClickEvent&) {
-                finish(true);
+                finishEditing(true);
             } }
         );
     }
@@ -171,38 +174,38 @@ namespace SeeDocs_App::Ui
     // **A write that was refused keeps the editor up**, the words as typed and the reason in the
     // bar, so nothing typed is lost to a file that changed or a heading in the wrong place. A
     // footnote not written yet that is left goes with its slot.
-    void FootnoteSlot::finish(const bool write)
+    void FootnoteSlot::finishEditing(const bool write)
     {
-        if (write && m_box->visible())
+        if (write && m_markdownBox->visible())
         {
             const std::wstring refusal = m_writer->writeFootnote(m_draft,
-                m_box->text().plainText());
+                m_markdownBox->text().plainText());
             if (!refusal.empty())
             {
-                showRefusal(refusal);
+                showEditError(refusal);
                 return;
             }
         }
         m_editing = false;
-        m_editor->setVisible(false);
-        if (m_draft.placed.has_value() && !write)
+        m_editorPanel->setVisible(false);
+        if (m_draft.newFootnote.has_value() && !write)
         {
             setVisible(false);
             return;
         }
-        m_shown.setVisible(true);
-        m_shown.setFocus();
+        m_displayBox.setVisible(true);
+        m_displayBox.setFocus();
         invalidateFormAlign();
     }
 
-    void FootnoteSlot::showRefusal(const std::wstring_view reason)
+    void FootnoteSlot::showEditError(const std::wstring_view reason)
     {
-        m_place->text() = Text{ ColoredText{
+        m_statusLabel->text() = Text{ ColoredText{
             InkWell::redInk(InkGrade::Strong),
             Icons::messageText(MessageIcon::Error, reason)
         } };
         if (!m_draft.file.empty())
-            m_place->text() << k_endLine << appContext().fileLink(m_draft.file);
+            m_statusLabel->text() << k_endLine << appContext().fileLink(m_draft.file);
         invalidateFormAlign();
     }
 }

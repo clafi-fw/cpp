@@ -186,8 +186,8 @@ namespace ClaFi::Controls
         template <typename... Args>
         ComboBox(const CreateParams&, TextItems&&, Args&&...);
     public:
-        // Which editor the face opens, if any. See UI-Types#combobox-editormode
-        DECLARE_PROPERTY_STORAGE(EditorMode, editorMode, EditorMode::None)
+        // Access to the in-place editor on the box. See UI-Types#combobox-editoraccess
+        DECLARE_PROPERTY_STORAGE(EditorAccess, editorAccess, EditorAccess::None)
         // The layout of every item in the dropdown. See Controls#combobox
         DECLARE_WRITABLE_PROPERTY(ItemsViewMode, itemsViewMode, setItemsViewMode, ItemsViewMode{ ButtonViewMode::TextLabel })
     public:
@@ -204,7 +204,7 @@ namespace ClaFi::Controls
         DECLARE_EVENT(ComboBoxAcceptTextEvent, OnAcceptText, onAcceptText)
     public:
         void setItemsViewMode(ItemsViewMode);
-        [[nodiscard]] EditorMode editorMode() const override { return m_editorMode; }
+        [[nodiscard]] EditorAccess editorAccess() const override { return m_editorAccess; }
     protected:
         // Whether a press on the face drops the list rather than opening the editor.
         [[nodiscard]] bool dropOnPrimaryPress() const override;
@@ -222,9 +222,9 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect&) const override;
         // The items, listed under the editor as their names are typed.
         [[nodiscard]] const TextItems* editorSuggestions() const override;
-        [[nodiscard]] EditorActivation editorActivation() const override
+        [[nodiscard]] EditorStartKeys editorStartKeys() const override
         {
-            return EditorActivation::Value;
+            return EditorStartKeys::ValueEntry;
         }
     private:
         template <typename... Args>
@@ -504,7 +504,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         TextItemsContainer{ ownItems, sharedItems, std::forward<Args>(args)... },
-        INIT_PROPERTY(editorMode),
+        INIT_PROPERTY(editorAccess),
         INIT_PROPERTY(itemsViewMode),
         // The face shows the prompt while the list has no selection.
         m_placeholderText{ READ_PROPERTY(PlaceholderText, PlaceholderText{}) },

@@ -173,11 +173,11 @@ namespace ClaFi::Documents
         return isSubfolder() ? fileName() : path().stem().wstring();
     }
 
-    EditorMode DocumentTile::editorMode() const
+    EditorAccess DocumentTile::editorAccess() const
     {
         const bool writable = isSubfolder() ? folder().canChangeFolder(path())
             : !storage() && folder().canWriteFile(path());
-        return writable ? Base::editorMode() : EditorMode::None;
+        return writable ? Base::editorAccess() : EditorAccess::None;
     }
 
     void DocumentTile::drawIcon(DrawIconEvent& event)

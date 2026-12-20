@@ -339,12 +339,12 @@ namespace ClaFi::Controls
         inline static const Control* s_target{};
     };
 
-    // Which keys can start an in-place edit in addition to F2.
-    export enum class EditorActivation
+    // Keyboard shortcuts for opening the in-place editor. See Controls#editorstartkeys
+    export enum class EditorStartKeys
     {
-        Rename,   // F2
-        Value,    // also Return and printable characters except Space
-        Text      // also unmodified Return and every printable character
+        F2Only,      // F2
+        ValueEntry,  // also Return and printable characters except Space when editable
+        TextEntry    // also unmodified Return and every printable character
     };
 
     /// A control's own text given an in-place editor, and the gestures that open one. See Controls
@@ -361,11 +361,8 @@ namespace ClaFi::Controls
         // True if the editor ran or will open after layout. See Controls
         bool openEditor(std::wstring_view typed = {});
     protected:
-        /// Which editor opens now, if any, asked each time one would open. The default is Editable
-        /// while anything listens for the accepted value and None otherwise. A control with
-        /// conditions of its own answers None under them and the base's answer otherwise, and a
-        /// reader answers ReadOnly - see the class note.
-        [[nodiscard]] virtual EditorMode editorMode() const;
+        // Checked each time a gesture requests the editor. See UI-Types#editoraccess
+        [[nodiscard]] virtual EditorAccess editorAccess() const;
         /// The value the editor opens on. It is this control's own text, which is what a control
         /// that keeps one shows. A control that **composes** its caption - out of the data item it
         /// stands for, or out of parts it puts together as it is asked to draw - keeps no text of
@@ -407,13 +404,14 @@ namespace ClaFi::Controls
         /// A control a click cannot pick answers on the first press instead - it already stands
         /// for the one thing it names, so the press has no other meaning to be kept apart from.
         /// A control that wants a condition of its own **on top** of the default says it with the
-        /// base's answer as well, the way editorMode is written.
+        /// base's answer as well, the way editorAccess is written.
         [[nodiscard]] virtual bool clickOpensEditor() const;
-        // Tabs can take the selection before the press instead of the focus before focusing.
-        [[nodiscard]] virtual bool useSelectionOnPress() const { return false; }
-        [[nodiscard]] virtual EditorActivation editorActivation() const
+        // Use the selection before the press to decide whether a click can open the editor.
+        [[nodiscard]] virtual bool useSelectionForClickEdit() const { return false; }
+        // The keys that request an editor. See Controls#withinplaceedit-editorstartkeys
+        [[nodiscard]] virtual EditorStartKeys editorStartKeys() const
         {
-            return EditorActivation::Rename;
+            return EditorStartKeys::F2Only;
         }
         void nestedKeyDown(KeyDownEvent&) override;
         void charPress(CharPressEvent&) override;
@@ -434,8 +432,8 @@ namespace ClaFi::Controls
         bool cancelPendingEdit();
     private:
         // Only a pointer click waits for the double-click interval.
-        UiTimer m_clickRequest{};
-        LayoutRequest m_openRequest{};
+        UiTimer m_clickEditTimer{};
+        LayoutRequest m_editAfterLayout{};
         // Recorded as the press happens, because nothing afterwards can answer it:
         // Input::setMouseDown moves the focus **before** it dispatches the press, so by
         // click() the control reads focused whichever way the click went.
@@ -445,7 +443,7 @@ namespace ClaFi::Controls
         // here rather than an edit.
         bool m_doubleClicked{ false };
         // The last click would have opened the editor, and a control above refused it.
-        bool m_editorRefused{ false };
+        bool m_clickEditBlocked{ false };
     };
 
 
@@ -467,7 +465,7 @@ namespace ClaFi::Controls
         :
         HostClass{ params, std::forward<Args>(args)... }
     {
-        m_clickRequest.onTick([this](TimerEvent&) {
+        m_clickEditTimer.onTick([this](TimerEvent&) {
             FormBase& form = this->form();
             if (!form.visible() || !form.isWindowFocused() || form.activePopup()
                 || Input::isMouseDown() || form.rightButtonDown() || !this->enabled(true)
@@ -487,9 +485,9 @@ namespace ClaFi::Controls
         // **One editor at a time.** Every route here can arrive while another is already up - a
         // tick is dispatched by the loop the editor runs, and so is a key press - and false is what
         // lets the gesture that asked travel on. See InPlaceEdit::isRunning.
-        m_openRequest.cancel();
-        const EditorMode mode = editorMode();
-        if (mode == EditorMode::None || InPlaceEdit::isRunning())
+        m_editAfterLayout.cancel();
+        const EditorAccess access = editorAccess();
+        if (access == EditorAccess::None || InPlaceEdit::isRunning())
         {
             return false;
         }
@@ -499,7 +497,7 @@ namespace ClaFi::Controls
         FormBase& form = this->form();
         if (!form.contentAligned())
         {
-            m_openRequest.post(form, [this, text = std::wstring{ typed }] {
+            m_editAfterLayout.post(form, [this, text = std::wstring{ typed }] {
                 if (!this->visibleInTree() || !openEditor(text))
                     this->template emitEvent<EditFinishedEvent>(EditResult::Canceled);
             });
@@ -512,7 +510,7 @@ namespace ClaFi::Controls
             .textRect = textRect,
             .textAnchor = this->horizontalTextAnchor(),
             .maxTextSize = editorMaxTextSize(textRect),
-            .readOnly = mode == EditorMode::ReadOnly ? ReadOnly::Yes : ReadOnly::No,
+            .readOnly = access == EditorAccess::ReadOnly ? ReadOnly::Yes : ReadOnly::No,
             .typed = typed,
             .suggestions = editorSuggestions(),
             .textFormat = this->textFormat(),
@@ -538,11 +536,11 @@ namespace ClaFi::Controls
     }
 
     template <IsControl HostClass>
-    EditorMode WithInPlaceEdit<HostClass>::editorMode() const
+    EditorAccess WithInPlaceEdit<HostClass>::editorAccess() const
     {
         if (this->template hasEventListeners<AcceptEditEvent>())
-            return EditorMode::Editable;
-        return EditorMode::None;
+            return EditorAccess::Editable;
+        return EditorAccess::None;
     }
 
     template <IsControl HostClass>
@@ -592,11 +590,12 @@ namespace ClaFi::Controls
         // that a menu line prints it.
         //
         // The editor opens from inside the press, which the focused-control walk allows for.
-        const EditorActivation activation = editorActivation();
-        const bool start = event.key == Keys::Return
-            && ((activation == EditorActivation::Value && editorMode() == EditorMode::Editable)
-                || (activation == EditorActivation::Text && event.modifiers.empty()));
-        if ((event.key == Keys::F2 || start) && openEditor())
+        const EditorStartKeys startKeys = editorStartKeys();
+        const bool returnOpensEditor = event.key == Keys::Return
+            && ((startKeys == EditorStartKeys::ValueEntry
+                    && editorAccess() == EditorAccess::Editable)
+                || (startKeys == EditorStartKeys::TextEntry && event.modifiers.empty()));
+        if ((event.key == Keys::F2 || returnOpensEditor) && openEditor())
         {
             event.handled = true;
             return;
@@ -607,12 +606,12 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::charPress(CharPressEvent& event)
     {
-        const EditorActivation activation = editorActivation();
+        const EditorStartKeys startKeys = editorStartKeys();
         const wchar_t character = event.character();
-        const bool start = activation == EditorActivation::Text
-            || (activation == EditorActivation::Value && character != L' '
-                && editorMode() == EditorMode::Editable);
-        if (start && std::iswprint(character) && openEditor({ &character, 1 }))
+        const bool typingOpensEditor = startKeys == EditorStartKeys::TextEntry
+            || (startKeys == EditorStartKeys::ValueEntry && character != L' '
+                && editorAccess() == EditorAccess::Editable);
+        if (typingOpensEditor && std::iswprint(character) && openEditor({ &character, 1 }))
             return;
         HostClass::charPress(event);
     }
@@ -629,7 +628,7 @@ namespace ClaFi::Controls
         // than skipped.
         //
         // focusChanged cannot answer this: it is told after the move.
-        if (event.control == this && !useSelectionOnPress())
+        if (event.control == this && !useSelectionForClickEdit())
         {
             m_wasCurrentBeforePress = this->isFocusDelegate();
         }
@@ -657,7 +656,7 @@ namespace ClaFi::Controls
     void WithInPlaceEdit<HostClass>::nestedPressDown(PressDownEvent& event)
     {
         cancelClickEdit();
-        if (event.control == this && useSelectionOnPress())
+        if (event.control == this && useSelectionForClickEdit())
         {
             m_wasCurrentBeforePress = this->selected();
         }
@@ -670,14 +669,14 @@ namespace ClaFi::Controls
         // The click handler can move focus or run a nested message loop.
         const bool wouldOpen = !m_doubleClicked && clickOpensEditor();
         const bool opensEditor = wouldOpen && this->mayDropPopupImplicitly(event);
-        m_editorRefused = wouldOpen && !opensEditor;
+        m_clickEditBlocked = wouldOpen && !opensEditor;
         m_wasCurrentBeforePress = false;
         m_doubleClicked = false;
 
         const bool keyboardClick = event.form.isKeyboardClick();
-        if (opensEditor && !keyboardClick && editorMode() != EditorMode::None)
+        if (opensEditor && !keyboardClick && editorAccess() != EditorAccess::None)
         {
-            m_clickRequest.start(Platform::doubleClickTime());
+            m_clickEditTimer.start(Platform::doubleClickTime());
         }
         HostClass::click(event);
         if (opensEditor && keyboardClick)
@@ -705,7 +704,7 @@ namespace ClaFi::Controls
         cancelClickEdit();
         // A pair whose first click was refused the editor is two ordinary clicks, and the second
         // edits the way one does.
-        m_doubleClicked = !m_editorRefused;
+        m_doubleClicked = !m_clickEditBlocked;
         HostClass::doubleClick(event);
     }
 
@@ -721,7 +720,7 @@ namespace ClaFi::Controls
         bindAction(*this, StdActions::rename, [this](GetActionStateEvent& event) {
             if (this->template hasEventListeners<AcceptEditEvent>())
             {
-                event.claim({ .enabled = editorMode() == EditorMode::Editable });
+                event.claim({ .enabled = editorAccess() == EditorAccess::Editable });
             }
         }, [this] { openEditorLater(); });
     }
@@ -749,9 +748,9 @@ namespace ClaFi::Controls
     void WithInPlaceEdit<HostClass>::openEditorLater()
     {
         cancelClickEdit();
-        if (m_openRequest.pending())
+        if (m_editAfterLayout.pending())
             return;
-        m_openRequest.post(this->form(), [this] {
+        m_editAfterLayout.post(this->form(), [this] {
             if (this->visibleInTree())
                 openEditor();
         });
@@ -760,15 +759,15 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::cancelClickEdit()
     {
-        m_clickRequest.stop();
+        m_clickEditTimer.stop();
     }
 
     template <IsControl HostClass>
     bool WithInPlaceEdit<HostClass>::cancelPendingEdit()
     {
-        if (!m_openRequest.pending())
+        if (!m_editAfterLayout.pending())
             return false;
-        m_openRequest.cancel();
+        m_editAfterLayout.cancel();
         this->template emitEvent<EditFinishedEvent>(EditResult::Canceled);
         return true;
     }

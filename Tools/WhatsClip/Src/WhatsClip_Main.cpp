@@ -277,10 +277,10 @@ namespace ClaFi::Tools::WhatsClip
             // The title, and the muted line under it where there is one to write.
             void setCaption(std::wstring_view title, std::wstring_view note);
         protected:
-            [[nodiscard]] EditorMode editorMode() const override { return EditorMode::ReadOnly; }
+            [[nodiscard]] EditorAccess editorAccess() const override { return EditorAccess::ReadOnly; }
             // The caption may carry the note; the reader takes the format name alone.
             void getEditorText(Text& text) const override { text << m_formatName; }
-            [[nodiscard]] bool useSelectionOnPress() const override { return true; }
+            [[nodiscard]] bool useSelectionForClickEdit() const override { return true; }
         private:
             std::wstring m_formatName{};
         };

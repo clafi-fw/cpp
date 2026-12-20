@@ -39,12 +39,12 @@ namespace SeeDocs_App::Ui
     // what the editor says of that place - or why it cannot open.
     export struct FootnoteDraft
     {
-        std::wstring text;                   // flowed - a paragraph a line
+        std::wstring text;   // one line per paragraph
         std::filesystem::path file;
-        std::wstring place;                  // the note and the section, as the editor's bar says
+        std::wstring sectionDescription;
         Reference reference;
-        std::optional<NewFootnote> placed;   // a footnote not written yet: where it goes
-        std::wstring refusal;                // why it cannot be edited; empty where it can
+        std::optional<NewFootnote> newFootnote{};
+        std::wstring openError;
     };
 
     // What a page writes its words back through - whoever holds the surface it was built from.
@@ -68,27 +68,27 @@ namespace SeeDocs_App::Ui
     };
 
     // The box shows the saved text while the in-place editor holds the draft.
-    export class WordsBox : public WithInPlaceEdit<TextBox>
+    export class InPlaceTextBox : public WithInPlaceEdit<TextBox>
     {
     public:
         template<typename... Args>
-        explicit WordsBox(const CreateParams&, Args&&...);
+        explicit InPlaceTextBox(const CreateParams&, Args&&...);
     protected:
         [[nodiscard]] bool clickOpensEditor() const override;
         void click(ClickEvent&) override;
-        [[nodiscard]] EditorActivation editorActivation() const override
+        [[nodiscard]] EditorStartKeys editorStartKeys() const override
         {
-            return EditorActivation::Text;
+            return EditorStartKeys::TextEntry;
         }
     };
 
     // A hint and the comment it is written to.
-    export class HintBox : public WordsBox
+    export class HintBox : public InPlaceTextBox
     {
     public:
-        using WordsBox::WordsBox;
+        using InPlaceTextBox::InPlaceTextBox;
     public:
-        void connectSite(IPageWriter&, const CommentSite&);
+        void bindHintSource(IPageWriter&, const CommentSite&);
     protected:
         [[nodiscard]] bool linksRequireCtrl() const override;
     };
@@ -102,7 +102,7 @@ namespace SeeDocs_App::Ui
         template<typename... Args>
         explicit FootnoteSlot(const CreateParams&, Args&&...);
     public:
-        [[nodiscard]] TextBox& shown() const { return m_shown; }
+        [[nodiscard]] TextBox& displayBox() const { return m_displayBox; }
         [[nodiscard]] bool editing() const { return m_editing; }
         // Opens the editor on the draft in place of the words shown, or says why it cannot.
         void edit(IPageWriter&, FootnoteDraft);
@@ -110,8 +110,8 @@ namespace SeeDocs_App::Ui
         void nestedKeyDown(KeyDownEvent&) override;
     private:
         void buildEditor();
-        void finish(bool write);
-        void showRefusal(std::wstring_view reason);
+        void finishEditing(bool write);
+        void showEditError(std::wstring_view reason);
     private:
         static constexpr float k_editorSpacing = 6.0f;
         static constexpr float k_editorPadding = 8.0f;
@@ -121,17 +121,17 @@ namespace SeeDocs_App::Ui
         FootnoteDraft m_draft{};
         bool m_editing{ false };
         // At a list item's padding and radius, as the page's other boxes are.
-        TextBox& m_shown{ add<TextBox>(
+        TextBox& m_displayBox{ add<TextBox>(
             ReadOnly::Yes,
             EditModeSwitching::Yes,
             Radius{ styleMetrics(indices().listItem).radius },
             styleMetrics(indices().listItem).padding
         ) };
-        StackPanel* m_editor{ nullptr };
-        TextBox* m_box{ nullptr };
-        Label* m_place{ nullptr };
-        Control* m_cancel{ nullptr };
-        Control* m_save{ nullptr };
+        StackPanel* m_editorPanel{ nullptr };
+        TextBox* m_markdownBox{ nullptr };
+        Label* m_statusLabel{ nullptr };
+        Control* m_cancelButton{ nullptr };
+        Control* m_saveButton{ nullptr };
     };
 
 
@@ -139,7 +139,7 @@ namespace SeeDocs_App::Ui
 
 
     template<typename... Args>
-    WordsBox::WordsBox(const CreateParams& params, Args&&... args)
+    InPlaceTextBox::InPlaceTextBox(const CreateParams& params, Args&&... args)
         :
         WithInPlaceEdit{
             params,

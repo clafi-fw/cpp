@@ -53,7 +53,7 @@ namespace Themes_App
         void setOperation(ColorRuleOp);
         void setNormalizedValue(float, EditPhase);
     protected:
-        [[nodiscard]] EditorMode editorMode() const override;
+        [[nodiscard]] EditorAccess editorAccess() const override;
         // The face is typed over on any press the grid leaves it, and the strip drops the popup.
         [[nodiscard]] bool clickOpensEditor() const override { return true; }
         void showDropdown(Control&) override;
@@ -62,9 +62,9 @@ namespace Themes_App
         void getEditorText(Text&) const override;
         void acceptEditorText(AcceptEditEvent&) override;
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect& textRect) const override;
-        [[nodiscard]] EditorActivation editorActivation() const override
+        [[nodiscard]] EditorStartKeys editorStartKeys() const override
         {
-            return EditorActivation::Value;
+            return EditorStartKeys::ValueEntry;
         }
     private:
         void changed(EditPhase);

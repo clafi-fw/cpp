@@ -778,12 +778,12 @@ namespace ClaFi
         Discard
     };
 
-    // What an in-place editor is for, and whether one opens. See UI-Types
-    export enum class EditorMode
+    // Whether the in-place editor can open and accept changes. See UI-Types#editoraccess
+    export enum class EditorAccess
     {
-        None,     // nothing opens, and the gesture goes on meaning whatever else it meant
-        ReadOnly, // the value is shown whole, selected and copied; nothing is written back
-        Editable  // the value is typed, and offered back to its source
+        None,      // the editor stays closed
+        ReadOnly,  // the user can read and copy the text
+        Editable   // the user can submit changes
     };
 
     // The initial selection in a combo box. An empty index leaves the box unselected.

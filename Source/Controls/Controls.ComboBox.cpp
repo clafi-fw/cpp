@@ -111,7 +111,7 @@ namespace ClaFi::Controls
     {
         // Where a value is typed on the face, the strip keeps the list. Without a strip the face
         // keeps it, and the editor is the keyboard's.
-        return m_editorMode != EditorMode::Editable || !shownSecondaryPart();
+        return m_editorAccess != EditorAccess::Editable || !shownSecondaryPart();
     }
 
     bool ComboBox::clickOpensEditor() const

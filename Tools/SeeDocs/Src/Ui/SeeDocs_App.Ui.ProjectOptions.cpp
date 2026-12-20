@@ -194,7 +194,7 @@ namespace SeeDocs_App::Ui
     void buildProjectOptions(AppMenuPage& page, Workspace& workspace, OpenProject& project)
     {
         StackPanel& group = page.addGroup(L"Project name");
-        WordsBox& name = group.add<WordsBox>(
+        InPlaceTextBox& name = group.add<InPlaceTextBox>(
             MinSize{ k_fieldWidth, 0.0f },
             TextFormat{ TextStyles::Heading },
             WordWrap::No,
@@ -353,7 +353,7 @@ namespace SeeDocs_App::Ui
             m_project{ project }
         {
             columns().add(Tag{ SourceColumn::Path }, Grids::ColumnWidthMode::Fill,
-                EditorMode::Editable);
+                EditorAccess::Editable);
             columns().add(Tag{ SourceColumn::Browse }, Grids::CellHighlightMode::Control);
             columns().add(Tag{ SourceColumn::Subfolders });
             columns().add(Tag{ SourceColumn::Remove });

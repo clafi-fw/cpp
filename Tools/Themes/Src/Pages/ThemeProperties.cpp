@@ -92,20 +92,20 @@ namespace Themes_App
         {
         public:
             using WithInPlaceEdit<CheckBox>::WithInPlaceEdit;
-            bool adding{};
+            bool isNewElement{};
         protected:
-            [[nodiscard]] EditorMode editorMode() const override;
-            [[nodiscard]] bool offerUnchangedText() const override { return adding; }
+            [[nodiscard]] EditorAccess editorAccess() const override;
+            [[nodiscard]] bool offerUnchangedText() const override { return isNewElement; }
             [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect&) const override;
         };
 
-        EditorMode RequiredElementItem::editorMode() const
+        EditorAccess RequiredElementItem::editorAccess() const
         {
-            if (!adding && parentAs<StackView>().selection().singleItem() != this)
+            if (!isNewElement && parentAs<StackView>().selection().singleItem() != this)
             {
-                return EditorMode::None;
+                return EditorAccess::None;
             }
-            return WithInPlaceEdit<CheckBox>::editorMode();
+            return WithInPlaceEdit<CheckBox>::editorAccess();
         }
 
         FloatPoint RequiredElementItem::editorMaxTextSize(const FloatRect&) const
@@ -126,7 +126,7 @@ namespace Themes_App
             [[nodiscard]] RequiredElements names() const;
             [[nodiscard]] bool hasName(std::wstring_view name) const;
             RequiredElementItem& append(std::wstring_view name);
-            void acceptName(RequiredElementItem&, AcceptEditEvent&);
+            void acceptElementName(RequiredElementItem&, AcceptEditEvent&);
             void showMenu(ContextPopupEvent&);
             void connectCommands();
             void addName();
@@ -141,7 +141,7 @@ namespace Themes_App
             bool m_readOnly{};
             Panel& m_page;
             StackView& m_list;
-            RequiredElementItem* m_newItem{};
+            RequiredElementItem* m_pendingElement{};
             const Action* m_pending{};
             UiTimer m_editTimer{};
         };
@@ -184,9 +184,9 @@ namespace Themes_App
             // Wait for the menu or the edit event to finish before changing the list.
             m_editTimer.onTick([this](TimerEvent&) {
                 const Action* action = std::exchange(m_pending, nullptr);
-                if (!action && m_newItem)
+                if (!action && m_pendingElement)
                 {
-                    std::exchange(m_newItem, nullptr)->deleteSelf();
+                    std::exchange(m_pendingElement, nullptr)->deleteSelf();
                     m_page.topBar()->invalidateChildrenStates();
                 }
                 else if (action == &s_add)
@@ -269,7 +269,7 @@ namespace Themes_App
             RequiredElements result{};
             for (const CheckBox& item : m_list.controlsAs<CheckBox>())
             {
-                if (&item != m_newItem)
+                if (&item != m_pendingElement)
                 {
                     result.push_back(item.text().plainText());
                 }
@@ -290,7 +290,7 @@ namespace Themes_App
             if (!m_readOnly)
             {
                 item.onAcceptEdit([this, &item](AcceptEditEvent& event) {
-                    acceptName(item, event);
+                    acceptElementName(item, event);
                 });
             }
             item.onContextPopup([this, &item](ContextPopupEvent& event) {
@@ -303,7 +303,7 @@ namespace Themes_App
             return item;
         }
 
-        void ThemePropertiesPanel::acceptName(RequiredElementItem& item, AcceptEditEvent& event)
+        void ThemePropertiesPanel::acceptElementName(RequiredElementItem& item, AcceptEditEvent& event)
         {
             const std::wstring_view name = trimmed(event.text.plainText());
             if (name.empty() || name.find(L',') != name.npos || !SingleLinePrompt::accepts(name))
@@ -312,7 +312,7 @@ namespace Themes_App
                 return;
             }
             const bool changed = name != item.text().plainText();
-            if (!changed && !item.adding)
+            if (!changed && !item.isNewElement)
             {
                 return;
             }
@@ -322,10 +322,10 @@ namespace Themes_App
                 return;
             }
             item.text() = Text{ name };
-            if (item.adding)
+            if (item.isNewElement)
             {
-                item.adding = false;
-                m_newItem = nullptr;
+                item.isNewElement = false;
+                m_pendingElement = nullptr;
                 m_list.setCurrentItem(item);
             }
             item.invalidateFormAlign();
@@ -345,7 +345,7 @@ namespace Themes_App
                 bindAction(*this, action, [this, enabled](GetActionStateEvent& event) {
                     if (m_page.visible())
                     {
-                        event.claim({ .enabled = !m_newItem && enabled() });
+                        event.claim({ .enabled = !m_pendingElement && enabled() });
                     }
                 }, std::move(run));
             };
@@ -374,7 +374,7 @@ namespace Themes_App
 
         void ThemePropertiesPanel::addName()
         {
-            if (!m_page.visible() || m_newItem)
+            if (!m_page.visible() || m_pendingElement)
             {
                 return;
             }
@@ -382,17 +382,17 @@ namespace Themes_App
             const std::wstring name = m_openPage
                 ? newElementName(m_openPage->tabTheme().styles, reserved)
                 : newElementName(m_saved.get().styles, reserved);
-            m_newItem = &append(name);
-            m_newItem->adding = true;
-            m_newItem->onEditFinished([this, item = m_newItem](EditFinishedEvent& event) {
-                if (event.result != EditResult::Accepted && m_newItem == item)
+            m_pendingElement = &append(name);
+            m_pendingElement->isNewElement = true;
+            m_pendingElement->onEditFinished([this, item = m_pendingElement](EditFinishedEvent& event) {
+                if (event.result != EditResult::Accepted && m_pendingElement == item)
                 {
                     // The row owns the event handler. Delete it after dispatch.
                     m_editTimer.post();
                 }
             });
-            m_newItem->scrollIntoViewOnAlign();
-            if (!m_newItem->openEditor())
+            m_pendingElement->scrollIntoViewOnAlign();
+            if (!m_pendingElement->openEditor())
             {
                 m_editTimer.post();
             }

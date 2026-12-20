@@ -574,20 +574,20 @@ namespace SeeDocs_App::Ui
         const NoteSection* section = open.notes.section(reference.note, reference.anchor, error);
         if (!section)
         {
-            draft.refusal = error ? operationError(L"Could not read the footnote.", error)
+            draft.openError = error ? operationError(L"Could not read the footnote.", error)
                 : L"The note no longer holds this section.";
             return draft;
         }
         draft.text = flowedText(section->lines);
-        draft.place = std::wstring{ k_sourceJoin } + section->heading;
+        draft.sectionDescription = std::wstring{ k_sourceJoin } + section->heading;
         const std::size_t uses = referencesTo(open.surface, reference);
-        draft.place += k_separator;
+        draft.sectionDescription += k_separator;
         if (uses == 0)
-            draft.place += L"matched by name";
+            draft.sectionDescription += L"matched by name";
         else if (uses == 1)
-            draft.place += L"reached from 1 declaration";
+            draft.sectionDescription += L"reached from 1 declaration";
         else
-            draft.place += L"reached from " + std::to_wstring(uses) + L" declarations";
+            draft.sectionDescription += L"reached from " + std::to_wstring(uses) + L" declarations";
         return draft;
     }
 
@@ -597,26 +597,26 @@ namespace SeeDocs_App::Ui
         FootnoteDraft draft;
         if (!home.note.empty())
             draft.file = open.notes.folder() / (home.note + std::wstring{ k_noteExtension });
-        std::optional<NewFootnote> placed = placeFootnote(open.notes, site, home.note, home.after,
-            home.owner, draft.refusal);
-        if (!placed)
+        std::optional<NewFootnote> newFootnote = placeFootnote(open.notes, site,
+            home.note, home.after, home.owner, draft.openError);
+        if (!newFootnote)
             return draft;
-        draft.reference = placed->reference;
-        draft.place = std::wstring{ k_sourceJoin } + placed->heading + std::wstring{ k_separator }
-            + L"new, matched by name";
-        draft.placed = std::move(placed);
+        draft.reference = newFootnote->reference;
+        draft.sectionDescription = std::wstring{ k_sourceJoin } + newFootnote->heading
+            + std::wstring{ k_separator } + L"new, matched by name";
+        draft.newFootnote = std::move(newFootnote);
         return draft;
     }
 
     std::wstring SurfaceBrowser::ShownProject::writeFootnote(const FootnoteDraft& draft,
         const std::wstring_view text)
     {
-        if (draft.placed)
+        if (draft.newFootnote)
         {
-            const Refusal refusal = addFootnote(open.notes, *draft.placed, text);
+            const Refusal refusal = addFootnote(open.notes, *draft.newFootnote, text);
             if (!refusal.empty())
                 return refusal;
-            browser.refreshPages(*this, draft.placed->reference);
+            browser.refreshPages(*this, draft.newFootnote->reference);
             return {};
         }
         const Refusal refusal = SeeDocs_App::writeFootnote(open.notes, draft.reference, text);

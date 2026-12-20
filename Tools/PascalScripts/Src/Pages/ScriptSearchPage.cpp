@@ -353,10 +353,10 @@ namespace PascalScripts_App
             Grids::GridLines::None, HorizontalAlign::Fill);
         m_results.setNavigationReach(NavigationReach::No);
         grid.columns().add(Tag{ HitColumn::Preview }, L"Match", Grids::ColumnWidthMode::Fill,
-            Grids::MaxLines{ 1 }, EditorMode::None);
-        grid.columns().add(Tag{ HitColumn::File }, L"File", Grids::MaxLines{ 1 }, EditorMode::None);
-        grid.columns().add(Tag{ HitColumn::Line }, L"Line", TextAlign::Right, EditorMode::None);
-        grid.columns().add(Tag{ HitColumn::Column }, L"Column", TextAlign::Right, EditorMode::None);
+            Grids::MaxLines{ 1 }, EditorAccess::None);
+        grid.columns().add(Tag{ HitColumn::File }, L"File", Grids::MaxLines{ 1 }, EditorAccess::None);
+        grid.columns().add(Tag{ HitColumn::Line }, L"Line", TextAlign::Right, EditorAccess::None);
+        grid.columns().add(Tag{ HitColumn::Column }, L"Column", TextAlign::Right, EditorAccess::None);
         grid.addHeader();
 
         const ScriptFile* lastFile{};

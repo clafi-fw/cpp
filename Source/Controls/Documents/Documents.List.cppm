@@ -130,7 +130,7 @@ namespace ClaFi::Documents
         [[nodiscard]] std::wstring stem() const;
         void setCut(bool cut);
     protected:
-        [[nodiscard]] EditorMode editorMode() const override;
+        [[nodiscard]] EditorAccess editorAccess() const override;
         void drawIcon(DrawIconEvent&) override;
         [[nodiscard]] bool usesPreviewSurface() const;
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect& textRect) const override;

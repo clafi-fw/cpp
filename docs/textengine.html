@@ -1028,11 +1028,27 @@ window, supply <code>OverTextAnswer::format</code>. An in-place editor reads the
 <code>Platform::doubleClickTime()</code> after the button goes up. A double click cancels
 the pending edit. F2 and the Rename command skip this delay.</p>
 
-<p>Override <code>editorActivation()</code> to add keyboard gestures to the default
-<code>EditorActivation::Rename</code>. In editable mode, <code>Value</code> opens the editor on
-Return or a printable character and leaves Space to the host button. <code>Text</code> accepts
-unmodified Return and all printable characters, including Space. Typing starts the edit with
-that character. The host receives any input the editor declines.</p>
+<p><code>editorAccess()</code> determines whether the in-place editor can open.
+<code>EditorAccess::None</code> leaves it closed. <code>ReadOnly</code> lets the user read
+and copy text. <code>Editable</code> lets the user submit changes. By default,
+<code>WithInPlaceEdit</code> returns <code>Editable</code> when it has an
+<code>AcceptEditEvent</code> listener and <code>None</code> otherwise.</p>
+
+<p>Override <code>editorStartKeys()</code> to choose which keys request the editor.
+F2 works in all three settings when access permits it.</p>
+
+<ul>
+<li><code>EditorStartKeys::F2Only</code> leaves Return and typing to the host. This is the default.</li>
+<li><code>EditorStartKeys::ValueEntry</code> also accepts Return and printable characters
+except Space when access is <code>Editable</code>. A combo box uses this setting.</li>
+<li><code>EditorStartKeys::TextEntry</code> also accepts unmodified Return and every
+printable character, including Space.</li>
+</ul>
+
+<p>Typing starts the edit with that character. The host receives any input the editor declines.
+For controls such as tabs, override <code>useSelectionForClickEdit()</code> to return
+<code>true</code> when the click should depend on selection before the press. The default uses
+focus before the press.</p>
 
 <p>By default, an in-place editor skips the acceptance callback if the user leaves the text
 untouched. To let the user accept a generated name without typing, set

@@ -251,13 +251,9 @@ namespace ClaFi::Controls::Grids
                 }
                 break;
             }
-            // Return follows the selected cell's link first, and both keys open the editor
-            // otherwise. A cell answers them whenever its column opens an editor at all - which
-            // every text column does, since EditorMode::ReadOnly is the default. So Return reaches
-            // the panel underneath from a cell holding a control, and from a column that says
-            // EditorMode::None and holds no link, and nowhere else. Nothing is taken from it here:
-            // Control::nestedKeyDown does nothing with Return, and the form's keyboard-click flag
-            // is a visual pressed state rather than a click.
+            // Return follows a link first. Otherwise, F2 and Return request the cell's editor.
+            // Text cells default to EditorAccess::ReadOnly. Return can reach the panel below
+            // from cells with controls or from a text cell with EditorAccess::None and no link.
             case Keys::F2:
             case Keys::Return:
             {
@@ -319,7 +315,7 @@ namespace ClaFi::Controls::Grids
         const FieldStop& stop = stops[sourceIndex];
         // A stop with no column is the control a row without cells stands behind - an expander's
         // header - and that control answers its own keys.
-        if (!stop.column || stop.column->editorMode() == EditorMode::None)
+        if (!stop.column || stop.column->editorAccess() == EditorAccess::None)
             return false;
 
         // Held as pointers rather than references: the row may be gone by the time the editor
@@ -337,7 +333,7 @@ namespace ClaFi::Controls::Grids
         // A read-only cell opens the same editor with its box refusing every change, which is how
         // a value too long for its column is read whole and copied out of. The sink is still
         // handed over: offerText is what declines to run it, in one place for every caller.
-        const bool readOnly = column->editorMode() == EditorMode::ReadOnly;
+        const bool readOnly = column->editorAccess() == EditorAccess::ReadOnly;
 
         // The editor is placed over the **text** it replaces, so what it is given is where that
         // text is drawn: the cell inside its lines, inset by the same padding and lead paintCell
@@ -423,7 +419,7 @@ namespace ClaFi::Controls::Grids
         const FieldStop& stop = stops[sourceIndex];
         if (!stop.row || !stop.column)
             return false;
-        if (stop.column->editorMode() == EditorMode::Editable && !event.modifiers.ctrl)
+        if (stop.column->editorAccess() == EditorAccess::Editable && !event.modifiers.ctrl)
             return false;
         return stop.row->followSelectedCellLink(event);
     }

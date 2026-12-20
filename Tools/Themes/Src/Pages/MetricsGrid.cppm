@@ -161,18 +161,18 @@ namespace Themes_App
                     Grids::ColumnWidthMode::Fixed,
                     Grids::ColumnWidth{ 160.0f },
                     TextAlign::Right,
-                    EditorMode::Editable,
+                    EditorAccess::Editable,
                     Grids::Dt::Column{ Tag{ SizeColumn::Across },
                         Text{ L"Across" },
                         Grids::ColumnWidthMode::Fill,
                         TextAlign::Right,
-                        EditorMode::Editable
+                        EditorAccess::Editable
                     },
                     Grids::Dt::Column{ Tag{ SizeColumn::Down },
                         Text{ L"Down" },
                         Grids::ColumnWidthMode::Fill,
                         TextAlign::Right,
-                        EditorMode::Editable
+                        EditorAccess::Editable
                     }
                 },
                 Grids::Dt::Column{ Tag{ SizeColumn::From },

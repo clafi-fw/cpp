@@ -122,7 +122,7 @@ namespace ClaFi::Browser
     protected:
         void adjustMainText(AdjustTextEvent&) const override;
         void getEditorText(Text&) const override;
-        [[nodiscard]] EditorMode editorMode() const override;
+        [[nodiscard]] EditorAccess editorAccess() const override;
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect&) const override;
         [[nodiscard]] bool clickOpensEditor() const override;
         void drawIcon(DrawIconEvent&) override;
@@ -194,7 +194,7 @@ namespace ClaFi::Browser
         void requestChildPages(PageData&);
         void requestRootCrumbIcon(GetRootCrumbIconEvent&);
         void drawPageIcon(PageData&, DrawIconEvent&);
-        // Const because a crumb asks it while answering editorMode(), which is const. Raising an
+        // Const because a crumb asks it while answering editorAccess(), which is const. Raising an
         // event is a const operation - the answer is the handler's, and none of it is the bar's
         // own state.
         [[nodiscard]] bool canRenamePage(PageData&) const;
@@ -283,21 +283,6 @@ namespace ClaFi::Browser
             m_page->writeText(text);
     }
 
-    EditorMode BreadcrumbItem::editorMode() const
-    {
-        // **Only the crumb naming the page the browser is showing.** The bar is an address, and the
-        // page at the end of it is the one the user is in; the crumbs before it name pages that
-        // are only on the way there, and a name is changed where the thing it names is open.
-        //
-        // **Asked as the gesture is answered**, never kept. What a browser will let be renamed
-        // moves under a bar that is standing still - a file appears, goes, or is renamed - and
-        // nothing rebuilds the crumbs to tell them so. An answer settled when the crumb was given
-        // its page would be the answer to a question about a state that has since changed.
-        if (!isCurrentPage() || !m_page || !parentAs<BreadcrumbBar>().canRenamePage(*m_page))
-            return EditorMode::None;
-        return BreadcrumbItemBase::editorMode();
-    }
-
     FloatPoint BreadcrumbItem::editorMaxTextSize(const FloatRect&) const
     {
         // **A crumb is one line as wide as its own title**, and a path longer than the bar narrows
@@ -317,7 +302,7 @@ namespace ClaFi::Browser
         // there and drops the list instead.
         //
         // The pointer test goes with the rule. A crumb's face **is** its title: the icon slot is
-        // the root crumb's alone, and editorMode is what settles which crumb this applies to.
+        // the root crumb's alone, and editorAccess is what settles which crumb this applies to.
         return true;
     }
 
