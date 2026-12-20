@@ -175,7 +175,7 @@ namespace Themes_App
                 WordWrap::Yes,
                 Text{ L"Paste the Theme compatibility list from Information." }
             );
-            m_list.onSelectionChange([](SelectionChangeEvent&) {
+            m_list.onSelectionChange([](StackView::SelectionChangeEvent&) {
                 Action::invalidateAll({ StdActions::cut, StdActions::copy, StdActions::rename, StdActions::del });
             });
             m_list.parentAs<ScrollBox>().connectEvent(this, &ThemePropertiesPanel::showMenu);

@@ -102,7 +102,7 @@ namespace Themes_App
         void writeCell(Grids::GetCellTextEvent&, SizeRow);
         void writeEditorText(Grids::GetCellEditorTextEvent&, SizeRow);
         void accept(Grids::AcceptCellTextEvent&, SizeRow);
-        void borderPicked();
+        void borderThicknessChanged();
         // The refusal for a typed number, empty where it reads as one the row may hold.
         [[nodiscard]] static std::wstring readNumber(SizeRow, std::wstring_view typed,
             float& value);
@@ -141,8 +141,8 @@ namespace Themes_App
         OnMetricsChanged m_onMetricsChanged{};
         std::vector<Grids::RowBase*> m_rows{}; // every row the grid holds outright, groups too
         SizeRowEntries m_sizeRows{}; // every row of a size, the groups' rows too
-        ComboBox* m_borderPick{}; // the Border row's weight, built with the rows
-        bool m_showingBorder{ false }; // set while the border's pick is put on, which is no edit
+        ComboBox* m_borderThicknessPicker{};
+        bool m_updatingBorderPicker{ false };
         UiTimer m_refreshTimer{}; // builds the rows again outside the pick or the editor that asked
         std::optional<SizeRow> m_pendingRow{}; // the row the cell goes back to after the rebuild
 

@@ -56,7 +56,7 @@ namespace Themes_App
             row->deleteSelf();
         m_rows.clear();
         m_sizeRows.clear();
-        m_borderPick = nullptr;
+        m_borderThicknessPicker = nullptr;
         if (!m_styles)
         {
             return;
@@ -123,15 +123,15 @@ namespace Themes_App
         TextItems weights{};
         for (const wchar_t* name : k_thicknessNames)
             weights.push_back(TextItem{ Text{ name } });
-        m_borderPick = &row.addControl<ComboBox>(
+        m_borderThicknessPicker = &row.addControl<ComboBox>(
             m_grid.columnByTag(Tag{ SizeColumn::Value }),
             std::move(weights),
             VerticalAlign::Fill,
-            makeOnEvent<ComboBoxChangeEvent>(this, &MetricsGrid::borderPicked)
+            makeOnEvent<ComboBoxChangeEvent>(this, &MetricsGrid::borderThicknessChanged)
         );
         const Thickness border = m_resolved.border;
-        const ScopedPushPop<bool> showingBorder{ m_showingBorder, true };
-        m_borderPick->setItemIndex(static_cast<std::size_t>(border));
+        const ScopedPushPop<bool> updatingPicker{ m_updatingBorderPicker, true };
+        m_borderThicknessPicker->setItemIndex(static_cast<std::size_t>(border));
     }
 
     void MetricsGrid::addRow(Grids::GridBase& target, const SizeRow size)
@@ -196,8 +196,8 @@ namespace Themes_App
         const std::optional<float> number = numberOf(size, event.column());
         if (!number)
             return;
-        const bool own = source.stated && source.level == 0ull;
-        if (own)
+        const bool definedHere = source.stated && source.level == 0ull;
+        if (definedHere)
             text << floatToStr(*number);
         else
             text << ColoredText{ InkGrade::Muted, floatToStr(*number) };
@@ -234,16 +234,16 @@ namespace Themes_App
         stateNumber(size, event.column(), value);
     }
 
-    void MetricsGrid::borderPicked()
+    void MetricsGrid::borderThicknessChanged()
     {
-        if (!m_styles || m_showingBorder)
+        if (!m_styles || m_updatingBorderPicker)
             return;
-        const Thickness picked = static_cast<Thickness>(*m_borderPick->itemIndex());
+        const Thickness thickness = static_cast<Thickness>(*m_borderThicknessPicker->itemIndex());
         const Source& source = sourceOf(SizeRow::Border);
-        const bool own = source.stated && source.level == 0ull;
-        if (own && picked == m_resolved.border)
+        const bool definedHere = source.stated && source.level == 0ull;
+        if (definedHere && thickness == m_resolved.border)
             return;
-        statedMetrics().border = picked;
+        statedMetrics().border = thickness;
         sizeEdited(SizeRow::Border);
     }
 

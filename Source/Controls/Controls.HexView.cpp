@@ -41,7 +41,7 @@ namespace ClaFi::Controls
         // presenter keeps the answer it was last given until it is asked again.
         Action::invalidateAll({ StdActions::copy, StdActions::selectAll });
         invalidateFormAlign();
-        notifySelectionSet();
+        notifySelectionChange();
     }
 
     std::size_t HexView::lineCount() const
@@ -60,7 +60,7 @@ namespace ClaFi::Controls
 
         scrollIntoView();
         invalidate();
-        notifySelectionSet();
+        notifySelectionChange();
     }
 
     HexRange HexView::selection() const
@@ -84,7 +84,7 @@ namespace ClaFi::Controls
         m_caretOffset = std::min(caretOffset, last);
         scrollIntoViewOnAlign();
         invalidate();
-        notifySelectionSet();
+        notifySelectionChange();
     }
 
     std::wstring HexView::selectionAsHex() const
@@ -362,9 +362,9 @@ namespace ClaFi::Controls
         bindAction(*this, StdActions::selectAll, hasBytes, [this] { selectAll(); });
     }
 
-    void HexView::notifySelectionSet()
+    void HexView::notifySelectionChange()
     {
-        emitEvent<HexSelectionSetEvent>(*this);
+        emitEvent<SelectionChangeEvent>(*this);
     }
 
     TextRange HexView::bytesOnLine(const std::size_t line) const
@@ -441,7 +441,7 @@ namespace ClaFi::Controls
         m_anchorOffset = hit->offset - hit->offset % groupSize;
         m_caretOffset = TextRange{ m_anchorOffset, groupSize }.clampedTo(m_bytes.size()).last();
         invalidate();
-        notifySelectionSet();
+        notifySelectionChange();
         return true;
     }
 

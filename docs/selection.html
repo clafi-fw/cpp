@@ -372,6 +372,7 @@
                 <ul>
                     <li><a href="#gestures">Gestures</a></li>
                     <li><a href="#selection-code">From Code</a></li>
+                    <li><a href="#text-selection">Selecting Text in TextBox</a></li>
                     <li><a href="#hex-selection">Selecting Bytes in HexView</a></li>
                 </ul>
             </li>
@@ -809,6 +810,17 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
                 so the navigator can move focus from the target.</li>
             </ul>
 
+            <p><strong>Moving the highlight leaves the choice open.</strong> Read
+            <code>highlightedIndex()</code> for the current position. Use <code>highlightItem</code>,
+            <code>moveHighlight</code> or <code>moveHighlightByPage</code> to move it.
+            <code>pickHighlightedItem</code> reports the choice to the <code>DropListPickHandler</code>
+            and returns false if there is no highlighted item.</p>
+
+            <p>Set <code>DropListOptions::upFromFirst</code> to
+            <code>UpFromFirst::ClearHighlight</code> to clear the highlight on Up from the first row.
+            The default, <code>UpFromFirst::KeepHighlight</code>, keeps that row highlighted.
+            <code>maxVisibleRows</code> limits the height of the list. Zero removes the row limit.</p>
+
             <h3 id="own-container">A Container's Own Navigation</h3>
             <p><strong><code>navigationNeighbor(child, step)</code> controls arrow navigation among a container's
             children.</strong> It returns the child that a step from <code>child</code> lands in, holding a stop,
@@ -983,7 +995,7 @@ A span with equal endpoints contributes that position.</p>
 
             <h3 id="selection-code">From Code</h3>
 
-<pre>files.<span class="fn">onSelectionChange</span>([&amp;files](<span class="tp">SelectionChangeEvent</span>&amp;) {
+<pre>files.<span class="fn">onSelectionChange</span>([&amp;files](<span class="tp">StackView::SelectionChangeEvent</span>&amp;) {
     <span class="kw">for</span> (<span class="tp">Control</span>* item : files.<span class="fn">selection</span>())
         <span class="fn">mark</span>(*item);
             });</pre>
@@ -1003,6 +1015,20 @@ A span with equal endpoints contributes that position.</p>
                 <li>A grid moves both with <code>GridBase::selectCell</code> - see <a href="grids.html">Grid</a>.</li>
             </ul>
 
+            <h3 id="text-selection">Selecting Text in TextBox</h3>
+
+            <p><code>box.setSelection(5, 2)</code> places the anchor at 5 and the caret at 2.
+            In a box containing <code>abcdef</code>, the selected text is <code>cde</code>.
+            <code>box.setCaretPos(2)</code> clears that selection and leaves the caret at 2.</p>
+
+<pre>box.<span class="fn">onSelectionChange</span>([&amp;](<span class="tp">TextBox::SelectionChangeEvent</span>&amp; event) {
+    <span class="fn">showLength</span>(event.<span class="fn">sender</span>().<span class="fn">selection</span>().length);
+});</pre>
+
+            <p>Clearing the selection gives the handler a length of zero. Moving a bare caret or
+            reversing the same range leaves the selected text unchanged. Use
+            <a href="textengine.html#events"><code>onCaretMove</code></a> to follow the caret.</p>
+
             <h3 id="hex-selection">Selecting Bytes in HexView</h3>
 
             <p><strong>Both endpoints are selected bytes.</strong> In a view with at least six bytes,
@@ -1016,8 +1042,8 @@ A span with equal endpoints contributes that position.</p>
             while the view has data. The caret appears in the clicked pane,
             <code>HexPane::HexDigits</code> or <code>HexPane::Ascii</code>.</p>
 
-            <p>Use <code>onSelectionSet</code> to update a readout. The view raises
-            <code>HexSelectionSetEvent</code> when it sets the selection, including when
+            <p>Use <code>onSelectionChange</code> to update a readout. The view raises
+            <code>HexView::SelectionChangeEvent</code> when it sets the selection, including when
             <code>setBytes</code> replaces the data or the endpoints stay the same.</p>
 
             <h2 id="top-layer">The Top Layer</h2>

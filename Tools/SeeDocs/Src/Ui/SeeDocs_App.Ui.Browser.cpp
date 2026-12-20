@@ -2432,7 +2432,7 @@ namespace SeeDocs_App::Ui
                 moveToMatch(FindTarget::Previous);
                 return;
             case SearchRequest::Pick:
-                openSearchSuggestion(event.line, event.modifiers);
+                openSearchSuggestion(event.itemIndex, event.modifiers);
                 return;
             case SearchRequest::End:
                 restoreFocusAfterSearch();
@@ -2574,8 +2574,8 @@ namespace SeeDocs_App::Ui
         if (found.size() > k_maxNameSuggestions)
             found.resize(k_maxNameSuggestions);
 
-        const bool namesProject = projects.size() > 1;
-        DropListLines lines;
+        const bool showProjectName = projects.size() > 1;
+        DropListItems listItems;
         for (const SearchPlace& place : searchPlaces())
         {
             m_searchSuggestions.push_back({
@@ -2583,9 +2583,9 @@ namespace SeeDocs_App::Ui
                 .entry = nullptr,
                 .searchPath = searchPath(place.project, place.folder, typed)
             });
-            lines.push_back(searchLine(typed, place.name));
+            listItems.push_back(searchScopeItem(typed, place.name));
         }
-        lines.back().dividerBelow = true;
+        listItems.back().dividerBelow = true;
         for (const Found& each : found)
         {
             m_searchSuggestions.push_back({
@@ -2593,9 +2593,10 @@ namespace SeeDocs_App::Ui
                 .entry = each.hit.entry,
                 .searchPath = {}
             });
-            lines.push_back(nameSuggestionLine(m_searchSuggestions.back(), each.hit, namesProject));
+            listItems.push_back(nameSuggestionItem(m_searchSuggestions.back(), each.hit,
+                showProjectName));
         }
-        m_searchBox.showList(std::move(lines), std::nullopt);
+        m_searchBox.showList(std::move(listItems), std::nullopt);
     }
 
     // **The narrowest place first**: the folder the shown page stands in, its project, then all
@@ -2630,12 +2631,12 @@ namespace SeeDocs_App::Ui
     // The mark of what the name is - a member's line keeps the room blank - a member's type muted
     // before it, the typed words in the spot and the kind at the line's end, a namesake's folder
     // after it; the tooltip is the declaration's words and where it stands.
-    DropListLine SurfaceBrowser::nameSuggestionLine(const SearchSuggestion& suggestion,
-        const NameHit& hit, const bool namesProject) const
+    DropListItem SurfaceBrowser::nameSuggestionItem(const SearchSuggestion& suggestion,
+        const NameHit& hit, const bool showProjectName) const
     {
         const NamedEntry& entry = *suggestion.entry;
-        DropListLine line;
-        Text& text = line.text;
+        DropListItem listItem;
+        Text& text = listItem.text;
         if (entry.kind == NameKind::Type)
             text << rowIcon(rowIconOf(*entry.type)) << Space{ k_iconGap };
         else if (entry.kind == NameKind::Folder)
@@ -2659,7 +2660,7 @@ namespace SeeDocs_App::Ui
                 : std::wstring_view{ entry.folder };
             kind << k_separator << treePath(projectName, folder);
         }
-        else if (namesProject)
+        else if (showProjectName)
         {
             kind << k_separator << projectName;
         }
@@ -2668,9 +2669,9 @@ namespace SeeDocs_App::Ui
 
         if (entry.comment && !entry.comment->text.empty())
         {
-            writeRuns(line.tooltip, hintRunsOf(suggestion.project->open.surface, *entry.comment,
+            writeRuns(listItem.tooltip, hintRunsOf(suggestion.project->open.surface, *entry.comment,
                 entry.scope));
-            line.tooltip << k_endLine;
+            listItem.tooltip << k_endLine;
         }
         std::wstring place = treePath(suggestion.project->open.project.name, entry.folder);
         if (entry.module && entry.kind != NameKind::Module)
@@ -2678,23 +2679,23 @@ namespace SeeDocs_App::Ui
             place += k_sourceJoin;
             place += entry.module->shownName;
         }
-        line.tooltip << ColoredText{ InkGrade::Muted, place };
-        return line;
+        listItem.tooltip << ColoredText{ InkGrade::Muted, place };
+        return listItem;
     }
 
-    DropListLine SurfaceBrowser::searchLine(const std::wstring_view typed,
+    DropListItem SurfaceBrowser::searchScopeItem(const std::wstring_view typed,
         const std::wstring_view place)
     {
-        DropListLine line;
-        line.text << rowIcon(RowIcon::Search) << Space{ k_iconGap } << searchTitle(typed, place);
-        return line;
+        DropListItem listItem;
+        listItem.text << rowIcon(RowIcon::Search) << Space{ k_iconGap } << searchTitle(typed, place);
+        return listItem;
     }
 
-    void SurfaceBrowser::openSearchSuggestion(const std::size_t line, const KeyModifiers modifiers)
+    void SurfaceBrowser::openSearchSuggestion(const std::size_t itemIndex, const KeyModifiers modifiers)
     {
-        if (line >= m_searchSuggestions.size())
+        if (itemIndex >= m_searchSuggestions.size())
             return;
-        const SearchSuggestion& suggestion = m_searchSuggestions[line];
+        const SearchSuggestion& suggestion = m_searchSuggestions[itemIndex];
         if (!suggestion.entry)
         {
             openSearch(Url{ suggestion.searchPath }, modifiers);

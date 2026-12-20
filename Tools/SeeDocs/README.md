@@ -1058,7 +1058,8 @@ when it adds an overload or a comment of its own.
   leads to.
 - **A note's section stands in full once on a page.** Details holds its own, and otherwise the first
   footnote reaching it does. A later footnote reaching it names that place - `* OnSearch - see
-  listKeptBy` - linked where the place is a footnote. An overload's reads "See the note above".
+  listKeepOpenModifiers` - linked where the place is a footnote. An overload's reads "See the
+  note above".
 - **Matched by name.** A declaration whose comment references nothing takes the section named after
   it from its folder's note - see [Editing a footnote](#editing-a-footnote) for which note that is.
   The heading's tooltip marks it as matched by name.

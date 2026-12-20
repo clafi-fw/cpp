@@ -184,7 +184,7 @@ namespace PascalScripts_App
                     break;
                 }
                 case SearchRequest::Pick:
-                    openSearchSuggestion(event.line, event.modifiers);
+                    openSearchSuggestion(event.itemIndex, event.modifiers);
                     break;
                 case SearchRequest::End:
                     if (ScriptPage* script = currentDocumentPage())
@@ -263,7 +263,7 @@ namespace PascalScripts_App
     void ScriptsBrowser::showSearchSuggestions()
     {
         m_suggestionUrls.clear();
-        DropListLines lines{};
+        DropListItems listItems{};
         const std::wstring_view query = m_searchBox.searchText();
         if (!query.empty())
         {
@@ -271,7 +271,7 @@ namespace PascalScripts_App
             const Documents::StorageTile* activeStorage = storages.size() == 1
                 ? &storages.front() : currentStorage();
             auto addScope = [&](const Documents::StorageTile* storage) {
-                lines.push_back({ Text{ searchPageTitle(query,
+                listItems.push_back({ Text{ searchPageTitle(query,
                     storage ? storage->folder->name() : L"all storages") } });
                 m_suggestionUrls.push_back(searchUrl(storage, query));
             };
@@ -337,7 +337,7 @@ namespace PascalScripts_App
             std::ranges::stable_sort(hits, {}, &FileNameMatch::rank);
             if (!hits.empty())
             {
-                lines.back().dividerBelow = true;
+                listItems.back().dividerBelow = true;
             }
             for (const auto& hit : std::views::take(hits, k_maxFileSuggestions))
             {
@@ -348,20 +348,20 @@ namespace PascalScripts_App
                 {
                     caption << FlexSpace{ 12.0f } << ColoredText{ InkGrade::Muted, hit.storage->folder->name() };
                 }
-                lines.push_back({ caption });
+                listItems.push_back({ caption });
                 m_suggestionUrls.emplace_back(documentPath(*hit.storage->folder, name));
             }
         }
-        m_searchBox.showList(std::move(lines), std::nullopt);
+        m_searchBox.showList(std::move(listItems), std::nullopt);
     }
 
-    void ScriptsBrowser::openSearchSuggestion(const std::size_t line, const KeyModifiers modifiers)
+    void ScriptsBrowser::openSearchSuggestion(const std::size_t itemIndex, const KeyModifiers modifiers)
     {
-        if (line >= m_suggestionUrls.size())
+        if (itemIndex >= m_suggestionUrls.size())
         {
             return;
         }
-        openUrl(m_suggestionUrls[line], modifiers.alt
+        openUrl(m_suggestionUrls[itemIndex], modifiers.alt
             ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentLater);
     }
 

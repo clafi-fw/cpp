@@ -1,7 +1,7 @@
 export module ClaFi.Tools.WhatsClip.Page;
 
-import ClaFi.Tools.WhatsClip.EncodingPick;
-import ClaFi.Tools.WhatsClip.LanguagePick;
+import ClaFi.Tools.WhatsClip.EncodingPicker;
+import ClaFi.Tools.WhatsClip.LanguagePicker;
 import ClaFi.Tools.WhatsClip.Encodings;
 import ClaFi.Tools.WhatsClip.Languages;
 
@@ -229,8 +229,8 @@ namespace ClaFi::Tools::WhatsClip
         // The name of the format whose bytes the text is - empty for a standard format, which
         // carries none, and for a text decoded from the bytes rather than read as them.
         std::wstring m_formatName{};
-        EncodingPick& m_encodingPick;
-        LanguagePick& m_languagePick;
+        EncodingPicker& m_encodingPicker;
+        LanguagePicker& m_languagePicker;
         // The platform's locale resolver, or null where there is none - see PickLists::readLocale.
         void (*m_readLocale)(Transfer::Offer&) { nullptr };
     };

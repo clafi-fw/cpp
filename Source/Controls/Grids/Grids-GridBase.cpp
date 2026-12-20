@@ -368,7 +368,7 @@ namespace ClaFi::Controls::Grids
             // window wider than the grid it belongs to is not.
             .maxTextSize = { visibleRectInForm().width(), 0.0f },
             .readOnly = readOnly ? ReadOnly::Yes : ReadOnly::No,
-            .suggester = editorText.suggester,
+            .suggestionProvider = editorText.suggestionProvider,
             .textFormat = &row->cellTextFormat(*column),
         };
         InPlaceEdit::run(target, text, [this, row, column](AcceptEditEvent& event){

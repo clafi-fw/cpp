@@ -89,6 +89,12 @@ namespace ClaFi::Controls
         public IEditHistory
     {
     public:
+        // Reports changes to the selected range. See Controls#textbox-selectionchangeevent
+        struct SelectionChangeEvent : public EventOf<TextBox>
+        {
+            using EventOf<TextBox>::EventOf;
+        };
+    public:
         std::wstring_view diagnosticText() const override { return L"TextBox"; }
     public:
         template<typename... Args>
@@ -101,6 +107,8 @@ namespace ClaFi::Controls
     public:
         // The caret has come to rest somewhere new. See Controls
         DECLARE_EVENT(CaretMoveEvent, OnCaretMove, onCaretMove)
+        // Moving a bare caret leaves the range empty. See Controls#textbox-selectionchangeevent
+        DECLARE_EVENT(TextBox::SelectionChangeEvent, OnSelectionChange, onSelectionChange)
         // The text has been changed through the box. See Controls
         DECLARE_EVENT(TextEditEvent, OnTextEdit, onTextEdit)
     public:
@@ -143,7 +151,7 @@ namespace ClaFi::Controls
         void pasteClipboardText();
 
         void replaceSelectedText(std::wstring_view);
-        void replaceAllText(std::wstring_view); // one edit in the undo history
+        void replaceAllText(std::wstring_view value); // one edit in the undo history
         void deleteSelectedText();
 
         // The box's own edits, and none while it is read-only. See Controls#textbox-history
@@ -314,9 +322,7 @@ namespace ClaFi::Controls
         // Puts the caret where an undone or redone step left it.
         void applySelection(const EditSelection&);
         void finishHistoryWalk(const std::optional<EditSelection>&, TextStamp before);
-        // Emits CaretMoveEvent. Both of the tails end here: an edit moves the caret as surely
-        // as an arrow key does, and a listener has the same question either way.
-        void announceCaretMove();
+        void notifyCaretAndSelection();
         // Asks every presenter of the edit actions again: an edit, a caret move and the focus
         // arriving or leaving each move what the box answers, and both tails end in it.
         void invalidateEditActions();
@@ -329,6 +335,7 @@ namespace ClaFi::Controls
         void blinkCaret();
     private:
         EditProps m_editProps;
+        TextRange m_reportedSelection{};
         Text m_textAtEntry{};   // what Escape puts back, held while a typing box is in edit mode
         // Deltas, not snapshots - see TextHistory. It holds no reference to the box's text, so
         // it may stand anywhere among these members.
@@ -490,12 +497,6 @@ namespace ClaFi::Controls
     void TextBox::replaceSelectedText(std::wstring_view sw)
     {
         applyEdit(ensureCaret(), Text{ sw }, EditKind::Replace);
-    }
-
-    void TextBox::replaceAllText(const std::wstring_view value)
-    {
-        selectAll();
-        replaceSelectedText(value);
     }
 
     void TextBox::deleteSelectedText()
@@ -689,35 +690,6 @@ namespace ClaFi::Controls
         }
     }
 
-    void TextBox::textEdited()
-    {
-        m_editProps.targetX.reset();
-        clearLinkHover();
-        invalidateFormAlign();
-        scrollIntoViewOnAlign();
-        restartCaretBlink();
-        announceCaretMove();
-        invalidateEditActions();
-        // **Last**, once the box has finished with the edit. A listener is free to do anything with
-        // the text it has just been told about, the box included.
-        emitEvent<TextEditEvent>(*this);
-    }
-
-    void TextBox::caretMoved()
-    {
-        if (m_typingStyle && (selection().length || caretPos() != m_typingStyleAt))
-        {
-            m_typingStyle = 0;
-        }
-        m_history.breakRun();
-        restartCaretBlink();
-        // Ahead of the announcement, so a listener asking the search over the box is answered from
-        // the selection as it stands - a find steps from there.
-        invalidateFound();
-        announceCaretMove();
-        invalidateEditActions();
-    }
-
     TextRange TextBox::ensureCaret()
     {
         if (!m_editProps.hasCaret())
@@ -905,11 +877,6 @@ namespace ClaFi::Controls
         m_editProps.affinityTrailing = selection.affinityTrailing;
         m_typingStyle = selection.typingStyle;
         m_typingStyleAt = selection.range.start;
-    }
-
-    void TextBox::announceCaretMove()
-    {
-        emitEvent<CaretMoveEvent>(*this);
     }
 
     void TextBox::rememberTargetX(const FloatRect& textBounds, std::size_t caretPos)

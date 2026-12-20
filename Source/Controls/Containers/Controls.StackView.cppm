@@ -46,13 +46,6 @@ namespace ClaFi::Controls
         UnorderedSet m_set{};
     };
 
-    // The view whose set of selected items has just changed.
-    export struct SelectionChangeEvent : public Event
-    {
-        explicit SelectionChangeEvent(StackView& control);
-        StackView& control;   // the view the selection belongs to
-    };
-
     // May this item join the selection? See Selection-Model
     export struct CanSelectItemEvent : public Event
     {
@@ -68,6 +61,13 @@ namespace ClaFi::Controls
         friend ItemsViewSelection;
     public:
         using StackViewBase::recordCurrentItem;
+
+        // Identifies the view. See Selection-Model#stackview-selectionchangeevent
+        struct SelectionChangeEvent : public Event
+        {
+            explicit SelectionChangeEvent(StackView& control);
+            StackView& control;
+        };
     public:
         template <typename... Args>
         explicit StackView(const CreateParams& params, Args&&... args);
@@ -75,8 +75,8 @@ namespace ClaFi::Controls
         // Whether the view holds a selection on top of the current item.
         DECLARE_PROPERTY(SelectionMode, selectionMode, SelectionMode::None)
     public:
-        // Raised after the set of selected items has changed.
-        DECLARE_EVENT(SelectionChangeEvent, OnSelectionChange, onSelectionChange)
+        // The selection changed. See Selection-Model#stackview-selectionchangeevent
+        DECLARE_EVENT(StackView::SelectionChangeEvent, OnSelectionChange, onSelectionChange)
         // Asked before an item joins the selection.
         DECLARE_EVENT(CanSelectItemEvent, OnCanSelectItem, onCanSelectItem)
     public:

@@ -219,7 +219,7 @@ namespace ClaFi::Controls
             const Syntax::CompletionClasses& owners, std::wstring_view typed, std::size_t caret,
             const Syntax::CompletionNames& excludedNames);
         // The item's line: the part typed in the accent, the kind muted at the end, the tooltip.
-        [[nodiscard]] static DropListLine completionLine(const CompletionItem&, std::size_t typed);
+        [[nodiscard]] static DropListItem completionListItem(const CompletionItem&, std::size_t typed);
         // Reads the text's own declarations anew where the text has changed since the last
         // reading; the rows follow only where the declarations did.
         void readDeclarations();
@@ -273,7 +273,7 @@ namespace ClaFi::Controls
         // The list on the box, shown and hidden as what is typed changes. See Controls#droplist
         std::optional<DropList> m_completionList{};
         CompletionItems m_completionItems{};   // what the list can show, built when stale
-        std::vector<std::size_t> m_completionListed{};   // the item each line stands for
+        std::vector<std::size_t> m_filteredCompletionIndices{};
         // The list asked for on a key, answered once the input that asked has been delivered.
         PopupRequest m_completionRequest{};
         bool m_completionExplicit{ false };   // whether the request lists with nothing typed

@@ -370,7 +370,7 @@ namespace ClaFi::Controls
                 // Both keys take the completion and suppress the character that follows.
                 m_completionTakesChar = false;
                 if (event.key == Keys::Tab)
-                    event.handled = m_completionList->pickCurrent(event.modifiers, event.stamp);
+                    event.handled = m_completionList->pickHighlightedItem(event.modifiers, event.stamp);
                 else
                     m_completionList->handleKeyDown(event);
                 if (event.handled)
@@ -776,21 +776,21 @@ namespace ClaFi::Controls
         const std::wstring_view typed = line.text.substr(wordStart, line.caret - wordStart);
         filterCompletionItems(language, scope, owners, typed, line.start + line.caret,
             excludedNames);
-        if (m_completionListed.empty())
+        if (m_filteredCompletionIndices.empty())
         {
             hideCompletion();
             return;
         }
-        DropListLines lines;
-        lines.reserve(m_completionListed.size());
-        for (const std::size_t item : m_completionListed)
-            lines.push_back(completionLine(m_completionItems[item], typed.size()));
+        DropListItems listItems;
+        listItems.reserve(m_filteredCompletionIndices.size());
+        for (const std::size_t item : m_filteredCompletionIndices)
+            listItems.push_back(completionListItem(m_completionItems[item], typed.size()));
 
         // Under the caret's line, from where the name starts, so the rows stand under the letters
         // they complete, the first current - an exact match, where there is one. In the form's
         // coordinates, which a popup's placement is stated in.
         const FloatRect anchor = popupAnchor(line.start + line.caret, line.start + wordStart);
-        m_completionList->show(std::move(lines), 0, FormPlacement::BottomLeft, anchor);
+        m_completionList->show(std::move(listItems), 0, FormPlacement::BottomLeft, anchor);
         // The tooltip takes the side of the line the list has left - see updateParameterTooltip.
         if (parameterTooltipShown())
             requestParameterTooltip(false);
@@ -886,7 +886,7 @@ namespace ClaFi::Controls
         const std::wstring_view typed, const std::size_t caret,
         const Syntax::CompletionNames& excludedNames)
     {
-        m_completionListed.clear();
+        m_filteredCompletionIndices.clear();
         const CompletionItems& items = m_completionItems;
         std::size_t at = 0;
         while (at != items.size())
@@ -910,10 +910,10 @@ namespace ClaFi::Controls
                 }
             }
             if (pick.has_value() && Syntax::completionMatches(language, items[*pick].name, typed))
-                m_completionListed.push_back(*pick);
+                m_filteredCompletionIndices.push_back(*pick);
             at = end;
         }
-        std::ranges::stable_partition(m_completionListed, [&](const std::size_t item){
+        std::ranges::stable_partition(m_filteredCompletionIndices, [&](const std::size_t item){
             return Syntax::completionNamesEqual(language, items[item].name, typed);
         });
     }
@@ -922,22 +922,22 @@ namespace ClaFi::Controls
     // the end of the line - a flex space lands every kind on the list's right edge. The tooltip is
     // the signature in the code style and the sentence under it; a keyword, or an entry that says
     // no more than its name, has none.
-    DropListLine CodeBox::completionLine(const CompletionItem& item, const std::size_t typed)
+    DropListItem CodeBox::completionListItem(const CompletionItem& item, const std::size_t typed)
     {
-        DropListLine line{};
+        DropListItem listItem{};
         const std::wstring_view name = item.name;
-        line.text.appendMarked(name, TextRange{ 0, typed });
-        line.text << FlexSpace{ k_kindGap };
-        line.text << ColoredText{ InkGrade::Muted, Syntax::completionKindName(item.kind) };
+        listItem.text.appendMarked(name, TextRange{ 0, typed });
+        listItem.text << FlexSpace{ k_kindGap };
+        listItem.text << ColoredText{ InkGrade::Muted, Syntax::completionKindName(item.kind) };
 
         const Syntax::CompletionEntry* entry = item.entry;
         if (!entry || (entry->signature.empty() && entry->hint.empty()))
-            return line;
+            return listItem;
         const std::wstring& signature = entry->signature.empty() ? entry->name : entry->signature;
-        line.tooltip << StyledText{ TextStyles::Code, signature };
+        listItem.tooltip << StyledText{ TextStyles::Code, signature };
         if (!entry->hint.empty())
-            line.tooltip << L"\n" << ColoredText{ InkGrade::Muted, entry->hint };
-        return line;
+            listItem.tooltip << L"\n" << ColoredText{ InkGrade::Muted, entry->hint };
+        return listItem;
     }
 
     void CodeBox::readDeclarations()
@@ -973,13 +973,13 @@ namespace ClaFi::Controls
         // Ten rows and a bar past that, and a width of its own - the caret it stands under has
         // none to give it.
         m_completionList.emplace(*this, [this](const DropListPick& picked) {
-            takeCompletion(m_completionItems[m_completionListed[picked.line]]);
+            takeCompletion(m_completionItems[m_filteredCompletionIndices[picked.itemIndex]]);
         }, DropListOptions{
-            .shownLines = k_completionRows,
+            .maxVisibleRows = k_completionRows,
             .minWidth = k_completionMinWidth
         });
         // A pass that sized the list again may have moved it to the other side of the line.
-        m_completionList->setPlacedFunc([this]() {
+        m_completionList->setPlacementCallback([this]() {
             if (parameterTooltipShown())
                 requestParameterTooltip(false);
         });
@@ -1101,7 +1101,7 @@ namespace ClaFi::Controls
         // that stands above the line, for want of room below it, leaves the tooltip the side below.
         const FloatRect anchor = popupAnchor(caret,
             lines.start(call->openingLineIndex) + call->openingBracketOffset);
-        const bool listAbove = m_completionList.has_value() && m_completionList->standsAbove();
+        const bool listAbove = m_completionList.has_value() && m_completionList->isAboveAnchor();
         m_parameterTooltip->placeUnder(anchor, {
             .placement = listAbove ? FormPlacement::BottomLeft : FormPlacement::Top,
             .clearance = 2.0f,

@@ -17,19 +17,19 @@ namespace SeeDocs_App::Ui
 
     using FolderNames = std::vector<std::wstring>;
 
-    // The folders under what is typed, a line each; a folder picked is walked into. See README
-    export class FolderSuggester : public Suggester
+    // Suggests matching subfolders and appends a separator to the chosen path. See README
+    export class FolderSuggestionProvider : public EditSuggestionProvider
     {
     public:
         // Where a path typed relative starts from; with none, only a path from a root lists.
-        void setBase(std::filesystem::path);
-        [[nodiscard]] DropListLines suggest(std::wstring_view typed) override;
-        [[nodiscard]] std::wstring pick(std::size_t line) override;
-        [[nodiscard]] bool pickAccepts() const override { return false; }
+        void setBaseFolder(std::filesystem::path);
+        [[nodiscard]] DropListItems suggest(std::wstring_view typed) override;
+        [[nodiscard]] std::wstring replacementText(std::size_t itemIndex) override;
+        [[nodiscard]] bool submitOnPick() const override { return false; }
     private:
-        std::filesystem::path m_base{};
-        std::wstring m_typed{};   // what the lines were listed for
-        FolderNames m_names{};    // the folders listed, a line each
+        std::filesystem::path m_baseFolder{};
+        std::wstring m_typedPath{};
+        FolderNames m_matchingFolders{};
     };
 
     export class FolderBox : public SuggestionPrompt
@@ -37,11 +37,14 @@ namespace SeeDocs_App::Ui
     public:
         using SuggestionPrompt::SuggestionPrompt;
     public:
-        void setBaseFolder(std::filesystem::path base) { m_folders.setBase(std::move(base)); }
+        void setBaseFolder(std::filesystem::path base)
+        {
+            m_folderSuggestions.setBaseFolder(std::move(base));
+        }
     protected:
-        [[nodiscard]] PromptMatches suggestions(std::wstring_view, SuggestionRequest) override;
-        [[nodiscard]] std::optional<std::wstring> suggestionValue(std::size_t line) override;
+        [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
+        [[nodiscard]] std::optional<std::wstring> suggestionValue(std::size_t itemIndex) override;
     private:
-        FolderSuggester m_folders{};
+        FolderSuggestionProvider m_folderSuggestions{};
     };
 }

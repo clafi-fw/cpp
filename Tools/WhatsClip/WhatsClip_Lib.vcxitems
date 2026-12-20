@@ -27,18 +27,18 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\WhatsClip_Icon.cppm">
       <FileType>Document</FileType>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_AutoPick.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_AutoPick.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_AutoPicker.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_AutoPicker.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_BytesPage.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_BytesPage.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_FormatView.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_EncodingPick.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_EncodingPick.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_EncodingPicker.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_EncodingPicker.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_FormatView.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_HandlePage.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_HandlePage.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_LanguagePick.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_LanguagePick.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_LanguagePicker.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_LanguagePicker.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_Page.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_Page.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_PicturePage.cppm" />

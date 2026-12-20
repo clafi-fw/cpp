@@ -318,7 +318,7 @@ namespace ClaFi::Documents
             }
         });
 
-        m_selectionChanged = view.onSelectionChange([](SelectionChangeEvent&) {
+        m_selectionChanged = view.onSelectionChange([](StackView::SelectionChangeEvent&) {
             Action::invalidateAll({ StdActions::copy, StdActions::cut, StdActions::del });
         });
         m_currentItemChanged = view.onCurrentItemChange([this](CurrentItemChangeEvent&) {

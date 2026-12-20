@@ -96,61 +96,61 @@ namespace SeeDocs_App::Ui
         }
     }
 
-    // FolderSuggester
+    // FolderSuggestionProvider
 
-    void FolderSuggester::setBase(std::filesystem::path base)
+    void FolderSuggestionProvider::setBaseFolder(std::filesystem::path base)
     {
-        m_base = std::move(base);
+        m_baseFolder = std::move(base);
     }
 
     // **The text names a folder and the start of a name in it**: what stands up to the last
     // separator, read from the base where it is relative, and what follows.
-    DropListLines FolderSuggester::suggest(const std::wstring_view typed)
+    DropListItems FolderSuggestionProvider::suggest(const std::wstring_view typed)
     {
-        m_typed = typed;
+        m_typedPath = typed;
         const std::size_t start = leafStart(typed);
         std::wstring_view parent = typed.substr(0, start);
         trimLeft(parent);
         const std::wstring_view leaf = typed.substr(start);
         const std::filesystem::path written{ std::wstring{ parent } };
-        const std::filesystem::path folder = m_base / written;
-        if ((!written.is_absolute() && m_base.empty()) || namesServerOnly(folder))
+        const std::filesystem::path folder = m_baseFolder / written;
+        if ((!written.is_absolute() && m_baseFolder.empty()) || namesServerOnly(folder))
         {
-            m_names.clear();
+            m_matchingFolders.clear();
             return {};
         }
-        m_names = subfolders(folder, leaf);
-        DropListLines lines;
-        for (const std::wstring_view name : m_names)
+        m_matchingFolders = subfolders(folder, leaf);
+        DropListItems items;
+        for (const std::wstring_view name : m_matchingFolders)
         {
-            DropListLine line;
-            line.text << rowIcon(RowIcon::Folder) << Space{ k_iconGap };
-            line.text.appendMarked(name, TextRange{ 0, leaf.size() });
-            lines.push_back(std::move(line));
+            DropListItem item;
+            item.text << rowIcon(RowIcon::Folder) << Space{ k_iconGap };
+            item.text.appendMarked(name, TextRange{ 0, leaf.size() });
+            items.push_back(std::move(item));
         }
-        return lines;
+        return items;
     }
 
     // **A folder picked is walked into**: it closes with a separator, and the folders under it are
     // listed in turn.
-    std::wstring FolderSuggester::pick(const std::size_t line)
+    std::wstring FolderSuggestionProvider::replacementText(const std::size_t itemIndex)
     {
-        if (line >= m_names.size())
-            return m_typed;
-        const std::size_t start = leafStart(m_typed);
-        std::wstring taken = m_typed.substr(0, start);
-        taken.append(m_names[line]);
-        taken.push_back(separatorAfter(std::wstring_view{ m_typed }.substr(0, start)));
-        return taken;
+        if (itemIndex >= m_matchingFolders.size())
+            return m_typedPath;
+        const std::size_t start = leafStart(m_typedPath);
+        std::wstring completedPath = m_typedPath.substr(0, start);
+        completedPath.append(m_matchingFolders[itemIndex]);
+        completedPath.push_back(separatorAfter(std::wstring_view{ m_typedPath }.substr(0, start)));
+        return completedPath;
     }
 
-    PromptMatches FolderBox::suggestions(const std::wstring_view typed, SuggestionRequest)
+    PromptSuggestions FolderBox::suggestions(const std::wstring_view typed, SuggestionRequest)
     {
-        return { m_folders.suggest(typed) };
+        return { m_folderSuggestions.suggest(typed) };
     }
 
-    std::optional<std::wstring> FolderBox::suggestionValue(const std::size_t line)
+    std::optional<std::wstring> FolderBox::suggestionValue(const std::size_t itemIndex)
     {
-        return m_folders.pick(line);
+        return m_folderSuggestions.replacementText(itemIndex);
     }
 }

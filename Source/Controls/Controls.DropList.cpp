@@ -37,7 +37,7 @@ namespace ClaFi::Controls
 
     // DropListRow
 
-    DropListRow::DropListRow(const CreateParams& params, DropList& list, const std::size_t line)
+    DropListRow::DropListRow(const CreateParams& params, DropList& list, const std::size_t itemIndex)
         :
         ToolButton{ params,
             ShowSelectionOnSurface::Yes,
@@ -48,18 +48,18 @@ namespace ClaFi::Controls
             NavigationReach::No
         },
         m_list{ list },
-        m_line{ line }
+        m_itemIndex{ itemIndex }
     {
     }
 
     void DropListRow::adjustText(AdjustTextEvent& event) const
     {
-        event.text << m_list.lines()[m_line].text;
+        event.text << m_list.items()[m_itemIndex].text;
     }
 
     void DropListRow::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        const Text& tooltip = m_list.lines()[m_line].tooltip;
+        const Text& tooltip = m_list.items()[m_itemIndex].tooltip;
         if (tooltip.empty())
             return;
         // Beside the list at this row's height, on a rect spanning it so either side stands clear
@@ -74,7 +74,7 @@ namespace ClaFi::Controls
 
     void DropListRow::click(ClickEvent& event)
     {
-        m_list.pick({ .line = m_line, .modifiers = event.modifiers, .stamp = event.stamp });
+        m_list.pick({ .itemIndex = m_itemIndex, .modifiers = event.modifiers, .stamp = event.stamp });
     }
 
     // DropListStack
@@ -90,12 +90,11 @@ namespace ClaFi::Controls
     {
     }
 
-    // **A row stands for a place in the list, not for a line**: the row at a place reads the line
-    // there, so new lines go into the rows standing and no row goes down under a click on it.
-    void DropListStack::showLines(const std::optional<std::size_t> current)
+    // Reuse rows by index. The owner can replace the items while a row handles a click.
+    void DropListStack::refreshRows(const std::optional<std::size_t> highlightedIndex)
     {
-        const DropListLines& lines = m_list.lines();
-        const std::size_t count = lines.size();
+        const DropListItems& items = m_list.items();
+        const std::size_t count = items.size();
         for (std::size_t i = m_rows.size(); i < count; ++i)
         {
             m_rows.push_back(&add<DropListRow>(m_list, i));
@@ -104,17 +103,17 @@ namespace ClaFi::Controls
         for (std::size_t i = 0; i != m_rows.size(); ++i)
         {
             m_rows[i]->setVisible(i < count);
-            // None under the last line, which nothing follows.
-            showDivider(i, i + 1 < count && lines[i].dividerBelow);
+            // Skip the divider after the last item.
+            showDivider(i, i + 1 < count && items[i].dividerBelow);
         }
-        selectLine(current);
-        // The lines are read as the rows are laid out, and a place may read another line now.
+        highlightItem(highlightedIndex);
+        // The text at any index can change when the list is refreshed.
         invalidateFormAlign();
     }
 
-    void DropListStack::selectLine(const std::optional<std::size_t> line)
+    void DropListStack::highlightItem(const std::optional<std::size_t> itemIndex)
     {
-        setCurrentRow(line && *line < m_list.lines().size() ? m_rows[*line] : nullptr);
+        setCurrentRow(itemIndex && *itemIndex < m_list.items().size() ? m_rows[*itemIndex] : nullptr);
     }
 
     // **Measured, not assumed**: a row is as tall as its text and padding make it, which a tool
@@ -127,12 +126,12 @@ namespace ClaFi::Controls
         if (shown.empty())
             return result;
         const float rowHeight = event.unScale(shown.front()->scaledHeight());
-        if (m_list.fitShownLines(rowHeight, cappedDividers(event)))
+        if (m_list.updateHeightLimit(rowHeight, visibleDividerHeight(event)))
             event.invalidatePass();
         return result;
     }
 
-    std::optional<std::size_t> DropListStack::current() const
+    std::optional<std::size_t> DropListStack::highlightedIndex() const
     {
         const Control* row = currentItem();
         if (!row)
@@ -144,21 +143,20 @@ namespace ClaFi::Controls
         return static_cast<std::size_t>(at - shown.begin());
     }
 
-    // **A list the keys can leave** enters at its first row from none, and Up on that row leaves
-    // it with none - the target's own text is what the keys stand on then. Any other stays at its
-    // ends, and enters from none at the end the key heads for. See UpFromFirst
-    void DropListStack::moveCurrent(const ScrollDirection direction)
+    // With no highlight, Down starts at the first item. Up starts at the last item only
+    // when the first item would keep its highlight.
+    void DropListStack::moveHighlight(const ScrollDirection direction)
     {
         const std::vector<Control*> shown = shownRows();
         if (shown.empty())
             return;
-        const bool leaves = m_list.options().upFromFirst == UpFromFirst::Leaves;
+        const bool clearAtFirst = m_list.options().upFromFirst == UpFromFirst::ClearHighlight;
         const auto at = std::ranges::find(shown, currentItem());
         if (at == shown.end())
         {
             if (direction == ScrollDirection::ToEnd)
                 setCurrentRow(shown.front());
-            else if (!leaves)
+            else if (!clearAtFirst)
                 setCurrentRow(shown.back());
             return;
         }
@@ -170,11 +168,11 @@ namespace ClaFi::Controls
         }
         if (at != shown.begin())
             setCurrentRow(*std::prev(at));
-        else if (leaves)
+        else if (clearAtFirst)
             setCurrentRow(nullptr);
     }
 
-    void DropListStack::moveCurrentByPage(const ScrollDirection direction)
+    void DropListStack::moveHighlightByPage(const ScrollDirection direction)
     {
         const std::vector<Control*> shown = shownRows();
         if (shown.empty())
@@ -239,31 +237,31 @@ namespace ClaFi::Controls
 
     // **Made where one is first shown**, and moved up to stand right under its row: most lists
     // show none, and a row made later goes in after every divider there is.
-    void DropListStack::showDivider(const std::size_t place, const bool shown)
+    void DropListStack::showDivider(const std::size_t itemIndex, const bool shown)
     {
-        Divider* divider = m_dividers[place];
+        Divider* divider = m_dividers[itemIndex];
         if (!divider)
         {
             if (!shown)
                 return;
-            const std::size_t rowIndex = indexOfFirst([row = m_rows[place]](const Control& item) {
+            const std::size_t rowIndex = indexOfFirst([row = m_rows[itemIndex]](const Control& item) {
                 return &item == row;
             }).value();
             divider = &add<Divider>(HorizontalAlign::Fill, Padding{ 0.0f, k_dividerPadding });
             moveControl(*divider, rowIndex + 1);
-            m_dividers[place] = divider;
+            m_dividers[itemIndex] = divider;
         }
         divider->setVisible(shown);
     }
 
-    // A divider under the last line the cap holds stands below the cap, and adds nothing.
-    float DropListStack::cappedDividers(const AlignEvent& event) const
+    // Exclude the divider below the last visible row from the height limit.
+    float DropListStack::visibleDividerHeight(const AlignEvent& event) const
     {
-        const float lines = m_list.options().shownLines;
+        const float rowLimit = m_list.options().maxVisibleRows;
         float result = 0.0f;
         for (std::size_t i = 0; i + 1 < m_dividers.size(); ++i)
         {
-            if (static_cast<float>(i + 1) >= lines)
+            if (static_cast<float>(i + 1) >= rowLimit)
                 break;
             const Divider* divider = m_dividers[i];
             if (Control::isNotNullAndVisible(divider))
@@ -296,10 +294,10 @@ namespace ClaFi::Controls
 
     // DropList
 
-    DropList::DropList(Control& target, DropListPickFunc pick, const DropListOptions options)
+    DropList::DropList(Control& target, DropListPickHandler pickHandler, const DropListOptions options)
         :
         m_target{ target },
-        m_pick{ std::move(pick) },
+        m_pickHandler{ std::move(pickHandler) },
         m_options{ options }
     {
     }
@@ -309,45 +307,45 @@ namespace ClaFi::Controls
         return m_form.has_value() && m_form->visible();
     }
 
-    bool DropList::standsAbove() const
+    bool DropList::isAboveAnchor() const
     {
         return shown() && m_form->window().standsAbove();
     }
 
-    void DropList::setPlacedFunc(std::function<void()> placed)
+    void DropList::setPlacementCallback(std::function<void()> callback)
     {
-        m_placed = std::move(placed);
+        m_placementCallback = std::move(callback);
     }
 
-    std::optional<std::size_t> DropList::current()
+    std::optional<std::size_t> DropList::highlightedIndex()
     {
         if (!shown())
             return std::nullopt;
-        return m_form->content().body().current();
+        return m_form->content().body().highlightedIndex();
     }
 
-    void DropList::selectLine(const std::size_t line)
+    void DropList::highlightItem(const std::size_t itemIndex)
     {
         if (shown())
         {
-            m_form->content().body().selectLine(line);
+            m_form->content().body().highlightItem(itemIndex);
         }
     }
 
     // **The anchor holds the target**: the target going down takes the list down, so the control
     // the list follows stands for as long as the list does.
-    void DropList::show(DropListLines lines, const std::optional<std::size_t> current,
+    void DropList::show(DropListItems items, const std::optional<std::size_t> highlightedIndex,
         const FormPlacement placement, const Control& anchor)
     {
         if (!anchor.containsNested(m_target))
             throw std::logic_error{ "A drop list's anchor holds its target" };
-        showAt(std::move(lines), current, placement, anchor.boundsInForm(), &anchor);
+        showAt(std::move(items), highlightedIndex, placement, anchor.boundsInForm(), &anchor);
     }
 
-    void DropList::show(DropListLines lines, const std::optional<std::size_t> current,
+    void DropList::show(DropListItems items, const std::optional<std::size_t> highlightedIndex,
         const FormPlacement placement, const FloatRect& anchor)
     {
-        showAt(std::move(lines), current, placement, anchor, nullptr);
+        showAt(std::move(items), highlightedIndex, placement, anchor, nullptr);
     }
 
     void DropList::hide()
@@ -367,16 +365,16 @@ namespace ClaFi::Controls
         {
             case Keys::Up:
             case Keys::Down:
-                event.handled = moveCurrent(event.key == Keys::Up
+                event.handled = moveHighlight(event.key == Keys::Up
                     ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
                 return;
             case Keys::Prior:
             case Keys::Next:
-                event.handled = moveCurrentByPage(event.key == Keys::Prior
+                event.handled = moveHighlightByPage(event.key == Keys::Prior
                     ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
                 return;
             case Keys::Return:
-                event.handled = pickCurrent(event.modifiers, event.stamp);
+                event.handled = pickHighlightedItem(event.modifiers, event.stamp);
                 return;
             case Keys::Escape:
                 event.handled = true;
@@ -389,61 +387,60 @@ namespace ClaFi::Controls
         }
     }
 
-    bool DropList::moveCurrent(const ScrollDirection direction)
+    bool DropList::moveHighlight(const ScrollDirection direction)
     {
         if (!shown())
             return false;
-        m_form->content().body().moveCurrent(direction);
+        m_form->content().body().moveHighlight(direction);
         return true;
     }
 
-    bool DropList::moveCurrentByPage(const ScrollDirection direction)
+    bool DropList::moveHighlightByPage(const ScrollDirection direction)
     {
         if (!shown())
             return false;
-        m_form->content().body().moveCurrentByPage(direction);
+        m_form->content().body().moveHighlightByPage(direction);
         return true;
     }
 
-    bool DropList::pickCurrent(const KeyModifiers modifiers, const InputStamp stamp)
+    bool DropList::pickHighlightedItem(const KeyModifiers modifiers, const InputStamp stamp)
     {
-        const std::optional<std::size_t> line = current();
-        if (!line.has_value())
+        const std::optional<std::size_t> itemIndex = highlightedIndex();
+        if (!itemIndex.has_value())
             return false;
-        pick({ .line = *line, .modifiers = modifiers, .stamp = stamp });
+        pick({ .itemIndex = *itemIndex, .modifiers = modifiers, .stamp = stamp });
         return true;
     }
 
     void DropList::pick(const DropListPick& picked)
     {
         if (m_options.dismissal == DropListDismissal::OnPick
-            && !holdsAll(picked.modifiers, m_options.keptBy))
+            && !holdsAll(picked.modifiers, m_options.keepOpenModifiers))
         {
             hide();
         }
-        if (m_pick)
-            m_pick(picked);
+        if (m_pickHandler)
+            m_pickHandler(picked);
     }
 
     // At least as wide as the anchor and the least width stated, and placed off the anchor - both
     // read now rather than once, since what the anchor stands for may have moved or grown since
     // the list last stood. In design units, which a popup shares with its parent.
-    void DropList::showAt(DropListLines lines, const std::optional<std::size_t> current,
+    void DropList::showAt(DropListItems items, const std::optional<std::size_t> highlightedIndex,
         const FormPlacement placement, const FloatRect& anchor, const Control* anchorControl)
     {
-        if (lines.empty())
+        if (items.empty())
         {
-            // Down first, and its rows hidden: a row reads the line at its place, which goes with
-            // the lines.
+            // Hide the popup before clearing the items its rows read.
             hide();
-            m_lines.clear();
+            m_items.clear();
             if (m_form.has_value())
-                m_form->content().body().showLines(std::nullopt);
+                m_form->content().body().refreshRows(std::nullopt);
             return;
         }
         ensureForm();
-        m_lines = std::move(lines);
-        m_form->content().body().showLines(current);
+        m_items = std::move(items);
+        m_form->content().body().refreshRows(highlightedIndex);
         m_form->setAnchor(anchorControl);
         m_form->placeUnder(anchor, {
             .placement = placement,
@@ -457,17 +454,17 @@ namespace ClaFi::Controls
         m_form->show();
     }
 
-    bool DropList::fitShownLines(const float rowHeight, const float dividers)
+    bool DropList::updateHeightLimit(const float rowHeight, const float dividerHeight)
     {
-        const float lines = m_options.shownLines;
-        if (lines <= 0.0f)
+        const float rowLimit = m_options.maxVisibleRows;
+        if (rowLimit <= 0.0f)
             return false;
         const DropListStack& stack = m_form->content().body();
-        const float rows = lines * rowHeight + (lines - 1.0f) * stack.spacing().y + dividers
-            + 2.0f * stack.padding().y;
-        const float height = rows + 2.0f * k_padding;
+        const float rowsHeight = rowLimit * rowHeight + (rowLimit - 1.0f) * stack.spacing().y
+            + dividerHeight + 2.0f * stack.padding().y;
+        const float height = rowsHeight + 2.0f * k_padding;
         DropListBox& box = m_form->content();
-        if (std::abs(box.maxSize().y - height) < k_capTolerance)
+        if (std::abs(box.maxSize().y - height) < k_heightTolerance)
             return false;
         box.setMaxSize(MaxSize{ k_maxFloat, height });
         return true;
@@ -477,12 +474,12 @@ namespace ClaFi::Controls
     {
         if (m_form.has_value())
             return;
-        const ControlMetrics& lineMetrics = m_target.styleMetrics(m_target.indices().toolButton);
+        const ControlMetrics& rowMetrics = m_target.styleMetrics(m_target.indices().toolButton);
         // The shown lines at a tool button's least height until the rows are measured, and no
         // cap where none is stated.
-        const float lines = m_options.shownLines;
-        const float height = lines > 0.0f
-            ? lines * lineMetrics.minSize.y + 2.0f * k_padding
+        const float rowLimit = m_options.maxVisibleRows;
+        const float height = rowLimit > 0.0f
+            ? rowLimit * rowMetrics.minSize.y + 2.0f * k_padding
             : k_maxFloat;
         m_form.emplace(
             m_target.appContext(),
@@ -510,8 +507,8 @@ namespace ClaFi::Controls
         // gives, so it is put up from that pass - and the owner told where the list now stands.
         m_aligned = m_form->onAligned([this](FormAlignedEvent&){
             m_form->content().body().showCurrentTooltip();
-            if (m_placed)
-                m_placed();
+            if (m_placementCallback)
+                m_placementCallback();
         });
     }
 }

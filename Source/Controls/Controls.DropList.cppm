@@ -15,32 +15,31 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // One line of a drop list: its words, and the tooltip beside the list while it is current.
-    export struct DropListLine
+    // The text and optional tooltip for one item. See Controls#droplistitem
+    export struct DropListItem
     {
         Text text;
-        Text tooltip;   // empty for none
-        bool dividerBelow{ false };   // parts it from the lines after
+        Text tooltip;
+        bool dividerBelow{ false };   // Ignored on the last item.
     };
 
-    export using DropListLines = std::vector<DropListLine>;
+    export using DropListItems = std::vector<DropListItem>;
 
-    // A line taken - Return on the current one, or a click on any - and how.
+    // Identifies the item chosen by a click or Enter and the input that triggered the pick.
     export struct DropListPick
     {
-        std::size_t line{ 0 };
-        KeyModifiers modifiers{};   // held with the key or the click that took it
-        InputStamp stamp{};         // the input that took it
+        std::size_t itemIndex{ 0 };
+        KeyModifiers modifiers{};
+        InputStamp stamp{};
     };
 
-    // What the owner of a list does with a line taken.
-    export using DropListPickFunc = std::function<void(const DropListPick&)>;
+    export using DropListPickHandler = std::function<void(const DropListPick&)>;
 
-    // What Up does on a list's first line.
+    // What the Up key does when the first item is highlighted.
     export enum class UpFromFirst
     {
-        Stays,    // the first line stays current
-        Leaves    // no line is current, and the keys are the target's own again
+        KeepHighlight,
+        ClearHighlight
     };
 
     // Who closes the list when a row is picked. See Controls#droplist-pick
@@ -50,49 +49,49 @@ namespace ClaFi::Controls
         ByOwner
     };
 
-    // How a list stands and is walked, as its owner states it.
+    // Placement, sizing and keyboard behavior of a drop list. See Controls#droplistoptions
     export struct DropListOptions
     {
-        float shownLines{ 12.0f };   // the lines that stand before it scrolls; none caps it
-        float minWidth{ 0.0f };      // the least it is wide, the anchor's width aside
-        float clearance{ 2.0f };     // between the anchor and the list
-        KeyModifiers keptBy{};       // a pick holding all of these leaves the list up
-        UpFromFirst upFromFirst{ UpFromFirst::Stays };
+        float maxVisibleRows{ 12.0f };   // Zero removes the row limit.
+        float minWidth{ 0.0f };          // The list is also at least as wide as its anchor.
+        float clearance{ 2.0f };         // Gap between the anchor and the list.
+        KeyModifiers keepOpenModifiers{};   // Hold all specified modifiers to keep the list open.
+        UpFromFirst upFromFirst{ UpFromFirst::KeepHighlight };
         DropListDismissal dismissal{ DropListDismissal::OnPick };
     };
 
     export class DropList;
 
-    // One line of the list, reached by the pointer and never focused.
+    // A row displays the item at its index while focus stays on the target.
     class DropListRow : public ToolButton
     {
     public:
-        DropListRow(const CreateParams&, DropList&, std::size_t line);
+        DropListRow(const CreateParams&, DropList&, std::size_t itemIndex);
     protected:
         void adjustText(AdjustTextEvent&) const override;
-        // The line's tooltip beside the list, at the row's height. See Controls#droplistline
+        // The item's tooltip appears beside its row. See Controls#droplistitem
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void click(ClickEvent&) override;
     private:
         DropList& m_list;
-        std::size_t m_line;
+        std::size_t m_itemIndex;
     };
 
-    // The rows, one per line in order, the dividers under them, and the row the keys are on.
+    // Manages the rows, dividers and keyboard highlight.
     class DropListStack : public StackPanel
     {
     public:
         DropListStack(const CreateParams&, DropList&);
-        // Shows a row per line of the list, the one given current, and hides the rows past them.
-        void showLines(std::optional<std::size_t> current);
-        void selectLine(std::optional<std::size_t> line);
-        [[nodiscard]] std::optional<std::size_t> current() const;
-        void moveCurrent(ScrollDirection);         // a row on, to the ends - see UpFromFirst
-        void moveCurrentByPage(ScrollDirection);   // as many rows as the view holds
+        // Reuses the existing rows and hides any beyond the end of the item list.
+        void refreshRows(std::optional<std::size_t> highlightedIndex);
+        void highlightItem(std::optional<std::size_t> itemIndex);
+        [[nodiscard]] std::optional<std::size_t> highlightedIndex() const;
+        void moveHighlight(ScrollDirection);         // a row on, to the ends - see UpFromFirst
+        void moveHighlightByPage(ScrollDirection);   // as many rows as the view holds
         // Puts the current row's tooltip up beside the list, or takes the tooltip down.
         void showCurrentTooltip();
     protected:
-        // Measures the rows, then caps the list at twelve of them. See Controls#droplistoptions
+        // Uses the measured row height to apply maxVisibleRows. See Controls#droplistoptions
         ScaledSize calculateContent(AlignEvent&) override;
         // Every row may be current: the owner moves it, and the base's answer would rule that out.
         bool defaultCanFocusItem(Control&) override;
@@ -102,9 +101,9 @@ namespace ClaFi::Controls
         [[nodiscard]] std::vector<Control*> shownRows() const;
         void setCurrentRow(Control*);
         // Shows or hides the divider under the row at that place, made the first time it is shown.
-        void showDivider(std::size_t place, bool shown);
-        // What the dividers among the lines the cap holds add to its height, in design units.
-        [[nodiscard]] float cappedDividers(const AlignEvent&) const;
+        void showDivider(std::size_t itemIndex, bool shown);
+        // Combined divider height within the row limit, in design units.
+        [[nodiscard]] float visibleDividerHeight(const AlignEvent&) const;
     private:
         static constexpr float k_dividerPadding = 4.0f;   // above and below a divider's line
 
@@ -138,53 +137,52 @@ namespace ClaFi::Controls
         friend DropListStack;
     public:
         // The target is the control the focus stays in.
-        DropList(Control& target, DropListPickFunc, DropListOptions = {});
+        DropList(Control& target, DropListPickHandler, DropListOptions = {});
         DropList(const DropList&) = delete;
         DropList& operator=(const DropList&) = delete;
     public:
         [[nodiscard]] const DropListOptions& options() const { return m_options; }
-        [[nodiscard]] const DropListLines& lines() const { return m_lines; }
+        [[nodiscard]] const DropListItems& items() const { return m_items; }
         [[nodiscard]] bool shown() const;
-        // Whether the list stands above its anchor, for want of room below it.
-        [[nodiscard]] bool standsAbove() const;
-        // Told after every pass that lays the list out, which may have moved it to the other side.
-        void setPlacedFunc(std::function<void()>);
-        // The line the keys are on, while the list is up and one is.
-        [[nodiscard]] std::optional<std::size_t> current();
-        void selectLine(std::size_t line);
-        // Shows the lines off a control holding the target, and follows it.
-        void show(DropListLines, std::optional<std::size_t> current, FormPlacement,
+        // True when the open list appears above its anchor.
+        [[nodiscard]] bool isAboveAnchor() const;
+        // Called after each layout pass, which may move the list across its anchor.
+        void setPlacementCallback(std::function<void()>);
+        // Empty when the list is hidden or no item is highlighted.
+        [[nodiscard]] std::optional<std::size_t> highlightedIndex();
+        void highlightItem(std::size_t itemIndex);
+        // Anchors the list to a control that contains the target.
+        void show(DropListItems, std::optional<std::size_t> highlightedIndex, FormPlacement,
             const Control& anchor);
-        // Shows the lines off the anchor, a rect in the target's form.
-        void show(DropListLines, std::optional<std::size_t> current, FormPlacement,
+        // Anchors the list to a rectangle in the target's form.
+        void show(DropListItems, std::optional<std::size_t> highlightedIndex, FormPlacement,
             const FloatRect& anchor);
         void hide();
-        // Handles the open list's keys before the target handles its own. See Controls
+        // Handles keys before the target does. See Controls#droplist-handlekeydown
         void handleKeyDown(KeyDownEvent&);
-        // Moves the current line; false where the list is down and the key is not its to take.
-        bool moveCurrent(ScrollDirection);
-        bool moveCurrentByPage(ScrollDirection);
-        // Takes the current line as Return does; false where the list is down or no line current.
-        bool pickCurrent(KeyModifiers, InputStamp);
-        // Reports the line to the owner. See Controls#droplist-pick
+        // Returns false when the list is hidden.
+        bool moveHighlight(ScrollDirection);
+        bool moveHighlightByPage(ScrollDirection);
+        // Returns false if there is no highlighted item to pick.
+        bool pickHighlightedItem(KeyModifiers, InputStamp);
+        // Reports the chosen item to the owner. See Controls#droplist-pick
         void pick(const DropListPick&);
     private:
         // What both overloads of show do, the list following the control given, else the target.
-        void showAt(DropListLines, std::optional<std::size_t> current, FormPlacement,
+        void showAt(DropListItems, std::optional<std::size_t> highlightedIndex, FormPlacement,
             const FloatRect& anchor, const Control* anchorControl);
         void ensureForm();
-        // Caps the list at its shown lines of the height measured, with the dividers among them;
-        // true where the cap moved.
-        bool fitShownLines(float rowHeight, float dividers);
+        // Returns true if the measured rows and dividers changed the height limit.
+        bool updateHeightLimit(float rowHeight, float dividerHeight);
     private:
         static constexpr float k_padding = 4.0f;
-        static constexpr float k_capTolerance = 0.5f;  // a cap nearer than this stands
+        static constexpr float k_heightTolerance = 0.5f;  // a cap nearer than this stands
 
         Control& m_target;
-        DropListPickFunc m_pick;
+        DropListPickHandler m_pickHandler;
         DropListOptions m_options;
-        std::function<void()> m_placed{};
-        DropListLines m_lines{};
+        std::function<void()> m_placementCallback{};
+        DropListItems m_items{};
         std::optional<DropListForm> m_form{};
         ScopedEventConnection m_aligned{};
     };

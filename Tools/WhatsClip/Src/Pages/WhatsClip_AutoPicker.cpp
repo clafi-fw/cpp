@@ -1,4 +1,4 @@
-module ClaFi.Tools.WhatsClip.AutoPick;
+module ClaFi.Tools.WhatsClip.AutoPicker;
 
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.TextItems;
@@ -11,12 +11,12 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Tools::WhatsClip
 {
-    std::optional<std::size_t> AutoPicker::pickedIndex() const
+    std::optional<std::size_t> AutoPicker::manualEntryIndex() const
     {
-        if (isAuto())
+        if (usesAutoDetection())
             return std::nullopt;
 
-        // The items stand one past the names: Auto is the first of them.
+        // The first combo box item is Auto. The remaining items follow the entry order.
         return itemIndex().value() - 1;
     }
 
@@ -28,7 +28,7 @@ namespace ClaFi::Tools::WhatsClip
 
     void AutoPicker::adjustMainText(AdjustTextEvent& event) const
     {
-        if (!isAuto() || m_detectedName.empty())
+        if (!usesAutoDetection() || m_detectedName.empty())
         {
             ComboBox::adjustMainText(event);
             return;
@@ -41,12 +41,12 @@ namespace ClaFi::Tools::WhatsClip
         };
     }
 
-    bool AutoPicker::isAuto() const
+    bool AutoPicker::usesAutoDetection() const
     {
         return itemIndex().value_or(k_autoItemIndex) == k_autoItemIndex;
     }
 
-    Controls::TextItems AutoPicker::itemsFor(const Names& names, const float fontSize)
+    Controls::TextItems AutoPicker::itemsWithAuto(const EntryNames& names, const float fontSize)
     {
         Controls::TextItems items{};
         items.push_back(Controls::TextItem{ itemText(L"Auto", fontSize) });

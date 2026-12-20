@@ -1,4 +1,4 @@
-export module ClaFi.Tools.WhatsClip.AutoPick;
+export module ClaFi.Tools.WhatsClip.AutoPicker;
 
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.TextItems;
@@ -14,27 +14,27 @@ namespace ClaFi::Tools::WhatsClip
     export class AutoPicker : public Controls::ComboBox
     {
     public:
-        using Names = std::vector<std::wstring_view>;
+        using EntryNames = std::vector<std::wstring_view>;
     public:
         template<typename... Args>
-        AutoPicker(const CreateParams&, const Names&, float fontSize, Args&&...);
+        AutoPicker(const CreateParams&, const EntryNames&, float fontSize, Args&&...);
     public:
-        // The list index picked by hand, or none while Auto is picked.
-        [[nodiscard]] std::optional<std::size_t> pickedIndex() const;
+        // Index in the supplied entries, excluding the Auto item. Empty in Auto mode.
+        [[nodiscard]] std::optional<std::size_t> manualEntryIndex() const;
     protected:
         template<typename Entry>
-        [[nodiscard]] static Names namesOf(const std::vector<Entry>& entries);
+        [[nodiscard]] static EntryNames entryNames(const std::vector<Entry>& entries);
 
         template<typename Entry>
-        [[nodiscard]] std::optional<Entry> pickedEntry(const std::vector<Entry>& entries) const;
+        [[nodiscard]] std::optional<Entry> manualEntry(const std::vector<Entry>& entries) const;
 
         // An empty name leaves the button labelled Auto. See Controls#detectlanguageevent
         void setDetectedName(std::wstring_view);
         void adjustMainText(AdjustTextEvent&) const override;
     private:
-        [[nodiscard]] bool isAuto() const;
+        [[nodiscard]] bool usesAutoDetection() const;
         // Auto, then the names, every item at the size given.
-        [[nodiscard]] static Controls::TextItems itemsFor(const Names&, float fontSize);
+        [[nodiscard]] static Controls::TextItems itemsWithAuto(const EntryNames&, float fontSize);
         [[nodiscard]] static Text itemText(std::wstring_view name, float fontSize);
     private:
         static constexpr std::size_t k_autoItemIndex = 0;
@@ -49,9 +49,9 @@ namespace ClaFi::Tools::WhatsClip
 
 
     template<typename Entry>
-    AutoPicker::Names AutoPicker::namesOf(const std::vector<Entry>& entries)
+    AutoPicker::EntryNames AutoPicker::entryNames(const std::vector<Entry>& entries)
     {
-        Names names{};
+        EntryNames names{};
         names.reserve(entries.size());
         for (const Entry& entry : entries)
             names.push_back(entry.name);
@@ -59,21 +59,21 @@ namespace ClaFi::Tools::WhatsClip
     }
 
     template<typename Entry>
-    std::optional<Entry> AutoPicker::pickedEntry(const std::vector<Entry>& entries) const
+    std::optional<Entry> AutoPicker::manualEntry(const std::vector<Entry>& entries) const
     {
-        const std::optional<std::size_t> picked = pickedIndex();
-        if (!picked)
+        const std::optional<std::size_t> entryIndex = manualEntryIndex();
+        if (!entryIndex)
             return std::nullopt;
-        return entries[*picked];
+        return entries[*entryIndex];
     }
 
     template<typename... Args>
-    AutoPicker::AutoPicker(const CreateParams& params, const Names& names, const float fontSize,
+    AutoPicker::AutoPicker(const CreateParams& params, const EntryNames& names, const float fontSize,
         Args&&... args)
         :
         ComboBox{
             params,
-            itemsFor(names, fontSize),
+            itemsWithAuto(names, fontSize),
             ItemIndex{ k_autoItemIndex },
             std::forward<Args>(args)...
         },

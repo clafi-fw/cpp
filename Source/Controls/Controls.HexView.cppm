@@ -39,19 +39,17 @@ namespace ClaFi::Controls
         }
     };
 
-    export class HexView;
-
-    // Raised on setting the selection, even if the endpoints stay the same. See Controls
-    export struct HexSelectionSetEvent : public EventOf<HexView>
-    {
-        using EventOf<HexView>::EventOf;
-    };
-
     // Displays byte offsets, hexadecimal digits and printable ASCII characters. See Controls
     export class HexView : public Control
     {
     public:
         using ByteView = std::span<const unsigned char>;
+
+        // Reports the selected bytes. See Controls#hexview-selectionchangeevent
+        struct SelectionChangeEvent : public EventOf<HexView>
+        {
+            using EventOf<HexView>::EventOf;
+        };
     public:
         template<typename... Args>
         explicit HexView(const CreateParams&, Args&&...);
@@ -59,8 +57,8 @@ namespace ClaFi::Controls
         // The clear space kept inside the view's edge, around its three columns.
         DECLARE_WRITABLE_PROPERTY(Padding, padding, setPadding, Padding{})
     public:
-        // Raised on setting the selection, even if the endpoints stay the same. See Controls
-        DECLARE_EVENT(HexSelectionSetEvent, OnSelectionSet, onSelectionSet)
+        // May repeat for the same endpoints. See Controls#hexview-selectionchangeevent
+        DECLARE_EVENT(HexView::SelectionChangeEvent, OnSelectionChange, onSelectionChange)
     public:
         void setBytes(ByteView);
         [[nodiscard]] ByteView bytes() const { return m_bytes; }
@@ -126,7 +124,7 @@ namespace ClaFi::Controls
         // The view volunteering as the subject of the commands that act on a selection.
         // Connected from the constructor, the way TextBox connects the edit actions.
         void connectEditActions();
-        void notifySelectionSet();
+        void notifySelectionChange();
         [[nodiscard]] TextRange bytesOnLine(std::size_t line) const;
         // Returns the closest byte on the line under the point, in control coordinates.
         [[nodiscard]] std::optional<Hit> hitAt(FloatPoint) const;

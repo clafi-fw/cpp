@@ -34,7 +34,7 @@ namespace ClaFi::Controls
         Search,     // the text in the box changed, emptied included
         Next,       // Enter
         Previous,   // Shift+Enter
-        Pick,       // a line of the box's list taken - Enter on the current one, or a click on any
+        Pick,       // An item chosen from the list with Enter or a click.
         End         // Escape with the list down: the focus goes back to what was searched
     };
 
@@ -46,9 +46,9 @@ namespace ClaFi::Controls
         SearchEvent(SearchBox&, SearchRequest);
         SearchEvent(SearchBox&, const DropListPick&);
         SearchRequest request;      // what was asked
-        std::size_t line{ 0 };      // the line taken, for Pick
+        std::size_t itemIndex{ 0 };   // Zero-based index for SearchRequest::Pick.
         KeyModifiers modifiers{};   // held with the key or the click that asked
-        InputStamp stamp{};         // the input that took the line, for Pick
+        InputStamp stamp{};         // Input that triggered the pick.
     };
 
     class SearchField : public SingleLinePrompt
@@ -72,8 +72,8 @@ namespace ClaFi::Controls
     public:
         // Where the box's list drops: under it from its left edge, or from its right (BottomRight).
         DECLARE_PROPERTY(FormPlacement, listPlacement, FormPlacement::BottomLeft)
-        // The modifiers that keep the list up across a pick - Alt, say.
-        DECLARE_PROPERTY(KeyModifiers, listKeptBy, KeyModifiers{})
+        // Modifiers that keep the list open. See Controls#searchbox-listkeepopenmodifiers
+        DECLARE_PROPERTY(KeyModifiers, listKeepOpenModifiers, KeyModifiers{})
         // Who closes the results list on a pick or a step. See Controls#searchbox-listdismissal
         DECLARE_PROPERTY(DropListDismissal, listDismissal, DropListDismissal::OnPick)
     public:
@@ -97,16 +97,19 @@ namespace ClaFi::Controls
         // Shows which found range is selected, and how many were found.
         void setResult(std::optional<std::size_t> selected, std::size_t count);
         void setResult(const SearchResult* result);
-        // Drops the lines under the box, the one given current.
-        void showList(DropListLines, std::optional<std::size_t> current);
-        [[nodiscard]] std::optional<std::size_t> currentListLine() { return m_list.current(); }
-        void selectListLine(std::size_t line) { m_list.selectLine(line); }
+        // Shows the items with an optional initial highlight.
+        void showList(DropListItems, std::optional<std::size_t> highlightedIndex);
+        [[nodiscard]] std::optional<std::size_t> highlightedListIndex()
+        {
+            return m_list.highlightedIndex();
+        }
+        void highlightListItem(std::size_t itemIndex) { m_list.highlightItem(itemIndex); }
         void hideList() { m_list.hide(); }
         [[nodiscard]] bool listShown() const { return m_list.shown(); }
-        // Whether the box has lines to drop, up or down - the last ones its owner gave it.
-        [[nodiscard]] bool hasList() const { return !m_list.lines().empty(); }
+        // True if the last list supplied contains items, even when hidden.
+        [[nodiscard]] bool hasListItems() const { return !m_list.items().empty(); }
     protected:
-        // Enter takes the list's line or steps; Escape closes the list, then ends.
+        // Enter picks the highlighted item or steps. Escape closes the list, then ends the search.
         void nestedKeyDown(KeyDownEvent&) override;
     private:
         void connectParts();
@@ -161,11 +164,12 @@ namespace ClaFi::Controls
             ButtonBase::OnDrawIcon{ Icons::XMark::draw },
             L"Clear"
         ) };
-        // The field keeps the focus, and Up on the list's first line gives the keys back to it.
+        // The field keeps the focus, and Up on the first item clears the highlight.
         DropList m_list{
             m_field,
             std::bind_front(&SearchBox::pick, this),
-            DropListOptions{ .keptBy = m_listKeptBy, .upFromFirst = UpFromFirst::Leaves,
+            DropListOptions{ .keepOpenModifiers = m_listKeepOpenModifiers,
+                .upFromFirst = UpFromFirst::ClearHighlight,
                 .dismissal = m_listDismissal }
         };
         std::wstring m_matchCountSuffix{};
@@ -200,7 +204,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(listPlacement),
-        INIT_PROPERTY(listKeptBy),
+        INIT_PROPERTY(listKeepOpenModifiers),
         INIT_PROPERTY(listDismissal)
     {
         connectParts();

@@ -64,9 +64,9 @@ namespace ClaFi::Controls
         return true;
     }
 
-    // SelectionChangeEvent
+    // StackView::SelectionChangeEvent
 
-    SelectionChangeEvent::SelectionChangeEvent(StackView& control)
+    StackView::SelectionChangeEvent::SelectionChangeEvent(StackView& control)
         :
         control{ control }
     {

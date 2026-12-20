@@ -610,12 +610,12 @@ namespace SeeDocs_App::Ui
         void showSearchSuggestions();
         // List the scopes from narrowest to widest. See README
         [[nodiscard]] SearchPlaces searchPlaces();
-        [[nodiscard]] DropListLine nameSuggestionLine(const SearchSuggestion&, const NameHit&,
-            bool namesProject) const;
-        [[nodiscard]] static DropListLine searchLine(std::wstring_view typed,
+        [[nodiscard]] DropListItem nameSuggestionItem(const SearchSuggestion&, const NameHit&,
+            bool showProjectName) const;
+        [[nodiscard]] static DropListItem searchScopeItem(std::wstring_view typed,
             std::wstring_view place);
         // Alt opens the suggestion in a new tab.
-        void openSearchSuggestion(std::size_t line, KeyModifiers);
+        void openSearchSuggestion(std::size_t itemIndex, KeyModifiers);
         void openSearch(const Url&, KeyModifiers);
         void clearSearchSuggestions();
         void connectRescan();   // claims Rescan, with its button after Up

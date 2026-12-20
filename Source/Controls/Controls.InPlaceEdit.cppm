@@ -66,16 +66,16 @@ namespace ClaFi::Controls
     export using AcceptEditFunc = std::function<void(AcceptEditEvent&)>;
 
     // Supplies suggestions and the text inserted on selection. See Controls#suggestionlist
-    export class Suggester
+    export class EditSuggestionProvider
     {
     public:
-        virtual ~Suggester() = default;
-        // The lines for this text, none taking the list down; empty text asks for every line.
-        [[nodiscard]] virtual DropListLines suggest(std::wstring_view typed) = 0;
-        // What the box reads once the line is picked.
-        [[nodiscard]] virtual std::wstring pick(std::size_t line) = 0;
-        // Whether a pick ends the edit with what it put in the box.
-        [[nodiscard]] virtual bool pickAccepts() const { return true; }
+        virtual ~EditSuggestionProvider() = default;
+        // Empty input requests all suggestions. Return an empty list to hide it.
+        [[nodiscard]] virtual DropListItems suggest(std::wstring_view typed) = 0;
+        // Replacement text for an item in the most recent suggestion list.
+        [[nodiscard]] virtual std::wstring replacementText(std::size_t itemIndex) = 0;
+        // Return false to keep editing after inserting the replacement.
+        [[nodiscard]] virtual bool submitOnPick() const { return true; }
     };
 
     // What an in-place editor is placed over, and how far it may grow. See Controls
@@ -111,8 +111,8 @@ namespace ClaFi::Controls
         std::wstring_view typed{};
         // What the editor completes from, **named** rather than copied. See Controls#suggestionlist
         const TextItems* suggestions{ nullptr };
-        // What the editor completes from as the text changes, where a list does not say it.
-        Suggester* suggester{ nullptr };
+        // Provides suggestions as the text changes. Takes precedence over suggestions.
+        EditSuggestionProvider* suggestionProvider{ nullptr };
         // What the covered text is laid out over, or none. The editor lays its own out the same.
         const TextFormat* textFormat{ nullptr };
         // Offer the initial value even without typing, for example when naming a new item.
@@ -178,13 +178,13 @@ namespace ClaFi::Controls
     // Whether an edit or an explicit request opened the list.
     export enum class SuggestionRequest { Typed, All };
 
-    export struct PromptMatches
+    export struct PromptSuggestions
     {
-        DropListLines lines;
-        std::optional<std::size_t> current{};
+        DropListItems items;
+        std::optional<std::size_t> highlightedIndex{};
     };
 
-    // A one-line prompt whose suggestions follow edits at the end of the value.
+    // A prompt that lists suggestions as the user types. See Controls#suggestionprompt
     export class SuggestionPrompt : public SingleLinePrompt
     {
     public:
@@ -192,8 +192,8 @@ namespace ClaFi::Controls
     public:
         void dropSuggestions();
     protected:
-        [[nodiscard]] virtual PromptMatches suggestions(std::wstring_view, SuggestionRequest) = 0;
-        [[nodiscard]] virtual std::optional<std::wstring> suggestionValue(std::size_t line) = 0;
+        [[nodiscard]] virtual PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) = 0;
+        [[nodiscard]] virtual std::optional<std::wstring> suggestionValue(std::size_t itemIndex) = 0;
         [[nodiscard]] virtual bool consumeEmptyDown() const { return false; }
         [[nodiscard]] virtual const Control& suggestionAnchor() const;
         void textEdited() override;
@@ -201,12 +201,12 @@ namespace ClaFi::Controls
         void nestedKeyDown(KeyDownEvent&) override;
     private:
         void showSuggestions(SuggestionRequest);
-        void takeSuggestion(std::size_t line);
+        void applySuggestion(std::size_t itemIndex);
     private:
         DropList m_list{
             *this,
-            [this](const DropListPick& picked) { takeSuggestion(picked.line); },
-            DropListOptions{ .upFromFirst = UpFromFirst::Leaves }
+            [this](const DropListPick& picked) { applySuggestion(picked.itemIndex); },
+            DropListOptions{ .upFromFirst = UpFromFirst::ClearHighlight }
         };
     };
 
@@ -256,8 +256,8 @@ namespace ClaFi::Controls
         // Lists the items the text names, or takes the list down while none is.
         void showSuggestions(std::wstring_view typed);
         void hideSuggestions();
-        // Puts what the line picked names in the box and offers it where a pick ends the edit.
-        void takeSuggestion(std::size_t line);
+        // Inserts the replacement and submits it if the provider requests it.
+        void applySuggestion(std::size_t itemIndex);
     private:
         AcceptEditFunc m_accept{};
         // Canceled until something says otherwise: an edit nobody took is an edit that did not
@@ -270,8 +270,8 @@ namespace ClaFi::Controls
         bool m_asked{ false };
         bool m_offerUnchanged{ false };
         // What the list is filled from: the target's own, or one made over the items it named.
-        std::unique_ptr<Suggester> m_itemsSuggester{};
-        Suggester* m_suggester{ nullptr };
+        std::unique_ptr<EditSuggestionProvider> m_textItemProvider{};
+        EditSuggestionProvider* m_suggestionProvider{ nullptr };
         // The list on the box, shown and hidden as what is typed changes. See Controls#droplist
         std::optional<DropList> m_list{};
         // The list asked for on an edit, answered once the input that made it has been delivered.

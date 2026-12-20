@@ -55,7 +55,8 @@ namespace ClaFi::Controls::Grids
     public:
         using CellEventBase::CellEventBase;
         std::optional<Text> text{};   // left empty, the editor opens on what the cell shows
-        Suggester* suggester{ nullptr };   // what the editor completes from, where the cell has one
+        // Supplies suggestions for the cell editor. See Controls#suggestionlist
+        EditSuggestionProvider* suggestionProvider{ nullptr };
     };
 
     // The text an in-place edit was left with, on its way back to the cell's source. See Grids

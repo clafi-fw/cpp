@@ -1,6 +1,6 @@
-module ClaFi.Tools.WhatsClip.EncodingPick;
+module ClaFi.Tools.WhatsClip.EncodingPicker;
 
-import ClaFi.Tools.WhatsClip.AutoPick;
+import ClaFi.Tools.WhatsClip.AutoPicker;
 import ClaFi.Tools.WhatsClip.Encodings;
 
 import ClaFi.Core.Foundation;
@@ -8,21 +8,21 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Tools::WhatsClip
 {
-    std::optional<EncodingEntry> EncodingPick::pickedEncoding() const
+    std::optional<EncodingEntry> EncodingPicker::manualEncoding() const
     {
-        return pickedEntry(m_encodings);
+        return manualEntry(m_encodings);
     }
 
-    std::optional<EncodingEntry> EncodingPick::detect(const std::wstring_view formatName,
+    std::optional<EncodingEntry> EncodingPicker::detect(const std::wstring_view formatName,
         const std::string_view bytes) const
     {
         return detectEncoding(m_encodings, formatName, bytes);
     }
 
-    DecodedText EncodingPick::decode(const std::wstring_view formatName,
+    DecodedText EncodingPicker::decode(const std::wstring_view formatName,
         const std::string_view bytes)
     {
-        std::optional<EncodingEntry> entry = pickedEncoding();
+        std::optional<EncodingEntry> entry = manualEncoding();
         if (!entry)
         {
             entry = detect(formatName, bytes);

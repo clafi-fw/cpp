@@ -75,6 +75,12 @@ namespace ClaFi::Controls
         invalidateFormAlign();
     }
 
+    void TextBox::replaceAllText(const std::wstring_view value)
+    {
+        // Selecting everything first would notify listeners and save that selection for undo.
+        applyEdit({ 0, text().plainText().size() }, Text{ value }, EditKind::Replace);
+    }
+
     std::size_t TextBox::undoDepth() const
     {
         if (m_readOnly == ReadOnly::Yes)
@@ -792,6 +798,44 @@ namespace ClaFi::Controls
         if (m_history.lastWalkReplacedText())
             forgetPlaces();
         textEdited();
+    }
+
+    void TextBox::textEdited()
+    {
+        m_editProps.targetX.reset();
+        clearLinkHover();
+        invalidateFormAlign();
+        scrollIntoViewOnAlign();
+        restartCaretBlink();
+        notifyCaretAndSelection();
+        invalidateEditActions();
+        // A text edit handler may destroy the box. Send this event last.
+        emitEvent<TextEditEvent>(*this);
+    }
+
+    void TextBox::caretMoved()
+    {
+        if (m_typingStyle && (selection().length || caretPos() != m_typingStyleAt))
+        {
+            m_typingStyle = 0;
+        }
+        m_history.breakRun();
+        restartCaretBlink();
+        // A search started in a handler must use the new selection.
+        invalidateFound();
+        notifyCaretAndSelection();
+        invalidateEditActions();
+    }
+
+    void TextBox::notifyCaretAndSelection()
+    {
+        emitEvent<CaretMoveEvent>(*this);
+
+        // A caret handler can change the selection. Compare the range it leaves in the box.
+        const TextRange current = selection();
+        const TextRange previous = std::exchange(m_reportedSelection, current);
+        if (current != previous && (previous.hasText() || current.hasText()))
+            emitEvent<SelectionChangeEvent>(*this);
     }
 
     void TextBox::invalidateEditActions()

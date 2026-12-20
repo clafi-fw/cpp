@@ -49,7 +49,7 @@ namespace PascalScripts_App
         void updateMatchCount();
         void moveToMatch(bool forward);
         void showSearchSuggestions();
-        void openSearchSuggestion(std::size_t line, KeyModifiers);
+        void openSearchSuggestion(std::size_t itemIndex, KeyModifiers);
         void selectMatchFromUrl(ScriptPage&, const Url&);
     private:
         SearchBox& m_searchBox{ createCrumbBarEnd<SearchBox>(

@@ -32,10 +32,10 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\WhatsClip_Icon.cppm">
       <Filter>Src</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_AutoPick.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_AutoPicker.cppm">
       <Filter>Src\Pages</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_AutoPick.cpp">
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_AutoPicker.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_BytesPage.cppm">
@@ -62,16 +62,16 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_HandlePage.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_EncodingPick.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_EncodingPicker.cppm">
       <Filter>Src\Pages</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_EncodingPick.cpp">
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_EncodingPicker.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_LanguagePick.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_LanguagePicker.cppm">
       <Filter>Src\Pages</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_LanguagePick.cpp">
+    <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_LanguagePicker.cpp">
       <Filter>Src\Pages</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)Src\Pages\WhatsClip_Page.cppm">

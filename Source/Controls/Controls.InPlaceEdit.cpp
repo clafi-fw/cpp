@@ -31,20 +31,20 @@ namespace ClaFi::Controls
     namespace
     {
         // The items whose typed names begin with what is typed. See Controls#suggestionlist
-        class ItemsSuggester : public Suggester
+        class TextItemSuggestionProvider : public EditSuggestionProvider
         {
         public:
-            explicit ItemsSuggester(const TextItems&);
+            explicit TextItemSuggestionProvider(const TextItems&);
         public:
-            [[nodiscard]] DropListLines suggest(std::wstring_view typed) override;
-            [[nodiscard]] std::wstring pick(std::size_t line) override;
+            [[nodiscard]] DropListItems suggest(std::wstring_view typed) override;
+            [[nodiscard]] std::wstring replacementText(std::size_t itemIndex) override;
         private:
             const TextItems& m_items;
             std::vector<std::wstring> m_names{};   // what each item is matched by, settled once
-            std::vector<std::size_t> m_listed{};   // the item each line stands for
+            std::vector<std::size_t> m_filteredItemIndices{};
         };
 
-        ItemsSuggester::ItemsSuggester(const TextItems& items)
+        TextItemSuggestionProvider::TextItemSuggestionProvider(const TextItems& items)
             :
             m_items{ items }
         {
@@ -54,10 +54,10 @@ namespace ClaFi::Controls
 
         // A line shows the item's own text, or its placeholder muted while it has none - what a
         // combo box face shows for it, without what a face adds.
-        DropListLines ItemsSuggester::suggest(const std::wstring_view typed)
+        DropListItems TextItemSuggestionProvider::suggest(const std::wstring_view typed)
         {
-            m_listed.clear();
-            DropListLines lines;
+            m_filteredItemIndices.clear();
+            DropListItems items;
             for (std::size_t i = 0; i != m_names.size(); ++i)
             {
                 if (!startsWithFolded(m_names[i], typed))
@@ -68,15 +68,15 @@ namespace ClaFi::Controls
                     text << ColoredText{ InkGrade::Muted, item.placeholderText() };
                 else
                     text << item.text();
-                m_listed.push_back(i);
-                lines.push_back({ .text = std::move(text) });
+                m_filteredItemIndices.push_back(i);
+                items.push_back({ .text = std::move(text) });
             }
-            return lines;
+            return items;
         }
 
-        std::wstring ItemsSuggester::pick(const std::size_t line)
+        std::wstring TextItemSuggestionProvider::replacementText(const std::size_t itemIndex)
         {
-            return typedName(m_items[m_listed[line]]);
+            return typedName(m_items[m_filteredItemIndices[itemIndex]]);
         }
     }
 
@@ -311,16 +311,16 @@ namespace ClaFi::Controls
 
     void SuggestionPrompt::showSuggestions(const SuggestionRequest request)
     {
-        PromptMatches matches = suggestions(text().plainText(), request);
-        m_list.show(std::move(matches.lines), matches.current, FormPlacement::BottomLeft,
-            suggestionAnchor());
+        PromptSuggestions matches = suggestions(text().plainText(), request);
+        m_list.show(std::move(matches.items), matches.highlightedIndex,
+            FormPlacement::BottomLeft, suggestionAnchor());
     }
 
-    void SuggestionPrompt::takeSuggestion(const std::size_t line)
+    void SuggestionPrompt::applySuggestion(const std::size_t itemIndex)
     {
         if (readOnly() == ReadOnly::Yes)
             return;
-        if (const auto value = suggestionValue(line))
+        if (const auto value = suggestionValue(itemIndex))
         {
             replaceValue(*value);
         }
@@ -371,23 +371,25 @@ namespace ClaFi::Controls
         // **A reader has nothing to complete**, and an editor with nothing listed has no list.
         // Built before the value is written below: the keys that opened the editor are its first
         // edit, and that edit is what first asks for the list.
-        const bool listsItems = target.suggestions && !target.suggestions->empty();
-        const bool lists = target.readOnly == ReadOnly::No && (target.suggester || listsItems);
-        if (lists)
+        const bool hasSuggestionItems = target.suggestions && !target.suggestions->empty();
+        const bool enableSuggestions = target.readOnly == ReadOnly::No
+            && (target.suggestionProvider || hasSuggestionItems);
+        if (enableSuggestions)
         {
-            m_suggester = target.suggester;
-            if (!m_suggester)
+            m_suggestionProvider = target.suggestionProvider;
+            if (!m_suggestionProvider)
             {
-                m_itemsSuggester = std::make_unique<ItemsSuggester>(*target.suggestions);
-                m_suggester = m_itemsSuggester.get();
+                m_textItemProvider = std::make_unique<TextItemSuggestionProvider>(
+                    *target.suggestions);
+                m_suggestionProvider = m_textItemProvider.get();
             }
             // The list can fill the screen. Up from the first row returns to the typed text.
             m_list.emplace(box, [this](const DropListPick& picked) {
-                takeSuggestion(picked.line);
+                applySuggestion(picked.itemIndex);
             }, DropListOptions{
-                .shownLines = 0.0f,
+                .maxVisibleRows = 0.0f,
                 .clearance = 1.0f,
-                .upFromFirst = UpFromFirst::Leaves
+                .upFromFirst = UpFromFirst::ClearHighlight
             });
             m_textEdit = box.onTextEdit([this](TextEditEvent&){
                 m_suggestionsRequest.post(form(), [this] { updateSuggestions(); });
@@ -482,11 +484,11 @@ namespace ClaFi::Controls
         offerText();
     }
 
-    void InPlaceEditRoot::takeSuggestion(const std::size_t line)
+    void InPlaceEditRoot::applySuggestion(const std::size_t itemIndex)
     {
-        body().replaceAllText(m_suggester->pick(line));
+        body().replaceAllText(m_suggestionProvider->replacementText(itemIndex));
         // The edit goes on from what was picked, and the list follows it as it follows any edit.
-        if (!m_suggester->pickAccepts())
+        if (!m_suggestionProvider->submitOnPick())
             return;
         // Down before the offer, and after the edit that would have asked for it again: the
         // reason a refusal shows goes under the box, where the list stands.
@@ -601,7 +603,8 @@ namespace ClaFi::Controls
     // with what is typed; none current.
     void InPlaceEditRoot::showSuggestions(const std::wstring_view typed)
     {
-        m_list->show(m_suggester->suggest(typed), std::nullopt, FormPlacement::BottomLeft, body());
+        m_list->show(m_suggestionProvider->suggest(typed), std::nullopt,
+            FormPlacement::BottomLeft, body());
     }
 
     void InPlaceEditRoot::hideSuggestions()

@@ -427,15 +427,21 @@ that differs by phase. The text remains the owner's; the event adjusts what is l
 <tr><td><code>OnAdjustText</code><br><code>AdjustTextEvent</code></td><td>Every control</td><td>The control's text about to be laid out. The text is named first; a handler streams after it into <code>event.text</code>, or starts over with <code>event.text.clear()</code>.</td></tr>
 <tr><td><code>OnAdjustChildText</code><br><code>AdjustChildTextEvent</code></td><td>A parent</td><td>A child's text about to be laid out. The child answers first, and the parent's handlers stream after it into the same text.</td></tr>
 <tr><td><code>OnAdjustTooltip</code><br><code>AdjustTooltipEvent</code></td><td>Every control</td><td>When a tooltip is about to stand over the control. The <code>TooltipText</code> is written first as the body and the handlers after it; the caption and key over that body belong to the presenter.</td></tr>
-<tr><td><code>OnCaretMove</code><br><code>CaretMoveEvent</code></td><td><code>TextBox</code></td><td>The caret came to rest somewhere new. Where it stands is asked of the box, through <code>caretPos()</code> or <code>caretLineColumn()</code>, and <code>selection()</code> answers what is selected.</td></tr>
+<tr><td><code>OnCaretMove</code><br><code>CaretMoveEvent</code></td><td><code>TextBox</code></td><td>When the caret moves, the box edits text or focus changes. Read the position with <code>caretPos()</code> or <code>caretLineColumn()</code>.</td></tr>
+<tr><td><code>OnSelectionChange</code><br><code>TextBox::SelectionChangeEvent</code></td><td><code>TextBox</code></td><td>When the selected range changes or the selection clears. An edit that changes the selection raises this event before <code>OnTextEdit</code>.</td></tr>
 <tr><td><code>OnTextEdit</code><br><code>TextEditEvent</code></td><td><code>TextBox</code></td><td>The text was changed through the box - typed, deleted, pasted, cut, undone or redone. Raised last, once the box is done with the edit.</td></tr>
 <tr><td><code>OnLinkClick</code>, <code>OnGetLinkTooltip</code>, <code>OnLinkContextPopup</code></td><td>Controls that support links</td><td>See <a href="#links-events">Handling link events</a>.</td></tr>
 </table>
 
+<p>Use <code>box.onSelectionChange</code> to track the selected range. Read it with
+<code>event.sender().selection()</code> or get the text with <code>event.sender().selectedPlainText()</code>.
+Moving a bare caret or swapping the anchor and caret of the same range leaves the selection unchanged.
+See <a href="selection.html#text-selection">Selecting Text in TextBox</a> for an example.</p>
+
 <p><code>box.selectionEndpoints()</code> returns a <code>TextSelection</code> with the bounded <code>range</code> and <code>caret</code>.
 Use <code>anchor()</code> for the opposite end and <code>caretAtStart()</code> for the direction. A placed caret
-with no selection is at the start of its range. Before placement the caret is zero and
-the empty range is at the text end. Select-all ends at the current text length.</p>
+with no selection is at the start of its range. Before placement the caret and the
+empty range both start at zero. Select-all ends at the current text length.</p>
 
 <p>Call <code>box.bindCaretReadout(write)</code> on a <code>TextBox</code> to pass
 <code>caretLineColumn().readout()</code> to <code>write</code> as a <code>std::wstring</code>
@@ -634,11 +640,18 @@ several documents. Call <code>box.setMatchCountSuffix(L"on page")</code> before
 <code>setResult</code> to show <code>7 on page</code> or <code>0 on page</code> when no
 match is selected. A selected match still shows its position, such as <code>2 of 7</code>.</p>
 
-<p>Give a <code>SearchBox</code> <code>DropListDismissal::ByOwner</code> to keep its results open
-while the user refines a query or presses Previous or Next. Call <code>showList</code> with the
-new rows when the search finishes. To step through the rows already on screen, read
-<code>currentListLine()</code> and pass the new row index to <code>selectListLine</code>.
-When the user opens a hit, call <code>hideList()</code>.</p>
+<p>Call <code>showList(items, highlightedIndex)</code> with <code>DropListItems</code> and
+a zero-based index or <code>std::nullopt</code>. Read <code>highlightedListIndex()</code>
+and call <code>highlightListItem(index)</code> to move the highlight. On
+<code>SearchRequest::Pick</code>, read <code>SearchEvent::itemIndex</code> to identify
+the item the user chose.</p>
+
+<p>Use <code>listKeepOpenModifiers</code> to keep the list open on a modified pick.
+Give a <code>SearchBox</code> <code>DropListDismissal::ByOwner</code> to keep its results open
+while the user refines a query or presses Previous or Next. Call <code>hideList()</code>
+when the user opens a result. <code>listShown()</code> reports visibility and
+<code>hasListItems()</code> reports whether the last list supplied contains items.
+An empty list clears the stored items and hides the popup.</p>
 
 <h3 id="codebox-folding">Folding Text Blocks</h3>
 
@@ -1032,12 +1045,19 @@ respond to the final result. An editor can open after the next layout pass. When
 <code>openEditor()</code> returns true, wait for <code>EditFinishedEvent</code> before
 discarding a provisional value. Refusing Enter keeps the editor open for correction.</p>
 
-<p>For a prompt with suggestions, derive from <code>SuggestionPrompt</code>. Return the rows and
-an optional current row in <code>PromptMatches</code> from <code>suggestions(text, request)</code>.
+<p>For a prompt with suggestions, derive from <code>SuggestionPrompt</code>. Return
+<code>PromptSuggestions</code> from <code>suggestions(text, request)</code>. Fill
+<code>items</code> and optionally set <code>highlightedIndex</code>.
 An edit with the caret at the end requests <code>SuggestionRequest::Typed</code>. Down with the
 list closed and a call to <code>dropSuggestions()</code> request <code>All</code>. Return the
-chosen row's text from <code>suggestionValue(line)</code>. The prompt uses
+chosen item's text from <code>suggestionValue(itemIndex)</code>. The prompt uses
 <code>TextBox::replaceAllText</code> to replace the value in one undo step.</p>
+
+<p id="edit-suggestions">For an in-place editor, assign an <code>EditSuggestionProvider</code> to
+<code>EditTarget::suggestionProvider</code>. Return the available items from
+<code>suggest(typed)</code> and the replacement from <code>replacementText(itemIndex)</code>.
+Return false from <code>submitOnPick()</code> to continue editing the replacement.
+For example, choosing a folder can insert its path and list its subfolders.</p>
 
 <p>Use <code>styleInputField(field)</code> on the prompt or on the panel around it. This applies
 the Section style with the theme's button border, radius and padding. In the dialog's key handler,

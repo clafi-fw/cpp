@@ -1,7 +1,7 @@
 module ClaFi.Tools.WhatsClip.Page;
 
-import ClaFi.Tools.WhatsClip.EncodingPick;
-import ClaFi.Tools.WhatsClip.LanguagePick;
+import ClaFi.Tools.WhatsClip.EncodingPicker;
+import ClaFi.Tools.WhatsClip.LanguagePicker;
 import ClaFi.Tools.WhatsClip.Encodings;
 
 import ClaFi.Controls.CheckBox;
@@ -280,7 +280,7 @@ namespace ClaFi::Tools::WhatsClip
     TextPageBase::TextPageBase(const CreateParams& params, const PickLists& picks)
     :
         Base{ params, HostProps{ ScrollBars::Both }, BodyProps{ ReadOnly::Yes, Padding{ 12.0f } } },
-        m_encodingPick{ createCornerBar<EncodingPick>(
+        m_encodingPicker{ createCornerBar<EncodingPicker>(
             picks.encodings,
             k_readoutFontSize,
             FixedWidth{ k_pickWidth },
@@ -289,7 +289,7 @@ namespace ClaFi::Tools::WhatsClip
             Elements::Button,
             makeOnEvent<ComboBoxChangeEvent>(this, &TextPageBase::encodingPicked)
         ) },
-        m_languagePick{ createCornerBar<LanguagePick>(
+        m_languagePicker{ createCornerBar<LanguagePicker>(
             picks.languages,
             k_readoutFontSize,
             FixedWidth{ k_pickWidth },
@@ -313,7 +313,7 @@ namespace ClaFi::Tools::WhatsClip
             wrapClicked();
         }, { .refresh = ChoiceRefresh::Self });
         // Until a page reads bytes through it - see decode.
-        m_encodingPick.hide();
+        m_encodingPicker.hide();
         // The connections need no scope: the box and the picks are this page's own and go when
         // it does.
         body().connectEvent(this, &TextPageBase::handleLanguageDetection);
@@ -346,7 +346,7 @@ namespace ClaFi::Tools::WhatsClip
         if (bytes.empty())
             return std::nullopt;
 
-        m_encodingPick.show();
+        m_encodingPicker.show();
         const std::wstring name = nameOf(format);
         // The block is bigger than the string it carries: an HGLOBAL is rounded up, and past a
         // terminator sits whatever the allocation held. A terminated-string format is cut to its
@@ -355,7 +355,7 @@ namespace ClaFi::Tools::WhatsClip
         // keeping the ones it sets between strings.
         const std::size_t terminatorWidth = terminatorWidthOf(name);
         const std::string_view content = contentOf(bytes, terminatorWidth);
-        DecodedText decoded = m_encodingPick.decode(name, content);
+        DecodedText decoded = m_encodingPicker.decode(name, content);
         if (terminatorWidth == 0)
             cutTrailingNuls(decoded);
         DecodedText marked = withControlsMarked(decoded);
@@ -370,7 +370,7 @@ namespace ClaFi::Tools::WhatsClip
             return false;
 
         // Detect the encoding before sampling. The sample can end inside a character.
-        const std::optional<EncodingEntry> encoding = m_encodingPick.detect(name, bytes);
+        const std::optional<EncodingEntry> encoding = m_encodingPicker.detect(name, bytes);
         const std::string_view head = bytes.substr(0, k_binarySampleBytes);
         const std::wstring decoded = encoding ? encoding->decode(head).text : fromUtf8(head);
 
@@ -401,9 +401,9 @@ namespace ClaFi::Tools::WhatsClip
 
     void TextPageBase::languagePicked()
     {
-        const std::optional<Syntax::Language> picked = m_languagePick.pickedLanguage();
-        if (picked.has_value())
-            body().setLanguage(picked.value());
+        const std::optional<Syntax::Language> manualLanguage = m_languagePicker.manualLanguage();
+        if (manualLanguage.has_value())
+            body().setLanguage(manualLanguage.value());
         else
             body().setDetectLanguage(DetectLanguage::Yes);
     }
@@ -414,7 +414,7 @@ namespace ClaFi::Tools::WhatsClip
         const std::wstring_view text = body().readText.has_value()
             ? std::wstring_view{ body().readText.value() }
             : event.text;
-        event.language = m_languagePick.detect(m_formatName, text);
+        event.language = m_languagePicker.detect(m_formatName, text);
     }
 
     void TextPageBase::wrapClicked()

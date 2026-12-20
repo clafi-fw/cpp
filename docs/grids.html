@@ -160,7 +160,8 @@
                     <li><a href="#r-merge">A label that spans sub-columns</a></li>
                     <li><a href="#r-group">Grouping rows beside a span</a></li>
                     <li><a href="#r-controls">Live controls in cells</a></li>
-                    <li><a href="#r-share">Sharing cells between rows</a></li>
+                    <li><a href="#r-suggestions">Suggestions for cell editors</a></li>
+                    <li><a href="#ref-cells">Reusing cells with CellSet</a></li>
                     <li><a href="#r-vary">Rows that differ from their neighbors</a></li>
                     <li><a href="#r-update">Reaching a control later</a></li>
                     <li><a href="#r-newitem">Adding items from the grid</a></li>
@@ -1152,6 +1153,14 @@ performs this query. Both functions traverse <code>nestedControlDroppingPopup</c
 control up to the root, and the row containing the cell handles the query for the control,
 reading <code>DropPopupEvent::implicit</code> to distinguish them.
 </div>
+
+<h3 id="r-suggestions">Suggestions for cell editors</h3>
+
+<p>To supply suggestions for an editable cell, set
+<code>GetCellEditorTextEvent::suggestionProvider</code> to an
+<code>EditSuggestionProvider</code>. Keep the provider alive while the editor is open.
+Use the event's <code>text</code> field if the initial value differs from the displayed text.
+See <a href="textengine.html#edit-suggestions">Working with Text in Controls</a>.</p>
 
 <h3 id="r-vary">Rows that differ from their neighbors</h3>
 

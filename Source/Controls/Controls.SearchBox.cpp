@@ -33,7 +33,7 @@ namespace ClaFi::Controls
         :
         EventOf<SearchBox>{ box },
         request{ SearchRequest::Pick },
-        line{ picked.line },
+        itemIndex{ picked.itemIndex },
         modifiers{ picked.modifiers },
         stamp{ picked.stamp }
     {
@@ -50,7 +50,7 @@ namespace ClaFi::Controls
 
     void SearchField::nestedKeyDown(KeyDownEvent& event)
     {
-        if (event.key == Keys::Down && m_box.hasList())
+        if (event.key == Keys::Down && m_box.hasListItems())
         {
             return;
         }
@@ -171,9 +171,9 @@ namespace ClaFi::Controls
             setResult(std::nullopt, 0);
     }
 
-    void SearchBox::showList(DropListLines lines, const std::optional<std::size_t> current)
+    void SearchBox::showList(DropListItems items, const std::optional<std::size_t> highlightedIndex)
     {
-        m_list.show(std::move(lines), current, m_listPlacement, *this);
+        m_list.show(std::move(items), highlightedIndex, m_listPlacement, *this);
     }
 
     void SearchBox::nestedKeyDown(KeyDownEvent& event)
@@ -193,7 +193,7 @@ namespace ClaFi::Controls
                 request(SearchRequest::End);
                 return;
             case Keys::Down:
-                if (hasList())
+                if (hasListItems())
                 {
                     event.handled = true;
                     request(SearchRequest::Search);

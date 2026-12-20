@@ -135,7 +135,7 @@ namespace SeeDocs_App::Ui
         private:
             SourceList& m_list;
             std::wstring m_source;   // as written, empty on the stub
-            FolderSuggester m_folders{};   // what the path's editor completes from
+            FolderSuggestionProvider m_folderSuggestions{};   // what the path's editor completes from
         };
 
         // **The age is worked out when the page is built**, and after a rescan. It does not tick
@@ -443,7 +443,7 @@ namespace SeeDocs_App::Ui
             m_list{ list },
             m_source{ std::move(source) }
         {
-            m_folders.setBase(m_list.project().project.folder);
+            m_folderSuggestions.setBaseFolder(m_list.project().project.folder);
             addControl<Button>(
                 m_list.column(SourceList::SourceColumn::Browse),
                 k_browseText,
@@ -515,7 +515,7 @@ namespace SeeDocs_App::Ui
                 return;
             }
             event.text = Text{ m_source };
-            event.suggester = &m_folders;
+            event.suggestionProvider = &m_folderSuggestions;
             event.stopPropagation();
         }
 

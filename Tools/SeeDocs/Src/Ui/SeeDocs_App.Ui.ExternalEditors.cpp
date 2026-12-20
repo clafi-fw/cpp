@@ -169,8 +169,8 @@ namespace SeeDocs_App::Ui
             CommandBox(const CreateParams&, std::wstring_view key, Suggestions, TooltipText);
         protected:
             void textEdited() override;
-            [[nodiscard]] PromptMatches suggestions(std::wstring_view, SuggestionRequest) override;
-            [[nodiscard]] std::optional<std::wstring> suggestionValue(std::size_t line) override;
+            [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
+            [[nodiscard]] std::optional<std::wstring> suggestionValue(std::size_t itemIndex) override;
             [[nodiscard]] bool consumeEmptyDown() const override { return true; }
         private:
             std::wstring m_key;                    // under the editors' section
@@ -242,23 +242,23 @@ namespace SeeDocs_App::Ui
         }
 
         // The name, the command muted in a column of its own, and a mark where no line is reached.
-        [[nodiscard]] DropListLine suggestionLine(const Suggestion& suggestion)
+        [[nodiscard]] DropListItem commandSuggestionItem(const Suggestion& suggestion)
         {
-            DropListLine line;
-            line.text << suggestion.name << TabTo{ k_commandColumn };
-            line.text << ColoredText{ InkGrade::Muted, suggestion.command };
+            DropListItem item;
+            item.text << suggestion.name << TabTo{ k_commandColumn };
+            item.text << ColoredText{ InkGrade::Muted, suggestion.command };
             const bool hasLinePlaceholder =
                 suggestion.command.find(k_linePlaceholder) != std::wstring_view::npos;
             if (!hasLinePlaceholder)
             {
-                line.text << FlexSpace{ k_noLineGap };
-                line.text << ColoredText{ InkGrade::Muted, L"no line" };
+                item.text << FlexSpace{ k_noLineGap };
+                item.text << ColoredText{ InkGrade::Muted, L"no line" };
             }
             if (!suggestion.note.empty())
-                line.tooltip = Text{ suggestion.note };
+                item.tooltip = Text{ suggestion.note };
             else if (!hasLinePlaceholder)
-                line.tooltip = Text{ k_noLineTooltip };
-            return line;
+                item.tooltip = Text{ k_noLineTooltip };
+            return item;
         }
 
         // A row: what the language is called, then its command line in a project options field.
@@ -457,10 +457,10 @@ namespace SeeDocs_App::Ui
             SuggestionPrompt::textEdited();
         }
 
-        PromptMatches CommandBox::suggestions(const std::wstring_view typed,
+        PromptSuggestions CommandBox::suggestions(const std::wstring_view typed,
             const SuggestionRequest request)
         {
-            PromptMatches matches;
+            PromptSuggestions matches;
             m_suggestionIndices.clear();
             for (std::size_t i = 0; i < m_suggestions.size(); ++i)
             {
@@ -471,18 +471,18 @@ namespace SeeDocs_App::Ui
                         || !matchesSuggestionPrefix(suggestion, typed)))
                     continue;
                 if (isExactCommand)
-                    matches.current = m_suggestionIndices.size();
+                    matches.highlightedIndex = m_suggestionIndices.size();
                 m_suggestionIndices.push_back(i);
-                matches.lines.push_back(suggestionLine(suggestion));
+                matches.items.push_back(commandSuggestionItem(suggestion));
             }
             return matches;
         }
 
-        std::optional<std::wstring> CommandBox::suggestionValue(const std::size_t line)
+        std::optional<std::wstring> CommandBox::suggestionValue(const std::size_t itemIndex)
         {
-            if (line >= m_suggestionIndices.size())
+            if (itemIndex >= m_suggestionIndices.size())
                 return std::nullopt;
-            return std::wstring{ m_suggestions[m_suggestionIndices[line]].command };
+            return std::wstring{ m_suggestions[m_suggestionIndices[itemIndex]].command };
         }
     }
 
