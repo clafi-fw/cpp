@@ -91,8 +91,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Button.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.CheckBox.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSlider.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSpelling.cpp" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSpelling.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorTextFormat.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorTextFormat.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ComboBox.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ComboBox.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.DialogTitle.cppm" />

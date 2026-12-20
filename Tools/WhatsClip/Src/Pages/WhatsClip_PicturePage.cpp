@@ -5,7 +5,7 @@ import ClaFi.Tools.WhatsClip.Page;
 import ClaFi.StdActions;
 
 import ClaFi.Controls.ColorEditDialog;
-import ClaFi.Controls.ColorSpelling;
+import ClaFi.Controls.ColorTextFormat;
 import ClaFi.Controls.Menu;
 import ClaFi.Controls.PictureView;
 import ClaFi.Controls.SplitButton;
@@ -36,16 +36,16 @@ namespace ClaFi::Tools::WhatsClip
 {
     using namespace ::ClaFi::Controls;
 
-    PicturePage::PicturePage(const CreateParams& params, std::function<void(ColorSpelling)> spellingChanged)
+    PicturePage::PicturePage(const CreateParams& params,
+        std::function<void(ColorTextFormat)> onFormatChanged)
         :
         PicturePageBase{
             params,
             HostProps{ ScrollBars::Both },
             BodyProps{}
         },
-        m_spellingChanged{ std::move(spellingChanged) },
-        // **The face opens the editor and the strip drops the spellings.** Its width is stated,
-        // like the reading's, so the corner holds still whatever value it reads.
+        m_onFormatChanged{ std::move(onFormatChanged) },
+        // A fixed width keeps the button in place when the color format changes.
         m_colorReadout{ createCornerBar<ColorReadout>(
             FixedWidth{ k_readoutWidth },
             Padding{ k_readoutPaddingX, k_readoutPaddingY },
@@ -57,7 +57,7 @@ namespace ClaFi::Tools::WhatsClip
             OnEvent{ [this](ClickEvent&) {
                 openEditor(m_colorReadout);
             } },
-            makeOnEvent(this, &PicturePage::dropSpellings)
+            makeOnEvent(this, &PicturePage::showColorFormatMenu)
         ) },
         m_zoomReadout{ createStripBar<LabelWithTextLayout>(
             FixedWidth{ k_zoomReadoutWidth },
@@ -69,7 +69,7 @@ namespace ClaFi::Tools::WhatsClip
         m_zoomSlider{ createStripBar<Slider>(
             FixedWidth{ k_zoomSliderWidth },
             Slider::OnChange{ [this](SliderChangeEvent& event) {
-                zoomFromSlider(event.newPosition);
+                setZoomFromSlider(event.newPosition);
             } }
         ) }
     {
@@ -84,7 +84,7 @@ namespace ClaFi::Tools::WhatsClip
         });
         body().onZoomChange([this](ZoomChangeEvent&) {
             writeZoomReadout();
-            followZoom();
+            syncZoomSlider();
         });
         // A pixel acted on is a pixel to edit, and the editor keeps the one home it has: under the
         // readout whose digits follow it while it is open.
@@ -96,20 +96,20 @@ namespace ClaFi::Tools::WhatsClip
         writePixelReadout();
         writeColorReadout();
         writeZoomReadout();
-        followZoom();
+        syncZoomSlider();
     }
 
-    void PicturePage::setSpelling(const ColorSpelling spelling)
+    void PicturePage::setColorTextFormat(const ColorTextFormat colorFormat)
     {
-        if (m_spelling == spelling)
+        if (m_colorTextFormat == colorFormat)
         {
             return;
         }
-        m_spelling = spelling;
+        m_colorTextFormat = colorFormat;
         writeColorReadout();
-        if (m_spellingChanged)
+        if (m_onFormatChanged)
         {
-            m_spellingChanged(spelling);
+            m_onFormatChanged(colorFormat);
         }
     }
 
@@ -148,7 +148,8 @@ namespace ClaFi::Tools::WhatsClip
     void PicturePage::writeColorReadout()
     {
         const std::optional<Color> shown = m_editedColor ? m_editedColor : body().selectedColor();
-        m_colorReadout.setDisplayText(colorReadoutText(shown, m_spelling), TextRefresh::Paint);
+        m_colorReadout.setDisplayText(colorReadoutText(shown, m_colorTextFormat),
+            TextRefresh::Paint);
     }
 
     void PicturePage::writeZoomReadout()
@@ -158,32 +159,28 @@ namespace ClaFi::Tools::WhatsClip
         m_zoomReadout.setDisplayText(std::move(reading), TextRefresh::Paint);
     }
 
-    void PicturePage::followZoom()
+    void PicturePage::syncZoomSlider()
     {
         m_zoomSlider.setPosition(PictureView::positionOfZoom(body().zoom()), false);
     }
 
-    void PicturePage::zoomFromSlider(const float position)
+    void PicturePage::setZoomFromSlider(const float position)
     {
         body().setZoom(PictureView::zoomAtPosition(position));
     }
 
-    // Every spelling of the color on the readout, the one in use marked and opened on; a line
-    // picked writes the readout again in it.
-    void PicturePage::dropSpellings(DropdownEvent& event)
+    void PicturePage::showColorFormatMenu(DropdownEvent& event)
     {
         const std::optional<Color> shown = m_editedColor ? m_editedColor : body().selectedColor();
 
-        if (const std::optional<ColorSpelling> picked = pickColorSpelling(event.button(), shown, m_spelling))
+        if (const std::optional<ColorTextFormat> picked = pickColorTextFormat(event.button(),
+            shown, m_colorTextFormat))
         {
-            setSpelling(*picked);
+            setColorTextFormat(*picked);
         }
     }
 
-    // **What a copy takes is the color**, spelled the way the readout spells it now. The picture
-    // came off the clipboard and putting it back says nothing; the digits are what a pixel is worth
-    // taking away. The page claims the command rather than the view, so the key answers wherever
-    // the focus rests on the page - the picture, the readout, the zoom slider.
+    // Copy uses the selected pixel even when the zoom slider has focus.
     void PicturePage::connectCopyAction()
     {
         bindAction(*this, StdActions::copy, [this] { return body().selectedColor().has_value(); },
@@ -196,7 +193,7 @@ namespace ClaFi::Tools::WhatsClip
         if (!color)
             return;
 
-        Controls::copyColor(*this, *color, m_spelling, stamp);
+        Controls::copyColor(*this, *color, m_colorTextFormat, stamp);
     }
 
     // **The corner's two commands, at the pixel itself.** The view has already selected the pixel
@@ -239,7 +236,7 @@ namespace ClaFi::Tools::WhatsClip
             owner,
             L"Edit color",
             *selected,
-            m_spelling
+            m_colorTextFormat
         };
         // Declared after the editor, so it is dropped before the emitter it is on.
         const ScopedEventConnection follow = editor.onEdit([this, &editor](ColorEditEvent&) {

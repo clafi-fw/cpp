@@ -30,13 +30,13 @@ namespace SeeDocs_App
         Member     // an enum's
     };
 
-    // A name a search can find: what it is, how a page spells it, and what it stands in.
+    // The displayed name and the additional names indexed for the same result.
     export struct NamedEntry
     {
         NameKind kind{ NameKind::Type };
-        std::wstring_view kindWord;   // what its row calls its kind - control before a type's own
-        std::wstring name;     // as its row spells it - an event by its alias, a folder by its own
-        Names spellings;       // what else finds it - an event's struct, a folder's path
+        std::wstring_view kindLabel;
+        std::wstring name;      // the displayed name, such as an event alias
+        Names alternateNames;   // event type and method names, folder paths or module names
         std::wstring owner;    // what a two-part query's first part is found in
         std::wstring scope;    // where the names its hint holds are read
         const Type* type{ nullptr };               // the type, or a member's
@@ -45,12 +45,12 @@ namespace SeeDocs_App
         std::wstring folder;   // the path of the folder it stands in, or a folder's own
         const Comment* comment{ nullptr };         // where its hint is read from; null for none
         std::wstring link;     // what a page links it by
-        bool namesake{ false };   // another of its kind goes by its name, in another folder
+        bool hasDuplicateName{ false };
     };
 
     export using NamedEntries = std::vector<NamedEntry>;
 
-    // A match in another spelling may have no range in the displayed name.
+    // A match on an alternate name may have no range in the displayed name.
     export struct NameHit
     {
         const NamedEntry* entry{ nullptr };
@@ -83,15 +83,15 @@ namespace SeeDocs_App
         void addType(const Surface&, const ContentsFolder&, const ContentsModule&, const Type&);
         void add(NamedEntry);
         void addOwner(const NamedEntry&, std::size_t index);
-        void markNamesakes();   // every entry sharing its kind and its name with another
-        // The types named exactly so, and every type they stand on, as far as the surface reads.
-        [[nodiscard]] std::unordered_set<const Type*> typesUnder(
+        void markDuplicateNames();
+        // Exact matches for the owner in a two-part query, including their base types.
+        [[nodiscard]] std::unordered_set<const Type*> matchingTypesAndBases(
             const ClaFi::Searcher& owner) const;
     private:
         std::unordered_map<const Type*, TypeList> m_bases;
         NamedEntries m_entries{};
-        SectionOwners m_cited{};   // by note and anchor, from the comments' See references
-        SectionOwners m_named{};   // by the heading a footnote found by name is written under
+        SectionOwners m_ownersByReference{};   // keyed by note and anchor
+        SectionOwners m_ownersByHeading{};
     };
 
     // A project searched: what its name is, what is read in it, and the folder searched.
@@ -107,14 +107,14 @@ namespace SeeDocs_App
 
     export using SearchedProjects = std::vector<SearchedProject>;
 
-    // Turns a link a project's page spells into the one the search page is to carry.
-    export using LinkSpeller = std::function<std::wstring(std::size_t project,
+    // Resolves a project link for the search results page.
+    export using SearchLinkResolver = std::function<std::wstring(std::size_t project,
         std::wstring_view link)>;
 
     // The page of what the projects hold of the words: the names by kind, then the hints and the
     // footnote sections holding them, a group per project where there are several. See README
     export [[nodiscard]] Page searchPage(const SearchedProjects&, std::wstring_view query,
-        const LinkSpeller&);
+        const SearchLinkResolver& resolveLink);
 
     // The words a page bands for a query: its two parts where it has two, else the query whole.
     export [[nodiscard]] std::wstring searchedWords(std::wstring_view query);

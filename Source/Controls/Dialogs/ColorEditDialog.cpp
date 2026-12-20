@@ -4,7 +4,7 @@ import ClaFi.StdActions.Transfer;
 import ClaFi.StdActions;
 
 import ClaFi.Controls.ColorSlider;
-import ClaFi.Controls.ColorSpelling;
+import ClaFi.Controls.ColorTextFormat;
 import ClaFi.Controls.Slider;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Label;
@@ -68,12 +68,12 @@ namespace ClaFi::Controls
             return Text{ swatch, Space{ k_sampleGap }, ColoredText{ original.fullyOpaque(), L"Original" } };
         }
 
-        void copyColorRepresentations(Control& owner, const Color color, const Hsl& hsl, const ColorSpelling spelling,
-            const InputStamp stamp)
+        void copyColorRepresentations(Control& owner, const Color color, const Hsl& hsl,
+            const ColorTextFormat colorFormat, const InputStamp stamp)
         {
             Transfer::Source source{};
             source.add<Transfer::ClaFiHsl>(hsl);
-            source.add<Transfer::PlainText>(spell(color, spelling));
+            source.add<Transfer::PlainText>(formatColor(color, colorFormat));
 
             constexpr int k_swatchSide = 32;
             Graphics::Bitmap swatch{ IntSize{ k_swatchSide, k_swatchSide } };
@@ -141,16 +141,17 @@ namespace ClaFi::Controls
         return m_shown;
     }
 
-    void copyColor(Control& owner, const Color color, const ColorSpelling spelling, const InputStamp stamp)
+    void copyColor(Control& owner, const Color color, const ColorTextFormat colorFormat,
+        const InputStamp stamp)
     {
-        copyColorRepresentations(owner, color, Hsl{ color }, spelling, stamp);
+        copyColorRepresentations(owner, color, Hsl{ color }, colorFormat, stamp);
     }
 
     ColorEditor::ColorEditor(const CreateParams& params, const std::wstring_view title,
-        const ColorSpelling spelling, ColorEditDialog* dialog)
+        const ColorTextFormat colorFormat, ColorEditDialog* dialog)
         :
         Panel{ params, Padding{ 0.0f }, Spacing{ 0.0f } },
-        m_spelling{ spelling },
+        m_colorTextFormat{ colorFormat },
         m_dialog{ dialog },
         m_scrollBox{ dialog ? nullptr : &createBody<ScrollBox>(
             ScrollBars::Both, Spacing{ 4.0f }, Padding{ 4.0f }
@@ -229,9 +230,9 @@ namespace ClaFi::Controls
         }
         else
         {
-            m_spellingPicker = &answers.add<ColorSpellingPicker>(m_color, m_spelling,
-                [this](const ColorSpelling spelling) { setSpelling(spelling); });
-            copyButton.setMinSize(m_spellingPicker->minSize());
+            m_formatPicker = &answers.add<ColorTextFormatPicker>(m_color, m_colorTextFormat,
+                [this](const ColorTextFormat colorFormat) { setColorTextFormat(colorFormat); });
+            copyButton.setMinSize(m_formatPicker->minSize());
         }
     }
 
@@ -250,15 +251,15 @@ namespace ClaFi::Controls
         return m_color.alpha != m_original.alpha || !sameHsl(m_editedHsl, m_originalHsl);
     }
 
-    void ColorEditor::setSpelling(const ColorSpelling spelling)
+    void ColorEditor::setColorTextFormat(const ColorTextFormat colorFormat)
     {
-        if (m_spelling == spelling)
+        if (m_colorTextFormat == colorFormat)
         {
             return;
         }
-        m_spelling = spelling;
-        writeSpelling();
-        emitEvent<ColorSpellingChangeEvent>(*this);
+        m_colorTextFormat = colorFormat;
+        updateColorReadout();
+        emitEvent<ColorTextFormatChangeEvent>(*this);
     }
 
     // Preview
@@ -362,7 +363,7 @@ namespace ClaFi::Controls
 
     void ColorEditor::copy(const InputStamp stamp)
     {
-        copyColorRepresentations(*this, m_color, m_editedHsl, m_spelling, stamp);
+        copyColorRepresentations(*this, m_color, m_editedHsl, m_colorTextFormat, stamp);
     }
 
     void ColorEditor::writeValues()
@@ -371,22 +372,22 @@ namespace ClaFi::Controls
         m_saturation.writeValue();
         m_lightness.writeValue();
         m_opacity.writeValue();
-        writeSpelling();
+        updateColorReadout();
     }
 
-    void ColorEditor::writeSpelling()
+    void ColorEditor::updateColorReadout()
     {
-        if (m_spellingPicker)
+        if (m_formatPicker)
         {
-            m_spellingPicker->setReadout(m_color, m_spelling);
+            m_formatPicker->setReadout(m_color, m_colorTextFormat);
         }
     }
 
     ColorEditDialog::ColorEditDialog(Control& owner, const std::wstring_view title,
-        const Color original, const ColorSpelling spelling)
+        const Color original, const ColorTextFormat colorFormat)
         :
         MenuDialog{ owner },
-        m_editor{ createBody<ColorEditor>(title, spelling, this) }
+        m_editor{ createBody<ColorEditor>(title, colorFormat, this) }
     {
         m_editor.setColor(original);
         setAutoFit(AutoFit::Yes);

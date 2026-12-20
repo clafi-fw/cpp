@@ -4,7 +4,7 @@ module;
 export module ClaFi.Controls.ColorEditDialog;
 
 import ClaFi.Controls.ColorSlider;
-import ClaFi.Controls.ColorSpelling;
+import ClaFi.Controls.ColorTextFormat;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -24,7 +24,7 @@ namespace ClaFi::Controls
     export class ColorEditor;
 
     // The editor's selected text format changed.
-    export struct ColorSpellingChangeEvent : public EventOf<ColorEditor>
+    export struct ColorTextFormatChangeEvent : public EventOf<ColorEditor>
     {
         using EventOf<ColorEditor>::EventOf;
     };
@@ -35,25 +35,25 @@ namespace ClaFi::Controls
         using EventOf<ColorEditDialog>::EventOf;
     };
 
-    export void copyColor(Control& owner, Color, ColorSpelling, InputStamp);
+    export void copyColor(Control& owner, Color, ColorTextFormat, InputStamp);
 
     // The color dialog controls can also be embedded in a page.
     export class ColorEditor : public Panel
     {
     public:
-        ColorEditor(const CreateParams&, std::wstring_view title, ColorSpelling,
+        ColorEditor(const CreateParams&, std::wstring_view title, ColorTextFormat,
             ColorEditDialog* dialog = nullptr);
     public:
         // Raised when the editor switches the format used for copied text.
-        DECLARE_EVENT(ColorSpellingChangeEvent, OnSpellingChange, onSpellingChange)
+        DECLARE_EVENT(ColorTextFormatChangeEvent, OnColorTextFormatChange, onColorTextFormatChange)
     public:
         void setColor(Color);
         void setColor(const Hsl&);
         [[nodiscard]] Color color() const { return m_color; }
         [[nodiscard]] Color original() const { return m_original; }
         [[nodiscard]] bool edited() const;
-        [[nodiscard]] ColorSpelling spelling() const { return m_spelling; }
-        void setSpelling(ColorSpelling);
+        [[nodiscard]] ColorTextFormat colorTextFormat() const { return m_colorTextFormat; }
+        void setColorTextFormat(ColorTextFormat);
     private:
         class Preview : public Panel
         {
@@ -77,7 +77,7 @@ namespace ClaFi::Controls
         template<typename TSlider, typename... Args>
         [[nodiscard]] Row<TSlider> addRow(std::wstring_view name, Args&&...);
         void addCopyBar();
-        void writeSpelling();
+        void updateColorReadout();
         void setOriginal(Color, const Hsl&);
         void colorChanged();
         void copy(InputStamp);
@@ -98,7 +98,7 @@ namespace ClaFi::Controls
         Hsl m_originalHsl{ m_original };
         Hsl m_editedHsl{ m_originalHsl };
         Color m_color{};
-        ColorSpelling m_spelling;
+        ColorTextFormat m_colorTextFormat;
         ColorEditDialog* m_dialog;
         ScrollBox* m_scrollBox;
         StackPanel& m_column;
@@ -109,7 +109,7 @@ namespace ClaFi::Controls
         Row<ColorSlider> m_lightness;
         Row<OpacitySlider> m_opacity;
         ColorSlidersLinker m_linker;
-        ColorSpellingPicker* m_spellingPicker{ nullptr };
+        ColorTextFormatPicker* m_formatPicker{ nullptr };
     };
 
 
@@ -118,13 +118,13 @@ namespace ClaFi::Controls
     {
         friend ColorEditor;
     public:
-        ColorEditDialog(Control& owner, std::wstring_view title, Color original, ColorSpelling);
+        ColorEditDialog(Control& owner, std::wstring_view title, Color original, ColorTextFormat);
     public:
         DECLARE_EVENT(ColorEditEvent, OnEdit, onEdit) // raised when a slider changes the color
     public:
-        EventConnection onSpellingChange(auto&& callback)
+        EventConnection onColorTextFormatChange(auto&& callback)
         {
-            return m_editor.onSpellingChange(std::forward<decltype(callback)>(callback));
+            return m_editor.onColorTextFormatChange(std::forward<decltype(callback)>(callback));
         }
         [[nodiscard]] Color color() const { return m_editor.color(); }
         [[nodiscard]] Color original() const { return m_editor.original(); }

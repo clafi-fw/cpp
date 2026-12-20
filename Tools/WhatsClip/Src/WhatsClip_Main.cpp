@@ -15,7 +15,7 @@ import ClaFi.StdActions.Transfer;
 
 import ClaFi.Controls.AppButton;
 import ClaFi.Controls.ColorEditDialog;
-import ClaFi.Controls.ColorSpelling;
+import ClaFi.Controls.ColorTextFormat;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.InPlaceEdit;
@@ -62,21 +62,22 @@ namespace ClaFi::Tools::WhatsClip
 
     namespace
     {
-        constexpr std::wstring_view k_colorFormatKey = L"ColorFormat";
+        constexpr std::wstring_view k_colorTextFormatKey = L"ColorFormat";
         constexpr std::wstring_view k_sidebarWidthKey = L"SidebarWidth";
         constexpr float k_defaultSidebarWidth = 232.0f;
-        constexpr ColorSpelling k_defaultColorFormat = ColorSpelling::HexRgb;
+        constexpr ColorTextFormat k_defaultColorTextFormat = ColorTextFormat::HexRgb;
         constexpr Color k_settingsSample{ 95, 57, 41, 128 };
 
-        class ColorFormatRow : public StackPanel
+        class ColorTextFormatRow : public StackPanel
         {
         public:
-            ColorFormatRow(const CreateParams&, Dom::DomNodeBase& format);
+            ColorTextFormatRow(const CreateParams&, Dom::DomNodeBase& setting);
         private:
-            ScopedEventConnection m_changed;
+            ScopedEventConnection m_settingChanged;
         };
 
-        ColorFormatRow::ColorFormatRow(const CreateParams& params, Dom::DomNodeBase& format)
+        ColorTextFormatRow::ColorTextFormatRow(const CreateParams& params,
+            Dom::DomNodeBase& setting)
             :
             StackPanel{ params, Orientation::Horizontal, Spacing{ 3.0f } }
         {
@@ -85,25 +86,25 @@ namespace ClaFi::Tools::WhatsClip
                 FixedWidth{ k_captionWidth },
                 WordWrap::No, VerticalTextAnchor::Center);
 
-            const ColorSpelling current = format.get<ColorSpelling>();
+            const ColorTextFormat current = setting.get<ColorTextFormat>();
             const TooltipText tooltip{ L"Format used to recognize colors in text and copy color values" };
-            ColorSpellingPicker& picker = add<ColorSpellingPicker>(k_settingsSample, current,
-                [&format](const ColorSpelling spelling) { format.set(spelling); });
+            ColorTextFormatPicker& picker = add<ColorTextFormatPicker>(k_settingsSample, current,
+                [&setting](const ColorTextFormat colorFormat) { setting.set(colorFormat); });
             picker.tooltipText() = tooltip;
             Label& name = add<Label>(Text{ nameOf(current) }, tooltip, Padding{ 6.0f, 0.0f },
                 WordWrap::No, VerticalTextAnchor::Center);
 
-            m_changed = format.onChange([&picker, &name](Dom::ChangeEvent& event) {
-                const ColorSpelling spelling = event.sender().get<ColorSpelling>();
-                picker.setReadout(k_settingsSample, spelling);
-                name.setDisplayText(Text{ nameOf(spelling) }, TextRefresh::Layout);
+            m_settingChanged = setting.onChange([&picker, &name](Dom::ChangeEvent& event) {
+                const ColorTextFormat colorFormat = event.sender().get<ColorTextFormat>();
+                picker.setReadout(k_settingsSample, colorFormat);
+                name.setDisplayText(Text{ nameOf(colorFormat) }, TextRefresh::Layout);
             });
         }
 
         void buildColorSettings(AppMenuPage& page)
         {
-            page.addGroup(L"Color").add<ColorFormatRow>(
-                page.appContext().config() / k_colorFormatKey);
+            page.addGroup(L"Color").add<ColorTextFormatRow>(
+                page.appContext().config() / k_colorTextFormatKey);
         }
 
         // The muted line under a tab's title, small against the title above it: what a preview
@@ -355,7 +356,7 @@ namespace ClaFi::Tools::WhatsClip
     private:
         TabbedBox& m_box;
         const PickLists m_picks;
-        Dom::DomNodeBase& m_colorFormat;
+        Dom::DomNodeBase& m_colorFormatSetting;
         ColorEditor& m_colorEditor;
         ReaderTab& m_colorTab;
         PreviewTabList m_previewTabs;
@@ -369,8 +370,8 @@ namespace ClaFi::Tools::WhatsClip
         // **Scoped**, because the page control outlives this class. A handler left connected to
         // a live control after the object it captured is gone is called with a dangling this.
         ScopedEventConnection m_pageChanged;
-        ScopedEventConnection m_spellingChanged;
-        ScopedEventConnection m_formatChanged;
+        ScopedEventConnection m_editorFormatChanged;
+        ScopedEventConnection m_formatSettingChanged;
         // The clipboard the strip was last brought in line with. **A generation rather than the
         // offer**: two copies made here in a row are one static object at one address, and an
         // offer this side does not own can be freed and its address handed to the next one.
@@ -381,26 +382,29 @@ namespace ClaFi::Tools::WhatsClip
         :
         m_box{ box },
         m_picks{ std::move(picks) },
-        m_colorFormat{ box.appContext().config() / k_colorFormatKey },
-        m_colorEditor{ m_box.pageControl().add<ColorEditor>(L"", m_colorFormat.get<ColorSpelling>()) },
+        m_colorFormatSetting{ box.appContext().config() / k_colorTextFormatKey },
+        m_colorEditor{ m_box.pageControl().add<ColorEditor>(L"",
+            m_colorFormatSetting.get<ColorTextFormat>()) },
         m_colorTab{ addReaderTab(m_colorEditor, L"Color preview") }
     {
         m_box.pageControl().setPlaceHolderText(Text{ L"The clipboard is empty." });
-        PicturePage& picture = m_box.pageControl().add<PicturePage>([this](const ColorSpelling spelling) {
-            m_colorFormat.set(spelling);
-        });
-        picture.setSpelling(m_colorEditor.spelling());
-        m_spellingChanged = m_colorEditor.onSpellingChange([this](ColorSpellingChangeEvent& event) {
-            m_colorFormat.set(event.sender().spelling());
-        });
-        m_formatChanged = m_colorFormat.onChange([this, &picture](Dom::ChangeEvent&) {
-            const ColorSpelling spelling = m_colorFormat.get<ColorSpelling>();
-            picture.setSpelling(spelling);
-            if (m_colorEditor.spelling() == spelling)
+        PicturePage& picture = m_box.pageControl().add<PicturePage>(
+            [this](const ColorTextFormat colorFormat) {
+                m_colorFormatSetting.set(colorFormat);
+            });
+        picture.setColorTextFormat(m_colorEditor.colorTextFormat());
+        m_editorFormatChanged = m_colorEditor.onColorTextFormatChange(
+            [this](ColorTextFormatChangeEvent& event) {
+                m_colorFormatSetting.set(event.sender().colorTextFormat());
+            });
+        m_formatSettingChanged = m_colorFormatSetting.onChange([this, &picture](Dom::ChangeEvent&) {
+            const ColorTextFormat colorFormat = m_colorFormatSetting.get<ColorTextFormat>();
+            picture.setColorTextFormat(colorFormat);
+            if (m_colorEditor.colorTextFormat() == colorFormat)
             {
                 return;
             }
-            m_colorEditor.setSpelling(spelling);
+            m_colorEditor.setColorTextFormat(colorFormat);
             if (m_colorTab.visible() && m_colorEditor.edited())
             {
                 return;
@@ -569,7 +573,8 @@ namespace ClaFi::Tools::WhatsClip
                 const Transfer::Payload payload = offer->read(Transfer::PlainText::format());
                 if (const std::wstring* text = std::any_cast<std::wstring>(&payload))
                 {
-                    if (const std::optional<Color> color = parseColor(*text, m_colorEditor.spelling()))
+                    if (const std::optional<Color> color = parseColor(*text,
+                        m_colorEditor.colorTextFormat()))
                     {
                         m_colorEditor.setColor(*color);
                         showSource(*source);
@@ -707,7 +712,7 @@ namespace ClaFi::Tools::WhatsClip
     Dom::Dt::Section rootConfigBlueprint()
     {
         return {
-            Dom::Dt::Value{ k_colorFormatKey, k_defaultColorFormat },
+            Dom::Dt::Value{ k_colorTextFormatKey, k_defaultColorTextFormat },
             Dom::Dt::Value{ k_sidebarWidthKey, k_defaultSidebarWidth }
         };
     }

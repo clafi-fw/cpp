@@ -2,7 +2,7 @@ export module ClaFi.Tools.WhatsClip.PicturePage;
 
 import ClaFi.Tools.WhatsClip.Page;
 
-import ClaFi.Controls.ColorSpelling;
+import ClaFi.Controls.ColorTextFormat;
 import ClaFi.Controls.PictureView;
 import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.Slider;
@@ -22,18 +22,15 @@ namespace ClaFi::Tools::WhatsClip
 {
     using namespace Controls;
 
-    // **The pixels a format decodes to.** The strip says how many; the corner reads the selected
-    // pixel's place, then its color as a swatch and a value whose digits wear their channel's
-    // color, with the spelling behind the strip of that button and the editor behind its face;
-    // the zoom stands at the right end of the strip above. The pixel itself carries those same two
-    // commands - a menu with Copy and Edit color, and a double click that opens the editor.
+    // The pixel readout opens the color editor. Its dropdown selects the text format for Copy.
     using PicturePageBase = WithBody<RepresentationPage, PictureView>;
     export class PicturePage : public PicturePageBase
     {
     public:
-        explicit PicturePage(const CreateParams&, std::function<void(ColorSpelling)> spellingChanged = {});
+        explicit PicturePage(const CreateParams&,
+            std::function<void(ColorTextFormat)> onFormatChanged = {});
     public:
-        void setSpelling(ColorSpelling);
+        void setColorTextFormat(ColorTextFormat);
     protected:
         void showContent(Transfer::Offer&, const Transfer::Format&) override;
     private:
@@ -43,10 +40,10 @@ namespace ClaFi::Tools::WhatsClip
         void writePixelReadout();
         void writeColorReadout();
         void writeZoomReadout();
-        // The slider from the view, without the view hearing of it again.
-        void followZoom();
-        void zoomFromSlider(float position);
-        void dropSpellings(DropdownEvent&);
+        // Update the slider without sending a change back to the view.
+        void syncZoomSlider();
+        void setZoomFromSlider(float position);
+        void showColorFormatMenu(DropdownEvent&);
         // The page volunteering as the subject of Copy, the way HexView does for its own commands.
         void connectCopyAction();
         void copyColor(InputStamp);
@@ -63,8 +60,8 @@ namespace ClaFi::Tools::WhatsClip
     private:
         // Held here because the view borrows.
         Graphics::Bitmap m_picture{};
-        ColorSpelling m_spelling{ ColorSpelling::HexRgb };
-        std::function<void(ColorSpelling)> m_spellingChanged;
+        ColorTextFormat m_colorTextFormat{ ColorTextFormat::HexRgb };
+        std::function<void(ColorTextFormat)> m_onFormatChanged;
         // What the readout shows in place of the pixel's color: the editor's, while it is open.
         std::optional<Color> m_editedColor{};
         ColorReadout& m_colorReadout;

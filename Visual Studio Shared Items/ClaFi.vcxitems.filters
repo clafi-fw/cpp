@@ -193,10 +193,10 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSlider.cppm">
       <Filter>Controls</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSpelling.cpp">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorTextFormat.cpp">
       <Filter>Controls</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSpelling.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorTextFormat.cppm">
       <Filter>Controls</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ComboBox.cpp">

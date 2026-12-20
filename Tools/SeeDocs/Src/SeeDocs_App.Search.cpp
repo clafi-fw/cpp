@@ -26,7 +26,7 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_searchWord = L"search";
         constexpr std::wstring_view k_controlWord = L"control";
         constexpr std::wstring_view k_headerWord = L"header";
-        constexpr std::size_t k_sectionRows = 200;   // what a section of the page lists at most
+        constexpr std::size_t k_maxRowsPerProject = 200;   // per section
         constexpr std::size_t k_hintLines = 3;       // the most lines a hint cell shows
 
         // Where a word of a name starts: after _, :, . or /, at a capital after a lower-case
@@ -116,12 +116,13 @@ namespace SeeDocs_App
             };
         }
 
-        void respell(Runs& runs, const std::size_t project, const LinkSpeller& spell)
+        void resolveRowLinks(Runs& runs, const std::size_t project,
+            const SearchLinkResolver& resolveLink)
         {
             for (Run& run : runs)
             {
                 if (!run.link.empty())
-                    run.link = spell(project, run.link);
+                    run.link = resolveLink(project, run.link);
             }
         }
 
@@ -201,14 +202,13 @@ namespace SeeDocs_App
 
         // The page's sections
 
-        // One section of the page as it is gathered: its heading, its columns, and a group of rows
-        // per project, each counted whole though it keeps only the first rows.
-        struct Gathered
+        // Each project has one group. Counts include matches beyond the row limit.
+        struct SearchResultSection
         {
             std::wstring heading;
             TableColumns columns;
             std::vector<TableGroup> groups;
-            std::vector<std::size_t> counts;   // how many each project has, kept or not
+            std::vector<std::size_t> counts;
         };
 
         [[nodiscard]] TableColumn column(std::wstring name, const bool fills = false)
@@ -222,14 +222,14 @@ namespace SeeDocs_App
             return { .name = L"Hint", .fills = true, .hint = false, .maxLines = k_hintLines };
         }
 
-        [[nodiscard]] Gathered gathered(std::wstring heading, TableColumns columns,
-            const std::size_t projects)
+        [[nodiscard]] SearchResultSection makeResultSection(std::wstring heading,
+            TableColumns columns, const std::size_t projectCount)
         {
             return {
                 .heading = std::move(heading),
                 .columns = std::move(columns),
-                .groups = std::vector<TableGroup>(projects),
-                .counts = std::vector<std::size_t>(projects, 0)
+                .groups = std::vector<TableGroup>(projectCount),
+                .counts = std::vector<std::size_t>(projectCount, 0)
             };
         }
 
@@ -292,12 +292,13 @@ namespace SeeDocs_App
             return hintRunsOf(surface, *entry.comment, entry.scope);
         }
 
-        // A namesake reads apart by its folder at its name's end. A folder's row and a module's say
-        // where they stand already.
-        void placeNamesake(TableRow& row, const SearchedProject& project, const NamedEntry& entry)
+        // Add the folder only when the row does not already show it.
+        void qualifyDuplicateName(TableRow& row, const SearchedProject& project,
+            const NamedEntry& entry)
         {
-            const bool placed = entry.kind == NameKind::Folder || entry.kind == NameKind::Module;
-            if (entry.namesake && !placed)
+            const bool showsLocation = entry.kind == NameKind::Folder
+                || entry.kind == NameKind::Module;
+            if (entry.hasDuplicateName && !showsLocation)
                 row.qualifiers = { { muted(treePath(project.name, entry.folder)) } };
         }
 
@@ -315,7 +316,7 @@ namespace SeeDocs_App
                     break;
                 case NameKind::Type:
                     row.type = entry.type;
-                    row.cells.push_back({ muted(std::wstring{ entry.kindWord }) });
+                    row.cells.push_back({ muted(std::wstring{ entry.kindLabel }) });
                     [[fallthrough]];
                 case NameKind::Function:
                 case NameKind::Constant:
@@ -333,38 +334,37 @@ namespace SeeDocs_App
                     row.cells.push_back(hintCell(surface, entry));
                     break;
             }
-            placeNamesake(row, project, entry);
+            qualifyDuplicateName(row, project, entry);
             return row;
         }
 
-        // Keeps the row where the group has room, and counts it either way.
-        void keep(Gathered& into, const std::size_t project, TableRow row,
-            const LinkSpeller& spell)
+        void addSearchResult(SearchResultSection& results, const std::size_t project, TableRow row,
+            const SearchLinkResolver& resolveLink)
         {
-            ++into.counts[project];
-            TableRows& rows = into.groups[project].rows;
-            if (rows.size() == k_sectionRows)
+            ++results.counts[project];
+            TableRows& rows = results.groups[project].rows;
+            if (rows.size() == k_maxRowsPerProject)
                 return;
             for (Runs& cell : row.cells)
-                respell(cell, project, spell);
+                resolveRowLinks(cell, project, resolveLink);
             rows.push_back(std::move(row));
         }
 
         // The names of the project holding the words, each in its kind's section, best first.
-        void gatherNames(std::vector<Gathered>& sections, const SearchedProject& project,
-            const std::size_t index, const NameHits& hits, const LinkSpeller& spell)
+        void gatherNames(std::vector<SearchResultSection>& sections, const SearchedProject& project,
+            const std::size_t index, const NameHits& hits, const SearchLinkResolver& resolveLink)
         {
             for (const NameHit& hit : hits)
             {
                 const std::size_t kind = static_cast<std::size_t>(hit.entry->kind);
-                keep(sections[kind], index, nameRow(project, hit), spell);
+                addSearchResult(sections[kind], index, nameRow(project, hit), resolveLink);
             }
         }
 
         // The declarations whose hints hold the words and whose names do not, in the tree's order.
-        void gatherHints(Gathered& section, const SearchedProject& project,
+        void gatherHints(SearchResultSection& section, const SearchedProject& project,
             const std::size_t index, const NameHits& hits, const Searcher& searcher,
-            const LinkSpeller& spell)
+            const SearchLinkResolver& resolveLink)
         {
             std::unordered_set<const NamedEntry*> named;
             for (const NameHit& hit : hits)
@@ -387,15 +387,16 @@ namespace SeeDocs_App
                     row.type = entry.type;
                 row.cells.push_back(nameCell(entry));
                 row.cells.push_back(hintCell(*project.surface, entry));
-                placeNamesake(row, project, entry);
-                keep(section, index, std::move(row), spell);
+                qualifyDuplicateName(row, project, entry);
+                addSearchResult(section, index, std::move(row), resolveLink);
             }
         }
 
         // The footnote sections holding the words, in the folder's order: where each stands, linked
         // to the declaration it belongs to, and the sentence the words stand in.
-        void gatherFootnotes(Gathered& section, const SearchedProject& project,
-            const std::size_t index, const Searcher& searcher, const LinkSpeller& spell)
+        void gatherFootnotes(SearchResultSection& section, const SearchedProject& project,
+            const std::size_t index, const Searcher& searcher,
+            const SearchLinkResolver& resolveLink)
         {
             Notes& notes = *project.notes;
             for (const std::wstring& stem : notes.stems())
@@ -424,7 +425,7 @@ namespace SeeDocs_App
                     TableRow row;
                     row.cells.push_back(std::move(where));
                     row.cells.push_back(linkNames(*project.surface, *words, {}));
-                    keep(section, index, std::move(row), spell);
+                    addSearchResult(section, index, std::move(row), resolveLink);
                 }
             }
         }
@@ -440,23 +441,23 @@ namespace SeeDocs_App
 
         // A section with rows, a group per project with any where there are several, each
         // labeled with its project's name.
-        void addGathered(Page& page, Gathered& gatheredSection,
+        void appendResultSection(Page& page, SearchResultSection& results,
             const SearchedProjects& projects)
         {
             std::size_t kept = 0;
             std::size_t total = 0;
             Section section;
             section.kind = SectionKind::Table;
-            section.heading = { plain(gatheredSection.heading) };
-            section.table.columns = std::move(gatheredSection.columns);
+            section.heading = { plain(results.heading) };
+            section.table.columns = std::move(results.columns);
             section.table.header = false;
-            for (std::size_t i = 0; i != gatheredSection.groups.size(); ++i)
+            for (std::size_t i = 0; i != results.groups.size(); ++i)
             {
-                TableGroup& group = gatheredSection.groups[i];
+                TableGroup& group = results.groups[i];
                 if (group.rows.empty())
                     continue;
                 kept += group.rows.size();
-                total += gatheredSection.counts[i];
+                total += results.counts[i];
                 if (projects.size() > 1)
                     group.label = { plain(std::wstring{ projects[i].name }) };
                 section.table.groups.push_back(std::move(group));
@@ -490,7 +491,7 @@ namespace SeeDocs_App
             for (const ContentsModule& module : folder.modules)
                 addModule(surface, folder, module);
         }
-        markNamesakes();
+        markDuplicateNames();
     }
 
     NameHits SearchIndex::find(const std::wstring_view query, const std::size_t limit) const
@@ -505,12 +506,12 @@ namespace SeeDocs_App
         Searcher namePart;
         // **A member a type's page lists is the type's to find**: one of a base the first part
         // names exactly stands after the type's own.
-        std::unordered_set<const Type*> under;
+        std::unordered_set<const Type*> ownerTypes;
         if (parts.has_value())
         {
             ownerPart.setText(parts->owner, SearchSplit::Phrase);
             namePart.setText(parts->name, SearchSplit::Phrase);
-            under = typesUnder(ownerPart);
+            ownerTypes = matchingTypesAndBases(ownerPart);
         }
 
         // A hit, how well its owner holds a two-part query's first part, and where it stands.
@@ -521,31 +522,34 @@ namespace SeeDocs_App
             std::size_t index{ 0 };
         };
 
-        std::vector<TextRange> places;
+        std::vector<TextRange> matchRanges;
         std::vector<Ranked> ranked;
         for (std::size_t i = 0; i != m_entries.size(); ++i)
         {
             const NamedEntry& entry = m_entries[i];
             std::optional<NameMatch> best;
-            std::size_t bestSpelling = 0;
+            std::size_t bestNameIndex = 0;
             const Searcher* matched = &whole;
             MatchRank ownerRank = MatchRank::Exact;
-            const std::size_t spellings = entry.spellings.size() + 1;   // the shown one first
-            const auto spelledAt = [&entry](const std::size_t at) -> std::wstring_view {
-                return at == 0 ? std::wstring_view{ entry.name } : entry.spellings[at - 1];
+            const std::size_t nameCount = entry.alternateNames.size() + 1;   // the shown one first
+            const auto nameAt = [&entry](const std::size_t nameIndex) -> std::wstring_view {
+                return nameIndex == 0 ? std::wstring_view{ entry.name }
+                    : entry.alternateNames[nameIndex - 1];
             };
-            for (std::size_t at = 0; at != spellings; ++at)
+            for (std::size_t nameIndex = 0; nameIndex != nameCount; ++nameIndex)
             {
-                const std::optional<NameMatch> match = whole.matchName(spelledAt(at), places, isWordStart);
+                const std::optional<NameMatch> match = whole.matchName(nameAt(nameIndex),
+                    matchRanges, isWordStart);
                 if (match && (!best || match->rank < best->rank))
                 {
                     best = match;
-                    bestSpelling = at;
+                    bestNameIndex = nameIndex;
                 }
             }
             if (parts.has_value())
             {
-                std::optional<NameMatch> owner = ownerPart.matchName(entry.owner, places, isWordStart);
+                std::optional<NameMatch> owner = ownerPart.matchName(entry.owner,
+                    matchRanges, isWordStart);
                 if (entry.function)
                 {
                     for (const FreeFunction* free : entry.function->overloads)
@@ -554,25 +558,27 @@ namespace SeeDocs_App
                         {
                             continue;
                         }
-                        const auto match = ownerPart.matchName(free->nameSpace, places, isWordStart);
+                        const auto match = ownerPart.matchName(free->nameSpace,
+                            matchRanges, isWordStart);
                         if (match && (!owner || match->rank < owner->rank))
                         {
                             owner = match;
                         }
                     }
                 }
-                if (!owner && entry.kind != NameKind::Type && under.contains(entry.type))
+                if (!owner && entry.kind != NameKind::Type && ownerTypes.contains(entry.type))
                     owner = NameMatch{};
-                for (std::size_t at = 0; owner && at != spellings; ++at)
+                for (std::size_t nameIndex = 0; owner && nameIndex != nameCount; ++nameIndex)
                 {
-                    const std::optional<NameMatch> match = namePart.matchName(spelledAt(at), places, isWordStart);
+                    const std::optional<NameMatch> match = namePart.matchName(nameAt(nameIndex),
+                        matchRanges, isWordStart);
                     const bool better = match
                         && (!best || match->rank < best->rank
                             || (match->rank == best->rank && owner->rank < ownerRank));
                     if (!better)
                         continue;
                     best = match;
-                    bestSpelling = at;
+                    bestNameIndex = nameIndex;
                     matched = &namePart;
                     ownerRank = owner->rank;
                 }
@@ -585,13 +591,13 @@ namespace SeeDocs_App
                 .rank = best->rank,
                 .range = best->range
             };
-            if (bestSpelling != 0)
+            if (bestNameIndex != 0)
             {
-                matched->findIn(entry.name, places);
-                if (places.empty())
+                matched->findIn(entry.name, matchRanges);
+                if (matchRanges.empty())
                     hit.range.reset();
                 else
-                    hit.range->start = places.front().start;
+                    hit.range->start = matchRanges.front().start;
             }
             ranked.push_back({ .hit = hit, .ownerRank = ownerRank, .index = i });
         }
@@ -626,11 +632,12 @@ namespace SeeDocs_App
     const NamedEntry* SearchIndex::ownerOf(const std::wstring_view note,
         const NoteSection& section) const
     {
-        const SectionOwners::const_iterator named = m_named.find(section.heading);
-        if (named != m_named.end())
+        const SectionOwners::const_iterator named = m_ownersByHeading.find(section.heading);
+        if (named != m_ownersByHeading.end())
             return &m_entries[named->second];
-        const SectionOwners::const_iterator cited = m_cited.find(citeKey(note, section.anchor));
-        if (cited != m_cited.end())
+        const SectionOwners::const_iterator cited = m_ownersByReference.find(
+            citeKey(note, section.anchor));
+        if (cited != m_ownersByReference.end())
             return &m_entries[cited->second];
         return nullptr;
     }
@@ -643,21 +650,22 @@ namespace SeeDocs_App
         std::unordered_set<std::wstring> added;
         for (const ContentsFolder& folder : folders)
         {
-            forEachFolderPrefix(folder.path, [&](const std::wstring& way, std::wstring_view name) {
-                if (!added.insert(way).second)
+            forEachFolderPrefix(folder.path, [&](const std::wstring& folderPath,
+                std::wstring_view name) {
+                if (!added.insert(folderPath).second)
                     return;
                 add({
                     .kind = NameKind::Folder,
-                    .kindWord = L"folder",
+                    .kindLabel = L"folder",
                     .name = std::wstring{ name },
-                    .spellings = { way },
-                    .owner = folderOf(way),
+                    .alternateNames = { folderPath },
+                    .owner = folderOf(folderPath),
                     .scope = {},
                     .type = nullptr,
                     .module = nullptr,
-                    .folder = way,
+                    .folder = folderPath,
                     .comment = nullptr,
-                    .link = way
+                    .link = folderPath
                 });
             });
         }
@@ -669,9 +677,9 @@ namespace SeeDocs_App
     {
         add({
             .kind = NameKind::Module,
-            .kindWord = module.header ? k_headerWord : std::wstring_view{ L"module" },
+            .kindLabel = module.header ? k_headerWord : std::wstring_view{ L"module" },
             .name = module.shownName,
-            .spellings = module.header ? Names{ module.name } : Names{},
+            .alternateNames = module.header ? Names{ module.name } : Names{},
             .owner = folder.path,
             .scope = {},
             .type = nullptr,
@@ -689,9 +697,9 @@ namespace SeeDocs_App
             const Function& function = free.function;
             add({
                 .kind = NameKind::Function,
-                .kindWord = L"function",
+                .kindLabel = L"function",
                 .name = function.name,
-                .spellings = {},
+                .alternateNames = {},
                 .owner = free.nameSpace,
                 .scope = free.nameSpace,
                 .type = nullptr,
@@ -706,10 +714,10 @@ namespace SeeDocs_App
         {
             add({
                 .kind = NameKind::Constant,
-                .kindWord = variable->field.isConstant ? std::wstring_view{ L"constant" }
+                .kindLabel = variable->field.isConstant ? std::wstring_view{ L"constant" }
                     : std::wstring_view{ L"variable" },
                 .name = variable->field.name,
-                .spellings = {},
+                .alternateNames = {},
                 .owner = variable->nameSpace,
                 .scope = variable->nameSpace,
                 .type = nullptr,
@@ -732,9 +740,9 @@ namespace SeeDocs_App
             const std::wstring& name, const Comment& comment) {
             return NamedEntry{
                 .kind = kind,
-                .kindWord = word,
+                .kindLabel = word,
                 .name = name,
-                .spellings = {},
+                .alternateNames = {},
                 .owner = type.qualifiedName,
                 .scope = type.qualifiedName,
                 .type = &type,
@@ -747,9 +755,9 @@ namespace SeeDocs_App
 
         add({
             .kind = NameKind::Type,
-            .kindWord = type.isControl ? k_controlWord : kindWord(type.kind),
+            .kindLabel = type.isControl ? k_controlWord : kindWord(type.kind),
             .name = type.name,
-            .spellings = {},
+            .alternateNames = {},
             .owner = std::wstring{ type.enclosingScope() },
             .scope = type.qualifiedName,
             .type = &type,
@@ -769,7 +777,7 @@ namespace SeeDocs_App
             if (event.access == Access::Private)
                 continue;
             NamedEntry entry = member(NameKind::Event, L"event", event.alias, event.comment);
-            entry.spellings = { event.type, event.method };
+            entry.alternateNames = { event.type, event.method };
             add(std::move(entry));
         }
 
@@ -819,32 +827,32 @@ namespace SeeDocs_App
         m_entries.push_back(std::move(entry));
     }
 
-    // A section a See reaches is the first such declaration's; one found by name is the
-    // declaration's its heading spells - an event's by its struct, as a page finds it.
+    // Event footnotes use the event type name even when the row displays its alias.
     void SearchIndex::addOwner(const NamedEntry& entry, const std::size_t index)
     {
         if (!entry.comment)
             return;
         const bool event = entry.kind == NameKind::Event;
-        const std::wstring_view citedName = event ? std::wstring_view{ entry.spellings.front() }
+        const std::wstring_view citedName = event
+            ? std::wstring_view{ entry.alternateNames.front() }
             : std::wstring_view{ entry.name };
         if (const std::optional<Reference>& reference = entry.comment->reference)
         {
             const std::wstring anchor = reference->anchor.empty()
                 ? slug(citedName)
                 : reference->anchor;
-            m_cited.try_emplace(citeKey(reference->note, anchor), index);
+            m_ownersByReference.try_emplace(citeKey(reference->note, anchor), index);
         }
         const bool isMember = entry.type && entry.kind != NameKind::Type;
         const std::wstring heading = isMember
             ? footnoteHeading(entry.type->name, citedName)
             : std::wstring{ citedName };
-        m_named.try_emplace(heading, index);
+        m_ownersByHeading.try_emplace(heading, index);
     }
 
     // **A name is what tells it apart from the others of its kind**: a folder's own name, a
     // module's, a type's qualified name, and a member or an export with its owner's before it.
-    void SearchIndex::markNamesakes()
+    void SearchIndex::markDuplicateNames()
     {
         const auto identity = [](const NamedEntry& entry) {
             std::wstring result = std::to_wstring(static_cast<int>(entry.kind));
@@ -882,18 +890,19 @@ namespace SeeDocs_App
         for (const std::wstring& each : identities)
             ++counts[each];
         for (std::size_t i = 0; i != m_entries.size(); ++i)
-            m_entries[i].namesake = counts[identities[i]] > 1;
+            m_entries[i].hasDuplicateName = counts[identities[i]] > 1;
     }
 
-    std::unordered_set<const Type*> SearchIndex::typesUnder(const Searcher& owner) const
+    std::unordered_set<const Type*> SearchIndex::matchingTypesAndBases(const Searcher& owner) const
     {
         std::unordered_set<const Type*> result;
-        std::vector<TextRange> places;
+        std::vector<TextRange> matchRanges;
         for (const NamedEntry& entry : m_entries)
         {
             if (entry.kind != NameKind::Type)
                 continue;
-            const std::optional<NameMatch> match = owner.matchName(entry.name, places, isWordStart);
+            const std::optional<NameMatch> match = owner.matchName(entry.name,
+                matchRanges, isWordStart);
             if (!match || match->rank != MatchRank::Exact)
                 continue;
             result.insert(entry.type);
@@ -904,21 +913,22 @@ namespace SeeDocs_App
     }
 
     Page searchPage(const SearchedProjects& projects, const std::wstring_view query,
-        const LinkSpeller& spell)
+        const SearchLinkResolver& resolveLink)
     {
         const std::wstring_view typed = trimmed(query);
         Searcher whole;
         whole.setText(typed, SearchSplit::Phrase);
         const std::size_t count = projects.size();
 
-        std::vector<Gathered> sections;
+        std::vector<SearchResultSection> sections;
         for (std::size_t kind = 0; kind != k_nameHeadings.size(); ++kind)
         {
-            sections.push_back(gathered(std::wstring{ k_nameHeadings[kind] },
+            sections.push_back(makeResultSection(std::wstring{ k_nameHeadings[kind] },
                 columnsOf(static_cast<NameKind>(kind)), count));
         }
-        Gathered hints = gathered(L"In hints", { column(L"Name"), hintColumn() }, count);
-        Gathered footnotes = gathered(L"In footnotes",
+        SearchResultSection hints = makeResultSection(L"In hints",
+            { column(L"Name"), hintColumn() }, count);
+        SearchResultSection footnotes = makeResultSection(L"In footnotes",
             { column(L"Section"), column(L"Words", true) }, count);
         for (std::size_t i = 0; i != count && !whole.empty(); ++i)
         {
@@ -927,19 +937,19 @@ namespace SeeDocs_App
             std::erase_if(hits, [&project](const NameHit& hit) {
                 return !standsIn(*hit.entry, project.folder);
             });
-            gatherNames(sections, project, i, hits, spell);
-            gatherHints(hints, project, i, hits, whole, spell);
-            gatherFootnotes(footnotes, project, i, whole, spell);
+            gatherNames(sections, project, i, hits, resolveLink);
+            gatherHints(hints, project, i, hits, whole, resolveLink);
+            gatherFootnotes(footnotes, project, i, whole, resolveLink);
         }
 
         Page page;
         page.kind = PageKind::Search;
         page.title = std::wstring{ typed };
         page.badges = { muted(std::wstring{ k_searchWord }) };
-        for (Gathered& section : sections)
-            addGathered(page, section, projects);
-        addGathered(page, hints, projects);
-        addGathered(page, footnotes, projects);
+        for (SearchResultSection& section : sections)
+            appendResultSection(page, section, projects);
+        appendResultSection(page, hints, projects);
+        appendResultSection(page, footnotes, projects);
         Run place = placeRun(projects);
         if (page.sections.empty())
             page.lead = { plain(L"Nothing was found in "), std::move(place) };

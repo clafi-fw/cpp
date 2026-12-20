@@ -2387,15 +2387,15 @@ namespace SeeDocs_App::Ui
                 .home = homePath(*project)
             });
         }
-        const bool rooted = !target.project;
-        const LinkSpeller spell = [this, &projects, rooted](const std::size_t at,
-            const std::wstring_view link) {
-            if (!rooted)
+        const bool searchAllProjects = !target.project;
+        const SearchLinkResolver resolveLink = [this, &projects, searchAllProjects](
+            const std::size_t projectIndex, const std::wstring_view link) {
+            if (!searchAllProjects)
                 return std::wstring{ link };
-            const std::optional<Url> url = urlIn(*projects[at], link);
+            const std::optional<Url> url = urlIn(*projects[projectIndex], link);
             return url.has_value() ? url->str() : std::wstring{};
         };
-        return searchPage(searched, target.search, spell);
+        return searchPage(searched, target.search, resolveLink);
     }
 
     // **Ctrl+F, F3 and Shift+F3 are the search's from anywhere in the window**: the browser
@@ -2651,10 +2651,10 @@ namespace SeeDocs_App::Ui
         const std::wstring_view name = entry.name;
         text.appendMarked(name, hit.range);
         Text kind{};
-        kind << entry.kindWord;
+        kind << entry.kindLabel;
         // A namesake's folder is written from the project's name, which names the project too.
         const std::wstring_view projectName = listed.project->open.project.name;
-        if (entry.namesake)
+        if (entry.hasDuplicateName)
         {
             const std::wstring_view folder = entry.kind == NameKind::Folder
                 ? std::wstring_view{ entry.owner }

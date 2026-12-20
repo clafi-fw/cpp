@@ -5,7 +5,7 @@ import ClaFi.App.ThemeIcon;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.ToolBarBox;
-import ClaFi.Controls.ColorSpelling;
+import ClaFi.Controls.ColorTextFormat;
 import ClaFi.Application.ThemesManager;
 import ClaFi.Diagnostic.Log;
 import ClaFi.Browser;
@@ -120,7 +120,7 @@ namespace Themes_App
                 tt << L' '; // Space{ extSpace };
             else
                 tt << k_endLine;
-            tt << StyledText{ TextStyles::SubBody, spell(color, ColorSpelling::CssHex) };
+            tt << StyledText{ TextStyles::SubBody, formatColor(color, ColorTextFormat::CssHex) };
         }
         else
         {

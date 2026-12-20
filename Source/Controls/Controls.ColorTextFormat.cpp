@@ -1,4 +1,4 @@
-module ClaFi.Controls.ColorSpelling;
+module ClaFi.Controls.ColorTextFormat;
 
 import ClaFi.Controls.Menu;
 import ClaFi.Controls.Base.ButtonBase;
@@ -37,57 +37,57 @@ namespace ClaFi::Controls
         constexpr Channel k_argb[]{ k_alpha, k_red, k_green, k_blue };
         constexpr Channel k_bgra[]{ k_blue, k_green, k_red, k_alpha };
 
-        enum class Notation
+        enum class NumberBase
         {
             Hex,
             Decimal
         };
 
-        struct Format
+        struct FormatSpec
         {
             std::wstring_view name;
             std::span<const Channel> channels;
-            Notation notation{ Notation::Hex };
+            NumberBase numberBase{ NumberBase::Hex };
             std::wstring_view prefix{};
         };
 
-        [[nodiscard]] Format formatOf(const ColorSpelling spelling)
+        [[nodiscard]] FormatSpec formatSpec(const ColorTextFormat format)
         {
-            switch (spelling)
+            switch (format)
             {
-                case ColorSpelling::HexRgb:
+                case ColorTextFormat::HexRgb:
                     return { L"RGB hex", k_rgb };
-                case ColorSpelling::HexRgba:
+                case ColorTextFormat::HexRgba:
                     return { L"RGBA hex", k_rgba };
-                case ColorSpelling::HexArgb:
+                case ColorTextFormat::HexArgb:
                     return { L"ARGB hex", k_argb };
-                case ColorSpelling::HexBgr:
+                case ColorTextFormat::HexBgr:
                     return { L"BGR hex", k_bgr };
-                case ColorSpelling::HexBgra:
+                case ColorTextFormat::HexBgra:
                     return { L"BGRA hex", k_bgra };
-                case ColorSpelling::DecimalRgb:
-                    return { L"RGB decimal", k_rgb, Notation::Decimal };
-                case ColorSpelling::DecimalRgba:
-                    return { L"RGBA decimal", k_rgba, Notation::Decimal };
-                case ColorSpelling::CssHex:
-                    return { L"CSS", k_rgb, Notation::Hex, L"#" };
-                case ColorSpelling::CssHexRgba:
-                    return { L"CSS with alpha", k_rgba, Notation::Hex, L"#" };
-                case ColorSpelling::CppRgb:
-                    return { L"C++ RGB", k_rgb, Notation::Hex, L"0x" };
-                case ColorSpelling::CppArgb:
-                    return { L"C++ ARGB", k_argb, Notation::Hex, L"0x" };
-                case ColorSpelling::DelphiTColor:
-                    return { L"Delphi TColor", k_bgr, Notation::Hex, L"$" };
-                case ColorSpelling::DelphiTAlphaColor:
-                    return { L"Delphi TAlphaColor", k_argb, Notation::Hex, L"$" };
+                case ColorTextFormat::DecimalRgb:
+                    return { L"RGB decimal", k_rgb, NumberBase::Decimal };
+                case ColorTextFormat::DecimalRgba:
+                    return { L"RGBA decimal", k_rgba, NumberBase::Decimal };
+                case ColorTextFormat::CssHex:
+                    return { L"CSS", k_rgb, NumberBase::Hex, L"#" };
+                case ColorTextFormat::CssHexRgba:
+                    return { L"CSS with alpha", k_rgba, NumberBase::Hex, L"#" };
+                case ColorTextFormat::CppRgb:
+                    return { L"C++ RGB", k_rgb, NumberBase::Hex, L"0x" };
+                case ColorTextFormat::CppArgb:
+                    return { L"C++ ARGB", k_argb, NumberBase::Hex, L"0x" };
+                case ColorTextFormat::DelphiTColor:
+                    return { L"Delphi TColor", k_bgr, NumberBase::Hex, L"$" };
+                case ColorTextFormat::DelphiTAlphaColor:
+                    return { L"Delphi TAlphaColor", k_argb, NumberBase::Hex, L"$" };
             }
-            noReach("unknown color spelling");
+            noReach("unknown color text format");
         }
     }
 
-    ColorSpellingPicker::ColorSpellingPicker(const CreateParams& params, const Color color,
-        const ColorSpelling spelling, std::function<void(ColorSpelling)> onPick)
+    ColorTextFormatPicker::ColorTextFormatPicker(const CreateParams& params, const Color color,
+        const ColorTextFormat format, std::function<void(ColorTextFormat)> onPick)
         :
         WithTextLayout<DropdownControlBase>{
             params,
@@ -104,27 +104,28 @@ namespace ClaFi::Controls
             TooltipText{ L"Choose the text format for Copy" }
         },
         m_color{ color },
-        m_spelling{ spelling },
+        m_colorTextFormat{ format },
         m_onPick{ std::move(onPick) }
     {
-        text() = colorReadoutText(m_color, m_spelling);
+        text() = colorReadoutText(m_color, m_colorTextFormat);
     }
 
-    void ColorSpellingPicker::setReadout(const Color color, const ColorSpelling spelling)
+    void ColorTextFormatPicker::setReadout(const Color color, const ColorTextFormat format)
     {
-        if (m_color == color && m_spelling == spelling)
+        if (m_color == color && m_colorTextFormat == format)
         {
             return;
         }
         m_color = color;
-        m_spelling = spelling;
-        setDisplayText(colorReadoutText(color, spelling), TextRefresh::Paint);
+        m_colorTextFormat = format;
+        setDisplayText(colorReadoutText(color, format), TextRefresh::Paint);
     }
 
-    void ColorSpellingPicker::showDropdown(Control&)
+    void ColorTextFormatPicker::showDropdown(Control&)
     {
-        const std::optional<ColorSpelling> picked = pickColorSpelling(*this, m_color, m_spelling);
-        if (!picked || *picked == m_spelling)
+        const std::optional<ColorTextFormat> picked = pickColorTextFormat(*this, m_color,
+            m_colorTextFormat);
+        if (!picked || *picked == m_colorTextFormat)
         {
             return;
         }
@@ -135,36 +136,36 @@ namespace ClaFi::Controls
         }
     }
 
-    void ColorSpellingPicker::adjustPaint(AdjustPaintEvent& event)
+    void ColorTextFormatPicker::adjustPaint(AdjustPaintEvent& event)
     {
         WithTextLayout<DropdownControlBase>::adjustPaint(event);
         event.setColorRules(event.indices().button);
     }
 
-    std::wstring spell(const Color color, const ColorSpelling spelling)
+    std::wstring formatColor(const Color color, const ColorTextFormat format)
     {
         Text text{};
-        appendSpelling(text, color, spelling);
+        appendFormattedColor(text, color, format);
         return text.plainText();
     }
 
-    std::optional<Color> parseColor(std::wstring_view text, const ColorSpelling spelling)
+    std::optional<Color> parseColor(std::wstring_view text, const ColorTextFormat format)
     {
         constexpr std::wstring_view whitespace = L" \t\r\n";
         text = trimmedView(text, whitespace);
         if (text.empty())
             return std::nullopt;
 
-        const Format format = formatOf(spelling);
-        if (!text.starts_with(format.prefix))
+        const FormatSpec spec = formatSpec(format);
+        if (!text.starts_with(spec.prefix))
         {
             return std::nullopt;
         }
-        text.remove_prefix(format.prefix.size());
-        const bool decimal = format.notation == Notation::Decimal;
+        text.remove_prefix(spec.prefix.size());
+        const bool decimal = spec.numberBase == NumberBase::Decimal;
         const unsigned base = decimal ? 10 : 16;
         Color color = { 0, 0, 0, 255 };
-        for (const Channel& channel : format.channels)
+        for (const Channel& channel : spec.channels)
         {
             const std::wstring_view digits = text.substr(0, decimal ? text.find_first_of(whitespace) : 2);
             if (!decimal && digits.size() != 2)
@@ -180,23 +181,23 @@ namespace ClaFi::Controls
         return text.empty() ? std::optional<Color>{ color } : std::nullopt;
     }
 
-    std::wstring_view nameOf(const ColorSpelling spelling)
+    std::wstring_view nameOf(const ColorTextFormat format)
     {
-        return formatOf(spelling).name;
+        return formatSpec(format).name;
     }
 
-    void appendSpelling(Text& text, const Color color, const ColorSpelling spelling)
+    void appendFormattedColor(Text& text, const Color color, const ColorTextFormat format)
     {
-        const Format format = formatOf(spelling);
-        if (!format.prefix.empty())
+        const FormatSpec spec = formatSpec(format);
+        if (!spec.prefix.empty())
         {
-            text << ColoredText{ InkGrade::Muted, format.prefix };
+            text << ColoredText{ InkGrade::Muted, spec.prefix };
         }
         bool first = true;
-        for (const Channel& channel : format.channels)
+        for (const Channel& channel : spec.channels)
         {
             const ColorByte value = color.*channel.value;
-            if (format.notation == Notation::Decimal)
+            if (spec.numberBase == NumberBase::Decimal)
             {
                 if (!first)
                 {
@@ -212,15 +213,15 @@ namespace ClaFi::Controls
         }
     }
 
-    Text colorSpellingText(const Color color, const ColorSpelling spelling)
+    Text styledColorText(const Color color, const ColorTextFormat format)
     {
         constexpr float k_readoutFontSize = 11.0f;
         Text value{};
-        appendSpelling(value, color, spelling);
+        appendFormattedColor(value, color, format);
         return Text{ StyledText{ TextStyles::Code, SizedText{ k_readoutFontSize, value } } };
     }
 
-    Text colorReadoutText(const std::optional<Color> color, const ColorSpelling spelling)
+    Text colorReadoutText(const std::optional<Color> color, const ColorTextFormat format)
     {
         Text text{};
         if (!color)
@@ -239,44 +240,44 @@ namespace ClaFi::Controls
                 event.scaledStrokeWidth(Thickness::Thin));
         } };
         text << Space{ k_swatchGap };
-        text << colorSpellingText(shown, spelling);
+        text << styledColorText(shown, format);
         return text;
     }
 
-    std::optional<ColorSpelling> pickColorSpelling(Control& owner, const std::optional<Color> color,
-        const ColorSpelling current)
+    std::optional<ColorTextFormat> pickColorTextFormat(Control& owner,
+        const std::optional<Color> color, const ColorTextFormat current)
     {
-        std::optional<ColorSpelling> picked{};
+        std::optional<ColorTextFormat> picked{};
         Menu menu{ owner };
-        const auto addGroup = [&](const std::initializer_list<ColorSpelling> spellings) {
+        const auto addGroup = [&](const std::initializer_list<ColorTextFormat> formats) {
             menu.addSeparator();
-            for (const ColorSpelling spelling : spellings)
+            for (const ColorTextFormat format : formats)
             {
-                Text line{ nameOf(spelling) };
+                Text line{ nameOf(format) };
                 if (color)
                 {
-                    line << FlexSpace{ 12.0f } << colorSpellingText(*color, spelling);
+                    line << FlexSpace{ 12.0f } << styledColorText(*color, format);
                 }
                 MenuItem& item = menu.add(
                     line,
                     WordWrap::No,
-                    MenuItem::OnClick{ [&picked, spelling](ClickEvent&) {
-                        picked = spelling;
+                    MenuItem::OnClick{ [&picked, format](ClickEvent&) {
+                        picked = format;
                     } }
                 );
-                if (spelling == current)
+                if (format == current)
                     menu.markCurrent(item);
             }
         };
-        addGroup({ ColorSpelling::CssHex, ColorSpelling::CssHexRgba });
+        addGroup({ ColorTextFormat::CssHex, ColorTextFormat::CssHexRgba });
         addGroup({
-            ColorSpelling::HexRgb, ColorSpelling::HexRgba, ColorSpelling::HexArgb,
-            ColorSpelling::HexBgr, ColorSpelling::HexBgra
+            ColorTextFormat::HexRgb, ColorTextFormat::HexRgba, ColorTextFormat::HexArgb,
+            ColorTextFormat::HexBgr, ColorTextFormat::HexBgra
         });
-        addGroup({ ColorSpelling::DecimalRgb, ColorSpelling::DecimalRgba });
+        addGroup({ ColorTextFormat::DecimalRgb, ColorTextFormat::DecimalRgba });
         addGroup({
-            ColorSpelling::CppRgb, ColorSpelling::CppArgb,
-            ColorSpelling::DelphiTColor, ColorSpelling::DelphiTAlphaColor
+            ColorTextFormat::CppRgb, ColorTextFormat::CppArgb,
+            ColorTextFormat::DelphiTColor, ColorTextFormat::DelphiTAlphaColor
         });
         menu.executeUnder(owner);
         return picked;
