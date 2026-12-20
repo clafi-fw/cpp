@@ -18,6 +18,7 @@ namespace ClaFi
         std::size_t textStart;
         std::size_t textLength;
         float width;
+        float fullWidth; // includes the spaces before the next line
         float height;
         float baseline;
         bool isTrimmed;
@@ -84,8 +85,7 @@ namespace ClaFi
             std::span<const TextRange> hitRanges,
             const TextRange& selectionRange,
             std::span<const LineFade> localLineFades,
-            float localCollapseBaseline,
-            float collapseXOffset) = 0;
+            std::span<const LineMove> lineMoves) = 0;
     };
 
     export std::unique_ptr<INativeTextLayout> createNativeTextLayout();
@@ -265,6 +265,8 @@ namespace ClaFi
         // line past its bottom. The same fit draw() reports as trimmed - see ensureVerticalFit -
         // so a caller that has to know before there is a paint asks here.
         [[nodiscard]] bool isTrimmed();
+        // Whether every glyph is visible without clipping or fading. See TextEngine-Types
+        [[nodiscard]] bool isRangeFullyVisible(TextRange);
 
         CaretHit caretPos(FloatPoint);
         // The link whose glyph stands under a point, or nothing - a point past the end of a line,
@@ -341,23 +343,35 @@ namespace ClaFi
         {
             FloatRect bounds{};
             float collapseBaseline{ -9999.0f };
-            float collapseOffset{};
-            std::span<const NativeLineMetrics> carried{};
+            std::vector<LineMove> moves;
         };
 
         [[nodiscard]] ParagraphPlacement placeParagraph(const ParagraphLayoutState&,
             FloatPoint origin, std::optional<float>& tail) const;
-        [[nodiscard]] std::vector<FloatRect> rectsForRanges(std::span<const TextRange>);
+        // A requested range on one visible line. The offset maps paragraph coordinates to the box.
+        struct PlacedRange
+        {
+            const ParagraphLayoutState& paragraph;
+            TextRange local;
+            std::size_t rangeIndex;
+            FloatPoint offset;
+            FloatRect clip;
+            float baseline;
+            bool joined;
+        };
+        template<typename Ranges, typename Visitor>
+        void visitPlacedRanges(const Ranges&, Visitor&&);
+        [[nodiscard]] std::optional<std::size_t> glyphAt(const ParagraphLayoutState&, FloatPoint local);
+        template<typename Ranges>
+        [[nodiscard]] std::vector<FloatRect> rectsForRanges(const Ranges&);
         [[nodiscard]] FloatRect glyphRect(const ParagraphLayoutState&, std::size_t localPos);
         // A character's leading or trailing edge as a caret rect, in the paragraph's own
         // coordinates, whichever way the paragraph was laid out.
         [[nodiscard]] FloatRect charRect(const ParagraphLayoutState&, std::size_t localPos,
             bool trailing);
-        // The hovered link's underline over one paragraph: a segment per line it reaches, under
-        // the glyphs that line shows of it, in the color its first one was drawn in. origin is
-        // where the paragraph's top left was drawn.
-        void drawLinkUnderline(ControlPaintContext&, const ParagraphLayoutState&, FloatPoint origin,
-            std::span<const ColorSpan> colors);
+        // A segment per visible line of the hovered link, in the color of its first glyph.
+        void drawLinkUnderline(ControlPaintContext&, const ParagraphLayoutState&,
+            const ParagraphPlacement&, std::span<const ColorSpan> colors);
         // Where the glyphs of a range put ink between two heights, in the paragraph's own
         // coordinates, whichever way the paragraph was laid out.
         void appendInkAcross(const ParagraphLayoutState&, TextRange localRange, float bandTop,

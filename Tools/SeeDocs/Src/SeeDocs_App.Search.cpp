@@ -26,7 +26,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_controlWord = L"control";
         constexpr std::wstring_view k_headerWord = L"header";
         constexpr std::size_t k_sectionRows = 200;   // what a section of the page lists at most
-        constexpr std::size_t k_maxBaseDepth = 16;   // what a base chain is followed to
         constexpr std::size_t k_hintLines = 3;       // the most lines a hint cell shows
 
         // Where a word of a name starts: after _, :, . or /, at a capital after a lower-case
@@ -94,24 +93,6 @@ namespace SeeDocs_App
             result += k_anchorMark;
             result += anchor;
             return result;
-        }
-
-        // The type's bases up the chain as far as the surface reads it, each once; a base that is
-        // one of the type's own template parameters names none.
-        void addBases(const Surface& surface, const Type& type,
-            std::unordered_set<const Type*>& bases, const std::size_t depth)
-        {
-            if (depth == k_maxBaseDepth)
-                return;
-            for (const std::wstring& spelled : type.bases)
-            {
-                if (isTemplateParameter(type, spelled))
-                    continue;
-                const Type* base = surface.resolve(spelled, type.enclosingScope());
-                if (!base || !bases.insert(base).second)
-                    continue;
-                addBases(surface, *base, bases, depth + 1);
-            }
         }
 
         // Runs
@@ -538,8 +519,6 @@ namespace SeeDocs_App
     // **The tree's own order**: the folders as the tree lists them, each folder's modules, each
     // module's types with their members, then its functions and its constants.
     SearchIndex::SearchIndex(const Surface& surface, const ContentsFolders& folders)
-        :
-        m_surface{ &surface }
     {
         addFolders(folders);
         for (const ContentsFolder& folder : folders)
@@ -603,6 +582,21 @@ namespace SeeDocs_App
             if (parts.has_value())
             {
                 std::optional<NameMatch> owner = ownerPart.matchName(entry.owner, places, isWordStart);
+                if (entry.function)
+                {
+                    for (const FreeFunction* free : entry.function->overloads)
+                    {
+                        if (free->nameSpace == entry.owner)
+                        {
+                            continue;
+                        }
+                        const auto match = ownerPart.matchName(free->nameSpace, places, isWordStart);
+                        if (match && (!owner || match->rank < owner->rank))
+                        {
+                            owner = match;
+                        }
+                    }
+                }
                 if (!owner && entry.kind != NameKind::Type && under.contains(entry.type))
                     owner = NameMatch{};
                 for (std::size_t at = 0; owner && at != spellings; ++at)
@@ -725,27 +719,20 @@ namespace SeeDocs_App
         for (const Type* type : module.types)
             addType(surface, folder, module, *type);
 
-        std::unordered_map<std::wstring_view, std::size_t> functions;
-        for (const FreeFunction* free : module.functions)
+        for (const FunctionGroup& group : module.functions)
         {
-            const Function& function = free->function;
-            const auto [found, made] = functions.try_emplace(function.name, m_entries.size());
-            if (!made)
-            {
-                NamedEntry& entry = m_entries[found->second];
-                if (entry.comment && entry.comment->text.empty() && !function.comment.text.empty())
-                    entry.comment = &function.comment;
-                continue;
-            }
+            const FreeFunction& free = group.leading();
+            const Function& function = free.function;
             add({
                 .kind = NameKind::Function,
                 .kindWord = L"function",
                 .name = function.name,
                 .spellings = {},
-                .owner = free->nameSpace,
-                .scope = free->nameSpace,
+                .owner = free.nameSpace,
+                .scope = free.nameSpace,
                 .type = nullptr,
                 .module = &module,
+                .function = &group,
                 .folder = folder.path,
                 .comment = &function.comment,
                 .link = exportLink(module, function.name)
@@ -822,13 +809,10 @@ namespace SeeDocs_App
             add(std::move(entry));
         }
 
-        std::unordered_set<const Type*> bases{ &type };
-        addBases(surface, type, bases, 0);
+        const TypeList& bases = m_bases.emplace(&type, resolvedBasesOf(surface, type)).first->second;
         std::unordered_set<std::wstring> inherited;
         for (const Type* base : bases)
         {
-            if (base == &type)
-                continue;
             for (const Function& function : base->functions)
                 inherited.insert(function.name);
         }
@@ -947,7 +931,8 @@ namespace SeeDocs_App
             if (!match || match->rank != MatchRank::Exact)
                 continue;
             result.insert(entry.type);
-            addBases(*m_surface, *entry.type, result, 0);
+            const TypeList& bases = m_bases.at(entry.type);
+            result.insert(bases.begin(), bases.end());
         }
         return result;
     }

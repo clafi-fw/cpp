@@ -34,6 +34,7 @@ namespace ClaFi
     {
         friend TooltipWindow;
         friend TooltipForm;
+        friend OverTextForm;
     public:
         using WithTextLayout::WithTextLayout;
     protected:
@@ -68,6 +69,7 @@ namespace ClaFi
         ~TooltipWindow() override;
         [[nodiscard]] Control* control() { return m_control; }
         void setControl(Control* control);
+        void placeOver(Control&, FloatRect anchorRect);
         void startAlphaAnimation();
         [[nodiscard]] bool stillVisible() const;
         [[nodiscard]] bool hideOnUserInput() const { return m_hideOnUserInput; }
@@ -118,8 +120,8 @@ namespace ClaFi
         friend Tooltip;
     public:
         explicit OverTextForm(FormBase& ownerForm);
-        void setAnswer(Control&, const Text& text, const FloatRect& anchorRect,
-            const TextFormat& format, HorizontalTextAnchor, bool wordWrap);
+        [[nodiscard]] bool shows(const Control&, const OverTextAnswer&);
+        void setAnswer(Control&, const OverTextAnswer&);
     };
 
 
@@ -178,6 +180,13 @@ namespace ClaFi
         // that line out inside the old bounds and it is cut; with it, every alignment is a
         // placement and the bounds come from the content.
         setAutoFit(AutoFit::Yes);
+    }
+
+    void TooltipWindow::placeOver(Control& control, FloatRect anchorRect)
+    {
+        // Anchor at the end of the glide. See placementTargetBounds.
+        anchorRect.offset(-control.viewTravelRemaining());
+        setPlacementRect(anchorRect);
     }
 
     TooltipWindow::~TooltipWindow()
@@ -266,8 +275,9 @@ namespace ClaFi
 
         const TooltipLabel& label = content();
         const std::wstring_view words = text.plainText();
-        const std::size_t start = label.text().plainText().find(words);
-        if (start == std::wstring::npos)
+        const std::wstring_view shown = label.text().plainText();
+        std::size_t start = shown.find(words);
+        if (words.empty() || start == std::wstring_view::npos)
         {
             return false;
         }
@@ -276,7 +286,15 @@ namespace ClaFi
         // A preview can end before the matching words, or fade its final line.
         const FloatRect bounds = label.textBounds(context(), label.boundsInForm());
         TextLayout& layout = label.syncedLayout(context(), bounds);
-        return !layout.isTrimmed() || layout.getCaretRect({ start + words.size(), true }).bottom < bounds.height();
+        do
+        {
+            if (layout.isRangeFullyVisible({ start, words.size() }))
+            {
+                return true;
+            }
+            start = shown.find(words, start + 1);
+        } while (start != std::wstring_view::npos);
+        return false;
     }
 
     void TooltipForm::setControl(Control& control, const AdjustTooltipEvent& event)
@@ -337,17 +355,25 @@ namespace ClaFi
     // that text was drawn in, so the window is sized to the whole of the text instead of to the part
     // that fitted, and its first glyph lands where the drawn text's did - see
     // FormControlBase::textOrigin.
-    void OverTextForm::setAnswer(Control& control, const Text& text, const FloatRect& anchorRect,
-        const TextFormat& format, const HorizontalTextAnchor anchor, const bool wordWrap)
+    bool OverTextForm::shows(const Control& target, const OverTextAnswer& answer)
+    {
+        return control() == &target && content().text() == answer.text
+            && answer.format.matches(content().textFormat())
+            && content().horizontalTextAnchor() == answer.textAnchor
+            && content().wordWrap() == answer.wordWrap
+            && content().m_breakWidth == answer.anchorRect.width();
+    }
+
+    void OverTextForm::setAnswer(Control& control, const OverTextAnswer& answer)
     {
         setControl(&control);
         // Taken here too - a rect stated equal to the last one records nothing.
         rememberPlacementTarget();
-        content().text() = text;
-        content().setTextFormat(format);
-        setBreakWidth(anchorRect.width());
-        content().setWordWrap(wordWrap ? WordWrap::Yes : WordWrap::No);
-        content().setHorizontalTextAnchor(anchor);
+        content().text() = answer.text;
+        content().setTextFormat(answer.format);
+        setBreakWidth(answer.anchorRect.width());
+        content().setWordWrap(answer.wordWrap ? WordWrap::Yes : WordWrap::No);
+        content().setHorizontalTextAnchor(answer.textAnchor);
         setPlacement(FormPlacement::OverText);
         invalidateAlign();
     }

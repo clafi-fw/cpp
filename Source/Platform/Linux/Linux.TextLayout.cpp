@@ -223,6 +223,7 @@ namespace ClaFi::Platform::Linux
                 .textStart = line.textStart,
                 .textLength = line.textLength,
                 .width = line.width,
+                .fullWidth = line.fullWidth,
                 .height = line.height,
                 .baseline = line.baseline,
                 .isTrimmed = false,
@@ -325,8 +326,7 @@ namespace ClaFi::Platform::Linux
         std::span<const TextRange> hitRanges,
         const TextRange& selectionRange,
         std::span<const LineFade> localLineFades,
-        float localCollapseBaseline,
-        float collapseXOffset)
+        std::span<const LineMove> lineMoves)
     {
         if (m_lines.empty())
             return;
@@ -341,18 +341,24 @@ namespace ClaFi::Platform::Linux
             const TextRange visible = range.clampedTo(m_textLength);
             if (!visible.length)
                 return;
-            for (const Line& line : m_lines)
+            for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
+                const Line& line = m_lines[i];
+                const LineMove move = lineMoves.empty() ? LineMove{} : lineMoves[i];
+                if (!move.shown)
+                {
+                    break;
+                }
                 const TextRange segment = visible.overlap({ line.textStart, line.textLength });
                 if (!segment.length)
                     continue;
                 const float left = charEdge(segment.start, false);
                 const float right = charEdge(segment.last(), true);
                 canvas.fillRectangle({
-                    bounds.left + left,
-                    bounds.top + line.top,
-                    bounds.left + right,
-                    bounds.top + line.top + line.height,
+                    bounds.left + left + move.offset.x,
+                    bounds.top + line.top + move.offset.y,
+                    bounds.left + right + move.offset.x,
+                    bounds.top + line.top + move.offset.y + line.height,
                 }, color);
             }
         };
@@ -363,41 +369,20 @@ namespace ClaFi::Platform::Linux
         const bool transformed = !(canvasTransform == Graphics::Matrix3x2::Identity());
         const Color defaultColor = controlContext.textRgb(InkGrade::Strongest);
         const ColorDef defaultColorDef{ std::in_place_type<Color>, defaultColor };
-        const bool collapses = localCollapseBaseline > -9000.0f;
-
-        // Where the lines lifted onto the collapse baseline continue from: the end of the collapse
-        // line, then the end of each line appended after it.
-        float collapseX = 0.0f;
         std::size_t colorCursor = 0;
         std::size_t scriptCursor = 0;
 
-        for (const Line& line : m_lines)
+        for (std::size_t i = 0; i != m_lines.size(); ++i)
         {
-            const float lineBaseline = line.top + line.baseline;
-            float drawBaseline = lineBaseline;
-            float lineX = line.offset;
-
-            if (collapses)
+            const Line& line = m_lines[i];
+            const LineMove move = lineMoves.empty() ? LineMove{} : lineMoves[i];
+            if (!move.shown)
             {
-                if (std::abs(lineBaseline - localCollapseBaseline) < 0.5f)
-                {
-                    // The collapse line is moved by the offset to make room for what is appended
-                    // to it, and no further left than the box, where the clip would take its start.
-                    lineX += std::max(collapseXOffset, -line.offset);
-                    collapseX = lineX + line.fullWidth;
-                }
-                else if (lineBaseline > localCollapseBaseline + 0.5f)
-                {
-                    // A line below the collapse is drawn on the collapse baseline, after whatever
-                    // stands there already. Its trailing whitespace is the gap to the next.
-                    drawBaseline = localCollapseBaseline;
-                    lineX = collapseX;
-                    collapseX += line.fullWidth;
-                }
+                break;
             }
-
-            const LineFade fade = LineFade::at(localLineFades, drawBaseline,
-                drawBaseline != lineBaseline);
+            const float lineX = line.offset + move.offset.x;
+            const float drawBaseline = line.top + line.baseline + move.offset.y;
+            const LineFade fade = LineFade::at(localLineFades, drawBaseline, move.offset.y != 0.0f);
             const float baselineY = std::round(bounds.top + drawBaseline);
             const float originX = bounds.left + lineX;
 

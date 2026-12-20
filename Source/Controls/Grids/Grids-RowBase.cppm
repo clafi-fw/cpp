@@ -259,6 +259,12 @@ namespace ClaFi::Controls::Grids
         // Where this row's cell in that column is, in form space; empty for a column this row
         // holds no cell in.
         [[nodiscard]] FloatRect cellRectInForm(const Column&) const;
+        struct HoveredCell
+        {
+            const Column* column{};
+            FloatRect rect{};
+        };
+        [[nodiscard]] HoveredCell hoveredCell() const;
         // The link under the point in this row's cell in that column; nothing where none stands.
         [[nodiscard]] std::optional<TextLink> linkAt(const Column&, PointInForm);
         // The first link in the selected cell's text while this row holds the cell, or nothing.

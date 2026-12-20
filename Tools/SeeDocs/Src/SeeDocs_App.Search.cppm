@@ -41,6 +41,7 @@ namespace SeeDocs_App
         std::wstring scope;    // where the names its hint holds are read
         const Type* type{ nullptr };               // the type, or a member's
         const ContentsModule* module{ nullptr };   // where it is declared; null for a folder
+        const FunctionGroup* function{ nullptr };   // all owners of one exported name
         std::wstring folder;   // the path of the folder it stands in, or a folder's own
         const Comment* comment{ nullptr };         // where its hint is read from; null for none
         std::wstring link;     // what a page links it by
@@ -87,7 +88,7 @@ namespace SeeDocs_App
         [[nodiscard]] std::unordered_set<const Type*> typesUnder(
             const ClaFi::Searcher& owner) const;
     private:
-        const Surface* m_surface{ nullptr };
+        std::unordered_map<const Type*, TypeList> m_bases;
         NamedEntries m_entries{};
         SectionOwners m_cited{};   // by note and anchor, from the comments' See references
         SectionOwners m_named{};   // by the heading a footnote found by name is written under

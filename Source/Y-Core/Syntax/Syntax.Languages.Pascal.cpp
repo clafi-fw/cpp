@@ -263,32 +263,11 @@ namespace ClaFi::Syntax
             }
         }
 
-        // The names in a run of the line no token claims.
-        void appendNames(const std::wstring_view line, const std::size_t lineStart,
-            const std::size_t from, const std::size_t to, PascalWords& words)
-        {
-            std::size_t at = from;
-            while (at < to)
-            {
-                if (!isNameStart(line[at], Languages::Pascal))
-                {
-                    ++at;
-                    continue;
-                }
-                const std::size_t end = std::min(endOfName(line, at, Languages::Pascal), to);
-                words.push_back({ line.substr(at, end - at), lineStart + at, TokenKind::Plain });
-                at = end;
-            }
-        }
-
         void appendLineWords(const std::wstring_view line, const std::size_t lineStart,
             const Tokens& tokens, PascalWords& words)
         {
-            std::size_t at = 0;
             for (const Token& token : tokens)
             {
-                appendNames(line, lineStart, at, token.range.start, words);
-                at = token.range.end();
                 if (isCommentOrStringPart(token.kind) || token.kind == TokenKind::Directive)
                     continue;
                 if (token.kind == TokenKind::Operator)
@@ -296,7 +275,6 @@ namespace ClaFi::Syntax
                 else
                     words.push_back({ token.range.viewOf(line), lineStart + token.range.start, token.kind });
             }
-            appendNames(line, lineStart, at, line.size(), words);
         }
 
         // The whole text as words, lexed line by line the way the box colors it.
@@ -306,7 +284,7 @@ namespace ClaFi::Syntax
             visitTokenLines(Languages::Pascal, text, [&](const std::wstring_view line,
                 const std::size_t start, const Tokens& tokens) {
                 appendLineWords(line, start, tokens, words);
-            });
+            }, TokenMode::WithIdentifiers);
             return words;
         }
 
@@ -1871,6 +1849,10 @@ namespace ClaFi::Syntax
         if (current == L'&' && isNameStart(next, scan.language))
         {
             scan.index = endOfName(scan.line, start + 1, scan.language);
+            if (scan.tokenMode == TokenMode::WithIdentifiers)
+            {
+                scan.emit(start, scan.index, TokenKind::Plain);
+            }
             return true;
         }
         if (isNameStart(current, scan.language))

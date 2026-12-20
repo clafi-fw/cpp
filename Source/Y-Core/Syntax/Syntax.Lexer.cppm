@@ -95,6 +95,9 @@ namespace ClaFi::Syntax
         std::vector<std::wstring> m_strings;
     };
 
+    // WithIdentifiers also emits ordinary names as Plain. See Syntax
+    export enum class TokenMode { Highlighting, WithIdentifiers };
+
     // One line as the lexer walks it, which is what a hook is handed. See Syntax
     export struct Scan
     {
@@ -104,6 +107,7 @@ namespace ClaFi::Syntax
         Tokens* tokens;         // nothing while only the state the line ends in is asked for
         std::size_t index{ 0 };
         LineState state{};
+        TokenMode tokenMode{ TokenMode::Highlighting };
 
         // Whether nothing but blanks stands before index.
         [[nodiscard]] bool atLineStart() const;
@@ -127,14 +131,16 @@ namespace ClaFi::Syntax
     // Lexes one line from the state it starts in and answers the state the next line starts in.
     // Tokens are appended, in order, when a vector is given.
     export [[nodiscard]] LineState lexLine(const Language&, std::wstring_view line, LineState,
-        StateStrings&, Tokens*);
+        StateStrings&, Tokens*, TokenMode = TokenMode::Highlighting);
     // The line and tokens are borrowed for the call. Token offsets start at the line.
     export void visitTokenLines(const Language&, std::wstring_view source,
-        const std::function<void(std::wstring_view, std::size_t, const Tokens&)>& visit);
+        const std::function<void(std::wstring_view, std::size_t, const Tokens&)>& visit,
+        TokenMode = TokenMode::Highlighting);
 
     // Each token range is relative to the beginning of the source.
     export void visitTokens(const Language&, std::wstring_view source,
-        const std::function<void(const Token&)>& visit);
+        const std::function<void(const Token&)>& visit,
+        TokenMode = TokenMode::Highlighting);
 
     // The language of a text: the one surest of it, the first among equals, and Language{} where
     // none claims it at all. A list's order says nothing else, so a language is added anywhere.

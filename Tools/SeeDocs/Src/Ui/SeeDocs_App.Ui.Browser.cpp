@@ -2090,15 +2090,11 @@ namespace SeeDocs_App::Ui
 
     bool SurfaceBrowser::exports(const ContentsModule& module, const std::wstring_view name)
     {
-        const bool isFunction = std::ranges::any_of(module.functions,
-            [name](const FreeFunction* free) {
-                return free->function.name == name;
-            });
         const bool isConstant = std::ranges::any_of(module.constants,
             [name](const Variable* variable) {
                 return variable->field.name == name;
             });
-        return isFunction || isConstant;
+        return module.functionNamed(name) || isConstant;
     }
 
     bool SurfaceBrowser::hasRow(const Type& type, const std::wstring_view name)

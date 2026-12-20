@@ -389,7 +389,7 @@ namespace SeeDocs_App
         {
             const std::wstring_view line = m_lines[index];
             Syntax::Tokens lexed;
-            state = Syntax::lexLine(Pascal, line, state, strings, &lexed);
+            state = Syntax::lexLine(Pascal, line, state, strings, &lexed, Syntax::TokenMode::WithIdentifiers);
             readSourceTokens(m_tokens, index, line, lexed, SourceLanguage::Pascal,
                 m_conditionals.reading(), [this](const Token& directive) {
                     takeDirective(directive);

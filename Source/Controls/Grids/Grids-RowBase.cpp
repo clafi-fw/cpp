@@ -665,23 +665,25 @@ namespace ClaFi::Controls::Grids
 
     // **The cell under the pointer says what tooltip it offers**, which is the question the
     // tooltip's own window asks. The words a column cut are the over-text window's, below.
+    RowBase::HoveredCell RowBase::hoveredCell() const
+    {
+        // A parent row is asked too. Only the row under the pointer owns the answer.
+        const Column* column = m_descriptor.hoveredColumn();
+        if (!column || m_descriptor.hoveredRow() != this)
+        {
+            return {};
+        }
+        const FloatRect rect = cellRectInForm(*column);
+        return rect.empty() ? HoveredCell{} : HoveredCell{ column, rect };
+    }
+
     void RowBase::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        // **Only the row the hover names answers.** The walk that asks this climbs from the control
-        // under the pointer, so a row holding the hovered one is asked in its turn - and the
-        // cells it would answer about are not the ones the pointer stands on.
-        if (m_descriptor.hoveredRow() != this)
-            return;
-        const Column* hoveredColumn = m_descriptor.hoveredColumn();
+        const auto [hoveredColumn, cellRect] = hoveredCell();
         if (!hoveredColumn)
+        {
             return;
-
-        // Where the cell is now, in the space a placement rect is stated in. A column with no
-        // cell in this row - one whose sub-columns carry the content - is not the cell under the
-        // pointer, which columnAt named off a rect.
-        const FloatRect cellRect = cellRectInForm(*hoveredColumn);
-        if (cellRect.empty())
-            return;
+        }
 
         // **The cell's own tooltip**, where whoever answers for its text answers for its tooltip
         // too. The anchor is set ahead so a placement against the cell needs nothing more.
@@ -706,14 +708,11 @@ namespace ClaFi::Controls::Grids
     // off what a paint recorded.
     bool RowBase::overTextAnswer(OverTextAnswer& answer)
     {
-        if (m_descriptor.hoveredRow() != this)
-            return false;
-        const Column* hoveredColumn = m_descriptor.hoveredColumn();
+        const auto [hoveredColumn, cellRect] = hoveredCell();
         if (!hoveredColumn)
+        {
             return false;
-        const FloatRect cellRect = cellRectInForm(*hoveredColumn);
-        if (cellRect.empty())
-            return false;
+        }
 
         // The fit and the placement are both stated over the box the text is drawn in, so the
         // window stands on the words it repeats and appears exactly when they are cut.

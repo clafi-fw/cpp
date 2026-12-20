@@ -170,9 +170,6 @@ namespace ClaFi::PlatformImplementation::Windows
         });
     }
 
-    // The lines of the layout a collapse falls in, as the draw moves them. Held the same way.
-    static std::vector<LineMove> g_lineMoves;
-
     // The advance of a space in each font asked about so far. A document builds a layout per
     // paragraph and every paragraph of it starts in the same few fonts, so a space is measured
     // once per font rather than once per paragraph.
@@ -186,12 +183,6 @@ namespace ClaFi::PlatformImplementation::Windows
     // The advance of a space in the font, in the layout's units.
     [[nodiscard]] static float spaceAdvance(const FontRequest&);
     // How far along a line of a layout its text stands.
-    struct LineExtent
-    {
-        float left{ 0.0f };
-        float right{ 0.0f };
-    };
-
     class DWriteLayout : public INativeTextLayout
     {
     public:
@@ -215,17 +206,11 @@ namespace ClaFi::PlatformImplementation::Windows
             std::span<const TextRange> hitRanges,
             const TextRange& selectionRange,
             std::span<const LineFade> localLineFades,
-            float localCollapseBaseline,
-            float collapseXOffset) override;
+            std::span<const LineMove> lineMoves) override;
 
     private:
         // Aligns m_layout as the box allows, and answers whether that moved anything.
         bool alignLines();
-        // Where the text of a line stands, its trailing whitespace included.
-        [[nodiscard]] LineExtent lineExtent(UINT32 start, UINT32 length) const;
-        // How a collapse moves every line. See Platform#linemove
-        void collectLineMoves(float localCollapseBaseline, float collapseXOffset, float width,
-            std::vector<LineMove>&) const;
     private:
         ComPtr<IDWriteTextLayout> m_layout;
         NativeParagraphMetrics m_metrics{ 0.0f, 0.0f };
@@ -633,10 +618,21 @@ namespace ClaFi::PlatformImplementation::Windows
                     width += hit.width;
                 }
             }
+            float fullWidth = width;
+            if (line.trailingWhitespaceLength != 0)
+            {
+                const UINT32 spaces = start + line.length - line.trailingWhitespaceLength;
+                for (const DWRITE_HIT_TEST_METRICS& hit : rangeHitsOf(*m_layout.Get(), spaces,
+                    line.trailingWhitespaceLength))
+                {
+                    fullWidth += hit.width;
+                }
+            }
             result.push_back({
                 .textStart = start,
                 .textLength = line.length,
                 .width = width,
+                .fullWidth = fullWidth,
                 .height = line.height,
                 .baseline = line.baseline,
                 .isTrimmed = line.isTrimmed == TRUE
@@ -712,8 +708,7 @@ namespace ClaFi::PlatformImplementation::Windows
         std::span<const TextRange> hitRanges,
         const TextRange& selectionRange,
         std::span<const LineFade> localLineFades,
-        float localCollapseBaseline,
-        float collapseXOffset)
+        std::span<const LineMove> lineMoves)
     {
         if (!m_layout) return;
 
@@ -730,7 +725,16 @@ namespace ClaFi::PlatformImplementation::Windows
             const Graphics::SolidColor brush{ color };
             for (const DWRITE_HIT_TEST_METRICS& hit : rangeHitsOf(*m_layout.Get(), start, length))
             {
-                const FloatPoint origin = bounds.topLeft() + FloatPoint{ hit.left, hit.top };
+                FloatPoint origin = bounds.topLeft() + FloatPoint{ hit.left, hit.top };
+                if (!lineMoves.empty())
+                {
+                    const auto line = std::ranges::lower_bound(lineMoves, hit.top, {}, &LineMove::baseline);
+                    if (line == lineMoves.end() || !line->shown)
+                    {
+                        continue;
+                    }
+                    origin += line->offset;
+                }
                 nativeCanvas->fillRectangle(FloatRect::FromDimensions(origin, { hit.width, hit.height }), brush);
             }
         };
@@ -809,73 +813,16 @@ namespace ClaFi::PlatformImplementation::Windows
             }
         }
 
-        std::span<const LineMove> lineMoves{};
-        if (localCollapseBaseline > -9000.0f)
-        {
-            collectLineMoves(localCollapseBaseline, collapseXOffset, bounds.width(), g_lineMoves);
-            lineMoves = g_lineMoves;
-        }
-
         FadeTextRenderer renderer(
             rt,
             bounds,
             controlContext.scaleF(k_lineFadeWidth),
             localLineFades,
-            localCollapseBaseline + bounds.top,
             lineMoves,
             &controlContext.canvas()
         );
 
         checkHr(m_layout->Draw(&controlContext, &renderer, bounds.left, bounds.top));
-    }
-
-    LineExtent DWriteLayout::lineExtent(UINT32 start, UINT32 length) const
-    {
-        const std::span<const DWRITE_HIT_TEST_METRICS> hits = rangeHitsOf(*m_layout.Get(), start, length);
-        if (hits.empty())
-        {
-            return {};
-        }
-        LineExtent extent{ k_maxFloat, -k_maxFloat };
-        for (const DWRITE_HIT_TEST_METRICS& metrics : hits)
-        {
-            extent.left = std::min(extent.left, metrics.left);
-            extent.right = std::max(extent.right, metrics.left + metrics.width);
-        }
-        return extent;
-    }
-
-    void DWriteLayout::collectLineMoves(float localCollapseBaseline, float collapseXOffset,
-        float width, std::vector<LineMove>& moves) const
-    {
-        moves.clear();
-        float lineTop = 0.0f;
-        UINT32 lineStart = 0;
-        // Where the next line lifted onto the collapse baseline starts, from the collapse line on.
-        std::optional<float> tail{};
-        for (const DWRITE_LINE_METRICS& line : lineMetricsOf(*m_layout.Get()))
-        {
-            LineMove move{ .baseline = lineTop + line.baseline };
-            if (tail && *tail >= width)
-                move.shown = false;
-            else if (tail)
-            {
-                const LineExtent extent = lineExtent(lineStart, line.length);
-                move.shift = *tail - extent.left;
-                move.lifted = true;
-                *tail += extent.right - extent.left;
-            }
-            else if (move.baseline > localCollapseBaseline - 0.5f)
-            {
-                // No further left than the box, where the clip would take its start.
-                const LineExtent extent = lineExtent(lineStart, line.length);
-                move.shift = std::max(collapseXOffset, -extent.left);
-                tail = extent.right + move.shift;
-            }
-            moves.push_back(move);
-            lineTop += line.height;
-            lineStart += line.length;
-        }
     }
 
     bool DWriteLayout::alignLines()

@@ -50,15 +50,7 @@ namespace ClaFi::Documents
         }
         std::error_code error;
         const std::wstring name = storageFolder().createFolder(error);
-        m_exploreButton.invalidateState();
-        if (name.empty())
-        {
-            ContextMessage::show(m_newFolderButton, Icons::fileErrorText(L"Could not create a folder in ",
-                appContext().fileLink(storageFolder().directory()), error));
-            return;
-        }
-        m_tiles->selectFileNameAfterRebuild(name);
-        m_fileNameToRename = name;
+        finishCreation(m_newFolderButton, L"Could not create a folder in ", name, error);
     }
 
     void DocumentsHomePageBase::restoreListViewMode()
@@ -771,20 +763,24 @@ namespace ClaFi::Documents
     {
         std::error_code error;
         const std::wstring fileName = storageFolder().createFile(documentTemplate, error);
-        // The folder may have been made along with the file, and Open folder reads whether it is
-        // there.
+        finishCreation(m_newButton, L"Could not create the document in ", fileName, error);
+    }
+
+    void DocumentsHomePageBase::finishCreation(Control& initiator, const std::wstring_view operation,
+        const std::wstring& name, const std::error_code& error)
+    {
+        // The folder may have been created even if the command failed.
         m_exploreButton.invalidateState();
-        if (fileName.empty())
+        if (name.empty())
         {
-            ContextMessage::show(m_newButton, Icons::fileErrorText(L"Could not create the document in ",
+            ContextMessage::show(initiator, Icons::fileErrorText(operation,
                 appContext().fileLink(storageFolder().directory()), error));
             return;
         }
 
-        // A document that has just been made is unnamed in every sense but the file system's, so
-        // standing on it and opening an editor over it is the rest of creating it.
-        m_tiles->selectFileNameAfterRebuild(fileName);
-        m_fileNameToRename = fileName;
+        // Wait for the new tile before opening its editor.
+        m_tiles->selectFileNameAfterRebuild(name);
+        m_fileNameToRename = name;
     }
 
     void DocumentsHomePageBase::showTemplates(DropdownEvent& event)

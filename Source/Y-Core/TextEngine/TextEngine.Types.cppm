@@ -345,6 +345,14 @@ namespace ClaFi
         bool trimmed{};
     };
 
+    // The shift from a shaped line to its drawn position. See TextEngine-Types
+    export struct LineMove
+    {
+        float baseline{};
+        FloatPoint offset{};
+        bool shown{ true };
+    };
+
     // The width a cut line's fade grows to, before the scale.
     export constexpr float k_lineFadeWidth = 30.0f;
 

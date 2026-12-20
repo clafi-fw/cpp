@@ -487,7 +487,8 @@ namespace SeeDocs_App
                 const bool insideComment = state.mode == Syntax::Mode::BlockComment;
                 lexed.clear();
                 tokens.clear();
-                state = Syntax::lexLine(syntax, fileLine.text, state, strings, &lexed);
+                state = Syntax::lexLine(syntax, fileLine.text, state, strings, &lexed,
+                    Syntax::TokenMode::WithIdentifiers);
                 // Editing needs the original positions in every branch.
                 readSourceTokens(tokens, result.size(), fileLine.text, lexed, language, true,
                     [](const SourceToken&) {

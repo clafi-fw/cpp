@@ -290,6 +290,7 @@ namespace SeeDocs_App
     export using Sections = std::vector<Section>;
 
     export using TypeList = std::vector<const Type*>;
+    export [[nodiscard]] TypeList resolvedBasesOf(const Surface&, const Type&);
 
     // A base on a type's way up, with the types standing on it and its own bases.
     export struct BaseNode
@@ -327,7 +328,14 @@ namespace SeeDocs_App
         Commands commands;   // at the head's right end
     };
 
-    export using FunctionList = std::vector<const FreeFunction*>;
+    // One exported name per module. Keep every declaration in source order for qualified lookups.
+    export struct FunctionGroup
+    {
+        std::vector<const FreeFunction*> overloads;
+        std::size_t lead{};
+        [[nodiscard]] const FreeFunction& leading() const { return *overloads[lead]; }
+        [[nodiscard]] const std::wstring& name() const { return leading().function.name; }
+    };
     export using VariableList = std::vector<const Variable*>;
 
     // One module of a folder: its types, controls first, its functions and constants as declared.
@@ -338,8 +346,10 @@ namespace SeeDocs_App
         std::wstring folder;      // the path of the folder it stands in
         bool header{ false };
         TypeList types;
-        FunctionList functions;
+        std::vector<FunctionGroup> functions;
         VariableList constants;
+
+        [[nodiscard]] const FunctionGroup* functionNamed(std::wstring_view name) const;
     };
 
     export using ContentsModules = std::vector<ContentsModule>;

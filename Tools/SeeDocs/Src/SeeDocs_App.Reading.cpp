@@ -42,8 +42,8 @@ namespace SeeDocs_App
 
     namespace
     {
-        void takeGap(std::vector<SourceToken>& tokens, const std::size_t index, const std::wstring_view line,
-            std::size_t from, const std::size_t to, const bool pascal)
+        void takePunctuation(std::vector<SourceToken>& tokens, const std::size_t index,
+            const std::wstring_view line, std::size_t from, const std::size_t to, const bool pascal)
         {
             const Syntax::Language& language = pascal ? Syntax::Languages::Pascal : Syntax::Languages::Cpp;
             while (from < to)
@@ -55,15 +55,12 @@ namespace SeeDocs_App
                     continue;
                 }
 
-                const bool escaped = pascal && current == L'&' && from + 1 < to
-                    && Syntax::isNameStart(line[from + 1], language);
-                const bool name = escaped || Syntax::isNameStart(current, language);
                 SourceTokenKind kind = SourceTokenKind::Punctuator;
                 std::size_t end = from + 1;
-                if (name || std::iswdigit(current) != 0)
+                if (std::iswdigit(current) != 0)
                 {
-                    kind = name ? SourceTokenKind::Name : SourceTokenKind::Number;
-                    if (name || pascal)
+                    kind = SourceTokenKind::Number;
+                    if (pascal)
                     {
                         end = Syntax::endOfName(line.substr(0, to), end, language);
                     }
@@ -94,7 +91,7 @@ namespace SeeDocs_App
             const std::size_t start = token.range.start;
             const std::size_t end = token.range.end();
             if (reading)
-                takeGap(tokens, index, line, cursor, start, pascal);
+                takePunctuation(tokens, index, line, cursor, start, pascal);
             cursor = end;
             if (token.kind == Syntax::TokenKind::Directive)
             {
@@ -130,13 +127,9 @@ namespace SeeDocs_App
                     if (!pascal)
                         kind = SourceTokenKind::Attribute;
                     break;
-                case Syntax::TokenKind::Plain:
-                    if (!pascal)
-                        break;
-                    [[fallthrough]];
                 case Syntax::TokenKind::Operator:
                 case Syntax::TokenKind::Punctuation:
-                    takeGap(tokens, index, line, start, end, pascal);
+                    takePunctuation(tokens, index, line, start, end, pascal);
                     continue;
                 default:
                     break;
@@ -144,7 +137,7 @@ namespace SeeDocs_App
             addSourceToken(tokens, kind, index, start, end);
         }
         if (reading)
-            takeGap(tokens, index, line, cursor, line.size(), pascal);
+            takePunctuation(tokens, index, line, cursor, line.size(), pascal);
         return false;
     }
 

@@ -852,11 +852,10 @@ namespace ClaFi
                 const ParagraphPlacement placement = placeParagraph(paragraph, position, tail);
                 const FloatRect& paraDrawBounds = placement.bounds;
                 const float localCollapseBaseline = placement.collapseBaseline;
-                float collapseXOffset = placement.collapseOffset;
                 buffers.lineFades.clear();
                 if (joins)
                 {
-                    if (placement.carried.empty())
+                    if (placement.moves.empty())
                     {
                         continue;
                     }
@@ -969,7 +968,11 @@ namespace ClaFi
                 {
                     MonoFont& font = *paragraph.monoFont;
                     FloatPoint origin = paraDrawBounds.topLeft();
-                    origin.x += paragraphOffset(paragraph) + collapseXOffset;
+                    origin.x += paragraphOffset(paragraph);
+                    if (!placement.moves.empty())
+                    {
+                        origin += placement.moves.front().offset;
+                    }
 
                     font.draw(controlContext, paragraphText(paragraph), origin, {
                         .bounds = paraDrawBounds,
@@ -984,26 +987,19 @@ namespace ClaFi
                 {
                     FloatRect nativeBounds = paraDrawBounds;
                     nativeBounds.left += paragraphOffset(paragraph);
-                    if (paragraph.alignedWidth == 0.0f)
-                    {
-                        nativeBounds.left += collapseXOffset;
-                        collapseXOffset = 0.0f;
-                    }
-
                     nativeOf(paragraph).draw(controlContext, nativeBounds,
                         drawnColors,
                         buffers.scripts,
                         buffers.hits,
                         localSelection,
                         buffers.lineFades,
-                        localCollapseBaseline,
-                        collapseXOffset);
+                        placement.moves);
                 }
 
                 // Over the glyphs rather than under them: a selection band is filled by the draw
                 // above, and a line laid first would go under it.
                 if (m_hoveredLink.length)
-                    drawLinkUnderline(controlContext, paragraph, paraDrawBounds.topLeft(), drawnColors);
+                    drawLinkUnderline(controlContext, paragraph, placement, drawnColors);
             }
 
             // Whether a caret was ever placed is the range's **start**: a whole-text selection holds
@@ -1103,6 +1099,41 @@ namespace ClaFi
         return !m_globalLineFades.empty();
     }
 
+    bool TextLayout::isRangeFullyVisible(const TextRange range)
+    {
+        ensureLayout();
+        const std::wstring_view text = m_bakedText.plainText();
+        if (!range.length || range.start >= text.size() || range.length > text.size() - range.start)
+        {
+            return false;
+        }
+
+        const std::wstring_view words = range.viewOf(text);
+        const std::size_t count = words.size() - std::ranges::count(words, k_endLine);
+        std::size_t visible = 0;
+        visitPlacedRanges(std::array{ range }, [&](const PlacedRange& part) {
+            const LineFade fade = LineFade::at(m_globalLineFades, part.baseline, part.joined);
+            if (fade.joined)
+            {
+                return false;
+            }
+            const float edge = part.clip.right - lineFadeSpan(fade.overrun, k_lineFadeWidth * m_scaleFactor);
+            for (std::size_t pos = part.local.start; pos < part.local.end(); ++pos)
+            {
+                FloatRect rect = glyphRect(part.paragraph, pos);
+                rect.offset(part.offset);
+                if (rect.left < part.clip.left - k_fitTolerance || rect.right > edge + k_fitTolerance
+                    || rect.top < part.clip.top - k_fitTolerance || rect.bottom > part.clip.bottom + k_fitTolerance)
+                {
+                    return false;
+                }
+                ++visible;
+            }
+            return true;
+        });
+        return count && visible == count;
+    }
+
     CaretHit TextLayout::caretPos(FloatPoint pt)
     {
         ensureLayout();
@@ -1142,27 +1173,38 @@ namespace ClaFi
         if (links.empty() || m_paragraphs.empty())
             return std::nullopt;
 
+        if (m_globalCollapseBaseline > -9000.0f)
+        {
+            std::optional<LinkHit> result;
+            // Undo the painted shift before asking the shaped paragraph which character was hit.
+            const auto ranges = links | std::views::transform(&LinkSpan::range);
+            visitPlacedRanges(ranges, [&](const PlacedRange& part) {
+                if (!part.clip.contains(pt))
+                {
+                    return true;
+                }
+                const auto pos = glyphAt(part.paragraph, pt - part.offset);
+                if (!pos || !part.local.contains(*pos))
+                {
+                    return true;
+                }
+                result = LinkHit{ links[part.rangeIndex], part.paragraph.textStart + *pos };
+                return false;
+            });
+            return result;
+        }
         // paragraphAtY answers the last paragraph for a point below all of them, which is a
         // point on no glyph.
         const ParagraphLayoutState& p = m_paragraphs[paragraphAtY(pt.y)];
         if (pt.y < p.bounds.top || pt.y >= p.bounds.bottom || p.textLength == 0)
             return std::nullopt;
 
-        const FloatPoint localPt = pt - p.bounds.topLeft();
-        const float offset = paragraphOffset(p);
-        bool isTrailing = false;
-        const std::size_t localPos = p.monoFont
-            ? p.monoFont->hitTest(paragraphText(p), localPt.x - offset, &isTrailing)
-            : nativeOf(p).hitTestPoint({ localPt.x - offset, localPt.y }, &isTrailing);
-        if (localPos >= p.textLength)
+        const auto localPos = glyphAt(p, pt - p.bounds.topLeft());
+        if (!localPos)
+        {
             return std::nullopt;
-
-        // The hit names the nearest character, which past the end of a line is its last one - so
-        // the point is held to the box that character's glyph stands in.
-        if (!glyphRect(p, localPos).contains(localPt))
-            return std::nullopt;
-
-        const std::size_t pos = p.textStart + localPos;
+        }
+        const std::size_t pos = p.textStart + *localPos;
         const auto above = std::upper_bound(links.begin(), links.end(), pos,
             [](std::size_t position, const LinkSpan& link){
                 return position < link.range.start;
@@ -1180,19 +1222,13 @@ namespace ClaFi
     std::vector<FloatRect> TextLayout::rangeRects(const TextRange range)
     {
         ensureLayout();
-        return rectsForRanges({ &range, 1 });
+        return rectsForRanges(std::array{ range });
     }
 
     std::vector<FloatRect> TextLayout::linkRects()
     {
         ensureLayout();
-        std::vector<TextRange> ranges;
-        ranges.reserve(m_bakedText.links().size());
-        for (const LinkSpan& link : m_bakedText.links())
-        {
-            ranges.push_back(link.range);
-        }
-        return rectsForRanges(ranges);
+        return rectsForRanges(m_bakedText.links() | std::views::transform(&LinkSpan::range));
     }
 
     std::size_t TextLayout::rowStart(CaretHit caretHit)
@@ -1506,13 +1542,13 @@ namespace ClaFi
                             if (needsGap)
                                 appendedLinesWidth += line.height * k_joinGap;
 
-                            appendedLinesWidth += line.width;
+                            appendedLinesWidth += line.fullWidth;
                         }
                         else
                         {
                             m_globalCollapseBaseline = absoluteBaseline;
                             collapseAlignment = p.alignment;
-                            collapseLineWidth = line.width;
+                            collapseLineWidth = line.fullWidth;
                             collapseRoom = availableW;
                         }
                         // A collapse line fading for its own width keeps that entry. The overrun
@@ -1535,7 +1571,7 @@ namespace ClaFi
                     else
                     {
                         lastValidBaseline = absoluteBaseline;
-                        lastValidWidth = line.width;
+                        lastValidWidth = line.fullWidth;
                         lastValidRoom = availableW;
                         collapseAlignment = p.alignment;
                         lastValidFades = line.isTrimmed
@@ -1566,7 +1602,7 @@ namespace ClaFi
                     if (needsGap)
                         appendedLinesWidth += line.height * k_joinGap;
 
-                    appendedLinesWidth += line.width;
+                    appendedLinesWidth += line.fullWidth;
                 }
 
                 needsGap = false;
@@ -1793,14 +1829,15 @@ namespace ClaFi
         bounds.offset(origin);
         bounds.right = origin.x + m_bounds.x;
         const bool joins = tail.has_value();
+        std::span<const NativeLineMetrics> carried;
         if (joins)
         {
-            placement.carried = linesOf(paragraph);
-            if (placement.carried.empty())
+            carried = linesOf(paragraph);
+            if (carried.empty())
             {
                 return placement;
             }
-            const NativeLineMetrics& first = placement.carried.front();
+            const NativeLineMetrics& first = carried.front();
             bounds.left = *tail + first.height * k_joinGap;
             placement.collapseBaseline = first.baseline;
             bounds.top = origin.y + m_globalCollapseBaseline - first.baseline;
@@ -1810,28 +1847,43 @@ namespace ClaFi
             && m_globalCollapseBaseline <= paragraph.bounds.bottom)
         {
             placement.collapseBaseline = m_globalCollapseBaseline - paragraph.bounds.top;
-            placement.carried = linesFrom(paragraph, placement.collapseBaseline);
+            carried = linesFrom(paragraph, placement.collapseBaseline);
         }
-        if (!placement.carried.empty())
+        if (carried.empty())
         {
-            const float lead = lineLead(paragraph, placement.carried.front().width);
-            placement.collapseOffset = joins ? -lead : std::max(m_collapseXOffset, -lead);
-            tail = bounds.left + lead + placement.collapseOffset;
-            for (const NativeLineMetrics& line : placement.carried)
+            return placement;
+        }
+
+        const std::span<const NativeLineMetrics> lines = linesOf(paragraph);
+        const std::size_t first = lines.size() - carried.size();
+        placement.moves.reserve(lines.size());
+        float top = 0.0f;
+        for (std::size_t i = 0; i != lines.size(); ++i)
+        {
+            const NativeLineMetrics& line = lines[i];
+            LineMove move{ .baseline = top + line.baseline };
+            if (i >= first)
             {
-                *tail += line.width;
-                if (*tail >= bounds.right)
+                const float lead = lineLead(paragraph, line.width);
+                if (i == first)
                 {
-                    break;
+                    const float left = joins ? 0.0f : std::max(0.0f, lead + m_collapseXOffset);
+                    tail = bounds.left + left;
                 }
+                move.shown = *tail < bounds.right;
+                move.offset.x = *tail - bounds.left - lead;
+                move.offset.y = i == first ? 0.0f : placement.collapseBaseline - move.baseline;
+                *tail += line.fullWidth;
             }
+            placement.moves.push_back(move);
+            top += line.height;
         }
         return placement;
     }
 
-    std::vector<FloatRect> TextLayout::rectsForRanges(const std::span<const TextRange> ranges)
+    template<typename Ranges, typename Visitor>
+    void TextLayout::visitPlacedRanges(const Ranges& ranges, Visitor&& visit)
     {
-        std::vector<FloatRect> result;
         const FloatRect box = FloatRect::FromDimensions({}, m_bounds);
         std::size_t first = 0;
         std::optional<float> tail;
@@ -1846,6 +1898,11 @@ namespace ClaFi
             {
                 break;
             }
+            const bool joins = tail.has_value();
+            if (joins && *tail >= box.right)
+            {
+                break;
+            }
             const ParagraphPlacement placement = placeParagraph(paragraph, {}, tail);
             const std::size_t end = paragraph.textStart + paragraph.textLength;
             if (ranges[first].start >= end)
@@ -1853,59 +1910,91 @@ namespace ClaFi
                 continue;
             }
             const FloatRect clip = FloatRect::intersection(box, placement.bounds);
-            const FloatPoint origin = placement.bounds.topLeft();
-            float nextLeft = origin.x;
-            if (!placement.carried.empty())
+            const std::span<const NativeLineMetrics> lines = linesOf(paragraph);
+            float top = 0.0f;
+            for (std::size_t index = 0; index != lines.size(); ++index)
             {
-                nextLeft += lineLead(paragraph, placement.carried.front().width)
-                    + placement.collapseOffset;
-            }
-            for (const NativeLineMetrics& line : linesOf(paragraph))
-            {
+                const NativeLineMetrics& line = lines[index];
                 const std::size_t start = paragraph.textStart + line.textStart;
                 advanceSpanCursor(ranges, first, start);
                 if (first == ranges.size() || ranges[first].start >= end)
                 {
                     break;
                 }
-                const bool carried = !placement.carried.empty()
-                    && line.textStart >= placement.carried.front().textStart;
-                FloatPoint offset = origin;
-                if (carried)
+                const LineMove move = placement.moves.empty() ? LineMove{} : placement.moves[index];
+                if (!move.shown)
                 {
-                    offset.x = nextLeft - lineLead(paragraph, line.width);
-                    nextLeft += line.width;
-                    offset.y += placement.collapseBaseline - line.baseline
-                        - charRect(paragraph, line.textStart, false).top;
+                    break;
                 }
+                const FloatPoint offset = placement.bounds.topLeft() + move.offset;
+                const float y = offset.y + top;
+                const FloatRect lineClip = FloatRect::intersection(clip,
+                    { clip.left, y, clip.right, y + line.height });
+                top += line.height;
                 for (std::size_t i = first; i < ranges.size()
                     && ranges[i].start < start + line.textLength; ++i)
                 {
                     const TextRange local = getLocalRange(ranges[i], start, start + line.textLength);
-                    for (std::size_t pos = local.start; pos < local.end(); ++pos)
+                    if (!visit(PlacedRange{
+                        .paragraph = paragraph,
+                        .local = { line.textStart + local.start, local.length },
+                        .rangeIndex = i,
+                        .offset = offset,
+                        .clip = lineClip,
+                        .baseline = y + line.baseline,
+                        .joined = joins || move.offset.y != 0.0f
+                    }))
                     {
-                        FloatRect rect = glyphRect(paragraph, line.textStart + pos);
-                        rect.offset(offset);
-                        rect = FloatRect::intersection(rect, clip);
-                        if (rect.empty())
-                        {
-                            continue;
-                        }
-                        if (!result.empty())
-                        {
-                            FloatRect& last = result.back();
-                            if (last.top == rect.top && last.bottom == rect.bottom && last.intersects(rect))
-                            {
-                                last.unionWith(rect);
-                                continue;
-                            }
-                        }
-                        result.push_back(rect);
+                        return;
                     }
                 }
             }
         }
+    }
+
+    template<typename Ranges>
+    std::vector<FloatRect> TextLayout::rectsForRanges(const Ranges& ranges)
+    {
+        std::vector<FloatRect> result;
+        visitPlacedRanges(ranges, [&](const PlacedRange& part) {
+            for (std::size_t pos = part.local.start; pos < part.local.end(); ++pos)
+            {
+                FloatRect rect = glyphRect(part.paragraph, pos);
+                rect.offset(part.offset);
+                rect = FloatRect::intersection(rect, part.clip);
+                if (rect.empty())
+                {
+                    continue;
+                }
+                if (!result.empty())
+                {
+                    FloatRect& last = result.back();
+                    if (last.top == rect.top && last.bottom == rect.bottom && last.intersects(rect))
+                    {
+                        last.unionWith(rect);
+                        continue;
+                    }
+                }
+                result.push_back(rect);
+            }
+            return true;
+        });
         return result;
+    }
+
+    std::optional<std::size_t> TextLayout::glyphAt(const ParagraphLayoutState& p, const FloatPoint local)
+    {
+        const float x = local.x - paragraphOffset(p);
+        bool trailing = false;
+        const std::size_t pos = p.monoFont
+            ? p.monoFont->hitTest(paragraphText(p), x, &trailing)
+            : nativeOf(p).hitTestPoint({ x, local.y }, &trailing);
+        // The native hit names the nearest character even past the end of the line.
+        if (pos >= p.textLength || !glyphRect(p, pos).contains(local))
+        {
+            return std::nullopt;
+        }
+        return pos;
     }
 
     FloatRect TextLayout::glyphRect(const ParagraphLayoutState& paragraph, const std::size_t localPos)
@@ -1936,8 +2025,8 @@ namespace ClaFi
     }
 
     void TextLayout::drawLinkUnderline(ControlPaintContext& controlContext,
-        const ParagraphLayoutState& paragraph, FloatPoint origin,
-        std::span<const ColorSpan> colors)
+        const ParagraphLayoutState& paragraph, const ParagraphPlacement& placement,
+        const std::span<const ColorSpan> colors)
     {
         const TextRange local = getLocalRange(m_hoveredLink, paragraph.textStart,
             paragraph.textStart + paragraph.textLength);
@@ -1950,8 +2039,16 @@ namespace ClaFi
         const Color fallback = controlContext.textRgb(InkGrade::Strongest);
         std::vector<Graphics::InkExtent>& ink = g_textDrawBuffers.ink;
         std::size_t colorCursor = 0;
-        for (const NativeLineMetrics& line : linesOf(paragraph))
+        const std::span<const NativeLineMetrics> lines = linesOf(paragraph);
+        for (std::size_t i = 0; i != lines.size(); ++i)
         {
+            const NativeLineMetrics& line = lines[i];
+            const LineMove move = placement.moves.empty() ? LineMove{} : placement.moves[i];
+            if (!move.shown)
+            {
+                break;
+            }
+            const FloatPoint origin = placement.bounds.topLeft() + move.offset;
             // A line broken inside the link ends in the blank it broke at, which stands past the
             // last glyph the line shows - nothing is underlined there.
             std::size_t inkEnd = line.textStart + line.textLength;
@@ -2147,6 +2244,7 @@ namespace ClaFi
                     .textStart = 0,
                     .textLength = para.range.length,
                     .width = extent.inkWidth,
+                    .fullWidth = extent.width,
                     .height = font->lineHeight(),
                     .baseline = font->baseline(),
                     .isTrimmed = false,

@@ -335,11 +335,7 @@ namespace ClaFi
             form.setPlacementRect(FloatRect::FromDimensions(origin, {}));
             return;
         }
-        // Where the control comes to rest rather than where a glide has carried it so far - see
-        // TooltipForm::placementTargetBounds.
-        FloatRect restingRect = anchorRect;
-        restingRect.offset(-control.viewTravelRemaining());
-        form.setPlacementRect(restingRect);
+        form.placeOver(control, anchorRect);
     }
 
     void Tooltip::showRightNow(Control& target)
@@ -484,13 +480,13 @@ namespace ClaFi
             return;
         if (s_overTextCurrent && s_overTextCurrent != &tooltip)
             s_overTextCurrent->stopOverText();
-        // **The same words over the same control stand as they are.** A control asked again while
-        // its lines have not moved leaves the window where it is.
-        if (tooltip.m_overTextForm->control() == hovered
-            && tooltip.m_overTextText == answer.text
-            && tooltip.m_overTextForm->stillVisible())
+        if (tooltip.m_overTextForm->shows(*hovered, answer) && tooltip.m_overTextForm->stillVisible())
+        {
+            tooltip.m_overTextTimer.stop();
+            tooltip.m_overTextControl = hovered;
+            tooltip.m_overTextForm->placeOver(*hovered, answer.anchorRect);
             return;
-        tooltip.m_overTextText = std::move(answer.text);
+        }
         tooltip.startOverTextWaiting(*hovered);
     }
 
@@ -527,18 +523,11 @@ namespace ClaFi
             m_overTextForm->setControl(nullptr);
             return;
         }
-        // **The control's own layout, uncut**, broken where the control broke it. A text that has
-        // moved since the wait began is set again; one that has not keeps the window it has.
-        if (m_overTextForm->control() != control || m_overTextText != answer.text)
+        if (!m_overTextForm->shows(*control, answer))
         {
-            m_overTextText = answer.text;
-            m_overTextForm->setAnswer(*control, answer.text, answer.anchorRect,
-                answer.format, answer.textAnchor, answer.wordWrap);
+            m_overTextForm->setAnswer(*control, answer);
         }
-        // Where the control comes to rest rather than where a glide has carried it so far.
-        FloatRect restingRect = answer.anchorRect;
-        restingRect.offset(-control->viewTravelRemaining());
-        m_overTextForm->setPlacementRect(restingRect);
+        m_overTextForm->placeOver(*control, answer.anchorRect);
         m_overTextForm->show();
         s_overTextCurrent = this;
     }
@@ -547,7 +536,6 @@ namespace ClaFi
     {
         m_overTextTimer.stop();
         m_overTextControl = nullptr;
-        m_overTextText.clear();
         if (m_overTextForm)
             m_overTextForm->setControl(nullptr);
         if (s_overTextCurrent == this)

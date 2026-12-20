@@ -523,7 +523,7 @@ namespace SeeDocs_App
         {
             const std::wstring_view line = m_lines[index];
             Syntax::Tokens lexed;
-            state = Syntax::lexLine(Cpp, line, state, strings, &lexed);
+            state = Syntax::lexLine(Cpp, line, state, strings, &lexed, Syntax::TokenMode::WithIdentifiers);
             if (readSourceTokens(m_tokens, index, line, lexed, SourceLanguage::Cpp) && !preprocessed())
                 m_directiveContinues = continuesDirective(line);
         }
@@ -737,16 +737,28 @@ namespace SeeDocs_App
                 {
                     result.names.emplace_back(spelled.substr(nameStart));
                 }
-                if (!result.packed && spelled.find(k_ellipsis) != spelled.npos)
+                if (result.packed || spelled == k_ellipsis || spelled.find(k_ellipsis) == spelled.npos)
                 {
-                    Syntax::visitTokens(Cpp, spelled, [&](const Syntax::Token& token) {
-                        if (token.kind == Syntax::TokenKind::Operator
-                            && token.range.viewOf(spelled).find(k_ellipsis) != spelled.npos)
+                    continue;
+                }
+                // An expansion in a template argument or a callback belongs to the parameter's type.
+                CppNesting nesting;
+                Syntax::visitTokens(Cpp, spelled, [&](const Syntax::Token& token) {
+                    if (token.kind != Syntax::TokenKind::Punctuation
+                        && token.kind != Syntax::TokenKind::Operator)
+                    {
+                        return;
+                    }
+                    for (std::size_t i = token.range.start; i < token.range.end(); ++i)
+                    {
+                        if (nesting.outside() && spelled.substr(i).starts_with(k_ellipsis))
                         {
                             result.packed = true;
+                            return;
                         }
-                    });
-                }
+                        nesting.take(spelled, i);
+                    }
+                });
             }
             return result;
         }

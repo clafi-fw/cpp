@@ -7,7 +7,6 @@ import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
-import ClaFi.Core.TextEngine.Text;
 
 import ClaFi.StdLib;
 
@@ -109,7 +108,6 @@ namespace ClaFi
         UiTimer m_linkHandoffTimer;
         UiTimer m_overTextTimer;
         Control* m_overTextControl{ nullptr };
-        Text m_overTextText{};
     };
 
 }

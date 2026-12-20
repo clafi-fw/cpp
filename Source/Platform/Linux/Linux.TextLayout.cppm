@@ -39,8 +39,7 @@ namespace ClaFi::Platform::Linux
             std::span<const TextRange> hitRanges,
             const TextRange& selectionRange,
             std::span<const LineFade> localLineFades,
-            float localCollapseBaseline,
-            float collapseXOffset) override;
+            std::span<const LineMove> lineMoves) override;
     private:
         // One glyph as shaped, in pixels. cluster is the position in the paragraph text the glyph
         // starts at; x is where its pen stands on its line before the line's alignment offset, and

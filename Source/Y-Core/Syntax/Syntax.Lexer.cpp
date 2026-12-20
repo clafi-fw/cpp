@@ -110,8 +110,7 @@ namespace ClaFi::Syntax
             else if (language.typeRule == TypeRule::LeadingCapital && std::iswupper(word.front()))
                 kind = TokenKind::Type;
 
-            // A name nothing claims joins the plain run, which is what leaves it without a token.
-            if (kind != TokenKind::Plain)
+            if (kind != TokenKind::Plain || scan.tokenMode == TokenMode::WithIdentifiers)
                 scan.emit(scan.index, end, kind);
             scan.index = end;
         }
@@ -154,12 +153,12 @@ namespace ClaFi::Syntax
     }
 
     LineState lexLine(const Language& language, const std::wstring_view line, const LineState state,
-        StateStrings& strings, Tokens* tokens)
+        StateStrings& strings, Tokens* tokens, const TokenMode tokenMode)
     {
         // A hook reads token offsets against this line even when the caller appends several lines.
         Tokens currentLine;
         const bool appending = tokens && !tokens->empty();
-        Scan scan{ language, line, strings, appending ? &currentLine : tokens, 0, state };
+        Scan scan{ language, line, strings, appending ? &currentLine : tokens, 0, state, tokenMode };
         while (scan.index < line.size())
         {
             if (scan.continueBlockComment())
@@ -215,7 +214,8 @@ namespace ClaFi::Syntax
     }
 
     void visitTokenLines(const Language& language, const std::wstring_view source,
-        const std::function<void(std::wstring_view, std::size_t, const Tokens&)>& visit)
+        const std::function<void(std::wstring_view, std::size_t, const Tokens&)>& visit,
+        const TokenMode tokenMode)
     {
         StateStrings strings;
         Tokens tokens;
@@ -223,14 +223,14 @@ namespace ClaFi::Syntax
         std::size_t start = 0;
         forEachLine(source, [&](const std::wstring_view line, const std::wstring_view separator) {
             tokens.clear();
-            state = lexLine(language, line, state, strings, &tokens);
+            state = lexLine(language, line, state, strings, &tokens, tokenMode);
             visit(line, start, tokens);
             start += line.size() + separator.size();
         }, FinalEmptyLine::Keep, LineBreaks::LfOnly);
     }
 
     void visitTokens(const Language& language, const std::wstring_view source,
-        const std::function<void(const Token&)>& visit)
+        const std::function<void(const Token&)>& visit, const TokenMode tokenMode)
     {
         visitTokenLines(language, source, [&](std::wstring_view, const std::size_t start,
             const Tokens& tokens) {
@@ -239,7 +239,7 @@ namespace ClaFi::Syntax
                 token.range.start += start;
                 visit(token);
             }
-        });
+        }, tokenMode);
     }
 
     Language detect(const std::span<const Language> languages, const std::wstring_view text)

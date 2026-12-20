@@ -112,6 +112,8 @@ namespace ClaFi::Documents
         void openTileInNewTab(const DocumentTile&);
         // Makes a file from the template, or an empty one, and puts an editor over its tile.
         void createNewFile(const DocumentTemplate*);
+        void finishCreation(Control& initiator, std::wstring_view operation, const std::wstring& name,
+            const std::error_code&);
         void showTemplates(DropdownEvent&);
         // Under `initiator`, which is what asked for the deletion - the question it may raise
         // stands there.

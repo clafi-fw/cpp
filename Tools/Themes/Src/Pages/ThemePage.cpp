@@ -63,6 +63,15 @@ namespace Themes_App
 {
     namespace
     {
+        [[nodiscard]] std::wstring_view themeModuleName(std::wstring_view name)
+        {
+            if (name.ends_with(k_themeFileExtension))
+            {
+                name.remove_suffix(k_themeFileExtension.size());
+            }
+            return name;
+        }
+
         struct PaletteRow
         {
             std::wstring_view name{};
@@ -551,12 +560,7 @@ namespace Themes_App
         const Control* page = m_tabbedBox.currentPage();
         if (page == &m_cpp.page)
         {
-            std::wstring_view name = pageData().name;
-            if (name.ends_with(k_themeFileExtension))
-            {
-                name.remove_suffix(k_themeFileExtension.size());
-            }
-            m_cppModule = themeToModule(m_editTheme, name);
+            m_cppModule = themeToModule(m_editTheme, themeModuleName(pageData().name));
             showCode(m_cppModule, m_cpp.page.box());
             return;
         }
@@ -607,11 +611,7 @@ namespace Themes_App
 
     void ThemePage::exportCpp(ClickEvent& event)
     {
-        std::wstring name = pageData().name;
-        if (name.ends_with(k_themeFileExtension))
-        {
-            name.resize(name.size() - k_themeFileExtension.size());
-        }
+        std::wstring name{ themeModuleName(pageData().name) };
         name.append(L".cppm");
         const std::optional<std::filesystem::path> path =
             Platform::pickSaveFile(&form(), L"Export as C++", name);

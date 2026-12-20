@@ -47,6 +47,7 @@ namespace SeeDocs_App
     export void addSourceToken(std::vector<SourceToken>&, SourceTokenKind, std::size_t line,
         std::size_t start, std::size_t end);
 
+    // The lexer supplies name ranges in TokenMode::WithIdentifiers.
     export bool readSourceTokens(std::vector<SourceToken>&, std::size_t index, std::wstring_view line,
         const ClaFi::Syntax::Tokens&, SourceLanguage, bool reading = true,
         const std::function<bool(const SourceToken&)>& readDirective = {});

@@ -529,14 +529,20 @@ namespace ClaFi
         const FormContext& context = this->formContext();
         const FloatRect bounds = this->textBounds(context, this->boundsInForm());
         const auto [layout, origin] = positionedLayout(context, bounds);
-        const CaretHit hit{ m_pointedLink.pos, false };
-        const std::size_t start = std::max(m_pointedLink.range.start, layout.rowStart(hit));
-        const std::size_t end = std::min(m_pointedLink.range.end(), layout.rowEnd(hit));
-        const FloatRect first = layout.getCaretRect({ start, false });
-        const FloatRect last = layout.getCaretRect({ std::max(end, start + 1), true });
-        FloatRect rect = FloatRect::FromPoints(first.topLeft(), { last.left, first.bottom });
-        rect.offset(origin);
-        return rect;
+        const auto glyph = layout.rangeRects({ m_pointedLink.pos, 1 });
+        if (glyph.empty())
+        {
+            return {};
+        }
+        for (FloatRect fragment : layout.rangeRects(m_pointedLink.range))
+        {
+            if (fragment.contains(glyph.front().center()))
+            {
+                fragment.offset(origin);
+                return fragment;
+            }
+        }
+        return {};
     }
 
 }

@@ -150,15 +150,6 @@ namespace ClaFi::PlatformImplementation::Windows
     export [[nodiscard]] const Graphics::Cpu::GlyphCoverage& coverageOf(FontGlyphs&,
         UINT16 glyphIndex, float emSize, DWRITE_MEASURING_MODE);
 
-    // How one line of a layout that a collapse falls in is drawn.
-    export struct LineMove
-    {
-        float baseline{ 0.0f }; // the layout's own, from its top
-        float shift{ 0.0f };
-        bool lifted{ false }; // onto the collapse baseline
-        bool shown{ true };
-    };
-
     export class FadeTextRenderer : public IDWriteTextRenderer
     {
     public:
@@ -167,7 +158,6 @@ namespace ClaFi::PlatformImplementation::Windows
             const FloatRect& bounds,
             float fadeWidth,
             std::span<const LineFade> localLineFades,
-            float globalCollapseBaseline,
             std::span<const LineMove> lineMoves,
             Graphics::Canvas* canvas
         );
@@ -227,7 +217,6 @@ namespace ClaFi::PlatformImplementation::Windows
         // from. Held as a view onto the caller's buffer: the renderer lives only for the Draw call
         // it was made for, which is inside the call that owns that buffer.
         std::span<const LineFade> m_localLineFades;
-        float m_globalCollapseBaseline;
         std::span<const LineMove> m_lineMoves; // ordered by baseline, held the same way
 
         Graphics::Canvas* m_canvas;
@@ -249,7 +238,6 @@ namespace ClaFi::PlatformImplementation::Windows
         const FloatRect& bounds,
         float fadeWidth,
         std::span<const LineFade> localLineFades,
-        float globalCollapseBaseline,
         std::span<const LineMove> lineMoves,
         Graphics::Canvas* canvas
     )
@@ -258,7 +246,6 @@ namespace ClaFi::PlatformImplementation::Windows
         m_bounds{ bounds },
         m_fadeWidth{ fadeWidth },
         m_localLineFades{ localLineFades },
-        m_globalCollapseBaseline{ globalCollapseBaseline },
         m_lineMoves{ lineMoves },
         m_canvas{ canvas }
     {
@@ -412,9 +399,11 @@ namespace ClaFi::PlatformImplementation::Windows
         {
             if (!move->shown)
                 return std::nullopt;
-            result.x += move->shift;
-            if (move->lifted)
-                result.y = m_globalCollapseBaseline;
+            result.x += move->offset.x;
+            if (move->offset.y != 0.0f)
+            {
+                result.y = m_bounds.top + move->baseline + move->offset.y;
+            }
         }
         if (result.x >= m_bounds.right)
             return std::nullopt;

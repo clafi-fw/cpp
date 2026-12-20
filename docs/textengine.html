@@ -686,8 +686,15 @@ with each token's range in the source. To work a line at a time, use
 <code>Syntax::visitTokenLines(language, source, visit)</code>. Its callback receives the line,
 its starting offset and tokens with ranges relative to the line. The token buffer is reused.
 Both walks carry lexer state across lines. <code>Token::carriedMode</code> indicates that a
-token starts at the beginning of a line in a mode carried over from the previous line.
-<code>Syntax::isListed(language, words, word)</code>
+token starts at the beginning of a line in a mode carried over from the previous line.</p>
+
+<p>By default the lexer leaves ordinary identifiers between the highlighted tokens.
+Pass <code>Syntax::TokenMode::WithIdentifiers</code> as the last argument to
+<code>lexLine</code>, <code>visitTokenLines</code> or <code>visitTokens</code> to receive
+them as <code>TokenKind::Plain</code>. The range of an escaped Pascal identifier includes
+the leading <code>&amp;</code>. Whitespace remains between tokens.</p>
+
+<p><code>Syntax::isListed(language, words, word)</code>
 looks up a word in a sorted table using the language's case rule. To test a single character
 for an ASCII digit, import <code>ClaFi.Core.System.Utils</code> and call
 <code>ClaFi::asciiDigit(character)</code>.</p>
@@ -1283,7 +1290,14 @@ queries the layout for the link under a point and sets which link is underlined:
 <p><code>TextLayout::rangeRects(range)</code> returns the visible rectangles of a plain-text
 range in layout coordinates. Each visual line can have several separate runs. Hidden paragraphs
 and clipped portions contribute no area. <code>linkRects()</code> returns the rectangles for
-all links.</p>
+all links. When lines collapse onto the last visible baseline, the next run starts after
+the previous line's trailing spaces. Rectangles and link hits follow the drawn positions.
+The hit retains the original character offset.</p>
+
+<p><code>TextLayout::isRangeFullyVisible(range)</code> checks the whole plain-text range
+against the fitted layout. It returns false for an empty or out-of-bounds range, a range
+with only line breaks, or text that is hidden, clipped, faded or joined from a later line.
+A trimmed line elsewhere in the layout does not affect the result.</p>
 <p>To get drawing coordinates, set <code>TextRangeGeometry::range</code> and pass the object's
 address as the last argument to <code>TextLayout::draw</code> or <code>TextEngine::drawText</code>.
 The call replaces <code>rects</code> with the rectangles at the actual drawing origin.</p>

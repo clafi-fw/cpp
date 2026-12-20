@@ -1809,6 +1809,38 @@ namespace SeeDocs_App
                 templateParameterNames(function.templateParameters));
         }
 
+        template<typename Group, typename Holder>
+        [[nodiscard]] std::size_t leadingOverload(const Group& group, Holder holder)
+        {
+            for (std::size_t i = 0; i != group.size(); ++i)
+            {
+                if (!holder(group[i]).comment.text.empty())
+                {
+                    return i;
+                }
+            }
+            return 0;
+        }
+
+        void setOverloadHint(TableRow& row, const Surface& surface, const Function& holder,
+            const std::wstring_view scope)
+        {
+            row.cells[1] = hintRuns(surface, holder.comment, scope);
+            row.site = siteOf(holder);
+        }
+
+        void appendSignature(TableRow& row, Runs signature)
+        {
+            if (row.tooltip.empty())
+            {
+                row.tooltip = std::move(signature);
+                return;
+            }
+            row.tooltip.push_back(code(std::wstring{ k_signatureJoin }));
+            row.tooltip.insert(row.tooltip.end(), std::make_move_iterator(signature.begin()),
+                std::make_move_iterator(signature.end()));
+        }
+
         // A name's row in a table of one row per name, and whether an overload gave it a comment.
         struct NameRow
         {
@@ -1833,33 +1865,20 @@ namespace SeeDocs_App
                 if (shownAccess(function, reached) != access)
                     continue;
                 const Function& holder = commentHolder(function, above);
-                const Comment& comment = holder.comment;
-                Runs signature = signatureRuns(surface, owner, function, k_tooltipJoin);
-                const auto known = rowByName.find(function.name);
-                if (known == rowByName.end())
+                const auto [known, added] = rowByName.try_emplace(function.name, NameRow{ group.rows.size() });
+                if (added)
                 {
-                    rowByName.emplace(function.name, NameRow{
-                        .index = group.rows.size(),
-                        .commented = !comment.text.empty()
-                    });
                     group.rows.push_back({
-                        .cells = { { code(function.name, memberLink(owner, function.name)) },
-                            hintRuns(surface, comment, owner.qualifiedName) },
-                        .tooltip = std::move(signature),
-                        .language = language,
-                        .site = siteOf(holder)
+                        .cells = { { code(function.name, memberLink(owner, function.name)) }, {} },
+                        .language = language
                     });
-                    continue;
                 }
                 TableRow& row = group.rows[known->second.index];
-                row.tooltip.push_back(code(std::wstring{ k_signatureJoin }));
-                row.tooltip.insert(row.tooltip.end(), std::make_move_iterator(signature.begin()),
-                    std::make_move_iterator(signature.end()));
-                if (!known->second.commented && !comment.text.empty())
+                appendSignature(row, signatureRuns(surface, owner, function, k_tooltipJoin));
+                if (added || (!known->second.commented && !holder.comment.text.empty()))
                 {
-                    row.cells[1] = hintRuns(surface, comment, owner.qualifiedName);
-                    row.site = siteOf(holder);
-                    known->second.commented = true;
+                    setOverloadHint(row, surface, holder, owner.qualifiedName);
+                    known->second.commented = !holder.comment.text.empty();
                 }
             }
             return group;
@@ -2097,7 +2116,7 @@ namespace SeeDocs_App
         // commented overload's, as the name's row has it - then each overload's code with its
         // note, and its own hint where the page's is another's.
         void addOverloads(Page& page, const Surface& surface, Notes& notes,
-            const std::wstring_view kind, Overloads overloads)
+            const std::wstring_view kind, Overloads overloads, const std::size_t lead)
         {
             page.badges.push_back(muted(std::wstring{ kind }));
             if (overloads.size() > 1)
@@ -2107,12 +2126,7 @@ namespace SeeDocs_App
             }
             if (overloads.empty())
                 return;
-            const auto commented = std::ranges::find_if(overloads, [](const Overload& overload) {
-                return !overload.holder->comment.text.empty();
-            });
-            const Overload& leading = commented == overloads.end()
-                ? overloads.front()
-                : *commented;
+            const Overload& leading = overloads[lead];
             page.lead = hintRuns(surface, leading.holder->comment, leading.scope);
             page.leadSite = siteOf(*leading.holder);
             // The section named after the name is the name's, and stands under the leading one.
@@ -2379,55 +2393,21 @@ namespace SeeDocs_App
             addTableSection(page, L"Also in this module", Columns::Types, std::move(groups));
         }
 
-        // The first overload of every name a module's functions go by, in the order the names are
-        // declared.
-        [[nodiscard]] FunctionList firstOverloadsOf(const ContentsModule& module)
-        {
-            FunctionList result;
-            for (const FreeFunction* free : module.functions)
-            {
-                const bool held = std::ranges::any_of(result, [free](const FreeFunction* other) {
-                    return other->function.name == free->function.name;
-                });
-                if (!held)
-                    result.push_back(free);
-            }
-            return result;
-        }
-
         // A function's row in a table of one row per name: the name linked to the function's page,
         // every overload's signature in the name's tooltip a line each, and the comment of the
         // first overload that has one beside it.
         [[nodiscard]] TableRow functionRow(const Surface& surface, const ContentsModule& module,
-            const std::wstring_view name)
+            const FunctionGroup& group)
         {
-            TableRow row;
-            bool commented = false;
-            for (const FreeFunction* free : module.functions)
+            const FreeFunction& leading = group.leading();
+            TableRow row{
+                .cells = { { code(group.name(), exportLink(module, group.name())) }, {} },
+                .language = surface.languageOf(leading.module)
+            };
+            setOverloadHint(row, surface, leading.function, leading.nameSpace);
+            for (const FreeFunction* free : group.overloads)
             {
-                const Function& function = free->function;
-                if (function.name != name)
-                    continue;
-                Runs signature = signatureRuns(surface, *free, k_tooltipJoin);
-                if (row.cells.empty())
-                {
-                    row.cells = { { code(function.name, exportLink(module, function.name)) },
-                        hintRuns(surface, function.comment, free->nameSpace) };
-                    row.tooltip = std::move(signature);
-                    row.language = surface.languageOf(free->module);
-                    row.site = siteOf(function);
-                    commented = !function.comment.text.empty();
-                    continue;
-                }
-                row.tooltip.push_back(code(std::wstring{ k_signatureJoin }));
-                row.tooltip.insert(row.tooltip.end(), std::make_move_iterator(signature.begin()),
-                    std::make_move_iterator(signature.end()));
-                if (!commented && !function.comment.text.empty())
-                {
-                    row.cells[1] = hintRuns(surface, function.comment, free->nameSpace);
-                    row.site = siteOf(function);
-                    commented = true;
-                }
+                appendSignature(row, signatureRuns(surface, *free, k_tooltipJoin));
             }
             return row;
         }
@@ -2436,8 +2416,8 @@ namespace SeeDocs_App
         [[nodiscard]] TableRows functionRows(const Surface& surface, const ContentsModule& module)
         {
             TableRows rows;
-            for (const FreeFunction* first : firstOverloadsOf(module))
-                rows.push_back(functionRow(surface, module, first->function.name));
+            for (const FunctionGroup& group : module.functions)
+                rows.push_back(functionRow(surface, module, group));
             return rows;
         }
 
@@ -2539,11 +2519,10 @@ namespace SeeDocs_App
 
         using HeldModules = std::vector<HeldModule>;
 
-        // A function name a module exports, standing under a path: the name's first overload, and
-        // the module.
+        // An exported name and the module that contains its overloads.
         struct HeldFunction
         {
-            const FreeFunction* function{ nullptr };
+            const FunctionGroup* function{ nullptr };
             const ContentsModule* module{ nullptr };
         };
 
@@ -2575,8 +2554,8 @@ namespace SeeDocs_App
                     result.modules.push_back({ .module = &module, .folder = folder.path });
                     result.types.insert(result.types.end(), module.types.begin(),
                         module.types.end());
-                    for (const FreeFunction* first : firstOverloadsOf(module))
-                        result.functions.push_back({ .function = first, .module = &module });
+                    for (const FunctionGroup& group : module.functions)
+                        result.functions.push_back({ .function = &group, .module = &module });
                 }
                 for (std::wstring_view way = folder.path; standsUnder(way, path);)
                 {
@@ -2827,13 +2806,13 @@ namespace SeeDocs_App
             const std::wstring_view projectName)
         {
             const auto key = [](const HeldFunction& held) {
-                return std::tie(held.function->function.name, held.function->nameSpace,
+                return std::tie(held.function->name(), held.function->leading().nameSpace,
                     held.module->shownName);
             };
             std::ranges::sort(functions, [&key](const HeldFunction& left,
                 const HeldFunction& right) {
-                const std::wstring_view leftName = left.function->function.name;
-                const std::wstring_view rightName = right.function->function.name;
+                const std::wstring_view leftName = left.function->name();
+                const std::wstring_view rightName = right.function->name();
                 if (!ClaFi::equalFolded(leftName, rightName))
                     return ClaFi::lessFolded(leftName, rightName);
                 if (key(left) != key(right))
@@ -2844,10 +2823,10 @@ namespace SeeDocs_App
             ScopedNames names;
             for (const HeldFunction& held : functions)
             {
-                rows.push_back(functionRow(surface, *held.module, held.function->function.name));
+                rows.push_back(functionRow(surface, *held.module, *held.function));
                 names.push_back({
-                    .name = held.function->function.name,
-                    .nameSpace = held.function->nameSpace
+                    .name = held.function->name(),
+                    .nameSpace = held.function->leading().nameSpace
                 });
             }
             addScopes(rows, names);
@@ -3232,6 +3211,26 @@ namespace SeeDocs_App
         return count;
     }
 
+    TypeList resolvedBasesOf(const Surface& surface, const Type& type)
+    {
+        TypeList result;
+        const BaseWalk walk = baseWalkOf(surface, type);
+        for (const ReachedBase& base : walk.reached)
+        {
+            if (base.type != &type)
+            {
+                result.push_back(base.type);
+            }
+        }
+        return result;
+    }
+
+    const FunctionGroup* ContentsModule::functionNamed(const std::wstring_view functionName) const
+    {
+        const auto found = std::ranges::find(functions, functionName, &FunctionGroup::name);
+        return found == functions.end() ? nullptr : &*found;
+    }
+
     // A module stands in the folder of every file it exports from - a type's folder, the
     // folder of a function's or a constant's file - so one exporting only functions has a row. A
     // header is named by its path, and a reader sees its file's name; a Delphi unit is seen by its
@@ -3254,12 +3253,18 @@ namespace SeeDocs_App
             if (type.isPublic())
                 byFolder[type.folder][type.module].types.push_back(&type);
         }
+        std::map<ContentsModule*, std::unordered_map<std::wstring_view, std::size_t>> groups;
         for (const FreeFunction& free : surface.functions())
         {
             if (!free.exported)
                 continue;
             ContentsModule& owner = byFolder[folderAt(free.function.place)][free.module];
-            owner.functions.push_back(&free);
+            const auto [found, added] = groups[&owner].try_emplace(free.function.name, owner.functions.size());
+            if (added)
+            {
+                owner.functions.emplace_back();
+            }
+            owner.functions[found->second].overloads.push_back(&free);
         }
         for (const Variable& variable : surface.variables())
         {
@@ -3278,6 +3283,11 @@ namespace SeeDocs_App
                 std::ranges::sort(contents.types, [](const Type* left, const Type* right) {
                     return readsBefore(*left, *right);
                 });
+                for (FunctionGroup& group : contents.functions)
+                {
+                    group.lead = leadingOverload(group.overloads,
+                        [](const FreeFunction* free) -> const Function& { return free->function; });
+                }
                 contents.name = name;
                 contents.folder = path;
                 contents.header = headers.contains(name);
@@ -3594,27 +3604,23 @@ namespace SeeDocs_App
         page.surface = &surface;
         page.title = std::wstring{ name };
         page.footnoteHome = folderFootnoteHome(surface, notes, folder.path);
-        Overloads overloads;
-        const FreeFunction* first = nullptr;
-        for (const FreeFunction* free : module.functions)
+        if (const FunctionGroup* group = module.functionNamed(name))
         {
-            if (free->function.name != name)
-                continue;
-            if (!first)
-                first = free;
-            overloads.push_back({
-                .code = signatureRuns(surface, *free, k_signatureJoin),
-                .holder = &free->function,
-                .scope = free->nameSpace,
-                .folder = folder.path,
-                .heading = std::wstring{ name },
-                .language = surface.languageOf(free->module)
-            });
-        }
-        if (first)
-        {
-            addExportFacts(page, surface, roots, first->nameSpace, module, first->function.place);
-            addOverloads(page, surface, notes, k_functionWord, std::move(overloads));
+            Overloads overloads;
+            for (const FreeFunction* free : group->overloads)
+            {
+                overloads.push_back({
+                    .code = signatureRuns(surface, *free, k_signatureJoin),
+                    .holder = &free->function,
+                    .scope = free->nameSpace,
+                    .folder = folder.path,
+                    .heading = std::wstring{ name },
+                    .language = surface.languageOf(free->module)
+                });
+            }
+            const FreeFunction& leading = group->leading();
+            addExportFacts(page, surface, roots, leading.nameSpace, module, leading.function.place);
+            addOverloads(page, surface, notes, k_functionWord, std::move(overloads), group->lead);
             showSectionsOnce(page);
             return page;
         }
@@ -3655,7 +3661,6 @@ namespace SeeDocs_App
             if (overloads.empty())
             {
                 kind = function.kind;
-                addPlaceFact(page, surface, roots, function.place, language);
             }
             // A constructor's name is its type's, and so is the section that name heads.
             std::wstring heading = function.kind == FunctionKind::Constructor
@@ -3671,7 +3676,14 @@ namespace SeeDocs_App
                 .language = language
             });
         }
-        addOverloads(page, surface, notes, methodKindWord(kind), std::move(overloads));
+        const std::size_t lead = leadingOverload(overloads, [](const Overload& overload) -> const Function& {
+            return *overload.holder;
+        });
+        if (!overloads.empty())
+        {
+            addPlaceFact(page, surface, roots, overloads[lead].holder->place, language);
+        }
+        addOverloads(page, surface, notes, methodKindWord(kind), std::move(overloads), lead);
         showSectionsOnce(page);
         return page;
     }
@@ -3692,10 +3704,9 @@ namespace SeeDocs_App
     std::vector<std::wstring_view> exportNames(const ContentsModule& module)
     {
         std::vector<std::wstring_view> result;
-        for (const FreeFunction* free : module.functions)
+        for (const FunctionGroup& group : module.functions)
         {
-            if (std::ranges::find(result, free->function.name) == result.end())
-                result.push_back(free->function.name);
+            result.push_back(group.name());
         }
         for (const Variable* variable : module.constants)
             result.push_back(variable->field.name);

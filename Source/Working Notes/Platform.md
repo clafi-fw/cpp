@@ -11,15 +11,10 @@ written and the last fill's strips are cleared by the next.
 
 ## FadeTextRenderer
 
-**The lines are placed by a table stated before the draw.** DirectWrite hands over every glyph
-run of a layout first and its inline objects after them, so the order the runs arrive in
-says nothing about where along a line they stand. DWriteLayout::draw reads the lines off the
-layout and states a LineMove for each: the collapse line moves by the collapse offset and no
-further left than the box, each line below it is lifted onto the collapse baseline and
-starts where the one before it ends, trailing whitespace included, and a line that would
-start past the right edge is left out. A run belongs to the line whose baseline lies nearest
-its own, which holds while pixel snapping rounds the baseline it arrives on. HarfBuzzLayout
-walks its lines in order and places them by the same rule.
+TextLayout supplies a LineMove for each line of a paragraph affected by collapse. DirectWrite
+delivers glyph runs before inline objects, so the renderer finds a line by its original
+baseline. It uses the nearest baseline to allow for pixel snapping. HarfBuzz reads the
+same offsets in line order. Both use the full advance through trailing spaces.
 
 ## HarfBuzzLayout::SpareBuffers
 
