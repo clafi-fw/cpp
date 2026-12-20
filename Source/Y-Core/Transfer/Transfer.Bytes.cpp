@@ -8,8 +8,8 @@ namespace ClaFi::Transfer
 {
     std::string toBytes(const Format& format, const Payload& payload)
     {
-        if (const ByteSpelling* spelling = ByteSpellingTable::instance().find(format))
-            return spelling->toBytes(payload);
+        if (const ByteCodec* codec = ByteCodecTable::instance().find(format))
+            return codec->toBytes(payload);
 
         // Nothing is registered, so the content is the bytes themselves.
         const std::string* bytes = std::any_cast<std::string>(&payload);
@@ -18,35 +18,35 @@ namespace ClaFi::Transfer
 
     Payload fromBytes(const Format& format, const std::string_view bytes)
     {
-        if (const ByteSpelling* spelling = ByteSpellingTable::instance().find(format))
-            return spelling->fromBytes(bytes);
+        if (const ByteCodec* codec = ByteCodecTable::instance().find(format))
+            return codec->fromBytes(bytes);
 
         return Payload{ std::string{ bytes } };
     }
 
-    ByteSpellingTable& ByteSpellingTable::instance()
+    ByteCodecTable& ByteCodecTable::instance()
     {
-        static ByteSpellingTable table{};
+        static ByteCodecTable table{};
         return table;
     }
 
-    void ByteSpellingTable::add(Format format, const ByteSpelling spelling)
+    void ByteCodecTable::add(Format format, const ByteCodec codec)
     {
-        m_entries.push_back(Entry{ std::move(format), spelling });
+        m_entries.push_back(Entry{ std::move(format), codec });
     }
 
-    const ByteSpelling* ByteSpellingTable::find(const Format& format) const
+    const ByteCodec* ByteCodecTable::find(const Format& format) const
     {
         for (const Entry& entry : m_entries)
         {
             if (entry.format == format)
-                return &entry.spelling;
+                return &entry.codec;
         }
 
         return nullptr;
     }
 
-    FormatList ByteSpellingTable::knownFormats() const
+    FormatList ByteCodecTable::knownFormats() const
     {
         FormatList result{};
         result.reserve(m_entries.size());

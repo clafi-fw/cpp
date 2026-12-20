@@ -316,7 +316,7 @@ namespace SeeDocs_App::Ui
 
     template<typename Value>
     void ArticleEditor::toggle(std::optional<Value> TextStyle::* field, const Value enabled,
-        const Value normal, const std::wstring_view what)
+        const Value normal, const std::wstring_view stepName)
     {
         const TextRange range = formatRange();
         const TextLayer& typing = typingStyle();
@@ -341,7 +341,7 @@ namespace SeeDocs_App::Ui
         }
         TextLayer change;
         change.fields.*field = active ? normal : enabled;
-        format(change, Text{ what });
+        format(change, Text{ stepName });
     }
 
     void ArticleEditor::toggleBold()
@@ -417,15 +417,15 @@ namespace SeeDocs_App::Ui
     {
         if (text().styles().find(name) && currentStyle() != name)
         {
-            const Text what{ L"Apply style ", ColoredText{ InkWell::accentInk(), name } };
-            format(TextLayer{ .style = std::wstring{ name } }, what);
+            const Text stepName{ L"Apply style ", ColoredText{ InkWell::accentInk(), name } };
+            format(TextLayer{ .style = std::wstring{ name } }, stepName);
         }
     }
 
-    void ArticleEditor::format(const TextLayer& change, const Text& what)
+    void ArticleEditor::format(const TextLayer& change, const Text& stepName)
     {
         trySetFocus();
-        formatSelection(change, what);
+        formatSelection(change, stepName);
     }
 
     void ArticleEditor::editModeKeyDown(KeyDownEvent& event)

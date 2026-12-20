@@ -421,19 +421,20 @@ params.styleSheet = &amp;<span class="fn">appStyles</span>();
 
 <table>
 <tr><th>Call</th><th>Does</th></tr>
-<tr><td><code>set(style)</code></td><td>States a style under its name and answers the sheet's own. A name the sheet holds keeps its address and takes the new fields and base.</td></tr>
+<tr><td><code>set(style)</code></td><td>Adds or updates a named style and returns a pointer to it. An empty name or invalid base returns <code>nullptr</code>.</td></tr>
+<tr><td><code>setSilently(style)</code></td><td>Applies the same rules as <code>set</code> without changing <code>StyleSheet::revision()</code> or sending <code>StylesEditedEvent</code>. Use it when building a temporary sheet.</td></tr>
 <tr><td><code>findOrReport(name)</code></td><td>Searches this sheet and its parents. A missing nonempty name raises one <code>UnknownStyleEvent</code> per lookup. An empty name returns <code>nullptr</code> silently.</td></tr>
 <tr><td><code>find(name)</code>, <code>findOwn(name)</code></td><td>The style of that name, up the parents or the sheet's own; none where none has it.</td></tr>
 <tr><td><code>rename(name, newName)</code>, <code>remove(name)</code>, <code>moveTo(name, position)</code></td><td>Edits the list.</td></tr>
-<tr><td><code>takeStyles(other)</code></td><td>States the other's named styles over the sheet's own, each named alike keeping its address, and removes the sheet's own the other lacks.</td></tr>
+<tr><td><code>replaceNamedStylesFrom(other)</code></td><td>Copies the named styles in source order. Matching styles keep their addresses. The sheet removes names missing from the source and retains its unnamed styles.</td></tr>
 <tr><td><code>styles()</code></td><td>The named styles the sheet lists, in its order.</td></tr>
 <tr><td><code>StyleSheet::framework()</code>, <code>StyleSheet::application()</code></td><td>The framework's sheet, and the application's.</td></tr>
 </table>
 
 <p><strong>A sheet outlives every text built over it</strong> and every text based on one of its
-styles. Each style stays at one address for the life of the sheet. A sheet is never assigned;
-<code>takeStyles</code> sets another's styles over its own. A temporary sheet given to a
-<code>Text</code> is refused at compile time.</p>
+styles. Passing a temporary sheet to <code>Text</code> fails at compile time. Each style keeps its
+address for the life of the sheet. <code>StyleSheet</code> disables assignment. Use
+<code>replaceNamedStylesFrom</code> to reload styles while text still refers to them.</p>
 
 <p><strong>A text over the sheet can outlive the controls that showed it</strong>: the text engine
 keeps a copy of every text it lays out, and a tooltip that is fading out paints the words it was

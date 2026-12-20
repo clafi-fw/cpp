@@ -19,11 +19,11 @@ namespace Themes_App
     public:
         using PreviewPageBase::PreviewPageBase;
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
         Callout& addCallout(MessageIcon kind, std::wstring_view line);
     private:
-        static constexpr std::wstring_view k_whatItShows{
+        static constexpr std::wstring_view k_previewSubtitle{
             L"Info, question, warning, error and ok callouts"
         };
 

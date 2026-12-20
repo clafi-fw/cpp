@@ -207,14 +207,14 @@ namespace SeeDocs_App::Ui
             return commandNode(context, key);
         }
 
-        void replaceEvery(std::wstring& text, const std::wstring_view what,
+        void replaceEvery(std::wstring& text, const std::wstring_view searchText,
             const std::wstring_view replacement)
         {
-            std::size_t at = text.find(what);
+            std::size_t at = text.find(searchText);
             while (at != std::wstring::npos)
             {
-                text.replace(at, what.size(), replacement);
-                at = text.find(what, at + replacement.size());
+                text.replace(at, searchText.size(), replacement);
+                at = text.find(searchText, at + replacement.size());
             }
         }
 

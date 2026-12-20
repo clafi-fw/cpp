@@ -507,17 +507,21 @@ A named style replaces the previous base. The requested fields take precedence. 
 links, anchors, inline objects and paragraph settings stay in place. The call returns
 <code>true</code> only when a run changes. To preview the result, call it on a copy of the text.</p>
 
-<p>A <code>TextBox</code> subclass can call <code>formatSelection(layer, name)</code> to make one
+<p>The <code>stepName</code> argument to <code>TextHistory::apply</code> supplies the label
+for undo and redo. With an empty name, the history uses Type or Delete followed by the text
+that was inserted or removed.</p>
+
+<p>A <code>TextBox</code> subclass can call <code>formatSelection(layer, stepName)</code> to make one
 undoable change. It keeps both selection endpoints, the caret affinity and Select All. At a bare caret
 it changes the typing style. A read-only box ignores the call. For a preview at the caret,
 <code>text.formattedLayer(typingStyle(), layer)</code> returns the resulting typing style.</p>
 
-<p>A <code>TextBox</code> subclass can call <code>setTypingStyle(layer, name)</code> at a bare
+<p>A <code>TextBox</code> subclass can call <code>setTypingStyle(layer, stepName)</code> at a bare
 caret. The name appears in the undo list. The next character uses the layer, and moving the caret
 to a different position clears it. Undo and redo restore the caret and its typing style together.
 A change to the typing style alone leaves the document untouched. Editors using
 <code>TextHistory</code> directly can record that step with
-<code>recordSelection(text, name, before, after)</code>. Each <code>EditSelection</code> carries
+<code>recordSelection(text, stepName, before, after)</code>. Each <code>EditSelection</code> carries
 the editor's typing style index. Zero means the typed text inherits its surroundings.</p>
 
 <p><strong>Inserted words take the style of the position where they go.</strong> The inserted text
@@ -678,7 +682,23 @@ carriage return at the end of a line as whitespace.</p>
 alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
 <code>ClaFi.Core.Syntax.Languages</code>.</p>
 
-<p>For Pascal, call <code>Syntax::pascalSignatureGroups(signature, &amp;bracket)</code> on a
+<p>Import <code>ClaFi.Core.Syntax.Completion</code> to locate the call at the caret.
+<code>Syntax::completionCall</code> returns a <code>CompletionCall</code> for the innermost
+call. Its <code>openingLineIndex</code> identifies the line containing the opening bracket.
+<code>openingBracketOffset</code> is relative to that line. <code>argumentIndex</code> identifies
+the argument at the caret. All three positions start at zero.</p>
+
+<p>In <code>Syntax::SignatureParameters</code>, <code>openingBracketOffset</code> is relative
+to the signature and equals its length when the list is absent. <code>nameRanges</code> holds
+the parameter name ranges in call order. Check that the argument index is in range before
+highlighting a name.</p>
+
+<p>For title block completion, set <code>Syntax::TitleKey::allowsMultipleValues</code> to
+accept comma-separated values. <code>Syntax::completionTitlePlace</code> returns a
+<code>TitlePlace</code> whose <code>excludedNames</code> lists keys on other lines or values
+in other items on the current line. These views refer to the source text.</p>
+
+<p>For Pascal, call <code>Syntax::pascalSignatureGroups(signature, &amp;openingBracketOffset)</code> on a
 declaration or <code>Syntax::pascalParameterGroups(parameters)</code> on the text inside its
 parameter list. The optional bracket output gives the opening position or the signature
 length when absent. Each group gives ranges in the input for the whole group, its modifier,

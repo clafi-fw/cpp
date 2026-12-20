@@ -63,7 +63,7 @@ namespace ClaFi
     // TextHistory
 
     EditSelection TextHistory::apply(ControlText& text, EditKind kind, const TextRange& range,
-        const Text& inserted, const Text& what, const EditSelection& before,
+        const Text& inserted, const Text& stepName, const EditSelection& before,
         const std::optional<EditSelection>& after)
     {
         if (!inSync(text))
@@ -123,7 +123,7 @@ namespace ClaFi
                 .inserted = inserted,
                 .startParagraphLook = replacedLook,
             },
-            .what = what,
+            .stepName = stepName,
             .before = before,
             .after = after,
         }, opensRun);
@@ -131,7 +131,7 @@ namespace ClaFi
         return landing(*m_records.newestStep());
     }
 
-    bool TextHistory::format(ControlText& text, const TextLayer& change, const Text& what,
+    bool TextHistory::format(ControlText& text, const TextLayer& change, const Text& stepName,
         const EditSelection& selection)
     {
         const TextRange range = selection.range.clampedTo(text.plainText().size());
@@ -149,7 +149,7 @@ namespace ClaFi
                 .removed = std::move(removed),
                 .inserted = text.restorableText(range),
             },
-            .what = what,
+            .stepName = stepName,
             .before = selection,
             .after = selection,
         }, false);
@@ -157,7 +157,7 @@ namespace ClaFi
         return true;
     }
 
-    void TextHistory::recordSelection(const Text& text, const Text& what,
+    void TextHistory::recordSelection(const Text& text, const Text& stepName,
         const EditSelection& before, const EditSelection& after)
     {
         if (!inSync(text))
@@ -165,7 +165,7 @@ namespace ClaFi
             clear();
         }
         m_textSize = text.plainText().size();
-        m_records.push(Record{ .what = what, .before = before, .after = after }, false);
+        m_records.push(Record{ .stepName = stepName, .before = before, .after = after }, false);
         m_takesAutomatic = false;
     }
 
@@ -366,9 +366,9 @@ namespace ClaFi
 
     void TextHistory::writeStep(const Record& record, Text& text)
     {
-        if (!record.what.empty())
+        if (!record.stepName.empty())
         {
-            text << record.what;
+            text << record.stepName;
             return;
         }
         if (!record.change)

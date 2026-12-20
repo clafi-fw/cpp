@@ -8,7 +8,7 @@ namespace ClaFi
 {
     namespace
     {
-        // Whether two styles state the same fields and script levels. Names and bases aside.
+        // Names and base styles are compared separately.
         [[nodiscard]] bool sameFields(const TextStyle& style, const TextStyle& other)
         {
             return style.fontFamily == other.fontFamily
@@ -19,16 +19,15 @@ namespace ClaFi
                 && style.scripts == other.scripts;
         }
 
-        // Whether a style states any field or script level of its own.
-        [[nodiscard]] bool statesAField(const TextStyle& style)
+        [[nodiscard]] bool hasExplicitFields(const TextStyle& style)
         {
             return !sameFields(style, TextStyle{});
         }
 
-        // Whether a style standing in for its namesake draws otherwise than the namesake does.
-        [[nodiscard]] bool drawsOtherwise(const TextStyle& style, const TextStyle* namesake)
+        [[nodiscard]] bool overridesInheritedStyle(const TextStyle& style,
+            const TextStyle* inheritedStyle)
         {
-            return statesAField(style) || style.base != namesake;
+            return hasExplicitFields(style) || style.base != inheritedStyle;
         }
 
         // A framework style: a generic family, a size, a weight and a slant, and no ink.
@@ -305,64 +304,60 @@ namespace ClaFi
 
     const TextStyle* StyleSheet::set(const TextStyle& source)
     {
-        return state(source, false);
+        return setNamedStyle(source, false);
     }
 
-    const TextStyle* StyleSheet::carry(const TextStyle& source)
+    const TextStyle* StyleSheet::setSilently(const TextStyle& source)
     {
-        return state(source, true);
+        return setNamedStyle(source, true);
     }
 
-    // **A name the sheet holds is the sheet's style**, in a base as in a file: a base named as
-    // one of the sheet's own is that one, and a style named as one up the parents stands in for it
-    // in every base here. Such a style based on none is based on the one it restates. A base is
-    // refused unless the sheet reaches it, and so is one leading back to the style being stated.
-    // An edit is a change to a style held, or a style standing in for one it draws otherwise than.
-    const TextStyle* StyleSheet::state(const TextStyle& source, bool quiet)
+    // A local style overrides the inherited style of the same name, even as a base.
+    // The local style itself can use the inherited style as its direct base.
+    const TextStyle* StyleSheet::setNamedStyle(const TextStyle& source, bool silent)
     {
         if (source.name.empty())
             return nullptr;
 
-        const TextStyle* namesake = namesakeOf(source.name);
-        const TextStyle* base = source.base ? source.base : namesake;
+        const TextStyle* inheritedStyle = findInherited(source.name);
+        const TextStyle* base = source.base ? source.base : inheritedStyle;
         if (base && !reaches(base))
             return nullptr;
-        if (base && base != namesake && !holds(base))
+        if (base && base != inheritedStyle && !holds(base))
         {
             if (const Entry* own = liveEntry(base->name))
                 base = &own->style;
         }
 
         Entry* entry = liveEntry(source.name);
-        if (leadsBack(base, entry ? &entry->style : nullptr, namesake))
+        if (wouldCreateBaseCycle(base, entry ? &entry->style : nullptr, inheritedStyle))
             return nullptr;
 
         if (!entry)
         {
             EntryPtr added = std::make_unique<Entry>();
             added->style.name = source.name;
-            stateFields(*added, source);
+            copyStyleFields(*added, source);
             added->style.base = base;
             m_entries.push_back(std::move(added));
-            Entry& stated = *m_entries.back();
-            standInFor(stated, namesake);
-            if (!quiet && namesake && drawsOtherwise(stated.style, namesake))
+            Entry& newEntry = *m_entries.back();
+            redirectInheritedBases(newEntry, inheritedStyle);
+            if (!silent && inheritedStyle
+                && overridesInheritedStyle(newEntry.style, inheritedStyle))
                 edited();
-            return &stated.style;
+            return &newEntry.style;
         }
 
         if (sameFields(entry->style, source) && entry->style.base == base)
             return &entry->style;
-        stateFields(*entry, source);
+        copyStyleFields(*entry, source);
         entry->style.base = base;
-        if (!quiet)
+        if (!silent)
             edited();
         return &entry->style;
     }
 
-    // **A rename is an edit**: a format naming either name finds another style from then on. A
-    // style renamed as one up the parents stands in for it, as set says, and one based on none is
-    // based on it from then on.
+    // Renaming a style can change which style a format finds under either name.
     bool StyleSheet::rename(std::wstring_view name, std::wstring_view newName)
     {
         Entry* entry = liveEntry(name);
@@ -372,14 +367,14 @@ namespace ClaFi
             return true;
         if (liveEntry(newName))
             return false;
-        const TextStyle* namesake = namesakeOf(newName);
-        if (leadsBack(entry->style.base, nullptr, namesake))
+        const TextStyle* inheritedStyle = findInherited(newName);
+        if (wouldCreateBaseCycle(entry->style.base, nullptr, inheritedStyle))
             return false;
 
         entry->style.name = newName;
-        if (!entry->style.base && namesake)
-            entry->style.base = namesake;
-        standInFor(*entry, namesake);
+        if (!entry->style.base && inheritedStyle)
+            entry->style.base = inheritedStyle;
+        redirectInheritedBases(*entry, inheritedStyle);
         edited();
         return true;
     }
@@ -400,7 +395,7 @@ namespace ClaFi
                 continue;
             const TextStyle* base = entry->style.base;
             if (!base)
-                base = namesakeOf(other->style.name);
+                base = findInherited(other->style.name);
             other->style.base = base;
         }
         edited();
@@ -438,11 +433,9 @@ namespace ClaFi
         return true;
     }
 
-    // **An edit where a style already here changes, or goes**, as remove says, or where a style
-    // added stands in for one up the parents that it draws otherwise than.
-    void StyleSheet::takeStyles(const StyleSheet& other)
+    void StyleSheet::replaceNamedStylesFrom(const StyleSheet& other)
     {
-        if (mergeFrom(other))
+        if (syncNamedStyles(other))
             edited();
     }
 
@@ -467,34 +460,34 @@ namespace ClaFi
         return nullptr;
     }
 
-    const TextStyle* StyleSheet::namesakeOf(std::wstring_view name) const
+    const TextStyle* StyleSheet::findInherited(std::wstring_view name) const
     {
         return m_parent ? m_parent->find(name) : nullptr;
     }
 
-    // A chain from the base that reaches the style, or reaches its namesake past the base itself,
-    // closes a loop once the style stands in for that namesake.
-    bool StyleSheet::leadsBack(const TextStyle* base, const TextStyle* style,
-        const TextStyle* namesake)
+    // Redirecting other styles to the local override would close a cycle if the inherited
+    // style appeared farther up the base chain.
+    bool StyleSheet::wouldCreateBaseCycle(const TextStyle* base,
+        const TextStyle* style, const TextStyle* inheritedStyle)
     {
         for (const TextStyle* ancestor = base; ancestor; ancestor = ancestor->base)
         {
             if (ancestor == style)
                 return true;
-            if (namesake && ancestor == namesake && ancestor != base)
+            if (inheritedStyle && ancestor == inheritedStyle && ancestor != base)
                 return true;
         }
         return false;
     }
 
-    bool StyleSheet::standInFor(const Entry& entry, const TextStyle* namesake)
+    bool StyleSheet::redirectInheritedBases(const Entry& entry, const TextStyle* inheritedStyle)
     {
-        if (!namesake)
+        if (!inheritedStyle)
             return false;
         bool rebased = false;
         for (const EntryPtr& other : m_entries)
         {
-            if (other->removed || other.get() == &entry || other->style.base != namesake)
+            if (other->removed || other.get() == &entry || other->style.base != inheritedStyle)
                 continue;
             other->style.base = &entry.style;
             rebased = true;
@@ -502,10 +495,9 @@ namespace ClaFi
         return rebased;
     }
 
-    // **A style named alike in both keeps its entry**, so a text based on it here keeps its style.
-    // The named ones are listed in the other's order, what it names nowhere is removed and kept,
-    // and the unnamed ones stay after them.
-    bool StyleSheet::mergeFrom(const StyleSheet& other)
+    // Match by name to preserve pointers held by existing text. Removed and unnamed styles
+    // stay after the named styles, which follow the source order.
+    bool StyleSheet::syncNamedStyles(const StyleSheet& other)
     {
         if (this == &other)
             return false;
@@ -548,8 +540,7 @@ namespace ClaFi
         }
         m_entries = std::move(listed);
 
-        // A base is found here by its name: one of the sheet's own first, and the namesake up the
-        // parents for a style based on the one it restates.
+        // A style based on its own name must use the inherited style as its base.
         for (std::size_t i = 0; i != matches.size(); ++i)
         {
             const TextStyle& source = matches[i].source->style;
@@ -560,23 +551,24 @@ namespace ClaFi
                 const Entry* own = source.base->name == source.name
                     ? nullptr
                     : liveEntry(source.base->name);
-                base = own ? &own->style : namesakeOf(source.base->name);
+                base = own ? &own->style : findInherited(source.base->name);
             }
             const bool same = sameFields(entry.style, source) && entry.style.base == base;
-            stateFields(entry, source);
+            copyStyleFields(entry, source);
             entry.style.base = base;
             if (matches[i].kept)
             {
                 changed = changed || !same;
                 continue;
             }
-            const TextStyle* namesake = namesakeOf(source.name);
-            changed = changed || (namesake && drawsOtherwise(entry.style, namesake));
+            const TextStyle* inheritedStyle = findInherited(source.name);
+            changed = changed
+                || (inheritedStyle && overridesInheritedStyle(entry.style, inheritedStyle));
         }
         return changed;
     }
 
-    void StyleSheet::stateFields(Entry& entry, const TextStyle& source)
+    void StyleSheet::copyStyleFields(Entry& entry, const TextStyle& source)
     {
         entry.style.fontFamily = source.fontFamily;
         entry.style.fontSize = source.fontSize;

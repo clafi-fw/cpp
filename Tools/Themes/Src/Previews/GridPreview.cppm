@@ -23,7 +23,7 @@ namespace Themes_App
     public:
         using PreviewPageBase::PreviewPageBase;
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
         // The grid's columns, as their tags name them.
         enum class FishColumn : TagValue
@@ -44,7 +44,7 @@ namespace Themes_App
         [[nodiscard]] Row fishRow(std::size_t fishIndex) const;
         void writeFishCell(Grids::GetCellTextEvent&) const;
     private:
-        static constexpr std::wstring_view k_whatItShows{
+        static constexpr std::wstring_view k_previewSubtitle{
             L"Grid, header and row surfaces, cell lines"
         };
         static constexpr auto k_fish = std::to_array<Fish>({

@@ -751,6 +751,12 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             again, so a change of editor takes effect on the next request. The binding returns
             an <code>EventConnection</code>.</p>
 
+            <p><code>StateHistory</code> stores a copy of the state for each settled edit.
+            Pass the name shown in the history list to <code>record(state, phase, stepName, place)</code>.
+            When <code>canUndo()</code> is true, <code>undoStepName(0)</code> returns the newest
+            step's name. When <code>canRedo()</code> is true, <code>redoStepName(0)</code> returns
+            the name of the next step to redo.</p>
+
             <p><code>StdActions::historyTarget(action, form, presenter)</code> resolves the subject and
             asks it for its history once. The result borrows both pointers. Check <code>history</code>
             before reading the steps. A subject may have no history.</p>

@@ -137,12 +137,12 @@ namespace
 
     // CF_TEXT is ANSI text and CF_OEMTEXT is OEM text by their platform definition, so their
     // reading is known from the name where another format's is a guess from the bytes.
-    [[nodiscard]] bool ansiClaims(const std::wstring_view formatName, std::string_view)
+    [[nodiscard]] bool matchesAnsiFormat(const std::wstring_view formatName, std::string_view)
     {
         return formatName == L"CF_TEXT";
     }
 
-    [[nodiscard]] bool oemClaims(const std::wstring_view formatName, std::string_view)
+    [[nodiscard]] bool matchesOemFormat(const std::wstring_view formatName, std::string_view)
     {
         return formatName == L"CF_OEMTEXT";
     }
@@ -185,18 +185,15 @@ namespace
         s_oemCodePage = codePageOf(locale, LOCALE_IDEFAULTCODEPAGE, CP_OEMCP);
     }
 
-    // **The encodings a Windows clipboard is read in. UTF-16** and UTF-8 claim by content; ANSI and
-    // OEM claim CF_TEXT and CF_OEMTEXT, whose code page CF_LOCALE names, and stand before UTF-8 so
-    // those formats read in their defined code page rather than as a UTF-8 guess. The numbered code
-    // pages claim nothing - they are picked by hand for a format carrying text in one. Latin-1
-    // reads any bytes and stands last, the answer for what nothing else claimed.
+    // Check CF_TEXT and CF_OEMTEXT before UTF-8 so their locale selects the code page.
+    // Numbered code pages require a manual selection. Latin-1 matches any remaining bytes.
     [[nodiscard]] EncodingList windowsEncodings()
     {
         return {
-            { L"UTF-16 LE", &Decode::utf16Le, &Claims::utf16Le },
-            { L"ANSI", &fromAnsi, &ansiClaims },
-            { L"OEM", &fromOem, &oemClaims },
-            { L"UTF-8", &Decode::utf8, &Claims::utf8 },
+            { L"UTF-16 LE", &Decode::utf16Le, &MatchesEncoding::utf16Le },
+            { L"ANSI", &fromAnsi, &matchesAnsiFormat },
+            { L"OEM", &fromOem, &matchesOemFormat },
+            { L"UTF-8", &Decode::utf8, &MatchesEncoding::utf8 },
             { L"1252 Western", &fromFixedCodePage<1252>, nullptr },
             { L"1250 Central", &fromFixedCodePage<1250>, nullptr },
             { L"1251 Cyrillic", &fromFixedCodePage<1251>, nullptr },
@@ -211,7 +208,7 @@ namespace
             { L"OEM 866", &fromFixedCodePage<866>, nullptr },
             { L"OEM 850", &fromFixedCodePage<850>, nullptr },
             { L"OEM 437", &fromFixedCodePage<437>, nullptr },
-            { L"Latin-1", &Decode::latin1, &Claims::anyBytes },
+            { L"Latin-1", &Decode::latin1, &MatchesEncoding::anyBytes },
         };
     }
 }

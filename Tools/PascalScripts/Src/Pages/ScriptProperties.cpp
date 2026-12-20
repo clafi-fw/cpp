@@ -267,7 +267,7 @@ namespace PascalScripts_App
                 VerticalTextAnchor::Center
             );
             const ReadOnly access = readOnly ? ReadOnly::Yes : ReadOnly::No;
-            if (key.list || !key.values.empty())
+            if (key.allowsMultipleValues || !key.values.empty())
             {
                 EditableDropdownOptions options{};
                 options.readOnly = access;
@@ -275,7 +275,7 @@ namespace PascalScripts_App
                 options.equal = [](const std::wstring_view left, const std::wstring_view right) {
                     return sameName(Syntax::trimTitleValue(left), Syntax::trimTitleValue(right));
                 };
-                if (key.list)
+                if (key.allowsMultipleValues)
                 {
                     options.list = DropdownListFormat{ titleValues, formatTitleValues };
                 }

@@ -68,7 +68,7 @@ namespace Themes_App
         const NamedTheme& starter = themes.defaultTheme();
         themes.templates().push_back({
             .name = starter.name,
-            .newStem = {},
+            .defaultFileStem = {},
             .document = std::make_unique<Dom::Value<AppTheme>>(nullptr, starter.theme)
         });
     }
@@ -93,7 +93,7 @@ namespace Themes_App
         return {
             Dom::Dt::Value{ L"Preview", true },
             Dom::Dt::Value{ k_viewAttrName, ThemeView::Design },
-            Dom::Dt::Value{ k_themeDataAttrName, AppTheme{} }
+            Dom::Dt::Value{ k_themeTabContentKey, AppTheme{} }
         };
     }
 }

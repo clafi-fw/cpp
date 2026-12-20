@@ -20,9 +20,9 @@ namespace Themes_App
     public:
         using PreviewPageBase::PreviewPageBase;
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
-        static constexpr std::wstring_view k_whatItShows{ L"Testee and Bestee" };
+        static constexpr std::wstring_view k_previewSubtitle{ L"Testee and Bestee" };
 
         // The subjects' styles state a button's sizes, which give a stroke something to be drawn
         // at; the focus gives the states.

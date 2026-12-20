@@ -19,9 +19,9 @@ namespace Themes_App
     public:
         explicit DoDontPreview(const CreateParams&);
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
-        static constexpr std::wstring_view k_whatItShows{ L"Do and Don't sides" };
+        static constexpr std::wstring_view k_previewSubtitle{ L"Do and Don't sides" };
 
         DoDont& m_block{ add<DoDont>() };
     };

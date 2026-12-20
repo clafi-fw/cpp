@@ -81,10 +81,10 @@ namespace Themes_App
         if (!row || !canClear())
             return;
         clear(statedMetrics(), *row);
-        Text what{};
-        what << L"Clear " << ColoredText{ InkWell::accentInk(), nameOf(*row) };
-        what << L" in " << ColoredText{ InkWell::accentInk(), m_styleName(m_style) };
-        changed(what);
+        Text stepName{};
+        stepName << L"Clear " << ColoredText{ InkWell::accentInk(), nameOf(*row) };
+        stepName << L" in " << ColoredText{ InkWell::accentInk(), m_styleName(m_style) };
+        changed(stepName);
     }
 
     // **A size that follows from another has no row**: an indicator and a scroll button are
@@ -336,20 +336,20 @@ namespace Themes_App
 
     void MetricsGrid::sizeEdited(const SizeRow size)
     {
-        Text what{};
-        what << ColoredText{ InkWell::accentInk(), nameOf(size) } << L" change in ";
-        what << ColoredText{ InkWell::accentInk(), m_styleName(m_style) };
-        changed(what);
+        Text stepName{};
+        stepName << ColoredText{ InkWell::accentInk(), nameOf(size) } << L" change in ";
+        stepName << ColoredText{ InkWell::accentInk(), m_styleName(m_style) };
+        changed(stepName);
     }
 
     // **The rows go on the next tick.** The border's pick and a cell's editor are rows of the
     // grid, and the change arrives through them: a rebuild here would take down the control
     // that is still raising it. The style already holds the change, so the step is recorded now.
-    void MetricsGrid::changed(const Text& what)
+    void MetricsGrid::changed(const Text& stepName)
     {
         resolveSizes();
         if (m_onMetricsChanged)
-            m_onMetricsChanged(EditPhase::Settled, what);
+            m_onMetricsChanged(EditPhase::Settled, stepName);
         m_pendingRow = currentRow();
         m_refreshTimer.post();
     }

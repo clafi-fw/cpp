@@ -69,7 +69,7 @@ namespace PascalScripts_App
     Dom::Dt::Section tabConfigBlueprint()
     {
         return {
-            Dom::Dt::Value{ k_scriptKind.attrName, std::wstring{} }
+            Dom::Dt::Value{ k_scriptKind.tabContentKey, std::wstring{} }
         };
     }
 }

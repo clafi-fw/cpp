@@ -20,7 +20,7 @@ namespace Themes_App
     public:
         explicit StyleStatesPreview(const CreateParams&);
     public:
-        [[nodiscard]] std::wstring_view whatItShows() const override { return L"Control states"; }
+        [[nodiscard]] std::wstring_view previewSubtitle() const override { return L"Control states"; }
         void showStyle(const AppTheme&, std::wstring_view name, ColorMode);
     protected:
         void adjustNestedControlVisualState(const Control&, VisualState&) const override;

@@ -180,10 +180,10 @@ namespace Themes_App
 
         const ColorHarmony& harmony = m_harmonySelector.harmony(
             static_cast<std::size_t>(editColors().harmonyKind));
-        Text what{};
-        what << ColoredText{ InkWell::accentInk(), L"Harmony" } << L" change to ";
-        what << ColoredText{ InkWell::accentInk(), harmony.name() };
-        edited(EditPhase::Settled, what);
+        Text stepName{};
+        stepName << ColoredText{ InkWell::accentInk(), L"Harmony" } << L" change to ";
+        stepName << ColoredText{ InkWell::accentInk(), harmony.name() };
+        edited(EditPhase::Settled, stepName);
     }
 
     void ThemePage::paletteMapChanged()
@@ -275,10 +275,10 @@ namespace Themes_App
         });
     }
 
-    Text ThemePage::changeStepName(const std::wstring_view what)
+    Text ThemePage::changeStepName(const std::wstring_view propertyName)
     {
         Text result{};
-        result << ColoredText{ InkWell::accentInk(), what } << L" change";
+        result << ColoredText{ InkWell::accentInk(), propertyName } << L" change";
         return result;
     }
 
@@ -309,10 +309,10 @@ namespace Themes_App
     }
 
     // Each ramp reads its rule's other channels, and the preview reads the pigment.
-    void ThemePage::pigmentChanged(const EditPhase phase, const Text& what)
+    void ThemePage::pigmentChanged(const EditPhase phase, const Text& stepName)
     {
         updateSamples();
-        edited(phase, what);
+        edited(phase, stepName);
     }
 
     void ThemePage::darkModeFloorChanged(const EditPhase phase)
@@ -385,7 +385,7 @@ namespace Themes_App
         invalidatePreview();
     }
 
-    void ThemePage::edited(const EditPhase phase, const Text& what, const RuleSelection& at)
+    void ThemePage::edited(const EditPhase phase, const Text& stepName, const RuleSelection& at)
     {
         // **A restore is not an edit.** showEditTheme brings the controls up by calling the same
         // handlers a user edit calls, and mapHuesToColors along the way fills the palette hues in
@@ -397,7 +397,7 @@ namespace Themes_App
             return;
 
         storeViewState();
-        m_history.record(m_editTheme, phase, what,
+        m_history.record(m_editTheme, phase, stepName,
             DesignPlace{ .page = std::wstring{ m_design.page.pickedPage() }, .selection = at });
         // A presenter keeps the answer it was last given until it is told to ask again.
         StdActions::invalidateHistory();
@@ -405,12 +405,12 @@ namespace Themes_App
 
     void ThemePage::writeUndoStep(const std::size_t i, Text& text) const
     {
-        text << m_history.undoStep(i);
+        text << m_history.undoStepName(i);
     }
 
     void ThemePage::writeRedoStep(const std::size_t i, Text& text) const
     {
-        text << m_history.redoStep(i);
+        text << m_history.redoStepName(i);
     }
 
     void ThemePage::undo(const std::size_t steps)
@@ -500,12 +500,12 @@ namespace Themes_App
         tab().browserControl().goTo(Url{ pageData().path(), styleAnchor(link->fragment()) });
     }
 
-    void ThemePage::rulesChanged(const EditPhase phase, const Text& what,
+    void ThemePage::rulesChanged(const EditPhase phase, const Text& stepName,
         const RuleSelection& at)
     {
         // A pigment's ramps stand on a surface the rules color.
         updateSamples();
-        edited(phase, what, at);
+        edited(phase, stepName, at);
     }
 
     Hsl ThemePage::elementColor(const std::wstring_view style)

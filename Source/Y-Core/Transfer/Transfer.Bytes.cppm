@@ -6,13 +6,9 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
 {
-    // **A format that states its own bytes.** A named format does: what one process writes is read
-    // back by another running the same application, and no display server has a say in the
-    // spelling.
-    //
-    // Text and file lists take their byte representation from the platform.
+    // The format defines how to encode and decode its content. See Transfer#bytecodectable
     export template<typename F>
-        concept HasByteSpelling = IsTransferFormat<F>
+        concept HasByteCodec = IsTransferFormat<F>
             && requires (const typename F::Content& content, std::string_view bytes)
         {
             { F::toBytes(content) } -> std::same_as<std::string>;
@@ -20,41 +16,39 @@ namespace ClaFi::Transfer
                 || std::same_as<decltype(F::fromBytes(bytes)), std::optional<typename F::Content>>;
         };
 
-    export struct ByteSpelling
+    export struct ByteCodec
     {
         std::string (*toBytes)(const Payload&);
         Payload (*fromBytes)(std::string_view);
     };
 
-    // **Which formats this application knows how to deal with**, and how. See Transfer
-    export class ByteSpellingTable
+    // The byte codecs registered for custom transfer formats. See Transfer
+    export class ByteCodecTable
     {
     public:
-        [[nodiscard]] static ByteSpellingTable& instance();
+        [[nodiscard]] static ByteCodecTable& instance();
 
-        void add(Format, ByteSpelling);
-        // Null where nothing is registered for the format. The bytes are still readable - see
-        // toBytes and fromBytes, which fall back to handing them through unchanged.
-        [[nodiscard]] const ByteSpelling* find(const Format&) const;
-        // Every format registered here, in registration order. What a platform walks to answer
-        // which of its own spellings names a format this application declared.
+        void add(Format, ByteCodec);
+        // Returns null for an unregistered format. See Transfer#bytecodectable
+        [[nodiscard]] const ByteCodec* find(const Format&) const;
+        // Lists formats in registration order.
         [[nodiscard]] FormatList knownFormats() const;
     private:
         struct Entry
         {
             Format format;
-            ByteSpelling spelling;
+            ByteCodec codec;
         };
 
         using EntryList = std::vector<Entry>;
 
-        ByteSpellingTable() = default;
+        ByteCodecTable() = default;
 
         EntryList m_entries;
     };
 
-    export template<HasByteSpelling F>
-        void registerByteSpelling();
+    export template<HasByteCodec F>
+        void registerByteCodec();
 
     // Unregistered formats carry raw bytes. A registered decoder can reject an invalid payload.
     export [[nodiscard]] std::string toBytes(const Format&, const Payload&);
@@ -63,10 +57,10 @@ namespace ClaFi::Transfer
 
 namespace ClaFi::Transfer
 {
-    template<HasByteSpelling F>
-        void registerByteSpelling()
+    template<HasByteCodec F>
+        void registerByteCodec()
     {
-        ByteSpellingTable::instance().add(F::format(), ByteSpelling{
+        ByteCodecTable::instance().add(F::format(), ByteCodec{
             .toBytes = [](const Payload& payload) -> std::string {
                 return F::toBytes(std::any_cast<const typename F::Content&>(payload));
             },

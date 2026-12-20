@@ -60,9 +60,9 @@ namespace ClaFi::Syntax
     // The call the caret stands in: what is called, and which argument.
     export struct CompletionCall
     {
-        std::size_t line{ 0 };       // the line the call's opening bracket stands on
-        std::size_t bracket{ 0 };    // where the bracket stands in that line
-        std::size_t argument{ 0 };   // the argument the caret stands in, the first being zero
+        std::size_t openingLineIndex{ 0 };
+        std::size_t openingBracketOffset{ 0 };   // relative to the opening line
+        std::size_t argumentIndex{ 0 };
         CompletionSubject callee;    // what is called, read the way a member's subject is
     };
 
@@ -99,8 +99,8 @@ namespace ClaFi::Syntax
         std::size_t wordStart{ 0 };       // where the key or the value being written starts
         std::size_t caret{ 0 };
         const TitleKey* key{ nullptr };   // the key a value is written for - null for a key
-        // What is left out: the keys on the block's other lines, or the line's other values.
-        CompletionNames stated;
+        // Keys on other lines or values in other items of the current list.
+        CompletionNames excludedNames;
         // The key or the value as typed so far, which may be empty.
         [[nodiscard]] std::wstring_view typed(std::wstring_view line) const;
     };

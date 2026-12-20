@@ -63,22 +63,22 @@ namespace ClaFi
     public:
         // Forgets every step and stands on one state, the first an undo can reach.
         void reset(const State&);
-        // Takes the state an edit left, its name and where it was made; a held edit makes none.
-        void record(const State&, EditPhase, const Text& what, Place);
+        // Records a settled edit. See Control-Foundation#statehistory
+        void record(const State&, EditPhase, const Text& stepName, Place);
         [[nodiscard]] Landing undo(std::size_t steps);
         [[nodiscard]] Landing redo(std::size_t steps);
         [[nodiscard]] std::size_t undoDepth() const { return m_steps.undoDepth(); }
         [[nodiscard]] std::size_t redoDepth() const { return m_steps.redoDepth(); }
         [[nodiscard]] bool canUndo() const { return undoDepth() != 0; }
         [[nodiscard]] bool canRedo() const { return redoDepth() != 0; }
-        [[nodiscard]] const Text& undoStep(std::size_t i) const; // the newest at 0
-        [[nodiscard]] const Text& redoStep(std::size_t i) const; // the nearest at 0
+        [[nodiscard]] const Text& undoStepName(std::size_t i) const; // the newest at 0
+        [[nodiscard]] const Text& redoStepName(std::size_t i) const; // the nearest at 0
     private:
         // The state a step left, what it was called and where it was made.
         struct Step
         {
             State state{};
-            Text what{};
+            Text stepName{};
             Place place{};
         };
     private:
@@ -105,13 +105,13 @@ namespace ClaFi
 
     template<typename State, typename Place>
     void StateHistory<State, Place>::record(const State& state, const EditPhase phase,
-        const Text& what, Place place)
+        const Text& stepName, Place place)
     {
         if (phase == EditPhase::Held)
             return;
         std::optional<Step> pushedOut = m_steps.push(Step{
             .state = state,
-            .what = what,
+            .stepName = stepName,
             .place = std::move(place),
         }, false); // a hold reports its one step as it ends, so no run is left open
         if (pushedOut.has_value())
@@ -144,14 +144,14 @@ namespace ClaFi
     }
 
     template<typename State, typename Place>
-    const Text& StateHistory<State, Place>::undoStep(const std::size_t i) const
+    const Text& StateHistory<State, Place>::undoStepName(const std::size_t i) const
     {
-        return m_steps.undoStep(i).what;
+        return m_steps.undoStep(i).stepName;
     }
 
     template<typename State, typename Place>
-    const Text& StateHistory<State, Place>::redoStep(const std::size_t i) const
+    const Text& StateHistory<State, Place>::redoStepName(const std::size_t i) const
     {
-        return m_steps.redoStep(i).what;
+        return m_steps.redoStep(i).stepName;
     }
 }

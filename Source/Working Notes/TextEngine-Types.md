@@ -131,13 +131,11 @@ Text property appended it into its own text, over the application's sheet, which
 project restates on tree rows, headings, column captions and in-place editors - Oj took the rule
 that an empty control text takes a Text whole (RichControl, Column, setHeaderText, InPlaceEdit).
 
-**A style keeps its address.** A run's style is an entry in its text's sheet, and that entry's base
-is a style somewhere up the cascade, held by address. So a sheet holds each style through a
-unique_ptr and never frees one while it lives - a removed style is marked and kept. takeStyles
-matches styles by name instead of replacing them, which is what lets a project read its sheet again
-over the one its open pages are built over. A sheet's copy constructor maps a base among the
-other's own styles to the copy at the same position, which is what a Text copy needs: its runs index
-its sheet by position.
+**A style keeps its address.** Each entry lives in a `unique_ptr`. Removing a style marks
+the entry as removed and keeps it alive for any text that still uses it.
+`replaceNamedStylesFrom` reuses entries with matching names so open pages keep their style
+pointers when a project reloads its sheet. The copy constructor maps each local base to the
+same position in the copy because a text run stores its style by position.
 
 **A text's own sheet is the run table.** cache answers the position of an unnamed style stating
 those values, so two runs drawn alike share one, and a run holds that position. Named styles there
@@ -154,13 +152,11 @@ Either way the source text's sheet no longer finds the base by its name, and cop
 bind the words to the other style of that name - a removed Quote and the Quote stated after it
 would draw alike.
 
-**Names in a sheet behave as they do in a file.** A file states a base by name, and a reader finds
-the sheet's style of that name before its parents'. Had the sheet kept a base pointing at the
-framework's Code while it also held a Code of its own, the next read would base it on the sheet's
-instead, and a round trip would change what the style draws. So set normalizes a base to the
-sheet's namesake, and a style restating a parent's name takes over the bases pointing at the
-parent's. The loop check follows from that: a restatement whose own chain reaches its namesake
-would close a loop the moment it stood in for it.
+**Style files store base names.** A reload looks up each base locally before searching the
+parent sheets. To give the same result before and after a reload, `set` resolves bases in that
+order too. When a local style overrides an inherited one, `redirectInheritedBases` updates
+other entries that used the inherited style. The override itself can use the inherited style
+as its direct base. A reference farther up the chain would create a cycle.
 
 **One revision for every sheet.** A layout knows only the text's stamp and the style addresses -
 neither moves when a style's fields do. So any edit moves one number, TextEngine drops its cache
@@ -169,14 +165,14 @@ through the generation it already checks, and every form re-aligns on StylesEdit
 that knew its readers was the other way: it needs a registry of every text and control, for an
 edit that happens while a style editor is open.
 
-**What is an edit.** A format names its style, and is resolved at every bake, so whatever changes
-the answer to a name redraws: a change to a style held, a rename, a removal, and an add under a name
-one up the parents holds where it draws otherwise. An add under a fresh name is not - no text is
-set in it, and a format naming it was reported as naming nothing. A text's own sheet and a sheet
-being read take styles through carry, which raises nothing: adoption, a text file's own styles, a
-sheet file read into a fresh sheet before takeStyles states it over the one in use. Raising there
-would re-shape every window on a paste or a read. The reader adds each style after its base, then
-puts them in the file's order with moveTo, which no text draws from.
+**Changing a named style can invalidate layouts.** Changing its fields or base, renaming it,
+or removing it triggers an edit. Adding an override also triggers an edit if it sets fields or
+uses a different base. A new name without an inherited style has no existing users.
+
+`setSilently` lets a text copy styles or a file reader build a temporary sheet without
+invalidating every window. The reader adds each style after its base and restores file order
+with `moveTo`. It then calls `replaceNamedStylesFrom` on the active sheet so a reload can
+send a single edit event.
 
 **Equality wants one sheet.** Two texts are equal when their words draw alike - each field
 compared as the run's chain states it - and they are over the same sheet. The sheet decides what a

@@ -34,12 +34,9 @@ namespace ClaFi::Transfer
         // by reference, or null where none of them can serve it. A paste asks for Text or Picture,
         // and this is the platform deciding which of its formats fits - a PNG ahead of a DIB.
         [[nodiscard]] virtual const Format* platformFormat(StandardFormat) const = 0;
-        // Decoded: a framework format as its Content, read from the platform format that serves
-        // it; a format with a byte spelling as that; anything else as its bytes.
+        // Decodes standard and registered formats. Returns raw bytes for other formats.
         [[nodiscard]] virtual Payload read(const Format&) = 0;
-        // **The bytes behind a format, with no spelling applied.** `read` decodes: a format this
-        // application knows comes back as its Content and the bytes it traveled as are gone. A
-        // reader that wants to show what actually arrived asks here instead.
+        // Returns the content bytes before decoding.
         //
         // What comes back is the **content's** bytes and not the envelope around them: a platform
         // that wraps a payload for its own carriage unwraps it here, so both platforms answer the

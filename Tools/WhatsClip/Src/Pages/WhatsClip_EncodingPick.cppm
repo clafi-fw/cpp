@@ -23,9 +23,7 @@ namespace ClaFi::Tools::WhatsClip
         // The encoding Auto finds the bytes in, the face left as it stands.
         [[nodiscard]] std::optional<EncodingEntry> detect(std::wstring_view formatName,
             std::string_view bytes) const;
-        // The bytes as text: in the encoding picked, or on Auto in the first the list claims
-        // them for, whose name goes on the face. Bytes nothing claims are read as UTF-8, that
-        // being what a byte string meant to be read is, and the face reads Auto.
+        // Auto displays the detected encoding. If none matches, it uses UTF-8.
         [[nodiscard]] DecodedText decode(std::wstring_view formatName, std::string_view bytes);
     private:
         const EncodingList& m_encodings;

@@ -66,13 +66,13 @@ namespace Themes_App
     // ApplyToControl
 
     void ApplyToControl::bind(ColorRules& rules, const std::size_t index,
-        const PaintChannels outputs, OnRuleChanged onChanged, Text what)
+        const PaintChannels outputs, OnRuleChanged onChanged, Text stepName)
     {
         m_rules = &rules;
         m_index = index;
         m_outputs = outputs;
         m_onChanged = std::move(onChanged);
-        m_what = std::move(what);
+        m_stepName = std::move(stepName);
         invalidate();
     }
 
@@ -144,7 +144,7 @@ namespace Themes_App
     {
         invalidateFormAlign();
         if (m_onChanged)
-            m_onChanged(EditPhase::Settled, m_what);
+            m_onChanged(EditPhase::Settled, m_stepName);
     }
 
     // ApplyToPopup

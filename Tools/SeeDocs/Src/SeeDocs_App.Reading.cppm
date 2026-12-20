@@ -192,9 +192,9 @@ namespace SeeDocs_App
         std::wstring lead;              // the code a trailing comment ends, the indent, the marks
         std::wstring words;
         std::wstring tail;              // the marks closing a block, and the blanks before them
-        bool speaks{ true };            // false for a TODO, a separator, a mark standing alone
-        bool opensParagraph{ false };   // the words start a paragraph of their own
-        bool counted{ true };           // its comment is of a kind the hint format reads
+        bool includedInHint{ true };   // a blank line can separate paragraphs
+        bool opensParagraph{ false };
+        bool matchesHintFormat{ true };
     };
 
     export using CommentLines = std::vector<CommentLine>;
@@ -213,9 +213,8 @@ namespace SeeDocs_App
     // column given on the first line, and on every other line it is the line's whole. See README
     export [[nodiscard]] CommentLines cutComment(std::span<const std::wstring_view> lines,
         std::size_t start, SourceLanguage, HintFormat);
-    // The words of the lines that speak, a line apiece, one empty line between two paragraphs.
+    // An empty line separates adjacent paragraphs.
     export [[nodiscard]] CommentTextLines textLinesOf(const CommentLines&);
-    // The words of the lines that speak, a line apiece, a blank line between two paragraphs.
     export [[nodiscard]] std::wstring commentText(const CommentLines&);
 
     export template<typename Source>

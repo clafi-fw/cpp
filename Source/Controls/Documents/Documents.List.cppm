@@ -399,7 +399,7 @@ namespace ClaFi::Documents
                 InkGrade::Subtle,
                 L"No ",
                 // What the folder calls its documents, for the text an empty list shows.
-                REQUIRE_PROPERTY(DocumentsFolder*)->kind().nounPlural
+                REQUIRE_PROPERTY(DocumentsFolder*)->kind().pluralName
             } },
             // What a list of documents is for is picking one, so a stated selection mode is what
             // makes it more than that. Said ahead of the caller's own props, which are read after

@@ -62,7 +62,7 @@ namespace ClaFi::Tools::WhatsClip
             if (carried.has_value())
             {
                 carriedCount = carried->namedStyleCount();
-                carriedStyles().takeStyles(carried.value());
+                carriedStyles().replaceNamedStylesFrom(carried.value());
             }
             taken = Transfer::takeText(offer, &carriedStyles(), carried);
             error = offer.readError();

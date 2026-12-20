@@ -45,7 +45,7 @@ namespace Themes_App
             updatePreviewTheme();
             invalidate();
         }
-        m_title.text() = titleOf(m_styleName.empty() ? page->whatItShows() : m_styleName);
+        m_title.text() = titleOf(m_styleName.empty() ? page->previewSubtitle() : m_styleName);
     }
 
     void PreviewPanel::setTheme(const AppTheme* theme, const ColorMode mode)
@@ -99,7 +99,7 @@ namespace Themes_App
     }
 
     // The second paragraph is indented past the icon, so every line of it stands under the name.
-    Text PreviewPanel::titleOf(const std::wstring_view whatPageShows)
+    Text PreviewPanel::titleOf(const std::wstring_view subtitle)
     {
         Text title{
             InTextIcon{ k_titleIconSize, k_titleIconSize, Icons::Eye::draw },
@@ -107,7 +107,7 @@ namespace Themes_App
             StyledText{ TextStyles::SubTitle, L"Live preview" }
         };
         title << k_endLine << TextIndent{ k_titleIconSize + k_titleIconGap };
-        title << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, whatPageShows } };
+        title << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, subtitle } };
         return title;
     }
 }

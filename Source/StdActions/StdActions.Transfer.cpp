@@ -148,7 +148,7 @@ namespace ClaFi::Transfer
         Text carried{ StyleSheet::framework() };
         carried << text;
         StyleSheet styles{ &StyleSheet::framework() };
-        styles.takeStyles(carried.styles());
+        styles.replaceNamedStylesFrom(carried.styles());
         if (format && !format->style().empty())
             detail::carryStyle(styles, text.styles().find(format->style()), &text.styles());
         source.add<ClaFiText>(std::move(carried));
@@ -198,11 +198,11 @@ namespace ClaFi::StdActions
 {
     void registerTransferFormats(Transfer::Clipboard& clipboard)
     {
-        Transfer::registerByteSpelling<Transfer::ClaFiText>();
-        Transfer::registerByteSpelling<Transfer::ClaFiStyleSheet>();
-        Transfer::registerByteSpelling<Transfer::ClaFiTextFormat>();
-        Transfer::registerByteSpelling<Transfer::ClaFiRgb>();
-        Transfer::registerByteSpelling<Transfer::ClaFiHsl>();
+        Transfer::registerByteCodec<Transfer::ClaFiText>();
+        Transfer::registerByteCodec<Transfer::ClaFiStyleSheet>();
+        Transfer::registerByteCodec<Transfer::ClaFiTextFormat>();
+        Transfer::registerByteCodec<Transfer::ClaFiRgb>();
+        Transfer::registerByteCodec<Transfer::ClaFiHsl>();
         Transfer::registerConversion<Transfer::ClaFiText, Transfer::PlainText>();
         Transfer::registerConversion<Transfer::PlainText, Transfer::ClaFiText>();
 

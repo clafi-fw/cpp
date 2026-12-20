@@ -29,7 +29,7 @@ namespace Themes_App
     public:
         explicit WindowsPreview(const CreateParams&);
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     protected:
         void paintChildren(PaintEvent&) override;
     private:
@@ -39,7 +39,7 @@ namespace Themes_App
         // A menu line, which keeps the click from closing the form it stands in.
         MenuItem& addMenuLine(std::wstring_view caption);
     private:
-        static constexpr std::wstring_view k_whatItShows{
+        static constexpr std::wstring_view k_previewSubtitle{
             L"Window surfaces, dialog title, window shadows, focused and not"
         };
         static constexpr float k_tooltipWidth = 180.0f;

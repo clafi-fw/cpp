@@ -229,7 +229,7 @@ namespace PascalScripts_App
                         .signature = stringOf(item, Keys::Signature),
                         .hint = stringOf(item, Keys::Hint)
                     },
-                    .list = (item / Keys::List).get<bool>()
+                    .allowsMultipleValues = (item / Keys::List).get<bool>()
                 };
                 if (key.entry.name.empty())
                     continue;
@@ -367,7 +367,7 @@ namespace PascalScripts_App
                 continue;
             m_templates.push_back({
                 .name = std::move(name),
-                .newStem = stringOf(item, Keys::NewStem),
+                .defaultFileStem = stringOf(item, Keys::NewStem),
                 .text = stringOf(item, Keys::Text)
             });
         }

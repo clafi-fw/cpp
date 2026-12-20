@@ -735,8 +735,8 @@ namespace SeeDocs_App
             std::wstring firstLead;       // the lead of its first line, the opener in it
             std::wstring innerLead;       // the lead of a line inside it
             std::wstring blankLead;       // a line between two of its paragraphs
-            std::wstring wordsTail;       // the closer, where it ends the last line of words
-            bool opensOnWords{ false };   // the first line of words carries the opener
+            std::wstring lastHintLineSuffix;
+            bool firstHintLineHasOpener{ false };
         };
 
         using Segments = std::vector<Segment>;
@@ -747,9 +747,9 @@ namespace SeeDocs_App
             return commentMarksAt(lead, ClaFi::leadingBlanks(lead));
         }
 
-        [[nodiscard]] bool saysWords(const CommentLine& line)
+        [[nodiscard]] bool hasHintText(const CommentLine& line)
         {
-            return line.speaks && !isBlank(line.words);
+            return line.includedInHint && !isBlank(line.words);
         }
 
         // The lead a line inside a segment takes where no later line of it shows one, made after
@@ -809,8 +809,7 @@ namespace SeeDocs_App
             }
             for (Segment& segment : segments)
             {
-                // The lead of a line inside it that says words, else of one that says other
-                // words - a TODO - else one made after the first line's.
+                // Prefer a hint line's prefix. Fall back to a TODO line or the opening line.
                 segment.firstLead = lines[segment.first].lead;
                 segment.innerLead = madeInnerLead(segment.firstLead);
                 std::optional<std::size_t> inner;
@@ -819,7 +818,7 @@ namespace SeeDocs_App
                     const bool opener = leadMarks(lines[i].lead).has_value() && segment.block;
                     if (opener || isBlank(lines[i].words))
                         continue;
-                    if (saysWords(lines[i]))
+                    if (hasHintText(lines[i]))
                     {
                         inner = i;
                         break;
@@ -829,13 +828,13 @@ namespace SeeDocs_App
                 }
                 if (inner)
                     segment.innerLead = leadWithoutBrief(lines[*inner].lead);
-                segment.opensOnWords = saysWords(lines[segment.first])
+                segment.firstHintLineHasOpener = hasHintText(lines[segment.first])
                     && segment.firstLead != segment.innerLead;
                 segment.blankLead = withoutTrailingBlanks(segment.innerLead);
                 for (std::size_t i = segment.first; i < segment.end; ++i)
                 {
                     const CommentLine& line = lines[i];
-                    const bool blank = line.speaks && isBlank(line.words)
+                    const bool blank = line.includedInHint && isBlank(line.words)
                         && line.tail.empty() && leadWithoutBrief(line.lead) == line.lead;
                     if (blank)
                     {
@@ -845,9 +844,9 @@ namespace SeeDocs_App
                 }
                 for (std::size_t i = segment.end; i-- > segment.first;)
                 {
-                    if (saysWords(lines[i]))
+                    if (hasHintText(lines[i]))
                     {
-                        segment.wordsTail = lines[i].tail;
+                        segment.lastHintLineSuffix = lines[i].tail;
                         break;
                     }
                 }
@@ -864,7 +863,7 @@ namespace SeeDocs_App
             std::wstring asWritten;
             std::size_t from{ std::wstring::npos };   // the comment line it is; npos for a new one
             std::size_t segment{ 0 };
-            bool speaks{ false };
+            bool hasHintText{ false };
             bool remade{ false };   // written from its lead, words and tail, not as it stood
         };
 
@@ -956,11 +955,8 @@ namespace SeeDocs_App
             std::size_t end{ 0 };
         };
 
-        // **The comment written again in its own marks.** A block that reads as one of the old
-        // ones did keeps its lines, and so do the lines between two such; any other is broken at
-        // the line width under the leads of the part of the comment it stands in - lines of one
-        // line comment's marks, or one block. The lines saying no words - a TODO, a tag, an
-        // opener or a closer alone - stay where they stood, and a block left saying nothing goes.
+        // Preserve unchanged blocks and the lines between them. Rewrap changed blocks using
+        // their original comment delimiters and indentation.
         [[nodiscard]] Lines rebuiltComment(const FoundComment& comment, const FileLines& file,
             const std::wstring_view words, const std::wstring_view indent)
         {
@@ -1006,33 +1002,33 @@ namespace SeeDocs_App
                     .asWritten = file.lines[comment.first + index].text,
                     .from = index,
                     .segment = segmentOf[index],
-                    .speaks = saysWords(line)
+                    .hasHintText = hasHintText(line)
                 };
             };
             WrittenLines written;
-            WrittenLines pending;   // lines saying no words, waiting for the next block
-            const auto keepSilent = [&](const std::size_t first, const std::size_t end) {
+            WrittenLines pending;
+            const auto preserveExcludedLines = [&](const std::size_t first, const std::size_t end) {
                 for (std::size_t i = first; i < end; ++i)
                 {
-                    if (!lines[i].speaks)
+                    if (!lines[i].includedInHint)
                         pending.push_back(kept(i));
                 }
             };
-            const auto lastSpokenSegment = [&]() -> std::optional<std::size_t> {
+            const auto lastHintSegment = [&]() -> std::optional<std::size_t> {
                 for (std::size_t i = written.size(); i-- != 0;)
                 {
-                    if (written[i].speaks)
+                    if (written[i].hasHintText)
                         return written[i].segment;
                 }
                 return std::nullopt;
             };
             const auto openBlock = [&](const std::size_t newBlock, const std::size_t segment) {
-                const bool silentLines = !pending.empty();
+                const bool hasExcludedLines = !pending.empty();
                 for (WrittenLine& line : pending)
                     written.push_back(std::move(line));
                 pending.clear();
                 const bool split = newBlock == 0 || parted[newBlock - 1];
-                if (!silentLines && split && lastSpokenSegment())
+                if (!hasExcludedLines && split && lastHintSegment())
                 {
                     written.push_back({
                         .segment = segment,
@@ -1047,7 +1043,7 @@ namespace SeeDocs_App
                 const Segment& part = segments[segment];
                 const bool firstInPart = std::ranges::none_of(written,
                     [segment](const WrittenLine& line) {
-                        return line.speaks && line.segment == segment;
+                        return line.hasHintText && line.segment == segment;
                     });
                 bool briefed = false;
                 if (oldFirst != std::wstring::npos)
@@ -1058,7 +1054,7 @@ namespace SeeDocs_App
                         && (!marks || marks->closer.empty());
                 }
                 std::wstring lead = part.innerLead;
-                if (firstInPart && part.opensOnWords)
+                if (firstInPart && part.firstHintLineHasOpener)
                     lead = part.firstLead;
                 else if (briefed)
                     lead = lines[oldFirst].lead;
@@ -1072,14 +1068,13 @@ namespace SeeDocs_App
                         .lead = made[i].substr(0, cut),
                         .words = made[i].substr(cut),
                         .segment = segment,
-                        .speaks = true,
+                        .hasHintText = true,
                         .remade = true
                     });
                 }
             };
 
-            // **Words put into a comment that says none open it**, on lines of their own in the
-            // marks a new comment takes - a TODO they went after would carry them on as its own.
+            // Insert a new hint before any TODO so the reader does not skip it with the TODO.
             const std::size_t prefixEnd = before.empty() ? 0 : before.front().first;
             const std::size_t firstSegment = before.empty()
                 ? segments.size()
@@ -1111,7 +1106,7 @@ namespace SeeDocs_App
             {
                 if (step.before == std::wstring::npos)
                 {
-                    const std::size_t segment = lastSpokenSegment().value_or(firstSegment);
+                    const std::size_t segment = lastHintSegment().value_or(firstSegment);
                     openBlock(step.after, segment);
                     newLines(step.after, segment);
                     lastOld = std::wstring::npos;
@@ -1132,12 +1127,12 @@ namespace SeeDocs_App
                     }
                     else
                     {
-                        keepSilent(gapFirst, gapEnd);
+                        preserveExcludedLines(gapFirst, gapEnd);
                     }
                 }
                 if (step.after == std::wstring::npos)
                 {
-                    keepSilent(before[index].first, before[index].end);
+                    preserveExcludedLines(before[index].first, before[index].end);
                     lastOld = std::wstring::npos;
                     continue;
                 }
@@ -1151,7 +1146,7 @@ namespace SeeDocs_App
                 else
                 {
                     newLines(step.after, segment, before[index].first);
-                    keepSilent(before[index].first, before[index].end);
+                    preserveExcludedLines(before[index].first, before[index].end);
                 }
                 lastOld = index;
             }
@@ -1161,45 +1156,45 @@ namespace SeeDocs_App
             for (std::size_t i = suffixStart; i < lines.size(); ++i)
                 written.push_back(kept(i));
 
-            // **In each part the first line of words carries the opener and the last the closer**,
-            // wherever the words moved; a block whose words all left goes whole.
+            // Move the delimiters with the first and last hint lines in each segment.
+            // Remove an entire block comment if the edit deleted all its hint text.
             std::vector<bool> dropped(written.size(), false);
             for (std::size_t segment = 0; segment != segments.size(); ++segment)
             {
                 const Segment& part = segments[segment];
-                std::vector<std::size_t> spoken;
+                std::vector<std::size_t> hintLineIndices;
                 for (std::size_t i = 0; i != written.size(); ++i)
                 {
-                    if (written[i].speaks && written[i].segment == segment)
-                        spoken.push_back(i);
+                    if (written[i].hasHintText && written[i].segment == segment)
+                        hintLineIndices.push_back(i);
                 }
-                if (spoken.empty())
+                if (hintLineIndices.empty())
                 {
-                    const bool said = std::ranges::any_of(
-                        std::span{ lines }.subspan(part.first, part.end - part.first), saysWords);
-                    if (!part.block || !said)
+                    const bool hadHintText = std::ranges::any_of(
+                        std::span{ lines }.subspan(part.first, part.end - part.first), hasHintText);
+                    if (!part.block || !hadHintText)
                         continue;
                     for (std::size_t i = 0; i != written.size(); ++i)
                         dropped[i] = dropped[i] || written[i].segment == segment;
                     continue;
                 }
-                for (std::size_t n = 0; n != spoken.size(); ++n)
+                for (std::size_t n = 0; n != hintLineIndices.size(); ++n)
                 {
-                    WrittenLine& line = written[spoken[n]];
+                    WrittenLine& line = written[hintLineIndices[n]];
                     const bool first = n == 0;
-                    const bool last = n + 1 == spoken.size();
-                    const bool leadWrong = part.opensOnWords
+                    const bool last = n + 1 == hintLineIndices.size();
+                    const bool leadWrong = part.firstHintLineHasOpener
                         && (line.lead == part.firstLead) != first;
                     if (leadWrong)
                     {
                         line.lead = first ? part.firstLead : part.innerLead;
                         line.remade = true;
                     }
-                    const bool tailWrong = !part.wordsTail.empty()
-                        && (line.tail == part.wordsTail) != last;
+                    const bool tailWrong = !part.lastHintLineSuffix.empty()
+                        && (line.tail == part.lastHintLineSuffix) != last;
                     if (tailWrong)
                     {
-                        line.tail = last ? part.wordsTail : std::wstring{};
+                        line.tail = last ? part.lastHintLineSuffix : std::wstring{};
                         line.remade = true;
                     }
                 }
@@ -1212,7 +1207,7 @@ namespace SeeDocs_App
                     continue;
                 if (!line.remade)
                     result.push_back(line.asWritten);
-                else if (!line.speaks && line.from == std::wstring::npos)
+                else if (!line.hasHintText && line.from == std::wstring::npos)
                     result.push_back(segments[line.segment].blankLead);
                 else
                     result.push_back(withoutTrailingBlanks(line.lead + line.words + line.tail));
@@ -1322,15 +1317,13 @@ namespace SeeDocs_App
             return result;
         }
 
-        // Whether a comment above is the routine's plain shape - lines of one line comment's
-        // marks, every one saying words or parting two paragraphs - which one line on the
-        // declaration can stand for.
+        // A plain comment can move onto the declaration line without losing other content.
         [[nodiscard]] bool isPlainLineComment(const FoundComment& comment)
         {
             std::optional<std::wstring> shared;
             for (const CommentLine& line : comment.lines)
             {
-                if (!line.speaks || !line.tail.empty())
+                if (!line.includedInHint || !line.tail.empty())
                     return false;
                 const std::optional<CommentMarks> marks = leadMarks(line.lead);
                 if (!marks || !marks->closer.empty())
@@ -1343,15 +1336,15 @@ namespace SeeDocs_App
             return shared.has_value();
         }
 
-        // The lines of a comment that stay when its words are taken out: in lines of a line
-        // comment the TODOs; in a block, none. A comment the hint format does not read stays whole.
-        [[nodiscard]] Lines silentRemains(const FoundComment& comment, const FileLines& file)
+        // Keep comments outside the hint format and TODOs in line comments.
+        [[nodiscard]] Lines linesAfterHintRemoval(const FoundComment& comment,
+            const FileLines& file)
         {
             Lines result;
             for (std::size_t i = 0; i != comment.lines.size(); ++i)
             {
                 const CommentLine& line = comment.lines[i];
-                if (!line.counted)
+                if (!line.matchesHintFormat)
                 {
                     result.push_back(file.lines[comment.first + i].text);
                     continue;
@@ -1360,7 +1353,7 @@ namespace SeeDocs_App
                 const bool lineComment = marks && marks->closer.empty() && line.tail.empty();
                 if (!lineComment && comment.place != CommentPlace::Body)
                     return {};
-                const bool todo = !line.speaks && !line.opensParagraph;
+                const bool todo = !line.includedInHint && !line.opensParagraph;
                 const bool noComment = comment.place == CommentPlace::Body && !marks
                     && line.lead == file.lines[comment.first + i].text;
                 if (todo || noComment)
@@ -1393,7 +1386,7 @@ namespace SeeDocs_App
                 case CommentPlace::Body:
                 {
                     Lines remade = words.empty()
-                        ? silentRemains(comment, file)
+                        ? linesAfterHintRemoval(comment, file)
                         : rebuiltComment(comment, file, words,
                             indentText(file.lines[comment.first].text));
                     result.push_back({ comment.first, comment.lines.size(), std::move(remade) });
@@ -1447,7 +1440,8 @@ namespace SeeDocs_App
                     const std::size_t count = comment.lines.size();
                     if (words.empty())
                     {
-                        result.push_back({ comment.first, count, silentRemains(comment, file) });
+                        result.push_back({ comment.first, count,
+                            linesAfterHintRemoval(comment, file) });
                         return result;
                     }
                     const bool free = lines[line].trailing == std::wstring::npos;

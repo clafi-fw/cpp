@@ -19,9 +19,9 @@ namespace Themes_App
     public:
         explicit CodeBlockPreview(const CreateParams&);
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
-        static constexpr std::wstring_view k_whatItShows{ L"Code block tint, frame and band" };
+        static constexpr std::wstring_view k_previewSubtitle{ L"Code block tint, frame and band" };
         static constexpr std::wstring_view k_code{
             L"struct Fish\n"
             L"{\n"

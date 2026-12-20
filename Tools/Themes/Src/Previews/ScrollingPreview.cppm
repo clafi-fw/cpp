@@ -23,9 +23,9 @@ namespace Themes_App
     public:
         using PreviewPageBase::PreviewPageBase;
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
-        static constexpr std::wstring_view k_whatItShows{ L"Scroll buttons and thumbs" };
+        static constexpr std::wstring_view k_previewSubtitle{ L"Scroll buttons and thumbs" };
         static constexpr float k_boxHeight = 170.0f;
 
         static constexpr std::wstring_view k_log{

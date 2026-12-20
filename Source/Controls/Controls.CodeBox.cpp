@@ -113,10 +113,10 @@ namespace ClaFi::Controls
             return std::nullopt;
         }
 
-        [[nodiscard]] bool isStated(const Syntax::Language& language,
-            const Syntax::CompletionNames& stated, const std::wstring_view name)
+        [[nodiscard]] bool isExcludedName(const Syntax::Language& language,
+            const Syntax::CompletionNames& excludedNames, const std::wstring_view name)
         {
-            return std::ranges::any_of(stated, [&](const std::wstring_view other){
+            return std::ranges::any_of(excludedNames, [&](const std::wstring_view other){
                 return Syntax::completionNamesEqual(language, other, name);
             });
         }
@@ -139,10 +139,10 @@ namespace ClaFi::Controls
     // ParameterTooltip
 
     void ParameterTooltip::setCall(const Syntax::CompletionEntry& entry,
-        const Syntax::SignatureParameters& parameters, const std::size_t argument)
+        const Syntax::SignatureParameters& parameters, const std::size_t argumentIndex)
     {
         text().clear();
-        if (parameters.names.empty())
+        if (parameters.nameRanges.empty())
         {
             text() << L"No parameters";
         }
@@ -151,10 +151,10 @@ namespace ClaFi::Controls
             const std::wstring_view signature = entry.signature;
             Text code{};
             // A caret past the last parameter marks none, and the tooltip stands as it is.
-            std::size_t at = parameters.bracket;
-            if (argument < parameters.names.size())
+            std::size_t at = parameters.openingBracketOffset;
+            if (argumentIndex < parameters.nameRanges.size())
             {
-                const TextRange& name = parameters.names[argument];
+                const TextRange& name = parameters.nameRanges[argumentIndex];
                 code << signature.substr(at, name.start - at);
                 code << BoldText{ name.viewOf(signature) };
                 at = name.end();
@@ -708,7 +708,8 @@ namespace ClaFi::Controls
         if (const std::optional<Syntax::TitlePlace> title = titlePlace(line))
         {
             const Syntax::CompletionClasses owners = { title->key ? &title->key->entry : nullptr };
-            listCompletion(CompletionScope::Title, owners, title->stated, line, title->wordStart);
+            listCompletion(CompletionScope::Title, owners, title->excludedNames,
+                line, title->wordStart);
             return;
         }
         if (!m_completion)
@@ -765,7 +766,7 @@ namespace ClaFi::Controls
     }
 
     void CodeBox::listCompletion(const CompletionScope scope,
-        const Syntax::CompletionClasses& owners, const Syntax::CompletionNames& stated,
+        const Syntax::CompletionClasses& owners, const Syntax::CompletionNames& excludedNames,
         const CaretLine& line, const std::size_t wordStart)
     {
         const Syntax::Language& language = m_lines.language();
@@ -773,7 +774,8 @@ namespace ClaFi::Controls
         if (std::exchange(m_completionRowsStale, false))
             buildCompletionItems(language);
         const std::wstring_view typed = line.text.substr(wordStart, line.caret - wordStart);
-        filterCompletionItems(language, scope, owners, typed, line.start + line.caret, stated);
+        filterCompletionItems(language, scope, owners, typed, line.start + line.caret,
+            excludedNames);
         if (m_completionListed.empty())
         {
             hideCompletion();
@@ -882,7 +884,7 @@ namespace ClaFi::Controls
     void CodeBox::filterCompletionItems(const Syntax::Language& language,
         const CompletionScope scope, const Syntax::CompletionClasses& owners,
         const std::wstring_view typed, const std::size_t caret,
-        const Syntax::CompletionNames& stated)
+        const Syntax::CompletionNames& excludedNames)
     {
         m_completionListed.clear();
         const CompletionItems& items = m_completionItems;
@@ -900,7 +902,7 @@ namespace ClaFi::Controls
                 const bool eligible = item.scope == scope
                     && item.inForceAt(caret)
                     && rank.has_value()
-                    && !isStated(language, stated, item.name);
+                    && !isExcludedName(language, excludedNames, item.name);
                 if (eligible && (!pick.has_value() || *rank < pickRank))
                 {
                     pick = i;
@@ -1023,12 +1025,12 @@ namespace ClaFi::Controls
         hideCompletion();
         // One edit, undone as one: the name as typed goes, and the row's own spelling stands in
         // its place with the caret after it.
-        Text what{};
-        what << L"Complete " << ColoredText{ InkWell::accentInk(), item.name };
+        Text stepName{};
+        stepName << L"Complete " << ColoredText{ InkWell::accentInk(), item.name };
         {
             const ScopedPushPop<bool> takingCompletion{ m_takingCompletion, true };
             setSelection(line.start + wordStart, line.start + line.caret);
-            applyEdit(ensureCaret(), Text{ written }, EditKind::Replace, what);
+            applyEdit(ensureCaret(), Text{ written }, EditKind::Replace, stepName);
         }
         if (valueFollows)
             requestCompletion(true);
@@ -1086,18 +1088,19 @@ namespace ClaFi::Controls
         // A routine with no parameters says so. Any other name whose signature lists none - a type
         // or a class cast, a property with no index, a variable - shows nothing.
         const Syntax::SignatureParameters parameters = language.parameters(entry->signature);
-        if (parameters.names.empty() && !entry->isRoutine())
+        if (parameters.nameRanges.empty() && !entry->isRoutine())
         {
             hideParameterTooltip();
             return;
         }
 
         ensureParameterTooltip();
-        m_parameterTooltip->content().setCall(*entry, parameters, call->argument);
+        m_parameterTooltip->content().setCall(*entry, parameters, call->argumentIndex);
         // Above the caret's line, from where the call's bracket stands - on that line, which
         // may be one above. In the form's coordinates, which a placement is stated in. A list
         // that stands above the line, for want of room below it, leaves the tooltip the side below.
-        const FloatRect anchor = popupAnchor(caret, lines.start(call->line) + call->bracket);
+        const FloatRect anchor = popupAnchor(caret,
+            lines.start(call->openingLineIndex) + call->openingBracketOffset);
         const bool listAbove = m_completionList.has_value() && m_completionList->standsAbove();
         m_parameterTooltip->placeUnder(anchor, {
             .placement = listAbove ? FormPlacement::BottomLeft : FormPlacement::Top,
@@ -1260,7 +1263,7 @@ namespace ClaFi::Controls
     }
 
     void CodeBox::applyIndentEdit(const std::optional<Syntax::IndentEdit>& edit,
-        const EditKind kind, const Text& what)
+        const EditKind kind, const Text& stepName)
     {
         if (!edit.has_value())
             return;
@@ -1268,7 +1271,7 @@ namespace ClaFi::Controls
             .range = edit->selection,
             .caretOnLeft = edit->caretOnLeft,
         };
-        applyEdit(edit->replaced, Text{ edit->inserted }, kind, what, landing);
+        applyEdit(edit->replaced, Text{ edit->inserted }, kind, stepName, landing);
     }
 
     void CodeBox::insertStop()

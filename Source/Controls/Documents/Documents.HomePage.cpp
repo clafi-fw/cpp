@@ -49,7 +49,7 @@ namespace ClaFi::Documents
             return;
         }
         std::error_code error;
-        const std::wstring name = storageFolder().createFolder(error);
+        const std::wstring name = storageFolder().createSubfolder(error);
         finishCreation(m_newFolderButton, L"Could not create a folder in ", name, error);
     }
 
@@ -933,7 +933,7 @@ namespace ClaFi::Documents
         {
             const std::wstring subject = std::to_wstring(editedCount)
                 .append(L" ")
-                .append(kind.nounPlural);
+                .append(kind.pluralName);
             message << documentInQuestionText(subject)
                 << L" of " << selectedCount << L" have been edited.";
         }
@@ -950,7 +950,8 @@ namespace ClaFi::Documents
 
         MessageDialog dialog{
             initiator,
-            std::wstring{ L"Delete " }.append(selectedCount == 1 ? kind.noun : kind.nounPlural),
+            std::wstring{ L"Delete " }.append(selectedCount == 1
+                ? kind.singularName : kind.pluralName),
             message,
             Icons::DeleteIcon::drawDocumentDelete
         };

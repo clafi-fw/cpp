@@ -34,9 +34,7 @@ int main()
         Tools::WhatsClip::rootConfigBlueprint()
     };
 
-    // What the text pages read bytes in and color text in. An application built over this
-    // viewer appends its own here: an encoding with the claim that tells its bytes apart, a
-    // language with its own detector.
+    // Text pages use these lists for decoding and syntax highlighting.
     Tools::WhatsClip::PickLists picks = {
         Tools::WhatsClip::defaultEncodings(),
         Tools::WhatsClip::defaultLanguages()

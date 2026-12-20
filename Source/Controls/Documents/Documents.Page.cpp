@@ -174,7 +174,7 @@ namespace ClaFi::Documents
 
     Dom::DomNodeBase& DocumentPage::documentNode() const
     {
-        return tabConfig() / folder().kind().attrName;
+        return tabConfig() / folder().kind().tabContentKey;
     }
 
     std::filesystem::path DocumentPage::documentFile() const
@@ -267,7 +267,8 @@ namespace ClaFi::Documents
         // The prompt opens on the name this page already stands under - the name the user is
         // working from, and the one they are about to vary.
         const std::wstring currentStem = std::filesystem::path{ pageData().name }.stem().wstring();
-        const std::wstring title = std::wstring{ L"Save " }.append(kind.noun).append(L" as");
+        const std::wstring title = std::wstring{ L"Save " }.append(kind.singularName)
+            .append(L" as");
         TextItems destinations{};
         ItemIndexValue initialDestination{};
         for (DocumentsFolder* storage : storages)
@@ -297,7 +298,7 @@ namespace ClaFi::Documents
             }
             const std::wstring stem{ event.text.plainText() };
             DocumentsFolder& selected = *storages[*destination];
-            selected.checkNameShape(event, stem);
+            selected.validateFileStem(event, stem);
             if (event.refused())
                 return;
 
@@ -351,7 +352,7 @@ namespace ClaFi::Documents
         // and what stands under this name now is about to stop existing.
         MessageDialog dialog{
             initiator,
-            std::wstring{ L"Replace " }.append(folder().kind().noun),
+            std::wstring{ L"Replace " }.append(folder().kind().singularName),
             message,
             MessageIcon::Warning
         };

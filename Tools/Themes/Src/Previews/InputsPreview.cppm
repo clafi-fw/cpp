@@ -28,12 +28,12 @@ namespace Themes_App
     public:
         explicit InputsPreview(const CreateParams&);
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
         // A muted caption over the control it names.
         [[nodiscard]] static Text captionOf(std::wstring_view words);
     private:
-        static constexpr std::wstring_view k_whatItShows{
+        static constexpr std::wstring_view k_previewSubtitle{
             L"Button and tool button states, slider, text box in a field"
         };
 

@@ -18,7 +18,7 @@ namespace ClaFi::Tools::WhatsClip
         const std::wstring_view text)
     {
         const Syntax::Language language = detectLanguage(m_languages, formatName, text);
-        setFoundName(language.name);
+        setDetectedName(language.name);
         return language;
     }
 }

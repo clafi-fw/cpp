@@ -49,7 +49,7 @@ namespace PascalScripts_App
         {
             templates().push_back({
                 .name = scriptTemplate.name,
-                .newStem = scriptTemplate.newStem,
+                .defaultFileStem = scriptTemplate.defaultFileStem,
                 .document = std::make_unique<TextNode>(nullptr, scriptTemplate.text)
             });
         }

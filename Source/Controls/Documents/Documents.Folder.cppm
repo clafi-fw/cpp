@@ -16,18 +16,18 @@ namespace ClaFi::Documents
     // What one kind of document is called and how its files are named. See Documents
     export struct DocumentKind
     {
-        std::wstring_view extension;    // what makes a file one of these, dot included
-        std::wstring_view noun;         // one of them, as a sentence names it - "script"
-        std::wstring_view nounPlural;   // several of them - "scripts"
-        std::wstring_view newStem;      // the name a new one is made under - "New Script"
-        std::wstring_view attrName;     // the tab config attribute a page keeps its document under
+        std::wstring_view extension;   // includes the leading dot
+        std::wstring_view singularName;
+        std::wstring_view pluralName;
+        std::wstring_view defaultFileStem;
+        std::wstring_view tabContentKey;
     };
 
     // A document a new file is made from, offered under its name. See Documents
     export struct DocumentTemplate
     {
         std::wstring name;                          // what New lists it as
-        std::wstring newStem;                       // stem of a new file - the kind's when empty
+        std::wstring defaultFileStem;               // empty to use the document kind's default
         std::unique_ptr<Dom::DomNodeBase> document; // written into the file - null for an empty one
     };
 
@@ -99,8 +99,8 @@ namespace ClaFi::Documents
         [[nodiscard]] bool transferFile(const std::filesystem::path&, DocumentsFolder& destination,
             DocumentTransfer, std::error_code&) const;
         [[nodiscard]] bool canChangeFolder(const std::filesystem::path&) const;
-        [[nodiscard]] std::wstring createFolder(std::error_code&);
-        [[nodiscard]] bool createFolder(std::wstring_view name, std::error_code&);
+        [[nodiscard]] std::wstring createSubfolder(std::error_code&);
+        [[nodiscard]] bool createSubfolder(std::wstring_view name, std::error_code&);
         [[nodiscard]] std::wstring renameFolder(const std::filesystem::path&, AcceptEditEvent&) const;
         void refresh();
         [[nodiscard]] std::filesystem::path fileOf(std::wstring_view fileName) const;
@@ -115,18 +115,18 @@ namespace ClaFi::Documents
         [[nodiscard]] bool deleteFile(const std::filesystem::path&) const;
         [[nodiscard]] bool deleteFile(const std::filesystem::path&, std::error_code&,
             std::wstring* nativeMessage = nullptr) const;
-        // Makes the folder where there is none yet, and answers whether it had to.
-        bool needDirectory();
+        // Returns true only if this call created the directory.
+        bool createDirectoryIfMissing();
         // Returns false without an error if the directory already exists and is usable.
-        bool needDirectory(std::error_code&);
+        bool createDirectoryIfMissing(std::error_code&);
         // Makes a file numbered past the names taken, from the template where one is given.
         [[nodiscard]] std::wstring createFile(const DocumentTemplate* = nullptr);
         [[nodiscard]] std::wstring createFile(const DocumentTemplate*, std::error_code&);
         // Renames a file to the stem an editor was left with, or refuses the name and says why.
         // Answers the new name, and nothing where the file did not move.
         [[nodiscard]] std::wstring renameFile(const std::filesystem::path&, AcceptEditEvent&) const;
-        // Refuses a name that is no name at all. Whether the name is free is the caller's.
-        virtual void checkNameShape(AcceptEditEvent&, std::wstring_view stem) const;
+        // The caller checks whether the name is available.
+        virtual void validateFileStem(AcceptEditEvent&, std::wstring_view stem) const;
         // Reads a file's document into the node, whole, and answers whether it could. A file that
         // cannot be read leaves the empty document there.
         [[nodiscard]] virtual bool readDocument(const std::filesystem::path&,
@@ -151,7 +151,8 @@ namespace ClaFi::Documents
         void watchDirectory();
     private:
         [[nodiscard]] bool prepareWrite(const std::filesystem::path&, std::error_code&);
-        [[nodiscard]] bool createChildFolder(std::wstring_view name, std::error_code&);
+        [[nodiscard]] bool createSubfolderInExistingDirectory(std::wstring_view name,
+            std::error_code&);
         [[nodiscard]] std::filesystem::path newFile(std::wstring_view stem, int counter) const;
         void notifyListeners() const;
     private:

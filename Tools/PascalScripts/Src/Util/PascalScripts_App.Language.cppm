@@ -14,7 +14,7 @@ namespace PascalScripts_App
     export struct ScriptTemplate
     {
         std::wstring name;
-        std::wstring newStem;   // the stem a new file takes - the kind's when empty
+        std::wstring defaultFileStem;   // empty to use the document kind's default
         std::wstring text;
     };
 

@@ -28,7 +28,7 @@ namespace Themes_App
     using namespace ::ClaFi::Controls;
 
     // What the grid calls after it has moved a size: where the edit stands, and its name.
-    export using OnMetricsChanged = std::function<void(EditPhase, const Text& what)>;
+    export using OnMetricsChanged = std::function<void(EditPhase, const Text& stepName)>;
     // The words a style reads by, as the tree names it, for the style a size comes from.
     export using OnGetStyleName = std::function<std::wstring_view(std::wstring_view token)>;
 
@@ -110,7 +110,7 @@ namespace Themes_App
         void stateNumber(SizeRow, const Grids::Column&, float value);
         void sizeEdited(SizeRow);
         // Records the step now; the rows are built again on the next tick.
-        void changed(const Text& what);
+        void changed(const Text& stepName);
         // Puts the cell on a size's row, where the grid holds one.
         void selectRow(std::optional<SizeRow>);
         // The style's own statement of a size, the style made where the theme states none.

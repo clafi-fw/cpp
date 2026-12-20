@@ -43,8 +43,7 @@ namespace ClaFi::Tools::WhatsClip
         constexpr wchar_t k_noCharacterStandIn = L'\u25CA';
         // A NUL ends the line after this much text - the least strings(1) calls a string.
         constexpr std::size_t k_minStringLength = 4;
-        // How much of a format's bytes isBinary judges.
-        constexpr std::size_t k_judgedBytes = 1024;
+        constexpr std::size_t k_binarySampleBytes = 1024;
 
         // A text format whose block is one NUL-terminated string, and the byte width of
         // that terminator. The content is cut to the terminator before the encoding is judged.
@@ -317,7 +316,7 @@ namespace ClaFi::Tools::WhatsClip
         m_encodingPick.hide();
         // The connections need no scope: the box and the picks are this page's own and go when
         // it does.
-        body().connectEvent(this, &TextPageBase::answerLanguage);
+        body().connectEvent(this, &TextPageBase::handleLanguageDetection);
         // Auto from the start. Safe before there is a form: the box holds no text yet, and
         // invalidate is a no-op until it stands in one.
         body().setDetectLanguage(DetectLanguage::Yes);
@@ -370,10 +369,9 @@ namespace ClaFi::Tools::WhatsClip
         if (terminatorWidthOf(name) != 0)
             return false;
 
-        // The encoding is claimed over every byte: a claim over the cut kilobyte would be turned
-        // down by the character the cut splits.
+        // Detect the encoding before sampling. The sample can end inside a character.
         const std::optional<EncodingEntry> encoding = m_encodingPick.detect(name, bytes);
-        const std::string_view head = bytes.substr(0, k_judgedBytes);
+        const std::string_view head = bytes.substr(0, k_binarySampleBytes);
         const std::wstring decoded = encoding ? encoding->decode(head).text : fromUtf8(head);
 
         // A head holding every byte ends in the block's padding; a cut one can end in part of a
@@ -410,7 +408,7 @@ namespace ClaFi::Tools::WhatsClip
             body().setDetectLanguage(DetectLanguage::Yes);
     }
 
-    void TextPageBase::answerLanguage(DetectLanguageEvent& event)
+    void TextPageBase::handleLanguageDetection(DetectLanguageEvent& event)
     {
         // A detector trims the CR a CRLF line ends with, and would not trim its stand-in.
         const std::wstring_view text = body().readText.has_value()

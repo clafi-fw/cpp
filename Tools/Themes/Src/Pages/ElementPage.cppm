@@ -83,7 +83,7 @@ namespace Themes_App
     // What an element page calls after it has changed its style: where the edit stands, its
     // name, and what the grid held as it was made.
     export using OnRulesChanged =
-        std::function<void(EditPhase, const Text& what, const RuleSelection& at)>;
+        std::function<void(EditPhase, const Text& stepName, const RuleSelection& at)>;
     // The color a rule of the list is applied to, which its value ramps are drawn from.
     export using OnGetListRuleBase = std::function<RuleBase(const ColorRule&, RuleChannel)>;
     // The theme's styles in tree order.
@@ -184,13 +184,13 @@ namespace Themes_App
         [[nodiscard]] std::wstring_view nameOf(std::wstring_view token) const;
         void writeElementLink(Text&, std::wstring_view token) const;
         // What a change to one thing of the style is called.
-        [[nodiscard]] Text changeStepName(std::wstring_view what) const;
+        [[nodiscard]] Text changeStepName(std::wstring_view propertyName) const;
         // What a change to one column of one rule is called - the rule named by its place.
         [[nodiscard]] Text ruleStepName(std::size_t index, std::wstring_view column) const;
         // A rule of a base named by its place and the base, as a drop or a restore is recorded.
         [[nodiscard]] Text inheritedRuleName(const StyleChain&, std::size_t level,
             std::size_t rule) const;
-        void rulesChanged(EditPhase, const Text& what, const RuleSelection& at);
+        void rulesChanged(EditPhase, const Text& stepName, const RuleSelection& at);
     private:
         static constexpr float k_pagePadding = 12.0f;    // at the sides of the page's parts
         static constexpr float k_headPadding = 12.0f;    // above and below the parts
@@ -396,8 +396,8 @@ namespace Themes_App
         :
         Panel{ params, std::forward<Args>(args)... },
         m_name{ title },
-        m_onCellEdit{ [this](const EditPhase phase, const Text& what) {
-            rulesChanged(phase, what, selection());
+        m_onCellEdit{ [this](const EditPhase phase, const Text& stepName) {
+            rulesChanged(phase, stepName, selection());
         } }
     {
         writePageTitle(m_title.text(), PageKind::Style, title);

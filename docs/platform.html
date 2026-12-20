@@ -870,6 +870,15 @@ corresponding inset.</p>
             For rich text or several formats, put the values in a <code>Transfer::Source</code> and
             pass it to <code>set</code> with the same stamp.</p>
 
+            <p>For a custom clipboard format, import <code>ClaFi.Core.Transfer.Bytes</code> and call
+            <code>Transfer::registerByteCodec&lt;F&gt;()</code> during application setup. The format
+            must satisfy <code>Transfer::HasByteCodec</code>. Its <code>toBytes</code> function
+            encodes the content as a <code>std::string</code>. Its <code>fromBytes</code> function
+            returns the decoded content or an optional value that is empty for invalid input.</p>
+            <p><code>Transfer::ByteCodecTable::instance().find(format)</code> returns a pointer to
+            the registered <code>Transfer::ByteCodec</code> or null. Unregistered custom formats
+            carry raw bytes.</p>
+
             <p>Use <code>Transfer::FileList</code> to exchange local file and folder paths with the
             desktop. Its <code>Transfer::FileSelection</code> contains <code>paths</code> and a
             <code>cut</code> flag. Supply absolute paths. The receiving application checks each

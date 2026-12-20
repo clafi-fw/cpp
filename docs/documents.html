@@ -322,6 +322,11 @@ and <code>ClaFi.Documents.TextFile</code> independently of both bricks.</p>
 icons, and what counts as an edited file. Keep the folder alive while the browser runs. Pass it to
 <code>DocumentsApplication::run</code> as the primary folder and format for all the browser's storages.
 The application constructor adds storage settings to the root schema.</p>
+<p>Set <code>DocumentKind::singularName</code> and <code>pluralName</code> to the words
+used in commands and messages, such as <strong>script</strong> and <strong>scripts</strong>.
+Set <code>tabContentKey</code> to the name of the node that holds the document in each tab's
+configuration. Use that same key when defining the tab schema. For example, Themes uses
+<code>k_themeTabContentKey</code> for the <code>ThemeData</code> node.</p>
 <p><code>DocumentsBrowser</code> takes the application's home-page and document-page types. Pages
 receive the format folder through <code>folder()</code> and the folder they show through
 <code>storageFolder()</code>. Custom lists can read the <code>DocumentStorageView</code> construction
@@ -711,16 +716,25 @@ kind of starting document the application supplies. The browser uses a sole temp
 offers a choice when several are registered. To create a file programmatically, call
 <code>storage.createFile(&amp;documentTemplate)</code> for that template or <code>storage.createFile()</code>
 for an empty file. Both calls return the new filename on success and an empty string on failure.</p>
+<p><code>DocumentKind::defaultFileStem</code> supplies the initial filename without the
+extension. A nonempty <code>DocumentTemplate::defaultFileStem</code> overrides it.
+The browser adds a number if the filename is taken.</p>
+<p><code>DocumentsFolder::validateFileStem(event, stem)</code> checks the name entered for
+Rename or Save As. The default implementation rejects an empty stem and checks the full name
+with the document extension. Use <code>event.refuse(message)</code> to reject a stem in an
+override. Check for an existing file separately.</p>
 <p>For a proposed file or folder name, call <code>portableFilenameRefusal(name)</code> from
 <code>ClaFi.Core.System.Utils</code> with one component including its extension. An empty result
 means the name passes. The check rejects separators, control characters, empty names, dot
 entries, characters forbidden on Windows, trailing dots or spaces and reserved device names
 such as <code>CON.txt</code>. Use <code>fileOf</code> to address an existing file.</p>
-<p><code>needDirectory(error)</code> checks the storage and prepares its directory.
-<code>createFolder(name, error)</code> creates a child directory. Both return true on creation
-and false if the directory exists or an error occurred. Check <code>error</code> to distinguish
-these outcomes. <code>createFolder(error)</code> chooses a free name and returns it, or an empty
-string on failure.</p>
+<p><code>createDirectoryIfMissing(error)</code> creates the storage directory and any missing
+parents. <code>createSubfolder(name, error)</code> creates a child of that directory.
+Both return true only when they create the requested directory. If either returns false,
+check <code>error</code>. A clear error means the directory already exists.</p>
+<p><code>createSubfolder(error)</code> tries <strong>New folder</strong>, then
+<strong>New folder (2)</strong> and so on until it finds a free name. It returns the new
+subfolder's name or an empty string on failure.</p>
 
 <p>Use <code>DocumentsFolder::saveDocument</code>, <code>createFile</code>, <code>renameFile</code>,
 and <code>deleteFile</code> for browser commands. These functions enforce a storage's access setting.

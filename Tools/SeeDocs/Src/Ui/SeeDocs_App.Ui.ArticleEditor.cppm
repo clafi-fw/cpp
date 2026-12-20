@@ -32,9 +32,9 @@ namespace SeeDocs_App::Ui
     private:
         template<typename Value>
         void toggle(std::optional<Value> ClaFi::TextStyle::*, Value enabled, Value normal,
-            std::wstring_view what);
+            std::wstring_view stepName);
         [[nodiscard]] ClaFi::TextRange formatRange() const;
-        void format(const ClaFi::TextLayer&, const ClaFi::Text& what);
+        void format(const ClaFi::TextLayer&, const ClaFi::Text& stepName);
     private:
         std::optional<ClaFi::Text> m_preview{};
     };

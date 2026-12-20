@@ -149,7 +149,7 @@ namespace ClaFi::Documents
             k_buttonIconSize,
             ButtonViewMode::LeftIcon,
             Button::OnDrawIcon{ Icons::PlusMark::draw },
-            m_storageTiles ? Text{ L"Add storage" } : Text{ L"New ", folder().kind().noun }
+            m_storageTiles ? Text{ L"Add storage" } : Text{ L"New ", folder().kind().singularName }
         ) };
         Button& m_newFolderButton{ toolBar().add<ToolButton>(
             k_buttonIconSize,

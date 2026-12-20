@@ -17,7 +17,7 @@ namespace Themes_App
     using namespace ::ClaFi::Controls;
 
     // What an Apply to control calls after it has changed its rule - a pick, so always settled.
-    export using OnRuleChanged = std::function<void(EditPhase, const Text& what)>;
+    export using OnRuleChanged = std::function<void(EditPhase, const Text& stepName)>;
 
     // Which of a rule's two input sets a column edits - inputs or andInputs.
     export using RuleClause = RuleInputs ColorRule::*;
@@ -33,7 +33,8 @@ namespace Themes_App
         explicit ApplyToControl(const CreateParams&, Args&&...);
     public:
         // Takes the rule by its place, the channels it may write, what to call and the edit's name.
-        void bind(ColorRules&, std::size_t index, PaintChannels outputs, OnRuleChanged, Text what);
+        void bind(ColorRules&, std::size_t index, PaintChannels outputs, OnRuleChanged,
+            Text stepName);
         [[nodiscard]] PaintChannel output() const;
         [[nodiscard]] bool canWrite(PaintChannel) const;
         [[nodiscard]] bool reads(RuleClause, RuleInput) const;
@@ -53,7 +54,7 @@ namespace Themes_App
         std::size_t m_index{};
         PaintChannels m_outputs{}; // the channels the rule may write
         OnRuleChanged m_onChanged{};
-        Text m_what{}; // what an edit here is called, as the page records it
+        Text m_stepName{};
     };
 
 

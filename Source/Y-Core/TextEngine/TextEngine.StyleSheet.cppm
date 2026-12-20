@@ -92,16 +92,16 @@ namespace ClaFi
 
         // States a style, the sheet's own; none where refused. See TextEngine-Types#stylesheet-set
         const TextStyle* set(const TextStyle&);
-        // States a style and raises no edit. See TextEngine-Types#stylesheet-carry
-        const TextStyle* carry(const TextStyle&);
+        // Keeps the revision unchanged. See TextEngine-Types#stylesheet-setsilently
+        const TextStyle* setSilently(const TextStyle&);
         // Gives a style another name; false where the name is empty or another style has it.
         bool rename(std::wstring_view name, std::wstring_view newName);
         // Takes a style off the list. See TextEngine-Types#stylesheet-remove
         bool remove(std::wstring_view name);
         // Lists a style at another place among those listed; false where none has the name.
         bool moveTo(std::wstring_view name, std::size_t position);
-        // Takes the other's named styles, each named alike here keeping its address.
-        void takeStyles(const StyleSheet& other);
+        // Styles present in both sheets keep their addresses in this sheet.
+        void replaceNamedStylesFrom(const StyleSheet& other);
         // Exchanges what the two hold; a text based on a style follows the style.
         void swap(StyleSheet& other) noexcept;
 
@@ -121,18 +121,15 @@ namespace ClaFi
     private:
         [[nodiscard]] Entry* liveEntry(std::wstring_view name);
         [[nodiscard]] const Entry* liveEntry(std::wstring_view name) const;
-        // The parents' style of that name, which one of the sheet's own of that name restates.
-        [[nodiscard]] const TextStyle* namesakeOf(std::wstring_view name) const;
-        // Whether a base would lead back to a style named as namesake, or to the style itself.
-        [[nodiscard]] static bool leadsBack(const TextStyle* base, const TextStyle* style,
-            const TextStyle* namesake);
-        const TextStyle* state(const TextStyle&, bool quiet);
-        // Bases the namesake of the entry here based on the entry; true where one was.
-        bool standInFor(const Entry& entry, const TextStyle* namesake);
-        // Takes the other's named styles by name; true where a style already here changed.
-        bool mergeFrom(const StyleSheet& other);
-        // The fields of source written into the entry, which keeps its name and its base.
-        static void stateFields(Entry&, const TextStyle& source);
+        [[nodiscard]] const TextStyle* findInherited(std::wstring_view name) const;
+        [[nodiscard]] static bool wouldCreateBaseCycle(const TextStyle* base,
+            const TextStyle* style, const TextStyle* inheritedStyle);
+        const TextStyle* setNamedStyle(const TextStyle&, bool silent);
+        bool redirectInheritedBases(const Entry& entry, const TextStyle* inheritedStyle);
+        // Returns true if the replacement requires a new layout.
+        bool syncNamedStyles(const StyleSheet& other);
+        // Keeps the entry's name and base.
+        static void copyStyleFields(Entry&, const TextStyle& source);
         static void edited();
 
     private:

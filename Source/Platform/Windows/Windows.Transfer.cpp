@@ -361,7 +361,7 @@ namespace ClaFi::Transfer
         // application declared rather than trusted as it arrives.
         [[nodiscard]] Format declaredOrNamed(std::wstring name)
         {
-            for (const Format& known : ByteSpellingTable::instance().knownFormats())
+            for (const Format& known : ByteCodecTable::instance().knownFormats())
             {
                 if (known.kind() != Format::Kind::Custom)
                     continue;
@@ -979,12 +979,9 @@ namespace ClaFi::Transfer
 
             ::ReleaseStgMedium(&medium);
 
-            // **The length in front is this application's envelope**, not the content. A format
-            // with a byte spelling travels with its length written ahead of it - see the writer,
-            // which puts it there - because an HGLOBAL is rounded up and the reader cannot
-            // otherwise tell the payload from the padding. The other platform sends the payload
-            // alone, and the two have to answer the same bytes.
-            if (!ByteSpellingTable::instance().find(format))
+            // Windows can round up an HGLOBAL allocation. For formats with a registered
+            // codec, the writer prefixes the byte count so the reader can skip the padding.
+            if (!ByteCodecTable::instance().find(format))
                 return bytes;
 
             if (bytes.size() < sizeof(PayloadLength))
@@ -1130,7 +1127,7 @@ namespace ClaFi::Transfer
         {
             return {};
         }
-        if (!ByteSpellingTable::instance().find(format))
+        if (!ByteCodecTable::instance().find(format))
         {
             return std::move(*payload);
         }

@@ -174,13 +174,13 @@ namespace Themes_App
         void pigmentNameCell(Grids::GetCellTextEvent&) const;
         void bindPigmentEditors(); // onto the rules they edit, which live in m_editTheme
         // What a change to one thing of the palette is called.
-        [[nodiscard]] static Text changeStepName(std::wstring_view what);
+        [[nodiscard]] static Text changeStepName(std::wstring_view propertyName);
         // What a change to one column of a pigment is called.
         [[nodiscard]] static Text pigmentStepName(InkColor, std::wstring_view column);
         [[nodiscard]] Grids::Column& pigmentColumn(PigmentColumn);
         // What a pigment's value is about to change: the surface its element stands on.
         [[nodiscard]] RuleBase pigmentRuleBase(InkColor, RuleChannel);
-        void pigmentChanged(EditPhase, const Text& what);
+        void pigmentChanged(EditPhase, const Text& stepName);
         void darkModeFloorChanged(EditPhase);
         //
         // Brings every control up on m_editTheme as it stands - what a restore and an undo share.
@@ -188,7 +188,7 @@ namespace Themes_App
         void updateSamples();
         // Every edit ends here: the tab node takes the theme, and the history takes the step and
         // where it was made - the picked page, and for a grid edit the cells it was made on.
-        void edited(EditPhase, const Text& what, const RuleSelection& at = {});
+        void edited(EditPhase, const Text& stepName, const RuleSelection& at = {});
         // The page's history is the theme's: what the page's Undo and Redo walk.
         [[nodiscard]] std::size_t undoDepth() const override { return m_history.undoDepth(); }
         [[nodiscard]] std::size_t redoDepth() const override { return m_history.redoDepth(); }
@@ -206,7 +206,7 @@ namespace Themes_App
         void showAnchor(const Browser::ShowAnchorEvent&);
         void followElementLink(LinkClickEvent&);
         // A rule or a size was changed on the Design page, or a style reset.
-        void rulesChanged(EditPhase, const Text& what, const RuleSelection& at);
+        void rulesChanged(EditPhase, const Text& stepName, const RuleSelection& at);
         [[nodiscard]] Hsl elementColor(std::wstring_view style);
         // The ink a style's text starts from: the same nesting as elementColor, walked through
         // text rules instead of surface ones.
@@ -416,8 +416,8 @@ namespace Themes_App
         :
         Base{ params, std::forward<Args>(args)... },
         m_onSelectPaletteMap{ [this]() { paletteMapChanged(); } },
-        m_onPigmentChanged{ [this](const EditPhase phase, const Text& what) {
-            pigmentChanged(phase, what);
+        m_onPigmentChanged{ [this](const EditPhase phase, const Text& stepName) {
+            pigmentChanged(phase, stepName);
         } }
     {
         // The page's Undo and Redo walk the theme's history, wherever the focus stands.
@@ -488,8 +488,8 @@ namespace Themes_App
                 const RuleChannel channel) {
                 return elementRuleBase(style, rule, channel);
             },
-            [this](const EditPhase phase, const Text& what, const RuleSelection& at) {
-                rulesChanged(phase, what, at);
+            [this](const EditPhase phase, const Text& stepName, const RuleSelection& at) {
+                rulesChanged(phase, stepName, at);
             },
             bindEventMethod<LinkClickEvent>(this, &ThemePage::followElementLink)
         );

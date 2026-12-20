@@ -71,13 +71,13 @@ sections so these objects can share an archive with the scanner's dependencies.
 
 ## watchDirectory
 
-A watch cannot be set over a directory that does not exist, and on a fresh installation the
-themes directory does not: the first write makes it - New theme through needDirectory, or a
-Save as through the file format's own create_directories. Until the watch stands, the list
-is what was read while the directory was missing, and no change is ever reported. So every
-request for the list first asks whether the directory exists unwatched, puts the watch over
-it, and reads the list again. That is one existence check per request while the directory
-is missing, and none once it is watched.
+A folder can start watching its directory only after the directory exists. On a fresh
+installation, New theme and Save As both call `createDirectoryIfMissing` before writing.
+The call starts the watch if it creates the directory.
+
+If another process creates the directory, the folder receives no notification. Until the
+watch starts, each request for the file list checks for the directory. Once it exists,
+the folder starts the watch and reads the list again.
 
 ## Application
 

@@ -29,7 +29,7 @@ namespace ClaFi::Syntax
 
     // Ranges in a signature. The opening bracket defaults to the end of the signature. See Syntax
     export [[nodiscard]] PascalParameterGroups pascalSignatureGroups(std::wstring_view signature,
-        std::size_t* bracket = nullptr);
+        std::size_t* openingBracketOffset = nullptr);
 
     // The modifiers a parameter group opens with. Sorted, and lower case.
     export constexpr auto k_pascalParameterModifiers = std::to_array<std::wstring_view>({

@@ -10,10 +10,7 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Tools::WhatsClip
 {
-    // A combo box of Auto and a list of names, whose face on Auto reads the name found for it
-    // with a muted (Auto) after it. The list's Auto item keeps its word: it is what the user
-    // picks to have the answer asked rather than stated. What is found, and from what, is the
-    // derived pick's affair.
+    // Auto displays the detected name on the button and stays first in the list.
     export class AutoPicker : public Controls::ComboBox
     {
     public:
@@ -31,22 +28,20 @@ namespace ClaFi::Tools::WhatsClip
         template<typename Entry>
         [[nodiscard]] std::optional<Entry> pickedEntry(const std::vector<Entry>& entries) const;
 
-        // What the face reads while Auto is picked - empty where nothing was found. Invalidates:
-        // dropped by an align pass in progress, whose paint reads the face anyway, and needed
-        // when the question came from outside one. See Controls#detectlanguageevent
-        void setFoundName(std::wstring_view);
+        // An empty name leaves the button labelled Auto. See Controls#detectlanguageevent
+        void setDetectedName(std::wstring_view);
         void adjustMainText(AdjustTextEvent&) const override;
     private:
         [[nodiscard]] bool isAuto() const;
         // Auto, then the names, every item at the size given.
         [[nodiscard]] static Controls::TextItems itemsFor(const Names&, float fontSize);
         [[nodiscard]] static Text itemText(std::wstring_view name, float fontSize);
-        static constexpr std::size_t k_autoItem = 0;
-        // What the face says after a name found rather than picked.
-        static constexpr std::wstring_view k_autoNote = L" (Auto)";
+    private:
+        static constexpr std::size_t k_autoItemIndex = 0;
+        static constexpr std::wstring_view k_autoSuffix = L" (Auto)";
     private:
         float m_fontSize;
-        std::wstring m_foundName{};
+        std::wstring m_detectedName{};
     };
 
 
@@ -79,7 +74,7 @@ namespace ClaFi::Tools::WhatsClip
         ComboBox{
             params,
             itemsFor(names, fontSize),
-            ItemIndex{ k_autoItem },
+            ItemIndex{ k_autoItemIndex },
             std::forward<Args>(args)...
         },
         m_fontSize{ fontSize }

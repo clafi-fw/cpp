@@ -474,12 +474,12 @@ namespace Themes_App
             .styleNames = [this]() {
                 return styleNames();
             },
-            .onRulesChanged = [this, name](const EditPhase phase, const Text& what,
+            .onRulesChanged = [this, name](const EditPhase phase, const Text& stepName,
                 const RuleSelection& at) {
                 if (phase == EditPhase::Settled)
                     rebuildPagesBasedOn(name);
                 if (m_onRulesChanged)
-                    m_onRulesChanged(phase, what, at);
+                    m_onRulesChanged(phase, stepName, at);
             },
             .onAddChild = [this, name]() {
                 addStyle(name);
@@ -722,24 +722,24 @@ namespace Themes_App
         }
         source->base = base;
         moveBefore(source, position);
-        Text what{ L"Move element ", ColoredText{ InkWell::accentInk(), name } };
+        Text stepName{ L"Move element ", ColoredText{ InkWell::accentInk(), name } };
         if (target->name.empty())
         {
-            what << L" to the root";
+            stepName << L" to the root";
         }
         else
         {
             const std::wstring_view relation = inside ? L" under "
                 : m_dropZone == DropZone::Before ? L" before " : L" after ";
-            what << relation << ColoredText{ InkWell::accentInk(), target->name };
+            stepName << relation << ColoredText{ InkWell::accentInk(), target->name };
         }
         rebuildTree(styleAnchor(name), TakeFocus::Yes);
-        setsChanged(what);
+        setsChanged(stepName);
     }
 
-    void DesignPage::setsChanged(const Text& what)
+    void DesignPage::setsChanged(const Text& stepName)
     {
         if (m_onRulesChanged)
-            m_onRulesChanged(EditPhase::Settled, what, RuleSelection{});
+            m_onRulesChanged(EditPhase::Settled, stepName, RuleSelection{});
     }
 }

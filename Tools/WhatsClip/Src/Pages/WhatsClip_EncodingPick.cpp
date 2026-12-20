@@ -26,7 +26,7 @@ namespace ClaFi::Tools::WhatsClip
         if (!entry)
         {
             entry = detect(formatName, bytes);
-            setFoundName(entry ? entry->name : std::wstring_view{});
+            setDetectedName(entry ? entry->name : std::wstring_view{});
         }
 
         return entry ? entry->decode(bytes) : Decode::utf8(bytes);

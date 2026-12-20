@@ -27,11 +27,11 @@ namespace ClaFi::Tools::WhatsClip
     TextPage::TextPage(const CreateParams& params, const PickLists& picks)
         :
         TextPageBase{ params, picks },
-        m_question{ createMessageBar() }
+        m_binaryWarning{ createMessageBar() }
     {
-        // The connection needs no scope: the band is this page's own and goes when it does.
-        m_question.addAnswer(L"Read as text", bindEventMethod<ClickEvent>(this, &TextPage::readHeldBack));
-        m_question.hide();
+        m_binaryWarning.addAnswer(L"Read as text",
+            bindEventMethod<ClickEvent>(this, &TextPage::decodeBinaryAsText));
+        m_binaryWarning.hide();
     }
 
     // **The anchor is the end the caret is not on**, and a bare caret stands at both.
@@ -54,11 +54,11 @@ namespace ClaFi::Tools::WhatsClip
             return;
 
         const std::size_t anchor = selection.anchor <= selection.caret
-            ? positionAtOrBefore(selection.anchor)
-            : positionAtOrAfter(selection.anchor);
+            ? textOffsetAtOrBeforeByte(selection.anchor)
+            : textOffsetAtOrAfterByte(selection.anchor);
         const std::size_t caret = selection.caret <= selection.anchor
-            ? positionAtOrBefore(selection.caret)
-            : positionAtOrAfter(selection.caret);
+            ? textOffsetAtOrBeforeByte(selection.caret)
+            : textOffsetAtOrAfterByte(selection.caret);
         body().setSelection(anchor, caret);
         body().scrollIntoViewOnAlign();
     }
@@ -78,11 +78,12 @@ namespace ClaFi::Tools::WhatsClip
         // Kept up to the limit only, so a screenshot's megabytes go with this scope.
         const std::string bytes = offer.readBytes(format);
         m_readError = offer.readError();
-        m_byteCount = bytes.size();
-        m_bytes.assign(bytes, 0, k_textLimit);
-        m_binary = m_byteCount > k_askAbove && isBinary(m_bytes, format);
-        m_heldBack = m_binary;
-        showBytes();
+        m_totalByteCount = bytes.size();
+        m_previewBytes.assign(bytes, 0, k_maxDecodeBytes);
+        m_isLargeBinary = m_totalByteCount > k_binaryWarningThresholdBytes
+            && isBinary(m_previewBytes, format);
+        m_awaitingDecodeConfirmation = m_isLargeBinary;
+        updateTextPreview();
     }
 
     // A different text of the same bytes is a different document, so the view goes home as it
@@ -94,69 +95,69 @@ namespace ClaFi::Tools::WhatsClip
             return;
 
         const ScopedWaitCursor waitCursor{};
-        showBytes();
+        updateTextPreview();
         scrollToBegin();
     }
 
-    void TextPage::showBytes()
+    void TextPage::updateTextPreview()
     {
-        m_question.setVisible(m_heldBack);
+        m_binaryWarning.setVisible(m_awaitingDecodeConfirmation);
         m_byteStarts.clear();
-        if (m_heldBack)
+        if (m_awaitingDecodeConfirmation)
         {
-            showHeldBack();
+            showBinaryWarning();
             return;
         }
 
         // A character the font lacks sends its line to DirectWrite, and binary bytes put one on
         // nearly every line - so those stay on cells whatever they read as.
-        body().setCellFallback(m_binary ? CellFallback::MissingGlyph : CellFallback::Native);
-        showReading(decode(m_bytes, *m_format), m_byteCount, L"bytes");
+        body().setCellFallback(m_isLargeBinary
+            ? CellFallback::MissingGlyph : CellFallback::Native);
+        showDecodedText(decode(m_previewBytes, *m_format), m_totalByteCount, L"bytes");
     }
 
-    // **The box is emptied** rather than left showing the last format's text under a question about
-    // this one's, and it names no format, so the language is judged from nothing.
-    void TextPage::showHeldBack()
+    // Clear the previous preview while the warning is visible.
+    void TextPage::showBinaryWarning()
     {
         Text status{};
-        status << std::format(L"{} bytes", m_byteCount);
+        status << std::format(L"{} bytes", m_totalByteCount);
         writeStatus(std::move(status));
 
         Text question{};
         question << std::format(L"This is not a text format: it holds {} bytes of binary data. "
             L"Reading them as text can take minutes and slow the application down. "
-            L"Read them anyway?", m_byteCount);
-        m_question.setMessage(MessageIcon::Warning, question);
+            L"Read them anyway?", m_totalByteCount);
+        m_binaryWarning.setMessage(MessageIcon::Warning, question);
         showText(Text{});
     }
 
-    void TextPage::readHeldBack()
+    void TextPage::decodeBinaryAsText()
     {
-        m_heldBack = false;
+        m_awaitingDecodeConfirmation = false;
         const ScopedWaitCursor waitCursor{};
-        showBytes();
+        updateTextPreview();
         scrollToBegin();
     }
 
-    void TextPage::showReading(std::optional<DecodedText>&& reading, const std::size_t wholeSize,
-        const std::wstring_view unit)
+    void TextPage::showDecodedText(std::optional<DecodedText>&& decoded,
+        const std::size_t totalByteCount, const std::wstring_view unit)
     {
         Text status{};
-        if (!reading || m_readError)
+        if (!decoded || m_readError)
             status << clipboardReadFailure(m_readError);
-        else if (wholeSize > k_textLimit)
+        else if (totalByteCount > k_maxDecodeBytes)
             status << std::format(L"{} characters, the first {} of {} {}",
-                reading->text.size(), k_textLimit, wholeSize, unit);
+                decoded->text.size(), k_maxDecodeBytes, totalByteCount, unit);
         else
-            status << std::format(L"{} characters", reading->text.size());
+            status << std::format(L"{} characters", decoded->text.size());
 
         writeStatus(std::move(status));
 
         Text report{};
-        if (reading)
+        if (decoded)
         {
-            report << reading->text;
-            m_byteStarts = std::move(reading->byteStarts);
+            report << decoded->text;
+            m_byteStarts = std::move(decoded->byteStarts);
         }
 
         showText(std::move(report), *m_format);
@@ -165,7 +166,7 @@ namespace ClaFi::Tools::WhatsClip
     // **Between the two units of a pair is no place in the text.** Both start at the pair's first
     // byte, and the place before the pair is the one that byte names. A break put in after a NUL
     // shares its boundary with the character after it, and the place after the break is taken.
-    std::size_t TextPage::positionAtOrBefore(const std::size_t byteBoundary) const
+    std::size_t TextPage::textOffsetAtOrBeforeByte(const std::size_t byteBoundary) const
     {
         const ByteStarts::const_iterator firstPast
             = std::ranges::upper_bound(m_byteStarts, byteBoundary);
@@ -179,7 +180,7 @@ namespace ClaFi::Tools::WhatsClip
         return position;
     }
 
-    std::size_t TextPage::positionAtOrAfter(const std::size_t byteBoundary) const
+    std::size_t TextPage::textOffsetAtOrAfterByte(const std::size_t byteBoundary) const
     {
         const ByteStarts::const_iterator firstAtOrPast
             = std::ranges::lower_bound(m_byteStarts, byteBoundary);

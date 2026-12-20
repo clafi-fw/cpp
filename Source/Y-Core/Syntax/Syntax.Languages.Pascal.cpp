@@ -297,7 +297,7 @@ namespace ClaFi::Syntax
             PascalReader(std::wstring_view text, const PascalWords&);
             [[nodiscard]] Declarations read();
             [[nodiscard]] PascalParameterGroups parameterGroups();
-            [[nodiscard]] PascalParameterGroups signatureGroups(std::size_t* bracket);
+            [[nodiscard]] PascalParameterGroups signatureGroups(std::size_t* openingBracketOffset);
         private:
             [[nodiscard]] bool atEnd() const { return m_at >= m_words.size(); }
             [[nodiscard]] const PascalWord& current() const { return m_words[m_at]; }
@@ -440,7 +440,7 @@ namespace ClaFi::Syntax
             return groups;
         }
 
-        PascalParameterGroups PascalReader::signatureGroups(std::size_t* bracket)
+        PascalParameterGroups PascalReader::signatureGroups(std::size_t* openingBracketOffset)
         {
             const std::size_t first = m_at;
             skipAttributes();
@@ -453,9 +453,9 @@ namespace ClaFi::Syntax
             {
                 ++m_at;
             }
-            if (bracket)
+            if (openingBracketOffset)
             {
-                *bracket = atEnd() ? m_text.size() : current().start;
+                *openingBracketOffset = atEnd() ? m_text.size() : current().start;
             }
             if (atEnd())
             {
@@ -1885,19 +1885,22 @@ namespace ClaFi::Syntax
         return reader.parameterGroups();
     }
 
-    PascalParameterGroups pascalSignatureGroups(const std::wstring_view signature, std::size_t* bracket)
+    PascalParameterGroups pascalSignatureGroups(const std::wstring_view signature,
+        std::size_t* openingBracketOffset)
     {
         const PascalWords words = pascalWords(signature);
         PascalReader reader{ signature, words };
-        return reader.signatureGroups(bracket);
+        return reader.signatureGroups(openingBracketOffset);
     }
 
     SignatureParameters pascalParameters(const std::wstring_view signature)
     {
         SignatureParameters result{};
-        for (const PascalParameterGroup& group : pascalSignatureGroups(signature, &result.bracket))
+        for (const PascalParameterGroup& group :
+            pascalSignatureGroups(signature, &result.openingBracketOffset))
         {
-            result.names.insert(result.names.end(), group.names.begin(), group.names.end());
+            result.nameRanges.insert(result.nameRanges.end(),
+                group.names.begin(), group.names.end());
         }
         return result;
     }

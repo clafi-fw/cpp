@@ -106,14 +106,14 @@ namespace Themes_App
 
     void ValueRuleControl::bind(ColorRuleValue& value, const RuleChannel channel,
         OnGetRuleBase ruleBase, OnValueRuleChanged onChanged, const ValueRuleOperations operations,
-        Text what)
+        Text stepName)
     {
         m_value = &value;
         m_channel = channel;
         m_ruleBase = std::move(ruleBase);
         m_onChanged = std::move(onChanged);
         m_operations = operations;
-        m_what = std::move(what);
+        m_stepName = std::move(stepName);
         invalidate();
     }
 
@@ -232,7 +232,7 @@ namespace Themes_App
     {
         invalidate();
         if (m_onChanged)
-            m_onChanged(phase, m_what);
+            m_onChanged(phase, m_stepName);
     }
 
     // ValueRulePopup

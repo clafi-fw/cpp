@@ -28,13 +28,13 @@ namespace Themes_App
     public:
         explicit SelectionPreview(const CreateParams&);
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
         // A tile of the view, its mark showing while the pointer is over it or it is selected.
         static Button& addTile(StackView&, std::wstring_view name);
         void searchRequested(SearchRequest);
     private:
-        static constexpr std::wstring_view k_whatItShows{
+        static constexpr std::wstring_view k_previewSubtitle{
             L"Selection and hover indicators, search result highlighting"
         };
         static constexpr float k_tileWidth = 64.0f;

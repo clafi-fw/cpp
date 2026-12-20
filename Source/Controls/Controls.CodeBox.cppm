@@ -87,10 +87,9 @@ namespace ClaFi::Controls
     {
     public:
         using WithTextLayout<FormControlBase>::WithTextLayout;
-        // Writes what the tooltip says: the signature from where its list opens with the argument
-        // the caret stands in bold, or No parameters where it lists none, and the entry's hint.
+        // Highlight the parameter for the current argument.
         void setCall(const Syntax::CompletionEntry&, const Syntax::SignatureParameters&,
-            std::size_t argument);
+            std::size_t argumentIndex);
     protected:
         // Asked no wider than a tooltip's line, so a long signature wraps rather than runs.
         ScaledSize measureText(AlignEvent&, ScaledSize maxDimensions,
@@ -210,17 +209,15 @@ namespace ClaFi::Controls
         [[nodiscard]] std::optional<Syntax::TitlePlace> titlePlace(const CaretLine&) const;
         // Shows the rows the place takes under the name being written, or takes the list down.
         void listCompletion(CompletionScope, const Syntax::CompletionClasses& owners,
-            const Syntax::CompletionNames& stated, const CaretLine&, std::size_t wordStart);
+            const Syntax::CompletionNames& excludedNames, const CaretLine&, std::size_t wordStart);
         // Builds the items anew: the text's own declarations first, the nearest scope's ahead,
         // then the list's names, the keywords and the title block's by scope - each run in name
         // order under the language's case rule, a member once for every class stating it.
         void buildCompletionItems(const Syntax::Language&);
-        // Lists the items of the scope that begin with what is typed, are in force at the caret
-        // and not among the stated, each read off the nearest of those owners to state it - a
-        // Global item off none. See Controls#completionlist
+        // A matching member in the nearest class takes precedence. See Controls#completionlist
         void filterCompletionItems(const Syntax::Language&, CompletionScope,
             const Syntax::CompletionClasses& owners, std::wstring_view typed, std::size_t caret,
-            const Syntax::CompletionNames& stated);
+            const Syntax::CompletionNames& excludedNames);
         // The item's line: the part typed in the accent, the kind muted at the end, the tooltip.
         [[nodiscard]] static DropListLine completionLine(const CompletionItem&, std::size_t typed);
         // Reads the text's own declarations anew where the text has changed since the last
@@ -252,7 +249,7 @@ namespace ClaFi::Controls
         [[nodiscard]] Syntax::IndentLines sourceLines() const;
         // Makes the indent edit a step, or part of the one before it, landing where it says.
         void applyIndentEdit(const std::optional<Syntax::IndentEdit>&, EditKind,
-            const Text& what = {});
+            const Text& stepName = {});
         // Tab with no selection, or one inside a line: the blanks to the next stop in its place.
         void insertStop();
         void shiftLines(bool back);

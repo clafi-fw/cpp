@@ -43,7 +43,7 @@ namespace Themes_App
     using namespace ::ClaFi::Controls;
 
     // Told when the rule moves, where the edit stands and what it is called - held by address.
-    export using OnHueRuleChanged = std::function<void(EditPhase, const Text& what)>;
+    export using OnHueRuleChanged = std::function<void(EditPhase, const Text& stepName)>;
 
     class HueRulePopup;
     class HueSlider;
@@ -125,7 +125,7 @@ namespace Themes_App
         // states an absolute color, so its hue has to be named and Clear is refused on it.
         // Takes the rule by address, the palette, what to call and what to call the edit by.
         void bind(ColorRuleHue&, const ThemeColors&, const OnHueRuleChanged&, bool canClear,
-            Text what);
+            Text stepName);
         [[nodiscard]] bool bound() const { return m_rule; }
         [[nodiscard]] bool canClear() const { return m_canClear; }
         [[nodiscard]] ColorRuleHueOp operation() const { return m_rule->operation(); }
@@ -151,7 +151,7 @@ namespace Themes_App
         bool m_canClear{ true };
         const ThemeColors* m_colors{};
         const OnHueRuleChanged* m_onChanged{};
-        Text m_what{}; // what an edit here is called, as the page records it
+        Text m_stepName{};
         // What the popup's slider edits. ColorSlider tracks an Hsl and a hue rule holds a bare
         // float, so the color lives here and its hue is written back to the rule on every change.
         Hsl m_exactColor{ 0.0f, k_blobSaturation, k_blobLightness };
@@ -239,13 +239,13 @@ namespace Themes_App
     }
 
     void HueRuleControl::bind(ColorRuleHue& rule, const ThemeColors& colors,
-        const OnHueRuleChanged& onChanged, bool canClear, Text what)
+        const OnHueRuleChanged& onChanged, bool canClear, Text stepName)
     {
         m_rule = &rule;
         m_canClear = canClear;
         m_colors = &colors;
         m_onChanged = &onChanged;
-        m_what = std::move(what);
+        m_stepName = std::move(stepName);
         m_exactColor.hue = rule.exactValue();
         invalidate();
     }
@@ -315,7 +315,7 @@ namespace Themes_App
     {
         invalidate();
         if (m_onChanged and *m_onChanged)
-            (*m_onChanged)(phase, m_what);
+            (*m_onChanged)(phase, m_stepName);
     }
 
     // HueRuleItem

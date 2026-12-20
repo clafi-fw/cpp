@@ -680,7 +680,7 @@ namespace ClaFi::Documents
         public:
             [[nodiscard]] DocumentDescriptionReader descriptionReader() const override
                 { return m_source.descriptionReader(); }
-            void checkNameShape(AcceptEditEvent&, std::wstring_view stem) const override;
+            void validateFileStem(AcceptEditEvent&, std::wstring_view stem) const override;
             bool readDocument(const std::filesystem::path&, Dom::DomNodeBase&) const override;
             bool writeDocument(const Dom::DomNodeBase&, const std::filesystem::path&,
                 std::error_code&) const override;
@@ -699,9 +699,10 @@ namespace ClaFi::Documents
             setReadOnly(readOnly);
         }
 
-        void BrowserStorage::checkNameShape(AcceptEditEvent& event, const std::wstring_view stem) const
+        void BrowserStorage::validateFileStem(AcceptEditEvent& event,
+            const std::wstring_view stem) const
         {
-            m_source.checkNameShape(event, stem);
+            m_source.validateFileStem(event, stem);
         }
 
         bool BrowserStorage::readDocument(const std::filesystem::path& path,
@@ -1587,7 +1588,7 @@ namespace ClaFi::Documents
         const std::wstring fileName = target.file.empty() && target.page
             ? target.page->pageData().name : target.file.filename().wstring();
         const std::wstring title = std::format(L"{} - {} properties", fileName,
-            capitalized(target.storage.kind().noun));
+            capitalized(target.storage.kind().singularName));
         DocumentPropertiesDialog dialog{ owner, title, closeOnly };
         DocumentPropertiesPanel& panel = createDocumentPropertiesPanel(dialog.fields());
         const StorageEntry* entry = storageLocation(target.storage).entry;
@@ -1852,7 +1853,7 @@ namespace ClaFi::Documents
         const std::filesystem::path file = documentFileOf(data);
         if (file.empty())
         {
-            event.refuse(std::wstring{ L"That " }.append(m_folder.kind().noun)
+            event.refuse(std::wstring{ L"That " }.append(m_folder.kind().singularName)
                 .append(L" is no longer there."));
             return {};
         }
@@ -2453,7 +2454,7 @@ namespace ClaFi::Documents
                         : L"Choose a writable folder.");
                     return;
                 }
-                if (!selected->createFolder(name, error))
+                if (!selected->createSubfolder(name, error))
                 {
                     event.refuse(error && error != std::errc::file_exists
                         ? operationError(L"Could not create the folder.", error)
@@ -2670,7 +2671,7 @@ namespace ClaFi::Documents
         FilePaths targets;
         if (!items.empty())
         {
-            destination->needDirectory(error);
+            destination->createDirectoryIfMissing(error);
             if (error)
             {
                 report(directory, error);

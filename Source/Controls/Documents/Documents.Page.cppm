@@ -151,9 +151,10 @@ namespace ClaFi::Documents
                 saveAs(shownBy);
             else if (result == SaveResult::Saved)
             {
-                const std::wstring_view noun = folder().kind().noun;
+                const std::wstring_view singularName = folder().kind().singularName;
                 ContextMessage::show(shownBy,
-                    Icons::messageText(MessageIcon::Ok, capitalized(noun).append(L" saved")));
+                    Icons::messageText(MessageIcon::Ok,
+                        capitalized(singularName).append(L" saved")));
             }
         };
         bindAction(*this, StdActions::save, [] { return true; }, save);

@@ -524,22 +524,22 @@ namespace ClaFi::Controls
         return m_typingStyle ? m_typingStyles[m_typingStyle - 1] : inherited;
     }
 
-    void TextBox::formatSelection(const TextLayer& change, const Text& what)
+    void TextBox::formatSelection(const TextLayer& change, const Text& stepName)
     {
         if (m_readOnly == ReadOnly::Yes)
             return;
         if (!selection().length)
         {
-            setTypingStyle(text().formattedLayer(typingStyle(), change), what);
+            setTypingStyle(text().formattedLayer(typingStyle(), change), stepName);
             return;
         }
-        if (!m_history.format(text(), change, what, currentEditSelection()))
+        if (!m_history.format(text(), change, stepName, currentEditSelection()))
             return;
         m_pendingEdit.reset();
         textEdited();
     }
 
-    void TextBox::setTypingStyle(const TextLayer& style, const Text& what)
+    void TextBox::setTypingStyle(const TextLayer& style, const Text& stepName)
     {
         if (m_readOnly == ReadOnly::Yes || selection().length || style == typingStyle())
         {
@@ -558,7 +558,7 @@ namespace ClaFi::Controls
                 m_typingStyles.push_back(style);
             }
         }
-        m_history.recordSelection(text(), what, before, after);
+        m_history.recordSelection(text(), stepName, before, after);
         applySelection(after);
         caretMoved();
     }

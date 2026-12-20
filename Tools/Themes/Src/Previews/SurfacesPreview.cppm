@@ -29,14 +29,14 @@ namespace Themes_App
     public:
         explicit SurfacesPreview(const CreateParams&);
     public:
-        std::wstring_view whatItShows() const override { return k_whatItShows; }
+        std::wstring_view previewSubtitle() const override { return k_previewSubtitle; }
     private:
         using Section = ExpanderWith<StackPanel>;
     private:
         // A section holding one paragraph, VerticalAlign::Top so that it grows with its words.
         Section& addSection(std::wstring_view caption, std::wstring_view paragraph);
     private:
-        static constexpr std::wstring_view k_whatItShows{
+        static constexpr std::wstring_view k_previewSubtitle{
             L"Page, tool bar and section surfaces, headers, dividers"
         };
 

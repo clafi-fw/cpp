@@ -19,8 +19,7 @@ namespace Themes_App
         template<typename... Args>
         explicit PreviewPageBase(const CreateParams&, Args&&...);
     public:
-        // What the page shows of a theme, in words - the second line of the panel's title.
-        [[nodiscard]] virtual std::wstring_view whatItShows() const = 0;
+        [[nodiscard]] virtual std::wstring_view previewSubtitle() const = 0;
     };
 
 

@@ -599,7 +599,7 @@ namespace ClaFi::Dom
                     : addStated(sheet, stated, progress,
                         static_cast<std::size_t>(found - stated.begin()));
             }
-            sheet.carry(style);
+            sheet.setSilently(style);
             progress[index] = Progress::Added;
             return sheet.findOwn(name);
         }
@@ -733,7 +733,7 @@ namespace ClaFi::Dom
     {
         StyleSheet result{ out.parent() };
         readStyles(listAt(section, Keys::Styles), result, nullptr);
-        out.takeStyles(result);
+        out.replaceNamedStylesFrom(result);
     }
 
     void CompositeSerializer<StyleSheet>::write(Section& node, const StyleSheet& value)

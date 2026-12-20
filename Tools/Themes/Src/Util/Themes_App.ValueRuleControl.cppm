@@ -21,7 +21,7 @@ namespace Themes_App
     using namespace ::ClaFi::Controls;
 
     // What a value rule control calls after a change: where the edit stands, and what it is called.
-    export using OnValueRuleChanged = std::function<void(EditPhase, const Text& what)>;
+    export using OnValueRuleChanged = std::function<void(EditPhase, const Text& stepName)>;
 
     // Which operations a value rule may take. A pigment is a color of its own rather than a
     // change to one, so its saturation and elevation are stated values and nothing else.
@@ -43,7 +43,7 @@ namespace Themes_App
         // Takes the value by address, the channel it drives, its ramp's base, what to call, the
         // operations the value may take and what to call the edit by.
         void bind(ColorRuleValue&, RuleChannel, OnGetRuleBase, OnValueRuleChanged,
-            ValueRuleOperations, Text what);
+            ValueRuleOperations, Text stepName);
         [[nodiscard]] const ColorRuleValue& value() const { return *m_value; }
         [[nodiscard]] RuleChannel channel() const { return m_channel; }
         [[nodiscard]] const OnGetRuleBase& ruleBase() const { return m_ruleBase; }
@@ -74,7 +74,7 @@ namespace Themes_App
         OnGetRuleBase m_ruleBase{};
         OnValueRuleChanged m_onChanged{};
         ValueRuleOperations m_operations{ ValueRuleOperations::Any };
-        Text m_what{}; // what an edit here is called, as the page records it
+        Text m_stepName{};
     };
 
 

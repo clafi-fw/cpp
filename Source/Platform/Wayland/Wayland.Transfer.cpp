@@ -149,7 +149,7 @@ namespace ClaFi::Transfer
                 case Format::Kind::Custom:
                     // **A declared format is spelled from its name.** Anything else already carries
                     // a spelling, that being the only name it has.
-                    if (ByteSpellingTable::instance().find(format))
+                    if (ByteCodecTable::instance().find(format))
                         return { std::string{ k_namedMimePrefix } + loweredUtf8(format.name()) };
 
                     return { toUtf8(format.name()) };
@@ -164,7 +164,7 @@ namespace ClaFi::Transfer
         // this framework's alone, so a name that merely looks like one of ours is not one.
         [[nodiscard]] Format formatForMimeName(const std::string& mimeName)
         {
-            for (const Format& known : ByteSpellingTable::instance().knownFormats())
+            for (const Format& known : ByteCodecTable::instance().knownFormats())
             {
                 for (const std::string& candidate : mimeNamesFor(known))
                 {

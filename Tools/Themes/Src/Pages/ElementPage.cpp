@@ -254,8 +254,8 @@ namespace Themes_App
                 [this](const std::wstring_view token) {
                     return nameOf(token);
                 },
-                [this](const EditPhase phase, const Text& what) {
-                    rulesChanged(phase, what, selection());
+                [this](const EditPhase phase, const Text& stepName) {
+                    rulesChanged(phase, stepName, selection());
                 });
         }
         rebuild();
@@ -403,11 +403,11 @@ namespace Themes_App
             bindEditors(*row);
         const std::size_t index = list.size() - 1ull;
         addRow(index);
-        Text what{};
-        what << L"Add " << ColoredText{ InkWell::accentInk(), L"rule ", list.size() };
-        what << L" to " << ColoredText{ InkWell::accentInk(), m_name };
+        Text stepName{};
+        stepName << L"Add " << ColoredText{ InkWell::accentInk(), L"rule ", list.size() };
+        stepName << L" to " << ColoredText{ InkWell::accentInk(), m_name };
         // Made on the new rule, whose leading cell the grid is about to select.
-        rulesChanged(EditPhase::Settled, what, RuleSelection{
+        rulesChanged(EditPhase::Settled, stepName, RuleSelection{
             .cell = RuleSelection::Cell{ .rule = index, .column = Tag{ RuleColumn::ApplyTo } },
             .held = { index }
         });
@@ -449,12 +449,12 @@ namespace Themes_App
             rules << L"rule " << (at.held.front() + 1);
         else
             rules << at.held.size() << L" rules";
-        Text what{};
-        what << L"Delete " << ColoredText{ InkWell::accentInk(), rules };
-        what << L" from " << ColoredText{ InkWell::accentInk(), m_name };
+        Text stepName{};
+        stepName << L"Delete " << ColoredText{ InkWell::accentInk(), rules };
+        stepName << L" from " << ColoredText{ InkWell::accentInk(), m_name };
         rebuild();
         select(RuleSelection{ .cell = at.cell }, TakeFocus::Yes);
-        rulesChanged(EditPhase::Settled, what, at);
+        rulesChanged(EditPhase::Settled, stepName, at);
     }
 
     void ElementPage::resetRules()
@@ -475,9 +475,9 @@ namespace Themes_App
         }
         rebuild();
         select(RuleSelection{ .cell = at.cell }, TakeFocus::Yes);
-        Text what{};
-        what << L"Reset " << ColoredText{ InkWell::accentInk(), m_name } << L" to defaults";
-        rulesChanged(EditPhase::Settled, what, at);
+        Text stepName{};
+        stepName << L"Reset " << ColoredText{ InkWell::accentInk(), m_name } << L" to defaults";
+        rulesChanged(EditPhase::Settled, stepName, at);
     }
 
     // **The rows stand in their new order and the rules follow them.** Each row's tag still names
@@ -515,11 +515,11 @@ namespace Themes_App
         }
         else
             movedRules << event.items.size() << L" rules";
-        Text what{};
-        what << L"Move " << ColoredText{ InkWell::accentInk(), movedRules };
-        what << L" in " << ColoredText{ InkWell::accentInk(), m_name };
+        Text stepName{};
+        stepName << L"Move " << ColoredText{ InkWell::accentInk(), movedRules };
+        stepName << L" in " << ColoredText{ InkWell::accentInk(), m_name };
         m_pendingSelection = selection();
-        rulesChanged(EditPhase::Settled, what, m_pendingSelection);
+        rulesChanged(EditPhase::Settled, stepName, m_pendingSelection);
         m_rebuildTimer.post();
     }
 
@@ -696,14 +696,14 @@ namespace Themes_App
         if (std::ranges::find(list, selector) != list.end())
             return;
         list.push_back(selector);
-        Text what{};
-        what << L"Drop " << inheritedRuleName(chain, level, rule);
-        what << L" from " << ColoredText{ InkWell::accentInk(), m_name };
+        Text stepName{};
+        stepName << L"Drop " << inheritedRuleName(chain, level, rule);
+        stepName << L" from " << ColoredText{ InkWell::accentInk(), m_name };
         // The dropped rule's row stays, struck through, and the cell stays on it.
         const RuleSelection at = selection();
         rebuild();
         select(at, TakeFocus::Yes);
-        rulesChanged(EditPhase::Settled, what, at);
+        rulesChanged(EditPhase::Settled, stepName, at);
     }
 
     // Asked by the Restore link on the row, so the row is where the step is made - and the rows
@@ -721,13 +721,13 @@ namespace Themes_App
         });
         if (list.size() == before)
             return;
-        Text what{};
-        what << L"Restore " << inheritedRuleName(chain, level, rule);
-        what << L" to " << ColoredText{ InkWell::accentInk(), m_name };
+        Text stepName{};
+        stepName << L"Restore " << inheritedRuleName(chain, level, rule);
+        stepName << L" to " << ColoredText{ InkWell::accentInk(), m_name };
         m_pendingSelection = RuleSelection{
             .cell = RuleSelection::Cell{ .level = level, .rule = rule }
         };
-        rulesChanged(EditPhase::Settled, what, m_pendingSelection);
+        rulesChanged(EditPhase::Settled, stepName, m_pendingSelection);
         m_rebuildTimer.post();
     }
 
@@ -900,10 +900,10 @@ namespace Themes_App
         text << LinkText{ target.str(), found->name };
     }
 
-    Text ElementPage::changeStepName(const std::wstring_view what) const
+    Text ElementPage::changeStepName(const std::wstring_view propertyName) const
     {
         Text result{};
-        result << ColoredText{ InkWell::accentInk(), what } << L" change in ";
+        result << ColoredText{ InkWell::accentInk(), propertyName } << L" change in ";
         result << ColoredText{ InkWell::accentInk(), m_name };
         return result;
     }
@@ -927,12 +927,12 @@ namespace Themes_App
     }
 
     // An edit can change how wide a cell's text is, and the columns are fitted to their cells.
-    void ElementPage::rulesChanged(const EditPhase phase, const Text& what,
+    void ElementPage::rulesChanged(const EditPhase phase, const Text& stepName,
         const RuleSelection& at)
     {
         m_resetButton.invalidateState();
         form().invalidateAlign();
         if (m_binding.onRulesChanged)
-            m_binding.onRulesChanged(phase, what, at);
+            m_binding.onRulesChanged(phase, stepName, at);
     }
 }

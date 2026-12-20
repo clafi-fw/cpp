@@ -409,19 +409,19 @@ namespace ClaFi::Syntax
         if (line >= lines.count())
             return std::nullopt;
         std::size_t depth = 0;
-        std::size_t commas = 0;
-        std::size_t at = line;
-        std::wstring_view text = lines.text(at);
-        std::size_t pos = std::min(caret, text.size());
+        std::size_t commaCount = 0;
+        std::size_t lineIndex = line;
+        std::wstring_view text = lines.text(lineIndex);
+        std::size_t offset = std::min(caret, text.size());
         while (true)
         {
-            const Tokens& tokens = lines.tokens(at);
-            while (pos != 0)
+            const Tokens& tokens = lines.tokens(lineIndex);
+            while (offset != 0)
             {
-                --pos;
-                if (literalAt(tokens, pos))
+                --offset;
+                if (literalAt(tokens, offset))
                     continue;
-                const wchar_t value = text[pos];
+                const wchar_t value = text[offset];
                 if (value == L')' || value == L']')
                 {
                     ++depth;
@@ -436,12 +436,12 @@ namespace ClaFi::Syntax
                     // The bracket left open. A name before it is what is called; anything else
                     // - an operator, a keyword such as if or not - groups an expression, whose
                     // commas are its own and count for nothing.
-                    CompletionSubject callee = subjectEndingAt(language, text, tokens, pos);
+                    CompletionSubject callee = subjectEndingAt(language, text, tokens, offset);
                     const bool keyword = callee.size() == 1
                         && isListed(language, language.keywords, callee.front().name);
                     if (callee.empty() || keyword)
                     {
-                        commas = 0;
+                        commaCount = 0;
                         continue;
                     }
                     const std::size_t nameStart =
@@ -449,15 +449,15 @@ namespace ClaFi::Syntax
                     if (headerBefore(language, text, nameStart))
                         return std::nullopt;
                     return CompletionCall{
-                        .line = at,
-                        .bracket = pos,
-                        .argument = commas,
+                        .openingLineIndex = lineIndex,
+                        .openingBracketOffset = offset,
+                        .argumentIndex = commaCount,
                         .callee = std::move(callee),
                     };
                 }
                 else if (depth == 0 && value == L',')
                 {
-                    ++commas;
+                    ++commaCount;
                 }
                 else if (depth == 0 && (value == L';' || value == L'{' || value == L'}'))
                 {
@@ -465,11 +465,11 @@ namespace ClaFi::Syntax
                     return std::nullopt;
                 }
             }
-            if (at == 0)
+            if (lineIndex == 0)
                 return std::nullopt;
-            --at;
-            text = lines.text(at);
-            pos = text.size();
+            --lineIndex;
+            text = lines.text(lineIndex);
+            offset = text.size();
         }
     }
 
@@ -563,7 +563,7 @@ namespace ClaFi::Syntax
         {
             return std::nullopt;
         }
-        CompletionNames stated{};
+        CompletionNames excludedNames{};
         const bool writingKey = caret <= entry->key.end();
         for (std::size_t other = 0; other < lines.count(); ++other)
         {
@@ -581,7 +581,7 @@ namespace ClaFi::Syntax
                 const std::optional<TitleLine> otherEntry = titleLine(words, block.prefix, lines.continues(other));
                 if (otherEntry && otherEntry->key.length)
                 {
-                    stated.push_back(otherEntry->key.viewOf(words));
+                    excludedNames.push_back(otherEntry->key.viewOf(words));
                 }
             }
         }
@@ -590,7 +590,7 @@ namespace ClaFi::Syntax
             return TitlePlace{
                 .wordStart = std::min(entry->key.start, caret),
                 .caret = caret,
-                .stated = std::move(stated),
+                .excludedNames = std::move(excludedNames),
             };
         }
 
@@ -602,9 +602,9 @@ namespace ClaFi::Syntax
         const TitleKey* key = titleKeyNamed(language, block, entry->key.viewOf(text));
         if (!key || key->values.empty())
             return std::nullopt;
-        // A list's value is the one between the commas around the caret; the rest are stated.
+        // Exclude the other values in the list from completion suggestions.
         std::size_t valueStart = sign + 1;
-        if (key->list)
+        if (key->allowsMultipleValues)
         {
             for (std::size_t itemStart = sign + 1; itemStart <= text.size();)
             {
@@ -620,7 +620,7 @@ namespace ClaFi::Syntax
                     const std::wstring_view value = trimTitleValue(text.substr(itemStart, itemEnd - itemStart));
                     if (!value.empty())
                     {
-                        stated.push_back(value);
+                        excludedNames.push_back(value);
                     }
                 }
                 itemStart = itemEnd + 1;
@@ -630,7 +630,7 @@ namespace ClaFi::Syntax
             .wordStart = pastTitleBlanks(text, valueStart, caret),
             .caret = caret,
             .key = key,
-            .stated = std::move(stated),
+            .excludedNames = std::move(excludedNames),
         };
     }
 }

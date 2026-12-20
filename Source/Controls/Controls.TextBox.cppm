@@ -242,14 +242,13 @@ namespace ClaFi::Controls
         // the two differ: the key names a range of its own with nothing selected, and the
         // selection is still where undoing the key has to put the caret back. `landing` is where
         // the selection stands once the edit is in, and where a redo puts it back; none leaves
-        // the caret collapsed after what went in. `what` names the step, and a step left unnamed
-        // is called after what it did to the text.
-        void applyEdit(TextRange range, const Text& inserted, EditKind, const Text& what = {},
+        // the caret collapsed after the inserted text. See TextEngine-Types#step-names
+        void applyEdit(TextRange range, const Text& inserted, EditKind, const Text& stepName = {},
             const std::optional<EditSelection>& landing = std::nullopt);
         // Formats the selection or changes the typing style at a caret. See TextEngine-Types#edits
-        void formatSelection(const TextLayer& change, const Text& what);
+        void formatSelection(const TextLayer& change, const Text& stepName);
         [[nodiscard]] const TextLayer& typingStyle() const;
-        void setTypingStyle(const TextLayer&, const Text& what);
+        void setTypingStyle(const TextLayer&, const Text& stepName);
         // Whether following a link requires Ctrl. See Controls
         [[nodiscard]] virtual bool linksRequireCtrl() const;
         // Where Home takes a caret with Ctrl up: the start of the row it stands on.
@@ -726,8 +725,8 @@ namespace ClaFi::Controls
         return m_editProps.selRange;
     }
 
-    void TextBox::applyEdit(TextRange range, const Text& inserted, EditKind kind, const Text& what,
-        const std::optional<EditSelection>& landing)
+    void TextBox::applyEdit(TextRange range, const Text& inserted, EditKind kind,
+        const Text& stepName, const std::optional<EditSelection>& landing)
     {
         // Every replacement arrives here - the delete keys, typing, the edit
         // actions and the box's own replace and delete calls - so one refusal covers all of them.
@@ -753,7 +752,7 @@ namespace ClaFi::Controls
             : thisEdit;
         carryPlaces(thisEdit);
 
-        applySelection(m_history.apply(text(), kind, range, inserted, what, before, landing));
+        applySelection(m_history.apply(text(), kind, range, inserted, stepName, before, landing));
         textEdited();
     }
 

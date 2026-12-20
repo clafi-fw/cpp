@@ -46,7 +46,7 @@ namespace Themes_App
         using Pages = std::array<PreviewPageBase*, k_previewPageCount>;
     private:
         void updatePreviewTheme();
-        [[nodiscard]] static Text titleOf(std::wstring_view whatPageShows);
+        [[nodiscard]] static Text titleOf(std::wstring_view subtitle);
     private:
         // A stated width: a page switch leaves the page beside the panel where it is.
         static constexpr float k_width = 240.0f;

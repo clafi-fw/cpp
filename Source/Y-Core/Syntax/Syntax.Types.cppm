@@ -99,7 +99,7 @@ namespace ClaFi::Syntax
     {
         // The key: its name, of kind Key, the line a tooltip shows and its hint.
         CompletionEntry entry;
-        bool list{ false };          // whether it takes several values, a comma between each
+        bool allowsMultipleValues{ false };   // separate values with commas
         CompletionEntries values;    // what it takes, each of kind Value - empty for any text
         bool operator==(const TitleKey&) const = default;
     };
@@ -132,8 +132,8 @@ namespace ClaFi::Syntax
     // The parameters a signature spells, and where its list opens.
     export struct SignatureParameters
     {
-        std::size_t bracket{ 0 };      // where the list opens - the signature's size with no list
-        std::vector<TextRange> names;  // each parameter's name, in the order a call fills them
+        std::size_t openingBracketOffset{ 0 };   // signature length if the list is absent
+        std::vector<TextRange> nameRanges;        // parameter names in call order
         bool operator==(const SignatureParameters&) const = default;
     };
 

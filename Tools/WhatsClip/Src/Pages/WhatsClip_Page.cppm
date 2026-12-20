@@ -201,10 +201,8 @@ namespace ClaFi::Tools::WhatsClip
             const Transfer::Format&);
         // The encoding pick has moved. A page that keeps its bytes reads them again.
         virtual void encodingPicked() {}
-        // **Whether a format's bytes are no text**, judged from their first kilobyte in the
-        // encoding Auto claims over all of them: a NUL inside, a control other than tab, the line
-        // breaks and form feed, or a replacement character says so. A terminated-string format is
-        // text.
+        // Detects the encoding from all bytes, then checks the first kilobyte for binary
+        // characters. A format defined as a terminated string always counts as text.
         [[nodiscard]] bool isBinary(std::string_view bytes, const Transfer::Format&) const;
         // Resolves the code page a code-page reading uses from the offer, before the page decodes.
         // Called with the offer a read has in hand; a page keeps no offer of its own.
@@ -214,8 +212,7 @@ namespace ClaFi::Tools::WhatsClip
         void placeText(Text&&);
         // What the pick says: Auto has the box ask, a language is stated to it.
         void languagePicked();
-        // The box's question, put to the pick with the format's name and the text.
-        void answerLanguage(DetectLanguageEvent&);
+        void handleLanguageDetection(DetectLanguageEvent&);
         // What the check shows: whether the box breaks its lines.
         // The check was clicked. The box shapes its lines again, and the bars are re-ranged.
         void wrapClicked();

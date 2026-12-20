@@ -811,7 +811,7 @@ namespace ClaFi
             return named;
         TextStyle copy = foldedIn(*style, from);
         copy.base = carryStyle(destination, copy.base, from);
-        return destination.carry(copy);
+        return destination.setSilently(copy);
     }
 
     std::uint32_t Text::adoptedIndexOf(const TextStyle& style, const StyleSheet* from)

@@ -37,14 +37,14 @@ namespace ClaFi::Tools::WhatsClip
             if (bytes.size() < 2 || bytes.size() % 2 != 0)
                 return false;
 
-            std::size_t controlHighs = 0;
+            std::size_t controlHighByteCount = 0;
             for (std::size_t index = 1; index < bytes.size(); index += 2)
             {
                 if (isControl(byteAt(bytes, index)))
-                    ++controlHighs;
+                    ++controlHighByteCount;
             }
 
-            return controlHighs * 2 > bytes.size() / 2;
+            return controlHighByteCount * 2 > bytes.size() / 2;
         }
     }
 
@@ -70,14 +70,14 @@ namespace ClaFi::Tools::WhatsClip
     {
         for (const EncodingEntry& entry : encodings)
         {
-            if (entry.claims && entry.claims(formatName, bytes))
+            if (entry.matches && entry.matches(formatName, bytes))
                 return entry;
         }
 
         return std::nullopt;
     }
 
-    namespace Claims
+    namespace MatchesEncoding
     {
         bool utf16Le(const std::wstring_view formatName, const std::string_view bytes)
         {
@@ -160,9 +160,9 @@ namespace ClaFi::Tools::WhatsClip
     EncodingList defaultEncodings()
     {
         return {
-            { L"UTF-16 LE", Decode::utf16Le, Claims::utf16Le },
-            { L"UTF-8", Decode::utf8, Claims::utf8 },
-            { L"Latin-1", Decode::latin1, Claims::anyBytes },
+            { L"UTF-16 LE", Decode::utf16Le, MatchesEncoding::utf16Le },
+            { L"UTF-8", Decode::utf8, MatchesEncoding::utf8 },
+            { L"Latin-1", Decode::latin1, MatchesEncoding::anyBytes },
         };
     }
 }

@@ -180,7 +180,7 @@ namespace SeeDocs_App
             .lead = std::wstring{ lead },
             .words = {},
             .tail = {},
-            .speaks = false,
+            .includedInHint = false,
             .opensParagraph = true
         };
     }
@@ -287,22 +287,21 @@ namespace SeeDocs_App
             }
         }
 
-        // The words a line says, or that it says none. A comment the format does not read says
-        // none, and parts the paragraphs of those round it.
-        void settleWords(CommentLine& line)
+        // A comment excluded by the hint format still separates paragraphs.
+        void prepareHintLine(CommentLine& line)
         {
-            if (!line.counted)
+            if (!line.matchesHintFormat)
             {
-                line.speaks = false;
+                line.includedInHint = false;
                 line.opensParagraph = true;
                 return;
             }
-            if (!line.speaks)
+            if (!line.includedInHint)
                 return;
-            const std::wstring_view said = trimmedText(line.words);
-            if (said.starts_with(k_todo))
+            const std::wstring_view trimmedWords = trimmedText(line.words);
+            if (trimmedWords.starts_with(k_todo))
             {
-                line.speaks = false;
+                line.includedInHint = false;
                 line.opensParagraph = false;
                 return;
             }
@@ -311,7 +310,7 @@ namespace SeeDocs_App
             const bool separator = trimmedText(cleaned).empty() && !trimmedText(line.words).empty();
             if (separator)
             {
-                line.speaks = false;
+                line.includedInHint = false;
                 line.opensParagraph = true;
                 return;
             }
@@ -320,27 +319,28 @@ namespace SeeDocs_App
                 line.opensParagraph = true;
             if (trimmedText(line.words).empty() && !line.tail.empty())
             {
-                line.speaks = false;
+                line.includedInHint = false;
                 line.opensParagraph = true;
             }
         }
 
-        // A block's lines no star dresses are set in by what they share, so code keeps its own.
-        void setInBare(CommentLines& lines, const std::span<const std::size_t> bare)
+        // Keep relative indentation in code samples inside block comments.
+        void extractCommonIndent(CommentLines& lines,
+            const std::span<const std::size_t> unstarredLineIndices)
         {
-            std::size_t shared = std::wstring::npos;
-            for (const std::size_t index : bare)
+            std::size_t commonIndent = std::wstring::npos;
+            for (const std::size_t index : unstarredLineIndices)
             {
                 const std::wstring& words = lines[index].words;
                 if (!trimmedText(words).empty())
-                    shared = std::min(shared, ClaFi::leadingBlanks(words));
+                    commonIndent = std::min(commonIndent, ClaFi::leadingBlanks(words));
             }
-            if (shared == std::wstring::npos)
-                shared = 0;
-            for (const std::size_t index : bare)
+            if (commonIndent == std::wstring::npos)
+                commonIndent = 0;
+            for (const std::size_t index : unstarredLineIndices)
             {
                 CommentLine& line = lines[index];
-                const std::size_t cut = std::min(shared, ClaFi::leadingBlanks(line.words));
+                const std::size_t cut = std::min(commonIndent, ClaFi::leadingBlanks(line.words));
                 line.lead = line.words.substr(0, cut);
                 line.words.erase(0, cut);
             }
@@ -420,8 +420,8 @@ namespace SeeDocs_App
     {
         CommentLines result;
         std::wstring_view closer;          // what closes the block a line ended inside
-        bool blockCounted = true;          // whether the format reads that block
-        std::vector<std::size_t> bare;     // the lines of the open block no star dresses
+        bool blockMatchesHintFormat = true;
+        std::vector<std::size_t> unstarredLineIndices;
         for (std::size_t i = 0; i != lines.size(); ++i)
         {
             const std::wstring_view line = rightTrimmed(lines[i]);
@@ -433,7 +433,7 @@ namespace SeeDocs_App
                 if (!opener)
                 {
                     entry.lead = std::wstring{ line };
-                    entry.speaks = false;
+                    entry.includedInHint = false;
                     entry.opensParagraph = true;
                     result.push_back(std::move(entry));
                     continue;
@@ -444,7 +444,8 @@ namespace SeeDocs_App
                 const std::wstring_view body = line.substr(wordsAt);
                 entry.lead = std::wstring{ line.substr(0, wordsAt) };
                 entry.words = std::wstring{ body };
-                entry.counted = format == HintFormat::AnyComment || opensTripleSlash(line.substr(at));
+                entry.matchesHintFormat = format == HintFormat::AnyComment
+                    || opensTripleSlash(line.substr(at));
                 if (!opener->closer.empty())
                 {
                     entry.opensParagraph = !result.empty();
@@ -452,11 +453,11 @@ namespace SeeDocs_App
                     if (close == std::wstring_view::npos)
                     {
                         closer = opener->closer;
-                        blockCounted = entry.counted;
-                        bare.clear();
+                        blockMatchesHintFormat = entry.matchesHintFormat;
+                        unstarredLineIndices.clear();
                         if (trimmedText(body).empty())
                         {
-                            entry.speaks = false;
+                            entry.includedInHint = false;
                             entry.opensParagraph = true;
                         }
                     }
@@ -470,7 +471,7 @@ namespace SeeDocs_App
             }
             else
             {
-                entry.counted = blockCounted;
+                entry.matchesHintFormat = blockMatchesHintFormat;
                 const std::size_t close = line.find(closer);
                 const std::size_t end = close == std::wstring_view::npos
                     ? line.size()
@@ -489,7 +490,7 @@ namespace SeeDocs_App
                 }
                 else
                 {
-                    bare.push_back(result.size());
+                    unstarredLineIndices.push_back(result.size());
                     entry.words = std::wstring{ inside };
                 }
                 entry.tail = std::wstring{ line.substr(end) };
@@ -497,31 +498,30 @@ namespace SeeDocs_App
                 {
                     closer = {};
                     result.push_back(std::move(entry));
-                    setInBare(result, bare);
-                    bare.clear();
+                    extractCommonIndent(result, unstarredLineIndices);
+                    unstarredLineIndices.clear();
                     continue;
                 }
             }
             result.push_back(std::move(entry));
         }
-        setInBare(result, bare);
+        extractCommonIndent(result, unstarredLineIndices);
         for (CommentLine& entry : result)
-            settleWords(entry);
-        // A TODO runs on over the lines under it to the end of its paragraph, or of the block it
-        // stands in, saying nothing.
+            prepareHintLine(entry);
+        // Skip TODO lines until the paragraph or comment block ends.
         bool todo = false;
         for (CommentLine& entry : result)
         {
-            if (!entry.speaks && !entry.opensParagraph)
+            if (!entry.includedInHint && !entry.opensParagraph)
             {
                 todo = entry.tail.empty();
                 continue;
             }
-            const bool ends = entry.opensParagraph || !entry.speaks
+            const bool ends = entry.opensParagraph || !entry.includedInHint
                 || trimmedText(entry.words).empty();
             if (todo && !ends)
             {
-                entry.speaks = false;
+                entry.includedInHint = false;
                 todo = entry.tail.empty();
             }
             else
@@ -532,9 +532,7 @@ namespace SeeDocs_App
         return result;
     }
 
-    // A line that says nothing parts paragraphs only where it marks a part: a TODO is skipped.
-    // Code - a line set in by four blanks - stands apart from the words round it, as a comment
-    // shows it with no blank line between.
+    // Skip TODOs and separate code from prose even without an intervening blank line.
     CommentTextLines textLinesOf(const CommentLines& lines)
     {
         CommentTextLines result;
@@ -543,9 +541,9 @@ namespace SeeDocs_App
         for (std::size_t i = 0; i != lines.size(); ++i)
         {
             const CommentLine& line = lines[i];
-            if (!line.speaks || trimmedText(line.words).empty())
+            if (!line.includedInHint || trimmedText(line.words).empty())
             {
-                parted = parted || line.speaks || line.opensParagraph;
+                parted = parted || line.includedInHint || line.opensParagraph;
                 continue;
             }
             const bool code = isCodeLine(line.words);
@@ -597,14 +595,14 @@ namespace SeeDocs_App
     // The blanks before the mark stay: they part it from the dressing, and so the words from it.
     std::wstring_view leadWithoutBrief(const std::wstring_view lead)
     {
-        const std::wstring_view said = rightTrimmed(lead);
+        const std::wstring_view trimmedLead = rightTrimmed(lead);
         for (const std::wstring_view command : k_briefCommands)
         {
-            if (said.ends_with(command))
-                return lead.substr(0, said.size() - command.size());
+            if (trimmedLead.ends_with(command))
+                return lead.substr(0, trimmedLead.size() - command.size());
         }
-        if (ClaFi::endsWithFolded(said, k_summaryOpener))
-            return lead.substr(0, said.size() - k_summaryOpener.size());
+        if (ClaFi::endsWithFolded(trimmedLead, k_summaryOpener))
+            return lead.substr(0, trimmedLead.size() - k_summaryOpener.size());
         return lead;
     }
 

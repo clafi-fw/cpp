@@ -33,18 +33,15 @@ namespace ClaFi
     export class TextHistory
     {
     public:
-        // Replaces `range` with `inserted` and records the step. `before` is where the caret
-        // stood, which is what undoing this step restores. Answers where the caret lands now:
-        // on `after` where one is stated - a step stating one joins no run, and none joins it -
-        // and otherwise collapsed at the end of what went in. `what` names the step, and a step
-        // left unnamed is called after what it did to the text.
+        // Replaces the range and records the edit. See TextEngine-Types#texthistory
         [[nodiscard]] EditSelection apply(ControlText&, EditKind, const TextRange& range,
-            const Text& inserted, const Text& what, const EditSelection& before,
+            const Text& inserted, const Text& stepName, const EditSelection& before,
             const std::optional<EditSelection>& after = std::nullopt);
         // Records one formatting step with the same selection at both ends.
-        [[nodiscard]] bool format(ControlText&, const TextLayer&, const Text& what, const EditSelection&);
+        [[nodiscard]] bool format(ControlText&, const TextLayer&, const Text& stepName,
+            const EditSelection&);
         // Records a caret change that leaves the document untouched.
-        void recordSelection(const Text&, const Text& what, const EditSelection& before,
+        void recordSelection(const Text&, const Text& stepName, const EditSelection& before,
             const EditSelection& after);
         // Puts the text back the way that many steps found it, and answers where the caret stood
         // before the oldest of them. Empty where the history does not reach.
@@ -85,7 +82,7 @@ namespace ClaFi
             bool formatting{ false };
             std::optional<Change> change{};
             Changes automatic{};   // in the order they were made
-            Text what{};           // the step's name, where its caller gave one
+            Text stepName{};       // empty to derive the name from the edit
             EditSelection before{};
             std::optional<EditSelection> after{};   // where a redo lands, where the step stated it
             [[nodiscard]] bool replacesText() const { return change.has_value() && !formatting; }

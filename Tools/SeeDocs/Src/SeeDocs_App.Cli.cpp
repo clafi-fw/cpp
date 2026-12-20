@@ -148,11 +148,11 @@ namespace SeeDocs_App
 
         // A line for the file, its path under the project's.
         void addWarning(FileWarnings& warnings, const Project& project,
-            const std::filesystem::path& file, const std::wstring_view what)
+            const std::filesystem::path& file, const std::wstring_view message)
         {
             warnings.text += file.lexically_relative(project.folder).generic_wstring();
             warnings.text += L": warning: ";
-            warnings.text += what;
+            warnings.text += message;
             warnings.text += L"\n";
             ++warnings.count;
         }

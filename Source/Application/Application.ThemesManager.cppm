@@ -18,17 +18,17 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    export constexpr std::wstring_view k_themeDataAttrName{ L"ThemeData" };
+    export constexpr std::wstring_view k_themeTabContentKey{ L"ThemeData" };
 
     export constexpr std::wstring_view k_themeFileExtension = L".clafitheme";
 
     // What a theme is called and how its files are named - see DocumentKind.
     export constexpr Documents::DocumentKind k_themeKind{
         .extension = k_themeFileExtension,
-        .noun = L"theme",
-        .nounPlural = L"themes",
-        .newStem = L"New Theme",
-        .attrName = k_themeDataAttrName
+        .singularName = L"theme",
+        .pluralName = L"themes",
+        .defaultFileStem = L"New Theme",
+        .tabContentKey = k_themeTabContentKey
     };
 
     // A theme read from a file in the themes folder, kept beside the file it came from.

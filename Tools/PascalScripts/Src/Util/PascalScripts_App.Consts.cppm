@@ -15,9 +15,9 @@ namespace PascalScripts_App
     // ScriptPage::storeViewState.
     export constexpr Documents::DocumentKind k_scriptKind{
         .extension = L".pas",
-        .noun = L"script",
-        .nounPlural = L"scripts",
-        .newStem = L"New Script",
-        .attrName = L"Text"
+        .singularName = L"script",
+        .pluralName = L"scripts",
+        .defaultFileStem = L"New Script",
+        .tabContentKey = L"Text"
     };
 }

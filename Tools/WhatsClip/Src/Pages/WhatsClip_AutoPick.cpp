@@ -20,15 +20,15 @@ namespace ClaFi::Tools::WhatsClip
         return itemIndex().value() - 1;
     }
 
-    void AutoPicker::setFoundName(const std::wstring_view value)
+    void AutoPicker::setDetectedName(const std::wstring_view value)
     {
-        m_foundName = value;
+        m_detectedName = value;
         invalidate();
     }
 
     void AutoPicker::adjustMainText(AdjustTextEvent& event) const
     {
-        if (!isAuto() || m_foundName.empty())
+        if (!isAuto() || m_detectedName.empty())
         {
             ComboBox::adjustMainText(event);
             return;
@@ -36,14 +36,14 @@ namespace ClaFi::Tools::WhatsClip
 
         event.text << SizedText{
             m_fontSize,
-            m_foundName,
-            ColoredText{ InkGrade::Muted, k_autoNote }
+            m_detectedName,
+            ColoredText{ InkGrade::Muted, k_autoSuffix }
         };
     }
 
     bool AutoPicker::isAuto() const
     {
-        return itemIndex().value_or(k_autoItem) == k_autoItem;
+        return itemIndex().value_or(k_autoItemIndex) == k_autoItemIndex;
     }
 
     Controls::TextItems AutoPicker::itemsFor(const Names& names, const float fontSize)
