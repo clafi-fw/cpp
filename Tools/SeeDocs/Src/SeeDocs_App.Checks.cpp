@@ -292,12 +292,10 @@ namespace SeeDocs_App
                     continue;
                 if (type.properties.empty() && type.events.empty())
                     continue;
-                const Names parameters = parameterNames(type);
                 std::wstring unknown;
                 for (const std::wstring& base : type.bases)
                 {
-                    const std::wstring head{ plainType(withoutArguments(base)) };
-                    if (std::ranges::find(parameters, head) != parameters.end())
+                    if (isTemplateParameter(type, base))
                         continue;
                     if (m_surface.resolve(base, type.enclosingScope()))
                         continue;

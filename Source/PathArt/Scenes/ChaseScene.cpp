@@ -9,6 +9,7 @@ import ClaFi.PathArt.HareSprite;
 import ClaFi.PathArt.LightningEffect;
 import ClaFi.PathArt.ReedsSprite;
 import ClaFi.PathArt.RidgeGradient;
+import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.StarsEffect;
 import ClaFi.PathArt.ThemeBlend;
@@ -550,6 +551,13 @@ namespace ClaFi::PathArt
             float repeats;
             float phase;
         };
+
+        [[nodiscard]] float stripShift(const float parallax, const double journey,
+            const float period)
+        {
+            const double wrapped = std::fmod(parallax * journey, static_cast<double>(period));
+            return static_cast<float>(wrapped < 0.0 ? wrapped + period : wrapped);
+        }
 
         // A ridge of whole waves over the tile's period, so one tile joins the next.
         [[nodiscard]] float ridgeHeight(const float period, const float x,
@@ -1385,8 +1393,7 @@ namespace ClaFi::PathArt
     void ChaseScene::forEachTile(const SceneFrame& frame, const float parallax, const float period,
         const double journey, const TileDrawer& drawTile)
     {
-        const double wrapped = std::fmod(parallax * journey, static_cast<double>(period));
-        const float offset = static_cast<float>(wrapped < 0.0 ? wrapped + period : wrapped);
+        const float offset = stripShift(parallax, journey, period);
         const float tileWidth = period * frame.unit;
         const float end = frame.width + tileWidth;
         const float start = -offset * frame.unit - tileWidth;
@@ -1442,15 +1449,6 @@ namespace ClaFi::PathArt
         constexpr float k_hillsideStrip{ 6400.0f };
         constexpr int k_hillsideStands{ 44 };
         constexpr int k_hedgeRuns{ 2 };
-
-        // Where a layer moving at `parallax` stands, `journey` units into the story: its strip's
-        // length wrapped to, as forEachTile wraps it.
-        [[nodiscard]] float stripShift(const float parallax, const double journey,
-            const float period)
-        {
-            const double wrapped = std::fmod(parallax * journey, static_cast<double>(period));
-            return static_cast<float>(wrapped < 0.0 ? wrapped + period : wrapped);
-        }
 
         // **A hedge's color is the theme's own**, as art direction and not a formula: each theme
         // states it, and the scenes only haze it at the layer's distance. A formula cannot know
@@ -2365,23 +2363,22 @@ namespace ClaFi::PathArt
         constexpr float k_passingSpeed = k_fullSpeedTravel / k_episodeSeconds;
 
         const double cycleTravel = travelPerCycle();
-        const auto cameraAt = [&](double cycles) {
-            const double cyclesBefore = std::floor(cycles);
-            return cyclesBefore * cycleTravel
-                + static_cast<double>(travelAt(static_cast<float>(cycles - cyclesBefore)));
+        const auto cameraAt = [&](const SceneTime sample) {
+            return static_cast<double>(sample.cyclesPassed) * cycleTravel
+                + static_cast<double>(travelAt(sample.cycleTime));
         };
-        // Whether each of the two is within k_stirringReach of the place at `cycles`.
+        // Each runner is close when it comes within k_stirringReach of the spot.
         struct Closeness
         {
             bool hare;
             bool wolf;
         };
-        const auto closenessAt = [&](double place, double cycles) {
-            const float cycleTime = fractionalPart(cycles);
-            const int episode = static_cast<int>(std::floor(cycleTime * k_episodesPerCycle));
-            const float episodeTime = fractionalPart(cycleTime * k_episodesPerCycle);
-            const TreeRun run = treeRunOf(static_cast<std::int64_t>(std::floor(cycles)));
-            const double closeFrom = place - cameraAt(cycles)
+        const auto closenessAt = [&](const double place, const SceneTime sample) {
+            const float episodes = sample.cycleTime * k_episodesPerCycle;
+            const int episode = static_cast<int>(std::floor(episodes));
+            const float episodeTime = fractionalPart(episodes);
+            const TreeRun run = treeRunOf(sample.cyclesPassed);
+            const double closeFrom = place - cameraAt(sample)
                 - static_cast<double>(k_stirringReach);
             return Closeness{
                 static_cast<double>(hareXAt(episode, episodeTime, closeness, run)) >= closeFrom,
@@ -2402,7 +2399,7 @@ namespace ClaFi::PathArt
                 for (int bisection = 0; bisection != k_bisections; ++bisection)
                 {
                     const double middle = 0.5 * (shortAt + closeAt);
-                    if (closenessAt(place, middle).*runner)
+                    if (closenessAt(place, SceneTime::FromCycles(middle)).*runner)
                         closeAt = middle;
                     else
                         shortAt = middle;
@@ -2411,13 +2408,14 @@ namespace ClaFi::PathArt
             };
             CloseMoments moments = {};
             double laterCycles = now;
-            Closeness closenessLater = closenessAt(place, now);
+            Closeness closenessLater = closenessAt(place, time);
             for (int step = 1; step <= k_searchSteps; ++step)
             {
                 const double cycles = now - k_searchStep * static_cast<double>(step);
-                if (place - cameraAt(cycles) >= k_searchFrom)
+                const SceneTime sample = SceneTime::FromCycles(cycles);
+                if (place - cameraAt(sample) >= k_searchFrom)
                     break;
-                const Closeness closenessThen = closenessAt(place, cycles);
+                const Closeness closenessThen = closenessAt(place, sample);
                 if (!closenessThen.hare && closenessLater.hare)
                     moments.hare = firstClose(cycles, laterCycles, &Closeness::hare);
                 if (!closenessThen.wolf && closenessLater.wolf)
@@ -2443,7 +2441,7 @@ namespace ClaFi::PathArt
             : std::span<const Roadside>{ k_farBetweenRoadside };
         const double perCycle = nearEdge ? k_nearRoadsidesPerCycle : k_farBetweenPerCycle;
         const double offset = nearEdge ? k_nearRoadsideOffset : k_farBetweenOffset;
-        const double cameraNow = cameraAt(now);
+        const double cameraNow = cameraAt(time);
         const double spacing = cycleTravel / perCycle;
         const auto intoCycle = [&](double place) {
             return place - std::floor(place / cycleTravel) * cycleTravel;
@@ -2530,7 +2528,7 @@ namespace ClaFi::PathArt
                     .wolfTime = moments.wolf
                         ? secondsSince(moments.wolf) + k_wolfAfterHare
                         : -1.0f,
-                    .seconds = static_cast<float>(std::fmod(now * k_secondsPerCycle, 30.0))
+                    .seconds = static_cast<float>(std::fmod(time.seconds(k_cycle), 30.0))
                 });
         }
     }

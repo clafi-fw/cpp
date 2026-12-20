@@ -337,12 +337,9 @@ namespace ClaFi::PathArt::HighWire
         const int scenesPerBlock = blockSeconds / k_sceneSeconds;
         const std::int64_t block = time.cyclesPassed / scenesPerBlock;
         const double scenes = static_cast<double>(time.cyclesPassed % scenesPerBlock) + time.cycleTime;
-        const double cycles = scenes * k_sceneSeconds / cycleSeconds;
-        const auto wholeCycles = static_cast<std::int64_t>(std::floor(cycles));
-        return {
-            static_cast<float>(cycles - wholeCycles),
-            block * (blockSeconds / cycleSeconds) + wholeCycles
-        };
+        SceneTime streetTime = SceneTime::FromCycles(scenes * k_sceneSeconds / cycleSeconds);
+        streetTime.cyclesPassed += block * (blockSeconds / cycleSeconds);
+        return streetTime;
     }
 
     StreetCrowd streetCrowd(const Avenue& avenue, const SceneTime signal, const float sidewalkCycle)

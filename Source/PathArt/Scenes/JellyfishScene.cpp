@@ -1144,7 +1144,7 @@ namespace ClaFi::PathArt
         const FloatPoint keel = { wreckX, reefFloor(k_farBed, wreckX, height) - 12 };
         const float wreckScale = std::clamp(width / 600, 1.08f, 1.85f);
         const float seconds = std::chrono::duration<float>{ k_cycle }.count() * cycleTime;
-        const double elapsedSeconds = static_cast<double>(time.cyclesPassed) * k_cycle.count() + seconds;
+        const double elapsedSeconds = time.seconds(k_cycle);
         drawWreck(waterAt(0.035f).within(Matrix3x2::Translation(keel) * Matrix3x2::Scale(wreckScale)
             * Matrix3x2::Rotation(0.10f)), peekingEyesOpen(elapsedSeconds));
         drawBedLights(k_farBed, 0.14f, 0.64f, 4, 0.83f, 3.8f);

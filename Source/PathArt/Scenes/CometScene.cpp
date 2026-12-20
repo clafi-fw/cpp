@@ -721,8 +721,7 @@ namespace ClaFi::PathArt
         }
         // Each band turns the map once in its own number of cycles, a whole turn, so its loop meets
         // itself and the fog never jumps; a longer period is a slower band.
-        const float turn = fractionalPart((static_cast<float>(time.cyclesPassed) + time.cycleTime)
-            / band.period);
+        const float turn = fractionalPart(time.totalCycles() / band.period);
         const float drift = k_2Pi * band.laps * turn;
         // The map's cover on a grid over the band, which its pixels read between.
         const std::size_t gridNum = static_cast<std::size_t>(k_fogColumns)

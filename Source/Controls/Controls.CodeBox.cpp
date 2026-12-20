@@ -1002,8 +1002,7 @@ namespace ClaFi::Controls
             // values are listed next; a value stands a blank off the sign or the comma before it.
             // See Controls#completionlist
             wordStart = place->wordStart;
-            const bool lineEnds = ClaFi::leftTrimmedView(line.text.substr(place->caret),
-                L" \t").empty();
+            const bool lineEnds = Syntax::trimTitleValue(line.text.substr(place->caret)).empty();
             const wchar_t before = wordStart != 0 ? line.text[wordStart - 1] : L'\0';
             if (!place->key && lineEnds)
             {
