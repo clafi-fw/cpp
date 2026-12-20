@@ -596,12 +596,13 @@ namespace ClaFi
     // DragEvent
 
     DragEvent::DragEvent(Control& control, FormBase& form, PointInForm startPos, PointInForm currentPos,
-        InputStamp stamp)
+        const KeyModifiers modifiers, InputStamp stamp)
         :
         m_control{ control },
         m_form{ form },
         m_startPos{ startPos },
         m_currentPos{ currentPos },
+        m_modifiers{ modifiers },
         m_stamp{ stamp }
     {
     }

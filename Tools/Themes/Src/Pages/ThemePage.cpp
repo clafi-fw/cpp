@@ -593,6 +593,13 @@ namespace Themes_App
         {
             format.saveSectionToStream(*themesManager().statedTheme(themeNode), stream);
         }
+        if (!stream)
+        {
+            showCode({}, box);
+            ContextMessage::show(box, Icons::messageText(MessageIcon::Error,
+                L"Could not display the theme. A character cannot be written in this format."));
+            return;
+        }
         showCode(stream.str(), box);
     }
 

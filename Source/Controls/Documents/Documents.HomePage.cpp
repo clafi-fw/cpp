@@ -135,6 +135,7 @@ namespace ClaFi::Documents
             return;
         }
         DocumentsBrowserBase& browser = documentsBrowserOf(*this);
+        m_drag.modifiers = event.modifiers();
         if (!form().geometry().contains(event.currentPos()))
         {
             browser.setDropTarget(nullptr);
@@ -143,7 +144,6 @@ namespace ClaFi::Documents
             return;
         }
         m_handoffTimer.stop();
-        m_drag.modifiers = Platform::keyModifiers();
         m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_drag, false);
         if (start || Tooltip::control() != this)
         {

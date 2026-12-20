@@ -309,20 +309,14 @@ namespace SeeDocs_App
             row.cells.push_back(nameCell(entry));
             switch (entry.kind)
             {
-                case NameKind::Type:
-                    row.type = entry.type;
-                    row.cells.push_back({ muted(std::wstring{ entry.kindWord }) });
-                    row.cells.push_back({ Run{
-                        .text = entry.module->shownName,
-                        .style = RunStyle::Plain,
-                        .link = moduleLink(entry.folder, entry.module->name)
-                    } });
-                    row.cells.push_back(hintCell(surface, entry));
-                    break;
                 case NameKind::Folder:
                 case NameKind::Module:
                     row.cells.push_back({ muted(treePath(project.name, entry.folder)) });
                     break;
+                case NameKind::Type:
+                    row.type = entry.type;
+                    row.cells.push_back({ muted(std::wstring{ entry.kindWord }) });
+                    [[fallthrough]];
                 case NameKind::Function:
                 case NameKind::Constant:
                     row.cells.push_back({ Run{
@@ -330,8 +324,7 @@ namespace SeeDocs_App
                         .style = RunStyle::Plain,
                         .link = moduleLink(entry.folder, entry.module->name)
                     } });
-                    row.cells.push_back(hintCell(surface, entry));
-                    break;
+                    [[fallthrough]];
                 case NameKind::Property:
                 case NameKind::Event:
                 case NameKind::Method:

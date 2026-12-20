@@ -201,6 +201,35 @@ namespace SeeDocs_App
             return result;
         }
 
+        void appendBlock(Lines& lines, const NoteBlock& block, const std::wstring_view first,
+            const std::wstring_view rest, const std::wstring_view blank)
+        {
+            switch (block.kind)
+            {
+                case NoteBlockKind::Blank:
+                    lines.emplace_back(blank);
+                    break;
+                case NoteBlockKind::Heading:
+                case NoteBlockKind::Code:
+                    lines.push_back(withoutTrailingBlanks(std::wstring{ first } + block.flowed));
+                    break;
+                case NoteBlockKind::Bullet:
+                {
+                    const std::wstring_view words =
+                        std::wstring_view{ block.flowed }.substr(k_bulletMark.size());
+                    const std::wstring bulletFirst = std::wstring{ first } + std::wstring{ k_bulletMark };
+                    const std::wstring bulletRest = std::wstring{ rest } + std::wstring{ k_bulletFollow };
+                    for (std::wstring& line : wrapped(words, bulletFirst, bulletRest))
+                        lines.push_back(std::move(line));
+                    break;
+                }
+                case NoteBlockKind::Paragraph:
+                    for (std::wstring& line : wrapped(block.flowed, first, rest))
+                        lines.push_back(std::move(line));
+                    break;
+            }
+        }
+
         // The edited words as a section's body. A paragraph or a bullet that reads as one of the
         // original's did takes that one's lines; any other is wrapped.
         [[nodiscard]] Lines bodyLines(const std::wstring_view flowed, const Lines& original)
@@ -218,40 +247,18 @@ namespace SeeDocs_App
             Lines result;
             for (const NoteBlock& block : noteBlocks(splitLines(flowed)))
             {
-                switch (block.kind)
+                if (block.kind == NoteBlockKind::Paragraph || block.kind == NoteBlockKind::Bullet)
                 {
-                    case NoteBlockKind::Blank:
-                        result.emplace_back();
-                        break;
-                    case NoteBlockKind::Heading:
-                    case NoteBlockKind::Code:
-                        result.push_back(withoutTrailingBlanks(block.flowed));
-                        break;
-                    case NoteBlockKind::Bullet:
-                    case NoteBlockKind::Paragraph:
+                    const auto found = kept.find(block.flowed);
+                    if (found != kept.end() && !found->second.empty())
                     {
-                        const auto found = kept.find(block.flowed);
-                        if (found != kept.end() && !found->second.empty())
-                        {
-                            for (const std::wstring& line : found->second.front())
-                                result.push_back(line);
-                            found->second.pop_front();
-                            break;
-                        }
-                        const bool bullet = block.kind == NoteBlockKind::Bullet;
-                        const std::wstring_view words = bullet
-                            ? std::wstring_view{ block.flowed }.substr(k_bulletMark.size())
-                            : std::wstring_view{ block.flowed };
-                        const std::wstring_view none{};
-                        const std::wstring_view first = bullet ? k_bulletMark : none;
-                        const std::wstring_view rest = bullet ? k_bulletFollow : none;
-                        for (std::wstring& line : wrapped(words, first, rest))
-                        {
+                        for (std::wstring& line : found->second.front())
                             result.push_back(std::move(line));
-                        }
-                        break;
+                        found->second.pop_front();
+                        continue;
                     }
                 }
+                appendBlock(result, block, {}, {}, {});
             }
             trimBlankLines(result);
             return result;
@@ -713,33 +720,9 @@ namespace SeeDocs_App
             Lines result;
             for (const NoteBlock& block : noteBlocks(splitLines(words)))
             {
-                const std::wstring lead{ result.empty() ? first : rest };
-                switch (block.kind)
-                {
-                    case NoteBlockKind::Blank:
-                        if (!result.empty())
-                            result.emplace_back(blank);
-                        break;
-                    case NoteBlockKind::Heading:
-                    case NoteBlockKind::Code:
-                        result.push_back(withoutTrailingBlanks(lead + block.flowed));
-                        break;
-                    case NoteBlockKind::Bullet:
-                    {
-                        const std::wstring_view said =
-                            std::wstring_view{ block.flowed }.substr(k_bulletMark.size());
-                        const std::wstring bulletFirst = lead + std::wstring{ k_bulletMark };
-                        const std::wstring bulletRest = std::wstring{ rest }
-                            + std::wstring{ k_bulletFollow };
-                        for (std::wstring& line : wrapped(said, bulletFirst, bulletRest))
-                            result.push_back(std::move(line));
-                        break;
-                    }
-                    case NoteBlockKind::Paragraph:
-                        for (std::wstring& line : wrapped(block.flowed, lead, rest))
-                            result.push_back(std::move(line));
-                        break;
-                }
+                if (block.kind == NoteBlockKind::Blank && result.empty())
+                    continue;
+                appendBlock(result, block, result.empty() ? first : rest, rest, blank);
             }
             while (!result.empty() && result.back() == blank)
                 result.pop_back();

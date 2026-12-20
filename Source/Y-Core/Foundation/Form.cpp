@@ -803,7 +803,8 @@ namespace ClaFi
         Control* pressed = dragOrigin();
         if (allowDrag && pressed)
         {
-            DragEvent dragEvent{ *pressed, *this, m_mouseDownPos, m_mousePos, m_mouseDownStamp };
+            DragEvent dragEvent{ *pressed, *this, m_mouseDownPos, m_mousePos,
+                Platform::keyModifiers(), m_mouseDownStamp };
             Control* control = pressed;
             while (control && !dragEvent.propagationStopped())
             {

@@ -1248,10 +1248,7 @@ namespace ClaFi::Controls
 
     TextRange CodeBox::selectedRange() const
     {
-        const EditProps* edit = editProps();
-        if (!edit || !edit->hasCaret())
-            return { 0, 0 };
-        return selection();
+        return isInEditMode() ? selection() : TextRange{ 0, 0 };
     }
 
     Syntax::IndentLines CodeBox::sourceLines() const

@@ -172,7 +172,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Dom\Dom_UiSerializers.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Dom\Formats\Formats_ClaFi.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Dom\Formats\Formats_Json.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Dom\Formats\Formats_Json.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Dom\Formats\Formats_Xml.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Dom\Formats\Formats_Xml.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\Context_Facade.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\ControlContext.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Context\DrawIconEvent.cppm" />

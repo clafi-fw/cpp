@@ -247,6 +247,7 @@ namespace ClaFi::Controls
         if (m_selectionAnchor == item)
             m_selectionAnchor = nullptr;
         m_anchorSelection.erase(item);
+        m_bandSelection.erase(item);
         if (m_selection.tryRemove(*item))
             doSelectionChanged();
     }
@@ -269,19 +270,16 @@ namespace ClaFi::Controls
             // move of the same drag, so the answer needs no keeping. A carry is the base's.
             if (dragMode() != DragMode::EasySelect && pressedItem(&event.control()))
                 return;
+
+            // Shift or Ctrl can go down after the band has replaced the selection.
+            m_bandSelection = m_selection.m_set;
         }
-
-        // TODO: move the modifiers onto the event and drop the global keyModifiers().
-        const KeyModifiers modifiers = Platform::keyModifiers();
-
-        if (!m_selectionOverlayRect.has_value() && (modifiers.shift || modifiers.ctrl))
-            s_initialSelectionBuffer = m_selection.m_set;
 
         FloatRect bandRect = event.selectionRect();
         // Repaint both positions of the band. Selection changes invalidate their own items.
         invalidateSelectionOverlay();
         m_selectionOverlayRect = bandRect;
-        selectItemsInRect(bandRect, modifiers);
+        selectItemsInRect(bandRect, event.modifiers());
         invalidateSelectionOverlay();
 
         // Don't:
@@ -301,6 +299,7 @@ namespace ClaFi::Controls
         {
             invalidateSelectionOverlay();
             m_selectionOverlayRect.reset();
+            m_bandSelection.clear();
             // The band is the whole gesture. A pointer that wandered back to the control it
             // pressed on would otherwise raise a click there, and the click pass is where a
             // modifier is read - so a Shift band would end by replacing itself with a range.
@@ -383,7 +382,7 @@ namespace ClaFi::Controls
     void StackView::selectItemsInRect(FloatRect& selectionRect, KeyModifiers modifiers)
     {
         if (modifiers.shift || modifiers.ctrl)
-            s_tempSelectionBuffer = s_initialSelectionBuffer;
+            s_tempSelectionBuffer = m_bandSelection;
         else
             s_tempSelectionBuffer.clear();
 

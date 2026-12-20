@@ -1092,10 +1092,10 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
             </table>
 
             <div class="warning">
-                <strong>Spec Conformance:</strong> These three modules are schema-bound: each resolves every key against the DOM schema already defined in C++, rather than inferring structure from the file. None is a general-purpose, standalone parser for its format. An unrecognized key emits a schema-error event and is discarded. The following deviations apply to interoperability with external tools:
+                <strong>File formats</strong> use the schema defined in C++. The reader reports an unknown key through a schema error event and discards its value.
                 <ul>
-                    <li><code>FileFormat::Json</code> does not decode <code>\uXXXX</code> Unicode escapes, and requires the document root to be a JSON object (<code>{...}</code>).</li>
-                    <li><code>FileFormat::Xml</code> has no support for CDATA sections, comments, DOCTYPE/DTD, namespaces, or numeric character references, and only recognizes double-quoted attribute values (not single-quoted).</li>
+                    <li><code>FileFormat::Json</code> requires an object at the root. It writes Boolean values and finite numbers without quotes. Text stays quoted even when it spells <code>true</code>, <code>null</code> or a number. The reader decodes <code>\uXXXX</code> escapes and surrogate pairs. An invalid escape sets the stream’s failure flag.</li>
+                    <li><code>FileFormat::Xml</code> reads double-quoted attributes and decimal and hexadecimal character references. The writer uses references to preserve tabs and line breaks in attributes. Characters outside the XML 1.0 character set cause reading or writing to fail. The reader does not support CDATA sections, comments, DTDs or namespaces.</li>
                     <li><code>FileFormat::ClaFi</code> follows the ClaFi 1.0 Handbook closely; malformed input degrades via schema-error events rather than a hard parse failure.</li>
                 </ul>
                 See each module's header comment for the complete list.
@@ -1148,7 +1148,9 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
 <span class="kw">#include</span> <span class="st">&lt;../../../nlohmann/json.hpp&gt;</span>
 <span class="kw">export module</span> ThisApp.DomFormats.JsonNlohmann;
 
-<span class="kw">import</span> <span class="tp">ClaFi.Dom</span>;
+<span class="kw">import</span> <span class="tp">ClaFi.Core.DomEngine_Document</span>;
+<span class="kw">import</span> <span class="tp">ClaFi.Core.DomEngine</span>;
+<span class="kw">import</span> <span class="tp">ClaFi.Core.System.Utils</span>;
 <span class="kw">import</span> <span class="tp">ClaFi.StdLib</span>;
 
 <span class="kw">namespace</span> <span class="tp">ThisApp::DomFormats</span>
@@ -1159,38 +1161,21 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
     <span class="kw">export class</span> <span class="tp">JsonNlohmann</span> : <span class="kw">public</span> <span class="tp">FileFormatBase</span>
     {
     <span class="kw">public</span>:
-        <span class="kw">void</span> <span class="fn">loadSectionFromStream</span>(<span class="tp">Section</span>&amp; section, <span class="tp">std::wistream</span>&amp; stream) <span class="kw">override</span>;
-        <span class="kw">void</span> <span class="fn">saveSectionToStream</span>(<span class="kw">const</span> <span class="tp">Section</span>&amp; section, <span class="tp">std::wostream</span>&amp; stream) <span class="kw">override</span>;
+        <span class="kw">void</span> <span class="fn">loadSectionFromStream</span>(<span class="tp">Section</span>&amp; section, <span class="tp">std::wistream</span>&amp; stream) <span class="kw">const</span> <span class="kw">override</span>;
+        <span class="kw">void</span> <span class="fn">saveSectionToStream</span>(<span class="kw">const</span> <span class="tp">Section</span>&amp; section, <span class="tp">std::wostream</span>&amp; stream) <span class="kw">const</span> <span class="kw">override</span>;
 
     <span class="kw">private</span>:
-        <span class="kw">void</span> <span class="fn">populateNode</span>(<span class="kw">const</span> json&amp; j, <span class="tp">NodeBase</span>&amp; target);
-        json <span class="fn">buildJson</span>(<span class="kw">const</span> <span class="tp">NodeBase</span>&amp; node);
-
-        <span class="kw">static</span> <span class="tp">std::wstring</span> <span class="fn">utf8ToWString</span>(<span class="kw">const</span> <span class="tp">std::string</span>&amp; str);
-        <span class="kw">static</span> <span class="tp">std::string</span> <span class="fn">wStringToUtf8</span>(<span class="kw">const</span> <span class="tp">std::wstring</span>&amp; str);
+        <span class="kw">static</span> <span class="kw">void</span> <span class="fn">populateNode</span>(<span class="kw">const</span> json&amp; j, <span class="tp">DomNodeBase</span>&amp; target);
+        <span class="kw">static</span> json <span class="fn">buildJson</span>(<span class="kw">const</span> <span class="tp">DomNodeBase</span>&amp; node);
     };
 
     <span class="cm">// ---------------------------------------------------------</span>
     <span class="cm">// Implementation</span>
     <span class="cm">// ---------------------------------------------------------</span>
 
-    <span class="tp">std::wstring</span> <span class="tp">JsonNlohmann</span>::<span class="fn">utf8ToWString</span>(<span class="kw">const</span> <span class="tp">std::string</span>&amp; str)
+    <span class="kw">void</span> <span class="tp">JsonNlohmann</span>::<span class="fn">loadSectionFromStream</span>(<span class="tp">Section</span>&amp; section, <span class="tp">std::wistream</span>&amp; stream) <span class="kw">const</span>
     {
-        <span class="tp">std::wstring_convert</span>&lt;<span class="tp">std::codecvt_utf8</span>&lt;<span class="kw">wchar_t</span>&gt;&gt; myconv;
-        <span class="kw">return</span> myconv.<span class="fn">from_bytes</span>(str);
-    }
-
-    <span class="tp">std::string</span> <span class="tp">JsonNlohmann</span>::<span class="fn">wStringToUtf8</span>(<span class="kw">const</span> <span class="tp">std::wstring</span>&amp; str)
-    {
-        <span class="tp">std::wstring_convert</span>&lt;<span class="tp">std::codecvt_utf8</span>&lt;<span class="kw">wchar_t</span>&gt;&gt; myconv;
-        <span class="kw">return</span> myconv.<span class="fn">to_bytes</span>(str);
-    }
-
-    <span class="kw">void</span> <span class="tp">JsonNlohmann</span>::<span class="fn">loadSectionFromStream</span>(<span class="tp">Section</span>&amp; section, <span class="tp">std::wistream</span>&amp; stream)
-    {
-        <span class="tp">std::wstringstream</span> wss;
-        wss &lt;&lt; stream.<span class="fn">rdbuf</span>();
-        <span class="tp">std::string</span> utf8Str = <span class="fn">wStringToUtf8</span>(wss.<span class="fn">str</span>());
+        <span class="kw">const</span> <span class="tp">std::string</span> utf8Str = ClaFi::<span class="fn">toUtf8</span>(<span class="fn">readStream</span>(stream));
 
         json j = <span class="tp">json</span>::<span class="fn">parse</span>(utf8Str, <span class="kw">nullptr</span>, <span class="kw">false</span>);
         <span class="kw">if</span> (!j.<span class="fn">is_discarded</span>())
@@ -1199,23 +1184,23 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
         }
     }
 
-    <span class="kw">void</span> <span class="tp">JsonNlohmann</span>::<span class="fn">saveSectionToStream</span>(<span class="kw">const</span> <span class="tp">Section</span>&amp; section, <span class="tp">std::wostream</span>&amp; stream)
+    <span class="kw">void</span> <span class="tp">JsonNlohmann</span>::<span class="fn">saveSectionToStream</span>(<span class="kw">const</span> <span class="tp">Section</span>&amp; section, <span class="tp">std::wostream</span>&amp; stream) <span class="kw">const</span>
     {
         json j = <span class="fn">buildJson</span>(section);
-        stream &lt;&lt; <span class="fn">utf8ToWString</span>(j.<span class="fn">dump</span>(<span class="kw">4</span>)) &lt;&lt; <span class="st">L"\n"</span>;
+        stream &lt;&lt; ClaFi::<span class="fn">fromUtf8</span>(j.<span class="fn">dump</span>(<span class="kw">4</span>)) &lt;&lt; <span class="st">L"\n"</span>;
     }
 
-    <span class="kw">void</span> <span class="tp">JsonNlohmann</span>::<span class="fn">populateNode</span>(<span class="kw">const</span> json&amp; j, <span class="tp">NodeBase</span>&amp; target)
+    <span class="kw">void</span> <span class="tp">JsonNlohmann</span>::<span class="fn">populateNode</span>(<span class="kw">const</span> json&amp; j, <span class="tp">DomNodeBase</span>&amp; target)
     {
         if (j.<span class="fn">is_object</span>())
         {
-            if (target.<span class="fn">type</span>() == <span class="tp">NodeType</span>::Section || target.<span class="fn">type</span>() == <span class="tp">NodeType</span>::CompositeValue)
+            if (<span class="fn">isSectionLike</span>(target.<span class="fn">type</span>()))
             {
                 <span class="kw">auto</span>&amp; sec = <span class="kw">static_cast</span>&lt;<span class="tp">Section</span>&amp;&gt;(target);
                 for (<span class="kw">auto</span>&amp; [key, value] : j.<span class="fn">items</span>())
                 {
-                    <span class="tp">std::wstring</span> wkey = <span class="fn">utf8ToWString</span>(key);
-                    <span class="tp">NodeBase</span>* childPtr = sec.<span class="fn">child</span>(wkey);
+                    <span class="tp">std::wstring</span> wkey = ClaFi::<span class="fn">fromUtf8</span>(key);
+                    <span class="tp">DomNodeBase</span>* childPtr = sec.<span class="fn">child</span>(wkey);
 
                     if (childPtr)
                     {
@@ -1234,7 +1219,7 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
         }
         else if (j.<span class="fn">is_array</span>())
         {
-            if (target.<span class="fn">type</span>() == <span class="tp">NodeType</span>::Sequence)
+            if (target.<span class="fn">type</span>() == <span class="tp">DomNodeType</span>::Sequence)
             {
                 <span class="kw">auto</span>&amp; seq = <span class="kw">static_cast</span>&lt;<span class="tp">SequenceBase</span>&amp;&gt;(target);
                 seq.<span class="fn">clear</span>();
@@ -1251,10 +1236,10 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
         }
         else
         {
-            if (target.<span class="fn">type</span>() == <span class="tp">NodeType</span>::ScalarValue)
+            if (target.<span class="fn">type</span>() == <span class="tp">DomNodeType</span>::ScalarValue)
             {
                 <span class="tp">std::string</span> rawVal = j.<span class="fn">is_string</span>() ? j.<span class="fn">get</span>&lt;<span class="tp">std::string</span>&gt;() : j.<span class="fn">dump</span>();
-                <span class="kw">static_cast</span>&lt;<span class="tp">ScalarValueBase</span>&amp;&gt;(target).<span class="fn">setFromRaw</span>(<span class="fn">utf8ToWString</span>(rawVal));
+                <span class="kw">static_cast</span>&lt;<span class="tp">ScalarValueBase</span>&amp;&gt;(target).<span class="fn">setFromRaw</span>(ClaFi::<span class="fn">fromUtf8</span>(rawVal));
             }
             else
             {
@@ -1263,58 +1248,33 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
         }
     }
 
-    json <span class="tp">JsonNlohmann</span>::<span class="fn">buildJson</span>(<span class="kw">const</span> <span class="tp">NodeBase</span>&amp; node)
+    json <span class="tp">JsonNlohmann</span>::<span class="fn">buildJson</span>(<span class="kw">const</span> <span class="tp">DomNodeBase</span>&amp; node)
     {
-        if (node.<span class="fn">type</span>() == <span class="tp">NodeType</span>::ScalarValue)
+        if (node.<span class="fn">type</span>() == <span class="tp">DomNodeType</span>::ScalarValue)
         {
-            <span class="tp">std::string</span> raw = <span class="fn">wStringToUtf8</span>(<span class="kw">static_cast</span>&lt;<span class="kw">const</span> <span class="tp">ScalarValueBase</span>&amp;&gt;(node).<span class="fn">getAsRaw</span>());
-
-            if (raw == <span class="st">"true"</span>)
-            {
-                <span class="kw">return true</span>;
-            }
-            if (raw == <span class="st">"false"</span>)
-            {
-                <span class="kw">return false</span>;
-            }
-
-            try
-            {
-                <span class="kw">size_t</span> pos;
-                <span class="kw">int</span> i = <span class="tp">std::stoi</span>(raw, &amp;pos);
-                if (pos == raw.<span class="fn">size</span>())
-                {
-                    <span class="kw">return</span> i;
-                }
-
-                <span class="kw">double</span> d = <span class="tp">std::stod</span>(raw, &amp;pos);
-                if (pos == raw.<span class="fn">size</span>())
-                {
-                    <span class="kw">return</span> d;
-                }
-            }
-            catch (...)
-            {
-            }
+            <span class="kw">const auto</span>&amp; scalar = <span class="kw">static_cast</span>&lt;<span class="kw">const</span> <span class="tp">ScalarValueBase</span>&amp;&gt;(node);
+            <span class="kw">const</span> <span class="tp">std::string</span> raw = ClaFi::<span class="fn">toUtf8</span>(scalar.<span class="fn">getAsRaw</span>());
+            <span class="kw">if</span> (scalar.<span class="fn">isNumberOrBoolean</span>())
+                <span class="kw">return</span> json::<span class="fn">parse</span>(raw);
             <span class="kw">return</span> raw;
         }
-        else if (node.<span class="fn">type</span>() == <span class="tp">NodeType</span>::Section || node.<span class="fn">type</span>() == <span class="tp">NodeType</span>::CompositeValue)
+        else if (<span class="fn">isSectionLike</span>(node.<span class="fn">type</span>()))
         {
             json j = <span class="tp">json</span>::<span class="fn">object</span>();
             <span class="kw">auto</span>&amp; sec = <span class="kw">static_cast</span>&lt;<span class="kw">const</span> <span class="tp">Section</span>&amp;&gt;(node);
 
             for (<span class="kw">const auto</span>&amp; wkey : sec.<span class="fn">getKeys</span>())
             {
-                j[<span class="fn">wStringToUtf8</span>(<span class="tp">std::wstring</span>(wkey))] = <span class="fn">buildJson</span>(*sec.<span class="fn">child</span>(wkey));
+                j[ClaFi::<span class="fn">toUtf8</span>(wkey)] = <span class="fn">buildJson</span>(*sec.<span class="fn">child</span>(wkey));
             }
             <span class="kw">return</span> j;
         }
-        else if (node.<span class="fn">type</span>() == <span class="tp">NodeType</span>::Sequence)
+        else if (node.<span class="fn">type</span>() == <span class="tp">DomNodeType</span>::Sequence)
         {
             json j = <span class="tp">json</span>::<span class="fn">array</span>();
             <span class="kw">auto</span>&amp; seq = <span class="kw">static_cast</span>&lt;<span class="kw">const</span> <span class="tp">SequenceBase</span>&amp;&gt;(node);
 
-            for (<span class="kw">size_t</span> i = <span class="kw">0</span>; i &lt; seq.<span class="fn">size</span>(); ++i)
+            for (<span class="kw">std::size_t</span> i = <span class="kw">0</span>; i &lt; seq.<span class="fn">size</span>(); ++i)
             {
                 j.<span class="fn">push_back</span>(<span class="fn">buildJson</span>(*seq.<span class="fn">child</span>(i)));
             }

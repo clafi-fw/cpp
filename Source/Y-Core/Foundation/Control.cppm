@@ -587,12 +587,14 @@ namespace ClaFi
     {
     public:
         DragEvent(Control& control, FormBase& form, PointInForm startPos, PointInForm currentPos,
-            InputStamp stamp);
+            KeyModifiers modifiers, InputStamp stamp);
         Control& control() { return m_control; }
         FormBase& form() { return m_form; }
         FloatRect selectionRect() const;
         const PointInForm startPos() const { return m_startPos; }
         const PointInForm currentPos() const { return m_currentPos; }
+        // The keys held at this update. They can change while the button stays down.
+        [[nodiscard]] KeyModifiers modifiers() const { return m_modifiers; }
         // What the display server called the **press** this drag started from, which is what a
         // request made on the strength of the gesture is weighed against.
         [[nodiscard]] InputStamp stamp() const { return m_stamp; }
@@ -608,6 +610,7 @@ namespace ClaFi
         FormBase& m_form;
         const PointInForm m_startPos;
         const PointInForm m_currentPos;
+        const KeyModifiers m_modifiers;
         const InputStamp m_stamp;
         bool m_hoveredControlLocked{};
         // TODO: move the drag threshold to the application accessibility settings

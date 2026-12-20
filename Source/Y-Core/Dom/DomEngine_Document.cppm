@@ -25,7 +25,7 @@ namespace ClaFi::Dom
         // Throws on failure with the operation and its error code.
         void saveSectionToFileOrThrow(const Section&, const std::filesystem::path&) const;
         bool loadSectionFromFile(Section&, const std::filesystem::path&, std::error_code&) const;
-        // Answers whether there was a file to read.
+        // Returns false if the file could not be read or the format rejected its contents.
         bool loadSectionFromFile(Section&, const std::filesystem::path&) const;
     protected:
         [[nodiscard]] static std::wstring readStream(std::wistream& stream);

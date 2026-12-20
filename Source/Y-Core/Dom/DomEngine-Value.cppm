@@ -6,6 +6,21 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Dom
 {
+    template<typename T>
+    [[nodiscard]] bool numericOrBoolean(const T& value) noexcept
+    {
+        if constexpr (std::floating_point<T>)
+            return std::isfinite(value);
+        else
+            return std::integral<T>;
+    }
+
+    template<typename T>
+    [[nodiscard]] bool numericOrBoolean(const std::optional<T>& value) noexcept
+    {
+        return value && numericOrBoolean(*value);
+    }
+
     template <IsScalarValue ValueT>
     class Value<ValueT> : public ScalarValueBase
     {
@@ -59,6 +74,11 @@ namespace ClaFi::Dom
         void set(U&& value) requires (!std::is_same_v<std::decay_t<U>, ValueT>&& std::is_constructible_v<ValueT, U>)
         {
             set(ValueT{ std::forward<U>(value) });
+        }
+
+        [[nodiscard]] bool isNumberOrBoolean() const noexcept override
+        {
+            return numericOrBoolean(m_value);
         }
 
         void setFromRaw(std::wstring_view raw) override

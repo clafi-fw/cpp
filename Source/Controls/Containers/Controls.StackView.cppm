@@ -130,10 +130,10 @@ namespace ClaFi::Controls
     private:
         const inline static ItemsViewSelection::UnorderedSet s_emptySelectionBuffer{};
         inline static ItemsViewSelection::UnorderedSet s_tempSelectionBuffer{};
-        inline static ItemsViewSelection::UnorderedSet s_initialSelectionBuffer{};
         inline static ItemsViewSelection::UnorderedSet s_previousSelectionBuffer{};
         //
         std::optional<FloatRect> m_selectionOverlayRect;
+        ItemsViewSelection::UnorderedSet m_bandSelection{};
         ItemsViewSelection m_selection{ *this };
         // Per view rather than shared the way the scratch buffers above are: an anchor stands
         // between one gesture and the next, so a second view setting its own would take this

@@ -9,9 +9,15 @@ namespace ClaFi::Dom
 {
     std::wstring FileFormatBase::readStream(std::wistream& stream)
     {
-        std::wostringstream buffer;
-        buffer << stream.rdbuf();
-        return std::move(buffer).str();
+        if (!stream)
+            return {};
+        // On Windows a single wide character can compare equal to the end-of-file marker.
+        // Counted reads keep U+FFFF in the input for the format to handle.
+        std::wstring text;
+        wchar_t buffer[4096];
+        while (const std::streamsize count = stream.rdbuf()->sgetn(buffer, std::size(buffer)))
+            text.append(buffer, static_cast<std::size_t>(count));
+        return text;
     }
 
     bool FileFormatBase::match(std::wstring_view& text, const wchar_t character)
@@ -73,6 +79,12 @@ namespace ClaFi::Dom
         {
             auto transaction = section.startTransaction();
             loadSectionFromStream(section, text);
+        }
+        // The ClaFi line reader finishes with a failed getline at end of file.
+        if (text.bad() || (text.fail() && !text.eof()))
+        {
+            error = std::make_error_code(std::errc::invalid_argument);
+            return false;
         }
         return true;
     }

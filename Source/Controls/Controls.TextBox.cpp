@@ -46,7 +46,8 @@ namespace ClaFi::Controls
 
     TextRange TextBox::selection() const
     {
-        // An unplaced caret stands past the text, and a whole-text selection runs past it.
+        if (!m_editProps.hasCaret())
+            return { 0, 0 };
         return m_editProps.selRange.clampedTo(text().plainText().size());
     }
 
