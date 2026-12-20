@@ -586,7 +586,7 @@ namespace SeeDocs_App
     const Type* Surface::resolve(const std::wstring_view spelled,
         const std::wstring_view scope) const
     {
-        return followAliases(spelled, scope, AliasStop::NonAlias).type;
+        return resolveBase({ std::wstring{ spelled }, scope, {} }).type;
     }
 
     const Type* Surface::named(const std::wstring_view spelled,
@@ -598,7 +598,8 @@ namespace SeeDocs_App
     const Type* Surface::publicType(const std::wstring_view spelled,
         const std::wstring_view scope) const
     {
-        const Type* type = followAliases(spelled, scope, AliasStop::PublicType).type;
+        const Type* type = followAliases({ std::wstring{ spelled }, scope, {} },
+            AliasStop::PublicType).type;
         return type && type->isPublic() ? type : nullptr;
     }
 
@@ -608,105 +609,113 @@ namespace SeeDocs_App
         return found == m_languageByModule.end() ? SourceLanguage::Cpp : found->second;
     }
 
-    std::wstring Surface::resolvedBase(const std::wstring_view spelled,
-        std::wstring_view scope) const
+    ResolvedBase Surface::resolveBase(BaseReading reading) const
     {
-        return std::wstring{ followAliases(spelled, scope, AliasStop::PublicType).spelling };
+        return followAliases(std::move(reading), AliasStop::NonAlias);
     }
 
-    // The chain is walked by spelling: an alias stands for its target, and a base that is one of
-    // a template's parameters stands for the argument the spelling passed in that place.
-    bool Surface::reachesControl(const Type& type) const
+    bool Surface::anyInHierarchy(const Type& owner,
+        const std::function<bool(const Type*, const BaseReading&)>& matches,
+        const std::size_t depth) const
     {
-        if (type.kind != TypeKind::Class)
-            return false;
-
-        const bool pascal = languageOf(type.module) == SourceLanguage::Pascal;
-
-        struct Step
+        struct Visit
         {
+            const Type* type{};
             BaseReading reading;
-            std::size_t depth{};
+            std::size_t distance{};
         };
-        std::vector<Step> queue{ { { type.name, type.nameSpace, type.module } } };
-        std::set<std::wstring> seen;
-        while (!queue.empty())
+
+        // Keep earlier visits for cycle detection. A mixin can occur with different arguments,
+        // including names spelled alike in different scopes.
+        std::deque<Visit> visits;
+        visits.push_back({ &owner, { owner.name, owner.enclosingScope(), owner.module } });
+        for (std::size_t i = 0; i != visits.size(); ++i)
         {
-            const Step step = std::move(queue.back());
-            const BaseReading& spelled = step.reading;
-            queue.pop_back();
-            if (step.depth > k_maxBaseDepth && !spelled.arguments.empty())
-                continue;
-            const std::wstring_view plain = plainType(spelled.spelling);
-            const std::wstring key =
-                std::wstring{ spelled.scope } + std::wstring{ k_scope } + std::wstring{ plain };
-            if (!seen.insert(key).second)
-                continue;
-
-            const Type* found = lookUp(plain, spelled.scope);
-            // The libraries answer for a class the tree does not declare, and only for one.
-            if (!found)
-            {
-                const bool libraryControl = pascal
-                    && isLibraryControl(bareName(withoutArguments(plain)),
-                        libraryOf(m_modules, spelled.module));
-                if (libraryControl)
-                    return true;
-                continue;
-            }
-            if (found->kind == TypeKind::Alias)
-            {
-                queue.push_back({ { found->target, found->enclosingScope(), found->module }, step.depth + 1 });
-                continue;
-            }
-            const std::wstring_view bare = bareName(found->name);
-            const bool root = pascal
-                ? isControlRoot(bare)
-                : bare == k_control || bare == k_richControl;
-            if (root)
+            const Visit& here = visits[i];
+            if (matches(here.type, here.reading))
                 return true;
-
-            for (const std::wstring& base : found->bases)
+            if (!here.type || (here.distance >= k_maxBaseDepth && !here.reading.arguments.empty()))
+                continue;
+            for (const std::wstring& base : here.type->bases)
             {
-                if (std::optional<BaseReading> reading = readBase(*found, spelled, base, found->enclosingScope()))
-                    queue.push_back({ std::move(*reading), step.depth + 1 });
+                std::optional<BaseReading> reading = readBase(*here.type, here.reading, base,
+                    here.type->enclosingScope());
+                if (!reading)
+                    continue;
+                ResolvedBase target =
+                    followAliases(std::move(*reading), AliasStop::NonAlias, depth);
+                const bool seen = std::ranges::any_of(visits, [&](const Visit& visit) {
+                    return visit.type == target.type && visit.reading == target.reading;
+                });
+                if (!seen)
+                    visits.push_back({ target.type, std::move(target.reading), here.distance + 1 });
             }
         }
         return false;
     }
 
-    std::wstring Surface::valueKindOf(const std::wstring_view type, std::wstring_view scope,
+    bool Surface::reachesControl(const Type& type) const
+    {
+        if (type.kind != TypeKind::Class)
+            return false;
+        const bool pascal = languageOf(type.module) == SourceLanguage::Pascal;
+        return anyInHierarchy(type, [&](const Type* found, const BaseReading& reading) {
+            if (!found)
+            {
+                if (!pascal)
+                    return false;
+                const std::wstring head = withoutArguments(plainType(reading.spelling));
+                return isLibraryControl(bareName(head), libraryOf(m_modules, reading.module));
+            }
+            const std::wstring_view bare = bareName(found->name);
+            return pascal ? isControlRoot(bare) : bare == k_control || bare == k_richControl;
+        });
+    }
+
+    std::wstring Surface::valueKindOf(const std::wstring_view type, const std::wstring_view scope,
         bool& optional) const
     {
         optional = false;
-        std::wstring spelled = std::wstring{ plainType(type) };
+        BaseReading reading{ std::wstring{ plainType(type) }, scope, {} };
         // A pointer to member is the kind of what it points at: the class it reaches into says
         // where the value lives, not what the value is.
-        if (spelled.find(L"::*") != std::wstring::npos)
-            spelled = spelled.substr(0, spelled.find(L' '));
+        if (reading.spelling.find(L"::*") != std::wstring::npos)
+            reading.spelling = reading.spelling.substr(0, reading.spelling.find(L' '));
 
         for (std::size_t depth = 0; depth != k_aliasDepth; ++depth)
         {
             // An optional reached through an alias is seen through the same way.
-            if (withoutArguments(spelled) == k_optionalType)
+            if (withoutArguments(plainType(reading.spelling)) == k_optionalType)
             {
-                const Names arguments = argumentsOf(spelled);
-                if (arguments.empty())
-                    return std::wstring{ k_unknownKind };
+                if (reading.arguments.empty())
+                {
+                    const Names arguments = argumentsOf(reading.spelling);
+                    if (arguments.empty())
+                        return std::wstring{ k_unknownKind };
+                    reading.spelling = arguments.front();
+                }
+                else
+                {
+                    BaseReading value = std::move(reading.arguments.front());
+                    reading = std::move(value);
+                }
                 optional = true;
-                spelled = std::wstring{ plainType(arguments.front()) };
             }
+            const std::wstring_view spelled = plainType(reading.spelling);
             const std::wstring head = withoutArguments(spelled);
             if (const std::optional<std::wstring_view> known = knownKindOf(head))
                 return std::wstring{ *known };
 
-            const Type* found = lookUp(spelled, scope);
+            const Type* found = lookUp(spelled, reading.scope);
             if (!found)
                 return std::wstring{ k_unknownKind };
             if (found->kind == TypeKind::Alias)
             {
-                spelled = std::wstring{ plainType(found->target) };
-                scope = found->enclosingScope();
+                std::optional<BaseReading> target = readBase(*found, reading, found->target,
+                    found->enclosingScope());
+                if (!target)
+                    return std::wstring{ k_unknownKind };
+                reading = std::move(*target);
                 continue;
             }
             if (found->kind == TypeKind::Defined)
@@ -716,12 +725,16 @@ namespace SeeDocs_App
 
             for (const std::wstring& base : found->bases)
             {
-                const std::wstring baseHead = withoutArguments(base);
+                const std::optional<BaseReading> parent =
+                    readBase(*found, reading, base, found->enclosingScope());
+                if (!parent)
+                    continue;
+                const std::wstring baseHead = withoutArguments(parent->spelling);
                 if (const std::optional<std::wstring_view> known = knownKindOf(baseHead))
                     return std::wstring{ *known };
                 if (bareName(baseHead) == k_numericWrapper)
                 {
-                    const Names arguments = argumentsOf(base);
+                    const Names arguments = argumentsOf(parent->spelling);
                     if (!arguments.empty())
                     {
                         const std::optional<std::wstring_view> inner =
@@ -969,21 +982,31 @@ namespace SeeDocs_App
             shiftPlace(problem.place);
     }
 
-    Surface::AliasTarget Surface::followAliases(std::wstring_view spelling, std::wstring_view scope,
-        const AliasStop stop, const std::size_t lookupDepth) const
+    ResolvedBase Surface::followAliases(BaseReading reading, const AliasStop stop,
+        const std::size_t lookupDepth) const
     {
+        std::wstring publicSpelling;
         for (std::size_t step = 0; step != k_aliasDepth; ++step)
         {
-            const Type* type = lookUp(plainType(spelling), scope, lookupDepth);
-            if (!type || type->kind != TypeKind::Alias
-                || (stop == AliasStop::PublicType && type->isPublic()))
+            const Type* type = lookUp(plainType(reading.spelling), reading.scope, lookupDepth);
+            // Pages show the first public alias. Its arguments can be in a different order
+            // from those of the type whose bases we visit.
+            const bool alias = type && type->kind == TypeKind::Alias;
+            if (publicSpelling.empty() && (!alias || type->isPublic()))
+                publicSpelling = reading.spelling;
+            if (!alias || (stop == AliasStop::PublicType && type->isPublic()))
             {
-                return { type, spelling, scope };
+                return { type, std::move(reading), std::move(publicSpelling) };
             }
-            spelling = type->target;
-            scope = type->enclosingScope();
+            std::optional<BaseReading> target = readBase(*type, reading, type->target,
+                type->enclosingScope());
+            if (!target)
+                break;
+            reading = std::move(*target);
         }
-        return { nullptr, spelling, scope };
+        if (publicSpelling.empty())
+            publicSpelling = reading.spelling;
+        return { nullptr, std::move(reading), std::move(publicSpelling) };
     }
 
     // **A name is looked up the way C++ looks it up**, then among the types of that name at a
@@ -1097,42 +1120,16 @@ namespace SeeDocs_App
         if (depth == k_lookUpDepth)
             return nullptr;
 
-        struct Reached
-        {
-            const Type* type{ nullptr };
-            BaseReading reading;
-            std::size_t distance{};
-        };
-        std::deque<Reached> pending;
-        pending.push_back({ &owner, { owner.name, owner.nameSpace, owner.module } });
-        std::set<std::pair<const Type*, std::wstring>> seen{ { &owner, owner.name } };
-        while (!pending.empty())
-        {
-            const Reached reached = std::move(pending.front());
-            pending.pop_front();
-            if (reached.distance >= k_maxBaseDepth && !reached.reading.arguments.empty())
-                continue;
-            for (const std::wstring& base : reached.type->bases)
-            {
-                std::optional<BaseReading> reading =
-                    readBase(*reached.type, reached.reading, base, reached.type->enclosingScope());
-                if (!reading)
-                    continue;
-                const AliasTarget target =
-                    followAliases(reading->spelling, reading->scope, AliasStop::NonAlias, depth + 1);
-                const Type* type = target.type;
-                if (!type || !seen.emplace(type, target.spelling).second)
-                    continue;
-                const std::wstring qualified =
-                    type->qualifiedName + std::wstring{ k_scope } + std::wstring{ name };
-                if (const Type* nested = typeNamed(qualified))
-                    return nested;
-                if (target.spelling != reading->spelling)
-                    *reading = { std::wstring{ target.spelling }, target.scope, type->module };
-                pending.push_back({ type, std::move(*reading), reached.distance + 1 });
-            }
-        }
-        return nullptr;
+        const Type* nested = nullptr;
+        const bool found = anyInHierarchy(owner, [&](const Type* type, const BaseReading&) {
+            if (!type || type == &owner)
+                return false;
+            const std::wstring qualified =
+                type->qualifiedName + std::wstring{ k_scope } + std::wstring{ name };
+            nested = typeNamed(qualified);
+            return nested != nullptr;
+        }, depth + 1);
+        return found ? nested : nullptr;
     }
 
     // A construction - Padding{ 4.0f } - is of the type it opens with. A qualified name alone is

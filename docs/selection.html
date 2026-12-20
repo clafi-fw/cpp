@@ -798,7 +798,9 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             implementation. Return if <code>event.handled</code> is set. The target decides when to
             open a closed list and can reserve a key by handling it first.</p>
             <ul>
-                <li>Up and Down move through the rows. Page Up and Page Down move by a page.</li>
+                <li>Up and Down move through the rows. Page Up and Page Down measure a page
+                from the current row, including any dividers. They move at least one row when
+                another row is available in that direction.</li>
                 <li>Enter picks the current row with the key's modifiers and input stamp. With no
                 current row, the target keeps the key.</li>
                 <li>Escape closes the list and takes the key.</li>

@@ -1193,6 +1193,11 @@ namespace ClaFi
         return parentContentOrigin() + topLeft();
     }
 
+    FloatRect Control::layoutBoundsInForm() const
+    {
+        return FloatRect::FromDimensions(layoutOriginInForm(), scaledSize());
+    }
+
     PointInForm Control::boundsOriginInForm() const
     {
         return form().boundsOriginOfControl(this);
@@ -2210,30 +2215,46 @@ namespace ClaFi
         );
     }
 
+    bool Control::canUseWrapLimit(const ScrollAxis axis) const
+    {
+        // A limit derived from the content itself can shrink the next measurement at every pass.
+        if (isFormMeasuringPlacement())
+            return false;
+        return axis == ScrollAxis::Horizontal
+            ? isWidthGivenFromOutside()
+            : isHeightGivenFromOutside();
+    }
+
+    float Control::wrapLimit(const AlignEvent& event, const ScrollAxis axis,
+        const float lengthInDesign, const float maximum) const
+    {
+        if (lengthInDesign <= 0.0f || !canUseWrapLimit(axis))
+            return maximum;
+        return std::min(maximum, event.scaleF(lengthInDesign));
+    }
+
+    void Control::rememberWrapLimit(AlignEvent& event, const ScrollAxis axis, const float length,
+        float& lengthInDesign)
+    {
+        // Use the scale that laid out the control. The next measurement can run at another scale.
+        const float aligned = event.unScale(length);
+        if (std::abs(aligned - lengthInDesign) < k_wrapEpsilon || !canUseWrapLimit(axis))
+            return;
+        lengthInDesign = aligned;
+        event.invalidatePass();
+    }
+
     float Control::textWidthLimit(const AlignEvent& event) const
     {
-        const float maxWidth = event.maxContentWidth();
-        if (m_textWidthInDesign <= 0.0f || !wordWrap())
-            return maxWidth;
-        // The guards every remembered width needs - see Item-Containers.
-        if (isFormMeasuringPlacement())
-            return maxWidth;
-        if (!isWidthGivenFromOutside())
-            return maxWidth;
-        return std::min(maxWidth, event.scaleF(m_textWidthInDesign));
+        if (!wordWrap())
+            return event.maxContentWidth();
+        return wrapLimit(event, ScrollAxis::Horizontal, m_textWidthInDesign,
+            event.maxContentWidth());
     }
 
     void Control::rememberTextWidth(AlignEvent& event, const float width)
     {
-        const float widthInDesign = event.unScale(width);
-        if (std::abs(widthInDesign - m_textWidthInDesign) < k_textWidthEpsilon)
-            return;
-        if (!isWidthGivenFromOutside())
-            return;
-        if (isFormMeasuringPlacement())
-            return;
-        m_textWidthInDesign = widthInDesign;
-        event.invalidatePass();
+        rememberWrapLimit(event, ScrollAxis::Horizontal, width, m_textWidthInDesign);
     }
 
     void Control::calculateChildrenSequentially(FormBase& form)

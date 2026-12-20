@@ -717,53 +717,53 @@ namespace SeeDocs_App
             return std::wstring{ bareName(trimmed(bare)) };
         }
 
-        // The last word can be the type itself, as in const Item& or unsigned long.
-        [[nodiscard]] TextRange parameterName(const std::wstring_view parameter)
+        using ParameterParts = std::vector<std::wstring_view>;
+
+        // Each bracketed list stays together, so its names belong to that list alone.
+        [[nodiscard]] ParameterParts parameterParts(const std::wstring_view parameter)
         {
-            const std::size_t end = parameter.size();
-            const std::size_t start = Syntax::startOfName(parameter, end, Cpp);
-            if (!start || start == end || !Syntax::isNameStart(parameter[start], Cpp))
-                return {};
-            const std::wstring_view last = parameter.substr(start);
-            const std::wstring_view before = trimmed(parameter.substr(0, start));
-            if (before.ends_with(L"::") || Syntax::isListed(Cpp.types, last)
-                || Syntax::isListed(Cpp.keywords, last))
-                return {};
-            for (const std::wstring_view prefix : { L"const", L"volatile", L"typename", L"class", L"struct", L"enum" })
+            Syntax::StateStrings strings;
+            Syntax::Tokens lexed;
+            std::ignore = Syntax::lexLine(Cpp, parameter, {}, strings, &lexed,
+                Syntax::TokenMode::WithIdentifiers);
+            TokenList tokens;
+            readSourceTokens(tokens, 0, parameter, lexed, SourceLanguage::Cpp);
+
+            ParameterParts parts;
+            CppNesting nesting;
+            std::size_t start = 0;
+            for (const Token& token : tokens)
             {
-                if (before == prefix)
-                    return {};
+                if (token.type == TokenType::Attribute || token.type == TokenType::Comment)
+                    continue;
+                if (nesting.outside())
+                    start = token.start;
+                if (token.type == TokenType::Punctuator)
+                    nesting.take(parameter, token.start);
+                if (nesting.outside())
+                    parts.push_back(parameter.substr(start, token.end() - start));
             }
-            return { start, end - start };
+            if (!nesting.outside())
+                parts.push_back(parameter.substr(start));
+            return parts;
         }
 
-        [[nodiscard]] std::wstring overloadKey(const std::wstring_view name, const Names& arguments)
+        void appendTypePart(std::wstring& key, const std::wstring_view part)
         {
-            std::wstring key{ name };
-            key += L'(';
-            for (const std::wstring& argument : arguments)
+            bool space = true;
+            for (const wchar_t unit : part)
             {
-                const std::wstring_view parameter = withoutDefault(argument);
-                if (arguments.size() == 1 && parameter == L"void")
-                    break;
-                const TextRange identifier = parameterName(parameter);
-                const std::wstring_view type = parameter.substr(0, identifier.length ? identifier.start : parameter.size());
-                bool space = false;
-                for (const wchar_t unit : type)
+                if (isHorizontalBlank(unit))
                 {
-                    if (isHorizontalBlank(unit))
-                    {
-                        space = true;
-                        continue;
-                    }
-                    if (space && Syntax::isNameChar(key.back(), Cpp) && Syntax::isNameChar(unit, Cpp))
-                        key += L' ';
-                    key += unit;
-                    space = false;
+                    space = true;
+                    continue;
                 }
-                key += L';';
+                if (space && !key.empty() && Syntax::isNameChar(key.back(), Cpp)
+                    && Syntax::isNameChar(unit, Cpp))
+                    key += L' ';
+                key += unit;
+                space = false;
             }
-            return key + L')';
         }
 
         struct ConstructorParameters
@@ -772,39 +772,146 @@ namespace SeeDocs_App
             bool packed{ false };
         };
 
-        [[nodiscard]] ConstructorParameters constructorParameters(const Names& parameters)
+        [[nodiscard]] std::wstring overloadKey(std::wstring_view name, const Names& arguments,
+            ConstructorParameters*, std::size_t depth = 0);
+
+        struct Parameter
         {
-            ConstructorParameters result;
-            for (const std::wstring& parameter : parameters)
+            std::wstring type;
+            std::wstring_view name;
+            bool packed{};
+        };
+
+        [[nodiscard]] Parameter readParameter(const std::wstring_view parameter,
+            const std::size_t depth)
+        {
+            // Keep the remaining spelling intact for deeply nested function types.
+            constexpr std::size_t k_maxDeclaratorDepth{ 64 };
+            if (depth >= k_maxDeclaratorDepth)
+                return { .type = std::wstring{ parameter } };
+            Parameter result;
+            const ParameterParts parts = parameterParts(parameter);
+            bool hasType = false;
+            bool grouped = false;
+            bool isConst = false;
+            bool isVolatile = false;
+            const auto keepQualifiers = [&]() {
+                if (isConst)
+                    appendTypePart(result.type, L"const");
+                if (isVolatile)
+                    appendTypePart(result.type, L"volatile");
+                isConst = false;
+                isVolatile = false;
+            };
+
+            for (std::size_t i = 0; i != parts.size(); ++i)
             {
-                const std::wstring_view spelled = withoutDefault(parameter);
-                const TextRange identifier = parameterName(spelled);
-                if (identifier.length)
-                    result.names.emplace_back(identifier.viewOf(spelled));
-                if (result.packed || spelled == k_ellipsis || spelled.find(k_ellipsis) == spelled.npos)
+                const std::wstring_view part = parts[i];
+                const std::wstring_view previous = i ? parts[i - 1] : std::wstring_view{};
+                const std::wstring_view next = i + 1 < parts.size()
+                    ? parts[i + 1]
+                    : std::wstring_view{};
+                if (part == Words::ConstWord)
                 {
+                    isConst = true;
                     continue;
                 }
-                // An expansion in a template argument or a callback belongs to the parameter's type.
-                CppNesting nesting;
-                Syntax::visitTokens(Cpp, spelled, [&](const Syntax::Token& token) {
-                    if (token.kind != Syntax::TokenKind::Punctuation
-                        && token.kind != Syntax::TokenKind::Operator)
+                if (part == L"volatile")
+                {
+                    isVolatile = true;
+                    continue;
+                }
+                if (part == L"typename" || part == L"class" || part == L"struct"
+                    || part == L"enum" || part == L"union" || part == L"template")
+                    continue;
+
+                // Only qualifiers on the outermost by-value parameter disappear.
+                if (part == L"*" || part == L"&")
+                {
+                    keepQualifiers();
+                    hasType = true;
+                }
+                else if (part.starts_with(L'['))
+                {
+                    // The outer array bound disappears on adjustment to a pointer. A reference
+                    // to an array keeps every bound.
+                    if (!grouped)
                     {
-                        return;
+                        keepQualifiers();
+                        result.type += next.starts_with(L'[') ? L"(*)" : L"*";
+                        grouped = true;
+                        continue;
                     }
-                    for (std::size_t i = token.range.start; i < token.range.end(); ++i)
+                }
+                else if (part.starts_with(L'(') && part.ends_with(L')')
+                    && previous != L"decltype" && previous != L"noexcept")
+                {
+                    const std::wstring_view inner = trimmed(part.substr(1, part.size() - 2));
+                    keepQualifiers();
+                    if (!grouped && result.name.empty() && (inner.starts_with(L'*')
+                        || inner.starts_with(L'&') || inner.find(L"::*") != inner.npos))
                     {
-                        if (nesting.outside() && spelled.substr(i).starts_with(k_ellipsis))
-                        {
-                            result.packed = true;
-                            return;
-                        }
-                        nesting.take(spelled, i);
+                        const Parameter declarator = readParameter(inner, depth + 1);
+                        result.type += L"(" + declarator.type + L")";
+                        result.name = declarator.name;
+                        result.packed = declarator.packed;
                     }
-                });
+                    else
+                    {
+                        if (!grouped)
+                            result.type += L"(*)";
+                        result.type += overloadKey({}, splitArguments(inner), nullptr, depth + 1);
+                    }
+                    grouped = true;
+                    continue;
+                }
+                else if (Syntax::isNameStart(part.front(), Cpp))
+                {
+                    const bool atName = next.empty() || next.starts_with(L'[')
+                        || next.starts_with(L'(');
+                    if (hasType && !grouped && previous != L"::" && atName
+                        && !Syntax::isListed(Cpp.types, part)
+                        && !Syntax::isListed(Cpp.keywords, part))
+                    {
+                        result.name = part;
+                        continue;
+                    }
+                    hasType = true;
+                }
+                else if (part == L"." && parameter != k_ellipsis
+                    && previous == L"." && next == L".")
+                {
+                    result.packed = true;
+                }
+                appendTypePart(result.type, part);
             }
+            if (grouped)
+                keepQualifiers();
             return result;
+        }
+
+        std::wstring overloadKey(const std::wstring_view name, const Names& arguments,
+            ConstructorParameters* constructor, const std::size_t depth)
+        {
+            std::wstring key{ name };
+            key += L'(';
+            for (const std::wstring& argument : arguments)
+            {
+                const std::wstring_view parameter = withoutDefault(argument);
+                if (arguments.size() == 1 && parameter == L"void")
+                    break;
+                const Parameter declaration = readParameter(parameter, depth);
+                key += declaration.type;
+                key += L';';
+                if (constructor)
+                {
+                    if (!declaration.name.empty())
+                        constructor->names.emplace_back(declaration.name);
+                    if (declaration.packed)
+                        constructor->packed = true;
+                }
+            }
+            return key + L')';
         }
 
         // A macro of the routine, and what it declares.
@@ -2152,8 +2259,20 @@ namespace SeeDocs_App
             // The parameters, then the tail up to the body, the initializer list or the end.
             m_at = parenAt;
             skipBalanced(L"(", L")");
+            Scope* scope = typeScope();
+            Type* owner = nullptr;
+            if (qualified)
+                owner = ownerNamed(textBetween(qualifierStart, qualifierEnd));
+            else if (scope)
+                owner = scope->type.get();
+
+            // A constructor's initializer list is read for what it hands the bases.
+            const bool constructs = owner && !function.name.starts_with(L'~')
+                && function.name == bareName(owner->name);
+            ConstructorParameters parameters;
             const Names arguments = splitArguments(textBetween(parenAt + 1, m_at - 2));
-            function.overloadKey = overloadKey(function.name, arguments);
+            function.overloadKey = overloadKey(function.name, arguments,
+                constructs ? &parameters : nullptr);
             CppNesting nesting;
             bool readingQualifiers = true;
             std::size_t signatureEnd = m_at - 1;
@@ -2214,22 +2333,6 @@ namespace SeeDocs_App
             if (text(tokens[signatureEnd]) == L"0")
                 function.isVirtual = true;
             function.signature = m_text.slice(start, tokens[signatureEnd]);
-
-            Scope* scope = typeScope();
-            Type* owner = nullptr;
-            if (qualified)
-                owner = ownerNamed(textBetween(qualifierStart, qualifierEnd));
-            else if (scope)
-                owner = scope->type.get();
-
-            // A constructor's initializer list is read for what it hands the bases.
-            const bool constructs = owner && !function.name.starts_with(L'~')
-                && function.name == bareName(owner->name);
-            ConstructorParameters parameters;
-            if (constructs)
-            {
-                parameters = constructorParameters(arguments);
-            }
 
             if (!qualified)
             {

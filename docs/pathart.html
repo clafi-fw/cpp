@@ -274,6 +274,10 @@ scene.wearTheme(themeIndex);</code></pre>
             Jellyfish uses this form for fine grains in the distance and soft ovals in the foreground.</p>
 
             <h2 id="water">Light on water</h2>
+            <p>Import <code>ClaFi.PathArt.SceneHelpers</code> and pass
+            <code>frame.mirroredAbout(y)</code> to the drawing routine for a reflection.
+            The line at <code>y</code> in scene coordinates stays fixed. The frame applies the
+            reflection before its transform to the canvas.</p>
             <p>Import <code>ClaFi.PathArt.WaterReflection</code> to draw a glitter path from a
             distant point on the water toward the viewer. Clip the canvas to the water, then call
             <code>drawGlitterPath(frame, ripples, far, near, glow, sparkle)</code>. Supply both

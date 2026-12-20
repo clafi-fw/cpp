@@ -289,13 +289,8 @@ namespace ClaFi::Controls
             { return lanesRunAcross() ? value.y : value.x; }
         [[nodiscard]] FloatPoint lanePoint(float main, float cross) const
             { return lanesRunAcross() ? FloatPoint{ main, cross } : FloatPoint{ cross, main }; }
-        // Whether the length the lanes run along is the host's to give.
-        [[nodiscard]] bool isLaneLengthGivenFromOutside() const
-            { return lanesRunAcross() ? isWidthGivenFromOutside() : isHeightGivenFromOutside(); }
-        // The remembered length at the scale measuring now, or no limit.
-        [[nodiscard]] float wrapLengthLimit(const AlignEvent&) const;
-        // Carries the length this pass broke the lanes at to the next measure.
-        void rememberWrapLength(AlignEvent&, float limitLength);
+        [[nodiscard]] ScrollAxis laneAxis() const
+        { return lanesRunAcross() ? ScrollAxis::Horizontal : ScrollAxis::Vertical; }
         // How many items one lane of this stack takes, which is what its count amounts to
         // read either way. Asked by the measure and the align alike, so that the lanes one
         // cuts are the lanes the other measured. See Item-Containers
@@ -344,10 +339,6 @@ namespace ClaFi::Controls
         // The item at index as the answer to a step, null past the end.
         [[nodiscard]] Control* answerStep(std::size_t index);
     private:
-        // Under this two extents are the same extent: what the align laid out is compared with
-        // what the measure answered, and a pass asked for on floating-point noise is a pass
-        // every frame.
-        static constexpr float k_wrapEpsilon{ 0.5f };
         // Height of the tallest row, or width of the widest column, as measured by the
         // last wrapping align. Seeds to k_maxFloat so that a panel queried before it has
         // ever been aligned reports a lane nothing can precede, and culls nothing.
@@ -623,9 +614,10 @@ namespace ClaFi::Controls
         {
         case Orientation::VerticalWrap:
             return calculateColumns(event, controls(), true, itemsPerLane(),
-                wrapLengthLimit(event));
+                wrapLimit(event, laneAxis(), m_wrapLengthInDesign));
         case Orientation::HorizontalWrap:
-            return calculateRows(event, controls(), true, itemsPerLane(), wrapLengthLimit(event));
+            return calculateRows(event, controls(), true, itemsPerLane(),
+                wrapLimit(event, laneAxis(), m_wrapLengthInDesign));
         case Orientation::Vertical:
         {
             ScaledSize result = calculateColumns(event, controls(), false);
@@ -849,7 +841,7 @@ namespace ClaFi::Controls
             crossOf(position) += laneCross + crossSpacing;
             ++index;
         }
-        rememberWrapLength(event, limitMain);
+        rememberWrapLimit(event, laneAxis(), limitMain, m_wrapLengthInDesign);
     }
 
     StackPanelBase::LaneCut StackPanelBase::nextLane(ControlSpan::iterator begin, const AlignEvent& event,
@@ -896,7 +888,7 @@ namespace ClaFi::Controls
     // than the shares it holds.
     //
     // **Asked by the align pass and only by it.** The measure must not break its lanes on this: it
-    // would be measuring against the length the last pass laid out - see wrapLengthLimit - so a
+    // would be measuring against the length the last pass laid out - see wrapLimit - so a
     // narrow pass would shrink what the panel asks for, a host measured from the panel would grant
     // that, and the count would walk down one pass at a time and never come back.
     std::size_t StackPanelBase::sharesThatFit(const float largest, const float spacing,
@@ -994,51 +986,6 @@ namespace ClaFi::Controls
         ScaledPosition itemPosition = lanePosition;
         mainOf(itemPosition) += from;
         alignControl(&control, event, itemPosition, lanePoint(extent, laneCross));
-    }
-
-    float StackPanelBase::wrapLengthLimit(const AlignEvent& event) const
-    {
-        if (m_wrapLengthInDesign <= 0.0f)
-            return k_maxFloat;
-        // **Not while the form is asking for a window.** That pass is where a form finds out what
-        // it wants, and one held to the size it was last given could never grow - see
-        // FormBase::isMeasuringPlacement.
-        if (isFormMeasuringPlacement())
-            return k_maxFloat;
-        // **Not where the length is the content's own answer**, however many hosts down. A bound
-        // stated there is derived from the thing it bounds: the lanes wrap, the panel comes out
-        // shorter along them, the host measured from it follows, and the next pass wraps them
-        // again - a backstage walked down to three tiles a lane, one pass at a time.
-        if (!isLaneLengthGivenFromOutside())
-            return k_maxFloat;
-        return event.scaleF(m_wrapLengthInDesign);
-    }
-
-    // **In design units, with the scale that laid it out.** Converting it at the scale in force
-    // when it is read puts the two at different scales, and a form taken to 250% and back is left
-    // measuring against a fraction of the length it has - see ScrollBox::adjustChildMetrics.
-    //
-    // **A length that has not changed asks for nothing**, and that is what ends this. Comparing
-    // what the lanes **came to** across against what they measured cannot: Control::calculate ceils
-    // the content it measured and the align pass does not, so an extent with a fraction in it
-    // differs by up to a whole unit for ever - every pass asks for another, and the program lays
-    // itself out until it is killed. The length converges in one step because the pass that
-    // measures against it hands back the same number.
-    void StackPanelBase::rememberWrapLength(AlignEvent& event, const float limitLength)
-    {
-        if (!isLaneLengthGivenFromOutside())
-            return;
-        // **Not while the form is asking for a window.** That pass lays the lanes out at the
-        // content's own size, not at a size the window gave - see FormBase::isMeasuringPlacement.
-        if (isFormMeasuringPlacement())
-            return;
-        const float lengthInDesign = event.unScale(limitLength);
-        if (std::abs(lengthInDesign - m_wrapLengthInDesign) < k_wrapEpsilon)
-            return;
-        m_wrapLengthInDesign = lengthInDesign;
-        // The lanes this pass laid out were measured against another length. Ask, do not lay out
-        // from here - see AlignEvent::invalidatePass.
-        event.invalidatePass();
     }
 
     // **A ceiling is spread, a count is not.** Under UpTo the items go into the fewest lanes the

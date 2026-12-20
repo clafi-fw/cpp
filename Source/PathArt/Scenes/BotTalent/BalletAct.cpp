@@ -14,8 +14,6 @@ namespace ClaFi::PathArt
 {
     namespace
     {
-        using HandOrFootPair = std::array<FloatPoint, 2>;
-
         // A foot's turn to stand on the tip of its shoe, in radians.
         constexpr float k_pointe{ 1.45f };
         // On pointe, the ankle stands this much higher than on a flat foot, and the pelvis with it.
@@ -42,12 +40,6 @@ namespace ClaFi::PathArt
                 FloatPoint{ 100.0f, -188.0f } };
             constexpr HandOrFootPair Bow{ FloatPoint{ -116.0f, -22.0f },
                 FloatPoint{ 116.0f, -22.0f } };
-        }
-
-        [[nodiscard]] HandOrFootPair pairBetween(const HandOrFootPair& from,
-            const HandOrFootPair& to, const float share)
-        {
-            return { FloatPoint::between(from[0], to[0], share), FloatPoint::between(from[1], to[1], share) };
         }
     }
 

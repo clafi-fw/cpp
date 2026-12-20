@@ -18,7 +18,7 @@ namespace ClaFi::Syntax
     {
         std::size_t wordStart{ 0 };   // where the name the caret ends starts - the caret with none
         std::size_t caret{ 0 };
-        bool member{ false };         // a dot stands right before the name, so a member is meant
+        bool member{ false };         // a member access dot precedes the name
         // The name as typed so far, which may be empty.
         [[nodiscard]] std::wstring_view typed(std::wstring_view line) const;
     };

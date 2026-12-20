@@ -12,22 +12,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // Where a control was laid out, in form space - the place a container reads its children at.
-    // A hold draws a control elsewhere, and the row after a held header is still the row laid out
-    // after it.
-    [[nodiscard]] static FloatRect laidOutRect(const Control& control)
-    {
-        return FloatRect::FromDimensions(control.layoutOriginInForm(), control.scaledSize());
-    }
-
-    // The part of a rect a step travels over.
-    [[nodiscard]] static AxisSpan spanAlong(const FloatRect& rect, const NavigationStep& step)
-    {
-        if (step.vertical())
-            return { rect.top, rect.bottom };
-        return { rect.left, rect.right };
-    }
-
     void FocusNavigator::formKeyDown(KeyDownEvent& event)
     {
         // **Navigation is within the form the key was delivered to**, and the focus is one per
@@ -333,30 +317,14 @@ namespace ClaFi
         return forward ? NavigationDirection::Right : NavigationDirection::Left;
     }
 
-    // What a page crosses includes the item it starts from, so that item is still in sight at the
-    // far edge of the page that follows. The first step is taken whatever it crosses: a stop
-    // longer than the viewport is still the next one.
     Control* FocusNavigator::pageStop(Control& container, Control& content, Control& item,
         const NavigationStep& step)
     {
         const FloatRect viewport = content.visibleRectInForm(m_form);
         const float page = step.vertical() ? viewport.height() : viewport.width();
-        const AxisSpan source = spanAlong(laidOutRect(item), step);
-
-        Control* result = nullptr;
-        for (Control* next = arrowStop(item, step, &container);
-             next;
-             next = arrowStop(*next, step, &container))
-        {
-            const AxisSpan reached = spanAlong(laidOutRect(*next), step);
-            const float crossed = step.forward()
-                ? reached.end - source.start
-                : source.end - reached.start;
-            if (result && crossed > page)
-                break;
-            result = next;
-        }
-        return result;
+        return Control::lastStopOnPage(item, step, page, [&](Control& from) {
+            return arrowStop(from, step, &container);
+        });
     }
 
     // **A run of steps one way keeps its line**, and the first step of a run seeds it from the
@@ -365,7 +333,7 @@ namespace ClaFi
     NavigationStep FocusNavigator::stepFrom(const Control& item,
         const NavigationDirection direction, const NavigationSource source) const
     {
-        const FloatRect rect = laidOutRect(item);
+        const FloatRect rect = item.layoutBoundsInForm();
         const FormBase::NavigationLine& kept = m_form.m_navigationLine;
         const FloatPoint line = kept.holder == &item
             ? rect.topLeft() + kept.offset
@@ -379,7 +347,7 @@ namespace ClaFi
     void FocusNavigator::land(Control& stop, const NavigationStep& step,
         const KeyModifiers modifiers)
     {
-        const FloatRect rect = laidOutRect(stop);
+        const FloatRect rect = stop.layoutBoundsInForm();
         FloatPoint line = step.line;
         if (step.vertical())
             line.y = AxisSpan{ rect.top, rect.bottom }.clampInto(line.y);

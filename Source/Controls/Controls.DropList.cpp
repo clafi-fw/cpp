@@ -186,21 +186,19 @@ namespace ClaFi::Controls
             return;
         }
 
-        // The rows from the current one to the one it lands on fill the view at most, so the row
-        // left current is still in sight - the step FocusNavigator pages any items view by.
-        const float view = windowInForm().height();
         const bool forward = direction == ScrollDirection::ToEnd;
-        std::size_t target = static_cast<std::size_t>(at - shown.begin());
-        float filled = shown[target]->boundsInForm().height();
-        while (forward ? target + 1 < shown.size() : target > 0)
-        {
-            const std::size_t next = forward ? target + 1 : target - 1;
-            filled += shown[next]->boundsInForm().height();
-            if (filled > view)
-                break;
-            target = next;
-        }
-        setCurrentRow(shown[target]);
+        const NavigationStep step{
+            forward ? NavigationDirection::Down : NavigationDirection::Up,
+            NavigationSource::Page
+        };
+        auto row = at;
+        const auto nextRow = [&](Control&) -> Control* {
+            if (forward)
+                return ++row == shown.end() ? nullptr : *row;
+            return row == shown.begin() ? nullptr : *--row;
+        };
+        if (Control* target = lastStopOnPage(**at, step, windowInForm().height(), nextRow))
+            setCurrentRow(target);
     }
 
     void DropListStack::showCurrentTooltip()

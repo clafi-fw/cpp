@@ -35,6 +35,15 @@ namespace ClaFi::PathArt
         constexpr float k_standBowAngle{ 0.9f };
     }
 
+    HandOrFootPair pairBetween(const HandOrFootPair& from, const HandOrFootPair& to,
+        const float share)
+    {
+        return {
+            FloatPoint::between(from[0], to[0], share),
+            FloatPoint::between(from[1], to[1], share)
+        };
+    }
+
     float danceSway(const SceneTime time)
     {
         constexpr float k_swaysPerCycle{ 16.0f };

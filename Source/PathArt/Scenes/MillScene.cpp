@@ -471,8 +471,6 @@ namespace ClaFi::PathArt
         [[nodiscard]] LinearGradient landGradient(const SceneFrame&, const SceneTheme&, float top,
             float parallax);
         [[nodiscard]] FloatPoint pointAt(const SceneFrame&, FloatPoint share);
-        // The frame upside down about row `groundY`, as still water shows what stands there.
-        [[nodiscard]] SceneFrame mirroredAbout(const SceneFrame&, float groundY);
         // A closed curve through the points, appended to the path.
         void addSmoothLoop(PixelPath&, std::span<const FloatPoint> points);
         // The left and right edges of a stream, in pixels, walking down it.
@@ -1112,12 +1110,6 @@ namespace ClaFi::PathArt
             return FloatSize{ frame.width, frame.height } * share;
         }
 
-        SceneFrame mirroredAbout(const SceneFrame& frame, const float groundY)
-        {
-            return frame.within(Matrix3x2::Translation(0.0f, 2.0f * groundY)
-                * Matrix3x2::Scale(1.0f, -1.0f));
-        }
-
         // Catmull-Rom through the points, each span a cubic.
         void addSmoothLoop(PixelPath& path, const std::span<const FloatPoint> points)
         {
@@ -1676,7 +1668,7 @@ namespace ClaFi::PathArt
         void drawStillReflections(const SceneFrame& frame, const SceneTheme& theme,
             const TimberMillColors& millColors)
         {
-            const SceneFrame aboutHorizon = mirroredAbout(frame, frame.height * k_horizonShare);
+            const SceneFrame aboutHorizon = frame.mirroredAbout(frame.height * k_horizonShare);
             drawMountains(aboutHorizon, theme, k_farRange);
             drawMountains(aboutHorizon, theme, k_nearRange);
             drawFarHills(aboutHorizon, theme);
@@ -1684,18 +1676,18 @@ namespace ClaFi::PathArt
             const FloatPoint bridgeFoot = pointAt(frame, k_bridgeFootShare);
             const float bridgeSize = k_bridgeSize * sizeAt(frame, bridgeFoot.y);
             const float bridgeDeck = bridgeFoot.y + 6.0f * bridgeSize;
-            drawBridge(mirroredAbout(frame, bridgeDeck), theme);
+            drawBridge(frame.mirroredAbout(bridgeDeck), theme);
             for (const StandingTree& tree : k_shoreFirs)
             {
                 const float foot = frame.height * tree.footShare.y;
-                drawFir(mirroredAbout(frame, foot), theme, tree);
+                drawFir(frame.mirroredAbout(foot), theme, tree);
             }
 
             const TimberMillPose mill = millPoseOf(frame, 0.0f);
             const ScopedCanvasClip clipScope{ frame.canvas,
                 frame.toCanvas.mapRect({ 0.0f, mill.base.y, frame.width,
                 frame.height }) };
-            drawTimberMillHouse(mirroredAbout(frame, mill.base.y), mill, millColors);
+            drawTimberMillHouse(frame.mirroredAbout(mill.base.y), mill, millColors);
         }
 
         void drawMovingReflections(const SceneFrame& frame, const SceneTheme& theme,
@@ -1703,7 +1695,7 @@ namespace ClaFi::PathArt
         {
             const TimberMillPose mill = millPoseOf(frame, cycleTime);
             const TimberMillColors millColors = millColorsOf(theme);
-            const SceneFrame aboutMillFoot = mirroredAbout(frame, mill.base.y);
+            const SceneFrame aboutMillFoot = frame.mirroredAbout(mill.base.y);
             {
                 const ScopedCanvasClip clipScope{ frame.canvas,
                     frame.toCanvas.mapRect({ 0.0f, mill.base.y, frame.width,
@@ -1712,7 +1704,7 @@ namespace ClaFi::PathArt
                 drawTimberMillWings(aboutMillFoot, mill, millColors);
             }
             // Mirrored about its feet, the cow shows where the water reaches its reflection.
-            drawPosedCow(mirroredAbout(frame, cow.pose.foot.y), cow.pose, cowColorsOf(theme));
+            drawPosedCow(frame.mirroredAbout(cow.pose.foot.y), cow.pose, cowColorsOf(theme));
             drawShoreCattails(frame, theme, cycleTime, true);
             drawReedBeds(frame, theme, cycleTime, true);
             if (!ducks)
@@ -1720,7 +1712,7 @@ namespace ClaFi::PathArt
             for (std::size_t i = 0; i != ducks->size(); ++i)
             {
                 const SwimmingDuck& duck = (*ducks)[i];
-                drawDuck(mirroredAbout(frame, duck.at.y), duck, duckColorsOf(theme, i));
+                drawDuck(frame.mirroredAbout(duck.at.y), duck, duckColorsOf(theme, i));
             }
         }
 
@@ -2096,7 +2088,7 @@ namespace ClaFi::PathArt
                     const float scale = k_shoreCattailScale * sizeAt(frame, shoreY);
                     const FloatPoint foot = { x, shoreY + 2.0f * scale };
                     const float sway = std::sin(cycleTime * k_2Pi * 7.0f + cattail.swayPhase);
-                    drawCattail(mirrored ? mirroredAbout(frame, foot.y) : frame, colors, foot,
+                    drawCattail(mirrored ? frame.mirroredAbout(foot.y) : frame, colors, foot,
                         scale, cattail.height, sway);
                 }
             };
@@ -2120,7 +2112,7 @@ namespace ClaFi::PathArt
             const float halfWidth = bed.halfWidthShare * frame.width;
             const float rootsDepth = 6.0f * scale; // how far under its middle a blade's roots go
             // Mirrored about its lowest roots, where the water meets it.
-            const SceneFrame drawing = mirrored ? mirroredAbout(frame, middle.y + rootsDepth)
+            const SceneFrame drawing = mirrored ? frame.mirroredAbout(middle.y + rootsDepth)
                 : frame;
             const float swayPhase = cycleTime * k_2Pi * 8.0f;
             ScatteredShapes lightBlades{ drawing,

@@ -130,9 +130,6 @@ namespace ClaFi::Controls
         // Past this the pointer is not asking for more - it is making the same request from
         // further away, and an unbounded multiplier would carry the content off in one frame.
         static constexpr float k_maxAutoScrollSpeed = 8.0f;
-        // Under this two viewports are the same viewport: a pass asked for on floating-point
-        // noise is a pass every frame.
-        static constexpr float k_viewportEpsilon = 0.5f;
         // Under this past the slot is the measure's rounding, not content out of sight.
         static constexpr float k_overrunTolerance{ 1.0f };
     private:
@@ -408,16 +405,7 @@ namespace ClaFi::Controls
         // Where the width **is** given - a page filling a window the user sized, a body in a slot
         // of one - the viewport is an independent number and stating it is what keeps a wrapping
         // body from shaping its whole text at a width no line can reach.
-        if (!isWidthGivenFromOutside())
-            return;
-
-        // **Not while the form is asking for a window.** That pass is where a form finds out what
-        // it wants, and a body held to the viewport of a window it is about to replace can only ask
-        // for that window again - see FormBase::isMeasuringPlacement. The viewport it would be
-        // held to is not even a viewport it ever showed: a form handed a scale is laid out once
-        // inside the window it still has, and the body squeezed by that pass is what the writer
-        // records. bodySlotSettled asks the same question, and both sides have to.
-        if (isFormMeasuringPlacement())
+        if (!canUseWrapLimit(ScrollAxis::Horizontal))
             return;
 
         // Before the box has been laid out once there is no viewport to state, and the body
@@ -466,12 +454,12 @@ namespace ClaFi::Controls
         // its own maximum and the align pass broke it at the width it was granted.
         if (previous <= 0.0f)
             return;
-        if (std::abs(m_viewportWidthInDesign - previous) < k_viewportEpsilon)
+        if (std::abs(m_viewportWidthInDesign - previous) < k_wrapEpsilon)
             return;
         // Only where the body **reads** the maximum - the same three questions adjustChildMetrics
         // asks before stating it. Where it is not stated, nothing was measured against it.
         const Control* content = body();
-        if (!content || !content->wordWrap() || !isWidthGivenFromOutside())
+        if (!content || !content->wordWrap() || !canUseWrapLimit(ScrollAxis::Horizontal))
             return;
         event.invalidatePass();
     }

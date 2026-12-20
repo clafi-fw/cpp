@@ -22,34 +22,26 @@ namespace ClaFi::PathArt
         constexpr float k_pi = std::numbers::pi_v<float>;
         // Feet apart and arms up in a V: the star it stands in between the tricks.
         constexpr float k_starHeight{ 113.0f };
-        constexpr std::array<FloatPoint, 2> k_starFeet{ FloatPoint{ -45.0f, 99.0f },
+        constexpr HandOrFootPair k_starFeet{ FloatPoint{ -45.0f, 99.0f },
             FloatPoint{ 45.0f, 99.0f } };
-        constexpr std::array<FloatPoint, 2> k_lowHands{ FloatPoint{ -66.0f, -22.0f },
+        constexpr HandOrFootPair k_lowHands{ FloatPoint{ -66.0f, -22.0f },
             FloatPoint{ 66.0f, -22.0f } };
-        constexpr std::array<FloatPoint, 2> k_tuckedFeet{ FloatPoint{ -38.0f, 44.0f },
+        constexpr HandOrFootPair k_tuckedFeet{ FloatPoint{ -38.0f, 44.0f },
             FloatPoint{ 38.0f, 44.0f } };
-        constexpr std::array<FloatPoint, 2> k_tuckedHands{ FloatPoint{ -54.0f, 22.0f },
+        constexpr HandOrFootPair k_tuckedHands{ FloatPoint{ -54.0f, 22.0f },
             FloatPoint{ 54.0f, 22.0f } };
         // Upside down on the antenna, the hands either side of the head take the weight.
-        constexpr std::array<FloatPoint, 2> k_tripodHands{ FloatPoint{ -62.0f, -206.0f },
+        constexpr HandOrFootPair k_tripodHands{ FloatPoint{ -62.0f, -206.0f },
             FloatPoint{ 62.0f, -206.0f } };
-        constexpr std::array<FloatPoint, 2> k_spinHands{ FloatPoint{ -134.0f, -120.0f },
+        constexpr HandOrFootPair k_spinHands{ FloatPoint{ -134.0f, -120.0f },
             FloatPoint{ 134.0f, -120.0f } };
-        constexpr std::array<FloatPoint, 2> k_spinFeet{ FloatPoint{ -68.0f, 92.0f },
+        constexpr HandOrFootPair k_spinFeet{ FloatPoint{ -68.0f, 92.0f },
             FloatPoint{ 68.0f, 92.0f } };
-        constexpr std::array<FloatPoint, 2> k_raisedHands{ ActHands::LeftRaised,
+        constexpr HandOrFootPair k_raisedHands{ ActHands::LeftRaised,
             ActHands::RightRaised };
         // How far it travels to the left going over onto its head, and again coming down.
         constexpr float k_overStep{ 70.0f };
         constexpr float k_crouch{ 34.0f };
-
-        using HandOrFootPair = std::array<FloatPoint, 2>;
-
-        [[nodiscard]] HandOrFootPair pairBetween(const HandOrFootPair& from,
-            const HandOrFootPair& to, const float share)
-        {
-            return { FloatPoint::between(from[0], to[0], share), FloatPoint::between(from[1], to[1], share) };
-        }
 
         void setHands(AndroidPose& pose, const HandOrFootPair& hands)
         {

@@ -39,17 +39,29 @@ namespace ClaFi::Syntax
             return first;
         }
 
-        // Whether what ends right before `dot` is something a member is read off - a name that
-        // is not a number, or a call's or an index's closing bracket.
+        [[nodiscard]] std::size_t beforeBlanks(const std::wstring_view line, const std::size_t end)
+        {
+            return rightTrimmedView(line.substr(0, end), L" \t").size();
+        }
+
+        // Two adjacent dots delimit a range.
+        [[nodiscard]] std::optional<std::size_t> memberDotBefore(const std::wstring_view line,
+            const std::size_t start)
+        {
+            const std::size_t end = beforeBlanks(line, start);
+            if (!end || line[end - 1] != L'.' || (end >= 2 && line[end - 2] == L'.'))
+                return std::nullopt;
+            return end - 1;
+        }
+
         [[nodiscard]] bool memberSubjectBefore(const std::wstring_view line, const std::size_t dot,
             const Language& language)
         {
-            if (dot == 0)
+            const std::size_t end = beforeBlanks(line, dot);
+            if (!end)
                 return false;
-            const wchar_t last = line[dot - 1];
-            if (last == L')' || last == L']')
-                return true;
-            return identifierStart(line, dot, language) != dot;
+            const wchar_t last = line[end - 1];
+            return last == L')' || last == L']' || identifierStart(line, end, language) != end;
         }
 
         // Whether a character of the line stands in a comment or a string.
@@ -168,9 +180,7 @@ namespace ClaFi::Syntax
             return found;
         }
 
-        // The links ending right before `end` on the line, root first: a name, a call's or an
-        // index's brackets after it stepped over, and a dot before it linking the name before
-        // that. Empty where what ends there is not a name.
+        // A link includes any calls and indexes after its name.
         [[nodiscard]] CompletionSubject subjectEndingAt(const Language& language,
             const std::wstring_view line, const Tokens& lineTokens, const std::size_t end)
         {
@@ -180,14 +190,14 @@ namespace ClaFi::Syntax
             {
                 // A call's or an index's brackets stand between a link's name and its dot.
                 CompletionLink link;
-                std::size_t nameEnd = linkEnd;
+                std::size_t nameEnd = beforeBlanks(line, linkEnd);
                 while (nameEnd != 0 && (line[nameEnd - 1] == L')' || line[nameEnd - 1] == L']'))
                 {
                     const std::optional<std::size_t> opener =
                         openerOf(line, lineTokens, nameEnd - 1);
                     if (!opener)
                         return {};
-                    nameEnd = *opener;
+                    nameEnd = beforeBlanks(line, *opener);
                     link.bracketed = true;
                 }
                 const std::size_t start = identifierStart(line, nameEnd, language);
@@ -195,13 +205,10 @@ namespace ClaFi::Syntax
                     return {};
                 link.name = line.substr(start, nameEnd - start);
                 subject.push_back(link);
-                // A dot before the name links it to the name before that; a range's two dots do
-                // not.
-                if (start == 0 || line[start - 1] != L'.')
+                const std::optional<std::size_t> dot = memberDotBefore(line, start);
+                if (!dot)
                     break;
-                if (start >= 2 && line[start - 2] == L'.')
-                    break;
-                linkEnd = start - 1;
+                linkEnd = *dot;
             }
             std::ranges::reverse(subject);
             return subject;
@@ -212,7 +219,7 @@ namespace ClaFi::Syntax
         [[nodiscard]] bool headerBefore(const Language& language, const std::wstring_view line,
             const std::size_t nameStart)
         {
-            const std::size_t end = rightTrimmedView(line.substr(0, nameStart), L" \t").size();
+            const std::size_t end = beforeBlanks(line, nameStart);
             const std::size_t start = identifierStart(line, end, language);
             if (start == end)
                 return false;
@@ -337,8 +344,8 @@ namespace ClaFi::Syntax
             .wordStart = start,
             .caret = caret,
         };
-        place.member = start != 0 && line[start - 1] == L'.'
-            && memberSubjectBefore(line, start - 1, language);
+        const std::optional<std::size_t> dot = memberDotBefore(line, start);
+        place.member = dot && memberSubjectBefore(line, *dot, language);
         return place;
     }
 
@@ -371,7 +378,10 @@ namespace ClaFi::Syntax
     {
         if (!place.member)
             return {};
-        return subjectEndingAt(language, line, lineTokens, place.wordStart - 1);
+        const std::optional<std::size_t> dot = memberDotBefore(line, place.wordStart);
+        if (!dot)
+            return {};
+        return subjectEndingAt(language, line, lineTokens, *dot);
     }
 
     CompletionClasses completionMemberClasses(const Language& language,

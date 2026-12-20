@@ -69,6 +69,11 @@ namespace ClaFi::PathArt
         };
     }
 
+    SceneFrame SceneFrame::mirroredAbout(const float y) const
+    {
+        return within(Matrix3x2::Translation(0.0f, 2.0f * y) * Matrix3x2::Scale(1.0f, -1.0f));
+    }
+
     bool nearSegment(const FloatPoint offset, const FloatPoint edge, const float reachSquared)
     {
         const float lengthSquared = edge.lengthSquared();

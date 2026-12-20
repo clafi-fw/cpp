@@ -5,6 +5,8 @@ import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.StdLib;
+
 namespace ClaFi::PathArt
 {
     // How long an act runs before the curtain closes on it, in seconds.
@@ -75,6 +77,11 @@ namespace ClaFi::PathArt
     };
 
     // The marionette's dance, in radians of its sway, at a time of the scene. See PathArt
+    export using HandOrFootPair = std::array<FloatPoint, 2>;
+
+    export [[nodiscard]] HandOrFootPair pairBetween(const HandOrFootPair& from,
+        const HandOrFootPair& to, float share);
+
     export [[nodiscard]] float danceSway(SceneTime);
     // Where the dancing marionette's feet are across the frame, `sway` radians into its dance.
     export [[nodiscard]] float marionetteX(const ActStage&, float sway);

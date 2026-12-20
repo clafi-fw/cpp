@@ -974,16 +974,6 @@ namespace SeeDocs_App
         void addBaseNodes(BaseWalk& walk, BaseNodes& into, const Surface& surface,
             const Type& type, const BaseReading& owner, std::size_t depth, const Flow& flow);
 
-        // The type a reading names, a private alias followed to what it names.
-        [[nodiscard]] const Type* typeOf(const Surface& surface, BaseReading& reading)
-        {
-            const std::wstring resolved = surface.resolvedBase(reading.spelling, reading.scope);
-            const Type* type = surface.resolve(resolved, reading.scope);
-            if (resolved != reading.spelling)
-                reading = { resolved, reading.scope, type ? type->module : reading.module };
-            return type;
-        }
-
         // What a type hands its bases: its method names over what reached it, its
         // using-declarations after those of the types below, the constructors as they reached it.
         // A Delphi constructor is inherited as a method is, and hides as one does.
@@ -1006,7 +996,9 @@ namespace SeeDocs_App
             {
                 std::optional<BaseReading> reading =
                     readBase(type, owner, declaration.base, type.qualifiedName);
-                const Type* base = reading ? typeOf(surface, *reading) : nullptr;
+                if (!reading)
+                    continue;
+                const Type* base = surface.resolveBase(std::move(*reading)).type;
                 if (base)
                     flow.usings.push_back({ .base = base, .declaration = &declaration });
             }
@@ -1088,14 +1080,12 @@ namespace SeeDocs_App
             });
         }
 
-        // A base on the way: its spelling with a private alias replaced, the type its head names,
-        // and that type's own bases under it; the way ends at a type it has come through. A nested
-        // base is a part of some type, not a type of its own, and is left out.
         void addBaseNode(BaseWalk& walk, BaseNodes& into, const Surface& surface,
-            BaseReading& reading, const std::size_t depth, const Flow& flow)
+            BaseReading reading, const std::size_t depth, const Flow& flow)
         {
-            const Type* type = typeOf(surface, reading);
-            const std::wstring& resolvedSpelling = reading.spelling;
+            const ResolvedBase target = surface.resolveBase(std::move(reading));
+            const Type* type = target.type;
+            const std::wstring& resolvedSpelling = target.publicSpelling;
             if (type && isNested(*type))
                 return;
             BaseNode node{
@@ -1103,7 +1093,7 @@ namespace SeeDocs_App
                 .spelling = resolvedSpelling,
                 .type = type,
             };
-            if (type && !closesRing(walk, *type, resolvedSpelling))
+            if (type && !closesRing(walk, *type, target.reading.spelling))
             {
                 ReachedBase base = reachedBase(resolvedSpelling, *type, flow);
                 Flow beyond = flow;
@@ -1113,8 +1103,9 @@ namespace SeeDocs_App
                 reachBase(walk.reached, std::move(base));
                 if (depth < k_maxBaseDepth)
                 {
-                    walk.way.push_back({ .type = type, .spelling = resolvedSpelling });
-                    addBaseNodes(walk, node.bases, surface, *type, reading, depth + 1, beyond);
+                    walk.way.push_back({ .type = type, .spelling = target.reading.spelling });
+                    addBaseNodes(walk, node.bases, surface, *type, target.reading, depth + 1,
+                        beyond);
                     walk.way.pop_back();
                 }
             }
@@ -1131,7 +1122,7 @@ namespace SeeDocs_App
                     readBase(type, owner, base, type.enclosingScope());
                 if (reading)
                 {
-                    addBaseNode(walk, into, surface, *reading, depth, outward);
+                    addBaseNode(walk, into, surface, std::move(*reading), depth, outward);
                     continue;
                 }
                 into.push_back({ .text = baseText(base, nullptr), .spelling = base });
@@ -1243,13 +1234,13 @@ namespace SeeDocs_App
                 const bool direct = depth == 0 || isTemplateParameter(type, base);
                 if (!direct && reading->spelling == base)
                     continue;
-                const Type* found = typeOf(surface, *reading);
-                if (!found)
+                const ResolvedBase target = surface.resolveBase(std::move(*reading));
+                if (!target.type)
                     continue;
-                if (direct && std::ranges::find(bases, found) == bases.end())
-                    bases.push_back(found);
-                if (depth < k_maxBaseDepth && reading->spelling.find(L'<') != std::wstring::npos)
-                    addDirectBases(bases, surface, *found, *reading, depth + 1);
+                if (direct && std::ranges::find(bases, target.type) == bases.end())
+                    bases.push_back(target.type);
+                if (depth < k_maxBaseDepth && !target.reading.arguments.empty())
+                    addDirectBases(bases, surface, *target.type, target.reading, depth + 1);
             }
         }
 
@@ -1337,10 +1328,13 @@ namespace SeeDocs_App
                     continue;
                 for (const std::wstring& spelled : type.bases)
                 {
-                    BaseReading reading{ spelled, type.enclosingScope(), type.module };
-                    if (isTemplateParameter(type, spelled) || typeOf(surface, reading))
+                    if (isTemplateParameter(type, spelled))
                         continue;
-                    TypeList& standing = index[unknownBaseKey(reading.spelling)];
+                    const ResolvedBase target =
+                        surface.resolveBase({ spelled, type.enclosingScope(), type.module });
+                    if (target.type)
+                        continue;
+                    TypeList& standing = index[unknownBaseKey(target.publicSpelling)];
                     if (std::ranges::find(standing, &type) == standing.end())
                         standing.push_back(&type);
                 }

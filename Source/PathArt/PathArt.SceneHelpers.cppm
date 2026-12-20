@@ -24,6 +24,8 @@ namespace ClaFi::PathArt
         [[nodiscard]] static SceneFrame Spanning(Canvas&, const FloatRect& bounds, float units);
         // The same frame with `local` applied ahead of its own move onto the canvas.
         [[nodiscard]] SceneFrame within(const Matrix3x2& local) const;
+        // Reflects the scene across the horizontal line at y in this frame.
+        [[nodiscard]] SceneFrame mirroredAbout(float y) const;
     };
 
     // Where points lie on a sphere's map, and the ground each stands for. See PathArt#mapquery

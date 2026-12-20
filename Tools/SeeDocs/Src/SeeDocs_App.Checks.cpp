@@ -343,27 +343,10 @@ namespace SeeDocs_App
         // Whether the class or one of its bases declares a function of the name.
         bool Checker::hasFunction(const Type& type, const std::wstring_view name) const
         {
-            std::set<const Type*> seen;
-            std::vector<const Type*> queue;
-            queue.push_back(&type);
-            while (!queue.empty())
-            {
-                const Type* current = queue.back();
-                queue.pop_back();
-                if (!seen.insert(current).second)
-                    continue;
-                for (const Function& function : current->functions)
-                {
-                    if (function.name == name)
-                        return true;
-                }
-                for (const std::wstring& base : current->bases)
-                {
-                    if (const Type* parent = m_surface.resolve(base, current->enclosingScope()))
-                        queue.push_back(parent);
-                }
-            }
-            return false;
+            return m_surface.anyInHierarchy(type, [&](const Type* owner, const BaseReading&) {
+                return owner && std::ranges::find(owner->functions, name, &Function::name)
+                    != owner->functions.end();
+            });
         }
 
         [[nodiscard]] std::wstring_view levelWord(const Level level)

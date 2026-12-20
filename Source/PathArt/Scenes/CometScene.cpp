@@ -279,14 +279,6 @@ namespace ClaFi::PathArt
             float share;
         };
 
-        // The frame mirrored about the horizontal line at `groundY`, so what is drawn in it sits
-        // below that line as its reflection - how the Mill reflects its ducks, reeds and cow.
-        SceneFrame mirroredAbout(const SceneFrame& frame, const float groundY)
-        {
-            return frame.within(Matrix3x2::Translation(0.0f, 2.0f * groundY)
-                * Matrix3x2::Scale(1.0f, -1.0f));
-        }
-
         struct LakeLight
         {
             float x;
@@ -687,9 +679,7 @@ namespace ClaFi::PathArt
 
     SceneFrame CometScene::reflectionOf(const SceneFrame& frame)
     {
-        const float lakeY = frame.height * k_lakeShare;
-        return frame.within(Matrix3x2::Translation(0.0f, lakeY * 2.0f)
-            * Matrix3x2::Scale(1.0f, -1.0f));
+        return frame.mirroredAbout(frame.height * k_lakeShare);
     }
 
     // The fog's clouds are a CloudMap, built as the Earth's are: started off the paint on the
@@ -1078,7 +1068,7 @@ namespace ClaFi::PathArt
             .opacity = k_stoneReflectionOpacity
         };
         m_stoneReflection.draw(frame, stoneWater, {}, [&](const SceneFrame& mirror) {
-            drawRoundedBoulder(mirroredAbout(mirror, stoneBase.y), stoneBase,
+            drawRoundedBoulder(mirror.mirroredAbout(stoneBase.y), stoneBase,
                 width * k_stoneWidth, k_stoneSquish);
         }, stoneRipples);
         m_lakeShade.draw(frame);

@@ -799,7 +799,7 @@ namespace ClaFi
         // holds, and a bound stated under one of those narrows the very thing it came from. The
         // walk ends at the first control that is not handed its width - that one's content
         // decides it, unless a preference states it - and at the root, where the window does,
-        // unless the window was asked for out of the content too. See Stack::wrapLengthLimit
+        // unless the window was asked for out of the content too. See Control::wrapLimit
         [[nodiscard]] bool isWidthGivenFromOutside() const;
         // The same walk for the height. See Item-Containers
         [[nodiscard]] bool isHeightGivenFromOutside() const;
@@ -1174,6 +1174,27 @@ namespace ClaFi
             const NavigationStep&);
         // The child a step entering this control lands in, null where none. See Control-Foundation
         [[nodiscard]] virtual Control* navigationEntry(const NavigationStep&);
+        // The first step always fits, even when a single row fills the viewport.
+        template<typename NextStop>
+        [[nodiscard]] static Control* lastStopOnPage(Control& item, const NavigationStep& step,
+            const float length, NextStop nextStop)
+        {
+            const bool vertical = step.vertical();
+            const bool forward = step.forward();
+            const FloatRect source = item.layoutBoundsInForm();
+            Control* result = nullptr;
+            for (Control* next = nextStop(item); next; next = nextStop(*next))
+            {
+                const FloatRect reached = next->layoutBoundsInForm();
+                const float crossed = vertical
+                    ? (forward ? reached.bottom - source.top : source.bottom - reached.top)
+                    : (forward ? reached.right - source.left : source.right - reached.left);
+                if (result && crossed > length)
+                    break;
+                result = next;
+            }
+            return result;
+        }
         virtual void nestedControlDeleted(Control*) {};
         virtual void childVisibilityChanged(Control&) {}
         virtual void adjustNestedControlVisualState(const Control&, VisualState&) const {}
@@ -1462,6 +1483,10 @@ namespace ClaFi
         ScaledSize measureOwnText(AlignEvent&, ScaledSize box);
         // Measures the text handed in; a control overriding it overrides drawText as well.
         virtual ScaledSize measureText(AlignEvent&, ScaledSize maxDimensions, const Text&);
+        [[nodiscard]] bool canUseWrapLimit(ScrollAxis) const;
+        [[nodiscard]] float wrapLimit(const AlignEvent&, ScrollAxis, float lengthInDesign,
+            float maximum = k_maxFloat) const;
+        void rememberWrapLimit(AlignEvent&, ScrollAxis, float length, float& lengthInDesign);
         // The width the own text is measured at. See Control-Foundation#remembered-text-width
         [[nodiscard]] float textWidthLimit(const AlignEvent&) const;
         // Keeps the width an align broke the own text at, and asks for a pass where it changed.
@@ -1570,7 +1595,11 @@ namespace ClaFi
         // is the answer, which is the buffer only when one had to be built - see
         // AdjustTextEventBase::contribute.
         [[nodiscard]] const Text& adjustedText(const FormContext&, Text&, EventPhase) const;
+    protected:
+        static constexpr float k_wrapEpsilon{ 0.5f };
     private:
+        // A held header can be drawn away from the row that navigation must use.
+        [[nodiscard]] FloatRect layoutBoundsInForm() const;
         ControlFlags flags() const { return m_flags; }
         // A pass of its own, so that every handler it runs sees a whole tree. A handler reads the
         // tree - hiding an item, asking a control for its form - and a detach interleaved with
@@ -1634,7 +1663,6 @@ namespace ClaFi
     private:
         inline static TextEngine s_textEngine{};
         static OnAnimate s_onAnimateState;
-        static constexpr float k_textWidthEpsilon{ 0.5f }; // under this two widths are one
     private:
         Control* m_parent{};
         StateFactors m_factors{};

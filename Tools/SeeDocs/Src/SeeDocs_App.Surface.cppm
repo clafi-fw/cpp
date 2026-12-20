@@ -406,6 +406,23 @@ namespace SeeDocs_App
         std::size_t enclosedIncludes{ 0 };
     };
 
+    // A mixin's arguments keep the scopes and units that supplied them, even inside another base.
+    export struct BaseReading
+    {
+        std::wstring spelling;
+        std::wstring_view scope;
+        std::wstring_view module;
+        std::vector<BaseReading> arguments{};
+        bool operator==(const BaseReading&) const = default;
+    };
+
+    export struct ResolvedBase
+    {
+        const Type* type{};
+        BaseReading reading;
+        std::wstring publicSpelling;
+    };
+
     // The tree as the scanner read it. Types are looked up by qualified name.
     export class Surface
     {
@@ -463,10 +480,11 @@ namespace SeeDocs_App
             std::wstring_view scope) const;
         // The language the module is written in; C++ for a module the surface does not hold.
         [[nodiscard]] SourceLanguage languageOf(std::wstring_view module) const;
-        // A base's spelling with an alias the database does not carry replaced by what it names,
-        // followed until the spelling names a type the database does carry.
-        [[nodiscard]] std::wstring resolvedBase(std::wstring_view spelled,
-            std::wstring_view scope) const;
+        [[nodiscard]] ResolvedBase resolveBase(BaseReading) const;
+        // Tests the type and its bases nearest first. An unresolved base has a null type.
+        [[nodiscard]] bool anyInHierarchy(const Type&,
+            const std::function<bool(const Type*, const BaseReading&)>& matches,
+            std::size_t depth = 0) const;
         // Whether the base chain reaches Control or TControl, template arguments walked as bases.
         [[nodiscard]] bool reachesControl(const Type&) const;
         // What a designer shows a property of the type as.
@@ -498,15 +516,9 @@ namespace SeeDocs_App
             NonAlias,
             PublicType
         };
-        struct AliasTarget
-        {
-            const Type* type{};
-            std::wstring_view spelling{};
-            std::wstring_view scope{};
-        };
     private:
-        [[nodiscard]] AliasTarget followAliases(std::wstring_view spelling, std::wstring_view scope,
-            AliasStop stop, std::size_t lookupDepth = 0) const;
+        [[nodiscard]] ResolvedBase followAliases(BaseReading, AliasStop,
+            std::size_t lookupDepth = 0) const;
         [[nodiscard]] const Type* lookUp(std::wstring_view spelled, std::wstring_view scope,
             std::size_t depth = 0) const;
         // The type of that qualified head taking that many arguments; null where there is none.
@@ -567,15 +579,6 @@ namespace SeeDocs_App
     export [[nodiscard]] Names parameterNames(const Type&);
 
     export constexpr std::size_t k_maxBaseDepth = 16;   // how far to follow a chain of template bases
-    // A mixin's arguments keep the scopes and units that supplied them, even inside another base.
-    export struct BaseReading
-    {
-        std::wstring spelling;
-        std::wstring_view scope;
-        std::wstring_view module;
-        std::vector<BaseReading> arguments{};
-    };
-
     export [[nodiscard]] std::optional<BaseReading> readBase(const Type&, const BaseReading&,
         std::wstring_view base, std::wstring_view scope);
     // Whether a base spelled inside a type is one of the type's own template parameters.

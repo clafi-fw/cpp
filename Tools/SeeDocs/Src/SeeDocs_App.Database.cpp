@@ -470,15 +470,21 @@ namespace SeeDocs_App
             setScoped(entry, surface, type.nameSpace, type.module, type.place);
             entry.setText(Keys::Kind, kindWord(type.kind));
             entry.setText(Keys::TemplateParameters, type.templateParameters);
+            // The database omits private aliases, including those used by public aliases.
+            const std::wstring_view scope = type.enclosingScope();
+            const auto publicSpelling = [&](const std::wstring& name) {
+                if (isTemplateParameter(type, name))
+                    return name;
+                return surface.resolveBase({ name, scope, type.module }).publicSpelling;
+            };
             Names bases;
             for (const std::wstring& base : type.bases)
-            {
-                bases.push_back(isTemplateParameter(type, base)
-                    ? base
-                    : surface.resolvedBase(base, type.enclosingScope()));
-            }
+                bases.push_back(publicSpelling(base));
             entry.setList(Keys::Bases, bases);
-            entry.setText(Keys::Target, type.target);
+            if (type.kind == TypeKind::Alias && plainType(type.target) == type.target)
+                entry.setText(Keys::Target, publicSpelling(type.target));
+            else
+                entry.setText(Keys::Target, type.target);
             entry.setFlag(Keys::Scoped, type.scoped);
             entry.setFlag(Keys::Control, type.isControl);
             entry.setText(Keys::Folder, type.folder);
