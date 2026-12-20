@@ -45,6 +45,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Expander.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.PageControl.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Panel.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.ScrollBox.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.ScrollBox.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Stack.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Stack.cpp" />
@@ -137,6 +138,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Label.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.LabeledDivider.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.RadioButton.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ScrollBar.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ScrollBar.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Divider.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Slider.cpp" />

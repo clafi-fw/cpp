@@ -121,7 +121,7 @@ namespace ClaFi::Controls
         // part of it - a floor is a MinSize somebody set, and a text carries none.
         //
         // The body's floor is handed in rather than read off the body, because a panel that
-        // scrolls its body answers for it differently - see ScrollBox::stateSizeGivenWay.
+        // scrolls its body answers for it differently - see ScrollBox::updateScrollMinSize.
         [[nodiscard]] ScaledSize composeMinSize(const AlignEvent&, ScaledSize bodyMin) const;
         // The floor the body states, and nothing where there is no body to state one.
         [[nodiscard]] ScaledSize bodyMinSize() const;

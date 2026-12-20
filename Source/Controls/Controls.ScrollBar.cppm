@@ -33,12 +33,12 @@ namespace ClaFi::Controls
         }
     public:
         std::wstring_view diagnosticText() const override { return L"ScrollBar"; }
-        void setScrollInfo(const ScrollInfo&);
-        float maxPosition() const { return m_scrollInfo.maxPos(); }
+        void setScrollRange(const ScrollRange& range);
+        [[nodiscard]] float maxPosition() const { return m_scrollRange.maxPosition(); }
         // How far a button press or a wheel notch moves the position, in scaled pixels.
         void setStepSize(float value) { m_stepSize = value; }
     protected:
-        ScrollInfo controlScrollInfo() const override;
+        [[nodiscard]] ScrollRange scrollRange() const override { return m_scrollRange; }
         float stepSize() override { return m_stepSize; }
         [[nodiscard]] float buttonSize() const override;
         void adjustButtonMetrics(AdjustMetricsEvent& event) const override { event.metrics = event.styleMetrics(event.indices().scrollButton); }
@@ -51,7 +51,7 @@ namespace ClaFi::Controls
         void paintButtonMark(PaintEvent&, float size, ScrollDirection) override;
         void paintThumb(PaintEvent& pp) override;
     private:
-        ScrollInfo m_scrollInfo{};
+        ScrollRange m_scrollRange{};
         // Stated by the box with every range it hands over, so there is never a range without one.
         float m_stepSize{};
     };
@@ -61,35 +61,6 @@ namespace ClaFi::Controls
 
 
     // ScrollBar
-
-    // A page of a new size is the viewport itself changing, and the position follows it in the
-    // same pass: a window being dragged to a new size would otherwise trail its own content by
-    // the length of a glide. A page that has kept its size under a smaller max is content that
-    // has gone from under the view, and the gap that leaves is closed by gliding.
-    void ScrollBar::setScrollInfo(const ScrollInfo& value)
-    {
-        bool pageResized = !sameFactors(m_scrollInfo.page, value.page);
-        m_scrollInfo = value;
-        m_scrollInfo.max = std::max(m_scrollInfo.max, m_scrollInfo.page);
-
-        if (pageResized)
-            setPosition(position(), false);
-        else
-            revalidatePosition();
-        alignThumb();
-        // A paint event multiplies its control's enabled factor by its parent's, so a bar
-        // reading disabled paints its thumb and its buttons away whatever their own states
-        // say. Whether there is anything to scroll is this bar's own answer - see
-        // SliderBase::getControlState - and the range arriving here is what decides it, so
-        // the bar's own state is invalidated alongside its parts'.
-        invalidateState();
-        invalidateChildrenStates();
-    }
-
-    ScrollInfo ScrollBar::controlScrollInfo() const
-    {
-        return m_scrollInfo;
-    }
 
     float ScrollBar::buttonSize() const
     {

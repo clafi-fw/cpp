@@ -298,7 +298,7 @@ visibly cut off at the edge of the box, with neither bar on screen &mdash; inclu
 
 <p>
 With <code>Both</code>, both bars are present. A bar whose range has nothing to scroll is
-disabled (<code>SliderBase::getControlState</code> tests <code>maxPos() &gt; 0</code>), and a
+disabled (<code>SliderBase::getControlState</code> tests <code>scrollRange().maxPosition() &gt; 0</code>), and a
 disabled bar draws neither its thumb nor its buttons, whatever their own states say. An empty view
 therefore means the content is no larger than the view. The next question is why the content came
 out that size.
@@ -317,7 +317,7 @@ then checks it:
 {
     <span class="cm">// Measured again against the slot it was granted, and the slot is the viewport.</span>
 }
-<span class="kw">else if</span> (<span class="fn">isOnScrollBox</span>())
+<span class="kw">else if</span> (<span class="fn">isScrollBoxBody</span>())
 {
     <span class="cm">// A scrolled body keeps the size it measured.</span>
     newDimensions.y = std::<span class="fn">max</span>(calculatedContentHeight, newDimensions.y);

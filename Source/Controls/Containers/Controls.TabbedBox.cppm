@@ -213,7 +213,7 @@ namespace ClaFi::Controls
             paintPageRun(event);
         // Said before the box is painted, so its bars are resolved against the run they now stand
         // on rather than against the surface this box stands on.
-        m_tabScrollBox->setBarSurface(m_pageSurface.hsl);
+        m_tabScrollBox->setScrollBarSurface(m_pageSurface.hsl);
         for (ControlPtr& control : controls())
         {
             if (&*control != &m_pageControl && control->visible())

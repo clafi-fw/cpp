@@ -104,7 +104,7 @@ namespace ClaFi
 
         // **A scrolled body's frame is drawn over its content**, and over the box's bars, which the
         // box paints in the frame's turn - see ScrollBox::paintChildFrame. It runs round them all.
-        if (control.isOnScrollBox())
+        if (control.isScrollBoxBody())
             m_frameOverContent = true;
 
         if (m_overlayHost)

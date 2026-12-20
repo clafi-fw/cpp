@@ -160,7 +160,7 @@ namespace ClaFi::Controls
     ScrollMetrics TextBox::scrollMetrics() const
     {
         ScrollMetrics result{};
-        result.step.y = scaler().unScale(m_layout.lastLineHeight());
+        result.stepSize.y = scaler().unScale(m_layout.lastLineHeight());
         return result;
     }
 

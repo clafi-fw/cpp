@@ -1045,7 +1045,7 @@ namespace ClaFi::Documents
         }
         const bool horizontal = m_listViewMode == DocumentListViewMode::List;
         const bool changeAxis = horizontal != (next == DocumentListViewMode::List);
-        const FloatRect clip = viewport->viewPort(form());
+        const FloatRect clip = viewport->viewportInForm(form());
         DocumentTile* current = currentTile();
         const bool currentVisible = current && current->boundsInForm().overlapsArea(clip);
         if ((horizontal ? position->x : position->y) == 0.0f)
@@ -1094,7 +1094,7 @@ namespace ClaFi::Documents
         {
             if (std::optional<FloatPoint> position = viewport->scrollPosition())
             {
-                const FloatRect clip = viewport->viewPort(form());
+                const FloatRect clip = viewport->viewportInForm(form());
                 const FloatPoint origin = anchor->boundsOriginInForm();
                 if (m_listViewMode == DocumentListViewMode::List)
                 {

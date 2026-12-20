@@ -734,19 +734,22 @@ namespace ClaFi
         No
     };
 
-    // How the box scrolling a control carries it. See Controls#scrollmetrics
+    // The step size and end behavior requested by the scrolled control. See Controls#scrollmetrics
     export struct ScrollMetrics
     {
-        FloatPoint step{ 20.0f, 20.0f };   // a button press or a wheel notch, in design units
-        bool pastEnd{ false };              // whether the last step can be carried to the top
+        FloatPoint stepSize{ 20.0f, 20.0f }; // a button press or a wheel notch, in design units
+        bool allowScrollPastEnd{ false };    // whether the last step can scroll to the top
     };
 
-    // What a scrollable control reports about its range: the page it shows, and the whole.
-    export struct ScrollInfo
+    // The visible and total lengths along one axis. See Controls#scrollrange
+    export struct ScrollRange
     {
-        float page;
-        float max;
-        float maxPos() const { return (std::max)(max - page, 0.0f); }
+        float viewportExtent{};
+        float contentExtent{};
+        [[nodiscard]] constexpr float maxPosition() const
+        {
+            return (std::max)(contentExtent - viewportExtent, 0.0f);
+        }
     };
 
     // Whether the control looks as a slider or as a scroll bar.

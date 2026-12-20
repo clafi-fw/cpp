@@ -208,7 +208,7 @@ namespace ClaFi::Controls
         [[nodiscard]] bool pointerStrayed() const { return m_pointerStrayed; }
         void returnToPressPosition() { setPosition(m_pressPosition); }
         ScrollDirection verticalDirection() const { return viewMode() == SliderViewMode::ScrollBar ? ScrollDirection::ToEnd : ScrollDirection::ToBegin; }
-        virtual ScrollInfo controlScrollInfo() const = 0;
+        [[nodiscard]] virtual ScrollRange scrollRange() const = 0;
         // Brings the position back inside a range that has just changed. It glides, so a section
         // collapsing above the view carries the content up with it rather than snapping it there.
         void revalidatePosition();

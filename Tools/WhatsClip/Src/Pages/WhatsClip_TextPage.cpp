@@ -96,7 +96,7 @@ namespace ClaFi::Tools::WhatsClip
 
         const ScopedWaitCursor waitCursor{};
         updateTextPreview();
-        scrollToBegin();
+        resetScrollPosition();
     }
 
     void TextPage::updateTextPreview()
@@ -136,7 +136,7 @@ namespace ClaFi::Tools::WhatsClip
         m_awaitingDecodeConfirmation = false;
         const ScopedWaitCursor waitCursor{};
         updateTextPreview();
-        scrollToBegin();
+        resetScrollPosition();
     }
 
     void TextPage::showDecodedText(std::optional<DecodedText>&& decoded,

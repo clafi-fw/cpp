@@ -85,13 +85,13 @@ namespace ClaFi::Controls
         void setButtonMark(SliderButtonMark);
         float relativePosition() const;
         void setRelativePosition(float value, bool triggerChange = true);
-        [[nodiscard]] float maxPosition() const { return m_scrollInfo.max; }
+        [[nodiscard]] float maxPosition() const { return m_scrollRange.contentExtent; }
         void setMaxPosition(float value);
         // Whether the magnifier icons include handles. See Controls#sliderbuttonmark
         [[nodiscard]] bool magnifierHandlesVisible() const { return m_magnifierHandlesVisible; }
         void setMagnifierHandlesVisible(bool visible) { m_magnifierHandlesVisible = visible; }
     protected:
-        ScrollInfo controlScrollInfo() const override { return m_scrollInfo; }
+        [[nodiscard]] ScrollRange scrollRange() const override { return m_scrollRange; }
         void nestedMouseWheel(MouseWheelEvent&) override;
         void nestedContextPopup(ContextPopupEvent&) override;
         
@@ -138,7 +138,7 @@ namespace ClaFi::Controls
     private:
         // The share of the range a finer slider spans.
         static constexpr float k_fineShare = 0.1f;
-        ScrollInfo m_scrollInfo{ .page = 0, .max = 100 };
+        ScrollRange m_scrollRange{ .viewportExtent = 0.0f, .contentExtent = 100.0f };
         bool m_magnifierHandlesVisible{ false };
         float m_positionAtEntry{ 0.0f };
     };
@@ -226,7 +226,7 @@ namespace ClaFi::Controls
 
     void Slider::setMaxPosition(float value)
     {
-        m_scrollInfo.max = value;
+        m_scrollRange.contentExtent = value;
         refreshThumbAndButtons();
     }
 

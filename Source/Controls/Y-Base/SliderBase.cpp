@@ -252,12 +252,12 @@ namespace ClaFi::Controls
             // Use the clamped coordinate from this event. Reading the previous position
             // would leave the thumb one event behind the pointer.
             float positionFraction = (thumbStart - trackStart) / thumbTravel;
-            ScrollInfo scrollInfo = parent()->controlScrollInfo();
+            const ScrollRange range = parent()->scrollRange();
             if (isReversed)
                 positionFraction = 1.0f - positionFraction;
 
-            const float newPosition = scrollInfo.maxPos() * positionFraction;
-            parent()->setPosition(std::min(newPosition, scrollInfo.maxPos()));
+            const float newPosition = range.maxPosition() * positionFraction;
+            parent()->setPosition(std::min(newPosition, range.maxPosition()));
         }
     }
 
@@ -294,7 +294,7 @@ namespace ClaFi::Controls
     void SliderBase::setPosition(float value, bool triggerChange)
     {
         stopPositionAnimation();
-        applyPosition(std::clamp(value, 0.0f, controlScrollInfo().maxPos()), triggerChange);
+        applyPosition(std::clamp(value, 0.0f, scrollRange().maxPosition()), triggerChange);
         m_positionTarget = m_position;
     }
 
@@ -303,7 +303,7 @@ namespace ClaFi::Controls
     // and clamping the way in would cover it in one step.
     void SliderBase::animatePosition(float value)
     {
-        value = std::clamp(value, 0.0f, controlScrollInfo().maxPos());
+        value = std::clamp(value, 0.0f, scrollRange().maxPosition());
         if (sameFactors(m_positionTarget, value))
             return;
         m_positionTarget = value;
@@ -397,10 +397,10 @@ namespace ClaFi::Controls
     // inside the range is untouched, so an alignment pass costs nothing here.
     void SliderBase::revalidatePosition()
     {
-        float maxPos = controlScrollInfo().maxPos();
-        if (m_positionTarget <= maxPos)
+        const float positionLimit = scrollRange().maxPosition();
+        if (m_positionTarget <= positionLimit)
             return;
-        animatePosition(maxPos);
+        animatePosition(positionLimit);
     }
 
     //BaseSlider2::Button::Button(ContainerControl* parent, const ScrollDirection dir)
@@ -431,7 +431,7 @@ namespace ClaFi::Controls
     {
         const FloatRect area = slotArea();
 
-        const ScrollInfo scrollInfo = controlScrollInfo();
+        const ScrollRange range = scrollRange();
         const bool isVertical = (m_axis == ScrollAxis::Vertical);
         const bool isScrollBar = (viewMode() == SliderViewMode::ScrollBar);
 
@@ -439,7 +439,7 @@ namespace ClaFi::Controls
         float positionFromStart = position();
         if (isVertical && !isScrollBar)
         {
-            positionFromStart = scrollInfo.maxPos() - positionFromStart;
+            positionFromStart = range.maxPosition() - positionFromStart;
         }
 
         const float slotSize = isVertical ? area.height() : area.width();
@@ -447,19 +447,19 @@ namespace ClaFi::Controls
 
         // Calculate thumb size with boundaries
         float thumbSize = slotSize;
-        if (scrollInfo.max > 0)
+        if (range.contentExtent > 0)
         {
-            thumbSize = std::round(slotSize * scrollInfo.page / scrollInfo.max);
+            thumbSize = std::round(slotSize * range.viewportExtent / range.contentExtent);
         }
         const float minThumbSize = scaler().scale(k_thumbSize);
         thumbSize = std::clamp(thumbSize, std::min(minThumbSize, slotSize), slotSize);
 
         // Calculate thumb position along the axis
-        if (const float scrollRange = scrollInfo.max - scrollInfo.page; scrollRange > 0.0f)
+        if (const float positionLimit = range.maxPosition(); positionLimit > 0.0f)
         {
             // A position gliding back into a range that has just shrunk is outside that range
             // until the glide lands, and the thumb stays in its slot the whole way.
-            const float ratio = std::clamp(positionFromStart / scrollRange, 0.0f, 1.0f);
+            const float ratio = std::clamp(positionFromStart / positionLimit, 0.0f, 1.0f);
             thumbStart += ratio * (slotSize - thumbSize);
         }
 
@@ -484,7 +484,7 @@ namespace ClaFi::Controls
     {
         SliderBaseClass::getControlState(event);
         if (event.state.enabled)
-            event.state.enabled = controlScrollInfo().maxPos() > 0;
+            event.state.enabled = scrollRange().maxPosition() > 0;
 
         event.stopPropagation();
     }
@@ -633,17 +633,16 @@ namespace ClaFi::Controls
         if (travel <= 1.0f)
             return position();
 
-        ScrollInfo scrollInfo = controlScrollInfo();
-        float maxPos = scrollInfo.maxPos();
-        if (!maxPos)
+        const ScrollRange range = scrollRange();
+        float positionLimit = range.maxPosition();
+        if (!positionLimit)
         {
-            // it's a slider
-            maxPos = scrollInfo.max;
+            positionLimit = range.contentExtent;
         }
         float ratio = (pointOnAxis - travelStart) / travel;
         if (isReversed)
             ratio = 1.0f - ratio;
-        return std::clamp(maxPos * ratio, 0.0f, maxPos);
+        return std::clamp(positionLimit * ratio, 0.0f, positionLimit);
     }
 
     // Vertical travel runs the way verticalDirection() names, so the top of the slider is the end

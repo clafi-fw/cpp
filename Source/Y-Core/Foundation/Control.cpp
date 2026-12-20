@@ -1225,7 +1225,7 @@ namespace ClaFi
         return form.rectOfControl(this);
     }
 
-    FloatRect Control::viewPort(FormBase& form) const
+    FloatRect Control::viewportInForm(FormBase& form) const
     {
         return boundsInForm(form);
     }
@@ -1240,7 +1240,8 @@ namespace ClaFi
     {
         for (; ancestor; ancestor = ancestor->parent())
         {
-            const FloatRect intersection = FloatRect::intersection(area, ancestor->viewPort(form));
+            const FloatRect intersection = FloatRect::intersection(area,
+                ancestor->viewportInForm(form));
             if (!intersection.empty())
                 area = intersection;
         }
@@ -1274,13 +1275,13 @@ namespace ClaFi
         if (!ancestor)
             return boundsInForm(form);
 
-        return clipToViewports(form, ancestor->viewPort(form), ancestor->parent());
+        return clipToViewports(form, ancestor->viewportInForm(form), ancestor->parent());
     }
 
     // The walk stops at the body itself, which is the control the box scrolls: everything below
     // it moves with it, so it is the only one whose inset is measured from a view that holds
     // still. Answered by asking each parent in turn rather than by looking for a scroll box,
-    // because being the scrolled body is the host's to say - see controlIsOnScrollBox.
+    // because being the scrolled body is the host's to say - see isScrollBody.
     ScaledPadding Control::scrollContentInset() const
     {
         if (Control* child = nearestScrolledChild())
@@ -1306,7 +1307,7 @@ namespace ClaFi
             Control* holder = control->m_parent;
             if (holder->heldHeader() != control)
                 result += holder->heldHeaderStrip();
-            if (control->isOnScrollBox())
+            if (control->isScrollBoxBody())
                 break;
         }
         return result;
@@ -1562,7 +1563,7 @@ namespace ClaFi
         // which is where its content begins.
         if (Control* child = nearestScrolledChild())
         {
-            const float slotTop = child->m_parent->viewPort(form).top;
+            const float slotTop = child->m_parent->viewportInForm(form).top;
             result = std::max(result, slotTop + child->childInset(formContext(), child->scaledPadding()).y);
         }
         for (const Control* ancestor = m_parent; ancestor; ancestor = ancestor->m_parent)
@@ -1581,7 +1582,7 @@ namespace ClaFi
         if (Control* child = nearestScrolledChild())
         {
             const float inset = child->childInset(formContext(), child->scaledPadding()).y;
-            result = std::min(result, child->m_parent->viewPort(form).bottom - inset);
+            result = std::min(result, child->m_parent->viewportInForm(form).bottom - inset);
         }
         return result;
     }
@@ -1604,7 +1605,7 @@ namespace ClaFi
         {
             if (control->m_parent->heldHeader())
                 return header->scaledHeight();
-            if (control->isOnScrollBox())
+            if (control->isScrollBoxBody())
                 break;
         }
         return scrollContentInset().y + header->scaledHeight();
@@ -1953,7 +1954,7 @@ namespace ClaFi
         // A scroll body is left out of it. Its text is reached by scrolling rather than withheld,
         // and one row cut against the body's width would be answered with the whole of the text
         // the body holds.
-        if (!(cfTextTrimmed & m_flags) || !isTextHovered() || isOnScrollBox())
+        if (!(cfTextTrimmed & m_flags) || !isTextHovered() || isScrollBoxBody())
             return false;
         const FormContext& context = formContext();
         answer.text = adjustedText(context, answer.text, EventPhase::Paint);
@@ -2312,7 +2313,7 @@ namespace ClaFi
                 newDimensions = contentAroundText(event, measuredText);
             }
         }
-        else if (isOnScrollBox())
+        else if (isScrollBoxBody())
         {
             // A scrolled body keeps what it measured. The align pass cuts a control to the slot
             // it was given, and the slot here is the viewport - so a box scrolls to its content
@@ -2343,8 +2344,7 @@ namespace ClaFi
 
         bool fitX = scaledWidth() < newDimensions.x;
         bool fitY = scaledHeight() < newDimensions.y;
-        bool onScroll = isOnScrollBox();
-        if (onScroll)
+        if (isScrollBoxBody())
         {
             adjustedAlignModeX = HorizontalAlign::Left;
             adjustedAlignModeY = VerticalAlign::Top;
@@ -2943,16 +2943,16 @@ namespace ClaFi
         //  painted(event);
     }
 
-    bool Control::isOnScrollBox()
+    bool Control::isScrollBoxBody()
     {
-        return m_parent && m_parent->controlIsOnScrollBox(*this);
+        return m_parent && m_parent->isScrollBody(*this);
     }
 
     Control* Control::nearestScrolledChild() const
     {
         for (Control* child = const_cast<Control*>(this); child->m_parent; child = child->m_parent)
         {
-            if (child->isOnScrollBox())
+            if (child->isScrollBoxBody())
                 return child;
         }
         return nullptr;

@@ -37,7 +37,7 @@ namespace PascalScripts_App
         [[nodiscard]] std::size_t completedMatchCount() const
             { return m_finished ? m_matches.size() : 0; }
         [[nodiscard]] std::optional<std::size_t> currentMatchIndex() const;
-        [[nodiscard]] float viewPosition() const override { return static_cast<float>(m_currentHit); }
+        [[nodiscard]] float viewPosition() const override { return static_cast<float>(m_currentHitIndex); }
     protected:
         [[nodiscard]] bool contentReady() const override { return m_finished; }
     private:
@@ -79,14 +79,14 @@ namespace PascalScripts_App
         std::unordered_map<const Documents::DocumentsFolder*, FolderMatches> m_folderMatches{};
         std::size_t m_nextFile{};
         std::vector<Match> m_matches{};
-        std::size_t m_currentHit{};
+        std::size_t m_currentHitIndex{};
         bool m_finished{};
-        std::optional<std::size_t> m_firstShown{};
+        std::optional<std::size_t> m_firstHitIndexOnPage{};
         Label& m_status{ toolBar().add<Label>(L"Searching...") };
         Button& m_previous{ toolBar().add<Button>(L"Previous hits") };
         Button& m_next{ toolBar().add<Button>(L"Next hits") };
-        ScrollBox& m_scroll{ createBody<ScrollBox>(ScrollBars::Vertical) };
-        StackPanel& m_results{ m_scroll.createBody<StackPanel>(
+        ScrollBox& m_resultsScrollBox{ createBody<ScrollBox>(ScrollBars::Vertical) };
+        StackPanel& m_resultsPanel{ m_resultsScrollBox.createBody<StackPanel>(
             Orientation::Vertical, Padding{ 12.0f }, NavigationReach::Yes) };
         std::vector<Grids::Row*> m_hitRows{};
         std::function<void()> m_selectionChanged{};
@@ -98,14 +98,14 @@ namespace PascalScripts_App
         :
         DocumentsBasePage{ params, std::forward<Args>(args)... }
     {
-        setCurrentItem(m_results);
+        setCurrentItem(m_resultsPanel);
         m_previous.hide();
         m_next.hide();
         m_previous.onClick([this](ClickEvent&) {
-            showHits(*m_firstShown - 1);
+            showHits(*m_firstHitIndexOnPage - 1);
         });
         m_next.onClick([this](ClickEvent&) {
-            showHits(*m_firstShown + k_hitsPerPage);
+            showHits(*m_firstHitIndexOnPage + k_hitsPerPage);
         });
         onShowAnchor([this](Browser::ShowAnchorEvent& event) {
             if (event.position && *event.position >= 0.0f

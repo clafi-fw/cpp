@@ -2044,6 +2044,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemePicker.cppm">
       <Filter>Application</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ScrollBar.cpp">
+      <Filter>Controls</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ScrollBar.cppm">
       <Filter>Controls</Filter>
     </ClCompile>
@@ -2054,6 +2057,9 @@
       <Filter>Controls\Containers</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Panel.cppm">
+      <Filter>Controls\Containers</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.ScrollBox.cpp">
       <Filter>Controls\Containers</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.ScrollBox.cppm">

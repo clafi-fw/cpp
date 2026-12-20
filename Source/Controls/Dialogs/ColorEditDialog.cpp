@@ -327,7 +327,7 @@ namespace ClaFi::Controls
     {
         if (m_scrollBox)
         {
-            m_scrollBox->scrollToBegin();
+            m_scrollBox->resetScrollPosition();
         }
         m_original = color;
         m_color = color;

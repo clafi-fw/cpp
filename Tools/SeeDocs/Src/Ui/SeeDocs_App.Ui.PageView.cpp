@@ -508,7 +508,7 @@ namespace SeeDocs_App::Ui
             // A table with no heading is what the page is about, and its title already names it.
             if (section.kind == SectionKind::Table && section.heading.empty())
             {
-                StackPanel& body = m_pageBox.body().add<StackPanel>(
+                StackPanel& body = m_pageScrollBox.body().add<StackPanel>(
                     Orientation::Vertical,
                     Padding{ 0.0f },
                     Spacing{ 0.0f }
@@ -541,7 +541,7 @@ namespace SeeDocs_App::Ui
         addCommands(m_head.commandBar(), m_page.commands);
         render();
         invalidateFormAlign();
-        m_pageBox.scrollToBegin();
+        m_pageScrollBox.resetScrollPosition();
     }
 
     void PageView::showArticle(const std::filesystem::path& file, const StyleSheet& styles)
@@ -553,9 +553,9 @@ namespace SeeDocs_App::Ui
         m_head.hide();
         Panel& header = m_header.add<Panel>(Padding{ k_pagePadding, k_headPadding });
         m_parts.push_back(&header);
-        m_parts.push_back(&addArticleEditor(m_pageBox.body(), header, file, styles));
+        m_parts.push_back(&addArticleEditor(m_pageScrollBox.body(), header, file, styles));
         invalidateFormAlign();
-        m_pageBox.scrollToBegin();
+        m_pageScrollBox.resetScrollPosition();
     }
 
     // Nothing is deleted and nothing scrolls: every control stands where it stood, reading the
@@ -577,11 +577,12 @@ namespace SeeDocs_App::Ui
         m_page = {};
         m_styles = &StyleSheet::application();
         m_head.hide();
-        TextBox& box = addItemBox<TextBox>(m_pageBox.body(), ReadOnly::Yes, EditModeSwitching::Yes);
+        TextBox& box = addItemBox<TextBox>(m_pageScrollBox.body(), ReadOnly::Yes,
+            EditModeSwitching::Yes);
         box.text() = text;
         m_parts.push_back(&box);
         invalidateFormAlign();
-        m_pageBox.scrollToBegin();
+        m_pageScrollBox.resetScrollPosition();
     }
 
     // A fresh link reveals its item. Browser restores the saved viewport on a return visit.
@@ -606,7 +607,7 @@ namespace SeeDocs_App::Ui
         if (!named.control)
             return *this;
         Control& item = *named.control;
-        item.reveal(m_pageBox.body());
+        item.reveal(m_pageScrollBox.body());
         if (named.grid)
         {
             named.grid->selectCell(*named.row, named.grid->findColumnByTag(Tag{ 0 }),
@@ -615,7 +616,7 @@ namespace SeeDocs_App::Ui
         }
         else
         {
-            m_pageBox.body().setCurrentItem(item,
+            m_pageScrollBox.body().setCurrentItem(item,
                 scrollToAnchor ? ScrollIntoView::Yes : ScrollIntoView::No);
         }
         if (isFocused())
@@ -700,7 +701,7 @@ namespace SeeDocs_App::Ui
     {
         if (m_page.bases.empty())
             return;
-        auto& tree = m_pageBox.body().add<ClaFiApps::BasesTree>(k_titleIconSize);
+        auto& tree = m_pageScrollBox.body().add<ClaFiApps::BasesTree>(k_titleIconSize);
         tree.onBaseLink([this, &tree](LinkClickEvent& event) {
             deferAction([this, &tree, target = event.target]() {
                 requestLinkNavigation(target, tree);
@@ -722,7 +723,7 @@ namespace SeeDocs_App::Ui
         if (m_page.lead.empty() && !writesHint(m_page.leadSite))
             return;
         HintBox& box = addItemBox<HintBox>(
-            m_pageBox.body(),
+            m_pageScrollBox.body(),
             TextFormat{ TextStyles::SubTitle },
             noHintText(*m_styles)
         );
@@ -741,7 +742,7 @@ namespace SeeDocs_App::Ui
     {
         if (m_page.facts.empty())
             return;
-        Grids::Grid& grid = m_pageBox.body().add<Grids::Grid>(
+        Grids::Grid& grid = m_pageScrollBox.body().add<Grids::Grid>(
             Grids::GridLines::Horizontal,
             FocusPolicy::Parent
         );
@@ -823,7 +824,7 @@ namespace SeeDocs_App::Ui
             *m_styles,
             StyledText{ TextStyles::Heading, textOf(section.heading, *m_styles) }
         };
-        Expander& expander = m_pageBox.body().add<Expander>(
+        Expander& expander = m_pageScrollBox.body().add<Expander>(
             VerticalAlign::Top,
             k_expanderViewMode,
             Padding{ 0.0f },
@@ -1051,7 +1052,7 @@ namespace SeeDocs_App::Ui
     // expander: the page is the declarations.
     void PageView::addSignatures(const Section& section)
     {
-        StackPanel& block = m_pageBox.body().add<StackPanel>(
+        StackPanel& block = m_pageScrollBox.body().add<StackPanel>(
             Orientation::Vertical,
             Padding{ 0.0f },
             Spacing{ k_signatureGap }
@@ -1365,7 +1366,7 @@ namespace SeeDocs_App::Ui
 
     const Control* PageView::selectedAnchored() const
     {
-        const SingleSelectionStackView& host = m_pageBox.body();
+        const SingleSelectionStackView& host = m_pageScrollBox.body();
         return host.findAncestor(host.currentItem(), [this](const Control& item) {
             return m_anchorsOf.contains(&item);
         });

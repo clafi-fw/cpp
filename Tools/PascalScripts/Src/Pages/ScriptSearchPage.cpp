@@ -211,16 +211,16 @@ namespace PascalScripts_App
         {
             return;
         }
-        showHits(forward ? (m_currentHit + 1) % completedMatchCount()
-            : (m_currentHit == 0 ? completedMatchCount() - 1 : m_currentHit - 1));
+        showHits(forward ? (m_currentHitIndex + 1) % completedMatchCount()
+            : (m_currentHitIndex == 0 ? completedMatchCount() - 1 : m_currentHitIndex - 1));
     }
 
     void ScriptSearchPage::focusHit()
     {
         if (!m_hitRows.empty())
         {
-            Grids::Row& row = *m_hitRows[m_currentHit - *m_firstShown];
-            row.reveal(m_scroll);
+            Grids::Row& row = *m_hitRows[m_currentHitIndex - *m_firstHitIndexOnPage];
+            row.reveal(m_resultsScrollBox);
             row.setFocus();
             row.scrollIntoViewOnAlign();
         }
@@ -228,7 +228,7 @@ namespace PascalScripts_App
 
     std::optional<std::size_t> ScriptSearchPage::currentMatchIndex() const
     {
-        return completedMatchCount() ? std::optional{ m_currentHit } : std::nullopt;
+        return completedMatchCount() ? std::optional{ m_currentHitIndex } : std::nullopt;
     }
 
     void ScriptSearchPage::searchBatch()
@@ -245,7 +245,7 @@ namespace PascalScripts_App
             }
         }
         m_finished = true;
-        showHits(m_currentHit);
+        showHits(m_currentHitIndex);
     }
 
     void ScriptSearchPage::searchFile(const std::size_t fileIndex)
@@ -288,19 +288,19 @@ namespace PascalScripts_App
 
     void ScriptSearchPage::showHits(const std::size_t current)
     {
-        m_currentHit = current;
+        m_currentHitIndex = current;
         if (!m_finished)
         {
             return;
         }
         const std::size_t total = m_matches.size();
-        m_currentHit = total ? std::min(current, total - 1) : 0;
-        const std::size_t first = m_currentHit / k_hitsPerPage * k_hitsPerPage;
+        m_currentHitIndex = total ? std::min(current, total - 1) : 0;
+        const std::size_t first = m_currentHitIndex / k_hitsPerPage * k_hitsPerPage;
         const std::size_t end = std::min(first + k_hitsPerPage, total);
-        const bool focusInResults = m_results.containsNested(Input::focusDelegate());
-        if (m_firstShown != first)
+        const bool focusInResults = m_resultsPanel.containsNested(Input::focusDelegate());
+        if (m_firstHitIndexOnPage != first)
         {
-            m_firstShown = first;
+            m_firstHitIndexOnPage = first;
             buildHitPage(first, end);
             Text status{ BoldText{ pageData().displayTitle() }, L"   " };
             if (total > k_hitsPerPage)
@@ -318,12 +318,12 @@ namespace PascalScripts_App
             m_status.setDisplayText(std::move(status), TextRefresh::Layout);
             m_previous.setVisible(first != 0);
             m_next.setVisible(end < total);
-            m_scroll.scrollToBegin();
+            m_resultsScrollBox.resetScrollPosition();
         }
         if (total)
         {
-            Grids::Row& row = *m_hitRows[m_currentHit - first];
-            row.reveal(m_scroll);
+            Grids::Row& row = *m_hitRows[m_currentHitIndex - first];
+            row.reveal(m_resultsScrollBox);
             Grids::Grid& grid = row.descriptor().owner();
             if (grid.descriptor().selectedRow() != &row)
             {
@@ -343,15 +343,15 @@ namespace PascalScripts_App
     void ScriptSearchPage::buildHitPage(const std::size_t first, const std::size_t end)
     {
         m_hitRows.clear();
-        m_results.clearControls();
+        m_resultsPanel.clearControls();
         if (first == end)
         {
             return;
         }
 
-        Grids::Grid& grid = m_results.add<Grids::Grid>(Grids::ViewMode::Tree,
+        Grids::Grid& grid = m_resultsPanel.add<Grids::Grid>(Grids::ViewMode::Tree,
             Grids::GridLines::None, HorizontalAlign::Fill);
-        m_results.setNavigationReach(NavigationReach::No);
+        m_resultsPanel.setNavigationReach(NavigationReach::No);
         grid.columns().add(Tag{ HitColumn::Preview }, L"Match", Grids::ColumnWidthMode::Fill,
             Grids::MaxLines{ 1 }, EditorAccess::None);
         grid.columns().add(Tag{ HitColumn::File }, L"File", Grids::MaxLines{ 1 }, EditorAccess::None);
@@ -412,9 +412,9 @@ namespace PascalScripts_App
             if (row != m_hitRows.end())
             {
                 const std::size_t index = first + static_cast<std::size_t>(row - m_hitRows.begin());
-                if (m_currentHit != index)
+                if (m_currentHitIndex != index)
                 {
-                    m_currentHit = index;
+                    m_currentHitIndex = index;
                     m_selectionChanged();
                 }
             }

@@ -1237,6 +1237,16 @@ scroll box.
 <tr><td><code>Auto</code></td><td>a bar on whichever axis the content overruns</td></tr>
 </table>
 
+<p>Call <code>resetScrollPosition()</code> after replacing the body or its contents to return
+both axes to zero immediately. <code>scrollPosition()</code> reports the target position during
+a glide. <code>viewportInForm(form)</code> returns the rectangle available to the body in form
+coordinates, before clipping to ancestor viewports.</p>
+
+<p>Each bar has a <code>ScrollRange</code> along its axis. If the content is 190 pixels high
+and the viewport is 40 pixels high, <code>contentExtent</code> is 190,
+<code>viewportExtent</code> is 40 and <code>verticalScrollBar().maxPosition()</code> is 150.
+When the content fits, the maximum position is zero.</p>
+
 <div class="warning">
 <code>Auto</code> is decided during the measure, against the box's <em>own</em> maximum
 size. That applies to a box that measures itself: one under a <code>MaxSize</code>, or one that

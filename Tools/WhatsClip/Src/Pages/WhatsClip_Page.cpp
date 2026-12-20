@@ -213,7 +213,7 @@ namespace ClaFi::Tools::WhatsClip
     {
         const ScopedWaitCursor waitCursor{};
         showContent(offer, format);
-        scrollToBegin();
+        resetScrollPosition();
     }
 
     std::optional<ByteSelection> RepresentationPage::byteSelection() const

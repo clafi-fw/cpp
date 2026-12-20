@@ -241,7 +241,7 @@ namespace ClaFi::Controls
     ScrollMetrics CodeBox::scrollMetrics() const
     {
         ScrollMetrics result = TextBox::scrollMetrics();
-        result.pastEnd = readOnly() == ReadOnly::No;
+        result.allowScrollPastEnd = readOnly() == ReadOnly::No;
         return result;
     }
 

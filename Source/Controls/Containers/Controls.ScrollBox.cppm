@@ -53,22 +53,21 @@ namespace ClaFi::Controls
         void setScrollBars(ScrollBars value);
         [[nodiscard]] std::optional<FloatPoint> scrollPosition() const override;
         void setScrollPosition(FloatPoint) override;
-        void scrollToBegin(); // both bars back to the start, without a glide
-        // The surface the box's bars stand on, where the host has painted something of its own
-        // behind the column they sit in - see TabbedBox::paintPageRun. Nothing in the parent
-        // chain says it: the box stands on the host's surface and its bars no longer do. Empty
-        // is a box whose bars stand on its body's surface.
-        void setBarSurface(std::optional<Hsl> value) { m_barSurface = value; }
-        ScrollBar& vScrollBar() const { return m_vScrollBar; }
-        [[nodiscard]] FloatRect viewPort(FormBase&) const override;
+        // Returns both axes to zero immediately, without a glide.
+        void resetScrollPosition();
+        // Overrides the surface behind the scroll bars. An empty value uses the body's surface.
+        void setScrollBarSurface(std::optional<Hsl> value) { m_scrollBarSurface = value; }
+        ScrollBar& verticalScrollBar() const { return m_verticalScrollBar; }
+        [[nodiscard]] FloatRect viewportInForm(FormBase& form) const override;
     protected:
         [[nodiscard]] FloatPoint scrollTravelRemaining() const override;
         void scrollBy(FloatPoint) override;
         ScaledSize calculateContent(AlignEvent&) override;
-        // States what this box can be cut to, into the event the measuring pass carries.
-        void stateSizeGivenWay(AlignEvent&) const;
-        void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
-        bool controlIsOnScrollBox(Control&) override;
+        // Excludes the body's minimum size on each axis that can scroll.
+        void updateScrollMinSize(AlignEvent& event) const;
+        void alignContent(AlignEvent& event, ScaledPosition position,
+            ScaledSize& contentSize) override;
+        bool isScrollBody(Control& control) override;
         [[nodiscard]] bool scrollsChild(const Control&, ScrollAxis) const override;
         // The body's height is its own while the box scrolls it. See Item-Containers
         [[nodiscard]] bool isChildHeightGiven(const Control&) const override;
@@ -106,17 +105,18 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatRect bodySlotInForm(FloatPoint contentOriginInForm) const;
         // Whether a body stands in the box, whose frame stage then paints the bars.
         [[nodiscard]] bool barsPaintedByBody() const;
-        // Whether the body's extent along the axis is its own, with a bar to reach what overruns.
-        [[nodiscard]] bool givesWay(ScrollAxis) const;
+        // Whether the box allows the body to scroll along this axis.
+        [[nodiscard]] bool allowsScrolling(ScrollAxis axis) const;
         // One place the three visibilities are settled together: the corner is the square the
         // two bars leave between them, so it belongs to whether **both** are up.
-        void showBars(bool vVisible, bool hVisible) const;
+        void showBars(bool verticalVisible, bool horizontalVisible) const;
         // Whether Auto wants the vertical bar beside content this tall. See Controls#auto
         [[nodiscard]] bool autoVerticalBarNeeded(const AlignEvent&, float contentHeight) const;
         // Whether Auto wants the horizontal bar beside content this wide. See Controls#auto
         [[nodiscard]] bool autoHorizontalBarNeeded(const AlignEvent&, float contentWidth) const;
         // Stands the bars named and measures the content again beside them.
-        [[nodiscard]] ScaledSize remeasureWithBars(AlignEvent&, bool vVisible, bool hVisible);
+        [[nodiscard]] ScaledSize remeasureWithBars(AlignEvent& event, bool verticalVisible,
+            bool horizontalVisible);
         // Answers the vertical bar from the slot the body was laid out into. See Controls#auto
         void settleAutoVerticalBar(AlignEvent&);
         void wheelScrolled(MouseWheelEvent&, ScrollBar&, float steps);
@@ -141,7 +141,7 @@ namespace ClaFi::Controls
         Color m_actualBodyColor{};
         Hsl m_bodySurfaceHsl{}; // what the bars stand on, inside the body's frame
         CornerRadii m_bodyCornerRadii{}; // the frame's corners, which the bars turn with
-        std::optional<Hsl> m_barSurface{};
+        std::optional<Hsl> m_scrollBarSurface{};
         // What the box was told to show. Both bars stand until something says otherwise, which
         // is what they do with no ScrollBars prop passed at all.
         ScrollBars m_scrollBars{ ScrollBars::Both };
@@ -153,10 +153,11 @@ namespace ClaFi::Controls
         // The height the body measured. Laid out past the end, its height holds the room as well.
         float m_bodyMeasuredHeight{};
         // How the body asks to be scrolled, read beside its measured height.
-        ScrollMetrics m_bodyScroll{};
-        ScrollBar& m_vScrollBar{ createRightBar<ScrollBar>(ScrollAxis::Vertical)};
+        ScrollMetrics m_bodyScrollMetrics{};
+        ScrollBar& m_verticalScrollBar{ createRightBar<ScrollBar>(ScrollAxis::Vertical) };
         Panel& m_bottomBar{ createBottomBar<Panel>(Elements::ScrollBar) };
-        ScrollBar& m_hScrollBar{ m_bottomBar.createBody<ScrollBar>(ScrollAxis::Horizontal)};
+        ScrollBar& m_horizontalScrollBar{
+            m_bottomBar.createBody<ScrollBar>(ScrollAxis::Horizontal) };
         Panel& m_corner{ m_bottomBar.createRightBar<Panel>(MinSize{ k_cornerSize, 0.0f }) };
         bool m_scrolledInDragOrByWheel{};
         bool m_inDrag{};
@@ -176,16 +177,16 @@ namespace ClaFi::Controls
             setScrollBars(p);
             }, std::forward<Args>(args)...);
 
-        m_hScrollBar.onChange([this](const SliderChangeEvent& params) {
+        m_horizontalScrollBar.onChange([this](const SliderChangeEvent& params) {
             setControlScaledLeft(*body(), bodyRect().left - params.newPosition);
             bodyScrolled({ params.newPosition - params.previousPosition, 0 });
             });
-        m_vScrollBar.onChange([this](const SliderChangeEvent& params) {
+        m_verticalScrollBar.onChange([this](const SliderChangeEvent& params) {
             setControlScaledTop(*body(), bodyRect().top - params.newPosition);
             bodyScrolled({ 0, params.newPosition - params.previousPosition });
             });
 
-        m_vScrollBar.setPadding(0.0f);
+        m_verticalScrollBar.setPadding(0.0f);
     }
 
     void ScrollBox::setScrollBars(ScrollBars value)
@@ -200,31 +201,18 @@ namespace ClaFi::Controls
         );
     }
 
-    // **Both bars home, and without a glide.** A glide explains a change to a view the user is
-    // already looking at, and what stands under the bars after this is not the content they were
-    // measuring - so there is no travel across it to show.
-    void ScrollBox::scrollToBegin()
-    {
-        // The pointer has not moved the content here, so the mouse-down anchor does not follow it.
-        m_scrolledInDragOrByWheel = false;
-        m_hScrollBar.setPosition(0.0f);
-        m_vScrollBar.setPosition(0.0f);
-    }
-
     std::optional<FloatPoint> ScrollBox::scrollPosition() const
     {
-        return FloatPoint{ m_hScrollBar.positionTarget(), m_vScrollBar.positionTarget() };
+        return FloatPoint{
+            m_horizontalScrollBar.positionTarget(),
+            m_verticalScrollBar.positionTarget()
+        };
     }
 
     void ScrollBox::setScrollPosition(const FloatPoint position)
     {
-        m_hScrollBar.setPosition(position.x);
-        m_vScrollBar.setPosition(position.y);
-    }
-
-    FloatRect ScrollBox::viewPort(FormBase& form) const
-    {
-        return bodySlotInForm(form.contentOriginOfControl(this));
+        m_horizontalScrollBar.setPosition(position.x);
+        m_verticalScrollBar.setPosition(position.y);
     }
 
     // A bar that is not up holds both its position and its target at zero, so it names no
@@ -232,8 +220,8 @@ namespace ClaFi::Controls
     FloatPoint ScrollBox::scrollTravelRemaining() const
     {
         return {
-            m_hScrollBar.positionTarget() - m_hScrollBar.position(),
-            m_vScrollBar.positionTarget() - m_vScrollBar.position(),
+            m_horizontalScrollBar.positionTarget() - m_horizontalScrollBar.position(),
+            m_verticalScrollBar.positionTarget() - m_verticalScrollBar.position(),
         };
     }
 
@@ -244,9 +232,9 @@ namespace ClaFi::Controls
         // The pointer has not moved the content here, so the mouse-down anchor does not follow it.
         m_scrolledInDragOrByWheel = false;
         if (delta.x != 0.0f)
-            m_hScrollBar.setPosition(m_hScrollBar.position() + delta.x);
+            m_horizontalScrollBar.setPosition(m_horizontalScrollBar.position() + delta.x);
         if (delta.y != 0.0f)
-            m_vScrollBar.setPosition(m_vScrollBar.position() + delta.y);
+            m_verticalScrollBar.setPosition(m_verticalScrollBar.position() + delta.y);
     }
 
     ScaledSize ScrollBox::calculateContent(AlignEvent& event)
@@ -269,82 +257,29 @@ namespace ClaFi::Controls
             //
             // A box inside another reads the slot the last align found it in, and the maximum
             // answers only until there is one - see settleAutoVerticalBar.
-            bool vNeeded = autoVerticalBarNeeded(event, result.y);
-            bool hNeeded = autoHorizontalBarNeeded(event, result.x);
-            if (vNeeded != m_vScrollBar.visible() || hNeeded != m_bottomBar.visible())
+            bool verticalNeeded = autoVerticalBarNeeded(event, result.y);
+            bool horizontalNeeded = autoHorizontalBarNeeded(event, result.x);
+            if (verticalNeeded != m_verticalScrollBar.visible()
+                || horizontalNeeded != m_bottomBar.visible())
             {
-                result = remeasureWithBars(event, vNeeded, hNeeded);
+                result = remeasureWithBars(event, verticalNeeded, horizontalNeeded);
                 // **A bar takes its strip from the other axis**, so what fitted beside no bar is
                 // read again beside the one that came up - and only for a bar to come up.
                 // See Controls#auto
-                vNeeded = vNeeded || autoVerticalBarNeeded(event, result.y);
-                hNeeded = hNeeded || autoHorizontalBarNeeded(event, result.x);
-                if (vNeeded != m_vScrollBar.visible() || hNeeded != m_bottomBar.visible())
-                    result = remeasureWithBars(event, vNeeded, hNeeded);
+                verticalNeeded = verticalNeeded || autoVerticalBarNeeded(event, result.y);
+                horizontalNeeded = horizontalNeeded || autoHorizontalBarNeeded(event, result.x);
+                if (verticalNeeded != m_verticalScrollBar.visible()
+                    || horizontalNeeded != m_bottomBar.visible())
+                    result = remeasureWithBars(event, verticalNeeded, horizontalNeeded);
             }
         }
-        stateSizeGivenWay(event);
+        updateScrollMinSize(event);
         return result;
-    }
-
-    void ScrollBox::stateSizeGivenWay(AlignEvent& event) const
-    {
-        // **What is left when the scrolled body gives up its size.** A box that scrolls can be made
-        // as small as the parts of it that do not scroll - its bars, and a strip held above them -
-        // and still show everything it holds, because what falls past the edge is reached by
-        // scrolling. That is the whole of how a menu says it would rather be short than stand
-        // over the button it dropped from: nobody asks it, it states it. See
-        // Control::composedMinSize.
-        //
-        // The panel's arrangement is composed again with the body giving way, rather than the
-        // body's size being taken off what the panel came to, so a side bar taller than the body
-        // states its own height here.
-        ScaledSize bodyMin = bodyMinSize();
-        if (givesWay(ScrollAxis::Vertical))
-            bodyMin.y = 0.0f;
-        if (givesWay(ScrollAxis::Horizontal))
-            bodyMin.x = 0.0f;
-        event.composedMinSize = composeMinSize(event, bodyMin);
-    }
-
-    void ScrollBox::alignContent(AlignEvent& event, ScaledPosition position, ScaledSize& contentSize)
-    {
-        PanelBase::alignContent(event, position, contentSize);
-
-        if (Control* control = body())
-        {
-            const FloatPoint step = scaler().scaleF(m_bodyScroll.step);
-            m_hScrollBar.setStepSize(step.x);
-            m_vScrollBar.setStepSize(step.y);
-
-            // hScroll
-            {
-                ScrollInfo scrollInfo{
-                    .page = bodyRect().width(),
-                    .max = control->scaledWidth()
-                };
-                m_hScrollBar.setScrollInfo(scrollInfo);
-            }
-
-            // vScroll
-            m_vScrollBar.setScrollInfo({
-                    .page = bodyRect().height(),
-                    .max = control->scaledHeight()
-                });
-
-            offsetControl(control, { -m_hScrollBar.position(), -m_vScrollBar.position() });
-        }
-        settleAutoVerticalBar(event);
-    }
-
-    bool ScrollBox::controlIsOnScrollBox(Control& control)
-    {
-        return &control == body();
     }
 
     bool ScrollBox::scrollsChild(const Control& child, const ScrollAxis axis) const
     {
-        return &child == body() && givesWay(axis);
+        return &child == body() && allowsScrolling(axis);
     }
 
     bool ScrollBox::isChildHeightGiven(const Control& child) const
@@ -360,7 +295,7 @@ namespace ClaFi::Controls
         PanelBase::calculateChildren(form);
         const Control* content = body();
         m_bodyMeasuredHeight = content ? content->scaledHeight() : 0.0f;
-        m_bodyScroll = content ? content->scrollMetrics() : ScrollMetrics{};
+        m_bodyScrollMetrics = content ? content->scrollMetrics() : ScrollMetrics{};
     }
 
     // A body that **wraps** is broken at the width the align pass grants it, and that width is the
@@ -472,10 +407,11 @@ namespace ClaFi::Controls
     {
         ScaledSize result = PanelBase::bodyExtent();
         const Control* content = body();
-        if (!content || !m_bodyScroll.pastEnd || !givesWay(ScrollAxis::Vertical))
+        if (!content || !m_bodyScrollMetrics.allowScrollPastEnd
+            || !allowsScrolling(ScrollAxis::Vertical))
             return result;
         const float padding = content->scaledPadding().y;
-        const float step = scaler().scaleF(m_bodyScroll.step.y);
+        const float step = scaler().scaleF(m_bodyScrollMetrics.stepSize.y);
         const float lastStepTop = m_bodyMeasuredHeight - padding - step;
         result.y = std::max(result.y, lastStepTop - padding + result.y);
         return result;
@@ -528,16 +464,16 @@ namespace ClaFi::Controls
     void ScrollBox::adjustChildPaint(AdjustPaintEvent& event)
     {
         PanelBase::adjustChildPaint(event);
-        const bool isVerticalBar = &event.control() == &m_vScrollBar;
+        const bool isVerticalBar = &event.control() == &m_verticalScrollBar;
         if (!isVerticalBar && &event.control() != &m_bottomBar)
             return;
         if (!barsPaintedByBody())
         {
-            if (m_barSurface)
-                event.setSurfaceHsl(*m_barSurface);
+            if (m_scrollBarSurface)
+                event.setSurfaceHsl(*m_scrollBarSurface);
             return;
         }
-        event.setSurfaceHsl(m_barSurface ? *m_barSurface : m_bodySurfaceHsl);
+        event.setSurfaceHsl(m_scrollBarSurface ? *m_scrollBarSurface : m_bodySurfaceHsl);
         if (isVerticalBar)
         {
             event.setCornerRadius(Corner::TopRight, m_bodyCornerRadii.topRight);
@@ -558,7 +494,7 @@ namespace ClaFi::Controls
             return PanelBase::paintChildren(event);
         for (const ControlPtr& child : controls())
         {
-            if (child.get() == &m_vScrollBar || child.get() == &m_bottomBar)
+            if (child.get() == &m_verticalScrollBar || child.get() == &m_bottomBar)
                 continue;
             event.paintChild(*child);
         }
@@ -585,7 +521,7 @@ namespace ClaFi::Controls
         {
             m_bodyCornerRadii = event.cornerRadii();
             const PaintEvent& boxEvent = *event.parentEvent();
-            boxEvent.paintChild(m_vScrollBar);
+            boxEvent.paintChild(m_verticalScrollBar);
             boxEvent.paintChild(m_bottomBar);
         }
         PanelBase::paintChildFrame(event);
@@ -595,7 +531,7 @@ namespace ClaFi::Controls
     {
         if (&event.control() != body()) return;
 
-        FloatRect viewPort = event.viewport();
+        FloatRect viewport = event.viewport();
         // The corners the body paints, so a fade ends on the same arc the body does.
         CornerRadii corners = event.cornerRadii();
         // A fade says the content carries on past this edge, so it is drawn where the content
@@ -606,12 +542,12 @@ namespace ClaFi::Controls
         // the top corners are then the strip's, not the view's.
         if (event.pinnedTop() > 0.0f)
         {
-            viewPort.top += event.pinnedTop();
+            viewport.top += event.pinnedTop();
             corners.topLeft = 0.0f;
             corners.topRight = 0.0f;
         }
         // A corner of the view a bar stands beside is not one of the frame's.
-        if (m_vScrollBar.visible())
+        if (m_verticalScrollBar.visible())
         {
             corners.topRight = 0.0f;
             corners.bottomRight = 0.0f;
@@ -629,17 +565,18 @@ namespace ClaFi::Controls
             if (currentOffset <= 0.0f || fadeSize <= 0.0f)
                 return;
             const float intensity = std::min(currentOffset / fadeSize, 1.0f);
-            event.canvas().fadeEdge(viewPort, corners, side, fadeSize, baseColor.withOpacity(intensity));
+            event.canvas().fadeEdge(viewport, corners, side, fadeSize,
+                baseColor.withOpacity(intensity));
         };
 
-        if (m_vScrollBar.visible())
+        if (m_verticalScrollBar.visible())
         {
-            const float y = m_vScrollBar.position();
-            const float maxY = m_vScrollBar.maxPosition();
-            const float fadeY = event.scaleF(m_bodyScroll.step.y);
+            const float y = m_verticalScrollBar.position();
+            const float maxY = m_verticalScrollBar.maxPosition();
+            const float fadeY = event.scaleF(m_bodyScrollMetrics.stepSize.y);
 
             // A body laid out past its end fades to where its content ends: the room holds nothing.
-            const float endY = m_bodyScroll.pastEnd
+            const float endY = m_bodyScrollMetrics.allowScrollPastEnd
                 ? m_bodyMeasuredHeight - bodyRect().height()
                 : maxY;
 
@@ -647,11 +584,11 @@ namespace ClaFi::Controls
             drawFade(RectSide::Bottom, endY - y, fadeY);
         }
 
-        if (m_hScrollBar.visible())
+        if (m_horizontalScrollBar.visible())
         {
-            float x = m_hScrollBar.position();
-            float maxX = m_hScrollBar.maxPosition();
-            const float fadeX = event.scaleF(m_bodyScroll.step.x);
+            float x = m_horizontalScrollBar.position();
+            float maxX = m_horizontalScrollBar.maxPosition();
+            const float fadeX = event.scaleF(m_bodyScrollMetrics.stepSize.x);
 
             drawFade(RectSide::Left, x, fadeX);
             drawFade(RectSide::Right, maxX - x, fadeX);
@@ -719,31 +656,35 @@ namespace ClaFi::Controls
                 revealBounds.left, revealBounds.top, revealBounds.right, revealBounds.bottom,
                 leftOverlap, rightOverlap, topOverlap, bottomOverlap,
                 travel.x, travel.y,
-                m_hScrollBar.position(), m_hScrollBar.positionTarget(),
-                m_vScrollBar.position(), m_vScrollBar.positionTarget()),
+                m_horizontalScrollBar.position(), m_horizontalScrollBar.positionTarget(),
+                m_verticalScrollBar.position(), m_verticalScrollBar.positionTarget()),
                 &item);
         }
 
-        if (m_vScrollBar.visible())
+        if (m_verticalScrollBar.visible())
         {
             if (itemRect.top < viewport.top && bottomOverlap < 0.0f)
             {
-                sendTo(m_vScrollBar, m_vScrollBar.positionTarget() - topOverlap);
+                sendTo(m_verticalScrollBar,
+                    m_verticalScrollBar.positionTarget() - topOverlap);
             }
             else if (itemRect.bottom > viewport.bottom && topOverlap < 0.0f)
             {
-                sendTo(m_vScrollBar, m_vScrollBar.positionTarget() + std::min(-topOverlap, bottomOverlap));
+                sendTo(m_verticalScrollBar,
+                    m_verticalScrollBar.positionTarget() + std::min(-topOverlap, bottomOverlap));
             }
         }
-        if (m_hScrollBar.visible())
+        if (m_horizontalScrollBar.visible())
         {
             if (itemRect.left < viewport.left && rightOverlap < 0.0f)
             {
-                sendTo(m_hScrollBar, m_hScrollBar.positionTarget() - leftOverlap);
+                sendTo(m_horizontalScrollBar,
+                    m_horizontalScrollBar.positionTarget() - leftOverlap);
             }
             else if (itemRect.right > viewport.right && leftOverlap < 0.0f)
             {
-                sendTo(m_hScrollBar, m_hScrollBar.positionTarget() + std::min(-leftOverlap, rightOverlap));
+                sendTo(m_horizontalScrollBar,
+                    m_horizontalScrollBar.positionTarget() + std::min(-leftOverlap, rightOverlap));
             }
         }
         // alternatively, we may correct the itemRect here and pass it to the inherited scrollControlIntoView()
@@ -752,23 +693,23 @@ namespace ClaFi::Controls
 
     ChildSearch ScrollBox::childSearch(const Control& child) const
     {
-        if (&child == &m_vScrollBar || &child == &m_bottomBar)
+        if (&child == &m_verticalScrollBar || &child == &m_bottomBar)
             return ChildSearch::Skipped;
         return PanelBase::childSearch(child);
     }
 
     void ScrollBox::nestedMouseWheel(MouseWheelEvent& event)
     {
-        if (m_vScrollBar.visible())
-            return wheelScrolled(event, m_vScrollBar, -event.delta);
-        if (m_hScrollBar.visible())
-            return wheelScrolled(event, m_hScrollBar, -event.delta);
+        if (m_verticalScrollBar.visible())
+            return wheelScrolled(event, m_verticalScrollBar, -event.delta);
+        if (m_horizontalScrollBar.visible())
+            return wheelScrolled(event, m_horizontalScrollBar, -event.delta);
     }
 
     void ScrollBox::nestedMouseHWheel(MouseWheelEvent& event)
     {
-        if (m_hScrollBar.visible())
-            return wheelScrolled(event, m_hScrollBar, event.delta);
+        if (m_horizontalScrollBar.visible())
+            return wheelScrolled(event, m_horizontalScrollBar, event.delta);
     }
 
     // Answered for a drag that started in the body, where the pointer is carrying the content
@@ -785,22 +726,26 @@ namespace ClaFi::Controls
 
         m_autoScrollZone = event.form().scaler().scale(k_autoScrollZone);
 
-        FloatRect bounds = viewPort(event.form());
+        FloatRect bounds = viewportInForm(event.form());
 
         // if the rect is too small making sure that scroll zones do not intersect each other
         const FloatPoint enlargement = FloatPoint{ m_autoScrollZone } - bounds.dimensions() / 2.0f;
         bounds.inflate(enlargement.componentMax({}));
 
         const ScopedPushPop<bool> dragging{ m_inDrag, true };
-        if (m_vScrollBar.visible())
+        if (m_verticalScrollBar.visible())
         {
-            startOrStopAutoScrolling(m_vScrollBar.endButton(), event.currentPos().y, bounds.bottom);
-            startOrStopAutoScrolling(m_vScrollBar.beginButton(), event.currentPos().y, bounds.top);
+            startOrStopAutoScrolling(m_verticalScrollBar.endButton(),
+                event.currentPos().y, bounds.bottom);
+            startOrStopAutoScrolling(m_verticalScrollBar.beginButton(),
+                event.currentPos().y, bounds.top);
         }
-        if (m_hScrollBar.visible())
+        if (m_horizontalScrollBar.visible())
         {
-            startOrStopAutoScrolling(m_hScrollBar.endButton(), event.currentPos().x, bounds.right);
-            startOrStopAutoScrolling(m_hScrollBar.beginButton(), event.currentPos().x, bounds.left);
+            startOrStopAutoScrolling(m_horizontalScrollBar.endButton(),
+                event.currentPos().x, bounds.right);
+            startOrStopAutoScrolling(m_horizontalScrollBar.beginButton(),
+                event.currentPos().x, bounds.left);
         }
     }
 
@@ -817,15 +762,15 @@ namespace ClaFi::Controls
             event.handled.preventClick = true;
         }
 
-        if (m_vScrollBar.visible())
+        if (m_verticalScrollBar.visible())
         {
-            m_vScrollBar.endButton().stopAutoScroll();
-            m_vScrollBar.beginButton().stopAutoScroll();
+            m_verticalScrollBar.endButton().stopAutoScroll();
+            m_verticalScrollBar.beginButton().stopAutoScroll();
         }
-        if (m_hScrollBar.visible())
+        if (m_horizontalScrollBar.visible())
         {
-            m_hScrollBar.endButton().stopAutoScroll();
-            m_hScrollBar.beginButton().stopAutoScroll();
+            m_horizontalScrollBar.endButton().stopAutoScroll();
+            m_horizontalScrollBar.beginButton().stopAutoScroll();
         }
         // after stopping the timers!
         m_scrolledInDragOrByWheel = false;
@@ -846,20 +791,11 @@ namespace ClaFi::Controls
         return Control::isNotNullAndVisible(content);
     }
 
-    bool ScrollBox::givesWay(const ScrollAxis axis) const
+    void ScrollBox::showBars(bool verticalVisible, bool horizontalVisible) const
     {
-        if (m_scrollBars == ScrollBars::Both || m_scrollBars == ScrollBars::Auto)
-            return true;
-        return axis == ScrollAxis::Vertical
-            ? m_scrollBars == ScrollBars::Vertical
-            : m_scrollBars == ScrollBars::Horizontal;
-    }
-
-    void ScrollBox::showBars(bool vVisible, bool hVisible) const
-    {
-        m_vScrollBar.setVisible(vVisible);
-        m_bottomBar.setVisible(hVisible);
-        m_corner.setVisible(vVisible && hVisible);
+        m_verticalScrollBar.setVisible(verticalVisible);
+        m_bottomBar.setVisible(horizontalVisible);
+        m_corner.setVisible(verticalVisible && horizontalVisible);
         invalidate();
     }
 
@@ -870,7 +806,7 @@ namespace ClaFi::Controls
             return *m_bodyOverranSlot;
         if (event.scaledMaxHeight() != k_maxFloat)
             return contentHeight > event.maxContentHeight();
-        return m_vScrollBar.visible();
+        return m_verticalScrollBar.visible();
     }
 
     bool ScrollBox::autoHorizontalBarNeeded(const AlignEvent& event,
@@ -881,10 +817,10 @@ namespace ClaFi::Controls
         return m_bottomBar.visible();
     }
 
-    ScaledSize ScrollBox::remeasureWithBars(AlignEvent& event, const bool vVisible,
-        const bool hVisible)
+    ScaledSize ScrollBox::remeasureWithBars(AlignEvent& event, const bool verticalVisible,
+        const bool horizontalVisible)
     {
-        showBars(vVisible, hVisible);
+        showBars(verticalVisible, horizontalVisible);
         // A hidden bar was never measured at all - calculateChildren passes over what is not
         // visible - and the room one takes is part of what the box comes out as.
         calculateChildren(form());
@@ -911,7 +847,7 @@ namespace ClaFi::Controls
         m_bodyOverranSlot = overran;
         // The pass this asks for stands the bar the answer names, and the body it lays out gives
         // the same answer: a body laid out narrower is never shorter, nor a wider one taller.
-        if (overran != m_vScrollBar.visible())
+        if (overran != m_verticalScrollBar.visible())
             event.invalidatePass();
     }
 
@@ -961,7 +897,8 @@ namespace ClaFi::Controls
 
         if (!m_scrolledInDragOrByWheel)
             return;
-        if (m_vScrollBar.positionHeldByPointer() || m_hScrollBar.positionHeldByPointer())
+        if (m_verticalScrollBar.positionHeldByPointer()
+            || m_horizontalScrollBar.positionHeldByPointer())
             return;
         form().offsetMouseDownPos(-change);
         if (!m_inDrag)

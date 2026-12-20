@@ -1034,7 +1034,8 @@ namespace ClaFi
         [[nodiscard]] PointInForm toForm(PointInControl point) const;
         [[nodiscard]] FloatRect boundsInForm() const;
         [[nodiscard]] FloatRect boundsInForm(const FormBase&) const;
-        [[nodiscard]] virtual FloatRect viewPort(FormBase&) const;
+        // The viewport in form coordinates, before clipping to ancestor viewports.
+        [[nodiscard]] virtual FloatRect viewportInForm(FormBase& form) const;
         // The part of this control that lies inside every viewport it sits in, so a control
         // larger than the viewport scrolling it is measured by what is on screen. A clip that
         // would leave nothing is skipped: a control scrolled out of view keeps the innermost
@@ -1312,7 +1313,7 @@ namespace ClaFi
         virtual void adjustChildText(AdjustChildTextEvent& event) const;
         virtual void childHoverEnter(Control&) {}
         virtual void childHoverLeave(Control&) {}
-        virtual bool controlIsOnScrollBox(Control&) { return false; }
+        virtual bool isScrollBody(Control&) { return false; }
         // Whether this control scrolls that child along the axis - a scroll box, for its body.
         [[nodiscard]] virtual bool scrollsChild(const Control&, ScrollAxis) const { return false; }
         // Moves what this control scrolls by `delta`, at once. A host that scrolls answers from its
@@ -1651,7 +1652,7 @@ namespace ClaFi
         void doPaintSurface(PaintEvent&);
         void doPaintFrame(PaintEvent&);
         void doPainted(PaintEvent&) const;
-        bool isOnScrollBox();
+        bool isScrollBoxBody();
         [[nodiscard]] Control* nearestScrolledChild() const;
         [[nodiscard]] const Control* firstNavigableChild() const;
         // How many children navigation reads - see navigationSlots.

@@ -178,7 +178,7 @@ namespace SeeDocs_App::Ui
         // Shows SeeDocs' own words in place of a page.
         void showText(const Text&);
         Control& showAnchor(std::wstring_view anchor, bool scrollToAnchor);
-        [[nodiscard]] Control& viewport() { return m_pageBox; }
+        [[nodiscard]] Control& viewport() { return m_pageScrollBox; }
         [[nodiscard]] Control* anchorControl() const;
         // The anchor of the footnote that section's words stand in; empty where none on the page.
         [[nodiscard]] std::wstring anchorOf(const Reference&) const;
@@ -381,17 +381,19 @@ namespace SeeDocs_App::Ui
         StackPanel& m_header{ createTopBar<StackPanel>(Orientation::Vertical, Padding{ 0.0f }, Spacing{ 0.0f }) };
         PageHead& m_head{ m_header.add<PageHead>() };
 
-        ScrollBoxWith<SingleSelectionStackView>& m_pageBox{ createBody<ScrollBoxWith<SingleSelectionStackView>>(
-            HostProps{
-                ScrollBars::Vertical
-            },
-            BodyProps{
-                Orientation::Vertical,
-                FocusScope::Yes, // the page holds the one selected item
-                Padding{ k_pagePadding, k_headPadding },
-                Spacing{ k_sectionSpacing }
-            }
-        ) };
+        ScrollBoxWith<SingleSelectionStackView>& m_pageScrollBox{
+            createBody<ScrollBoxWith<SingleSelectionStackView>>(
+                HostProps{
+                    ScrollBars::Vertical
+                },
+                BodyProps{
+                    Orientation::Vertical,
+                    FocusScope::Yes, // the page holds the one selected item
+                    Padding{ k_pagePadding, k_headPadding },
+                    Spacing{ k_sectionSpacing }
+                }
+            )
+        };
         SearchResult m_pageMatches;
     };
 
@@ -426,14 +428,14 @@ namespace SeeDocs_App::Ui
     {
         Actions::registerAll();
         // A show enters the page in its body, past the title and the commands in the head.
-        setCurrentItem(m_pageBox);
+        setCurrentItem(m_pageScrollBox);
         connectHead();
         m_actionTimer.onTick([this](TimerEvent&) {
             const std::function<void()> action = std::exchange(m_pendingAction, {});
             if (action)
                 action();
         });
-        m_pageBox.body().onCurrentItemChange(this, &PageView::reportAnchor);
+        m_pageScrollBox.body().onCurrentItemChange(this, &PageView::reportAnchor);
     }
 
     template<typename Holder>

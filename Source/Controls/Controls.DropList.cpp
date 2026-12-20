@@ -450,7 +450,7 @@ namespace ClaFi::Controls
         if (shown())
             return;
         // Opened at its first row: where the list was left is not on screen to glide from.
-        m_form->content().scrollToBegin();
+        m_form->content().resetScrollPosition();
         m_form->show();
     }
 
