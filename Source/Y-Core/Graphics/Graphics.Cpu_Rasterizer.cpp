@@ -214,17 +214,14 @@ namespace ClaFi::Graphics::Cpu
     {
         if (shape == GlowShape::Circle)
         {
-            __m256 square = _mm256_add_ps(_mm256_mul_ps(vDx, vDx), vDySq);
-            return _mm256_mul_ps(square, _mm256_rsqrt_ps(square));
+            return _mm256_sqrt_ps(_mm256_add_ps(_mm256_mul_ps(vDx, vDx), vDySq));
         }
 
         if (shape == GlowShape::SoftRectangle)
         {
-            __m256 vDxSq = _mm256_mul_ps(vDx, vDx);
-            __m256 square = _mm256_add_ps(_mm256_mul_ps(vDxSq, vDxSq), vDyQuad);
-            square = _mm256_mul_ps(square, _mm256_rsqrt_ps(square));
-            square = _mm256_sqrt_ps(square);
-            return _mm256_mul_ps(square, _mm256_rsqrt_ps(square));
+            const __m256 vDxSq = _mm256_mul_ps(vDx, vDx);
+            const __m256 fourth = _mm256_add_ps(_mm256_mul_ps(vDxSq, vDxSq), vDyQuad);
+            return _mm256_sqrt_ps(_mm256_sqrt_ps(fourth));
         }
 
         return _mm256_max_ps(vDx, vDyNorm);
@@ -1131,16 +1128,16 @@ namespace ClaFi::Graphics::Cpu
         }, maskBase, maskStride);
     }
 
-    void RasterBuffers::compositePointGlow(const PixelView& view, const PointGlow& p, const float* maskBase, int maskStride)
+    void RasterBuffers::compositePointGlow(const PixelView& view, const PointGlow& p,
+        const float* maskBase, const int maskStride) const
     {
         if (p.lightSpread <= 0.0f || p.lightColor.isTransparent())
         {
             return;
         }
 
-        float radiusX = p.lightSpread / (p.xRatio > 0.0f ? p.xRatio : 1.0f);
-        float radiusY = p.lightSpread;
-        const FloatRect glowBox = FloatRect::FromCenter(p.lightPos, { radiusX, radiusY });
+        const float xRatio = p.xRatio > 0.0f ? p.xRatio : 1.0f;
+        const FloatRect glowBox = FloatRect::FromCenter(p.lightPos, { p.lightSpread / xRatio, p.lightSpread });
 
         FloatRect activeBounds = view.clippedBounds();
         if (!activeBounds.intersectWith(glowBox))
@@ -1156,13 +1153,9 @@ namespace ClaFi::Graphics::Cpu
         // --- **Hoist loop multiplier** --- [CP]
         // Folds the x-ratio and the reciprocal spread into one broadcast, so the inner loop
         // needs a single multiply rather than a divide plus a multiply.
-        const __m256 vXRatioSpread = _mm256_set1_ps((p.xRatio > 0.0f ? p.xRatio : 1.0f) / p.lightSpread);
-
-        RasterBuffers& buffers = g_rasterBuffers;
-
+        const __m256 vXRatioSpread = _mm256_set1_ps(xRatio / p.lightSpread);
         const auto [startX, startY, endX, endY] = activeBounds.roundedOut();
-
-        const MaskRows masks{ buffers, view, maskBase, maskStride };
+        const MaskRows masks{ *this, view, maskBase, maskStride };
 
         const auto compositeRow = [&](const int y) {
             float py = static_cast<float>(y) + 0.5f;

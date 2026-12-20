@@ -143,7 +143,7 @@ namespace ClaFi::Dom::FileFormat
             std::wstring raw = static_cast<const ScalarValueBase&>(node).getAsRaw();
             stream << pad << L"<" << tagName << L">" << escapeText(raw) << L"</" << tagName << L">" << lineEnd;
         }
-        else if (node.type() == DomNodeType::Section || node.type() == DomNodeType::CompositeValue)
+        else if (isSectionLike(node.type()))
         {
             auto& sec = static_cast<const Section&>(node);
             auto keys = sec.getKeys();
@@ -259,7 +259,7 @@ namespace ClaFi::Dom::FileFormat
     // with the stream, just doesn't store anything.
     void Xml::parseElementBody(std::wstring_view& s, DomNodeBase* target)
     {
-        Section* sec = (target && (target->type() == DomNodeType::Section || target->type() == DomNodeType::CompositeValue))
+        Section* sec = (target && isSectionLike(target->type()))
             ? static_cast<Section*>(target)
             : nullptr;
 

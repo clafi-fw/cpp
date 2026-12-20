@@ -9,6 +9,7 @@ import ClaFi.Platform.Windows.Diagnostic;
 import ClaFi.Platform.Windows.Composition;
 import ClaFi.Diagnostic.Options;
 import ClaFi.Core.Context.FormContext;
+import ClaFi.Core.Graphics.Cpu_Rasterizer;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -1421,6 +1422,47 @@ namespace ClaFi::PlatformImplementation::Windows
         return stored.Get();
     }
 
+    // The outer texels are transparent, so clamping leaves everything beyond the glow clear.
+    // Place the middle texel at the light, then stretch the two axes to their radii.
+    [[nodiscard]] static ComPtr<ID2D1BitmapBrush> rectangleGlowBrush(ID2D1RenderTarget& target,
+        const PointGlow& glow, const float radiusX)
+    {
+        constexpr int k_radius{ 128 };
+        constexpr int k_side{ 2 * k_radius + 1 };
+        constexpr float k_center{ k_radius + 0.5f };
+        Bitmap pixels{ IntSize{ k_side, k_side } };
+        const PixelView view = pixels.pixelView();
+        view.fill(Color{});
+        Cpu::RasterBuffers buffers;
+        buffers.composite(view, PointGlow{
+            .lightPos = { k_center, k_center },
+            .lightColor = glow.lightColor,
+            .lightSpread = k_radius,
+            .shape = glow.shape
+        }, nullptr, 1.0f, false);
+
+        const D2D1_BITMAP_PROPERTIES properties = {
+            { DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED }, 96.0f, 96.0f
+        };
+        ComPtr<ID2D1Bitmap> bitmap;
+        if (FAILED(target.CreateBitmap(D2D1::SizeU(k_side, k_side), pixels.data(),
+            k_side * sizeof(Color), &properties, bitmap.GetAddressOf())))
+        {
+            return {};
+        }
+        const float scaleX = radiusX / k_radius;
+        const float scaleY = glow.lightSpread / k_radius;
+        const D2D1_MATRIX_3X2_F transform = D2D1::Matrix3x2F(scaleX, 0.0f, 0.0f, scaleY,
+            glow.lightPos.x - k_center * scaleX, glow.lightPos.y - k_center * scaleY);
+        ComPtr<ID2D1BitmapBrush> brush;
+        if (FAILED(target.CreateBitmapBrush(bitmap.Get(), D2D1::BitmapBrushProperties(),
+            D2D1::BrushProperties(1.0f, transform), brush.GetAddressOf())))
+        {
+            return {};
+        }
+        return brush;
+    }
+
     ID2D1Brush* Direct2DBackend::getNativeBrushInternal(const Brush& brush)
     {
         if (!m_renderTarget)
@@ -1492,10 +1534,17 @@ namespace ClaFi::PlatformImplementation::Windows
             }
             else if constexpr (std::is_same_v<T, PointGlow>)
             {
+                if (arg.lightSpread <= 0.0f)
+                    return;
+                const float radiusX = arg.xRatio > 0.0f ? arg.lightSpread / arg.xRatio : arg.lightSpread;
+                if (arg.shape != GlowShape::Circle)
+                {
+                    nativeBrush = rectangleGlowBrush(*m_renderTarget.Get(), arg, radiusX);
+                    return;
+                }
                 RadialGradient gradient = RadialGradient::Simple(arg.lightPos, arg.lightSpread,
                     arg.lightColor, arg.lightColor.withOpacity(0.0f));
-                if (arg.xRatio > 0.0f)
-                    gradient.radiusX /= arg.xRatio;
+                gradient.radiusX = radiusX;
                 createRadialBrush(gradient);
             }
         }, brush);

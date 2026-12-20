@@ -68,6 +68,12 @@ namespace ClaFi
             float gamut;
         };
 
+        struct ChromaSegment
+        {
+            float scale{};
+            float bend{};
+        };
+
         // Where the knee sits on the saturation axis. Below it saturation runs out to the
         // knee chroma, above it to the gamut boundary, so most of the axis describes colors
         // the boundary's shape is not steering.
@@ -427,6 +433,19 @@ namespace ClaFi
             };
         }
 
+        [[nodiscard]] static ChromaSegment belowKnee(const ChromaCurve& curve)
+        {
+            const float scale = k_kneeSaturation * curve.start;
+            return { scale, 1.0f - scale / curve.knee };
+        }
+
+        [[nodiscard]] static ChromaSegment aboveKnee(const ChromaCurve& curve)
+        {
+            const float scale = (1.0f - k_kneeSaturation) * curve.knee * curve.knee
+                / (k_kneeSaturation * k_kneeSaturation * curve.start);
+            return { scale, 1.0f - scale / (curve.gamut - curve.knee) };
+        }
+
         [[nodiscard]] static LinearRgb linearRgbOf(const Color color)
         {
             return {
@@ -580,15 +599,12 @@ namespace ClaFi
         const Okhsl::ChromaCurve curve = Okhsl::chromaCurveOf(lab.lightness, a, b);
         if (chroma < curve.knee)
         {
-            const float scale = Okhsl::k_kneeSaturation * curve.start;
-            const float bend = 1.0f - scale / curve.knee;
+            const auto [scale, bend] = Okhsl::belowKnee(curve);
             saturation = Okhsl::k_kneeSaturation * chroma / (scale + bend * chroma);
             return;
         }
 
-        const float scale = (1.0f - Okhsl::k_kneeSaturation) * curve.knee * curve.knee
-            / (Okhsl::k_kneeSaturation * Okhsl::k_kneeSaturation * curve.start);
-        const float bend = 1.0f - scale / (curve.gamut - curve.knee);
+        const auto [scale, bend] = Okhsl::aboveKnee(curve);
         const float beyondKnee = chroma - curve.knee;
 
         // A color standing outside the boundary the curve found reads as fully saturated.
@@ -632,17 +648,14 @@ namespace ClaFi
         if (saturation < Okhsl::k_kneeSaturation)
         {
             const float along = saturation / Okhsl::k_kneeSaturation;
-            const float scale = Okhsl::k_kneeSaturation * curve.start;
-            const float bend = 1.0f - scale / curve.knee;
+            const auto [scale, bend] = Okhsl::belowKnee(curve);
             chroma = along * scale / (1.0f - bend * along);
         }
         else
         {
             const float along = (saturation - Okhsl::k_kneeSaturation)
                 / (1.0f - Okhsl::k_kneeSaturation);
-            const float scale = (1.0f - Okhsl::k_kneeSaturation) * curve.knee * curve.knee
-                / (Okhsl::k_kneeSaturation * Okhsl::k_kneeSaturation * curve.start);
-            const float bend = 1.0f - scale / (curve.gamut - curve.knee);
+            const auto [scale, bend] = Okhsl::aboveKnee(curve);
             chroma = curve.knee + along * scale / (1.0f - bend * along);
         }
 

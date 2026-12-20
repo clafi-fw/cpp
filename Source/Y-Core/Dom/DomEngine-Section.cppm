@@ -139,7 +139,7 @@ namespace ClaFi::Dom
 
     void Section::merge(const DomNodeBase& source)
     {
-        if (source.type() != DomNodeType::Section && source.type() != DomNodeType::CompositeValue)
+        if (!isSectionLike(source.type()))
         {
             return;
         }
@@ -212,7 +212,7 @@ namespace ClaFi::Dom
         if (childPtr)
         {
             const auto childType = childPtr->type();
-            if (childType == DomNodeType::Section || childType == DomNodeType::CompositeValue)
+            if (isSectionLike(childType))
             {
                 return *static_cast<const Section*>(childPtr);
             }
@@ -226,7 +226,7 @@ namespace ClaFi::Dom
         if (childPtr)
         {
             const auto childType = childPtr->type();
-            if (childType == DomNodeType::Section || childType == DomNodeType::CompositeValue)
+            if (isSectionLike(childType))
             {
                 return *static_cast<Section*>(childPtr);
             }

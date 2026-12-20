@@ -607,12 +607,9 @@ namespace ClaFi::PathArt
         [[nodiscard]] std::uint32_t coverTexel(const std::array<float, 4>& values);
         [[nodiscard]] std::uint32_t byteOf(float share);
         [[nodiscard]] std::uint32_t signedByteOf(float share);
-        // The level whose texels span what each point's ground does, below 0 where it is finer.
-        [[nodiscard]] __m256 levelFor(const TexelPyramid&, __m256 longitudeSpans,
-            __m256 latitudeSpans);
-        // The texels about each point at the two levels nearest `level`, from `leastLevel` on.
-        [[nodiscard]] TexelBlend blendAt(const TexelPyramid&, __m256 level, float leastLevel,
-            __m256 longitudes, __m256 latitudes);
+        // The texels about each point at the two levels nearest its span.
+        [[nodiscard]] TexelBlend blendAt(const TexelPyramid&, __m256 longitudes, __m256 latitudes,
+            __m256 longitudeSpans, __m256 latitudeSpans, float leastLevel);
         // The texels about each point at its level, every point's level in `level`.
         [[nodiscard]] TexelCorners cornersAt(const TexelPyramid&, __m256i level,
             __m256 longitudes, __m256 latitudes);
@@ -667,10 +664,9 @@ namespace ClaFi::PathArt
     {
         const __m256 perByte = _mm256_set1_ps(1.0f / 255.0f);
         readMapValues(depths, [&](const MapBatch& batch) {
-            const __m256 level = levelFor(m_cover, batch.load(query.longitudeSpans.data()),
-                batch.load(query.latitudeSpans.data()));
-            const TexelBlend texels = blendAt(m_cover, level, 0.0f,
-                batch.load(query.longitudes.data()), batch.load(query.latitudes.data()));
+            const TexelBlend texels = blendAt(m_cover, batch.load(query.longitudes.data()),
+                batch.load(query.latitudes.data()), batch.load(query.longitudeSpans.data()),
+                batch.load(query.latitudeSpans.data()), 0.0f);
             return _mm256_mul_ps(blended(texels, 3, Byte::Unsigned), perByte);
         });
     }
@@ -1316,46 +1312,21 @@ namespace ClaFi::PathArt
                 value)));
         }
 
-        // A point's ground spans as many texels as the greater of its two spans does.
-        __m256 levelFor(const TexelPyramid& pyramid, const __m256 longitudeSpans,
-            const __m256 latitudeSpans)
+        TexelBlend blendAt(const TexelPyramid& pyramid, const __m256 longitudes,
+            const __m256 latitudes, const __m256 longitudeSpans, const __m256 latitudeSpans,
+            const float leastLevel)
         {
-            const float columnsPerRadian = static_cast<float>(pyramid.width) / k_2Pi;
-            const float rowsPerRadian = static_cast<float>(pyramid.height) / k_pi;
-            return quickLog2(_mm256_max_ps(
-                _mm256_mul_ps(longitudeSpans, _mm256_set1_ps(columnsPerRadian)),
-                _mm256_mul_ps(latitudeSpans, _mm256_set1_ps(rowsPerRadian))));
+            const MapLevels levels = mapLevels(pyramid.width, pyramid.height, k_pi, k_levels,
+                longitudeSpans, latitudeSpans, leastLevel);
+            const TexelCorners finer = cornersAt(pyramid, levels.finer, longitudes, latitudes);
+            const TexelCorners coarser = levels.needsCoarser()
+                ? cornersAt(pyramid, levels.coarser(), longitudes, latitudes)
+                : finer;
+            return { finer, coarser, levels.coarserShare };
         }
 
-        // **The level is held from `leastLevel` to the coarsest**, and where no point leans
-        // toward the coarser of its two the coarser is not gathered.
-        TexelBlend blendAt(const TexelPyramid& pyramid, const __m256 level, const float leastLevel,
-            const __m256 longitudes, const __m256 latitudes)
-        {
-            const __m256 held = _mm256_min_ps(_mm256_max_ps(level, _mm256_set1_ps(leastLevel)),
-                _mm256_set1_ps(static_cast<float>(k_levels - 1)));
-            const __m256 finerLevel = _mm256_min_ps(_mm256_floor_ps(held),
-                _mm256_set1_ps(static_cast<float>(k_levels - 2)));
-            const __m256i finer = _mm256_cvttps_epi32(finerLevel);
-            const __m256 coarserShare = _mm256_sub_ps(held, finerLevel);
-            const TexelCorners finerCorners = cornersAt(pyramid, finer, longitudes, latitudes);
-            if (_mm256_movemask_ps(_mm256_cmp_ps(coarserShare, _mm256_setzero_ps(),
-                _CMP_GT_OQ)) == 0)
-            {
-                return { finerCorners, finerCorners, coarserShare };
-            }
-            return {
-                finerCorners,
-                cornersAt(pyramid, _mm256_add_epi32(finer, _mm256_set1_epi32(1)), longitudes,
-                    latitudes),
-                coarserShare
-            };
-        }
-
-        // **Each level wraps round the longitudes** any number of turns either way, and holds its
-        // first row north of its first texel centers and its last south of its last. The maximum
-        // takes its second operand where the first is not a number, so every read stays inside
-        // the level.
+        // Each level wraps round the longitudes and holds the first and last rows at the poles.
+        // The maximum takes its second operand for a NaN, keeping the read inside the level.
         TexelCorners cornersAt(const TexelPyramid& pyramid, const __m256i level,
             const __m256 longitudes, const __m256 latitudes)
         {
@@ -1415,11 +1386,10 @@ namespace ClaFi::PathArt
             const float leastReliefLevel, const __m256 longitudes, const __m256 latitudes,
             const __m256 longitudeSpans, const __m256 latitudeSpans)
         {
-            const TexelBlend reliefTexels = blendAt(relief,
-                levelFor(relief, longitudeSpans, latitudeSpans), leastReliefLevel, longitudes,
-                latitudes);
-            const TexelBlend coverTexels = blendAt(cover,
-                levelFor(cover, longitudeSpans, latitudeSpans), 0.0f, longitudes, latitudes);
+            const TexelBlend reliefTexels = blendAt(relief, longitudes, latitudes,
+                longitudeSpans, latitudeSpans, leastReliefLevel);
+            const TexelBlend coverTexels = blendAt(cover, longitudes, latitudes,
+                longitudeSpans, latitudeSpans, 0.0f);
             const __m256 perByte = _mm256_set1_ps(1.0f / 255.0f);
             const __m256 perSlopeRoot = _mm256_set1_ps(k_steepest / (127.0f * 127.0f));
             return {

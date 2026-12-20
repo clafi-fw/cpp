@@ -125,9 +125,6 @@ namespace ClaFi::PathArt
     // short of eight repeats its last point. See PathArt#cloudmap
     void CloudMap::readCover(const MapQuery& query, const std::span<float> covers) const
     {
-        constexpr float k_columnsPerRadian{ k_width / k_2Pi };
-        constexpr float k_rowsPerRadian{ k_height / k_pi };
-        const __m256i one = _mm256_set1_epi32(1);
         const __m256i byteMask = _mm256_set1_epi32(0xFF);
         const __m256i levelStarts = _mm256_loadu_si256(
             reinterpret_cast<const __m256i*>(m_levelStarts.data()));
@@ -152,27 +149,16 @@ namespace ClaFi::PathArt
         readMapValues(covers, [&](const MapBatch& batch) {
             const __m256 longitudes = batch.load(query.longitudes.data());
             const __m256 latitudes = batch.load(query.latitudes.data());
-            const __m256 level = quickLog2(_mm256_max_ps(
-                _mm256_mul_ps(batch.load(query.longitudeSpans.data()),
-                    _mm256_set1_ps(k_columnsPerRadian)),
-                _mm256_mul_ps(batch.load(query.latitudeSpans.data()),
-                    _mm256_set1_ps(k_rowsPerRadian))));
-            const __m256 held = _mm256_min_ps(_mm256_max_ps(level, _mm256_setzero_ps()),
-                _mm256_set1_ps(static_cast<float>(k_levels - 1)));
-            const __m256 finerLevel = _mm256_min_ps(_mm256_floor_ps(held),
-                _mm256_set1_ps(static_cast<float>(k_levels - 2)));
-            const __m256i finer = _mm256_cvttps_epi32(finerLevel);
-            const __m256 coarserShare = _mm256_sub_ps(held, finerLevel);
-            const __m256 finerCover = coverAt(finer, longitudes, latitudes);
-            if (_mm256_movemask_ps(_mm256_cmp_ps(coarserShare, _mm256_setzero_ps(),
-                _CMP_GT_OQ)) == 0)
+            const MapLevels levels = mapLevels(k_width, k_height, k_pi, k_levels,
+                batch.load(query.longitudeSpans.data()), batch.load(query.latitudeSpans.data()), 0.0f);
+            const __m256 finerCover = coverAt(levels.finer, longitudes, latitudes);
+            if (!levels.needsCoarser())
             {
                 return _mm256_mul_ps(finerCover, _mm256_set1_ps(1.0f / 255.0f));
             }
-            const __m256 coarserCover = coverAt(_mm256_add_epi32(finer, one), longitudes,
-                latitudes);
+            const __m256 coarserCover = coverAt(levels.coarser(), longitudes, latitudes);
             return _mm256_mul_ps(_mm256_fmadd_ps(_mm256_sub_ps(coarserCover, finerCover),
-                coarserShare, finerCover), _mm256_set1_ps(1.0f / 255.0f));
+                levels.coarserShare, finerCover), _mm256_set1_ps(1.0f / 255.0f));
         });
     }
 

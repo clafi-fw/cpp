@@ -25,13 +25,6 @@ namespace ClaFi::Dom
     //-------------------------------------------------------------------------
 
 
-    // Whether a node holds other nodes by name. A composite value is a section that also knows
-    // the type it was read from, and the two are the same thing to a writer.
-    [[nodiscard]] bool isSectionLike(DomNodeType type)
-    {
-        return type == DomNodeType::Section or type == DomNodeType::CompositeValue;
-    }
-
     bool sameValue(const DomNodeBase& node, const DomNodeBase& other)
     {
         if (isSectionLike(node.type()) and isSectionLike(other.type()))

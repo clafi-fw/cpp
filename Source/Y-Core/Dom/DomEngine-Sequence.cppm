@@ -446,7 +446,7 @@ namespace ClaFi::Dom
                 {
                     return nullptr;
                 }
-                if (current->type() == DomNodeType::Section || current->type() == DomNodeType::CompositeValue)
+                if (isSectionLike(current->type()))
                 {
                     current = static_cast<const Section*>(current)->child(key);
                 }

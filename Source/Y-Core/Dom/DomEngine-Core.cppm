@@ -22,6 +22,12 @@ namespace ClaFi::Dom
         MultiTypeSequence
     };
 
+    // Sections and composite values both hold children by name.
+    export [[nodiscard]] constexpr bool isSectionLike(const DomNodeType type) noexcept
+    {
+        return type == DomNodeType::Section || type == DomNodeType::CompositeValue;
+    }
+
     export struct StringViewHash
     {
         using is_transparent = void;
@@ -454,7 +460,7 @@ namespace ClaFi::Dom
 
         if constexpr (std::is_same_v<StorageT, Section>)
         {
-            if (type() == DomNodeType::Section || type() == DomNodeType::CompositeValue)
+            if (isSectionLike(type()))
             {
                 StorageT s{ nullptr };
                 s.assign(*this);
@@ -489,7 +495,7 @@ namespace ClaFi::Dom
 
         if constexpr (std::is_same_v<StorageT, Section>)
         {
-            if (type() == DomNodeType::Section || type() == DomNodeType::CompositeValue)
+            if (isSectionLike(type()))
             {
                 out.assign(*this);
                 return;
@@ -523,7 +529,7 @@ namespace ClaFi::Dom
 
         if constexpr (std::is_same_v<StorageT, Section>)
         {
-            if (type() == DomNodeType::Section || type() == DomNodeType::CompositeValue)
+            if (isSectionLike(type()))
             {
                 this->assign(std::forward<T>(value));
                 return;

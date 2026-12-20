@@ -969,10 +969,10 @@ namespace ClaFi
                     MonoFont& font = *paragraph.monoFont;
                     FloatPoint origin = paraDrawBounds.topLeft();
                     origin.x += paragraphOffset(paragraph);
-                    if (!placement.moves.empty())
-                    {
-                        origin += placement.moves.front().offset;
-                    }
+                    const std::optional<FloatPoint> lineShift = LineMove::offsetAt(placement.moves, 0);
+                    if (!lineShift)
+                        continue;
+                    origin += *lineShift;
 
                     font.draw(controlContext, paragraphText(paragraph), origin, {
                         .bounds = paraDrawBounds,
@@ -1921,12 +1921,12 @@ namespace ClaFi
                 {
                     break;
                 }
-                const LineMove move = placement.moves.empty() ? LineMove{} : placement.moves[index];
-                if (!move.shown)
+                const std::optional<FloatPoint> lineShift = LineMove::offsetAt(placement.moves, index);
+                if (!lineShift)
                 {
                     break;
                 }
-                const FloatPoint offset = placement.bounds.topLeft() + move.offset;
+                const FloatPoint offset = placement.bounds.topLeft() + *lineShift;
                 const float y = offset.y + top;
                 const FloatRect lineClip = FloatRect::intersection(clip,
                     { clip.left, y, clip.right, y + line.height });
@@ -1942,7 +1942,7 @@ namespace ClaFi
                         .offset = offset,
                         .clip = lineClip,
                         .baseline = y + line.baseline,
-                        .joined = joins || move.offset.y != 0.0f
+                        .joined = joins || lineShift->y != 0.0f
                     }))
                     {
                         return;
@@ -2043,12 +2043,12 @@ namespace ClaFi
         for (std::size_t i = 0; i != lines.size(); ++i)
         {
             const NativeLineMetrics& line = lines[i];
-            const LineMove move = placement.moves.empty() ? LineMove{} : placement.moves[i];
-            if (!move.shown)
+            const std::optional<FloatPoint> lineShift = LineMove::offsetAt(placement.moves, i);
+            if (!lineShift)
             {
                 break;
             }
-            const FloatPoint origin = placement.bounds.topLeft() + move.offset;
+            const FloatPoint origin = placement.bounds.topLeft() + *lineShift;
             // A line broken inside the link ends in the blank it broke at, which stands past the
             // last glyph the line shows - nothing is underlined there.
             std::size_t inkEnd = line.textStart + line.textLength;

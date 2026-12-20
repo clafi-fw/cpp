@@ -163,7 +163,7 @@ namespace ClaFi::Dom::FileFormat
                             }
                             targetChild = composite ? parentList->add(key) : &dummy;
                         }
-                        else if (parent->type() == DomNodeType::Section || parent->type() == DomNodeType::CompositeValue)
+                        else if (isSectionLike(parent->type()))
                         {
                             targetChild = static_cast<Section*>(parent)->child(key);
 
@@ -172,10 +172,9 @@ namespace ClaFi::Dom::FileFormat
                                 parent->emitSchemaError(*parent, L"Schema mismatch: Undefined section key.");
                                 targetChild = &dummy;
                             }
-                            else if (targetChild->type() != DomNodeType::Section &&
+                            else if (!isSectionLike(targetChild->type()) &&
                                 targetChild->type() != DomNodeType::Sequence &&
-                                targetChild->type() != DomNodeType::MultiTypeSequence &&
-                                targetChild->type() != DomNodeType::CompositeValue)
+                                targetChild->type() != DomNodeType::MultiTypeSequence)
                             {
                                 parent->emitSchemaError(*parent, L"Schema mismatch: Key expects a composite, but '[' found.");
                                 targetChild = &dummy;
@@ -204,7 +203,7 @@ namespace ClaFi::Dom::FileFormat
                                 parent->emitSchemaError(*parent, L"Schema mismatch: Key expects a composite, but scalar value found.");
                             }
                         }
-                        else if (parent->type() == DomNodeType::Section || parent->type() == DomNodeType::CompositeValue)
+                        else if (isSectionLike(parent->type()))
                         {
                             targetChild = static_cast<Section*>(parent)->child(key);
 
@@ -321,7 +320,7 @@ namespace ClaFi::Dom::FileFormat
             }
             stream << L"\n";
         }
-        else if (node.type() == DomNodeType::Section || node.type() == DomNodeType::CompositeValue)
+        else if (isSectionLike(node.type()))
         {
             stream << L"[\n";
             auto& section = static_cast<const Section&>(node);

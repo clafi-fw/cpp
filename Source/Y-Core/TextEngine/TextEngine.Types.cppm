@@ -351,6 +351,10 @@ namespace ClaFi
         float baseline{};
         FloatPoint offset{};
         bool shown{ true };
+
+        // An empty list leaves lines in place. A hidden line ends the visible run.
+        [[nodiscard]] static constexpr std::optional<FloatPoint> offsetAt(
+            std::span<const LineMove> moves, std::size_t line);
     };
 
     // The width a cut line's fade grows to, before the scale.
@@ -398,6 +402,16 @@ namespace ClaFi
     constexpr bool ParagraphLook::empty() const
     {
         return !align && !indent && !lineSpacing && !spaceBefore && !spaceAfter;
+    }
+
+    constexpr std::optional<FloatPoint> LineMove::offsetAt(const std::span<const LineMove> moves,
+        const std::size_t line)
+    {
+        if (moves.empty())
+            return FloatPoint{};
+        if (!moves[line].shown)
+            return std::nullopt;
+        return moves[line].offset;
     }
 
     constexpr float lineFadeSpan(float overrun, float fadeWidth)

@@ -302,6 +302,31 @@ namespace ClaFi::Syntax
             };
         }
 
+        bool recordIndent(IndentChanges& changes, const std::size_t line, const std::wstring_view prefix,
+            const std::size_t column, const IndentUnit unit)
+        {
+            std::wstring indent = indentText(column, unit);
+            if (indent == prefix)
+                return false;
+            changes.push_back({ line, prefix.size(), std::move(indent) });
+            return true;
+        }
+
+        template<typename TargetColumn>
+        void shiftLines(const IndentLines& lines, const LineInterval range, const IndentUnit unit,
+            IndentChanges& changes, const TargetColumn& targetColumn)
+        {
+            for (std::size_t line = range.first; line <= range.last && line < lines.count(); ++line)
+            {
+                const std::wstring_view text = lines.text(line);
+                const std::size_t blanks = leadingBlanks(text);
+                if (blanks == text.size())
+                    continue;
+                const std::size_t target = targetColumn(columnAt(text, blanks));
+                recordIndent(changes, line, text.substr(0, blanks), target, unit);
+            }
+        }
+
         // Records the line's indent as the language places it, restating the line so that the
         // lines after it read it there, and answers the column it stands at.
         std::size_t placeByRule(IndentLines& lines, const std::size_t line, const IndentUnit unit,
@@ -310,12 +335,8 @@ namespace ClaFi::Syntax
             const std::wstring text{ lines.text(line) };
             const std::size_t blanks = leadingBlanks(text);
             const LineIndent placed = lineIndent(lines.language(), lines, line, unit.width);
-            std::wstring indent = indentText(placed.column, unit);
-            if (indent != std::wstring_view{ text }.substr(0, blanks))
-            {
-                lines.restate(line, indent + text.substr(blanks));
-                changes.push_back({ line, blanks, std::move(indent) });
-            }
+            if (recordIndent(changes, line, std::wstring_view{ text }.substr(0, blanks), placed.column, unit))
+                lines.restate(line, changes.back().indent + text.substr(blanks));
             return placed.column;
         }
 
@@ -774,11 +795,9 @@ namespace ClaFi::Syntax
         const LineIndent placed = lineIndent(lines.language(), lines, line, unit.width);
         if (!placed.placesItself)
             return std::nullopt;
-        std::wstring indent = indentText(placed.column, unit);
-        if (indent == text.substr(0, blanks))
+        IndentChanges changes;
+        if (!recordIndent(changes, line, text.substr(0, blanks), placed.column, unit))
             return std::nullopt;
-
-        const IndentChanges changes = { { line, blanks, std::move(indent) } };
         return editOf(lines, changes, { caret, 0 }, false);
     }
 
@@ -787,23 +806,9 @@ namespace ClaFi::Syntax
         const bool caretOnLeft)
     {
         IndentChanges changes;
-        for (std::size_t line = first; line <= last && line < lines.count(); ++line)
-        {
-            const std::wstring_view text = lines.text(line);
-            const std::size_t blanks = leadingBlanks(text);
-            if (blanks == text.size())
-                continue;
-            const std::size_t column = columnAt(text, blanks);
-            if (back && column == 0)
-                continue;
-            const std::size_t target = back
-                ? previousStop(column, unit.width)
-                : nextTabStop(column, unit.width);
-            std::wstring indent = indentText(target, unit);
-            if (indent == text.substr(0, blanks))
-                continue;
-            changes.push_back({ line, blanks, std::move(indent) });
-        }
+        shiftLines(lines, { first, last }, unit, changes, [back, unit](const std::size_t column) {
+            return back ? previousStop(column, unit.width) : nextTabStop(column, unit.width);
+        });
         if (changes.empty())
             return std::nullopt;
         return editOf(lines, changes, selection, caretOnLeft);
@@ -887,20 +892,10 @@ namespace ClaFi::Syntax
             }
         }
 
-        for (std::size_t line = anchor.value() + 1; line <= last; ++line)
-        {
-            const std::wstring_view text = lines.text(line);
-            const std::size_t blanks = leadingBlanks(text);
-            if (blanks == text.size())
-                continue;
-            const std::ptrdiff_t column = static_cast<std::ptrdiff_t>(columnAt(text, blanks));
-            const std::size_t target = static_cast<std::size_t>(std::max<std::ptrdiff_t>(0,
-                column + shift));
-            std::wstring indent = indentText(target, unit);
-            if (indent == text.substr(0, blanks))
-                continue;
-            changes.push_back({ line, blanks, std::move(indent) });
-        }
+        shiftLines(lines, { anchor.value() + 1, last }, unit, changes, [shift](const std::size_t column) {
+            const std::ptrdiff_t shifted = static_cast<std::ptrdiff_t>(column) + shift;
+            return static_cast<std::size_t>(std::max<std::ptrdiff_t>(0, shifted));
+        });
         if (changes.empty())
             return std::nullopt;
         return editOf(lines, changes, { pasted.end(), 0 }, false);

@@ -92,6 +92,13 @@ namespace SeeDocs_App::Ui
         constexpr std::wstring_view k_openCaption = L"Open";   // on the root
         constexpr std::wstring_view k_openTooltip = L"Open a project's folder";
 
+        // A qualified name can start with a valid scheme followed by a scope operator.
+        [[nodiscard]] bool hasLinkScheme(const std::wstring_view target)
+        {
+            const std::wstring_view scheme = Url::schemeOf(target);
+            return !scheme.empty() && !target.substr(scheme.size()).starts_with(k_scope);
+        }
+
         [[nodiscard]] Runs folderRuns(const AppContext& context, const std::filesystem::path& path)
         {
             const Text text = context.fileLink(path);
@@ -841,8 +848,7 @@ namespace SeeDocs_App::Ui
             openRecent(target, HomeTab::Here);
             return;
         }
-        const std::wstring_view scheme = Url::schemeOf(target);
-        if (!scheme.empty() && !target.substr(scheme.size()).starts_with(L"::"))
+        if (hasLinkScheme(target))
             return;
         const LinkedPlaces places = placesOf(target, from);
         if (places.size() == 1)
@@ -2128,8 +2134,7 @@ namespace SeeDocs_App::Ui
     SurfaceBrowser::LinkedPlaces SurfaceBrowser::placesOf(const std::wstring_view target,
         const PageData& from) const
     {
-        const std::wstring_view scheme = Url::schemeOf(target);
-        if (!scheme.empty() && !target.substr(scheme.size()).starts_with(L"::"))
+        if (hasLinkScheme(target))
         {
             std::optional<Url> url = Url::Parse(target);
             if (!url || url->authority() || !url->query().empty()

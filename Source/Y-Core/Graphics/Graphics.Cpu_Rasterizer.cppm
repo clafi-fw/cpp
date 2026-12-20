@@ -122,12 +122,12 @@ namespace ClaFi::Graphics::Cpu
             const float* maskBase = nullptr,
             int maskStride = 0
         );
-        static void compositePointGlow(
+        void compositePointGlow(
             const PixelView&,
             const PointGlow& p,
             const float* maskBase = nullptr,
             int maskStride = 0
-        );
+        ) const;
     private:
         // Columns of one row of the mask, `left` to `right`.
         struct MaskRun

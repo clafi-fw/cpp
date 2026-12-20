@@ -344,8 +344,8 @@ namespace ClaFi::Platform::Linux
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
                 const Line& line = m_lines[i];
-                const LineMove move = lineMoves.empty() ? LineMove{} : lineMoves[i];
-                if (!move.shown)
+                const std::optional<FloatPoint> lineShift = LineMove::offsetAt(lineMoves, i);
+                if (!lineShift)
                 {
                     break;
                 }
@@ -355,10 +355,10 @@ namespace ClaFi::Platform::Linux
                 const float left = charEdge(segment.start, false);
                 const float right = charEdge(segment.last(), true);
                 canvas.fillRectangle({
-                    bounds.left + left + move.offset.x,
-                    bounds.top + line.top + move.offset.y,
-                    bounds.left + right + move.offset.x,
-                    bounds.top + line.top + move.offset.y + line.height,
+                    bounds.left + left + lineShift->x,
+                    bounds.top + line.top + lineShift->y,
+                    bounds.left + right + lineShift->x,
+                    bounds.top + line.top + lineShift->y + line.height,
                 }, color);
             }
         };
@@ -375,14 +375,14 @@ namespace ClaFi::Platform::Linux
         for (std::size_t i = 0; i != m_lines.size(); ++i)
         {
             const Line& line = m_lines[i];
-            const LineMove move = lineMoves.empty() ? LineMove{} : lineMoves[i];
-            if (!move.shown)
+            const std::optional<FloatPoint> lineShift = LineMove::offsetAt(lineMoves, i);
+            if (!lineShift)
             {
                 break;
             }
-            const float lineX = line.offset + move.offset.x;
-            const float drawBaseline = line.top + line.baseline + move.offset.y;
-            const LineFade fade = LineFade::at(localLineFades, drawBaseline, move.offset.y != 0.0f);
+            const float lineX = line.offset + lineShift->x;
+            const float drawBaseline = line.top + line.baseline + lineShift->y;
+            const LineFade fade = LineFade::at(localLineFades, drawBaseline, lineShift->y != 0.0f);
             const float baselineY = std::round(bounds.top + drawBaseline);
             const float originX = bounds.left + lineX;
 

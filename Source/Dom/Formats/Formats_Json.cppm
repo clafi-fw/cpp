@@ -89,7 +89,7 @@ namespace ClaFi::Dom::FileFormat
                 stream << escapeString(raw);
             }
         }
-        else if (node.type() == DomNodeType::Section || node.type() == DomNodeType::CompositeValue)
+        else if (isSectionLike(node.type()))
         {
             stream << L"{\n";
             auto& sec = static_cast<const Section&>(node);
@@ -169,7 +169,7 @@ namespace ClaFi::Dom::FileFormat
             skipWhitespace(s);
 
             Section* sec = nullptr;
-            if (target && (target->type() == DomNodeType::Section || target->type() == DomNodeType::CompositeValue))
+            if (target && isSectionLike(target->type()))
             {
                 sec = static_cast<Section*>(target);
             }

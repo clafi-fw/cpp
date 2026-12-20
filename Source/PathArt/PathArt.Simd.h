@@ -123,4 +123,37 @@ namespace ClaFi::PathArt
         return _mm256_fmadd_ps(mantissa, _mm256_fnmadd_ps(mantissa,
             _mm256_set1_ps(0.3465557f), _mm256_set1_ps(1.3465557f)), exponent);
     }
+
+    struct MapLevels
+    {
+        __m256i finer{};
+        __m256 coarserShare{};
+
+        [[nodiscard]] __m256i coarser() const
+        {
+            return _mm256_add_epi32(finer, _mm256_set1_epi32(1));
+        }
+
+        [[nodiscard]] bool needsCoarser() const
+        {
+            return _mm256_movemask_ps(_mm256_cmp_ps(coarserShare, _mm256_setzero_ps(),
+                _CMP_GT_OQ)) != 0;
+        }
+    };
+
+    // The wider span in texels sets the level. At the coarsest level the last pair has weight 1.
+    [[nodiscard]] inline MapLevels mapLevels(const int columns, const int rows, const float pi,
+        const int count, const __m256 longitudeSpans, const __m256 latitudeSpans, const float leastLevel)
+    {
+        const float columnsPerRadian = static_cast<float>(columns) / (2.0f * pi);
+        const float rowsPerRadian = static_cast<float>(rows) / pi;
+        const __m256 level = quickLog2(_mm256_max_ps(
+            _mm256_mul_ps(longitudeSpans, _mm256_set1_ps(columnsPerRadian)),
+            _mm256_mul_ps(latitudeSpans, _mm256_set1_ps(rowsPerRadian))));
+        const __m256 held = _mm256_min_ps(_mm256_max_ps(level, _mm256_set1_ps(leastLevel)),
+            _mm256_set1_ps(static_cast<float>(count - 1)));
+        const __m256 finer = _mm256_min_ps(_mm256_floor_ps(held),
+            _mm256_set1_ps(static_cast<float>(count - 2)));
+        return { _mm256_cvttps_epi32(finer), _mm256_sub_ps(held, finer) };
+    }
 }

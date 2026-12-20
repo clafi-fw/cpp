@@ -452,6 +452,8 @@ namespace SeeDocs_App
             void readEnum(Type&);
             void readConstants(std::wstring_view section, Type* owner, Access);
             void readVariables(std::wstring_view section, Type* owner, Access, bool isStatic);
+            void finishFields(std::wstring_view section, Type* owner, std::size_t declarationAt,
+                std::span<const Token* const> names, Field common);
             void readRoutine(Type* owner, Access, bool isClass);
             void readProperty(Type& owner, Access);
             void readImplementation();
@@ -1034,9 +1036,6 @@ namespace SeeDocs_App
                 if (!declares)
                     return;
                 Field field;
-                field.name = std::wstring{ text(*nameToken) };
-                field.place = placeOf(*nameToken);
-                field.comment = commentAt(nameToken->line, field.name);
                 field.isConstant = true;
                 field.isStatic = owner != nullptr;
                 field.access = access;
@@ -1050,28 +1049,7 @@ namespace SeeDocs_App
                     if (end > first)
                         field.type = typeBetween(first, end - 1);
                 }
-                if (isMark(peek(), L"="))
-                {
-                    advance();
-                    const std::size_t first = m_at;
-                    const std::size_t end = endOfType(k_hintDirectives, L";", Angles::Compare);
-                    if (end > first)
-                        field.value = textBetween(first, end - 1);
-                }
-                skipToSemicolon();
-                if (owner)
-                {
-                    owner->fields.push_back(std::move(field));
-                    continue;
-                }
-                Variable variable;
-                variable.field = std::move(field);
-                variable.nameSpace = m_nameSpace;
-                variable.module = m_module->name;
-                variable.declaration =
-                    inSection(section, m_text.written(code(nameAt), code(m_at - 1)));
-                variable.exported = true;
-                m_surface.addVariable(std::move(variable));
+                finishFields(section, owner, nameAt, { &nameToken, 1 }, std::move(field));
             }
         }
 
@@ -1105,48 +1083,49 @@ namespace SeeDocs_App
                 advance();
                 const std::size_t first = m_at;
                 const std::size_t typeEnd = endOfType(k_variableStops, L"=", Angles::Nest);
-                std::wstring type;
+                Field field;
+                field.isStatic = isStatic;
+                field.access = access;
                 if (typeEnd > first)
-                    type = typeBetween(first, typeEnd - 1);
-                std::wstring value;
-                if (isMark(peek(), L"="))
+                    field.type = typeBetween(first, typeEnd - 1);
+                finishFields(section, owner, declarationAt, names, std::move(field));
+            }
+        }
+
+        // All names in a declaration share its initializer and its spelling in the unit.
+        void UnitReader::finishFields(const std::wstring_view section, Type* owner,
+            const std::size_t declarationAt, const std::span<const Token* const> names, Field common)
+        {
+            if (isMark(peek(), L"="))
+            {
+                advance();
+                const std::size_t first = m_at;
+                const std::size_t end = endOfType(k_hintDirectives, L";", Angles::Compare);
+                if (end > first)
+                    common.value = textBetween(first, end - 1);
+            }
+            skipToSemicolon();
+            std::wstring words;
+            if (!owner)
+                words = inSection(section, m_text.written(code(declarationAt), code(m_at - 1)));
+            for (const Token* name : names)
+            {
+                Field field = common;
+                field.name = std::wstring{ text(*name) };
+                field.place = placeOf(*name);
+                field.comment = commentAt(name->line, field.name);
+                if (owner)
                 {
-                    advance();
-                    const std::size_t valueStart = m_at;
-                    const std::size_t valueEnd = endOfType(k_hintDirectives, L";", Angles::Compare);
-                    if (valueEnd > valueStart)
-                        value = textBetween(valueStart, valueEnd - 1);
+                    owner->fields.push_back(std::move(field));
+                    continue;
                 }
-                skipToSemicolon();
-                std::wstring words;
-                if (!owner)
-                {
-                    words = inSection(section,
-                        m_text.written(code(declarationAt), code(m_at - 1)));
-                }
-                for (const Token* nameToken : names)
-                {
-                    Field field;
-                    field.name = std::wstring{ text(*nameToken) };
-                    field.type = type;
-                    field.value = value;
-                    field.isStatic = isStatic;
-                    field.access = access;
-                    field.place = placeOf(*nameToken);
-                    field.comment = commentAt(nameToken->line, field.name);
-                    if (owner)
-                    {
-                        owner->fields.push_back(std::move(field));
-                        continue;
-                    }
-                    Variable variable;
-                    variable.field = std::move(field);
-                    variable.nameSpace = m_nameSpace;
-                    variable.module = m_module->name;
-                    variable.declaration = words;
-                    variable.exported = true;
-                    m_surface.addVariable(std::move(variable));
-                }
+                Variable variable;
+                variable.field = std::move(field);
+                variable.nameSpace = m_nameSpace;
+                variable.module = m_module->name;
+                variable.declaration = words;
+                variable.exported = true;
+                m_surface.addVariable(std::move(variable));
             }
         }
 
