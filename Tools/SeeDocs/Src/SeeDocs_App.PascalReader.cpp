@@ -1763,36 +1763,25 @@ namespace SeeDocs_App
         [[nodiscard]] std::optional<Redeclared> redeclared(const Surface& surface, const Type& type,
             const std::wstring_view name)
         {
-            std::vector<const Type*> pending;
-            std::set<const Type*> seen;
-            for (const std::wstring& base : type.bases)
-            {
-                if (const Type* found = surface.resolve(base, type.enclosingScope()))
-                    pending.push_back(found);
-            }
-            for (std::size_t i = 0; i != pending.size(); ++i)
-            {
-                const Type* base = pending[i];
-                if (!seen.insert(base).second)
-                    continue;
+            std::optional<Redeclared> result;
+            std::ignore = surface.anyInHierarchy(type, [&](const Type* base, const BaseReading&) {
+                if (!base || base == &type)
+                    return false;
                 for (const Property& property : base->properties)
                 {
                     if (!property.type.empty() && equalFolded(property.name, name))
                     {
-                        return Redeclared{
+                        result = Redeclared{
                             .type = property.type,
                             .defaultValue = property.defaultValue,
                             .hint = property.comment.text
                         };
+                        return true;
                     }
                 }
-                for (const std::wstring& above : base->bases)
-                {
-                    if (const Type* found = surface.resolve(above, base->enclosingScope()))
-                        pending.push_back(found);
-                }
-            }
-            return std::nullopt;
+                return false;
+            });
+            return result;
         }
     }
 

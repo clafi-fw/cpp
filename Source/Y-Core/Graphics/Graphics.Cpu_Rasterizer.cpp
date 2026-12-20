@@ -949,12 +949,8 @@ namespace ClaFi::Graphics::Cpu
                 __m256i vWeightI = _mm256_cvtps_epi32(_mm256_mul_ps(vColorAlphaF,
                     _mm256_mul_ps(vAlphaNorm, vPathAlpha)));
 
-                if (_mm256_movemask_epi8(_mm256_cmpeq_epi32(vWeightI, _mm256_setzero_si256())) != 0xFFFFFFFF)
-                {
-                    __m256i vDest = _mm256_maskload_epi32(reinterpret_cast<const int*>(pixelRow), vLoadMask);
-                    __m256i vBlendColors = _mm256_or_si256(vSrcColors, vOpaqueMask);
-                    _mm256_maskstore_epi32(reinterpret_cast<int*>(pixelRow), vLoadMask, blend8(vDest, vBlendColors, vWeightI));
-                }
+                blendAndStoreBlock(pixelRow, vLoadMask, _mm256_or_si256(vSrcColors, vOpaqueMask),
+                    vWeightI, env);
 
                 pixelRow += 8;
             }
