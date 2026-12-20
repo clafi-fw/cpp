@@ -395,7 +395,7 @@ namespace ClaFi::Controls
         case Keys::Down:
         case Keys::Next:
         case Keys::End:
-            if ((!event.modifiers.shift && !event.modifiers.ctrl) || !m_editProps.selRange.length)
+            if ((!event.modifiers.shift && !event.modifiers.ctrl) || !selection().hasText())
                 m_editProps.caretOnLeft = toLeft;
             break;
 
@@ -410,15 +410,8 @@ namespace ClaFi::Controls
         }
         if (event.handled)
         {
-            std::size_t otherPos = m_editProps.selRange.end();
-            std::size_t caretPos;
-            if (m_editProps.caretOnLeft)
-                caretPos = m_editProps.selRange.start;
-            else
-            {
-                caretPos = std::min(otherPos, text().plainText().size());
-                otherPos = m_editProps.selRange.start;
-            }
+            const TextSelection selected = selectionEndpoints();
+            std::size_t caretPos = selected.caret;
 
             const FormContext& formContext = this->formContext();
             const FloatRect textBounds = textBoundsInControl();
@@ -432,7 +425,7 @@ namespace ClaFi::Controls
             case Keys::Left:
                 if (event.modifiers.ctrl)
                     caretPos = textEngine().prevWord(text(), caretPos);
-                else if (caretPos && (event.modifiers.shift || !m_editProps.selRange.length))
+                else if (caretPos && (event.modifiers.shift || !selected.range.hasText()))
                     --caretPos;
                 m_editProps.affinityTrailing = false;
                 break;
@@ -440,7 +433,7 @@ namespace ClaFi::Controls
             case Keys::Right:
                 if (event.modifiers.ctrl)
                     caretPos = textEngine().nextWord(text(), caretPos);
-                else if (event.modifiers.shift || !m_editProps.selRange.length)
+                else if (event.modifiers.shift || !selected.range.hasText())
                     ++caretPos;
                 m_editProps.affinityTrailing = false;
                 break;
@@ -495,10 +488,7 @@ namespace ClaFi::Controls
             }
 
             caretPos = std::min(caretPos, text().plainText().size());
-            if (!event.modifiers.shift)
-                otherPos = caretPos;
-
-            setSelectionKeepingColumn(otherPos, caretPos);
+            setSelectionKeepingColumn(event.modifiers.shift ? selected.anchor() : caretPos, caretPos);
 
             // Everything read out of the layout has been written back, so the view may move now.
             // A scroll changes where the caret sits on the form, and nothing below reads it.
@@ -581,14 +571,14 @@ namespace ClaFi::Controls
         // Copy asks only that there is text to take. With nothing selected the click selects
         // all of it first, so an empty selection means the whole box rather than nothing.
         const auto canRemove = [this] {
-            return m_readOnly == ReadOnly::No && m_editProps.selRange.length != 0;
+            return m_readOnly == ReadOnly::No && selection().hasText();
         };
         const auto hasText = [this] { return !text().empty(); };
         bindAction(*this, StdActions::cut, canRemove, [this](ActionClickEvent& event) {
             cutSelectedText(event.stamp);
         });
         bindAction(*this, StdActions::copy, hasText, [this](ActionClickEvent& event) {
-            if (m_editProps.selRange.length == 0)
+            if (!selection().hasText())
             {
                 selectAll();
             }
@@ -609,7 +599,7 @@ namespace ClaFi::Controls
 
     bool TextBox::clickFollowsLink(const ClickEvent& event) const
     {
-        return m_editProps.selRange.length == 0 && TextBoxBase::clickFollowsLink(event);
+        return !selection().hasText() && TextBoxBase::clickFollowsLink(event);
     }
 
     std::optional<LinkSpan> TextBox::contextLink(const ContextPopupEvent& event) const

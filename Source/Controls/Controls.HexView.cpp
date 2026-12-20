@@ -123,10 +123,7 @@ namespace ClaFi::Controls
             return;
 
         m_anchor = 0;
-        m_caret = m_bytes.size() - 1;
-        scrollIntoView();
-        invalidate();
-        announceSelectionMove();
+        setCaretOffset(m_bytes.size() - 1, true);
     }
 
     std::wstring HexView::offsetText(const std::size_t offset) const

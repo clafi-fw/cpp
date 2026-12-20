@@ -395,12 +395,9 @@ namespace ClaFi::Controls
             FloatRect thisRect = boundsInForm();
             FloatRect textBounds = this->textBounds(formContext, thisRect);
 
-            CaretHit hit = caretHitAt(formContext, textBounds, mousePos);
-            m_editProps.selRange = { hit.pos, 0 };
+            const CaretHit hit = caretHitAt(formContext, textBounds, mousePos);
             m_editProps.affinityTrailing = hit.trailing;
-
-            m_editProps.targetX.reset();
-            caretMoved();
+            setCaretPos(hit.pos);
         }
     }
 
@@ -443,25 +440,26 @@ namespace ClaFi::Controls
 
     void TextBox::copySelectedText(const InputStamp stamp)
     {
-        // An empty selection is not an empty clipboard - there is nothing to put on it, and the
-        // range holds k_maxSize while no caret has been placed, which no substring survives.
-        if (!m_editProps.selRange.length)
+        // With nothing selected, leave the clipboard alone.
+        const TextRange range = selection();
+        if (!range.hasText())
             return;
 
         // **The text in, the styles it names and the box's format.** Plain text is advertised out
         // of the conversion table, so an application that has never heard of this framework
         // pastes what it can read without this site knowing such an application exists.
         Transfer::Source source{};
-        Transfer::addText(source, text().selectedText(m_editProps.selRange), textFormat());
+        Transfer::addText(source, text().selectedText(range), textFormat());
         formContext().clipboard().set(std::move(source), stamp);
     }
 
     void TextBox::cutSelectedText(const InputStamp stamp)
     {
-        if (!m_editProps.selRange.length)
+        const TextRange range = selection();
+        if (!range.hasText())
             return;
         copySelectedText(stamp);
-        applyEdit(ensureCaret(), Text{}, EditKind::Replace, Text{ L"Cut" });
+        applyEdit(range, Text{}, EditKind::Replace, Text{ L"Cut" });
     }
 
     void TextBox::pasteClipboardText()
@@ -501,9 +499,10 @@ namespace ClaFi::Controls
 
     void TextBox::deleteSelectedText()
     {
-        if (!m_editProps.selRange.length)
+        const TextRange range = selection();
+        if (!range.hasText())
             return;
-        applyEdit(ensureCaret(), Text{}, EditKind::Replace);
+        applyEdit(range, Text{}, EditKind::Replace);
     }
 
     FloatRect TextBox::scrollHotspot() const
