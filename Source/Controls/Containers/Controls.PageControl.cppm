@@ -9,11 +9,11 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // Which of its pages a page control answers for its own size with. See Item-Containers
+    // Which pages contribute to the control's size. See Item-Containers#pagesizing
     export enum class PageSizing
     {
-        CurrentPage,   // the page that shows, and nothing about the ones that do not
-        WidestPage     // the widest of them all - see PageControl::calculateChildren
+        CurrentPage,   // only the visible page
+        AllPages       // maximum width and maximum height across all pages
     };
 
     // A stack showing one of its pages at a time. See Item-Containers
@@ -26,7 +26,7 @@ namespace ClaFi::Controls
         using StackBase::setCurrentItem;
 
         std::wstring_view diagnosticText() const override { return L"PageControl"; }
-        // Whether the pages nobody is looking at count towards this control's size.
+        // Which pages contribute to this control's size.
         [[nodiscard]] PageSizing pageSizing() const { return m_pageSizing; }
         void setPageSizing(PageSizing);
     protected:
@@ -143,12 +143,12 @@ namespace ClaFi::Controls
     // is what a page survives being squeezed to - a button's text ellipsizes long before its page
     // runs out of room. What this control has to be is the measurement.
     //
-    // **Both extents**, under either sizing. Under WidestPage that is what keeps turning to another
+    // **Both extents**, under either sizing. Under AllPages that is what keeps turning to another
     // page from resizing what holds this one: the menu is as big as the largest page it can
     // show, whichever it happens to be showing.
     //
     // **The floor is the page's floor**, by the same rule: what the page cannot be cut below, this
-    // control cannot be either - a scroll box's bars, a MinSize the page states. Under WidestPage
+    // control cannot be either - a scroll box's bars, a MinSize the page states. Under AllPages
     // it is the largest of them, since any of the pages may be the one showing.
     ScaledSize PageControl::calculateContent(AlignEvent& event)
     {

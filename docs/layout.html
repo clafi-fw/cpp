@@ -1351,19 +1351,23 @@ measured - so under the default sizing a page that is not shown costs no layout 
 
 <table>
 <tr><th><code>PageSizing</code></th><th>Means</th></tr>
-<tr><td><code>CurrentPage</code></td><td>the page that shows, and nothing about the ones that do not. The default.</td></tr>
-<tr><td><code>WidestPage</code></td><td>the largest of them all, both extents - so turning a page does not resize what holds it. The hidden pages are measured for this, once per page set and once per scale.</td></tr>
+<tr><td><code>CurrentPage</code></td><td>Measure only the visible page. This is the default.</td></tr>
+<tr><td><code>AllPages</code></td><td>Use the maximum width and maximum height across all pages. The widest and tallest pages can be different. Switching pages keeps the same size.</td></tr>
 </table>
 
-<p><strong><code>TabbedBox</code></strong> - a strip of tabs over a page control that follows
-the open one. <code>TabsOrientation</code> states which edge the strip runs along:
-<code>HorizontalTop</code>, <code>HorizontalBottom</code>, <code>VerticalLeft</code>,
-<code>VerticalRight</code>. <code>TabLineThickness</code> states how heavy the line along the open
-tab is - <code>Thin</code> unless stated, <code>Bold</code> for a strip that is the window's main
-navigation. <code>TabViewMode</code> states what the strip draws: <code>Tab</code>, the default, joins
-the open tab to the page with that line; <code>ToolButton</code> draws each tab as a tool button,
-set a tool bar's distance in from the edge, the open one shown selected, with no line and nothing
-joined to the page.</p>
+<p><strong><code>TabbedBox</code></strong> shows the page bound to the selected tab.
+Choose <code>TabPlacement::Left</code> (the default), <code>Top</code> or <code>Bottom</code>
+when you create the box. A standalone <code>TabStrip</code> defaults to <code>Top</code> and
+also supports <code>Right</code>.</p>
+
+<p>Use <code>tabStrip()</code> to access the strip. Call <code>addTabFor(page, caption)</code>
+to bind a tab to an existing page, or pass <code>TabPageBinding{ page }</code> to
+<code>addTab()</code>. Pass <code>TabStripPadding</code> and <code>TabStripSpacing</code> to
+<code>TabbedBox</code> to override the strip's default padding and spacing.</p>
+
+<p><code>TabViewMode::Tab</code> joins the selected tab to the page with a line.
+<code>TabLineThickness</code> sets its thickness and defaults to <code>Thin</code>.
+<code>TabViewMode::ToolButton</code> draws each tab as a tool button and omits the line.</p>
 
 <p><strong><code>StackView</code></strong> - a <code>Stack</code> that holds several
 items selected at once. Every layout property of <code>Stack</code> applies to it
@@ -2113,8 +2117,8 @@ safe, in design units.</li>
 <tr><td><code>LaneSize</code></td><td><code>{ n }</code> - items per lane</td></tr>
 <tr><td><code>ItemSizing</code></td><td><code>Natural</code>, <code>Equal</code></td></tr>
 <tr><td><code>ScrollBox</code></td><td><code>ScrollBars</code></td><td><code>Both</code>, <code>Vertical</code>, <code>Horizontal</code>, <code>None</code>, <code>Auto</code></td></tr>
-<tr><td><code>PageControl</code></td><td><code>PageSizing</code></td><td><code>CurrentPage</code>, <code>WidestPage</code></td></tr>
-<tr><td rowspan="3"><code>TabbedBox</code></td><td><code>TabsOrientation</code></td><td><code>HorizontalTop</code>, <code>HorizontalBottom</code>, <code>VerticalLeft</code>, <code>VerticalRight</code></td></tr>
+<tr><td><code>PageControl</code></td><td><code>PageSizing</code></td><td><code>CurrentPage</code>, <code>AllPages</code></td></tr>
+<tr><td rowspan="3"><code>TabbedBox</code></td><td><code>TabPlacement</code></td><td><code>Left</code> (default), <code>Top</code>, <code>Bottom</code></td></tr>
 <tr><td><code>TabLineThickness</code></td><td><code>{ Thickness }</code> - <code>Thin</code> unless stated</td></tr>
 <tr><td><code>TabViewMode</code></td><td><code>Tab</code>, <code>ToolButton</code></td></tr>
 <tr><td><code>Expander</code></td><td><code>ExpanderViewMode</code></td><td><code>Section</code>, <code>Divider</code>, <code>Ellipsis</code>, <code>TreeNode</code></td></tr>

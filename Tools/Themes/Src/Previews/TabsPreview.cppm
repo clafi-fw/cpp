@@ -29,31 +29,31 @@ namespace Themes_App
         };
         static constexpr Padding k_pagePadding{ 12.0f, 10.0f };
 
-        TabbedBox& m_waters{ add<TabbedBox>(
-            TabsOrientation::HorizontalTop
+        TabbedBox& m_topTabs{ add<TabbedBox>(
+            TabPlacement::Top
         ) };
 
-        Tab& m_pondTab{ m_waters.addPage<Label>(
+        Tab& m_pondTab{ m_topTabs.addPage<Label>(
             BodyProps{ L"Carp and tench under the lilies.", k_pagePadding }, L"Pond"
         ).tab.select() };
-        Tab& m_reefTab{ m_waters.addPage<Label>(
+        Tab& m_reefTab{ m_topTabs.addPage<Label>(
             BodyProps{ L"Clownfish among the anemones.", k_pagePadding }, L"Reef"
         ).tab };
-        Tab& m_riverTab{ m_waters.addPage<Label>(
+        Tab& m_riverTab{ m_topTabs.addPage<Label>(
             BodyProps{ L"Trout in the riffles below the weir.", k_pagePadding }, L"River"
         ).tab };
 
-        TabbedBox& m_hours{ add<TabbedBox>(
-            TabsOrientation::VerticalLeft
+        TabbedBox& m_leftTabs{ add<TabbedBox>(
+            TabPlacement::Left
         ) };
 
-        Tab& m_dawnTab{ m_hours.addPage<Label>(
+        Tab& m_dawnTab{ m_leftTabs.addPage<Label>(
             BodyProps{ L"The pike hunts the margins.", k_pagePadding }, L"Dawn"
         ).tab };
-        Tab& m_noonTab{ m_hours.addPage<Label>(
+        Tab& m_noonTab{ m_leftTabs.addPage<Label>(
             BodyProps{ L"The carp bask near the surface.", k_pagePadding }, L"Noon"
         ).tab.select() };
-        Tab& m_duskTab{ m_hours.addPage<Label>(
+        Tab& m_duskTab{ m_leftTabs.addPage<Label>(
             BodyProps{ L"The eels leave the mud.", k_pagePadding }, L"Dusk"
         ).tab };
     };

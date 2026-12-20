@@ -26,7 +26,7 @@ namespace ClaFi::Tools::WhatsClip
         {
             RepresentationPage& page = representation.createPage(pageControl(), picks);
             // Reached by the keys; a press opens the page and leaves the focus where it was.
-            Tab& tab = strip().addTabFor(page,
+            Tab& tab = tabStrip().addTabFor(page,
                 Text{ representation.name },
                 Padding{ 12.0f, styleMetrics(indices().tab).padding.y },
                 MouseFocus::Keep

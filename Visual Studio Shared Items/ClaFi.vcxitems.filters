@@ -2080,7 +2080,13 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.StackView.cppm">
       <Filter>Controls\Containers</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.TabbedBox.cpp">
+      <Filter>Controls\Containers</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.TabbedBox.cppm">
+      <Filter>Controls\Containers</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.TabStrip.cpp">
       <Filter>Controls\Containers</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.TabStrip.cppm">

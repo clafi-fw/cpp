@@ -80,7 +80,7 @@ namespace ClaFi::Tools::WhatsClip
         :
         TabbedBox{
             params,
-            TabsOrientation::HorizontalTop,
+            TabPlacement::Top,
             // TabLineThickness{ Thickness::Bold },
             TabViewMode::ToolButton,
             Padding{ 0.0f },

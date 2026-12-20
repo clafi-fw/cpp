@@ -197,12 +197,11 @@ carry, and the second column stands past the width the window was measured for, 
 
 ## TabStripBase::adjustMetrics
 
-`TabStripBase::adjustMetrics` hands the layout no padding across a Tab strip, and the strip lays
-the stated value out itself. `calculateContent` adds it to the cross extent and to the calculated
-minimum, the way `Control::calculate` adds a padding. `alignContent` places the tabs past it: below
-it on `HorizontalTop`, right of it on `VerticalLeft`, and on the other two the room is left at the
-far side. Everything that reads the layout's padding - the paint, the hit test, the line's origin,
-`TabbedBox::tabLineX` - finds the inner edge.
+`TabStripBase::adjustMetrics` leaves the outer padding to the strip. `calculateContent` adds it
+to the cross extent and the minimum size. For `TabPlacement::Top`, `alignContent` puts the tabs
+below the padding. For `TabPlacement::Left` it puts them to the right of the padding. The other
+two placements leave room at the far side. Painting, hit testing, the line's origin and
+`TabbedBox::tabLineX` all use the inner edge.
 
 The spacing across is free for the line gap because a single lane has no use for it.
 `adjustChildBox` cuts the gap off a non-tab's box on the line side, and `calculateContent` counts it

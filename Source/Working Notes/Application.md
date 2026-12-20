@@ -185,7 +185,7 @@ The page holds its connection to the check's event in a ScopedEventConnection, w
 page.
 
 **The description contributes at most 400 design units to the menu's initial width.** The backstage
-measures its widest page - see PageSizing::WidestPage. Once the page has a width, the description
+measures all its pages - see PageSizing::AllPages. Once the page has a width, the description
 fills the same column as the title and update rows. Each paragraph wraps at that column's width.
 
 The name and version share a paragraph and a baseline. The check button and automatic check box

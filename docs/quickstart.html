@@ -1110,7 +1110,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             }
             members.push({ group: 'body', type: 'Button&', name: 'm_helloButton', init: body + '.add<Button>(L"Say hello")' });
             if (pages) {
-                members.push({ group: 'tab', type: 'Tab&', name: 'm_homeTab', init: 'body().strip().addTab(\n            Text{ L"Home" },\n            Padding{ 14.0f, 10.0f },\n            MinSize{ 0.0f, 34.0f },\n            VerticalTextAnchor::Center,\n            Page{ m_homePage }\n        )' });
+                members.push({ group: 'tab', type: 'Tab&', name: 'm_homeTab', init: 'body().tabStrip().addTab(\n            Text{ L"Home" },\n            Padding{ 14.0f, 10.0f },\n            MinSize{ 0.0f, 34.0f },\n            VerticalTextAnchor::Center,\n            TabPageBinding{ m_homePage }\n        )' });
             }
             var answers = has('answers');
             var status = has('status');
@@ -1170,7 +1170,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             lines.push('            },');
             if (pages) {
                 lines.push('            BodyProps{');
-                lines.push('                TabsOrientation::VerticalLeft');
+                lines.push('                TabPlacement::Left');
                 lines.push('            }');
             } else {
                 lines.push('            BodyProps{');

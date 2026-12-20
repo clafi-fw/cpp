@@ -94,13 +94,13 @@ namespace ClaFi
             ) };
         // Held above the other windows. Hidden where the platform cannot do it - see
         // IPlatformWindow::canSetAlwaysOnTop.
-        CheckBox& onTopCheck{ form.body().strip().add<CheckBox>(
+        CheckBox& onTopCheck{ form.body().tabStrip().add<CheckBox>(
             L"Always on top",
             Padding{ 8.0f, 0.0f },
             VerticalTextAnchor::Center
         ) };
         // The check stays at one end of the bar and the tabs at the other, whatever is between.
-        FlexSpacer& stripSpacer{ form.body().strip().add<FlexSpacer>() };
+        FlexSpacer& stripSpacer{ form.body().tabStrip().add<FlexSpacer>() };
         // **No bar on the width**, which is what makes a line wrap: a scrolled body keeps the width
         // it measured, and a line given somewhere to run to runs there instead of breaking. A
         // line nobody can read to the end of is a line that was not recorded.
@@ -304,7 +304,7 @@ namespace ClaFi
                 PreferredSize{ 400, 600 }
             },
             BodyProps{
-                TabsOrientation::HorizontalBottom
+                TabPlacement::Bottom
             }
         }
     {
@@ -313,7 +313,7 @@ namespace ClaFi
         // the bar and hands back everything past its own content - see Control::align - so the
         // check and the tabs stood as one block at the right and the spacer between them had
         // nothing to take.
-        form.body().strip().setHorizontalAlign(HorizontalAlign::Fill);
+        form.body().tabStrip().setHorizontalAlign(HorizontalAlign::Fill);
 
         output.page.connectCopyActions();
 
@@ -352,7 +352,7 @@ namespace ClaFi
         visibleNode().set(form.visible());
         // Whichever page the window is on, up or not: a hidden window is still standing on one,
         // and that is the page Show diagnostic brings back.
-        const bool onFps = form.body().strip().currentItem() == &fpsTab;
+        const bool onFps = form.body().tabStrip().currentItem() == &fpsTab;
         tabNode().set(std::wstring{ onFps ? k_fpsTabCaption : k_outputTabCaption });
         if (form.visible())
             appContext.storeFormPlacement(k_diagnosticFormName, form);

@@ -262,7 +262,7 @@ namespace TextEngine_App
                 Elements::Section,
                 DialogFrame{},
             },
-            BodyProps{ TabsOrientation::VerticalLeft }
+            BodyProps{ TabPlacement::Left }
         },
         m_featuresPage{ body().pageControl().add<ScrollBoxWith<TextBox>>(
             HostProps{
@@ -352,18 +352,18 @@ namespace TextEngine_App
         showCaretPosition(m_emojiPage, m_emojiPage.body());
         showCaretPosition(m_scriptsPage, m_scriptsPage.body());
 
-        body().strip().addTabFor(m_ledgerPage,
+        body().tabStrip().addTabFor(m_ledgerPage,
             Text{ FamilyText{ L"Gabriola", L"The Ledger" } },
             k_tabPadding, k_tabSize, k_tabAnchor
         )
         .select();
 
-        body().strip().addTabFor(m_codePage,
+        body().tabStrip().addTabFor(m_codePage,
             Text{ StyledText{ TextStyles::Code, L"Syntax" } },
             k_tabPadding, k_tabSize, k_tabAnchor
         );
 
-        body().strip().addTabFor(m_formulasPage,
+        body().tabStrip().addTabFor(m_formulasPage,
             Text{ FamilyText{ L"Cambria", ItalicText{ L"Formulas" } } },
             k_tabPadding, k_tabSize, k_tabAnchor
         );
@@ -372,22 +372,22 @@ namespace TextEngine_App
         // change and closed up again. A tab measures and draws through the same path a page does,
         // over a MinSize of 32 and a centered anchor - so a label taller than the strip allows for,
         // or a gap where the faces meet, shows here and nowhere else on the form.
-        body().strip().addTabFor(m_emojiPage,
+        body().tabStrip().addTabFor(m_emojiPage,
             Text{ L"Em😮ji" },
             k_tabPadding, k_tabSize, k_tabAnchor
         );
 
-        body().strip().addTabFor(m_scriptsPage,
+        body().tabStrip().addTabFor(m_scriptsPage,
             Text{ L"Scripts" },
             k_tabPadding, k_tabSize, k_tabAnchor
         );
 
-        body().strip().add<Controls::Divider>(
+        body().tabStrip().add<Controls::Divider>(
             Thickness::Heavy,
             Padding{ 48.0f, 8.0f }
         );
 
-        body().strip().addTabFor(m_featuresPage,
+        body().tabStrip().addTabFor(m_featuresPage,
             Text{ L"Features reference" },
             k_tabPadding, k_tabSize, k_tabAnchor
         );

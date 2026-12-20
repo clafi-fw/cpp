@@ -256,7 +256,7 @@ namespace Themes_App
         ColorHarmonySelector m_harmonySelector{ editColors().anchorHue };
 
         TabbedBox& m_tabbedBox{ createBody<TabbedBox>(
-            TabsOrientation::HorizontalBottom
+            TabPlacement::Bottom
         ) };
 
         const TabbedBox::PageTab<DesignPage> m_design{ m_tabbedBox.addPage<DesignPage>(

@@ -23,21 +23,21 @@ namespace ClaFi::Graphics
         const float uTabStart = geometry.tabStart + halfWidth;          // Centerline of the tab's left edge
         const float uTabEnd = std::max(geometry.tabEnd - halfWidth, uTabStart); // Centerline of the tab's right edge
 
-        // 2. Define the local-to-world coordinate transformer based on strip orientation
+        // 2. Define the local-to-world coordinate transformer based on tab placement
         auto toWorld = [&](float u, float v) -> FloatPoint
             {
-                switch (geometry.orientation)
+                switch (geometry.placement)
                 {
-                case TabsOrientation::HorizontalTop:
+                case TabPlacement::Top:
                     return { geometry.origin.x + u, geometry.origin.y - v };
 
-                case TabsOrientation::HorizontalBottom:
+                case TabPlacement::Bottom:
                     return { geometry.origin.x + u, geometry.origin.y + v };
 
-                case TabsOrientation::VerticalLeft:
+                case TabPlacement::Left:
                     return { geometry.origin.x - v, geometry.origin.y + u };
 
-                case TabsOrientation::VerticalRight:
+                case TabPlacement::Right:
                     return { geometry.origin.x + v, geometry.origin.y + u };
                 }
                 return geometry.origin;
@@ -147,21 +147,21 @@ namespace ClaFi::Graphics
             .bounds = FloatRect::FromPoints(baseCorner, peakCorner)
         };
         RectSide peakSide = RectSide::Top;
-        switch (geometry.orientation)
+        switch (geometry.placement)
         {
-            case TabsOrientation::HorizontalTop:
+            case TabPlacement::Top:
                 peakSide = RectSide::Top;
                 peakOuterShape.radii = CornerRadii::TopSideRound(outerRadius);
                 break;
-            case TabsOrientation::HorizontalBottom:
+            case TabPlacement::Bottom:
                 peakSide = RectSide::Bottom;
                 peakOuterShape.radii = CornerRadii::BottomSideRound(outerRadius);
                 break;
-            case TabsOrientation::VerticalLeft:
+            case TabPlacement::Left:
                 peakSide = RectSide::Left;
                 peakOuterShape.radii = CornerRadii::LeftSideRound(outerRadius);
                 break;
-            case TabsOrientation::VerticalRight:
+            case TabPlacement::Right:
                 peakSide = RectSide::Right;
                 peakOuterShape.radii = CornerRadii::RightSideRound(outerRadius);
                 break;

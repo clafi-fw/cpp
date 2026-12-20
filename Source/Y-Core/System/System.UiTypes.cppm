@@ -543,19 +543,19 @@ namespace ClaFi
         float indicatorFactor{};
     };
 
-    // Which edge of the box a tab strip runs along.
-    export enum class TabsOrientation
+    // The edge along which a tab strip runs. See Item-Containers#tabplacement
+    export enum class TabPlacement
     {
-        HorizontalTop,
-        HorizontalBottom,
-        VerticalLeft,
-        VerticalRight
+        Top,
+        Bottom,
+        Left,
+        Right
     };
 
     export struct TabGeometry
     {
         FloatPoint origin;
-        TabsOrientation orientation;
+        TabPlacement placement;
         float lineStart;
         float lineEnd;
         float tabStart;

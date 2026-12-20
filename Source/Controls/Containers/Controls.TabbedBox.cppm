@@ -17,19 +17,19 @@ import ClaFi.Core.Foundation;
 
 namespace ClaFi::Controls
 {
-    // The padding of a box's tab strip, in place of the one the box gives it for its mode.
-    export struct StripPadding : public CustomFloatPoint
+    // Padding inside a TabbedBox tab strip. See Item-Containers#tabplacement
+    export struct TabStripPadding : public CustomFloatPoint
     {
         using CustomFloatPoint::CustomFloatPoint;
     };
 
-    // The spacing of a box's tab strip, in place of the one the box gives it for its mode.
-    export struct StripSpacing : public CustomFloatPoint
+    // Spacing between items in a TabbedBox tab strip. See Item-Containers#tabplacement
+    export struct TabStripSpacing : public CustomFloatPoint
     {
         using CustomFloatPoint::CustomFloatPoint;
     };
 
-    // A strip of tabs over a body that follows the open one.
+    // A tab strip and a page control that shows the selected tab's page.
     export class TabbedBox : public PanelBase
     {
     public:
@@ -43,14 +43,14 @@ namespace ClaFi::Controls
         template<typename... Args>
         explicit TabbedBox(const CreateParams&, Args&&...);
     public:
-        // Which edge of the box the tabs run along.
-        DECLARE_PROPERTY(TabsOrientation, tabsOrientation, TabsOrientation::VerticalLeft)
+        // The left, top or bottom edge of the box. See Item-Containers#tabplacement
+        DECLARE_PROPERTY(TabPlacement, tabPlacement, TabPlacement::Left)
         // How heavy the line the open tab draws along the strip is.
         DECLARE_PROPERTY(TabLineThickness, tabLineThickness, Thickness::Thin)
         // How the strip draws its tabs.
         DECLARE_PROPERTY(TabViewMode, tabViewMode, TabViewMode::Tab)
     public:
-        TabStripBase& strip() const { return m_strip; }
+        TabStripBase& tabStrip() const;
         PageControl& pageControl() const { return m_pageControl; }
         [[nodiscard]] Control* currentPage() { return m_pageControl.currentItem(); }
         [[nodiscard]] const Control* currentPage() const { return m_pageControl.currentItem(); }
@@ -62,7 +62,7 @@ namespace ClaFi::Controls
         void paintChildSurface(PaintEvent&) override;
         void paintChildren(PaintEvent&) override;
     private:
-        class TabStrip2 : public TabStripBase
+        class PageTabStrip : public TabStripBase
         {
         public:
             using TabStripBase::TabStripBase;
@@ -86,8 +86,6 @@ namespace ClaFi::Controls
         using PanelBase::createLeftBar;
         using PanelBase::createBody;
     private:
-        // Only initialization by pass TabsOrientation to constructor allowed for now
-        void setTabsOrientation(TabsOrientation);
         Thickness pageBorder() const;
         // Whether the page's surface is carried across the strip's column to the tab line.
         [[nodiscard]] bool pageMeetsTabLine() const;
@@ -103,11 +101,10 @@ namespace ClaFi::Controls
         static constexpr RectSides k_runSides{ true, false, true, false };
     private:
         PageSurface m_pageSurface{};
-        // The box the strip is the body of, where there is one. Declared before m_strip, which is
-        // what createTabStrip builds it for.
-        ScrollBox* m_stripBox{ nullptr };
-        TabStripBase& m_strip{ createTabStrip(
-            m_tabsOrientation,
+        // Only a left strip has a scroll box. createTabStrip sets this pointer.
+        ScrollBox* m_tabScrollBox{ nullptr };
+        TabStripBase& m_tabStrip{ createTabStrip(
+            m_tabPlacement,
             m_tabLineThickness,
             m_tabViewMode
         ) };
@@ -126,49 +123,23 @@ namespace ClaFi::Controls
         PageType& page = std::apply([this](auto&&... args) -> PageType& {
             return m_pageControl.add<PageType>(std::forward<decltype(args)>(args)...);
         }, std::move(pageProps.data));
-        return { page, m_strip.addTabFor(page, std::forward<TabArgs>(tabArgs)...) };
+        return { page, m_tabStrip.addTabFor(page, std::forward<TabArgs>(tabArgs)...) };
     }
-
-    // TabbedBox::TabStrip2
-
-    Thickness TabbedBox::TabStrip2::pageBorder() const
-    {
-        return ownerBox().pageBorder();
-    }
-
-    RichControl* TabbedBox::TabStrip2::visualPage(RichControl* page)
-    {
-        return static_cast<PageControl*>(page->parent()); // our m_pageControl
-    }
-
-    const TabbedBox& TabbedBox::TabStrip2::ownerBox() const
-    {
-        switch (tabsOrientation())
-        {
-        case TabsOrientation::HorizontalTop:
-        case TabsOrientation::HorizontalBottom:
-            return parentAs<TabbedBox>();
-        case TabsOrientation::VerticalLeft:
-            return parentAs<TabStripBase>().parentAs<TabbedBox>();
-        default: noReach();
-        }
-    }
-
-    // TabbedBox
 
     template<typename ...Args>
     TabbedBox::TabbedBox(const CreateParams& params, Args&&... args)
         :
         PanelBase{ params, std::forward<Args>(args)..., Spacing{0.f, 0.f} },
-        INIT_PROPERTY(tabsOrientation),
+        INIT_PROPERTY(tabPlacement),
         INIT_PROPERTY(tabLineThickness),
         INIT_PROPERTY(tabViewMode)
     {
-        // The strip stands before the body runs, built on its mode's padding and spacing by the
-        // member initializer, so a stated one is put on it here rather than read ahead of it.
-        m_strip.setOverlayHost(*this);
-        BIND_PROPERTY_CALL(StripPadding, m_strip.setPadding);   // the strip's own padding
-        BIND_PROPERTY_CALL(StripSpacing, m_strip.setSpacing);   // the strip's own spacing
+        // Apply explicit padding and spacing after createTabStrip sets the defaults.
+        m_tabStrip.setOverlayHost(*this);
+        // Padding inside the tab strip. See Item-Containers#tabplacement
+        BIND_PROPERTY_CALL(TabStripPadding, m_tabStrip.setPadding);
+        // Spacing between items in the tab strip. See Item-Containers#tabplacement
+        BIND_PROPERTY_CALL(TabStripSpacing, m_tabStrip.setSpacing);
     }
 
     void TabbedBox::alignContent(AlignEvent& alignEvent, ScaledPosition scaledPosition,
@@ -181,19 +152,19 @@ namespace ClaFi::Controls
         // A horizontal strip closes the seam by moving its bar a border's width into the page:
         // the tab line then lands on the page's own border, and the open tab's fill covers the
         // stretch of it under the tab.
-        // TODO: should it expand the visible page rect on paint instead, the way VerticalLeft
+        // TODO: should it expand the visible page rect on paint instead, the way a left strip
         // does in paintPageRun?
         const float seam = alignEvent.scaledStrokeWidth(pageBorder());
-        switch (m_tabsOrientation)
+        switch (m_tabPlacement)
         {
-        case TabsOrientation::HorizontalTop:
+        case TabPlacement::Top:
             offsetControl(topBar(), { 0.0f, seam });
             break;
-        case TabsOrientation::HorizontalBottom:
+        case TabPlacement::Bottom:
             offsetControl(bottomBar(), { 0.0f, -seam });
             break;
-        case TabsOrientation::VerticalLeft:
-        case TabsOrientation::VerticalRight:
+        case TabPlacement::Left:
+        case TabPlacement::Right:
             break;
         }
     }
@@ -242,21 +213,13 @@ namespace ClaFi::Controls
             paintPageRun(event);
         // Said before the box is painted, so its bars are resolved against the run they now stand
         // on rather than against the surface this box stands on.
-        m_stripBox->setBarSurface(m_pageSurface.hsl);
+        m_tabScrollBox->setBarSurface(m_pageSurface.hsl);
         for (ControlPtr& control : controls())
         {
             if (&*control != &m_pageControl && control->visible())
                 event.paintChild(*control);
         }
     }
-
-    void TabbedBox::setTabsOrientation(TabsOrientation value)
-    {
-        if (m_tabsOrientation == value)
-            return;
-        m_tabsOrientation = value;
-        m_strip.setTabsOrientation(value);
-        ;   }
 
     Thickness TabbedBox::pageBorder() const
     {
@@ -265,13 +228,13 @@ namespace ClaFi::Controls
 
     bool TabbedBox::pageMeetsTabLine() const
     {
-        return m_tabsOrientation == TabsOrientation::VerticalLeft
+        return m_tabPlacement == TabPlacement::Left
             && m_tabViewMode == TabViewMode::Tab;
     }
 
     float TabbedBox::tabLineX() const
     {
-        return m_strip.boundsInForm().right - m_strip.scaledPadding().x;
+        return m_tabStrip.boundsInForm().right - m_tabStrip.scaledPadding().x;
     }
 
     // The page's surface carried back across the strip's scroll bar, so the bar stands on the page
@@ -304,27 +267,26 @@ namespace ClaFi::Controls
     TabStripBase& TabbedBox::createTabStrip(Args&&... args)
     {
         // Tool buttons stand a tool bar's distance in from every edge and from each other. Tabs
-        // leave room along the strip for the line to run on past the first and the last. A
-        // StripPadding or StripSpacing the caller states goes on afterwards - see the constructor.
+        // leave room for the line to extend past the first and last tab.
         const bool toolButtons = m_tabViewMode == TabViewMode::ToolButton;
         const Spacing spacing = toolButtons ? Spacing{ 4.0f } : Spacing{ 0.0f };
-        switch (m_tabsOrientation)
+        switch (m_tabPlacement)
         {
-        case TabsOrientation::HorizontalTop:
-            return createTopBar<TabStrip2>(
+        case TabPlacement::Top:
+            return createTopBar<PageTabStrip>(
                 toolButtons ? Padding{ 4.0f } : Padding{ 12.0f, 0.0f },
                 spacing,
                 HorizontalAlign::Left,
                 std::forward<Args>(args)...
             );
-        case TabsOrientation::HorizontalBottom:
-            return createBottomBar<TabStrip2>(
+        case TabPlacement::Bottom:
+            return createBottomBar<PageTabStrip>(
                 toolButtons ? Padding{ 4.0f } : Padding{ 12.0f, 0.0f },
                 spacing,
                 HorizontalAlign::Right,
                 std::forward<Args>(args)...
             );
-        case TabsOrientation::VerticalLeft:
+        case TabPlacement::Left:
         {
             // No surface of its own. Beside tabs the column its scroll bar stands in is the page's,
             // laid down by paintPageRun before this box paints, and a fill here would cover it.
@@ -332,14 +294,14 @@ namespace ClaFi::Controls
                     ScrollBars::Vertical,
                     toolButtons ? Padding{ 0.0f } : Padding{ 0.0f, 8.0f })
             };
-            m_stripBox = &scrollBox;
-            return scrollBox.createBody<TabStrip2>(
+            m_tabScrollBox = &scrollBox;
+            return scrollBox.createBody<PageTabStrip>(
                 toolButtons ? Padding{ 4.0f } : Padding{ 0.0f, 12.0f },
                 spacing,
                 std::forward<Args>(args)...
             );
         }
-        case TabsOrientation::VerticalRight:
+        case TabPlacement::Right:
             break;
         }
         noReach();

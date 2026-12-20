@@ -1112,7 +1112,7 @@ namespace ClaFi::Documents
 
     DocumentPropertiesPanel::DocumentPropertiesPanel(const CreateParams& params)
         :
-        TabbedBox{ params, TabsOrientation::HorizontalTop },
+        TabbedBox{ params, TabPlacement::Top },
         m_general{ addPage<ScrollBox>(BodyProps{ ScrollBars::Auto }, L"General") },
         m_generalPage{ m_general.page.createBody<StackPanel>(
             Orientation::Vertical,
@@ -1123,7 +1123,7 @@ namespace ClaFi::Documents
     {
         pageControl().setRadius(0.0f);
         pageControl().setBorder(Thickness::None);
-        pageControl().setPageSizing(PageSizing::WidestPage);
+        pageControl().setPageSizing(PageSizing::AllPages);
         m_general.tab.select();
     }
 

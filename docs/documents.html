@@ -646,7 +646,7 @@ Override <code>DocumentsBrowserBase::createDocumentPropertiesPanel</code> to cre
 per window. For a panel named <code>ReportProperties</code>, return
 <code>parent.createBody&lt;ReportProperties&gt;()</code>. General opens first.
 Use <code>generalPage()</code> to append controls in <code>readProperties</code>.
-For an existing page, call <code>strip().addTabFor(details, L"Details")</code>.
+For an existing page, call <code>tabStrip().addTabFor(details, L"Details")</code>.
 Pass a tab subclass as the template argument to create that type of tab.</p>
 <p>To create both in a <code>TabbedBox</code>, pass the page's constructor arguments
 in <code>BodyProps</code> followed by the tab properties. The page control owns the page

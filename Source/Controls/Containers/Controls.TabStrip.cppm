@@ -28,7 +28,8 @@ import ClaFi.Controls.Stack;
 namespace ClaFi::Controls
 {
 
-    export struct Page
+    // The page to show when the tab is selected. See Item-Containers#tabplacement
+    export struct TabPageBinding
     {
         RichControl& value;
     };
@@ -95,7 +96,7 @@ namespace ClaFi::Controls
         // The tab's drawn rect, round at the two corners away from the line.
         [[nodiscard]] RoundedRectangleParts silhouette(const PaintEvent&) const;
     private:
-        TabGeometry m_profile;
+        TabGeometry m_tabGeometry;
         RichControl* m_page{};
         Color m_actualPageColor{};
         CornerRadii m_actualPageRadii{};
@@ -133,11 +134,11 @@ namespace ClaFi::Controls
         template<typename...Args>
         Tab& addTab(Args&&... args) { return add<Tab>(std::forward<Args>(args)...); }
         template<typename TabType = Tab, typename... Args>
-            requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, Page> && ...)
+            requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, TabPageBinding> && ...)
         TabType& addTabFor(RichControl& page, Args&&... args);
         virtual Thickness pageBorder() const = 0;
-        TabsOrientation tabsOrientation() const { return m_tabsOrientation; }
-        void setTabsOrientation(TabsOrientation value);
+        [[nodiscard]] TabPlacement tabPlacement() const;
+        void setTabPlacement(TabPlacement placement);
         [[nodiscard]] Thickness tabLineThickness() const { return m_tabLineThickness; }
         void setOverlayHost(ContainerBase&);
         void fitTabs(float delta);
@@ -169,9 +170,9 @@ namespace ClaFi::Controls
         [[nodiscard]] bool isTab(const Control&) const;
     private:
         ContainerBase* m_overlayHost{};
-        TabsOrientation m_tabsOrientation;
+        TabPlacement m_tabPlacement;
         Thickness m_tabLineThickness{ Thickness::Thin };
-        std::vector<Tab*> m_hotTabs{};
+        std::vector<Tab*> m_tabsInPaintOrder{};
         std::unordered_set<Control*> m_allTabs;
     };
 
@@ -186,23 +187,6 @@ namespace ClaFi::Controls
 
 
     //-------------------------------------------------------------------------
-
-
-    Orientation toStackOrientation(TabsOrientation orientation)
-    {
-        switch (orientation)
-        {
-        case TabsOrientation::HorizontalTop:
-        case TabsOrientation::HorizontalBottom:
-            return Orientation::Horizontal;
-        case TabsOrientation::VerticalLeft:
-        case TabsOrientation::VerticalRight:
-            return Orientation::Vertical;
-        default:
-            noReach();
-        }
-    }
-
 
 
     // Tab
@@ -222,7 +206,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         }
     {
-        Props::ifThereIs<Page>([&](const auto& p) {
+        Props::ifThereIs<TabPageBinding>([&](const auto& p) {
             setPage(&p.value);
             }, std::forward<Args>(args)...);
         tabCreated(params.parent);
@@ -252,8 +236,8 @@ namespace ClaFi::Controls
         m_actualPageColor.clear();
         m_actualPageRadii = {};
 
-        if (RichControl* visPage = visualPage(m_page))
-            m_pageConnection = visPage->onPaint(
+        if (RichControl* pageSurface = visualPage(m_page))
+            m_pageConnection = pageSurface->onPaint(
                 [this](PaintEvent& event) {
                     m_actualPageColor = event.surfaceRgb().fullyOpaque();
                     m_actualPageHsl = event.surfaceHsl();
@@ -349,17 +333,17 @@ namespace ClaFi::Controls
             tabColors.tabLine = event.strokeRgb();
         }
 
-        if (m_profile.tabStart < m_profile.lineStart)
+        if (m_tabGeometry.tabStart < m_tabGeometry.lineStart)
         {
 #ifdef _DEBUG
             throw std::logic_error{ "TabStart is less than lineStart! Increase tabstrip padding." };
 #endif
-            m_profile.tabStart = m_profile.lineStart;
+            m_tabGeometry.tabStart = m_tabGeometry.lineStart;
         }
 
         paintHeldBackdrop(event);
         if (!tabColors.tabLine.isTransparent() || !tabColors.surface.isTransparent())
-            Graphics::drawTab(outEvent->canvas(), m_profile, tabColors);
+            Graphics::drawTab(outEvent->canvas(), m_tabGeometry, tabColors);
 
         // The silhouette stands in for the surface the base would have painted, so the icon
         // layer is asked for on its own rather than arriving with that surface.
@@ -410,8 +394,8 @@ namespace ClaFi::Controls
 
     void Tab::prepareGeometry(const PaintEvent& event, float visibilityFactor, PaintEvent*& outEvent)
     {
-        const TabStripBase& th = parent();
-        m_profile.cornerRadius = event.radius();
+        const TabStripBase& tabStrip = parent();
+        m_tabGeometry.cornerRadius = event.radius();
         float headerStart;
         float headerEnd;
 
@@ -426,12 +410,12 @@ namespace ClaFi::Controls
 
         outEvent = stripEvent;
 
-        if (th.m_overlayHost)
+        if (tabStrip.m_overlayHost)
         {
             PaintEvent* curr = outEvent;
             while (curr)
             {
-                if (&curr->control() == th.m_overlayHost)
+                if (&curr->control() == tabStrip.m_overlayHost)
                 {
                     outEvent = curr;
                     break;
@@ -442,31 +426,31 @@ namespace ClaFi::Controls
 
         const float tabMargin = event.scale(4.0f) * (1.0f - visibilityFactor);
 
-        m_profile.orientation = th.m_tabsOrientation;
-        switch (m_profile.orientation)
+        m_tabGeometry.placement = tabStrip.m_tabPlacement;
+        switch (m_tabGeometry.placement)
         {
-        case TabsOrientation::HorizontalTop:
-            m_profile.origin = contentRect.bottomLeft();
-            m_profile.tabStart = tabRect.left + tabMargin;
-            m_profile.tabEnd = tabRect.right - tabMargin;
+        case TabPlacement::Top:
+            m_tabGeometry.origin = contentRect.bottomLeft();
+            m_tabGeometry.tabStart = tabRect.left + tabMargin;
+            m_tabGeometry.tabEnd = tabRect.right - tabMargin;
             headerStart = outEvent->left() - pt.x;
             headerEnd = outEvent->right() - pt.x;
-            m_profile.tabProtrusion = scaledHeight() - tabMargin;
+            m_tabGeometry.tabProtrusion = scaledHeight() - tabMargin;
             break;
 
-        case TabsOrientation::HorizontalBottom:
-            m_profile.origin = contentRect.topLeft();
-            m_profile.tabStart = tabRect.left + tabMargin;
-            m_profile.tabEnd = tabRect.right - tabMargin;
+        case TabPlacement::Bottom:
+            m_tabGeometry.origin = contentRect.topLeft();
+            m_tabGeometry.tabStart = tabRect.left + tabMargin;
+            m_tabGeometry.tabEnd = tabRect.right - tabMargin;
             headerStart = outEvent->left() - pt.x;
             headerEnd = outEvent->right() - pt.x;
-            m_profile.tabProtrusion = scaledHeight() - tabMargin;
+            m_tabGeometry.tabProtrusion = scaledHeight() - tabMargin;
             break;
 
-        case TabsOrientation::VerticalLeft:
-            m_profile.origin = contentRect.topRight();
-            m_profile.tabStart = tabRect.top + tabMargin;
-            m_profile.tabEnd = tabRect.bottom - tabMargin;
+        case TabPlacement::Left:
+            m_tabGeometry.origin = contentRect.topRight();
+            m_tabGeometry.tabStart = tabRect.top + tabMargin;
+            m_tabGeometry.tabEnd = tabRect.bottom - tabMargin;
             // A page that squares the corners on the strip's side is met along its whole edge,
             // which is what lets the line and the page's border read as one - see
             // TabbedBox::paintPageRun.
@@ -474,16 +458,16 @@ namespace ClaFi::Controls
                 + pageCornerInset(Corner::TopLeft);
             headerEnd = outEvent->bottom() - outEvent->padding().y - pt.y
                 - pageCornerInset(Corner::BottomLeft);
-            m_profile.tabProtrusion = scaledWidth() - tabMargin;
+            m_tabGeometry.tabProtrusion = scaledWidth() - tabMargin;
             break;
 
-        case TabsOrientation::VerticalRight:
-            m_profile.origin = contentRect.topLeft();
-            m_profile.tabStart = tabRect.top + tabMargin;
-            m_profile.tabEnd = tabRect.bottom - tabMargin;
+        case TabPlacement::Right:
+            m_tabGeometry.origin = contentRect.topLeft();
+            m_tabGeometry.tabStart = tabRect.top + tabMargin;
+            m_tabGeometry.tabEnd = tabRect.bottom - tabMargin;
             headerStart = outEvent->top() + outEvent->cornerRadii().topRight - pt.y;
             headerEnd = outEvent->bottom() - outEvent->cornerRadii().bottomRight - pt.y;
-            m_profile.tabProtrusion = scaledWidth() - tabMargin;
+            m_tabGeometry.tabProtrusion = scaledWidth() - tabMargin;
             break;
 
         default: noReach();
@@ -493,17 +477,17 @@ namespace ClaFi::Controls
 
         if (selected())
         {
-            m_profile.lineStart = headerStart;
-            m_profile.lineEnd = headerEnd;
+            m_tabGeometry.lineStart = headerStart;
+            m_tabGeometry.lineEnd = headerEnd;
         }
         else
         {
-            m_profile.lineStart = m_profile.tabStart - m_profile.cornerRadius;
-            m_profile.lineEnd = m_profile.tabEnd + m_profile.cornerRadius;
+            m_tabGeometry.lineStart = m_tabGeometry.tabStart - m_tabGeometry.cornerRadius;
+            m_tabGeometry.lineEnd = m_tabGeometry.tabEnd + m_tabGeometry.cornerRadius;
         }
 
-        m_profile.lineWidth = event.borderWidth();// event.scaledStrokeWidth(th.m_tabLineThickness);
-        m_profile.indicatorHeight = event.bandWidth();
+        m_tabGeometry.lineWidth = event.borderWidth();
+        m_tabGeometry.indicatorHeight = event.bandWidth();
         // was in TabRenderer before:
         //const float indicatorHeight = std::min(
         //    geometry.lineWidth * 2.5f,
@@ -532,22 +516,22 @@ namespace ClaFi::Controls
 
     RoundedRectangleParts Tab::silhouette(const PaintEvent& event) const
     {
-        const float radius = m_profile.cornerRadius;
+        const float radius = m_tabGeometry.cornerRadius;
         RoundedRectangleParts result = {
             .bounds = event.controlBounds()
         };
-        switch (m_profile.orientation)
+        switch (m_tabGeometry.placement)
         {
-            case TabsOrientation::HorizontalTop:
+            case TabPlacement::Top:
                 result.radii = CornerRadii::TopSideRound(radius);
                 break;
-            case TabsOrientation::HorizontalBottom:
+            case TabPlacement::Bottom:
                 result.radii = CornerRadii::BottomSideRound(radius);
                 break;
-            case TabsOrientation::VerticalLeft:
+            case TabPlacement::Left:
                 result.radii = CornerRadii::LeftSideRound(radius);
                 break;
-            case TabsOrientation::VerticalRight:
+            case TabPlacement::Right:
                 result.radii = CornerRadii::RightSideRound(radius);
                 break;
         }
@@ -566,8 +550,8 @@ namespace ClaFi::Controls
         INIT_PROPERTY(tabViewMode)
     {
         // Which edge of the box the tabs run along.
-        TabsOrientation tabsOrientation = READ_PROPERTY(TabsOrientation, TabsOrientation::HorizontalTop);
-        setTabsOrientation(tabsOrientation);
+        const TabPlacement placement = READ_PROPERTY(TabPlacement, TabPlacement::Top);
+        setTabPlacement(placement);
         // How heavy the line the open tab draws along the strip is.
         m_tabLineThickness = READ_PROPERTY(TabLineThickness, Thickness::Thin).value;
         setOverlayHost(*this);
@@ -580,12 +564,6 @@ namespace ClaFi::Controls
             Tab& tab = static_cast<Tab&>(*ptr);
             func(tab);
         }
-    }
-
-    void TabStripBase::setTabsOrientation(TabsOrientation value)
-    {
-        m_tabsOrientation = value;
-        setOrientation(toStackOrientation(value));
     }
 
     void TabStripBase::setOverlayHost(ContainerBase& value)
@@ -604,29 +582,29 @@ namespace ClaFi::Controls
     }
 
     template<typename TabType, typename... Args>
-        requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, Page> && ...)
+        requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, TabPageBinding> && ...)
     TabType& TabStripBase::addTabFor(RichControl& page, Args&&... args)
     {
-        return add<TabType>(std::forward<Args>(args)..., Page{ page });
+        return add<TabType>(std::forward<Args>(args)..., TabPageBinding{ page });
     }
 
     void TabStripBase::tabCreated(Tab* tab)
     {
-        m_hotTabs.push_back(tab);
+        m_tabsInPaintOrder.push_back(tab);
         m_allTabs.insert(tab);
         // A tab stands on the line along the page, and a tool button in the middle of its bar.
         const bool toolButton = m_tabViewMode == TabViewMode::ToolButton;
-        switch (m_tabsOrientation)
+        switch (m_tabPlacement)
         {
-        case TabsOrientation::HorizontalTop:
+        case TabPlacement::Top:
             tab->setVerticalAlign(toolButton ? VerticalAlign::Center : VerticalAlign::Bottom);
             break;
-        case TabsOrientation::HorizontalBottom:
+        case TabPlacement::Bottom:
             tab->setVerticalAlign(toolButton ? VerticalAlign::Center : VerticalAlign::Top);
             break;
-        case TabsOrientation::VerticalLeft:
+        case TabPlacement::Left:
             break;
-        case TabsOrientation::VerticalRight:
+        case TabPlacement::Right:
             break;
         default: noReach();
         }
@@ -682,18 +660,18 @@ namespace ClaFi::Controls
         const float room = event.scale(outerPadding());
         FloatPoint roomBefore{};
         FloatPoint roomAfter{};
-        switch (m_tabsOrientation)
+        switch (m_tabPlacement)
         {
-        case TabsOrientation::HorizontalTop:
+        case TabPlacement::Top:
             roomBefore.y = room;
             break;
-        case TabsOrientation::HorizontalBottom:
+        case TabPlacement::Bottom:
             roomAfter.y = room;
             break;
-        case TabsOrientation::VerticalLeft:
+        case TabPlacement::Left:
             roomBefore.x = room;
             break;
-        case TabsOrientation::VerticalRight:
+        case TabPlacement::Right:
             roomAfter.x = room;
             break;
         default: noReach();
@@ -712,19 +690,19 @@ namespace ClaFi::Controls
         const float gap = lineGap(event);
         if (gap <= 0.0f || isTab(child))
             return;
-        switch (m_tabsOrientation)
+        switch (m_tabPlacement)
         {
-        case TabsOrientation::HorizontalTop:
+        case TabPlacement::Top:
             dimensions.y = std::max(dimensions.y - gap, 0.0f);
             break;
-        case TabsOrientation::HorizontalBottom:
+        case TabPlacement::Bottom:
             position.y += gap;
             dimensions.y = std::max(dimensions.y - gap, 0.0f);
             break;
-        case TabsOrientation::VerticalLeft:
+        case TabPlacement::Left:
             dimensions.x = std::max(dimensions.x - gap, 0.0f);
             break;
-        case TabsOrientation::VerticalRight:
+        case TabPlacement::Right:
             position.x += gap;
             dimensions.x = std::max(dimensions.x - gap, 0.0f);
             break;
@@ -736,9 +714,9 @@ namespace ClaFi::Controls
     {
         TabStripBaseClass::nestedControlDeleted(control);
 
-        auto it = std::find(m_hotTabs.begin(), m_hotTabs.end(), control);
-        if (it != m_hotTabs.end())
-            m_hotTabs.erase(it);
+        auto it = std::find(m_tabsInPaintOrder.begin(), m_tabsInPaintOrder.end(), control);
+        if (it != m_tabsInPaintOrder.end())
+            m_tabsInPaintOrder.erase(it);
         m_allTabs.erase(control);
     }
 
@@ -746,9 +724,9 @@ namespace ClaFi::Controls
     {
         TabStripBaseClass::childHoverEnter(control);
 
-        auto it = std::find(m_hotTabs.begin(), m_hotTabs.end(), &control);
-        if (it != m_hotTabs.end())
-            moveBefore(it, m_hotTabs.end());
+        auto it = std::find(m_tabsInPaintOrder.begin(), m_tabsInPaintOrder.end(), &control);
+        if (it != m_tabsInPaintOrder.end())
+            moveBefore(it, m_tabsInPaintOrder.end());
     }
 
     void TabStripBase::paintChildren(PaintEvent& event)
@@ -764,7 +742,7 @@ namespace ClaFi::Controls
             if (!m_allTabs.contains(&*control))
                 event.paintChild(*control);
 
-        for (Control* tab : m_hotTabs)
+        for (Control* tab : m_tabsInPaintOrder)
             if (tab != selItem)
                 event.paintChild(*tab);
 

@@ -215,17 +215,17 @@ namespace ClaFi
         TabbedBox{
             params,
             Elements::Menu,
-            TabsOrientation::VerticalLeft,
+            TabPlacement::Left,
             // TabLineThickness{ Thickness::Bold },
-            StripPadding{ 8.0f, 12.0f },
-            StripSpacing{ 4.0f, 0.0f },
+            TabStripPadding{ 8.0f, 12.0f },
+            TabStripSpacing{ 4.0f, 0.0f },
             MinSize{ k_width, k_height },
             Padding{ -4.0f } // reducing borders clutter
         }
     {
         // **As wide as the widest page**, not as the page that happens to be open: an application's
         // page is the one likely to want the room, and it is not the page the menu opens on.
-        pageControl().setPageSizing(PageSizing::WidestPage);
+        pageControl().setPageSizing(PageSizing::AllPages);
 
         // **The strip reads top down**: an application's own pages, the commands, and at the foot
         // the framework's two pages. The application is named where the eye goes first, one click
@@ -241,28 +241,28 @@ namespace ClaFi
         // The application's own commands lead the framework's.
         for (const AppCommand& command : appCommands())
         {
-            addCommand(strip(), Text{ StyledText{ TextStyles::SubHeading, command.caption } },
+            addCommand(tabStrip(), Text{ StyledText{ TextStyles::SubHeading, command.caption } },
                 command.drawIcon, command.endIcon, command.run);
         }
 
         if constexpr (Diagnostic::Options::enabled)
         {
-            addCommand(strip(), Text{ StyledText{ TextStyles::SubHeading, L"Show diagnostic" } },
+            addCommand(tabStrip(), Text{ StyledText{ TextStyles::SubHeading, L"Show diagnostic" } },
                 Icons::GaugeIcon::draw, EndIcon::OpensWindow,
                 [](ClickEvent& event) {
                     event.closeForm();
                     showDiagnosticWindow(event.stamp);
                 });
         }
-        addCommand(strip(),
+        addCommand(tabStrip(),
             Text{ StyledText{ TextStyles::SubHeading, L"Exit ", params.appContext().appName() } },
             Icons::DoorIcon::draw, EndIcon::None, closeApplication);
 
         // **The settings sit at the foot of the strip**, whatever the commands above them come to.
-        strip().add<FlexSpacer>();
+        tabStrip().add<FlexSpacer>();
         // **A rule where the framework's pages begin**, so the room the spacer takes above it reads
         // as the boundary it is rather than as a gap left by accident.
-        strip().add<Divider>(Thickness::Heavy, Padding{ 8.0f, 6.0f });
+        tabStrip().add<Divider>(Thickness::Heavy, Padding{ 8.0f, 6.0f });
 
         // The strip takes a button beside its tabs the way a title bar's does.
         ScrollBox& information = pageControl().add<ScrollBox>(ScrollBars::Auto);
@@ -289,7 +289,7 @@ namespace ClaFi
     // every index after it, and a config read by hand should show a name.
     void AppMenu::addPageTab(const std::wstring_view caption, RichControl& page, const DrawIconFunc& drawIcon)
     {
-        Controls::Tab& tab = strip().addTabFor(page,
+        Controls::Tab& tab = tabStrip().addTabFor(page,
             Text{ StyledText{ TextStyles::Heading, caption } },
             k_itemPadding,
             ButtonViewMode::LeftIcon,
