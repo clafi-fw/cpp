@@ -634,7 +634,7 @@ namespace SeeDocs_App::Ui
     // A match whose section was shut since stands hidden, and is passed over.
     bool PageView::focusCurrentMatch() const
     {
-        Control* holder = m_pageMatches.currentHolder();
+        Control* holder = m_pageMatches.currentMatchControl();
         return holder && holder->trySetFocus(ScrollIntoView::Yes);
     }
 

@@ -14,15 +14,15 @@ namespace ClaFi
 {
     namespace
     {
-        // The place holding the range, ends included, so a caret against either end of a match
-        // stands on it. A whole-text selection ends past every place.
-        [[nodiscard]] std::optional<std::size_t> placeHolding(const std::vector<TextRange>& places,
+        // A caret at either end of a match counts as inside it. At a shared boundary,
+        // upper_bound picks the match that starts there.
+        [[nodiscard]] std::optional<std::size_t> containingMatchIndex(const std::vector<TextRange>& ranges,
             const TextRange& range)
         {
             const std::size_t after = static_cast<std::size_t>(
-                std::ranges::upper_bound(places, range.start, {}, &TextRange::start)
-                - places.begin());
-            if (after == 0 || range.end() > places[after - 1].end())
+                std::ranges::upper_bound(ranges, range.start, {}, &TextRange::start)
+                - ranges.begin());
+            if (after == 0 || range.end() > ranges[after - 1].end())
                 return std::nullopt;
             return after - 1;
         }
@@ -53,7 +53,7 @@ namespace ClaFi
     void SearchResult::setSearcher(const Searcher& value)
     {
         m_searcher = &value;
-        m_found.stale = true;
+        m_matchCache.stale = true;
         if (m_container)
             m_container->invalidate();
     }
@@ -61,156 +61,151 @@ namespace ClaFi
     std::size_t SearchResult::count() const
     {
         refresh();
-        return m_found.count;
+        return m_matchCache.matchCount;
     }
 
     std::optional<std::size_t> SearchResult::currentIndex() const
     {
         refresh();
-        if (!m_found.current)
+        if (!m_matchCache.current)
             return std::nullopt;
-        std::size_t result = m_found.current->place;
-        for (std::size_t i = 0; i != m_found.current->text; ++i)
-            result += m_found.texts[i].count;
+        std::size_t result = m_matchCache.current->matchIndex;
+        for (std::size_t i = 0; i != m_matchCache.current->textIndex; ++i)
+            result += m_matchCache.texts[i].matchCount;
         return result;
     }
 
-    // **Asked by every text painted under the search**, so a text the reader does not stand in
-    // answers before anything is read again.
-    TextRange SearchResult::currentIn(const Control& holder, const std::size_t part) const
+    // Painting asks about every text. Skip the refresh for texts outside the search position.
+    TextRange SearchResult::currentRangeIn(const Control& holder, const std::size_t part) const
     {
-        const std::optional<ReaderPlace>& reader = m_found.reader;
-        if (!reader || reader->holder != &holder || reader->part != part)
+        const std::optional<SearchPosition>& position = m_matchCache.position;
+        if (!position || position->holder != &holder || position->part != part)
             return {};
         refresh();
-        return m_found.current ? m_found.current->range : TextRange{};
+        return m_matchCache.current ? m_matchCache.current->range : TextRange{};
     }
 
-    Control* SearchResult::currentHolder() const
+    Control* SearchResult::currentMatchControl() const
     {
         refresh();
-        return m_found.current ? m_found.texts[m_found.current->text].holder : nullptr;
+        return m_matchCache.current
+            ? m_matchCache.texts[m_matchCache.current->textIndex].holder
+            : nullptr;
     }
 
     bool SearchResult::step(const FindTarget target)
     {
         refresh();
-        if (m_found.count == 0)
+        if (m_matchCache.matchCount == 0)
             return false;
-        return makeCurrent(targetOf(target));
+        return showMatch(targetMatch(target));
     }
 
-    // **The reader stands where the control is read from**: the selection of the first text the
-    // walk meets in it, where that text keeps one, else that text's start.
-    bool SearchResult::stepFrom(const Control& from)
+    bool SearchResult::stepFromControl(const Control& from)
     {
         refresh();
-        if (m_found.count == 0)
+        if (m_matchCache.matchCount == 0)
             return false;
-        std::optional<ReaderPlace> place;
-        std::size_t placeOrdinal = 0;
-        std::size_t ordinal = 0;
-        const auto read = [&](Control& holder, const std::size_t part, const std::wstring_view,
+        std::optional<SearchPosition> startPosition;
+        std::size_t positionOrder = 0;
+        std::size_t textOrder = 0;
+        const auto locateStart = [&](Control& holder, const std::size_t part, const std::wstring_view,
             const TextRange* selection) {
-            if (!place && from.containsNested(holder))
+            if (!startPosition && from.containsNested(holder))
             {
-                place = ReaderPlace{ &holder, part, selection ? *selection : TextRange{} };
-                placeOrdinal = ordinal;
+                startPosition = SearchPosition{ &holder, part, selection ? *selection : TextRange{} };
+                positionOrder = textOrder;
             }
-            ++ordinal;
+            ++textOrder;
         };
-        walk(*m_container, read);
-        // The holder the mark leaves is repainted here, as the reader no longer names it.
-        if (m_found.current)
-            m_found.reader->holder->invalidate();
-        m_found.reader = place;
-        m_found.readerOrdinal = placeOrdinal;
-        m_found.current.reset();
-        return makeCurrent(targetOf(FindTarget::AtSelection));
+        visitSearchableTexts(*m_container, locateStart);
+        // Repaint the old highlight before changing the search position.
+        if (m_matchCache.current)
+            m_matchCache.position->holder->invalidate();
+        m_matchCache.position = startPosition;
+        m_matchCache.positionOrder = positionOrder;
+        m_matchCache.current.reset();
+        return showMatch(targetMatch(FindTarget::AtOrAfterSelection));
     }
 
     void SearchResult::invalidate()
     {
-        m_found.stale = true;
+        m_matchCache.stale = true;
     }
 
-    // **Matched by address alone**: one the deleted control leaves may be taken by a control
-    // built after it, which neither the reader nor the shown match may be taken to stand in.
+    // A new control can reuse this address. Clear both references before that happens.
     void SearchResult::controlDeleted(const Control& control)
     {
-        m_found.stale = true;
-        if (m_found.reader && m_found.reader->holder == &control)
-            m_found.reader.reset();
-        if (m_shown && m_shown->holder == &control)
-            m_shown.reset();
+        m_matchCache.stale = true;
+        if (m_matchCache.position && m_matchCache.position->holder == &control)
+            m_matchCache.position.reset();
+        if (m_displayedMatch && m_displayedMatch->holder == &control)
+            m_displayedMatch.reset();
     }
 
-    // **The reader is looked for again.** Met, it follows the selection its text keeps, and the
-    // current match is the place it stands on. Not met, its text is gone, and the first selection
-    // the walk met stands in for it.
+    // Follow the selection in the same text. If that text disappears, use the first
+    // selection in reading order.
     void SearchResult::refresh() const
     {
-        Found& found = m_found;
-        if (!found.stale && found.revision == m_searcher->revision())
+        MatchCache& cache = m_matchCache;
+        if (!cache.stale && cache.revision == m_searcher->revision())
             return;
-        found.stale = false;
-        found.revision = m_searcher->revision();
-        found.texts.clear();
-        found.count = 0;
-        found.current.reset();
-        const std::optional<ReaderPlace> previous = std::exchange(found.reader, std::nullopt);
-        // A search for nothing finds nothing, and the reader stays where it was.
+        cache.stale = false;
+        cache.revision = m_searcher->revision();
+        cache.texts.clear();
+        cache.matchCount = 0;
+        cache.current.reset();
+        const std::optional<SearchPosition> previous = std::exchange(cache.position, std::nullopt);
+        // Keep the search position while the query is empty.
         if (!m_container || m_searcher->empty())
         {
-            found.reader = previous;
+            cache.position = previous;
             return;
         }
 
-        std::optional<ReaderPlace> firstSelection;
-        std::size_t firstSelectionOrdinal = 0;
-        std::size_t ordinal = 0;
-        const auto read = [&](Control& holder, const std::size_t part,
+        std::optional<SearchPosition> firstSelection;
+        std::size_t firstSelectionOrder = 0;
+        std::size_t textOrder = 0;
+        const auto countMatches = [&](Control& holder, const std::size_t part,
             const std::wstring_view text, const TextRange* selection) {
-            const bool isReader = previous && previous->holder == &holder
+            const bool atPosition = previous && previous->holder == &holder
                 && previous->part == part;
-            if (isReader)
+            if (atPosition)
             {
                 const TextRange range = selection ? *selection : previous->range;
-                found.reader = ReaderPlace{ &holder, part, range };
-                found.readerOrdinal = ordinal;
+                cache.position = SearchPosition{ &holder, part, range };
+                cache.positionOrder = textOrder;
             }
             else if (selection && !firstSelection)
             {
-                firstSelection = ReaderPlace{ &holder, part, *selection };
-                firstSelectionOrdinal = ordinal;
+                firstSelection = SearchPosition{ &holder, part, *selection };
+                firstSelectionOrder = textOrder;
             }
-            m_searcher->findIn(text, m_places);
-            if (m_places.empty())
+            m_searcher->findMatches(text, m_matchRanges);
+            if (m_matchRanges.empty())
             {
-                ++ordinal;
+                ++textOrder;
                 return;
             }
-            const std::optional<std::size_t> place = isReader
-                ? placeHolding(m_places, found.reader->range)
+            const std::optional<std::size_t> matchIndex = atPosition
+                ? containingMatchIndex(m_matchRanges, cache.position->range)
                 : std::nullopt;
-            if (place)
-                found.current = CurrentMatch{ found.texts.size(), *place, m_places[*place] };
-            found.texts.push_back({ &holder, part, m_places.size(), ordinal });
-            found.count += m_places.size();
-            ++ordinal;
+            if (matchIndex)
+                cache.current = CurrentMatch{ cache.texts.size(), *matchIndex, m_matchRanges[*matchIndex] };
+            cache.texts.push_back({ &holder, part, m_matchRanges.size(), textOrder });
+            cache.matchCount += m_matchRanges.size();
+            ++textOrder;
         };
-        walk(*m_container, read);
-        if (!found.reader && firstSelection)
+        visitSearchableTexts(*m_container, countMatches);
+        if (!cache.position && firstSelection)
         {
-            found.reader = firstSelection;
-            found.readerOrdinal = firstSelectionOrdinal;
+            cache.position = firstSelection;
+            cache.positionOrder = firstSelectionOrder;
         }
     }
 
-    // **What the search reads**: the control's own texts, then its children in the order it
-    // holds them - a hidden one only where the control opens it, and none the control is made of.
-    // A container keeping a search of its own is read by that one.
-    void SearchResult::walk(Control& control, const TextVisitor& visit) const
+    // Visit each control before its children. A nested search handles its own subtree.
+    void SearchResult::visitSearchableTexts(Control& control, const TextVisitor& visit) const
     {
         control.searchTexts([&](const std::size_t part, const std::wstring_view text,
             const TextRange* selection) {
@@ -226,105 +221,102 @@ namespace ClaFi
             const SearchResult* own = child->searchResult();
             if (own && own != this)
                 continue;
-            walk(*child, visit);
+            visitSearchableTexts(*child, visit);
         }
     }
 
-    void SearchResult::findPlaces(const FoundText& text) const
+    void SearchResult::collectMatchRanges(const MatchingText& text) const
     {
-        m_places.clear();
+        m_matchRanges.clear();
         text.holder->searchTexts([&](const std::size_t part, const std::wstring_view shown,
             const TextRange*) {
             if (part == text.part)
-                m_searcher->findIn(shown, m_places);
+                m_searcher->findMatches(shown, m_matchRanges);
         });
     }
 
-    // **Measured from the reader**: from the place it stands on in its text, or from the text it
-    // stands in where that holds no match - the next text holding one, or the last one before.
-    // Past either end is the other end. With no reader, the first match, or the last going back.
-    SearchResult::CurrentMatch SearchResult::targetOf(const FindTarget target) const
+    // Locate the starting text in reading order, then choose a match within it. A text
+    // without matches falls between two entries, with wrapping at either end of the list.
+    SearchResult::CurrentMatch SearchResult::targetMatch(const FindTarget target) const
     {
-        const Found& found = m_found;
-        const std::size_t last = found.texts.size() - 1;
-        const auto lastOf = [&found](const std::size_t text) {
-            return CurrentMatch{ text, found.texts[text].count - 1 };
+        const MatchCache& cache = m_matchCache;
+        const std::size_t lastTextIndex = cache.texts.size() - 1;
+        const auto lastMatchIn = [&cache](const std::size_t textIndex) {
+            return CurrentMatch{ textIndex, cache.texts[textIndex].matchCount - 1 };
         };
-        if (!found.reader)
-            return target == FindTarget::Previous ? lastOf(last) : CurrentMatch{};
+        if (!cache.position)
+            return target == FindTarget::Previous ? lastMatchIn(lastTextIndex) : CurrentMatch{};
 
-        const std::size_t split = static_cast<std::size_t>(
-            std::ranges::partition_point(found.texts, [&found](const FoundText& text) {
-                return text.ordinal < found.readerOrdinal;
-            }) - found.texts.begin());
-        const bool readerHolds = split != found.texts.size()
-            && found.texts[split].ordinal == found.readerOrdinal;
-        if (!readerHolds)
+        const std::size_t textIndex = static_cast<std::size_t>(
+            std::ranges::partition_point(cache.texts, [&cache](const MatchingText& text) {
+                return text.textOrder < cache.positionOrder;
+            }) - cache.texts.begin());
+        const bool textHasMatches = textIndex != cache.texts.size()
+            && cache.texts[textIndex].textOrder == cache.positionOrder;
+        if (!textHasMatches)
         {
             if (target == FindTarget::Previous)
-                return lastOf(split == 0 ? last : split - 1);
-            return CurrentMatch{ split == found.texts.size() ? 0 : split };
+                return lastMatchIn(textIndex == 0 ? lastTextIndex : textIndex - 1);
+            return CurrentMatch{ textIndex == cache.texts.size() ? 0 : textIndex };
         }
 
-        findPlaces(found.texts[split]);
-        const TextRange& reader = found.reader->range;
-        const std::size_t atOrAfter = static_cast<std::size_t>(
-            std::ranges::lower_bound(m_places, reader.start, {}, &TextRange::start)
-            - m_places.begin());
-        std::size_t place = atOrAfter;
+        collectMatchRanges(cache.texts[textIndex]);
+        const TextRange& startRange = cache.position->range;
+        const std::size_t firstAtOrAfter = static_cast<std::size_t>(
+            std::ranges::lower_bound(m_matchRanges, startRange.start, {}, &TextRange::start)
+            - m_matchRanges.begin());
+        std::size_t matchIndex = firstAtOrAfter;
         switch (target)
         {
-            case FindTarget::AtSelection:
+            case FindTarget::AtOrAfterSelection:
                 break;
             case FindTarget::Next:
-                place = static_cast<std::size_t>(
-                    std::ranges::upper_bound(m_places, reader.start, {}, &TextRange::start)
-                    - m_places.begin());
+                matchIndex = static_cast<std::size_t>(
+                    std::ranges::upper_bound(m_matchRanges, startRange.start, {}, &TextRange::start)
+                    - m_matchRanges.begin());
                 break;
             case FindTarget::Previous:
             {
-                // Back from the place the reader stands on, or from the first after it.
-                const std::size_t from = placeHolding(m_places, reader).value_or(atOrAfter);
-                if (from == 0)
-                    return lastOf(split == 0 ? last : split - 1);
-                return CurrentMatch{ split, from - 1 };
+                // Skip a match that contains the selection.
+                const std::size_t referenceIndex = containingMatchIndex(m_matchRanges, startRange)
+                    .value_or(firstAtOrAfter);
+                if (referenceIndex == 0)
+                    return lastMatchIn(textIndex == 0 ? lastTextIndex : textIndex - 1);
+                return CurrentMatch{ textIndex, referenceIndex - 1 };
             }
         }
-        if (place == m_places.size())
-            return CurrentMatch{ split == last ? 0 : split + 1 };
-        return CurrentMatch{ split, place };
+        if (matchIndex == m_matchRanges.size())
+            return CurrentMatch{ textIndex == lastTextIndex ? 0 : textIndex + 1 };
+        return CurrentMatch{ textIndex, matchIndex };
     }
 
-    bool SearchResult::makeCurrent(CurrentMatch next)
+    bool SearchResult::showMatch(CurrentMatch next)
     {
-        // The holder the mark leaves, repainted once it has moved. A current match is one the
-        // walk just taken met, so the holder stands.
-        const Control* left = m_found.current ? m_found.reader->holder : nullptr;
-        const FoundText& text = m_found.texts[next.text];
-        findPlaces(text);
-        next.range = m_places[next.place];
+        const Control* previousControl = m_matchCache.current ? m_matchCache.position->holder : nullptr;
+        const MatchingText& text = m_matchCache.texts[next.textIndex];
+        collectMatchRanges(text);
+        next.range = m_matchRanges[next.matchIndex];
         Control& holder = *text.holder;
         const std::size_t part = text.part;
-        m_found.reader = ReaderPlace{ &holder, part, next.range };
-        m_found.readerOrdinal = text.ordinal;
-        m_found.current = next;
+        m_matchCache.position = SearchPosition{ &holder, part, next.range };
+        m_matchCache.positionOrder = text.textOrder;
+        m_matchCache.current = next;
 
-        // **Shown last**: a holder keeping a selection moves it, and what hears of the move may ask
-        // this result again, which reads everything anew.
+        // Update the cache first. Showing a match can move the selection and trigger a refresh.
         const bool revealed = holder.reveal(*m_container);
         holder.showFound(part, next.range);
         // What was hidden, or built since the last layout, is scrolled to once it is laid out.
         if (revealed || !holder.form().contentAligned())
             holder.scrollIntoViewOnAlign();
-        const std::optional<ShownPlace> previousPlace = std::exchange(m_shown,
-            ShownPlace{ &holder, part, next.range });
-        if (previousPlace && (previousPlace->holder != &holder || previousPlace->part != part))
+        const std::optional<DisplayedMatch> previousMatch = std::exchange(m_displayedMatch,
+            DisplayedMatch{ &holder, part, next.range });
+        if (previousMatch && (previousMatch->holder != &holder || previousMatch->part != part))
         {
-            previousPlace->holder->hideFound(previousPlace->part, previousPlace->range);
-            previousPlace->holder->invalidate();
+            previousMatch->holder->hideFound(previousMatch->part, previousMatch->range);
+            previousMatch->holder->invalidate();
         }
-        if (left && left != &holder)
-            left->invalidate();
+        if (previousControl && previousControl != &holder)
+            previousControl->invalidate();
         holder.invalidate();
         return true;
     }
@@ -332,9 +324,9 @@ namespace ClaFi
     void applyPhraseSearch(Searcher& searcher, const std::wstring_view query, Control& repaintScope,
         SearchResult* active)
     {
-        if (searcher.setText(query, SearchSplit::Phrase))
+        if (searcher.setQuery(query, SearchMode::Phrase))
             repaintScope.invalidate();
         if (active)
-            active->step(FindTarget::AtSelection);
+            active->step(FindTarget::AtOrAfterSelection);
     }
 }

@@ -29,34 +29,34 @@ namespace ClaFi::Tools::WhatsClip
     {
         setCurrentItem(body());
         setReadoutWidth(236.0f);
-        body().onSelectionMove(this, &BytesPage::writeSelectionReadout);
+        body().onSelectionSet(this, &BytesPage::writeSelectionReadout);
     }
 
-    // **The view's caret is a selected byte**, and alone it is a caret standing before that byte. A
-    // run is the boundaries around it, with the caret on the side it stands.
+    // A single selected byte becomes a caret before that byte. For a longer selection,
+    // move the higher endpoint past its byte to preserve the direction of the selection.
     std::optional<ByteSelection> BytesPage::byteSelection() const
     {
         if (body().bytes().empty())
             return std::nullopt;
 
-        const std::size_t anchor = body().anchorOffset();
-        const std::size_t caret = body().caretOffset();
-        if (anchor < caret)
-            return ByteSelection{ anchor, caret + 1 };
-        if (caret < anchor)
-            return ByteSelection{ anchor + 1, caret };
+        const std::size_t anchorOffset = body().anchorOffset();
+        const std::size_t caretOffset = body().caretOffset();
+        if (anchorOffset < caretOffset)
+            return ByteSelection{ anchorOffset, caretOffset + 1 };
+        if (caretOffset < anchorOffset)
+            return ByteSelection{ anchorOffset + 1, caretOffset };
 
-        return ByteSelection{ caret, caret };
+        return ByteSelection{ caretOffset, caretOffset };
     }
 
     void BytesPage::setByteSelection(const ByteSelection& selection)
     {
-        if (selection.anchor < selection.caret)
-            body().setSelection(selection.anchor, selection.caret - 1);
-        else if (selection.caret < selection.anchor)
-            body().setSelection(selection.anchor - 1, selection.caret);
+        if (selection.anchorBoundary < selection.caretBoundary)
+            body().setSelection(selection.anchorBoundary, selection.caretBoundary - 1);
+        else if (selection.caretBoundary < selection.anchorBoundary)
+            body().setSelection(selection.anchorBoundary - 1, selection.caretBoundary);
         else
-            body().setSelection(selection.caret, selection.caret);
+            body().setSelection(selection.caretBoundary, selection.caretBoundary);
     }
 
     void BytesPage::showContent(Transfer::Offer& offer, const Transfer::Format& format)

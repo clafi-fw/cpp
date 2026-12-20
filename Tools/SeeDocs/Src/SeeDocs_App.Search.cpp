@@ -138,7 +138,7 @@ namespace SeeDocs_App
             const Searcher& searcher)
         {
             std::vector<TextRange> found;
-            searcher.findIn(words, found);
+            searcher.findMatches(words, found);
             if (found.empty())
                 return std::nullopt;
             return found.front();
@@ -498,7 +498,7 @@ namespace SeeDocs_App
     {
         const std::wstring_view typed = trimmed(query);
         Searcher whole;
-        whole.setText(typed, SearchSplit::Phrase);
+        whole.setQuery(typed, SearchMode::Phrase);
         if (whole.empty())
             return {};
         const std::optional<QueryParts> parts = partsOf(typed);
@@ -509,8 +509,8 @@ namespace SeeDocs_App
         std::unordered_set<const Type*> ownerTypes;
         if (parts.has_value())
         {
-            ownerPart.setText(parts->owner, SearchSplit::Phrase);
-            namePart.setText(parts->name, SearchSplit::Phrase);
+            ownerPart.setQuery(parts->owner, SearchMode::Phrase);
+            namePart.setQuery(parts->name, SearchMode::Phrase);
             ownerTypes = matchingTypesAndBases(ownerPart);
         }
 
@@ -518,7 +518,7 @@ namespace SeeDocs_App
         struct Ranked
         {
             NameHit hit;
-            MatchRank ownerRank{ MatchRank::Exact };
+            NameMatchRank ownerRank{ NameMatchRank::Exact };
             std::size_t index{ 0 };
         };
 
@@ -530,7 +530,7 @@ namespace SeeDocs_App
             std::optional<NameMatch> best;
             std::size_t bestNameIndex = 0;
             const Searcher* matched = &whole;
-            MatchRank ownerRank = MatchRank::Exact;
+            NameMatchRank ownerRank = NameMatchRank::Exact;
             const std::size_t nameCount = entry.alternateNames.size() + 1;   // the shown one first
             const auto nameAt = [&entry](const std::size_t nameIndex) -> std::wstring_view {
                 return nameIndex == 0 ? std::wstring_view{ entry.name }
@@ -593,7 +593,7 @@ namespace SeeDocs_App
             };
             if (bestNameIndex != 0)
             {
-                matched->findIn(entry.name, matchRanges);
+                matched->findMatches(entry.name, matchRanges);
                 if (matchRanges.empty())
                     hit.range.reset();
                 else
@@ -903,7 +903,7 @@ namespace SeeDocs_App
                 continue;
             const std::optional<NameMatch> match = owner.matchName(entry.name,
                 matchRanges, isWordStart);
-            if (!match || match->rank != MatchRank::Exact)
+            if (!match || match->rank != NameMatchRank::Exact)
                 continue;
             result.insert(entry.type);
             const TypeList& bases = m_bases.at(entry.type);
@@ -917,7 +917,7 @@ namespace SeeDocs_App
     {
         const std::wstring_view typed = trimmed(query);
         Searcher whole;
-        whole.setText(typed, SearchSplit::Phrase);
+        whole.setQuery(typed, SearchMode::Phrase);
         const std::size_t count = projects.size();
 
         std::vector<SearchResultSection> sections;

@@ -372,6 +372,7 @@
                 <ul>
                     <li><a href="#gestures">Gestures</a></li>
                     <li><a href="#selection-code">From Code</a></li>
+                    <li><a href="#hex-selection">Selecting Bytes in HexView</a></li>
                 </ul>
             </li>
             <li>
@@ -1001,6 +1002,23 @@ A span with equal endpoints contributes that position.</p>
                 that item alone - see <a href="#from-code">Moving It from Code</a>.</li>
                 <li>A grid moves both with <code>GridBase::selectCell</code> - see <a href="grids.html">Grid</a>.</li>
             </ul>
+
+            <h3 id="hex-selection">Selecting Bytes in HexView</h3>
+
+            <p><strong>Both endpoints are selected bytes.</strong> In a view with at least six bytes,
+            <code>view.setSelection(5, 2)</code> selects bytes 2 through 5. The anchor stays at 5 and
+            the caret moves to 2. Read the direction with <code>anchorOffset()</code> and
+            <code>caretOffset()</code>. The range returned by <code>selection()</code> starts at 2,
+            has length 4 and ends just before offset 6.</p>
+
+            <p>Call <code>setCaretOffset(offset, true)</code> to keep the anchor fixed. With the
+            second argument omitted, the anchor follows the caret and one byte stays selected
+            while the view has data. The caret appears in the clicked pane,
+            <code>HexPane::HexDigits</code> or <code>HexPane::Ascii</code>.</p>
+
+            <p>Use <code>onSelectionSet</code> to update a readout. The view raises
+            <code>HexSelectionSetEvent</code> when it sets the selection, including when
+            <code>setBytes</code> replaces the data or the endpoints stay the same.</p>
 
             <h2 id="top-layer">The Top Layer</h2>
             <p><strong>A window's top layer is drawn over its root</strong> - <code>FormBase::setTopLayer</code>.

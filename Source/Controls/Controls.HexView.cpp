@@ -29,10 +29,10 @@ namespace ClaFi::Controls
     void HexView::setBytes(const ByteView value)
     {
         m_bytes = value;
-        m_anchor = 0;
-        m_caret = 0;
-        m_hovered.reset();
-        m_pane = HexPane::Bytes;
+        m_anchorOffset = 0;
+        m_caretOffset = 0;
+        m_hoveredOffset.reset();
+        m_caretPane = HexPane::HexDigits;
         m_offsetColumns = m_bytes.size() > k_shortOffsetLimit
             ? k_longOffsetColumns
             : k_shortOffsetColumns;
@@ -41,7 +41,7 @@ namespace ClaFi::Controls
         // presenter keeps the answer it was last given until it is asked again.
         Action::invalidateAll({ StdActions::copy, StdActions::selectAll });
         invalidateFormAlign();
-        announceSelectionMove();
+        notifySelectionSet();
     }
 
     std::size_t HexView::lineCount() const
@@ -49,18 +49,18 @@ namespace ClaFi::Controls
         return (m_bytes.size() + k_bytesPerLine - 1) / k_bytesPerLine;
     }
 
-    void HexView::setCaretOffset(const std::size_t offset, const bool keepSelection)
+    void HexView::setCaretOffset(const std::size_t offset, const bool keepAnchor)
     {
         if (m_bytes.empty())
             return;
 
-        m_caret = std::min(offset, m_bytes.size() - 1);
-        if (!keepSelection)
-            m_anchor = m_caret;
+        m_caretOffset = std::min(offset, m_bytes.size() - 1);
+        if (!keepAnchor)
+            m_anchorOffset = m_caretOffset;
 
         scrollIntoView();
         invalidate();
-        announceSelectionMove();
+        notifySelectionSet();
     }
 
     HexRange HexView::selection() const
@@ -68,23 +68,23 @@ namespace ClaFi::Controls
         if (m_bytes.empty())
             return {};
 
-        const TextRange selected = TextRange{ m_anchor, 1 }.covering({ m_caret, 1 });
+        const TextRange selected = TextRange{ m_anchorOffset, 1 }.covering({ m_caretOffset, 1 });
         return { selected.start, selected.length };
     }
 
     // **Brought into view after the next pass**: a host may name a selection over bytes it has just
     // handed over, or in a view just shown, and neither has been laid out for yet.
-    void HexView::setSelection(const std::size_t anchor, const std::size_t caret)
+    void HexView::setSelection(const std::size_t anchorOffset, const std::size_t caretOffset)
     {
         if (m_bytes.empty())
             return;
 
         const std::size_t last = m_bytes.size() - 1;
-        m_anchor = std::min(anchor, last);
-        m_caret = std::min(caret, last);
+        m_anchorOffset = std::min(anchorOffset, last);
+        m_caretOffset = std::min(caretOffset, last);
         scrollIntoViewOnAlign();
         invalidate();
-        announceSelectionMove();
+        notifySelectionSet();
     }
 
     std::wstring HexView::selectionAsHex() const
@@ -122,7 +122,7 @@ namespace ClaFi::Controls
         if (m_bytes.empty())
             return;
 
-        m_anchor = 0;
+        m_anchorOffset = 0;
         setCaretOffset(m_bytes.size() - 1, true);
     }
 
@@ -146,7 +146,7 @@ namespace ClaFi::Controls
         if (m_bytes.empty() || m_lineHeight <= 0.0f)
             return Control::scrollHotspot();
 
-        return byteRect(contentRectInControl(), m_caret, m_pane);
+        return byteRect(contentRectInControl(), m_caretOffset, m_caretPane);
     }
 
     FloatRect HexView::contextMenuAnchor() const
@@ -154,7 +154,7 @@ namespace ClaFi::Controls
         if (m_bytes.empty() || m_lineHeight <= 0.0f)
             return Control::contextMenuAnchor();
 
-        return byteRect(contentRectInForm(), m_caret, m_pane);
+        return byteRect(contentRectInForm(), m_caretOffset, m_caretPane);
     }
 
     void HexView::adjustMetrics(AdjustMetricsEvent& event) const
@@ -170,7 +170,7 @@ namespace ClaFi::Controls
             return { 0.0f, 0.0f };
 
         return {
-            static_cast<float>(lineColumns()) * m_charWidth,
+            static_cast<float>(columnsPerLine()) * m_charWidth,
             static_cast<float>(lineCount()) * m_lineHeight,
         };
     }
@@ -187,7 +187,7 @@ namespace ClaFi::Controls
         if (event.propagationStopped())
             return;
 
-        takeHit(toControl(event.clickPos()), event.modifiers.shift);
+        moveCaretToPoint(toControl(event.clickPos()), event.modifiers.shift);
     }
 
     void HexView::doubleClick(DoubleClickEvent& event)
@@ -199,7 +199,7 @@ namespace ClaFi::Controls
         // A gesture that claimed bytes is the whole of the press: letting it through would put
         // the caret back on the one byte under it. One that claimed none is let through as the
         // press it also is, so the view still takes the focus from it.
-        if (takeAlignedSpan(toControl(event.clickPos()), k_groupSize))
+        if (selectAlignedBytes(toControl(event.clickPos()), k_groupSize))
             event.stopPropagation();
     }
 
@@ -209,7 +209,7 @@ namespace ClaFi::Controls
         if (event.propagationStopped())
             return;
 
-        if (takeAlignedSpan(toControl(event.clickPos()), k_bytesPerLine))
+        if (selectAlignedBytes(toControl(event.clickPos()), k_bytesPerLine))
             event.stopPropagation();
     }
 
@@ -233,10 +233,10 @@ namespace ClaFi::Controls
         if (hit)
             hovered = hit->offset;
 
-        if (hovered == m_hovered)
+        if (hovered == m_hoveredOffset)
             return;
 
-        m_hovered = hovered;
+        m_hoveredOffset = hovered;
         invalidate();
     }
 
@@ -244,10 +244,10 @@ namespace ClaFi::Controls
     {
         Control::hoverLeave();
 
-        if (!m_hovered)
+        if (!m_hoveredOffset)
             return;
 
-        m_hovered.reset();
+        m_hoveredOffset.reset();
         invalidate();
     }
 
@@ -258,7 +258,7 @@ namespace ClaFi::Controls
         // collapse that range before the menu is even up. A menu the keyboard raised moves
         // nothing: the caret already stands where the user put it.
         if (Input::mouse().active() && !pointerInSelection())
-            takeHit(toControl(form().mouseDownPos()), false);
+            moveCaretToPoint(toControl(form().mouseDownPos()), false);
 
         // The application gets first refusal, and a handler that stops the event has replaced
         // the menu outright.
@@ -286,43 +286,43 @@ namespace ClaFi::Controls
             return;
 
         const std::size_t last = m_bytes.size() - 1;
-        const std::size_t indexInLine = m_caret % k_bytesPerLine;
-        const std::size_t page = pageLines() * k_bytesPerLine;
+        const std::size_t indexInLine = m_caretOffset % k_bytesPerLine;
+        const std::size_t bytesPerPage = linesPerPage() * k_bytesPerLine;
         std::size_t target;
 
         switch (event.key)
         {
 
         case Keys::Left:
-            target = m_caret ? m_caret - 1 : 0;
+            target = m_caretOffset ? m_caretOffset - 1 : 0;
             break;
 
         case Keys::Right:
-            target = m_caret + 1;
+            target = m_caretOffset + 1;
             break;
 
         case Keys::Up:
-            target = m_caret >= k_bytesPerLine ? m_caret - k_bytesPerLine : m_caret;
+            target = m_caretOffset >= k_bytesPerLine ? m_caretOffset - k_bytesPerLine : m_caretOffset;
             break;
 
         case Keys::Down:
-            target = m_caret + k_bytesPerLine;
+            target = m_caretOffset + k_bytesPerLine;
             break;
 
         case Keys::Prior:
-            target = m_caret >= page ? m_caret - page : indexInLine;
+            target = m_caretOffset >= bytesPerPage ? m_caretOffset - bytesPerPage : indexInLine;
             break;
 
         case Keys::Next:
-            target = m_caret + page;
+            target = m_caretOffset + bytesPerPage;
             break;
 
         case Keys::Home:
-            target = event.modifiers.ctrl ? 0 : m_caret - indexInLine;
+            target = event.modifiers.ctrl ? 0 : m_caretOffset - indexInLine;
             break;
 
         case Keys::End:
-            target = event.modifiers.ctrl ? last : m_caret - indexInLine + k_bytesPerLine - 1;
+            target = event.modifiers.ctrl ? last : m_caretOffset - indexInLine + k_bytesPerLine - 1;
             break;
 
         default:
@@ -362,9 +362,9 @@ namespace ClaFi::Controls
         bindAction(*this, StdActions::selectAll, hasBytes, [this] { selectAll(); });
     }
 
-    void HexView::announceSelectionMove()
+    void HexView::notifySelectionSet()
     {
-        emitEvent<SelectionMoveEvent>(*this);
+        emitEvent<HexSelectionSetEvent>(*this);
     }
 
     TextRange HexView::bytesOnLine(const std::size_t line) const
@@ -388,25 +388,25 @@ namespace ClaFi::Controls
         const TextRange bytes = bytesOnLine(line);
         const int column = static_cast<int>(std::floor((point.x - content.left) / m_charWidth));
 
-        const int charactersStart = byteColumn(0, HexPane::Characters);
-        if (column >= charactersStart)
+        const int asciiStart = byteColumn(0, HexPane::Ascii);
+        if (column >= asciiStart)
         {
-            const std::size_t indexInLine = static_cast<std::size_t>(column - charactersStart);
-            return Hit{ std::min(bytes.start + indexInLine, bytes.last()), HexPane::Characters };
+            const std::size_t indexInLine = static_cast<std::size_t>(column - asciiStart);
+            return Hit{ std::min(bytes.start + indexInLine, bytes.last()), HexPane::Ascii };
         }
 
         // **Everything left of the characters names a byte in the digits.** The offset column and
         // both gaps round to the byte nearest them, so a press anywhere on the line lands on one
         // rather than falling through to nothing.
-        const int bytesStart = byteColumn(0, HexPane::Bytes);
-        int withinField = column - bytesStart;
+        const int hexStart = byteColumn(0, HexPane::HexDigits);
+        int withinField = column - hexStart;
         if (withinField < 0)
             withinField = 0;
-        if (withinField >= byteColumn(k_groupSize, HexPane::Bytes) - bytesStart)
+        if (withinField >= byteColumn(k_groupSize, HexPane::HexDigits) - hexStart)
             withinField -= 1;
 
         const std::size_t indexInLine = static_cast<std::size_t>(withinField) / 3;
-        return Hit{ std::min(bytes.start + indexInLine, bytes.last()), HexPane::Bytes };
+        return Hit{ std::min(bytes.start + indexInLine, bytes.last()), HexPane::HexDigits };
     }
 
     bool HexView::pointerInSelection() const
@@ -419,17 +419,17 @@ namespace ClaFi::Controls
         return range.contains(hit->offset);
     }
 
-    void HexView::takeHit(const FloatPoint point, const bool keepSelection)
+    void HexView::moveCaretToPoint(const FloatPoint point, const bool keepAnchor)
     {
         const std::optional<Hit> hit = hitAt(point);
         if (!hit)
             return;
 
-        m_pane = hit->pane;
-        setCaretOffset(hit->offset, keepSelection);
+        m_caretPane = hit->pane;
+        setCaretOffset(hit->offset, keepAnchor);
     }
 
-    bool HexView::takeAlignedSpan(const FloatPoint point, const std::size_t span)
+    bool HexView::selectAlignedBytes(const FloatPoint point, const std::size_t groupSize)
     {
         const std::optional<Hit> hit = hitAt(point);
         if (!hit)
@@ -437,24 +437,24 @@ namespace ClaFi::Controls
 
         // The anchor at the near end and the caret at the far one, so Shift carries the range on
         // from where the run ended rather than from the middle of it.
-        m_pane = hit->pane;
-        m_anchor = hit->offset - hit->offset % span;
-        m_caret = TextRange{ m_anchor, span }.clampedTo(m_bytes.size()).last();
+        m_caretPane = hit->pane;
+        m_anchorOffset = hit->offset - hit->offset % groupSize;
+        m_caretOffset = TextRange{ m_anchorOffset, groupSize }.clampedTo(m_bytes.size()).last();
         invalidate();
-        announceSelectionMove();
+        notifySelectionSet();
         return true;
     }
 
-    int HexView::lineColumns() const
+    int HexView::columnsPerLine() const
     {
-        return m_offsetColumns + k_offsetGap + k_bytesColumns + k_paneGap + k_characterColumns;
+        return m_offsetColumns + k_offsetGap + k_hexColumns + k_paneGap + k_asciiColumns;
     }
 
     int HexView::byteColumn(const std::size_t indexInLine, const HexPane pane) const
     {
         const int fieldStart = m_offsetColumns + k_offsetGap;
-        if (pane == HexPane::Characters)
-            return fieldStart + k_bytesColumns + k_paneGap + static_cast<int>(indexInLine);
+        if (pane == HexPane::Ascii)
+            return fieldStart + k_hexColumns + k_paneGap + static_cast<int>(indexInLine);
 
         const int groupBreak = indexInLine >= k_groupSize ? 1 : 0;
         return fieldStart + static_cast<int>(indexInLine) * 3 + groupBreak;
@@ -477,12 +477,12 @@ namespace ClaFi::Controls
         const std::size_t indexInLine = offset % k_bytesPerLine;
         const float left = content.left
             + static_cast<float>(byteColumn(indexInLine, pane)) * m_charWidth;
-        const float cellWidth = (pane == HexPane::Bytes ? 2.0f : 1.0f) * m_charWidth;
+        const float cellWidth = (pane == HexPane::HexDigits ? 2.0f : 1.0f) * m_charWidth;
         const float top = content.top + static_cast<float>(line) * m_lineHeight;
         return FloatRect::FromDimensions({ left, top }, { cellWidth, m_lineHeight });
     }
 
-    std::size_t HexView::pageLines() const
+    std::size_t HexView::linesPerPage() const
     {
         if (m_lineHeight <= 0.0f)
             return 1;
@@ -532,8 +532,8 @@ namespace ClaFi::Controls
 
         // The short last line is filled out to the width of a full one, so the characters beside
         // it stand in the column every other line put them in.
-        const int drawnTo = byteColumn(bytes.length - 1, HexPane::Bytes) + 2;
-        const int fieldEnd = byteColumn(0, HexPane::Bytes) + k_bytesColumns;
+        const int drawnTo = byteColumn(bytes.length - 1, HexPane::HexDigits) + 2;
+        const int fieldEnd = byteColumn(0, HexPane::HexDigits) + k_hexColumns;
         for (int column = drawnTo; column != fieldEnd; ++column)
         {
             m_lineText << L' ';
@@ -607,31 +607,31 @@ namespace ClaFi::Controls
         if (selectionOnLine.length)
         {
             const Color band = event.controlContext().selectionRgb();
-            fillRun(selectionOnLine.start, selectionOnLine.last(), HexPane::Bytes, band);
-            fillRun(selectionOnLine.start, selectionOnLine.last(), HexPane::Characters, band);
+            fillRun(selectionOnLine.start, selectionOnLine.last(), HexPane::HexDigits, band);
+            fillRun(selectionOnLine.start, selectionOnLine.last(), HexPane::Ascii, band);
         }
 
         // **The pointer's byte is marked in both columns at once**, which is the whole of what says
         // that the digits and the character beside them are one byte. Inside the selection there
         // is a band there already, and a second mark over it would read as a third state.
-        const bool hoveredHere = m_hovered && lineRange.contains(*m_hovered)
-            && !selectionOnLine.contains(*m_hovered);
+        const bool hoveredHere = m_hoveredOffset && lineRange.contains(*m_hoveredOffset)
+            && !selectionOnLine.contains(*m_hoveredOffset);
         if (hoveredHere)
         {
             const Color tint = event.textRgb(InkGrade::Faint);
-            fillRun(*m_hovered, *m_hovered, HexPane::Bytes, tint);
-            fillRun(*m_hovered, *m_hovered, HexPane::Characters, tint);
+            fillRun(*m_hoveredOffset, *m_hoveredOffset, HexPane::HexDigits, tint);
+            fillRun(*m_hoveredOffset, *m_hoveredOffset, HexPane::Ascii, tint);
         }
 
         // The ring stands in the column the press landed in, and only while the view has the
         // focus: the band says what the commands act on, and the ring says where the keys are.
         const float focused = event.focusedFactor();
-        if (focused <= 0.0f || !lineRange.contains(m_caret))
+        if (focused <= 0.0f || !lineRange.contains(m_caretOffset))
             return;
 
         const Color indicator = event.indicatorRgb();
         const Color ring = indicator.withAlpha(static_cast<ColorByte>(indicator.alpha * focused));
-        event.canvas().drawRectangle(byteRect(content, m_caret, m_pane), ring,
+        event.canvas().drawRectangle(byteRect(content, m_caretOffset, m_caretPane), ring,
             event.borderWidth());
     }
 }

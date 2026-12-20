@@ -18,11 +18,11 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // Which of the two byte columns the caret stands in. See Controls
+    // The pane that displays the caret. See Controls
     export enum class HexPane
     {
-        Bytes,
-        Characters
+        HexDigits,
+        Ascii
     };
 
     // A run of bytes, counted from the first byte the view was given.
@@ -41,13 +41,13 @@ namespace ClaFi::Controls
 
     export class HexView;
 
-    // The selection has come to rest somewhere new. See Controls
-    export struct SelectionMoveEvent : public EventOf<HexView>
+    // Raised on setting the selection, even if the endpoints stay the same. See Controls
+    export struct HexSelectionSetEvent : public EventOf<HexView>
     {
         using EventOf<HexView>::EventOf;
     };
 
-    // Bytes drawn as the three columns a hex dump has: offset, digits, characters. See Controls
+    // Displays byte offsets, hexadecimal digits and printable ASCII characters. See Controls
     export class HexView : public Control
     {
     public:
@@ -59,23 +59,21 @@ namespace ClaFi::Controls
         // The clear space kept inside the view's edge, around its three columns.
         DECLARE_WRITABLE_PROPERTY(Padding, padding, setPadding, Padding{})
     public:
-        // The selection has come to rest somewhere new. See Controls
-        DECLARE_EVENT(SelectionMoveEvent, OnSelectionMove, onSelectionMove)
+        // Raised on setting the selection, even if the endpoints stay the same. See Controls
+        DECLARE_EVENT(HexSelectionSetEvent, OnSelectionSet, onSelectionSet)
     public:
         void setBytes(ByteView);
         [[nodiscard]] ByteView bytes() const { return m_bytes; }
         [[nodiscard]] std::size_t lineCount() const;
-        // The byte the selection runs from - the caret is the end it runs to.
-        [[nodiscard]] std::size_t anchorOffset() const { return m_anchor; }
-        // The byte the caret stands on. There is always one while the view holds any bytes, so
-        // what a copy acts on is never empty.
-        [[nodiscard]] std::size_t caretOffset() const { return m_caret; }
-        // Moves the caret, and the selection with it: the range runs from the anchor, which
-        // keeping the selection leaves where it is and dropping it brings to the caret.
-        void setCaretOffset(std::size_t offset, bool keepSelection = false);
+        // The first endpoint of the selection, in bytes.
+        [[nodiscard]] std::size_t anchorOffset() const { return m_anchorOffset; }
+        // The caret points to a selected byte whenever the view contains data.
+        [[nodiscard]] std::size_t caretOffset() const { return m_caretOffset; }
+        // Moves the anchor with the caret unless keepAnchor is true.
+        void setCaretOffset(std::size_t offset, bool keepAnchor = false);
         [[nodiscard]] HexRange selection() const;
-        // Selects from one byte to the caret's, clamped to the bytes, and brings the caret in view.
-        void setSelection(std::size_t anchor, std::size_t caret);
+        // Selects both endpoint bytes and all bytes between them, clamping offsets to the data.
+        void setSelection(std::size_t anchorOffset, std::size_t caretOffset);
         // The selected bytes as the digits they are drawn in, one space between them. This is
         // what a copy puts on the clipboard.
         [[nodiscard]] std::wstring selectionAsHex() const;
@@ -121,31 +119,22 @@ namespace ClaFi::Controls
         struct Hit
         {
             std::size_t offset{ 0 };
-            HexPane pane{ HexPane::Bytes };
+            HexPane pane{ HexPane::HexDigits };
         };
     private:
         void measureCharacterCell(const FormContext&);
         // The view volunteering as the subject of the commands that act on a selection.
         // Connected from the constructor, the way TextBox connects the edit actions.
         void connectEditActions();
-        void announceSelectionMove();
+        void notifySelectionSet();
         [[nodiscard]] TextRange bytesOnLine(std::size_t line) const;
-        // A point in the form, in the view's own coordinates - which is what hitAt reads.
-        // The byte a point in the view's own coordinates names, clamped into the line it fell
-        // on. None where the point lies above the first line or below the last.
+        // Returns the closest byte on the line under the point, in control coordinates.
         [[nodiscard]] std::optional<Hit> hitAt(FloatPoint) const;
-        // Whether the pointer stands on a byte the selection covers. Asked of a MOUSE-raised
-        // menu only - a menu the keyboard raised has no point to test.
         [[nodiscard]] bool pointerInSelection() const;
-        // Takes the press or the drag move at that point: the caret goes to the byte it names,
-        // and the pane it fell in becomes the one the ring is drawn in.
-        void takeHit(FloatPoint, bool keepSelection);
-        // Takes a run of clicks at that point: the selection becomes the aligned span of that
-        // many bytes the pointer's byte falls in - the group a double click claims, the line a
-        // triple click claims. Both spans are aligned from the first byte, which is where the
-        // view draws its own group break. False where the point named no byte.
-        [[nodiscard]] bool takeAlignedSpan(FloatPoint, std::size_t span);
-        [[nodiscard]] int lineColumns() const;
+        void moveCaretToPoint(FloatPoint point, bool keepAnchor);
+        // Selects the group or line containing the byte under the pointer.
+        [[nodiscard]] bool selectAlignedBytes(FloatPoint point, std::size_t groupSize);
+        [[nodiscard]] int columnsPerLine() const;
         // Where a byte's characters start, counted from the line's first column.
         [[nodiscard]] int byteColumn(std::size_t indexInLine, HexPane) const;
         // Hit testing and scrolling use control coordinates. The menu anchor uses form coordinates.
@@ -154,7 +143,7 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatRect byteRect(const FloatRect& content, std::size_t offset, HexPane) const;
         // How many whole lines the viewport above the view shows, and never fewer than one: it
         // is what the page keys travel by.
-        [[nodiscard]] std::size_t pageLines() const;
+        [[nodiscard]] std::size_t linesPerPage() const;
         void buildLineText(std::size_t line);
         void paintVisibleLines(PaintEvent&);
         void paintLine(PaintEvent&, const FloatRect& content, std::size_t line);
@@ -168,10 +157,10 @@ namespace ClaFi::Controls
         static constexpr int k_offsetGap = 2;
         static constexpr int k_paneGap = 2;
         // Two digits a byte, one space between them, and one more where the group breaks.
-        static constexpr int k_bytesColumns = static_cast<int>(k_bytesPerLine) * 2
+        static constexpr int k_hexColumns = static_cast<int>(k_bytesPerLine) * 2
             + static_cast<int>(k_bytesPerLine) - 1
             + 1;
-        static constexpr int k_characterColumns = static_cast<int>(k_bytesPerLine);
+        static constexpr int k_asciiColumns = static_cast<int>(k_bytesPerLine);
         // Six digits address sixteen megabytes, which is more than a clipboard payload reaches;
         // past that the column widens to eight.
         static constexpr int k_shortOffsetColumns = 6;
@@ -182,17 +171,17 @@ namespace ClaFi::Controls
         // The run measured to get one character's width. Long enough that the rounding of a
         // single advance does not set the whole grid.
         static constexpr std::wstring_view k_measuredRun = L"0000000000000000";
-        // What a byte no font draws is shown as, in both columns.
+        // Placeholder for bytes outside the printable ASCII range.
         static constexpr wchar_t k_unprintable = L'.';
         static constexpr unsigned char k_firstPrintable = 0x20;
         static constexpr unsigned char k_lastPrintable = 0x7e;
     private:
         ByteView m_bytes{};
-        std::size_t m_anchor{ 0 };
-        std::size_t m_caret{ 0 };
+        std::size_t m_anchorOffset{ 0 };
+        std::size_t m_caretOffset{ 0 };
         // The byte under the pointer, or none while the pointer is off the view.
-        std::optional<std::size_t> m_hovered{};
-        HexPane m_pane{ HexPane::Bytes };
+        std::optional<std::size_t> m_hoveredOffset{};
+        HexPane m_caretPane{ HexPane::HexDigits };
         // How many digits the offset column carries, which the size of the buffer decides.
         int m_offsetColumns{ k_shortOffsetColumns };
         // The character grid the last layout pass measured, in scaled pixels. Zero says nothing

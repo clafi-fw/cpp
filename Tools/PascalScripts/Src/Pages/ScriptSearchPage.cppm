@@ -74,7 +74,7 @@ namespace PascalScripts_App
         static constexpr std::size_t k_hitsPerPage = 100;
         std::wstring m_query{};
         Searcher m_searcher{};
-        std::vector<TextRange> m_ranges{};
+        std::vector<TextRange> m_matchRanges{};
         std::vector<ScriptFile> m_files{};
         std::unordered_map<const Documents::DocumentsFolder*, FolderMatches> m_folderMatches{};
         std::size_t m_nextFile{};

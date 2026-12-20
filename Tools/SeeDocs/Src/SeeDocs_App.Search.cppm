@@ -54,7 +54,7 @@ namespace SeeDocs_App
     export struct NameHit
     {
         const NamedEntry* entry{ nullptr };
-        ClaFi::MatchRank rank{ ClaFi::MatchRank::Inside };
+        ClaFi::NameMatchRank rank{ ClaFi::NameMatchRank::Substring };
         std::optional<ClaFi::TextRange> range{};
     };
 

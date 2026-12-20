@@ -303,10 +303,10 @@ namespace PascalScripts_App
                 const Documents::StorageTile* storage;
                 std::wstring name;
                 TextRange range;
-                MatchRank rank;
+                NameMatchRank rank;
             };
             Searcher searcher{};
-            searcher.setText(query, SearchSplit::Phrase);
+            searcher.setQuery(query, SearchMode::Phrase);
             std::vector<FileNameMatch> hits{};
             std::vector<TextRange> ranges{};
             const auto collectFileMatches = [&](const Documents::StorageTile& storage) {

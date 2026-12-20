@@ -191,7 +191,7 @@ namespace PascalScripts_App
     {
         m_selectionChanged = std::move(selectionChanged);
         m_query = query;
-        m_searcher.setText(query, SearchSplit::Phrase);
+        m_searcher.setQuery(query, SearchMode::Phrase);
         for (const Documents::StorageTile& storage : storages)
         {
             m_folderMatches[storage.folder].pagePath = Documents::pagePathOfDocument(storage.id);
@@ -256,7 +256,7 @@ namespace PascalScripts_App
         if (std::optional<std::wstring> script = readScriptText(file.path))
         {
             collectHits(fileIndex, *script, false);
-            if (!m_ranges.empty())
+            if (!m_matchRanges.empty())
             {
                 file.contents = std::move(*script);
             }
@@ -268,12 +268,12 @@ namespace PascalScripts_App
     void ScriptSearchPage::collectHits(const std::size_t fileIndex, const std::wstring_view source,
         const bool inName)
     {
-        m_searcher.findIn(source, m_ranges);
+        m_searcher.findMatches(source, m_matchRanges);
         std::wstring_view remaining = source;
         LineViews<wchar_t> line = takeLine(remaining, LineBreaks::LfOnly);
         std::size_t lineNumber = 1;
         std::size_t lineStart = 0;
-        for (const TextRange range : m_ranges)
+        for (const TextRange range : m_matchRanges)
         {
             while (lineStart + line.text.size() < range.start && !line.separator.empty())
             {

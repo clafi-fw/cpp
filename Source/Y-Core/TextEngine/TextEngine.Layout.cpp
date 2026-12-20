@@ -898,7 +898,7 @@ namespace ClaFi
                 // The places the searcher in force finds, asked of the paragraph as it is drawn. See
                 // TextEngine-Types#searcher
                 if (controlContext.searcher)
-                    controlContext.searcher->findIn(paragraphText(paragraph), buffers.hits);
+                    controlContext.searcher->findMatches(paragraphText(paragraph), buffers.hits);
                 else
                     buffers.hits.clear();
 

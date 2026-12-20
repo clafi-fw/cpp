@@ -51,11 +51,11 @@ namespace ClaFi::Tools::WhatsClip
         void (*readLocale)(Transfer::Offer&) { nullptr };
     };
 
-    // A selection between two byte boundaries - where both are one, a caret before that byte.
+    // Offsets between bytes. Equal boundaries represent a caret before the next byte.
     export struct ByteSelection
     {
-        std::size_t anchor{ 0 };
-        std::size_t caret{ 0 };
+        std::size_t anchorBoundary{ 0 };
+        std::size_t caretBoundary{ 0 };
     };
 
     // **One way of showing one format's content.** A format is not one thing to look at: it has

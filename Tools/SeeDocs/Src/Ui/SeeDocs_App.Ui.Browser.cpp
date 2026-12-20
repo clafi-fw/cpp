@@ -2445,7 +2445,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::applySearchQuery()
     {
         const std::wstring query = searchedWords(m_searchBox.searchText());
-        if (m_searcher.setText(query, SearchSplit::Words))
+        if (m_searcher.setQuery(query, SearchMode::AnyWord))
         {
             if (BrowserPage* page = currentPage())
                 page->invalidate();
@@ -2499,7 +2499,7 @@ namespace SeeDocs_App::Ui
     {
         const std::optional<Url> opened = std::exchange(m_searchOpens, std::nullopt);
         if (opened == page.tab().url())
-            page.view().pageMatches().stepFrom(opening);
+            page.view().pageMatches().stepFromControl(opening);
         updateMatchCount();
     }
 

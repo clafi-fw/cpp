@@ -579,6 +579,28 @@ style the destination box lays its text out in.</p>
 the text in one edit. A carriage return, line feed or null character causes it to return false
 and leaves the text, selection and undo history unchanged.</p>
 
+<p>Import <code>ClaFi.Core.TextEngine.Searcher</code> to search text directly.
+Use <code>searcher.setQuery(L"red fox", SearchMode::AnyWord)</code> to match either
+word, including occurrences inside longer words. Use <code>SearchMode::Phrase</code>
+to match the entire query, including the space. Both modes ignore case.
+<code>query()</code> returns the original spelling and spacing. <code>setQuery</code>
+returns true and increments <code>revision()</code> when the search terms change
+after case folding and removal of duplicates.</p>
+
+<p><code>searcher.findMatches(text, hits)</code> replaces a vector of <code>TextRange</code>
+values with the matches in text order. Overlapping ranges merge. For a list of names,
+<code>matchName(name, hits)</code> also returns the best match or an empty optional.
+<code>NameMatchRank</code> orders matches by <code>Exact</code>, <code>Prefix</code>,
+<code>WordPrefix</code> and <code>Substring</code>. Supply a word-start predicate as
+the third argument to distinguish a word prefix from other substrings.</p>
+
+<p>Use <code>SearchResult</code> from <code>ClaFi.Core.Foundation</code> to navigate
+matches in a container. Keep the searcher alive while the result uses it.
+<code>stepFromControl(control)</code> starts at the selection in the control's first
+searchable text or at the start of that text. <code>currentMatchControl()</code>
+returns the control containing the current match, or null.
+<code>currentRangeIn(control, part)</code> returns an empty range for other texts.</p>
+
 <p>The search field accepts one line. A multiline paste leaves the query unchanged.
 Press Enter for the next match or Shift+Enter for the previous one. When a result is selected
 in the open list, Enter takes that result.</p>
@@ -602,7 +624,9 @@ or null, the host handles End. The host always handles Pick.</p>
 <p>To apply a phrase directly, call
 <code>applyPhraseSearch(searcher, query, repaintScope, active)</code>. A changed phrase
 invalidates the supplied control. Include every page that displays the highlights.
-Each search steps to the selection, even when the phrase stays the same.</p>
+Each search calls <code>step(FindTarget::AtOrAfterSelection)</code> on the active result,
+even when the phrase stays the same. This selects the first match starting at or after
+the selection start and wraps to the first match if needed.</p>
 
 <p><code>box.setResult(active)</code> reads the selected index and count.
 Pass null to clear both or supply the index and count directly for results spanning

@@ -78,6 +78,6 @@ namespace Themes_App
         ) };
 
         Searcher m_searcher{}; // what the search box holds, found in the passage
-        SearchResult m_found{ m_searcher, m_searchScope };
+        SearchResult m_passageMatches{ m_searcher, m_searchScope };
     };
 }

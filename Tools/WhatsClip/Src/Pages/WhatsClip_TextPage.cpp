@@ -53,13 +53,13 @@ namespace ClaFi::Tools::WhatsClip
         if (m_byteStarts.empty())
             return;
 
-        const std::size_t anchor = selection.anchor <= selection.caret
-            ? textOffsetAtOrBeforeByte(selection.anchor)
-            : textOffsetAtOrAfterByte(selection.anchor);
-        const std::size_t caret = selection.caret <= selection.anchor
-            ? textOffsetAtOrBeforeByte(selection.caret)
-            : textOffsetAtOrAfterByte(selection.caret);
-        body().setSelection(anchor, caret);
+        const std::size_t anchorTextOffset = selection.anchorBoundary <= selection.caretBoundary
+            ? textOffsetAtOrBeforeByte(selection.anchorBoundary)
+            : textOffsetAtOrAfterByte(selection.anchorBoundary);
+        const std::size_t caretTextOffset = selection.caretBoundary <= selection.anchorBoundary
+            ? textOffsetAtOrBeforeByte(selection.caretBoundary)
+            : textOffsetAtOrAfterByte(selection.caretBoundary);
+        body().setSelection(anchorTextOffset, caretTextOffset);
         body().scrollIntoViewOnAlign();
     }
 

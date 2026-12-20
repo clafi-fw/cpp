@@ -7,47 +7,48 @@ import ClaFi.StdLib;
 namespace ClaFi
 {
     // Name matches in order of preference, from the whole name to part of a word.
-    export enum class MatchRank
+    export enum class NameMatchRank
     {
         Exact,
-        Start,
-        WordStart,
-        Inside
+        Prefix,
+        WordPrefix,
+        Substring
     };
 
     export struct NameMatch
     {
-        MatchRank rank{ MatchRank::Inside };
+        NameMatchRank rank{ NameMatchRank::Substring };
         TextRange range{};
     };
 
-    // How the text of a search is taken.
-    export enum class SearchSplit
+    // How to interpret the query.
+    export enum class SearchMode
     {
-        Words,    // split at white space, each word found on its own - a search over a page
-        Phrase    // whole, as typed - a find in an editor
+        AnyWord,    // Match any whitespace-separated term, even inside a longer word.
+        Phrase     // Match the entire query, including whitespace.
     };
 
-    // The words of a search and where a text holds them, case aside. See TextEngine-Types#searcher
+    // Finds case-insensitive matches for a query. See TextEngine-Types#searcher
     export class Searcher
     {
     public:
-        // Searches for the text, taken as the split says; answers whether the words moved.
-        bool setText(std::wstring_view text, SearchSplit);
-        [[nodiscard]] const std::wstring& text() const { return m_text; }
-        [[nodiscard]] bool empty() const { return m_words.empty(); }
-        // Moves whenever the words do, so what was found with the old ones can tell.
+        // Returns true if the set of case-folded search terms changes.
+        bool setQuery(std::wstring_view query, SearchMode mode);
+        // The query as entered, including its original spelling and spacing.
+        [[nodiscard]] const std::wstring& query() const { return m_query; }
+        [[nodiscard]] bool empty() const { return m_foldedTerms.empty(); }
+        // Increases each time setQuery returns true.
         [[nodiscard]] std::size_t revision() const { return m_revision; }
-        // Fills the hits with the places the text holds a word, in text order and apart.
-        void findIn(std::wstring_view text, std::vector<TextRange>& hits) const;
-        // Prefer a word start to an interior hit where the caller supplies the word rule.
+        // Replaces hits with matches in text order, merging overlapping ranges.
+        void findMatches(std::wstring_view text, std::vector<TextRange>& hits) const;
+        // After a name prefix, prefer a word prefix if the caller supplies a word boundary rule.
         [[nodiscard]] std::optional<NameMatch> matchName(std::wstring_view name, std::vector<TextRange>& hits,
-            bool (*wordStart)(std::wstring_view, std::size_t) = nullptr) const;
+            bool (*isWordStart)(std::wstring_view, std::size_t) = nullptr) const;
     private:
-        std::wstring m_text{};                 // as it was given
-        std::vector<std::wstring> m_words{};   // folded, none empty and none twice
+        std::wstring m_query{};
+        std::vector<std::wstring> m_foldedTerms{};
         std::size_t m_revision{ 0 };
-        // The text being searched, folded - kept, so it grows only for a text longer than any yet.
-        mutable std::wstring m_folded{};
+        // Reuse the buffer across searches.
+        mutable std::wstring m_foldedText{};
     };
 }

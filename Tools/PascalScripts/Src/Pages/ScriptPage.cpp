@@ -78,6 +78,6 @@ namespace PascalScripts_App
     void ScriptPage::selectMatchAtOffset(const std::size_t offset)
     {
         m_scriptEditor.setCaretPos(offset);
-        m_scriptMatches.stepFrom(m_scriptEditor);
+        m_scriptMatches.stepFromControl(m_scriptEditor);
     }
 }

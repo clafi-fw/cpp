@@ -9,38 +9,38 @@ namespace ClaFi
 {
     // Searcher
 
-    bool Searcher::setText(const std::wstring_view text, const SearchSplit split)
+    bool Searcher::setQuery(const std::wstring_view query, const SearchMode mode)
     {
-        m_text = text;
-        std::vector<std::wstring> words;
-        if (split == SearchSplit::Phrase && !text.empty())
-            words.emplace_back(text);
-        std::wstring_view rest = text;
-        while (split == SearchSplit::Words && !rest.empty())
+        m_query = query;
+        std::vector<std::wstring> terms;
+        if (mode == SearchMode::Phrase && !query.empty())
+            terms.emplace_back(query);
+        std::wstring_view rest = query;
+        while (mode == SearchMode::AnyWord && !rest.empty())
         {
             skipWhitespace(rest);
             std::size_t end = 0;
             while (end < rest.size() && !std::iswspace(rest[end]))
                 ++end;
             if (end != 0)
-                words.emplace_back(rest.substr(0, end));
+                terms.emplace_back(rest.substr(0, end));
             rest.remove_prefix(end);
         }
-        for (std::wstring& word : words)
-            foldCase(word);
-        std::ranges::sort(words);
-        words.erase(std::ranges::unique(words).begin(), words.end());
-        if (words == m_words)
+        for (std::wstring& term : terms)
+            foldCase(term);
+        std::ranges::sort(terms);
+        terms.erase(std::ranges::unique(terms).begin(), terms.end());
+        if (terms == m_foldedTerms)
             return false;
-        m_words = std::move(words);
+        m_foldedTerms = std::move(terms);
         ++m_revision;
         return true;
     }
 
     std::optional<NameMatch> Searcher::matchName(const std::wstring_view name, std::vector<TextRange>& hits,
-        bool (*wordStart)(std::wstring_view, std::size_t)) const
+        bool (*isWordStart)(std::wstring_view, std::size_t)) const
     {
-        findIn(name, hits);
+        findMatches(name, hits);
         if (hits.empty())
         {
             return std::nullopt;
@@ -48,53 +48,52 @@ namespace ClaFi
         const TextRange first = hits.front();
         if (first.start == 0)
         {
-            return NameMatch{ first.length == name.size() ? MatchRank::Exact : MatchRank::Start, first };
+            return NameMatch{
+                first.length == name.size() ? NameMatchRank::Exact : NameMatchRank::Prefix, first };
         }
-        if (wordStart)
+        if (isWordStart)
         {
             for (const TextRange hit : hits)
             {
-                if (wordStart(name, hit.start))
+                if (isWordStart(name, hit.start))
                 {
-                    return NameMatch{ MatchRank::WordStart, hit };
+                    return NameMatch{ NameMatchRank::WordPrefix, hit };
                 }
             }
         }
-        return NameMatch{ MatchRank::Inside, first };
+        return NameMatch{ NameMatchRank::Substring, first };
     }
 
-    // **A place is a word wherever it stands**, inside a longer word too, as a find reads it. Two
-    // places that overlap are one, so the hits stand apart in the order a draw takes them and a
-    // find steps through them.
-    void Searcher::findIn(const std::wstring_view text, std::vector<TextRange>& hits) const
+    // Each term matches consecutive, non-overlapping occurrences. Different terms can
+    // overlap, so merge their ranges before highlighting or stepping through the matches.
+    void Searcher::findMatches(const std::wstring_view text, std::vector<TextRange>& hits) const
     {
         hits.clear();
-        if (m_words.empty())
+        if (m_foldedTerms.empty())
             return;
-        // m_folded is a member only to reuse its internal buffer, not to save the work
-        m_folded.assign(text);
-        foldCase(m_folded);
-        for (const std::wstring& word : m_words)
+        m_foldedText.assign(text);
+        foldCase(m_foldedText);
+        for (const std::wstring& term : m_foldedTerms)
         {
-            for (std::size_t at = m_folded.find(word); at != std::wstring::npos;
-                at = m_folded.find(word, at + word.size()))
+            for (std::size_t at = m_foldedText.find(term); at != std::wstring::npos;
+                at = m_foldedText.find(term, at + term.size()))
             {
-                hits.push_back({ at, word.size() });
+                hits.push_back({ at, term.size() });
             }
         }
         std::ranges::sort(hits, {}, &TextRange::start);
-        std::size_t kept = 0;
+        std::size_t mergedCount = 0;
         for (std::size_t i = 0; i != hits.size(); ++i)
         {
-            if (kept != 0 && hits[kept - 1].contains(hits[i].start))
+            if (mergedCount != 0 && hits[mergedCount - 1].contains(hits[i].start))
             {
-                TextRange& last = hits[kept - 1];
+                TextRange& last = hits[mergedCount - 1];
                 last = last.covering(hits[i]);
                 continue;
             }
-            hits[kept] = hits[i];
-            ++kept;
+            hits[mergedCount] = hits[i];
+            ++mergedCount;
         }
-        hits.resize(kept);
+        hits.resize(mergedCount);
     }
 }
