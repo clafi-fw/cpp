@@ -5,6 +5,7 @@ import ClaFi.Core.DomEngine;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -55,7 +56,7 @@ namespace ClaFi::PathArt
 
     export constexpr std::wstring_view weatherEffectName(const WeatherEffect effect)
     {
-        return k_weatherEffectNames[static_cast<std::size_t>(effect)];
+        return enumName(k_weatherEffectNames, effect);
     }
 
     export constexpr std::wstring_view lightningName(const std::optional<bool> lightning,

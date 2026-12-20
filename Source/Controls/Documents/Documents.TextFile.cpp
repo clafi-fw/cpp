@@ -51,21 +51,16 @@ namespace ClaFi::Documents
     std::optional<std::wstring> readTextFile(const std::filesystem::path& path,
         const TextFileFallback fallback, std::error_code& error)
     {
-        std::string bytes;
-        error = readFileBytes(path, bytes);
+        Utf8File file;
+        error = readUtf8File(path, file);
         if (error)
             return std::nullopt;
-        const auto [body, marked] = utf8Bytes(bytes);
-        if (marked)
-            return normalizedLineEnds<wchar_t>(fromUtf8(body));
-        bool valid{};
-        std::wstring text = fromUtf8(body, valid);
-        if (fallback != TextFileFallback::None && !valid)
+        if (!file.hasBom && !file.valid() && fallback != TextFileFallback::None)
         {
 #ifdef _WIN32
             if (fallback == TextFileFallback::WindowsAnsi)
             {
-                const std::optional<std::wstring> decoded = fromWindowsAnsi(body, error);
+                const std::optional<std::wstring> decoded = fromWindowsAnsi(file.invalidBytes, error);
                 if (!decoded)
                 {
                     return std::nullopt;
@@ -73,9 +68,9 @@ namespace ClaFi::Documents
                 return normalizedLineEnds<wchar_t>(*decoded);
             }
 #endif
-            text = fromWindows1251(body);
+            file.text = fromWindows1251(file.invalidBytes);
         }
-        return normalizedLineEnds<wchar_t>(text);
+        return normalizedLineEnds<wchar_t>(file.text);
     }
 
     bool writeTextFile(const std::filesystem::path& path, const std::wstring_view text, const Utf8Bom bom)

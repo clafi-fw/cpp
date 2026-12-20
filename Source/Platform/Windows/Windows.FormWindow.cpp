@@ -568,11 +568,9 @@ namespace ClaFi
                 break;
             }
 
-            IntPoint mp = msg.mousePos();
-            ::ScreenToClient(handle(), reinterpret_cast<POINT*>(&mp));
             // Windows puts no number on a message for a client to name a request by, so every
             // press raised from here carries an empty stamp.
-            m_form.wnd_ncMouseDown(toSurface(mp).toFloat(), InputStamp{});
+            m_form.wnd_ncMouseDown(screenToSurface(msg.mousePos()), InputStamp{});
             msg.result = 0;
             msg.handled = true;
             break;
@@ -582,9 +580,7 @@ namespace ClaFi
         {
             if (!isFrameHitTest(msg.wParam))
             {
-                IntPoint mp = msg.mousePos();
-                ::ScreenToClient(handle(), reinterpret_cast<POINT*>(&mp));
-                m_form.wnd_mouseUp(toSurface(mp).toFloat());
+                m_form.wnd_mouseUp(screenToSurface(msg.mousePos()));
                 if (!isSystemHitTest(msg.wParam))
                 {
                     msg.result = 0;
@@ -598,9 +594,7 @@ namespace ClaFi
         {
             if (!isFrameHitTest(msg.wParam))
             {
-                IntPoint pt = msg.mousePos();
-                pt -= bounds().topLeft();
-                m_form.wnd_mouseMove(toSurface(pt).toFloat());
+                m_form.wnd_mouseMove(screenToSurface(msg.mousePos()));
                 // TODO: WM_NCMOUSELEAVE
                 if (!isSystemHitTest(msg.wParam))
                 {
@@ -631,9 +625,7 @@ namespace ClaFi
             m_captionRightPressed = false;
             if (pressed && msg.wParam == HTCAPTION)
             {
-                IntPoint mp = msg.mousePos();
-                ::ScreenToClient(handle(), reinterpret_cast<POINT*>(&mp));
-                PointInForm pt = toSurface(mp).toFloat();
+                PointInForm pt = screenToSurface(msg.mousePos());
                 m_form.wnd_contextMenu(&pt, InputStamp{});
                 msg.result = 0;
                 msg.handled = true;
@@ -685,9 +677,7 @@ namespace ClaFi
         case WM_NCXBUTTONDBLCLK:
             if (!isFrameHitTest(static_cast<WPARAM>(GET_NCHITTEST_WPARAM(msg.wParam))))
             {
-                IntPoint mp = msg.mousePos();
-                ::ScreenToClient(handle(), reinterpret_cast<POINT*>(&mp));
-                m_form.wnd_sideButton(toSurface(mp).toFloat(), sideButtonOf(msg.wParam),
+                m_form.wnd_sideButton(screenToSurface(msg.mousePos()), sideButtonOf(msg.wParam),
                     InputStamp{});
                 msg.result = TRUE;
                 msg.handled = true;
@@ -704,8 +694,7 @@ namespace ClaFi
 
         case WM_NCHITTEST:
         {
-            IntPoint mp = msg.mousePos();
-            ::ScreenToClient(handle(), reinterpret_cast<POINT*>(&mp));
+            const IntPoint mp = screenToClient(msg.mousePos());
 
             // Tooltip links are client hits. The rest of the surface passes input through.
             if (role() == WindowRole::Tooltip)
@@ -832,9 +821,7 @@ namespace ClaFi
             const IntPoint screenPoint = msg.mousePos();
             if (screenPoint != IntPoint{ -1, -1 })
             {
-                PointInForm pt = screenPoint.toFloat();
-                pt.offset(-bounds().topLeft().toFloat());
-                pt = toSurface(pt);
+                PointInForm pt = screenToSurface(screenPoint);
                 m_form.wnd_contextMenu(&pt, InputStamp{});
             }
             else
@@ -850,17 +837,15 @@ namespace ClaFi
         {
             constexpr float k_wheelDelta = 120.0f;
 
-            IntPoint pt = msg.mousePos();
-            ::ScreenToClient(handle(), reinterpret_cast<POINT*>(&pt));
-            pt = toSurface(pt);
+            const FloatPoint pt = screenToSurface(msg.mousePos());
             float delta = static_cast<float>(GET_WHEEL_DELTA_WPARAM(msg.wParam)) / k_wheelDelta;
             switch (msg.msg)
             {
             case WM_MOUSEWHEEL:
-                m_form.wnd_mouseWheel(pt.toFloat(), delta);
+                m_form.wnd_mouseWheel(pt, delta);
                 break;
             case WM_MOUSEHWHEEL:
-                m_form.wnd_mouseHWheel(pt.toFloat(), delta);
+                m_form.wnd_mouseHWheel(pt, delta);
                 break;
             }
             break;
@@ -1108,9 +1093,16 @@ namespace ClaFi
         return clientPoint + surfaceOrigin();
     }
 
-    FloatPoint FormWindow::toSurface(FloatPoint clientPoint) const
+    IntPoint FormWindow::screenToClient(const IntPoint screenPoint) const
     {
-        return clientPoint + surfaceOrigin().toFloat();
+        POINT point = { screenPoint.x, screenPoint.y };
+        ::ScreenToClient(handle(), &point);
+        return { static_cast<int>(point.x), static_cast<int>(point.y) };
+    }
+
+    FloatPoint FormWindow::screenToSurface(const IntPoint screenPoint) const
+    {
+        return toSurface(screenToClient(screenPoint)).toFloat();
     }
 
     IntRect FormWindow::clientArea() const

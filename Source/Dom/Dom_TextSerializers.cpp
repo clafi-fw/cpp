@@ -101,83 +101,51 @@ namespace ClaFi::Dom
             Keys::TabTo,
         };
 
-        // A value as a file spells it.
-        template<typename Value>
-        struct Spelling
-        {
-            std::wstring_view name{};
-            Value value{};
-        };
-
         constexpr std::array k_weights{
-            Spelling<FontWeight>{ L"Light", FontWeight::Light },
-            Spelling<FontWeight>{ L"Normal", FontWeight::Normal },
-            Spelling<FontWeight>{ L"SemiBold", FontWeight::SemiBold },
-            Spelling<FontWeight>{ L"Bold", FontWeight::Bold },
+            EnumSpelling<FontWeight>{ L"Light", FontWeight::Light },
+            EnumSpelling<FontWeight>{ L"Normal", FontWeight::Normal },
+            EnumSpelling<FontWeight>{ L"SemiBold", FontWeight::SemiBold },
+            EnumSpelling<FontWeight>{ L"Bold", FontWeight::Bold },
         };
 
         constexpr std::array k_fontStyles{
-            Spelling<FontStyle>{ L"Normal", FontStyle::Normal },
-            Spelling<FontStyle>{ L"Italic", FontStyle::Italic },
+            EnumSpelling<FontStyle>{ L"Normal", FontStyle::Normal },
+            EnumSpelling<FontStyle>{ L"Italic", FontStyle::Italic },
         };
 
         constexpr std::array k_scripts{
-            Spelling<TextScript>{ L"Super", TextScript::Super },
-            Spelling<TextScript>{ L"Sub", TextScript::Sub },
+            EnumSpelling<TextScript>{ L"Super", TextScript::Super },
+            EnumSpelling<TextScript>{ L"Sub", TextScript::Sub },
         };
 
         constexpr std::array k_aligns{
-            Spelling<TextAlign>{ L"Left", TextAlign::Left },
-            Spelling<TextAlign>{ L"Center", TextAlign::Center },
-            Spelling<TextAlign>{ L"Right", TextAlign::Right },
-            Spelling<TextAlign>{ L"Justified", TextAlign::Justified },
+            EnumSpelling<TextAlign>{ L"Left", TextAlign::Left },
+            EnumSpelling<TextAlign>{ L"Center", TextAlign::Center },
+            EnumSpelling<TextAlign>{ L"Right", TextAlign::Right },
+            EnumSpelling<TextAlign>{ L"Justified", TextAlign::Justified },
         };
 
         constexpr std::array k_inkColors{
-            Spelling<InkColor>{ L"text", InkColor::Text },
-            Spelling<InkColor>{ L"accent", InkColor::Accent },
-            Spelling<InkColor>{ L"spot", InkColor::Spot },
-            Spelling<InkColor>{ L"yellow", InkColor::Yellow },
-            Spelling<InkColor>{ L"green", InkColor::Green },
-            Spelling<InkColor>{ L"blue", InkColor::Blue },
-            Spelling<InkColor>{ L"red", InkColor::Red },
-            Spelling<InkColor>{ L"purple", InkColor::Purple },
-            Spelling<InkColor>{ L"orange", InkColor::Orange },
-            Spelling<InkColor>{ L"black", InkColor::Black },
-            Spelling<InkColor>{ L"white", InkColor::White },
+            EnumSpelling<InkColor>{ L"text", InkColor::Text },
+            EnumSpelling<InkColor>{ L"accent", InkColor::Accent },
+            EnumSpelling<InkColor>{ L"spot", InkColor::Spot },
+            EnumSpelling<InkColor>{ L"yellow", InkColor::Yellow },
+            EnumSpelling<InkColor>{ L"green", InkColor::Green },
+            EnumSpelling<InkColor>{ L"blue", InkColor::Blue },
+            EnumSpelling<InkColor>{ L"red", InkColor::Red },
+            EnumSpelling<InkColor>{ L"purple", InkColor::Purple },
+            EnumSpelling<InkColor>{ L"orange", InkColor::Orange },
+            EnumSpelling<InkColor>{ L"black", InkColor::Black },
+            EnumSpelling<InkColor>{ L"white", InkColor::White },
         };
 
         constexpr std::array k_inkGrades{
-            Spelling<InkGrade>{ L"faint", InkGrade::Faint },
-            Spelling<InkGrade>{ L"subtle", InkGrade::Subtle },
-            Spelling<InkGrade>{ L"muted", InkGrade::Muted },
-            Spelling<InkGrade>{ L"strong", InkGrade::Strong },
-            Spelling<InkGrade>{ L"strongest", InkGrade::Strongest },
+            EnumSpelling<InkGrade>{ L"faint", InkGrade::Faint },
+            EnumSpelling<InkGrade>{ L"subtle", InkGrade::Subtle },
+            EnumSpelling<InkGrade>{ L"muted", InkGrade::Muted },
+            EnumSpelling<InkGrade>{ L"strong", InkGrade::Strong },
+            EnumSpelling<InkGrade>{ L"strongest", InkGrade::Strongest },
         };
-
-        template<typename Value, std::size_t Count>
-        [[nodiscard]] std::wstring_view nameOf(const std::array<Spelling<Value>, Count>& spellings,
-            Value value)
-        {
-            for (const Spelling<Value>& spelling : spellings)
-            {
-                if (spelling.value == value)
-                    return spelling.name;
-            }
-            noReach("a value no spelling names");
-        }
-
-        template<typename Value, std::size_t Count>
-        [[nodiscard]] std::optional<Value> valueOf(
-            const std::array<Spelling<Value>, Count>& spellings, std::wstring_view name)
-        {
-            for (const Spelling<Value>& spelling : spellings)
-            {
-                if (spelling.name == name)
-                    return spelling.value;
-            }
-            return std::nullopt;
-        }
 
         // The word at the front of text, taken off it together with the blanks that follow.
         [[nodiscard]] std::wstring_view takeWord(std::wstring_view& text)
@@ -194,7 +162,7 @@ namespace ClaFi::Dom
         // A grade as the step it stands at, or as the share itself where no step stands.
         [[nodiscard]] std::wstring gradeSpelling(float grade)
         {
-            for (const Spelling<InkGrade>& spelling : k_inkGrades)
+            for (const EnumSpelling<InkGrade>& spelling : k_inkGrades)
             {
                 if (gradeOf(spelling.value) == grade)
                     return std::wstring{ spelling.name };
@@ -212,7 +180,7 @@ namespace ClaFi::Dom
             const ClaFi::Ink& themed = std::get<ClaFi::Ink>(ink);
             std::wstring result;
             if (themed.color != InkColor::Text)
-                result = nameOf(k_inkColors, themed.color);
+                result = enumName(k_inkColors, themed.color);
             // The text ink at strongest still states its grade, so the spelling names an ink.
             if (themed.grade != gradeOf(InkGrade::Strongest) || themed.color == InkColor::Text)
             {
@@ -233,14 +201,14 @@ namespace ClaFi::Dom
             ClaFi::Ink ink;
             std::wstring_view rest = spelling;
             std::wstring_view word = takeWord(rest);
-            if (const std::optional<InkColor> color = valueOf(k_inkColors, word))
+            if (const std::optional<InkColor> color = enumValue<InkColor>(k_inkColors, word))
             {
                 ink.color = *color;
                 word = takeWord(rest);
             }
             if (!word.empty())
             {
-                if (const std::optional<InkGrade> step = valueOf(k_inkGrades, word))
+                if (const std::optional<InkGrade> step = enumValue<InkGrade>(k_inkGrades, word))
                     ink.grade = gradeOf(*step);
                 else if (const std::optional<float> grade = parseNumber<float>(word))
                     ink.grade = *grade;
@@ -372,9 +340,9 @@ namespace ClaFi::Dom
             if (style.fontSize)
                 put(entry, Keys::FontSize, floatToStr(*style.fontSize));
             if (style.fontWeight)
-                put(entry, Keys::FontWeight, std::wstring{ nameOf(k_weights, *style.fontWeight) });
+                put(entry, Keys::FontWeight, std::wstring{ enumName(k_weights, *style.fontWeight) });
             if (style.fontStyle)
-                put(entry, Keys::FontStyle, std::wstring{ nameOf(k_fontStyles, *style.fontStyle) });
+                put(entry, Keys::FontStyle, std::wstring{ enumName(k_fontStyles, *style.fontStyle) });
             if (style.ink)
                 put(entry, Keys::Ink, inkSpelling(*style.ink));
             std::wstring scripts;
@@ -382,7 +350,7 @@ namespace ClaFi::Dom
             {
                 if (!scripts.empty())
                     scripts += L' ';
-                scripts += nameOf(k_scripts, script);
+                scripts += enumName(k_scripts, script);
             }
             put(entry, Keys::Scripts, std::move(scripts));
         }
@@ -390,7 +358,7 @@ namespace ClaFi::Dom
         void writeParagraph(Section& entry, const ParagraphLook& look)
         {
             if (look.align)
-                put(entry, Keys::Align, std::wstring{ nameOf(k_aligns, *look.align) });
+                put(entry, Keys::Align, std::wstring{ enumName(k_aligns, *look.align) });
             if (look.indent)
                 put(entry, Keys::Indent, floatToStr(*look.indent));
             if (look.lineSpacing)
@@ -468,11 +436,11 @@ namespace ClaFi::Dom
                 style.fontFamily = family;
             if (const std::optional<float> size = numberOf(entry, Keys::FontSize))
                 style.fontSize = *size;
-            const std::optional<FontWeight> weight = valueOf(k_weights,
+            const std::optional<FontWeight> weight = enumValue<FontWeight>(k_weights,
                 entry.valueOr<std::wstring>(Keys::FontWeight));
             if (weight)
                 style.fontWeight = weight;
-            const std::optional<FontStyle> fontStyle = valueOf(k_fontStyles,
+            const std::optional<FontStyle> fontStyle = enumValue<FontStyle>(k_fontStyles,
                 entry.valueOr<std::wstring>(Keys::FontStyle));
             if (fontStyle)
                 style.fontStyle = fontStyle;
@@ -483,7 +451,7 @@ namespace ClaFi::Dom
             std::wstring_view rest = scripts;
             while (!rest.empty())
             {
-                if (const std::optional<TextScript> script = valueOf(k_scripts, takeWord(rest)))
+                if (const std::optional<TextScript> script = enumValue<TextScript>(k_scripts, takeWord(rest)))
                     style.scripts.push_back(*script);
             }
         }
@@ -522,7 +490,7 @@ namespace ClaFi::Dom
         [[nodiscard]] ParagraphLook paragraphOf(const Section& entry)
         {
             ParagraphLook look;
-            look.align = valueOf(k_aligns, entry.valueOr<std::wstring>(Keys::Align));
+            look.align = enumValue<TextAlign>(k_aligns, entry.valueOr<std::wstring>(Keys::Align));
             look.indent = numberOf(entry, Keys::Indent);
             look.lineSpacing = numberOf(entry, Keys::LineSpacing);
             look.spaceBefore = numberOf(entry, Keys::SpaceBefore);

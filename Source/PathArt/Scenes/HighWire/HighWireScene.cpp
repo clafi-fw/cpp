@@ -387,12 +387,10 @@ namespace ClaFi::PathArt
 
     bool HighWireScene::wearLocalTheme(const std::wstring_view name)
     {
-        const auto theme = std::ranges::find(k_themes, name);
-        if (theme == k_themes.end())
-        {
+        const auto theme = enumValue<HighWireTheme>(k_themes, name);
+        if (!theme)
             return false;
-        }
-        setCityTheme(static_cast<HighWireTheme>(theme - k_themes.begin()));
+        setCityTheme(*theme);
         return true;
     }
 

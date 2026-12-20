@@ -157,7 +157,7 @@ namespace ClaFi
         // reaches this without anything having to be handed back in.
         float& m_anchor;
         ColorHarmonyKind m_kind;
-        const std::wstring_view& m_name;
+        const std::wstring_view m_name;
         PaletteColors m_colors{};
         PaletteColors m_pigmentColors{};
         PaletteMap* m_selectedMap;
@@ -223,7 +223,7 @@ namespace ClaFi
         :
         m_anchor{ anchorHue },
         m_kind{ kind },
-        m_name{ k_colorHarmonyTitles[static_cast<std::size_t>(kind)] }
+        m_name{ enumName(k_colorHarmonyTitles, kind) }
     {
         m_colors.reserve(k_colorHarmonyColorsCount[static_cast<std::size_t>(kind)]);
         switch (m_kind)

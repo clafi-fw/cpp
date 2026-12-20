@@ -219,14 +219,6 @@ namespace SeeDocs_App
             return ClaFi::rightTrimmedView(text, L" \t\r");
         }
 
-        // What a comment opening at a place of a line opens with, and what closes it.
-        struct Opener
-        {
-            std::size_t length{ 0 };      // the marks, those a doc comment adds included
-            std::wstring_view closer;     // empty for a comment running to the line's end
-            bool counted{ true };         // of a kind the hint format reads
-        };
-
         // The marks a doc comment adds after the opening ones: stars, then ! and <.
         [[nodiscard]] std::size_t docMarksEnd(const std::wstring_view text, std::size_t at,
             const std::wstring_view closer, const wchar_t repeated)
@@ -248,48 +240,6 @@ namespace SeeDocs_App
         {
             return rest.starts_with(k_tripleSlash)
                 && !rest.substr(k_tripleSlash.size()).starts_with(L'/');
-        }
-
-        [[nodiscard]] std::optional<Opener> openerAt(const std::wstring_view line,
-            const std::size_t at, const SourceLanguage language, const HintFormat format)
-        {
-            const std::wstring_view rest = line.substr(std::min(at, line.size()));
-            const bool anyCounts = format == HintFormat::AnyComment;
-            if (rest.starts_with(k_lineComment))
-            {
-                return Opener{
-                    .length = docMarksEnd(rest, k_lineComment.size(), {}, L'/'),
-                    .closer = {},
-                    .counted = anyCounts || opensTripleSlash(rest)
-                };
-            }
-            if (language == SourceLanguage::Cpp)
-            {
-                if (!rest.starts_with(k_cppBlock))
-                    return std::nullopt;
-                return Opener{
-                    .length = docMarksEnd(rest, k_cppBlock.size(), k_cppBlockEnd, L'*'),
-                    .closer = k_cppBlockEnd,
-                    .counted = anyCounts
-                };
-            }
-            if (rest.starts_with(k_pascalParen))
-            {
-                return Opener{
-                    .length = docMarksEnd(rest, k_pascalParen.size(), k_pascalParenEnd, L'*'),
-                    .closer = k_pascalParenEnd,
-                    .counted = anyCounts
-                };
-            }
-            if (rest.starts_with(k_pascalBrace))
-            {
-                return Opener{
-                    .length = docMarksEnd(rest, k_pascalBrace.size(), k_pascalBraceEnd, L'*'),
-                    .closer = k_pascalBraceEnd,
-                    .counted = anyCounts
-                };
-            }
-            return std::nullopt;
         }
 
         // Where the marks closing a block start in a text: at the closer, or at the stars and the
@@ -397,6 +347,34 @@ namespace SeeDocs_App
         }
     }
 
+    std::optional<CommentMarks> commentMarksAt(const std::wstring_view text,
+        const std::size_t at, const std::optional<SourceLanguage> language)
+    {
+        if (at >= text.size())
+            return std::nullopt;
+        const std::wstring_view rest = text.substr(at);
+        const auto marks = [&](const std::wstring_view opener, const std::wstring_view closer,
+            const wchar_t repeated) {
+            return CommentMarks{
+                at,
+                docMarksEnd(text, at + opener.size(), closer, repeated),
+                closer
+            };
+        };
+        if (rest.starts_with(k_lineComment))
+            return marks(k_lineComment, {}, L'/');
+        if (language != SourceLanguage::Pascal && rest.starts_with(k_cppBlock))
+            return marks(k_cppBlock, k_cppBlockEnd, L'*');
+        if (language != SourceLanguage::Cpp)
+        {
+            if (rest.starts_with(k_pascalParen))
+                return marks(k_pascalParen, k_pascalParenEnd, L'*');
+            if (rest.starts_with(k_pascalBrace))
+                return marks(k_pascalBrace, k_pascalBraceEnd, L'*');
+        }
+        return std::nullopt;
+    }
+
     // Branches
 
     void Branches::take(const std::wstring_view word, const std::wstring_view condition)
@@ -451,7 +429,7 @@ namespace SeeDocs_App
             if (closer.empty())
             {
                 const std::size_t at = i == 0 ? start : ClaFi::leadingBlanks(line);
-                const std::optional<Opener> opener = openerAt(line, at, language, format);
+                const auto opener = commentMarksAt(line, at, language);
                 if (!opener)
                 {
                     entry.lead = std::wstring{ line };
@@ -460,13 +438,13 @@ namespace SeeDocs_App
                     result.push_back(std::move(entry));
                     continue;
                 }
-                std::size_t wordsAt = std::min(at + opener->length, line.size());
+                std::size_t wordsAt = opener->end;
                 if (wordsAt < line.size() && ClaFi::isHorizontalBlank(line[wordsAt]))
                     ++wordsAt;
                 const std::wstring_view body = line.substr(wordsAt);
                 entry.lead = std::wstring{ line.substr(0, wordsAt) };
                 entry.words = std::wstring{ body };
-                entry.counted = opener->counted;
+                entry.counted = format == HintFormat::AnyComment || opensTripleSlash(line.substr(at));
                 if (!opener->closer.empty())
                 {
                     entry.opensParagraph = !result.empty();
@@ -474,7 +452,7 @@ namespace SeeDocs_App
                     if (close == std::wstring_view::npos)
                     {
                         closer = opener->closer;
-                        blockCounted = opener->counted;
+                        blockCounted = entry.counted;
                         bare.clear();
                         if (trimmedText(body).empty())
                         {

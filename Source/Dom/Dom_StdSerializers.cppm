@@ -12,7 +12,7 @@ export namespace ClaFi::Dom
         !std::is_same_v<std::decay_t<T>, std::wstring>;
 
     template <typename T>
-    concept IsSerializableEnum = requires(T t)
+    concept IsSerializableEnum = std::is_enum_v<T> && requires(T t)
     {
         { enumNames(t) };
     };
@@ -42,6 +42,7 @@ namespace ClaFi::Dom
     struct ScalarSerializer<bool>
     {
         [[nodiscard]] static std::wstring toWString(const bool& v);
+        [[nodiscard]] static std::optional<bool> parse(std::wstring_view str);
         static void fromWString(std::wstring_view str, bool& val);
     };
 
@@ -88,6 +89,11 @@ namespace ClaFi::Dom
             }
             if constexpr (SerializedNumber<T>)
                 ScalarSerializer<T>::fromWString(str, val);
+            else if constexpr (requires { { ScalarSerializer<T>::parse(str) } -> std::same_as<std::optional<T>>; })
+            {
+                if (const auto parsed = ScalarSerializer<T>::parse(str))
+                    val = *parsed;
+            }
             else
             {
                 T value{};
@@ -103,34 +109,25 @@ namespace ClaFi::Dom
     {
         [[nodiscard]] static std::wstring toWString(const T& val)
         {
-            std::size_t idx = static_cast<std::size_t>(val);
-            if (idx < k_namesArray.size())
-            {
-                return std::wstring{ k_namesArray[idx] };
-            }
-            return L"";
+            return std::wstring{ enumName(val) };
         }
 
-        static void fromWString(std::wstring_view str, T& val)
+        [[nodiscard]] static std::optional<T> parse(const std::wstring_view str)
         {
-            for (std::size_t i = 0; i < k_namesArray.size(); ++i)
-            {
-                if (k_namesArray[i] == str)
-                {
-                    val = static_cast<T>(i);
-                    return;
-                }
-            }
+            return enumValue<T>(str);
         }
 
-        static constexpr auto k_namesArray = enumNames(T{});
+        static void fromWString(const std::wstring_view str, T& val)
+        {
+            if (const auto parsed = parse(str))
+                val = *parsed;
+        }
 
         [[nodiscard]] static constexpr bool verifyCount()
         {
-            if constexpr (requires { T::Count; })
-            {
-                return k_namesArray.size() == static_cast<std::size_t>(T::Count);
-            }
+            using Name = std::ranges::range_value_t<decltype(enumNames(T{}))>;
+            if constexpr (requires { T::Count; } && !std::same_as<Name, EnumSpelling<T>>)
+                return enumNames(T{}).size() == static_cast<std::size_t>(T::Count);
             return true;
         }
 
@@ -164,15 +161,18 @@ namespace ClaFi::Dom
         return v ? L"true" : L"false";
     }
 
-    void ScalarSerializer<bool>::fromWString(std::wstring_view str, bool& val)
+    std::optional<bool> ScalarSerializer<bool>::parse(const std::wstring_view str)
     {
         if (str == L"true" || str == L"1" || str == L"yes")
-        {
-            val = true;
-        }
-        else if (str == L"false" || str == L"0" || str == L"no")
-        {
-            val = false;
-        }
+            return true;
+        if (str == L"false" || str == L"0" || str == L"no")
+            return false;
+        return std::nullopt;
+    }
+
+    void ScalarSerializer<bool>::fromWString(const std::wstring_view str, bool& val)
+    {
+        if (const auto parsed = parse(str))
+            val = *parsed;
     }
 }

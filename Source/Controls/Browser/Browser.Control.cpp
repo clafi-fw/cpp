@@ -82,20 +82,39 @@ namespace ClaFi::Browser
             }
         }
 
+        [[nodiscard]] float finitePosition(const float position)
+        {
+            return std::isfinite(position) ? position : 0.0f;
+        }
+
+        [[nodiscard]] std::optional<Visit> readVisit(const Dom::Section& entry,
+            const std::wstring_view urlKey)
+        {
+            auto url = Url::Parse((entry / urlKey).get<std::wstring>());
+            if (!url)
+                return std::nullopt;
+            return Visit{
+                .url = std::move(*url),
+                .position = finitePosition((entry / ConfigNames::Position).get<float>()),
+                .view = readView(entry)
+            };
+        }
+
+        void storeVisit(Dom::Section& entry, const std::wstring_view urlKey, const Visit& visit)
+        {
+            (entry / urlKey).set(visit.url.str());
+            (entry / ConfigNames::Position).set(finitePosition(visit.position));
+            storeView(entry, visit.view);
+        }
+
         [[nodiscard]] BrowserTab::Visits visitsIn(const Dom::Section& tabConfig,
             const std::wstring_view key)
         {
             BrowserTab::Visits result{};
             for (const Dom::Section& entry : (tabConfig / key).as<VisitEntries>())
             {
-                std::optional<Url> url = Url::Parse((entry / ConfigNames::Url).get<std::wstring>());
-                if (!url)
-                    continue;
-                result.push_back({
-                    .url = std::move(*url),
-                    .position = (entry / ConfigNames::Position).get<float>(),
-                    .view = readView(entry)
-                });
+                if (auto visit = readVisit(entry, ConfigNames::Url))
+                    result.push_back(std::move(*visit));
             }
             return result;
         }
@@ -107,10 +126,7 @@ namespace ClaFi::Browser
             entries.clear();
             for (const Visit& visit : visits)
             {
-                Dom::Section& entry = entries.add();
-                (entry / ConfigNames::Url).set(visit.url.str());
-                (entry / ConfigNames::Position).set(visit.position);
-                storeView(entry, visit.view);
+                storeVisit(entries.add(), ConfigNames::Url, visit);
             }
         }
 
@@ -523,16 +539,10 @@ namespace ClaFi::Browser
             for (const Dom::Section& tabEntry : settings.openTabs())
             {
                 const std::wstring tabId = (tabEntry / ConfigNames::Id).get<std::wstring>();
-                std::optional<Url> url = Url::Parse(
-                    (tabEntry / ConfigNames::Path).get<std::wstring>());
-                if (!url)
+                const auto visit = readVisit(tabEntry, ConfigNames::Path);
+                if (!visit)
                     continue;
-                const Visit visit{
-                    .url = std::move(*url),
-                    .position = (tabEntry / ConfigNames::Position).get<float>(),
-                    .view = readView(tabEntry)
-                };
-                BrowserTab* newTab = restoreTab(tabId, visit);
+                BrowserTab* newTab = restoreTab(tabId, *visit);
                 if (!newTab)
                     continue;
                 if (!tabToSelect || tabId == selectedTabId)
@@ -756,10 +766,7 @@ namespace ClaFi::Browser
     {
         Dom::Section& tabEntry = m_settings->tabEntry(tab.id());
         (tabEntry / ConfigNames::Title).set(tab.pageData()->title);
-        (tabEntry / ConfigNames::Path).set(tab.url().str());
-        const Visit visit = visitOf(tab);
-        (tabEntry / ConfigNames::Position).set(visit.position);
-        storeView(tabEntry, visit.view);
+        storeVisit(tabEntry, ConfigNames::Path, visitOf(tab));
     }
 
     // The view state is saved while the entry it writes to is still listed. The tab is taken off

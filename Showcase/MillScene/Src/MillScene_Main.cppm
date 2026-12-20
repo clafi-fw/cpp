@@ -1016,7 +1016,7 @@ void MillSceneForm::restoreLook()
         return;
     }
     const PathArt::SceneLook look = sceneAt(*sceneIndex).look();
-    if (static_cast<std::size_t>(look) < enumNames(look).size())
+    if (!enumName(look).empty())
         m_pickedLook = look;
 }
 

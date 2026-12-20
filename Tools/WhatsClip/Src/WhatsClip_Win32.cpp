@@ -157,7 +157,7 @@ namespace
         if (written == 0)
             return fallback;
 
-        const UINT codePage = static_cast<UINT>(std::wcstoul(digits, nullptr, 10));
+        const UINT codePage = parseUnsigned<UINT>(std::wstring_view{ digits }).value_or(0);
         return codePage == 0 ? fallback : codePage;
     }
 

@@ -94,7 +94,8 @@ namespace ClaFi::PlatformImplementation::Windows
         [[nodiscard]] bool takeTripleClick(IntPoint mousePos);
         // A point in the client area, in the form's surface.
         [[nodiscard]] IntPoint toSurface(IntPoint clientPoint) const;
-        [[nodiscard]] FloatPoint toSurface(FloatPoint clientPoint) const;
+        [[nodiscard]] IntPoint screenToClient(IntPoint screenPoint) const;
+        [[nodiscard]] FloatPoint screenToSurface(IntPoint screenPoint) const;
         // The client area as a rect in the form's surface.
         [[nodiscard]] IntRect clientArea() const;
         // **The frame changed under the window** - a new design, or a ring come or gone. A window

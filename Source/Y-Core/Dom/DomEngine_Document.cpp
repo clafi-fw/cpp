@@ -69,12 +69,16 @@ namespace ClaFi::Dom
     bool FileFormatBase::loadSectionFromFile(Section& section, const std::filesystem::path& path,
         std::error_code& error) const
     {
-        std::string utf8;
-        error = readFileBytes(path, utf8);
+        Utf8File file;
+        error = readUtf8File(path, file);
         if (error)
             return false;
-        const std::string_view body = utf8Bytes(utf8).body;
-        std::wstringstream text{ fromUtf8(normalizedLineEnds(body)) };
+        if (!file.valid())
+        {
+            error = std::make_error_code(std::errc::illegal_byte_sequence);
+            return false;
+        }
+        std::wstringstream text{ normalizedLineEnds<wchar_t>(file.text) };
         readHeader(text);
         {
             auto transaction = section.startTransaction();

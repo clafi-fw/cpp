@@ -226,6 +226,97 @@ namespace ClaFi
         return lower >= 'a' && lower <= 'f' ? lower - 'a' + 10 : -1;
     }
 
+    export template<std::unsigned_integral T, typename Char>
+        requires (!std::same_as<T, bool>)
+    [[nodiscard]] constexpr std::optional<T> parseUnsigned(std::basic_string_view<Char> digits,
+        const unsigned base = 10)
+    {
+        if (digits.empty() || (base != 10 && base != 16))
+            return std::nullopt;
+        constexpr T k_max = std::numeric_limits<T>::max();
+        T value = 0;
+        for (const Char ch : digits)
+        {
+            const int digit = hexDigit(ch);
+            if (digit < 0 || static_cast<unsigned>(digit) >= base)
+                return std::nullopt;
+            const unsigned part = static_cast<unsigned>(digit);
+            if (value > (k_max - part) / base)
+                return std::nullopt;
+            value = static_cast<T>(value * base + part);
+        }
+        return value;
+    }
+
+    export template<typename Enum>
+    struct EnumSpelling
+    {
+        std::wstring_view name;
+        Enum value;
+    };
+
+    export template<typename Enum, typename Name, std::size_t Count>
+        requires std::is_enum_v<Enum>
+    [[nodiscard]] constexpr std::wstring_view enumName(const std::array<Name, Count>& names,
+        const Enum value)
+    {
+        if constexpr (std::same_as<Name, EnumSpelling<Enum>>)
+        {
+            for (const auto& entry : names)
+            {
+                if (entry.value == value)
+                    return entry.name;
+            }
+        }
+        else
+        {
+            const auto index = static_cast<std::size_t>(value);
+            if (index < Count)
+                return names[index];
+        }
+        return {};
+    }
+
+    export template<typename Enum, typename Name, std::size_t Count, typename Equal = std::equal_to<>>
+        requires std::is_enum_v<Enum>
+    [[nodiscard]] constexpr std::optional<Enum> enumValue(const std::array<Name, Count>& names,
+        const std::wstring_view name, Equal equal = {})
+    {
+        for (std::size_t i = 0; i < Count; ++i)
+        {
+            if constexpr (std::same_as<Name, EnumSpelling<Enum>>)
+            {
+                if (equal(names[i].name, name))
+                    return names[i].value;
+            }
+            else if (equal(names[i], name))
+            {
+                return static_cast<Enum>(i);
+            }
+        }
+        return std::nullopt;
+    }
+
+    namespace detail
+    {
+        template<typename Enum>
+        inline constexpr auto k_enumNames = enumNames(Enum{});
+    }
+
+    export template<typename Enum>
+        requires std::is_enum_v<Enum>
+    [[nodiscard]] constexpr std::wstring_view enumName(const Enum value)
+    {
+        return enumName(detail::k_enumNames<Enum>, value);
+    }
+
+    export template<typename Enum>
+        requires std::is_enum_v<Enum>
+    [[nodiscard]] constexpr std::optional<Enum> enumValue(const std::wstring_view name)
+    {
+        return enumValue<Enum>(detail::k_enumNames<Enum>, name);
+    }
+
     export [[nodiscard]] bool equalAsciiFolded(std::string_view left, std::string_view right);
     export [[nodiscard]] bool equalAsciiFolded(std::wstring_view left, std::wstring_view right);
     export [[nodiscard]] wchar_t lowerUnit(wchar_t value);
@@ -351,6 +442,17 @@ namespace ClaFi
     }
 
     export [[nodiscard]] std::error_code readFileBytes(const std::filesystem::path&, std::string&);
+
+    export struct Utf8File
+    {
+        std::wstring text;
+        bool hasBom{ false };
+        std::string invalidBytes; // the original body for fallback decoding when UTF-8 fails
+
+        [[nodiscard]] bool valid() const { return invalidBytes.empty(); }
+    };
+
+    export [[nodiscard]] std::error_code readUtf8File(const std::filesystem::path&, Utf8File&);
     export void writeFileBytesOrThrow(const std::filesystem::path&, std::string_view, std::ios::openmode);
     export [[nodiscard]] std::error_code writeFileBytes(const std::filesystem::path&,
         std::string_view, std::ios::openmode mode = std::ios::binary);
@@ -409,6 +511,8 @@ namespace ClaFi
             if (text.starts_with(L'-'))
                 return std::nullopt;
         }
+        if constexpr (std::unsigned_integral<T>)
+            return parseUnsigned<T>(text);
         std::string bytes;
         bytes.reserve(text.size());
         for (const wchar_t ch : text)
@@ -499,11 +603,7 @@ namespace ClaFi
     // Windows and UTF-32 on Linux, and both spellings arrive here as the same UTF-8, so a file
     // written on either reads back the same on the other.
     //
-    // Neither refuses malformed input. A lone surrogate on the way out, and a byte sequence
-    // that is not UTF-8 on the way in, each become U+FFFD - one per malformed sequence, with
-    // the byte that ended it read again rather than swallowed. A theme file damaged on disk
-    // opens showing where the damage is, which is what the rest of the loading path already
-    // assumes: a file that is not there is a quiet return, not a failure.
+    // Malformed sequences become U+FFFD. The validity flag distinguishes them from literal U+FFFD.
     export [[nodiscard]] std::string toUtf8(std::wstring_view text);
     export [[nodiscard]] std::wstring fromUtf8(std::string_view bytes);
     export [[nodiscard]] std::wstring fromUtf8(std::string_view bytes, bool& valid);

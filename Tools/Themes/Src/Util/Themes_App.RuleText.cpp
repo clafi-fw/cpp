@@ -153,17 +153,17 @@ namespace Themes_App
 
     std::wstring_view channelLabel(const PaintChannel channel)
     {
-        return k_channelLabels[static_cast<std::size_t>(channel)];
+        return enumName(k_channelLabels, channel);
     }
 
     std::wstring_view inputLabel(const RuleInput input)
     {
-        return k_inputLabels[static_cast<std::size_t>(input)];
+        return enumName(k_inputLabels, input);
     }
 
     std::wstring_view operationName(const ColorRuleOp operation)
     {
-        return k_operationNames[static_cast<std::size_t>(operation)];
+        return enumName(k_operationNames, operation);
     }
 
     void writeApplyTo(Text& text, const ColorRule& rule, const RuleFace face,

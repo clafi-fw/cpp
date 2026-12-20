@@ -167,25 +167,12 @@ namespace ClaFi::Controls
         for (const Channel& channel : format.channels)
         {
             const std::wstring_view digits = text.substr(0, decimal ? text.find_first_of(whitespace) : 2);
-            if (digits.empty() || (!decimal && digits.size() != 2))
-            {
+            if (!decimal && digits.size() != 2)
                 return std::nullopt;
-            }
-            unsigned value = 0;
-            for (const wchar_t digit : digits)
-            {
-                const int number = hexDigit(digit);
-                if (number < 0 || static_cast<unsigned>(number) >= base)
-                {
-                    return std::nullopt;
-                }
-                value = value * base + static_cast<unsigned>(number);
-                if (value > 255)
-                {
-                    return std::nullopt;
-                }
-            }
-            color.*channel.value = static_cast<ColorByte>(value);
+            const auto value = parseUnsigned<ColorByte>(digits, base);
+            if (!value)
+                return std::nullopt;
+            color.*channel.value = *value;
             text.remove_prefix(digits.size());
             if (decimal)
                 text = leftTrimmedView(text, whitespace);

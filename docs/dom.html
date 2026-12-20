@@ -484,6 +484,11 @@
 
             <h3 id="primitives">Scalar Values</h3>
             <p>Basic types (<code>int</code>, <code>float</code>, <code>double</code>, <code>bool</code>, <code>std::wstring</code>) come with serializers, imported as described in <a href="#serializer-imports">Where a Serializer Must Be Imported</a>. Custom scalar types can be registered by specializing the single-parameter template <code>ScalarSerializer</code>.</p>
+            <p>For a Boolean, a named enum or a color, <code>ScalarSerializer&lt;T&gt;::parse(text)</code>
+            returns an optional value. A malformed nonempty field leaves an optional destination
+            unchanged. An empty field clears it. The Boolean reader accepts <code>true</code>,
+            <code>1</code> and <code>yes</code> for true and <code>false</code>, <code>0</code>
+            and <code>no</code> for false.</p>
             <p>The serializers for <code>int</code>, <code>std::size_t</code>, <code>float</code> and <code>double</code> read the entire field. Invalid input and overflow leave the value unchanged. An empty field clears an optional number. For example, <code>1e2</code> sets a floating-point value to 100 and leaves an integer unchanged.</p>
             <p>A custom serializer can expose an internal <code>StorageType</code> alias. The alias is needed when the type passed to the serializer differs from the type the DOM should store. String-like views such as <code>std::wstring_view</code> or <code>const wchar_t*</code> declare <code>using StorageType = std::wstring;</code>, so the DOM engine stores an owned <code>std::wstring</code> node and no pointer dangles. When the <code>StorageType</code> alias is not declared, the engine uses the decayed type of the template parameter.</p>
             <pre><code><span class="kw">template</span> &lt;&gt;
@@ -544,7 +549,10 @@
 }</code></pre>
 
             <h3 id="enums">Enums</h3>
-            <p>Enums require a <code>constexpr auto enumNames(EnumType)</code> function in the same namespace. If the enum ends with a <code>Count</code> element, it is used for compile-time size checking.</p>
+            <p>Define <code>constexpr auto enumNames(EnumType)</code> in the enum's namespace.
+            For values numbered from zero, return a <code>std::array</code> of wide names in
+            value order. The serializer checks the array size against <code>Count</code> when
+            the enum defines it.</p>
             <pre><code><span class="kw">enum class</span> <span class="tp">ColorMode</span>
 {
     Dark,
@@ -556,6 +564,28 @@
 {
     <span class="kw">return</span> <span class="tp">std::array</span>{ <span class="st">L"Dark"</span>, <span class="st">L"Light"</span> };
 }</code></pre>
+
+            <p>Import <code>ClaFi.Core.System.Utils</code> to use the table directly.
+            <code>enumName(ColorMode::Dark)</code> returns a <code>std::wstring_view</code>.
+            An unknown value gives an empty view. <code>enumValue&lt;ColorMode&gt;(L"Dark")</code>
+            returns an optional value. An unknown name gives <code>std::nullopt</code>.</p>
+            <p>For sparse values, use a <code>std::array</code> of named entries. Each entry
+            supplies its own value, so the array order and <code>Count</code> have no bearing
+            on the lookup.</p>
+            <pre><code><span class="kw">enum class</span> <span class="tp">Weight</span> { Light = 300, Bold = 700 };
+
+<span class="kw">constexpr auto</span> <span class="fn">enumNames</span>(<span class="tp">Weight</span>)
+{
+    <span class="kw">return</span> <span class="tp">std::array</span>{
+        EnumSpelling&lt;Weight&gt;{ <span class="st">L"Light"</span>, Weight::Light },
+        EnumSpelling&lt;Weight&gt;{ <span class="st">L"Bold"</span>, Weight::Bold }
+    };
+}</code></pre>
+            <p>To use a separate table of labels, pass it first to <code>enumName(labels, value)</code>
+            or <code>enumValue&lt;Weight&gt;(labels, word)</code>. Keep the label text alive while
+            using the returned view. Lookup compares names exactly by default.
+            Pass <code>equalFolded</code> as the third argument to <code>enumValue</code>
+            to ignore case.</p>
 
             <h3 id="serializer-imports">Where a Serializer Must Be Imported</h3>
             <p>The file that reads or writes a value imports that value's serializer: the file holding the <code>Dt::Value</code>, the <code>get&lt;T&gt;()</code>, the <code>set()</code> or the <code>getTo()</code>. The file imports the serializer's module directly, or imports a module that re-exports it. A plain <code>import</code> in a module further up the chain does not provide it.</p>
@@ -824,9 +854,17 @@ widthNode.<span class="fn">set</span>(<span class="kw">1920</span>);
 <span class="tp">WindowConfig</span> win = placementNode.<span class="fn">get</span>();</code></pre>
 
             <h3 id="zero-copy">Zero-Copy Extraction (getTo)</h3>
-            <p>For a large struct or array, <code>.get&lt;T&gt;()</code> returns a fully composed object by value and copies it. The <code>.getTo(T&amp;)</code> method avoids that copy.</p>
-            <p><code>.getTo()</code> deserializes the sub-tree into an object the caller has already allocated. When the <code>serializedFields</code> tuple uses direct member pointers and no setter, the engine skips the intermediate assignment and deserializes each nested value straight into the target struct's own memory. For a <code>Sequence</code> node, it calls <code>.resize()</code> on a container that supports it and then deserializes the elements in order into the underlying buffer.</p>
-
+            <p><code>get&lt;T&gt;()</code> returns a value. <code>getTo(out)</code> fills an
+            existing object. A sequence resizes a container with writable element references
+            and reads into those elements. It appends values to a cleared list or a packed
+            <code>std::vector&lt;bool&gt;</code>. Both calls fill a fixed array up to its capacity.
+            For a short sequence, unused slots keep their initial values with <code>getTo</code>
+            and are value-initialized with <code>get</code>.</p>
+            <p><code>get</code>, <code>getTo</code> and <code>set</code> check the stored value
+            type or sequence element type. A mismatch emits <code>SchemaErrorEvent</code>.
+            <code>get</code> returns a default value, <code>getTo</code> leaves the destination
+            unchanged and <code>set</code> leaves the node unchanged. A composite value can
+            also be read or assigned as a <code>Section</code>.</p>
             <pre><code><span class="cm">// Zero-copy extraction of a complex configuration</span>
 <span class="tp">WindowConfig</span> win;
 (settings / <span class="st">L"Window"</span> / <span class="st">L"Placement"</span>).<span class="fn">getTo</span>(win);
@@ -1096,7 +1134,9 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
                 <strong>File formats</strong> use the schema defined in C++. When loading a section, the reader reports an unknown key through a schema error event and discards its value.
                 <ul>
                     <li><code>FileFormat::Json</code> reads a section from an object or a sequence from an array. It writes Boolean values and finite numbers without quotes. Text stays quoted even when it spells <code>true</code>, <code>null</code> or a number. The reader decodes <code>\uXXXX</code> escapes and surrogate pairs. Both readers check the entire input and limit nesting to 256 levels below the root. Missing separators, invalid tokens, incomplete values and trailing data set the stream’s failure flag.</li>
-                    <li><code>FileFormat::Xml</code> reads double-quoted attributes and decimal and hexadecimal character references. The writer uses references to preserve tabs and line breaks in attributes. Characters outside the XML 1.0 character set cause reading or writing to fail. The reader does not support CDATA sections, comments, DTDs or namespaces.</li>
+                    <li><code>FileFormat::Xml</code> requires one complete root element.
+                    Each closing tag must match the opening name. Only whitespace may follow the root.
+                    The reader accepts double-quoted attributes and decimal and hexadecimal character references. The writer uses references to preserve tabs and line breaks in attributes. Characters outside the XML 1.0 character set cause reading or writing to fail. The reader does not support CDATA sections, comments, DTDs or namespaces.</li>
                     <li><code>FileFormat::ClaFi</code> follows the ClaFi 1.0 Handbook closely; malformed input degrades via schema-error events rather than a hard parse failure.</li>
                 </ul>
             </div>
@@ -1116,7 +1156,10 @@ FileFormat::Json{}.loadSequenceFromStream(records, stream);</code></pre>
             <h2 id="custom-format">Implementing a Custom File Format</h2>
             <p><code>FileFormatBase::saveSectionToFileOrThrow(section, path)</code> writes the section as UTF-8 and checks that the file closes successfully. An open, write or close failure throws <code>std::ios_base::failure</code>. Its <code>what()</code> names the operation and its <code>code()</code> carries the file error. <code>saveSectionToFile(section, path)</code> returns <code>false</code> for these failures. <code>Document&lt;Format&gt;::saveOrThrow()</code>
             preserves the error for callers that need to report it. The overload of
-            <code>loadSectionFromFile</code> taking a <code>std::error_code&amp;</code> reports an open or read failure.</p>
+            <code>loadSectionFromFile</code> taking a <code>std::error_code&amp;</code> reports file errors.
+            Malformed UTF-8 returns <code>false</code> with <code>std::errc::illegal_byte_sequence</code>
+            before the format reader touches the section. A syntax error during parsing can leave
+            part of the input in the section.</p>
             <p>For a reader that needs the whole input, keep the <code>std::wstring</code> returned by
             <code>readStream(stream)</code> alive while parsing. Make the view from that string after
             storing it. The JSON and XML readers use this approach.</p>
@@ -1125,6 +1168,13 @@ FileFormat::Json{}.loadSequenceFromStream(records, stream);</code></pre>
             <code>match(text, character)</code> skips the same whitespace and consumes the next
             character if it matches. On failure the view starts at the first nonblank character
             or at the end of the input.</p>
+
+            <p>Import <code>ClaFi.Core.System.Utils</code> for <code>parseUnsigned&lt;T&gt;(digits, base)</code>.
+            Pass a <code>std::string_view</code> or <code>std::wstring_view</code> and an unsigned
+            integer type other than <code>bool</code>. The base is 10 by default or 16 for hexadecimal.
+            Strip any prefix first. The function returns <code>std::nullopt</code> for an empty field,
+            a sign, whitespace, an invalid digit, an unsupported base or a value outside the range
+            of <code>T</code>.</p>
 
             <p>For an integer or floating-point field, <code>parseNumber&lt;T&gt;(text)</code> returns
             an optional value and requires the entire field to parse. The default

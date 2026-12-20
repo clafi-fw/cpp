@@ -46,29 +46,24 @@ namespace ClaFi::Dom
         if (digits.size() != k_opaqueDigits && digits.size() != k_translucentDigits)
             return std::nullopt;
 
-        std::uint32_t value = 0u;
-        for (const wchar_t digit : digits)
-        {
-            const int part = hexDigit(digit);
-            if (part < 0)
-                return std::nullopt;
-            value = (value << 4) | static_cast<std::uint32_t>(part);
-        }
+        const auto value = parseUnsigned<std::uint32_t>(digits, 16);
+        if (!value)
+            return std::nullopt;
 
         if (digits.size() == k_opaqueDigits)
         {
             return Color{
-                byteAt(value, 16u),
-                byteAt(value, 8u),
-                byteAt(value, 0u),
+                byteAt(*value, 16u),
+                byteAt(*value, 8u),
+                byteAt(*value, 0u),
                 k_opaqueAlpha,
             };
         }
         return Color{
-            byteAt(value, 24u),
-            byteAt(value, 16u),
-            byteAt(value, 8u),
-            byteAt(value, 0u),
+            byteAt(*value, 24u),
+            byteAt(*value, 16u),
+            byteAt(*value, 8u),
+            byteAt(*value, 0u),
         };
     }
 

@@ -8,9 +8,6 @@
 // - No CDATA sections, XML comments ("<!-- -->"), DOCTYPE/DTD, namespaces,
 //   or processing instructions other than the leading "<?xml ... ?>"
 //   declaration (which is skipped unconditionally, not validated).
-//   Encountering any of these mid-document will likely misparse, since
-//   parseTagName's accepted character set (alnum, '_', '-', '.') doesn't
-//   include '!', ':', or '?'.
 // - Only double-quoted attribute values ("attr=\"value\"") are supported.
 //   XML permits either double or single quotes for the same purpose;
 //   single-quoted attributes ('attr=\'value\'') aren't recognized.
@@ -50,14 +47,10 @@ namespace ClaFi::Dom::FileFormat
         void saveNode(std::wostream& stream, std::wstring_view tagName, const DomNodeBase& node,
             std::size_t indent, Placement placement = Placement::Indented) const;
 
-        // Parses "<Name" — just enough for a parent to resolve the target
-        // this element maps to — leaving `s` positioned right after the
-        // name, before any attributes/'/'/'>' . Only the name needs
-        // deferring like this; attributes are parsed and applied directly
-        // in parseElementBody, one at a time, with no intermediate storage.
         static std::wstring parseElementName(std::wstring_view& s);
-        static void parseElement(std::wstring_view& s, DomNodeBase* target);
-        static void parseElementBody(std::wstring_view& s, DomNodeBase* target);
+        static void parseChild(std::wstring_view& s, Section* section, SequenceBase* sequence,
+            MultiTypeSequence* list);
+        static void parseElementBody(std::wstring_view& s, std::wstring_view name, DomNodeBase* target);
         static void parseWordsAndElements(std::wstring_view& s, DomNodeBase* target, Section* sec,
             MultiTypeSequence* list, ScalarValueBase* text);
 

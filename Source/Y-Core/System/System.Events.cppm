@@ -8,17 +8,16 @@ namespace ClaFi
     using EventTypeId = std::size_t;
     using EventConnectionId = std::size_t;
 
-    // One byte per event type, never read. Its address is the type's identity:
-    // unique across types, stable for the process, and needing no registry.
-    template<typename T>
-    struct EventTypeIdGenerator
+    namespace detail
     {
-        static EventTypeId id()
+        // Each specialization owns a distinct byte whose address identifies the type.
+        export template<typename T>
+        [[nodiscard]] std::size_t typeId() noexcept
         {
-            static const char identifier{};
-            return std::bit_cast<EventTypeId>(&identifier);
+            static char identifier{};
+            return std::bit_cast<std::size_t>(&identifier);
         }
-    };
+    }
 
     export struct Event
     {
@@ -444,7 +443,7 @@ namespace ClaFi
     EventConnection EventDispatcher::connect(auto&& callback)
     {
         EventConnectionId connectionId = m_nextConnectionId++;
-        EventTypeId typeId = EventTypeIdGenerator<std::decay_t<TEvent>>::id();
+        EventTypeId typeId = detail::typeId<std::decay_t<TEvent>>();
         m_listeners[typeId].emplace_back(
             connectionId,
             [cb = std::forward<decltype(callback)>(callback)](Event& e) mutable {
@@ -499,7 +498,7 @@ namespace ClaFi
         {
             return;
         }
-        EventTypeId eventTypeId = EventTypeIdGenerator<std::decay_t<TEvent>>::id();
+        EventTypeId eventTypeId = detail::typeId<std::decay_t<TEvent>>();
         if (auto it = m_listeners.find(eventTypeId); it != m_listeners.end())
             for (const auto& [id, callback] : it->second)
             {
@@ -515,7 +514,7 @@ namespace ClaFi
         if (m_listeners.empty())
             return false;
 
-        const auto it = m_listeners.find(EventTypeIdGenerator<std::decay_t<TEvent>>::id());
+        const auto it = m_listeners.find(detail::typeId<std::decay_t<TEvent>>());
         return it != m_listeners.end() && !it->second.empty();
     }
 

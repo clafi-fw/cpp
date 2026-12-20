@@ -22,6 +22,26 @@ namespace SeeDocs_App
         // What a module's Language key says of a Delphi unit; a C++ module states none.
         constexpr std::wstring_view k_pascalWord = L"pascal";
 
+        constexpr std::array k_typeKinds{
+            L"class", L"struct", L"union", L"enum", L"alias", L"type", L"concept", L"interface"
+        };
+        constexpr std::array k_functionKinds{
+            L"function", L"constructor", L"destructor"
+        };
+        constexpr std::array k_propertyForms{
+            L"declared", L"writable", L"reference", L"storage",
+            L"member", L"call", L"value", L"action", L"read", L"required"
+        };
+        constexpr std::array k_accessNames{
+            L"public", L"protected", L"private", L"published"
+        };
+        constexpr std::array k_scanModes{
+            L"AnyCppAndDelphi", L"ClaFiModules"
+        };
+        constexpr std::array k_hintFormats{
+            L"AnyComment", L"TripleSlash"
+        };
+
         // The steps of a write, as its times name them.
         namespace Steps
         {
@@ -38,9 +58,6 @@ namespace SeeDocs_App
             constexpr std::wstring_view Functions = L"Functions";
             constexpr std::wstring_view Constants = L"Constants";
             constexpr std::wstring_view Scanned = L"Scanned";
-            constexpr std::wstring_view ReadAs = L"ReadAs";
-            constexpr std::wstring_view Hints = L"Hints";
-            constexpr std::wstring_view SeeLinks = L"SeeLinks";
             constexpr std::wstring_view Name = L"Name";
             constexpr std::wstring_view NameSpace = L"Namespace";
             constexpr std::wstring_view Kind = L"Kind";
@@ -870,12 +887,9 @@ namespace SeeDocs_App
         {
             Surface surface;
             surface.setScanned(parseUtcSpelling(root.valueOr<std::wstring>(Keys::Scanned)));
-            surface.setMode(scanModeOf(root.valueOr<std::wstring>(Keys::ReadAs))
-                .value_or(ScanMode::AnyCppAndDelphi));
-            surface.setHintRules({
-                .format = hintFormatOf(root.valueOr<std::wstring>(Keys::Hints)).value_or(HintFormat::AnyComment),
-                .seeLinks = root.valueOr<bool>(Keys::SeeLinks)
-            });
+            const ScanSettings settings = readScanSettings(root);
+            surface.setMode(settings.mode);
+            surface.setHintRules(settings.hints);
             Reader reader{ surface };
             reader.readModules(itemsOf(root, Keys::Modules));
             reader.readTypes(itemsOf(root, Keys::Types));
@@ -885,14 +899,35 @@ namespace SeeDocs_App
         }
     }
 
+    Dom::Dt::Section scanSettingsLayout()
+    {
+        using namespace Dom::Dt;
+        return {
+            Value{ ScanKeys::ReadAs, std::wstring{} },
+            Value{ ScanKeys::Hints, std::wstring{} },
+            Value{ ScanKeys::SeeLinks, false }
+        };
+    }
+
+    ScanSettings readScanSettings(const Dom::Section& root)
+    {
+        return {
+            .mode = scanModeOf(root.valueOr<std::wstring>(ScanKeys::ReadAs))
+                .value_or(ScanMode::AnyCppAndDelphi),
+            .hints = {
+                .format = hintFormatOf(root.valueOr<std::wstring>(ScanKeys::Hints))
+                    .value_or(HintFormat::AnyComment),
+                .seeLinks = root.valueOr<bool>(ScanKeys::SeeLinks)
+            }
+        };
+    }
+
     Dom::Dt::Section databaseLayout()
     {
         using namespace Dom::Dt;
         return {
             Value{ Keys::Scanned, std::wstring{} },
-            Value{ Keys::ReadAs, std::wstring{} },
-            Value{ Keys::Hints, std::wstring{} },
-            Value{ Keys::SeeLinks, false },
+            scanSettingsLayout(),
             Sequence{ Keys::Modules, moduleLayout() },
             Sequence{ Keys::Types, typeLayout() },
             Sequence
@@ -936,10 +971,10 @@ namespace SeeDocs_App
         const auto& scanned = surface.scanned();
         root.setText(Keys::Scanned, scanned ? utcSpelling(*scanned) : L"");
         if (surface.mode() != ScanMode::AnyCppAndDelphi)
-            root.setText(Keys::ReadAs, modeWord(surface.mode()));
+            root.setText(ScanKeys::ReadAs, modeWord(surface.mode()));
         if (surface.hintRules().format != HintFormat::AnyComment)
-            root.setText(Keys::Hints, formatWord(surface.hintRules().format));
-        root.setFlag(Keys::SeeLinks, surface.hintRules().seeLinks);
+            root.setText(ScanKeys::Hints, formatWord(surface.hintRules().format));
+        root.setFlag(ScanKeys::SeeLinks, surface.hintRules().seeLinks);
 
         Items modules;
         for (const Module& module : surface.modules())
@@ -1049,174 +1084,61 @@ namespace SeeDocs_App
 
     std::wstring_view kindWord(const TypeKind kind)
     {
-        switch (kind)
-        {
-            case TypeKind::Class:
-                return L"class";
-            case TypeKind::Struct:
-                return L"struct";
-            case TypeKind::Union:
-                return L"union";
-            case TypeKind::Enum:
-                return L"enum";
-            case TypeKind::Alias:
-                return L"alias";
-            case TypeKind::Defined:
-                return L"type";
-            case TypeKind::Concept:
-                return L"concept";
-            case TypeKind::Interface:
-                return L"interface";
-        }
-        return {};
+        return enumName(k_typeKinds, kind);
     }
 
     std::wstring_view kindWord(const FunctionKind kind)
     {
-        switch (kind)
-        {
-            case FunctionKind::Function:
-                return L"function";
-            case FunctionKind::Constructor:
-                return L"constructor";
-            case FunctionKind::Destructor:
-                return L"destructor";
-        }
-        return {};
+        return enumName(k_functionKinds, kind);
     }
 
     std::wstring_view formWord(const PropertyForm form)
     {
-        switch (form)
-        {
-            case PropertyForm::Declared:
-                return L"declared";
-            case PropertyForm::Writable:
-                return L"writable";
-            case PropertyForm::ByReference:
-                return L"reference";
-            case PropertyForm::Storage:
-                return L"storage";
-            case PropertyForm::BoundMember:
-                return L"member";
-            case PropertyForm::BoundCall:
-                return L"call";
-            case PropertyForm::BoundValue:
-                return L"value";
-            case PropertyForm::BoundAction:
-                return L"action";
-            case PropertyForm::Read:
-                return L"read";
-            case PropertyForm::Required:
-                return L"required";
-        }
-        return {};
+        return enumName(k_propertyForms, form);
     }
 
     std::wstring_view accessWord(const Access access)
     {
-        switch (access)
-        {
-            case Access::Public:
-                return L"public";
-            case Access::Protected:
-                return L"protected";
-            case Access::Private:
-                return L"private";
-            case Access::Published:
-                return L"published";
-        }
-        return {};
+        return enumName(k_accessNames, access);
     }
 
     std::wstring_view modeWord(const ScanMode mode)
     {
-        switch (mode)
-        {
-            case ScanMode::AnyCppAndDelphi:
-                return L"AnyCppAndDelphi";
-            case ScanMode::ClaFiModules:
-                return L"ClaFiModules";
-        }
-        return {};
+        return enumName(k_scanModes, mode);
     }
 
     std::wstring_view formatWord(const HintFormat format)
     {
-        switch (format)
-        {
-            case HintFormat::AnyComment:
-                return L"AnyComment";
-            case HintFormat::TripleSlash:
-                return L"TripleSlash";
-        }
-        return {};
+        return enumName(k_hintFormats, format);
     }
 
     std::optional<TypeKind> typeKindOf(const std::wstring_view word)
     {
-        for (const TypeKind kind : { TypeKind::Class, TypeKind::Struct, TypeKind::Union,
-            TypeKind::Enum, TypeKind::Alias, TypeKind::Defined, TypeKind::Concept,
-            TypeKind::Interface })
-        {
-            if (kindWord(kind) == word)
-                return kind;
-        }
-        return std::nullopt;
+        return enumValue<TypeKind>(k_typeKinds, word);
     }
 
     std::optional<FunctionKind> functionKindOf(const std::wstring_view word)
     {
-        for (const FunctionKind kind : { FunctionKind::Function, FunctionKind::Constructor,
-            FunctionKind::Destructor })
-        {
-            if (kindWord(kind) == word)
-                return kind;
-        }
-        return std::nullopt;
+        return enumValue<FunctionKind>(k_functionKinds, word);
     }
 
     std::optional<PropertyForm> formOf(const std::wstring_view word)
     {
-        for (const PropertyForm form : { PropertyForm::Declared, PropertyForm::Writable,
-            PropertyForm::ByReference, PropertyForm::Storage, PropertyForm::BoundMember,
-            PropertyForm::BoundCall, PropertyForm::BoundValue, PropertyForm::BoundAction,
-            PropertyForm::Read, PropertyForm::Required })
-        {
-            if (formWord(form) == word)
-                return form;
-        }
-        return std::nullopt;
+        return enumValue<PropertyForm>(k_propertyForms, word);
     }
 
     std::optional<Access> accessOf(const std::wstring_view word)
     {
-        for (const Access access : { Access::Public, Access::Protected, Access::Private,
-            Access::Published })
-        {
-            if (accessWord(access) == word)
-                return access;
-        }
-        return std::nullopt;
+        return enumValue<Access>(k_accessNames, word);
     }
 
     std::optional<ScanMode> scanModeOf(const std::wstring_view word)
     {
-        for (const ScanMode mode : { ScanMode::AnyCppAndDelphi, ScanMode::ClaFiModules })
-        {
-            if (modeWord(mode) == word)
-                return mode;
-        }
-        return std::nullopt;
+        return enumValue<ScanMode>(k_scanModes, word);
     }
 
     std::optional<HintFormat> hintFormatOf(const std::wstring_view word)
     {
-        for (const HintFormat format : { HintFormat::AnyComment, HintFormat::TripleSlash })
-        {
-            if (formatWord(format) == word)
-                return format;
-        }
-        return std::nullopt;
+        return enumValue<HintFormat>(k_hintFormats, word);
     }
 }

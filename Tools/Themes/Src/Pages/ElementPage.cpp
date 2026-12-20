@@ -192,8 +192,7 @@ namespace Themes_App
                         result.emplace_back() << InTextIcon{ k_blobSize, k_blobSize,
                             DrawIconFunc{} };
                     else
-                        writeNoChange(result.emplace_back(), k_hueOpNames[static_cast<std::size_t>(
-                            ColorRuleHueOp::NoChange)]);
+                        writeNoChange(result.emplace_back(), enumName(k_hueOpNames, ColorRuleHueOp::NoChange));
                     break;
                 case RuleColumn::Saturation:
                     writeValueRule(result.emplace_back(), m_rule->effect.saturation,

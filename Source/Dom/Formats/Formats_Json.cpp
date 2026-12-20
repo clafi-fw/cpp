@@ -16,16 +16,11 @@ namespace ClaFi::Dom::FileFormat
         {
             if (text.size() < 4)
                 throw InvalidJson{};
-            unsigned unit = 0;
-            for (const wchar_t ch : text.substr(0, 4))
-            {
-                const int digit = hexDigit(ch);
-                if (digit < 0)
-                    throw InvalidJson{};
-                unit = unit * 16 + static_cast<unsigned>(digit);
-            }
+            const auto unit = parseUnsigned<char16_t>(text.substr(0, 4), 16);
+            if (!unit)
+                throw InvalidJson{};
             text.remove_prefix(4);
-            return static_cast<char16_t>(unit);
+            return *unit;
         }
 
         // A second escape belongs to the first only when the two form a surrogate pair.

@@ -277,10 +277,10 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         try
         {
-            POINT point{ position.x, position.y };
-            ::ScreenToClient(window->handle(), &point);
-            const IntPoint client{ static_cast<int>(point.x), static_cast<int>(point.y) };
-            m_drag.position = window->toSurface(client).toFloat();
+            m_drag.position = window->screenToSurface({
+                static_cast<int>(position.x),
+                static_cast<int>(position.y)
+            });
             m_drag.modifiers = {
                 .shift = (keys & MK_SHIFT) != 0,
                 .ctrl = (keys & MK_CONTROL) != 0,

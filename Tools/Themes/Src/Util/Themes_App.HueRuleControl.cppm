@@ -33,6 +33,7 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.InkWell;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -60,7 +61,7 @@ namespace Themes_App
         {
             text << ColoredText{
                 InkGrade::Subtle,
-                StyledText{ TextStyles::SubBody, k_hueOpNames[static_cast<std::size_t>(value)] }
+                StyledText{ TextStyles::SubBody, enumName(k_hueOpNames, value) }
             };
             return;
         }
@@ -284,7 +285,7 @@ namespace Themes_App
     void HueRuleControl::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
         if (bound())
-            event.text << k_hueOpNames[static_cast<std::size_t>(operation())];
+            event.text << enumName(k_hueOpNames, operation());
         DropdownControlBase::nestedAdjustTooltip(event);
     }
 
@@ -347,7 +348,7 @@ namespace Themes_App
 
     void HueRuleItem::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        event.text << k_hueOpNames[static_cast<std::size_t>(m_operation)];
+        event.text << enumName(k_hueOpNames, m_operation);
         RadioButton::nestedAdjustTooltip(event);
     }
 
@@ -521,7 +522,7 @@ namespace Themes_App
         // written in the gray the page gives its own field labels and the value in the ordinary
         // ink - the reading order the grid's own rows are laid out in.
         const int degrees = roundedHueDegreeOf(m_owner.hueOf(operation));
-        const std::wstring_view operationName = k_hueOpNames[static_cast<std::size_t>(operation)];
+        const std::wstring_view operationName = enumName(k_hueOpNames, operation);
         text << ColoredText{ InkGrade::Muted, operationName, L": " };
         text << degrees << L' ' << k_degreeSign;
     }

@@ -176,6 +176,16 @@ namespace SeeDocs_App
         std::vector<Frame> m_frames;
     };
 
+    export struct CommentMarks
+    {
+        std::size_t start;
+        std::size_t end;
+        std::wstring_view closer;
+    };
+
+    export [[nodiscard]] std::optional<CommentMarks> commentMarksAt(std::wstring_view text,
+        std::size_t at, std::optional<SourceLanguage> language = std::nullopt);
+
     // One line of a comment cut in three: what stands before its words, the words, what after.
     export struct CommentLine
     {

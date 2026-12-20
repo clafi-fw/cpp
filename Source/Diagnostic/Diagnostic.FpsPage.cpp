@@ -357,7 +357,7 @@ namespace ClaFi::Diagnostic
     void FpsPage::writeWindowName(GetCellTextEvent& event) const
     {
         const WindowRow row = event.row().tag<WindowRow>();
-        event.text() << k_windowRowNames[static_cast<std::size_t>(row)];
+        event.text() << enumName(k_windowRowNames, row);
     }
 
     void FpsPage::writeWindowValue(GetCellTextEvent& event) const
@@ -367,7 +367,7 @@ namespace ClaFi::Diagnostic
         {
             case WindowRow::Role:
                 text << (m_facts.role
-                    ? k_windowRoleNames[static_cast<std::size_t>(*m_facts.role)]
+                    ? enumName(k_windowRoleNames, *m_facts.role)
                     : k_noReading);
                 break;
             case WindowRow::Title:
@@ -417,7 +417,7 @@ namespace ClaFi::Diagnostic
             text << k_noReading;
             return;
         }
-        text << k_backendNames[static_cast<std::size_t>(backend->type())];
+        text << enumName(k_backendNames, backend->type());
     }
 
     // Every number carries its unit; a reading there is none of is a dash alone. The Stats cell

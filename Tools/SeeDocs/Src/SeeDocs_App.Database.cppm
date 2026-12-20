@@ -14,6 +14,22 @@ namespace SeeDocs_App
 {
     using namespace ClaFi;
 
+    export namespace ScanKeys
+    {
+        constexpr std::wstring_view ReadAs = L"ReadAs";
+        constexpr std::wstring_view Hints = L"Hints";
+        constexpr std::wstring_view SeeLinks = L"SeeLinks";
+    }
+
+    export struct ScanSettings
+    {
+        ScanMode mode;
+        HintRules hints;
+    };
+
+    export [[nodiscard]] Dom::Dt::Section scanSettingsLayout();
+    export [[nodiscard]] ScanSettings readScanSettings(const Dom::Section& root);
+
     // The layout a reader applies to open the database. See the README beside the project.
     export [[nodiscard]] Dom::Dt::Section databaseLayout();
 

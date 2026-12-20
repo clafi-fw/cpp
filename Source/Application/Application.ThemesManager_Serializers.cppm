@@ -276,9 +276,8 @@ namespace ClaFi::Dom
         for (const auto word : std::views::split(str, L' '))
         {
             const std::wstring_view name{ word.begin(), word.end() };
-            for (std::size_t i = 0ull; i != k_ruleInputKeys.size(); ++i)
-                if (k_ruleInputKeys[i] == name)
-                    inputs.add(static_cast<RuleInput>(i));
+            if (const auto input = enumValue<RuleInput>(name))
+                inputs.add(*input);
         }
     }
 
@@ -286,16 +285,13 @@ namespace ClaFi::Dom
     {
         if (!seed)
             return {};
-        return std::wstring{ k_pigmentKeys[static_cast<std::size_t>(*seed)] };
+        return std::wstring{ enumName(k_pigmentKeys, *seed) };
     }
 
     void ScalarSerializer<OptionalPigment>::fromWString(std::wstring_view str,
         OptionalPigment& seed)
     {
-        seed = std::nullopt;
-        for (std::size_t i = 0ull; i != k_pigmentKeys.size(); ++i)
-            if (k_pigmentKeys[i] == str)
-                seed = static_cast<Pigment>(i);
+        seed = enumValue<Pigment>(k_pigmentKeys, str);
     }
 
     template <std::derived_from<FloatPoint> Pair>

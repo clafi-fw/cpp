@@ -2,6 +2,7 @@ export module ClaFi.Core.DomEngine :Value;
 
 import :Core;
 import :Section;
+import ClaFi.Core.System.Events;
 import ClaFi.StdLib;
 
 namespace ClaFi::Dom
@@ -104,6 +105,12 @@ namespace ClaFi::Dom
         }
 
     private:
+        [[nodiscard]] std::size_t storageId() const noexcept override
+        {
+            return ClaFi::detail::typeId<Value<ValueT>>();
+        }
+
+    private:
         ValueT m_value;
     };
 
@@ -173,6 +180,12 @@ namespace ClaFi::Dom
         {
             auto copy = std::make_unique<Value<ValueT>>(parent, get());
             return copy;
+        }
+
+    private:
+        [[nodiscard]] std::size_t storageId() const noexcept override
+        {
+            return ClaFi::detail::typeId<Value<ValueT>>();
         }
     };
 }

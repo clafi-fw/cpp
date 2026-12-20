@@ -211,6 +211,11 @@ namespace ClaFi::Dom
         [[nodiscard]] bool inTransaction() const noexcept;
 
     private:
+        [[nodiscard]] virtual std::size_t storageId() const noexcept { return 0; }
+
+        template<typename Storage, typename Node>
+        [[nodiscard]] static auto checkedNode(Node& node, std::wstring_view error);
+
         void incrementTransactionDepth() noexcept { m_transactionDepth++; }
         void decrementTransactionDepth() noexcept;
         void bubbleNestedChange();
@@ -264,61 +269,6 @@ namespace ClaFi::Dom
 
 namespace ClaFi::Dom
 {
-    namespace detail
-    {
-        template <typename Container, typename Range>
-        Container range_to_container(Range&& r)
-        {
-            Container c = Container{};
-            using ElemT = std::ranges::range_value_t<std::remove_reference_t<Range>>;
-
-            if constexpr (requires { c.push_back(std::declval<ElemT>()); } ||
-                requires { c.insert(c.end(), std::declval<ElemT>()); })
-            {
-                if constexpr (requires { c.reserve(std::size_t{}); })
-                {
-                    if constexpr (requires { std::ranges::size(r); })
-                    {
-                        c.reserve(std::ranges::size(r));
-                    }
-                }
-                for (auto&& elem : r)
-                {
-                    if constexpr (requires { c.push_back(elem); })
-                    {
-                        c.push_back(std::forward<decltype(elem)>(elem));
-                    }
-                    else
-                    {
-                        c.insert(c.end(), std::forward<decltype(elem)>(elem));
-                    }
-                }
-            }
-            else
-            {
-                // Fixed-size container (e.g. std::array<T, N>): it can't
-                // grow, so assign by index instead, up to whichever is
-                // smaller -- the container's own fixed capacity, or how
-                // many elements the range actually has. Any slots beyond
-                // that keep their default value.
-                std::size_t i = 0;
-                for (auto&& elem : r)
-                {
-                    if (i >= c.size())
-                    {
-                        break;
-                    }
-                    c[i] = std::forward<decltype(elem)>(elem);
-                    ++i;
-                }
-            }
-            return c;
-        }
-
-        // traverseSafe moved to ClaFi.Core.Dom.Classes:Sequence
-        // (only used by SequenceBase::childWhere, which lives there now)
-    }
-
     // --- ChangeEvent ---
 
     ChangeEvent::ChangeEvent(DomNodeBase& sender)
@@ -457,106 +407,77 @@ namespace ClaFi::Dom
     {
         throw std::runtime_error("Dom: Cannot traverse path through a non-composite node.");
     }
-    template <typename T>
+    template<typename Storage, typename Node>
+    auto DomNodeBase::checkedNode(Node& node, const std::wstring_view error)
+    {
+        using Expected = dom_node_t<Storage>;
+        using Target = std::conditional_t<std::is_const_v<Node>, const Expected, Expected>;
+        if constexpr (std::same_as<Storage, Section>)
+        {
+            if (isSectionLike(node.type()))
+                return static_cast<Target*>(&node);
+        }
+        else if (node.storageId() == ClaFi::detail::typeId<Expected>())
+        {
+            return static_cast<Target*>(&node);
+        }
+
+        auto& source = const_cast<DomNodeBase&>(node);
+        source.emitSchemaError(source, error);
+        return static_cast<Target*>(nullptr);
+    }
+
+    template<typename T>
     dom_storage_t<T> DomNodeBase::get() const
     {
-        using StorageT = dom_storage_t<T>;
-
-        if constexpr (std::is_same_v<StorageT, Section>)
+        using Storage = dom_storage_t<T>;
+        const auto* node = checkedNode<Storage>(*this,
+            L"Schema mismatch: Cannot extract requested type using get().");
+        if (!node)
+            return {};
+        if constexpr (std::same_as<Storage, Section>)
         {
-            if (isSectionLike(type()))
-            {
-                StorageT s{ nullptr };
-                s.assign(*this);
-                return s;
-            }
+            Storage result{ nullptr };
+            result.assign(*node);
+            return result;
         }
-        else if constexpr (IsScalarValue<StorageT> || IsCompositeValue<StorageT>)
+        else if constexpr (IsSequenceValue<Storage>)
         {
-            if (type() == DomNodeType::ScalarValue || type() == DomNodeType::CompositeValue)
-            {
-                return static_cast<const Value<StorageT>&>(*this).get();
-            }
+            Storage result{};
+            node->getTo(result);
+            return result;
         }
-        else if constexpr (IsSequenceValue<StorageT>)
+        else
         {
-            if (type() == DomNodeType::Sequence)
-            {
-                using ItemT = StorageT::value_type;
-                auto& seqNode = static_cast<const Sequence<ItemT>&>(*this);
-                return detail::range_to_container<StorageT>(seqNode.get());
-            }
+            return node->get();
         }
-
-        const_cast<DomNodeBase*>(this)->emitSchemaError(*const_cast<DomNodeBase*>(this), L"Schema mismatch: Cannot extract requested type using get().");
-        return StorageT{};
     }
 
-    template <typename T>
+    template<typename T>
     void DomNodeBase::getTo(T& out) const
     {
-        using StorageT = dom_storage_t<T>;
-
-        if constexpr (std::is_same_v<StorageT, Section>)
-        {
-            if (isSectionLike(type()))
-            {
-                out.assign(*this);
-                return;
-            }
-        }
-        else if constexpr (IsScalarValue<StorageT> || IsCompositeValue<StorageT>)
-        {
-            if (type() == DomNodeType::ScalarValue || type() == DomNodeType::CompositeValue)
-            {
-                static_cast<const Value<StorageT>&>(*this).getTo(out);
-                return;
-            }
-        }
-        else if constexpr (IsSequenceValue<StorageT>)
-        {
-            if (type() == DomNodeType::Sequence)
-            {
-                using ItemT = std::ranges::range_value_t<StorageT>;
-                auto& seqNode = static_cast<const Sequence<ItemT>&>(*this);
-                seqNode.getTo(out);
-                return;
-            }
-        }
-        const_cast<DomNodeBase*>(this)->emitSchemaError(*const_cast<DomNodeBase*>(this), L"Schema mismatch: Cannot extract requested type using getTo().");
+        using Storage = dom_storage_t<T>;
+        const auto* node = checkedNode<Storage>(*this,
+            L"Schema mismatch: Cannot extract requested type using getTo().");
+        if (!node)
+            return;
+        if constexpr (std::same_as<Storage, Section>)
+            out.assign(*node);
+        else
+            node->getTo(out);
     }
 
-    template <typename T>
+    template<typename T>
     void DomNodeBase::set(T&& value)
     {
-        using StorageT = dom_storage_t<T>;
-
-        if constexpr (std::is_same_v<StorageT, Section>)
-        {
-            if (isSectionLike(type()))
-            {
-                this->assign(std::forward<T>(value));
-                return;
-            }
-        }
-        else if constexpr (IsScalarValue<StorageT> || IsCompositeValue<StorageT>)
-        {
-            if (type() == DomNodeType::ScalarValue || type() == DomNodeType::CompositeValue)
-            {
-                static_cast<Value<StorageT>&>(*this).set(std::forward<T>(value));
-                return;
-            }
-        }
-        else if constexpr (IsSequenceValue<StorageT>)
-        {
-            if (type() == DomNodeType::Sequence)
-            {
-                using ItemT = StorageT::value_type;
-                static_cast<Sequence<ItemT>&>(*this).set(std::forward<T>(value));
-                return;
-            }
-        }
-        emitSchemaError(*this, L"Schema mismatch: Cannot set value. Type mismatch.");
+        using Storage = dom_storage_t<T>;
+        auto* node = checkedNode<Storage>(*this, L"Schema mismatch: Cannot set value. Type mismatch.");
+        if (!node)
+            return;
+        if constexpr (std::same_as<Storage, Section>)
+            node->assign(std::forward<T>(value));
+        else
+            node->set(std::forward<T>(value));
     }
 
     void DomNodeBase::deleteSelf()

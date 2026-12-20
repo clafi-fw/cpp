@@ -22,9 +22,8 @@ namespace ClaFi
         {
             if (text.size() < 3 || text.front() != '%')
                 return -1;
-            const int high = hexDigit(text[1]);
-            const int low = hexDigit(text[2]);
-            return high < 0 || low < 0 ? -1 : high * 16 + low;
+            const auto value = parseUnsigned<std::uint8_t>(text.substr(1, 2), 16);
+            return value ? *value : -1;
         }
 
         [[nodiscard]] bool validSpelling(const std::wstring_view spelling)

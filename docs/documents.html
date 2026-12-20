@@ -675,7 +675,16 @@ If the absolute path is unavailable, the function simplifies the supplied path a
 the error. <code>nearestDirectory(path, error)</code> checks the path and then each parent,
 stopping at the first directory. On failure it returns the last path examined with its error.</p>
 
-<p>To edit a file while preserving its encoding and line endings, call <code>utf8Bytes(bytes)</code>.
+<p>Import <code>ClaFi.Core.System.Utils</code> to read a UTF-8 file with its original line endings.
+Pass a <code>Utf8File</code> to <code>readUtf8File(path, file)</code>. Check the returned
+<code>std::error_code</code> for a file error first. The decoded <code>file.text</code>
+keeps the line separators. <code>file.hasBom</code> records the leading byte order mark,
+which is omitted from the text.</p>
+<p>Check <code>file.valid()</code> before editing. On malformed UTF-8, the text contains
+replacement characters and <code>file.invalidBytes</code> holds the original bytes after
+the mark for fallback decoding. A literal U+FFFD in valid UTF-8 passes the check.</p>
+
+<p>For bytes already in memory, call <code>utf8Bytes(bytes)</code>.
 The result holds a view of the bytes after any UTF-8 byte order mark in <code>body</code> and
 records the mark in <code>hasBom</code>. Write <code>k_utf8Bom</code> first if the file had one.
 <code>forEachLine(view, visit)</code> passes the text and its separator to <code>visit</code> as
@@ -760,7 +769,8 @@ a completed destination from a completed move.</p>
 the page's subtree. The browser keeps the page object and rewrites tab and history addresses
 under its former path. Omit the parent for a rename within the same folder.</p>
 <p><code>readTextFile</code> reads UTF-8 with or without a byte order mark and folds CRLF line endings
-to LF. On Windows, pass <code>TextFileFallback::WindowsAnsi</code> to use the active ANSI code page
+to LF. The default reader replaces malformed sequences with U+FFFD for display.
+On Windows, pass <code>TextFileFallback::WindowsAnsi</code> to use the active ANSI code page
 when an unmarked file contains invalid UTF-8. For files known to use code page 1251, pass
 <code>TextFileFallback::Windows1251</code> on either platform.
 <code>writeTextFile</code> writes UTF-8 with CRLF line endings.

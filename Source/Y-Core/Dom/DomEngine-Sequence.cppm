@@ -2,6 +2,7 @@ export module ClaFi.Core.DomEngine :Sequence;
 
 import :Core;
 import :Section;
+import ClaFi.Core.System.Events;
 import ClaFi.StdLib;
 
 namespace ClaFi::Dom
@@ -209,6 +210,8 @@ namespace ClaFi::Dom
                 requires { out.insert(out.end(), std::declval<InnerItemT>()); })
             {
                 out.clear();
+                if constexpr (requires { out.reserve(this->size()); })
+                    out.reserve(this->size());
                 for (std::size_t i = 0; i < this->size(); ++i)
                 {
                     InnerItemT item{};
@@ -352,6 +355,11 @@ namespace ClaFi::Dom
         [[nodiscard]] iterator end() { return iterator{ this, size() }; }
 
     private:
+        [[nodiscard]] std::size_t storageId() const noexcept override
+        {
+            return ClaFi::detail::typeId<Sequence<ItemValueT>>();
+        }
+
         [[nodiscard]] std::unique_ptr<ChildNodeType> makeChildNode(DomNodeBase* parent) const
         {
             if constexpr (std::is_same_v<ItemValueT, Section>)
@@ -392,8 +400,6 @@ namespace ClaFi::Dom
 {
     namespace detail
     {
-        // Only used by SequenceBase::childWhere below. range_to_container stays
-        // in :Core since NodeBase::get<T>() (also in :Core) needs it too.
         inline const DomNodeBase* traverseSafe(const DomNodeBase* node, std::span<const std::wstring_view> path) noexcept
         {
             const DomNodeBase* current = node;

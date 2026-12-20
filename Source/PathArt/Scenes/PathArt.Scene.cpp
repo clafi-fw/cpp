@@ -6,6 +6,7 @@ import ClaFi.Core.DomEngine;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
@@ -17,9 +18,8 @@ namespace ClaFi::PathArt
 
     void SceneWeather::readNames(const std::wstring_view effectName, const std::wstring_view lightningName)
     {
-        const auto found = std::ranges::find(k_weatherEffectNames, effectName);
-        if (found != k_weatherEffectNames.end())
-            effect = static_cast<WeatherEffect>(found - k_weatherEffectNames.begin());
+        if (const auto namedEffect = enumValue<WeatherEffect>(k_weatherEffectNames, effectName))
+            effect = *namedEffect;
         if (lightningName == L"On" || lightningName == L"Off")
             lightning = lightningName == L"On";
     }

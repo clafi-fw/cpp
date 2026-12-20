@@ -317,17 +317,12 @@ namespace ClaFi::Syntax
 
     std::wstring_view completionKindName(const CompletionKind kind)
     {
-        return k_kindNames[static_cast<std::size_t>(kind)];
+        return enumName(k_kindNames, kind);
     }
 
     std::optional<CompletionKind> completionKindOf(const std::wstring_view word)
     {
-        for (std::size_t i = 0; i != k_kindNames.size(); ++i)
-        {
-            if (equalFolded(k_kindNames[i], word))
-                return static_cast<CompletionKind>(i);
-        }
-        return std::nullopt;
+        return enumValue<CompletionKind>(k_kindNames, word, equalFolded);
     }
 
     std::wstring_view CompletionPlace::typed(const std::wstring_view line) const

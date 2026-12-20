@@ -43,22 +43,14 @@ namespace ClaFi::Dom::FileFormat
             const bool hex = text.starts_with(L'x');
             if (hex)
                 text.remove_prefix(1);
-            const int base = hex ? 16 : 10;
-            char32_t value = 0;
-            while (!text.empty() && text.front() != L';')
-            {
-                const int digit = hexDigit(text.front());
-                if (digit < 0 || digit >= base)
-                    throw InvalidXml{};
-                value = value * base + digit;
-                if (value > 0x10FFFF)
-                    throw InvalidXml{};
-                text.remove_prefix(1);
-            }
-            if (text.empty() || !xmlCharacter(value))
+            const std::size_t end = text.find(L';');
+            if (end == text.npos)
                 throw InvalidXml{};
-            text.remove_prefix(1);
-            return value;
+            const auto value = parseUnsigned<char32_t>(text.substr(0, end), hex ? 16 : 10);
+            if (!value || !xmlCharacter(*value))
+                throw InvalidXml{};
+            text.remove_prefix(end + 1);
+            return *value;
         }
     }
 
@@ -74,29 +66,22 @@ namespace ClaFi::Dom::FileFormat
         std::wstring_view view = content;
         skipWhitespace(view);
 
-        // Skip an optional XML declaration: <?xml ... ?>
-        // Not handled via readHeader(), same as ClaFi/Json: everything
-        // about recognizing and discarding this prefix lives here, in the
-        // one place that already reads and re-scans the whole stream.
-        if (view.size() >= 2 && view[0] == L'<' && view[1] == L'?')
-        {
-            std::size_t end = view.find(L"?>");
-            if (end != std::wstring_view::npos)
-            {
-                view.remove_prefix(end + 2);
-            }
-            skipWhitespace(view);
-        }
-
-        if (view.empty() || view.front() != L'<')
-        {
-            return;
-        }
-
         try
         {
             checkCharacters(content);
-            parseElement(view, &section);
+            if (view.starts_with(L"<?xml") && view.size() > 5 && std::iswspace(view[5]))
+            {
+                const std::size_t end = view.find(L"?>");
+                if (end == view.npos)
+                    throw InvalidXml{};
+                view.remove_prefix(end + 2);
+                skipWhitespace(view);
+            }
+            const std::wstring root = parseElementName(view);
+            parseElementBody(view, root, &section);
+            skipWhitespace(view);
+            if (!view.empty())
+                throw InvalidXml{};
         }
         catch (const InvalidXml&)
         {
@@ -230,40 +215,55 @@ namespace ClaFi::Dom::FileFormat
 
     std::wstring Xml::parseElementName(std::wstring_view& s)
     {
-        skipWhitespace(s);
-        match(s, L'<');
-        return parseTagName(s);
+        if (!matchLiteral(s, L"<"))
+            throw InvalidXml{};
+        const std::wstring name = parseTagName(s);
+        if (name.empty())
+            throw InvalidXml{};
+        return name;
     }
 
-    void Xml::parseElement(std::wstring_view& s, DomNodeBase* target)
+    void Xml::parseChild(std::wstring_view& s, Section* section, SequenceBase* sequence,
+        MultiTypeSequence* list)
     {
-        parseElementName(s); // consumed for syntax only — target is already known here
-        parseElementBody(s, target);
+        const std::wstring name = parseElementName(s);
+        DomNodeBase* child = nullptr;
+        if (section)
+        {
+            child = section->child(name);
+            if (!child)
+                section->emitSchemaError(*section, L"Schema mismatch: Unknown XML element key.");
+        }
+        else if (sequence)
+        {
+            child = &sequence->addNode();
+        }
+        else if (list)
+        {
+            child = list->add(name);
+            if (!child)
+                list->emitSchemaError(*list, L"Schema mismatch: No blueprint for the item's name.");
+        }
+        parseElementBody(s, name, child);
     }
 
-    // Parses an element's attributes, content, and closing tag into
-    // `target`, given `s` positioned right after the name (the caller
-    // already consumed "<Name" via parseElementName, either here or in a
-    // parent's child loop). Attributes are parsed and applied one at a
-    // time, directly — no intermediate collection. Tolerates target ==
-    // nullptr throughout (an unrecognized key or a schema-mismatched
-    // element): still fully consumes the element's tokens to stay in sync
-    // with the stream, just doesn't store anything.
-    void Xml::parseElementBody(std::wstring_view& s, DomNodeBase* target)
+    void Xml::parseElementBody(std::wstring_view& s, const std::wstring_view name, DomNodeBase* target)
     {
         Section* sec = (target && isSectionLike(target->type()))
             ? static_cast<Section*>(target)
             : nullptr;
 
-        skipWhitespace(s);
-        while (!s.empty() && s.front() != L'/' && s.front() != L'>')
+        while (!s.empty() && std::iswspace(s.front()))
         {
+            skipWhitespace(s);
+            if (s.starts_with(L'/') || s.starts_with(L'>'))
+                break;
             const std::wstring attrName = parseTagName(s);
             if (attrName.empty() || !match(s, L'=') || !match(s, L'"'))
                 throw InvalidXml{};
             std::wstring attrValue = parseEscapedUntil(s, L'"');
-            match(s, L'"');
-            skipWhitespace(s);
+            if (!matchLiteral(s, L"\""))
+                throw InvalidXml{};
 
             if (sec)
             {
@@ -279,8 +279,9 @@ namespace ClaFi::Dom::FileFormat
             }
         }
 
-        const bool selfClosing = match(s, L'/');
-        match(s, L'>');
+        const bool selfClosing = matchLiteral(s, L"/>");
+        if (!selfClosing && !matchLiteral(s, L">"))
+            throw InvalidXml{};
 
         // A multi-type sequence, and a section with an unnamed value, are read to the character.
         MultiTypeSequence* list = target && target->type() == DomNodeType::MultiTypeSequence
@@ -329,28 +330,9 @@ namespace ClaFi::Dom::FileFormat
                 }
             }
 
-            while (!s.empty() && !(s.front() == L'<' && s.size() >= 2 && s[1] == L'/'))
+            while (!s.empty() && !s.starts_with(L"</"))
             {
-                // Parse just the child's name — enough to resolve its
-                // target — then continue parsing its attributes/content
-                // via parseElementBody, starting from right after the name.
-                std::wstring childName = parseElementName(s);
-                DomNodeBase* childTarget = nullptr;
-
-                if (sec)
-                {
-                    childTarget = sec->child(childName);
-                    if (!childTarget)
-                    {
-                        sec->emitSchemaError(*sec, L"Schema mismatch: Unknown XML element key.");
-                    }
-                }
-                else if (seq)
-                {
-                    childTarget = &seq->addNode();
-                }
-
-                parseElementBody(s, childTarget);
+                parseChild(s, sec, seq, nullptr);
                 skipWhitespace(s);
             }
         }
@@ -371,13 +353,8 @@ namespace ClaFi::Dom::FileFormat
             }
         }
 
-        // Consume the closing tag: </TagName>
-        skipWhitespace(s);
-        match(s, L'<');
-        match(s, L'/');
-        parseTagName(s);
-        skipWhitespace(s);
-        match(s, L'>');
+        if (!matchLiteral(s, L"</") || parseTagName(s) != name || !match(s, L'>'))
+            throw InvalidXml{};
     }
 
     // **Words and elements in the order written, nothing skipped.** A run of words is the
@@ -395,7 +372,7 @@ namespace ClaFi::Dom::FileFormat
             && unnamedBlueprint->type() == DomNodeType::ScalarValue;
 
         std::wstring words = std::wstring{};
-        while (!s.empty() && !(s.front() == L'<' && s.size() >= 2 && s[1] == L'/'))
+        while (!s.empty() && !s.starts_with(L"</"))
         {
             if (s.front() != L'<')
             {
@@ -417,23 +394,7 @@ namespace ClaFi::Dom::FileFormat
                 continue;
             }
 
-            std::wstring childName = parseElementName(s);
-            DomNodeBase* childTarget = nullptr;
-            if (list)
-            {
-                childTarget = list->add(childName);
-                if (!childTarget)
-                    list->emitSchemaError(*list, L"Schema mismatch: No blueprint for the item's name.");
-            }
-            else if (sec)
-            {
-                childTarget = sec->child(childName);
-                if (!childTarget)
-                {
-                    sec->emitSchemaError(*sec, L"Schema mismatch: Unknown XML element key.");
-                }
-            }
-            parseElementBody(s, childTarget);
+            parseChild(s, sec, nullptr, list);
         }
 
         if (text)
@@ -468,6 +429,8 @@ namespace ClaFi::Dom::FileFormat
         std::wstring result;
         while (!s.empty() && s.front() != terminator)
         {
+            if (s.front() == L'<')
+                throw InvalidXml{};
             if (s.front() == L'&')
             {
                 if (matchLiteral(s, L"&#"))

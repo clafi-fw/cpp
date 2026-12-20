@@ -340,6 +340,22 @@ namespace ClaFi
         return {};
     }
 
+    std::error_code readUtf8File(const std::filesystem::path& path, Utf8File& file)
+    {
+        std::string bytes;
+        if (const std::error_code error = readFileBytes(path, bytes))
+            return error;
+
+        const auto [body, marked] = utf8Bytes(bytes);
+        bool valid = false;
+        file.text = fromUtf8(body, valid);
+        file.hasBom = marked;
+        file.invalidBytes.clear();
+        if (!valid)
+            file.invalidBytes = body;
+        return {};
+    }
+
     std::error_code writeFileBytes(const std::filesystem::path& path, const std::string_view bytes,
         const std::ios::openmode mode)
     {

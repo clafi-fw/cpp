@@ -11,8 +11,6 @@ import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.System.Utils;
 
-import ClaFi.Core.DomEngine;
-import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.StdLib;
 
 namespace Themes_App
@@ -182,12 +180,12 @@ namespace Themes_App
 
     CppCodeGenerator& CppCodeGenerator::colorRuleOp(ColorRuleOp value)
     {
-        return enumValue(L"ColorRuleOp", Dom::ScalarSerializer<ColorRuleOp>::toWString(value));
+        return enumValue(L"ColorRuleOp", enumName(value));
     }
 
     CppCodeGenerator& CppCodeGenerator::colorRuleHueOp(ColorRuleHueOp value)
     {
-        return enumValue(L"ColorRuleHueOp", Dom::ScalarSerializer<ColorRuleHueOp>::toWString(value));
+        return enumValue(L"ColorRuleHueOp", enumName(value));
     }
 
     CppCodeGenerator& CppCodeGenerator::colorRuleValue(const ColorRuleValue& value)
@@ -286,7 +284,7 @@ namespace Themes_App
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".output = ");
-            enumValue(L"PaintChannel", Dom::ScalarSerializer<PaintChannel>::toWString(rule.output)).fieldEnd(fieldsLeft);
+            enumValue(L"PaintChannel", enumName(rule.output)).fieldEnd(fieldsLeft);
         }
         if (statesEffect)
         {
@@ -335,7 +333,7 @@ namespace Themes_App
     {
         const ThemeColors& colors = m_theme.colors;
         floatMember(L"anchorHue", colors.anchorHue);
-        const std::wstring harmonyName = Dom::ScalarSerializer<ColorHarmonyKind>::toWString(colors.harmonyKind);
+        const std::wstring_view harmonyName = enumName(colors.harmonyKind);
         colorsMemberName(L"harmonyKind").write(L" = ");
         enumValue(L"ColorHarmonyKind", harmonyName);
         closeLine().newLine();
@@ -366,7 +364,7 @@ namespace Themes_App
         if (!selector.andInputs.empty())
             ruleInputs(L"andInputs", selector.andInputs).write(L", ");
         write(L".output = ");
-        enumValue(L"PaintChannel", Dom::ScalarSerializer<PaintChannel>::toWString(selector.output));
+        enumValue(L"PaintChannel", enumName(selector.output));
         return write(L" }");
     }
 
@@ -414,7 +412,7 @@ namespace Themes_App
         if (metrics.border)
         {
             openSize();
-            write(L".border = ").enumValue(L"Thickness", Dom::ScalarSerializer<Thickness>::toWString(*metrics.border));
+            write(L".border = ").enumValue(L"Thickness", enumName(*metrics.border));
         }
         if (metrics.band)
         {
@@ -517,8 +515,8 @@ namespace Themes_App
         if (statesSeed)
         {
             --fieldsLeft;
-            const std::size_t seed = static_cast<std::size_t>(*style.seed);
-            indent(level + 1ull).write(L".seed = ").enumValue(L"Pigment", k_pigmentKeys[seed]);
+            const std::wstring_view seed = enumName(k_pigmentKeys, *style.seed);
+            indent(level + 1ull).write(L".seed = ").enumValue(L"Pigment", seed);
             fieldEnd(fieldsLeft);
         }
         if (statesRules)
