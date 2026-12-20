@@ -603,10 +603,7 @@ namespace ClaFi
                 return std::nullopt;
         }
         const auto number = [spelling](const std::size_t start, const std::size_t length) {
-            unsigned value = 0;
-            for (const wchar_t chr : spelling.substr(start, length))
-                value = value * 10u + static_cast<unsigned>(chr - L'0');
-            return value;
+            return parseNumber<unsigned>(spelling.substr(start, length)).value();
         };
         const std::chrono::year_month_day date{
             std::chrono::year{ static_cast<int>(number(0, 4)) },

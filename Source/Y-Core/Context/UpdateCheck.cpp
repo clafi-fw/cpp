@@ -343,31 +343,18 @@ namespace ClaFi
         std::optional<Version> parseVersion(const std::wstring_view spelling)
         {
             std::array<std::uint32_t, 3> parts{};
-            std::size_t part = 0;
-            bool digitSeen = false;
-            for (const wchar_t chr : spelling)
+            std::size_t partCount = 0;
+            for (const auto field : std::views::split(spelling, L'.'))
             {
-                if (chr == L'.')
-                {
-                    if (!digitSeen || part + 1 == parts.size())
-                        return std::nullopt;
-                    ++part;
-                    digitSeen = false;
-                }
-                else if (asciiDigit(chr))
-                {
-                    const std::uint32_t digit = static_cast<std::uint32_t>(chr - L'0');
-                    if (parts[part] > (std::numeric_limits<std::uint32_t>::max() - digit) / 10u)
-                        return std::nullopt;
-                    parts[part] = parts[part] * 10u + digit;
-                    digitSeen = true;
-                }
-                else
-                {
+                if (partCount == parts.size())
                     return std::nullopt;
-                }
+                const std::wstring_view digits = { field.begin(), field.end() };
+                const std::optional<std::uint32_t> part = parseNumber<std::uint32_t>(digits);
+                if (!part)
+                    return std::nullopt;
+                parts[partCount++] = *part;
             }
-            if (!digitSeen || part + 1 != parts.size())
+            if (partCount != parts.size())
                 return std::nullopt;
             return Version{ parts[0], parts[1], parts[2] };
         }

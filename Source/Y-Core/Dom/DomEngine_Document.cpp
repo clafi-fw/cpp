@@ -80,7 +80,6 @@ namespace ClaFi::Dom
             auto transaction = section.startTransaction();
             loadSectionFromStream(section, text);
         }
-        // The ClaFi line reader finishes with a failed getline at end of file.
         if (text.bad() || (text.fail() && !text.eof()))
         {
             error = std::make_error_code(std::errc::invalid_argument);

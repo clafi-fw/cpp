@@ -53,7 +53,6 @@ namespace ClaFi::Dom::FileFormat
         std::vector<DomNodeBase*> stack = std::vector<DomNodeBase*>{ &section };
         ScalarValueBase* lastValue = nullptr;
         std::wstring pendingRaw = std::wstring{};
-        std::wstring line = std::wstring{};
 
         Section dummy = Section{ nullptr };
 
@@ -71,8 +70,11 @@ namespace ClaFi::Dom::FileFormat
             pendingRaw.clear();
         };
 
-        while (std::getline(stream, line))
+        const std::wstring content = readStream(stream);
+        std::wstring_view rest = content;
+        while (!rest.empty())
         {
+            std::wstring_view line = takeLine(rest, LineBreaks::LfOnly).text;
             trimLeft(line);
 
             if (line.empty() || line.front() == L';' || line.front() == L'@')
@@ -114,8 +116,8 @@ namespace ClaFi::Dom::FileFormat
 
             writePending();
 
-            std::size_t eqPos = line.find(L'=');
-            if (eqPos != std::wstring::npos)
+            const std::size_t eqPos = line.find(L'=');
+            if (eqPos != std::wstring_view::npos)
             {
                 std::wstring_view key = std::wstring_view{ line.data(), eqPos };
                 trimRight(key);

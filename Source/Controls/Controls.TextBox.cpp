@@ -612,7 +612,7 @@ namespace ClaFi::Controls
     {
         if (!m_editProps.hasCaret())
             return std::nullopt;
-        return text().linkAtCaret(m_editProps.caretPos());
+        return text().linkAtCaret(caretPos());
     }
 
     // Handled before the follow, which may take the box down with the page it opens.
