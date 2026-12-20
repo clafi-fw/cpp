@@ -421,14 +421,9 @@ namespace ClaFi::Dom::FileFormat
             DomNodeBase* childTarget = nullptr;
             if (list)
             {
-                if (list->blueprint(childName))
-                {
-                    childTarget = list->add(childName);
-                }
-                else
-                {
+                childTarget = list->add(childName);
+                if (!childTarget)
                     list->emitSchemaError(*list, L"Schema mismatch: No blueprint for the item's name.");
-                }
             }
             else if (sec)
             {

@@ -74,6 +74,8 @@ namespace SeeDocs_App
 
         [[nodiscard]] std::error_code writeLines(const std::filesystem::path& path, const FileLines& file)
         {
+            if (!file.utf8)
+                return std::make_error_code(std::errc::illegal_byte_sequence);
             std::wstring text;
             for (std::size_t i = 0; i != file.lines.size(); ++i)
             {
@@ -813,12 +815,11 @@ namespace SeeDocs_App
         // words in under the first line's.
         [[nodiscard]] std::wstring madeInnerLead(const std::wstring_view lead)
         {
-            const std::size_t indent = ClaFi::leadingBlanks(lead);
-            const std::optional<Marks> marks = marksAt(lead, indent);
+            const std::optional<Marks> marks = leadMarks(lead);
             if (!marks)
                 return std::wstring{ lead };
-            const std::wstring_view opener = lead.substr(indent, marks->end - indent);
-            const std::wstring before{ lead.substr(0, indent) };
+            const std::wstring_view opener = lead.substr(marks->start, marks->end - marks->start);
+            const std::wstring before{ lead.substr(0, marks->start) };
             if (marks->closer.empty())
                 return before + std::wstring{ opener } + L" ";
             if (opener.starts_with(L"/**") || opener.starts_with(L"/*!"))
@@ -1389,11 +1390,10 @@ namespace SeeDocs_App
             {
                 if (!line.speaks || !line.tail.empty())
                     return false;
-                const std::size_t indent = ClaFi::leadingBlanks(line.lead);
-                const std::optional<Marks> marks = marksAt(line.lead, indent);
+                const std::optional<Marks> marks = leadMarks(line.lead);
                 if (!marks || !marks->closer.empty())
                     return false;
-                const std::wstring own{ line.lead.substr(indent, marks->end - indent) };
+                const std::wstring own = line.lead.substr(marks->start, marks->end - marks->start);
                 if (shared && *shared != own)
                     return false;
                 shared = own;
@@ -1414,8 +1414,7 @@ namespace SeeDocs_App
                     result.push_back(file.lines[comment.first + i].text);
                     continue;
                 }
-                const std::size_t indent = ClaFi::leadingBlanks(line.lead);
-                const std::optional<Marks> marks = marksAt(line.lead, indent);
+                const std::optional<Marks> marks = leadMarks(line.lead);
                 const bool lineComment = marks && marks->closer.empty() && line.tail.empty();
                 if (!lineComment && comment.place != CommentPlace::Body)
                     return {};
@@ -1513,9 +1512,8 @@ namespace SeeDocs_App
                     if (oneLine && mayRide && free && isPlainLineComment(comment))
                     {
                         const std::wstring_view lead = comment.lines.front().lead;
-                        const std::size_t at = ClaFi::leadingBlanks(lead);
-                        const std::optional<Marks> marks = marksAt(lead, at);
-                        const std::wstring own{ lead.substr(at, marks->end - at) };
+                        const std::optional<Marks> marks = leadMarks(lead);
+                        const std::wstring own{ lead.substr(marks->start, marks->end - marks->start) };
                         const std::optional<std::wstring> riding = ridingLine(found.code,
                             alignedGap(lines, line, found.code),
                             marksOnLine(own, language), words, {});

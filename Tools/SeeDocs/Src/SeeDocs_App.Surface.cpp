@@ -1492,7 +1492,7 @@ namespace SeeDocs_App
                 {
                     Reference reference = {
                         .note = std::wstring{ stem },
-                        .anchor = anchor.empty() ? slug(bareName(name)) : std::wstring{ anchor }
+                        .anchor = anchor.empty() ? slug(name) : std::wstring{ anchor }
                     };
                     text = std::wstring{ trimmed(std::wstring_view{ text }.substr(0, at)) };
                     text.resize(ClaFi::rightTrimmedView(text, L" \t\n").size());

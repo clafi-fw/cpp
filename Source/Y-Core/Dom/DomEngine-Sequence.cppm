@@ -185,8 +185,8 @@ namespace ClaFi::Dom
         {
             return std::views::iota(std::size_t{ 0 }, this->size())
                 | std::views::transform([this](std::size_t index) -> ItemValueT {
-                    return extractItemValue(*this->child(index));
-                    });
+                    return this->child(index)->template get<ItemValueT>();
+                });
         }
 
         template <typename RangeT>
@@ -194,7 +194,10 @@ namespace ClaFi::Dom
         {
             using InnerItemT = std::ranges::range_value_t<dom_storage_t<RangeT>>;
 
-            if constexpr (requires { out.resize(std::size_t{}); out[0]; })
+            if constexpr (requires {
+                out.resize(std::size_t{});
+                { out[0] } -> std::same_as<InnerItemT&>;
+            })
             {
                 out.resize(this->size());
                 for (std::size_t i = 0; i < this->size(); ++i)
@@ -240,10 +243,8 @@ namespace ClaFi::Dom
         void set(const RangeT& value) requires IsSequenceValue<RangeT>
         {
             clear();
-            for (const auto& item : value)
-            {
-                assignItemValue(addNode(), item);
-            }
+            for (const ItemValueT& item : value)
+                addNode().set(item);
         }
 
         [[nodiscard]] std::unique_ptr<DomNodeBase> clone(DomNodeBase* parent) const override
@@ -351,11 +352,6 @@ namespace ClaFi::Dom
         [[nodiscard]] iterator end() { return iterator{ this, size() }; }
 
     private:
-        // Single source of truth for how an ItemValueT maps onto a concrete child
-        // node type — Section, scalar-or-composite Value, or nested Sequence.
-        // add(), get() and set() all route through here, so the mapping is stated
-        // once and cannot drift between them.
-
         [[nodiscard]] std::unique_ptr<ChildNodeType> makeChildNode(DomNodeBase* parent) const
         {
             if constexpr (std::is_same_v<ItemValueT, Section>)
@@ -380,45 +376,6 @@ namespace ClaFi::Dom
                 }
 
                 return std::make_unique<Sequence<InnerItemT>>(parent, defaultInnerItemValue);
-            }
-        }
-
-        [[nodiscard]] static ItemValueT extractItemValue(const DomNodeBase& node)
-        {
-            if constexpr (std::is_same_v<ItemValueT, Section>)
-            {
-                Section copy{ nullptr };
-                copy.assign(node);
-                return copy;
-            }
-            else if constexpr (IsScalarValue<ItemValueT> || IsCompositeValue<ItemValueT>)
-            {
-                return static_cast<const Value<ItemValueT>&>(node).get();
-            }
-            else if constexpr (IsSequenceValue<ItemValueT>)
-            {
-                return node.template get<ItemValueT>();
-            }
-            else
-            {
-                return ItemValueT{};
-            }
-        }
-
-        static void assignItemValue(DomNodeBase& node, const ItemValueT& value)
-        {
-            if constexpr (std::is_same_v<ItemValueT, Section>)
-            {
-                static_cast<Section&>(node).assign(value);
-            }
-            else if constexpr (IsScalarValue<ItemValueT> || IsCompositeValue<ItemValueT>)
-            {
-                static_cast<Value<ItemValueT>&>(node).set(value);
-            }
-            else if constexpr (IsSequenceValue<ItemValueT>)
-            {
-                using InnerItemT = std::ranges::range_value_t<dom_storage_t<ItemValueT>>;
-                static_cast<Sequence<InnerItemT>&>(node).set(value);
             }
         }
 

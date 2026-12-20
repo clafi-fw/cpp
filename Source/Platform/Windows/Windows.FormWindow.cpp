@@ -829,18 +829,16 @@ namespace ClaFi
 
         case WM_CONTEXTMENU:
         {
-            IntPoint intPt = msg.mousePos();
-            if (bool isMouseInput = intPt.x != -1 && intPt.y != -1)
+            const IntPoint screenPoint = msg.mousePos();
+            if (screenPoint != IntPoint{ -1, -1 })
             {
-                // Mouse Input
-                PointInForm pt = intPt.toFloat();
+                PointInForm pt = screenPoint.toFloat();
                 pt.offset(-bounds().topLeft().toFloat());
                 pt = toSurface(pt);
                 m_form.wnd_contextMenu(&pt, InputStamp{});
             }
             else
             {
-                // Keyboard Input
                 m_form.wnd_contextMenu(nullptr, InputStamp{});
             }
             msg.handled = true;

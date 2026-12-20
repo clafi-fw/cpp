@@ -228,11 +228,7 @@ namespace ClaFi::Dom
             if (spelling.empty())
                 return std::nullopt;
             if (spelling.starts_with(L'#'))
-            {
-                Color color{};
-                ScalarSerializer<Color>::fromWString(spelling, color);
-                return color;
-            }
+                return ScalarSerializer<Color>::parse(spelling);
 
             ClaFi::Ink ink;
             std::wstring_view rest = spelling;

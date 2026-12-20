@@ -12,8 +12,9 @@ import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.System.Serialization;
-import ClaFi.StdLib;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
+import ClaFi.StdLib;
 
 namespace ClaFi::Dom
 {
@@ -314,9 +315,9 @@ namespace ClaFi::Dom
         const std::size_t space = str.find(L' ');
         if (space == std::wstring_view::npos)
             return;
-        Pair value{ 0.0f, 0.0f };
-        ScalarSerializer<float>::fromWString(str.substr(0ull, space), value.x);
-        ScalarSerializer<float>::fromWString(str.substr(space + 1ull), value.y);
-        pair = value;
+        const std::optional<float> x = parseNumber<float>(str.substr(0, space));
+        const std::optional<float> y = parseNumber<float>(str.substr(space + 1));
+        if (x && y)
+            pair = Pair{ *x, *y };
     }
 }
