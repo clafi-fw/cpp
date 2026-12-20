@@ -31,7 +31,7 @@ namespace Themes_App
         explicit ThemesBrowser(const CreateParams& params, Args&&... args);
         ~ThemesBrowser() override;
     public:
-        bool openElement(std::wstring_view themePath, std::wstring_view name);
+        bool openElementStyle(std::wstring_view themePath, std::wstring_view styleName);
     protected:
         Documents::DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent) override;
         void drawTabIcon(BrowserTab&, DrawIconEvent&) override;
@@ -39,7 +39,7 @@ namespace Themes_App
     private:
         using Base = Documents::DocumentsBrowser<HomePage, ThemePage>;
     private:
-        [[nodiscard]] static const ThemeIconColors* openTabIcon(const BrowserTab&);
+        [[nodiscard]] static const ThemeIconColors* loadedTabIconColors(const BrowserTab&);
         // What an unopened tab's icon is drawn from, out of the tab's entry.
         [[nodiscard]] ThemeIconColors tabIconColors(const BrowserTab&);
     };

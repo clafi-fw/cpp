@@ -57,7 +57,7 @@ namespace Themes_App
                 FormBase& root = static_cast<FormBase&>(*source).rootForm();
                 return &root == root.appContext().rootLoopForm()
                     && static_cast<Form<ThemesBrowser>&>(root).content()
-                        .openElement(url.path(), url.fragment());
+                        .openElementStyle(url.path(), url.fragment());
             },
             .usePublisherThemes = true
         };

@@ -33,7 +33,7 @@ namespace ClaFi::Tools::WhatsClip
         {
             std::wstring_view name;
             std::wstring_view handleType;
-            std::wstring_view holds;
+            std::wstring_view objectDescription;
         };
 
         // **Windows spellings**, since Windows is the platform that offers an object where the
@@ -45,25 +45,25 @@ namespace ClaFi::Tools::WhatsClip
             { L"CF_ENHMETAFILE", L"HENHMETAFILE", L"an enhanced metafile" }
         };
 
-        [[nodiscard]] const HandleFormat* entryFor(const Transfer::Format& format)
+        [[nodiscard]] const HandleFormat* findHandleFormat(const Transfer::Format& format)
         {
             if (format.kind() != Transfer::Format::Kind::Custom)
                 return nullptr;
 
-            for (const HandleFormat& entry : k_handleFormats)
+            for (const HandleFormat& handleFormat : k_handleFormats)
             {
-                if (entry.name == format.name())
-                    return &entry;
+                if (handleFormat.name == format.name())
+                    return &handleFormat;
             }
 
             return nullptr;
         }
 
-        [[nodiscard]] std::wstring hexOf(const std::uint64_t value)
+        [[nodiscard]] std::wstring formatHandleHex(const std::uint64_t handleValue)
         {
-            if (value <= 0xFFFFFFFFull)
-                return L"0x" + toHex(static_cast<std::uint32_t>(value), false);
-            return L"0x" + toHex(value, false);
+            if (handleValue <= 0xFFFFFFFFull)
+                return L"0x" + toHex(static_cast<std::uint32_t>(handleValue), false);
+            return L"0x" + toHex(handleValue, false);
         }
     }
 
@@ -80,23 +80,21 @@ namespace ClaFi::Tools::WhatsClip
 
     bool HandlePage::carriesHandle(const Transfer::Format& format)
     {
-        return entryFor(format) != nullptr;
+        return findHandleFormat(format) != nullptr;
     }
 
-    // **A handle of zero is a failed read here.** The page is only ever offered for a format whose
-    // entry is a handle, so nothing else a zero could mean is reachable, and the sentence every
-    // other page says of a clipboard that held its peace is the right one.
+    // A zero handle indicates that the clipboard read failed.
     void HandlePage::showContent(Transfer::Offer& offer, const Transfer::Format& format)
     {
-        const HandleFormat* entry = entryFor(format);
-        const std::uint64_t value = offer.readHandle(format);
-        const bool answered = entry && value;
+        const HandleFormat* handleFormat = findHandleFormat(format);
+        const std::uint64_t handleValue = offer.readHandle(format);
+        const bool readSucceeded = handleFormat && handleValue;
 
         Text status{};
-        if (answered)
+        if (readSucceeded)
         {
             status << L"A handle to ";
-            status << entry->holds;
+            status << handleFormat->objectDescription;
             status << L" - this format carries no bytes.";
         }
         else
@@ -106,15 +104,16 @@ namespace ClaFi::Tools::WhatsClip
 
         writeStatus(std::move(status));
 
-        Text reading{};
-        if (answered)
+        Text handleText{};
+        if (readSucceeded)
         {
-            reading << StyledText{ TextStyles::Code, entry->handleType, L"  ", hexOf(value) };
-            reading << L"\n\n";
-            reading << ColoredText{ InkGrade::Muted, k_handleNote };
+            handleText << StyledText{ TextStyles::Code, handleFormat->handleType, L"  ",
+                formatHandleHex(handleValue) };
+            handleText << L"\n\n";
+            handleText << ColoredText{ InkGrade::Muted, k_handleNote };
         }
 
-        body().setDisplayText(std::move(reading), TextRefresh::Layout);
+        body().setDisplayText(std::move(handleText), TextRefresh::Layout);
         // Nothing on this page reads where the caret is, but a selection left in the last value
         // would paint over this one.
         body().setCaretPos(0);

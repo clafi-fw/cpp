@@ -6,7 +6,7 @@ import ClaFi.Browser.Actions;
 import ClaFi.Browser.Consts;
 import ClaFi.Browser.PageData;
 import ClaFi.Browser.Settings;
-import ClaFi.Browser.BreadCrumbBar;
+import ClaFi.Browser.BreadcrumbBar;
 
 import ClaFi.Controls.AppButton;
 import ClaFi.Controls.Base.ButtonBase;
@@ -293,11 +293,12 @@ namespace ClaFi::Browser
         void openUrl(const Url&, OpenTarget);
         PageData& homePageData() { return m_homePageData; }
         const PageData& homePageData() const { return m_homePageData; }
-        PageData* findPageData(std::wstring_view);
+        // Resolves the canonical path and creates missing pages. See Browser#pagedata
+        PageData* findOrCreatePageData(std::wstring_view path);
         BrowserSettings& settings() const { return *m_settings; }
     protected:
         ControlsAs<BrowserTab> tabs() const { return m_tabs.controlsAs<BrowserTab>(); }
-        [[nodiscard]] BreadCrumbBar& crumbs() { return m_breadCrumbBar; }
+        [[nodiscard]] BreadcrumbBar& crumbs() { return m_breadcrumbBar; }
         [[nodiscard]] StackPanel& navigationBar() { return m_navigationBar; }
         virtual void pathChanged(const PageData*) {}
         PageControl& pageControl() const { return m_pageControl; }
@@ -307,46 +308,19 @@ namespace ClaFi::Browser
         [[nodiscard]] BrowserPage* currentPage();
         [[nodiscard]] virtual std::optional<std::wstring> canonicalPagePath(std::wstring_view) const
             { return std::nullopt; }
-        virtual void initPageData(PageData&) {};
-        // Names the pages under this one, with addSubItem() for each of them. Called before a
-        // crumb drops its list, unless that page is already marked Fetched.
-        //
-        // **Only for a page that says it has a list.** A crumb carries the strip that drops one
-        // only where PageData::hasSubItems() answers yes, so a browser whose pages are enumerated
-        // lazily has to mark them FetchState::HasChildren in initPageData - which runs for every
-        // page as it is built. A page reached with no sub-items and no such mark reads as a leaf
-        // and is never asked about here.
-        //
-        // Marking the page Fetched belongs to the answer, and says the set will not change while
-        // the application is up. A browser reading a directory leaves it unmarked and is asked
-        // again on every drop, which is what keeps a crumb current.
-        //
-        // **A fetch names the whole set**, and what it does not name is freed: that is what lets a
-        // crumb's list follow a source written to while the application is up. The one thing kept
-        // unnamed is a page a tab stands on or under - a tab holds its page data by pointer, and
-        // m_selectedPageData is one of those - which stays until that tab leaves it.
-        virtual void fetchSubItems(PageData&) {}
-        // Names a page under another one, answering the page already there when it has been
-        // reached before. This is what a fetchSubItems override adds with: it carries the
-        // initPageData callback, which a page built any other way never gets.
-        //
-        // **The order a fetch names pages in is the order they are shown.** Each one is moved into
-        // place as it is named, so a page walked into before the fetch ran does not keep wherever
-        // it happened to land then. Anything the fetch does not name is left at the end of the
-        // list, which is where ensureSubItems looks for the pages that have gone.
-        //
-        // A name given twice in one fetch answers with the same page both times, and that page
-        // keeps the place its first naming gave it. So a browser whose sources overlap - a
-        // built-in theme whose file has been saved into the directory it also lists - states them
-        // as they come without having to sort the overlap out first.
-        PageData& addSubItem(PageData& parent, std::wstring_view name);
+        // Sets the title and child page state when a page is created or refreshed.
+        virtual void initializePageData(PageData&) {};
+        // List all children with ensureChildPage. See Browser#browsercontrol-loadchildpages
+        virtual void loadChildPages(PageData&) {}
+        // Reuses a named child and records its position during loading. See Browser#pagedata
+        PageData& ensureChildPage(PageData& parent, std::wstring_view name);
         // Supplies the tab's page. BrowserControl shows it and disposes of its predecessor. See Browser
         virtual void showPage(BrowserTab&) {};
         virtual void saveViewState(BrowserTab&) {};
         void storeSelectedTab(const BrowserTab*) const;
         void storeTabSettings(const BrowserTab&) const;
         void deleteTabSettings(BrowserTab&);
-        // Clears the title and fetch state, then calls initPageData. See Browser
+        // Clears the title and child page state, then calls initializePageData. See Browser
         void refreshPageData(PageData&);
         // Refreshes existing pages in place, starting with the parent. See Browser
         void refreshPageSubtree(PageData&);
@@ -452,7 +426,7 @@ namespace ClaFi::Browser
         void acceptPageName(PageData&, AcceptEditEvent&);
         // Whether a page **is** the one named or stands under it - which is every page whose path a
         // rename of that page has just changed.
-        [[nodiscard]] static bool isPageUnder(const PageData&, const PageData& ancestor);
+        [[nodiscard]] static bool isPageInSubtree(const PageData&, const PageData& ancestor);
         void selectPage(BrowserTab*, bool urlChanged, std::optional<float> position);
         void showAnchor(BrowserTab&, std::optional<float> position);
         void handleTabSelect();
@@ -465,17 +439,16 @@ namespace ClaFi::Browser
         // The tabs' widths in strip order - a hold and the align after it sum them alike.
         [[nodiscard]] float tabsWidth(const BrowserTab* skippedTab = nullptr) const;
         void pagePathChanged();
-        void ensureSubItems(PageData&);
-        // Frees the sub-items a fetch of this page did not name.
-        void dropGoneSubItems(PageData&);
+        void refreshChildPagesIfNeeded(PageData&);
+        // Keep missing children while a tab uses them or their descendants.
+        void pruneMissingChildPages(PageData&);
     private:
         static constexpr float k_navigationIconSize{ 18.0f };   // the navigation bar's buttons
         PageData m_homePageData{ nullptr, ConfigNames::HomePage };
         PageData* m_selectedPageData{};
-        // The page a fetch is running for, and how many of its sub-items that fetch has named so
-        // far. addSubItem moves each one to that position - see the order it states.
-        PageData* m_fetchingPage{};
-        std::size_t m_fetchedCount{ 0 };
+        // Each distinct child joins the front of the list in enumeration order.
+        PageData* m_loadingParent{};
+        std::size_t m_listedChildCount{ 0 };
         UiTimer m_goToTimer{};
         Url m_goToUrl{};
         UiTimer m_travelTimer{};
@@ -487,7 +460,7 @@ namespace ClaFi::Browser
         // The tabs' widths summed while a mouse close holds them.
         std::optional<float> m_heldTabsWidth{};
     private:
-        AddPageDataCallback m_addPageDataCallback;
+        PageInitializer m_initializePage;
         DialogTitle& m_title{ createTopBar<DialogTitle>(
             WordWrap::No,
             MinSize{ 0.0f, 36.0f },
@@ -532,14 +505,14 @@ namespace ClaFi::Browser
             IconSize{ 12.0f },
             Actions::newTab
         ) };
-        Panel& m_breadCrumbArea{ m_title.createBottomBar<Panel>(
+        Panel& m_breadcrumbArea{ m_title.createBottomBar<Panel>(
             Padding{ 4.0f },
             Spacing{ 4.0f },
             Radius{ 0.0f },
             Elements::ToolBar
         ) };
-        BreadCrumbBar& m_breadCrumbBar{ m_breadCrumbArea.createBody<BreadCrumbBar>() };
-        StackPanel& m_navigationBar{ m_breadCrumbArea.createLeftBar<StackPanel>(
+        BreadcrumbBar& m_breadcrumbBar{ m_breadcrumbArea.createBody<BreadcrumbBar>() };
+        StackPanel& m_navigationBar{ m_breadcrumbArea.createLeftBar<StackPanel>(
             Orientation::Horizontal
         ) };
         Button& m_backButton{ m_navigationBar.add<ToolButton>(
@@ -607,6 +580,6 @@ namespace ClaFi::Browser
     template<typename ControlClass, typename... Args>
     ControlClass& BrowserControl::createCrumbBarEnd(Args&&... args)
     {
-        return m_breadCrumbArea.createRightBar<ControlClass>(std::forward<Args>(args)...);
+        return m_breadcrumbArea.createRightBar<ControlClass>(std::forward<Args>(args)...);
     }
 }

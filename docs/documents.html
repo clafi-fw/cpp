@@ -357,8 +357,11 @@ scroll animation. Focus in the search box stays there during navigation. A custo
 dynamic controls stable names with <code>BrowserPage::identifyHistoryControl</code>, so a
 document tile or result row can be found again when its position in the list changes.</p>
 
-<p><code>PageData::topLevel()</code> follows parent links to the first page under the root.
-The root itself returns the root. The walk reads only existing links.</p>
+<p><code>PageData::findChild(name)</code> searches existing direct children.
+<code>BrowserControl::findOrCreatePageData(path)</code> resolves the path from the home
+page and creates missing nodes. <code>PageData::topLevelPage()</code> returns the first
+page below the root. The root itself returns the root.</p>
+
 <p>Use <code>documentsBrowserOf(page)</code> to reach the browser that owns a
 <code>DocumentsBasePage</code>. A const page gives a const browser.
 <code>currentHomePage()</code> and <code>currentDocumentPage()</code> return the current page
@@ -394,7 +397,7 @@ and visibility. Documents use the full width of the browser.</p>
     click outside the editor to open the edited address. If the address is invalid, the editor
     stays open for correction. Press <strong>Esc</strong> to cancel.</li>
 </ul>
-<p>In a derived browser, <code>crumbs()</code> returns the <code>BreadCrumbBar</code>.
+<p>In a derived browser, <code>crumbs()</code> returns the <code>BreadcrumbBar</code>.
 The document browser uses it as the target of <code>InPlaceEdit::run</code> for the full
 address. Each editable crumb has its own editor for renaming that item.</p>
 <p>Call <code>bar.crumbAt(hit)</code> to find the visible crumb containing the hit. The result pairs the
@@ -402,9 +405,20 @@ control with the page bound to it, including for a hit on the dropdown arrow. An
 hidden crumb, bare bar space and a hit outside the bar all give two null pointers. The bar
 reuses controls, so resolve the hit again after navigation.</p>
 
-<p>Use <code>refreshPageData(page)</code> in a derived browser to clear the title, reset the fetch state
-to <code>Unfetched</code> and call <code>initPageData</code>. Use <code>refreshPageSubtree(page)</code> to do this for the
-page and its existing descendants, parent first. Tabs and history keep their page pointers.</p>
+<p>Set <code>page.childPageState</code> to <code>ChildPageState::Expandable</code>
+in <code>initializePageData</code> to give a page a menu even when it has no children.
+For example, an empty directory can show &ldquo;No items&rdquo;.</p>
+
+<p>In <code>loadChildPages</code>, call <code>ensureChildPage(parent, name)</code>
+for each child in display order. It reuses existing pages. Repeated names keep their
+first position. The browser removes missing pages unless a tab uses them or their
+descendants. Set the state to <code>ChildPageState::Cached</code> to reuse a stable list.
+Leave a directory expandable to read it each time the menu opens.</p>
+
+<p><code>refreshPageData(page)</code> clears the title, sets the child page state to
+<code>Unknown</code> and calls <code>initializePageData</code>.
+<code>refreshPageSubtree(page)</code> does this for the page and its existing descendants,
+parent first. Tabs and history keep their page pointers.</p>
 
 <p>Choose <strong>New folder</strong> or press <strong>Ctrl+Shift+N</strong> in a writable
 folder. The browser creates a folder with an unused name and opens the name for editing.

@@ -37,7 +37,7 @@ namespace PascalScripts_App
     protected:
         Documents::DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent) override;
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
-        void initPageData(Browser::PageData&) override;
+        void initializePageData(Browser::PageData&) override;
         void showPage(Browser::BrowserTab&) override;
     private:
         using Base = Documents::DocumentsBrowser<Documents::DocumentsHomePage<>, ScriptPage>;
@@ -58,7 +58,7 @@ namespace PascalScripts_App
         ) };
         std::vector<Url> m_suggestionUrls{};
         ScopedEventConnection m_caretMoved{};
-        ScopedEventConnection m_arrived{};
+        ScopedEventConnection m_anchorShown{};
     };
 
     template<typename... Args>

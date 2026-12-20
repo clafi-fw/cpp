@@ -283,10 +283,10 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Application.cppm">
       <Filter>Controls\Browser</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadCrumbBar.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadcrumbBar.cppm">
       <Filter>Controls\Browser</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadCrumbBar.cpp">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadcrumbBar.cpp">
       <Filter>Controls\Browser</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Consts.cppm">

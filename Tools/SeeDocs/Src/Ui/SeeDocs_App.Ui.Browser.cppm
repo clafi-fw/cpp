@@ -322,8 +322,8 @@ namespace SeeDocs_App::Ui
         // What a tab's own file keeps of its tree: the nodes open, by project.
         [[nodiscard]] static Dom::Dt::Section createTabConfigSchema();
     protected:
-        void initPageData(PageData&) override;
-        void fetchSubItems(PageData&) override;
+        void initializePageData(PageData&) override;
+        void loadChildPages(PageData&) override;
         void showPage(BrowserTab&) override;
         void saveViewState(BrowserTab&) override;   // the tab is closing: its tree goes
         IconSize pageIconSize(PageData&) override;

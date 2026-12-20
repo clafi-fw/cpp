@@ -1,16 +1,16 @@
-module ClaFi.Browser.BreadCrumbBar;
+module ClaFi.Browser.BreadcrumbBar;
 
 import ClaFi.Browser.PageData;
 import ClaFi.Core.Foundation;
 
 namespace ClaFi::Browser
 {
-    CrumbHit BreadCrumbBar::crumbAt(Control* hit) const
+    CrumbHit BreadcrumbBar::crumbAt(Control* hit) const
     {
         Control* child = directChildContaining(hit);
         if (!isNotNullAndVisible(child))
             return {};
-        const PageData* page = static_cast<BreadCrumbBarItem*>(child)->m_data;
+        const PageData* page = static_cast<BreadcrumbItem*>(child)->m_page;
         return page ? CrumbHit{ child, page } : CrumbHit{};
     }
 }

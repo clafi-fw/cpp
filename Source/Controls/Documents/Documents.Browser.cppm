@@ -116,8 +116,8 @@ namespace ClaFi::Documents
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         virtual DocumentPropertiesPanel& createDocumentPropertiesPanel(Panel& parent);
         [[nodiscard]] std::optional<std::wstring> canonicalPagePath(std::wstring_view) const override;
-        void initPageData(PageData&) override;
-        void fetchSubItems(PageData&) override;
+        void initializePageData(PageData&) override;
+        void loadChildPages(PageData&) override;
         IconSize pageIconSize(PageData&) override;
         ButtonViewMode rootCrumbViewMode() const override;
         void drawPageIcon(PageData&, DrawIconEvent&) override;

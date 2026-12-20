@@ -1,7 +1,7 @@
 module ClaFi.Browser.Control;
 
 import ClaFi.Browser.Actions;
-import ClaFi.Browser.BreadCrumbBar;
+import ClaFi.Browser.BreadcrumbBar;
 import ClaFi.Browser.Consts;
 import ClaFi.Browser.PageData;
 import ClaFi.Browser.Settings;
@@ -238,7 +238,7 @@ namespace ClaFi::Browser
 
     RichControl* BrowserTab::visualPage(RichControl*)
     {
-        return &m_browserControl->m_breadCrumbArea;
+        return &m_browserControl->m_breadcrumbArea;
     }
 
     void BrowserTab::nestedAdjustTooltip(AdjustTooltipEvent& event)
@@ -358,7 +358,8 @@ namespace ClaFi::Browser
 
     void BrowserPage::setPath(std::wstring_view newPath) const
     {
-        PageData* newData = m_browserControl.homePageData().findOrAdd(newPath, m_browserControl.m_addPageDataCallback);
+        PageData* newData = m_browserControl.homePageData().findOrCreatePath(
+            newPath, m_browserControl.m_initializePage);
         m_tab.setPageData(newData);
         {
             // That's actually is right only if the page is selected
@@ -529,7 +530,7 @@ namespace ClaFi::Browser
             }
         });
 
-        initPageData(m_homePageData);
+        initializePageData(m_homePageData);
 
         {
             const ScopedPushPop<bool> restoringTabs{ m_tabsRestoring, true };
@@ -610,13 +611,13 @@ namespace ClaFi::Browser
     void BrowserControl::addTab(const Url& url, const SelectTab select)
     {
         // The same assumption goTo(const Url&) makes: a path handed to the browser names a page
-        // the tree can reach, and findOrAdd builds the ones it has not been asked for yet.
-        addTab(*findPageData(url.path()), url.fragment(), select);
+        // the tree can reach, and findOrCreatePath creates any missing pages.
+        addTab(*findOrCreatePageData(url.path()), url.fragment(), select);
     }
 
     BrowserTab* BrowserControl::restoreTab(const std::wstring_view id, const Visit& visit)
     {
-        PageData* pageData = findPageData(visit.url.path());
+        PageData* pageData = findOrCreatePageData(visit.url.path());
         if (!pageData)
             return nullptr;
         BrowserTab& tab = m_tabs.add<BrowserTab>();
@@ -647,7 +648,7 @@ namespace ClaFi::Browser
     {
         // The tab stands in for a caller that cannot name what was pressed - it is what the
         // question would be about in any case.
-        goTo(*findPageData(url.path()), url.fragment(), *currentTab(), entry);
+        goTo(*findOrCreatePageData(url.path()), url.fragment(), *currentTab(), entry);
     }
 
     void BrowserControl::goTo(PageData& pageData)
@@ -706,13 +707,13 @@ namespace ClaFi::Browser
         }
     }
 
-    PageData* BrowserControl::findPageData(std::wstring_view path)
+    PageData* BrowserControl::findOrCreatePageData(std::wstring_view path)
     {
         if (const std::optional<std::wstring> canonical = canonicalPagePath(path))
         {
-            return m_homePageData.findOrAdd(*canonical, m_addPageDataCallback);
+            return m_homePageData.findOrCreatePath(*canonical, m_initializePage);
         }
-        return m_homePageData.findOrAdd(path, m_addPageDataCallback);
+        return m_homePageData.findOrCreatePath(path, m_initializePage);
     }
 
     BrowserTab* BrowserControl::currentTab()
@@ -732,28 +733,24 @@ namespace ClaFi::Browser
         return static_cast<BrowserPage*>(m_pageControl.currentItem());
     }
 
-    PageData& BrowserControl::addSubItem(PageData& parent, const std::wstring_view name)
+    PageData& BrowserControl::ensureChildPage(PageData& parent, const std::wstring_view name)
     {
-        PageData* subItem = parent.findSubItem(name);
-        if (!subItem)
-            subItem = &parent.addSubItem(name, m_addPageDataCallback);
+        PageData* child = parent.findChild(name);
+        if (!child)
+            child = &parent.appendChild(name, m_initializePage);
 
-        // Ordered only while a fetch of this very page is running. A fetch names what is under the
-        // page it was given, so a call about any other page is one this count says nothing about.
-        if (&parent == m_fetchingPage)
+        // While loading, keep each child at its first position. Two sources can
+        // supply the same name, such as a built-in theme and a saved copy.
+        if (&parent == m_loadingParent)
         {
-            // A page this fetch has already named stands where it put it, which is below the
-            // count. Naming it twice must not spend a second place: a browser that lists one name
-            // twice - a built-in whose file has been saved into the directory it lists - gets the
-            // same page back both times, and the pages after it keep the places they were given.
-            if (parent.subItemIndex(*subItem) >= m_fetchedCount)
+            if (parent.childIndex(*child) >= m_listedChildCount)
             {
-                parent.moveSubItemTo(*subItem, m_fetchedCount);
-                ++m_fetchedCount;
+                parent.moveChildTo(*child, m_listedChildCount);
+                ++m_listedChildCount;
             }
         }
 
-        return *subItem;
+        return *child;
     }
 
     void BrowserControl::storeSelectedTab(const BrowserTab* tab) const
@@ -850,20 +847,20 @@ namespace ClaFi::Browser
 
     void BrowserControl::connectParts()
     {
-        m_addPageDataCallback = [this](PageData& newPageData) {
-            initPageData(newPageData);
+        m_initializePage = [this](PageData& newPageData) {
+            initializePageData(newPageData);
         };
 
         m_tabs.setOverlayHost(m_title);
 
         m_tabs.onCurrentItemChange(this, &BrowserControl::handleTabSelect);
 
-        m_breadCrumbBar.onSelectBrowserData([this](SelectBrowserDataEvent& event) {
+        m_breadcrumbBar.onNavigateToPage([this](NavigateToPageEvent& event) {
             goTo(event.pageData, event.initiator);
         });
 
-        m_breadCrumbBar.onFetchSubItems([this](FetchSubItemsEvent& event) {
-            ensureSubItems(event.pageData);
+        m_breadcrumbBar.onRequestChildPages([this](RequestChildPagesEvent& event) {
+            refreshChildPagesIfNeeded(event.pageData);
         });
 
         // Connected here rather than given to the timer as a construction property: MSVC rejects
@@ -872,20 +869,20 @@ namespace ClaFi::Browser
             goTo(m_goToUrl);
         });
 
-        m_breadCrumbBar.onGetPageIconSize([this](GetPageIconSizeEvent& event) {
+        m_breadcrumbBar.onGetRootCrumbIcon([this](GetRootCrumbIconEvent& event) {
             event.size = pageIconSize(event.pageData);
             event.viewMode = rootCrumbViewMode();
         });
 
-        m_breadCrumbBar.onDrawPageIcon([this](DrawPageIconEvent& event) {
+        m_breadcrumbBar.onDrawPageIcon([this](DrawPageIconEvent& event) {
             drawPageIcon(event.pageData, event);
         });
 
-        m_breadCrumbBar.onCanRenamePage([this](CanRenamePageEvent& event) {
+        m_breadcrumbBar.onCanRenamePage([this](CanRenamePageEvent& event) {
             event.canRename = canRenamePage(event.pageData);
         });
 
-        m_breadCrumbBar.onRenamePage([this](RenamePageEvent& event) {
+        m_breadcrumbBar.onRenamePage([this](RenamePageEvent& event) {
             acceptPageName(event.pageData, event.accept);
         });
 
@@ -1045,7 +1042,7 @@ namespace ClaFi::Browser
         // Copied out of the stacks, which the page's handlers may rewrite during the move.
         const Visit destination = *target;
         const Visit left = visitOf(*tab);
-        PageData& pageData = *findPageData(destination.url.path());
+        PageData& pageData = *findOrCreatePageData(destination.url.path());
         const TabMove move = moveTab(*tab, pageData, destination.url.fragment(), initiator,
             destination.position, destination.view);
         if (move == TabMove::Refused)
@@ -1076,7 +1073,7 @@ namespace ClaFi::Browser
         std::ptrdiff_t offset = direction;
         while (const Visit* visit = tab->historyVisit(offset))
         {
-            PageData& pageData = *findPageData(visit->url.path());
+            PageData& pageData = *findOrCreatePageData(visit->url.path());
             Text line{ pageData.displayTitle() };
             if (!visit->url.fragment().empty())
             {
@@ -1147,20 +1144,21 @@ namespace ClaFi::Browser
         const std::wstring oldPath = pageData.path();
         if (newParent && newParent != pageData.parent)
         {
-            if (!pageData.parent || isPageUnder(*newParent, pageData) || newParent->findSubItem(newName))
+            if (!pageData.parent || isPageInSubtree(*newParent, pageData)
+                || newParent->findChild(newName))
             {
                 noReach("Invalid page destination");
             }
-            PageDataList& siblings = pageData.parent->items;
+            PageDataList& siblings = pageData.parent->children;
             const auto item = std::ranges::find(siblings, &pageData, &PageDataPtr::get);
-            newParent->items.push_back(std::move(*item));
+            newParent->children.push_back(std::move(*item));
             siblings.erase(item);
             pageData.parent = newParent;
         }
         pageData.rename(newName);
         // The title went with the name, and this is where a title is worked out - the same hook
         // that gave the page its first one.
-        initPageData(pageData);
+        initializePageData(pageData);
         const std::wstring newPath = pageData.path();
 
         // **Every page under this one is at a new path**: a path is walked from the name each page
@@ -1173,7 +1171,7 @@ namespace ClaFi::Browser
             readHistory(tab);
             if (tab.renameInHistory(oldPath, newPath))
                 storeHistory(tab);
-            if (!tab.pageData() || !isPageUnder(*tab.pageData(), pageData))
+            if (!tab.pageData() || !isPageInSubtree(*tab.pageData(), pageData))
                 continue;
 
             storeTabSettings(tab);
@@ -1188,10 +1186,10 @@ namespace ClaFi::Browser
         pagePathChanged();
     }
 
-    bool BrowserControl::isPageUnder(const PageData& pageData, const PageData& ancestor)
+    bool BrowserControl::isPageInSubtree(const PageData& pageData, const PageData& ancestor)
     {
-        for (const PageData* walk = &pageData; walk; walk = walk->parent)
-            if (walk == &ancestor)
+        for (const PageData* page = &pageData; page; page = page->parent)
+            if (page == &ancestor)
                 return true;
 
         return false;
@@ -1378,14 +1376,14 @@ namespace ClaFi::Browser
     void BrowserControl::refreshPageData(PageData& data)
     {
         data.title.clear();
-        data.fetchState = FetchState::Unfetched;
-        initPageData(data);
+        data.childPageState = ChildPageState::Unknown;
+        initializePageData(data);
     }
 
     void BrowserControl::refreshPageSubtree(PageData& data)
     {
         refreshPageData(data);
-        for (const PageDataPtr& item : data.items)
+        for (const PageDataPtr& item : data.children)
             refreshPageSubtree(*item);
     }
 
@@ -1407,7 +1405,7 @@ namespace ClaFi::Browser
 
         // Home is built again as initialize built it, so a browser whose home has a list to give
         // is asked for it afresh.
-        m_homePageData.items.clear();
+        m_homePageData.children.clear();
         refreshPageData(m_homePageData);
         addTab();
     }
@@ -1446,7 +1444,7 @@ namespace ClaFi::Browser
                 tab.invalidate();
             }
         }
-        if (m_selectedPageData && isPageUnder(*m_selectedPageData, pageData))
+        if (m_selectedPageData && isPageInSubtree(*m_selectedPageData, pageData))
         {
             pagePathChanged();
         }
@@ -1454,35 +1452,31 @@ namespace ClaFi::Browser
 
     void BrowserControl::pagePathChanged()
     {
-        m_breadCrumbBar.createItems(m_selectedPageData);
+        m_breadcrumbBar.setPagePath(m_selectedPageData);
         pathChanged(m_selectedPageData);
         m_upButton.invalidateState();
         invalidateFormAlign();
     }
 
-    void BrowserControl::ensureSubItems(PageData& pageData)
+    void BrowserControl::refreshChildPagesIfNeeded(PageData& pageData)
     {
-        if (pageData.fetchState == FetchState::Fetched)
+        if (pageData.childPageState == ChildPageState::Cached)
             return;
 
-        const ScopedPushPop<std::size_t> fetchedCount{ m_fetchedCount, 0 };
+        const ScopedPushPop<std::size_t> childCountScope{ m_listedChildCount, 0 };
         {
-            const ScopedPushPop<PageData*> fetchingPage{ m_fetchingPage, &pageData };
-            fetchSubItems(pageData);
+            const ScopedPushPop<PageData*> parentScope{ m_loadingParent, &pageData };
+            loadChildPages(pageData);
         }
-        dropGoneSubItems(pageData);
-        // **A fetch that names nothing leaves a HasChildren mark standing.** The mark says the page
-        // is a list, and a list read from a folder is empty whenever the folder is - the crumb
-        // keeps its strip, and drops the list's placeholder - see BreadCrumbBarItem::showDropdown.
+        pruneMissingChildPages(pageData);
+        // An empty directory stays expandable. Its menu can load new files next time.
     }
 
-    void BrowserControl::dropGoneSubItems(PageData& pageData)
+    void BrowserControl::pruneMissingChildPages(PageData& pageData)
     {
-        // Every name the fetch gave was moved to the front as it was given, so the sub-items from
-        // m_fetchedCount on are the ones it did not name - the pages that have gone from wherever
-        // the browser reads. Read here, while the count still belongs to the fetch that just ran.
-        pageData.dropSubItemsFrom(m_fetchedCount, [this](const PageData& subItem){
-            return isPageInUse(subItem);
+        // Only the children after the newly loaded entries can be stale.
+        pageData.pruneChildrenFrom(m_listedChildCount, [this](const PageData& child){
+            return isPageInUse(child);
         });
     }
 
@@ -1493,7 +1487,7 @@ namespace ClaFi::Browser
         // that tab is on. Freeing either would leave the tab, its crumbs and its page pointing at
         // nothing.
         for (const BrowserTab& tab : tabs())
-            if (tab.pageData() && isPageUnder(*tab.pageData(), pageData))
+            if (tab.pageData() && isPageInSubtree(*tab.pageData(), pageData))
                 return true;
 
         return false;

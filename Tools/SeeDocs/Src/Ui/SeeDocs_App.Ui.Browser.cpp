@@ -200,7 +200,7 @@ namespace SeeDocs_App::Ui
         }
 
         // Whether the list names any page: an item's own, or the folders standing in it.
-        [[nodiscard]] bool listsAny(const SidebarItems& items, const ContentsFolders& folders)
+        [[nodiscard]] bool hasSidebarPages(const SidebarItems& items, const ContentsFolders& folders)
         {
             if (listsFolders(items) && !folders.empty())
                 return true;
@@ -717,7 +717,7 @@ namespace SeeDocs_App::Ui
         const std::wstring segment = segmentFor(open.project.name, shown);
         if (segment != shown->segment)
         {
-            PageData* page = homePageData().findSubItem(shown->segment);
+            PageData* page = homePageData().findChild(shown->segment);
             shown->segment = segment;
             if (page)
                 renamePageData(*page, segment);
@@ -865,7 +865,7 @@ namespace SeeDocs_App::Ui
         BrowserPage* page = currentPage();
         if (!page)
             return false;
-        PageData* destination = findPageData(path);
+        PageData* destination = findOrCreatePageData(path);
         if (!destination || resolve(*destination).isGone())
             return false;
         openLinked(page->pageData(), Url{ path, url.fragment() });
@@ -959,91 +959,92 @@ namespace SeeDocs_App::Ui
     // sidebar's items and a category its own, by construction, as a folder holds folders or
     // modules and a module what it exports; an All the APIs item holds the folders where its
     // project has any, and a type holds methods where it has any.
-    void SurfaceBrowser::initPageData(PageData& data)
+    void SurfaceBrowser::initializePageData(PageData& pageData)
     {
-        const Target target = resolve(data);
-        data.title = titleOf(data, target);
-        bool hasList = target.isRoot();
-        const bool pageOfProject = target.project && !target.isGone() && !target.isOwnPage()
+        const Target target = resolve(pageData);
+        pageData.title = titleOf(pageData, target);
+        bool hasChildPages = target.isRoot();
+        const bool canListProjectChildren = target.project && !target.isGone() && !target.isOwnPage()
             && !target.searching && !target.list && target.method.empty()
             && target.exportName.empty();
-        if (pageOfProject && target.isHome())
-            hasList = listsAny(target.project->open.project.sidebar, target.project->contents);
-        else if (pageOfProject && target.isItem())
+        if (canListProjectChildren && target.isHome())
+            hasChildPages = hasSidebarPages(
+                target.project->open.project.sidebar, target.project->contents);
+        else if (canListProjectChildren && target.isItem())
         {
             if (target.item->kind == SidebarKind::Category)
-                hasList = listsAny(target.item->items, target.project->contents);
+                hasChildPages = hasSidebarPages(target.item->items, target.project->contents);
             else if (target.item->kind == SidebarKind::AllTheApis)
-                hasList = !target.project->contents.empty();
+                hasChildPages = !target.project->contents.empty();
         }
-        else if (pageOfProject)
-            hasList = !target.type || !methodNames(*target.type).empty();
-        if (hasList)
-            data.fetchState = FetchState::HasChildren;
+        else if (canListProjectChildren)
+            hasChildPages = !target.type || !methodNames(*target.type).empty();
+        if (hasChildPages)
+            pageData.childPageState = ChildPageState::Expandable;
     }
 
-    // The set under a page stands while the projects do, so the page is marked Fetched; a change
-    // to them puts the mark back - see refreshPageData.
-    void SurfaceBrowser::fetchSubItems(PageData& data)
+    // The list stays valid until a project change refreshes the page data.
+    void SurfaceBrowser::loadChildPages(PageData& parent)
     {
-        const Target target = resolve(data);
+        const Target target = resolve(parent);
         if (target.isRoot())
         {
             for (const std::unique_ptr<ShownProject>& shown : m_projects)
-                addSubItem(data, shown->segment);
-            data.fetchState = FetchState::Fetched;
+                ensureChildPage(parent, shown->segment);
+            parent.childPageState = ChildPageState::Cached;
             return;
         }
         if (target.isGone() || target.isOwnPage() || target.searching || target.list)
             return;
         const ShownProject& project = *target.project;
-        const auto addFolderItems = [this, &data, &project](const std::wstring_view folder,
+        const auto addFolderPages = [this, &parent, &project](const std::wstring_view folder,
             const ContentsFolder* contents) {
             for (const std::wstring& name : subfolderNames(project, folder))
-                addSubItem(data, name);
+                ensureChildPage(parent, name);
             if (contents)
             {
                 for (const ContentsModule& module : contents->modules)
-                    addSubItem(data, segmentOf(module));
+                    ensureChildPage(parent, segmentOf(module));
             }
         };
-        const auto addItems = [this, &data, &target, &addFolderItems](const SidebarItems& items) {
+        const auto addSidebarPages = [this, &parent, &target, &addFolderPages](
+            const SidebarItems& items) {
             for (const SidebarItem& item : items)
             {
                 if (hasOwnPage(item))
-                    addSubItem(data, item.name);
+                    ensureChildPage(parent, item.name);
                 else if (item.kind == SidebarKind::AllTheApis)
-                    addFolderItems({}, target.contents);
+                    addFolderPages({}, target.contents);
             }
         };
         if (target.isHome())
         {
-            addItems(project.open.project.sidebar);
+            addSidebarPages(project.open.project.sidebar);
         }
         else if (target.isItem())
         {
             if (target.item->kind == SidebarKind::Category)
-                addItems(target.item->items);
+                addSidebarPages(target.item->items);
             else if (target.item->kind == SidebarKind::AllTheApis)
-                addFolderItems({}, target.contents);
+                addFolderPages({}, target.contents);
         }
         else if (target.isFolder())
         {
-            addFolderItems(target.folder, target.contents);
+            addFolderPages(target.folder, target.contents);
         }
         else if (!target.type)
         {
             for (const Type* type : target.module->types)
-                addSubItem(data, type->qualifiedName);
+                ensureChildPage(parent, type->qualifiedName);
             for (const std::wstring_view name : exportNames(*target.module))
-                addSubItem(data, name);
+                ensureChildPage(parent, name);
         }
         else if (target.method.empty())
         {
             for (const std::wstring_view name : methodNames(*target.type))
-                addSubItem(data, name);
+                ensureChildPage(parent, name);
         }
-        data.fetchState = FetchState::Fetched;
+        parent.childPageState = ChildPageState::Cached;
     }
 
     // **A page is built for one page data**, so a tab that has moved to another needs a new page

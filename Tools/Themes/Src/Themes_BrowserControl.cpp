@@ -38,53 +38,54 @@ namespace Themes_App
                 ThemesBrowser::saveViewState(tab);
     }
 
-    bool ThemesBrowser::openElement(const std::wstring_view themePath, const std::wstring_view name)
+    bool ThemesBrowser::openElementStyle(const std::wstring_view themePath,
+        const std::wstring_view styleName)
     {
-        if (!themePath.starts_with(L'/') || name.empty())
+        if (!themePath.starts_with(L'/') || styleName.empty())
         {
             return false;
         }
 
-        const BrowserPage* page = currentPage();
-        if (!page)
+        const BrowserPage* selectedPage = currentPage();
+        if (!selectedPage)
         {
             return false;
         }
-        if (const auto* theme = static_cast<const ThemePage*>(documentPageOf(page));
+        if (const auto* theme = static_cast<const ThemePage*>(documentPageOf(selectedPage));
             theme && theme->pageData().path() == themePath)
         {
-            if (!theme->tabTheme().styles.find(name))
+            if (!theme->tabTheme().styles.find(styleName))
             {
                 return false;
             }
-            goTo(Url{ themePath, styleAnchor(name) });
+            goTo(Url{ themePath, styleAnchor(styleName) });
             return true;
         }
 
-        const PageData* data = findPageData(themePath);
-        if (!data || !isDocumentPage(*data))
+        const PageData* themePageData = findOrCreatePageData(themePath);
+        if (!themePageData || !isDocumentPage(*themePageData))
         {
             return false;
         }
-        const std::filesystem::path file = documentFileOf(*data);
-        if (file.empty())
+        const std::filesystem::path themeFile = documentFileOf(*themePageData);
+        if (themeFile.empty())
         {
             return false;
         }
-        const UserTheme theme = { file, storageFolder(*data) };
-        if (!theme.readable() || !theme.theme().styles.find(name))
+        const UserTheme theme = { themeFile, storageFolder(*themePageData) };
+        if (!theme.readable() || !theme.theme().styles.find(styleName))
         {
             return false;
         }
 
-        goToLater(Url{ themePath, styleAnchor(name) });
+        goToLater(Url{ themePath, styleAnchor(styleName) });
         return true;
     }
 
     void ThemesBrowser::drawTabIcon(BrowserTab& tab, DrawIconEvent& event)
     {
-        const PageData* data = tab.pageData();
-        if (!data || !isDocumentPage(*data))
+        const PageData* pageData = tab.pageData();
+        if (!pageData || !isDocumentPage(*pageData))
         {
             Base::drawTabIcon(tab, event);
             return;
@@ -96,13 +97,13 @@ namespace Themes_App
     // restored and never opened.
     void ThemesBrowser::saveViewState(BrowserTab& tab)
     {
-        if (const ThemeIconColors* icon = openTabIcon(tab))
+        if (const ThemeIconColors* icon = loadedTabIconColors(tab))
         {
             (settings().tabEntry(tab.id()) / k_tabIconAttrName).set(*icon);
         }
     }
 
-    const ThemeIconColors* ThemesBrowser::openTabIcon(const BrowserTab& tab)
+    const ThemeIconColors* ThemesBrowser::loadedTabIconColors(const BrowserTab& tab)
     {
         const auto* theme = static_cast<const ThemePage*>(documentPageOf(tab.browserPage()));
         return theme ? &theme->tabIcon() : nullptr;
@@ -110,7 +111,7 @@ namespace Themes_App
 
     ThemeIconColors ThemesBrowser::tabIconColors(const BrowserTab& tab)
     {
-        if (const ThemeIconColors* icon = openTabIcon(tab))
+        if (const ThemeIconColors* icon = loadedTabIconColors(tab))
         {
             return *icon;
         }

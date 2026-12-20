@@ -28,7 +28,7 @@ namespace PascalScripts_App
 {
     namespace
     {
-        constexpr TagValue k_resultsTag = 3;
+        constexpr TagValue k_searchPageTag = 3;
         constexpr std::wstring_view k_searchPrefix = L".search=";
         constexpr std::size_t k_maxFileSuggestions = 10;
 
@@ -41,19 +41,20 @@ namespace PascalScripts_App
             return Url{ path };
         }
 
-        [[nodiscard]] std::wstring queryOf(const Browser::PageData& data)
+        [[nodiscard]] std::wstring searchQueryFromPage(const Browser::PageData& pageData)
         {
-            if (data.fetchState == Browser::FetchState::HasChildren
-                || !data.name.starts_with(k_searchPrefix) || data.name.find(L'.', 1) != data.name.npos)
+            if (pageData.childPageState == Browser::ChildPageState::Expandable
+                || !pageData.name.starts_with(k_searchPrefix)
+                || pageData.name.find(L'.', 1) != pageData.name.npos)
             {
                 return {};
             }
-            const std::wstring_view name{ data.name };
+            const std::wstring_view name{ pageData.name };
             return Url::decodeSegment(name.substr(k_searchPrefix.size()),
                 SegmentEncoding::Utf8EscapeDots).value_or(std::wstring{});
         }
 
-        [[nodiscard]] std::wstring titleOf(const std::wstring_view query,
+        [[nodiscard]] std::wstring searchPageTitle(const std::wstring_view query,
             const std::wstring_view scope)
         {
             return std::format(L"Search \"{}\" in {}", query, scope);
@@ -67,45 +68,46 @@ namespace PascalScripts_App
         Base::alignContent(event, position, size);
     }
 
-    void ScriptsBrowser::initPageData(Browser::PageData& data)
+    void ScriptsBrowser::initializePageData(Browser::PageData& pageData)
     {
-        const std::wstring query = queryOf(data);
+        const std::wstring query = searchQueryFromPage(pageData);
         std::error_code error;
-        if (!query.empty() && data.parent && (isHomePage(*data.parent)
-            || storageFolder(*data.parent).subdirectory(data.name, error).empty()))
+        if (!query.empty() && pageData.parent && (isHomePage(*pageData.parent)
+            || storageFolder(*pageData.parent).subdirectory(pageData.name, error).empty()))
         {
-            data.title = titleOf(query, isHomePage(*data.parent) ? L"all storages"
-                : storageFolder(*data.parent).name());
+            pageData.title = searchPageTitle(query, isHomePage(*pageData.parent) ? L"all storages"
+                : storageFolder(*pageData.parent).name());
             return;
         }
-        Base::initPageData(data);
+        Base::initializePageData(pageData);
     }
 
     void ScriptsBrowser::showPage(Browser::BrowserTab& tab)
     {
         m_caretMoved = {};
-        m_arrived = {};
+        m_anchorShown = {};
         m_searchBox.hideList();
         m_suggestionUrls.clear();
-        const auto& data = *tab.pageData();
-        const std::wstring query = queryOf(data);
-        if (!query.empty() && data.parent)
+        const auto& pageData = *tab.pageData();
+        const std::wstring query = searchQueryFromPage(pageData);
+        if (!query.empty() && pageData.parent)
         {
-            const Browser::BrowserPage* loaded = tab.browserPage();
-            if (!loaded || &loaded->pageData() != &data)
+            const Browser::BrowserPage* loadedPage = tab.browserPage();
+            if (!loadedPage || &loadedPage->pageData() != &pageData)
             {
-                auto& page = tab.createPage<ScriptSearchPage>(Tag{ k_resultsTag }, &folder());
+                auto& page = tab.createPage<ScriptSearchPage>(Tag{ k_searchPageTag }, &folder());
                 const auto& storages = *storageTilesFor(homePageData());
                 const auto selectionChanged = [this]() {
                     updateMatchCount();
                 };
-                if (isHomePage(*data.parent))
+                if (isHomePage(*pageData.parent))
                 {
                     page.search(query, storages, selectionChanged);
                 }
                 else
                 {
-                    page.search(query, { { &storageFolder(*data.parent), data.parent->path().substr(1) } },
+                    page.search(query,
+                        { { &storageFolder(*pageData.parent), pageData.parent->path().substr(1) } },
                         selectionChanged);
                 }
             }
@@ -119,14 +121,15 @@ namespace PascalScripts_App
                 script->setQuery(m_searchBox.searchText());
                 m_caretMoved = script->editor().onCaretMove(this,
                     &ScriptsBrowser::updateMatchCount);
-                m_arrived = script->onShowAnchor([this, script](Browser::ShowAnchorEvent& event) {
-                    selectMatchFromUrl(*script, event.url);
-                });
+                m_anchorShown = script->onShowAnchor(
+                    [this, script](Browser::ShowAnchorEvent& event) {
+                        selectMatchFromUrl(*script, event.url);
+                    });
             }
             else if (auto* page = currentHomePage())
             {
                 // Earlier folder searches stored their query as the folder's anchor.
-                m_arrived = page->onShowAnchor([this](Browser::ShowAnchorEvent& event) {
+                m_anchorShown = page->onShowAnchor([this](Browser::ShowAnchorEvent& event) {
                     if (!event.url.fragment().empty())
                     {
                         m_searchBox.setSearchText(event.url.fragment());
@@ -139,7 +142,7 @@ namespace PascalScripts_App
 
     ScriptSearchPage* ScriptsBrowser::resultsPage()
     {
-        return taggedPage<ScriptSearchPage>(currentPage(), k_resultsTag);
+        return taggedPage<ScriptSearchPage>(currentPage(), k_searchPageTag);
     }
 
     const Documents::StorageTile* ScriptsBrowser::currentStorage()
@@ -149,10 +152,11 @@ namespace PascalScripts_App
         {
             return nullptr;
         }
-        const Browser::PageData& scope = page->pageData().topLevel();
+        const Browser::PageData& storagePage = page->pageData().topLevelPage();
         const auto& storages = *storageTilesFor(homePageData());
-        const auto it = std::ranges::find(storages, scope.name, &Documents::StorageTile::id);
-        return it == storages.end() ? nullptr : &*it;
+        const auto storage = std::ranges::find(
+            storages, storagePage.name, &Documents::StorageTile::id);
+        return storage == storages.end() ? nullptr : &*storage;
     }
 
     void ScriptsBrowser::connectSearch()
@@ -267,7 +271,7 @@ namespace PascalScripts_App
             const Documents::StorageTile* activeStorage = storages.size() == 1
                 ? &storages.front() : currentStorage();
             auto addScope = [&](const Documents::StorageTile* storage) {
-                lines.push_back({ Text{ titleOf(query,
+                lines.push_back({ Text{ searchPageTitle(query,
                     storage ? storage->folder->name() : L"all storages") } });
                 m_suggestionUrls.push_back(searchUrl(storage, query));
             };

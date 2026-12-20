@@ -9,7 +9,7 @@ import ClaFi.Documents.Utils;
 
 import ClaFi.App.Settings;
 
-import ClaFi.Browser.BreadCrumbBar;
+import ClaFi.Browser.BreadcrumbBar;
 import ClaFi.Browser.Consts;
 import ClaFi.Browser.Control;
 import ClaFi.Browser.PageData;
@@ -1033,7 +1033,7 @@ namespace ClaFi::Documents
     const FilePaths& DocumentsBrowserBase::FolderTree::watch(const std::wstring& path)
     {
         static const FilePaths empty{};
-        PageData* page = m_browser.findPageData(path);
+        PageData* page = m_browser.findOrCreatePageData(path);
         if (!page || !m_browser.isFolderPage(*page))
         {
             return empty;
@@ -1302,15 +1302,17 @@ namespace ClaFi::Documents
         {
             return *m_storages.front().folder;
         }
-        const PageData& root = data.topLevel();
-        const StorageEntry* entry = storageEntry(isStoragePage(root) ? root.name : k_primaryStorageId);
+        const PageData& storagePage = data.topLevelPage();
+        const StorageEntry* entry = storageEntry(
+            isStoragePage(storagePage) ? storagePage.name : k_primaryStorageId);
         if (!entry || !entry->folder->available())
         {
             return *m_missingStorage;
         }
         const PageData* directory = isFolderPage(data) ? &data : data.parent;
         std::filesystem::path relative;
-        for (const PageData* part = directory; part && part->parent && part != &root; part = part->parent)
+        for (const PageData* part = directory;
+            part && part->parent && part != &storagePage; part = part->parent)
         {
             if (entry->folder->fileOf(part->name).empty())
             {
@@ -1528,7 +1530,7 @@ namespace ClaFi::Documents
             if (edited != m_storages.end())
             {
                 edited->userReadOnly = dialog.userReadOnly();
-                if (PageData* page = homePageData().findSubItem(edited->id))
+                if (PageData* page = homePageData().findChild(edited->id))
                 {
                     setPageTitle(*page, storage->name());
                 }
@@ -1694,67 +1696,68 @@ namespace ClaFi::Documents
         return std::nullopt;
     }
 
-    void DocumentsBrowserBase::initPageData(PageData& data)
+    void DocumentsBrowserBase::initializePageData(PageData& pageData)
     {
-        if (isHomePage(data))
+        if (isHomePage(pageData))
         {
-            data.title = appContext().appName().plainText();
+            pageData.title = appContext().appName().plainText();
             // Said here because this runs for every page as it is built, well before anything
             // asks for the list itself. It is what lets the home crumb carry a strip from the
             // start, while a document page carries none.
-            data.fetchState = FetchState::HasChildren;
+            pageData.childPageState = ChildPageState::Expandable;
         }
-        else if (isStoragePage(data))
+        else if (isStoragePage(pageData))
         {
-            const DocumentsFolder& storage = storageFolder(data);
+            const DocumentsFolder& storage = storageFolder(pageData);
             if (!storage.available())
             {
-                data.title = L"Unavailable storage";
+                pageData.title = L"Unavailable storage";
             }
             else
             {
-                data.title = storage.name();
+                pageData.title = storage.name();
             }
-            data.fetchState = FetchState::HasChildren;
+            pageData.childPageState = ChildPageState::Expandable;
         }
         else
         {
             // A directory may have the same suffix as a document. Keep its full name.
             std::error_code error;
-            if (data.parent && isFolderPage(*data.parent) && (!data.name.ends_with(m_folder.kind().extension)
-                || !storageFolder(*data.parent).subdirectory(data.name, error).empty()))
+            if (pageData.parent && isFolderPage(*pageData.parent)
+                && (!pageData.name.ends_with(m_folder.kind().extension)
+                    || !storageFolder(*pageData.parent).subdirectory(pageData.name, error).empty()))
             {
-                data.fetchState = FetchState::HasChildren;
+                pageData.childPageState = ChildPageState::Expandable;
             }
-            else if (isDocumentPage(data))
+            else if (isDocumentPage(pageData))
             {
-                data.title = std::filesystem::path{ data.name }.stem().wstring();
+                pageData.title = std::filesystem::path{ pageData.name }.stem().wstring();
             }
         }
     }
 
-    void DocumentsBrowserBase::fetchSubItems(PageData& data)
+    void DocumentsBrowserBase::loadChildPages(PageData& parent)
     {
-        if (isHomePage(data))
+        if (isHomePage(parent))
         {
             for (const StorageTile& storage : m_storageTiles)
             {
-                addSubItem(data, storage.id);
+                ensureChildPage(parent, storage.id);
             }
             return;
         }
-        if (!isFolderPage(data))
+        if (!isFolderPage(parent))
         {
             return;
         }
-        DocumentsFolder& folder = storageFolder(data);
-        for (const std::filesystem::path& child : folder.subfolders())
+        DocumentsFolder& folder = storageFolder(parent);
+        for (const std::filesystem::path& subfolder : folder.subfolders())
         {
-            addSubItem(data, child.filename().wstring());
+            ensureChildPage(parent, subfolder.filename().wstring());
         }
         for (const std::filesystem::path& file : folder.files())
         {
-            addSubItem(data, file.filename().wstring());
+            ensureChildPage(parent, file.filename().wstring());
         }
     }
 
@@ -1830,7 +1833,7 @@ namespace ClaFi::Documents
         const bool folder = isFolderPage(data) && !isStoragePage(data);
         const std::wstring stem{ event.text.plainText() };
         const std::wstring name = folder ? stem : m_folder.fileNameOf(stem);
-        PageData* previous = data.parent ? data.parent->findSubItem(name) : nullptr;
+        PageData* previous = data.parent ? data.parent->findChild(name) : nullptr;
         if (previous && previous != &data)
         {
             // A deleted item can still have a page in the browser's tree. Never give two
@@ -1840,7 +1843,7 @@ namespace ClaFi::Documents
                 event.refuse(L"Close the tabs at that address before reusing its name.");
                 return {};
             }
-            std::erase_if(data.parent->items, [previous](const PageDataPtr& item) {
+            std::erase_if(data.parent->children, [previous](const PageDataPtr& item) {
                 return item.get() == previous;
             });
         }
@@ -1946,7 +1949,8 @@ namespace ClaFi::Documents
 
     bool DocumentsBrowserBase::isFolderPage(const PageData& data) const
     {
-        return data.parent && (isStoragePage(data) || data.fetchState == FetchState::HasChildren);
+        return data.parent
+            && (isStoragePage(data) || data.childPageState == ChildPageState::Expandable);
     }
 
     DocumentStorageView DocumentsBrowserBase::listingView(const PageData& data) const
@@ -2246,7 +2250,7 @@ namespace ClaFi::Documents
         if (m_tree->containsNested(hit))
         {
             const std::wstring path = m_tree->rowPath(hit, target);
-            page = path.empty() ? nullptr : findPageData(path);
+            page = path.empty() ? nullptr : findOrCreatePageData(path);
         }
         else if (crumbs().containsNested(hit))
         {
@@ -2400,9 +2404,9 @@ namespace ClaFi::Documents
         }
         if (relative.empty())
         {
-            return findPageData(pagePathOfDocument(entry->id));
+            return findOrCreatePageData(pagePathOfDocument(entry->id));
         }
-        return findPageData(pathInStorage(*entry->folder, entry->id, {}, relative));
+        return findOrCreatePageData(pathInStorage(*entry->folder, entry->id, {}, relative));
     }
 
     Path DocumentsBrowserBase::chooseDestination(Control& owner, DocumentsFolder& from,
@@ -2418,7 +2422,7 @@ namespace ClaFi::Documents
         Button& create = dialog.fields().createBottomBar<Button>(L"New folder");
         FolderSidebar& scroll = dialog.fields().createBody<FolderSidebar>(ScrollBars::Both);
         FolderTree& tree = scroll.createBody<FolderTree>(*this, [&](const std::wstring& path) {
-            PageData* page = path.empty() ? nullptr : findPageData(path);
+            PageData* page = path.empty() ? nullptr : findOrCreatePageData(path);
             selected = page ? &storageFolder(*page) : nullptr;
             Control::invalidateStates({ &create, &dialog.acceptButton() });
         });
@@ -2462,7 +2466,7 @@ namespace ClaFi::Documents
                     return;
                 }
                 selected->refresh();
-                PageData* child = findPageData(documentPath(*selected, name));
+                PageData* child = findOrCreatePageData(documentPath(*selected, name));
                 selected = &storageFolder(*child);
                 tree.follow(child);
             });
@@ -2566,7 +2570,7 @@ namespace ClaFi::Documents
             bool number = sameFolder;
             if (!number && (std::filesystem::exists(existing) || planned(target)))
             {
-                PageData* previous = parent->findSubItem(name);
+                PageData* previous = parent->findChild(name);
                 const bool canReplace = !planned(target) && existing.type() == status.type()
                     && canMoveFrom(target) && !openAt(target)
                     && (!previous || !isPageInUse(*previous))
@@ -2621,7 +2625,7 @@ namespace ClaFi::Documents
                     continue;
                 }
             }
-            PageData* previous = parent->findSubItem(target.filename().wstring());
+            PageData* previous = parent->findChild(target.filename().wstring());
             if ((previous && isPageInUse(*previous)) || !canMoveFrom(target)
                 || openAt(target))
             {
@@ -2648,7 +2652,7 @@ namespace ClaFi::Documents
                         blocked = true;
                         break;
                     }
-                    PageData* candidate = findPageData(address);
+                    PageData* candidate = findOrCreatePageData(address);
                     if (candidate && isPageInUse(*candidate) && page && isPageInUse(*page))
                     {
                         report(source, {},
@@ -2757,14 +2761,14 @@ namespace ClaFi::Documents
         DocumentsFolder& destination, PageData& sourcePage, PageData& parent)
     {
         const std::wstring name = target.filename().wstring();
-        if (PageData* previous = parent.findSubItem(name))
+        if (PageData* previous = parent.findChild(name))
         {
-            std::erase_if(parent.items, [previous](const PageDataPtr& item) {
+            std::erase_if(parent.children, [previous](const PageDataPtr& item) {
                 return item.get() == previous;
             });
         }
         m_tree->disconnect();
-        const StorageEntry* from = storageEntry(sourcePage.topLevel().name);
+        const StorageEntry* from = storageEntry(sourcePage.topLevelPage().name);
         const StorageEntry* to = storageLocation(destination).entry;
         if (from && to)
         {
@@ -2864,7 +2868,7 @@ namespace ClaFi::Documents
             return;
         }
 
-        BreadCrumbBar& bar = crumbs();
+        BreadcrumbBar& bar = crumbs();
         const FloatRect textRect = { bar.boundsInForm(), -bar.scaledPadding() };
         const EditTarget target{
             .control = bar,
@@ -3096,7 +3100,8 @@ namespace ClaFi::Documents
         {
             id.assign(k_storagePrefix).append(std::to_wstring(++number));
         }
-        while (storageEntry(id) || homePageData().findSubItem(id) || savedTabsUseStorage(settings, id));
+        while (storageEntry(id) || homePageData().findChild(id)
+            || savedTabsUseStorage(settings, id));
         return m_storages.emplace_back(StorageEntry{
             .id = std::move(id),
             .folder = makeStorage(path, readOnly, name),

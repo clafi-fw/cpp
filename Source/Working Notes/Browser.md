@@ -2,7 +2,7 @@
 
 The author's side of the footnote of the same name.
 
-## BreadCrumbBar
+## BreadcrumbBar
 
 The bar fits its crumbs itself, in alignContent, through IFittableList::shrinkBy - the leveling
 the tab strip and the grid's columns use. A single lane of Stack hands every item its measured
@@ -11,7 +11,7 @@ Taking the shortfall in Stack would reach every Horizontal and Vertical stack in
 that clip today would shrink instead. Oj chose the bar alone on 2026-10-14, and widest first over
 keeping the current page whole or folding the leading crumbs into an overflow crumb.
 
-BreadCrumbBarItem::takeOffWidth charges the crumb alone. The IFittable contract asks for the
+BreadcrumbItem::takeOffWidth charges the crumb alone. The IFittable contract asks for the
 containers above to be charged as well, which matters where their width is read after the fit. The
 bar's width is the one its slot hands it, and alignSingleRow reports the content from where the
 crumbs end.

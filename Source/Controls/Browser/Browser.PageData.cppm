@@ -7,71 +7,56 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Browser
 {
-    // How much is known about what lies under a page. See Browser
-    export enum class FetchState
+    // Controls when a breadcrumb loads its child pages. See Browser
+    export enum class ChildPageState
     {
-        Unfetched,
-        HasChildren,
-        Fetched
+        Unknown,    // The browser has no complete list of children.
+        Expandable, // Open the menu even when the child list is empty.
+        Cached      // Reuse the list until the page is refreshed.
     };
 
     export struct PageData;
-    export using AddPageDataCallback = std::function<void(PageData&)>;
-    /// Whether a page must stay in the tree, asked of each one its parent is about to drop.
-    export using KeepPageDataCallback = std::function<bool(const PageData&)>;
+    export using PageInitializer = std::function<void(PageData&)>;
+    export using KeepPagePredicate = std::function<bool(const PageData&)>;
 
     export using PageDataPtr = std::unique_ptr<PageData>;
     export using PageDataList = std::vector<PageDataPtr>;
 
+    // One node in the browser's page tree. See Browser
     export struct PageData
     {
     public:
         PageData(PageData* parent, std::wstring_view name);
-        PageData& addSubItem(std::wstring_view, const AddPageDataCallback&);
-        PageData& addSubPath(std::wstring_view, const AddPageDataCallback&);
-        std::size_t level();
-        [[nodiscard]] constexpr const PageData& topLevel() const;
+        // Always appends a new page, even if the name already exists.
+        PageData& appendChild(std::wstring_view childName, const PageInitializer& initialize);
+        // Appends one child per path segment and returns the last page.
+        PageData& appendChildPath(std::wstring_view path, const PageInitializer& initialize);
+        std::size_t depth(); // The root has depth zero.
+        // Returns the first page below the root, or the root itself when called on it.
+        [[nodiscard]] constexpr const PageData& topLevelPage() const;
         void writeText(Text&) const;
         std::wstring_view displayTitle() const;
         std::wstring path() const;
-        PageData* findOrAdd(std::wstring_view, const AddPageDataCallback&);
-        /// The sub-item of this page carrying this name, or nothing when no such page has been
-        /// reached. This is what lets a fetch over a partly walked page add only what is missing.
-        [[nodiscard]] PageData* findSubItem(std::wstring_view subItemName);
-        /// Whether anything stands under this page. Sub-items already reached answer for
-        /// themselves; a page the browser marked HasChildren answers before any of them has been
-        /// named. Anything else is a leaf as far as the tree can tell, and is drawn as one.
-        [[nodiscard]] bool hasSubItems() const;
-        /// Where a sub-item stands in the list, or items.size() when it is not one of them.
-        [[nodiscard]] std::size_t subItemIndex(const PageData& subItem) const;
-        /// Moves a sub-item to this place in the list, carrying the ones it passes along with it.
-        /// An index past the end, or a page that is not a sub-item of this one, moves nothing.
-        void moveSubItemTo(const PageData& subItem, std::size_t index);
-        /// Frees the sub-items standing at this index and after, other than the ones the callback
-        /// keeps. What is kept holds the order it stands in.
-        ///
-        /// @note **A page is freed with everything under it**, so a page reached through is kept by
-        /// answering for the page itself - the callback is asked only about this page's own
-        /// sub-items, and never about what stands beneath them.
-        void dropSubItemsFrom(std::size_t index, const KeepPageDataCallback&);
-        /// Takes the name this page is known by where it stands - a file name, a key, whatever the
-        /// browser walks a path out of.
-        ///
-        /// @note **The page itself stays put**, so every `PageData*` held elsewhere - a tab, an
-        /// open page, the browser's selection - goes on naming it and follows the new name. What
-        /// does change is the path of this page and of every page under it, which a browser storing
-        /// paths writes out again.
-        ///
-        /// @note **The title goes with the name.** A title is worked out from the name - the
-        /// browser does that as a page is built - so one worked out from the name being replaced is
-        /// not this page's title any more, and the browser is asked for it again.
+        // Creates missing pages if the first segment matches this page. See Browser#pagedata
+        PageData* findOrCreatePath(std::wstring_view path, const PageInitializer& initialize);
+        // Searches only direct children and returns nullptr on a miss.
+        [[nodiscard]] PageData* findChild(std::wstring_view childName);
+        // An expandable page can show a menu before any children are loaded.
+        [[nodiscard]] bool hasChildMenu() const;
+        // Returns children.size() for a page outside this list.
+        [[nodiscard]] std::size_t childIndex(const PageData& child) const;
+        // Ignores unknown children and indices outside the list.
+        void moveChildTo(const PageData& child, std::size_t index);
+        // Starting at index, removes each child rejected by keepPage. See Browser#pagedata
+        void pruneChildrenFrom(std::size_t index, const KeepPagePredicate& keepPage);
+        // Preserves the page address and clears the title derived from the old name.
         void rename(std::wstring_view newName);
     public:
         PageData* parent{};
         std::wstring name;
         std::wstring title{};
-        FetchState fetchState{};
-        PageDataList items{};
+        ChildPageState childPageState{};
+        PageDataList children{};
     };
 
     PageData::PageData(PageData* parent, std::wstring_view name)
@@ -81,31 +66,31 @@ namespace ClaFi::Browser
     {
     }
 
-    PageData& PageData::addSubItem(std::wstring_view subItemName, const AddPageDataCallback& callback)
+    PageData& PageData::appendChild(std::wstring_view childName, const PageInitializer& initialize)
     {
-        items.push_back(std::make_unique<PageData>(this, subItemName));
-        PageData& result = *items.back();
-        callback(result);
-        return result;
+        children.push_back(std::make_unique<PageData>(this, childName));
+        PageData& child = *children.back();
+        initialize(child);
+        return child;
     }
 
-    PageData& PageData::addSubPath(std::wstring_view path, const AddPageDataCallback& callback)
+    PageData& PageData::appendChildPath(std::wstring_view path, const PageInitializer& initialize)
     {
-        std::size_t i = path.find(ConfigNames::PathSeparator);
-        if (i == path.npos)
-            return addSubItem(path, callback);
-        const std::wstring_view subItemName = path.substr(0, i);
-        PageData& newSubItem = addSubItem(subItemName, callback);
-        const std::wstring_view remainPath = path.substr(i + 1ull);
-        return newSubItem.addSubPath(remainPath, callback);
+        std::size_t separator = path.find(ConfigNames::PathSeparator);
+        if (separator == path.npos)
+            return appendChild(path, initialize);
+        const std::wstring_view childName = path.substr(0, separator);
+        PageData& newChild = appendChild(childName, initialize);
+        const std::wstring_view remainingPath = path.substr(separator + 1ull);
+        return newChild.appendChildPath(remainingPath, initialize);
     }
 
-    std::size_t PageData::level()
+    std::size_t PageData::depth()
     {
-        return parent ? parent->level() + 1ull : 0;
+        return parent ? parent->depth() + 1ull : 0;
     }
 
-    constexpr const PageData& PageData::topLevel() const
+    constexpr const PageData& PageData::topLevelPage() const
     {
         const PageData* page = this;
         while (page->parent && page->parent->parent)
@@ -113,9 +98,9 @@ namespace ClaFi::Browser
         return *page;
     }
 
-    void PageData::writeText(Text& tt) const
+    void PageData::writeText(Text& text) const
     {
-        tt << displayTitle();
+        text << displayTitle();
     }
 
     std::wstring_view PageData::displayTitle() const
@@ -135,79 +120,77 @@ namespace ClaFi::Browser
         return result;
     }
 
-    PageData* PageData::findOrAdd(std::wstring_view path, const AddPageDataCallback& callback)
+    PageData* PageData::findOrCreatePath(std::wstring_view path, const PageInitializer& initialize)
     {
-        std::size_t i = path.find(ConfigNames::PathSeparator, 0);
-        if (i == path.npos)
+        std::size_t separator = path.find(ConfigNames::PathSeparator, 0);
+        if (separator == path.npos)
         {
             if (name == path)
                 return this;
         }
         else
-            if (name == path.substr(0ull, i))
+            if (name == path.substr(0ull, separator))
             {
-                const std::wstring_view subPath = path.substr(i + 1ull);
-                for (PageDataPtr& subItem : items)
-                    if (PageData* result = subItem->findOrAdd(subPath, callback))
-                        return result;
-                return &addSubPath(subPath, callback);
+                const std::wstring_view remainingPath = path.substr(separator + 1ull);
+                for (PageDataPtr& child : children)
+                    if (PageData* page = child->findOrCreatePath(remainingPath, initialize))
+                        return page;
+                return &appendChildPath(remainingPath, initialize);
             }
         return nullptr;
     }
 
-    PageData* PageData::findSubItem(const std::wstring_view subItemName)
+    PageData* PageData::findChild(const std::wstring_view childName)
     {
-        for (const PageDataPtr& subItem : items)
-            if (subItem->name == subItemName)
-                return subItem.get();
+        for (const PageDataPtr& child : children)
+            if (child->name == childName)
+                return child.get();
 
         return nullptr;
     }
 
-    bool PageData::hasSubItems() const
+    bool PageData::hasChildMenu() const
     {
-        return !items.empty() || fetchState == FetchState::HasChildren;
+        return !children.empty() || childPageState == ChildPageState::Expandable;
     }
 
-    std::size_t PageData::subItemIndex(const PageData& subItem) const
+    std::size_t PageData::childIndex(const PageData& child) const
     {
-        for (std::size_t i = 0; i != items.size(); ++i)
-            if (items[i].get() == &subItem)
+        for (std::size_t i = 0; i != children.size(); ++i)
+            if (children[i].get() == &child)
                 return i;
 
-        return items.size();
+        return children.size();
     }
 
-    void PageData::moveSubItemTo(const PageData& subItem, const std::size_t index)
+    void PageData::moveChildTo(const PageData& child, const std::size_t index)
     {
-        if (index >= items.size())
+        if (index >= children.size())
             return;
 
-        const std::size_t current = subItemIndex(subItem);
-        if (current == items.size())
+        const std::size_t currentIndex = childIndex(child);
+        if (currentIndex == children.size())
         {
             return;
         }
 
-        const PageDataList::iterator found = items.begin() + current;
+        const PageDataList::iterator found = children.begin() + currentIndex;
 
-        // **The pointers in the list move, the pages they point at do not.** That is what lets a
-        // tab go on holding a PageData* across a reorder of the list it stands in - and every tab
-        // does.
-        moveToPosition(found, items.begin() + index);
+        // Tabs keep pointers to the pages while their owning pointers move.
+        moveToPosition(found, children.begin() + index);
     }
 
-    void PageData::dropSubItemsFrom(const std::size_t index, const KeepPageDataCallback& keep)
+    void PageData::pruneChildrenFrom(const std::size_t index, const KeepPagePredicate& keepPage)
     {
-        if (index >= items.size())
+        if (index >= children.size())
             return;
 
-        const PageDataList::iterator first = items.begin() + index;
-        items.erase(
-            std::remove_if(first, items.end(), [&keep](const PageDataPtr& subItem){
-                return !keep(*subItem);
+        const PageDataList::iterator first = children.begin() + index;
+        children.erase(
+            std::remove_if(first, children.end(), [&keepPage](const PageDataPtr& child){
+                return !keepPage(*child);
             }),
-            items.end()
+            children.end()
         );
     }
 

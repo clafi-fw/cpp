@@ -62,8 +62,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Actions.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Actions.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Application.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadCrumbBar.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadCrumbBar.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadcrumbBar.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.BreadcrumbBar.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Consts.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Control.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Control.cppm" />

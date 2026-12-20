@@ -1,6 +1,6 @@
 module;
 #include "../Y-Core/System/EventBindings.h"
-export module ClaFi.Browser.BreadCrumbBar;
+export module ClaFi.Browser.BreadcrumbBar;
 
 import ClaFi.Browser.PageData;
 
@@ -28,13 +28,13 @@ namespace ClaFi::Browser
 {
     using namespace Controls;
 
-    export class BreadCrumbBar;
+    export class BreadcrumbBar;
 
-    // A crumb was chosen; the browser is being asked to go to that page. See Browser
-    export class SelectBrowserDataEvent : public Event
+    // Requests navigation to the page selected from a breadcrumb. See Browser
+    export class NavigateToPageEvent : public Event
     {
     public:
-        SelectBrowserDataEvent(PageData& pageData, Control& initiator)
+        NavigateToPageEvent(PageData& pageData, Control& initiator)
             :
             pageData{ pageData },
             initiator{ initiator }
@@ -44,19 +44,19 @@ namespace ClaFi::Browser
         Control& initiator;
     };
 
-    // A crumb is about to drop its list, and asks what pages lie under this one. See Browser
-    export class FetchSubItemsEvent : public Event
+    // Requests child pages before the menu opens. See Browser
+    export class RequestChildPagesEvent : public Event
     {
     public:
-        explicit FetchSubItemsEvent(PageData& pageData) : pageData{ pageData } {}
+        explicit RequestChildPagesEvent(PageData& pageData) : pageData{ pageData } {}
         PageData& pageData;
     };
 
-    // What a page's icon is. See Browser
-    export class GetPageIconSizeEvent : public Event
+    // Requests the size and view mode of the root icon. See Browser
+    export class GetRootCrumbIconEvent : public Event
     {
     public:
-        explicit GetPageIconSizeEvent(PageData& pageData) : pageData{ pageData } {}
+        explicit GetRootCrumbIconEvent(PageData& pageData) : pageData{ pageData } {}
         PageData& pageData;
         IconSize size{ 0.0f };
         ButtonViewMode viewMode{ ButtonViewMode::LeftIcon };
@@ -98,7 +98,7 @@ namespace ClaFi::Browser
         AcceptEditEvent& accept;
     };
 
-    // BreadCrumbBarItem
+    // BreadcrumbItem
 
     /// @brief One page of the path: the title it is known by, and the pages under it behind a
     /// chevron.
@@ -106,19 +106,16 @@ namespace ClaFi::Browser
     // the crumb's outline, and F4 and Alt+Down all belong to the base. The in-place editor over
     // the crumb's own title, and the gestures that open one, come from the mixin. What is left
     // here is the page a crumb names.
-    using BreadCrumbBarItemBase = WithInPlaceEdit<DropdownControlBase>;
-    class BreadCrumbBarItem : public BreadCrumbBarItemBase, public IFittable
+    using BreadcrumbItemBase = WithInPlaceEdit<DropdownControlBase>;
+    class BreadcrumbItem : public BreadcrumbItemBase, public IFittable
     {
-        friend BreadCrumbBar;
+        friend BreadcrumbBar;
     public:
-        explicit BreadCrumbBarItem(const CreateParams&);
+        explicit BreadcrumbItem(const CreateParams&);
     public:
-        std::wstring_view diagnosticText() const override { return L"BreadCrumbBarItem"; }
-        /// The page this crumb names, and the page the path goes on to from it - nothing for the
-        /// crumb at the end of the path. Settles the crumb's title, its icon, whether it has a
-        /// strip to drop a list from, its selected look, and which line of its list names the page
-        /// the user is already inside.
-        void setData(PageData*, const PageData* pathSubItem);
+        std::wstring_view diagnosticText() const override { return L"BreadcrumbItem"; }
+        // The last breadcrumb has no next page. The others mark it in their menus.
+        void bindPage(PageData* page, const PageData* nextPageOnPath);
         [[nodiscard]] FitData fitData() const override;
         // Off the crumb alone - the bar's width is its slot's, whatever its crumbs come to.
         void takeOffWidth(float value) override;
@@ -145,16 +142,15 @@ namespace ClaFi::Browser
     private:
         // Whether this crumb names the page the browser is showing, which is the crumb the path
         // does not go on from.
-        [[nodiscard]] bool isCurrentPage() const { return !m_pathSubItem; }
-        void updateIconMode();
-        void updateDropdownMode();
-        PageData* m_data{};
-        // The page under this one that the path goes on to. Told by the bar rather than worked
-        // out here: the bar lays the path out and knows which sub-item of a page it went through.
-        const PageData* m_pathSubItem{};
+        [[nodiscard]] bool isCurrentPage() const { return !m_nextPageOnPath; }
+        void updateIconLayout();
+        void updateDropdownVisibility();
+        PageData* m_page{};
+        // Set by the bar as it walks from the current page up to the root.
+        const PageData* m_nextPageOnPath{};
     };
 
-    // BreadCrumbBar
+    // BreadcrumbBar
 
     // The visible crumb and the page it currently displays. See Browser
     export struct CrumbHit
@@ -164,18 +160,18 @@ namespace ClaFi::Browser
     };
 
     // The path to the current page and menus for each step. See Browser
-    export class BreadCrumbBar : public StackPanel, private IFittableList
+    export class BreadcrumbBar : public StackPanel, private IFittableList
     {
-        friend BreadCrumbBarItem;
+        friend BreadcrumbItem;
     public:
-        explicit BreadCrumbBar(const CreateParams&);
+        explicit BreadcrumbBar(const CreateParams&);
     public:
-        // A crumb was chosen; the browser is being asked to go to that page. See Browser
-        DECLARE_EVENT(SelectBrowserDataEvent, OnSelectBrowserData, onSelectBrowserData)
-        // A crumb is about to drop its list, and asks what pages lie under this one. See Browser
-        DECLARE_EVENT(FetchSubItemsEvent, OnFetchSubItems, onFetchSubItems)
-        // What a page's icon is. See Browser
-        DECLARE_EVENT(GetPageIconSizeEvent, OnGetPageIconSize, onGetPageIconSize)
+        // Requests navigation to the page selected from a breadcrumb. See Browser
+        DECLARE_EVENT(NavigateToPageEvent, OnNavigateToPage, onNavigateToPage)
+        // Requests child pages before the menu opens. See Browser
+        DECLARE_EVENT(RequestChildPagesEvent, OnRequestChildPages, onRequestChildPages)
+        // Requests the size and view mode of the root icon. See Browser
+        DECLARE_EVENT(GetRootCrumbIconEvent, OnGetRootCrumbIcon, onGetRootCrumbIcon)
         // Paints a page's icon - in a crumb's own slot, or beside a line of a crumb's list.
         DECLARE_EVENT(DrawPageIconEvent, OnDrawPageIcon, onDrawPageIcon)
         // Whether this page's name is the user's to change. See Browser
@@ -183,11 +179,9 @@ namespace ClaFi::Browser
         // The name typed over a crumb, on its way to whatever the page stands for. See Browser
         DECLARE_EVENT(RenamePageEvent, OnRenamePage, onRenamePage)
     public:
-        std::wstring_view diagnosticText() const override { return L"BreadCrumbBar"; }
-        /// Lays the bar out as the path down to this page: the root first, the page itself last.
-        /// A null page empties the bar. Crumbs already standing are reused, so the bar keeps the
-        /// controls a path shares with the one before it.
-        void createItems(PageData*);
+        std::wstring_view diagnosticText() const override { return L"BreadcrumbBar"; }
+        // Reuses existing breadcrumbs. A null page clears the bar.
+        void setPagePath(PageData* page);
         // Resolves a hit on any part of a visible crumb. See Browser
         [[nodiscard]] CrumbHit crumbAt(Control* hit) const;
     protected:
@@ -196,9 +190,9 @@ namespace ClaFi::Browser
         // Every crumb, though a press moves no focus onto one - see StackBase::isPickable.
         bool defaultCanFocusItem(Control&) override;
     private:
-        void selectBrowserData(PageData&, Control& initiator);
-        void fetchSubItems(PageData&);
-        void getPageIcon(GetPageIconSizeEvent&);
+        void requestNavigation(PageData&, Control& initiator);
+        void requestChildPages(PageData&);
+        void requestRootCrumbIcon(GetRootCrumbIconEvent&);
         void drawPageIcon(PageData&, DrawIconEvent&);
         // Const because a crumb asks it while answering editorMode(), which is const. Raising an
         // event is a const operation - the answer is the handler's, and none of it is the bar's
@@ -213,11 +207,11 @@ namespace ClaFi::Browser
     //-----------------------------------------------------------------------------
 
 
-    // BreadCrumbBarItem
+    // BreadcrumbItem
 
-    BreadCrumbBarItem::BreadCrumbBarItem(const CreateParams& params)
+    BreadcrumbItem::BreadcrumbItem(const CreateParams& params)
         :
-        BreadCrumbBarItemBase{
+        BreadcrumbItemBase{
             params,
             // The base sits on ButtonBase so that a combo box can share it without being handed a
             // button's metrics, so a crumb asks for a tool button's here.
@@ -233,7 +227,7 @@ namespace ClaFi::Browser
             Padding{ 4.0f },
             // **A crumb may be narrowed to nothing.** A path longer than the bar takes the room it
             // is short of off its widest crumbs, down to this floor - see
-            // BreadCrumbBar::alignContent. Only the width is freed: the height stays the one
+            // BreadcrumbBar::alignContent. Only the width is freed: the height stays the one
             // every button on the bar stands at.
             MinSize{ 0.0f, params.styleMetrics(params.indices().button).minSize.y },
             // One line, cut short where the bar narrows it.
@@ -245,22 +239,22 @@ namespace ClaFi::Browser
         // before: an ending the user drove offers the text from inside the press, and the press
         // is what goes on to move the browser.
         onAcceptEdit([this](AcceptEditEvent& event){
-            if (!m_data)
+            if (!m_page)
                 return;
-            parentAs<BreadCrumbBar>().renamePage(*m_data, event);
+            parentAs<BreadcrumbBar>().renamePage(*m_page, event);
         });
     }
 
-    void BreadCrumbBarItem::setData(PageData* value, const PageData* pathSubItem)
+    void BreadcrumbItem::bindPage(PageData* page, const PageData* nextPageOnPath)
     {
-        m_data = value;
-        m_pathSubItem = pathSubItem;
-        updateIconMode();
-        updateDropdownMode();
+        m_page = page;
+        m_nextPageOnPath = nextPageOnPath;
+        updateIconLayout();
+        updateDropdownVisibility();
         invalidateState();
     }
 
-    FitData BreadCrumbBarItem::fitData() const
+    FitData BreadcrumbItem::fitData() const
     {
         return {
             .width = scaledWidth(),
@@ -268,28 +262,28 @@ namespace ClaFi::Browser
         };
     }
 
-    void BreadCrumbBarItem::takeOffWidth(const float value)
+    void BreadcrumbItem::takeOffWidth(const float value)
     {
         setScaledWidth(scaledWidth() - value);
     }
 
-    void BreadCrumbBarItem::adjustMainText(AdjustTextEvent& event) const
+    void BreadcrumbItem::adjustMainText(AdjustTextEvent& event) const
     {
         // Where the mark goes, and whether it goes here or on the strip, is the base's business.
-        if (m_data)
-            m_data->writeText(event.text);
+        if (m_page)
+            m_page->writeText(event.text);
     }
 
-    void BreadCrumbBarItem::getEditorText(Text& text) const
+    void BreadcrumbItem::getEditorText(Text& text) const
     {
         // The page's own title, which is the run of glyphs the editor is placed over. A crumb
         // keeps no text of its own - it writes its caption out of the page every time it is
         // asked to draw - so the base would open the editor empty.
-        if (m_data)
-            m_data->writeText(text);
+        if (m_page)
+            m_page->writeText(text);
     }
 
-    EditorMode BreadCrumbBarItem::editorMode() const
+    EditorMode BreadcrumbItem::editorMode() const
     {
         // **Only the crumb naming the page the browser is showing.** The bar is an address, and the
         // page at the end of it is the one the user is in; the crumbs before it name pages that
@@ -299,12 +293,12 @@ namespace ClaFi::Browser
         // moves under a bar that is standing still - a file appears, goes, or is renamed - and
         // nothing rebuilds the crumbs to tell them so. An answer settled when the crumb was given
         // its page would be the answer to a question about a state that has since changed.
-        if (!isCurrentPage() || !m_data || !parentAs<BreadCrumbBar>().canRenamePage(*m_data))
+        if (!isCurrentPage() || !m_page || !parentAs<BreadcrumbBar>().canRenamePage(*m_page))
             return EditorMode::None;
-        return BreadCrumbBarItemBase::editorMode();
+        return BreadcrumbItemBase::editorMode();
     }
 
-    FloatPoint BreadCrumbBarItem::editorMaxTextSize(const FloatRect&) const
+    FloatPoint BreadcrumbItem::editorMaxTextSize(const FloatRect&) const
     {
         // **A crumb is one line as wide as its own title**, and a path longer than the bar narrows
         // it further, so a name being typed outgrows it almost at once. No ceiling on either axis:
@@ -314,7 +308,7 @@ namespace ClaFi::Browser
         return {};
     }
 
-    bool BreadCrumbBarItem::clickOpensEditor() const
+    bool BreadcrumbItem::clickOpensEditor() const
     {
         // **The first press on the crumb's face opens the editor.** The base's rule keeps a press
         // that **picks** a control from also editing it, and there is nothing to pick here: the
@@ -327,78 +321,77 @@ namespace ClaFi::Browser
         return true;
     }
 
-    void BreadCrumbBarItem::drawIcon(DrawIconEvent& event)
+    void BreadcrumbItem::drawIcon(DrawIconEvent& event)
     {
-        BreadCrumbBarItemBase::drawIcon(event);
-        if (m_data)
-            parentAs<BreadCrumbBar>().drawPageIcon(*m_data, event);
+        BreadcrumbItemBase::drawIcon(event);
+        if (m_page)
+            parentAs<BreadcrumbBar>().drawPageIcon(*m_page, event);
     }
 
-    void BreadCrumbBarItem::showDropdown(Control& initiator)
+    void BreadcrumbItem::showDropdown(Control& initiator)
     {
-        if (!m_data)
+        if (!m_page)
             return;
 
-        BreadCrumbBar& bar = parentAs<BreadCrumbBar>();
-        bar.fetchSubItems(*m_data);
-        // The fetch is what settles the question the strip was standing on, so the strip is put
-        // right by what it left behind.
-        updateDropdownMode();
+        BreadcrumbBar& bar = parentAs<BreadcrumbBar>();
+        bar.requestChildPages(*m_page);
+        // Loading the children can change whether the page needs a menu.
+        updateDropdownVisibility();
 
         Menu menu{ initiator };
         // A page with nothing under it right now is still a list - the strip said so - and the
         // list says what it holds rather than declining to open.
         menu.setPlaceholderText(Text{ L"No items" });
-        const auto addPage = [&bar, &menu](PageData* target) -> MenuItem& {
+        const auto addPageToMenu = [&bar, &menu](PageData* target) -> MenuItem& {
             return menu.add(
                 target->displayTitle(),
                 MenuItem::OnDrawIcon{ [&bar, target](DrawIconEvent& event) {
                     bar.drawPageIcon(*target, event);
                 } },
                 MenuItem::OnClick{ [&bar, target](const ClickEvent& event) {
-                    bar.selectBrowserData(*target, *event.control);
+                    bar.requestNavigation(*target, *event.control);
                 } }
             );
         };
         // When the middle of the path is folded, keep each hidden ancestor reachable from
         // the root. The first step is already in the root's own list.
-        if (!m_data->parent)
+        if (!m_page->parent)
         {
-            bool added = false;
-            for (BreadCrumbBarItem& crumb : bar.controlsAs<BreadCrumbBarItem>())
+            bool hasHiddenAncestors = false;
+            for (BreadcrumbItem& crumb : bar.controlsAs<BreadcrumbItem>())
             {
-                if (!crumb.visible() && crumb.m_data && crumb.m_data != m_pathSubItem)
+                if (!crumb.visible() && crumb.m_page && crumb.m_page != m_nextPageOnPath)
                 {
-                    addPage(crumb.m_data);
-                    added = true;
+                    addPageToMenu(crumb.m_page);
+                    hasHiddenAncestors = true;
                 }
             }
-            if (added)
+            if (hasHiddenAncestors)
             {
                 menu.addSeparator();
             }
         }
-        for (const PageDataPtr& subItem : m_data->items)
+        for (const PageDataPtr& child : m_page->children)
         {
-            PageData* target = subItem.get();
-            MenuItem& line = addPage(target);
-            if (target == m_pathSubItem)
-                menu.markCurrent(line);
+            PageData* target = child.get();
+            MenuItem& menuItem = addPageToMenu(target);
+            if (target == m_nextPageOnPath)
+                menu.markCurrent(menuItem);
         }
         // The list hangs from the mark that drops it, starting where the mark does.
         menu.executeUnder(*secondaryPart());
     }
 
-    void BreadCrumbBarItem::adjustPaint(AdjustPaintEvent& event)
+    void BreadcrumbItem::adjustPaint(AdjustPaintEvent& event)
     {
-        BreadCrumbBarItemBase::adjustPaint(event);
+        BreadcrumbItemBase::adjustPaint(event);
         // A tool button's colors: a crumb's fill arrives with the pointer.
         event.setColorRules(event.indices().toolButton);
     }
 
-    void BreadCrumbBarItem::getControlState(GetStateEvent& event) const
+    void BreadcrumbItem::getControlState(GetStateEvent& event) const
     {
-        BreadCrumbBarItemBase::getControlState(event);
+        BreadcrumbItemBase::getControlState(event);
         if (&event.control != this)
             return;
 
@@ -412,10 +405,10 @@ namespace ClaFi::Browser
 
     // A click on the crumb's own face is the page the crumb names. A click on the strip is a
     // nested one, and the base runs the dropdown from it.
-    void BreadCrumbBarItem::click(ClickEvent& event)
+    void BreadcrumbItem::click(ClickEvent& event)
     {
-        BreadCrumbBarItemBase::click(event);
-        if (!m_data)
+        BreadcrumbItemBase::click(event);
+        if (!m_page)
             return;
 
         // **The last crumb names the page the browser is already showing**, so there is nowhere for
@@ -424,10 +417,10 @@ namespace ClaFi::Browser
         if (isCurrentPage())
             return;
 
-        parentAs<BreadCrumbBar>().selectBrowserData(*m_data, *this);
+        parentAs<BreadcrumbBar>().requestNavigation(*m_page, *this);
     }
 
-    void BreadCrumbBarItem::updateIconMode()
+    void BreadcrumbItem::updateIconLayout()
     {
         // **The root crumb is the only one that carries a picture.** It stands for the whole tree
         // rather than for a step through it, and a row of icons along a line of names reads as a
@@ -438,26 +431,26 @@ namespace ClaFi::Browser
         // next - so showDropdown asks per page.
         IconSize size = IconSize{ 0.0f };
         ButtonViewMode viewMode = ButtonViewMode::LeftIcon;
-        if (m_data && !m_data->parent)
+        if (m_page && !m_page->parent)
         {
-            GetPageIconSizeEvent icon{ *m_data };
-            parentAs<BreadCrumbBar>().getPageIcon(icon);
+            GetRootCrumbIconEvent icon{ *m_page };
+            parentAs<BreadcrumbBar>().requestRootCrumbIcon(icon);
             size = icon.size;
             viewMode = icon.viewMode;
         }
         applyOptionalIconLayout(viewMode, size);
     }
 
-    void BreadCrumbBarItem::updateDropdownMode()
+    void BreadcrumbItem::updateDropdownVisibility()
     {
         // The strip is what says there is a list under this crumb, so a page with nothing under it
         // has none - and the mark, the two keys and the room all go with it, being the strip's.
-        secondaryPart()->setVisible(m_data && m_data->hasSubItems());
+        secondaryPart()->setVisible(m_page && m_page->hasChildMenu());
     }
 
-    // BreadCrumbBar
+    // BreadcrumbBar
 
-    BreadCrumbBar::BreadCrumbBar(const CreateParams& params)
+    BreadcrumbBar::BreadcrumbBar(const CreateParams& params)
         :
         StackPanel{ params, Elements::Page, FocusPolicy::Own }
     {
@@ -465,33 +458,30 @@ namespace ClaFi::Browser
         setOrientation(Orientation::Horizontal);
     }
 
-    void BreadCrumbBar::createItems(PageData* pathItem)
+    void BreadcrumbBar::setPagePath(PageData* page)
     {
-        const std::size_t elemCount = pathItem ? pathItem->level() + 1ull : 0ull;
+        const std::size_t crumbCount = page ? page->depth() + 1ull : 0ull;
 
-        reserve(std::max(controls().size(), elemCount));
+        reserve(std::max(controls().size(), crumbCount));
 
-        while (controls().size() > elemCount)
+        while (controls().size() > crumbCount)
             controls().back()->deleteSelf();
 
-        while (controls().size() < elemCount)
-            add<BreadCrumbBarItem>();
+        while (controls().size() < crumbCount)
+            add<BreadcrumbItem>();
 
-        // Filled from the last crumb backwards, because a page names its parent and not its
-        // children. The first one the walk reaches is the end of the path, which is the page the
-        // browser is showing, and each crumb after it is handed the page the path goes on to -
-        // which is the page the crumb before it in the walk was given.
-        const PageData* pathSubItem = nullptr;
+        // Walk from the current page to the root. Each menu marks the child on this path.
+        const PageData* nextPageOnPath = nullptr;
         for (ControlSpan::reverse_iterator it = controls().rbegin(); it != controls().rend(); ++it)
         {
-            BreadCrumbBarItem& item = static_cast<BreadCrumbBarItem&>(**it);
-            item.setData(pathItem, pathSubItem);
-            pathSubItem = pathItem;
-            pathItem = pathItem->parent;
+            BreadcrumbItem& item = static_cast<BreadcrumbItem&>(**it);
+            item.bindPage(page, nextPageOnPath);
+            nextPageOnPath = page;
+            page = page->parent;
         }
     }
 
-    void BreadCrumbBar::alignContent(AlignEvent& event, ScaledPosition position,
+    void BreadcrumbBar::alignContent(AlignEvent& event, ScaledPosition position,
         ScaledSize& contentDimensions)
     {
         // Reserve room for the root and the end of the path. Base the cutoff on the slot,
@@ -525,46 +515,46 @@ namespace ClaFi::Browser
     // **The crumbs stay the bar's items**, so the keys come back to the one they last stood on.
     // StackBase's own answer takes only an item a press focuses, and a crumb's press leaves the
     // focus where it was.
-    bool BreadCrumbBar::defaultCanFocusItem(Control& item)
+    bool BreadcrumbBar::defaultCanFocusItem(Control& item)
     {
         return item.parent() == this;
     }
 
-    void BreadCrumbBar::selectBrowserData(PageData& value, Control& initiator)
+    void BreadcrumbBar::requestNavigation(PageData& pageData, Control& initiator)
     {
-        emitEvent<SelectBrowserDataEvent>(value, initiator);
+        emitEvent<NavigateToPageEvent>(pageData, initiator);
     }
 
-    void BreadCrumbBar::fetchSubItems(PageData& value)
+    void BreadcrumbBar::requestChildPages(PageData& pageData)
     {
-        emitEvent<FetchSubItemsEvent>(value);
+        emitEvent<RequestChildPagesEvent>(pageData);
     }
 
-    void BreadCrumbBar::getPageIcon(GetPageIconSizeEvent& event)
+    void BreadcrumbBar::requestRootCrumbIcon(GetRootCrumbIconEvent& event)
     {
         emitEvent(event);
     }
 
-    void BreadCrumbBar::drawPageIcon(PageData& value, DrawIconEvent& iconEvent)
+    void BreadcrumbBar::drawPageIcon(PageData& pageData, DrawIconEvent& iconEvent)
     {
-        emitEvent<DrawPageIconEvent>(iconEvent, value);
+        emitEvent<DrawPageIconEvent>(iconEvent, pageData);
     }
 
-    bool BreadCrumbBar::canRenamePage(PageData& value) const
+    bool BreadcrumbBar::canRenamePage(PageData& pageData) const
     {
-        CanRenamePageEvent event{ value };
+        CanRenamePageEvent event{ pageData };
         emitEvent(event);
         return event.canRename;
     }
 
-    void BreadCrumbBar::renamePage(PageData& value, AcceptEditEvent& acceptEvent)
+    void BreadcrumbBar::renamePage(PageData& pageData, AcceptEditEvent& acceptEvent)
     {
-        emitEvent<RenamePageEvent>(value, acceptEvent);
+        emitEvent<RenamePageEvent>(pageData, acceptEvent);
     }
 
-    void BreadCrumbBar::traverseFittables(const FittableFunc visit)
+    void BreadcrumbBar::traverseFittables(const FittableFunc visit)
     {
-        for (BreadCrumbBarItem& crumb : controlsAs<BreadCrumbBarItem>())
+        for (BreadcrumbItem& crumb : controlsAs<BreadcrumbItem>())
         {
             if (crumb.visible())
                 visit(crumb);

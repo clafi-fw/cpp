@@ -542,7 +542,7 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::acceptTileEdit(DocumentTile& tile, AcceptEditEvent& event)
     {
         DocumentsBrowserBase& browser = documentsBrowserOf(*this);
-        Browser::PageData* data = browser.findPageData(tilePagePath(tile.fileName()));
+        Browser::PageData* data = browser.findOrCreatePageData(tilePagePath(tile.fileName()));
         if (!data || tile.isSubfolder() != browser.isFolderPage(*data))
         {
             event.refuse(L"This item is unavailable.");
@@ -753,7 +753,7 @@ namespace ClaFi::Documents
         {
             return;
         }
-        if (Browser::PageData* page = browser.findPageData(path))
+        if (Browser::PageData* page = browser.findOrCreatePageData(path))
         {
             browser.addTab(*page, {}, Browser::SelectTab::No);
         }
