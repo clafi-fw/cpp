@@ -1,4 +1,4 @@
-module ClaFi.App.ThemePick;
+module ClaFi.App.ThemePicker;
 
 import ClaFi.App.ApplicationProperties;
 import ClaFi.App.ThemeIcon;
@@ -42,33 +42,33 @@ namespace ClaFi
         };
     }
 
-    // ThemePick
+    // ThemePicker
 
-    ThemePick::~ThemePick()
+    ThemePicker::~ThemePicker()
     {
         listenToThemeFolders(false);
     }
 
-    std::wstring ThemePick::currentPath() const
+    std::wstring ThemePicker::selectedThemePath() const
     {
-        if (itemIndex())
-            return m_themes[itemIndex().value()].path;
+        if (const auto index = selectedItemIndex())
+            return m_themes[*index].path;
         return {};
     }
 
-    void ThemePick::setCurrentPath(const std::wstring_view path)
+    void ThemePicker::setSelectedThemePath(const std::wstring_view path)
     {
-        ItemIndexValue index = findPath(path);
+        auto index = findThemeIndex(path);
         if (!index)
-            index = findPath(k_defaultThemePath);
+            index = findThemeIndex(k_defaultThemePath);
         if (!index)
             return;
-        setItemIndex(index.value());
+        setSelectedItemIndex(index.value());
     }
 
-    void ThemePick::rebuild()
+    void ThemePicker::rebuild()
     {
-        const std::wstring pathToStandOn = appContext().themePath().get();
+        const std::wstring configuredPath = appContext().themePath().get();
 
         m_themes.clear();
         m_themeItems.clear();
@@ -98,7 +98,7 @@ namespace ClaFi
             }
         }
 
-        setCurrentPath(pathToStandOn);
+        setSelectedThemePath(configuredPath);
         // An item is as wide as the name on it, so a list built afresh is a new width. See the
         // deferred-request rule: ask, do not lay out from here.
         form().invalidateAlign();
@@ -106,7 +106,7 @@ namespace ClaFi
 
     // The themes the list holds now are the manager's own, so the colors the application
     // wears are taken from them rather than from the ones this change took down.
-    void ThemePick::documentsFolderChanged()
+    void ThemePicker::documentsFolderChanged()
     {
         if (droppedDown())
         {
@@ -117,21 +117,21 @@ namespace ClaFi
         m_manager.restoreSelectedTheme();
     }
 
-    void ThemePick::showDropdown(Control& initiator)
+    void ThemePicker::showDropdown(Control& initiator)
     {
         rebuild();
-        const std::wstring openedOn = currentPath();
+        const std::wstring initialPath = selectedThemePath();
         ComboBox::showDropdown(initiator);
-        const std::wstring picked = currentPath();
+        const std::wstring selectedPath = selectedThemePath();
         // **What the list gives back is the stated theme.** A theme under the pointer is worn and
         // not written, so a list closed on the theme it opened on leaves the config's on.
-        if (picked == openedOn)
+        if (selectedPath == initialPath)
         {
             m_manager.restoreSelectedTheme();
         }
         else
         {
-            m_manager.selectTheme(picked);
+            m_manager.selectTheme(selectedPath);
         }
         if (m_themeFoldersChanged)
         {
@@ -140,7 +140,7 @@ namespace ClaFi
         }
     }
 
-    void ThemePick::previewTheme(const std::wstring_view path)
+    void ThemePicker::previewTheme(const std::wstring_view path)
     {
         if (const AppTheme* theme = m_manager.themeByPath(path))
         {
@@ -148,7 +148,7 @@ namespace ClaFi
         }
     }
 
-    void ThemePick::listenToThemeFolders(const bool listen)
+    void ThemePicker::listenToThemeFolders(const bool listen)
     {
         for (const FileThemeSource& source : k_fileThemeSources)
         {
@@ -168,12 +168,12 @@ namespace ClaFi
         }
     }
 
-    const ThemeEntry& ThemePick::entryOf(const TextItem& item) const
+    const ThemeEntry& ThemePicker::entryOf(const TextItem& item) const
     {
         return m_themes[item.tag().get<std::size_t>()];
     }
 
-    ItemIndexValue ThemePick::findPath(const std::wstring_view path) const
+    std::optional<std::size_t> ThemePicker::findThemeIndex(const std::wstring_view path) const
     {
         for (std::size_t i = 0; i != m_themes.size(); ++i)
             if (m_themes[i].path == path)
@@ -181,7 +181,7 @@ namespace ClaFi
         return {};
     }
 
-    void ThemePick::addTheme(const AppTheme& theme, const std::wstring_view path,
+    void ThemePicker::addTheme(const AppTheme& theme, const std::wstring_view path,
         const std::wstring_view name)
     {
         const Tag entryTag{ m_themes.size() };

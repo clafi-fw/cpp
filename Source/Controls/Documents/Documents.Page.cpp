@@ -59,10 +59,12 @@ namespace ClaFi::Documents
         {
         public:
             SaveAsDialog(Control& owner, std::wstring_view title, std::wstring_view name,
-                TextItems& destinations, ItemIndexValue initialDestination, const DocumentsBrowserBase& browser,
+                TextItems& destinations, std::optional<std::size_t> initialDestinationIndex,
+                const DocumentsBrowserBase& browser,
                 DocumentsBrowserBase::WritableStorages& folders);
         public:
-            [[nodiscard]] ItemIndexValue destination() const { return m_destination.itemIndex(); }
+            [[nodiscard]] std::optional<std::size_t> selectedDestinationIndex() const
+                { return m_destination.selectedItemIndex(); }
         private:
             Panel& m_fields;
             Panel& m_row;
@@ -70,7 +72,8 @@ namespace ClaFi::Documents
         };
 
         SaveAsDialog::SaveAsDialog(Control& owner, const std::wstring_view title,
-            const std::wstring_view name, TextItems& destinations, const ItemIndexValue initialDestination,
+            const std::wstring_view name, TextItems& destinations,
+            const std::optional<std::size_t> initialDestinationIndex,
             const DocumentsBrowserBase& browser, DocumentsBrowserBase::WritableStorages& folders)
             :
             PromptDialog{ owner, title, name },
@@ -83,7 +86,7 @@ namespace ClaFi::Documents
                 ItemsViewMode{ ButtonViewMode::LeftIcon },
                 IconSize{ 24.0f },
                 ItemsIconSize{ 24.0f },
-                ItemIndex{ initialDestination },
+                SelectedItemIndex{ initialDestinationIndex },
                 PlaceholderText{ ColoredText{ InkGrade::Muted, L"Choose a storage" } },
                 MinSize{ 300.0f, 0.0f },
                 MaxSize{ k_maxSaveAsFieldWidth, k_maxFloat },
@@ -95,7 +98,8 @@ namespace ClaFi::Documents
             m_fields.createBottomBar<Label>(L"Name");
             Button& browse = m_row.createRightBar<Button>(L"Browse...", VerticalAlign::Center);
             browse.onClick([this, &folders, &browser, &destinations, &browse](ClickEvent&) {
-                const std::filesystem::path start = folders[destination().value_or(0)]->directory();
+                const std::filesystem::path start =
+                    folders[selectedDestinationIndex().value_or(0)]->directory();
                 const auto path = browseFolder(L"Save in folder", start);
                 if (!path)
                 {
@@ -117,19 +121,19 @@ namespace ClaFi::Documents
                     folders.push_back(folder);
                     addDestination(destinations, appContext(), *folder);
                 }
-                m_destination.setItemIndex(index);
+                m_destination.setSelectedItemIndex(index);
                 m_destination.invalidateFormAlign();
             });
             m_destination.onDrawItemIcon([](DrawItemIconEvent& event) {
                 drawStorageIcon(event);
             });
             acceptButton().bindEnabled([this]() {
-                return destination().has_value();
+                return selectedDestinationIndex().has_value();
             }, ChoiceState::Stop);
-            m_destination.onChange([this](ComboBoxChangeEvent&) {
+            m_destination.onSelectionChange([this](ComboBox::SelectionChangeEvent&) {
                 acceptButton().invalidateState();
             });
-            if (!initialDestination)
+            if (!initialDestinationIndex)
             {
                 m_destination.makeCurrentItem();
             }
@@ -270,12 +274,12 @@ namespace ClaFi::Documents
         const std::wstring title = std::wstring{ L"Save " }.append(kind.singularName)
             .append(L" as");
         TextItems destinations{};
-        ItemIndexValue initialDestination{};
+        std::optional<std::size_t> initialDestinationIndex{};
         for (DocumentsFolder* storage : storages)
         {
             if (storage == &storageFolder() || storages.size() == 1)
             {
-                initialDestination = destinations.size();
+                initialDestinationIndex = destinations.size();
             }
             addDestination(destinations, appContext(), *storage);
         }
@@ -285,12 +289,12 @@ namespace ClaFi::Documents
             title,
             currentStem,
             destinations,
-            initialDestination,
+            initialDestinationIndex,
             browser,
             storages
         };
         dialog.onAccept([this, &dialog, &storages, &storage](AcceptEditEvent& event) {
-            const ItemIndexValue destination = dialog.destination();
+            const auto destination = dialog.selectedDestinationIndex();
             if (!destination)
             {
                 event.refuse(L"Choose a storage for the copy.");

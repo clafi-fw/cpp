@@ -457,8 +457,8 @@ namespace Themes_App
                 m_binding.onDeleteStyle();
             }
         });
-        m_backgroundPicker.onChange(this, &ElementPage::backgroundStyleChanged);
-        m_pigmentPicker.onChange(this, &ElementPage::seedPigmentChanged);
+        m_backgroundPicker.onSelectionChange(this, &ElementPage::backgroundStyleChanged);
+        m_pigmentPicker.onSelectionChange(this, &ElementPage::seedPigmentChanged);
         // A show enters the page in its body, past the title and its tools; the body stands on
         // its first rule, past the surface pickers - see selectFirstRule.
         setCurrentItem(m_pageBox);

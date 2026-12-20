@@ -83,7 +83,7 @@ namespace ClaFi::Controls
         :
         StackPanel{ params,
             Orientation::Vertical,
-            // **A scrolled body keeps the size it measured** - see ComboBoxDropdownStack.
+            // A scrolled body keeps its measured size. See ComboBoxItemList.
             WordWrap::No
         },
         m_list{ list }

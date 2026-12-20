@@ -174,7 +174,7 @@ namespace ClaFi
         // **A theme tried on goes with the menu.** The theme picker wears a theme the pointer is
         // over without stating it, so what the config names is what the application is left in -
         // and where nothing was tried on this is the theme it already has, which crosses to
-        // itself and shows nothing. See ThemePick
+        // itself and shows nothing. See ThemePicker
         themes.restoreSelectedTheme();
         return true;
     }

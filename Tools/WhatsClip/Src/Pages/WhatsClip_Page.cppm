@@ -200,7 +200,7 @@ namespace ClaFi::Tools::WhatsClip
         [[nodiscard]] std::optional<DecodedText> decode(std::string_view bytes,
             const Transfer::Format&);
         // The encoding pick has moved. A page that keeps its bytes reads them again.
-        virtual void encodingPicked() {}
+        virtual void encodingSelectionChanged() {}
         // Detects the encoding from all bytes, then checks the first kilobyte for binary
         // characters. A format defined as a terminated string always counts as text.
         [[nodiscard]] bool isBinary(std::string_view bytes, const Transfer::Format&) const;
@@ -211,7 +211,7 @@ namespace ClaFi::Tools::WhatsClip
         // The rest of showText, once the name is settled.
         void placeText(Text&&);
         // What the pick says: Auto has the box ask, a language is stated to it.
-        void languagePicked();
+        void languageSelectionChanged();
         void handleLanguageDetection(DetectLanguageEvent&);
         // What the check shows: whether the box breaks its lines.
         // The check was clicked. The box shapes its lines again, and the bars are re-ranged.

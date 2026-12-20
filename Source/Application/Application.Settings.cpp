@@ -1,6 +1,6 @@
 module ClaFi.App.Settings;
 
-import ClaFi.App.ThemePick;
+import ClaFi.App.ThemePicker;
 import ClaFi.Application.ThemesManager;
 
 import ClaFi.Icons.DeleteIcon;
@@ -639,7 +639,7 @@ namespace ClaFi
             Spacing{ k_captionSpacing }
         ) },
         m_themeCaption{ m_themeRow.add<RowCaption>(L"Theme:") },
-        m_themePick{ m_themeRow.add<ThemePick>(
+        m_themePicker{ m_themeRow.add<ThemePicker>(
             themes,
             // Its metrics too: a tool button's grow the surface in, and a button's stands at rest.
             Elements::Button,

@@ -578,16 +578,19 @@ form-&gt;<span class="fn">onClose</span>([](<span class="tp">FormCloseEvent</spa
 
             <h3 id="emitting">Emitting</h3>
             <p>Use <code>emitEvent&lt;TEvent&gt;(args...)</code> to construct the event at the
-            point of dispatch. The combo box sends its change event before repainting.</p>
-<pre><span class="kw">void</span> <span class="tp">ComboBox</span>::<span class="fn">itemIndexChanged</span>()
+            point of dispatch. The combo box sends its selection change event before repainting.</p>
+<pre><span class="kw">void</span> <span class="tp">ComboBox</span>::<span class="fn">selectedItemIndexChanged</span>()
 {
-    <span class="fn">emitEvent</span>&lt;<span class="tp">ComboBoxChangeEvent</span>&gt;(*<span class="kw">this</span>);
+    <span class="fn">emitEvent</span>&lt;<span class="tp">ComboBox::SelectionChangeEvent</span>&gt;(*<span class="kw">this</span>);
     <span class="fn">invalidate</span>();
 }</pre>
+            <p>Use <code>box.onSelectionChange</code> to follow the selected item. Read its
+            zero-based index with <code>event.comboBox().selectedItemIndex()</code>.
+            <code>box.setSelectedItemIndex(index)</code> raises the event only when the index changes.</p>
             <p><code>ComboBox::onPick()</code> receives a <code>ComboBoxPickEvent</code> each time
             the user chooses an item from the dropdown, including the current item.
             <code>event.itemIndex()</code> gives the chosen index. The event follows any
-            <code>ComboBoxChangeEvent</code> from updating the index.</p>
+            <code>ComboBox::SelectionChangeEvent</code> from updating the index.</p>
             <p>When the caller needs to inspect the result, construct the event first.
             <code>emitEvent(event)</code> deduces its type and passes it by reference.</p>
             <p>A handler can call <code>event.stopPropagation()</code>. The emit loop stops at that handler, and the
@@ -614,7 +617,7 @@ form-&gt;<span class="fn">onClose</span>([](<span class="tp">FormCloseEvent</spa
 
             <div class="info">A control needs no constructor code to accept handlers for the events it declares -
             not even for events its base classes know nothing about. <code>Control</code>'s constructor connects a
-            <code>ComboBoxChangeEvent</code> handler, for the reason given in
+            <code>ComboBox::SelectionChangeEvent</code> handler, for the reason given in
             <a href="#dispatcher">One Dispatcher per Object</a>.</div>
 
             <h3 id="custom-emitters">Making Any Class an Emitter</h3>

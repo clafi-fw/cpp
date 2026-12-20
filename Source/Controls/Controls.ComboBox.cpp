@@ -9,6 +9,8 @@ import ClaFi.Controls.Base.DropdownControlBase;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
+import ClaFi.Controls.Stack;
+import ClaFi.Controls.StackView;
 import ClaFi.Controls.TextBox;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.InPlaceEdit;
@@ -29,6 +31,54 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    // ComboBoxItemList
+
+    ComboBoxItemList::ComboBoxItemList(const CreateParams& params, ComboBox& comboBox)
+        :
+        StackView{ params,
+            Orientation::VerticalWrap,
+            PlaceholderText{ L"No items" },
+            LaneSize{ comboBox.m_itemsLaneSize.value, comboBox.m_itemsLaneSize.sizing },
+            // **A scrolled body keeps the size it measured.** The box states its viewport as a
+            // wrapping body's maximum width, and a list measured against a viewport the bar
+            // has already taken its strip out of comes back a bar narrower than the window.
+            WordWrap::No,
+            // The item under the pointer is the one the list is asked about, and so is the one
+            // the keys stop on as they arrow down the list.
+            PreviewMode::Hover
+        },
+        m_comboBox{ comboBox }
+    {
+        for (std::size_t i = 0; i != comboBox.items().size(); ++i)
+        {
+            Control& newItem = add<ComboBoxItemControl>(comboBox, i);
+            if (comboBox.selectedItemIndex() == i)
+            {
+                setCurrentItem(newItem);
+                // Opening the list should not preview the current selection again.
+                recordPreviewItem(newItem);
+            }
+        }
+        m_modeChanged = comboBox.connectEvent([this](ComboBox::ItemsViewModeChangeEvent&) {
+            for (ComboBoxItemControl& item : controlsAs<ComboBoxItemControl>())
+            {
+                item.applyItemsViewMode();
+            }
+            if (Control* item = currentItem())
+                item->scrollIntoViewOnAlign();
+        });
+        // Sized by its items, so a bar the list needs is room the window grows by.
+        // See Controls#combobox
+        params.form.setAutoFit(AutoFit::Yes);
+    }
+
+    void ComboBoxItemList::previewItemChanged(PreviewEvent& event)
+    {
+        StackView::previewItemChanged(event);
+        // Each row keeps the index of the item it represents.
+        m_comboBox.previewItem(static_cast<ComboBoxItemControl&>(event.item).itemIndex());
+    }
+
     ComboBoxPickEvent::ComboBoxPickEvent(const ComboBox& comboBox, const std::size_t itemIndex)
         :
         ComboBoxEventBase{ comboBox },
@@ -72,15 +122,15 @@ namespace ClaFi::Controls
 
     void ComboBox::getEditorText(Text& text) const
     {
-        text << valueText();
+        text << selectedValueText();
     }
 
     void ComboBox::acceptEditorText(AcceptEditEvent& event)
     {
         // A value left as it reads names nothing new. It is read now rather than as the editor
         // opened: the editor runs a loop of its own.
-        std::wstring typed = typedForm(event.text);
-        std::wstring value = valueText();
+        std::wstring typed = textWithoutInlineObjects(event.text);
+        std::wstring value = selectedValueText();
         trim(typed);
         trim(value);
         if (typed == value)
@@ -91,10 +141,10 @@ namespace ClaFi::Controls
         if (textEvent.propagationStopped() || event.refused())
             return;
 
-        const ItemIndexValue named = lookUpItem(typed);
-        if (named.has_value())
+        const auto matchIndex = findMatchingItemIndex(typed);
+        if (matchIndex.has_value())
         {
-            setItemIndex(named.value());
+            setSelectedItemIndex(matchIndex.value());
             return;
         }
         // An emptied value with no item standing for it names nothing, and there is nothing to
@@ -114,37 +164,45 @@ namespace ClaFi::Controls
         return &items();
     }
 
-    void ComboBox::itemFaceText(const TextItem& item, Text& text, const EventPhase phase) const
+    void ComboBox::appendItemDisplayText(const TextItem& item, Text& text,
+        const EventPhase phase) const
     {
         adjustItemText(item, text, phase);
         if (text.empty() && !item.placeholderText().empty())
             text << ColoredText{ InkGrade::Muted, item.placeholderText() };
     }
 
+    void ComboBox::selectedItemIndexChanged()
+    {
+        emitEvent<SelectionChangeEvent>(*this);
+        invalidate();
+    }
+
     void ComboBox::pickItem(const std::size_t itemIndex)
     {
-        setItemIndex(itemIndex);
+        setSelectedItemIndex(itemIndex);
         emitEvent<ComboBoxPickEvent>(*this, itemIndex);
     }
 
-    std::wstring ComboBox::valueText() const
+    std::wstring ComboBox::selectedValueText() const
     {
         const TextItem* item = selectedItem();
         if (!item)
             return {};
         Text value{};
         adjustItemText(*item, value, EventPhase::Paint);
-        return typedForm(value);
+        return textWithoutInlineObjects(value);
     }
 
-    ItemIndexValue ComboBox::lookUpItem(const std::wstring_view typed) const
+    std::optional<std::size_t> ComboBox::findMatchingItemIndex(
+        const std::wstring_view typed) const
     {
         // Nothing typed names the item that stands for no value: the one whose text is empty.
         if (typed.empty())
         {
             for (std::size_t i = 0; i != items().size(); ++i)
             {
-                if (typedForm(items()[i].text()).empty())
+                if (textWithoutInlineObjects(items()[i].text()).empty())
                     return i;
             }
             return {};
@@ -154,18 +212,18 @@ namespace ClaFi::Controls
         // what its face adds. The whole name first, then the first name starting with what was
         // typed, case aside in both. The editor's suggestion list is filtered by the same two
         // functions, so it shows what this would take.
-        ItemIndexValue startsWithTyped{};
+        std::optional<std::size_t> firstPrefixMatch{};
         for (std::size_t i = 0; i != items().size(); ++i)
         {
-            const std::wstring name = typedName(items()[i]);
+            const std::wstring name = itemInputText(items()[i]);
             if (!startsWithFolded(name, typed))
                 continue;
             if (name.size() == typed.size())
                 return i;
-            if (!startsWithTyped.has_value())
-                startsWithTyped = i;
+            if (!firstPrefixMatch.has_value())
+                firstPrefixMatch = i;
         }
-        return startsWithTyped;
+        return firstPrefixMatch;
     }
 
     // EditableDropdown
@@ -212,7 +270,7 @@ namespace ClaFi::Controls
             option.text() = item.text().empty()
                 ? static_cast<const Text&>(item.placeholderText()) : item.text();
             option.tooltipText() = item.tooltipText();
-            const std::wstring name = typedForm(item.text());
+            const std::wstring name = textWithoutInlineObjects(item.text());
             option.bindChoice([&menu, &contains, name]() {
                 return menu.popupTarget() && contains(name);
             }, [this, &option, &values, &contains, multiple, name](ClickEventBase& event) {
@@ -254,7 +312,7 @@ namespace ClaFi::Controls
         for (const std::wstring& value : values)
         {
             if (!value.empty() && std::ranges::none_of(m_options.items, [&](const TextItem& item) {
-                return equal(typedForm(item.text()), value);
+                return equal(textWithoutInlineObjects(item.text()), value);
             }))
             {
                 addOption(TextItem{ Text{ value } });

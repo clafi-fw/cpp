@@ -1,4 +1,4 @@
-export module ClaFi.App.ThemePick;
+export module ClaFi.App.ThemePicker;
 
 import ClaFi.App.ThemeIcon;
 import ClaFi.Application.ThemesManager;
@@ -37,18 +37,18 @@ namespace ClaFi
     };
 
     // The themes available in Settings. See Application
-    export class ThemePick : private ThemeItems, public ComboBox,
+    export class ThemePicker : private ThemeItems, public ComboBox,
         public Documents::DocumentsFolder::IListener
     {
     public:
         template<typename... Args>
-        explicit ThemePick(const CreateParams& params, ThemesManager& themes, Args&&... args);
-        ~ThemePick() override;
+        explicit ThemePicker(const CreateParams& params, ThemesManager& themes, Args&&... args);
+        ~ThemePicker() override;
     public:
-        [[nodiscard]] std::wstring_view diagnosticText() const override { return L"ThemePick"; }
-        // The path the picker stands on, and nothing where it stands on no theme.
-        [[nodiscard]] std::wstring currentPath() const;
-        void setCurrentPath(std::wstring_view);
+        [[nodiscard]] std::wstring_view diagnosticText() const override { return L"ThemePicker"; }
+        // The selected theme path, or an empty string when no theme is selected.
+        [[nodiscard]] std::wstring selectedThemePath() const;
+        void setSelectedThemePath(std::wstring_view path);
         void rebuild();
     protected:
         void documentsFolderChanged() override;
@@ -59,7 +59,7 @@ namespace ClaFi
         void listenToThemeFolders(bool listen);
         void previewTheme(std::wstring_view path);
         [[nodiscard]] const ThemeEntry& entryOf(const TextItem&) const;
-        [[nodiscard]] ItemIndexValue findPath(std::wstring_view) const;
+        [[nodiscard]] std::optional<std::size_t> findThemeIndex(std::wstring_view path) const;
         void addTheme(const AppTheme&, std::wstring_view path, std::wstring_view name);
     private:
         // Every theme the list holds, in the order it lists them. An item's tag is its index
@@ -81,10 +81,10 @@ namespace ClaFi
     // over the lanes that many needs.
     constexpr std::size_t k_themesPerLane{ 10 };
 
-    // ThemePick
+    // ThemePicker
 
     template<typename... Args>
-    ThemePick::ThemePick(const CreateParams& params, ThemesManager& themes, Args&&... args)
+    ThemePicker::ThemePicker(const CreateParams& params, ThemesManager& themes, Args&&... args)
         :
         ThemeItems{},
         ComboBox{

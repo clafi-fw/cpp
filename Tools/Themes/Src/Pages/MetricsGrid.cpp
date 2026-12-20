@@ -127,11 +127,11 @@ namespace Themes_App
             m_grid.columnByTag(Tag{ SizeColumn::Value }),
             std::move(weights),
             VerticalAlign::Fill,
-            makeOnEvent<ComboBoxChangeEvent>(this, &MetricsGrid::borderThicknessChanged)
+            makeOnEvent<ComboBox::SelectionChangeEvent>(this, &MetricsGrid::borderThicknessChanged)
         );
         const Thickness border = m_resolved.border;
         const ScopedPushPop<bool> updatingPicker{ m_updatingBorderPicker, true };
-        m_borderThicknessPicker->setItemIndex(static_cast<std::size_t>(border));
+        m_borderThicknessPicker->setSelectedItemIndex(static_cast<std::size_t>(border));
     }
 
     void MetricsGrid::addRow(Grids::GridBase& target, const SizeRow size)
@@ -238,7 +238,8 @@ namespace Themes_App
     {
         if (!m_styles || m_updatingBorderPicker)
             return;
-        const Thickness thickness = static_cast<Thickness>(*m_borderThicknessPicker->itemIndex());
+        const Thickness thickness =
+            static_cast<Thickness>(*m_borderThicknessPicker->selectedItemIndex());
         const Source& source = sourceOf(SizeRow::Border);
         const bool definedHere = source.stated && source.level == 0ull;
         if (definedHere && thickness == m_resolved.border)

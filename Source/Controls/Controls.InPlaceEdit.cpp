@@ -49,7 +49,7 @@ namespace ClaFi::Controls
             m_items{ items }
         {
             for (const TextItem& item : m_items)
-                m_names.push_back(typedName(item));
+                m_names.push_back(itemInputText(item));
         }
 
         // A line shows the item's own text, or its placeholder muted while it has none - what a
@@ -76,7 +76,7 @@ namespace ClaFi::Controls
 
         std::wstring TextItemSuggestionProvider::replacementText(const std::size_t itemIndex)
         {
-            return typedName(m_items[m_filteredItemIndices[itemIndex]]);
+            return itemInputText(m_items[m_filteredItemIndices[itemIndex]]);
         }
     }
 
@@ -582,7 +582,7 @@ namespace ClaFi::Controls
         // What the sink is offered, matched the way the sink matches it - see
         // ComboBox::acceptEditorText. Nothing typed lists nothing; the whole list is asked for
         // by the keys that drop it.
-        std::wstring typed = typedForm(body().text());
+        std::wstring typed = textWithoutInlineObjects(body().text());
         trim(typed);
         if (typed.empty())
         {

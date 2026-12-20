@@ -88,7 +88,7 @@ namespace ClaFi::Tools::WhatsClip
 
     // A different text of the same bytes is a different document, so the view goes home as it
     // does for a read, and waits as it does for one.
-    void TextPage::encodingPicked()
+    void TextPage::encodingSelectionChanged()
     {
         // Nothing to read again before the first read; the pick is not even in view then.
         if (!m_format)

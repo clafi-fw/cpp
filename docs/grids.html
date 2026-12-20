@@ -1010,7 +1010,7 @@ m_grid.<span class="fn">forEachRow</span>([<span class="kw">this</span>](<span c
 <p>Inside a lambda that runs later, capture the <em>tag</em> and resolve it when the event
 fires. The columns do not exist while the blueprint is being built:</p>
 
-<pre><code><span class="tp">OnEvent</span>{ [<span class="kw">this</span>, amountTag](<span class="tp">ComboBoxChangeEvent</span>&amp; event) {
+<pre><code><span class="tp">OnEvent</span>{ [<span class="kw">this</span>, amountTag](<span class="tp">ComboBox::SelectionChangeEvent</span>&amp; event) {
     <span class="kw">auto</span>&amp; row = *<span class="kw">static_cast</span>&lt;<span class="tp">Grids::Rt::RowContainer</span>*&gt;(event.<span class="fn">comboBox</span>().<span class="fn">parent</span>());
     <span class="tp">Control</span>* slider = row.<span class="fn">controlAtColumn</span>(m_grid.<span class="fn">columnByTag</span>(amountTag));
     slider-&gt;<span class="fn">invalidateState</span>();

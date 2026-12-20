@@ -1,6 +1,6 @@
 export module ClaFi.App.Settings;
 
-import ClaFi.App.ThemePick;
+import ClaFi.App.ThemePicker;
 import ClaFi.Application.ThemesManager;
 
 import ClaFi.Controls.Button;
@@ -136,7 +136,7 @@ namespace ClaFi
         // The theme and the mode it is worn in, as one row.
         StackPanel& m_themeRow;
         Label& m_themeCaption;
-        ThemePick& m_themePick;
+        ThemePicker& m_themePicker;
         SingleSelectionStackView& m_colorModes;
         // The size everything is drawn at, as one row: what it is, the slot that moves it, and
         // what it stands at.

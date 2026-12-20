@@ -1981,6 +1981,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Y-Base\StackBase.cppm">
       <Filter>Controls\Y-Base</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.TextItems.cpp">
+      <Filter>Controls</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.TextItems.cppm">
       <Filter>Controls</Filter>
     </ClCompile>
@@ -2023,10 +2026,10 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesList.cppm">
       <Filter>Application</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemePick.cpp">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemePicker.cpp">
       <Filter>Application</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemePick.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemePicker.cppm">
       <Filter>Application</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ScrollBar.cppm">

@@ -361,7 +361,7 @@ namespace ClaFi::Controls
         Text buffer;
         AdjustChildTextEvent event{ formContext(), row, buffer, EventPhase::Paint };
         adjustChildText(event);
-        std::wstring name = typedForm(event.result());
+        std::wstring name = textWithoutInlineObjects(event.result());
         if (name.empty())
         {
             return L"item";

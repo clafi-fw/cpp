@@ -85,7 +85,7 @@ namespace SeeDocs_App::Ui
                     event.text() = Text{ m_editor.text().styles(), StyledText{ name, name } };
             });
             onPreviewItem([this](PreviewItemEvent& event) {
-                if (event.itemIndex() == itemIndex())
+                if (event.itemIndex() == selectedItemIndex())
                     m_editor.clearStylePreview();
                 else
                     m_editor.previewStyle(event.item().text().plainText());
@@ -132,13 +132,13 @@ namespace SeeDocs_App::Ui
             {
                 if (m_choices[i].text().plainText() == name)
                 {
-                    setItemIndex(i);
+                    setSelectedItemIndex(i);
                     return;
                 }
             }
             // Pasting rich text can introduce a named style while the picker is closed.
             m_choices.emplace_back(Text{ name });
-            setItemIndex(m_choices.size() - 1);
+            setSelectedItemIndex(m_choices.size() - 1);
             invalidateFormAlign();
         }
 

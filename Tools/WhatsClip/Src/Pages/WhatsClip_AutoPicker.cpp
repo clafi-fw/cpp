@@ -17,7 +17,7 @@ namespace ClaFi::Tools::WhatsClip
             return std::nullopt;
 
         // The first combo box item is Auto. The remaining items follow the entry order.
-        return itemIndex().value() - 1;
+        return selectedItemIndex().value() - 1;
     }
 
     void AutoPicker::setDetectedName(const std::wstring_view value)
@@ -43,7 +43,7 @@ namespace ClaFi::Tools::WhatsClip
 
     bool AutoPicker::usesAutoDetection() const
     {
-        return itemIndex().value_or(k_autoItemIndex) == k_autoItemIndex;
+        return selectedItemIndex().value_or(k_autoItemIndex) == k_autoItemIndex;
     }
 
     Controls::TextItems AutoPicker::itemsWithAuto(const EntryNames& names, const float fontSize)

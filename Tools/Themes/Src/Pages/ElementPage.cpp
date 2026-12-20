@@ -827,10 +827,10 @@ namespace Themes_App
             }
             const std::wstring backgroundStyle = stated ? stated->backgroundStyle : std::wstring{};
             const auto backgroundItem = std::ranges::find(m_backgroundStyleNames, backgroundStyle);
-            m_backgroundPicker.setItemIndex(backgroundItem == m_backgroundStyleNames.end()
+            m_backgroundPicker.setSelectedItemIndex(backgroundItem == m_backgroundStyleNames.end()
                 ? 0ull
                 : static_cast<std::size_t>(backgroundItem - m_backgroundStyleNames.begin()));
-            m_pigmentPicker.setItemIndex(stated && stated->seedPigment
+            m_pigmentPicker.setSelectedItemIndex(stated && stated->seedPigment
                 ? static_cast<std::size_t>(*stated->seedPigment) + 1ull
                 : 0ull);
         }
@@ -841,9 +841,10 @@ namespace Themes_App
 
     void ElementPage::backgroundStyleChanged()
     {
-        if (m_updatingPickers || !m_backgroundPicker.itemIndex())
+        if (m_updatingPickers || !m_backgroundPicker.selectedItemIndex())
             return;
-        const std::wstring& selectedStyle = m_backgroundStyleNames[*m_backgroundPicker.itemIndex()];
+        const std::wstring& selectedStyle =
+            m_backgroundStyleNames[*m_backgroundPicker.selectedItemIndex()];
         ControlStyle& stated = statedStyle();
         if (stated.backgroundStyle == selectedStyle)
             return;
@@ -853,9 +854,9 @@ namespace Themes_App
 
     void ElementPage::seedPigmentChanged()
     {
-        if (m_updatingPickers || !m_pigmentPicker.itemIndex())
+        if (m_updatingPickers || !m_pigmentPicker.selectedItemIndex())
             return;
-        const std::size_t itemIndex = *m_pigmentPicker.itemIndex();
+        const std::size_t itemIndex = *m_pigmentPicker.selectedItemIndex();
         const OptionalPigment selectedPigment = itemIndex == 0ull
             ? OptionalPigment{}
             : OptionalPigment{ static_cast<Pigment>(itemIndex - 1ull) };

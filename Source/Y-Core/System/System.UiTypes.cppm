@@ -785,13 +785,10 @@ namespace ClaFi
         Editable  // the value is typed, and offered back to its source
     };
 
-    // ItemIndex
-
-    export using ItemIndexValue = std::optional<std::size_t>;
-
-    export struct ItemIndex
+    // The initial selection in a combo box. An empty index leaves the box unselected.
+    export struct SelectedItemIndex
     {
-        ItemIndexValue value{};
+        std::optional<std::size_t> value{};
     };
 
     // The size the items of a list draw their icons at.

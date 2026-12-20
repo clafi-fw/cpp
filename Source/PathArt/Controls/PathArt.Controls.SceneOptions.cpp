@@ -235,7 +235,7 @@ namespace ClaFi::PathArt::Controls
     void SceneOptions::buildWeatherControls(StackPanel& row)
     {
         const auto addPicker = [this, &row](const std::wstring_view caption, const std::size_t count,
-            const ItemIndex selection, const auto textAt, const auto weatherAt) {
+            const SelectedItemIndex selection, const auto textAt, const auto weatherAt) {
             StackPanel& field = row.add<StackPanel>(Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing });
             field.add<Label>(Text{ caption }, VerticalAlign::Center);
             TextItems items{};
@@ -263,7 +263,8 @@ namespace ClaFi::PathArt::Controls
             });
         };
 
-        addPicker(L"Particles:", k_weatherEffectNames.size(), ItemIndex{ static_cast<std::size_t>(m_bindings.weather.effect) },
+        addPicker(L"Particles:", k_weatherEffectNames.size(),
+            SelectedItemIndex{ static_cast<std::size_t>(m_bindings.weather.effect) },
             [this](const std::size_t index) {
                 return weatherEffectText(static_cast<WeatherEffect>(index));
             },
@@ -272,7 +273,7 @@ namespace ClaFi::PathArt::Controls
             });
         const auto lightningChoice = std::ranges::find(k_lightningChoices, m_bindings.weather.lightning);
         const auto lightningIndex = static_cast<std::size_t>(lightningChoice - k_lightningChoices.begin());
-        addPicker(L"Lightning:", k_lightningChoices.size(), ItemIndex{ lightningIndex },
+        addPicker(L"Lightning:", k_lightningChoices.size(), SelectedItemIndex{ lightningIndex },
             [this](const std::size_t index) {
                 return lightningText(k_lightningChoices[index]);
             },

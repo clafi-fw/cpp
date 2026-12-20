@@ -23,7 +23,7 @@ namespace ClaFi::Tools::WhatsClip
         void setByteSelection(const ByteSelection&) override;
     protected:
         void showContent(Transfer::Offer&, const Transfer::Format&) override;
-        void encodingPicked() override;
+        void encodingSelectionChanged() override;
     private:
         void updateTextPreview();
         void showBinaryWarning();

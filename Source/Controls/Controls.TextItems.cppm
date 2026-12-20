@@ -40,10 +40,10 @@ namespace ClaFi::Controls
         using std::vector<TextItem>::vector;
     };
 
-    // A text's characters as a user would type them - the plain text, inline objects dropped.
-    export [[nodiscard]] std::wstring typedForm(const Text&);
-    // What an item is named by when typed - its text, or its placeholder while that is empty.
-    export [[nodiscard]] std::wstring typedName(const TextItem&);
+    // Returns the plain text without inline object markers.
+    export [[nodiscard]] std::wstring textWithoutInlineObjects(const Text& text);
+    // The item text or, when empty, its placeholder. See Controls#combobox
+    export [[nodiscard]] std::wstring itemInputText(const TextItem& item);
 
     export class TextItemsContainer
     {
@@ -59,22 +59,17 @@ namespace ClaFi::Controls
         explicit TextItemsContainer(TextItems&&, Args&&...);
         virtual ~TextItemsContainer();
     public:
-        inline const TextItem* selectedItem() const
-            // It's an MSVC quirk - without inline the linker gives 'unresolved' error
-        {
-            if (m_itemIndex)
-                return &m_items[m_itemIndex.value()];
-            return nullptr;
-        }
-        void setItemIndex(std::size_t);
-        ItemIndexValue itemIndex() const { return  m_itemIndex; }
+        [[nodiscard]] const TextItem* selectedItem() const;
+        void setSelectedItemIndex(std::size_t index);
+        [[nodiscard]] std::optional<std::size_t> selectedItemIndex() const
+            { return m_selectedItemIndex; }
         const TextItems& items() const { return m_items; }
     protected:
-        virtual void itemIndexChanged() = 0;
+        virtual void selectedItemIndexChanged() = 0;
     private:
         const TextItems& m_items;
-        TextItems* m_ownItems;
-        ItemIndexValue m_itemIndex;
+        TextItems* m_ownedItems;
+        std::optional<std::size_t> m_selectedItemIndex;
     };
 
 
@@ -102,8 +97,8 @@ namespace ClaFi::Controls
     TextItemsContainer::TextItemsContainer(TextItems* ownItems, TextItems* sharedItems, Args&&... args)
         :
         m_items{ ownItems ? *ownItems : *sharedItems },
-        m_ownItems{ ownItems },
-        m_itemIndex{ READ_PROPERTY(ItemIndex, ItemIndex{}).value } // which item is current
+        m_ownedItems{ ownItems },
+        m_selectedItemIndex{ READ_PROPERTY(SelectedItemIndex, SelectedItemIndex{}).value }
     {
     }
 
@@ -124,41 +119,4 @@ namespace ClaFi::Controls
     }
     {
     }
-
-
-    //-------------------------------------------------------------------------
-
-
-    std::wstring typedForm(const Text& text)
-    {
-        // What an inline object - a gap, an icon, a tab stop - stands as in the plain text.
-        constexpr wchar_t k_objectCharacter{ L'\uFFFC' };
-        std::wstring result{ text.plainText() };
-        std::erase(result, k_objectCharacter);
-        return result;
-    }
-
-    std::wstring typedName(const TextItem& item)
-    {
-        std::wstring name = typedForm(item.text());
-        if (name.empty())
-            name = typedForm(item.placeholderText());
-        return name;
-    }
-
-    // TextItemsContainer
-
-    TextItemsContainer::~TextItemsContainer()
-    {
-        delete m_ownItems;
-    }
-
-    void TextItemsContainer::setItemIndex(std::size_t value)
-    {
-        if (m_itemIndex == value)
-            return;
-        m_itemIndex = value;
-        itemIndexChanged();
-    }
-
 }

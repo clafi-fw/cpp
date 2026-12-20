@@ -74,7 +74,7 @@ namespace ClaFi::Tools::WhatsClip
         ComboBox{
             params,
             itemsWithAuto(names, fontSize),
-            ItemIndex{ k_autoItemIndex },
+            SelectedItemIndex{ k_autoItemIndex },
             std::forward<Args>(args)...
         },
         m_fontSize{ fontSize }

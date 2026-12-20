@@ -287,7 +287,8 @@ namespace ClaFi::Tools::WhatsClip
             Padding{ k_pickPaddingX, k_pickPaddingY },
             VerticalTextAnchor::Center,
             Elements::Button,
-            makeOnEvent<ComboBoxChangeEvent>(this, &TextPageBase::encodingPicked)
+            makeOnEvent<ComboBox::SelectionChangeEvent>(this,
+                &TextPageBase::encodingSelectionChanged)
         ) },
         m_languagePicker{ createCornerBar<LanguagePicker>(
             picks.languages,
@@ -296,7 +297,8 @@ namespace ClaFi::Tools::WhatsClip
             Padding{ k_pickPaddingX, k_pickPaddingY },
             VerticalTextAnchor::Center,
             Elements::Button,
-            makeOnEvent<ComboBoxChangeEvent>(this, &TextPageBase::languagePicked)
+            makeOnEvent<ComboBox::SelectionChangeEvent>(this,
+                &TextPageBase::languageSelectionChanged)
         ) },
         m_readLocale{ picks.readLocale }
     {
@@ -399,7 +401,7 @@ namespace ClaFi::Tools::WhatsClip
         body().setCaretPos(0);
     }
 
-    void TextPageBase::languagePicked()
+    void TextPageBase::languageSelectionChanged()
     {
         const std::optional<Syntax::Language> manualLanguage = m_languagePicker.manualLanguage();
         if (manualLanguage.has_value())
