@@ -304,7 +304,7 @@ namespace SeeDocs_App::Ui
         void openRecent(std::wstring_view target, HomeTab);
         // Drops the pages a link names over the owner once the press that asked has unwound -
         // the menu it was asked from gone - the one picked opening as the select says.
-        void pickLater(const PageData& from, std::wstring_view target, Control& owner,
+        void deferLinkChoices(const PageData& from, std::wstring_view target, Control& owner,
             SelectTab);
         // A page's command was clicked: a project is made, opened or closed as the target says.
         void answerCommand(std::wstring_view target, InputStamp);
@@ -331,7 +331,7 @@ namespace SeeDocs_App::Ui
         ButtonViewMode rootCrumbViewMode() const override { return ButtonViewMode::IconOnly; }
         // Notes the control the focus comes into the search box from - Escape hands it back.
         void nestedControlFocusing(FocusEvent&) override;
-        // Forgets a focus origin being deleted, and a pending pick's owner.
+        // Forgets a focus origin being deleted, and the owner of a pending link menu.
         void nestedControlDeleted(Control*) override;
     private:
         struct ShownProject;
@@ -459,8 +459,8 @@ namespace SeeDocs_App::Ui
         };
         using LinkedPlaces = std::vector<LinkedPlace>;
         using TargetList = std::vector<const Target*>;
-        // A pick of a link's pages asked for from a link menu, waiting for that menu to go.
-        struct PendingPick
+        // The destination list opens after the link menu closes.
+        struct PendingLinkChoices
         {
             const PageData* from{ nullptr };
             std::wstring target{};
@@ -578,8 +578,8 @@ namespace SeeDocs_App::Ui
         // else all of them.
         [[nodiscard]] static TargetList narrowed(const std::vector<Target>&, const Target& from);
         // A menu line per page over the owner, the one picked opening as the select says.
-        void showPicks(const PageData& from, const LinkedPlaces&, Control& owner, SelectTab);
-        void showPendingPick();   // where its owner still stands
+        void showLinkChoices(const PageData& from, const LinkedPlaces&, Control& owner, SelectTab);
+        void showPendingLinkChoices();   // where its owner still stands
         // What a search or Rescan reaches: the shown tab's project, or all of them from the root.
         [[nodiscard]] ShownProjects searchedProjects() const;
         // The projects a search page searches: its own, or all from the root.
@@ -640,8 +640,8 @@ namespace SeeDocs_App::Ui
         Control* m_focusOrigin{ nullptr };   // what held the focus before the search box took it
         Searcher m_searcher{};   // the box's words, which every page shown bands
         std::optional<Url> m_searchOpens{};   // what the search opened, which goes on with it
-        std::optional<PendingPick> m_pendingPick{};
-        UiTimer m_pickTimer{};
+        std::optional<PendingLinkChoices> m_pendingLinkChoices{};
+        UiTimer m_linkChoiceTimer{};
         UiTimer m_rescanTimer{};
         ExternalEditorLauncher m_editorLauncher{ appContext() };
 
@@ -750,7 +750,7 @@ namespace SeeDocs_App::Ui
             storeTreeWidth(width);
         });
         m_rebuildTimer.onTick(this, &SurfaceBrowser::rebuildCurrentPage);
-        m_pickTimer.onTick(this, &SurfaceBrowser::showPendingPick);
+        m_linkChoiceTimer.onTick(this, &SurfaceBrowser::showPendingLinkChoices);
         connectSearch();
         connectRescan();
     }

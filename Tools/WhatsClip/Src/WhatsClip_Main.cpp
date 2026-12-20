@@ -86,13 +86,14 @@ namespace ClaFi::Tools::WhatsClip
                 FixedWidth{ k_captionWidth },
                 WordWrap::No, VerticalTextAnchor::Center);
 
-            const ColorTextFormat current = setting.get<ColorTextFormat>();
+            const ColorTextFormat configuredFormat = setting.get<ColorTextFormat>();
             const TooltipText tooltip{ L"Format used to recognize colors in text and copy color values" };
-            ColorTextFormatPicker& picker = add<ColorTextFormatPicker>(k_settingsSample, current,
+            ColorTextFormatPicker& picker = add<ColorTextFormatPicker>(
+                k_settingsSample, configuredFormat,
                 [&setting](const ColorTextFormat colorFormat) { setting.set(colorFormat); });
             picker.tooltipText() = tooltip;
-            Label& name = add<Label>(Text{ nameOf(current) }, tooltip, Padding{ 6.0f, 0.0f },
-                WordWrap::No, VerticalTextAnchor::Center);
+            Label& name = add<Label>(Text{ nameOf(configuredFormat) }, tooltip,
+                Padding{ 6.0f, 0.0f }, WordWrap::No, VerticalTextAnchor::Center);
 
             m_settingChanged = setting.onChange([&picker, &name](Dom::ChangeEvent& event) {
                 const ColorTextFormat colorFormat = event.sender().get<ColorTextFormat>();
@@ -266,7 +267,7 @@ namespace ClaFi::Tools::WhatsClip
         // A tab whose caption can be read whole and copied out. A format's name is what a user
         // takes away from this viewer, and a tab draws its caption without letting it be
         // selected - so F2, or a click on the name of the tab already open, puts a reader over it.
-        class ReaderTab : public WithInPlaceEdit<Tab>
+        class ClipboardTab : public WithInPlaceEdit<Tab>
         {
         public:
             using WithInPlaceEdit::WithInPlaceEdit;
@@ -284,7 +285,7 @@ namespace ClaFi::Tools::WhatsClip
             std::wstring m_formatName{};
         };
 
-        void ReaderTab::setCaption(const std::wstring_view title, const std::wstring_view note)
+        void ClipboardTab::setCaption(const std::wstring_view title, const std::wstring_view note)
         {
             Text caption{};
             caption << title;
@@ -298,19 +299,13 @@ namespace ClaFi::Tools::WhatsClip
         }
     }
 
-    // **What is on screen against what is on the clipboard.** A tab per format ever seen,
-    // hidden while its format is absent and shown again when it comes back - so the strip
-    // settles rather than being rebuilt. **Which presentation is open is not the view's to
-    // keep**: it is held here and every view reads and writes it, so walking the formats reads
-    // them all the same way. Above them stand the previews, made once and belonging to the
-    // clipboard rather than to any one format.
-    //
-    // **A tab is reached by the keys, and a press on it moves no focus**, so the focus stays in
-    // the page being read and goes on into the page a press opens - see PageControl.
-    class MainForm::Viewer
+    // Reuse a format's tab when the format returns to the clipboard. All format views
+    // share the selected representation. The previews above them cover the whole offer.
+    // Clicking a tab keeps keyboard focus in the page. See PageControl.
+    class MainForm::ClipboardViewer
     {
     public:
-        Viewer(TabbedBox& box, PickLists picks);
+        ClipboardViewer(TabbedBox& tabs, PickLists picks);
 
         // Brings the strip in line with the clipboard, and reads whichever page is open.
         void refresh();
@@ -318,77 +313,70 @@ namespace ClaFi::Tools::WhatsClip
         struct FormatTab
         {
             Transfer::Format format;
-            ReaderTab* tab;
+            ClipboardTab* tab;
             FormatView* view;
-            // Whether the view has read the clipboard as it now stands. A view reads when it
-            // is opened and not before: reading is a transfer out of another process on one of
-            // the two platforms, and the formats nobody is looking at would pay for it too.
-            // Which of its representations reads is the view's own affair.
-            bool current;
+            // Read a format only when selected. The transfer can cross process boundaries.
+            bool loadedForCurrentOffer;
         };
 
         struct PreviewTab
         {
             Transfer::StandardFormat kind;
             std::wstring_view name;
-            ReaderTab* tab;
+            ClipboardTab* tab;
             RepresentationPage* page;
             // What this clipboard serves the kind from, and nothing where it cannot serve it
             // at all - which is what hides the tab.
             std::optional<PreviewSource> source;
-            // Whether the page has read the clipboard as it now stands - see FormatTab.
-            bool current;
+            bool loadedForCurrentOffer;
         };
 
         using FormatTabList = std::vector<FormatTab>;
         using PreviewTabList = std::vector<PreviewTab>;
 
-        [[nodiscard]] FormatTab* entryFor(const Control*);
-        [[nodiscard]] PreviewTab* previewFor(const Control*);
-        [[nodiscard]] ReaderTab& addReaderTab(RichControl& page, std::wstring_view caption);
+        [[nodiscard]] FormatTab* formatTabForPage(const Control* page);
+        [[nodiscard]] PreviewTab* previewTabForPage(const Control* page);
+        [[nodiscard]] ClipboardTab& addClipboardTab(RichControl& page, std::wstring_view caption);
         void addPreviewTab(RepresentationPage&, Transfer::StandardFormat, std::wstring_view name);
         void showColorPreview(Transfer::Offer*);
-        void addTabFor(const Transfer::Format&);
+        void addFormatTab(const Transfer::Format&);
         void showPreviews(const Transfer::Offer*, const Transfer::FormatList&);
-        void orderTabs(const Transfer::FormatList&);
-        void selectFirstVisible();
-        void showCurrentPage();
+        void orderFormatTabs(const Transfer::FormatList&);
+        void selectFirstVisibleTab();
+        void loadSelectedPage();
     private:
-        TabbedBox& m_box;
+        TabbedBox& m_tabs;
         const PickLists m_picks;
         Dom::DomNodeBase& m_colorFormatSetting;
         ColorEditor& m_colorEditor;
-        ReaderTab& m_colorTab;
+        ClipboardTab& m_colorTab;
         PreviewTabList m_previewTabs;
         FormatTabList m_formatTabs;
         // Between the readings of the clipboard and the formats it is made of, and down with
         // them where there is no reading to show. Set once, by the constructor.
-        Divider* m_divider{ nullptr };
-        // The presentation being browsed in - Bytes or As Text - which every format view both
-        // reads and writes. Empty until the first view with a choice in it settles one.
-        std::wstring_view m_openRepresentation{};
+        Divider* m_previewDivider{ nullptr };
+        // Shared by all format views. Each view reads and writes this choice.
+        std::wstring_view m_preferredRepresentation{};
         // **Scoped**, because the page control outlives this class. A handler left connected to
         // a live control after the object it captured is gone is called with a dangling this.
         ScopedEventConnection m_pageChanged;
         ScopedEventConnection m_editorFormatChanged;
         ScopedEventConnection m_formatSettingChanged;
-        // The clipboard the strip was last brought in line with. **A generation rather than the
-        // offer**: two copies made here in a row are one static object at one address, and an
-        // offer this side does not own can be freed and its address handed to the next one.
-        std::optional<std::uint64_t> m_generation{};
+        // A new copy can reuse the previous offer's address.
+        std::optional<std::uint64_t> m_clipboardGeneration{};
     };
 
-    MainForm::Viewer::Viewer(TabbedBox& box, PickLists picks)
+    MainForm::ClipboardViewer::ClipboardViewer(TabbedBox& tabs, PickLists picks)
         :
-        m_box{ box },
+        m_tabs{ tabs },
         m_picks{ std::move(picks) },
-        m_colorFormatSetting{ box.appContext().config() / k_colorTextFormatKey },
-        m_colorEditor{ m_box.pageControl().add<ColorEditor>(L"",
+        m_colorFormatSetting{ tabs.appContext().config() / k_colorTextFormatKey },
+        m_colorEditor{ m_tabs.pageControl().add<ColorEditor>(L"",
             m_colorFormatSetting.get<ColorTextFormat>()) },
-        m_colorTab{ addReaderTab(m_colorEditor, L"Color preview") }
+        m_colorTab{ addClipboardTab(m_colorEditor, L"Color preview") }
     {
-        m_box.pageControl().setPlaceholderText(Text{ L"The clipboard is empty." });
-        PicturePage& picture = m_box.pageControl().add<PicturePage>(
+        m_tabs.pageControl().setPlaceholderText(Text{ L"The clipboard is empty." });
+        PicturePage& picture = m_tabs.pageControl().add<PicturePage>(
             [this](const ColorTextFormat colorFormat) {
                 m_colorFormatSetting.set(colorFormat);
             });
@@ -409,14 +397,14 @@ namespace ClaFi::Tools::WhatsClip
             {
                 return;
             }
-            showColorPreview(m_box.formContext().clipboard().offer());
-            if (!m_colorTab.visible() && m_box.currentPage() == &m_colorEditor)
+            showColorPreview(m_tabs.formContext().clipboard().offer());
+            if (!m_colorTab.visible() && m_tabs.currentPage() == &m_colorEditor)
             {
-                selectFirstVisible();
+                selectFirstVisibleTab();
             }
         });
         addPreviewTab(picture, Transfer::StandardFormat::Picture, L"Picture preview");
-        addPreviewTab(m_box.pageControl().add<TextPreviewPage>(m_picks),
+        addPreviewTab(m_tabs.pageControl().add<TextPreviewPage>(m_picks),
             Transfer::StandardFormat::Text, L"Text preview");
 
         // **A strip takes a control that is not a tab**: its paint order draws those before the
@@ -424,20 +412,21 @@ namespace ClaFi::Tools::WhatsClip
         // become the current item. Added here, which puts it after every preview tab and
         // before every format tab - a container lays its children out in the order it holds
         // them.
-        m_divider = &m_box.strip().add<Divider>(Thickness::Heavy, k_dividerPadding);
+        m_previewDivider = &m_tabs.strip().add<Divider>(Thickness::Heavy, k_dividerPadding);
 
-        m_pageChanged = m_box.pageControl().onCurrentItemChange(this, &Viewer::showCurrentPage);
+        m_pageChanged = m_tabs.pageControl().onCurrentItemChange(
+            this, &ClipboardViewer::loadSelectedPage);
         refresh();
     }
 
-    void MainForm::Viewer::refresh()
+    void MainForm::ClipboardViewer::refresh()
     {
-        const std::uint64_t generation = m_box.formContext().clipboard().generation();
-        if (generation == m_generation)
+        const std::uint64_t generation = m_tabs.formContext().clipboard().generation();
+        if (generation == m_clipboardGeneration)
             return;
 
-        m_generation = generation;
-        Transfer::Offer* offer = m_box.formContext().clipboard().offer();
+        m_clipboardGeneration = generation;
+        Transfer::Offer* offer = m_tabs.formContext().clipboard().offer();
         const Transfer::FormatList formats = offer
             ? offer->advertisedFormats()
             : Transfer::FormatList{};
@@ -451,7 +440,7 @@ namespace ClaFi::Tools::WhatsClip
         {
             const bool onClipboard = Transfer::findFormat(formats, entry.format) != nullptr;
             entry.tab->setVisible(onClipboard);
-            entry.current = false;
+            entry.loadedForCurrentOffer = false;
         }
 
         for (const Transfer::Format& format : formats)
@@ -461,7 +450,7 @@ namespace ClaFi::Tools::WhatsClip
                     return entry.format == format;
                 });
             if (!seen)
-                addTabFor(format);
+                addFormatTab(format);
         }
 
         // The synthesized note follows the clipboard as it now stands - a format placed on one
@@ -477,25 +466,22 @@ namespace ClaFi::Tools::WhatsClip
             entry.tab->setCaption(name, derived ? k_synthesizedNote : std::wstring_view{});
         }
 
-        orderTabs(formats);
+        orderFormatTabs(formats);
 
-        // **The open tab can be the one that went.** Leaving it selected would leave its page
-        // on screen reading a clipboard that has moved on, so the first tab still standing is
-        // opened instead, and with none left the strip is cleared. It is also what opens the
-        // first tab of all.
-        const Control* open = m_box.currentPage();
-        const PreviewTab* preview = previewFor(open);
-        const FormatTab* entry = entryFor(open);
-        const bool stands = (open == &m_colorEditor && m_colorTab.visible())
+        // If the clipboard no longer has the selected format, choose a visible tab.
+        const Control* selectedPage = m_tabs.currentPage();
+        const PreviewTab* preview = previewTabForPage(selectedPage);
+        const FormatTab* entry = formatTabForPage(selectedPage);
+        const bool selectedTabVisible = (selectedPage == &m_colorEditor && m_colorTab.visible())
             || (preview && preview->tab->visible())
             || (entry && entry->tab->visible());
-        if (!stands)
-            selectFirstVisible();
+        if (!selectedTabVisible)
+            selectFirstVisibleTab();
 
-        showCurrentPage();
+        loadSelectedPage();
     }
 
-    auto MainForm::Viewer::entryFor(const Control* page) -> FormatTab*
+    auto MainForm::ClipboardViewer::formatTabForPage(const Control* page) -> FormatTab*
     {
         for (FormatTab& entry : m_formatTabs)
         {
@@ -506,7 +492,7 @@ namespace ClaFi::Tools::WhatsClip
         return nullptr;
     }
 
-    auto MainForm::Viewer::previewFor(const Control* page) -> PreviewTab*
+    auto MainForm::ClipboardViewer::previewTabForPage(const Control* page) -> PreviewTab*
     {
         for (PreviewTab& entry : m_previewTabs)
         {
@@ -517,36 +503,37 @@ namespace ClaFi::Tools::WhatsClip
         return nullptr;
     }
 
-    ReaderTab& MainForm::Viewer::addReaderTab(RichControl& page, const std::wstring_view caption)
+    ClipboardTab& MainForm::ClipboardViewer::addClipboardTab(RichControl& page,
+        const std::wstring_view caption)
     {
-        return m_box.strip().addTabFor<ReaderTab>(page,
+        return m_tabs.strip().addTabFor<ClipboardTab>(page,
             Text{ caption },
             WordWrap::Yes,
             Padding{ k_tabPaddingX, k_tabPaddingY }
         );
     }
 
-    void MainForm::Viewer::addPreviewTab(RepresentationPage& page, const Transfer::StandardFormat kind,
-        const std::wstring_view name)
+    void MainForm::ClipboardViewer::addPreviewTab(RepresentationPage& page,
+        const Transfer::StandardFormat kind, const std::wstring_view name)
     {
-        ReaderTab& tab = addReaderTab(page, name);
+        ClipboardTab& tab = addClipboardTab(page, name);
         m_previewTabs.push_back(
             PreviewTab{ kind, name, &tab, &page, std::nullopt, false });
     }
 
-    void MainForm::Viewer::addTabFor(const Transfer::Format& format)
+    void MainForm::ClipboardViewer::addFormatTab(const Transfer::Format& format)
     {
-        FormatView& view = m_box.pageControl().add<FormatView>();
+        FormatView& view = m_tabs.pageControl().add<FormatView>();
         // **Before the representations**, which is what opens one of them.
-        view.setPreference(m_openRepresentation);
+        view.bindPreferredRepresentation(m_preferredRepresentation);
         view.setRepresentations(representationsOf(format), m_picks);
-        ReaderTab& tab = addReaderTab(view, displayName(format));
+        ClipboardTab& tab = addClipboardTab(view, displayName(format));
         // The reader copies this name alone; the caption may also carry the synthesized note.
         tab.setFormatName(displayName(format));
         m_formatTabs.push_back(FormatTab{ format, &tab, &view, false });
     }
 
-    void MainForm::Viewer::showColorPreview(Transfer::Offer* offer)
+    void MainForm::ClipboardViewer::showColorPreview(Transfer::Offer* offer)
     {
         const auto showSource = [this](const Transfer::Format& source) {
             m_colorTab.setFormatName(source.name());
@@ -590,14 +577,14 @@ namespace ClaFi::Tools::WhatsClip
     // list: a kind is served by whichever spelling the platform ranks first, and the tab says
     // which that was. A kind this clipboard cannot serve takes its tab down, and with every
     // preview down the divider goes with them.
-    void MainForm::Viewer::showPreviews(const Transfer::Offer* offer,
+    void MainForm::ClipboardViewer::showPreviews(const Transfer::Offer* offer,
         const Transfer::FormatList& formats)
     {
         bool anyShown = m_colorTab.visible();
         for (PreviewTab& entry : m_previewTabs)
         {
             entry.source = offer ? previewSourceOf(*offer, formats, entry.kind) : std::nullopt;
-            entry.current = false;
+            entry.loadedForCurrentOffer = false;
             entry.tab->setVisible(entry.source.has_value());
             if (!entry.source)
                 continue;
@@ -608,7 +595,7 @@ namespace ClaFi::Tools::WhatsClip
             entry.tab->setCaption(entry.name, note);
         }
 
-        m_divider->setVisible(anyShown);
+        m_previewDivider->setVisible(anyShown);
     }
 
     // **The order the platform gave them in**, which a strip made a tab at a time does not keep
@@ -622,27 +609,27 @@ namespace ClaFi::Tools::WhatsClip
     //
     // **The previews and their divider are not in this walk.** They stand where they were made,
     // above the divider.
-    void MainForm::Viewer::orderTabs(const Transfer::FormatList& formats)
+    void MainForm::ClipboardViewer::orderFormatTabs(const Transfer::FormatList& formats)
     {
-        const auto placeOf = [&formats](const FormatTab& entry) {
+        const auto formatIndex = [&formats](const FormatTab& entry) {
             const Transfer::FormatList::const_iterator found
                 = std::ranges::find(formats, entry.format);
             return found - formats.begin();
         };
 
-        std::ranges::stable_sort(m_formatTabs, std::ranges::less{}, placeOf);
+        std::ranges::stable_sort(m_formatTabs, std::ranges::less{}, formatIndex);
 
         // The color tab, the other previews and their divider precede the format tabs.
-        std::size_t place = m_previewTabs.size() + 2;
+        std::size_t tabIndex = m_previewTabs.size() + 2;
         for (const FormatTab& entry : m_formatTabs)
         {
-            m_box.strip().moveControl(*entry.tab, place);
-            ++place;
+            m_tabs.strip().moveControl(*entry.tab, tabIndex);
+            ++tabIndex;
         }
     }
 
     // Open the first available preview, then the first native format.
-    void MainForm::Viewer::selectFirstVisible()
+    void MainForm::ClipboardViewer::selectFirstVisibleTab()
     {
         if (m_colorTab.visible())
         {
@@ -670,43 +657,42 @@ namespace ClaFi::Tools::WhatsClip
 
         // Nothing to open. Clearing the strip takes the page of the tab that went down with
         // it, and the page control says why in its place.
-        m_box.strip().setCurrentItem(nullptr);
+        m_tabs.strip().setCurrentItem(nullptr);
     }
 
-    void MainForm::Viewer::showCurrentPage()
+    void MainForm::ClipboardViewer::loadSelectedPage()
     {
-        const Control* open = m_box.currentPage();
-        PreviewTab* preview = previewFor(open);
-        FormatTab* entry = entryFor(open);
+        const Control* selectedPage = m_tabs.currentPage();
+        PreviewTab* preview = previewTabForPage(selectedPage);
+        FormatTab* entry = formatTabForPage(selectedPage);
         if (!preview && !entry)
             return;
 
-        // **A format opens on the presentation being browsed in** rather than on the one it was
-        // last left showing, which may have been picked before the presentation moved on.
+        // A different format may have changed the shared preference.
         if (entry)
-            entry->view->openPreferred();
+            entry->view->selectPreferredRepresentation();
 
-        if (preview && (preview->current || !preview->source))
+        if (preview && (preview->loadedForCurrentOffer || !preview->source))
             return;
-        if (entry && entry->current)
+        if (entry && entry->loadedForCurrentOffer)
             return;
 
         // **Asked for again rather than kept.** An offer belongs to Transfer and is freed the
         // moment anything else reads a clipboard that has moved on - the paste action polls
         // for its state far more often than this page is opened.
-        Transfer::Offer* offer = m_box.formContext().clipboard().offer();
+        Transfer::Offer* offer = m_tabs.formContext().clipboard().offer();
         if (!offer)
             return;
 
         if (preview)
         {
             preview->page->show(*offer, preview->source->read);
-            preview->current = true;
+            preview->loadedForCurrentOffer = true;
             return;
         }
 
         entry->view->show(*offer, entry->format);
-        entry->current = true;
+        entry->loadedForCurrentOffer = true;
     }
 
     Dom::Dt::Section rootConfigBlueprint()
@@ -794,9 +780,10 @@ namespace ClaFi::Tools::WhatsClip
         body().pageControl().setStyle(Elements::Page);
         setCurrentItem(body().pageControl());
 
-        m_viewer = std::make_unique<Viewer>(body(), std::move(picks));
+        m_clipboardViewer = std::make_unique<ClipboardViewer>(body(), std::move(picks));
         m_clipboardChanged = formContext().clipboard().events()
-            .connect<Transfer::ClipboardChangeEvent>(m_viewer.get(), &Viewer::refresh);
+            .connect<Transfer::ClipboardChangeEvent>(
+                m_clipboardViewer.get(), &ClipboardViewer::refresh);
     }
 
     MainForm::~MainForm() = default;

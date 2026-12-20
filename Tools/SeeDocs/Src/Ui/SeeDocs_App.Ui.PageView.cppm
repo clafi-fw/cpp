@@ -183,15 +183,13 @@ namespace SeeDocs_App::Ui
         // The anchor of the footnote that section's words stand in; empty where none on the page.
         [[nodiscard]] std::wstring anchorOf(const Reference&) const;
         // Focuses the current match's control, where it takes the focus; false where none does.
-        bool focusFound() const;
+        bool focusCurrentMatch() const;
         // Focuses the current match's control, else the row the anchor selected, else the first.
         void focusContent();
-        // What the page holds of the window's search.
-        [[nodiscard]] SearchResult& found() { return m_found; }
-        // The link a menu is up for, as the text states it; empty while no link menu is up.
-        [[nodiscard]] std::wstring_view menuLink() const { return m_menuLink; }
-        // What the link menu that is up stands on; null while none is up.
-        [[nodiscard]] Control* menuOwner2() const { return m_menuOwner2; }
+        [[nodiscard]] SearchResult& pageMatches() { return m_pageMatches; }
+        // Both values are set only while the link menu is open.
+        [[nodiscard]] std::wstring_view linkMenuTarget() const { return m_linkMenuTarget; }
+        [[nodiscard]] Control* linkMenuOwner() const { return m_linkMenuOwner; }
     private:
         // A footnote standing on the page: its slot, the words it shows, the anchor a link reaches
         // it by - none for the type's own note - and the row it belongs to where it is a member's.
@@ -293,9 +291,8 @@ namespace SeeDocs_App::Ui
         // The anchor of the footnote showing the section in full; empty where none has one.
         [[nodiscard]] std::wstring shownAnchorOf(const Reference&) const;
         [[nodiscard]] bool canAddFootnote(const TableRow&) const;
-        // Runs the edit once the command that asked for it has unwound: a menu is still closing
-        // over the control the edit takes the place of.
-        void later(std::function<void()>);
+        // Wait until the current event has returned before changing the page.
+        void deferAction(std::function<void()> action);
         void render();
         void connectLinks(Grids::Grid&);
         void connectLinks(TextBox&);
@@ -303,8 +300,8 @@ namespace SeeDocs_App::Ui
         // Writes the declaration a link's type shows in a tooltip; false for a link naming none.
         bool writePreview(Text&, std::wstring_view link) const;
         void connectHead();
-        void open(std::wstring target, Control& source) const;
-        void ask(std::wstring target, InputStamp) const;   // raises the command the target is about
+        void requestLinkNavigation(std::wstring target, Control& source) const;
+        void requestPageCommand(std::wstring target, InputStamp) const;
         // Runs the menu for a link - Open and Open in new tab - on the control it was asked on.
         void showLinkMenu(Control& owner, std::wstring_view target, ContextPopupEvent&);
         [[nodiscard]] static bool hasFootnotes(const Table&);
@@ -373,13 +370,13 @@ namespace SeeDocs_App::Ui
         std::map<const TableRow*, FootnoteSlot*> m_newFootnotes{};
         std::size_t m_footnoteCount{ 0 };   // numbered through the page, so an anchor names one
         
-        std::wstring m_menuLink{};          // the link the menu that is up is about
-        Control* m_menuOwner2{ nullptr };    // what that menu stands on
+        std::wstring m_linkMenuTarget{};
+        Control* m_linkMenuOwner{ nullptr };
         
-        std::function<void()> m_pending{};
-        UiTimer m_later{};
+        std::function<void()> m_pendingAction{};
+        UiTimer m_actionTimer{};
 
-        std::vector<ScopedEventConnection> m_editorWatches{};   // on the editors' command lines
+        std::vector<ScopedEventConnection> m_editorCommandConnections{};
 
         StackPanel& m_header{ createTopBar<StackPanel>(Orientation::Vertical, Padding{ 0.0f }, Spacing{ 0.0f }) };
         PageHead& m_head{ m_header.add<PageHead>() };
@@ -395,7 +392,7 @@ namespace SeeDocs_App::Ui
                 Spacing{ k_sectionSpacing }
             }
         ) };
-        SearchResult m_found;   // what the page holds of the window's search
+        SearchResult m_pageMatches;
     };
 
 
@@ -425,16 +422,16 @@ namespace SeeDocs_App::Ui
         :
         Panel{ params, Elements::Page, std::forward<Args>(args)... },
         m_owner{ owner },
-        m_found{ searcher, *this }
+        m_pageMatches{ searcher, *this }
     {
         Actions::registerAll();
         // A show enters the page in its body, past the title and the commands in the head.
         setCurrentItem(m_pageBox);
         connectHead();
-        m_later.onTick([this](TimerEvent&) {
-            const std::function<void()> pending = std::exchange(m_pending, {});
-            if (pending)
-                pending();
+        m_actionTimer.onTick([this](TimerEvent&) {
+            const std::function<void()> action = std::exchange(m_pendingAction, {});
+            if (action)
+                action();
         });
         m_pageBox.body().onCurrentItemChange(this, &PageView::reportAnchor);
     }
@@ -450,7 +447,7 @@ namespace SeeDocs_App::Ui
                 TreeItem& item = holder.addItem(treeRowText(branch));
                 item.onClick([this, type, &item](ClickEvent&) {
                     if (type)
-                        open(typeLink(*type), item);
+                        requestLinkNavigation(typeLink(*type), item);
                 });
                 rowBuilt(branch, item, nullptr);
                 continue;
@@ -459,7 +456,7 @@ namespace SeeDocs_App::Ui
             Control& header = node.header();
             header.onClick([this, type, &header](ClickEvent&) {
                 if (type)
-                    open(typeLink(*type), header);
+                    requestLinkNavigation(typeLink(*type), header);
             });
             rowBuilt(branch, node.header(), &node);
             if (nodesOpen)

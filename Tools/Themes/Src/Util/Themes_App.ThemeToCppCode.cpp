@@ -486,54 +486,55 @@ namespace Themes_App
     CppCodeGenerator& CppCodeGenerator::controlStyle(const ControlStyle& style,
         std::size_t level)
     {
-        const bool statesBase = !style.base.empty();
-        const bool statesStandsOn = !style.standsOn.empty();
-        const bool statesSeed = style.seed.has_value();
-        const bool statesRules = !style.rules.empty();
-        const bool statesDropped = !style.dropped.empty();
-        const bool statesMetrics = !style.metrics.empty();
+        const bool hasBaseStyle = !style.baseStyle.empty();
+        const bool hasBackgroundStyle = !style.backgroundStyle.empty();
+        const bool hasSeedPigment = style.seedPigment.has_value();
+        const bool hasRules = !style.rules.empty();
+        const bool hasRuleExclusions = !style.ruleExclusions.empty();
+        const bool hasMetrics = !style.metrics.empty();
         std::size_t fieldsLeft = 1ull + static_cast<std::size_t>(std::ranges::count(
-            std::array{ statesBase, statesStandsOn, statesSeed, statesRules, statesDropped,
-                statesMetrics },
+            std::array{ hasBaseStyle, hasBackgroundStyle, hasSeedPigment, hasRules,
+                hasRuleExclusions, hasMetrics },
             true));
         write(L"ControlStyle{").newLine();
         --fieldsLeft;
         indent(level + 1ull).write(L".name = ").write(wideLiteral(style.name));
         fieldEnd(fieldsLeft);
-        if (statesBase)
+        if (hasBaseStyle)
         {
             --fieldsLeft;
-            indent(level + 1ull).write(L".base = ").write(wideLiteral(style.base));
+            indent(level + 1ull).write(L".baseStyle = ").write(wideLiteral(style.baseStyle));
             fieldEnd(fieldsLeft);
         }
-        if (statesStandsOn)
+        if (hasBackgroundStyle)
         {
             --fieldsLeft;
-            indent(level + 1ull).write(L".standsOn = ").write(wideLiteral(style.standsOn));
+            indent(level + 1ull).write(L".backgroundStyle = ")
+                .write(wideLiteral(style.backgroundStyle));
             fieldEnd(fieldsLeft);
         }
-        if (statesSeed)
+        if (hasSeedPigment)
         {
             --fieldsLeft;
-            const std::wstring_view seed = enumName(k_pigmentKeys, *style.seed);
-            indent(level + 1ull).write(L".seed = ").enumValue(L"Pigment", seed);
+            const std::wstring_view pigmentName = enumName(k_pigmentKeys, *style.seedPigment);
+            indent(level + 1ull).write(L".seedPigment = ").enumValue(L"Pigment", pigmentName);
             fieldEnd(fieldsLeft);
         }
-        if (statesRules)
+        if (hasRules)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".rules = ");
             colorRules(style.rules, level + 1ull, ruleMarkerColumn(level + 2ull));
             fieldEnd(fieldsLeft);
         }
-        if (statesDropped)
+        if (hasRuleExclusions)
         {
             --fieldsLeft;
-            indent(level + 1ull).write(L".dropped = ");
-            ruleSelectors(style.dropped, level + 1ull);
+            indent(level + 1ull).write(L".ruleExclusions = ");
+            ruleSelectors(style.ruleExclusions, level + 1ull);
             fieldEnd(fieldsLeft);
         }
-        if (statesMetrics)
+        if (hasMetrics)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".metrics = ");

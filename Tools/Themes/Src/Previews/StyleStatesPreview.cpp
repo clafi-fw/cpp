@@ -98,9 +98,9 @@ namespace Themes_App
     void StyleStatesPreview::showStyle(const AppTheme& theme, const std::wstring_view name,
         const ColorMode mode)
     {
-        const ControlStyle* style = theme.styles.of(name);
+        const ControlStyle* style = theme.styles.find(name);
         const std::wstring_view background = style
-            ? std::wstring_view{ style->standsOn } : std::wstring_view{};
+            ? std::wstring_view{ style->backgroundStyle } : std::wstring_view{};
         m_background = restingColors(theme, background, mode);
         const ControlMetrics metrics = resolveControlMetrics(theme.styles, name,
             editorMetricsRule(appContext().elements(), name));

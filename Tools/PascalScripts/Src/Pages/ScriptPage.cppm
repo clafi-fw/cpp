@@ -49,11 +49,11 @@ namespace PascalScripts_App
         void setQuery(std::wstring_view);
         void selectMatchAtOffset(std::size_t offset);
         [[nodiscard]] SearchResult& scriptMatches() { return m_scriptMatches; }
-        [[nodiscard]] ScriptEditor& editor() { return m_box; }
+        [[nodiscard]] ScriptEditor& editor() { return m_scriptEditor; }
     private:
         // Every edit ends here: the tab node takes the text as it stands on screen.
-        void storeViewState() const;
-        [[nodiscard]] static Text caretReading(std::wstring reading);
+        void updateDocumentText() const;
+        [[nodiscard]] static Text formatCaretReadout(std::wstring positionText);
     private:
         static constexpr float k_caretReadoutWidth = 104.0f;
         static constexpr float k_caretReadoutFontSize = 11.0f;
@@ -64,11 +64,11 @@ namespace PascalScripts_App
         ) };
         SearchResult m_scriptMatches{ m_searcher, m_scrollBox };
         // The script, read as Pascal.
-        ScriptEditor& m_box{ m_scrollBox.createBody<ScriptEditor>(
+        ScriptEditor& m_scriptEditor{ m_scrollBox.createBody<ScriptEditor>(
             Syntax::Languages::Pascal,
             Padding{ 12.0f }
         ) };
-        Panel& m_corner{ m_scrollBox.createCorner<Panel>() };
+        Panel& m_caretPanel{ m_scrollBox.createCorner<Panel>() };
     };
 
 
@@ -80,15 +80,16 @@ namespace PascalScripts_App
         :
         DocumentPage{ params, std::forward<Args>(args)... }
     {
-        setCurrentItem(m_box);
+        setCurrentItem(m_scriptEditor);
         // The folder the browser hands every page is the application's own, which is what
         // knows the language; the cast states that.
         const ScriptsFolder& scripts = static_cast<const ScriptsFolder&>(folder());
-        m_box.setCompletion(&scripts.language().completion());
-        m_box.setTitleBlock(&scripts.language().titleBlock());
+        m_scriptEditor.setCompletion(&scripts.language().completion());
+        m_scriptEditor.setTitleBlock(&scripts.language().titleBlock());
         // The box keeps the script's history, and the page's Undo and Redo walk it.
-        setEditHistory(m_box);
-        m_box.onTextEdit(this, &ScriptPage::storeViewState);
-        m_corner.createBody<CaretReadout>(m_box, FixedWidth{ k_caretReadoutWidth }, caretReading);
+        setEditHistory(m_scriptEditor);
+        m_scriptEditor.onTextEdit(this, &ScriptPage::updateDocumentText);
+        m_caretPanel.createBody<CaretReadout>(m_scriptEditor,
+            FixedWidth{ k_caretReadoutWidth }, formatCaretReadout);
     }
 }

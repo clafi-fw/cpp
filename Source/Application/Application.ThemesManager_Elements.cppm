@@ -27,7 +27,7 @@ namespace ClaFi
     };
 
     export [[nodiscard]] RestingColors restingColors(const AppTheme&, std::wstring_view style, ColorMode);
-    // A style's surface at rest, walked down from the bare color of the mode along standsOn.
+    // Resolves the resting surface from the mode's bare color through the background chain.
     export [[nodiscard]] Hsl restingSurface(const AppTheme&, std::wstring_view style, ColorMode);
     // The ink a style's text starts from, walked down the same nesting through text rules.
     export [[nodiscard]] Hsl restingInk(const AppTheme&, std::wstring_view style, ColorMode);

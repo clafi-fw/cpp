@@ -34,17 +34,17 @@ namespace ClaFi::Tools::WhatsClip
             m_representations.push_back(RepresentationTab{ representation.name, &tab, &page });
         }
 
-        openPreferred();
+        selectPreferredRepresentation();
     }
 
-    void FormatView::openPreferred()
+    void FormatView::selectPreferredRepresentation()
     {
         if (m_representations.empty())
             return;
 
         for (const RepresentationTab& entry : m_representations)
         {
-            if (!m_preference || entry.name != *m_preference)
+            if (!m_preferredRepresentation || entry.name != *m_preferredRepresentation)
                 continue;
 
             entry.tab->select();
@@ -57,74 +57,73 @@ namespace ClaFi::Tools::WhatsClip
     void FormatView::show(Transfer::Offer& offer, const Transfer::Format& format)
     {
         m_format = format;
-        m_readPages.clear();
+        m_loadedPages.clear();
 
-        RepresentationPage* page = openPage();
+        RepresentationPage* page = selectedRepresentation();
         if (!page)
             return;
 
         page->show(offer, format);
-        m_readPages.push_back(page);
+        m_loadedPages.push_back(page);
     }
 
-    void FormatView::showOpenPage(const Control* leftPage)
+    void FormatView::loadSelectedPage(const Control* previousPage)
     {
         if (!m_format)
             return;
 
-        RepresentationPage* page = openPage();
+        RepresentationPage* page = selectedRepresentation();
         if (!page)
             return;
 
-        if (std::ranges::find(m_readPages, page) == m_readPages.end())
+        if (std::ranges::find(m_loadedPages, page) == m_loadedPages.end())
         {
-            // **Asked for again rather than kept**, for the reason the Viewer asks again: an offer
-            // belongs to Transfer and is freed the moment anything else reads a clipboard that has
-            // moved on, so the one show was handed is not a thing to hold on to.
+            // Another clipboard read can invalidate the offer passed to show().
             Transfer::Offer* offer = formContext().clipboard().offer();
             if (!offer)
                 return;
 
             page->show(*offer, *m_format);
-            m_readPages.push_back(page);
+            m_loadedPages.push_back(page);
         }
 
-        carrySelection(leftPage, *page);
+        transferByteSelection(previousPage, *page);
     }
 
     // **The selection goes where the reader goes**, so the bytes picked in one representation are
     // the ones picked in the next. It is carried in bytes, which every representation of a format
     // is a reading of, and only from a page that read the clipboard the opened page has just read.
-    void FormatView::carrySelection(const Control* leftPage, RepresentationPage& openedPage)
+    void FormatView::transferByteSelection(const Control* previousPage,
+        RepresentationPage& selectedPage)
     {
-        const auto page = std::ranges::find(m_readPages, leftPage);
-        if (page == m_readPages.end())
+        const auto page = std::ranges::find(m_loadedPages, previousPage);
+        if (page == m_loadedPages.end())
             return;
         if (const std::optional<ByteSelection> selection = (*page)->byteSelection())
-            openedPage.setByteSelection(*selection);
+            selectedPage.setByteSelection(*selection);
     }
 
     // **A view offering one representation offers no choice**, so it writes none: a handle format
     // would otherwise make Handle the presentation to browse in, and every format after it would
     // be left showing whatever it already had. The same test covers the view while it is still
     // being built, its first page arriving before there is a second to pick between.
-    void FormatView::rememberOpen()
+    void FormatView::rememberSelectedRepresentation()
     {
-        if (!m_preference || m_representations.size() < 2)
+        if (!m_preferredRepresentation || m_representations.size() < 2)
             return;
 
-        const RepresentationPage* open = openPage();
+        const RepresentationPage* selectedPage = selectedRepresentation();
         for (const RepresentationTab& entry : m_representations)
         {
-            if (entry.page != open)
+            if (entry.page != selectedPage)
                 continue;
 
-            *m_preference = entry.name;
+            *m_preferredRepresentation = entry.name;
             return;
         }
     }
 
-    RepresentationPage* FormatView::openPage()
+    RepresentationPage* FormatView::selectedRepresentation()
     {
         return static_cast<RepresentationPage*>(currentPage());
     }

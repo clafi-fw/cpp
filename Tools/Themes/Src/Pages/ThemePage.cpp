@@ -109,12 +109,12 @@ namespace Themes_App
         UserTheme::loadTheme(themeNode, m_editTheme);
         if (addMissingElements(m_editTheme))
         {
-            storeViewState();
+            updateDocumentTheme();
         }
         showEditTheme();
         // The theme as the controls now show it, palette hues included, is where undo bottoms out.
         m_history.reset(m_editTheme);
-        restoreView();
+        restoreSelectedView();
     }
 
     void ThemePage::setRequiredElements(const RequiredElements& required)
@@ -396,7 +396,7 @@ namespace Themes_App
         if (m_restoring)
             return;
 
-        storeViewState();
+        updateDocumentTheme();
         m_history.record(m_editTheme, phase, stepName,
             DesignPlace{ .page = std::wstring{ m_design.page.pickedPage() }, .selection = at });
         // A presenter keeps the answer it was last given until it is told to ask again.
@@ -435,18 +435,18 @@ namespace Themes_App
         // After the sync, which has rebuilt the rows the selection names. The tree's pick reaches
         // the browser as the tab's anchor the way a click on it does - see designPagePicked.
         m_design.page.showPlace(*landing.place);
-        storeViewState();
+        updateDocumentTheme();
         // A code page states the theme, and one of them may be the page showing.
         generateCode();
         StdActions::invalidateHistory();
     }
 
-    void ThemePage::storeViewState() const
+    void ThemePage::updateDocumentTheme() const
     {
         themesManager().saveTheme(m_editTheme, documentNode().as<Dom::Value<AppTheme>>());
     }
 
-    void ThemePage::storeView() const
+    void ThemePage::saveSelectedView() const
     {
         const Control* page = m_tabbedBox.currentPage();
         for (std::size_t i = 0ull; i != m_viewTabs.size(); ++i)
@@ -454,7 +454,7 @@ namespace Themes_App
                 (tabConfig() / k_viewAttrName).set(static_cast<ThemeView>(i));
     }
 
-    void ThemePage::restoreView()
+    void ThemePage::restoreSelectedView()
     {
         const ThemeView view = (tabConfig() / k_viewAttrName).get<ThemeView>();
         m_viewTabs[static_cast<std::size_t>(view)]->select();
@@ -491,7 +491,7 @@ namespace Themes_App
         }
 
         const std::optional<Url> link = Url::Parse(event.target);
-        if (!link || !m_editTheme.styles.of(link->fragment()))
+        if (!link || !m_editTheme.styles.find(link->fragment()))
         {
             return;
         }

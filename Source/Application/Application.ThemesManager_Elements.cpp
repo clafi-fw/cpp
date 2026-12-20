@@ -24,10 +24,10 @@ namespace ClaFi
             {
                 continue;
             }
-            if (const ControlStyle* style = theme.styles.of(name))
+            if (const ControlStyle* style = theme.styles.find(name))
             {
-                pending.push_back(style->base);
-                pending.push_back(style->standsOn);
+                pending.push_back(style->baseStyle);
+                pending.push_back(style->backgroundStyle);
             }
         }
 
@@ -82,7 +82,7 @@ namespace ClaFi
                 break;
             case ElementMetricsRule::TooltipPadding:
             {
-                const ControlStyle* tooltip = styles.of(style);
+                const ControlStyle* tooltip = styles.find(style);
                 if (!tooltip || !tooltip->metrics.padding)
                 {
                     metrics.padding = ThemeMetrics::TooltipPadding;
@@ -148,7 +148,7 @@ namespace ClaFi
 
     RestingColors restingColors(const AppTheme& theme, const std::wstring_view style, const ColorMode mode)
     {
-        const StyleChain backgrounds = theme.styles.backgroundChainOf(style);
+        const StyleChain backgrounds = theme.styles.backgroundChain(style);
 
         RestingColors result = {
             .surface = theme.colors.rootSurface(mode),
@@ -156,9 +156,9 @@ namespace ClaFi
         };
         for (const ControlStyle* layer : backgrounds | std::views::reverse)
         {
-            if (layer->seed)
+            if (layer->seedPigment)
             {
-                result.surface.hue = theme.colors.harmony().pigmentColor(*layer->seed).hue();
+                result.surface.hue = theme.colors.harmony().pigmentColor(*layer->seedPigment).hue();
             }
             const ColorRules rules = theme.styles.resolvedRules(layer->name);
             applyRestingRules(result.surface, theme, rules, PaintChannel::Surface, mode);

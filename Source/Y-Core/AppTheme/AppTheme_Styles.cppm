@@ -7,16 +7,16 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // The color rules and the sizes one element wears, stated over its base's. See AppTheme
+    // Colors and layout metrics for a named element. See AppTheme
     export struct ControlStyle
     {
-        std::wstring name{};        // what a theme file and an application know the style by
-        std::wstring base{};        // the style its chain continues from, none when empty
-        std::wstring standsOn{};    // what it is painted on, the mode's bare color when empty
-        OptionalPigment seed{};     // where its surface's hue starts, if not at its standsOn's
+        std::wstring name{};
+        std::wstring baseStyle{};        // Inherit rules and metrics from this style.
+        std::wstring backgroundStyle{};  // Empty selects the mode's bare color in previews.
+        OptionalPigment seedPigment{};   // Initial surface hue, before applying rules.
         ColorRules rules{};
-        RuleSelectors dropped{};    // the inherited rules it leaves out
-        StatedMetrics metrics{};    // the sizes it states, over the ones its chain gives it
+        RuleSelectors ruleExclusions{};  // Omit matching inherited rules.
+        StatedMetrics metrics{};
         [[nodiscard]] bool operator==(const ControlStyle&) const = default;
     };
 
@@ -49,19 +49,18 @@ namespace ClaFi
     export struct ThemeStyles
     {
     public:
-        // The style a name stands for, and nullptr where the theme states none.
-        [[nodiscard]] const ControlStyle* of(std::wstring_view name) const;
-        [[nodiscard]] ControlStyle* of(std::wstring_view name);
-        ControlStyle& add(ControlStyle); // appended, replacing a style of the same name
+        // Returns nullptr if the name is absent.
+        [[nodiscard]] const ControlStyle* find(std::wstring_view name) const;
+        [[nodiscard]] ControlStyle* find(std::wstring_view name);
+        ControlStyle& add(ControlStyle); // Replaces a style of the same name.
         void remove(std::wstring_view name);
-        // A style's chain: the style first, then its base and so on up, ended where a base is
-        // stated nowhere or has been walked already.
-        [[nodiscard]] StyleChain chainOf(std::wstring_view name) const;
-        // Follows standsOn from the style to the first missing or repeated background.
-        [[nodiscard]] StyleChain backgroundChainOf(std::wstring_view name) const;
-        // The first style below the rule's level that drops it, starting at the named style.
-        [[nodiscard]] static std::optional<std::size_t> dropLevel(const StyleChain&,
-            std::size_t level, const ColorRule&);
+        // Starts with the named style. Stops before a missing or repeated base.
+        [[nodiscard]] StyleChain inheritanceChain(std::wstring_view name) const;
+        // Starts with the named style. Stops before a missing or repeated background.
+        [[nodiscard]] StyleChain backgroundChain(std::wstring_view name) const;
+        // Index of the first derived style that excludes the rule, counting from zero.
+        [[nodiscard]] static std::optional<std::size_t> ruleExclusionLevel(const StyleChain&,
+            std::size_t ruleLevel, const ColorRule&);
         // A style's rules as the paint path applies them. See AppTheme#themestyles-resolvedrules
         [[nodiscard]] ColorRules resolvedRules(std::wstring_view name) const;
         // A style's sizes as the layout reads them. See AppTheme#themestyles-resolvedmetrics
@@ -92,13 +91,13 @@ namespace ClaFi
 
     // ThemeStyles
 
-    const ControlStyle* ThemeStyles::of(const std::wstring_view name) const
+    const ControlStyle* ThemeStyles::find(const std::wstring_view name) const
     {
         const auto found = std::ranges::find(list, name, &ControlStyle::name);
         return found == list.end() ? nullptr : &*found;
     }
 
-    ControlStyle* ThemeStyles::of(const std::wstring_view name)
+    ControlStyle* ThemeStyles::find(const std::wstring_view name)
     {
         const auto found = std::ranges::find(list, name, &ControlStyle::name);
         return found == list.end() ? nullptr : &*found;
@@ -117,24 +116,24 @@ namespace ClaFi
         });
     }
 
-    std::optional<std::size_t> ThemeStyles::dropLevel(const StyleChain& chain,
-        const std::size_t level, const ColorRule& rule)
+    std::optional<std::size_t> ThemeStyles::ruleExclusionLevel(const StyleChain& chain,
+        const std::size_t ruleLevel, const ColorRule& rule)
     {
-        for (std::size_t below = 0; below < level && below < chain.size(); ++below)
+        for (std::size_t derivedLevel = 0;
+            derivedLevel < ruleLevel && derivedLevel < chain.size(); ++derivedLevel)
         {
-            for (const RuleSelector& selector : chain[below]->dropped)
+            for (const RuleSelector& selector : chain[derivedLevel]->ruleExclusions)
                 if (selector.matches(rule))
-                    return below;
+                    return derivedLevel;
         }
         return std::nullopt;
     }
 
-    // The chain's resting rules root first, then its state rules root first - a surface is
-    // established before a state modifies it. A rule a style further down the chain has dropped
-    // is left out.
+    // Apply resting rules before state rules. Within each group, start with the root
+    // and skip rules excluded by a derived style.
     ColorRules ThemeStyles::resolvedRules(const std::wstring_view name) const
     {
-        const StyleChain chain = chainOf(name);
+        const StyleChain chain = inheritanceChain(name);
         ColorRules result{};
         for (const bool atRest : { true, false })
         {
@@ -143,7 +142,8 @@ namespace ClaFi
                 const std::size_t level = chain.size() - 1ull - step;
                 for (const ColorRule& rule : chain[level]->rules)
                 {
-                    if (rule.atRest() == atRest and !dropLevel(chain, level, rule))
+                    if (rule.atRest() == atRest
+                        and !ruleExclusionLevel(chain, level, rule))
                         result.push_back(rule);
                 }
             }
@@ -155,7 +155,7 @@ namespace ClaFi
     ControlMetrics ThemeStyles::resolvedMetrics(const std::wstring_view name,
         MetricSources* sources) const
     {
-        const StyleChain chain = chainOf(name);
+        const StyleChain chain = inheritanceChain(name);
         ControlMetrics result{};
         if (sources)
             *sources = {};

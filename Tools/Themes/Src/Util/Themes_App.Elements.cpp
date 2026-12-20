@@ -18,7 +18,7 @@ namespace Themes_App
         constexpr std::wstring_view k_baseName{ L"New element" };
         std::wstring name{ k_baseName };
         std::size_t next = 2ull;
-        while (styles.of(name) || std::ranges::find(reserved, name) != reserved.end())
+        while (styles.find(name) || std::ranges::find(reserved, name) != reserved.end())
         {
             name = std::format(L"{} {}", k_baseName, next++);
         }
@@ -31,7 +31,7 @@ namespace Themes_App
         const std::size_t count = styles.list.size();
         for (const std::wstring& name : theme.properties.requiredElements)
         {
-            if (!name.empty() && !styles.of(name))
+            if (!name.empty() && !styles.find(name))
             {
                 styles.list.push_back(ControlStyle{ .name = name });
             }

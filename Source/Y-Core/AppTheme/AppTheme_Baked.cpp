@@ -22,7 +22,7 @@ namespace ClaFi
         [[nodiscard]] BakedElementRules bakeStyle(const ThemeStyles& styles,
             const ThemeColors& colors, const std::wstring_view name)
         {
-            const ControlStyle* style = styles.of(name);
+            const ControlStyle* style = styles.find(name);
             if (!style)
             {
                 return {};
@@ -30,7 +30,7 @@ namespace ClaFi
             return {
                 .rules = bake(styles.resolvedRules(name), colors),
                 .ownRules = bake(style->rules, colors),
-                .seed = style->seed
+                .seedPigment = style->seedPigment
             };
         }
     }

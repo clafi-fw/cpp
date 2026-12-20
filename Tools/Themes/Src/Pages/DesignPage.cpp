@@ -173,10 +173,10 @@ namespace Themes_App
         {
             return { .page = preview->page, .showSizesNote = true };
         }
-        const auto base = std::ranges::find(k_basePreviews, entry->name, &BasePreview::name);
-        if (base != std::end(k_basePreviews))
+        const auto baseStyle = std::ranges::find(k_basePreviews, entry->name, &BasePreview::name);
+        if (baseStyle != std::end(k_basePreviews))
         {
-            return { .page = base->page, .showSizesNote = true };
+            return { .page = baseStyle->page, .showSizesNote = true };
         }
         return { .page = PreviewPage::StyleStates, .styleName = entry->name };
     }
@@ -225,7 +225,7 @@ namespace Themes_App
     {
         const bool sameTree = std::ranges::equal(m_links, m_theme->styles.list,
             [](const ElementLink& link, const ControlStyle& style) {
-                return link.name == style.name && link.base == style.base;
+                return link.name == style.name && link.baseStyle == style.baseStyle;
             });
         const RequiredElements& required = m_theme->properties.requiredElements;
         if (!sameTree || required != m_required)
@@ -336,7 +336,7 @@ namespace Themes_App
             ShownElements names{};
             for (const ControlStyle& style : m_theme->styles.list)
             {
-                m_links.push_back({ .name = style.name, .base = style.base });
+                m_links.push_back({ .name = style.name, .baseStyle = style.baseStyle });
                 if (!style.name.empty())
                 {
                     names.insert(style.name);
@@ -348,7 +348,8 @@ namespace Themes_App
                 {
                     continue;
                 }
-                const std::wstring_view parent = names.contains(style.base) ? style.base : std::wstring_view{};
+                const std::wstring_view parent = names.contains(style.baseStyle)
+                    ? style.baseStyle : std::wstring_view{};
                 children[parent].push_back(&style);
             }
 
@@ -465,7 +466,7 @@ namespace Themes_App
         entry.elementPage->bind(PageBinding{
             .styles = &m_theme->styles,
             .style = name,
-            .defaults = m_defaultStyles.of(name),
+            .defaults = m_defaultStyles.find(name),
             .outputs = outputsOf(ElementId{ name }),
             .colors = &m_theme->colors,
             .ruleBase = [this, name](const ColorRule& rule, const RuleChannel channel) {
@@ -495,10 +496,10 @@ namespace Themes_App
         {
             if (!entry.elementPage)
                 continue;
-            const StyleChain chain = m_theme->styles.chainOf(entry.name);
+            const StyleChain chain = m_theme->styles.inheritanceChain(entry.name);
             const bool inheritsStyle = std::ranges::any_of(chain | std::views::drop(1),
-                [style](const ControlStyle* base) {
-                    return base->name == style;
+                [style](const ControlStyle* baseStyle) {
+                    return baseStyle->name == style;
                 });
             if (inheritsStyle)
             {
@@ -542,20 +543,20 @@ namespace Themes_App
             m_pages.setCurrentItem(entry->page);
     }
 
-    void DesignPage::addStyle(const std::wstring_view base)
+    void DesignPage::addStyle(const std::wstring_view baseStyle)
     {
-        m_newStyleBase = base;
+        m_newStyleBase = baseStyle;
         m_nameTimer.post();
     }
 
     void DesignPage::nameAddedStyle()
     {
-        std::wstring base = std::exchange(m_newStyleBase, {});
-        if (!base.empty() && !m_theme->styles.of(base))
+        std::wstring baseStyle = std::exchange(m_newStyleBase, {});
+        if (!baseStyle.empty() && !m_theme->styles.find(baseStyle))
             return;
 
         const std::wstring name = newElementName(m_theme->styles);
-        m_theme->styles.add(ControlStyle{ .name = name, .base = std::move(base) });
+        m_theme->styles.add(ControlStyle{ .name = name, .baseStyle = std::move(baseStyle) });
         rebuildTree(styleAnchor(name), TakeFocus::Yes);
         setsChanged(Text{ L"Add element ", ColoredText{ InkWell::accentInk(), name } });
         if (const TreeEntry* entry = pickedEntry())
@@ -578,7 +579,7 @@ namespace Themes_App
             event.refuse(L"An element needs a name.");
             return;
         }
-        if (m_theme->styles.of(typed))
+        if (m_theme->styles.find(typed))
         {
             event.refuse(L"The theme already has an element with that name.");
             return;
@@ -591,7 +592,7 @@ namespace Themes_App
     {
         const std::wstring before = std::exchange(m_styleToRename, {});
         const std::wstring after = std::exchange(m_newName, {});
-        if (isRequired(before) || !m_theme->styles.of(before) || m_theme->styles.of(after))
+        if (isRequired(before) || !m_theme->styles.find(before) || m_theme->styles.find(after))
         {
             return;
         }
@@ -599,10 +600,10 @@ namespace Themes_App
         {
             if (style.name == before)
                 style.name = after;
-            if (style.base == before)
-                style.base = after;
-            if (style.standsOn == before)
-                style.standsOn = after;
+            if (style.baseStyle == before)
+                style.baseStyle = after;
+            if (style.backgroundStyle == before)
+                style.backgroundStyle = after;
         }
         rebuildTree(styleAnchor(after), TakeFocus::Yes);
         setsChanged(Text{
@@ -620,19 +621,20 @@ namespace Themes_App
     void DesignPage::deletePendingStyle()
     {
         const std::wstring name = std::exchange(m_styleToDelete, {});
-        const ControlStyle* deleted = m_theme->styles.of(name);
+        const ControlStyle* deleted = m_theme->styles.find(name);
         if (!deleted || isRequired(name))
         {
             return;
         }
 
-        const std::wstring parent = canMoveStyle(name, deleted->base) ? deleted->base : std::wstring{};
+        const std::wstring parent = canMoveStyle(name, deleted->baseStyle)
+            ? deleted->baseStyle : std::wstring{};
         for (ControlStyle& style : m_theme->styles.list)
         {
-            if (style.base == name)
-                style.base = parent;
-            if (style.standsOn == name)
-                style.standsOn.clear();
+            if (style.baseStyle == name)
+                style.baseStyle = parent;
+            if (style.backgroundStyle == name)
+                style.backgroundStyle.clear();
         }
         m_theme->styles.remove(name);
         rebuildTree(parent.empty() ? std::wstring{ k_elementsAnchor } : styleAnchor(parent), TakeFocus::Yes);
@@ -662,15 +664,16 @@ namespace Themes_App
     bool DesignPage::acceptsDrop(const std::wstring_view source, const TreeEntry& target,
         const DropZone zone) const
     {
-        if (source == k_rootStyle || !m_theme->styles.of(source))
+        if (source == k_rootStyle || !m_theme->styles.find(source))
         {
             return false;
         }
         if (!target.elementPage)
         {
-            return target.anchor == k_elementsAnchor && zone == DropZone::Inside && !m_theme->styles.of(k_rootStyle);
+            return target.anchor == k_elementsAnchor && zone == DropZone::Inside
+                && !m_theme->styles.find(k_rootStyle);
         }
-        const ControlStyle* style = m_theme->styles.of(target.name);
+        const ControlStyle* style = m_theme->styles.find(target.name);
         if (!style || !canMoveStyle(source, target.name))
         {
             return false;
@@ -679,16 +682,18 @@ namespace Themes_App
         {
             return true;
         }
-        return target.name != k_rootStyle && (m_theme->styles.of(style->base) || !m_theme->styles.of(k_rootStyle));
+        return target.name != k_rootStyle
+            && (m_theme->styles.find(style->baseStyle) || !m_theme->styles.find(k_rootStyle));
     }
 
-    bool DesignPage::canMoveStyle(const std::wstring_view name, const std::wstring_view base) const
+    bool DesignPage::canMoveStyle(const std::wstring_view name,
+        const std::wstring_view baseStyle) const
     {
-        if (base.empty())
+        if (baseStyle.empty())
             return true;
-        if (!m_theme->styles.of(base))
+        if (!m_theme->styles.find(baseStyle))
             return false;
-        const StyleChain chain = m_theme->styles.chainOf(base);
+        const StyleChain chain = m_theme->styles.inheritanceChain(baseStyle);
         return std::ranges::none_of(chain, [name](const ControlStyle* style) {
             return style->name == name;
         });
@@ -707,20 +712,20 @@ namespace Themes_App
         const auto source = std::ranges::find(styles, name, &ControlStyle::name);
         const auto neighbor = std::ranges::find(styles, target->name, &ControlStyle::name);
         const bool inside = m_dropZone == DropZone::Inside;
-        const std::wstring base = inside ? target->name : neighbor->base;
+        const std::wstring baseStyle = inside ? target->name : neighbor->baseStyle;
         auto position = inside ? styles.end() : neighbor + (m_dropZone == DropZone::After ? 1 : 0);
-        if (source->base == base)
+        if (source->baseStyle == baseStyle)
         {
             const auto first = source < position ? source + 1 : position;
             const auto last = source < position ? position : source;
-            if (std::none_of(first, last, [&base](const ControlStyle& sibling) {
-                return sibling.base == base;
+            if (std::none_of(first, last, [&baseStyle](const ControlStyle& sibling) {
+                return sibling.baseStyle == baseStyle;
             }))
             {
                 return;
             }
         }
-        source->base = base;
+        source->baseStyle = baseStyle;
         moveBefore(source, position);
         Text stepName{ L"Move element ", ColoredText{ InkWell::accentInk(), name } };
         if (target->name.empty())

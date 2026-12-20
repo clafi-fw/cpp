@@ -53,7 +53,7 @@ namespace Themes_App
         if (const auto* theme = static_cast<const ThemePage*>(documentPageOf(page));
             theme && theme->pageData().path() == themePath)
         {
-            if (!theme->tabTheme().styles.of(name))
+            if (!theme->tabTheme().styles.find(name))
             {
                 return false;
             }
@@ -72,7 +72,7 @@ namespace Themes_App
             return false;
         }
         const UserTheme theme = { file, storageFolder(*data) };
-        if (!theme.readable() || !theme.theme().styles.of(name))
+        if (!theme.readable() || !theme.theme().styles.find(name))
         {
             return false;
         }

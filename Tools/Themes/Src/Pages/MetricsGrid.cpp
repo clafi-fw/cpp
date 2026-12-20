@@ -371,7 +371,7 @@ namespace Themes_App
 
     StatedMetrics& MetricsGrid::statedMetrics()
     {
-        if (ControlStyle* stated = m_styles->of(m_style))
+        if (ControlStyle* stated = m_styles->find(m_style))
             return stated->metrics;
         return m_styles->add(ControlStyle{ .name = m_style }).metrics;
     }
@@ -575,7 +575,7 @@ namespace Themes_App
 
     bool MetricsGrid::castsShadow() const
     {
-        for (const ControlStyle* link : m_styles->chainOf(m_style))
+        for (const ControlStyle* link : m_styles->inheritanceChain(m_style))
             if (link->name == BaseElements::AnyWindow)
                 return true;
         return false;

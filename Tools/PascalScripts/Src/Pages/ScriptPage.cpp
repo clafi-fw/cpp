@@ -57,27 +57,27 @@ namespace PascalScripts_App
 
     void ScriptPage::restoreViewState()
     {
-        m_box.setPlainDisplayText(documentNode().get<std::wstring>(), TextRefresh::Layout);
+        m_scriptEditor.setPlainDisplayText(documentNode().get<std::wstring>(), TextRefresh::Layout);
     }
 
-    void ScriptPage::storeViewState() const
+    void ScriptPage::updateDocumentText() const
     {
-        documentNode().set(m_box.text().plainText());
+        documentNode().set(m_scriptEditor.text().plainText());
     }
 
-    Text ScriptPage::caretReading(std::wstring reading)
+    Text ScriptPage::formatCaretReadout(std::wstring positionText)
     {
-        return Text{ SizedText{ k_caretReadoutFontSize, std::move(reading) } };
+        return Text{ SizedText{ k_caretReadoutFontSize, std::move(positionText) } };
     }
 
     void ScriptPage::setQuery(const std::wstring_view query)
     {
-        applyPhraseSearch(m_searcher, query, m_box, &m_scriptMatches);
+        applyPhraseSearch(m_searcher, query, m_scriptEditor, &m_scriptMatches);
     }
 
     void ScriptPage::selectMatchAtOffset(const std::size_t offset)
     {
-        m_box.setCaretPos(offset);
-        m_scriptMatches.stepFrom(m_box);
+        m_scriptEditor.setCaretPos(offset);
+        m_scriptMatches.stepFrom(m_scriptEditor);
     }
 }

@@ -184,13 +184,13 @@ namespace ClaFi
             // Neither the parent's surface nor m_controlContext.surfaceHsl can be read for the
             // second - the parent's is the row rather than the cell, and the context's is written
             // over with this control's own surface before the border is resolved.
-            const Hsl standsOn{ inheritedSurfaceHsl() };
-            Hsl surface{ standsOn };
-            const OptionalPigment seed = m_element
-                ? bakedColors().rules.of(*m_element).seed
+            const Hsl backgroundSurface{ inheritedSurfaceHsl() };
+            Hsl surface{ backgroundSurface };
+            const OptionalPigment seedPigment = m_element
+                ? bakedColors().rules.of(*m_element).seedPigment
                 : std::nullopt;
-            if (seed)
-                surface.hue = bakedColors().pigmentHues[static_cast<std::size_t>(*seed)];
+            if (seedPigment)
+                surface.hue = bakedColors().pigmentHues[static_cast<std::size_t>(*seedPigment)];
 
             // A control that keeps its selection off the surface says so to the stroke as well.
             m_selectedOnSurface = selectedEffectiveFactor;
@@ -222,7 +222,7 @@ namespace ClaFi
             );
 
             m_surfaceRgb = surface.toColor();
-            m_surfaceRgb = disabledFormOf(m_surfaceRgb, standsOn, disabledAmount());
+            m_surfaceRgb = disabledFormOf(m_surfaceRgb, backgroundSurface, disabledAmount());
             // Taken before the alpha is applied, so it is the color that actually shows here -
             // the surface has already accumulated down the parent chain, and a control with no
             // surface at rest contributes nothing to it at rest.
@@ -254,7 +254,7 @@ namespace ClaFi
             if (strokeChanged > 0.0f)
             {
                 m_strokeRgb = stroke.toColor();
-                m_strokeRgb = disabledFormOf(m_strokeRgb, standsOn, disabledAmount());
+                m_strokeRgb = disabledFormOf(m_strokeRgb, backgroundSurface, disabledAmount());
                 m_strokeRgb.setOpacity(strokeChanged);
             }
 
@@ -265,7 +265,7 @@ namespace ClaFi
             if (bandChanged > 0.0f)
             {
                 m_bandRgb = band.toColor();
-                m_bandRgb = disabledFormOf(m_bandRgb, standsOn, disabledAmount());
+                m_bandRgb = disabledFormOf(m_bandRgb, backgroundSurface, disabledAmount());
                 m_bandRgb.setOpacity(bandChanged);
             }
 

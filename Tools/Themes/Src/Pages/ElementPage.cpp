@@ -51,12 +51,11 @@ namespace Themes_App
         // What the Restore link on a dropped rule's row is written with.
         constexpr std::wstring_view k_restoreLink{ L"restore" };
 
-        // Who has dropped a rule a base gives the style, as its row says.
-        enum class DropState
+        enum class RuleInclusion
         {
-            Kept,           // nobody: the rule reaches the style
-            DroppedHere,    // the style itself, which may take it back
-            DroppedBetween  // a style between the two, named on the row
+            Included,
+            ExcludedHere,   // The user can restore the rule in this style.
+            ExcludedByBase  // The row identifies the style responsible.
         };
 
         // A rule the style takes from a base: its words in the muted ink, struck through once a
@@ -69,7 +68,8 @@ namespace Themes_App
             InheritedRuleRow(const CreateParams&, Grids::GridDescriptor&, Args&&...);
         public:
             // Takes the rule, the palette its hue is read from, and who has dropped it.
-            void bind(const ColorRule&, const ThemeColors&, DropState, std::wstring_view droppedBy);
+            void bind(const ColorRule&, const ThemeColors&, RuleInclusion,
+                std::wstring_view excludingStyle);
         protected:
             void getCellText(const Grids::Column&, Text&) override;
             // The strike runs over the rule's words and leaves the Restore link alone.
@@ -87,8 +87,8 @@ namespace Themes_App
         private:
             const ColorRule* m_rule{};
             const ThemeColors* m_colors{};
-            DropState m_dropState{ DropState::Kept };
-            std::wstring m_droppedBy{};
+            RuleInclusion m_inclusion{ RuleInclusion::Included };
+            std::wstring m_excludingStyle{};
         };
 
         // InheritedRuleRow
@@ -102,12 +102,12 @@ namespace Themes_App
         }
 
         void InheritedRuleRow::bind(const ColorRule& rule, const ThemeColors& colors,
-            const DropState dropState, const std::wstring_view droppedBy)
+            const RuleInclusion inclusion, const std::wstring_view excludingStyle)
         {
             m_rule = &rule;
             m_colors = &colors;
-            m_dropState = dropState;
-            m_droppedBy = droppedBy;
+            m_inclusion = inclusion;
+            m_excludingStyle = excludingStyle;
             invalidate();
         }
 
@@ -125,7 +125,7 @@ namespace Themes_App
                 return;
             }
             const bool swatch = column.tag() == RuleColumn::Hue && namesHue();
-            const bool strikeText = !swatch && m_dropState != DropState::Kept;
+            const bool strikeText = !swatch && m_inclusion != RuleInclusion::Included;
             Text text;
             TextRangeGeometry rule;
             rule.range = writeCellText(column, text);
@@ -163,14 +163,14 @@ namespace Themes_App
                 {
                     text << L'\n';
                 }
-                if (m_dropState == DropState::DroppedHere)
+                if (m_inclusion == RuleInclusion::ExcludedHere)
                 {
                     text << L"   " << LinkText{ std::wstring{ k_restoreLink }, L"Restore" };
                 }
-                else if (m_dropState == DropState::DroppedBetween)
+                else if (m_inclusion == RuleInclusion::ExcludedByBase)
                 {
                     text << L"   " << ColoredText{ InkGrade::Muted,
-                        StyledText{ TextStyles::SubBody, L"dropped by ", m_droppedBy } };
+                        StyledText{ TextStyles::SubBody, L"dropped by ", m_excludingStyle } };
                 }
             }
             return rule;
@@ -229,11 +229,11 @@ namespace Themes_App
         }
 
         // How many of a base's rules the style takes, as the base's group is headed.
-        void writeRuleTally(Text& text, const std::size_t kept, const std::size_t count)
+        void writeRuleTally(Text& text, const std::size_t includedRuleCount, const std::size_t count)
         {
             Text tally{};
-            if (kept != count)
-                tally << kept << L" of ";
+            if (includedRuleCount != count)
+                tally << includedRuleCount << L" of ";
             tally << count << (count == 1ull ? L" rule" : L" rules");
             text << L"  ";
             text << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, tally } };
@@ -273,7 +273,7 @@ namespace Themes_App
         m_inheritedRows.clear();
         if (!m_binding.styles)
             return;
-        showFacts();
+        refreshSurfacePickers();
         if (const ColorRules* list = rules())
         {
             for (std::size_t i = 0ull; i != list->size(); ++i)
@@ -368,14 +368,14 @@ namespace Themes_App
         for (const InheritedRow& inherited : m_inheritedRows)
         {
             if (inherited.level == at.cell->level && inherited.rule == at.cell->rule)
-                return !inherited.dropped;
+                return !inherited.excluded;
         }
         return false;
     }
 
     ControlStyle* ElementPage::shownStyle() const
     {
-        return m_binding.styles ? m_binding.styles->of(m_binding.style) : nullptr;
+        return m_binding.styles ? m_binding.styles->find(m_binding.style) : nullptr;
     }
 
     ColorRules* ElementPage::rules() const
@@ -437,7 +437,7 @@ namespace Themes_App
         if (at.held.empty())
         {
             if (at.cell && at.cell->level != 0ull)
-                dropRule(at.cell->level, at.cell->rule);
+                excludeInheritedRule(at.cell->level, at.cell->rule);
             return;
         }
         std::ranges::sort(at.held, std::ranges::greater{});
@@ -464,13 +464,13 @@ namespace Themes_App
         if (m_binding.defaults)
         {
             stated.rules = m_binding.defaults->rules;
-            stated.dropped = m_binding.defaults->dropped;
+            stated.ruleExclusions = m_binding.defaults->ruleExclusions;
             stated.metrics = m_binding.defaults->metrics;
         }
         else
         {
             stated.rules.clear();
-            stated.dropped.clear();
+            stated.ruleExclusions.clear();
             stated.metrics = {};
         }
         rebuild();
@@ -617,17 +617,17 @@ namespace Themes_App
     // first, headed by the base's name and how many of its rules reach the style.
     void ElementPage::addInheritedGroups()
     {
-        const StyleChain chain = m_binding.styles->chainOf(m_binding.style);
+        const StyleChain chain = m_binding.styles->inheritanceChain(m_binding.style);
         for (std::size_t level = 1ull; level < chain.size(); ++level)
         {
             const ControlStyle& base = *chain[level];
-            std::size_t kept = 0ull;
+            std::size_t includedRuleCount = 0ull;
             for (const ColorRule& rule : base.rules)
-                if (!ThemeStyles::dropLevel(chain, level, rule))
-                    ++kept;
+                if (!ThemeStyles::ruleExclusionLevel(chain, level, rule))
+                    ++includedRuleCount;
             Text header{ ColoredText{ InkGrade::Muted, L"from " } };
             writeElementLink(header, base.name);
-            writeRuleTally(header, kept, base.rules.size());
+            writeRuleTally(header, includedRuleCount, base.rules.size());
             Grids::RowExpander& group = m_grid.addExpander();
             group.header().setHeaderText(header);
             if (m_binding.onFollowElementLink)
@@ -638,14 +638,14 @@ namespace Themes_App
             for (std::size_t rule = 0ull; rule != base.rules.size(); ++rule)
                 addInheritedRow(group.body(), chain, level, rule);
             // Shut again where the user shut it, before the toggles are listened to.
-            if (m_shutBases.contains(base.name))
+            if (m_collapsedBaseStyles.contains(base.name))
                 group.header().setExpanded(false);
             group.header().onToggleExpanded(
                 [this, name = base.name](ToggleExpandedEvent& event) {
                     if (event.expanded())
-                        m_shutBases.erase(name);
+                        m_collapsedBaseStyles.erase(name);
                     else
-                        m_shutBases.insert(name);
+                        m_collapsedBaseStyles.insert(name);
                 });
         }
     }
@@ -654,45 +654,45 @@ namespace Themes_App
         const std::size_t level, const std::size_t rule)
     {
         const ColorRule& inherited = chain[level]->rules[rule];
-        const auto dropping = ThemeStyles::dropLevel(chain, level, inherited);
-        DropState state = DropState::Kept;
-        std::wstring_view droppedBy{};
-        if (dropping)
+        const auto exclusionLevel = ThemeStyles::ruleExclusionLevel(chain, level, inherited);
+        RuleInclusion state = RuleInclusion::Included;
+        std::wstring_view excludingStyle{};
+        if (exclusionLevel)
         {
-            state = *dropping == 0ull ? DropState::DroppedHere : DropState::DroppedBetween;
-            droppedBy = nameOf(chain[*dropping]->name);
+            state = *exclusionLevel == 0ull
+                ? RuleInclusion::ExcludedHere : RuleInclusion::ExcludedByBase;
+            excludingStyle = nameOf(chain[*exclusionLevel]->name);
         }
         InheritedRuleRow& row = body.add<InheritedRuleRow>(Tag{ rule });
-        row.bind(inherited, *m_binding.colors, state, droppedBy);
+        row.bind(inherited, *m_binding.colors, state, excludingStyle);
         row.onLinkClick([this, level, rule](Grids::CellLinkClickEvent& event) {
             if (event.target == k_restoreLink)
             {
                 event.stopPropagation();
-                restoreRule(level, rule);
+                restoreInheritedRule(level, rule);
             }
         });
         m_inheritedRows.push_back(InheritedRow{
             .level = level,
             .rule = rule,
             .row = &row,
-            .dropped = dropping.has_value()
+            .excluded = exclusionLevel.has_value()
         });
     }
 
-    // What is dropped is the rule's selector, so every rule of the chain above answering to it
-    // is left out with it. The step is made on the row, which the rebuild keeps in its place.
-    void ElementPage::dropRule(const std::size_t level, const std::size_t rule)
+    // Store the selector so every matching inherited rule is excluded.
+    void ElementPage::excludeInheritedRule(const std::size_t level, const std::size_t rule)
     {
-        const StyleChain chain = m_binding.styles->chainOf(m_binding.style);
+        const StyleChain chain = m_binding.styles->inheritanceChain(m_binding.style);
         if (level >= chain.size() || rule >= chain[level]->rules.size())
             return;
-        const ColorRule& dropped = chain[level]->rules[rule];
+        const ColorRule& excludedRule = chain[level]->rules[rule];
         const RuleSelector selector{
-            .inputs = dropped.inputs,
-            .andInputs = dropped.andInputs,
-            .output = dropped.output
+            .inputs = excludedRule.inputs,
+            .andInputs = excludedRule.andInputs,
+            .output = excludedRule.output
         };
-        RuleSelectors& list = statedStyle().dropped;
+        RuleSelectors& list = statedStyle().ruleExclusions;
         if (std::ranges::find(list, selector) != list.end())
             return;
         list.push_back(selector);
@@ -708,13 +708,13 @@ namespace Themes_App
 
     // Asked by the Restore link on the row, so the row is where the step is made - and the rows
     // are built again on the next tick, outside the click the row is answering.
-    void ElementPage::restoreRule(const std::size_t level, const std::size_t rule)
+    void ElementPage::restoreInheritedRule(const std::size_t level, const std::size_t rule)
     {
-        const StyleChain chain = m_binding.styles->chainOf(m_binding.style);
+        const StyleChain chain = m_binding.styles->inheritanceChain(m_binding.style);
         if (level >= chain.size() || rule >= chain[level]->rules.size())
             return;
         const ColorRule& restored = chain[level]->rules[rule];
-        RuleSelectors& list = statedStyle().dropped;
+        RuleSelectors& list = statedStyle().ruleExclusions;
         const std::size_t before = list.size();
         std::erase_if(list, [&restored](const RuleSelector& selector) {
             return selector.matches(restored);
@@ -735,17 +735,17 @@ namespace Themes_App
     {
         ClaFiApps::BaseNodes bases{};
         ClaFiApps::BaseNodes* next = &bases;
-        const StyleChain chain = m_binding.styles->chainOf(m_binding.style);
+        const StyleChain chain = m_binding.styles->inheritanceChain(m_binding.style);
         for (const ControlStyle* child : chain)
         {
-            if (child->base.empty())
+            if (child->baseStyle.empty())
                 break;
             // Keep a missing base visible. A repeated base ends a cycle in a loaded theme.
-            if (child == chain.back() && m_binding.styles->of(child->base))
+            if (child == chain.back() && m_binding.styles->find(child->baseStyle))
                 break;
             ClaFiApps::BaseNode& base = next->emplace_back();
-            writeElementLink(base.text, child->base);
-            for (const ControlStyle* style : derivedStyles(child->base))
+            writeElementLink(base.text, child->baseStyle);
+            for (const ControlStyle* style : derivedStyles(child->baseStyle))
             {
                 base.derived.push_back({
                     .name = style->name,
@@ -772,10 +772,10 @@ namespace Themes_App
         StyleChain result{};
         for (const ControlStyle& style : m_binding.styles->list)
         {
-            if (style.base != base || style.name.empty() || style.name == exclude)
+            if (style.baseStyle != base || style.name.empty() || style.name == exclude)
                 continue;
-            // A file can repeat a name. Follow the same declaration as chainOf.
-            if (m_binding.styles->of(style.name) == &style)
+            // For duplicate names, use the same style as inheritanceChain.
+            if (m_binding.styles->find(style.name) == &style)
                 result.push_back(&style);
         }
         return result;
@@ -799,70 +799,70 @@ namespace Themes_App
         }
     }
 
-    void ElementPage::showFacts()
+    void ElementPage::refreshSurfacePickers()
     {
         const ControlStyle* stated = shownStyle();
         {
-            const ScopedPushPop<bool> showingFacts{ m_showingFacts, true };
-            m_standsOnItems.clear();
-            m_standsOnTokens.clear();
-            m_standsOnItems.push_back(TextItem{ PlaceholderText{ L"none" } });
-            m_standsOnTokens.emplace_back();
+            const ScopedPushPop<bool> updatingPickers{ m_updatingPickers, true };
+            m_backgroundItems.clear();
+            m_backgroundStyleNames.clear();
+            m_backgroundItems.push_back(TextItem{ PlaceholderText{ L"none" } });
+            m_backgroundStyleNames.emplace_back();
             for (const SetName& name : m_names)
             {
                 if (name.token == m_binding.style)
                     continue;
-                const StyleChain chain = m_binding.styles->backgroundChainOf(name.token);
+                const StyleChain chain = m_binding.styles->backgroundChain(name.token);
                 if (std::ranges::find(chain, m_binding.style, &ControlStyle::name) == chain.end())
                 {
-                    m_standsOnItems.push_back(TextItem{ Text{ name.name } });
-                    m_standsOnTokens.push_back(name.token);
+                    m_backgroundItems.push_back(TextItem{ Text{ name.name } });
+                    m_backgroundStyleNames.push_back(name.token);
                 }
             }
-            if (m_seedItems.empty())
+            if (m_pigmentItems.empty())
             {
-                m_seedItems.push_back(TextItem{ PlaceholderText{ L"none" } });
+                m_pigmentItems.push_back(TextItem{ PlaceholderText{ L"none" } });
                 for (const std::wstring_view pigment : k_pigmentKeys)
-                    m_seedItems.push_back(TextItem{ Text{ pigment } });
+                    m_pigmentItems.push_back(TextItem{ Text{ pigment } });
             }
-            const std::wstring standsOn = stated ? stated->standsOn : std::wstring{};
-            const auto standsOnItem = std::ranges::find(m_standsOnTokens, standsOn);
-            m_standsOnPick.setItemIndex(standsOnItem == m_standsOnTokens.end()
+            const std::wstring backgroundStyle = stated ? stated->backgroundStyle : std::wstring{};
+            const auto backgroundItem = std::ranges::find(m_backgroundStyleNames, backgroundStyle);
+            m_backgroundPicker.setItemIndex(backgroundItem == m_backgroundStyleNames.end()
                 ? 0ull
-                : static_cast<std::size_t>(standsOnItem - m_standsOnTokens.begin()));
-            m_seedPick.setItemIndex(stated && stated->seed
-                ? static_cast<std::size_t>(*stated->seed) + 1ull
+                : static_cast<std::size_t>(backgroundItem - m_backgroundStyleNames.begin()));
+            m_pigmentPicker.setItemIndex(stated && stated->seedPigment
+                ? static_cast<std::size_t>(*stated->seedPigment) + 1ull
                 : 0ull);
         }
         // A list is measured as its widest face, and the lists have changed under the faces.
-        for (ComboBox* pick : { &m_standsOnPick, &m_seedPick })
+        for (ComboBox* pick : { &m_backgroundPicker, &m_pigmentPicker })
             pick->invalidateFormAlign();
     }
 
-    void ElementPage::standsOnPicked()
+    void ElementPage::backgroundStyleChanged()
     {
-        if (m_showingFacts || !m_standsOnPick.itemIndex())
+        if (m_updatingPickers || !m_backgroundPicker.itemIndex())
             return;
-        const std::wstring& picked = m_standsOnTokens[*m_standsOnPick.itemIndex()];
+        const std::wstring& selectedStyle = m_backgroundStyleNames[*m_backgroundPicker.itemIndex()];
         ControlStyle& stated = statedStyle();
-        if (stated.standsOn == picked)
+        if (stated.backgroundStyle == selectedStyle)
             return;
-        stated.standsOn = picked;
+        stated.backgroundStyle = selectedStyle;
         rulesChanged(EditPhase::Settled, changeStepName(L"Preview surface"), selection());
     }
 
-    void ElementPage::seedPicked()
+    void ElementPage::seedPigmentChanged()
     {
-        if (m_showingFacts || !m_seedPick.itemIndex())
+        if (m_updatingPickers || !m_pigmentPicker.itemIndex())
             return;
-        const std::size_t item = *m_seedPick.itemIndex();
-        const OptionalPigment picked = item == 0ull
+        const std::size_t itemIndex = *m_pigmentPicker.itemIndex();
+        const OptionalPigment selectedPigment = itemIndex == 0ull
             ? OptionalPigment{}
-            : OptionalPigment{ static_cast<Pigment>(item - 1ull) };
+            : OptionalPigment{ static_cast<Pigment>(itemIndex - 1ull) };
         ControlStyle& stated = statedStyle();
-        if (stated.seed == picked)
+        if (stated.seedPigment == selectedPigment)
             return;
-        stated.seed = picked;
+        stated.seedPigment = selectedPigment;
         rulesChanged(EditPhase::Settled, changeStepName(L"Seed"), selection());
     }
 

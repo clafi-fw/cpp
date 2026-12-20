@@ -167,9 +167,11 @@ Oj picked: "1 b; 2 a; 3 a; 4 b"). A page shows the set's own rows first, then on
 of the chain, the nearest first, each headed by the base's name and how many of its rules reach
 the set; Delete on a base's row puts the rule's selector into the set's dropped list, and the row
 stays in its group struck through, with a Restore link. A rule a set between dropped is struck
-too, named, with no link. The three facts stand as lists under the title; a base is offered only
-where it would not close a circle, and so is a set to stand on, since the resting walks along
-standsOn have no guard. The sets no row of the framework's shows stand under one Own sets
+too, named, with no link. The editor filtered the base and background lists to avoid cycles.
+The background picker omits any style whose `backgroundChain` already contains the style
+under edit. The chain also stops before a repeated style in a loaded theme.
+
+The sets no row of the framework's shows stand under one Own sets
 category, listed again from the theme after every change: a set the theme names is a row and a
 page there, Add set on the category's page makes one over Any Non-Window and opens its row for
 the name, and Delete set is the last tool on such a page.

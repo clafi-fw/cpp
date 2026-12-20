@@ -50,7 +50,7 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"AnyWindow",
-                .base = L"AnyElement",
+                .baseStyle = L"AnyElement",
                 .rules = {
                     ColorRule{
                         .output = PaintChannel::Stroke,
@@ -94,8 +94,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"AnyNonWindow",
-                .base = L"AnyElement",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyElement",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .inputs{ RuleInput::Current },
@@ -128,7 +128,7 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Dialog",
-                .base = L"AnyWindow",
+                .baseStyle = L"AnyWindow",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -148,8 +148,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Page",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Dialog",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Dialog",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -173,8 +173,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Tab",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Page",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Page",
                 .rules = {
                     ColorRule{
                         .inputs{ RuleInput::Hot, RuleInput::Current },
@@ -205,8 +205,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Section",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Page",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Page",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -229,8 +229,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"SectionHeader",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -257,8 +257,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Expander",
-                .base = L"Section",
-                .standsOn = L"Page",
+                .baseStyle = L"Section",
+                .backgroundStyle = L"Page",
                 .metrics = {
                     .border = Thickness::Thin,
                     .radius = 4.0f,
@@ -267,8 +267,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Field",
-                .base = L"Section",
-                .standsOn = L"Page",
+                .baseStyle = L"Section",
+                .backgroundStyle = L"Page",
                 .metrics = {
                     .border = Thickness::Thin,
                     .radius = 4.0f,
@@ -277,8 +277,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"ToolBar",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Page",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Page",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -296,8 +296,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"DialogTitle",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Dialog",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Dialog",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -332,7 +332,7 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Menu",
-                .base = L"AnyWindow",
+                .baseStyle = L"AnyWindow",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -345,7 +345,7 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Tooltip",
-                .base = L"AnyWindow",
+                .baseStyle = L"AnyWindow",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -363,7 +363,7 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Dropdown",
-                .base = L"AnyWindow",
+                .baseStyle = L"AnyWindow",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -375,8 +375,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Divider",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -396,8 +396,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Grid",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .output = PaintChannel::Stroke,
@@ -415,8 +415,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"GridHeader",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Grid",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Grid",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -443,8 +443,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"GridRow",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Grid",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Grid",
                 .rules = {
                     ColorRule{
                         .inputs{ RuleInput::Selected },
@@ -473,8 +473,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"GridCell",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Grid",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Grid",
                 .metrics = {
                     .border = Thickness::Hairline,
                     .radius = 4.0f,
@@ -484,8 +484,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"AnyButton",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .inputs{ RuleInput::Selected },
@@ -522,7 +522,7 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Button",
-                .base = L"AnyButton",
+                .baseStyle = L"AnyButton",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -541,7 +541,7 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"ToolButton",
-                .base = L"AnyButton",
+                .baseStyle = L"AnyButton",
                 .rules = {
                     ColorRule{
                         .inputs{ RuleInput::Hot, RuleInput::Selected },
@@ -558,8 +558,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"ListItem",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .metrics = {
                     .border = Thickness::Thin,
                     .radius = 4.0f,
@@ -569,16 +569,16 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"TextBox",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .metrics = {
                     .band = 1.66f
                 }
             },
             ControlStyle{
                 .name = L"Slider",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .metrics = {
                     .band = 1.66f,
                     .radius = 4.0f
@@ -586,8 +586,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"SelectedText",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -607,9 +607,9 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"FoundText",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
-                .seed = Pigment::Yellow,
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
+                .seedPigment = Pigment::Yellow,
                 .rules = {
                     ColorRule{
                         .effect{
@@ -621,8 +621,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"AnyIndicator",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .inputs{ RuleInput::Selected },
@@ -666,7 +666,7 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"SelectionIndicator",
-                .base = L"AnyIndicator",
+                .baseStyle = L"AnyIndicator",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -679,17 +679,17 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"HoverIndicator",
-                .base = L"AnyIndicator"
+                .baseStyle = L"AnyIndicator"
             },
             ControlStyle{
                 .name = L"ScrollBar",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section"
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section"
             },
             ControlStyle{
                 .name = L"ScrollButton",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -721,8 +721,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"ScrollThumb",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -751,8 +751,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"AnyCallout",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -777,33 +777,33 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"InfoCallout",
-                .base = L"AnyCallout",
-                .seed = Pigment::Blue
+                .baseStyle = L"AnyCallout",
+                .seedPigment = Pigment::Blue
             },
             ControlStyle{
                 .name = L"QuestionCallout",
-                .base = L"AnyCallout",
-                .seed = Pigment::Blue
+                .baseStyle = L"AnyCallout",
+                .seedPigment = Pigment::Blue
             },
             ControlStyle{
                 .name = L"WarningCallout",
-                .base = L"AnyCallout",
-                .seed = Pigment::Yellow
+                .baseStyle = L"AnyCallout",
+                .seedPigment = Pigment::Yellow
             },
             ControlStyle{
                 .name = L"ErrorCallout",
-                .base = L"AnyCallout",
-                .seed = Pigment::Red
+                .baseStyle = L"AnyCallout",
+                .seedPigment = Pigment::Red
             },
             ControlStyle{
                 .name = L"OkCallout",
-                .base = L"AnyCallout",
-                .seed = Pigment::Green
+                .baseStyle = L"AnyCallout",
+                .seedPigment = Pigment::Green
             },
             ControlStyle{
                 .name = L"CodeBlock",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .rules = {
                     ColorRule{
                         .effect{
@@ -826,8 +826,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Testee",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .metrics = {
                     .border = Thickness::Thin,
                     .radius = 4.0f,
@@ -837,8 +837,8 @@ namespace ClaFiApps
             },
             ControlStyle{
                 .name = L"Bestee",
-                .base = L"AnyNonWindow",
-                .standsOn = L"Section",
+                .baseStyle = L"AnyNonWindow",
+                .backgroundStyle = L"Section",
                 .metrics = {
                     .border = Thickness::Thin,
                     .radius = 4.0f,

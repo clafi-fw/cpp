@@ -632,16 +632,16 @@ namespace SeeDocs_App::Ui
     }
 
     // A match whose section was shut since stands hidden, and is passed over.
-    bool PageView::focusFound() const
+    bool PageView::focusCurrentMatch() const
     {
-        Control* holder = m_found.currentHolder();
+        Control* holder = m_pageMatches.currentHolder();
         return holder && holder->trySetFocus(ScrollIntoView::Yes);
     }
 
     // A row in a section shut since, or in a group folded, stands hidden and is passed over.
     void PageView::focusContent()
     {
-        if (focusFound())
+        if (focusCurrentMatch())
             return;
         for (Grids::Row* row : { m_anchoredRow, m_firstRow })
         {
@@ -668,7 +668,7 @@ namespace SeeDocs_App::Ui
 
     void PageView::clear()
     {
-        m_editorWatches.clear();
+        m_editorCommandConnections.clear();
         for (Control* part : m_parts)
             part->deleteSelf();
         m_parts.clear();
@@ -682,7 +682,7 @@ namespace SeeDocs_App::Ui
         m_shownAnchor.clear();
         m_newFootnotes.clear();
         m_footnoteCount = 0;
-        m_pending = {};
+        m_pendingAction = {};
     }
 
     void PageView::addHead()
@@ -702,8 +702,8 @@ namespace SeeDocs_App::Ui
             return;
         auto& tree = m_pageBox.body().add<ClaFiApps::BasesTree>(k_titleIconSize);
         tree.onBaseLink([this, &tree](LinkClickEvent& event) {
-            later([this, &tree, target = event.target]() {
-                open(target, tree);
+            deferAction([this, &tree, target = event.target]() {
+                requestLinkNavigation(target, tree);
             });
         });
         tree.onBaseLinkContextPopup([this](LinkContextPopupEvent& event) {
@@ -1423,9 +1423,9 @@ namespace SeeDocs_App::Ui
             button.setEndIcon(EndIcon::OpensWindow);
         button.onClick([this, &button, &command](ClickEvent& event) {
             if (command.link.empty())
-                ask(command.target, event.stamp);
+                requestPageCommand(command.target, event.stamp);
             else if (!event.appContext().openLink(command.link, &event.form, event.stamp))
-                open(command.link, button);
+                requestLinkNavigation(command.link, button);
         });
         m_renders.push_back([&button, &command]() {
             button.text() = Text{ command.text };
@@ -1454,8 +1454,8 @@ namespace SeeDocs_App::Ui
         button.onClick([this, &fact](ClickEvent&) {
             emitEvent<PageSourceEvent>(*fact.source);
         });
-        m_editorWatches.push_back(onEditorCommandChange(appContext(), fact.source->language,
-            [&button]() {
+        m_editorCommandConnections.push_back(onEditorCommandChange(
+            appContext(), fact.source->language, [&button]() {
                 button.invalidateState();
             }));
     }
@@ -1531,13 +1531,13 @@ namespace SeeDocs_App::Ui
                 if (!footnote)
                     return;
                 const std::size_t index = static_cast<std::size_t>(footnote - m_footnotes.data());
-                later([this, index]() {
+                deferAction([this, index]() {
                     editFootnote(m_footnotes[index]);
                 });
             }
             else if (&event.action == &Actions::addFootnote)
             {
-                later([this, &row, &group, &notes]() {
+                deferAction([this, &row, &group, &notes]() {
                     addFootnote(row, group, notes);
                 });
             }
@@ -1577,7 +1577,7 @@ namespace SeeDocs_App::Ui
         shown.onActionClick([this, index](ActionClickEvent& event) {
             if (&event.action != &Actions::editFootnote)
                 return;
-            later([this, index]() {
+            deferAction([this, index]() {
                 editFootnote(m_footnotes[index]);
             });
         });
@@ -1673,10 +1673,10 @@ namespace SeeDocs_App::Ui
             && m_page.footnoteHome.has_value();
     }
 
-    void PageView::later(std::function<void()> edit)
+    void PageView::deferAction(std::function<void()> action)
     {
-        m_pending = std::move(edit);
-        m_later.post();
+        m_pendingAction = std::move(action);
+        m_actionTimer.post();
     }
 
     void PageView::render()
@@ -1691,7 +1691,7 @@ namespace SeeDocs_App::Ui
     void PageView::connectLinks(Grids::Grid& grid)
     {
         grid.onLinkClick([this](LinkClickEvent& event) {
-            open(event.target, event.sender());
+            requestLinkNavigation(event.target, event.sender());
         });
         grid.onLinkContextPopup([this](LinkContextPopupEvent& event) {
             showLinkMenu(*event.popup.control, event.target, event.popup);
@@ -1707,7 +1707,7 @@ namespace SeeDocs_App::Ui
     void PageView::connectLinks(TextBox& box)
     {
         box.onLinkClick([this](LinkClickEvent& event) {
-            open(event.target, event.sender());
+            requestLinkNavigation(event.target, event.sender());
         });
         box.onLinkContextPopup([this](LinkContextPopupEvent& event) {
             showLinkMenu(event.sender(), event.target, event.popup);
@@ -1722,7 +1722,7 @@ namespace SeeDocs_App::Ui
     void PageView::connectLinks(ExpanderHeader& header)
     {
         header.onLinkClick([this](LinkClickEvent& event) {
-            open(event.target, event.sender());
+            requestLinkNavigation(event.target, event.sender());
         });
         header.onLinkContextPopup([this](LinkContextPopupEvent& event) {
             showLinkMenu(event.sender(), event.target, event.popup);
@@ -1752,7 +1752,7 @@ namespace SeeDocs_App::Ui
         connectLinks(m_head.titleBox());
     }
 
-    void PageView::open(std::wstring target, Control& source) const
+    void PageView::requestLinkNavigation(std::wstring target, Control& source) const
     {
         emitEvent<PageLinkEvent>(std::move(target), source);
     }
@@ -1760,7 +1760,7 @@ namespace SeeDocs_App::Ui
     // **A command is answered by whoever shows the page**, as a link is: what it is about was
     // spelled by whoever built the page, and the page may be one of the things its answer takes
     // down.
-    void PageView::ask(std::wstring target, const InputStamp stamp) const
+    void PageView::requestPageCommand(std::wstring target, const InputStamp stamp) const
     {
         emitEvent<PageCommandEvent>(std::move(target), stamp);
     }
@@ -1774,12 +1774,12 @@ namespace SeeDocs_App::Ui
     {
         if (target.starts_with(k_anchorPrefix))
             return;
-        m_menuLink = target;
-        m_menuOwner2 = &owner;
+        m_linkMenuTarget = target;
+        m_linkMenuOwner = &owner;
         Menu::executeContext(owner, event, { &Browser::Actions::Open, &Browser::Actions::OpenInNewTab },
             { .propagation = ContextPropagation::StopAlways });
-        m_menuLink.clear();
-        m_menuOwner2 = nullptr;
+        m_linkMenuTarget.clear();
+        m_linkMenuOwner = nullptr;
     }
 
     bool PageView::hasFootnotes(const Table& table)

@@ -38,11 +38,11 @@ namespace ClaFi::Tools::WhatsClip
         MainForm(const CreateParams& params, PickLists picks);
         ~MainForm() override;
     private:
-        class Viewer;
+        class ClipboardViewer;
     private:
         DialogTitle& m_titleBar;
         AppButton& m_appButton;
-        std::unique_ptr<Viewer> m_viewer{};
+        std::unique_ptr<ClipboardViewer> m_clipboardViewer{};
         ScopedEventConnection m_clipboardChanged{};
     };
 }

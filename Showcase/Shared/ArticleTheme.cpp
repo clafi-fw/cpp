@@ -21,8 +21,8 @@ namespace ClaFiApps
             result.styles.list.insert(result.styles.list.end(), {
                 ControlStyle{
                     .name = L"DoDont",
-                    .base = L"AnyNonWindow",
-                    .standsOn = L"Section",
+                    .baseStyle = L"AnyNonWindow",
+                    .backgroundStyle = L"Section",
                     .rules = {
                         ColorRule{
                             .effect{
@@ -46,13 +46,13 @@ namespace ClaFiApps
                 },
                 ControlStyle{
                     .name = L"Do",
-                    .base = L"DoDont",
-                    .seed = Pigment::Green
+                    .baseStyle = L"DoDont",
+                    .seedPigment = Pigment::Green
                 },
                 ControlStyle{
                     .name = L"Dont",
-                    .base = L"DoDont",
-                    .seed = Pigment::Red
+                    .baseStyle = L"DoDont",
+                    .seedPigment = Pigment::Red
                 }
             });
             return result;

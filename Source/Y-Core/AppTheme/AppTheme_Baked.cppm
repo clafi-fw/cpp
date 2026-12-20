@@ -83,7 +83,7 @@ namespace ClaFi
     public:
         BakedColorRules rules{};    // see ThemeStyles resolvedRules
         BakedColorRules ownRules{}; // the style's own, for a band raised over another element's
-        OptionalPigment seed{};
+        OptionalPigment seedPigment{};
     };
 
     export using BakedElementsRules = std::vector<BakedElementRules>;
@@ -504,7 +504,7 @@ namespace ClaFi
             result.elements.push_back({
                 .rules = blend(from.elements[i].rules, to.elements[i].rules, factor),
                 .ownRules = blend(from.elements[i].ownRules, to.elements[i].ownRules, factor),
-                .seed = to.elements[i].seed
+                .seedPigment = to.elements[i].seedPigment
             });
         }
         return result;

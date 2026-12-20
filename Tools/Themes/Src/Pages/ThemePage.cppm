@@ -199,9 +199,9 @@ namespace Themes_App
         // Puts a state of the history on as the theme - on screen and in the tab node - and the
         // selection back where the step was made.
         void showHistoryState(const ThemeHistory::Landing&);
-        void storeViewState() const;
-        void storeView() const;
-        void restoreView();
+        void updateDocumentTheme() const;
+        void saveSelectedView() const;
+        void restoreSelectedView();
         void designPagePicked(); // shows its preview, and sends it to the browser as the anchor
         void showAnchor(const Browser::ShowAnchorEvent&);
         void followElementLink(LinkClickEvent&);
@@ -476,7 +476,7 @@ namespace Themes_App
         m_tabbedBox.pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&)
             {
                 generateCode();
-                storeView();
+                saveSelectedView();
             });
 
         m_design.page.onPagePick(bindEventMethod<CurrentItemChangeEvent>(this, &ThemePage::designPagePicked));

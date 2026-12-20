@@ -901,17 +901,14 @@ device brought the user there - see
 
 <h3 id="rule-lists">Styles - where a control's rules come from</h3>
 
-<p>A theme states its rules in styles. A <code>ControlStyle</code> is one named list of rules
-with the sizes that go with it, and <code>AppTheme::styles</code> is the theme's list of them, a
-<code>ThemeStyles</code> that finds each by name through <code>of</code>. A framework style is
-named as its element is spelled, for example <code>Button</code> or <code>Section</code>, and a
-style names its base. The theme defines the inheritance tree, including its roots and every
-parent link.</p>
+<p>Each <code>ControlStyle</code> names an element and defines color rules and layout
+metrics. For example, <code>theme.styles.find(L"Button")</code> returns a pointer to the
+Button style or <code>nullptr</code> if the theme has no such style.</p>
 
 <p>The application resolves rules and sizes for the entries in its element table. The Themes
 editor keeps the full style list when saving a document or exporting a C++ module. This includes
-styles used only by other applications and any styles named by <code>base</code> or
-<code>standsOn</code>.</p>
+styles used only by other applications and any styles named by <code>baseStyle</code> or
+<code>backgroundStyle</code>.</p>
 
 <p>The Themes editor shows this tree under <strong>Elements</strong>. Use <strong>Add root
 element</strong> on Elements or <strong>Add child element</strong> on an element. The dragged row
@@ -926,34 +923,34 @@ final row also accepts an insertion after it. <code>AnyElement</code> stays at t
 <code>AnyElement</code>, dropping inside Elements makes the dragged element a root. Deleting an element
 promotes its children to its parent. Undo and Redo cover these edits. The element page shows
 its inheritance parent under <strong>Base</strong>. The <strong>Preview surface</strong> picker
-sets <code>standsOn</code>, the background used to preview the element. For a style without a
+sets <code>backgroundStyle</code>, the background used to preview the element. For a style without a
 dedicated preview, the sidebar shows labeled controls in several states. Each uses the selected
 style's colors and sizes, including those inherited from its base.</p>
 
 <table>
 <tr><th>Field</th><th>Holds</th></tr>
 <tr><td><code>name</code></td><td>The name a theme file and the application use for the style.</td></tr>
-<tr><td><code>base</code></td><td>The style its chain continues from, or none.</td></tr>
-<tr><td><code>standsOn</code></td><td>The style it is painted on, as the Themes app shows it - its preview starts the surface from that style's resting surface, or from the mode's bare color when none is named. See <a href="#elements">Elements</a>.</td></tr>
-<tr><td><code>seed</code></td><td>The pigment its surface's hue starts at, if not at what it stands on.</td></tr>
-<tr><td><code>rules</code></td><td>Its own rules.</td></tr>
-<tr><td><code>dropped</code></td><td>Selectors naming inherited rules it leaves out: each a channel, an input set and an optional second input set to match.</td></tr>
-<tr><td><code>metrics</code></td><td>The sizes it states over the ones its chain gives it - see <a href="layout.html#metrics">the Layout manual</a>.</td></tr>
+<tr><td><code>baseStyle</code></td><td>The style that supplies inherited rules and metrics. An empty name makes this style a root.</td></tr>
+<tr><td><code>backgroundStyle</code></td><td>The style behind the element in a preview. An empty name selects the mode's bare color. See <a href="#elements">Elements</a>.</td></tr>
+<tr><td><code>seedPigment</code></td><td>The optional pigment that sets the initial surface hue before rules apply.</td></tr>
+<tr><td><code>rules</code></td><td>The element's own color rules.</td></tr>
+<tr><td><code>ruleExclusions</code></td><td>Selectors for inherited rules to omit. Each selector matches the output channel and both input sets.</td></tr>
+<tr><td><code>metrics</code></td><td>Sizes that override inherited values. See the <a href="layout.html#metrics">Layout manual</a>.</td></tr>
 </table>
 
-<p><code>styles.chainOf(name)</code> follows <code>base</code>. <code>styles.backgroundChainOf(name)</code> follows <code>standsOn</code>.
+<p><code>styles.inheritanceChain(name)</code> follows <code>baseStyle</code>.
+<code>styles.backgroundChain(name)</code> follows <code>backgroundStyle</code>.
 Both start at the named style and stop before a missing or repeated style. Apply the
 background chain in reverse order to paint the lowest background first.</p>
 
 <p><code>BakedElementRules::firstRestingRule(channel)</code> returns the first resolved rule for that
 channel with both input lists empty, or null. The pointer refers to the resolved list.</p>
 
-<p>Rules add up along the chain. <code>ThemeStyles::resolvedRules</code> is the list a control
-ends with: the chain's resting rules root first, then its state rules root first, so a surface is
-established before a state rule modifies it. The same selector in a style and in its base makes two
-steps, not an override. A rule a style dropped is left out of the chain above it. Sizes override
-instead: <code>resolvedMetrics</code> walks the same chain root first, and each size a style
-states replaces the one below it.</p>
+<p><code>ThemeStyles::resolvedRules</code> applies resting rules first, then state rules.
+Each group starts at the root and ends at the named style. Two rules with the same selector
+both apply unless a derived style excludes the inherited rule.
+<code>resolvedMetrics</code> also starts at the root. Each explicit size replaces the
+inherited value.</p>
 
 <p>To find where a size came from, pass a <code>MetricSources</code> object by address to
 <code>styles.resolvedMetrics(name, &amp;sources)</code>. For example,
@@ -967,8 +964,8 @@ in whole or in part.</p>
 toward the surface and preserves its alpha. With a paint context, call
 <code>context.disabledRgb(color)</code> to use its surface and disabled amount.</p>
 
-<p>To find which style dropped an inherited rule, pass the result of <code>chainOf</code>,
-the rule's level and the rule to <code>ThemeStyles::dropLevel</code>. Level zero is the
+<p>To find which style excluded an inherited rule, pass the result of <code>inheritanceChain</code>,
+the rule's level and the rule to <code>ThemeStyles::ruleExclusionLevel</code>. Level zero is the
 requested style. The search stops before the rule's own level and returns the first matching
 level, or <code>std::nullopt</code> if the rule still applies.</p>
 
@@ -1046,7 +1043,7 @@ including common controls and empty entries for local bindings.</p>
 <p>Import <code>ClaFi.Application.ThemesManager_Elements</code> to copy part of a theme.
 <code>themeSubset(theme, elements.themeRequirements())</code> selects the required styles.
 Pass <code>elements.styleNames()</code> to include all bound styles. The copy keeps the
-palette and follows both <code>base</code> and <code>standsOn</code> references. It preserves
+palette and follows both <code>baseStyle</code> and <code>backgroundStyle</code> references. It preserves
 document order, skips missing names and includes each style once, even in a cycle.</p>
 
 <p>Use the same application table for <code>bake(theme, mode, elements)</code> and

@@ -30,17 +30,12 @@ namespace ClaFi::Tools::WhatsClip
         // One tab per representation, in the order given, the preferred one open. Called once,
         // when the format is first seen. The lists go to the pages that pick.
         void setRepresentations(const RepresentationList&, const PickLists&);
-        // **The open presentation is the application's and not one view's**: picked on one format,
-        // it is what the next format opens on, so walking the strip never changes what is being
-        // read. The word is kept by whoever owns the views; a view reads it when it opens and
-        // writes it when the user picks. Called before setRepresentations, which is the first read
-        // of it.
-        void setPreference(std::wstring_view& kept) { m_preference = &kept; }
-        // Opens the presentation being browsed in, or this format's first where it has no such
-        // presentation - a handle format has none, and a view is never left showing nothing.
-        void openPreferred();
-        // **The clipboard has moved.** Whatever is open reads it now; whatever is opened after this
-        // reads it when its own tab is picked.
+        // The views share a representation name. Bind it before creating the tabs.
+        void bindPreferredRepresentation(std::wstring_view& preferredName)
+            { m_preferredRepresentation = &preferredName; }
+        // Fall back to the first representation if the preferred one is unavailable.
+        void selectPreferredRepresentation();
+        // Load the selected page now and the others when the user selects them.
         void show(Transfer::Offer&, const Transfer::Format&);
     private:
         // A representation as this view holds it: the word on its tab, the tab, and the page it
@@ -56,25 +51,22 @@ namespace ClaFi::Tools::WhatsClip
         using PageList = std::vector<RepresentationPage*>;
     private:
         // Reads the open page unless it has read this clipboard, then carries the selection over.
-        void showOpenPage(const Control* leftPage);
-        // The selection on the page left, if it has read this clipboard, onto the page opened.
-        void carrySelection(const Control* leftPage, RepresentationPage& openedPage);
-        // Writes what is open as the presentation to browse in - see setPreference.
-        void rememberOpen();
+        void loadSelectedPage(const Control* previousPage);
+        // Transfer the selection only if both pages have loaded the same clipboard data.
+        void transferByteSelection(const Control* previousPage, RepresentationPage& selectedPage);
+        // A format with just one representation leaves the shared choice unchanged.
+        void rememberSelectedRepresentation();
         // Every page in this control was put there by setRepresentations, so the only thing the
         // page control can be showing is one of them.
-        [[nodiscard]] RepresentationPage* openPage();
+        [[nodiscard]] RepresentationPage* selectedRepresentation();
     private:
         // Filled once, by setRepresentations.
         RepresentationTabList m_representations{};
         // Owned by whoever owns the views, and null until it says so.
-        std::wstring_view* m_preference{ nullptr };
-        // Empty until the first show. A tab selected while building the strip raises the change
-        // event before there is a format to read for, and that is what says so.
+        std::wstring_view* m_preferredRepresentation{ nullptr };
+        // Tab selection can change before the first offer arrives.
         std::optional<Transfer::Format> m_format{};
-        // The pages that have read the clipboard as it now stands. Cleared where show says it has
-        // moved on, so a tab picked after that reads again.
-        PageList m_readPages{};
+        PageList m_loadedPages{}; // Cleared on each new offer.
     };
 
 
@@ -98,8 +90,8 @@ namespace ClaFi::Tools::WhatsClip
         // A tab picked reads what it shows. The connection needs no scope: the page control is
         // this control's own member and goes when it does.
         pageControl().onCurrentItemChange([this](CurrentItemChangeEvent& event) {
-            rememberOpen();
-            showOpenPage(event.previousItem);
+            rememberSelectedRepresentation();
+            loadSelectedPage(event.previousItem);
         });
         pageControl().setStyle(std::nullopt);
         // A show of the view enters the open page rather than the strip above it.

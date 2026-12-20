@@ -123,7 +123,7 @@ namespace Themes_App
         explicit ElementPage(const CreateParams&, std::wstring_view title, Args&&...);
     public:
         void bind(PageBinding);
-        // Shows the facts as they stand and builds a row for every rule, own and inherited.
+        // Refreshes the surface pickers and lists the local and inherited rules.
         void rebuild();
         // What the grid holds selected, as an edit made on it is recorded.
         [[nodiscard]] RuleSelection selection() const;
@@ -142,7 +142,7 @@ namespace Themes_App
             std::size_t level{};
             std::size_t rule{};
             Grids::RowBase* row{};
-            bool dropped{};
+            bool excluded{};
         };
         using InheritedRows = std::vector<InheritedRow>;
     private:
@@ -166,8 +166,8 @@ namespace Themes_App
         void addInheritedGroups();
         void addInheritedRow(Grids::GridBase& body, const StyleChain&, std::size_t level,
             std::size_t rule);
-        void dropRule(std::size_t level, std::size_t rule);
-        void restoreRule(std::size_t level, std::size_t rule);
+        void excludeInheritedRule(std::size_t level, std::size_t rule);
+        void restoreInheritedRule(std::size_t level, std::size_t rule);
         void buildHierarchy();
         [[nodiscard]] StyleChain derivedStyles(std::wstring_view base,
             std::wstring_view exclude = {}) const;
@@ -175,9 +175,9 @@ namespace Themes_App
         void addDerivedRows(Holder&, std::wstring_view base);
         [[nodiscard]] static Text derivedRowText(const ControlStyle&);
         void openDerived(ClickEvent&, std::wstring_view name);
-        void showFacts();
-        void standsOnPicked();
-        void seedPicked();
+        void refreshSurfacePickers();
+        void backgroundStyleChanged();
+        void seedPigmentChanged();
         [[nodiscard]] Grids::Column& column(RuleColumn);
         [[nodiscard]] OnGetRuleBase ruleBaseOf(std::size_t index, RuleChannel) const;
         // The words a style reads by, as the tree names it, and its token where the tree does not.
@@ -207,13 +207,13 @@ namespace Themes_App
         RuleSelection m_pendingSelection{}; // what the rows held before they were rebuilt
         RuleRows m_ruleRows{}; // one per own rule, the header aside
         Groups m_groups{}; // one per base of the chain, the nearest first
-        std::set<std::wstring> m_shutBases{}; // the bases whose groups stay shut through rebuilds
-        InheritedRows m_inheritedRows{}; // one per rule of a base, dropped ones too
+        std::set<std::wstring> m_collapsedBaseStyles{}; // Survives a grid rebuild.
+        InheritedRows m_inheritedRows{}; // Includes excluded rules.
         SetNames m_names{};
-        TextItems m_standsOnItems{}; // none, then the styles the style may stand on
-        TextItems m_seedItems{}; // none, then the pigments
-        std::vector<std::wstring> m_standsOnTokens{}; // the style each stands-on item stands for
-        bool m_showingFacts{ false }; // set while showFacts puts the picks on, which is no edit
+        TextItems m_backgroundItems{};
+        TextItems m_pigmentItems{};
+        std::vector<std::wstring> m_backgroundStyleNames{}; // Indexed by picker item.
+        bool m_updatingPickers{ false }; // Ignore changes made during a refresh.
 
         StackPanel& m_topBar{ createTopBar<StackPanel>(
             Orientation::HorizontalWrap, Padding{ k_pagePadding, 8.0f }, Spacing{ 8.0f }
@@ -248,8 +248,7 @@ namespace Themes_App
             L"Delete element"
         ) };
 
-        // The scope every item of the page stands in - the facts, the bars' buttons and both
-        // grids' rows - and the set the style's own rules are held in.
+        // Both grids and the surface pickers share a scroll box.
         ScrollBoxWith<StackView>& m_pageBox{ createBody<ScrollBoxWith<StackView>>(
             HostProps{
                 ScrollBars::Vertical
@@ -267,42 +266,42 @@ namespace Themes_App
             k_titleIconSize
         ) };
 
-        StackPanel& m_facts{ m_pageBox.body().add<StackPanel>(
+        StackPanel& m_surfacePickers{ m_pageBox.body().add<StackPanel>(
             Orientation::HorizontalWrap,
             Spacing{ 12.0f }
         ) };
 
-        StackPanel& m_standsOnFact{ m_facts.add<StackPanel>(
+        StackPanel& m_backgroundRow{ m_surfacePickers.add<StackPanel>(
             Orientation::Horizontal,
             HorizontalAlign::Left,
             Elements::Field,
             Spacing{ 6.0f }
         ) };
 
-        Label& m_standsOnLabel{ m_standsOnFact.add<Label>(
+        Label& m_backgroundLabel{ m_backgroundRow.add<Label>(
             Text{ ColoredText{ InkGrade::Muted, L"Preview surface" } },
             VerticalTextAnchor::Center
         ) };
 
-        ComboBox& m_standsOnPick{ m_standsOnFact.add<ComboBox>(
-            m_standsOnItems,
+        ComboBox& m_backgroundPicker{ m_backgroundRow.add<ComboBox>(
+            m_backgroundItems,
             TooltipText{ L"Choose the surface to use as the preview background" }
         ) };
 
-        StackPanel& m_seedFact{ m_facts.add<StackPanel>(
+        StackPanel& m_pigmentRow{ m_surfacePickers.add<StackPanel>(
             Orientation::Horizontal,
             HorizontalAlign::Left,
             Elements::Field,
             Spacing{ 6.0f }
         ) };
 
-        Label& m_seedLabel{ m_seedFact.add<Label>(
+        Label& m_pigmentLabel{ m_pigmentRow.add<Label>(
             Text{ ColoredText{ InkGrade::Muted, L"Seed" } },
             VerticalTextAnchor::Center
         ) };
 
-        ComboBox& m_seedPick{ m_seedFact.add<ComboBox>(
-            m_seedItems
+        ComboBox& m_pigmentPicker{ m_pigmentRow.add<ComboBox>(
+            m_pigmentItems
         ) };
 
         Expander& m_derivedSection{ m_pageBox.body().add<Expander>(
@@ -404,9 +403,7 @@ namespace Themes_App
         m_addButton.onClick(&m_grid, &Grids::GridBase::requestNewItem);
         m_grid.onNewItem(this, &ElementPage::addRule);
         m_grid.connectEvent(this, &ElementPage::rulesMoved);
-        // Only the style's own rows are carried or held: a base's rows and their groups keep
-        // their places under them, and the facts, the bars' buttons and the sizes stand outside
-        // the page's set.
+        // Only local rules can move. Inherited groups stay below them.
         m_grid.onCanMoveItem([this](CanMoveItemEvent& event) {
             if (!isOwnRow(event.item))
                 event.canMove = false;
@@ -441,9 +438,11 @@ namespace Themes_App
             const ControlStyle* stated = shownStyle();
             const ControlStyle* defaults = m_binding.defaults;
             return stated && (defaults
-                ? stated->rules != defaults->rules || stated->dropped != defaults->dropped
+                ? stated->rules != defaults->rules
+                    || stated->ruleExclusions != defaults->ruleExclusions
                     || stated->metrics != defaults->metrics
-                : !stated->rules.empty() || !stated->dropped.empty() || !stated->metrics.empty());
+                : !stated->rules.empty() || !stated->ruleExclusions.empty()
+                    || !stated->metrics.empty());
         }, ChoiceState::Stop);
         m_addChildButton.onClick([this](ClickEvent&) {
             if (m_binding.onAddChild)
@@ -458,10 +457,10 @@ namespace Themes_App
                 m_binding.onDeleteStyle();
             }
         });
-        m_standsOnPick.onChange(this, &ElementPage::standsOnPicked);
-        m_seedPick.onChange(this, &ElementPage::seedPicked);
+        m_backgroundPicker.onChange(this, &ElementPage::backgroundStyleChanged);
+        m_pigmentPicker.onChange(this, &ElementPage::seedPigmentChanged);
         // A show enters the page in its body, past the title and its tools; the body stands on
-        // its first rule, past the facts - see selectFirstRule.
+        // its first rule, past the surface pickers - see selectFirstRule.
         setCurrentItem(m_pageBox);
     }
 

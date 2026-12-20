@@ -73,7 +73,7 @@ namespace Themes_App
         struct ElementLink
         {
             std::wstring name{};
-            std::wstring base{};
+            std::wstring baseStyle{};
         };
 
         using Children = std::map<std::wstring_view, std::vector<const ControlStyle*>>;
@@ -92,7 +92,7 @@ namespace Themes_App
         [[nodiscard]] const TreeEntry* pickedEntry() const;
         [[nodiscard]] const TreeEntry* entryAt(const Control*) const;
         void showPickedPage();
-        void addStyle(std::wstring_view base);
+        void addStyle(std::wstring_view baseStyle);
         void nameAddedStyle();
         void renameStyle(std::wstring_view name, AcceptEditEvent&);
         void renamePendingStyle();
@@ -101,7 +101,7 @@ namespace Themes_App
         void queryDrop(CanDropItemsEvent&) const;
         void dropElements(const ItemsDropEvent&);
         [[nodiscard]] bool acceptsDrop(std::wstring_view source, const TreeEntry&, DropZone) const;
-        [[nodiscard]] bool canMoveStyle(std::wstring_view name, std::wstring_view base) const;
+        [[nodiscard]] bool canMoveStyle(std::wstring_view name, std::wstring_view baseStyle) const;
         void movePendingStyle();
         void setsChanged(const Text&);
     private:

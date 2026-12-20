@@ -19,17 +19,17 @@ namespace ClaFi
         }
     }
 
-    StyleChain ThemeStyles::chainOf(const std::wstring_view name) const
+    StyleChain ThemeStyles::inheritanceChain(const std::wstring_view name) const
     {
-        return walkStyles(of(name), [this](const ControlStyle& style) {
-            return style.base.empty() ? nullptr : of(style.base);
+        return walkStyles(find(name), [this](const ControlStyle& style) {
+            return style.baseStyle.empty() ? nullptr : find(style.baseStyle);
         });
     }
 
-    StyleChain ThemeStyles::backgroundChainOf(const std::wstring_view name) const
+    StyleChain ThemeStyles::backgroundChain(const std::wstring_view name) const
     {
-        return walkStyles(of(name), [this](const ControlStyle& style) {
-            return of(style.standsOn);
+        return walkStyles(find(name), [this](const ControlStyle& style) {
+            return find(style.backgroundStyle);
         });
     }
 }

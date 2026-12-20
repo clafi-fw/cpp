@@ -240,7 +240,8 @@ namespace ClaFi
     Hsl ControlPaintContext::foundSeedHsl() const
     {
         Hsl result = surfaceHsl;
-        if (const OptionalPigment pigment = m_bakedColors->rules.of(m_formContext.indices().foundText).seed)
+        if (const OptionalPigment pigment
+            = m_bakedColors->rules.of(m_formContext.indices().foundText).seedPigment)
             result.hue = m_bakedColors->pigmentHues[static_cast<std::size_t>(*pigment)];
         return result;
     }

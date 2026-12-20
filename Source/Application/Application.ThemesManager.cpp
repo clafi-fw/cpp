@@ -31,7 +31,7 @@ namespace ClaFi
         {
             for (const std::wstring_view name : elements.themeRequirements())
             {
-                if (!theme.styles.of(name))
+                if (!theme.styles.find(name))
                 {
                     return name;
                 }

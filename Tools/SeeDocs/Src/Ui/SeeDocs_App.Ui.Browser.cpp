@@ -339,7 +339,7 @@ namespace SeeDocs_App::Ui
     // are about that link, and grayed for one no project open carries.
     std::wstring SurfacePage::pathToOpen()
     {
-        const std::wstring_view target = m_view.menuLink();
+        const std::wstring_view target = m_view.linkMenuTarget();
         if (target.empty())
             return {};
         const std::optional<Url> url = browser().urlOf(target, pageData());
@@ -370,26 +370,26 @@ namespace SeeDocs_App::Ui
     void SurfacePage::connectLinkActions()
     {
         const auto query = [this](GetActionStateEvent& event) {
-            const std::wstring_view link = m_view.menuLink();
+            const std::wstring_view link = m_view.linkMenuTarget();
             if (link.starts_with(RootTargets::Recent) || browser().namesSeveral(link, pageData()))
             {
                 event.claim({});
             }
         };
         const auto open = [this](ActionClickEvent& event) {
-            Control* owner = m_view.menuOwner2();
+            Control* owner = m_view.linkMenuOwner();
             if (!owner)
             {
                 return;
             }
             const bool here = &event.action == &Browser::Actions::Open;
-            if (m_view.menuLink().starts_with(RootTargets::Recent))
+            if (m_view.linkMenuTarget().starts_with(RootTargets::Recent))
             {
-                browser().openRecent(m_view.menuLink(), here ? HomeTab::Here : HomeTab::Open);
+                browser().openRecent(m_view.linkMenuTarget(), here ? HomeTab::Here : HomeTab::Open);
                 return;
             }
             const SelectTab select = here ? SelectTab::Yes : SelectTab::No;
-            browser().pickLater(pageData(), m_view.menuLink(), *owner, select);
+            browser().deferLinkChoices(pageData(), m_view.linkMenuTarget(), *owner, select);
         };
         bindAction(*this, Browser::Actions::Open, query, open);
         bindAction(*this, Browser::Actions::OpenInNewTab, query, open);
@@ -854,7 +854,7 @@ namespace SeeDocs_App::Ui
         if (places.size() == 1)
             openLinked(from, places.front().url);
         else if (places.size() > 1)
-            showPicks(from, places, source, SelectTab::Yes);
+            showLinkChoices(from, places, source, SelectTab::Yes);
     }
 
     bool SurfaceBrowser::openPageLink(const Url& url)
@@ -878,16 +878,16 @@ namespace SeeDocs_App::Ui
         emitEvent<OpenFolderEvent>(std::filesystem::path{ folder }, homeTab);
     }
 
-    void SurfaceBrowser::pickLater(const PageData& from, const std::wstring_view target,
+    void SurfaceBrowser::deferLinkChoices(const PageData& from, const std::wstring_view target,
         Control& owner, const SelectTab select)
     {
-        m_pendingPick = PendingPick{
+        m_pendingLinkChoices = PendingLinkChoices{
             .from = &from,
             .target = std::wstring{ target },
             .owner = &owner,
             .select = select
         };
-        m_pickTimer.post();
+        m_linkChoiceTimer.post();
     }
 
     // **The click is still unwinding on the page that asked**, and the answer may take that page
@@ -2249,7 +2249,7 @@ namespace SeeDocs_App::Ui
 
     // **A line per page**: its mark, its name, and its folder muted at the line's end, as a
     // namesake reads apart wherever it is listed. See README#namesakes
-    void SurfaceBrowser::showPicks(const PageData& from, const LinkedPlaces& places,
+    void SurfaceBrowser::showLinkChoices(const PageData& from, const LinkedPlaces& places,
         Control& owner, const SelectTab select)
     {
         const ShownProject* project = resolve(from).project;
@@ -2289,14 +2289,15 @@ namespace SeeDocs_App::Ui
 
     // The menu that asked has gone, and the pages the link names are read again: a surface read
     // in between may name another set.
-    void SurfaceBrowser::showPendingPick()
+    void SurfaceBrowser::showPendingLinkChoices()
     {
-        const std::optional<PendingPick> pick = std::exchange(m_pendingPick, std::nullopt);
-        if (!pick.has_value() || !pick->owner)
+        const std::optional<PendingLinkChoices> request
+            = std::exchange(m_pendingLinkChoices, std::nullopt);
+        if (!request.has_value() || !request->owner)
             return;
-        const LinkedPlaces places = placesOf(pick->target, *pick->from);
+        const LinkedPlaces places = placesOf(request->target, *request->from);
         if (places.size() > 1)
-            showPicks(*pick->from, places, *pick->owner, pick->select);
+            showLinkChoices(*request->from, places, *request->owner, request->select);
     }
 
     SurfaceBrowser::ShownProjects SurfaceBrowser::searchedProjects() const
@@ -2409,7 +2410,7 @@ namespace SeeDocs_App::Ui
             [this]() { m_searchBox.startSearch(); },
             [this]() {
                 const SurfacePage* page = surfacePage();
-                return page && page->view().found().count() != 0;
+                return page && page->view().pageMatches().count() != 0;
             },
             [this](FindTarget target) { moveToMatch(target); });
     }
@@ -2470,9 +2471,9 @@ namespace SeeDocs_App::Ui
         if (!page)
             return;
         const bool fromPage = page->containsNested(Input::focusHolder());
-        page->view().found().step(target);
+        page->view().pageMatches().step(target);
         if (fromPage)
-            page->view().focusFound();
+            page->view().focusCurrentMatch();
         updateMatchCount();
     }
 
@@ -2480,7 +2481,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::updateMatchCount()
     {
         const SurfacePage* page = surfacePage();
-        m_searchBox.setResult(page ? &page->view().found() : nullptr);
+        m_searchBox.setResult(page ? &page->view().pageMatches() : nullptr);
     }
 
     void SurfaceBrowser::openLinked(const PageData& from, const Url& url)
@@ -2497,7 +2498,7 @@ namespace SeeDocs_App::Ui
     {
         const std::optional<Url> opened = std::exchange(m_searchOpens, std::nullopt);
         if (opened == page.tab().url())
-            page.view().found().stepFrom(opening);
+            page.view().pageMatches().stepFrom(opening);
         updateMatchCount();
     }
 
@@ -2507,7 +2508,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::restoreFocusAfterSearch()
     {
         SurfacePage* page = surfacePage();
-        if (page && page->view().focusFound())
+        if (page && page->view().focusCurrentMatch())
             return;
         if (m_focusOrigin && m_focusOrigin->trySetFocus())
             return;
@@ -2533,8 +2534,8 @@ namespace SeeDocs_App::Ui
     {
         if (value == m_focusOrigin)
             m_focusOrigin = nullptr;
-        if (m_pendingPick.has_value() && value == m_pendingPick->owner)
-            m_pendingPick->owner = nullptr;
+        if (m_pendingLinkChoices.has_value() && value == m_pendingLinkChoices->owner)
+            m_pendingLinkChoices->owner = nullptr;
         BrowserControl::nestedControlDeleted(value);
     }
 

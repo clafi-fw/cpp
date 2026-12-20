@@ -32,8 +32,8 @@ namespace ClaFi::Dom
     template <>
     struct ScalarSerializer<OptionalPigment>
     {
-        [[nodiscard]] static std::wstring toWString(const OptionalPigment& seed);
-        static void fromWString(std::wstring_view str, OptionalPigment& seed);
+        [[nodiscard]] static std::wstring toWString(const OptionalPigment& seedPigment);
+        static void fromWString(std::wstring_view str, OptionalPigment& seedPigment);
     };
 
     // A pair of sizes is two numbers a space apart, across then down, and nothing where a style
@@ -191,11 +191,11 @@ namespace ClaFi // AppTheme serializers
     export constexpr auto serializedFields(const ControlStyle&) {
         return std::make_tuple(
             SerializedField{ L"Name", &ControlStyle::name },
-            SerializedField{ L"Base", &ControlStyle::base },
-            SerializedField{ L"StandsOn", &ControlStyle::standsOn },
-            SerializedField{ L"Seed", &ControlStyle::seed },
+            SerializedField{ L"Base", &ControlStyle::baseStyle },
+            SerializedField{ L"StandsOn", &ControlStyle::backgroundStyle },
+            SerializedField{ L"Seed", &ControlStyle::seedPigment },
             SerializedField{ L"Rules", &ControlStyle::rules },
-            SerializedField{ L"Dropped", &ControlStyle::dropped },
+            SerializedField{ L"Dropped", &ControlStyle::ruleExclusions },
             SerializedField{ L"Metrics", &ControlStyle::metrics }
         );
     }
@@ -281,17 +281,17 @@ namespace ClaFi::Dom
         }
     }
 
-    std::wstring ScalarSerializer<OptionalPigment>::toWString(const OptionalPigment& seed)
+    std::wstring ScalarSerializer<OptionalPigment>::toWString(const OptionalPigment& seedPigment)
     {
-        if (!seed)
+        if (!seedPigment)
             return {};
-        return std::wstring{ enumName(k_pigmentKeys, *seed) };
+        return std::wstring{ enumName(k_pigmentKeys, *seedPigment) };
     }
 
     void ScalarSerializer<OptionalPigment>::fromWString(std::wstring_view str,
-        OptionalPigment& seed)
+        OptionalPigment& seedPigment)
     {
-        seed = enumValue<Pigment>(k_pigmentKeys, str);
+        seedPigment = enumValue<Pigment>(k_pigmentKeys, str);
     }
 
     template <std::derived_from<FloatPoint> Pair>
