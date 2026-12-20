@@ -263,37 +263,33 @@ namespace SeeDocs_App
 
         // Names in a text
 
-        // Whether a scope mark with a name part after it stands at the index.
-        [[nodiscard]] bool scopedNameAt(const std::wstring_view text, const std::size_t at)
-        {
-            return text.substr(at).starts_with(k_scope) && at + k_scope.size() < text.size()
-                && Syntax::isNameStart(text[at + k_scope.size()], Syntax::Languages::Text);
-        }
-
-        // The first name at or after the index; a word opening with a digit is no name and is
-        // passed over whole.
+        // Skip a word opening with a digit whole. A scope mark can start a name or join
+        // two identifiers, each of which can carry its own Delphi escape.
         [[nodiscard]] std::optional<ClaFi::TextRange> nextName(const std::wstring_view text,
-            std::size_t from)
+            std::size_t from, const Syntax::Language& lexer)
         {
             while (from < text.size())
             {
-                const bool scoped = scopedNameAt(text, from);
-                if (!Syntax::isNameStart(text[from], Syntax::Languages::Text) && !scoped)
+                const std::size_t first = text.substr(from).starts_with(k_scope)
+                    ? from + k_scope.size() : from;
+                std::size_t end = Syntax::endOfIdentifier(text, first, lexer);
+                if (end == first)
                 {
-                    if (Syntax::isNameChar(text[from], Syntax::Languages::Text))
-                        from = Syntax::endOfName(text, from + 1, Syntax::Languages::Text);
+                    if (Syntax::isNameChar(text[from], lexer))
+                        from = Syntax::endOfName(text, from + 1, lexer);
                     else
                         ++from;
                     continue;
                 }
-                std::size_t end = scoped ? from + k_scope.size() : from;
-                while (true)
+                while (text.substr(end).starts_with(k_scope))
                 {
-                    end = Syntax::endOfName(text, end, Syntax::Languages::Text);
-                    if (!scopedNameAt(text, end))
-                        return ClaFi::TextRange{ from, end - from };
-                    end += k_scope.size();
+                    const std::size_t part = end + k_scope.size();
+                    const std::size_t next = Syntax::endOfIdentifier(text, part, lexer);
+                    if (next == part)
+                        break;
+                    end = next;
                 }
+                return ClaFi::TextRange{ from, end - from };
             }
             return std::nullopt;
         }
@@ -324,12 +320,14 @@ namespace SeeDocs_App
         // The run with every name in it the surface has a page for linked to it, cut round each;
         // the names left out are never linked - a template's parameters.
         void linkNamesIn(Runs& out, const Run& run, const Surface& surface,
-            const std::wstring_view scope, const Names& leftOut)
+            const std::wstring_view scope, const Names& leftOut,
+            const std::optional<SourceLanguage> language)
         {
             const std::wstring_view text = run.text;
+            const Syntax::Language& lexer = language ? lexerOf(*language) : Syntax::Languages::Pascal;
             std::size_t plainStart = 0;
             std::size_t at = 0;
-            while (const std::optional<ClaFi::TextRange> span = nextName(text, at))
+            while (const std::optional<ClaFi::TextRange> span = nextName(text, at, lexer))
             {
                 at = span->end();
                 const std::wstring_view name = span->viewOf(text);
@@ -340,7 +338,13 @@ namespace SeeDocs_App
                     continue;
                 const Type* type = surface.publicType(spelledWithArguments(text, *span), scope);
                 if (!type)
+                {
+                    // In prose an ampersand can precede a C++ name. Try that name on its own
+                    // when the surface has no page for the escaped spelling.
+                    if (!language && name.starts_with(lexer.nameEscape))
+                        at = span->start + 1;
                     continue;
+                }
                 if (span->start != plainStart)
                 {
                     out.push_back({
@@ -507,37 +511,7 @@ namespace SeeDocs_App
                 if (comment.reference && notes.exists(comment.reference->note))
                     ++counts[comment.reference->note];
             };
-            const auto folderAt = [&surface](const Place& place) {
-                return folderOf(surface.files()[place.file].relative);
-            };
-            for (const Type& type : surface.types())
-            {
-                if (type.folder != folder)
-                    continue;
-                cite(type.comment);
-                for (const Property& property : type.properties)
-                    cite(property.comment);
-                for (const Event& event : type.events)
-                    cite(event.comment);
-                for (const Function& function : type.functions)
-                    cite(function.comment);
-                for (const Using& declared : type.usings)
-                    cite(declared.comment);
-                for (const Field& field : type.fields)
-                    cite(field.comment);
-                for (const EnumMember& member : type.members)
-                    cite(member.comment);
-            }
-            for (const FreeFunction& free : surface.functions())
-            {
-                if (folderAt(free.function.place) == folder)
-                    cite(free.function.comment);
-            }
-            for (const Variable& variable : surface.variables())
-            {
-                if (folderAt(variable.field.place) == folder)
-                    cite(variable.field.comment);
-            }
+            surface.forEachComment(cite, folder);
             std::wstring best;
             std::size_t bestCount = 0;
             for (const auto& [stem, count] : counts)
@@ -797,7 +771,7 @@ namespace SeeDocs_App
             const std::wstring_view join = equated ? k_aliasJoin : k_baseJoin;
             Runs line = { muted(std::wstring{ join }) };
             const Runs target = linkNames(surface, { code(type.target) }, type.enclosingScope(),
-                parameterNames(type));
+                parameterNames(type), surface.languageOf(type.module));
             line.insert(line.end(), target.begin(), target.end());
             page.titleLines.push_back(std::move(line));
         }
@@ -1637,9 +1611,9 @@ namespace SeeDocs_App
             Names leftOut = parameterNames(owner);
             for (std::wstring& name : templateParameterNames(function.templateParameters))
                 leftOut.push_back(std::move(name));
-            const std::wstring spelled =
-                spelledSignature(function, join, surface.languageOf(owner.module));
-            return linkNames(surface, { code(spelled) }, owner.qualifiedName, leftOut);
+            const SourceLanguage language = surface.languageOf(owner.module);
+            const std::wstring spelled = spelledSignature(function, join, language);
+            return linkNames(surface, { code(spelled) }, owner.qualifiedName, leftOut, language);
         }
 
         // A free function as code, linked as a method's is.
@@ -1647,10 +1621,10 @@ namespace SeeDocs_App
             const std::wstring_view join)
         {
             const Function& function = free.function;
-            const std::wstring spelled =
-                spelledSignature(function, join, surface.languageOf(free.module));
+            const SourceLanguage language = surface.languageOf(free.module);
+            const std::wstring spelled = spelledSignature(function, join, language);
             return linkNames(surface, { code(spelled) }, free.nameSpace,
-                templateParameterNames(function.templateParameters));
+                templateParameterNames(function.templateParameters), language);
         }
 
         template<typename Group, typename Holder>
@@ -2782,7 +2756,7 @@ namespace SeeDocs_App
         const auto linkUntil = [&](const std::size_t end) {
             if (end > at)
                 linkNamesIn(result, code(std::wstring{ written.substr(at, end - at) }),
-                    surface, scope, {});
+                    surface, scope, {}, language);
         };
         Syntax::visitTokens(lexer, written, [&](const Syntax::Token& token) {
             if (!Syntax::isCommentOrStringPart(token.kind))
@@ -3089,9 +3063,6 @@ namespace SeeDocs_App
             if (module.isHeader)
                 headers.insert(module.name);
         }
-        const auto folderAt = [&surface](const Place& place) {
-            return folderOf(surface.files()[place.file].relative);
-        };
         for (const Type& type : surface.types())
         {
             if (type.isPublic())
@@ -3102,7 +3073,7 @@ namespace SeeDocs_App
         {
             if (!free.exported)
                 continue;
-            ContentsModule& owner = byFolder[folderAt(free.function.place)][free.module];
+            ContentsModule& owner = byFolder[surface.folderAt(free.function.place)][free.module];
             const auto [found, added] = groups[&owner].try_emplace(free.function.name, owner.functions.size());
             if (added)
             {
@@ -3114,7 +3085,7 @@ namespace SeeDocs_App
         {
             if (!variable.exported)
                 continue;
-            ContentsModule& owner = byFolder[folderAt(variable.field.place)][variable.module];
+            ContentsModule& owner = byFolder[surface.folderAt(variable.field.place)][variable.module];
             owner.constants.push_back(&variable);
         }
 
@@ -3151,15 +3122,6 @@ namespace SeeDocs_App
             return listsBefore(left.path, right.path);
         });
         return folders;
-    }
-
-    std::wstring folderOf(const std::wstring_view relativeFile)
-    {
-        const std::wstring_view path = relativeFile;
-        const std::size_t slash = path.rfind(L'/');
-        if (slash == std::wstring_view::npos)
-            return {};
-        return std::wstring{ path.substr(0, slash) };
     }
 
     // ContentsTree
@@ -3566,7 +3528,7 @@ namespace SeeDocs_App
     // The runs with the types they name linked; a run already linked and a muted one stand
     // as they are.
     Runs linkNames(const Surface& surface, const Runs& runs,
-        const std::wstring_view scope, const Names& leftOut)
+        const std::wstring_view scope, const Names& leftOut, const std::optional<SourceLanguage> language)
     {
         Runs linked;
         for (const Run& run : runs)
@@ -3575,7 +3537,7 @@ namespace SeeDocs_App
             if (asIs)
                 linked.push_back(run);
             else
-                linkNamesIn(linked, run, surface, scope, leftOut);
+                linkNamesIn(linked, run, surface, scope, leftOut, language);
         }
         return linked;
     }

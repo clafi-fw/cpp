@@ -1220,7 +1220,7 @@ namespace ClaFi
         // Whether any overlay control here is allowed to paint outside its own bounds. What that
         // costs is stated on Control::invalidate, which is the one caller.
         [[nodiscard]] bool hasUnboundedOverlayControls() const;
-        ClippingMode getOverlayClippingMode(const Control&) const;
+        [[nodiscard]] std::optional<ClippingMode> overlayClippingMode(const Control&) const;
         virtual std::span<const OverlayEntry> overlayControls() const { return {}; }
         // The control an entry names. OverlayEntry keeps the pointer typed away because UiTypes
         // cannot see Control; every entry was a Control* on the way in, so the cast back is exact.

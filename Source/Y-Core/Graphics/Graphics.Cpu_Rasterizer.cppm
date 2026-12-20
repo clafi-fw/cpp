@@ -98,12 +98,12 @@ namespace ClaFi::Graphics::Cpu
             const float* maskBase,
             int maskStride
         );
-        // The same ramp where the color is one a row, rowPosition(py) placing the row on it.
-        template<typename RowPosition>
+        // A vertical gradient selects a single ramp entry for each scanline.
+        template<typename RowIndex>
         static void compositeRampRows(
             const PixelView& target,
             std::span<const GradientStop> stops,
-            const RowPosition& rowPosition,
+            const RowIndex& indexAt,
             const float* maskBase,
             int maskStride
         );
@@ -148,9 +148,6 @@ namespace ClaFi::Graphics::Cpu
         // The columns `left` to `right` of mask row `row` that hold coverage.
         [[nodiscard]] MaskRun coveredRun(int row, int left, int right) const;
     private:
-        // The ramp carries one entry per 1/256th of the stops' 0..1 range, plus one for 1 itself,
-        // so a position clamped to 0..1 and scaled by 256 indexes it.
-        static constexpr int k_gradientRampLast = 256;
         // One bucket per scanline of the last prepareEdgeBuckets() bounds, holding the indices
         // into m_edgeCache whose padded vertical extent covers that scanline.
         std::vector<EdgeIndices> m_edgeBuckets;

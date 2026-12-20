@@ -690,6 +690,38 @@ namespace ClaFi::Graphics::Cpu
         return true;
     }
 
+    // The ramp includes both endpoints and one entry per 1/256th between them.
+    constexpr int k_gradientRampLast = 256;
+
+    [[nodiscard]] static __m256i rampIndices(const __m256 position, const SimdEnv& env)
+    {
+        const __m256 clamped = _mm256_min_ps(env.vOne, _mm256_max_ps(env.vZero, position));
+        const __m256i indices = _mm256_cvtps_epi32(_mm256_mul_ps(clamped, env.v256));
+        // A NaN position passes the float clamp and converts to INT_MIN.
+        return _mm256_min_epi32(_mm256_set1_epi32(k_gradientRampLast),
+            _mm256_max_epi32(env.vZeroi, indices));
+    }
+
+    [[nodiscard]] static float inverseAxisLengthSquared(const FloatPoint axis)
+    {
+        const float lengthSquared = axis.lengthSquared();
+        return lengthSquared > 1e-6f ? 1.0f / lengthSquared : 0.0f;
+    }
+
+    [[nodiscard]] static auto verticalRampIndex(const float startY, const FloatPoint axis)
+    {
+        const __m256 origin = _mm256_set1_ps(startY);
+        const __m256 dy = _mm256_set1_ps(axis.y);
+        const __m256 inverse = _mm256_set1_ps(inverseAxisLengthSquared(axis));
+        return [origin, dy, inverse](const int y, const SimdEnv& env) {
+            const __m256 center = _mm256_set1_ps(static_cast<float>(y) + 0.5f);
+            const __m256 offset = _mm256_sub_ps(center, origin);
+            // Keep the multiplication order of the general projection at ramp boundaries.
+            const __m256 position = _mm256_mul_ps(_mm256_mul_ps(offset, dy), inverse);
+            return _mm_cvtsi128_si32(_mm256_castsi256_si128(rampIndices(position, env)));
+        };
+    }
+
     // Solid colors and vertical gradients blend as the rows are walked. A tilted linear
     // gradient can use a smaller coverage mask for each band of a four-edged fill.
     bool RasterBuffers::fillPath(const PixelView& target, const Brush& brush,
@@ -744,16 +776,9 @@ namespace ClaFi::Graphics::Cpu
                     return fillGradientBands(target, bounds, rule, startPoint, endPoint, brushArg.stops);
                 }
 
-                const float lenSq = axis.lengthSquared();
-                const float invLenSq = (lenSq > 1e-6f) ? (1.0f / lenSq) : 0.0f;
                 ColorAsUint ramp[k_gradientRampLast + 1];
                 buildGradientRamp(brushArg.stops, ramp);
-
-                // The row's stop is compositeRampRows' own arithmetic: the general path's three
-                // products where the pixel's x cancels, then the clamp, the 256 step and the round.
-                const __m256 vStartY = _mm256_set1_ps(startPoint.y);
-                const __m256 vDy = _mm256_set1_ps(axis.y);
-                const __m256 vInvLenSq = _mm256_set1_ps(invLenSq);
+                const auto indexAt = verticalRampIndex(startPoint.y, axis);
                 const __m256 vAlphaNorm = _mm256_set1_ps(256.0f / 255.0f);
                 constexpr std::uint32_t k_opaqueAlpha{ 0xFF000000u };
 
@@ -767,18 +792,7 @@ namespace ClaFi::Graphics::Cpu
                         if (rowIndex != cachedRow)
                         {
                             cachedRow = rowIndex;
-                            const float py = static_cast<float>(startY + rowIndex) + 0.5f;
-                            const __m256 vRy = _mm256_sub_ps(_mm256_set1_ps(py), vStartY);
-                            const float position = _mm256_cvtss_f32(
-                                _mm256_mul_ps(_mm256_mul_ps(vRy, vDy), vInvLenSq));
-                            const __m256 vT = _mm256_min_ps(env.vOne,
-                                _mm256_max_ps(env.vZero, _mm256_set1_ps(position)));
-                            const __m256i vTI = _mm256_min_epi32(
-                                _mm256_set1_epi32(k_gradientRampLast),
-                                _mm256_max_epi32(env.vZeroi,
-                                    _mm256_cvtps_epi32(_mm256_mul_ps(vT, env.v256))));
-                            const ColorAsUint color =
-                                ramp[_mm_cvtsi128_si32(_mm256_castsi256_si128(vTI))];
+                            const ColorAsUint color = ramp[indexAt(startY + rowIndex, env)];
                             vColor = _mm256_set1_epi32(
                                 static_cast<int>(color | k_opaqueAlpha));
                             vColorAlpha = _mm256_set1_ps(static_cast<float>(color >> 24));
@@ -894,7 +908,6 @@ namespace ClaFi::Graphics::Cpu
         }
 
         SimdEnv env;
-        const __m256i vRampLast = _mm256_set1_epi32(k_gradientRampLast);
         const __m256 vAlphaNorm = _mm256_set1_ps(256.0f / 255.0f);
         const __m256i vOpaqueMask = _mm256_set1_epi32(0xFF000000);
 
@@ -939,10 +952,7 @@ namespace ClaFi::Graphics::Cpu
 
                 __m256 vPx = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(rowLeft + xOffset)),
                     env.vSteps);
-                __m256 vT = _mm256_min_ps(env.vOne, _mm256_max_ps(env.vZero, positionAt(vPx)));
-                __m256i vTI = _mm256_cvtps_epi32(_mm256_mul_ps(vT, env.v256));
-                // A NaN position passes the float clamp and converts to INT_MIN.
-                vTI = _mm256_min_epi32(vRampLast, _mm256_max_epi32(env.vZeroi, vTI));
+                const __m256i vTI = rampIndices(positionAt(vPx), env);
                 __m256i vSrcColors = _mm256_i32gather_epi32(reinterpret_cast<const int*>(ramp), vTI, 4);
 
                 __m256 vColorAlphaF = _mm256_cvtepi32_ps(_mm256_srli_epi32(vSrcColors, 24));
@@ -966,9 +976,9 @@ namespace ClaFi::Graphics::Cpu
     // The row's position and the step it lands on are the ones compositeRamp computes for a pixel:
     // the same clamp to 0..1 and the same round to the ramp's 1/256th, so a gradient drawn through
     // either path is the same color.
-    template<typename RowPosition>
+    template<typename RowIndex>
     void RasterBuffers::compositeRampRows(const PixelView& target, std::span<const GradientStop> stops,
-        const RowPosition& rowPosition, const float* maskBase, int maskStride)
+        const RowIndex& indexAt, const float* maskBase, int maskStride)
     {
         const IntRect activeRect = target.clippedPixels();
         if (activeRect.empty())
@@ -1003,15 +1013,7 @@ namespace ClaFi::Graphics::Cpu
                 continue;
             }
 
-            const float position = rowPosition(static_cast<float>(y) + 0.5f);
-            // The clamp, the step and the round are compositeRamp's own instructions, so a row
-            // lands on the same stop a pixel of the general path would.
-            const __m256 vT = _mm256_min_ps(env.vOne,
-                _mm256_max_ps(env.vZero, _mm256_set1_ps(position)));
-            const __m256i vTI = _mm256_min_epi32(_mm256_set1_epi32(k_gradientRampLast),
-                _mm256_max_epi32(env.vZeroi,
-                    _mm256_cvtps_epi32(_mm256_mul_ps(vT, env.v256))));
-            const ColorAsUint color = ramp[_mm_cvtsi128_si32(_mm256_castsi256_si128(vTI))];
+            const ColorAsUint color = ramp[indexAt(y, env)];
 
             Color* pixelRow = target.scanLineAbs({ rowLeft, y });
 
@@ -1068,22 +1070,9 @@ namespace ClaFi::Graphics::Cpu
         const float* maskBase, int maskStride)
     {
         const FloatPoint axis = endPoint - startPoint;
-        float lenSq = axis.lengthSquared();
-        float invLenSq = (lenSq > 1e-6f) ? (1.0f / lenSq) : 0.0f;
-
-        // **An axis running straight down is the shape a background takes**, and its color is the
-        // row's alone: it goes to the row path. A brush turned by a transform states the same
-        // thing through its mapped endpoints. The position is the general path's own three
-        // products, taken where the pixel's x cancels, so both put a row on the same stop.
         if (axis.x == 0.0f)
         {
-            const __m256 vStartY = _mm256_set1_ps(startPoint.y);
-            const __m256 vDy = _mm256_set1_ps(axis.y);
-            const __m256 vInvLenSq = _mm256_set1_ps(invLenSq);
-            compositeRampRows(target, stops, [&](const float py) {
-                const __m256 vRy = _mm256_sub_ps(_mm256_set1_ps(py), vStartY);
-                return _mm256_cvtss_f32(_mm256_mul_ps(_mm256_mul_ps(vRy, vDy), vInvLenSq));
-            }, maskBase, maskStride);
+            compositeRampRows(target, stops, verticalRampIndex(startPoint.y, axis), maskBase, maskStride);
             return;
         }
 
@@ -1091,7 +1080,7 @@ namespace ClaFi::Graphics::Cpu
         const __m256 vP1y = _mm256_set1_ps(startPoint.y);
         const __m256 vDx = _mm256_set1_ps(axis.x);
         const __m256 vDy = _mm256_set1_ps(axis.y);
-        const __m256 vInvLenSq = _mm256_set1_ps(invLenSq);
+        const __m256 vInvLenSq = _mm256_set1_ps(inverseAxisLengthSquared(axis));
 
         compositeRamp(target, stops, [&](float py){
             const __m256 vRy = _mm256_sub_ps(_mm256_set1_ps(py), vP1y);

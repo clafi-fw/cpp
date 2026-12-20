@@ -368,6 +368,8 @@ namespace SeeDocs_App
     export using SourceFolders = std::vector<SourceFolder>;
     // The folders a surface's files are named from, in the order its roots count them.
     export using SourceRoots = std::vector<std::filesystem::path>;
+    // The folder a file of the surface stands in, as a path under the root.
+    export [[nodiscard]] std::wstring folderOf(std::wstring_view relativeFile);
     export [[nodiscard]] std::optional<std::filesystem::path> sourcePath(const SourceRoots&, const SourceFile&);
     export using Bindings = std::vector<Binding>;
     export using Republications = std::vector<Republication>;
@@ -448,6 +450,7 @@ namespace SeeDocs_App
         [[nodiscard]] HintRules hintRules() const { return m_hintRules; }
         void setHintRules(const HintRules value) { m_hintRules = value; }
 
+        [[nodiscard]] std::wstring folderAt(const Place&) const;
         std::size_t addFile(SourceFile);
         void addModule(Module);
         void addType(Type);
@@ -504,8 +507,9 @@ namespace SeeDocs_App
         // Keeps one entry of a free function declared again with the same parameters: the
         // commented one, and between two alike, the declaration a definition follows.
         void dropRedeclarations();
-        // Every declaration's comment, in the order the surface holds them.
-        void forEachComment(const std::function<void(const Comment&)>&) const;
+        // Members belong to their type's folder, even when declared in another file.
+        void forEachComment(const std::function<void(const Comment&)>&,
+            std::optional<std::wstring_view> folder = std::nullopt) const;
         // The comment the surface holds at that address, to be written; null where it holds none.
         [[nodiscard]] Comment* writableComment(const Comment&);
         // Moves every place in the file from the line on by the count, lines having been put in

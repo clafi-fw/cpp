@@ -704,17 +704,7 @@ namespace SeeDocs_App
         // qualifiers and what wraps it, so a BrowserTab* is the property BrowserTab.
         [[nodiscard]] std::wstring propertyNameOf(const std::wstring_view type)
         {
-            std::wstring bare{ type };
-            for (const std::wstring_view wrap : { L"const", L"*", L"&" })
-            {
-                std::size_t at = bare.find(wrap);
-                while (at != std::wstring::npos)
-                {
-                    bare.erase(at, wrap.size());
-                    at = bare.find(wrap);
-                }
-            }
-            return std::wstring{ bareName(trimmed(bare)) };
+            return std::wstring{ bareName(plainType(type)) };
         }
 
         using ParameterParts = std::vector<std::wstring_view>;
@@ -1078,6 +1068,8 @@ namespace SeeDocs_App
             void noteInclude(const Token& directive);
             void readTemplateHead(const Token& keyword, Prefix&);
             void skipRequiresClause();
+            [[nodiscard]] Type declaredType(const Token& keyword, const Prefix&, TypeKind,
+                std::wstring_view name);
             void readType(TypeKind, const Prefix&);
             void readEnum(const Prefix&);
             void readUsing(const Prefix&);
@@ -1577,6 +1569,26 @@ namespace SeeDocs_App
             }
         }
 
+        Type FileReader::declaredType(const Token& keyword, const Prefix& prefix,
+            const TypeKind kind, const std::wstring_view name)
+        {
+            const Scope* outer = kind == TypeKind::Concept ? nullptr : typeScope();
+            Type type;
+            if (outer)
+                type.name = outer->type->name + std::wstring{ k_scope };
+            type.name += name;
+            type.nameSpace = currentNamespace();
+            type.updateQualifiedName();
+            type.kind = kind;
+            type.module = m_module ? m_module->name : std::wstring{};
+            type.exported = outer ? outer->type->exported : (prefix.exported || scopeExported());
+            type.access = outer ? outer->access : Access::Public;
+            type.folder = m_folder;
+            type.place = placeOf(keyword);
+            type.comment = commentAt(keyword.line, prefix.templateLine, name);
+            return type;
+        }
+
         // class X : public Y { ... }; - and the forward declaration, the specialization, the
         // DERIVED_TEXT_CLASS body the TextEngine writes as a macro.
         void FileReader::readType(const TypeKind kind, const Prefix& prefix)
@@ -1621,19 +1633,8 @@ namespace SeeDocs_App
                 return;
             }
 
-            Scope* outer = typeScope();
-            Type type;
-            type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
-            type.nameSpace = currentNamespace();
-            type.updateQualifiedName();
-            type.kind = kind;
-            type.module = m_module ? m_module->name : std::wstring{};
+            Type type = declaredType(keyword, prefix, kind, name);
             type.templateParameters = prefix.templateParameters;
-            type.exported = outer ? outer->type->exported : (prefix.exported || scopeExported());
-            type.access = outer ? outer->access : Access::Public;
-            type.folder = m_folder;
-            type.place = placeOf(keyword);
-            type.comment = commentAt(keyword.line, prefix.templateLine, name);
 
             bool bodyless = false;
             if (isPunctuator(peek(), L":"))
@@ -1744,20 +1745,9 @@ namespace SeeDocs_App
                 return;
             }
 
-            Scope* outer = typeScope();
-            Type type;
-            type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
-            type.nameSpace = currentNamespace();
-            type.updateQualifiedName();
-            type.kind = TypeKind::Enum;
-            type.module = m_module ? m_module->name : std::wstring{};
+            Type type = declaredType(keyword, prefix, TypeKind::Enum, name);
             type.target = base;
             type.scoped = scoped;
-            type.exported = outer ? outer->type->exported : (prefix.exported || scopeExported());
-            type.access = outer ? outer->access : Access::Public;
-            type.folder = m_folder;
-            type.place = placeOf(keyword);
-            type.comment = commentAt(keyword.line, prefix.templateLine, name);
 
             advance();
             while (const Token* token = peek())
@@ -1897,21 +1887,9 @@ namespace SeeDocs_App
         void FileReader::addAlias(const Token& keyword, const Prefix& prefix,
             const Token& nameToken, std::wstring target, const std::wstring_view parameters)
         {
-            Scope* outer = typeScope();
-            Type type;
-            const std::wstring name{ text(nameToken) };
-            type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
-            type.nameSpace = currentNamespace();
-            type.updateQualifiedName();
-            type.kind = TypeKind::Alias;
-            type.module = m_module ? m_module->name : std::wstring{};
+            Type type = declaredType(keyword, prefix, TypeKind::Alias, text(nameToken));
             type.templateParameters = parameters;
             type.target = std::move(target);
-            type.exported = outer ? outer->type->exported : (prefix.exported || scopeExported());
-            type.access = outer ? outer->access : Access::Public;
-            type.folder = m_folder;
-            type.place = placeOf(keyword);
-            type.comment = commentAt(keyword.line, prefix.templateLine, name);
             m_surface.addType(std::move(type));
         }
 
@@ -1929,19 +1907,10 @@ namespace SeeDocs_App
             advance();
             const std::size_t first = m_at;
             skipToSemicolon(StatementPart::TypeTarget);
-            Type type;
-            type.name = std::wstring{ text(*nameToken) };
-            type.nameSpace = currentNamespace();
-            type.updateQualifiedName();
-            type.kind = TypeKind::Concept;
-            type.module = m_module ? m_module->name : std::wstring{};
+            Type type = declaredType(keyword, prefix, TypeKind::Concept, text(*nameToken));
             type.templateParameters = prefix.templateParameters;
             if (m_at > first)
                 type.target = textBetween(first, m_at - 1);
-            type.exported = prefix.exported || scopeExported();
-            type.folder = m_folder;
-            type.place = placeOf(keyword);
-            type.comment = commentAt(keyword.line, prefix.templateLine, type.name);
             if (isPunctuator(peek(), L";"))
                 advance();
             m_surface.addType(std::move(type));
@@ -1999,6 +1968,7 @@ namespace SeeDocs_App
             property.form = *form;
             property.access = access;
             property.place = place;
+            std::size_t defaultStart = arguments.size();
             if (declaresStorage(*form))
             {
                 const bool writable = *form == PropertyForm::Writable;
@@ -2014,12 +1984,7 @@ namespace SeeDocs_App
                 property.name = arguments[1];
                 if (writable)
                     property.setter = arguments[2];
-                for (std::size_t i = wanted - 1; i != arguments.size(); ++i)
-                {
-                    if (!property.defaultValue.empty())
-                        property.defaultValue += L", ";
-                    property.defaultValue += arguments[i];
-                }
+                defaultStart = wanted - 1;
                 property.target = std::wstring{ k_memberPrefix } + property.name;
             }
             else if (*form == PropertyForm::Read)
@@ -2032,12 +1997,7 @@ namespace SeeDocs_App
                 }
                 property.type = arguments[0];
                 property.name = arguments[0];
-                for (std::size_t i = 1; i != arguments.size(); ++i)
-                {
-                    if (!property.defaultValue.empty())
-                        property.defaultValue += L", ";
-                    property.defaultValue += arguments[i];
-                }
+                defaultStart = 1;
                 property.target = property.name;
             }
             else if (*form == PropertyForm::Required)
@@ -2070,6 +2030,12 @@ namespace SeeDocs_App
                 m_surface.addProblem({ true, place,
                     L"property " + property.name + L" declared outside a class" });
                 return;
+            }
+            for (std::size_t i = defaultStart; i != arguments.size(); ++i)
+            {
+                if (!property.defaultValue.empty())
+                    property.defaultValue += L", ";
+                property.defaultValue += arguments[i];
             }
             property.comment = commentAt(name.line, std::nullopt, property.name);
             if (owner->place.file != m_file)

@@ -107,6 +107,9 @@ namespace ClaFi
         if (control.isOnScrollBox())
             m_frameOverContent = true;
 
+        if (m_overlayHost)
+            m_overlayMode = m_overlayHost->overlayClippingMode(control);
+
         // Before the adjustment, so what the control or its parent states there has the last word.
         inheritCornerRadii();
 
@@ -546,7 +549,7 @@ namespace ClaFi
     // view's corner and not the grid's.
     const PaintEvent* PaintEvent::containerEvent() const
     {
-        if (m_overlayHost && m_overlayHost->hasInOverlayControls(m_context.control()))
+        if (m_overlayMode)
         {
             for (const PaintEvent* event = m_parentEvent; event; event = event->m_parentEvent)
             {
@@ -559,10 +562,16 @@ namespace ClaFi
 
     bool PaintEvent::isListedByEnclosingHost(const Control& control) const
     {
+        // Consecutive events can inherit the same host. Its list needs only one lookup.
+        const Control* checked = m_overlayHost;
         for (const PaintEvent* event = m_parentEvent; event; event = event->m_parentEvent)
         {
-            if (!event->m_overlayStage && event->m_overlayHost && event->m_overlayHost->hasInOverlayControls(control))
+            const Control* host = event->m_overlayHost;
+            if (event->m_overlayStage || !host || host == checked)
+                continue;
+            if (host->hasInOverlayControls(control))
                 return true;
+            checked = host;
         }
         return false;
     }
@@ -719,7 +728,7 @@ namespace ClaFi
 
         Control& control = m_context.control();
 
-        bool isOverlayControl = m_overlayHost && m_overlayHost->hasInOverlayControls(control);
+        const bool isOverlayControl = m_overlayMode.has_value();
         // Held on the event rather than kept here, so a paintChildren override can ask it. The
         // stages below run paintChildren whichever way this lands.
         //
@@ -733,21 +742,7 @@ namespace ClaFi
             :
             !isOverlayControl && !isListedByEnclosingHost(control);
 
-        // --- **Resolve clipping mode** ---
-        bool shouldClip = false;
-        if (!m_overlayStage)
-        {
-            shouldClip = true;
-        }
-        else if (isOverlayControl)
-        {
-            ClippingMode clipMode = m_overlayHost->getOverlayClippingMode(control);
-            if (clipMode == ClippingMode::Standard)
-            {
-                shouldClip = true;
-            }
-        }
-
+        const bool shouldClip = !m_overlayStage || m_overlayMode == ClippingMode::Standard;
         if (shouldClip)
             canvas().pushClip(surfaceClip);
 

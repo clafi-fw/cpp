@@ -218,6 +218,7 @@ namespace ClaFi
         PaintEvent* m_parentEvent;
         const SearchResult* m_searchResult{ nullptr };   // what this control is painted under
         const Control* m_overlayHost{};
+        std::optional<ClippingMode> m_overlayMode{};   // this control's entry for this paint event
         bool m_overlayStage{};
         bool m_paintsSelf{};
         float m_pinnedTop{ 0.0f };

@@ -1533,24 +1533,17 @@ namespace ClaFi
 
     bool Control::hasInOverlayControls(const Control& control) const
     {
-        auto overlayControls = this->overlayControls();
-        for (const auto& entry : overlayControls)
-        {
-            if (entry.control == &control)
-                return true;
-        }
-        return false;
+        return overlayClippingMode(control).has_value();
     }
 
-    ClippingMode Control::getOverlayClippingMode(const Control& control) const
+    std::optional<ClippingMode> Control::overlayClippingMode(const Control& control) const
     {
-        auto overlayControls = this->overlayControls();
-        for (const auto& entry : overlayControls)
+        for (const OverlayEntry& entry : overlayControls())
         {
             if (entry.control == &control)
                 return entry.clippingMode;
         }
-        return ClippingMode::Standard;
+        return std::nullopt;
     }
 
     Control* Control::overlayControlOf(const OverlayEntry& entry)

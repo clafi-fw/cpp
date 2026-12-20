@@ -433,8 +433,6 @@ namespace SeeDocs_App
     // one but the root's own for the root.
     export [[nodiscard]] ContentsFolders foldersUnder(const ContentsFolders&,
         std::wstring_view path);
-    // The folder a file of the surface stands in, as a path under the root.
-    export [[nodiscard]] std::wstring folderOf(std::wstring_view relativeFile);
     // A path in a project's tree as a page writes it: under the project's name.
     export [[nodiscard]] std::wstring treePath(std::wstring_view projectName,
         std::wstring_view path);
@@ -509,7 +507,7 @@ namespace SeeDocs_App
     export [[nodiscard]] Runs noteRunsOf(std::wstring_view text);
     export [[nodiscard]] Runs noteRunsOf(const NoteBlock&);
     export [[nodiscard]] Runs linkNames(const Surface&, const Runs&, std::wstring_view scope,
-        const Names& leftOut = {});
+        const Names& leftOut = {}, std::optional<SourceLanguage> language = std::nullopt);
     // A line of a note as a page reads it, with the types linked.
     export [[nodiscard]] Runs noteRunsOf(const Surface&, const std::wstring& text,
         std::wstring_view scope);

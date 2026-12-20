@@ -75,6 +75,15 @@ namespace SeeDocs_App
         }
     }
 
+    std::wstring folderOf(const std::wstring_view relativeFile)
+    {
+        const std::wstring_view path = relativeFile;
+        const std::size_t slash = path.rfind(L'/');
+        if (slash == std::wstring_view::npos)
+            return {};
+        return std::wstring{ path.substr(0, slash) };
+    }
+
     std::optional<std::filesystem::path> sourcePath(const SourceRoots& roots, const SourceFile& file)
     {
         if (file.root >= roots.size())
@@ -383,6 +392,11 @@ namespace SeeDocs_App
     std::wstring_view Type::enclosingScope() const
     {
         return outerScope(qualifiedName);
+    }
+
+    std::wstring Surface::folderAt(const Place& place) const
+    {
+        return folderOf(m_files[place.file].relative);
     }
 
     std::size_t Surface::addFile(SourceFile file)
@@ -920,13 +934,29 @@ namespace SeeDocs_App
         m_functions = std::move(kept);
     }
 
-    void Surface::forEachComment(const std::function<void(const Comment&)>& visit) const
+    void Surface::forEachComment(const std::function<void(const Comment&)>& visit,
+        const std::optional<std::wstring_view> folder) const
     {
         const auto each = [&](const Place&, const Comment& comment) {
             visit(comment);
             return false;
         };
-        visitDeclarations(m_types, m_functions, m_variables, each);
+        if (!folder)
+        {
+            visitDeclarations(m_types, m_functions, m_variables, each);
+            return;
+        }
+
+        auto types = m_types | std::views::filter([&](const Type& type) {
+            return type.folder == *folder;
+        });
+        auto functions = m_functions | std::views::filter([&](const FreeFunction& free) {
+            return folderAt(free.function.place) == *folder;
+        });
+        auto variables = m_variables | std::views::filter([&](const Variable& variable) {
+            return folderAt(variable.field.place) == *folder;
+        });
+        visitDeclarations(types, functions, variables, each);
     }
 
     Comment* Surface::writableComment(const Comment& comment)
@@ -1333,15 +1363,27 @@ namespace SeeDocs_App
     std::wstring_view plainType(std::wstring_view spelled)
     {
         spelled = trimmed(spelled);
-        for (const std::wstring_view prefix : { L"const ", L"volatile ", L"typename " })
+        while (!spelled.empty())
         {
-            while (spelled.starts_with(prefix))
-                spelled = trimmed(spelled.substr(prefix.size()));
+            const std::size_t end = Syntax::endOfName(spelled, 0, Syntax::Languages::Cpp);
+            const std::wstring_view word = spelled.substr(0, end);
+            if (word != L"const" && word != L"volatile" && word != L"typename")
+                break;
+            spelled = trimmed(spelled.substr(end));
         }
-        while (!spelled.empty() && (spelled.back() == L'&' || spelled.back() == L'*'))
-            spelled = trimmed(spelled.substr(0, spelled.size() - 1));
-        while (spelled.ends_with(L" const"))
-            spelled = trimmed(spelled.substr(0, spelled.size() - 6));
+        while (!spelled.empty())
+        {
+            if (spelled.back() == L'&' || spelled.back() == L'*')
+            {
+                spelled = trimmed(spelled.substr(0, spelled.size() - 1));
+                continue;
+            }
+            const std::size_t start = Syntax::startOfName(spelled, spelled.size(), Syntax::Languages::Cpp);
+            const std::wstring_view word = spelled.substr(start);
+            if ((word != L"const" && word != L"volatile") || (start && spelled[start - 1] == L'&'))
+                break;
+            spelled = trimmed(spelled.substr(0, start));
+        }
         return spelled;
     }
 
